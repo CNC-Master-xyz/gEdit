@@ -147,7 +147,7 @@ pub fn tool_label(tool: &str, drop_leading_zeros: bool, collapse_offset_digits: 
 }
 
 /// The Unicode name of a character, where the table has it (`unicode_names.rs`).
-fn name_of(character: char) -> Option<&'static str> {
+pub(crate) fn name_of(character: char) -> Option<&'static str> {
     let code = character as u32;
     NAMES
         .binary_search_by_key(&code, |(known, _)| *known)

@@ -132,10 +132,11 @@ fn context_of(script: &str, case: &Path, input: &[String]) -> Json {
     context.insert("input", Json::Obj(scope));
     context.insert("cursor", Json::Obj(cursor));
     context.insert("params", params);
-    // Every other key of `case.json` replaces that member of the context.
+    // Every other key of `case.json` replaces that member of the context. `limits` is
+    // the machine's limits block and goes into the machine below.
     if let Some(options) = options.as_obj() {
         for (key, value) in options.iter() {
-            if key != "profile" && key != "machineName" {
+            if !["profile", "machineName", "limits", "machine_params"].contains(&key) {
                 context.insert(key, value.clone());
             }
         }
@@ -155,7 +156,23 @@ fn context_of(script: &str, case: &Path, input: &[String]) -> Json {
         machine.insert("id", Json::from(name.to_lowercase().replace(' ', "-")));
         machine.insert("name", Json::from(name));
     }
+    if script == "program_checks" && options.get("limits").as_obj().is_some() {
+        machine.insert("limits", options.get("limits").clone());
+    }
     context.insert("machine", Json::Obj(machine));
+    if script == "address_arithmetic" {
+        // A selection case runs to the end of its document: the app sends the lines
+        // below a selection, here none (`test_address_arithmetic.context_of`).
+        let scope = context.get("input").and_then(Json::as_obj).cloned();
+        if let Some(mut scope) = scope {
+            if scope.get("scope").and_then(Json::as_str) == Some("selection")
+                && scope.get("followingLines").is_none()
+            {
+                scope.insert("followingLines", Json::Arr(Vec::new()));
+                context.insert("input", Json::Obj(scope));
+            }
+        }
+    }
     Json::Obj(context)
 }
 
@@ -242,4 +259,14 @@ fn scale_feed_writes_every_golden_text_and_envelope() {
 #[test]
 fn scale_speed_writes_every_golden_text_and_envelope() {
     assert!(check("scale_speed") >= 45);
+}
+
+#[test]
+fn address_arithmetic_writes_every_golden_text_and_envelope() {
+    assert!(check("address_arithmetic") >= 30);
+}
+
+#[test]
+fn check_program_writes_every_golden_report() {
+    assert!(check("program_checks") >= 50);
 }

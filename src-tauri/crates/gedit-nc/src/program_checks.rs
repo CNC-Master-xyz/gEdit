@@ -1,0 +1,5155 @@
+//! The program checks: what a program does that the control or the machine will not like.
+//!
+//! The port of `program_checks.py`; see that file for the rules, the order of the checks and
+//! the reason behind each of them. One report with a switch per check; the document is not
+//! changed. Every check is driven by the profile, the code database and the effective
+//! machine, and judges only what that data settles.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::rc::Rc;
+
+use crate::channels;
+use crate::decimal::{Context, Decimal, Rounding};
+use crate::json::{float_repr, Json, Obj};
+use crate::lex::{
+    self, py_isspace, py_strip, CompiledProfile, Kind, LineState, NumericLiteral, Token,
+};
+use crate::machine::{self, Reading};
+use crate::modal::{self, py_str, ModalInterpreter};
+use crate::re::{Match, Regex};
+use crate::script::{self, Outcome};
+
+const TITLE: &str = "Program checks";
+
+/// The most table rows the app takes from one report (`MAX_ROWS` in `apply.ts`).
+const MAX_ROWS: usize = 5000;
+
+/// `(id, label)` of every check, in the order a line's findings are listed.
+const CHECKS: [(&str, &str); 35] = [
+    ("programFrame", "Program frame"),
+    ("spindleOff", "Spindle"),
+    ("toolChangeSpindle", "Spindle after tool change"),
+    ("toolChangeInCycle", "Tool change in a cycle"),
+    ("offsetCancelCut", "Offset cancel"),
+    ("speedAfterTapping", "Speed after tapping"),
+    ("cssClamp", "Speed clamp"),
+    ("threadUnderCss", "Thread under surface speed"),
+    ("speedLimit", "Spindle speed limit"),
+    ("travelLimit", "Travel"),
+    ("stateConflicts", "Refused in this state"),
+    ("requiredWords", "Missing word"),
+    ("aloneInBlock", "Alone in its block"),
+    ("rigidTapping", "Rigid tapping"),
+    ("cycleUndefined", "Cycle call"),
+    ("modalCallOpen", "Modal call"),
+    ("languageSwitch", "Control language"),
+    ("profileTargets", "Profile targets"),
+    ("callInProfile", "Call in a profile"),
+    ("passRepeat", "Pass repeated"),
+    ("gcodeSystemC", "G-code system"),
+    ("jumpTargets", "Jump target"),
+    ("doEnd", "DO and END"),
+    ("blockWords", "Words in a block"),
+    ("toolWordFormat", "Tool word"),
+    ("programNameBlock", "Program name"),
+    ("sequenceSeparator", "Sequence name"),
+    ("wordDigits", "Digits"),
+    ("machineReading", "Machine reading"),
+    ("tapeMarkerInComment", "Tape marker"),
+    ("unclosedComments", "Comment"),
+    ("brackets", "Brackets"),
+    ("lowerCase", "Lower case"),
+    ("characters", "Characters"),
+    ("stops", "Stop"),
+];
+
+// The place of each check in `CHECKS`.
+const PROGRAM_FRAME: usize = 0;
+const SPINDLE_OFF: usize = 1;
+const TOOL_CHANGE_SPINDLE: usize = 2;
+const TOOL_CHANGE_IN_CYCLE: usize = 3;
+const OFFSET_CANCEL_CUT: usize = 4;
+const SPEED_AFTER_TAPPING: usize = 5;
+const CSS_CLAMP: usize = 6;
+const THREAD_UNDER_CSS: usize = 7;
+const SPEED_LIMIT: usize = 8;
+const TRAVEL_LIMIT: usize = 9;
+const STATE_CONFLICTS: usize = 10;
+const REQUIRED_WORDS: usize = 11;
+const ALONE_IN_BLOCK: usize = 12;
+const RIGID_TAPPING: usize = 13;
+const CYCLE_UNDEFINED: usize = 14;
+const MODAL_CALL_OPEN: usize = 15;
+const LANGUAGE_SWITCH: usize = 16;
+const PROFILE_TARGETS: usize = 17;
+const CALL_IN_PROFILE: usize = 18;
+const PASS_REPEAT: usize = 19;
+const GCODE_SYSTEM_C: usize = 20;
+const JUMP_TARGETS: usize = 21;
+const DO_END: usize = 22;
+const BLOCK_WORDS: usize = 23;
+const TOOL_WORD_FORMAT: usize = 24;
+const PROGRAM_NAME_BLOCK: usize = 25;
+const SEQUENCE_SEPARATOR: usize = 26;
+const WORD_DIGITS: usize = 27;
+const MACHINE_READING: usize = 28;
+const TAPE_MARKER_IN_COMMENT: usize = 29;
+const UNCLOSED_COMMENTS: usize = 30;
+const BRACKETS: usize = 31;
+const LOWER_CASE: usize = 32;
+const CHARACTERS: usize = 33;
+const STOPS: usize = 34;
+
+/// What a condition of `CodeEntry.conflicts` reads like in a finding.
+fn condition_text(name: &str) -> &str {
+    match name {
+        "tcp" => "tool centre point control is on",
+        "radiusComp" => "radius compensation is on",
+        "lengthComp" => "a tool length offset is on, unless your control allows a tilted plane under tool length compensation",
+        "cycle" => "a modal cycle is in force",
+        "surfaceSpeed" => "constant surface speed is on",
+        "feedNotPerMinute" => "the feed is not a feed per minute",
+        other => other,
+    }
+}
+
+/// The jump keywords whose direction the language fixes.
+fn jump_direction(keyword: &str) -> Option<&'static str> {
+    match keyword {
+        "GOTOF" => Some("forward"),
+        "GOTOB" => Some("backward"),
+        _ => None,
+    }
+}
+
+/// The jump that may miss its target without an alarm.
+const JUMP_MAY_MISS: [&str; 1] = ["GOTOC"];
+/// The extension of a file that holds a subprogram (M12.5 decision 9).
+const SUBPROGRAM_EXTENSIONS: [&str; 1] = ["spf"];
+/// The jumps that never fall through to the next block.
+const UNCONDITIONAL_JUMPS: [&str; 3] = ["GOTOB", "GOTOF", "GOTO"];
+/// The loop numbers the control knows.
+const DO_NUMBERS: [&str; 3] = ["1", "2", "3"];
+/// A word with this many characters or more is shortened in a finding.
+const SHOW: usize = 40;
+
+// ---------------------------------------------------------------------------
+// Small helpers
+// ---------------------------------------------------------------------------
+
+fn upper(text: &str) -> String {
+    text.to_uppercase()
+}
+
+fn chars_of(text: &str) -> Vec<char> {
+    text.chars().collect()
+}
+
+fn text_of(chars: &[char], start: usize, end: usize) -> String {
+    chars[start..end].iter().collect()
+}
+
+fn match_text(chars: &[char], found: &Match) -> String {
+    text_of(chars, found.start(), found.end())
+}
+
+fn search(regex: &Regex, text: &str) -> bool {
+    regex.search(&chars_of(text)).is_some()
+}
+
+/// A named group of a match, or `None` where the pattern has none or it took no part.
+fn named_group(regex: &Regex, chars: &[char], found: &Match, name: &str) -> Option<String> {
+    let (start, end) = found.group(regex.group_index(name)?)?;
+    Some(text_of(chars, start, end))
+}
+
+/// Python's truth of a JSON value.
+fn truthy(value: &Json) -> bool {
+    match value {
+        Json::Null => false,
+        Json::Bool(flag) => *flag,
+        Json::Int(number) => *number != 0,
+        Json::Float(number) => *number != 0.0,
+        Json::Str(text) => !text.is_empty(),
+        Json::Arr(items) => !items.is_empty(),
+        Json::Obj(obj) => !obj.is_empty(),
+    }
+}
+
+/// `a or b` over two JSON values.
+fn either<'j>(a: &'j Json, b: &'j Json) -> &'j Json {
+    if truthy(a) {
+        a
+    } else {
+        b
+    }
+}
+
+/// `isinstance(value, int)`: a boolean is an integer to Python.
+fn py_int(value: &Json) -> Option<i64> {
+    match value {
+        Json::Int(number) => Some(*number),
+        Json::Bool(flag) => Some(*flag as i64),
+        _ => None,
+    }
+}
+
+/// A non-empty string member, upper case.
+fn upper_text(value: &Json) -> Option<String> {
+    value.as_str().filter(|text| !text.is_empty()).map(upper)
+}
+
+fn sets_of(entry: &Json) -> &Json {
+    match entry.get("sets") {
+        sets @ Json::Obj(_) => sets,
+        _ => &Json::Null,
+    }
+}
+
+fn has_member(value: &Json, key: &str) -> bool {
+    value.as_obj().is_some_and(|obj| obj.contains_key(key))
+}
+
+fn code_of(entry: Option<&Json>, fallback: &str) -> String {
+    match entry.and_then(|entry| entry.get("code").as_str()) {
+        Some(code) if !code.is_empty() => code.to_string(),
+        _ => fallback.to_string(),
+    }
+}
+
+fn head_of(code: &str) -> String {
+    let head: String = code.chars().take_while(|c| c.is_alphabetic()).collect();
+    upper(&head)
+}
+
+/// `text.split()`.
+fn py_split(text: &str) -> Vec<&str> {
+    text.split(py_isspace)
+        .filter(|part| !part.is_empty())
+        .collect()
+}
+
+fn shown(text: &str) -> String {
+    let text = py_split(text).join(" ");
+    if text.chars().count() <= SHOW {
+        text
+    } else {
+        let mut cut: String = text.chars().take(SHOW - 1).collect();
+        cut.push('\u{2026}');
+        cut
+    }
+}
+
+fn all_digits(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// `"%d" % int(text, 10)` for a run of digits of any length.
+fn int_text(text: &str) -> String {
+    let bare = text.trim_start_matches('0');
+    if bare.is_empty() {
+        "0".to_string()
+    } else {
+        bare.to_string()
+    }
+}
+
+/// `value.strip().lstrip("0") or "0"`.
+fn station_text(text: &str) -> String {
+    int_text(py_strip(text))
+}
+
+/// The digits of a written number, leading zeros not counted.
+fn digits_of(text: &str) -> usize {
+    let raw = py_strip(text).trim_start_matches(['+', '-']);
+    let (whole, frac) = raw.split_once('.').unwrap_or((raw, ""));
+    whole.trim_start_matches('0').chars().count() + frac.chars().count()
+}
+
+fn plural(count: usize, one: &str, many: &str) -> String {
+    format!("{} {}", count, if count == 1 { one } else { many })
+}
+
+fn unclosed(count: usize, bracket: &str) -> String {
+    if count == 1 {
+        format!("a {} is opened and not closed on its line", bracket)
+    } else {
+        format!(
+            "{} {} are opened and not closed on its line",
+            count, bracket
+        )
+    }
+}
+
+fn joined<S: AsRef<str>>(items: &[S], last: &str) -> String {
+    let items: Vec<&str> = items.iter().map(AsRef::as_ref).collect();
+    if items.len() <= 1 {
+        return items.concat();
+    }
+    format!(
+        "{}{}{}",
+        items[..items.len() - 1].join(", "),
+        last,
+        items[items.len() - 1]
+    )
+}
+
+/// `a`, `a and b`, `a, b and c`.
+fn all_of<S: AsRef<str>>(items: &[S]) -> String {
+    joined(items, " and ")
+}
+
+/// `a`, `a or b`, `a, b or c`.
+fn listing<S: AsRef<str>>(items: &[S]) -> String {
+    joined(items, " or ")
+}
+
+fn address_of(token: &Token) -> &str {
+    token.address.as_deref().unwrap_or("")
+}
+
+fn value_text_of(token: &Token) -> &str {
+    token.value_text.as_deref().unwrap_or("")
+}
+
+/// `(token.address or token.text)`.
+fn name_of(token: &Token) -> &str {
+    match token.address.as_deref() {
+        Some(address) if !address.is_empty() => address,
+        _ => &token.text,
+    }
+}
+
+fn word_char(c: char) -> bool {
+    c.is_alphanumeric() || c == '_'
+}
+
+/// `text` at `at`, without case; the long s is an `S` to Python's `re.IGNORECASE`.
+fn folded_at(chars: &[char], at: usize, text: &str) -> bool {
+    let wanted: Vec<char> = text.chars().collect();
+    at + wanted.len() <= chars.len()
+        && wanted.iter().enumerate().all(|(i, want)| {
+            let c = chars[at + i];
+            c.eq_ignore_ascii_case(want) || (*want == 'S' && c == '\u{17f}')
+        })
+}
+
+/// `\b` behind a word character that ends at `at`.
+fn boundary_at(chars: &[char], at: usize) -> bool {
+    chars.get(at).is_none_or(|c| !word_char(*c))
+}
+
+/// `(?:^|[_.])SPF\b|^\s*(?:N\d+[ \t]+)?PROC\b`, without case: a start line that names a
+/// subprogram or defines a procedure.
+fn subprogram_start(text: &str) -> bool {
+    let chars = chars_of(text);
+    for at in 0..chars.len() {
+        let from = if matches!(chars[at], '_' | '.') {
+            Some(at + 1)
+        } else {
+            None
+        };
+        for start in [if at == 0 { Some(0) } else { None }, from]
+            .into_iter()
+            .flatten()
+        {
+            if folded_at(&chars, start, "SPF") && boundary_at(&chars, start + 3) {
+                return true;
+            }
+        }
+    }
+    let mut at = 0;
+    while at < chars.len() && py_isspace(chars[at]) {
+        at += 1;
+    }
+    let mut starts = vec![at];
+    if folded_at(&chars, at, "N") {
+        let mut end = at + 1;
+        while end < chars.len() && chars[end].is_ascii_digit() {
+            end += 1;
+        }
+        if end > at + 1 {
+            let digits = end;
+            while end < chars.len() && matches!(chars[end], ' ' | '\t') {
+                end += 1;
+            }
+            if end > digits {
+                starts.insert(0, end);
+            }
+        }
+    }
+    starts
+        .into_iter()
+        .any(|start| folded_at(&chars, start, "PROC") && boundary_at(&chars, start + 4))
+}
+
+/// `^;%(?:_N_)?\w+_SPF\b`, without case: a subprogram header written as a comment.
+fn commented_subprogram_header(text: &str) -> bool {
+    let chars = chars_of(text);
+    if chars.len() < 3 || chars[0] != ';' || chars[1] != '%' {
+        return false;
+    }
+    let mut end = 2;
+    while end < chars.len() && word_char(chars[end]) {
+        end += 1;
+    }
+    // `\w+` takes at least one character and `_SPF` ends inside the run of word characters.
+    (3..end.saturating_sub(3))
+        .any(|at| at + 4 <= end && folded_at(&chars, at, "_SPF") && boundary_at(&chars, at + 4))
+}
+
+/// `^;?%_N_\d+_0*[1-9]\d*_MPF\b`, without case: a data section of a Sinumerik archive.
+fn archive_data_start(text: &str) -> bool {
+    let chars = chars_of(text);
+    let mut at = usize::from(chars.first() == Some(&';'));
+    if !folded_at(&chars, at, "%_N_") {
+        return false;
+    }
+    at += 4;
+    let first = at;
+    while at < chars.len() && chars[at].is_ascii_digit() {
+        at += 1;
+    }
+    if at == first || chars.get(at) != Some(&'_') {
+        return false;
+    }
+    at += 1;
+    let second = at;
+    while at < chars.len() && chars[at].is_ascii_digit() {
+        at += 1;
+    }
+    chars[second..at].iter().any(|c| *c != '0')
+        && folded_at(&chars, at, "_MPF")
+        && boundary_at(&chars, at + 4)
+}
+
+/// `str.isprintable` for one character, as far as it can be told without the Unicode
+/// tables: no control, format, private-use or separator character but the space.
+fn py_isprintable(c: char) -> bool {
+    if c == ' ' {
+        return true;
+    }
+    if c.is_control() || py_isspace(c) {
+        return false;
+    }
+    let code = c as u32;
+    !matches!(code,
+        0xAD | 0x600..=0x605 | 0x61C | 0x6DD | 0x70F | 0x890 | 0x891 | 0x8E2 | 0x180E
+        | 0x200B..=0x200F | 0x202A..=0x202E | 0x2060..=0x2064 | 0x2066..=0x206F | 0xFEFF
+        | 0xFFF9..=0xFFFB | 0x110BD | 0x110CD | 0x13430..=0x1343F | 0x1BCA0..=0x1BCA3
+        | 0x1D173..=0x1D17A | 0xE0001 | 0xE0020..=0xE007F
+        | 0xE000..=0xF8FF | 0xF0000..=0xFFFFD | 0x100000..=0x10FFFD)
+}
+
+// ---------------------------------------------------------------------------
+// What a block writes
+// ---------------------------------------------------------------------------
+
+/// One code a block writes: its text, its database entry, the token and the line.
+struct Written<'a> {
+    code: String,
+    entry: Option<&'a Json>,
+    /// The place of the token in the block's tokens.
+    token: usize,
+    kind: Kind,
+    line: i64,
+    facts: Option<Rc<Facts>>,
+}
+
+/// Every code a line writes, in written order, the way the modal interpreter reads them.
+/// `tokens` are all the tokens of the line; `base` is the place its first token that is not
+/// whitespace has in the block.
+fn written_codes<'a>(
+    tokens: &[Token],
+    run: &mut Run<'a>,
+    line: i64,
+    base: usize,
+) -> Vec<Written<'a>> {
+    let mut out = Vec::new();
+    let mut place = base;
+    for (i, token) in tokens.iter().enumerate() {
+        if token.kind == Kind::Whitespace {
+            continue;
+        }
+        let at = place;
+        place += 1;
+        let code = match token.kind {
+            Kind::Word => {
+                let address = address_of(token);
+                if address.is_empty() || modal::is_assignment(token) {
+                    continue;
+                }
+                format!("{}{}", address, value_text_of(token))
+            }
+            Kind::Call => {
+                let code = address_of(token);
+                if code.is_empty() {
+                    continue;
+                }
+                code.to_string()
+            }
+            Kind::Keyword => {
+                let name = name_of(token);
+                let mut number = token.value_text.as_deref();
+                if number.is_none() {
+                    if let Some(next) = tokens[i + 1..].iter().find(|t| t.kind != Kind::Whitespace)
+                    {
+                        if next.address.is_none() && next.value_text.is_some() {
+                            number = next.value_text.as_deref();
+                        }
+                    }
+                }
+                let mut code = name.to_string();
+                if let Some(number) = number {
+                    let joined = format!("{} {}", name, number);
+                    if run.interp.entry(&joined).is_some() {
+                        code = joined;
+                    } else if let Some((whole, part)) = number.split_once('.') {
+                        let short = format!("{} {}", name, whole);
+                        if all_digits(whole)
+                            && all_digits(part)
+                            && run.interp.entry(&short).is_some()
+                        {
+                            code = short;
+                        }
+                    }
+                }
+                code
+            }
+            _ => continue,
+        };
+        let entry = run.interp.entry(&code);
+        let facts = run.facts_of(entry);
+        out.push(Written {
+            code,
+            entry,
+            token: at,
+            kind: token.kind,
+            line,
+            facts,
+        });
+    }
+    out
+}
+
+/// One line of a block.
+struct BlockLine {
+    text: String,
+    masked: Vec<char>,
+    /// Where its tokens stand in the block's tokens.
+    first: usize,
+    count: usize,
+}
+
+/// The lines of one NC block (a Klartext `~` list, an Okuma `$` line) and what they say.
+struct Block<'a> {
+    line: i64,
+    lines: Vec<BlockLine>,
+    /// Every token of the block that is not whitespace, and the line each stands on.
+    tokens: Vec<Token>,
+    token_lines: Vec<i64>,
+    written: Vec<Written<'a>>,
+    /// The modal cycle in force before the block's first line was applied.
+    cycle_before: Option<String>,
+}
+
+impl<'a> Block<'a> {
+    fn entries(&self) -> Vec<&'a Json> {
+        self.written.iter().filter_map(|w| w.entry).collect()
+    }
+
+    /// Which block of a two-block cycle this block is (`modal::block_cycle_of`).
+    fn cycle_block(&self) -> Option<i64> {
+        modal::block_cycle_of(&self.entries(), &self.tokens)
+    }
+
+    fn text(&self) -> String {
+        let parts: Vec<&str> = self.lines.iter().map(|line| py_strip(&line.text)).collect();
+        parts.join(" ")
+    }
+
+    fn line_tokens(&self, line: &BlockLine) -> &[Token] {
+        &self.tokens[line.first..line.first + line.count]
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The run
+// ---------------------------------------------------------------------------
+
+struct Row {
+    line: i64,
+    check: usize,
+    severity: &'static str,
+    message: String,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum StopKind {
+    Never,
+    Code,
+    ToolChange,
+}
+
+/// The lowest and the highest position of an axis in work coordinates.
+struct WorkRange {
+    lowest: Decimal,
+    low_line: i64,
+    low_word: String,
+    highest: Decimal,
+    high_line: i64,
+    high_word: String,
+    /// The line where the span first grew past the travel.
+    line: Option<i64>,
+}
+
+type ClassKey = (String, Vec<usize>, Vec<usize>, String, bool, Option<i64>);
+type ReadingKey = (String, bool, String, String);
+/// What a literal is worth, or the readings to ask about (`machine::resolve_value`).
+type Resolved = Rc<(Option<String>, Vec<Reading>)>;
+/// The tapping call in force (code, line) and the first speed word or move written
+/// behind it (line, what it is, the block).
+type TapPending = (String, i64, Option<(i64, &'static str, String)>);
+/// What the words of one block share when their numbers are read: the entries the
+/// block writes, the entries in force, what the modes in force lend, and the block of
+/// a two-block cycle.
+type BlockReading<'a> = (Vec<&'a Json>, Vec<&'a Json>, Vec<Json>, Option<i64>);
+
+/// One run of the program checks over a document or a selection.
+struct Run<'a> {
+    context: &'a Json,
+    profile: &'a Json,
+    cp: &'a CompiledProfile,
+    codes: Vec<&'a Json>,
+    interp: ModalInterpreter<'a>,
+    machine: Json,
+    enabled: Vec<bool>,
+    first: i64,
+    selection: bool,
+    above: Vec<String>,
+    from_start: bool,
+
+    rows: Vec<(i64, usize, Row)>,
+    dropped: usize,
+    kept: [usize; 3],
+    reading_rows: Vec<(i64, String)>,
+    every_number: Option<(i64, String)>,
+    readings_dropped: usize,
+    last_tool: Option<String>,
+    tool_lengths: HashMap<usize, (i64, usize)>,
+    tool_mix_reported: bool,
+    notes: Vec<Json>,
+    noted: HashSet<&'static str>,
+    facts: HashMap<usize, Rc<Facts>>,
+    classes: HashMap<ClassKey, Option<String>>,
+    readings: HashMap<ReadingKey, Resolved>,
+    units: String,
+
+    // -- the profile --
+    lathe: bool,
+    axes: HashSet<String>,
+    speed_address: String,
+    tool_address: Option<String>,
+    main_spindle: Option<String>,
+    feed_address: String,
+    rapid_word: Option<String>,
+    speed_limit_words: HashSet<String>,
+    comment_rules: Vec<&'a Json>,
+    paren_comments: bool,
+    strings: bool,
+    max_line: Option<i64>,
+    max_digits: Option<i64>,
+    max_m: Option<i64>,
+    sequence_names: bool,
+    has_labels: bool,
+    end_record: bool,
+    main_needs_end: bool,
+    subprogram_file: bool,
+    untitled: bool,
+    keywords: HashSet<String>,
+    upper_only: bool,
+    tool_trigger: Option<&'a Regex>,
+    tool_ignore: Option<&'a Regex>,
+    tool_pattern: Option<&'a Regex>,
+    tool_from_before: bool,
+    program_start: Vec<&'a Regex>,
+    program_end: Vec<&'a Regex>,
+    stop_patterns: Vec<&'a Regex>,
+    end_patterns: Vec<&'a Regex>,
+    call_patterns: Vec<&'a Regex>,
+    references: Vec<(&'a Regex, Vec<String>, bool)>,
+    name_alone: bool,
+    tape_marker: bool,
+    trigger_reads_tool: bool,
+    tool_form_of: HashMap<usize, usize>,
+    tool_forms: bool,
+    unit_system: bool,
+    tool_word_variant: bool,
+    gcode_systems: bool,
+    tool_word_stated: bool,
+    presets: Vec<&'a Json>,
+    mark_lines: HashSet<i64>,
+
+    // -- the database --
+    has_spindle: bool,
+    has_motion: bool,
+    has_clamp: bool,
+    has_exit_speed: bool,
+    has_defined: bool,
+    spindle_heads: HashSet<String>,
+    tap_calls: HashSet<String>,
+    tap_cycles: HashSet<String>,
+    cancel_rule: bool,
+    reads_numbers: bool,
+
+    // -- the limits --
+    has_limits: bool,
+    spindle_limits: HashMap<String, Decimal>,
+    travel_units: Option<String>,
+    travel: HashMap<String, (Decimal, Decimal)>,
+    check_speeds: bool,
+    check_travel: bool,
+    has_surface: bool,
+    has_rpm: bool,
+    twins: HashSet<String>,
+    diameter_words: HashSet<String>,
+    angular: HashSet<String>,
+    speed_missing: Vec<(String, i64)>,
+    travel_missing: Vec<(String, i64)>,
+
+    // -- the state of the program being read --
+    running: HashSet<String>,
+    spindle_known: bool,
+    spindle_ever: bool,
+    stop: (StopKind, i64, String),
+    stop_reported: bool,
+    motion_modal: Option<&'static str>,
+    motion_code: Option<String>,
+    radius_comp: Option<(String, i64)>,
+    length_comp: Option<(String, i64)>,
+    mcall: Option<(String, i64)>,
+    in_contour: bool,
+    cancelled: Option<(i64, String)>,
+    cancel_reported: bool,
+    tap_pending: Option<TapPending>,
+    zero_speed: Option<(String, i64)>,
+    clamp_reported: bool,
+    css_thread_reported: bool,
+    defined_seen: bool,
+    defined_known: bool,
+    pass_live: Option<(String, i64)>,
+    system_c_reported: bool,
+    iso_reported: bool,
+    never_rows: Vec<(i64, String)>,
+    work_range: Vec<(String, WorkRange)>,
+}
+
+fn pattern_kind<'a>(cp: &'a CompiledProfile, kind: &str) -> Vec<&'a Regex> {
+    cp.patterns
+        .outline
+        .iter()
+        .filter(|(known, _)| known.as_str() == Some(kind))
+        .map(|(_, regex)| regex)
+        .collect()
+}
+
+impl<'a> Run<'a> {
+    fn new(context: &'a Json, cp: &'a CompiledProfile) -> Run<'a> {
+        let profile = context.get("profile");
+        let all_codes = context.get("codes").items();
+        let codes: Vec<&'a Json> = all_codes
+            .iter()
+            .filter(|code| code.as_obj().is_some())
+            .collect();
+        let interp = ModalInterpreter::new(Some(cp), all_codes);
+        let machine = machine::machine_params(context);
+
+        let params = context.get("params");
+        let enabled: Vec<bool> = CHECKS
+            .iter()
+            .map(|(id, _)| !params.get(id).is_false())
+            .collect();
+
+        let scope = context.get("input");
+        let first = match scope.get("startLine").as_int() {
+            Some(start) if start >= 1 => start,
+            _ => 1,
+        };
+        let selection = scope.get("scope").as_str() == Some("selection");
+        let above = script::preceding_lines(context);
+        let from_start = !selection || first == 1 || !above.is_empty();
+
+        let addresses = profile.get("addresses");
+        let syntax = profile.get("syntax");
+        let patterns = &cp.patterns;
+        let mut run = Run {
+            context,
+            profile,
+            cp,
+            codes,
+            interp,
+            machine,
+            enabled,
+            first,
+            selection,
+            above,
+            from_start,
+            rows: Vec::new(),
+            dropped: 0,
+            kept: [0; 3],
+            reading_rows: Vec::new(),
+            every_number: None,
+            readings_dropped: 0,
+            last_tool: None,
+            tool_lengths: HashMap::new(),
+            tool_mix_reported: false,
+            notes: Vec::new(),
+            noted: HashSet::new(),
+            facts: HashMap::new(),
+            classes: HashMap::new(),
+            readings: HashMap::new(),
+            units: "mm".to_string(),
+
+            lathe: modal::machine_type_of(profile) == "lathe",
+            axes: addresses
+                .get("axes")
+                .items()
+                .iter()
+                .filter_map(upper_text)
+                .collect(),
+            speed_address: upper_text(addresses.get("spindle")).unwrap_or_else(|| "S".to_string()),
+            tool_address: upper_text(addresses.get("tool")),
+            main_spindle: addresses
+                .get("mainSpindle")
+                .as_str()
+                .map(py_strip)
+                .filter(|main| !main.is_empty())
+                .map(str::to_string),
+            feed_address: upper_text(addresses.get("feed")).unwrap_or_else(|| "F".to_string()),
+            rapid_word: upper_text(addresses.get("rapid")),
+            speed_limit_words: addresses
+                .get("speedLimitWords")
+                .items()
+                .iter()
+                .filter_map(|word| word.as_str().map(upper))
+                .collect(),
+            comment_rules: syntax.get("comments").items().iter().collect(),
+            paren_comments: false,
+            strings: syntax.get("strings").is_true(),
+            max_line: py_int(syntax.get("maxLineLength")),
+            max_digits: py_int(syntax.get("maxWordDigits")),
+            max_m: py_int(syntax.get("maxMCodes")),
+            sequence_names: syntax.get("sequenceNames").is_true(),
+            has_labels: syntax
+                .get("labels")
+                .as_str()
+                .is_some_and(|text| !text.is_empty()),
+            end_record: profile.get("program").get("endRecord").is_true(),
+            main_needs_end: false,
+            subprogram_file: false,
+            untitled: false,
+            keywords: syntax
+                .get("keywords")
+                .items()
+                .iter()
+                .filter_map(|word| word.as_str().map(upper))
+                .collect(),
+            upper_only: profile.get("editing").get("forceUppercase").is_true(),
+            tool_trigger: patterns.tool_trigger.as_ref(),
+            tool_ignore: patterns.tool_ignore.as_ref(),
+            tool_pattern: patterns.tool.as_ref(),
+            tool_from_before: profile.get("toolCall").get("toolFrom").as_str()
+                == Some("last-before"),
+            program_start: patterns.program_start.iter().collect(),
+            program_end: patterns.program_end.iter().collect(),
+            stop_patterns: pattern_kind(cp, "stop"),
+            end_patterns: pattern_kind(cp, "end"),
+            call_patterns: pattern_kind(cp, "subprogram-call"),
+            references: Vec::new(),
+            name_alone: false,
+            tape_marker: false,
+            trigger_reads_tool: false,
+            tool_form_of: HashMap::new(),
+            tool_forms: false,
+            unit_system: false,
+            tool_word_variant: false,
+            gcode_systems: false,
+            tool_word_stated: false,
+            presets: Vec::new(),
+            mark_lines: HashSet::new(),
+
+            has_spindle: false,
+            has_motion: false,
+            has_clamp: false,
+            has_exit_speed: false,
+            has_defined: false,
+            spindle_heads: HashSet::new(),
+            tap_calls: HashSet::new(),
+            tap_cycles: HashSet::new(),
+            cancel_rule: false,
+            reads_numbers: false,
+
+            has_limits: false,
+            spindle_limits: HashMap::new(),
+            travel_units: None,
+            travel: HashMap::new(),
+            check_speeds: false,
+            check_travel: false,
+            has_surface: false,
+            has_rpm: false,
+            twins: HashSet::new(),
+            diameter_words: HashSet::new(),
+            angular: HashSet::new(),
+            speed_missing: Vec::new(),
+            travel_missing: Vec::new(),
+
+            running: HashSet::new(),
+            spindle_known: false,
+            spindle_ever: false,
+            stop: (StopKind::Never, 0, String::new()),
+            stop_reported: false,
+            motion_modal: None,
+            motion_code: None,
+            radius_comp: None,
+            length_comp: None,
+            mcall: None,
+            in_contour: false,
+            cancelled: None,
+            cancel_reported: false,
+            tap_pending: None,
+            zero_speed: None,
+            clamp_reported: false,
+            css_thread_reported: false,
+            defined_seen: false,
+            defined_known: false,
+            pass_live: None,
+            system_c_reported: false,
+            iso_reported: false,
+            never_rows: Vec::new(),
+            work_range: Vec::new(),
+        };
+        run.read_profile();
+        run.read_database();
+        run.read_limits();
+        run.reset_program();
+        let mut units = run.interp.units().value.clone();
+        if units != "mm" && units != "inch" {
+            units = run
+                .machine
+                .get("params")
+                .get("units")
+                .as_str()
+                .unwrap_or("")
+                .to_string();
+        }
+        run.units = if units == "mm" || units == "inch" {
+            units
+        } else {
+            "mm".to_string()
+        };
+        run
+    }
+
+    // -- what the profile and the database offer ------------------------------
+
+    fn read_profile(&mut self) {
+        let profile = self.profile;
+        let syntax = profile.get("syntax");
+        self.paren_comments = self
+            .comment_rules
+            .iter()
+            .any(|rule| rule.get("start").as_str() == Some("("));
+        let program = profile.get("program");
+        let extensions: HashSet<String> = profile
+            .get("files")
+            .get("extensions")
+            .items()
+            .iter()
+            .filter_map(|e| e.as_str().map(str::to_lowercase))
+            .collect();
+        // A main program has to end with an end code (`SUBPROGRAM_EXTENSIONS`).
+        self.main_needs_end = SUBPROGRAM_EXTENSIONS
+            .iter()
+            .any(|e| extensions.contains(*e))
+            && truthy(program.get("end"));
+        let document = self.context.get("document");
+        let name = match document.get("name") {
+            name @ Json::Str(_) => name,
+            _ => document.get("path"),
+        };
+        // The document is a subprogram file by its extension.
+        self.subprogram_file = name
+            .as_str()
+            .and_then(|name| name.rsplit_once('.'))
+            .is_some_and(|(_, extension)| {
+                SUBPROGRAM_EXTENSIONS.contains(&extension.to_lowercase().as_str())
+            });
+        // The document has never been saved (no path): no file name says what it holds.
+        self.untitled = !document
+            .get("path")
+            .as_str()
+            .is_some_and(|path| !path.is_empty());
+
+        let raw_refs = profile.get("numbering").get("references").items();
+        for ((trigger, addresses), raw) in self.cp.patterns.references.iter().zip(raw_refs) {
+            // A jump inside its own program: rewritten by a renumber and naming a block of
+            // the program it stands in.
+            let own = match raw.as_obj().and_then(|raw| raw.get("program")) {
+                None => true,
+                Some(program) => program.as_str() == Some("own"),
+            };
+            let local = !raw.get("rewrite").is_false() && own;
+            self.references
+                .push((trigger, addresses.iter().map(|a| upper(a)).collect(), local));
+        }
+
+        // A program name has to stand alone where every start pattern ends the line.
+        self.name_alone = !self.program_start.is_empty()
+            && program
+                .get("start")
+                .items()
+                .iter()
+                .all(|source| py_str(source).trim_end_matches(py_isspace).ends_with('$'));
+
+        // The tape marker: what a lone `%` is to this profile, when it has no file header.
+        let has_header = syntax
+            .get("header")
+            .as_str()
+            .is_some_and(|text| !text.is_empty());
+        let (tokens, _) = lex::tokenize_line("%", self.cp, None);
+        self.tape_marker =
+            !has_header && tokens.len() == 1 && tokens[0].kind == Kind::ProgramMarker;
+
+        // The forms of the tool word: the runs of lengths the tool rule describes.
+        let word = |n: usize| format!("T{}", "1".repeat(n));
+        self.trigger_reads_tool = self
+            .tool_trigger
+            .is_some_and(|trigger| (1..=10).any(|n| search(trigger, &word(n))));
+        let lengths: Vec<usize> = (1..=10)
+            .filter(|n| self.describes_tool_word(&word(*n)))
+            .collect();
+        let mut runs: Vec<Vec<usize>> = Vec::new();
+        for n in lengths {
+            match runs.last_mut() {
+                Some(last) if *last.last().unwrap() == n - 1 => last.push(n),
+                _ => runs.push(vec![n]),
+            }
+        }
+        for (i, lengths) in runs.iter().enumerate() {
+            for n in lengths {
+                self.tool_form_of.insert(*n, i);
+            }
+        }
+        self.tool_forms = runs.len() == 2;
+
+        let decl = profile.get("machineParams");
+        // A profile whose presets disagree about a number written with a point is a unit
+        // system: every number depends on the machine, so `machineReading` says it once.
+        if let Some(sample) = lex::parse_number("1.") {
+            let (value, readings) =
+                machine::resolve_value(&sample, Some("length"), &self.machine, profile, "mm");
+            self.unit_system = value.is_none() && !readings.is_empty();
+        }
+        let has_variant = |id: &str| {
+            decl.get("variants")
+                .items()
+                .iter()
+                .any(|variant| variant.get("id").as_str() == Some(id))
+        };
+        self.tool_word_variant = has_variant("toolWord");
+        self.gcode_systems = has_variant("gcodeSystem");
+        self.tool_word_stated = self
+            .machine
+            .get("source")
+            .get("variants")
+            .get("toolWord")
+            .as_str()
+            == Some("machine");
+        self.presets = decl
+            .get("numberInput")
+            .get("presets")
+            .items()
+            .iter()
+            .collect();
+        self.mark_lines = channels::sync_marks(self.context, None)
+            .iter()
+            .filter_map(|mark| mark.get("line").as_int())
+            .collect();
+    }
+
+    fn read_database(&mut self) {
+        let codes = &self.codes;
+        let any_sets = |member: &str| codes.iter().any(|e| has_member(sets_of(e), member));
+        self.has_spindle = any_sets("spindle") || any_sets("toolSpindle");
+        self.has_motion = codes
+            .iter()
+            .any(|e| matches!(sets_of(e).get("motion").as_str(), Some("rapid" | "feed")));
+        self.has_clamp = codes.iter().any(|e| sets_of(e).get("speedLimit").is_true())
+            || !self.speed_limit_words.is_empty();
+        self.has_exit_speed = codes
+            .iter()
+            .any(|e| sets_of(e).get("exitSpeed").as_str() == Some("zero"));
+        self.has_defined = codes
+            .iter()
+            .any(|e| sets_of(e).get("cycle").as_str() == Some("define"))
+            && codes.iter().any(|e| {
+                matches!(
+                    sets_of(e).get("cycle").as_str(),
+                    Some("call" | "call-modal")
+                )
+            });
+        self.spindle_heads = codes
+            .iter()
+            .filter(|e| truthy(sets_of(e).get("spindle")) || truthy(sets_of(e).get("toolSpindle")))
+            .map(|e| head_of(&code_of(Some(e), "")))
+            .collect();
+        self.tap_calls = codes
+            .iter()
+            .filter(|e| {
+                e.get("tapping").is_true()
+                    && !e.get("modal").is_true()
+                    && !truthy(sets_of(e).get("cycle"))
+            })
+            .map(|e| upper(&code_of(Some(e), "")))
+            .collect();
+        self.tap_cycles = codes
+            .iter()
+            .filter(|e| {
+                e.get("tapping").is_true()
+                    && e.get("modal").is_true()
+                    && sets_of(e).get("cycle").as_str() == Some("start")
+            })
+            .map(|e| upper(&code_of(Some(e), "")))
+            .collect();
+        // An offset cancel on a turret (`T0100`) is the tool rule's `ignore` on a lone tool word.
+        self.cancel_rule = self.lathe
+            && self.tool_ignore.is_some()
+            && self.tool_address.is_some()
+            && self.on(OFFSET_CANCEL_CUT);
+        let chosen = self.machine.get("source").get("numberInput").as_str() == Some("machine");
+        let number_input = self.machine.get("params").get("numberInput");
+        let reading = if chosen {
+            // A machine reads every literal one way unless a point decides (increments).
+            number_input.get("mode").as_str() == Some("increment")
+                || number_input.get("classes").as_obj().is_some_and(|classes| {
+                    classes
+                        .iter()
+                        .any(|(_, class)| class.get("mode").as_str() == Some("increment"))
+                })
+        } else {
+            self.presets.len() > 1
+        };
+        self.reads_numbers = (self.on(MACHINE_READING) && reading)
+            || (self.on(WORD_DIGITS) && self.max_digits.is_some());
+    }
+
+    /// `speedLimit` and `travelLimit`: the machine's limits block (plan §6.4), as numbers.
+    fn read_limits(&mut self) {
+        // `_nc_cycles.machine_limits`: the block, where it is a dictionary that holds anything.
+        let limits = match self.context.get("machine").get("limits") {
+            limits @ Json::Obj(obj) if !obj.is_empty() => Some(limits),
+            _ => None,
+        };
+        self.has_limits = limits.is_some();
+        let limits = limits.unwrap_or(&Json::Null);
+        if let Some(spindle) = limits.get("spindle").as_obj() {
+            for (key, value) in spindle.iter() {
+                if let Some(number) = limit_number(value) {
+                    if !key.is_empty() && number > Decimal::zero() {
+                        let key = if key == "main" {
+                            key.to_string()
+                        } else {
+                            upper(key)
+                        };
+                        self.spindle_limits.insert(key, number);
+                    }
+                }
+            }
+        }
+        self.travel_units = limits
+            .get("units")
+            .as_str()
+            .filter(|units| matches!(*units, "mm" | "inch"))
+            .map(str::to_string);
+        if let Some(travel) = limits.get("travel").as_obj() {
+            for (key, span) in travel.iter() {
+                if let (Some(low), Some(high)) =
+                    (limit_number(span.get("min")), limit_number(span.get("max")))
+                {
+                    if !key.is_empty() && low < high {
+                        self.travel.insert(upper(key), (low, high));
+                    }
+                }
+            }
+        }
+        self.check_speeds = self.has_limits && self.on(SPEED_LIMIT);
+        self.check_travel = self.has_limits && self.on(TRAVEL_LIMIT);
+        self.has_surface = self
+            .codes
+            .iter()
+            .any(|e| sets_of(e).get("speedUnit").as_str() == Some("surface"));
+        self.has_rpm = self
+            .codes
+            .iter()
+            .any(|e| sets_of(e).get("speedUnit").as_str() == Some("rpm"));
+        self.twins = modal::incremental_axes(self.profile)
+            .into_iter()
+            .map(|(word, _)| word)
+            .collect();
+        self.diameter_words = modal::diameter_axes(self.profile).into_iter().collect();
+        self.angular = self
+            .profile
+            .get("addresses")
+            .get("angular")
+            .items()
+            .iter()
+            .filter_map(|a| a.as_str().map(upper))
+            .collect();
+    }
+
+    /// The [`Facts`] of a database entry, worked out once.
+    fn facts_of(&mut self, entry: Option<&'a Json>) -> Option<Rc<Facts>> {
+        let entry = entry?;
+        let key = entry as *const Json as usize;
+        if let Some(facts) = self.facts.get(&key) {
+            return Some(facts.clone());
+        }
+        let facts = Rc::new(Facts::new(entry, &self.tap_calls, &self.tap_cycles));
+        self.facts.insert(key, facts.clone());
+        Some(facts)
+    }
+
+    // -- state ----------------------------------------------------------------
+
+    /// The state at the start of a program (a start marker resets it).
+    fn reset_program(&mut self) {
+        self.flush_never();
+        let known = self.from_start;
+        self.running = HashSet::new();
+        self.spindle_known = known;
+        self.spindle_ever = false;
+        self.stop = (StopKind::Never, 0, String::new());
+        self.stop_reported = false;
+        self.motion_modal = None;
+        self.motion_code = None;
+        self.radius_comp = None;
+        self.length_comp = None;
+        self.mcall = None;
+        self.in_contour = false;
+        self.cancelled = None;
+        self.cancel_reported = false;
+        self.tap_pending = None;
+        self.zero_speed = None;
+        self.clamp_reported = false;
+        self.css_thread_reported = false;
+        self.defined_seen = false;
+        self.defined_known = known;
+        self.pass_live = None;
+        self.system_c_reported = false;
+        self.iso_reported = false;
+        self.never_rows = Vec::new();
+        self.flush_work_travel();
+        self.work_range = Vec::new();
+    }
+
+    /// Reports the cuts before the first spindle start of a program that starts one.
+    fn flush_never(&mut self) {
+        let rows = std::mem::take(&mut self.never_rows);
+        if self.spindle_ever {
+            for (line, message) in rows {
+                self.add(SPINDLE_OFF, line, "warning", message);
+            }
+        }
+    }
+
+    /// Reports, once per axis, the positions in work coordinates that span more than the
+    /// axis's travel: no work offset brings them all inside (CODE-10).
+    fn flush_work_travel(&mut self) {
+        let found = std::mem::take(&mut self.work_range);
+        let mut over: Vec<&(String, WorkRange)> = found
+            .iter()
+            .filter(|(_, kept)| kept.line.is_some())
+            .collect();
+        over.sort_by_key(|(_, kept)| kept.line);
+        for (axis, kept) in over {
+            let (low, high) = match self.travel.get(axis) {
+                Some(span) => span.clone(),
+                None => continue,
+            };
+            let ctx = Context::DEFAULT;
+            let message = format!(
+                "{} (line {}) to {} (line {}): the positions of {} in work coordinates span {}, more than the travel of this machine, {} ({}), so no work offset brings them all inside",
+                kept.low_word,
+                kept.low_line,
+                kept.high_word,
+                kept.high_line,
+                axis_label(self, axis),
+                span_text(self, axis, &kept.highest.sub(&kept.lowest, ctx)),
+                travel_text(self, axis, &low, &high),
+                span_text(self, axis, &high.sub(&low, ctx)),
+            );
+            self.add(TRAVEL_LIMIT, kept.line.unwrap_or(0), "warning", message);
+        }
+    }
+
+    // -- output ---------------------------------------------------------------
+
+    fn add(&mut self, check: usize, line: i64, severity: &'static str, message: String) {
+        if !self.enabled[check] || line < self.first {
+            return;
+        }
+        let (slot, budget) = match severity {
+            "info" => (0, MAX_ROWS),
+            "warning" => (1, 2 * MAX_ROWS),
+            _ => (2, 2 * MAX_ROWS),
+        };
+        if self.kept[slot] >= budget {
+            self.dropped += 1;
+            return;
+        }
+        self.kept[slot] += 1;
+        self.rows.push((
+            line,
+            check,
+            Row {
+                line,
+                check,
+                severity,
+                message,
+            },
+        ));
+    }
+
+    fn note(&mut self, key: &'static str, line: i64, message: String, severity: &str) {
+        if !self.noted.insert(key) {
+            return;
+        }
+        let mut note = Obj::new();
+        note.insert("line", Json::Int(line.max(self.first)));
+        note.insert("severity", Json::from(severity));
+        note.insert("message", Json::from(message));
+        self.notes.push(Json::Obj(note));
+    }
+
+    fn on(&self, check: usize) -> bool {
+        self.enabled[check]
+    }
+
+    /// A tool word (`T0101`) the effective tool rule describes: its trigger or its `ignore`
+    /// matches it, or, where the trigger is another code (a tool changer's `M6`), its `tool`
+    /// pattern reads the whole word.
+    fn describes_tool_word(&self, text: &str) -> bool {
+        let chars = chars_of(text);
+        if self
+            .tool_trigger
+            .is_some_and(|trigger| trigger.search(&chars).is_some())
+        {
+            return true;
+        }
+        if self
+            .tool_ignore
+            .is_some_and(|ignore| ignore.search(&chars).is_some())
+        {
+            return true;
+        }
+        let pattern = match self.tool_pattern {
+            Some(pattern) if !self.trigger_reads_tool => pattern,
+            _ => return false,
+        };
+        match pattern.search(&chars) {
+            Some(found) => {
+                found.start() == 0
+                    && found.end() == chars.len()
+                    && named_group(pattern, &chars, &found, "tool")
+                        .is_some_and(|tool| !tool.is_empty())
+            }
+            None => false,
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The walk
+// ---------------------------------------------------------------------------
+
+/// Every line in program order, the lines above a selection first (their state only).
+fn walk<'a>(run: &mut Run<'a>, lines: &[String]) {
+    let cp = run.cp;
+    let above = std::mem::take(&mut run.above);
+    let start = run.first - above.len() as i64;
+    let mut state: Option<LineState> = None;
+    let mut block: Option<Block<'a>> = None;
+    let mut open_block = false;
+    let mut doc = Document::new(run);
+    for (number, text) in (start..).zip(above.iter().chain(lines.iter())) {
+        let chars = chars_of(text);
+        let (tokens, next) = lex::tokenize_chars(&chars, cp, state.take());
+        state = Some(next);
+        let masked = lex::mask_chars(&chars, cp);
+        let lead = lex::continues_block(text, cp);
+        if block.is_some() && !(open_block || lead) {
+            if let Some(done) = block.take() {
+                finish_block(run, &done);
+            }
+        }
+        let current = block.get_or_insert_with(|| Block {
+            line: number,
+            lines: Vec::new(),
+            tokens: Vec::new(),
+            token_lines: Vec::new(),
+            written: Vec::new(),
+            cycle_before: run.interp.active_cycle().map(str::to_string),
+        });
+        run.interp.update(&tokens, number, &masked, Some(lead));
+        let base = current.tokens.len();
+        let written = written_codes(&tokens, run, number, base);
+        open_block = tokens.iter().any(|t| t.kind == Kind::Continuation);
+        let line_tokens: Vec<Token> = tokens
+            .into_iter()
+            .filter(|t| t.kind != Kind::Whitespace)
+            .collect();
+        let masked_chars = chars_of(&masked);
+        if number >= run.first {
+            line_checks(run, number, text, &masked, &masked_chars, &line_tokens);
+        }
+        doc.line(run, number, text, &masked_chars, &line_tokens);
+        current.lines.push(BlockLine {
+            text: text.clone(),
+            masked: masked_chars,
+            first: base,
+            count: line_tokens.len(),
+        });
+        current
+            .token_lines
+            .extend(std::iter::repeat_n(number, line_tokens.len()));
+        current.tokens.extend(line_tokens);
+        current.written.extend(written);
+    }
+    if let Some(done) = block.take() {
+        finish_block(run, &done);
+    }
+    doc.finish(run);
+    finish(run);
+}
+
+// ---------------------------------------------------------------------------
+// Checks of one line
+// ---------------------------------------------------------------------------
+
+fn has_lower(text: &str) -> bool {
+    text.bytes().any(|b| b.is_ascii_lowercase())
+}
+
+/// The checks that read one line as it is written.
+fn line_checks(
+    run: &mut Run,
+    number: i64,
+    text: &str,
+    masked: &str,
+    masked_chars: &[char],
+    tokens: &[Token],
+) {
+    if run.on(STOPS) && !run.stop_patterns.is_empty() {
+        let found = run
+            .stop_patterns
+            .iter()
+            .find_map(|regex| regex.search(masked_chars));
+        if let Some(found) = found {
+            let whole = match_text(masked_chars, &found);
+            let written = py_strip(&whole);
+            let label = run.interp.entry(written).map(|entry| entry.get("label"));
+            let label = match label {
+                Some(label) if truthy(label) => py_str(label),
+                _ => "a stop".to_string(),
+            };
+            run.add(STOPS, number, "info", format!("{}: {}", written, label));
+        }
+    }
+
+    if run.on(TAPE_MARKER_IN_COMMENT) && run.tape_marker && text.contains('%') {
+        if let Some(token) = tokens
+            .iter()
+            .find(|t| t.kind == Kind::Comment && t.text.contains('%'))
+        {
+            run.add(
+                TAPE_MARKER_IN_COMMENT,
+                number,
+                "error",
+                format!(
+                    "{}: a % inside a comment ends the program when it is read in from tape or a serial line",
+                    shown(&token.text)
+                ),
+            );
+        }
+    }
+
+    if run.on(UNCLOSED_COMMENTS) {
+        for token in tokens.iter().filter(|t| t.kind == Kind::Comment) {
+            let mut message = None;
+            for rule in &run.comment_rules {
+                let (start, end) = match (rule.get("start").as_str(), rule.get("end").as_str()) {
+                    (Some(start), Some(end)) if !start.is_empty() && !end.is_empty() => {
+                        (start, end)
+                    }
+                    _ => continue,
+                };
+                if token.text.starts_with(start) {
+                    if !token.text.ends_with(end)
+                        || token.text.chars().count() < start.chars().count() + end.chars().count()
+                    {
+                        message = Some(format!(
+                            "{}: the comment is opened with {} and not closed with {} on its line",
+                            shown(&token.text),
+                            start,
+                            end
+                        ));
+                    }
+                    break;
+                }
+            }
+            if let Some(message) = message {
+                run.add(UNCLOSED_COMMENTS, number, "error", message);
+            }
+        }
+    }
+
+    if run.on(BRACKETS) && masked.contains(['(', ')', '[', ']', '"']) {
+        check_brackets(run, number, masked);
+    }
+
+    if run.on(LOWER_CASE) && run.upper_only && has_lower(masked) {
+        let mut lower = Vec::new();
+        for token in tokens {
+            if matches!(
+                token.kind,
+                Kind::Comment | Kind::String | Kind::Whitespace | Kind::Continuation
+            ) {
+                continue;
+            }
+            let part = if token.kind == Kind::Call {
+                token.text.split('(').next().unwrap_or("")
+            } else {
+                token.text.as_str()
+            };
+            if has_lower(part) {
+                lower.push(shown(&token.text));
+            }
+        }
+        if !lower.is_empty() {
+            lower.truncate(3);
+            run.add(
+                LOWER_CASE,
+                number,
+                "info",
+                format!(
+                    "{}: written in lower case; this control reads its addresses in upper case",
+                    lower.join(", ")
+                ),
+            );
+        }
+    }
+
+    if run.on(CHARACTERS) && !text.is_ascii() {
+        for token in tokens {
+            if matches!(token.kind, Kind::Comment | Kind::String) || token.text.is_ascii() {
+                continue;
+            }
+            if let Some(ch) = token.text.chars().find(|c| (*c as u32) > 127) {
+                let name = match script::name_of(ch) {
+                    Some(name) => name.to_lowercase(),
+                    // The byte order mark is outside the ranges the name table keeps, and
+                    // it is the one such character a file is likely to carry.
+                    None if ch == '\u{feff}' => "zero width no-break space".to_string(),
+                    None => format!("U+{:04X}", ch as u32).to_lowercase(),
+                };
+                run.add(
+                    CHARACTERS,
+                    number,
+                    "warning",
+                    format!(
+                        "{}: {} ({}) is not an ASCII character, outside a comment",
+                        shown(&token.text),
+                        ch,
+                        name
+                    ),
+                );
+                break;
+            }
+        }
+    }
+    if run.on(CHARACTERS) {
+        if let Some(max_line) = run.max_line {
+            let length = text.chars().count() as i64;
+            if length > max_line {
+                run.add(
+                    CHARACTERS,
+                    number,
+                    "error",
+                    format!(
+                        "the block is {} characters long; the control takes at most {}",
+                        length, max_line
+                    ),
+                );
+            }
+        }
+    }
+
+    if run.on(SEQUENCE_SEPARATOR) && run.sequence_names && !tokens.is_empty() {
+        let head = if tokens[0].kind != Kind::Skip {
+            Some(&tokens[0])
+        } else {
+            tokens.get(1)
+        };
+        if let Some(head) = head.filter(|head| matches!(head.kind, Kind::BlockNumber | Kind::Label))
+        {
+            if let Some(next) = tokens.iter().find(|t| t.start >= head.end) {
+                if next.start == head.end
+                    && matches!(
+                        next.kind,
+                        Kind::Word | Kind::Keyword | Kind::Call | Kind::Variable
+                    )
+                {
+                    run.add(
+                        SEQUENCE_SEPARATOR,
+                        number,
+                        "error",
+                        format!(
+                            "{}{}: the sequence name has to be followed by a space or a tab",
+                            head.text,
+                            shown(&next.text)
+                        ),
+                    );
+                }
+            }
+        }
+    }
+
+    if run.on(TOOL_WORD_FORMAT)
+        && run.tool_word_variant
+        && run.tool_address.is_some()
+        && run.tool_trigger.is_some()
+    {
+        check_tool_words(run, number, tokens);
+    }
+
+    if run.on(PROGRAM_NAME_BLOCK) && run.name_alone && !tokens.is_empty() {
+        let first = &tokens[0];
+        if first.kind == Kind::Word
+            && run
+                .program_start
+                .iter()
+                .any(|regex| search(regex, &first.text))
+        {
+            let others = tokens[1..].iter().any(|t| t.kind != Kind::Comment);
+            if others {
+                run.add(
+                    PROGRAM_NAME_BLOCK,
+                    number,
+                    "error",
+                    format!(
+                        "{}: the program name has to stand in a block of its own",
+                        shown(py_strip(text))
+                    ),
+                );
+            }
+        }
+    }
+}
+
+/// `toolWordFormat`: a tool word the effective tool rule does not describe, and tool words
+/// of more than one length in a file (the machine's `toolWord` variant decides the form).
+fn check_tool_words(run: &mut Run, number: i64, tokens: &[Token]) {
+    for token in tokens {
+        if token.kind != Kind::Word
+            || Some(upper(address_of(token))) != run.tool_address
+            || token.text.contains('=')
+        {
+            continue;
+        }
+        let digits = py_strip(value_text_of(token));
+        if !all_digits(digits) {
+            continue;
+        }
+        let length = digits.len();
+        if !run.describes_tool_word(&token.text) {
+            if !run.tool_word_stated {
+                continue;
+            }
+            run.add(
+                TOOL_WORD_FORMAT,
+                number,
+                "warning",
+                format!(
+                    "{}: not a tool word this machine's tool-word format describes ({} digits)",
+                    token.text, length
+                ),
+            );
+            continue;
+        }
+        // CODE-12: a word the rule describes only by its digits is of neither form.
+        let form = match run.tool_form_of.get(&length) {
+            Some(form) => *form,
+            None => continue,
+        };
+        if run.tool_forms
+            && !run.tool_lengths.is_empty()
+            && !run.tool_lengths.contains_key(&form)
+            && !run.tool_mix_reported
+        {
+            let (first_line, first_length) =
+                run.tool_lengths.values().min().copied().unwrap_or((0, 0));
+            run.add(
+                TOOL_WORD_FORMAT,
+                number,
+                "warning",
+                format!(
+                    "{}: a {}-digit tool word after {}-digit ones (line {}); one file should keep to one form",
+                    token.text, length, first_length, first_line
+                ),
+            );
+            run.tool_mix_reported = true;
+        }
+        run.tool_lengths.entry(form).or_insert((number, length));
+    }
+}
+
+/// Unbalanced `( )` (where they are syntax, not a comment), `[ ]` and `"`.
+fn check_brackets(run: &mut Run, number: i64, masked: &str) {
+    let (mut round, mut square) = (0usize, 0usize);
+    let mut in_string = false;
+    let mut problem: Option<String> = None;
+    for ch in masked.chars() {
+        if ch == '"' && run.strings {
+            in_string = !in_string;
+            continue;
+        }
+        if in_string {
+            continue;
+        }
+        if matches!(ch, '(' | ')') && run.paren_comments && square > 0 {
+            continue;
+        }
+        match ch {
+            '(' => {
+                if !run.paren_comments {
+                    round += 1;
+                }
+            }
+            '[' => square += 1,
+            ')' | ']' => {
+                let (depth, opener) = if ch == ')' {
+                    (&mut round, '(')
+                } else {
+                    (&mut square, '[')
+                };
+                if *depth == 0 {
+                    if problem.is_none() {
+                        problem = Some(format!("a {} with no {} before it", ch, opener));
+                    }
+                } else {
+                    *depth -= 1;
+                }
+            }
+            _ => {}
+        }
+    }
+    if problem.is_none() {
+        if run.strings && in_string {
+            problem = Some("a string is opened with \" and not closed on its line".to_string());
+        } else if round > 0 && !run.paren_comments {
+            problem = Some(unclosed(round, "("));
+        } else if square > 0 {
+            problem = Some(unclosed(square, "["));
+        }
+    }
+    if let Some(problem) = problem {
+        run.add(
+            BRACKETS,
+            number,
+            "error",
+            format!("{}: {}", shown(py_strip(masked)), problem),
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Checks of one block
+// ---------------------------------------------------------------------------
+
+/// What the checks read off one database entry, worked out once per entry.
+struct Facts {
+    code: String,
+    modal: bool,
+    group: Option<String>,
+    motion: Option<&'static str>,
+    cycle: Option<String>,
+    axis_words: Option<String>,
+    conflicts: Vec<String>,
+    requires: Vec<String>,
+    alone: bool,
+    data: bool,
+    spindle: Option<(&'static str, bool)>,
+    radius: Option<bool>,
+    length: Option<bool>,
+    exit_zero: bool,
+    language_iso: bool,
+    contour: Option<bool>,
+    surface: bool,
+    thread: bool,
+    units: Option<&'static str>,
+    mcall_keyword: bool,
+    defines: bool,
+    calls: bool,
+    tap_call: bool,
+    tap_cycle: bool,
+    /// Anything at all for the block checks besides the motion and the cycle.
+    busy: bool,
+}
+
+fn on_off(value: &Json) -> Option<bool> {
+    match value.as_str() {
+        Some("on") => Some(true),
+        Some("off") => Some(false),
+        _ => None,
+    }
+}
+
+impl Facts {
+    fn new(entry: &Json, tap_calls: &HashSet<String>, tap_cycles: &HashSet<String>) -> Facts {
+        let sets = sets_of(entry);
+        let code = code_of(Some(entry), "");
+        let group = entry.get("group").as_str();
+        let cycle = sets.get("cycle").as_str();
+        let spindle = match on_off(sets.get("spindle")) {
+            Some(on) => Some(("main", on)),
+            None => on_off(sets.get("toolSpindle")).map(|on| ("tool", on)),
+        };
+        let language = matches!(sets.get("language").as_str(), Some("iso" | "native"));
+        let calls = matches!(cycle, Some("call" | "call-modal"));
+        let upper_code = upper(&code);
+        let mut facts = Facts {
+            modal: entry.get("modal").is_true(),
+            group: group.map(str::to_string),
+            motion: match sets.get("motion").as_str() {
+                Some("rapid") => Some("rapid"),
+                Some("feed") => Some("feed"),
+                _ => None,
+            },
+            cycle: cycle.map(str::to_string),
+            axis_words: modal::axis_words_of(entry).map(str::to_string),
+            conflicts: entry
+                .get("conflicts")
+                .items()
+                .iter()
+                .filter_map(|c| c.as_str().filter(|c| !c.is_empty()).map(str::to_string))
+                .collect(),
+            requires: entry
+                .get("requires")
+                .items()
+                .iter()
+                .filter_map(upper_text)
+                .collect(),
+            alone: entry.get("alone").is_true(),
+            data: entry.get("wordsAreData").is_true(),
+            spindle,
+            radius: on_off(sets.get("radiusComp")),
+            length: on_off(sets.get("lengthComp")),
+            exit_zero: sets.get("exitSpeed").as_str() == Some("zero"),
+            language_iso: sets.get("language").as_str() == Some("iso"),
+            contour: match entry.get("contour").as_str() {
+                Some("open") => Some(true),
+                Some("close") => Some(false),
+                _ => None,
+            },
+            surface: sets.get("speedUnit").as_str() == Some("surface"),
+            thread: entry.get("pitchFeed").is_true()
+                && !entry.get("tapping").is_true()
+                && (cycle == Some("start") || group == Some("motion")),
+            units: match sets.get("units").as_str() {
+                Some("mm") => Some("mm"),
+                Some("inch") => Some("inch"),
+                _ => None,
+            },
+            // The word that makes the call behind it modal (`MCALL CYCLE81(…)`).
+            mcall_keyword: cycle == Some("call-modal-next"),
+            calls,
+            defines: group == Some("cycle") && !calls,
+            tap_call: tap_calls.contains(&upper_code),
+            tap_cycle: tap_cycles.contains(&upper_code),
+            busy: false,
+            code,
+        };
+        facts.busy = !facts.conflicts.is_empty()
+            || !facts.requires.is_empty()
+            || facts.alone
+            || facts.spindle.is_some()
+            || facts.radius.is_some()
+            || facts.length.is_some()
+            || facts.exit_zero
+            || language
+            || facts.contour.is_some()
+            || facts.surface
+            || facts.thread
+            || facts.units.is_some()
+            || facts.mcall_keyword
+            || facts.calls
+            || facts.defines
+            || facts.tap_call
+            || facts.tap_cycle;
+        facts
+    }
+}
+
+/// The facts of a written code that has any (every `busy` one has).
+fn facts<'w>(w: &'w Written<'_>) -> &'w Facts {
+    w.facts.as_deref().expect("a busy code has facts")
+}
+
+/// Every check that reads a whole block and the state it runs in.
+fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
+    let emit = block.line >= run.first;
+    let line = block.line;
+    let tokens = &block.tokens;
+    let words: Vec<usize> = (0..tokens.len())
+        .filter(|i| tokens[*i].kind == Kind::Word)
+        .collect();
+
+    // -- the facts every check shares ---------------------------------------
+    let moves = words.iter().any(|i| {
+        let t = &tokens[*i];
+        t.index.is_none()
+            && !value_text_of(t).is_empty()
+            && run.axes.contains(&upper(address_of(t)))
+    });
+    let mut data_or_machine = false;
+    let mut own_motion: Option<&'static str> = None;
+    let mut keyword_move = false;
+    let mut starts_cycle = false;
+    let mut calls_cycle = false;
+    let mut contour_mark: Option<bool> = None;
+    let mut busy: Vec<&Written<'a>> = Vec::new();
+    let mut mcall_keyword = false;
+    for w in &block.written {
+        let f = match &w.facts {
+            Some(f) => f,
+            None => continue,
+        };
+        if f.axis_words.is_some() {
+            data_or_machine = true;
+        }
+        if let Some(motion) = f.motion {
+            if f.modal {
+                run.motion_modal = Some(motion);
+            } else {
+                own_motion = Some(motion);
+                if w.kind == Kind::Keyword {
+                    keyword_move = true;
+                }
+            }
+        }
+        if f.modal && f.group.as_deref() == Some("motion") {
+            let previous = run.motion_code.replace(f.code.clone());
+            if run.has_exit_speed {
+                if let Some(previous) = previous.filter(|previous| *previous != f.code) {
+                    let entry = run.interp.entry(&previous);
+                    let left = run.facts_of(entry);
+                    if left.is_some_and(|left| left.exit_zero) && !f.exit_zero {
+                        run.zero_speed = Some((previous, w.line));
+                    }
+                }
+            }
+        }
+        if f.cycle.as_deref() == Some("start") {
+            starts_cycle = true;
+        } else if f.calls && run.interp.defined_cycle().is_some() {
+            calls_cycle = true;
+        }
+        if f.busy {
+            busy.push(w);
+            if f.mcall_keyword && w.kind == Kind::Keyword {
+                mcall_keyword = true;
+            }
+            if f.contour.is_some() {
+                contour_mark = f.contour;
+            }
+            if let Some(units) = f.units {
+                run.units = units.to_string();
+            }
+        }
+    }
+    let mut rapid = false;
+    if let Some(rapid_word) = &run.rapid_word {
+        // The rapid word is `FMAX` or, written apart as a control takes it, `F MAX`: the
+        // feed address with no value and the rest of the word behind it.
+        let head = &run.feed_address;
+        let tail: String = if !head.is_empty() && rapid_word.starts_with(&upper(head)) {
+            rapid_word.chars().skip(head.chars().count()).collect()
+        } else {
+            String::new()
+        };
+        let mut previous: Option<&Token> = None;
+        for t in tokens {
+            if matches!(t.kind, Kind::Keyword | Kind::Word)
+                && value_text_of(t).is_empty()
+                && upper(name_of(t)) == *rapid_word
+            {
+                rapid = true;
+                break;
+            }
+            if !tail.is_empty()
+                && previous.is_some_and(|p| {
+                    p.kind == Kind::Word
+                        && upper(address_of(p)) == upper(head)
+                        && value_text_of(p).is_empty()
+                })
+                && upper(&t.text) == tail
+            {
+                rapid = true;
+                break;
+            }
+            previous = Some(t);
+        }
+    }
+    if keyword_move && !moves {
+        // A path keyword moves without an axis word only with words of its own (a polar
+        // `LP PR+10 PA+45`); only the words in front of the first other statement keyword
+        // of the block can move it.
+        let codes: HashSet<usize> = block
+            .written
+            .iter()
+            .filter(|w| w.entry.is_some())
+            .map(|w| w.token)
+            .collect();
+        let rapid_word = run.rapid_word.clone().unwrap_or_default();
+        let statements: HashSet<usize> = block
+            .written
+            .iter()
+            .filter(|w| {
+                w.kind == Kind::Keyword
+                    && w.entry.is_some()
+                    && w.facts.as_ref().is_none_or(|f| f.motion.is_none())
+                    && upper(name_of(&tokens[w.token])) != rapid_word
+            })
+            .map(|w| w.token)
+            .collect();
+        keyword_move = false;
+        for (i, t) in tokens.iter().enumerate() {
+            if statements.contains(&i) {
+                break;
+            }
+            if t.kind != Kind::Word || codes.contains(&i) {
+                continue;
+            }
+            let address = upper(address_of(t));
+            if !value_text_of(t).is_empty()
+                && !address.is_empty()
+                && address != run.feed_address
+                && address != run.speed_address
+                && address != "M"
+            {
+                keyword_move = true;
+                break;
+            }
+        }
+    }
+    let motion = own_motion.or(run.motion_modal);
+    let mut tool_change = is_tool_change(run, block);
+    let tool_called = tool_change;
+    if tool_change {
+        let tool = if run.tool_from_before {
+            None
+        } else {
+            tool_of(run, block)
+        };
+        if let Some(tool) = tool {
+            if run.last_tool.as_deref() == Some(tool.as_str()) {
+                // The tool that is already in the spindle: a new speed or length, no change.
+                tool_change = false;
+            }
+            run.last_tool = Some(tool);
+        }
+    }
+
+    // The modal call written behind a keyword of the database's `cycle` group.
+    let mut mcall_opened = false;
+    if mcall_keyword {
+        match block.written.iter().find(|w| w.kind == Kind::Call) {
+            Some(call) => {
+                run.mcall = Some((code_of(call.entry, &call.code), line));
+                mcall_opened = true;
+            }
+            None => run.mcall = None,
+        }
+    }
+
+    let mut runs_cycle = (starts_cycle && !mcall_opened) || calls_cycle;
+    if !runs_cycle
+        && moves
+        && !data_or_machine
+        && (run.interp.active_cycle().is_some() || (run.mcall.is_some() && !mcall_opened))
+    {
+        runs_cycle = true;
+    }
+    let feed_move = (moves || keyword_move) && !data_or_machine && !rapid && motion == Some("feed");
+    // A contour definition describes a shape a later cycle cuts; its blocks do not move
+    // the machine.
+    let contour = run.in_contour || contour_mark == Some(true);
+    if let Some(open) = contour_mark {
+        run.in_contour = open;
+    }
+    let cut = (feed_move || runs_cycle) && !contour;
+
+    // -- the spindle ---------------------------------------------------------
+    if run.has_spindle && run.has_motion {
+        spindle_cut_checks(run, block, &busy, cut, tool_change, emit);
+    }
+
+    // -- tool change inside a cycle -----------------------------------------
+    if tool_change && emit && run.on(TOOL_CHANGE_IN_CYCLE) {
+        let modal_call = run.mcall.is_some() && !mcall_opened;
+        let active = run.interp.active_cycle().map(str::to_string);
+        let cycle = if active.is_some() && !modal_call {
+            block.cycle_before.clone()
+        } else {
+            None
+        };
+        if let Some(cycle) = cycle {
+            let cycle_line = if active.as_deref() == Some(cycle.as_str()) {
+                run.interp.state().get("activeCycle").get("line").as_int()
+            } else {
+                None
+            };
+            let at = match cycle_line {
+                Some(cycle_line) if cycle_line > 0 => format!(" (line {})", cycle_line),
+                _ => String::new(),
+            };
+            run.add(
+                TOOL_CHANGE_IN_CYCLE,
+                line,
+                "warning",
+                format!(
+                    "{}: a tool change while the cycle {}{} is in force",
+                    shown(&block.text()),
+                    cycle,
+                    at
+                ),
+            );
+        } else if modal_call {
+            if let Some((code, at)) = run.mcall.clone() {
+                run.add(
+                    TOOL_CHANGE_IN_CYCLE,
+                    line,
+                    "warning",
+                    format!(
+                        "{}: a tool change while the modal call of {} (line {}) is in force",
+                        shown(&block.text()),
+                        code,
+                        at
+                    ),
+                );
+            }
+        }
+    }
+
+    // -- an offset cancel followed by a cut (lathe) -------------------------
+    if run.cancel_rule {
+        if cut && !run.cancel_reported && emit {
+            if let Some((at, word)) = run.cancelled.clone() {
+                run.add(
+                    OFFSET_CANCEL_CUT,
+                    line,
+                    "warning",
+                    format!(
+                        "{}: a cut after {} cancelled the tool offset (line {}), with no tool call between",
+                        shown(&block.text()),
+                        word,
+                        at
+                    ),
+                );
+                run.cancel_reported = true;
+            }
+        }
+        for i in &words {
+            let t = &tokens[*i];
+            if Some(upper(address_of(t))) != run.tool_address
+                || t.value.is_none()
+                || modal::is_assignment(t)
+            {
+                continue;
+            }
+            if run
+                .tool_ignore
+                .is_some_and(|ignore| search(ignore, &t.text))
+                && station_of(run, &t.text).is_some_and(|station| station != "0")
+            {
+                run.cancelled = Some((block.token_lines[*i], t.text.clone()));
+                run.cancel_reported = false;
+            } else if run
+                .tool_trigger
+                .is_some_and(|trigger| search(trigger, &t.text))
+            {
+                run.cancelled = None;
+            }
+        }
+    }
+
+    // -- the speed after leaving a tapping move (`exitSpeed`) ---------------
+    if run.has_exit_speed && run.zero_speed.is_some() {
+        if words.iter().any(|i| writes_speed(run, &tokens[*i])) {
+            run.zero_speed = None;
+        } else if cut {
+            if let Some((code, at)) = run.zero_speed.take() {
+                if emit {
+                    run.add(
+                        SPEED_AFTER_TAPPING,
+                        line,
+                        "error",
+                        format!(
+                            "{}: a cut after {} (left on line {}) with no new {}; leaving {} sets the spindle speed to zero",
+                            shown(&block.text()),
+                            code,
+                            at,
+                            run.speed_address,
+                            code
+                        ),
+                    );
+                }
+            }
+        }
+    }
+
+    // -- constant surface speed: the clamp and threads ----------------------
+    let surface = busy.iter().find(|w| facts(w).surface);
+    if let Some(code) = surface {
+        if run.has_clamp
+            && run.from_start
+            && !run.clamp_reported
+            && run.interp.speed_limit().is_none()
+        {
+            if emit {
+                run.add(
+                    CSS_CLAMP,
+                    line,
+                    "warning",
+                    format!(
+                        "{}: constant surface speed with no spindle speed clamp before it; the spindle speeds up as the diameter shrinks",
+                        shown(&tokens[code.token].text)
+                    ),
+                );
+            }
+            run.clamp_reported = true;
+        }
+    }
+    if !busy.is_empty()
+        && run.interp.speed_unit() == "surface"
+        && !run.css_thread_reported
+        && busy.iter().any(|w| facts(w).thread)
+    {
+        if emit {
+            run.add(
+                THREAD_UNDER_CSS,
+                line,
+                "warning",
+                format!(
+                    "{}: a thread cut under constant surface speed; the speed changes with the diameter and the lead may not follow",
+                    shown(&block.text())
+                ),
+            );
+        }
+        run.css_thread_reported = true;
+    }
+    if run.css_thread_reported && run.interp.speed_unit() != "surface" {
+        run.css_thread_reported = false;
+    }
+
+    // -- radius and length compensation, as the block leaves them ------------
+    for w in &busy {
+        let f = facts(w);
+        match f.radius {
+            Some(true) => run.radius_comp = Some((f.code.clone(), w.line)),
+            Some(false) => run.radius_comp = None,
+            None => {}
+        }
+        match f.length {
+            Some(true) => run.length_comp = Some((f.code.clone(), w.line)),
+            Some(false) => run.length_comp = None,
+            None => {}
+        }
+    }
+
+    for w in &busy {
+        let f = facts(w);
+        // -- codes the control refuses in the state in force (`conflicts`) ----
+        if !f.conflicts.is_empty() && emit {
+            if let Some(reason) = conflict_in_force(run, w, &f.conflicts) {
+                run.add(
+                    STATE_CONFLICTS,
+                    w.line,
+                    "warning",
+                    format!("{}: {}", shown(&tokens[w.token].text), reason),
+                );
+            }
+        }
+        // -- the words a block has to carry (`requires`) ----------------------
+        if !f.requires.is_empty() && emit && !run.mark_lines.contains(&w.line) {
+            let present = tokens.iter().enumerate().any(|(i, t)| {
+                matches!(t.kind, Kind::Word | Kind::Keyword)
+                    && i != w.token
+                    && f.requires.contains(&upper(name_of(t)))
+            });
+            if !present {
+                run.add(
+                    REQUIRED_WORDS,
+                    w.line,
+                    "error",
+                    format!(
+                        "{}: the block has to write {}",
+                        f.code,
+                        listing(&f.requires)
+                    ),
+                );
+            }
+        }
+        // -- a code that has to stand alone (`alone`) -------------------------
+        if f.alone && emit && !run.mark_lines.contains(&w.line) {
+            check_alone(run, block, w);
+        }
+        // -- the control language ---------------------------------------------
+        if f.language_iso && !run.iso_reported {
+            if emit {
+                run.add(
+                    LANGUAGE_SWITCH,
+                    w.line,
+                    "warning",
+                    format!(
+                        "{}: from here the control reads the program in its ISO dialect; these checks read it as written for this profile",
+                        f.code
+                    ),
+                );
+            }
+            run.iso_reported = true;
+        }
+    }
+
+    // -- rigid tapping (`M29` before `G84`) ---------------------------------
+    if !run.tap_calls.is_empty()
+        && !run.tap_cycles.is_empty()
+        && (!busy.is_empty() || run.tap_pending.is_some())
+    {
+        rigid_tapping(run, block, &busy, &words, moves, emit, tool_called);
+    }
+
+    // -- a call while no cycle is defined (Klartext) ------------------------
+    if run.has_defined {
+        for w in &busy {
+            let f = facts(w);
+            if f.calls {
+                if run.defined_known && !run.defined_seen && emit {
+                    run.add(
+                        CYCLE_UNDEFINED,
+                        w.line,
+                        "error",
+                        format!(
+                            "{}: a cycle call, and no cycle is defined before it",
+                            shown(&tokens[w.token].text)
+                        ),
+                    );
+                }
+            } else if f.defines {
+                run.defined_seen = true;
+                run.defined_known = true;
+            }
+        }
+    }
+
+    // -- a single pass run again, a program in G-code system C (lathe) -------
+    if run.gcode_systems && run.lathe && run.on(PASS_REPEAT) {
+        check_pass_repeat(run, block, moves, emit);
+    }
+    if run.gcode_systems && run.lathe && run.on(GCODE_SYSTEM_C) && !run.system_c_reported {
+        check_system_c(run, block, &words, emit);
+    }
+
+    // -- several S or T words, too many M codes ------------------------------
+    if emit && !words.is_empty() && run.on(BLOCK_WORDS) {
+        check_block_words(run, block, &words);
+    }
+
+    // -- the words whose reading depends on the machine, and their digits ----
+    if emit && run.reads_numbers {
+        read_numbers(run, block, &words);
+    }
+
+    // -- the machine's limits: top speeds and travel (plan §6.4) -------------
+    if emit && !words.is_empty() && (run.check_speeds || run.check_travel) {
+        if run.check_speeds {
+            check_speeds(run, block, &words);
+        }
+        if run.check_travel && !contour {
+            check_travel(run, block, &words);
+        }
+    }
+}
+
+// -- the single passes (manual-check fixes D5-5, D5-4) -------------------------
+
+/// The modal single pass in force (`sets.path: 'cycle'` in the motion group), or `None`.
+fn pass_entry<'a>(run: &Run<'a>) -> Option<&'a Json> {
+    let code = run.motion_code.as_deref().filter(|code| !code.is_empty())?;
+    let entry = run.interp.entry(code)?;
+    (entry.as_obj().is_some()
+        && entry.get("modal").is_true()
+        && sets_of(entry).get("path").as_str() == Some("cycle"))
+    .then_some(entry)
+}
+
+/// `passRepeat` (warning): a block that moves nothing while a single pass is in force. The
+/// control runs the pass again in it.
+fn check_pass_repeat(run: &mut Run, block: &Block, moves: bool, emit: bool) {
+    let entry = match pass_entry(run) {
+        Some(entry) => entry,
+        None => {
+            run.pass_live = None;
+            return;
+        }
+    };
+    let code = code_of(Some(entry), "");
+    for w in &block.written {
+        let e = match w.entry {
+            Some(e) => e,
+            None => continue,
+        };
+        if e.get("group").as_str() == Some("nonmodal") || !sets_of(e).get("plane").is_null() {
+            let dwell = e
+                .get("params")
+                .items()
+                .iter()
+                .any(|p| p.get("unit").as_str() == Some("dwell"));
+            if !dwell {
+                run.pass_live = None;
+            }
+            return;
+        }
+    }
+    let lengths: HashSet<String> = entry
+        .get("params")
+        .items()
+        .iter()
+        .filter(|p| truthy(p.get("lengthAlong")))
+        .filter_map(|p| p.get("address").as_str().map(upper))
+        .collect();
+    let tokens = &block.tokens;
+    let mut runs = moves
+        || block.written.iter().any(|w| {
+            w.facts
+                .as_ref()
+                .is_some_and(|f| f.modal && f.group.as_deref() == Some("motion"))
+        });
+    if !runs {
+        runs = tokens.iter().any(|t| {
+            t.kind == Kind::Word
+                && lengths.contains(&upper(address_of(t)))
+                && !value_text_of(t).is_empty()
+        });
+    }
+    if runs {
+        run.pass_live = Some((code, block.line));
+        return;
+    }
+    let (live_code, live_line) = match &run.pass_live {
+        Some(live) => live.clone(),
+        None => return,
+    };
+    // NC-2: the modal codes the block writes (the database knows them, not one-shot codes).
+    let modal_tokens: HashSet<usize> = block
+        .written
+        .iter()
+        .filter(|w| {
+            w.entry.is_some_and(|e| {
+                e.get("modal").is_true() && e.get("group").as_str() != Some("nonmodal")
+            })
+        })
+        .map(|w| w.token)
+        .collect();
+    let mut commands: Vec<&str> = Vec::new();
+    for (i, t) in tokens.iter().enumerate() {
+        if matches!(t.kind, Kind::Whitespace | Kind::Comment | Kind::BlockNumber) {
+            continue;
+        }
+        let address = upper(address_of(t));
+        let allowed = address == "M"
+            || address == run.speed_address
+            || Some(&address) == run.tool_address.as_ref()
+            || address == run.feed_address;
+        if t.kind == Kind::Word
+            && !modal::is_assignment(t)
+            && !value_text_of(t).is_empty()
+            && (allowed || modal_tokens.contains(&i))
+        {
+            commands.push(&t.text);
+            continue;
+        }
+        return;
+    }
+    let ends = block.lines.iter().any(|line| {
+        run.program_end
+            .iter()
+            .any(|pattern| pattern.search(&line.masked).is_some())
+    });
+    if emit {
+        let what = if commands.is_empty() {
+            "An empty block:".to_string()
+        } else {
+            format!("{}:", commands.join(" "))
+        };
+        run.add(
+            PASS_REPEAT,
+            block.line,
+            "warning",
+            format!(
+                "{} the single pass {} is still in force (last pass on line {}), so the control runs that pass again here; write G00 or G01 before this block",
+                what, live_code, live_line
+            ),
+        );
+    }
+    if ends {
+        run.pass_live = None;
+    }
+}
+
+/// `G70` for a `G` word whose number is 70 (`G070` too), else `None`.
+fn g_number(token: &Token) -> Option<String> {
+    if token.kind != Kind::Word || upper(address_of(token)) != "G" {
+        return None;
+    }
+    let value = py_strip(value_text_of(token));
+    all_digits(value).then(|| format!("G{}", int_text(value)))
+}
+
+/// `gcodeSystemC` (warning, once per program): a block written the way G-code system C
+/// writes it, on a lathe profile that offers G-code systems.
+fn check_system_c(run: &mut Run, block: &Block, words: &[usize], emit: bool) {
+    let tokens = &block.tokens;
+    let codes: Vec<String> = words.iter().filter_map(|i| g_number(&tokens[*i])).collect();
+    let others: Vec<String> = words
+        .iter()
+        .map(|i| &tokens[*i])
+        .filter(|t| !modal::is_assignment(t) && !value_text_of(t).is_empty())
+        .map(|t| upper(address_of(t)))
+        .filter(|a| a != "G" && a != "N")
+        .collect();
+    let unit = codes.iter().find(|c| matches!(c.as_str(), "G70" | "G71"));
+    let passes = codes
+        .iter()
+        .find(|c| matches!(c.as_str(), "G20" | "G21" | "G24"));
+    let mut found: Option<String> = None;
+    if unit.is_some() && others.is_empty() {
+        found = Some("written alone, as G-code system C writes inch or metric input".to_string());
+    } else if let Some(passes) = passes {
+        let positions: BTreeSet<&str> = others
+            .iter()
+            .map(String::as_str)
+            .filter(|a| run.axes.contains(*a) || *a == "R")
+            .collect();
+        if !positions.is_empty() && others.contains(&run.feed_address) {
+            let positions: Vec<&str> = positions.into_iter().collect();
+            found = Some(format!(
+                "{} written with {} and {}, as G-code system C writes a single pass",
+                passes,
+                all_of(&positions),
+                run.feed_address
+            ));
+        }
+    }
+    let found = match found {
+        Some(found) => found,
+        None => return,
+    };
+    run.system_c_reported = true;
+    if emit {
+        run.add(
+            GCODE_SYSTEM_C,
+            block.line,
+            "warning",
+            format!(
+                "{}: {}. This program may be written in G-code system C, which gEdit does not read; check the G-code system of the machine",
+                shown(&block.text()),
+                found
+            ),
+        );
+    }
+}
+
+// -- the machine's limits (plan §6.4 rule 7) -------------------------------------
+
+/// A number of the limits block as a decimal, or `None` (a bool is no number).
+fn limit_number(value: &Json) -> Option<Decimal> {
+    match value {
+        Json::Int(number) => Some(Decimal::from_int(*number)),
+        Json::Float(number) if number.is_finite() => Decimal::parse(&float_repr(*number)),
+        _ => None,
+    }
+}
+
+/// `600`, `-12.5`, `0`: a limit or a value as plain text, no exponent.
+fn number_text(value: &Decimal) -> String {
+    if value.is_zero() {
+        "0".to_string()
+    } else {
+        value.normalize(Context::DEFAULT).to_plain()
+    }
+}
+
+/// The number a word is written with and whether a value function makes it absolute
+/// (`Some(true)`) or incremental (`Some(false)`), or `None` for anything else.
+fn literal_of(token: &Token) -> Option<(NumericLiteral, Option<bool>)> {
+    if let Some(value) = &token.value {
+        return Some((value.clone(), None));
+    }
+    let text = py_strip(value_text_of(token));
+    let open_at = text.find('(').filter(|at| *at > 0)?;
+    if !text.ends_with(')') {
+        return None;
+    }
+    let absolute = match upper(py_strip(&text[..open_at])).as_str() {
+        "AC" => true,
+        "IC" => false,
+        _ => return None,
+    };
+    let literal = lex::parse_number(py_strip(&text[open_at + 1..text.len() - 1]))?;
+    Some((literal, Some(absolute)))
+}
+
+fn spindle_text(key: &str) -> String {
+    if key == "main" {
+        "this machine".to_string()
+    } else {
+        format!("spindle {} on this machine", key)
+    }
+}
+
+/// Which spindle a speed or clamp word is for: `(main | address, the limit keys to try)`, or
+/// `None` for a word that names no spindle speed.
+fn speed_target(run: &Run, token: &Token) -> Option<(String, Vec<String>)> {
+    let speed = &run.speed_address;
+    let address = upper(address_of(token));
+    let index = token.index.as_deref();
+    if index.is_none() && address == *speed {
+        return Some(("main".to_string(), vec!["main".to_string(), speed.clone()]));
+    }
+    if modal::names_main_spindle(token, speed, run.main_spindle.as_deref()) {
+        let exact = match index {
+            Some(index) => format!("{}{}", speed, py_strip(index)),
+            None => address,
+        };
+        return Some(("main".to_string(), vec![upper(&exact), "main".to_string()]));
+    }
+    if let Some(index) = index {
+        if address == *speed && all_digits(py_strip(index)) {
+            let key = format!("{}{}", speed, int_text(py_strip(index)));
+            return Some((key.clone(), vec![key]));
+        }
+        return None;
+    }
+    if modal::is_assignment(token)
+        && address.starts_with(speed.as_str())
+        && all_digits(&address[speed.len()..])
+    {
+        return Some((address.clone(), vec![address]));
+    }
+    if run.spindle_limits.contains_key(&address) {
+        return Some((address.clone(), vec![address]));
+    }
+    None
+}
+
+/// `speedLimit`: a speed in rpm or a clamp above the top speed of its spindle (warning).
+fn check_speeds(run: &mut Run, block: &Block, words: &[usize]) {
+    let (mut upper_bound, mut lower_bound) = (false, false);
+    let mut clamp_code = String::new();
+    for w in &block.written {
+        match w.entry.and_then(modal::speed_limit_bound_of) {
+            Some("upper") => {
+                upper_bound = true;
+                if clamp_code.is_empty() {
+                    clamp_code = code_of(w.entry, &w.code);
+                }
+            }
+            Some("lower") => lower_bound = true,
+            _ => {}
+        }
+    }
+    let dwell = block.entries().iter().any(|e| e.get("fNotFeed").is_true());
+    for i in words {
+        let t = &block.tokens[*i];
+        let line = block.token_lines[*i];
+        if address_of(t).is_empty() {
+            continue;
+        }
+        let address = upper(address_of(t));
+        let target: (String, Vec<String>);
+        let clamp: bool;
+        let mut written = t.text.clone();
+        let mut unset = false;
+        if run.speed_limit_words.contains(&address) {
+            // `LIMS=3000`, `LIMS[2]=1800`: a clamp of the main spindle or of the indexed one.
+            let main = match (&t.index, &run.main_spindle) {
+                (None, _) => true,
+                (Some(index), Some(main)) => modal::same_spindle(index, main),
+                _ => false,
+            };
+            let index = t.index.as_deref().map(py_strip).unwrap_or("");
+            if main {
+                target = (
+                    "main".to_string(),
+                    vec!["main".to_string(), run.speed_address.clone()],
+                );
+            } else if all_digits(index) {
+                let key = format!("{}{}", run.speed_address, int_text(index));
+                target = (key.clone(), vec![key]);
+            } else {
+                continue;
+            }
+            clamp = true;
+        } else {
+            target = match speed_target(run, t) {
+                Some(target) => target,
+                None => continue,
+            };
+            let plain = target.0 == "main";
+            if plain && dwell {
+                continue; // a dwell's revolutions (`G4 S2`)
+            }
+            if upper_bound || lower_bound {
+                if !upper_bound {
+                    continue; // a lower limit alone is neither a speed nor a clamp
+                }
+                clamp = true;
+                if !clamp_code.is_empty() {
+                    written = format!("{} {}", clamp_code, t.text);
+                }
+            } else {
+                clamp = false;
+                let unit = run.interp.speed_unit();
+                if plain && run.has_surface && unit == "surface" {
+                    continue; // a surface speed is no rpm
+                }
+                unset = plain && run.has_surface && run.has_rpm && unit != "rpm";
+            }
+        }
+        let value = match &t.value {
+            Some(literal) => lex::decimal_of(literal),
+            None => continue,
+        };
+        let (key, tries) = target;
+        let limit_key = match tries.iter().find(|k| run.spindle_limits.contains_key(*k)) {
+            Some(limit_key) => limit_key,
+            None => {
+                if !run.speed_missing.iter().any(|(known, _)| *known == key) {
+                    run.speed_missing.push((key, line));
+                }
+                continue;
+            }
+        };
+        let limit = run.spindle_limits[limit_key].clone();
+        if value <= limit {
+            continue;
+        }
+        let place = spindle_text(if limit_key == "main" || *limit_key == run.speed_address {
+            "main"
+        } else {
+            limit_key
+        });
+        let message = if clamp {
+            format!(
+                "{}: the speed clamp is above the top speed of {}, {} rpm",
+                shown(&written),
+                place,
+                number_text(&limit)
+            )
+        } else {
+            let mut message = format!(
+                "{} is above the top speed of {}, {} rpm",
+                t.text,
+                place,
+                number_text(&limit)
+            );
+            if unset {
+                // Before the program sets the speed unit the spindle runs in its power-on
+                // mode, a speed in rpm; the row says how it was read.
+                message.push_str(" (read as rpm: no speed unit is set before it)");
+            }
+            message
+        };
+        run.add(SPEED_LIMIT, line, "warning", message);
+    }
+}
+
+/// `X (diameter)` for a lathe's diameter X, else the axis.
+fn axis_label(run: &Run, axis: &str) -> String {
+    if axis == "X" && run.lathe && run.diameter_words.contains("X") {
+        "X (diameter)".to_string()
+    } else {
+        axis.to_string()
+    }
+}
+
+fn travel_text(run: &Run, axis: &str, low: &Decimal, high: &Decimal) -> String {
+    if run.angular.contains(axis) {
+        return format!(
+            "{} {}\u{b0} to {}\u{b0}",
+            axis_label(run, axis),
+            number_text(low),
+            number_text(high)
+        );
+    }
+    format!(
+        "{} {} to {} {}",
+        axis_label(run, axis),
+        number_text(low),
+        number_text(high),
+        run.travel_units.as_deref().unwrap_or("")
+    )
+}
+
+/// The word as written, with ` (-650 mm)` behind it where its value is not the number it
+/// says (an increment, an inch value against a travel in mm, a diameter read as a radius).
+fn word_text(
+    token: &Token,
+    literal: &NumericLiteral,
+    value: &Decimal,
+    run: &Run,
+    axis: &str,
+) -> String {
+    if lex::decimal_of(literal) == *value {
+        return token.text.clone();
+    }
+    let quantized = |exp: i64| {
+        value
+            .quantize(exp, Rounding::HalfEven, Context::DEFAULT)
+            .unwrap_or_else(|| value.clone())
+    };
+    if run.angular.contains(axis) {
+        return format!("{} ({}\u{b0})", token.text, number_text(&quantized(-3)));
+    }
+    // A converted length to the tenth of a micrometre or the ten-thousandth of an inch.
+    let places = if run.travel_units.as_deref() == Some("inch") {
+        -4
+    } else {
+        -3
+    };
+    format!(
+        "{} ({} {})",
+        token.text,
+        number_text(&quantized(places)),
+        run.travel_units.as_deref().unwrap_or("")
+    )
+}
+
+/// `travelLimit`: an absolute axis position outside the machine's travel.
+fn check_travel<'a>(run: &mut Run<'a>, block: &Block<'a>, words: &[usize]) {
+    let mut machine_code: Option<String> = None;
+    let mut declared: HashSet<String> = HashSet::new();
+    for w in &block.written {
+        let f = match &w.facts {
+            Some(f) if f.axis_words.is_some() => f,
+            _ => continue,
+        };
+        if f.axis_words.as_deref() == Some("data") {
+            return; // values, not positions (a coordinate set, a shift, a blank form)
+        }
+        if machine_code.is_none() {
+            machine_code = Some(code_of(w.entry, &w.code));
+        }
+        if let Some(entry) = w.entry {
+            for param in entry.get("params").items() {
+                if let Some(address) = param.get("address").as_str() {
+                    declared.insert(upper(address));
+                }
+            }
+        }
+    }
+    let mut shared: Option<(Vec<&'a Json>, Vec<&'a Json>, Option<i64>)> = None;
+    for i in words {
+        let t = &block.tokens[*i];
+        let line = block.token_lines[*i];
+        let address = upper(address_of(t));
+        if t.index.is_some()
+            || !run.axes.contains(&address)
+            || run.twins.contains(&address)
+            || value_text_of(t).is_empty()
+        {
+            continue;
+        }
+        let (literal, function) = match literal_of(t) {
+            Some(found) => found,
+            None => continue,
+        };
+        let in_machine = machine_code.is_some() && !declared.contains(&address);
+        if !in_machine && (run.interp.frame().is_some() || run.interp.tcp().is_some()) {
+            continue; // a rotated or tilted frame, or the tool tip under TCP: no axis position
+        }
+        if t.incremental || function == Some(false) {
+            continue;
+        }
+        if function != Some(true) {
+            let distance = run.interp.distance().to_string();
+            if distance == "incremental" {
+                continue;
+            }
+            if distance != "absolute" {
+                run.note(
+                    "travel-distance",
+                    line,
+                    format!(
+                        "Travel: at line {} it is not known whether the positions are absolute or incremental, so they are compared only where the program sets it.",
+                        line
+                    ),
+                    "info",
+                );
+                continue;
+            }
+        }
+        let (low, high) = match run.travel.get(&address) {
+            Some(span) => span.clone(),
+            None => {
+                if !run
+                    .travel_missing
+                    .iter()
+                    .any(|(known, _)| *known == address)
+                {
+                    run.travel_missing.push((address, line));
+                }
+                continue;
+            }
+        };
+        if !run.angular.contains(&address) && run.travel_units.is_none() {
+            continue;
+        }
+        let (entries, in_force, cycle_block) = shared.get_or_insert_with(|| {
+            let cycle = run.interp.active_cycle().filter(|cycle| !cycle.is_empty());
+            let in_force: Vec<&'a Json> = cycle
+                .and_then(|cycle| run.interp.entry(cycle))
+                .into_iter()
+                .collect();
+            (block.entries(), in_force, block.cycle_block())
+        });
+        let (entries, in_force, cycle_block) = (entries.clone(), in_force.clone(), *cycle_block);
+        let mut value = match axis_value(run, t, &literal, &entries, &in_force, &[], cycle_block) {
+            Some(value) => value,
+            None => continue,
+        };
+        let ctx = Context::DEFAULT;
+        if run.diameter_words.contains(&address) && run.lathe {
+            match run.interp.diameter_reading(Some(&address)) {
+                "radius" => value = value.mul(&Decimal::from_int(2), ctx),
+                "diameter" => {}
+                _ => continue,
+            }
+        }
+        if !in_machine {
+            let travel = high.sub(&low, ctx);
+            work_position(run, &address, value, line, t, &literal, &travel);
+            continue;
+        }
+        if low <= value && value <= high {
+            continue;
+        }
+        let message = format!(
+            "{} is outside the travel of this machine, {} (in machine coordinates, {})",
+            word_text(t, &literal, &value, run, &address),
+            travel_text(run, &address, &low, &high),
+            machine_code.as_deref().unwrap_or("")
+        );
+        run.add(TRAVEL_LIMIT, line, "error", message);
+    }
+}
+
+/// Keeps the lowest and the highest position of `axis` in work coordinates, and the line
+/// where their span first grows past `travel` (the length of the axis's travel).
+fn work_position(
+    run: &mut Run,
+    axis: &str,
+    value: Decimal,
+    line: i64,
+    token: &Token,
+    literal: &NumericLiteral,
+    travel: &Decimal,
+) {
+    let word = word_text(token, literal, &value, run, axis);
+    let kept = match run.work_range.iter_mut().find(|(known, _)| known == axis) {
+        Some((_, kept)) => kept,
+        None => {
+            run.work_range.push((
+                axis.to_string(),
+                WorkRange {
+                    lowest: value.clone(),
+                    low_line: line,
+                    low_word: word.clone(),
+                    highest: value,
+                    high_line: line,
+                    high_word: word,
+                    line: None,
+                },
+            ));
+            return;
+        }
+    };
+    if value < kept.lowest {
+        kept.lowest = value;
+        kept.low_line = line;
+        kept.low_word = word;
+    } else if value > kept.highest {
+        kept.highest = value;
+        kept.high_line = line;
+        kept.high_word = word;
+    }
+    if kept.line.is_none() && kept.highest.sub(&kept.lowest, Context::DEFAULT) > *travel {
+        kept.line = Some(line);
+    }
+}
+
+/// A length of an axis in the travel's units (degrees for a rotary axis): `1000 mm`.
+fn span_text(run: &Run, axis: &str, value: &Decimal) -> String {
+    if run.angular.contains(axis) {
+        return format!("{}\u{b0}", number_text(value));
+    }
+    format!(
+        "{} {}",
+        number_text(value),
+        run.travel_units.as_deref().unwrap_or("")
+    )
+}
+
+/// The number class of a word in its block, remembered per combination.
+fn class_of<'a>(
+    run: &mut Run<'a>,
+    address: &str,
+    entries: &[&'a Json],
+    in_force: &[&'a Json],
+    lent: &[Json],
+    cycle_block: Option<i64>,
+) -> Option<String> {
+    let ids = |list: &[&Json]| -> Vec<usize> {
+        list.iter().map(|e| *e as *const Json as usize).collect()
+    };
+    let feed_unit = run.interp.feed_unit().to_string();
+    let pitch_feed = run.interp.pitch_feed();
+    let mut all: Vec<&Json> = in_force.to_vec();
+    all.extend(lent.iter());
+    // What a mode lends is built anew for every block, so only a block without it is remembered.
+    let key: Option<ClassKey> = lent.is_empty().then(|| {
+        (
+            address.to_string(),
+            ids(entries),
+            ids(in_force),
+            feed_unit.clone(),
+            pitch_feed,
+            cycle_block,
+        )
+    });
+    if let Some(known) = key.as_ref().and_then(|key| run.classes.get(key)) {
+        return known.clone();
+    }
+    let class = machine::number_class_of(
+        address,
+        run.profile,
+        &feed_unit,
+        entries,
+        pitch_feed,
+        &all,
+        cycle_block,
+    );
+    if let Some(key) = key {
+        run.classes.insert(key, class.clone());
+    }
+    class
+}
+
+/// What a literal of a class is worth, or the readings to ask about, remembered.
+fn reading_of(run: &mut Run, literal: &NumericLiteral, class: &str) -> Resolved {
+    let key = (
+        literal.raw.clone(),
+        literal.has_point,
+        class.to_string(),
+        run.units.clone(),
+    );
+    if let Some(known) = run.readings.get(&key) {
+        return known.clone();
+    }
+    let found = Rc::new(machine::resolve_value(
+        literal,
+        Some(class),
+        &run.machine,
+        run.profile,
+        &run.units,
+    ));
+    run.readings.insert(key, found.clone());
+    found
+}
+
+fn is_dimension(class: Option<&str>) -> bool {
+    matches!(class, Some("length" | "angle"))
+}
+
+/// The value of an axis word in the travel's units (degrees for a rotary axis), or `None`
+/// where the machine decides and none is chosen (`machineReading` says so).
+fn axis_value<'a>(
+    run: &mut Run<'a>,
+    token: &Token,
+    literal: &NumericLiteral,
+    entries: &[&'a Json],
+    in_force: &[&'a Json],
+    lent: &[Json],
+    cycle_block: Option<i64>,
+) -> Option<Decimal> {
+    let address = upper(address_of(token));
+    let class = class_of(run, address_of(token), entries, in_force, lent, cycle_block)?;
+    if !is_dimension(Some(&class)) {
+        return None;
+    }
+    let found = reading_of(run, literal, &class);
+    let mut value = Decimal::parse(found.0.as_deref()?)?;
+    if class == "length" && !run.angular.contains(&address) {
+        let inch = Decimal::parse("25.4")?;
+        let ctx = Context::DEFAULT;
+        match (run.units.as_str(), run.travel_units.as_deref()) {
+            ("inch", Some("mm")) => value = value.mul(&inch, ctx),
+            ("mm", Some("inch")) => value = value.div(&inch, ctx)?,
+            _ => {}
+        }
+    }
+    Some(value)
+}
+
+/// `aloneInBlock`: nothing else in the block (a call's arguments behind it excepted).
+fn check_alone(run: &mut Run, block: &Block, w: &Written) {
+    let f = facts(w);
+    let letter = head_of(&w.code);
+    let mut others: Vec<&str> = Vec::new();
+    for (i, t) in block.tokens.iter().enumerate() {
+        if i == w.token
+            || matches!(
+                t.kind,
+                Kind::BlockNumber | Kind::Skip | Kind::Label | Kind::Comment | Kind::Continuation
+            )
+        {
+            continue;
+        }
+        if f.data && i > w.token {
+            // The arguments of a call stand behind it; another code of its letter is not one.
+            if t.kind == Kind::Word && upper(address_of(t)) == letter && !modal::is_assignment(t) {
+                others.push(&t.text);
+            }
+            continue;
+        }
+        others.push(&t.text);
+    }
+    if !others.is_empty() {
+        let place = if f.data {
+            format!("in front of it or another {} code", letter)
+        } else {
+            "besides it".to_string()
+        };
+        run.add(
+            ALONE_IN_BLOCK,
+            w.line,
+            "error",
+            format!(
+                "{}: has to stand in a block of its own; the block writes {} {}",
+                f.code,
+                shown(&others.join(" ")),
+                place
+            ),
+        );
+    }
+}
+
+/// `blockWords`: two plain speed or tool words in a block, or more M codes than the control
+/// takes (`syntax.maxMCodes`). A block whose words are data (a macro call) is left out.
+fn check_block_words(run: &mut Run, block: &Block, words: &[usize]) {
+    if block
+        .written
+        .iter()
+        .any(|w| w.facts.as_ref().is_some_and(|f| f.data))
+    {
+        return;
+    }
+    let (mut speed, mut tool, mut m_count) = (0i64, 0i64, 0i64);
+    for i in words {
+        let t = &block.tokens[*i];
+        let address = upper(address_of(t));
+        if address.is_empty() || t.index.is_some() || t.text.contains('=') {
+            continue;
+        }
+        if address == run.speed_address {
+            speed += 1;
+        } else if Some(&address) == run.tool_address.as_ref() {
+            tool += 1;
+        } else if address == "M" {
+            m_count += 1;
+        }
+    }
+    if tool == 2 && two_tools_with_change(run, block) {
+        // `T7 T8 M6`: the first word is the tool the change loads and the second the one
+        // the magazine prepares; the tool rule takes the first.
+        tool = 1;
+    }
+    let tool_address = run
+        .tool_address
+        .clone()
+        .unwrap_or_else(|| "None".to_string());
+    for (address, count) in [(run.speed_address.clone(), speed), (tool_address, tool)] {
+        if count > 1 {
+            run.add(
+                BLOCK_WORDS,
+                block.line,
+                "error",
+                format!(
+                    "{}: {} {} words in one block",
+                    shown(&block.text()),
+                    count,
+                    address
+                ),
+            );
+        }
+    }
+    if let Some(max_m) = run.max_m {
+        if m_count > max_m {
+            run.add(
+                BLOCK_WORDS,
+                block.line,
+                "error",
+                format!(
+                    "{}: {} M codes in one block; the control takes at most {}",
+                    shown(&block.text()),
+                    m_count,
+                    max_m
+                ),
+            );
+        }
+    }
+}
+
+/// `blockWords` (M12.5 decision 8): a block with two tool words is legal when it also
+/// writes the tool-change code and the tool rule takes the first of the two words.
+fn two_tools_with_change(run: &Run, block: &Block) -> bool {
+    let (trigger, tool_address) = match (run.tool_trigger, &run.tool_address) {
+        (Some(trigger), Some(address)) => (trigger, address),
+        _ => return false,
+    };
+    let mut first: Option<&Token> = None;
+    let mut change = false;
+    for line in &block.lines {
+        let mut blanked = line.masked.clone();
+        for t in block.line_tokens(line) {
+            if t.kind != Kind::Word || t.index.is_some() || t.text.contains('=') {
+                continue;
+            }
+            let address = upper(address_of(t));
+            if address == "M" && py_strip(value_text_of(t)).trim_start_matches('0') == "6" {
+                change = true;
+            }
+            if address == *tool_address {
+                if first.is_none() {
+                    first = Some(t);
+                }
+                for slot in blanked.iter_mut().take(t.end).skip(t.start) {
+                    *slot = ' ';
+                }
+            }
+        }
+        if trigger.search(&blanked).is_some() {
+            change = true;
+        }
+    }
+    let first = match first {
+        Some(first) if change => first,
+        _ => return false,
+    };
+    let pattern = match run.tool_pattern {
+        Some(pattern) => pattern,
+        None => return true,
+    };
+    let tool = tool_of(run, block);
+    let chars = chars_of(&first.text);
+    let found = match pattern.search(&chars) {
+        Some(found) => found,
+        None => return false,
+    };
+    let station = station_in(pattern, &chars, &found);
+    tool.is_some_and(|tool| tool == station_text(&station))
+}
+
+/// `match.groupdict().get("tool") or match.group(0)`.
+fn station_in(pattern: &Regex, chars: &[char], found: &Match) -> String {
+    match named_group(pattern, chars, found, "tool") {
+        Some(tool) if !tool.is_empty() => tool,
+        _ => match_text(chars, found),
+    }
+}
+
+/// A tool line of the profile's tool rule (`toolCall.trigger`, not `toolCall.ignore`).
+fn is_tool_change(run: &Run, block: &Block) -> bool {
+    let trigger = match run.tool_trigger {
+        Some(trigger) => trigger,
+        None => return false,
+    };
+    block.lines.iter().any(|line| {
+        trigger.search(&line.masked).is_some()
+            && (run.tool_from_before
+                || !run
+                    .tool_ignore
+                    .is_some_and(|ignore| ignore.search(&line.masked).is_some()))
+    })
+}
+
+/// The tool a block's tool line names, as the profile's `toolCall.tool` reads it.
+fn tool_of(run: &Run, block: &Block) -> Option<String> {
+    let pattern = run.tool_pattern?;
+    block.lines.iter().find_map(|line| {
+        let found = pattern.search(&line.masked)?;
+        Some(station_text(&station_in(pattern, &line.masked, &found)))
+    })
+}
+
+/// The station a lone tool word names (`toolCall.tool`'s group), as its number, or `None`.
+fn station_of(run: &Run, text: &str) -> Option<String> {
+    let pattern = run.tool_pattern?;
+    let chars = chars_of(text);
+    let found = pattern.search(&chars)?;
+    let station = named_group(pattern, &chars, &found, "tool")?;
+    let station = py_strip(&station);
+    all_digits(station).then(|| int_text(station))
+}
+
+/// A word that sets the main spindle's speed: the plain speed word, or `S1=` and `S[1]=`.
+fn writes_speed(run: &Run, token: &Token) -> bool {
+    if upper(address_of(token)) == run.speed_address && !modal::is_assignment(token) {
+        return true;
+    }
+    modal::names_main_spindle(token, &run.speed_address, run.main_spindle.as_deref())
+}
+
+// -- the spindle ---------------------------------------------------------------
+
+/// `spindleOff` and `toolChangeSpindle`: a cut while no spindle runs.
+fn spindle_cut_checks(
+    run: &mut Run,
+    block: &Block,
+    busy: &[&Written],
+    cut: bool,
+    tool_change: bool,
+    emit: bool,
+) {
+    let running_before = !run.running.is_empty();
+    let known_before = run.spindle_known;
+    // A tool change on a machining centre takes the tool out of the spindle: the spindle
+    // stops. A turret indexes while the spindle turns, so on a lathe it changes nothing.
+    if tool_change && !run.lathe {
+        run.running.remove("main");
+        run.spindle_known = true;
+        run.stop = (StopKind::ToolChange, block.line, shown(&block.text()));
+        run.stop_reported = false;
+    }
+    for w in busy {
+        if let Some((key, on)) = facts(w).spindle {
+            spindle_event(
+                run,
+                key.to_string(),
+                on,
+                w.line,
+                &block.tokens[w.token].text,
+            );
+        }
+    }
+    if !run.spindle_heads.is_empty() {
+        for w in &block.written {
+            if w.entry.is_none()
+                && w.kind == Kind::Word
+                && run.spindle_heads.contains(&head_of(&w.code))
+            {
+                // An M code the database does not know may start or stop a spindle.
+                run.spindle_known = false;
+            }
+        }
+        // `M1=3`, `M2=4`: a spindle named by its number (an assignment of an `M` head).
+        for (i, t) in block.tokens.iter().enumerate() {
+            if t.kind != Kind::Word
+                || t.index.is_some()
+                || !t.text.contains('=')
+                || !modal::is_assignment(t)
+            {
+                continue;
+            }
+            let address = upper(address_of(t));
+            let head = head_of(&address);
+            let number = address.strip_prefix(head.as_str()).unwrap_or("");
+            if !run.spindle_heads.contains(&head) || !all_digits(number) {
+                continue;
+            }
+            let entry = run
+                .interp
+                .entry(&format!("{}{}", head, py_strip(value_text_of(t))));
+            let found = match run.facts_of(entry) {
+                Some(found) => found,
+                None => {
+                    run.spindle_known = false;
+                    continue;
+                }
+            };
+            let on = match found.spindle {
+                Some(("main", on)) => on,
+                _ => continue,
+            };
+            let main = run
+                .main_spindle
+                .as_deref()
+                .is_some_and(|main| modal::same_spindle(number, main));
+            let key = if main {
+                "main".to_string()
+            } else {
+                format!("n{}", number)
+            };
+            spindle_event(run, key, on, block.token_lines[i], &t.text);
+        }
+    }
+    if !cut || !emit {
+        return;
+    }
+    if running_before || !run.running.is_empty() {
+        return;
+    }
+    if !(known_before && run.spindle_known) || run.stop_reported {
+        return;
+    }
+    let (kind, stop_line, stop_text) = run.stop.clone();
+    let text = shown(&block.text());
+    match kind {
+        StopKind::ToolChange => run.add(
+            TOOL_CHANGE_SPINDLE,
+            block.line,
+            "warning",
+            format!(
+                "{}: the first cut after the tool change on line {} ({}), and no spindle start between them",
+                text, stop_line, stop_text
+            ),
+        ),
+        StopKind::Code => run.add(
+            SPINDLE_OFF,
+            block.line,
+            "warning",
+            format!("{}: a cut while the spindle is stopped ({} on line {})", text, stop_text, stop_line),
+        ),
+        StopKind::Never => run
+            .never_rows
+            .push((block.line, format!("{}: a cut before the program starts a spindle", text))),
+    }
+    run.stop_reported = true;
+}
+
+fn spindle_event(run: &mut Run, key: String, on: bool, line: i64, text: &str) {
+    run.spindle_known = true;
+    if on {
+        run.running.insert(key);
+        run.spindle_ever = true;
+    } else {
+        run.running.remove(&key);
+        if run.running.is_empty() {
+            run.stop = (StopKind::Code, line, text.to_string());
+            run.stop_reported = false;
+        }
+    }
+}
+
+// -- conflicts -----------------------------------------------------------------
+
+/// The first condition of `conflicts` that holds for this code, as a sentence, or `None`.
+fn conflict_in_force(run: &Run, w: &Written, conflicts: &[String]) -> Option<String> {
+    for raw in conflicts {
+        let (negate, name) = match raw.strip_prefix('!') {
+            Some(name) => (true, name),
+            None => (false, raw.as_str()),
+        };
+        let (holds, detail) = match condition(run, w, name) {
+            Some(found) => found,
+            None => continue,
+        };
+        if holds == negate {
+            continue;
+        }
+        if negate {
+            if let Some(group) = name.strip_prefix("frame:") {
+                return Some(format!(
+                    "the control takes it only while a frame of the group '{}' is open, and none is",
+                    group
+                ));
+            }
+            if let Some(code) = name.strip_prefix("code:") {
+                // CODE-10: one code by name (`!code:G68`), never the raw condition text.
+                return Some(format!(
+                    "the control takes it only while {} is in force, and it is not",
+                    code
+                ));
+            }
+            return Some(format!(
+                "the control takes it only while {}, and that is not so",
+                condition_text(name)
+            ));
+        }
+        let text = match detail {
+            Some(detail) if !detail.is_empty() => detail,
+            _ => condition_text(name).to_string(),
+        };
+        return Some(format!("the control refuses it while {}", text));
+    }
+    None
+}
+
+/// Whether one condition of `conflicts` holds after the block, and the words that say so.
+/// `None` where nothing can be said.
+fn condition(run: &Run, w: &Written, name: &str) -> Option<(bool, Option<String>)> {
+    let interp = &run.interp;
+    let own = code_of(w.entry, &w.code);
+    match name {
+        "tcp" => Some(match interp.tcp() {
+            None => (false, None),
+            Some(tcp) => (
+                true,
+                Some(format!("tool centre point control is on ({}, line {})", tcp.code, tcp.line)),
+            ),
+        }),
+        "radiusComp" => Some(match &run.radius_comp {
+            None => (false, None),
+            Some((code, line)) => (true, Some(format!("radius compensation is on ({}, line {})", code, line))),
+        }),
+        "lengthComp" => Some(match &run.length_comp {
+            None => (false, None),
+            // D6-3: an offset in force that is tool centre point control is judged by `tcp`.
+            Some((code, _)) if interp.entry(code).is_some_and(|e| sets_of(e).get("tcp").as_str() == Some("on")) => {
+                (false, None)
+            }
+            Some((code, line)) => (
+                true,
+                Some(format!(
+                    "a tool length offset is on ({}, line {}), unless your control allows a tilted plane under tool length compensation",
+                    code, line
+                )),
+            ),
+        }),
+        "cycle" => {
+            if let Some(cycle) = interp.active_cycle().filter(|cycle| *cycle != own) {
+                return Some((true, Some(format!("the cycle {} is in force", cycle))));
+            }
+            Some(match &run.mcall {
+                Some((code, _)) => (true, Some(format!("the modal call of {} is in force", code))),
+                None => (false, None),
+            })
+        }
+        "surfaceSpeed" => match interp.speed_unit() {
+            "unknown" => None,
+            unit => Some((unit == "surface", None)),
+        },
+        "feedNotPerMinute" => match interp.feed_unit() {
+            "unknown" => None,
+            unit => Some((
+                unit != "per-minute",
+                Some(format!("the feed is {}, not per minute", unit.replace('-', " "))),
+            )),
+        },
+        _ => {
+            if let Some(raw) = name.strip_prefix("code:") {
+                let wanted = upper(&code_of(interp.entry(raw), raw));
+                for frame in interp.open_frames().iter().rev() {
+                    if frame.code == own && frame.line == w.line {
+                        continue;
+                    }
+                    if upper(&code_of(interp.entry(&frame.code), &frame.code)) == wanted {
+                        return Some((true, Some(format!("{} (line {}) is in force", frame.code, frame.line))));
+                    }
+                }
+                for (_, value) in interp.groups() {
+                    let code = &value.code;
+                    if *code != own && upper(&code_of(interp.entry(code), code)) == wanted {
+                        let at = if value.line > 0 { format!(" (line {})", value.line) } else { String::new() };
+                        return Some((true, Some(format!("{}{} is in force", code, at))));
+                    }
+                }
+                return Some((false, None));
+            }
+            if let Some(group) = name.strip_prefix("frame:") {
+                for frame in interp.open_frames().iter().rev() {
+                    if frame.code == own && frame.line == w.line {
+                        continue;
+                    }
+                    if interp.entry(&frame.code).is_some_and(|e| e.get("group").as_str() == Some(group)) {
+                        return Some((
+                            true,
+                            Some(format!("the frame of {} (line {}) is open", frame.code, frame.line)),
+                        ));
+                    }
+                }
+                return Some((false, None));
+            }
+            None
+        }
+    }
+}
+
+// -- rigid tapping ---------------------------------------------------------------
+
+/// The tapping call (`M29`) before its cycle: no speed word and no move between the two,
+/// and never inside a running tapping cycle.
+fn rigid_tapping(
+    run: &mut Run,
+    block: &Block,
+    busy: &[&Written],
+    words: &[usize],
+    moves: bool,
+    emit: bool,
+    tool_called: bool,
+) {
+    let tap_call = busy
+        .iter()
+        .map(|w| facts(w))
+        .find(|f| f.tap_call)
+        .map(|f| f.code.clone());
+    let starts_cycle = busy.iter().any(|w| facts(w).tap_cycle);
+    if let Some(tap_call) = tap_call {
+        if let Some(before) = block.cycle_before.as_deref() {
+            if run.tap_cycles.contains(&upper(before)) && !starts_cycle {
+                if emit {
+                    run.add(
+                        RIGID_TAPPING,
+                        block.line,
+                        "error",
+                        format!(
+                            "{}: written while the tapping cycle {} is in force",
+                            shown(&block.text()),
+                            before
+                        ),
+                    );
+                }
+                run.tap_pending = None;
+                return;
+            }
+        }
+        run.tap_pending = if starts_cycle {
+            None
+        } else {
+            Some((tap_call, block.line, None))
+        };
+        return;
+    }
+    let (code, line, found) = match run.tap_pending.clone() {
+        Some(pending) => pending,
+        None => return,
+    };
+    if starts_cycle {
+        if let Some((what_line, what, text)) = found {
+            if emit {
+                run.add(
+                    RIGID_TAPPING,
+                    what_line,
+                    "error",
+                    format!(
+                        "{}: {} between {} (line {}) and the tapping cycle",
+                        text, what, code, line
+                    ),
+                );
+            }
+        }
+        run.tap_pending = None;
+        return;
+    }
+    if tool_called {
+        run.tap_pending = None;
+        return;
+    }
+    if found.is_none() && emit {
+        let speed = words.iter().any(|i| writes_speed(run, &block.tokens[*i]));
+        if speed || moves {
+            let what = if speed { "a spindle speed" } else { "a move" };
+            run.tap_pending = Some((code, line, Some((block.line, what, shown(&block.text())))));
+        }
+    }
+}
+
+// -- numbers ---------------------------------------------------------------------
+
+fn unit_text(number_class: &str, units: &str) -> &'static str {
+    let inch = units == "inch";
+    match number_class {
+        "length" if inch => "in",
+        "length" => "mm",
+        "angle" => "\u{b0}",
+        "feedPerMin" if inch => "in/min",
+        "feedPerMin" => "mm/min",
+        "feedPerRev" if inch => "in/rev",
+        "feedPerRev" => "mm/rev",
+        "dwell" => "s",
+        _ => "",
+    }
+}
+
+fn value_text(value: Option<&str>, number_class: &str, units: &str) -> String {
+    let value = match value {
+        Some(value) => value,
+        None => return "no value".to_string(),
+    };
+    match unit_text(number_class, units) {
+        "\u{b0}" => format!("{}\u{b0}", value),
+        "" => value.to_string(),
+        unit => format!("{} {}", value, unit),
+    }
+}
+
+fn short_label(reading: &Reading) -> &str {
+    let label = if reading.label.is_empty() {
+        &reading.preset
+    } else {
+        &reading.label
+    };
+    py_strip(label.split(':').next().unwrap_or(""))
+}
+
+/// `machineReading` and `wordDigits`: what each written number is worth on this machine.
+fn read_numbers<'a>(run: &mut Run<'a>, block: &Block<'a>, words: &[usize]) {
+    let units = run.units.clone();
+    let mut shared: Option<BlockReading<'a>> = None;
+    let chosen = run.machine.get("source").get("numberInput").as_str() == Some("machine");
+    let mut reading = run.on(MACHINE_READING) && (run.every_number.is_none() || !run.unit_system);
+    let max_digits = run.max_digits.filter(|_| run.on(WORD_DIGITS));
+    for i in words {
+        let t = &block.tokens[*i];
+        let line = block.token_lines[*i];
+        let literal = match &t.value {
+            Some(literal) if !address_of(t).is_empty() && !t.text.contains('=') => literal,
+            _ => continue,
+        };
+        // Cheap tests first: a number with a point is read alike on every increment
+        // machine, and a short number cannot have too many digits.
+        let want_reading = reading && (!literal.has_point || run.unit_system);
+        let want_digits = max_digits.is_some_and(|limit| {
+            literal.int_part.trim_start_matches('0').chars().count() as i64 + 4 > limit
+        });
+        if !want_reading && !want_digits {
+            continue;
+        }
+        let (entries, in_force, lent, cycle_block) = shared.get_or_insert_with(|| {
+            let entries = block.entries();
+            let cycle = run.interp.active_cycle().filter(|cycle| !cycle.is_empty());
+            let in_force: Vec<&'a Json> = cycle
+                .and_then(|cycle| run.interp.entry(cycle))
+                .into_iter()
+                .collect();
+            // T120 / FB-2: under Fanuc `G43.5` (`G41.6`, `G42.6`) I, J and K are the tool
+            // direction, a count, read alike on every machine.
+            let mut groups = Obj::new();
+            for (group, value) in run.interp.groups() {
+                let mut held = Obj::new();
+                held.insert("code", Json::from(value.code.as_str()));
+                groups.insert(group.as_str(), Json::Obj(held));
+            }
+            let interp = &run.interp;
+            let lent = machine::arc_centre_modes(
+                &Json::Obj(groups),
+                |code| interp.entry(code),
+                run.profile,
+                &entries,
+            );
+            (entries, in_force, lent, block.cycle_block())
+        });
+        let (entries, in_force, lent, cycle_block) = (
+            entries.clone(),
+            in_force.clone(),
+            lent.clone(),
+            *cycle_block,
+        );
+        let class = class_of(run, address_of(t), &entries, &in_force, &lent, cycle_block);
+        if want_digits {
+            check_digits(run, line, t, literal, class.as_deref(), &units, chosen);
+        }
+        let class = match class {
+            Some(class) if want_reading && is_dimension(Some(&class)) => class,
+            _ => continue,
+        };
+        if chosen {
+            if literal.has_point {
+                continue;
+            }
+            let value = machine::value_of(literal, Some(&class), &run.machine, &units);
+            let other = lex::parse_number(&format!("{}.", literal.raw)).and_then(|pointed| {
+                machine::value_of(&pointed, Some(&class), &run.machine, &units)
+            });
+            if let (Some(value), Some(other)) = (value, other) {
+                if value != other {
+                    let name = run.machine.get("name");
+                    let name = if truthy(name) {
+                        py_str(name)
+                    } else {
+                        String::new()
+                    };
+                    run.add(
+                        MACHINE_READING,
+                        line,
+                        "info",
+                        format!(
+                            "{}: {} on machine '{}'; {}. would be {}",
+                            t.text,
+                            value_text(Some(&value), &class, &units),
+                            name,
+                            t.text,
+                            value_text(Some(&other), &class, &units)
+                        ),
+                    );
+                }
+            }
+            continue;
+        }
+        let found = reading_of(run, literal, &class);
+        if found.0.is_some() || found.1.is_empty() {
+            continue;
+        }
+        if run.reading_rows.len() >= MAX_ROWS && !run.unit_system {
+            // The list would be cut at the end anyway (`cap_rows`); do not build its text.
+            run.readings_dropped += 1;
+            continue;
+        }
+        let parts: Vec<String> = found
+            .1
+            .iter()
+            .enumerate()
+            .map(|(i, item)| {
+                format!(
+                    "{} by '{}'{}",
+                    value_text(item.value.as_deref(), &class, &units),
+                    short_label(item),
+                    if i == 0 { " (the assumed default)" } else { "" }
+                )
+            })
+            .collect();
+        let text = format!("{}: read as {}; choose a machine", t.text, listing(&parts));
+        if run.unit_system {
+            if run.every_number.is_none() {
+                run.every_number = Some((
+                    line,
+                    format!(
+                        "the unit system decides every value, written with a point or without: {}",
+                        text
+                    ),
+                ));
+            }
+            reading = false;
+            continue;
+        }
+        run.reading_rows.push((line, text));
+    }
+}
+
+/// `wordDigits`: a word with more digits than the control stores (`syntax.maxWordDigits`).
+fn check_digits(
+    run: &mut Run,
+    line: i64,
+    t: &Token,
+    literal: &NumericLiteral,
+    class: Option<&str>,
+    units: &str,
+    chosen: bool,
+) {
+    let limit = match run.max_digits {
+        Some(limit) => limit,
+        None => return,
+    };
+    let class = match class {
+        Some(class) if class != "count" && class != "increment" => class,
+        _ => {
+            let count = digits_of(&literal.raw) as i64;
+            if count > limit {
+                run.add(
+                    WORD_DIGITS,
+                    line,
+                    "error",
+                    format!(
+                        "{}: {} digits; the control takes at most {}",
+                        t.text, count, limit
+                    ),
+                );
+            }
+            return;
+        }
+    };
+    let own = run.machine.get("params").get("numberInput");
+    // T083: a preset marked `digitCheck: false` (Fanuc IS-A) is left out.
+    let mut inputs: Vec<&Json> = Vec::new();
+    if !chosen {
+        inputs = run
+            .presets
+            .iter()
+            .filter(|preset| !preset.get("digitCheck").is_false())
+            .map(|preset| preset.get("value"))
+            .collect();
+    }
+    if inputs.is_empty() {
+        inputs.push(own);
+    }
+    let mut least: Option<i64> = None;
+    for number_input in inputs {
+        let count = match increments_of(literal, class, number_input, units) {
+            Some(count) => count as i64,
+            None => return,
+        };
+        least = Some(least.map_or(count, |least| least.min(count)));
+    }
+    if let Some(least) = least.filter(|least| *least > limit) {
+        run.add(
+            WORD_DIGITS,
+            line,
+            "error",
+            format!(
+                "{}: {} digits once it is converted to increments; the control takes at most {}",
+                t.text, least, limit
+            ),
+        );
+    }
+}
+
+/// How many digits a word has once the control has converted it to increments, with the
+/// number input `number_input`. `None` when the step of its class is no power of ten.
+fn increments_of(
+    literal: &NumericLiteral,
+    class: &str,
+    number_input: &Json,
+    units: &str,
+) -> Option<usize> {
+    let entry = number_input.get("classes").get(class);
+    let mode = either(entry.get("mode"), number_input.get("mode"));
+    if mode.as_str() == Some("scale") || (mode.as_str() == Some("increment") && !literal.has_point)
+    {
+        return Some(digits_of(&literal.raw));
+    }
+    let step = if class == "angle" {
+        either(
+            entry.get("increment"),
+            either(
+                number_input.get("incrementDeg"),
+                number_input.get("incrementMm"),
+            ),
+        )
+    } else if class == "dwell" {
+        either(
+            entry.get("increment"),
+            either(
+                number_input.get("incrementSec"),
+                number_input.get("incrementMm"),
+            ),
+        )
+    } else if units == "inch" {
+        either(
+            entry.get("incrementInch"),
+            number_input.get("incrementInch"),
+        )
+    } else {
+        either(entry.get("increment"), number_input.get("incrementMm"))
+    };
+    let step = match step.as_str() {
+        Some(step) => py_strip(step),
+        None => return Some(digits_of(&literal.raw)),
+    };
+    // `^0*(?:\.(0*)1|1)$`: one, or a one behind the point and its zeros.
+    let rest = step.trim_start_matches('0');
+    let decimals = if rest == "1" {
+        0
+    } else {
+        let zeros = rest.strip_prefix('.')?.strip_suffix('1')?;
+        if !zeros.bytes().all(|b| b == b'0') {
+            return None;
+        }
+        zeros.len() + 1
+    };
+    let mut frac: String = literal
+        .frac_part
+        .as_deref()
+        .unwrap_or("")
+        .chars()
+        .take(decimals)
+        .collect();
+    while frac.chars().count() < decimals {
+        frac.push('0');
+    }
+    let all = format!("{}{}", literal.int_part, frac);
+    Some(all.trim_start_matches('0').chars().count())
+}
+
+// ---------------------------------------------------------------------------
+// The program as a whole: the frame, the targets, the jumps, DO and END
+// ---------------------------------------------------------------------------
+
+struct Jump {
+    line: i64,
+    keyword: String,
+    target: String,
+    number: bool,
+    /// The reference as written.
+    written: String,
+}
+
+/// One program of the document, from a start marker (or the top) to the next one.
+#[derive(Default)]
+struct Program {
+    line: i64,
+    start_text: Option<String>,
+    /// The name the start line gives the program (the start pattern's `name` group).
+    name: Option<String>,
+    code_lines: usize,
+    any_end: bool,
+    /// The last code line is a jump that cannot fall through (`UNCONDITIONAL_JUMPS`).
+    ends_in_jump: bool,
+    hard_end: Option<(i64, String)>,
+    after_end_reported: bool,
+    /// The first code line after the end: (line, text, its block number).
+    after_end: Option<(i64, String, Option<String>)>,
+    numbers: HashMap<String, Vec<i64>>,
+    labels: BTreeMap<String, Vec<i64>>,
+    jumps: Vec<Jump>,
+    profiles: Vec<(i64, Option<String>, Option<String>, String)>,
+    calls: Vec<i64>,
+    dos: Vec<(String, i64)>,
+}
+
+/// A block that is one unconditional jump (`GOTOB START`): the jump keyword is the first
+/// keyword of the block and the block is not skipped (`/`).
+fn ends_in_jump(tokens: &[Token]) -> bool {
+    for t in tokens {
+        match t.kind {
+            Kind::Skip => return false,
+            Kind::Keyword => return UNCONDITIONAL_JUMPS.contains(&upper(name_of(t)).as_str()),
+            _ => {}
+        }
+    }
+    false
+}
+
+/// A token that is part of a program's code: not a comment, a block number, a marker or a
+/// run of control characters (the NUL leader of a punched tape).
+fn is_code(token: &Token) -> bool {
+    if matches!(
+        token.kind,
+        Kind::Comment
+            | Kind::Continuation
+            | Kind::BlockNumber
+            | Kind::Skip
+            | Kind::ProgramMarker
+            | Kind::Whitespace
+    ) {
+        return false;
+    }
+    token
+        .text
+        .chars()
+        .any(|c| py_isprintable(c) && !py_isspace(c))
+}
+
+/// The checks that need the whole program: `programFrame`, `profileTargets`,
+/// `callInProfile`, `jumpTargets`, `doEnd` and `modalCallOpen` at the end codes.
+struct Document {
+    whole: bool,
+    programs: Vec<Program>,
+    tape: Vec<i64>,
+    tape_closed: Option<i64>,
+    after_tape_reported: bool,
+    first_code: Option<i64>,
+    /// The last line of the document that holds any text (where an end check reports).
+    last_text: Option<i64>,
+    /// The first line of the document that holds any text.
+    first_text: Option<String>,
+}
+
+impl Document {
+    fn new(run: &Run) -> Document {
+        Document {
+            whole: !run.selection,
+            programs: vec![Program {
+                line: run.first,
+                ..Program::default()
+            }],
+            tape: Vec::new(),
+            tape_closed: None,
+            after_tape_reported: false,
+            first_code: None,
+            last_text: None,
+            first_text: None,
+        }
+    }
+
+    fn current(&mut self) -> &mut Program {
+        self.programs.last_mut().expect("a document has a program")
+    }
+
+    fn line(&mut self, run: &mut Run, number: i64, text: &str, masked: &[char], tokens: &[Token]) {
+        if number < run.first {
+            // Above a selection: only a new program matters, for the state it resets.
+            if run.program_start.iter().any(|r| r.search(masked).is_some()) {
+                run.reset_program();
+            }
+            return;
+        }
+        let stripped = py_strip(text);
+        if !stripped.is_empty() {
+            self.last_text = Some(number);
+            if self.first_text.is_none() {
+                self.first_text = Some(stripped.to_string());
+            }
+        }
+        let has_code = tokens.iter().any(is_code);
+        let tape = run.tape_marker
+            && tokens.len() == 1
+            && tokens[0].kind == Kind::ProgramMarker
+            && py_strip(&tokens[0].text) == "%";
+        if tape {
+            self.on_tape(run, number);
+            return;
+        }
+        let start = run.program_start.iter().find_map(|regex| {
+            regex
+                .search(masked)
+                .map(|found| named_group(regex, masked, &found, "name"))
+        });
+        if has_code && self.whole && !self.after_tape_reported {
+            if let Some(closed) = self.tape_closed {
+                run.add(
+                    PROGRAM_FRAME,
+                    number,
+                    "error",
+                    format!(
+                        "{}: after the closing % on line {}; the control never reads it",
+                        shown(stripped),
+                        closed
+                    ),
+                );
+                self.after_tape_reported = true;
+            }
+        }
+        let started = start.is_some();
+        if let Some(name) = start {
+            self.on_start(run, number, stripped, name);
+        } else if has_code {
+            self.on_code(run, number, text, masked, tokens);
+        }
+        let has_labels = run.has_labels;
+        let program = self.current();
+        for (i, t) in tokens.iter().enumerate() {
+            if t.kind == Kind::BlockNumber && all_digits(value_text_of(t)) {
+                program
+                    .numbers
+                    .entry(int_text(value_text_of(t)))
+                    .or_default()
+                    .push(number);
+            } else if t.kind == Kind::Label && !address_of(t).is_empty() && defines_label(tokens, i)
+            {
+                program
+                    .labels
+                    .entry(upper(address_of(t)))
+                    .or_default()
+                    .push(number);
+            }
+        }
+        if run.call_patterns.iter().any(|r| r.search(masked).is_some()) {
+            program.calls.push(number);
+        }
+        self.read_references(run, number, masked, tokens, has_labels);
+        self.read_do_end(run, number, tokens);
+        if has_code && !started && self.first_code.is_none() {
+            self.first_code = Some(number);
+        }
+    }
+
+    // -- the frame -------------------------------------------------------------
+
+    fn on_tape(&mut self, run: &mut Run, number: i64) {
+        self.tape.push(number);
+        if self.tape.len() == 1 && self.first_code.is_none() {
+            return;
+        }
+        let whole = self.whole;
+        let closed = self.tape_closed.is_some();
+        let program = self.current();
+        if !closed && program.code_lines > 0 && !program.any_end && whole {
+            let named = match &program.start_text {
+                Some(start) if !start.is_empty() => {
+                    format!(" {} (line {})", shown(start), program.line)
+                }
+                _ => String::new(),
+            };
+            run.add(
+                PROGRAM_FRAME,
+                number,
+                "error",
+                format!(
+                    "%: the tape ends here, and the program{} has no end code",
+                    named
+                ),
+            );
+        }
+        if self.tape_closed.is_none() {
+            self.tape_closed = Some(number);
+        }
+    }
+
+    fn on_start(&mut self, run: &mut Run, number: i64, text: &str, name: Option<String>) {
+        let whole = self.whole;
+        let program = self.current();
+        if program.code_lines > 0 && !program.any_end && whole {
+            let named = match &program.start_text {
+                Some(start) if !start.is_empty() => {
+                    format!(" ({}, line {})", shown(start), program.line)
+                }
+                _ => String::new(),
+            };
+            run.add(
+                PROGRAM_FRAME,
+                number,
+                "error",
+                format!(
+                    "{}: a new program starts, and the one before it{} has no end code",
+                    shown(text),
+                    named
+                ),
+            );
+        }
+        self.close(run);
+        self.programs.push(Program {
+            line: number,
+            start_text: Some(text.to_string()),
+            name,
+            ..Program::default()
+        });
+        run.reset_program();
+    }
+
+    fn on_code(
+        &mut self,
+        run: &mut Run,
+        number: i64,
+        text: &str,
+        masked: &[char],
+        tokens: &[Token],
+    ) {
+        let whole = self.whole;
+        let program = self.current();
+        let hard = run
+            .program_end
+            .iter()
+            .find_map(|regex| regex.search(masked));
+        let soft = hard.is_none() && run.end_patterns.iter().any(|r| r.search(masked).is_some());
+        let conditional = hard.as_ref().is_some_and(|hard| {
+            tokens.iter().any(|t| t.kind == Kind::Skip)
+                || tokens.iter().any(|t| {
+                    t.kind == Kind::Keyword
+                        && t.start < hard.start()
+                        && !(t.start <= hard.start() && hard.start() < t.end)
+                })
+        });
+        let stripped = py_strip(text);
+        if let Some((end_line, _)) = program
+            .hard_end
+            .clone()
+            .filter(|_| whole && !program.after_end_reported)
+        {
+            if tokens.iter().any(|t| t.kind == Kind::Label) {
+                // A label after the end is a jump target: what follows it can run.
+                program.after_end_reported = true;
+            } else if hard.is_some() && !conditional {
+                run.add(
+                    PROGRAM_FRAME,
+                    number,
+                    "warning",
+                    format!(
+                        "{}: the program end is written a second time (line {})",
+                        shown(stripped),
+                        end_line
+                    ),
+                );
+                program.after_end_reported = true;
+            } else {
+                // Judged once the program is read: a jump may name this block's number.
+                let block_number = tokens
+                    .iter()
+                    .find(|t| t.kind == Kind::BlockNumber && all_digits(value_text_of(t)))
+                    .map(|t| int_text(value_text_of(t)));
+                program.after_end = Some((number, shown(stripped), block_number));
+                program.after_end_reported = true;
+            }
+        }
+        program.code_lines += 1;
+        program.ends_in_jump = ends_in_jump(tokens);
+        if let (Some(hard), Some(name)) =
+            (&hard, program.name.clone().filter(|name| !name.is_empty()))
+        {
+            if run.end_record && whole {
+                // M12.5 decision 9: the closing record names the program as its start does
+                // (`END PGM T MM` closes `BEGIN PGM T MM`).
+                let after: String = masked[hard.end()..].iter().collect();
+                if let Some(closing) = py_split(&after).first() {
+                    if upper(closing) != upper(&name) {
+                        run.add(
+                            PROGRAM_FRAME,
+                            number,
+                            "error",
+                            format!(
+                                "{}: the end names the program {}, and its start on line {} names it {}",
+                                shown(stripped),
+                                shown(closing),
+                                program.line,
+                                shown(&name)
+                            ),
+                        );
+                    }
+                }
+            }
+        }
+        match &hard {
+            Some(hard) if !conditional => {
+                program.any_end = true;
+                if program.hard_end.is_none() {
+                    let whole_match = match_text(masked, hard);
+                    let written = py_strip(&whole_match).to_string();
+                    program.hard_end = Some((number, written.clone()));
+                    if let Some((code, at)) = run.mcall.clone() {
+                        run.add(
+                            MODAL_CALL_OPEN,
+                            number,
+                            "warning",
+                            format!(
+                                "{}: the modal call of {} (line {}) is still in force at the end of the program",
+                                written, code, at
+                            ),
+                        );
+                    }
+                }
+            }
+            _ => {
+                if soft || hard.is_some() {
+                    program.any_end = true;
+                }
+            }
+        }
+    }
+
+    fn on_end_of_file(&mut self, run: &mut Run) {
+        if !self.whole {
+            return;
+        }
+        self.check_end_at_end_of_file(run);
+        if let (true, [only], Some(first_code)) =
+            (run.tape_marker, self.tape.as_slice(), self.first_code)
+        {
+            let message = if *only < first_code {
+                "%: the tape starts here and has no closing %; a transfer that reads to the closing % needs one"
+            } else {
+                "%: the tape ends here and has no opening % before the program; a transfer that starts at the first % needs one"
+            };
+            run.add(PROGRAM_FRAME, *only, "info", message.to_string());
+        }
+    }
+
+    /// M12.5 decision 9: the file ends inside a program that has no end. Reported once, at
+    /// the last line that holds text.
+    fn check_end_at_end_of_file(&mut self, run: &mut Run) {
+        let last_text = match self.last_text {
+            Some(last_text) => last_text,
+            None => return,
+        };
+        let many = self.programs.len() > 1;
+        let first_text = self.first_text.clone();
+        let program = self.current();
+        if program.code_lines == 0 || program.any_end {
+            return;
+        }
+        let start = program.start_text.clone();
+        if run.end_record {
+            if let Some(start) = start {
+                run.add(
+                    PROGRAM_FRAME,
+                    last_text,
+                    "error",
+                    format!(
+                        "the file ends here, and the program {} (line {}) has no end; the file may be cut short",
+                        shown(&start),
+                        program.line
+                    ),
+                );
+            }
+            return;
+        }
+        if !run.main_needs_end || run.subprogram_file || run.untitled {
+            // An untitled document has no file name to say main program or subprogram.
+            return;
+        }
+        if start.as_deref().is_some_and(subprogram_start) || program.ends_in_jump {
+            return;
+        }
+        if !many
+            && first_text
+                .as_deref()
+                .is_some_and(commented_subprogram_header)
+        {
+            return;
+        }
+        if many && start.as_deref().is_some_and(archive_data_start) {
+            return;
+        }
+        let named = match &start {
+            Some(start) if !start.is_empty() => {
+                format!(" {} (line {})", shown(start), program.line)
+            }
+            _ => String::new(),
+        };
+        run.add(
+            PROGRAM_FRAME,
+            last_text,
+            "error",
+            format!(
+                "the file ends here, and the main program{} has no end code; the file may be cut short",
+                named
+            ),
+        );
+    }
+
+    // -- references and jumps -----------------------------------------------
+
+    fn read_references(
+        &mut self,
+        run: &Run,
+        number: i64,
+        masked: &[char],
+        tokens: &[Token],
+        names: bool,
+    ) {
+        if run.references.is_empty() {
+            return;
+        }
+        let hits: Vec<(Option<Match>, &Vec<String>, bool)> = run
+            .references
+            .iter()
+            .map(|(trigger, addresses, local)| (trigger.search(masked), addresses, *local))
+            .collect();
+        let elsewhere: HashSet<&String> = hits
+            .iter()
+            .filter(|(found, _, local)| found.is_some() && !local)
+            .flat_map(|(_, addresses, _)| addresses.iter())
+            .collect();
+        let program = self.current();
+        for (found, addresses, local) in &hits {
+            let found = match found {
+                Some(found) if *local && !addresses.iter().any(|a| elsewhere.contains(a)) => found,
+                _ => continue,
+            };
+            let whole = match_text(masked, found);
+            if addresses.iter().any(|a| a == "P") && addresses.iter().any(|a| a == "Q") {
+                program.profiles.push((
+                    number,
+                    word_number(tokens, "P"),
+                    word_number(tokens, "Q"),
+                    py_strip(&whole).to_string(),
+                ));
+                continue;
+            }
+            let keyword = py_split(&whole)
+                .last()
+                .map(|word| upper(word))
+                .unwrap_or_default();
+            for address in addresses.iter() {
+                let (target, is_number, as_written) =
+                    match jump_target(tokens, address, found.end(), names) {
+                        Some(target) => target,
+                        None => continue,
+                    };
+                let written = if address == "N"
+                    || (*address != keyword && !upper(&as_written).starts_with(&keyword))
+                {
+                    format!("{} {}", keyword, as_written)
+                } else {
+                    as_written
+                };
+                if !program
+                    .jumps
+                    .iter()
+                    .any(|j| j.line == number && j.target == target)
+                {
+                    program.jumps.push(Jump {
+                        line: number,
+                        keyword: keyword.clone(),
+                        target,
+                        number: is_number,
+                        written,
+                    });
+                }
+            }
+        }
+    }
+
+    fn read_do_end(&mut self, run: &mut Run, number: i64, tokens: &[Token]) {
+        if !run.on(DO_END) || !run.keywords.contains("DO") || !run.keywords.contains("END") {
+            return;
+        }
+        for t in tokens {
+            let name = upper(address_of(t));
+            if t.kind != Kind::Keyword || (name != "DO" && name != "END") {
+                continue;
+            }
+            let raw = py_strip(value_text_of(t));
+            if !all_digits(raw) {
+                continue;
+            }
+            let n = int_text(raw);
+            let dos = &mut self.current().dos;
+            if name == "DO" {
+                if !DO_NUMBERS.contains(&n.as_str()) {
+                    run.add(
+                        DO_END,
+                        number,
+                        "error",
+                        format!("DO{}: a loop number has to be {}", n, listing(&DO_NUMBERS)),
+                    );
+                    continue;
+                }
+                if let Some((_, open)) = dos.iter().find(|(d, _)| *d == n) {
+                    run.add(
+                        DO_END,
+                        number,
+                        "error",
+                        format!("DO{}: a DO{} is already open (line {})", n, n, open),
+                    );
+                    continue;
+                }
+                dos.push((n, number));
+            } else {
+                if !dos.iter().any(|(d, _)| *d == n) {
+                    run.add(
+                        DO_END,
+                        number,
+                        "error",
+                        format!("END{}: closes no open DO{}", n, n),
+                    );
+                    continue;
+                }
+                if let Some((last, open)) = dos.last().filter(|(d, _)| *d != n) {
+                    run.add(
+                        DO_END,
+                        number,
+                        "error",
+                        format!(
+                            "END{}: the loop DO{} (line {}) is still open inside it; the loops cross",
+                            n, last, open
+                        ),
+                    );
+                }
+                // The END closes its own DO; a loop it crossed stays open for its own END.
+                if let Some(at) = dos.iter().rposition(|(d, _)| *d == n) {
+                    dos.remove(at);
+                }
+            }
+        }
+    }
+
+    /// Closes the program being read: a DO without its END.
+    fn close(&mut self, run: &mut Run) {
+        let whole = self.whole;
+        for (n, line) in std::mem::take(&mut self.current().dos) {
+            if whole {
+                run.add(
+                    DO_END,
+                    line,
+                    "error",
+                    format!("DO{}: no END{} follows in the program", n, n),
+                );
+            }
+        }
+    }
+
+    fn finish(&mut self, run: &mut Run) {
+        self.close(run);
+        self.on_end_of_file(run);
+        if !self.whole {
+            if [
+                PROGRAM_FRAME,
+                PROFILE_TARGETS,
+                CALL_IN_PROFILE,
+                JUMP_TARGETS,
+            ]
+            .iter()
+            .any(|c| run.on(*c))
+            {
+                run.note(
+                    "whole",
+                    run.first,
+                    "The program frame, the jump targets and the profile targets need the whole program; they are not checked in a selection.".to_string(),
+                    "info",
+                );
+            }
+            return;
+        }
+        for program in &self.programs {
+            check_after_end(run, program);
+            check_profiles(run, program);
+            check_jumps(run, program);
+        }
+    }
+}
+
+fn check_after_end(run: &mut Run, program: &Program) {
+    let ((line, text, number), (end_line, end_text)) = match (&program.after_end, &program.hard_end)
+    {
+        (Some(after), Some(end)) => (after, end),
+        _ => return,
+    };
+    if let Some(number) = number {
+        if program
+            .jumps
+            .iter()
+            .any(|j| j.number && int_text(&j.target) == *number)
+        {
+            return;
+        }
+    }
+    run.add(
+        PROGRAM_FRAME,
+        *line,
+        "error",
+        format!(
+            "{}: after the program end {} on line {}; it never runs",
+            text, end_text, end_line
+        ),
+    );
+}
+
+fn check_profiles(run: &mut Run, program: &Program) {
+    if !run.lathe {
+        return;
+    }
+    let none: Vec<i64> = Vec::new();
+    for (line, p, q, code) in &program.profiles {
+        let lines_of = |n: &Option<String>| {
+            n.as_ref()
+                .and_then(|n| program.numbers.get(n))
+                .unwrap_or(&none)
+        };
+        let (p_lines, q_lines) = (lines_of(p), lines_of(q));
+        if let (Some(p), true) = (p, p_lines.is_empty()) {
+            run.add(
+                PROFILE_TARGETS,
+                *line,
+                "error",
+                format!("{}: P{} names no block of this program", code, p),
+            );
+        }
+        if let (Some(q), true) = (q, q_lines.is_empty()) {
+            run.add(
+                PROFILE_TARGETS,
+                *line,
+                "error",
+                format!("{}: Q{} names no block of this program", code, q),
+            );
+        }
+        if let (Some(p), Some(q), Some(start), Some(end)) = (p, q, p_lines.first(), q_lines.last())
+        {
+            if start > end {
+                run.add(
+                    PROFILE_TARGETS,
+                    *line,
+                    "error",
+                    format!(
+                        "{}: the block of P{} (line {}) stands after the block of Q{} (line {})",
+                        code, p, start, q, end
+                    ),
+                );
+                continue;
+            }
+            for call in &program.calls {
+                if start <= call && call <= end {
+                    run.add(
+                        CALL_IN_PROFILE,
+                        *call,
+                        "error",
+                        format!(
+                            "a subprogram call inside the profile N{} to N{} that {} on line {} runs",
+                            p, q, code, line
+                        ),
+                    );
+                }
+            }
+        }
+    }
+}
+
+fn check_jumps(run: &mut Run, program: &Program) {
+    let mut targeted: HashSet<String> = HashSet::new();
+    // Jumps to a name that no label has but that is the beginning of labels that exist
+    // (`GOTOF TOOL` over `TOOL_1_0:`): the name may be built from a variable, so the check
+    // says nothing about these jumps or about a label of that family written twice.
+    let mut computed: HashSet<String> = HashSet::new();
+    let none: Vec<i64> = Vec::new();
+    for jump in &program.jumps {
+        let written = &jump.written;
+        let name = upper(&jump.target);
+        let (lines, shown_target) = if jump.number {
+            (
+                program
+                    .numbers
+                    .get(&int_text(&jump.target))
+                    .unwrap_or(&none),
+                format!("N{}", jump.target),
+            )
+        } else {
+            targeted.insert(name.clone());
+            (
+                program.labels.get(&name).unwrap_or(&none),
+                py_split(written)
+                    .last()
+                    .map_or_else(|| jump.target.clone(), |word| word.to_string()),
+            )
+        };
+        if lines.is_empty() {
+            if JUMP_MAY_MISS.contains(&jump.keyword.as_str()) {
+                continue;
+            }
+            if !jump.number
+                && program
+                    .labels
+                    .keys()
+                    .any(|label| label.starts_with(&name) && *label != name)
+            {
+                computed.insert(name);
+                continue;
+            }
+            run.add(
+                JUMP_TARGETS,
+                jump.line,
+                "error",
+                format!("{}: no block {} in this program", written, shown_target),
+            );
+            continue;
+        }
+        let direction = jump_direction(&jump.keyword);
+        if direction == Some("forward") && lines.iter().all(|l| *l < jump.line) {
+            run.add(
+                JUMP_TARGETS,
+                jump.line,
+                "warning",
+                format!(
+                    "{}: jumps forward, and {} stands above it (line {})",
+                    written, shown_target, lines[0]
+                ),
+            );
+        } else if direction == Some("backward") && lines.iter().all(|l| *l > jump.line) {
+            run.add(
+                JUMP_TARGETS,
+                jump.line,
+                "warning",
+                format!(
+                    "{}: jumps back, and {} stands below it (line {})",
+                    written, shown_target, lines[0]
+                ),
+            );
+        }
+        if lines.len() > 1 {
+            let listed: Vec<String> = lines.iter().map(i64::to_string).collect();
+            run.add(
+                JUMP_TARGETS,
+                jump.line,
+                if jump.number { "warning" } else { "error" },
+                format!(
+                    "{}: {} stands on {} (lines {})",
+                    written,
+                    shown_target,
+                    plural(lines.len(), "line", "lines"),
+                    listed.join(", ")
+                ),
+            );
+        }
+    }
+    if run.has_labels {
+        for (name, lines) in &program.labels {
+            if lines.len() > 1
+                && !targeted.contains(name)
+                && !computed.iter().any(|c| name.starts_with(c.as_str()))
+            {
+                let listed: Vec<String> = lines.iter().map(i64::to_string).collect();
+                run.add(
+                    JUMP_TARGETS,
+                    lines[1],
+                    "error",
+                    format!(
+                        "{}: the label is defined twice (lines {})",
+                        name,
+                        listed.join(", ")
+                    ),
+                );
+            }
+        }
+    }
+}
+
+/// A label at the head of its block defines it; one behind a jump names it.
+fn defines_label(tokens: &[Token], label: usize) -> bool {
+    tokens[..label]
+        .iter()
+        .all(|t| matches!(t.kind, Kind::Skip | Kind::BlockNumber | Kind::Whitespace))
+}
+
+/// A jump target written as an expression, which the check does not judge: a string, a
+/// variable, or a name joined to something by an operator (`COUNT<<1`).
+fn is_expression_target(rest: &[&Token]) -> bool {
+    let code: Vec<&&Token> = rest
+        .iter()
+        .filter(|t| !matches!(t.kind, Kind::Whitespace | Kind::Comment))
+        .collect();
+    let head = match code.first() {
+        Some(head) => head,
+        None => return false,
+    };
+    if matches!(head.kind, Kind::String | Kind::Variable) {
+        return true;
+    }
+    code.get(1)
+        .is_some_and(|next| next.kind == Kind::Operator && next.text != ":")
+        && matches!(head.kind, Kind::Unknown | Kind::Word | Kind::Label)
+}
+
+fn word_number(tokens: &[Token], address: &str) -> Option<String> {
+    tokens
+        .iter()
+        .find(|t| {
+            t.kind == Kind::Word && upper(address_of(t)) == address && all_digits(value_text_of(t))
+        })
+        .map(|t| int_text(value_text_of(t)))
+}
+
+/// `^[A-Z_][A-Z0-9_]*$` over a name in upper case.
+fn is_name(text: &str) -> bool {
+    let mut bytes = text.bytes();
+    bytes
+        .next()
+        .is_some_and(|b| b.is_ascii_uppercase() || b == b'_')
+        && bytes.all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
+}
+
+/// The target of a jump: `(text, whether it is a number, the jump as written)`, or `None`.
+///
+/// `address` is the reference rule's: `N` (the block number or label behind the jump
+/// keyword) or an address whose value is the target (`GOTO` of `GOTO 100`, the `Q` of
+/// `M98 Q20`).
+fn jump_target(
+    tokens: &[Token],
+    address: &str,
+    after: usize,
+    names: bool,
+) -> Option<(String, bool, String)> {
+    if address == "N" {
+        let rest: Vec<&Token> = tokens.iter().filter(|t| t.start >= after).collect();
+        if names && is_expression_target(&rest) {
+            return None;
+        }
+        for (i, t) in rest.iter().enumerate() {
+            if t.kind == Kind::Label && !address_of(t).is_empty() {
+                return Some((upper(address_of(t)), false, t.text.clone()));
+            }
+            if t.kind == Kind::BlockNumber && all_digits(value_text_of(t)) {
+                return Some((value_text_of(t).to_string(), true, t.text.clone()));
+            }
+            if t.kind == Kind::Word && upper(address_of(t)) == "N" && all_digits(value_text_of(t)) {
+                return Some((value_text_of(t).to_string(), true, t.text.clone()));
+            }
+            if t.kind == Kind::Operator && t.text == ":" {
+                if let Some(next) = rest.get(i + 1) {
+                    if next.kind == Kind::Word
+                        && next.address.is_none()
+                        && all_digits(value_text_of(next))
+                    {
+                        return Some((
+                            value_text_of(next).to_string(),
+                            true,
+                            format!(":{}", next.text),
+                        ));
+                    }
+                }
+            }
+            if names && matches!(t.kind, Kind::Unknown | Kind::Word) && is_name(&upper(&t.text)) {
+                return Some((upper(&t.text), false, t.text.clone()));
+            }
+            if t.kind == Kind::Comment {
+                return None;
+            }
+        }
+        return None;
+    }
+    tokens
+        .iter()
+        .find(|t| {
+            upper(address_of(t)) == address
+                && all_digits(py_strip(value_text_of(t)))
+                && matches!(t.kind, Kind::Word | Kind::Keyword)
+        })
+        .map(|t| (py_strip(value_text_of(t)).to_string(), true, t.text.clone()))
+}
+
+// ---------------------------------------------------------------------------
+// The end of the run
+// ---------------------------------------------------------------------------
+
+fn finish(run: &mut Run) {
+    run.flush_never();
+    if let Some((line, text)) = run.every_number.clone() {
+        run.add(MACHINE_READING, line, "info", text);
+    } else {
+        for (line, text) in std::mem::take(&mut run.reading_rows) {
+            run.add(MACHINE_READING, line, "info", text);
+        }
+        run.dropped += run.readings_dropped;
+    }
+    if run.selection && !run.from_start {
+        run.note(
+            "above",
+            run.first,
+            format!(
+                "The lines above the selection were not sent, so the spindle, the cycles and the clamp in force at line {} are not known; those checks start judging where the selection sets them.",
+                run.first
+            ),
+            "info",
+        );
+    }
+    run.flush_work_travel();
+    if run.check_speeds && !run.speed_missing.is_empty() {
+        let line = run
+            .speed_missing
+            .iter()
+            .map(|(_, line)| *line)
+            .min()
+            .unwrap_or(run.first);
+        let text = if run.spindle_limits.is_empty() {
+            "Spindle speed limit: no top spindle speed is set for this machine, so the speeds are not checked."
+                .to_string()
+        } else {
+            let mut missing = run.speed_missing.clone();
+            missing.sort_by_key(|(_, line)| *line);
+            let names: Vec<String> = missing
+                .iter()
+                .map(|(key, _)| {
+                    if key == "main" {
+                        "the main spindle".to_string()
+                    } else {
+                        format!("spindle {}", key)
+                    }
+                })
+                .collect();
+            format!(
+                "Spindle speed limit: no top speed is set for {} on this machine, so {} not checked.",
+                all_of(&names),
+                if names.len() == 1 { "its speeds are" } else { "their speeds are" }
+            )
+        };
+        run.note("speed-missing", line, text, "info");
+    }
+    if run.check_travel && !run.travel_missing.is_empty() {
+        let line = run
+            .travel_missing
+            .iter()
+            .map(|(_, line)| *line)
+            .min()
+            .unwrap_or(run.first);
+        let text = if run.travel.is_empty() {
+            "Travel: no travel is set for this machine, so the positions are not checked."
+                .to_string()
+        } else {
+            let mut missing = run.travel_missing.clone();
+            missing.sort_by_key(|(_, line)| *line);
+            let axes: Vec<&str> = missing.iter().map(|(axis, _)| axis.as_str()).collect();
+            format!(
+                "Travel: no travel is set for {} on this machine, so {} not checked.",
+                all_of(&axes),
+                if axes.len() == 1 {
+                    "its positions are"
+                } else {
+                    "their positions are"
+                }
+            )
+        };
+        run.note("travel-missing", line, text, "info");
+    }
+    if run.check_travel
+        && !run.travel.is_empty()
+        && run.travel_units.is_none()
+        && run.travel.keys().any(|axis| !run.angular.contains(axis))
+    {
+        run.note(
+            "travel-units",
+            run.first,
+            "Travel: the machine's travel has no units, so the linear positions are not checked."
+                .to_string(),
+            "info",
+        );
+    }
+    if (run.on(SPINDLE_OFF) || run.on(TOOL_CHANGE_SPINDLE))
+        && !(run.has_spindle && run.has_motion)
+        && !run.codes.is_empty()
+    {
+        run.note(
+            "spindle-data",
+            run.first,
+            "The code database does not say which codes start and stop the spindle and which moves are rapid, so cuts with the spindle stopped are not checked.".to_string(),
+            "info",
+        );
+    }
+}
+
+fn machine_sentence(run: &Run) -> String {
+    let machine = &run.machine;
+    let number_input = machine.get("params").get("numberInput");
+    let head = match machine.get("name").as_str() {
+        Some(name) if !name.is_empty() => format!("Machine '{}'", name),
+        _ => "No machine chosen".to_string(),
+    };
+    if machine.get("source").get("numberInput").as_str() == Some("machine")
+        && number_input.as_obj().is_some_and(|obj| !obj.is_empty())
+    {
+        let step = number_input.get("incrementMm").as_str();
+        return match (number_input.get("mode").as_str(), step) {
+            (Some("increment"), Some(step)) => {
+                format!(
+                    "{}: numbers without a point are increments of {} mm.",
+                    head, step
+                )
+            }
+            (Some("scale"), Some(step)) => {
+                format!("{}: every number counts in units of {} mm.", head, step)
+            }
+            (Some("calculator"), _) => format!("{}: every number is read as written.", head),
+            _ => format!("{}.", head),
+        };
+    }
+    if run.presets.len() > 1 {
+        return format!(
+            "{}: where the presets read a number differently, the finding lists every reading.",
+            head
+        );
+    }
+    format!("{}.", head)
+}
+
+fn rank(severity: &str) -> usize {
+    match severity {
+        "error" => 0,
+        "warning" => 1,
+        _ => 2,
+    }
+}
+
+/// At most `MAX_ROWS` rows of a report already in line order, and how many were left out.
+/// Errors are kept before warnings and warnings before information; what is kept stays in
+/// line order.
+fn cap_rows(ordered: Vec<Row>) -> (Vec<Row>, usize) {
+    if ordered.len() <= MAX_ROWS {
+        return (ordered, 0);
+    }
+    let cut = ordered.len() - MAX_ROWS;
+    let mut chosen: Vec<usize> = (0..ordered.len()).collect();
+    chosen.sort_by_key(|i| (rank(ordered[*i].severity), *i));
+    let kept: HashSet<usize> = chosen.into_iter().take(MAX_ROWS).collect();
+    let rows = ordered
+        .into_iter()
+        .enumerate()
+        .filter(|(i, _)| kept.contains(i))
+        .map(|(_, row)| row)
+        .collect();
+    (rows, cut)
+}
+
+fn summary(run: &Run, rows: &[Row]) -> String {
+    let lead = if rows.is_empty() {
+        "No findings.".to_string()
+    } else {
+        let checks: HashSet<usize> = rows.iter().map(|row| row.check).collect();
+        format!(
+            "{} in {}.",
+            plural(rows.len(), "finding", "findings"),
+            plural(checks.len(), "check", "checks")
+        )
+    };
+    format!("{} {}", lead, machine_sentence(run))
+}
+
+fn column(key: &str, label: &str) -> Json {
+    let mut column = Obj::new();
+    column.insert("key", Json::from(key));
+    column.insert("label", Json::from(label));
+    Json::Obj(column)
+}
+
+/// Runs the program checks over `lines` (the input, split at `\n`) with the script context
+/// `context`, and answers what `program_checks.py` writes.
+pub fn run(context: &Json, lines: &[String]) -> Outcome {
+    let profile = context.get("profile");
+    if profile.as_obj().is_none_or(|profile| profile.is_empty()) {
+        return Outcome::refused(
+            "Program checks needs a dialect profile. Run it from gEdit, which puts the profile \
+             into the script context.",
+        );
+    }
+    let cp = match lex::compile_profile(profile) {
+        Ok(cp) => cp,
+        Err(error) => {
+            return Outcome::refused(&format!(
+                "Program checks cannot use this profile: {}",
+                error
+            ))
+        }
+    };
+    let mut run = Run::new(context, &cp);
+    walk(&mut run, lines);
+
+    let mut found = std::mem::take(&mut run.rows);
+    // The rows were added in order, so a stable sort keeps a line's findings of one check
+    // in the order they were found.
+    found.sort_by_key(|(line, order, _)| (*line, *order));
+    let (rows, cut) = cap_rows(found.into_iter().map(|(_, _, row)| row).collect());
+    let left_out = cut + run.dropped;
+    if left_out > 0 {
+        run.note(
+            "rows-cut",
+            run.first,
+            format!(
+                "{} not listed: the results list holds at most {} rows. Information was left out first, then warnings, and the rows kept are in line order. Choose a machine for this document, or untick a check, to make the list shorter.",
+                plural(left_out, "finding is", "findings are"),
+                MAX_ROWS
+            ),
+            "warning",
+        );
+    }
+    let columns = [
+        column("line", "Line"),
+        column("check", "Check"),
+        column("severity", "Severity"),
+        column("message", "Finding"),
+    ];
+    let table: Vec<Json> = rows
+        .iter()
+        .map(|row| {
+            let mut out = Obj::new();
+            out.insert("line", Json::Int(row.line));
+            out.insert("check", Json::from(CHECKS[row.check].1));
+            out.insert("checkId", Json::from(CHECKS[row.check].0));
+            out.insert("severity", Json::from(row.severity));
+            out.insert("message", Json::from(row.message.as_str()));
+            Json::Obj(out)
+        })
+        .collect();
+    let message = summary(&run, &rows);
+    Outcome::ok(&script::report(
+        TITLE,
+        &columns,
+        &table,
+        Some(&message),
+        Some(&run.notes),
+    ))
+}

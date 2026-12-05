@@ -19,9 +19,11 @@
 //! And the first commands (stage 2), which the app runs in-process instead of the script:
 //!
 //! * [`block`]: what the word commands share, a block read to its end (`_nc_block.py`);
-//! * [`tool_list`], [`scale_feed`], [`scale_speed`]: the three commands;
+//! * [`tool_list`], [`scale_feed`], [`scale_speed`], [`address_arithmetic`], [`program_checks`]:
+//!   the commands;
 //! * [`commands`]: the commands by name, for the app and for `gedit-nc run <command>`.
 
+pub mod address_arithmetic;
 pub mod block;
 pub mod channels;
 pub mod commands;
@@ -30,6 +32,7 @@ pub mod json;
 pub mod lex;
 pub mod machine;
 pub mod modal;
+pub mod program_checks;
 pub mod re;
 pub mod scale_feed;
 pub mod scale_speed;

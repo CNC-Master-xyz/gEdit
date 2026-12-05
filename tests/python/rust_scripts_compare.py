@@ -49,11 +49,19 @@ SCRIPTS = {
     "tool_list": "tests.python.test_tool_list",
     "scale_feed": "tests.python.test_scale_feed",
     "scale_speed": "tests.python.test_scale_speed",
+    "address_arithmetic": "tests.python.test_address_arithmetic",
+    "program_checks": "tests.python.test_program_checks",
 }
 
 NUMBERS = [None, "", "0", "1", "0.05", "50", "80", "100", "120", "150.5", "1000", "2500", 90, 12.5, "abc", "1e3", "-5", " 75 ", True]
 DECIMALS = [None, "", "keep", "0", "1", "2", "3", "4", 2, "11", "x", " 3 ", False]
 CHOICES = [None, "auto", "yes", "no", True, False, "maybe"]
+#: Limits blocks of a machine: the ones the goldens of Check Program run with, and odd ones.
+LIMITS = [
+    case.options["limits"]
+    for case in helpers.script_cases("program_checks")
+    if isinstance(case.options.get("limits"), dict)
+] + [{}, {"spindle": {"maxSpeed": 3000}}, {"axes": {"X": {"min": -10, "max": 100}, "Z": {"min": -50, "max": "5"}}}, "x"]
 
 
 def random_params(script, rng):
@@ -68,6 +76,34 @@ def random_params(script, rng):
         maybe("description", ["profile", "auto", "above", "below", "trailing", "x", None])
         maybe("dropLeadingZeros", ["profile", "yes", "no", None])
         maybe("feedSpeed", [True, True, True, False, None])
+        return params
+    if script == "address_arithmetic":
+        usual = rng.random() < 0.75
+        maybe("operation", ["add", "subtract", "multiply", "divide"] if usual else ["add", "divide", "x", None, 3], 0.95)
+        maybe("operand", [0.5, 2, "1.5", "-0.25", 10, "25.4", 1, "0.001"] if usual else NUMBERS + [0, "0", 0.0], 0.95)
+        if rng.random() < 0.8:
+            letters = "X Y Z U V W A B C I J K R".split()
+            if usual:
+                params["addresses"] = rng.sample(letters, rng.randrange(1, 6))
+            else:
+                params["addresses"] = rng.choice([[], "Z", None, ["Z", "z", 5], ["Q"], "X,Y", letters, ["X", "X"]])
+        maybe("arcCentres", ["auto", "yes", "no"] if usual else CHOICES, 0.5)
+        maybe("xOperand", ["diameter", "radius"] if usual else ["diameter", "radius", "x", None, True], 0.5)
+        maybe("decimals", ["keep", "0", "1", "2", "3", "4"] if usual else DECIMALS)
+        return params
+    if script == "program_checks":
+        ids = getattr(random_params, "check_ids", None)
+        if ids is None:
+            ids = random_params.check_ids = importlib.import_module("tests.python.test_program_checks").check_ids()
+        kind = rng.random()
+        if kind < 0.4:
+            return params
+        for check in ids:
+            if kind < 0.8:
+                if rng.random() < 0.3:
+                    params[check] = False
+            elif rng.random() < 0.5:
+                params[check] = rng.choice([True, False, None, "yes", "false", 0, 1])
         return params
     usual = rng.random() < 0.7
     maybe("percent", ["50", "80", "110", "125.5", 90, "100"] if usual else NUMBERS, 0.9)
@@ -198,6 +234,9 @@ def generated_context(entry, params, lines, rng, members):
     context = helpers.make_context(params=params, profile=entry["profile"], codes=helpers.resolved_codes(entry["codes"]))
     context["machine"] = entry["machine"]
     kind = rng.choice(["document", "document", "selection", "selection", "channels", "selection-bare"])
+    if rng.random() < 0.2:
+        # A machine with a limits block, as the app sends one (`context.machine.limits`).
+        context["machine"] = dict(entry["machine"], limits=rng.choice(LIMITS))
     text_lines = lines
     context["input"] = {"scope": "document", "startLine": 1, "endLine": len(lines)}
     if kind.startswith("selection") and len(lines) > 4:
@@ -207,6 +246,8 @@ def generated_context(entry, params, lines, rng, members):
         context["input"] = {"scope": "selection", "startLine": cut + 1, "endLine": end}
         if kind == "selection":
             context["input"]["precedingLines"] = lines[:cut]
+            if rng.random() < 0.6:
+                context["input"]["followingLines"] = lines[end:]
     elif kind == "channels" and members:
         context["channels"] = rng.choice(members)
         if rng.random() < 0.4 and len(lines) > 4:
@@ -242,7 +283,8 @@ def main() -> int:
     failed = False
     for script in scripts:
         module = importlib.import_module(script)
-        context_of = importlib.import_module(SCRIPTS[script]).context_of
+        tests = importlib.import_module(SCRIPTS[script])
+        context_of = getattr(tests, "context_of", None) or tests.case_context
         tally = Tally(args.show, keep)
         for case in helpers.script_cases(script):
             tally.compare(binary, script, module, context_of(case), case.input_text(), "golden %s" % case.name)

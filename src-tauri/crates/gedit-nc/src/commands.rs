@@ -3,15 +3,23 @@
 
 use crate::json::Json;
 use crate::script::Outcome;
-use crate::{scale_feed, scale_speed, tool_list};
+use crate::{address_arithmetic, program_checks, scale_feed, scale_speed, tool_list};
 
 /// The commands that run in Rust, by script name without its extension.
-pub const NAMES: [&str; 3] = ["scale_feed", "scale_speed", "tool_list"];
+pub const NAMES: [&str; 5] = [
+    "address_arithmetic",
+    "program_checks",
+    "scale_feed",
+    "scale_speed",
+    "tool_list",
+];
 
 /// Runs the command `name` over `lines` (the input, split at `\n`) with the script context
 /// `context`. `None` for a command this crate does not have.
 pub fn run(name: &str, context: &Json, lines: &[String]) -> Option<Outcome> {
     match name {
+        "address_arithmetic" => Some(address_arithmetic::run(context, lines)),
+        "program_checks" => Some(program_checks::run(context, lines)),
         "scale_feed" => Some(scale_feed::run(context, lines)),
         "scale_speed" => Some(scale_speed::run(context, lines)),
         "tool_list" => Some(tool_list::run(context, lines)),
