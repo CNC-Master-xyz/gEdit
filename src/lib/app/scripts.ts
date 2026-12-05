@@ -549,7 +549,9 @@ export function createScriptService(deps: ScriptDeps): ScriptService {
       return;
     }
 
-    if (!(await pythonReady())) return;
+    // A command gEdit runs itself needs no interpreter, so a machine without Python
+    // still has it.
+    if (entry.builtIn !== true && !(await pythonReady())) return;
 
     // The scope and the caret belong to the moment the command was invoked (see the
     // header), so both are read before the form can take the focus.

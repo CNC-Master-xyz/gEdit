@@ -121,11 +121,13 @@ function labelOf(scriptId: string): string {
  * `python === null` means "not asked yet" (the probe is fired detached after the first
  * render), which disables the commands exactly like a missing interpreter but without the
  * "Python not found" notice — `ScriptsMenu` makes that distinction visible.
+ *
+ * A command gEdit runs itself (`entry.builtIn`) needs no interpreter, so it may start
+ * without one: pass the entry when the question is about one script.
  */
-export function canRun(activeDocId: string | null): boolean {
-  return (
-    activeDocId !== null && get(scripts.python)?.ok === true && get(scripts.running) === null
-  );
+export function canRun(activeDocId: string | null, entry?: ScriptEntry): boolean {
+  const interpreter = entry?.builtIn === true || get(scripts.python)?.ok === true;
+  return activeDocId !== null && interpreter && get(scripts.running) === null;
 }
 
 /** The script backend needs Tauri; in a plain browser say so instead of failing. */
@@ -410,7 +412,7 @@ export function runCommandsFor(entries: readonly ScriptEntry[]): CommandDef[] {
       category: 'scripts.category',
       global: true,
       enabled: (c) =>
-        canRun(c.activeDocId) &&
+        canRun(c.activeDocId, entry) &&
         offeredScripts(c.profileId).some((offered) => offered.id === entry.id),
       run: () => scripts.run(entry.id),
     }));
@@ -439,7 +441,10 @@ export default {
       category: 'scripts.category',
       keys: 'Mod+F9',
       global: true,
-      enabled: (c) => canRun(c.activeDocId) && get(lastScriptId) !== null,
+      enabled: (c) => {
+        const last = get(lastScriptId);
+        return last !== null && canRun(c.activeDocId, entryById(last));
+      },
       run: () => scripts.runLast(),
     },
     {

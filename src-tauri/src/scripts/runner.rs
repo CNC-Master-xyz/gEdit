@@ -40,6 +40,13 @@
 //! 3.9 or newer, and reads exit code 9009 on Windows as "Python was not found" (that is
 //! what the Windows Store alias returns).
 //!
+//! **A bundled command the Rust port has runs without any of this** (`gedit-nc`,
+//! [`execute_built_in`]): no interpreter, no process, no context file. It gets the same
+//! context and the same input and answers what the Python script would write, so it
+//! works on a machine without Python. The deadline and the cancel still hold: the
+//! command runs on a thread of its own, and a run that is cancelled or out of time is
+//! answered as such and its result dropped.
+//!
 //! Everything that decides anything takes a [`RunPlan`], not a script id, so the tests
 //! drive the deadline, the cancel, the caps and the process-group kill through `/bin/sh`
 //! instead of needing a Python on the machine.
@@ -116,6 +123,9 @@ pub const MIN_PYTHON: (u32, u32) = (3, 9);
 /// the bare fallback name resolved to the alias. Both ends have to say the same thing, so
 /// neither may be changed without the other.
 const WINDOWS_NOT_FOUND: i32 = 9009;
+
+/// What [`RunResult::interpreter`] says for a command gEdit ran itself.
+pub const BUILT_IN: &str = "gEdit (built in)";
 
 /// What `python_check` asks the interpreter. One line, no imports beyond `sys`, so it
 /// answers on a broken install as long as the interpreter itself starts.
@@ -638,6 +648,100 @@ fn collect(pipe: Option<Drained>, deadline: Instant) -> (String, bool) {
 }
 
 // ---------------------------------------------------------------------------
+// A command of the Rust port
+// ---------------------------------------------------------------------------
+
+/// Runs the command `name` of `gedit-nc` with the context and the input a script would
+/// get, and answers what the script would have produced.
+///
+/// The command runs on a thread of its own, so the deadline and the cancel hold the way
+/// they do for a process: this function answers within [`POLL`] of either. A thread
+/// cannot be killed, so a command that is out of time finishes in the background and its
+/// result is dropped; it reads its arguments and writes nothing, so nothing is left
+/// behind. A command that panics is a failed run with the reason on stderr, never a
+/// crashed app.
+pub fn execute_built_in(
+    name: &'static str,
+    context: &serde_json::Value,
+    stdin: String,
+    timeout: Duration,
+    state: &RunState,
+) -> Result<RunOutcome, String> {
+    let started = Instant::now();
+    // The same text a script reads out of its context file.
+    let context = serde_json::to_string(context).map_err(|err| format!("context: {err}"))?;
+    let (sender, receiver) = mpsc::channel();
+    std::thread::Builder::new()
+        .name(format!("gedit-nc {name}"))
+        .spawn(move || {
+            let outcome = std::panic::catch_unwind(move || run_built_in(name, &context, &stdin));
+            // Nobody listens any more after a cancel or the deadline.
+            let _ = sender.send(outcome);
+        })
+        .map_err(|err| format!("Failed to start {name} ({err})"))?;
+
+    let deadline = started + timeout;
+    let mut out = RunOutcome::default();
+    loop {
+        match receiver.recv_timeout(POLL) {
+            Ok(Ok(done)) => {
+                out.exit_code = Some(done.code);
+                out.stdout = done.stdout;
+                out.stderr = done.stderr;
+                break;
+            }
+            Ok(Err(panic)) => {
+                let reason = panic
+                    .downcast_ref::<String>()
+                    .map(String::as_str)
+                    .or_else(|| panic.downcast_ref::<&str>().copied())
+                    .unwrap_or("no reason given");
+                out.exit_code = Some(1);
+                out.stderr = format!("{name} stopped on an internal error: {reason}\n");
+                break;
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                return Err(format!("{name} ended without an answer"));
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                if state.is_cancelled() {
+                    break;
+                }
+                if Instant::now() >= deadline {
+                    out.timed_out = true;
+                    break;
+                }
+            }
+        }
+    }
+    // The flag is what the user asked for, whoever won the race with the command's end.
+    out.cancelled = state.is_cancelled();
+    if out.cancelled || out.timed_out {
+        out.exit_code = None;
+        out.stdout.clear();
+    }
+    out.duration_ms = started.elapsed().as_millis() as u64;
+    Ok(out)
+}
+
+/// One command, from the context text and the input text to what it writes.
+fn run_built_in(name: &str, context: &str, stdin: &str) -> gedit_nc::script::Outcome {
+    let mut unreadable = String::new();
+    let context = gedit_nc::script::parse_context(context).unwrap_or_else(|err| {
+        // What `gedit_nc.load_context` does with a context it cannot read: it says so and
+        // goes on with an empty one, which the command then refuses.
+        unreadable = format!("gedit_nc: cannot read GEDIT_CONTEXT ({err})\n");
+        gedit_nc::json::Json::Obj(gedit_nc::json::Obj::new())
+    });
+    let lines = gedit_nc::script::split_input(stdin);
+    let mut outcome = gedit_nc::commands::run(name, &context, &lines).unwrap_or_else(|| {
+        gedit_nc::script::Outcome::refused(&format!("gEdit has no command {name}"))
+    });
+    outcome.stderr.insert_str(0, &unreadable);
+    outcome
+}
+
+// ---------------------------------------------------------------------------
 // The interpreter
 // ---------------------------------------------------------------------------
 
@@ -920,6 +1024,26 @@ pub fn script_run(
     }
     let from_header = header.meta.as_ref().and_then(|meta| meta.timeout);
     let timeout = Duration::from_secs(timeout_secs(req.timeout_secs, from_header, &settings));
+
+    // A bundled command the Rust port has needs no interpreter and no process.
+    if let Some(name) =
+        discovery::built_in(&script.root, script.group.as_deref(), &script.file_name)
+    {
+        let (state, _registered) = Registered::start(&runs, &req.run_id);
+        let outcome = execute_built_in(name, &req.context, req.stdin, timeout, &state)?;
+        return Ok(RunResult {
+            exit_code: outcome.exit_code,
+            success: outcome.success(),
+            stdout: outcome.stdout,
+            stderr: outcome.stderr,
+            timed_out: outcome.timed_out,
+            cancelled: outcome.cancelled,
+            stdout_truncated: false,
+            stderr_truncated: false,
+            duration_ms: outcome.duration_ms,
+            interpreter: BUILT_IN.to_string(),
+        });
+    }
 
     let interpreter = interpreter(&settings);
     let login = login_path_for(
@@ -1523,6 +1647,112 @@ mod tests {
             interpreter_with(env(""), &configured),
             PathBuf::from("/from/settings")
         );
+    }
+
+    // -- a command of the Rust port -------------------------------------------
+
+    fn fixture(path: &str) -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../tests/fixtures")
+            .join(path)
+    }
+
+    fn fixture_json(path: &str) -> serde_json::Value {
+        let text = std::fs::read_to_string(fixture(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
+        serde_json::from_str(&text).unwrap_or_else(|e| panic!("{path}: {e}"))
+    }
+
+    /// The context and the input of one tool-list golden, as the webview would send them.
+    fn tool_list_golden(case: &str) -> (serde_json::Value, String) {
+        let effective = fixture_json("resolved/effective/fanuc-gcode/defaults.json");
+        let codes = fixture_json("resolved/codes/fanuc.json");
+        let input = std::fs::read_to_string(fixture(&format!("scripts/tool_list/{case}/input.nc")))
+            .unwrap()
+            .replace("\r\n", "\n");
+        let context = serde_json::json!({
+            "contract": 2,
+            "input": { "scope": "document", "startLine": 1, "endLine": input.split('\n').count() },
+            "params": {},
+            "profile": effective["profile"],
+            "codes": codes["codes"],
+            "machine": effective["machine"],
+        });
+        (context, input)
+    }
+
+    #[test]
+    fn a_built_in_command_answers_what_its_script_writes_without_an_interpreter() {
+        let (context, input) = tool_list_golden("fanuc-preselect");
+        let outcome = execute_built_in(
+            "tool_list",
+            &context,
+            input,
+            Duration::from_secs(30),
+            &RunState::default(),
+        )
+        .unwrap();
+        assert!(outcome.success(), "{outcome:?}");
+        assert_eq!(outcome.stderr, "");
+        assert!(outcome.stdout.ends_with('\n'));
+        let report: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
+        assert_eq!(
+            report,
+            fixture_json("scripts/tool_list/fanuc-preselect/expected.json")
+        );
+    }
+
+    #[test]
+    fn a_built_in_command_refuses_the_way_its_script_does() {
+        let outcome = execute_built_in(
+            "tool_list",
+            &serde_json::json!({}),
+            "T1 M6\n".to_string(),
+            Duration::from_secs(30),
+            &RunState::default(),
+        )
+        .unwrap();
+        assert_eq!(outcome.exit_code, Some(1), "{outcome:?}");
+        assert!(!outcome.success());
+        assert_eq!(outcome.stdout, "");
+        assert!(
+            outcome
+                .stderr
+                .starts_with("Tool list needs a dialect profile."),
+            "{outcome:?}"
+        );
+    }
+
+    #[test]
+    fn a_cancelled_built_in_run_hands_back_no_result() {
+        let (context, input) = tool_list_golden("fanuc-preselect");
+        let state = RunState::default();
+        state.cancel();
+        let outcome = execute_built_in(
+            "tool_list",
+            &context,
+            input,
+            Duration::from_secs(30),
+            &state,
+        )
+        .unwrap();
+        assert!(outcome.cancelled, "{outcome:?}");
+        assert!(!outcome.success());
+        assert_eq!(outcome.exit_code, None);
+        assert_eq!(outcome.stdout, "");
+    }
+
+    #[test]
+    fn a_name_the_port_does_not_have_is_a_failed_run_not_a_panic() {
+        let outcome = execute_built_in(
+            "no_such_command",
+            &serde_json::json!({}),
+            String::new(),
+            Duration::from_secs(30),
+            &RunState::default(),
+        )
+        .unwrap();
+        assert_eq!(outcome.exit_code, Some(1));
+        assert_eq!(outcome.stderr, "gEdit has no command no_such_command\n");
     }
 }
 

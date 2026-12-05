@@ -18,6 +18,11 @@ Python **3.9 or newer**. Nothing else — no `pip install`, no packages. The bun
 use the standard library only, on purpose: you should be able to run them on a fresh
 machine.
 
+Three of the bundled scripts need no Python at all: **Tool list**, **Scale feed rates** and
+**Scale spindle speeds** are also built into gEdit, and gEdit runs the built-in command
+when you start one of them. The result is the same as the script's, byte for byte. A copy of
+one of them in your own scripts folder is your script and runs with Python, as before.
+
 gEdit looks for an interpreter at startup, in this order:
 
 1. The `GEDIT_PYTHON` environment variable, if it is set.

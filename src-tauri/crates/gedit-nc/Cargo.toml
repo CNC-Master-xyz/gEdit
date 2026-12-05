@@ -1,0 +1,23 @@
+[package]
+name = "gedit-nc"
+version = "0.1.0"
+description = "gEdit's NC readers and transforms in Rust: the port of the bundled Python scripts."
+license = "MIT"
+repository = "https://github.com/CNC-Master-xyz/gEdit"
+edition = "2021"
+publish = false
+
+# No dependencies, on purpose. The crate is the twin of `src-tauri/resources/scripts`, which is
+# standard-library Python only; its regular expressions (`re.rs`) and its JSON (`json.rs`) have
+# to behave like Python's `re` and `json`, which no general crate promises.
+
+[lib]
+name = "gedit_nc"
+
+[[bin]]
+name = "gedit-nc"
+path = "src/main.rs"
+
+# A workspace of its own: the app (`src-tauri`) takes the crate as a path dependency, and the
+# crate is built, linted and tested on its own as well (`cargo test` in this folder).
+[workspace]

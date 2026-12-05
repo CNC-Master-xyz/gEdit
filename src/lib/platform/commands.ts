@@ -558,6 +558,11 @@ export interface ScriptEntry {
   shadowed: boolean;
   /** False for `bundled:`; the UI offers "Copy to user folder" instead of "Edit". */
   editable: boolean;
+  /**
+   * gEdit runs this command itself (the Rust port of a bundled script): it needs no
+   * Python, so a run does not ask for one. Absent means false.
+   */
+  builtIn?: boolean;
 }
 
 /** One script folder, for the settings UI and the empty-state hint. */

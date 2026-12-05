@@ -109,6 +109,25 @@ pub struct ScriptEntry {
     pub shadowed: bool,
     /// False for `bundled:`; the UI hides "Edit" and offers "Copy to user folder".
     pub editable: bool,
+    /// gEdit runs this command itself, without an interpreter ([`built_in`]): the webview
+    /// does not ask for Python before it runs one.
+    pub built_in: bool,
+}
+
+/// The command of the Rust port (`gedit-nc`) that stands in for a script, or `None`.
+///
+/// Only a script of the bundled root, outside every group, whose file name is one the
+/// port has: `bundled:tool_list.py` is the `tool_list` command. A copy in the user folder
+/// is the user's own script and runs with Python as it always did, changed or not.
+pub fn built_in(root: &str, group: Option<&str>, file_name: &str) -> Option<&'static str> {
+    if root != "bundled" || group.is_some() {
+        return None;
+    }
+    let stem = file_name.strip_suffix(".py")?;
+    gedit_nc::commands::NAMES
+        .iter()
+        .copied()
+        .find(|name| *name == stem)
 }
 
 /// What `scripts_list` answers (§7.6 `ScriptList`).
@@ -399,6 +418,7 @@ fn entry(
             }
         }
     };
+    let built_in = built_in(&root.name, group.as_deref(), &file_name).is_some();
     ScriptEntry {
         id: match &group {
             Some(group) => format!("{}:{group}/{file_name}", root.name),
@@ -411,6 +431,7 @@ fn entry(
         header_error: header.error,
         shadowed: false,
         editable: root.editable,
+        built_in,
     }
 }
 
@@ -1667,5 +1688,54 @@ mod tests {
             ]
         );
         let _ = fs::remove_dir_all(&base);
+    }
+
+    // -- commands gEdit runs itself -------------------------------------------
+
+    #[test]
+    fn a_bundled_command_the_rust_port_has_is_built_in_and_a_copy_of_it_is_not() {
+        let bundled = scratch(
+            "builtin-bundled",
+            &[
+                ("tool_list.py", &header("Tool list")),
+                ("other.py", &header("Other")),
+                ("turning/tool_list.py", &header("Grouped")),
+            ],
+        );
+        let user = scratch("builtin-user", &[("scale_feed.py", &header("Mine"))]);
+        let list = discover(&[root("bundled", &bundled, false), root("user", &user, true)]);
+        let built_in: Vec<(&str, bool)> = list
+            .scripts
+            .iter()
+            .map(|s| (s.id.as_str(), s.built_in))
+            .collect();
+        assert_eq!(
+            built_in,
+            [
+                ("bundled:other.py", false),
+                ("bundled:tool_list.py", true),
+                ("bundled:turning/tool_list.py", false),
+                // The user's own file runs with Python, whatever it is called.
+                ("user:scale_feed.py", false),
+            ]
+        );
+        let _ = fs::remove_dir_all(&bundled);
+        let _ = fs::remove_dir_all(&user);
+    }
+
+    #[test]
+    fn every_command_of_the_rust_port_has_its_bundled_script() {
+        // The port stands in for a script by its file name, so a name without a script
+        // would be a command nothing can reach.
+        let scripts = Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/scripts");
+        for name in gedit_nc::commands::NAMES {
+            let file = format!("{name}.py");
+            assert!(scripts.join(&file).is_file(), "{file}");
+            assert_eq!(built_in("bundled", None, &file), Some(name));
+            assert_eq!(built_in("user", None, &file), None);
+            assert_eq!(built_in("bundled", Some("turning"), &file), None);
+        }
+        assert_eq!(built_in("bundled", None, "gedit_nc.py"), None);
+        assert_eq!(built_in("bundled", None, "tool_list"), None);
     }
 }

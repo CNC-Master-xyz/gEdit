@@ -1,0 +1,1921 @@
+//! The tool list of a program: one row per tool, in order of first use.
+//!
+//! The port of `tool_list.py`; see that file for the rules and for the reason behind each of
+//! them. Everything that decides what a tool call *is* comes out of the profile.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+use crate::block::{self, BlockFlags, BlockReader, Finding};
+use crate::channels;
+use crate::decimal::Decimal;
+use crate::json::{Json, Obj};
+use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
+use crate::machine;
+use crate::modal::{self, py_str, FeedModeTracker};
+use crate::re::{Match, Regex};
+use crate::script::{self, Outcome};
+
+/// Between the tool and its description in the summary counts.
+const LOOK_ABOVE: i64 = 3;
+const LOOK_BELOW: i64 = 2;
+
+/// Klartext writes a feed per revolution and a feed per tooth with their own address.
+const PER_TOOTH_ADDRESSES: [&str; 2] = ["FU", "FZ"];
+
+/// The units a feed range may be in.
+const RANGE_UNITS: [&str; 3] = ["per-minute", "per-rev", "per-tooth"];
+
+const OUTSIDE_NAME: &str = "Outside the channels";
+
+/// A `FeedModeTracker.feed_mode` as the §7.1 feed unit.
+fn unit_of_mode(mode: &str) -> Option<&'static str> {
+    Some(match mode {
+        "G93" => "inverse-time",
+        "G94" => "per-minute",
+        "G95" => "per-rev",
+        "G931" => "travel-time",
+        _ => return None,
+    })
+}
+
+/// What a unit is called in a finding.
+fn unit_text(unit: &str) -> Option<&'static str> {
+    Some(match unit {
+        "per-minute" => "per minute",
+        "per-rev" => "per revolution",
+        "per-tooth" => "per tooth",
+        "inverse-time" => "inverse time",
+        "travel-time" => "a travel time",
+        "unknown" => "an unknown unit",
+        _ => return None,
+    })
+}
+
+/// What a range in that unit carries next to it.
+fn unit_tag(unit: &str) -> Option<&'static str> {
+    Some(match unit {
+        "per-rev" => "/rev",
+        "per-tooth" => "/tooth",
+        "surface" => "surface",
+        _ => return None,
+    })
+}
+
+/// The tag of a range in the unit a reader assumes, written only where the range is not in
+/// the program's own unit.
+fn default_unit_tag(unit: &str) -> Option<&'static str> {
+    Some(match unit {
+        "per-minute" => "/min",
+        "rpm" => "rpm",
+        _ => return None,
+    })
+}
+
+/// What a surface speed is measured in, by the program's units.
+fn surface_unit(units: &str) -> Option<&'static str> {
+    Some(match units {
+        "mm" => "m/min",
+        "inch" => "ft/min",
+        _ => return None,
+    })
+}
+
+fn upper(text: &str) -> String {
+    text.to_uppercase()
+}
+
+fn strip(text: &str) -> &str {
+    lex::py_strip(text)
+}
+
+fn all_digits(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// `^0+(?=\d)` removed: the zeros in front of another digit.
+fn drop_leading_zeros(text: &str) -> &str {
+    let zeros = text.bytes().take_while(|b| *b == b'0').count();
+    if text[zeros..].starts_with(|c: char| c.is_ascii_digit()) {
+        &text[zeros..]
+    } else {
+        &text[zeros.saturating_sub(1)..]
+    }
+}
+
+fn text_of(chars: &[char], span: (usize, usize)) -> String {
+    chars[span.0..span.1].iter().collect()
+}
+
+/// The profile's tool-list rules, with the parameters applied.
+pub struct Spec {
+    /// D3-4c `last-before`: the tool line loads the `T` written before it.
+    tool_from_before: bool,
+    /// Every line's `T` word is read (`same-line-or-last` and `last-before`).
+    tool_from_last: bool,
+    /// A turning profile changes tool with a bare `T` word and has no `M6`.
+    lathe: bool,
+    /// Klartext `{'FU': 'per-rev'}`: a word that says what unit its own value is in.
+    feed_unit_words: HashMap<String, String>,
+    description: String,
+    drop_leading_zeros: bool,
+    collapse_offset_digits: bool,
+    /// `toolCall.tool` carries an `(?<axis>...)` group (Klartext's tool axis).
+    axis_aware: bool,
+    /// `(start, end)` of every comment marker of the profile.
+    comments: Vec<(String, Option<String>)>,
+    feed_address: String,
+    spindle_address: String,
+    main_spindle: Option<String>,
+    feed_speed: bool,
+    /// Addresses whose value is an angle (`SF=`): never a speed of another spindle.
+    angular: HashSet<String>,
+    /// The addresses that move the machine.
+    axes: HashSet<String>,
+    /// The units the ranges are in unless a tool has no value in them.
+    feed_unit: String,
+    speed_unit: String,
+    /// The program's units at the start: the document's machine.
+    units: String,
+}
+
+impl Spec {
+    pub fn new(cp: &CompiledProfile, params: &Json) -> Spec {
+        let profile = &cp.profile;
+        let tool_list = profile.get("toolList");
+        let tool_call = profile.get("toolCall");
+        let addresses = profile.get("addresses");
+
+        let tool_from = tool_call.get("toolFrom").as_str();
+        let tool_from_before = tool_from == Some("last-before");
+        let tool_from_last = tool_from == Some("same-line-or-last") || tool_from_before;
+
+        let mut feed_unit_words = HashMap::new();
+        if let Some(words) = addresses.get("feedUnitWords").as_obj() {
+            for (key, value) in words.iter() {
+                if let Some(value) = value.as_str() {
+                    feed_unit_words.insert(upper(key), value.to_string());
+                }
+            }
+        }
+
+        fn pick(value: &Json) -> Option<&str> {
+            value
+                .as_str()
+                .filter(|mode| matches!(*mode, "auto" | "above" | "below" | "trailing"))
+        }
+        let description = pick(params.get("description"))
+            .or_else(|| pick(tool_list.get("description")))
+            .unwrap_or("auto")
+            .to_string();
+
+        let drop_leading_zeros = match params.get("dropLeadingZeros").as_str() {
+            Some("yes") => true,
+            Some("no") => false,
+            _ => tool_list.get("dropLeadingZeros").is_true(),
+        };
+
+        let comments = profile
+            .get("syntax")
+            .get("comments")
+            .items()
+            .iter()
+            .filter_map(|marker| {
+                let start = marker
+                    .get("start")
+                    .as_str()
+                    .filter(|start| !start.is_empty())?;
+                Some((
+                    start.to_string(),
+                    marker.get("end").as_str().map(str::to_string),
+                ))
+            })
+            .collect();
+
+        let text_or = |value: &Json, default: &str| value.as_str().unwrap_or(default).to_string();
+        let main_spindle = addresses
+            .get("mainSpindle")
+            .as_str()
+            .map(strip)
+            .filter(|main| !main.is_empty())
+            .map(str::to_string);
+        let angular = addresses
+            .get("angular")
+            .items()
+            .iter()
+            .filter_map(Json::as_str)
+            .map(upper)
+            .collect();
+        let mut axes: HashSet<String> = addresses
+            .get("axes")
+            .items()
+            .iter()
+            .filter_map(Json::as_str)
+            .map(upper)
+            .collect();
+        if let Some(twins) = addresses.get("incremental").as_obj() {
+            axes.extend(twins.iter().map(|(twin, _)| upper(twin)));
+        }
+
+        Spec {
+            tool_from_before,
+            tool_from_last,
+            lathe: modal::machine_type_of(profile) == "lathe",
+            feed_unit_words,
+            description,
+            drop_leading_zeros,
+            collapse_offset_digits: tool_list.get("collapseOffsetDigits").is_true(),
+            axis_aware: tool_call
+                .get("tool")
+                .as_str()
+                .is_some_and(|pattern| pattern.contains("(?<axis>")),
+            comments,
+            feed_address: text_or(addresses.get("feed"), "F"),
+            spindle_address: text_or(addresses.get("spindle"), "S"),
+            main_spindle,
+            feed_speed: !params.get("feedSpeed").is_false(),
+            angular,
+            axes,
+            feed_unit: "per-minute".to_string(),
+            speed_unit: "rpm".to_string(),
+            units: "mm".to_string(),
+        }
+    }
+}
+
+/// What one line contributes. Mirrors the outline index's per-line classification.
+#[derive(Clone, Debug)]
+struct Mark {
+    kind: Option<String>,
+    is_tool: bool,
+    tool: Option<String>,
+    /// The digits the tool word carries after the station: `T0101` -> `01`.
+    offset: Option<String>,
+    /// The `tool` match's `axis` group took part (Klartext's tool axis).
+    axis: bool,
+    description: Option<String>,
+    /// `tool` is written the way `toolCall.ignore` says a tool is unloaded (`T0`).
+    unload: bool,
+}
+
+type Value = (Decimal, String);
+type Note = (String, String);
+
+/// One tool of the list, filled as the walk passes its calls.
+struct Row {
+    label: String,
+    number: Option<String>,
+    line: i64,
+    calls: i64,
+    description: Option<String>,
+    /// The offsets this station was called with, in order of first use.
+    offsets: Vec<String>,
+    /// Every feed of this tool, by the mode it was written in; every speed, by its unit.
+    by_mode: Vec<(String, Vec<Value>)>,
+    by_speed: Vec<(String, Vec<Value>)>,
+    /// `'feed:<mode>'` / `'speed:<unit>'` -> the first line it was seen on.
+    first_line: HashMap<String, i64>,
+    feeds: Vec<Value>,
+    feed_unit: Option<String>,
+    speeds: Vec<Value>,
+    speed_unit: Option<String>,
+    /// reason -> (first line it happened on, how many blocks).
+    skipped: BTreeMap<String, (i64, i64)>,
+    /// (unit text, code) of every surface speed of this tool, in order of first use.
+    surface: Vec<Note>,
+    /// The speeds written for another spindle, by the word as the column names it.
+    by_spindle: Vec<(String, Vec<Value>)>,
+}
+
+fn push_under(found: &mut Vec<(String, Vec<Value>)>, key: &str, value: Value) {
+    match found.iter_mut().find(|(known, _)| known == key) {
+        Some((_, values)) => values.push(value),
+        None => found.push((key.to_string(), vec![value])),
+    }
+}
+
+impl Row {
+    fn new(label: &str, number: Option<String>, line: i64) -> Row {
+        Row {
+            label: label.to_string(),
+            number,
+            line,
+            calls: 0,
+            description: None,
+            offsets: Vec::new(),
+            by_mode: Vec::new(),
+            by_speed: Vec::new(),
+            first_line: HashMap::new(),
+            feeds: Vec::new(),
+            feed_unit: None,
+            speeds: Vec::new(),
+            speed_unit: None,
+            skipped: BTreeMap::new(),
+            surface: Vec::new(),
+            by_spindle: Vec::new(),
+        }
+    }
+
+    fn add_offset(&mut self, offset: Option<&str>) {
+        if let Some(offset) = offset {
+            if !self.offsets.iter().any(|known| known == offset) {
+                self.offsets.push(offset.to_string());
+            }
+        }
+    }
+
+    /// Records one feed or speed under the mode or unit it was written in.
+    fn add(&mut self, kind: &str, key: &str, value: Value, line: i64, note: Option<Note>) {
+        if kind == "spindle" {
+            push_under(&mut self.by_spindle, key, value);
+            return;
+        }
+        let found = if kind == "feed" {
+            &mut self.by_mode
+        } else {
+            &mut self.by_speed
+        };
+        push_under(found, key, value);
+        self.first_line
+            .entry(format!("{}:{}", kind, key))
+            .or_insert(line);
+        if let Some(note) = note {
+            if !self.surface.contains(&note) {
+                self.surface.push(note);
+            }
+        }
+    }
+
+    /// `m/min (G96)`: the unit and the code of this tool's surface speeds.
+    fn surface_tag(&self) -> String {
+        let mut units: Vec<&str> = Vec::new();
+        let mut codes: Vec<&str> = Vec::new();
+        for (unit, code) in &self.surface {
+            if !units.contains(&unit.as_str()) {
+                units.push(unit);
+            }
+            if !code.is_empty() && !codes.contains(&code.as_str()) {
+                codes.push(code);
+            }
+        }
+        let text = if units.is_empty() {
+            "surface".to_string()
+        } else {
+            units.join(" and ")
+        };
+        if codes.is_empty() {
+            text
+        } else {
+            format!("{} ({})", text, codes.join(", "))
+        }
+    }
+
+    /// Records one block whose value was left out of a range, and why.
+    fn skip(&mut self, reason: &str, line: i64) {
+        match self.skipped.get_mut(reason) {
+            Some(entry) => entry.1 += 1,
+            None => {
+                self.skipped.insert(reason.to_string(), (line, 1));
+            }
+        }
+    }
+}
+
+enum Waiting {
+    Add(&'static str, String, Value, i64, Option<Note>),
+    Skip(String, i64),
+}
+
+/// The feeds and speeds written since the last block that moved an axis. They go to the
+/// tool in use when an axis moves, or to the new tool when a tool change comes first.
+#[derive(Default)]
+struct Pending {
+    calls: Vec<Waiting>,
+}
+
+impl Pending {
+    fn add(&mut self, kind: &'static str, key: &str, value: Value, line: i64, note: Option<Note>) {
+        self.calls
+            .push(Waiting::Add(kind, key.to_string(), value, line, note));
+    }
+
+    fn skip(&mut self, reason: &str, line: i64) {
+        self.calls.push(Waiting::Skip(reason.to_string(), line));
+    }
+
+    /// Gives every waiting value to `row`; with no tool in use, they are dropped.
+    fn hand_to(&mut self, row: Option<&mut Row>) {
+        let calls = std::mem::take(&mut self.calls);
+        if let Some(row) = row {
+            for call in calls {
+                match call {
+                    Waiting::Add(kind, key, value, line, note) => {
+                        row.add(kind, &key, value, line, note)
+                    }
+                    Waiting::Skip(reason, line) => row.skip(&reason, line),
+                }
+            }
+        }
+    }
+}
+
+/// True when the block writes a position: an axis word, or its incremental twin, with a value.
+fn moves_an_axis(tokens: &[Token], spec: &Spec) -> bool {
+    tokens.iter().any(|token| {
+        token.kind == Kind::Word
+            && token.value_text.is_some()
+            && spec
+                .axes
+                .contains(&upper(token.address.as_deref().unwrap_or("")))
+    })
+}
+
+/// A named group of `found`, or `None` when the pattern does not have one or it took no part.
+fn group_of(regex: &Regex, found: &Match, subject: &[char], name: &str) -> Option<String> {
+    let index = regex.group_index(name)?;
+    found.group(index).map(|span| text_of(subject, span))
+}
+
+/// What an outline rule shows: its `text` group, else the whole match, else the line.
+fn display_text(regex: &Regex, found: &Match, subject: &[char], line: &str) -> String {
+    if let Some(named) = group_of(regex, found, subject, "text") {
+        if !strip(&named).is_empty() {
+            return strip(&named).to_string();
+        }
+    }
+    let whole = text_of(subject, (found.start(), found.end()));
+    let whole = strip(&whole);
+    if whole.is_empty() {
+        strip(line).to_string()
+    } else {
+        whole.to_string()
+    }
+}
+
+/// The comment text of a line, read off the mask: a run of blanks in the mask that is not
+/// blank in the line is a comment. The last one wins.
+fn comment_text_of(line: &[char], masked: &[char]) -> Option<String> {
+    if masked == line {
+        return None;
+    }
+    let mut found = None;
+    let length = line.len();
+    let mut i = 0;
+    while i < length {
+        if masked[i] != ' ' {
+            i += 1;
+            continue;
+        }
+        let mut j = i;
+        while j < length && masked[j] == ' ' {
+            j += 1;
+        }
+        let span = text_of(line, (i, j));
+        let span = strip(&span);
+        if !span.is_empty() {
+            found = Some(span.to_string());
+        }
+        i = j;
+    }
+    found
+}
+
+/// Drops the comment delimiters a span still carries (`(D8 DRILL)`, `; D8 DRILL`).
+fn strip_markers(text: &str, spec: &Spec) -> String {
+    for (start, end) in &spec.comments {
+        if !upper(text).starts_with(&upper(start)) {
+            continue;
+        }
+        let mut inner: Vec<char> = text.chars().skip(start.chars().count()).collect();
+        if let Some(end) = end.as_deref().filter(|end| !end.is_empty()) {
+            let whole: String = inner.iter().collect();
+            if upper(&whole).ends_with(&upper(end)) {
+                let keep = inner.len().saturating_sub(end.chars().count());
+                inner.truncate(keep);
+            }
+        }
+        let inner: String = inner.into_iter().collect();
+        return strip(&inner).to_string();
+    }
+    strip(text).to_string()
+}
+
+/// The offset digits a tool word carries after its station, or `None`.
+fn offset_of(regex: &Regex, found: &Match, subject: &[char]) -> Option<String> {
+    let index = regex.group_index("tool")?;
+    let (_, end) = found.group(index)?;
+    let mut stop = end;
+    while stop < subject.len() && subject[stop].is_ascii_digit() {
+        stop += 1;
+    }
+    if stop > end {
+        Some(text_of(subject, (end, stop)))
+    } else {
+        None
+    }
+}
+
+/// Classifies one line on its own; `None` when it says nothing about a tool.
+fn classify(line: &str, cp: &CompiledProfile, spec: &Spec) -> Option<Mark> {
+    if strip(line).is_empty() {
+        return None;
+    }
+    let chars: Vec<char> = line.chars().collect();
+    let masked: Vec<char> = lex::mask_chars(&chars, cp).chars().collect();
+
+    let mut kind: Option<String> = None;
+    let mut text = String::new();
+    for (kind_json, regex) in &cp.patterns.outline {
+        let rule_kind = kind_json.as_str();
+        let raw = matches!(rule_kind, Some("comment") | Some("section"));
+        let subject: &[char] = if raw { &chars } else { &masked };
+        if let Some(found) = regex.search(subject) {
+            kind = Some(rule_kind.map_or_else(|| py_str(kind_json), str::to_string));
+            text = display_text(regex, &found, subject, line);
+            break;
+        }
+    }
+
+    // A trigger line that also matches `toolCall.ignore` is not a tool change.
+    let ignored = cp
+        .patterns
+        .tool_ignore
+        .as_ref()
+        .is_some_and(|ignore| ignore.search(&masked).is_some());
+    let triggered = cp
+        .patterns
+        .tool_trigger
+        .as_ref()
+        .is_some_and(|trigger| trigger.search(&masked).is_some());
+    let is_tool = triggered && (!ignored || spec.tool_from_before);
+    let mut tool: Option<String> = None;
+    let mut offset: Option<String> = None;
+    let mut axis = false;
+    if is_tool || spec.tool_from_last {
+        if let Some(regex) = &cp.patterns.tool {
+            if let Some(found) = regex.search(&masked) {
+                // A group that took no part in the match is one the pattern made optional:
+                // no fallback to the whole match.
+                tool = group_of(regex, &found, &masked, "tool")
+                    .filter(|group| !group.is_empty())
+                    .map(|group| strip(&group).to_string());
+                if tool.is_some() {
+                    offset = offset_of(regex, &found, &masked);
+                }
+                axis = group_of(regex, &found, &masked, "axis").is_some_and(|g| !g.is_empty());
+            }
+        }
+    }
+
+    let mut description: Option<String> = None;
+    if matches!(kind.as_deref(), Some("comment") | Some("section")) {
+        description = Some(text);
+    } else if let Some(span) = comment_text_of(&chars, &masked) {
+        description = Some(strip_markers(&span, spec));
+    }
+    if let Some(found) = &description {
+        let filtered = cp.patterns.comment_filter.as_ref().is_some_and(|filter| {
+            let chars: Vec<char> = found.chars().collect();
+            filter.search(&chars).is_some()
+        });
+        if found.is_empty() || filtered {
+            description = None;
+        }
+    }
+
+    if kind.is_none() && !is_tool && tool.is_none() && description.is_none() {
+        return None;
+    }
+    let unload = tool.is_some() && ignored;
+    Some(Mark {
+        kind,
+        is_tool,
+        tool,
+        offset,
+        axis,
+        description,
+        unload,
+    })
+}
+
+/// True for a tool written as a name in quotation marks (`T="ROUGH_80"`, `T="007"`).
+fn quoted(tool: &str) -> bool {
+    tool.chars().count() >= 2 && tool.starts_with('"') && tool.ends_with('"')
+}
+
+/// The tool as it identifies a station: quotes gone, a lathe offset pair collapsed.
+fn bare_tool<'t>(tool: &'t str, spec: &Spec) -> &'t str {
+    if quoted(tool) {
+        return &tool[1..tool.len() - 1];
+    }
+    if spec.collapse_offset_digits
+        && all_digits(tool)
+        && tool.len() >= 4
+        && tool.len().is_multiple_of(2)
+    {
+        return &tool[..tool.len() / 2];
+    }
+    tool
+}
+
+fn tool_label(tool: &str, spec: &Spec) -> String {
+    script::tool_label(tool, spec.drop_leading_zeros, spec.collapse_offset_digits)
+}
+
+/// The tool's number for comparing, or `None` for a name or a `QS` parameter. Always without
+/// leading zeros.
+fn tool_number_of(tool: &str, spec: &Spec) -> Option<String> {
+    if quoted(tool) {
+        return None;
+    }
+    let value = bare_tool(tool, spec);
+    if all_digits(value) {
+        Some(drop_leading_zeros(value).to_string())
+    } else {
+        None
+    }
+}
+
+/// Whether `a` and `b` name the same station: the test a row is keyed by.
+fn same_tool(a: &str, b: &str, spec: &Spec) -> bool {
+    let a_number = tool_number_of(a, spec);
+    let b_number = tool_number_of(b, spec);
+    if a_number.is_some() || b_number.is_some() {
+        return a_number == b_number;
+    }
+    bare_tool(a, spec) == bare_tool(b, spec)
+}
+
+/// A speed-only `TOOL CALL` on an axis-aware profile (§5.1).
+fn is_speed_only(mark: &Mark, previous_tool: Option<&str>, spec: &Spec) -> bool {
+    if !spec.axis_aware {
+        return false;
+    }
+    match &mark.tool {
+        None => true,
+        Some(tool) => {
+            !mark.axis && previous_tool.is_some_and(|previous| same_tool(tool, previous, spec))
+        }
+    }
+}
+
+/// `^T0*(\d+)(?![\d.])[\s:\-\u2013\u2014]*`, without case: the number (without the zeros the
+/// pattern leaves in front of it) and where the match ends, in characters.
+fn tool_list_head(description: &[char]) -> Option<(String, usize)> {
+    if !matches!(description.first(), Some('T') | Some('t')) {
+        return None;
+    }
+    let mut end = 1;
+    while end < description.len() && description[end].is_ascii_digit() {
+        end += 1;
+    }
+    if end == 1 || description.get(end) == Some(&'.') {
+        return None;
+    }
+    let digits: String = description[1..end].iter().collect();
+    // `0*` is greedy and gives back one zero when nothing else is left for `\d+`.
+    let number = drop_leading_zeros(&digits).to_string();
+    while end < description.len()
+        && (lex::py_isspace(description[end])
+            || matches!(description[end], ':' | '-' | '\u{2013}' | '\u{2014}'))
+    {
+        end += 1;
+    }
+    Some((number, end))
+}
+
+/// `T5  D12 FLAT END MILL` → `('5', 'D12 FLAT END MILL')`, else `None`.
+fn tool_list_entry(description: Option<&str>) -> Option<(String, String)> {
+    let chars: Vec<char> = description?.chars().collect();
+    let (number, end) = tool_list_head(&chars)?;
+    let rest: String = chars[end..].iter().collect();
+    let text = strip(&rest);
+    if text.is_empty() {
+        None
+    } else {
+        Some((number, text.to_string()))
+    }
+}
+
+/// The part of a comment that describes tool `number`, or `None` for another tool.
+fn own_description(description: &str, number: Option<&str>) -> Option<String> {
+    let chars: Vec<char> = description.chars().collect();
+    if tool_list_head(&chars).is_none() {
+        return Some(description.to_string());
+    }
+    match tool_list_entry(Some(description)) {
+        Some((listed, text)) if Some(listed.as_str()) == number => Some(text),
+        _ => None,
+    }
+}
+
+/// Walks `count` lines in `step` direction for a comment that describes this tool. It stops
+/// at a program header and at another tool change.
+fn scan_for(
+    marks: &[Option<Mark>],
+    line: i64,
+    step: i64,
+    count: i64,
+    number: Option<&str>,
+) -> Option<String> {
+    for i in 1..=count {
+        let n = line + step * i;
+        if n < 1 || n > marks.len() as i64 {
+            return None;
+        }
+        let mark = match &marks[(n - 1) as usize] {
+            Some(mark) => mark,
+            None => continue,
+        };
+        if mark.kind.as_deref() == Some("program") || mark.is_tool {
+            return None;
+        }
+        if let Some(description) = &mark.description {
+            if let Some(found) = own_description(description, number) {
+                return Some(found);
+            }
+        }
+    }
+    None
+}
+
+/// The description of the tool call on `line` (1-based into `marks`).
+fn describe_tool(
+    marks: &[Option<Mark>],
+    line: i64,
+    number: Option<&str>,
+    from_list: &HashMap<String, String>,
+    spec: &Spec,
+) -> Option<String> {
+    let mode = spec.description.as_str();
+    if matches!(mode, "trailing" | "auto") {
+        let own = marks[(line - 1) as usize]
+            .as_ref()
+            .and_then(|mark| mark.description.as_deref());
+        if let Some(found) = own.and_then(|own| own_description(own, number)) {
+            return Some(found);
+        }
+    }
+    if matches!(mode, "auto" | "above") {
+        if let Some(found) = scan_for(marks, line, -1, LOOK_ABOVE, number) {
+            return Some(found);
+        }
+    }
+    if matches!(mode, "auto" | "below") {
+        if let Some(found) = scan_for(marks, line, 1, LOOK_BELOW, number) {
+            return Some(found);
+        }
+    }
+    number.and_then(|number| from_list.get(number).cloned())
+}
+
+/// `[(Decimal, '400.'), …]` → `'400.'` or `'400.-1500.'`, as the file wrote them, with the
+/// tag of a unit a reader does not assume.
+fn range_text(values: &[Value], unit: Option<&str>, tag: Option<&str>) -> String {
+    let first = match values.first() {
+        Some(first) => first,
+        None => return String::new(),
+    };
+    let (mut low, mut high) = (first, first);
+    for value in &values[1..] {
+        if value.0 < low.0 {
+            low = value;
+        }
+        if value.0 > high.0 {
+            high = value;
+        }
+    }
+    let text = if low.1 == high.1 {
+        low.1.clone()
+    } else {
+        format!("{}-{}", low.1, high.1)
+    };
+    match tag.or_else(|| unit_tag(unit.unwrap_or(""))) {
+        Some(tag) if !tag.is_empty() => format!("{} {}", text, tag),
+        _ => text,
+    }
+}
+
+/// The token's value as a comparable decimal, or `None` when it is not a number.
+fn numeric(token: &Token) -> Option<Decimal> {
+    match (&token.value, &token.value_text) {
+        (Some(value), Some(_)) => Some(lex::decimal_of(value)),
+        _ => None,
+    }
+}
+
+/// The code that put the surface speed in force, and the program's units (M9).
+struct Surface {
+    units: String,
+    code: Option<String>,
+}
+
+impl Surface {
+    fn new(units: &str) -> Surface {
+        Surface {
+            units: if surface_unit(units).is_some() {
+                units.to_string()
+            } else {
+                "mm".to_string()
+            },
+            code: None,
+        }
+    }
+
+    /// Takes what the codes a line just wrote say about the two.
+    fn read(&mut self, written: &[(&Json, Kind)]) {
+        for (entry, _) in written {
+            let sets = entry.get("sets");
+            if let Some(units) = sets.get("units").as_str() {
+                if surface_unit(units).is_some() {
+                    self.units = units.to_string();
+                }
+            }
+            if sets.get("speedUnit").as_str() == Some("surface") {
+                if let Some(code) = entry.get("code").as_str() {
+                    self.code = Some(code.to_string());
+                }
+            }
+        }
+    }
+
+    fn note(&self) -> Note {
+        (
+            surface_unit(&self.units).unwrap_or("m/min").to_string(),
+            self.code.clone().unwrap_or_default(),
+        )
+    }
+}
+
+struct Built {
+    rows: Vec<Row>,
+    findings: Vec<Finding>,
+    unnamed: i64,
+    tool_words: i64,
+}
+
+/// Who the waiting values go to: a tool of the list, or a row that stands for a program or
+/// for a tool change without a number.
+#[derive(Clone, Copy)]
+enum Owner {
+    Tool(usize),
+    Other(usize),
+}
+
+/// Walks the program once. Answers the rows in order of first use, the findings, how many
+/// tool changes carried no tool number at all, and how many tool words were seen anywhere.
+#[allow(clippy::too_many_arguments)]
+fn build(
+    lines: &[&str],
+    cp: &CompiledProfile,
+    spec: &mut Spec,
+    codes: &[Json],
+    base_line: i64,
+    preceding: Option<&[&str]>,
+    line_numbers: Option<&[i64]>,
+    listed_in: Option<&[&str]>,
+) -> Built {
+    let marks: Vec<Option<Mark>> = lines.iter().map(|line| classify(line, cp, spec)).collect();
+
+    let mut rows: Vec<Row> = Vec::new();
+    let mut by_key: HashMap<String, usize> = HashMap::new();
+    let mut findings: Vec<Finding> = Vec::new();
+    let mut from_list: HashMap<String, String> = HashMap::new();
+    for text in listed_in.unwrap_or(&[]) {
+        if let Some(header) = classify(text, cp, spec) {
+            if matches!(header.kind.as_deref(), Some("comment") | Some("section")) {
+                if let Some((number, text)) = tool_list_entry(header.description.as_deref()) {
+                    from_list.entry(number).or_insert(text);
+                }
+            }
+        }
+    }
+    let mut last_tool: Option<String> = None;
+    // That `T` word unloads the spindle (`T0`).
+    let mut last_unload = false;
+    // The offset digits of that `T` word, for `last-before` (D3-4c).
+    let mut last_offset: Option<String> = None;
+    let mut current: Option<usize> = None;
+    let mut unnamed = 0i64;
+    let mut tool_words = 0i64;
+    let mut first_tool_word = 0i64;
+
+    let mut tracker = FeedModeTracker::new(codes);
+    block::power_on_state(&mut tracker, cp);
+    // What the ranges are in, before the program says anything: this control's own units.
+    spec.feed_unit = unit_of(&tracker.feed_mode, spec).to_string();
+    spec.speed_unit = if tracker.css { "surface" } else { "rpm" }.to_string();
+    let mut surface = Surface::new(&spec.units);
+    surface.read(&tracker.written_entries());
+    let mut state: Option<LineState> = None;
+    // The program starts seen so far, and the rows that stand for the programs after the
+    // first one and for the tool changes without a number.
+    let mut programs = 0i64;
+    let mut others: Vec<Row> = Vec::new();
+    let mut called: Option<usize> = None;
+    let mut called_rows: Vec<usize> = Vec::new();
+    if let Some(preceding) = preceding.filter(|preceding| !preceding.is_empty()) {
+        // The codes above a selection are read for the same two answers.
+        let mut above = FeedModeTracker::new(codes);
+        let mut above_state: Option<LineState> = None;
+        for text in preceding {
+            let (above_tokens, next) = lex::tokenize_line(text, cp, above_state);
+            above_state = Some(next);
+            above.update(&above_tokens, lex::continues_block(text, cp));
+            surface.read(&above.written_entries());
+            if modal::program_start_of(text, cp).is_some() {
+                programs += 1;
+            }
+        }
+        state = modal::prime_tracker(&mut tracker, preceding, cp, lines.first().copied());
+    }
+    // Values written since the last move; they go to the tool that moves next.
+    let mut pending = Pending::default();
+    // T115: the tool changes that name no tool, each with the finding it opened.
+    let mut unnamed_rows: Vec<(usize, usize)> = Vec::new();
+
+    fn row_of<'r>(
+        rows: &'r mut [Row],
+        others: &'r mut [Row],
+        owner: Option<Owner>,
+    ) -> Option<&'r mut Row> {
+        match owner? {
+            Owner::Tool(at) => rows.get_mut(at),
+            Owner::Other(at) => others.get_mut(at),
+        }
+    }
+    let owner_of = |current: Option<usize>, called: Option<usize>| {
+        current.map(Owner::Tool).or(called.map(Owner::Other))
+    };
+
+    let number_of = |i: usize| match line_numbers {
+        Some(numbers) => numbers[i],
+        None => base_line + i as i64,
+    };
+
+    let mut reader = BlockReader::new(cp, state);
+    let mut blocks = reader.blocks(lines, 0);
+    while let Some(mut block) = blocks.next_block() {
+        let mut flags = BlockFlags::new(&tracker);
+        for block_line in block.iter_mut() {
+            let i = block_line.index;
+            let line = block_line.text;
+            block::read_line(&mut tracker, block_line, true, false);
+            flags.add(&tracker, block_line);
+            surface.read(&block_line.written);
+            let number_line = number_of(i);
+            if let Some(start) = modal::program_start_of(line, cp) {
+                programs += 1;
+                if programs > 1 {
+                    // M13 (NC-4): a program after the first runs with the tool of whatever
+                    // calls it, so what it cuts with before its own first tool call is
+                    // charged to no tool.
+                    pending.hand_to(None);
+                    current = None;
+                    last_tool = None;
+                    last_unload = false;
+                    last_offset = None;
+                    others.push(Row::new(&start, None, number_line));
+                    called = Some(others.len() - 1);
+                    called_rows.push(others.len() - 1);
+                }
+            }
+
+            let mark = match &marks[i] {
+                Some(mark) => mark,
+                None => continue,
+            };
+            // The tool in the spindle before this line, for `is_speed_only`.
+            let previous_tool = last_tool.clone();
+            let previous_unload = last_unload;
+            let previous_offset = last_offset.clone();
+            if let Some(tool) = &mark.tool {
+                last_tool = Some(tool.clone());
+                last_unload = mark.unload;
+                last_offset = mark.offset.clone();
+                tool_words += 1;
+                if first_tool_word == 0 {
+                    first_tool_word = number_line;
+                }
+            }
+
+            // A comment line of the header tool list. The first one per number wins.
+            if matches!(mark.kind.as_deref(), Some("comment") | Some("section")) {
+                if let Some((number, text)) = tool_list_entry(mark.description.as_deref()) {
+                    from_list.entry(number).or_insert(text);
+                }
+            }
+
+            // `T0` preselected, then `M6` alone: the tool change loads the pending `T0`, so
+            // it unloads the spindle and is no tool change.
+            let unloads = if spec.tool_from_before {
+                previous_tool.is_some() && previous_unload
+            } else {
+                mark.tool.is_none() && spec.tool_from_last && last_unload
+            };
+            if !mark.is_tool || unloads || is_speed_only(mark, previous_tool.as_deref(), spec) {
+                continue;
+            }
+            let tool: Option<String> = if spec.tool_from_before {
+                previous_tool
+            } else if mark.tool.is_some() {
+                mark.tool.clone()
+            } else if spec.tool_from_last {
+                last_tool.clone()
+            } else {
+                None
+            };
+            match tool {
+                None => {
+                    findings.push(Finding::new(
+                        number_line,
+                        "warning",
+                        "Tool change without a tool number.",
+                    ));
+                    unnamed += 1;
+                    current = None;
+                    // T115: what this tool cuts with belongs to no tool of the list; it is
+                    // kept here and named in the finding instead of being dropped.
+                    others.push(Row::new("", None, number_line));
+                    called = Some(others.len() - 1);
+                    unnamed_rows.push((others.len() - 1, findings.len() - 1));
+                    pending.hand_to(others.last_mut());
+                }
+                Some(tool) => {
+                    let number = tool_number_of(&tool, spec);
+                    let key = match &number {
+                        Some(number) => number.clone(),
+                        None => format!("name:{}", bare_tool(&tool, spec)),
+                    };
+                    let at = match by_key.get(&key) {
+                        Some(at) => *at,
+                        None => {
+                            rows.push(Row::new(
+                                &tool_label(&tool, spec),
+                                number.clone(),
+                                number_line,
+                            ));
+                            by_key.insert(key, rows.len() - 1);
+                            rows.len() - 1
+                        }
+                    };
+                    let row = &mut rows[at];
+                    row.calls += 1;
+                    row.add_offset(if spec.tool_from_before {
+                        previous_offset.as_deref()
+                    } else {
+                        mark.offset.as_deref()
+                    });
+                    if row.description.is_none() {
+                        row.description = describe_tool(
+                            &marks,
+                            i as i64 + 1,
+                            number.as_deref(),
+                            &from_list,
+                            spec,
+                        );
+                    }
+                    // What was written since the last move was written for this tool.
+                    pending.hand_to(Some(row));
+                    current = Some(at);
+                    called = None;
+                }
+            }
+        }
+
+        if spec.feed_speed {
+            let all = block::block_tokens(&block);
+            let note = surface.note();
+            for block_line in &block {
+                let number_line = number_of(block_line.index);
+                collect(
+                    &mut pending,
+                    block_line.index,
+                    &block_line.tokens,
+                    &flags,
+                    &tracker,
+                    spec,
+                    number_line,
+                    &note,
+                    &all,
+                );
+                if moves_an_axis(&block_line.tokens, spec) {
+                    pending.hand_to(row_of(&mut rows, &mut others, owner_of(current, called)));
+                }
+            }
+        }
+    }
+    pending.hand_to(row_of(&mut rows, &mut others, owner_of(current, called)));
+    for at in &called_rows {
+        if let Some(finding) = called_finding(&others[*at], spec) {
+            findings.push(finding);
+        }
+    }
+    for (at, finding) in &unnamed_rows {
+        let (written, count) = values_text(&others[*at], spec);
+        if count > 0 {
+            findings[*finding].message = format!(
+                "Tool change without a tool number: {} {} to the tool it loads, which the \
+                 list cannot name, so {} in no tool's range.",
+                written,
+                if count == 1 { "belongs" } else { "belong" },
+                if count == 1 { "it is" } else { "they are" },
+            );
+        }
+    }
+
+    // Nothing described the tool at its call, but the header tool list did.
+    for row in rows.iter_mut() {
+        if row.description.is_none() {
+            if let Some(number) = &row.number {
+                row.description = from_list.get(number).cloned();
+            }
+        }
+        choose_ranges(row, spec);
+        findings.extend(findings_of(row));
+    }
+
+    // A program with tool words and no tool change at all, on a milling profile.
+    if rows.is_empty() && tool_words > 0 && !spec.lathe {
+        findings.push(Finding::new(
+            first_tool_word,
+            "warning",
+            format!(
+                "{} here, but no tool change: this profile marks a tool change \
+                 with a code of its own (M6 on the shipped Fanuc mill profile), and {} \
+                 was written without one. A turret lathe changes tool with a bare T word, \
+                 so open this program with a lathe profile.",
+                if tool_words == 1 {
+                    "A tool word".to_string()
+                } else {
+                    format!("{} tool words", tool_words)
+                },
+                if tool_words == 1 {
+                    "it"
+                } else {
+                    "each of them"
+                },
+            ),
+        ));
+    }
+
+    findings.sort_by_key(|finding| finding.line);
+    Built {
+        rows,
+        findings,
+        unnamed,
+        tool_words,
+    }
+}
+
+/// `2 feeds (F200, F150) and 1 speed (S1200)`: the values a row collected, and how many.
+fn values_text(row: &Row, spec: &Spec) -> (String, i64) {
+    let mut parts: Vec<String> = Vec::new();
+    let mut count = 0i64;
+    let feeds: Vec<(String, &Vec<Value>)> = row
+        .by_mode
+        .iter()
+        .map(|(key, values)| (key.clone(), values))
+        .collect();
+    let speeds: Vec<(String, &Vec<Value>)> = row
+        .by_speed
+        .iter()
+        .map(|(key, values)| (key.clone(), values))
+        .chain(
+            row.by_spindle
+                .iter()
+                .map(|(key, values)| (format!("spindle:{}", key), values)),
+        )
+        .collect();
+    for (kind, found) in [("feed", feeds), ("speed", speeds)] {
+        let mut written: Vec<String> = Vec::new();
+        let mut total = 0i64;
+        for (key, values) in &found {
+            let address: &str = if kind == "feed" {
+                if PER_TOOTH_ADDRESSES.contains(&key.as_str()) {
+                    key
+                } else {
+                    &spec.feed_address
+                }
+            } else if let Some(word) = key.strip_prefix("spindle:") {
+                word
+            } else {
+                &spec.spindle_address
+            };
+            total += values.len() as i64;
+            for (_, text) in values.iter() {
+                let word = format!("{}{}", address, text);
+                if !written.contains(&word) {
+                    written.push(word);
+                }
+            }
+        }
+        if total > 0 {
+            let mut shown = written
+                .iter()
+                .take(3)
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(", ");
+            if written.len() > 3 {
+                shown.push_str(&format!(" and {} more", written.len() - 3));
+            }
+            parts.push(format!(
+                "{} {} ({})",
+                total,
+                if total == 1 {
+                    kind.to_string()
+                } else {
+                    format!("{}s", kind)
+                },
+                shown
+            ));
+            count += total;
+        }
+    }
+    (parts.join(" and "), count)
+}
+
+/// M13 (NC-4): the feeds and speeds a program after the first writes before its first tool
+/// call, as one `info` finding at its start, or `None` when it writes none.
+fn called_finding(program: &Row, spec: &Spec) -> Option<Finding> {
+    let (written, count) = values_text(program, spec);
+    if count == 0 {
+        return None;
+    }
+    Some(Finding::new(
+        program.line,
+        "info",
+        format!(
+            "{}: {} before any tool call; {} with the tool of the program that calls \
+             it, which the tool list cannot follow, so {} in no tool's range.",
+            program.label,
+            written,
+            if count == 1 { "it runs" } else { "they run" },
+            if count == 1 { "it is" } else { "they are" },
+        ),
+    ))
+}
+
+/// The §7.1 feed unit a `FeedModeTracker` mode name stands for, for this profile.
+fn unit_of<'s>(mode: &str, spec: &'s Spec) -> &'s str {
+    match spec.feed_unit_words.get(mode) {
+        Some(unit) => unit,
+        None => unit_of_mode(mode).unwrap_or("unknown"),
+    }
+}
+
+/// Adds this line's feed and speed to `row`, or records why they were left out. `flags` is
+/// what the whole block says about its words, `tokens` the line's own tokens and
+/// `block_tokens` those of the whole block.
+#[allow(clippy::too_many_arguments)]
+fn collect(
+    row: &mut Pending,
+    line_index: usize,
+    tokens: &[Token],
+    flags: &BlockFlags,
+    tracker: &FeedModeTracker,
+    spec: &Spec,
+    line: i64,
+    note: &Note,
+    block_tokens: &[Token],
+) {
+    // A dwell block holds a time, not a feed and not a speed.
+    if flags.f_not_feed {
+        return;
+    }
+
+    let mut pitch_reason: Option<String> = None;
+    if flags.pitch_feed {
+        pitch_reason = Some(lead_elsewhere(flags, tracker, spec).unwrap_or_else(|| "pitch".into()));
+    } else if flags.pitch_feed_ambiguous
+        && block::plain_owner_of(
+            &spec.feed_address,
+            &block::block_entries(block_tokens, tracker),
+        )
+        .is_none()
+    {
+        // T090: a code of the block that is no thread anywhere and declares the feed word as
+        // its own settles it.
+        pitch_reason = Some("ambiguous".to_string());
+    }
+
+    let limit_code = tracker.speed_limit_of(block_tokens);
+    let speed_unit = if flags.css { "surface" } else { "rpm" };
+    let speed_note = || (speed_unit == "surface").then(|| note.clone());
+
+    for (place, token) in tokens.iter().enumerate() {
+        let address = match token.address.as_deref() {
+            Some(address) if token.kind == Kind::Word => address,
+            _ => continue,
+        };
+        if flags.own_word_of(line_index, place).is_some() {
+            // B1: a word a function of the block owns is that function's value.
+            continue;
+        }
+        let main =
+            modal::names_main_spindle(token, &spec.spindle_address, spec.main_spindle.as_deref());
+        let other = if main {
+            None
+        } else {
+            other_spindle_word(token, spec)
+        };
+        let text = || token.value_text.clone().unwrap_or_default();
+        if let Some(other) = other {
+            // T116: a driven tool's `SB=2000`, a spindle named by its number.
+            let value = match numeric(token) {
+                Some(value) => value,
+                None => continue,
+            };
+            if limit_code.is_some() {
+                row.skip("limit", line);
+            } else {
+                row.add("spindle", &other, (value, text()), line, None);
+            }
+            continue;
+        }
+        if token.index.is_some() && !main {
+            // `LIMS[2]=1800`: a clamp of another spindle is no tool's speed (F1).
+            continue;
+        }
+        let value = match numeric(token) {
+            Some(value) => value,
+            None => continue,
+        };
+        let is_feed = address == spec.feed_address || PER_TOOTH_ADDRESSES.contains(&address);
+        if main || (!is_feed && address == spec.spindle_address) {
+            // P10: `S1=900` where spindle 1 is the main spindle is read like a plain `S`.
+            if limit_code.is_some() {
+                row.skip("limit", line);
+            } else {
+                row.add("speed", speed_unit, (value, text()), line, speed_note());
+            }
+        } else if is_feed {
+            match &pitch_reason {
+                Some(reason) => row.skip(reason, line),
+                None => {
+                    let mode = block::feed_mode_of(token, &flags.feed_mode, &PER_TOOTH_ADDRESSES);
+                    row.add("feed", mode, (value, text()), line, None);
+                }
+            }
+        }
+    }
+}
+
+/// T116: the word as the Speed column names it when `token` is another spindle's speed.
+fn other_spindle_word(token: &Token, spec: &Spec) -> Option<String> {
+    let address = match token.address.as_deref() {
+        Some(address) if token.kind == Kind::Word && !address.is_empty() => address,
+        _ => return None,
+    };
+    if !block::assignment_word(token) {
+        return None;
+    }
+    let address = upper(address);
+    let spindle = upper(&spec.spindle_address);
+    if let Some(index) = &token.index {
+        return (address == spindle).then(|| format!("{}[{}]=", spindle, strip(index)));
+    }
+    if !address.starts_with(&spindle) || spec.angular.contains(&address) {
+        return None;
+    }
+    let rest = &address[spindle.len()..];
+    let numbered = all_digits(rest) && rest.bytes().any(|b| b != b'0');
+    let mut letters = rest.chars();
+    let lettered = matches!((letters.next(), letters.next()), (Some(c), None) if c.is_alphabetic());
+    if numbered || lettered {
+        Some(format!("{}=", address))
+    } else {
+        None
+    }
+}
+
+/// M13 (NC-13): `'lead:<code>:<addresses>'` when the thread code of this block takes its lead
+/// from words other than the feed word, else `None`.
+fn lead_elsewhere(flags: &BlockFlags, tracker: &FeedModeTracker, spec: &Spec) -> Option<String> {
+    let entry: &Json = match flags
+        .written
+        .iter()
+        .find(|(written, _)| written.get("pitchFeed").is_true())
+    {
+        Some((written, _)) => written,
+        None => {
+            let code = flags
+                .active_cycle
+                .as_deref()
+                .filter(|code| !code.is_empty())
+                .or(flags.pitch_mode.as_deref())
+                .filter(|code| !code.is_empty())?;
+            tracker.entry(code)?
+        }
+    };
+    entry.as_obj()?;
+    let leads: Vec<&str> = entry
+        .get("params")
+        .items()
+        .iter()
+        .filter(|param| param.get("unit").as_str() == Some("feedPerRev"))
+        .filter_map(|param| param.get("address").as_str())
+        .collect();
+    let feed = upper(&spec.feed_address);
+    if leads.is_empty() || leads.iter().any(|address| upper(address) == feed) {
+        return None;
+    }
+    let code = match entry.get("code") {
+        Json::Null | Json::Bool(false) => String::new(),
+        other => py_str(other),
+    };
+    Some(format!("lead:{}:{}", code, leads.join(",")))
+}
+
+/// Decides which unit each of this tool's two ranges is in, and skips the rest: the
+/// machine's ordinary unit first, else the unit the tool does have.
+fn choose_ranges(row: &mut Row, spec: &Spec) {
+    for kind in ["feed", "speed"] {
+        let (found, preferred) = if kind == "feed" {
+            (row.by_mode.clone(), spec.feed_unit.as_str())
+        } else {
+            (row.by_speed.clone(), spec.speed_unit.as_str())
+        };
+        // Mode -> unit, in the order the tool used them; a unit no range may be in is never
+        // chosen.
+        let units: Vec<String> = found
+            .iter()
+            .map(|(key, _)| {
+                if kind == "feed" {
+                    unit_of(key, spec).to_string()
+                } else {
+                    key.clone()
+                }
+            })
+            .collect();
+        let usable: Vec<&String> = units
+            .iter()
+            .filter(|unit| kind == "speed" || RANGE_UNITS.contains(&unit.as_str()))
+            .collect();
+        let chosen: Option<String> = if usable.iter().any(|unit| unit.as_str() == preferred) {
+            Some(preferred.to_string())
+        } else {
+            usable.first().map(|unit| unit.to_string())
+        };
+        let mut values: Vec<Value> = Vec::new();
+        for ((key, list), unit) in found.iter().zip(&units) {
+            if Some(unit) == chosen.as_ref() {
+                values.extend(list.iter().cloned());
+            } else {
+                let reason = if kind == "feed" {
+                    format!("mode:{}", key)
+                } else if key == "surface" {
+                    "css".to_string()
+                } else {
+                    "rpm".to_string()
+                };
+                let first = row.first_line[&format!("{}:{}", kind, key)];
+                row.skipped.insert(reason, (first, list.len() as i64));
+            }
+        }
+        if kind == "feed" {
+            row.feeds = values;
+            row.feed_unit = chosen;
+        } else {
+            row.speeds = values;
+            row.speed_unit = chosen;
+        }
+    }
+}
+
+/// `1 block` / `4 blocks`, for the findings.
+fn blocks_text(count: i64) -> String {
+    if count == 1 {
+        "1 block".to_string()
+    } else {
+        format!("{} blocks", count)
+    }
+}
+
+/// One finding per tool and reason, anchored at the first block it happened on.
+fn findings_of(row: &Row) -> Vec<Finding> {
+    let mut out = Vec::new();
+    for (reason, (line, count)) in &row.skipped {
+        let count = *count;
+        let text = if reason == "pitch" {
+            format!(
+                "the F of {} is a thread pitch, not a feed rate",
+                blocks_text(count)
+            )
+        } else if let Some(rest) = reason.strip_prefix("lead:") {
+            // NC-13: the lead is another word, and the thread is not cut with this F.
+            let (code, leads) = rest.split_once(':').unwrap_or((rest, ""));
+            let words: Vec<&str> = leads.split(',').collect();
+            format!(
+                "the F of {} is not {} lead and is not cut with ({} takes its lead from {})",
+                if count == 1 {
+                    "1 thread block".to_string()
+                } else {
+                    format!("{} thread blocks", count)
+                },
+                if count == 1 { "its" } else { "their" },
+                code,
+                if words.len() == 1 {
+                    words[0].to_string()
+                } else {
+                    format!(
+                        "{} or {}",
+                        words[..words.len() - 1].join(", "),
+                        words[words.len() - 1]
+                    )
+                },
+            )
+        } else if reason == "ambiguous" {
+            format!(
+                "the F of {} may be a thread lead rather than a feed rate, because its \
+                 code is a threading cycle on another kind of machine or in another \
+                 G-code system",
+                blocks_text(count)
+            )
+        } else if reason == "css" {
+            format!(
+                "the S of {} is a surface speed in {}, not a spindle speed",
+                blocks_text(count),
+                row.surface_tag()
+            )
+        } else if reason == "rpm" {
+            format!(
+                "the S of {} is a spindle speed in rpm, not a surface speed",
+                blocks_text(count)
+            )
+        } else if reason == "limit" {
+            format!(
+                "the S of {} is a speed limit, not a spindle speed",
+                blocks_text(count)
+            )
+        } else {
+            // The range's own unit, so that "not per minute" is never claimed of a turning
+            // program whose range is per revolution.
+            format!(
+                "the feed of {} is in {}, not {}",
+                blocks_text(count),
+                reason.split_once(':').map_or("", |(_, mode)| mode),
+                unit_text(row.feed_unit.as_deref().unwrap_or("per-minute")).unwrap_or("per minute"),
+            )
+        };
+        out.push(Finding::new(
+            *line,
+            "info",
+            format!("{}: {}, so it is not in the range.", row.label, text),
+        ));
+    }
+    out
+}
+
+/// The one-line message above the table.
+fn summary(rows: &[&Row], unnamed: i64, tool_words: i64, lathe: bool) -> String {
+    if rows.is_empty() {
+        if unnamed > 0 {
+            return "No tool numbers found.".to_string();
+        }
+        if tool_words > 0 && !lathe {
+            return format!(
+                "No tool change found, but {}. This profile reads a tool change as a code \
+                 of its own; a turning program that changes tool with a bare T word belongs \
+                 to a lathe profile.",
+                if tool_words == 1 {
+                    "1 tool word was seen".to_string()
+                } else {
+                    format!("{} tool words were seen", tool_words)
+                }
+            );
+        }
+        return "No tool changes found.".to_string();
+    }
+    let without = rows
+        .iter()
+        .filter(|row| row.description.as_deref().unwrap_or("").is_empty())
+        .count();
+    let count = if rows.len() == 1 {
+        "1 tool".to_string()
+    } else {
+        format!("{} tools", rows.len())
+    };
+    if without == 0 {
+        count
+    } else {
+        format!("{}, {} without a description", count, without)
+    }
+}
+
+/// The lines of one channel (or of the lines no channel owns), ready for [`build`].
+struct Group<'l> {
+    /// The channel id; `None` for the lines outside every channel.
+    channel: Option<String>,
+    name: String,
+    lines: Vec<&'l str>,
+    /// The document line number of each of `lines`.
+    numbers: Vec<i64>,
+    preceding: Option<Vec<&'l str>>,
+}
+
+/// One [`Group`] per channel of a `single-file` document, plus the outside lines. `None`
+/// when the context has no sections to group by.
+fn channel_groups<'l>(
+    context: &Json,
+    lines: &'l [String],
+    base_line: i64,
+    preceding: &'l [String],
+) -> Option<Vec<Group<'l>>> {
+    let member = channels::channels(context);
+    if member.get("layout").as_str() != Some("single-file") {
+        return None;
+    }
+    // The lines above a selection, cut to each channel the same way as the input is.
+    let mut above_input = Obj::new();
+    above_input.insert("scope", Json::from("document"));
+    above_input.insert("startLine", Json::Int(1));
+    above_input.insert("endLine", Json::Int(0));
+    let mut above_context = Obj::new();
+    above_context.insert("channels", context.get("channels").clone());
+    above_context.insert("input", Json::Obj(above_input));
+    let above_context = Json::Obj(above_context);
+
+    let pick = |numbers: &[i64]| -> Vec<&'l str> {
+        numbers
+            .iter()
+            .map(|n| lines[(n - base_line) as usize].as_str())
+            .collect()
+    };
+    let mut groups: Vec<Group<'l>> = Vec::new();
+    for entry in member.get("list").items() {
+        let channel_id = match entry.get("id").as_str() {
+            Some(id) => id,
+            None => continue,
+        };
+        let numbers = channels::channel_line_numbers(context, lines.len(), channel_id);
+        if numbers.is_empty() {
+            continue;
+        }
+        let name = entry
+            .get("name")
+            .as_str()
+            .filter(|name| !name.is_empty())
+            .unwrap_or(channel_id);
+        let mut primed = None;
+        if !preceding.is_empty() {
+            let kept = channels::channel_line_numbers(&above_context, preceding.len(), channel_id);
+            let kept: Vec<&'l str> = kept
+                .iter()
+                .map(|number| preceding[(number - 1) as usize].as_str())
+                .collect();
+            primed = (!kept.is_empty()).then_some(kept);
+        }
+        groups.push(Group {
+            channel: Some(channel_id.to_string()),
+            name: name.to_string(),
+            lines: pick(&numbers),
+            numbers,
+            preceding: primed,
+        });
+    }
+    if groups.is_empty() {
+        return None;
+    }
+    let numbers = channels::outside_line_numbers(context, lines.len());
+    if !numbers.is_empty() {
+        groups.push(Group {
+            channel: None,
+            name: OUTSIDE_NAME.to_string(),
+            lines: pick(&numbers),
+            numbers,
+            preceding: None,
+        });
+    }
+    Some(groups)
+}
+
+/// The name of the channel this document is, for a one-file-per-channel machine.
+fn own_channel(context: &Json) -> Option<String> {
+    let member = channels::channels(context);
+    if member.get("layout").as_str() != Some("multi-file") {
+        return None;
+    }
+    let own = member.get("self").as_str()?;
+    for entry in member.get("list").items() {
+        if entry.get("id").as_str() == Some(own) {
+            return Some(
+                entry
+                    .get("name")
+                    .as_str()
+                    .filter(|name| !name.is_empty())
+                    .unwrap_or(own)
+                    .to_string(),
+            );
+        }
+    }
+    Some(own.to_string())
+}
+
+fn column(key: &str, label: &str) -> Json {
+    let mut obj = Obj::new();
+    obj.insert("key", Json::from(key));
+    obj.insert("label", Json::from(label));
+    Json::Obj(obj)
+}
+
+/// Runs the Tool list over `lines` (the input, split at `\n`) with the script context
+/// `context`, and answers what `tool_list.py` writes.
+pub fn run(context: &Json, lines: &[String]) -> Outcome {
+    let profile = context.get("profile");
+    if profile.as_obj().is_none_or(|profile| profile.is_empty()) {
+        return Outcome::refused(
+            "Tool list needs a dialect profile. Run it from gEdit, which puts the profile \
+             into the script context.",
+        );
+    }
+    let cp = match lex::compile_profile(profile) {
+        Ok(cp) => cp,
+        Err(error) => {
+            return Outcome::refused(&format!("Tool list cannot use this profile: {}", error))
+        }
+    };
+
+    let params = context.get("params");
+    let codes = context.get("codes").items();
+    let base_line = match context.get("input").get("startLine").as_int() {
+        Some(start) if start >= 1 => start,
+        _ => 1,
+    };
+
+    let mut spec = Spec::new(&cp, params);
+    let machine_params = machine::machine_params(context);
+    spec.units = match machine_params.get("params").get("units").as_str() {
+        Some(units) if surface_unit(units).is_some() => units.to_string(),
+        _ => "mm".to_string(),
+    };
+    // The lines above a selection, when the context carries all of them.
+    let preceding = script::preceding_lines(context);
+    let line_refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let preceding_refs: Vec<&str> = preceding.iter().map(String::as_str).collect();
+
+    // M12 (AD-32): a program whose channels are sections of one file is listed per channel.
+    let groups = channel_groups(context, lines, base_line, &preceding);
+    let mut grouped: Vec<(Option<&Group>, Vec<Row>)> = Vec::new();
+    let mut findings: Vec<Finding> = Vec::new();
+    let (mut unnamed, mut tool_words) = (0i64, 0i64);
+    match &groups {
+        None => {
+            let built = build(
+                &line_refs,
+                &cp,
+                &mut spec,
+                codes,
+                base_line,
+                Some(&preceding_refs),
+                None,
+                None,
+            );
+            findings = built.findings;
+            unnamed = built.unnamed;
+            tool_words = built.tool_words;
+            grouped.push((None, built.rows));
+        }
+        Some(groups) => {
+            let outside = channels::outside_lines(context, lines);
+            for group in groups {
+                let built = build(
+                    &group.lines,
+                    &cp,
+                    &mut spec,
+                    codes,
+                    base_line,
+                    group.preceding.as_deref(),
+                    Some(&group.numbers),
+                    group.channel.is_some().then_some(outside.as_slice()),
+                );
+                for mut finding in built.findings {
+                    finding.message = format!("{}: {}", group.name, finding.message);
+                    findings.push(finding);
+                }
+                unnamed += built.unnamed;
+                tool_words += built.tool_words;
+                grouped.push((Some(group), built.rows));
+            }
+            findings.sort_by_key(|finding| finding.line);
+        }
+    }
+    let rows: Vec<&Row> = grouped.iter().flat_map(|(_, rows)| rows.iter()).collect();
+
+    // The offsets are a turret's: the column appears only when a call carried one.
+    let offsets = rows.iter().any(|row| !row.offsets.is_empty());
+
+    let mut columns: Vec<Json> = Vec::new();
+    if groups.is_some() {
+        columns.push(column("channel", "Channel"));
+    }
+    columns.push(column("tool", "Tool"));
+    if offsets {
+        columns.push(column("offsets", "Offsets"));
+    }
+    columns.push(column("description", "Description"));
+    columns.push(column("line", "First call"));
+    columns.push(column("calls", "Calls"));
+    if spec.feed_speed {
+        columns.push(column("feed", "Feed"));
+        columns.push(column("speed", "Speed"));
+    }
+
+    let mut table: Vec<Json> = Vec::new();
+    for (group, group_rows) in &grouped {
+        for row in group_rows {
+            let mut entry = Obj::new();
+            if let Some(group) = group {
+                entry.insert("channel", Json::from(group.name.as_str()));
+            }
+            entry.insert("tool", Json::from(row.label.as_str()));
+            if offsets {
+                entry.insert("offsets", Json::from(row.offsets.join(", ")));
+            }
+            entry.insert(
+                "description",
+                Json::from(row.description.as_deref().unwrap_or("")),
+            );
+            entry.insert("line", Json::Int(row.line));
+            entry.insert("calls", Json::Int(row.calls));
+            if spec.feed_speed {
+                // NC-13: a range in another unit than the program's own says which.
+                let feed_unit = row.feed_unit.as_deref();
+                let feed_tag = if feed_unit != Some(spec.feed_unit.as_str()) {
+                    default_unit_tag(feed_unit.unwrap_or(""))
+                } else {
+                    None
+                };
+                entry.insert(
+                    "feed",
+                    Json::from(range_text(&row.feeds, feed_unit, feed_tag)),
+                );
+                let speed_unit = row.speed_unit.as_deref();
+                let surface_tag;
+                let speed_tag: Option<&str> = if speed_unit == Some("surface") {
+                    surface_tag = row.surface_tag();
+                    Some(surface_tag.as_str())
+                } else if speed_unit != Some(spec.speed_unit.as_str()) {
+                    default_unit_tag(speed_unit.unwrap_or(""))
+                } else {
+                    None
+                };
+                let speed = range_text(&row.speeds, speed_unit, speed_tag);
+                // T116: the speeds of another spindle follow, each under its own word.
+                let mut parts: Vec<String> = vec![speed];
+                parts.extend(
+                    row.by_spindle.iter().map(|(word, values)| {
+                        format!("{}{}", word, range_text(values, None, None))
+                    }),
+                );
+                parts.retain(|part| !part.is_empty());
+                entry.insert("speed", Json::from(parts.join("; ")));
+            }
+            table.push(Json::Obj(entry));
+        }
+    }
+
+    let message = if groups.is_none() {
+        let message = summary(&rows, unnamed, tool_words, spec.lathe);
+        match own_channel(context) {
+            Some(own) => format!(
+                "{}. This document is {}; the other channels are separate runs.",
+                message.trim_end_matches('.'),
+                own
+            ),
+            None => message,
+        }
+    } else if !grouped.iter().any(|(_, rows)| !rows.is_empty()) {
+        summary(&[], unnamed, tool_words, spec.lathe)
+    } else {
+        // `Channel 1: 3 tools; Channel 2: 2 tools, 1 without a description`
+        let mut parts: Vec<String> = Vec::new();
+        for (group, group_rows) in &grouped {
+            let group = match group {
+                Some(group) => group,
+                None => continue,
+            };
+            if group.channel.is_none() && group_rows.is_empty() {
+                continue;
+            }
+            let refs: Vec<&Row> = group_rows.iter().collect();
+            parts.push(format!(
+                "{}: {}",
+                group.name,
+                summary(&refs, 0, 0, false)
+                    .trim_end_matches('.')
+                    .replace("No tool changes found", "no tool changes")
+            ));
+        }
+        parts.join("; ")
+    };
+
+    let findings: Vec<Json> = findings.iter().map(Finding::to_json).collect();
+    Outcome::ok(&script::report(
+        "Tool list",
+        &columns,
+        &table,
+        Some(&message),
+        Some(&findings),
+    ))
+}

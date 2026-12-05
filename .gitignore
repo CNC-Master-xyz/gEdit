@@ -23,6 +23,7 @@ __pycache__/
 
 # Rust
 /src-tauri/target
+/src-tauri/crates/*/target
 
 # Tauri
 /src-tauri/gen

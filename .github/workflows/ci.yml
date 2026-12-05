@@ -180,6 +180,18 @@ jobs:
         working-directory: src-tauri
         run: cargo test --locked
 
+      # The Rust port of the bundled NC scripts (a crate of its own, no dependencies): the
+      # token goldens and the number cases the TypeScript and Python sides are held to.
+      - name: gedit-nc fmt
+        working-directory: src-tauri/crates/gedit-nc
+        run: cargo fmt --check
+      - name: gedit-nc clippy
+        working-directory: src-tauri/crates/gedit-nc
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: gedit-nc test
+        working-directory: src-tauri/crates/gedit-nc
+        run: cargo test --locked
+
   bundle:
     name: Debug bundle (${{ matrix.os }})
     needs: checks

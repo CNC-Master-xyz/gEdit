@@ -281,6 +281,18 @@ describe('canRun', () => {
     expect(canRun('d1')).toBe(false);
   });
 
+  it('lets a command gEdit runs itself start without an interpreter', () => {
+    const builtIn = { builtIn: true } as ScriptEntry;
+    const script = { builtIn: false } as ScriptEntry;
+    pythonStatus.set({ ok: false, interpreter: null, version: null, message: 'not found' });
+    expect(canRun('d1', builtIn)).toBe(true);
+    expect(canRun('d1', script)).toBe(false);
+    expect(canRun(null, builtIn)).toBe(false);
+    runningScript.set({ runId: 'r1', scriptId: 'bundled:a.py', docId: 'd1', startedAt: 0 });
+    expect(canRun('d1', builtIn)).toBe(false);
+    runningScript.set(null);
+  });
+
   it('turns the two run commands off exactly when a run cannot start', () => {
     const picker = byId.get('script.runPicker');
     const last = byId.get('script.runLast');

@@ -1248,6 +1248,7 @@ dependencies = [
 name = "gedit"
 version = "1.2.0"
 dependencies = [
+ "gedit-nc",
  "libc",
  "objc2",
  "serde",
@@ -1262,6 +1263,10 @@ dependencies = [
  "windows-sys 0.61.2",
  "zip",
 ]
+
+[[package]]
+name = "gedit-nc"
+version = "0.1.0"
 
 [[package]]
 name = "generic-array"

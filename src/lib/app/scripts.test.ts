@@ -497,6 +497,16 @@ describe('ScriptService.run: the refusals before anything starts', () => {
     expect(h.requests).toHaveLength(0);
   });
 
+  it('runs a command gEdit runs itself without asking for Python', async () => {
+    const h = harness({ entries: [entry('bundled:tool_list.py', { builtIn: true })] });
+    await h.service.rescan();
+    h.python = { ok: false, interpreter: null, version: null, message: 'python3: not found' };
+    h.runs = [result({ stdout: 'N10' })];
+    await h.service.run('bundled:tool_list.py');
+    expect(h.probes).toBe(0);
+    expect(h.requests).toHaveLength(1);
+  });
+
   it('does not probe again once the answer is known', async () => {
     const h = await ready();
     await h.service.run('bundled:scale_feed.py');

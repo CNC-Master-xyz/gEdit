@@ -40,6 +40,10 @@ toml = "0.9"
 # through Tauri (no new compression crate). The crate's `extract` is never called: gEdit reads
 # each entry itself under its own limits (§6.9 rules 22–24). Licence: MIT (checked 2026-10-27).
 zip = { version = "=9.0.5", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+# The NC commands in Rust (`crates/gedit-nc`): the port of the bundled Python scripts, with
+# no dependencies of its own. A bundled command it has runs in-process, so it works on a
+# machine without Python (`scripts::runner::built_in`).
+gedit-nc = { path = "crates/gedit-nc" }
 
 [dev-dependencies]
 tauri = { version = "2", features = ["test"] }
