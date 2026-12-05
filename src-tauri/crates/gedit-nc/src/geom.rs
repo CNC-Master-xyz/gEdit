@@ -1,0 +1,4851 @@
+//! The transform rules: what each word of a block is to a geometry transform, and how it moves
+//! (`_nc_geom.py`, Phase 4 plan §6.1, AD-41 to AD-44).
+//!
+//! A script walks the program with [`PathTracker`] and, for each step and before the next
+//! line, asks [`roles_of`], [`refusals_of`] and [`notes_of`], then [`read_word`],
+//! [`transform`] and [`write_word`] for each word it changes. The facts read once per tracker
+//! (Python's `_data(tracker)`) live in `tracker.ext` under [`DATA_KEY`] as a [`GeomData`]; the
+//! functions taking `&mut PathTracker` create it on first use ([`ensure_data`]) and the rest
+//! read it with [`data_of`]; the `*_in` forms take both explicitly.
+//!
+//! Where Python raises, these functions answer `Err(message)` and the command exits 1.
+
+#![allow(clippy::too_many_arguments)]
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::rc::Rc;
+
+use crate::decimal::{Context, Decimal, Rounding};
+use crate::json::{float_repr, Json};
+use crate::lex::{self, Kind, Token};
+use crate::machine;
+use crate::modal::{self, RotaryState};
+use crate::path::{self, OrdMap, PathTracker, Step};
+use crate::re::Regex;
+
+// ---------------------------------------------------------------------------
+// Tolerances and rounding (Q4-4)
+// ---------------------------------------------------------------------------
+
+/// The most the distance from an arc's centre to its start and to its end may differ after
+/// rounding, by program units (`mm` 0.002, `inch` 0.0001).
+pub fn arc_tolerance(units: &str) -> Option<Decimal> {
+    match units {
+        "mm" => Decimal::parse("0.002"),
+        "inch" => Decimal::parse("0.0001"),
+        _ => None,
+    }
+}
+
+/// `MIN_DECIMALS`: the fewest decimals a word with a point is written with when a rounding
+/// operation changes it (`mm` 3, `inch` 4).
+pub fn min_decimals(units: &str) -> Option<i64> {
+    match units {
+        "mm" => Some(3),
+        "inch" => Some(4),
+        _ => None,
+    }
+}
+
+/// Role -> what it is. Every word of a block gets exactly one (`ROLES`).
+pub const ROLES: [(&str, &str); 21] = [
+    ("point", "an absolute coordinate of an axis (X10., Klartext X+10, Z=AC(3), an absolute arc end point)"),
+    ("point-inc", "an incremental distance along an axis (G91 X5., the twins U and W, Klartext IX, X=IC(2))"),
+    ("centre", "an absolute coordinate of an arc centre (I=AC(…), I/J/K under arcCenterMode 'absolute', the CIP point I1=, J1=, K1=)"),
+    ("centre-inc", "a component of the vector from the arc start to its centre (I, J, K under arcCenterMode 'incremental')"),
+    ("radius", "an arc radius, its sign choosing the arc over 180 degrees or the side of an approach (R, CR=, Klartext CR … R, APPR CT R, Okuma L)"),
+    ("arc-angle", "an arc's opening angle, 0 to 360, unsigned (Sinumerik AR=); the direction is the code's"),
+    ("turns", "the extra full turns of a helix (Sinumerik TURN=)"),
+    ("direction", "a word that gives an arc its direction (Klartext DR+, DR-; addresses.arcDirectionWords)"),
+    ("polar-radius", "the polar radius about the pole (Klartext PR)"),
+    ("polar-radius-inc", "an incremental polar radius (Klartext IPR)"),
+    ("polar-angle", "the polar angle about the pole, from the plane's first axis (Klartext PA)"),
+    ("polar-angle-inc", "an incremental polar angle, signed like the arc direction (Klartext IPA)"),
+    ("pole", "an absolute coordinate of the pole (Klartext CC X, CC Y; pole: 'set')"),
+    ("pole-inc", "an incremental pole coordinate (Klartext CC IX, IY)"),
+    ("cycle-position", "an axis word of a block that positions or calls a cycle (X Y under G81, CYCL CALL POS X Y Z)"),
+    ("tool-axis", "a cycle parameter that is an absolute coordinate on the tool axis (CodeParam.position 'tool-axis': R of G81 under G90, Q203, RTP, RFP, DP)"),
+    ("length", "a length that keeps its value under every transform (LEN, a chamfer CHF, a rounding RND, a peck depth Q, Klartext CCA as an unsigned angle of an approach arc)"),
+    ("data", "a value of a data code, not a position (G4 X, the words of G10, G52, G92 as data)"),
+    ("code-arc", "a motion code with an arc direction (CodeSets.arcDirection: G2, G3); a mirror swaps it"),
+    ("code-comp", "a radius-compensation code with a side (CodeSets.compSide: G41, G42, RL, RR); a mirror swaps it"),
+    ("untouched", "a word no transform changes (a feed, a speed, a tool, an M code, a block number, a dwell, a count, an offset number)"),
+];
+
+/// The one role not in [`ROLES`]'s list above but in Python's table: a word nothing describes.
+pub const UNKNOWN_ROLE: (&str, &str) = (
+    "unknown",
+    "a word no profile member, database entry or modal state describes",
+);
+
+/// Whether `role` is a role of Python's `ROLES` (the 21 above and `unknown`).
+pub fn is_role(role: &str) -> bool {
+    role == UNKNOWN_ROLE.0 || ROLES.iter().any(|(name, _)| *name == role)
+}
+
+// ---------------------------------------------------------------------------
+// The operations
+// ---------------------------------------------------------------------------
+
+/// Shift every absolute position by `shift` (axis -> distance, program units). `x_reading` is
+/// how the form's X shift is meant on a profile with diameter words (`diameter` or `radius`).
+#[derive(Clone, Debug)]
+pub struct Translate {
+    pub shift: OrdMap<Decimal>,
+    pub x_reading: Option<String>,
+}
+
+/// Turn the path in the XY plane about `centre` by `degrees`, counter-clockwise positive.
+#[derive(Clone, Debug)]
+pub struct Rotate {
+    pub centre: (Decimal, Decimal),
+    pub degrees: Decimal,
+}
+
+/// Reflect the path in the XY plane about the line through `point` at `degrees` from X.
+#[derive(Clone, Debug)]
+pub struct Mirror {
+    pub point: (Decimal, Decimal),
+    pub degrees: Decimal,
+}
+
+/// The counter-spindle mirror of Q4-2: `Z' = 2·z0 − Z` in the ZX plane; Y turns too unless
+/// `y_turns` is false (D5-7).
+#[derive(Clone, Debug)]
+pub struct LatheZMirror {
+    pub z0: Decimal,
+    pub y_turns: bool,
+}
+
+impl Default for LatheZMirror {
+    fn default() -> LatheZMirror {
+        LatheZMirror {
+            z0: Decimal::zero(),
+            y_turns: true,
+        }
+    }
+}
+
+/// One of the four operations (`Op`).
+#[derive(Clone, Debug)]
+pub enum Op {
+    Translate(Translate),
+    Rotate(Rotate),
+    Mirror(Mirror),
+    LatheZMirror(LatheZMirror),
+}
+
+/// The axes the lathe Z mirror changes the sign of (Q4-2, and Y by Q-B).
+pub const LATHE_MIRROR_AXES: [&str; 2] = ["Z", "Y"];
+
+/// The axes `op` changes: [`LATHE_MIRROR_AXES`], or Z alone on a machine whose Y stays.
+pub fn lathe_mirror_axes(op: &LatheZMirror) -> &'static [&'static str] {
+    if op.y_turns {
+        &LATHE_MIRROR_AXES
+    } else {
+        &["Z"]
+    }
+}
+
+/// D5-7: the machine setting that says whether Y turns with Z under the counter-spindle mirror.
+pub const COUNTER_SPINDLE_VARIANT: &str = "counterSpindleY";
+pub const COUNTER_SPINDLE_Y_STAYS: &str = "stays";
+
+/// Whether the document's machine turns Y with Z under the lathe Z mirror (D5-7).
+pub fn counter_spindle_y_turns(context: &Json) -> bool {
+    let params = machine::machine_params(context);
+    let variants = dict(dict(params.get("params")).get("variants"));
+    variants.get(COUNTER_SPINDLE_VARIANT).as_str() != Some(COUNTER_SPINDLE_Y_STAYS)
+}
+
+/// The operations by the name a script and a finding use (`OPS`).
+pub const OPS: [&str; 4] = ["translate", "rotate", "mirror", "lathe-z-mirror"];
+
+// ---------------------------------------------------------------------------
+// What a classification and a refusal look like
+// ---------------------------------------------------------------------------
+
+/// A code entry a word belongs to: one of the database (`tracker.codes`, compared by
+/// identity) or one lent by `machine::arc_centre_modes` (a copy with a changed mode).
+#[derive(Clone, Debug)]
+pub enum Ent<'a> {
+    Db(&'a Json),
+    Lent(Rc<Json>),
+}
+
+impl<'a> Ent<'a> {
+    pub fn json(&self) -> &Json {
+        match self {
+            Ent::Db(entry) => entry,
+            Ent::Lent(entry) => entry,
+        }
+    }
+
+    /// `is`: the same object.
+    pub fn same(&self, other: &Ent<'a>) -> bool {
+        match (self, other) {
+            (Ent::Db(a), Ent::Db(b)) => std::ptr::eq(*a, *b),
+            (Ent::Lent(a), Ent::Lent(b)) => Rc::ptr_eq(a, b),
+            _ => false,
+        }
+    }
+
+    /// The database entry, or `None` for a lent one.
+    pub fn db(&self) -> Option<&'a Json> {
+        match self {
+            Ent::Db(entry) => Some(entry),
+            Ent::Lent(_) => None,
+        }
+    }
+}
+
+/// One word of a block and its role (`WordRole`). `token` is the token (a copy); `place` is
+/// its index in `step.tokens`, `None` for a token a caller made up.
+#[derive(Clone, Debug)]
+pub struct WordRole<'a> {
+    pub token: Token,
+    pub place: Option<usize>,
+    pub role: &'static str,
+    pub axis: Option<String>,
+    pub number_class: Option<String>,
+    pub entry: Option<Ent<'a>>,
+}
+
+impl<'a> WordRole<'a> {
+    /// `WordRole(token, role, axis, number_class, None)` for a word a caller builds.
+    pub fn of(
+        token: Token,
+        place: Option<usize>,
+        role: &'static str,
+        axis: Option<&str>,
+        number_class: Option<&str>,
+    ) -> WordRole<'a> {
+        WordRole {
+            token,
+            place,
+            role,
+            axis: axis.map(str::to_string),
+            number_class: number_class.map(str::to_string),
+            entry: None,
+        }
+    }
+}
+
+/// One refused block: its line, the reason id of [`REASONS`], and what it names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Refusal {
+    pub line: i64,
+    pub reason: String,
+    pub written: String,
+    pub detail: String,
+}
+
+impl Refusal {
+    pub fn new(line: i64, reason: &str, written: &str, detail: &str) -> Refusal {
+        Refusal {
+            line,
+            reason: reason.to_string(),
+            written: written.to_string(),
+            detail: detail.to_string(),
+        }
+    }
+}
+
+/// One word written back by [`write_word`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Written {
+    pub text: String,
+    pub rounded: bool,
+}
+
+/// What [`write_word`] answers: the word, or the refusal that stops the run.
+#[derive(Clone, Debug)]
+pub enum Wrote {
+    Written(Written),
+    Refused(Refusal),
+}
+
+// ---------------------------------------------------------------------------
+// The refusal reasons (stable ids; plain texts)
+// ---------------------------------------------------------------------------
+
+pub const ALL_OPS: &[&str] = &["translate", "rotate", "mirror", "lathe-z-mirror"];
+pub const TURNING: &[&str] = &["rotate", "mirror", "lathe-z-mirror"];
+
+/// Id -> (the operations it applies to, the plain text after `"<as written>: "`), in order.
+pub const REASONS: &[(&str, &[&str], &str)] = &[
+    ("frame", ALL_OPS, "a coordinate rotation, mirror, scaling, polar command or tilted plane is in force here; gEdit cannot tell where these positions are. Move the path without it, or cancel it first"),
+    ("coordinate-shift", ALL_OPS, "this sets or shifts the coordinate system or writes offsets (a local shift, a coordinate set, a data setting that changes offsets); gEdit does not move the values it sets, so the positions after it would no longer match the moved path"),
+    ("intermediate-point", ALL_OPS, "the return to the reference point goes through this absolute intermediate point, which the transform would move; write it as an incremental zero return or check it by hand"),
+    ("call", ALL_OPS, "a subprogram or macro call: the called program's positions are not in this document, so it cannot be moved with the rest"),
+    ("jump", ALL_OPS, "a jump, a loop or a block that may be skipped reaches this block with another distance mode, plane, unit, frame or cycle than the program written above it has, or jumps to a block gEdit cannot find; gEdit cannot tell which one is in force"),
+    ("expression", ALL_OPS, "a variable or a calculation in a word the transform has to change; gEdit only changes written numbers"),
+    ("machine-dependent", ALL_OPS, "this number is read differently on the machines of this control; choose the machine of this document"),
+    ("distance-assumed", ALL_OPS, "the program does not say whether its positions are absolute or incremental before this block, and the machine sets no power-on mode; add G90 or G91 (or the control's form) at the top"),
+    ("axis-unwritten", &["translate"], "the shift moves an axis the program has not written before this block, so where it starts is not known"),
+    ("position-unknown", TURNING, "where the tool is at the start of this block is not known (an axis not written yet, a machine position or a calculation before it, a jump or a loop that brings the tool here from another place or runs this block again from another position), and the transform needs it"),
+    ("unknown-code", ALL_OPS, "a code the database for this control does not know; it may change how the positions after it are read"),
+    ("word-unknown", ALL_OPS, "a word gEdit cannot place: it may be a position, an angle or a direction, and it would be left as written"),
+    ("rotary-word", TURNING, "a rotary axis moves to an angle other than 0 here, or stands at one; turning or mirroring the path would need its angle changed too, which gEdit does not do"),
+    ("rotary-turned", &["translate"], "a rotary axis stands turned here and tool centre point control is off, so a shift of the program is not a shift of these machine axes"),
+    ("shift-increment", TURNING, "an incremental move along an axis the program has not written absolutely since the zero point was shifted or the work offset changed (TRANS, ATRANS, G54 to G57, G500); with the control's setting SD42440 at 1 such a move also travels the change of the shift, which a turn or a mirror cannot carry over. Write the axis absolutely first"),
+    ("selection-inside", ALL_OPS, "the selection starts or ends inside a cycle or a block that runs over several lines; select the whole of it"),
+    ("selection-mode", &["mirror", "lathe-z-mirror"], "this block runs under an arc direction or a compensation side (G2/G3, G41/G42) set above the selection; the mirror would have to swap that code outside the selection. Start the selection at the block that sets it"),
+    ("cycle-not-reviewed", ALL_OPS, "a cycle whose parameters gEdit has not been told about (or one the database does not know); its positions could not be moved with the path"),
+    ("cycle-position", ALL_OPS, "a cycle with positions of its own (a pattern, a pocket, a contour elsewhere) that gEdit does not move"),
+    ("cycle-angle", TURNING, "a cycle that turns or places what it cuts by an angle or a corner of its own (a pocket's angle, the corner the tool stands at); gEdit does not turn or mirror those values, so the cycle would cut in the old direction"),
+    ("cycle-level-empty", &["translate"], "a level of this cycle on the tool axis (its retract plane, reference plane or depth) is left empty, which the control reads as 0; a shift cannot move a value that is not written. Write the level as a number"),
+    ("cycle-plane", ALL_OPS, "a cycle with a position on the tool axis while the working plane is not XY; the tool axis is not certain"),
+    ("fk-contour", ALL_OPS, "a free contour (FK): its points depend on each other and on the elements around them; gEdit does not move them"),
+    ("arc-tangential", TURNING, "a tangential arc or an arc through a point; gEdit cannot check it after a turn or a mirror that rounds. Turn by 90, 180 or 270 degrees, or mirror in X or Y"),
+    ("arc-unsupported", ALL_OPS, "an arc gEdit cannot compute, or cannot check after a turn or a mirror that rounds (an arc by an L radius, a contour arc with the C axis)"),
+    ("swap-unknown", TURNING, "this arc direction or compensation side has no single opposite code in the database, so the mirror cannot write it"),
+    ("arc-check", &["rotate", "mirror"], "after rounding, this arc's start and end are not the same distance from its centre (within 0.002 mm or 0.0001 in); a control rejects or misreads such an arc. Use more decimals or an angle of 90, 180 or 270"),
+    ("resolution", ALL_OPS, "the result does not fit this word's form (its decimals, or whole increments of the machine) without rounding; give a shift the machine can write"),
+    ("pole-unknown", ALL_OPS, "a move around the pole while the pole is not known or not moved with the path"),
+    ("plane", TURNING, "the working plane is not the one this transform works in (XY on a milling program, ZX with G18 for the lathe Z mirror)"),
+    ("lathe-rotate", &["rotate"], "a turning program cannot be rotated; translate it, or mirror it in Z for the counter spindle"),
+    ("lathe-x-mirror", &["mirror"], "a turning program can be mirrored in Z for the counter spindle, not in X"),
+    ("mill-z-mirror", &["lathe-z-mirror"], "the Z mirror for the counter spindle is for turning programs; a milling program is mirrored about a line in the XY plane"),
+    ("thread", &["lathe-z-mirror"], "a thread or tapping move or cycle: mirrored in Z it would cut the other hand of thread unless the counter spindle turns the other way, which the program does not say. Write the threads for the counter spindle by hand"),
+    ("roughing-cycle", &["lathe-z-mirror"], "a roughing cycle that works from a contour (its finishing allowance along Z has a direction): gEdit mirrors G70 to G73 only together with both their blocks and their whole contour, and does not mirror the Okuma LAP"),
+    ("lathe-cycle", &["lathe-z-mirror"], "a turning, grooving or drilling cycle; its parameters are not mirrored, so the cycle would work on the wrong side"),
+    ("single-pass-taper", &["lathe-z-mirror"], "a turning or facing pass with a taper (R): whether the taper changes sign depends on the cycle; write the taper for the counter spindle by hand"),
+    ("chamfer-sign", &["lathe-z-mirror"], "a chamfer or a corner round whose sign gives the direction of the next move along the other axis; gEdit does not mirror it yet. Write it for the counter spindle by hand"),
+];
+
+/// The information rows: the block is left as written and the run still writes.
+pub const INFO: &[(&str, &[&str], &str)] = &[
+    ("machine-position", ALL_OPS, "a position in machine coordinates or an incremental return to the reference point; left as written"),
+    ("word-left", &["translate"], "a word gEdit cannot place; left as written (a shift does not change angles or lengths)"),
+    ("rounded", &["rotate", "mirror"], "rounded to the word's decimals or to whole increments"),
+    ("blank", &["rotate", "mirror"], "the workpiece blank is left as written: it only sets the blank the control's graphics show. Check it there"),
+    ("tcp-table", &["translate"], "tool centre point control is on here, and the shift assumes the table coordinate system (parameter 19696 bit 5 = 0), in which the coordinates turn with the table. Check your machine"),
+    ("cycle-r-left", &["translate"], "R left as written: this machine is set to the Series 15 format, where R can be an absolute position (parameter 5102 bit 6). If your machine reads R as absolute, shift it too"),
+];
+
+/// The warnings a result carries (one finding each, at the first line it concerns).
+pub const WARNINGS: &[(&str, &[&str], &str)] = &[
+    ("climb-milling", &["mirror"], "mirroring reverses the cutting direction: climb milling is now conventional milling, and the other way round. Check the cutting data"),
+    ("helix-hand", &["mirror", "lathe-z-mirror"], "a helical move (an arc with a move along the third axis) now turns the other way: a thread milled with it is now the other hand"),
+    ("tool-nose", &["lathe-z-mirror"], "mirrored for the counter spindle: the tool nose direction (the cutting edge position in each tool's offset) is not in the program. Set it for the counter spindle before this program runs"),
+];
+
+fn table_text(
+    table: &'static [(&'static str, &'static [&'static str], &'static str)],
+    id: &str,
+) -> Option<&'static str> {
+    table
+        .iter()
+        .find(|(known, _, _)| *known == id)
+        .map(|(_, _, text)| *text)
+}
+
+/// The plain text of a refusal reason.
+pub fn reason_text(id: &str) -> Option<&'static str> {
+    table_text(REASONS, id)
+}
+
+/// The plain text of an information row.
+pub fn info_text(id: &str) -> Option<&'static str> {
+    table_text(INFO, id)
+}
+
+/// The plain text of a warning.
+pub fn warning_text(id: &str) -> Option<&'static str> {
+    table_text(WARNINGS, id)
+}
+
+/// The place of each reason in [`REASONS`] (`_REASON_ORDER`).
+pub fn reason_order(id: &str) -> Option<usize> {
+    REASONS.iter().position(|(known, _, _)| *known == id)
+}
+
+// ---------------------------------------------------------------------------
+// The rules
+// ---------------------------------------------------------------------------
+
+/// The roles [`transform`] takes a mapping axis -> coordinate for.
+pub const VECTOR_ROLES: [&str; 8] = [
+    "point",
+    "point-inc",
+    "centre",
+    "centre-inc",
+    "pole",
+    "pole-inc",
+    "cycle-position",
+    "tool-axis",
+];
+/// Of them, the absolute coordinates.
+pub const ABSOLUTE_ROLES: [&str; 5] = ["point", "centre", "pole", "cycle-position", "tool-axis"];
+/// The vectors (from the start point, from the last pole).
+pub const INCREMENTAL_ROLES: [&str; 3] = ["point-inc", "centre-inc", "pole-inc"];
+/// The roles a mirror swaps instead of computing.
+pub const SWAPPED_ROLES: [&str; 3] = ["direction", "code-arc", "code-comp"];
+
+/// The elements of a Klartext free contour (FK).
+pub const FK_WORDS: [&str; 6] = ["FL", "FLT", "FC", "FCT", "FPOL", "FSELECT"];
+
+/// The most decimals an exact result is written with.
+pub const MAX_DECIMALS: i64 = 6;
+/// Decimals a value computed in double precision is carried with before the word rounds it.
+const CARRIED: i64 = 12;
+/// How much of a block a refusal quotes.
+pub const QUOTE_LENGTH: usize = 60;
+
+/// The cycle values that run a cycle in the block or define one.
+const CYCLE_RUNS: [&str; 4] = ["start", "define", "call", "call-modal"];
+
+// -- Decimal arithmetic in Python's contexts ---------------------------------------
+
+const D28: Context = Context::DEFAULT;
+
+fn int(value: i64) -> Decimal {
+    Decimal::from_int(value)
+}
+
+fn add(a: &Decimal, b: &Decimal) -> Decimal {
+    a.add(b, D28)
+}
+
+fn sub(a: &Decimal, b: &Decimal) -> Decimal {
+    a.sub(b, D28)
+}
+
+fn mul(a: &Decimal, b: &Decimal) -> Decimal {
+    a.mul(b, D28)
+}
+
+fn div(a: &Decimal, b: &Decimal) -> Result<Decimal, String> {
+    a.div(b, D28)
+        .ok_or_else(|| "decimal.DivisionByZero".to_string())
+}
+
+/// Python's unary minus in a context: a zero loses its sign, the result is rounded.
+pub fn neg_in(value: &Decimal, ctx: Context) -> Decimal {
+    let turned = if value.is_zero() {
+        value.abs()
+    } else {
+        value.neg()
+    };
+    turned.mul(&int(1), ctx)
+}
+
+/// `-value` in the default context.
+pub fn neg(value: &Decimal) -> Decimal {
+    neg_in(value, D28)
+}
+
+/// `value.to_integral_value(rounding=ROUND_DOWN)`: the whole part toward zero.
+pub fn trunc(value: &Decimal) -> Decimal {
+    if value.exponent() >= 0 {
+        return value.clone();
+    }
+    let text = value.to_plain();
+    let whole = text.split('.').next().unwrap_or("0");
+    Decimal::parse(whole).unwrap_or_else(Decimal::zero)
+}
+
+/// `value.adjusted()`: the exponent of the most significant digit.
+fn adjusted(value: &Decimal) -> i64 {
+    value.exponent() + value.digit_count() as i64 - 1
+}
+
+/// Python's `a % b` for `b` a positive whole number (the sign of the dividend), in a context
+/// of `prec` digits.
+fn rem_whole(a: &Decimal, b: &Decimal, prec: usize) -> Decimal {
+    let fraction = (-a.exponent()).max(0) as usize;
+    let whole = (adjusted(a) + 1).max(1) as usize;
+    let wide = Context::new(whole + fraction + 8, Rounding::HalfEven);
+    let quotient = a.div(b, wide).unwrap_or_else(Decimal::zero);
+    let q = trunc(&quotient);
+    let exact = Context::new(whole + fraction + b.digit_count() + 16, Rounding::HalfEven);
+    let rest = a.sub(&b.mul(&q, exact), exact);
+    rest.mul(&int(1), Context::new(prec, Rounding::HalfEven))
+}
+
+/// `value % Decimal(360)` in the default context.
+pub fn rem_360(value: &Decimal) -> Decimal {
+    rem_whole(value, &int(360), 28)
+}
+
+fn frac_digits(value: &Decimal) -> i64 {
+    let exponent = value.normalize(D28).exponent();
+    if exponent < 0 {
+        -exponent
+    } else {
+        0
+    }
+}
+
+/// `_trim`: `0`, or the value without trailing zeros, written out.
+pub fn trim(value: &Decimal) -> String {
+    if value.is_zero() {
+        return "0".to_string();
+    }
+    value.normalize(D28).to_plain()
+}
+
+/// `_quote`: blanks folded, at most [`QUOTE_LENGTH`] characters.
+pub fn quote(text: &str) -> String {
+    let folded = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let chars: Vec<char> = folded.chars().collect();
+    if chars.len() <= QUOTE_LENGTH {
+        return folded;
+    }
+    let head: String = chars[..QUOTE_LENGTH - 1].iter().collect();
+    format!("{}…", head.trim_end())
+}
+
+/// The name of `op` as the findings use it.
+pub fn op_name(op: &Op) -> &'static str {
+    match op {
+        Op::Translate(_) => "translate",
+        Op::Rotate(_) => "rotate",
+        Op::Mirror(_) => "mirror",
+        Op::LatheZMirror(_) => "lathe-z-mirror",
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Exactness and the arithmetic of one value (contract item 3, AD-44)
+// ---------------------------------------------------------------------------
+
+/// `degrees` as a whole number of quarter turns (0 to 3), or `None`.
+fn quarter(degrees: &Decimal) -> Option<u32> {
+    let quarter = degrees.div(&int(90), D28)?;
+    if !quarter.is_integral() {
+        return None;
+    }
+    Some(quarter.int_mod(4))
+}
+
+/// `(cos, sin, exact)`: exact on the quarter turns, double precision elsewhere.
+fn trig(degrees: &Decimal) -> (Decimal, Decimal, bool) {
+    if let Some(quarter) = quarter(degrees) {
+        let (c, s) = match quarter {
+            0 => (1, 0),
+            1 => (0, 1),
+            2 => (-1, 0),
+            _ => (0, -1),
+        };
+        return (int(c), int(s), true);
+    }
+    let a = degrees.to_f64() * (std::f64::consts::PI / 180.0);
+    let text = |value: f64| Decimal::parse(&float_repr(value)).unwrap_or_else(Decimal::zero);
+    (text(a.cos()), text(a.sin()), false)
+}
+
+/// Whether `op` is computed exactly on decimal text (Q4-4).
+pub fn is_exact(op: &Op) -> bool {
+    match op {
+        Op::Translate(_) | Op::LatheZMirror(_) => true,
+        Op::Rotate(rotate) => quarter(&rotate.degrees).is_some(),
+        Op::Mirror(mirror) => quarter(&mirror.degrees).is_some(),
+    }
+}
+
+/// `value` degrees with its whole turns taken off, its sign kept.
+fn without_turns(value: &Decimal) -> Decimal {
+    let full = int(360);
+    let turns = trunc(&value.div(&full, D28).unwrap_or_else(Decimal::zero));
+    sub(value, &mul(&full, &turns))
+}
+
+/// An absolute polar angle brought back into -360..360 after a turn added to it.
+fn normal_angle(value: &Decimal) -> Decimal {
+    let full = int(360);
+    if neg(&full) <= *value && *value <= full {
+        return value.clone();
+    }
+    let digits = adjusted(value) + 1;
+    let prec = 28.max(digits + 12) as usize;
+    let rest = rem_whole(value, &full, prec);
+    if rest.is_zero() {
+        return if *value > Decimal::zero() {
+            full
+        } else {
+            neg(&full)
+        };
+    }
+    rest
+}
+
+fn carried(value: Decimal, exact: bool) -> Decimal {
+    if exact {
+        value
+    } else {
+        path::rounded(&value, CARRIED)
+    }
+}
+
+fn p50() -> Context {
+    Context::new(50, Rounding::HalfEven)
+}
+
+fn turn(dx: &Decimal, dy: &Decimal, c: &Decimal, s: &Decimal) -> (Decimal, Decimal) {
+    let ctx = p50();
+    (
+        dx.mul(c, ctx).sub(&dy.mul(s, ctx), ctx),
+        dx.mul(s, ctx).add(&dy.mul(c, ctx), ctx),
+    )
+}
+
+/// The reflection of a vector in a line through the origin at half the angle of `(c2, s2)`.
+fn reflect(dx: &Decimal, dy: &Decimal, c2: &Decimal, s2: &Decimal) -> (Decimal, Decimal) {
+    let ctx = p50();
+    (
+        dx.mul(c2, ctx).add(&dy.mul(s2, ctx), ctx),
+        dx.mul(s2, ctx).sub(&dy.mul(c2, ctx), ctx),
+    )
+}
+
+/// The X and Y of a vector value for a turn or a mirror; `None` when it has neither.
+fn plane_pair(value: &OrdMap<Decimal>, role: &str) -> Result<Option<(Decimal, Decimal)>, String> {
+    let (x, y) = (value.get("X"), value.get("Y"));
+    match (x, y) {
+        (None, None) => Ok(None),
+        (Some(x), Some(y)) => Ok(Some((x.clone(), y.clone()))),
+        _ if INCREMENTAL_ROLES.contains(&role) => Ok(Some((
+            x.cloned().unwrap_or_else(Decimal::zero),
+            y.cloned().unwrap_or_else(Decimal::zero),
+        ))),
+        _ => Err(format!(
+            "a rotation or a mirror of an absolute {} needs both X and Y (the caller fills the one the block does not write from the tracker)",
+            role
+        )),
+    }
+}
+
+/// A value [`transform`] takes and gives: one number, or axis -> coordinate.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Value {
+    Scalar(Decimal),
+    Vector(OrdMap<Decimal>),
+}
+
+/// `(new value, exact)`: one value of one role moved by `op` (contract item 3). `Err` where
+/// Python raises `ValueError`.
+pub fn transform(role: &str, value: &Value, op: &Op) -> Result<(Value, bool), String> {
+    if SWAPPED_ROLES.contains(&role) {
+        return Err(format!(
+            "{} is swapped by swap_partner or swap_word, not computed",
+            role
+        ));
+    }
+    if !is_role(role) || role == "unknown" {
+        return Err(format!(
+            "a word with the role {} has no transform",
+            crate::json::py_repr(&Json::Str(role.to_string()))
+        ));
+    }
+    if !VECTOR_ROLES.contains(&role) {
+        let number = match value {
+            Value::Scalar(number) => number.clone(),
+            Value::Vector(_) => {
+                return Err("conversion from dict to Decimal is not supported".to_string())
+            }
+        };
+        let (number, exact) = transform_scalar(role, &number, op);
+        return Ok((Value::Scalar(number), exact));
+    }
+    let value = match value {
+        Value::Vector(value) => value,
+        Value::Scalar(_) => {
+            return Err(format!(
+                "the role {} takes a mapping axis -> coordinate",
+                role
+            ))
+        }
+    };
+    let (out, exact) = transform_vector(role, value, op)?;
+    Ok((Value::Vector(out), exact))
+}
+
+/// [`transform`] of a scalar role (`radius`, the polar roles, `length`, ...).
+pub fn transform_scalar(role: &str, number: &Decimal, op: &Op) -> (Decimal, bool) {
+    if role == "polar-angle" {
+        match op {
+            Op::Rotate(rotate) => {
+                return (
+                    normal_angle(&add(number, &without_turns(&rotate.degrees))),
+                    true,
+                )
+            }
+            Op::Mirror(mirror) => {
+                let twice = without_turns(&mul(&int(2), &mirror.degrees));
+                return (normal_angle(&sub(&twice, number)), true);
+            }
+            _ => {}
+        }
+    }
+    if role == "polar-angle-inc" {
+        if let Op::Mirror(_) = op {
+            return (neg(number), true);
+        }
+    }
+    (number.clone(), true)
+}
+
+/// [`transform`] of a vector role (`point`, `centre`, `pole`, ...).
+pub fn transform_vector(
+    role: &str,
+    value: &OrdMap<Decimal>,
+    op: &Op,
+) -> Result<(OrdMap<Decimal>, bool), String> {
+    let mut out = value.clone();
+    let absolute = ABSOLUTE_ROLES.contains(&role);
+    match op {
+        Op::Translate(translate) => {
+            if !absolute {
+                return Ok((out, true));
+            }
+            for (axis, coordinate) in value.iter() {
+                let mut shift = match translate.shift.get(axis) {
+                    Some(shift) => shift.clone(),
+                    None => continue,
+                };
+                if axis == "X" && translate.x_reading.as_deref() == Some("diameter") {
+                    shift = div(&shift, &int(2))?;
+                }
+                out.insert(axis, add(coordinate, &shift));
+            }
+            Ok((out, true))
+        }
+        Op::LatheZMirror(mirror) => {
+            if let Some(z) = value.get("Z") {
+                let moved = if absolute {
+                    sub(&mul(&int(2), &mirror.z0), z)
+                } else {
+                    neg(z)
+                };
+                out.insert("Z", moved);
+            }
+            if let (Some(y), true) = (value.get("Y"), mirror.y_turns) {
+                out.insert("Y", neg(y));
+            }
+            Ok((out, true))
+        }
+        Op::Rotate(_) | Op::Mirror(_) if role == "tool-axis" => Ok((out, true)),
+        Op::Rotate(rotate) => {
+            let (x, y) = match plane_pair(value, role)? {
+                Some(pair) => pair,
+                None => return Ok((out, true)),
+            };
+            let (c, s, exact) = trig(&rotate.degrees);
+            let (nx, ny) = if absolute {
+                let (cx, cy) = (&rotate.centre.0, &rotate.centre.1);
+                let (dx, dy) = turn(&sub(&x, cx), &sub(&y, cy), &c, &s);
+                (add(cx, &dx), add(cy, &dy))
+            } else {
+                turn(&x, &y, &c, &s)
+            };
+            out.insert("X", carried(nx, exact));
+            out.insert("Y", carried(ny, exact));
+            Ok((out, exact))
+        }
+        Op::Mirror(mirror) => {
+            let (x, y) = match plane_pair(value, role)? {
+                Some(pair) => pair,
+                None => return Ok((out, true)),
+            };
+            let (c2, s2, exact2) = trig(&mul(&int(2), &mirror.degrees));
+            let exact = is_exact(op);
+            let (nx, ny) = if absolute {
+                let (px, py) = (&mirror.point.0, &mirror.point.1);
+                let (dx, dy) = reflect(&sub(&x, px), &sub(&y, py), &c2, &s2);
+                (add(px, &dx), add(py, &dy))
+            } else {
+                reflect(&x, &y, &c2, &s2)
+            };
+            out.insert("X", carried(nx, exact2));
+            out.insert("Y", carried(ny, exact2));
+            Ok((out, exact || exact2))
+        }
+    }
+}
+
+/// Whether `op` may change the word of `role`.
+pub fn affects(role: &WordRole, op: &Op) -> bool {
+    let kind = role.role;
+    let axis = role.axis.as_deref();
+    match op {
+        Op::Translate(translate) => {
+            let axis = match axis {
+                Some(axis) if ABSOLUTE_ROLES.contains(&kind) => axis,
+                _ => return false,
+            };
+            translate
+                .shift
+                .get(axis)
+                .is_some_and(|shift| !shift.is_zero())
+        }
+        Op::LatheZMirror(mirror) => {
+            if SWAPPED_ROLES.contains(&kind) {
+                return true;
+            }
+            VECTOR_ROLES.contains(&kind)
+                && axis.is_some_and(|axis| lathe_mirror_axes(mirror).contains(&axis))
+        }
+        Op::Rotate(_) | Op::Mirror(_) => {
+            if VECTOR_ROLES.contains(&kind) {
+                return kind != "tool-axis" && matches!(axis, Some("X") | Some("Y"));
+            }
+            if kind == "polar-angle" {
+                return true;
+            }
+            if let Op::Mirror(_) = op {
+                return kind == "polar-angle-inc" || SWAPPED_ROLES.contains(&kind);
+            }
+            false
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Small readers of the profile and the database
+// ---------------------------------------------------------------------------
+
+static NULL: Json = Json::Null;
+
+/// `_dict`: the value when it is an object, else null (whose `get` is null too).
+fn dict(value: &Json) -> &Json {
+    if value.as_obj().is_some() {
+        value
+    } else {
+        &NULL
+    }
+}
+
+/// `_sets`: the entry's `sets` object, or null.
+fn sets(entry: &Json) -> &Json {
+    dict(dict(entry).get("sets"))
+}
+
+/// `_params`: the entry's parameters that are objects with a text address.
+pub fn params(entry: &Json) -> Vec<&Json> {
+    dict(entry)
+        .get("params")
+        .items()
+        .iter()
+        .filter(|param| param.as_obj().is_some() && param.get("address").as_str().is_some())
+        .collect()
+}
+
+fn param_address(param: &Json) -> String {
+    param.get("address").as_str().unwrap_or("").to_uppercase()
+}
+
+/// `_param` over database entries: `(entry, param)` of the first that declares `address`.
+pub fn param_db<'a>(entries: &[&'a Json], address: &str) -> Option<(&'a Json, &'a Json)> {
+    let word = address.to_uppercase();
+    for entry in entries {
+        for param in params(entry) {
+            if param_address(param) == word {
+                return Some((entry, param));
+            }
+        }
+    }
+    None
+}
+
+/// `_param` over entries some of which are lent.
+pub fn param_ent<'e, 'a>(entries: &'e [Ent<'a>], address: &str) -> Option<(&'e Ent<'a>, &'e Json)> {
+    let word = address.to_uppercase();
+    for entry in entries {
+        for param in params(entry.json()) {
+            if param_address(param) == word {
+                return Some((entry, param));
+            }
+        }
+    }
+    None
+}
+
+/// `_upper`: the non-empty texts of a list, upper case.
+fn upper_strs(values: &Json) -> Vec<String> {
+    values
+        .items()
+        .iter()
+        .filter_map(|value| value.as_str())
+        .filter(|value| !value.is_empty())
+        .map(str::to_uppercase)
+        .collect()
+}
+
+/// `_head` of a text: its leading letters, upper case.
+fn head_text(text: &str) -> String {
+    text.chars()
+        .take_while(|c| c.is_alphabetic())
+        .collect::<String>()
+        .to_uppercase()
+}
+
+/// `_canonical`: the database's spelling of a code.
+fn canonical(entry: &Json, written: &str) -> String {
+    match entry.get("code").as_str() {
+        Some(code) if !code.is_empty() => code.to_string(),
+        _ => written.to_string(),
+    }
+}
+
+fn is_cycle_run(entry: &Json) -> bool {
+    sets(entry)
+        .get("cycle")
+        .as_str()
+        .is_some_and(|cycle| CYCLE_RUNS.contains(&cycle))
+}
+
+/// Python's truth of a JSON value.
+pub fn truthy(value: &Json) -> bool {
+    match value {
+        Json::Null => false,
+        Json::Bool(flag) => *flag,
+        Json::Int(number) => *number != 0,
+        Json::Float(number) => *number != 0.0,
+        Json::Str(text) => !text.is_empty(),
+        Json::Arr(items) => !items.is_empty(),
+        Json::Obj(obj) => !obj.is_empty(),
+    }
+}
+
+fn same_json(a: &Json, b: &Json) -> bool {
+    std::ptr::eq(a, b) || a == b
+}
+
+/// Python's `str.isdigit` for what a database writes (ASCII digits, at least one).
+fn is_digits(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit())
+}
+
+// ---------------------------------------------------------------------------
+// What the profile and the database say, read once per tracker (`_Data`)
+// ---------------------------------------------------------------------------
+
+/// The key of [`GeomData`] in `tracker.ext`.
+pub const DATA_KEY: &str = "_nc_geom";
+
+type ReadKey = (usize, String, bool, String, String);
+type ReadCache = HashMap<ReadKey, (Option<String>, Vec<machine::Reading>)>;
+
+/// The facts [`roles_of`] and [`refusals_of`] read from the profile and the database, and
+/// the little a run carries from one block to the next (`_Data`). Code entries are kept as
+/// their place in `tracker.codes`.
+pub struct GeomData {
+    pub twins: Vec<(String, String)>,
+    pub axes: BTreeSet<String>,
+    pub angular: BTreeSet<String>,
+    pub rotary: BTreeSet<String>,
+    pub diameter: BTreeSet<String>,
+    pub centre_words: BTreeSet<String>,
+    pub centre_absolute: bool,
+    pub direction_words: Vec<(String, String)>,
+    pub untouched: BTreeSet<String>,
+    pub rapid: Option<String>,
+    pub rapid_spellings: BTreeSet<String>,
+    pub spindle: Option<String>,
+    pub lathe: bool,
+    pub plane_codes: bool,
+    pub heads: BTreeSet<String>,
+    /// Keyword -> the places of the entries of that family, in the order first met.
+    pub families: Vec<(String, Vec<usize>)>,
+    pub distance_groups: BTreeSet<String>,
+    pub contour_groups: BTreeSet<String>,
+    pub fmt: Json,
+    /// Address -> the place of the entry whose group alone declares it.
+    pub group_params: HashMap<String, usize>,
+    pub own_params: HashMap<String, usize>,
+    pub calls: Vec<Regex>,
+    pub ranges: Vec<(Regex, Vec<String>)>,
+    pub scope_numbers: std::cell::RefCell<Option<HashMap<String, Vec<i64>>>>,
+    pub numbers_above: std::cell::RefCell<BTreeSet<String>>,
+    pub rotary_state: std::cell::RefCell<RotaryState>,
+    pub system_variables: Option<Regex>,
+    pub continuation_start: Option<Regex>,
+    pub system_from: Option<i64>,
+    pub first_line: std::cell::Cell<Option<i64>>,
+    pub needs: std::cell::RefCell<Vec<(i64, u8)>>,
+    pub blank_noted: std::cell::Cell<bool>,
+    pub increment_travels_shift: bool,
+    pub shift_pending: std::cell::RefCell<BTreeSet<String>>,
+    pub tcp_table: bool,
+    pub tcp_noted: std::cell::Cell<bool>,
+    pub cycle_r_with: Vec<String>,
+    pub feed_choices: Vec<Json>,
+    pub presets: Vec<Json>,
+    machine: std::cell::RefCell<Option<(usize, Rc<Json>)>>,
+    reads: std::cell::RefCell<ReadCache>,
+}
+
+impl GeomData {
+    pub fn new(tracker: &PathTracker) -> GeomData {
+        let profile = dict(tracker.profile);
+        let codes: Vec<(usize, &Json)> = tracker
+            .codes
+            .iter()
+            .enumerate()
+            .filter(|(_, entry)| entry.as_obj().is_some())
+            .collect();
+        let addresses = dict(profile.get("addresses"));
+        let twins = modal::incremental_axes(profile);
+        let listed = upper_strs(addresses.get("axes"));
+        let mut axes: BTreeSet<String> = listed.iter().cloned().collect();
+        axes.extend(twins.iter().map(|(twin, _)| twin.clone()));
+        let angular: BTreeSet<String> = upper_strs(addresses.get("angular")).into_iter().collect();
+        let is_twin = |word: &str| twins.iter().any(|(twin, _)| twin == word);
+        let mut rotary: BTreeSet<String> = listed
+            .iter()
+            .filter(|axis| angular.contains(*axis) && !is_twin(axis))
+            .cloned()
+            .collect();
+        rotary.extend(
+            twins
+                .iter()
+                .filter(|(_, axis)| angular.contains(axis))
+                .map(|(twin, _)| twin.clone()),
+        );
+        let diameter: BTreeSet<String> = modal::diameter_axes(profile).into_iter().collect();
+        let centre_words = upper_strs(addresses.get("arcCenter"))
+            .into_iter()
+            .filter(|word| path::centre_axis(word).is_some())
+            .collect();
+        let centre_absolute = addresses.get("arcCenterMode").as_str() == Some("absolute");
+        let direction_words = modal::arc_direction_words_of(profile);
+        let mut untouched = BTreeSet::new();
+        for key in ["feed", "spindle", "tool", "rapid"] {
+            if let Some(word) = addresses.get(key).as_str().filter(|w| !w.is_empty()) {
+                untouched.insert(word.to_uppercase());
+            }
+        }
+        if let Some(words) = dict(addresses.get("feedUnitWords")).as_obj() {
+            untouched.extend(words.iter().map(|(key, _)| key.to_uppercase()));
+        }
+        untouched.extend(upper_strs(addresses.get("speedLimitWords")));
+        untouched.extend(upper_strs(addresses.get("offsetWords")));
+        let rapid = addresses
+            .get("rapid")
+            .as_str()
+            .filter(|w| !w.is_empty())
+            .map(str::to_uppercase);
+        let mut rapid_spellings = BTreeSet::new();
+        if let Some(rapid) = &rapid {
+            rapid_spellings.insert(rapid.clone());
+            for (_, entry) in &codes {
+                if entry.get("code").as_str().unwrap_or("").to_uppercase() == *rapid {
+                    for alias in entry.get("aliases").items() {
+                        if let Some(alias) = alias.as_str() {
+                            rapid_spellings.insert(
+                                alias
+                                    .to_uppercase()
+                                    .split_whitespace()
+                                    .collect::<Vec<_>>()
+                                    .join(" "),
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        let spindle = addresses
+            .get("spindle")
+            .as_str()
+            .filter(|w| !w.is_empty())
+            .map(str::to_uppercase);
+        let lathe = modal::machine_type_of(profile) == "lathe";
+        let plane_codes = codes.iter().any(|(_, entry)| {
+            sets(entry)
+                .get("plane")
+                .as_str()
+                .is_some_and(|plane| path::plane_axes(plane).is_some())
+        });
+        let mut heads = BTreeSet::new();
+        for (_, entry) in &codes {
+            heads.insert(path::head_of(entry.get("code")));
+            for alias in entry.get("aliases").items() {
+                heads.insert(path::head_of(alias));
+            }
+        }
+        heads.remove("");
+        let mut all_families: Vec<(String, Vec<usize>)> = Vec::new();
+        for (place, entry) in &codes {
+            if let Some(code) = entry.get("code").as_str().filter(|code| code.contains(' ')) {
+                let at = code.rfind(' ').unwrap_or(0);
+                let (name, number) = (&code[..at], &code[at + 1..]);
+                if is_digits(&number.replacen('.', "", 1)) {
+                    let key = lex::normalize_code(name);
+                    match all_families.iter_mut().find(|(known, _)| *known == key) {
+                        Some((_, members)) => members.push(*place),
+                        None => all_families.push((key, vec![*place])),
+                    }
+                }
+            }
+        }
+        let families = all_families
+            .into_iter()
+            .filter(|(_, members)| {
+                members
+                    .iter()
+                    .any(|place| is_cycle_run(&tracker.codes[*place]))
+            })
+            .collect();
+        let distance_groups = codes
+            .iter()
+            .filter(|(_, e)| {
+                matches!(
+                    sets(e).get("distance").as_str(),
+                    Some("absolute") | Some("incremental")
+                )
+            })
+            .filter_map(|(_, e)| e.get("group").as_str().map(str::to_string))
+            .collect();
+        let contour_groups = codes
+            .iter()
+            .filter(|(_, e)| !e.get("contour").is_null())
+            .filter_map(|(_, e)| e.get("group").as_str().map(str::to_string))
+            .collect();
+        let fmt = lex::number_format_of(profile);
+        let axis_of = |address: &str| -> Option<String> {
+            let word = address.to_uppercase();
+            if let Some((_, axis)) = twins.iter().find(|(twin, _)| *twin == word) {
+                return Some(axis.clone());
+            }
+            axes.contains(&word).then_some(word)
+        };
+        // address -> (groups, first entry), in the order first met.
+        let mut owners: Vec<(String, BTreeSet<Option<String>>, Option<usize>)> = Vec::new();
+        for (place, entry) in &codes {
+            let group = entry.get("group").as_str().map(str::to_string);
+            let positions = modal::axis_words_of(entry).is_some();
+            for param in params(entry) {
+                let address = param_address(param);
+                let at = match owners.iter().position(|(known, _, _)| *known == address) {
+                    Some(at) => at,
+                    None => {
+                        owners.push((address.clone(), BTreeSet::new(), None));
+                        owners.len() - 1
+                    }
+                };
+                let slot = &mut owners[at];
+                slot.1.insert(group.clone());
+                if group.as_deref() == Some("motion") || !sets(entry).get("cycle").is_null() {
+                    slot.1.insert(Some("motion or cycle".to_string()));
+                }
+                if positions || axis_of(param.get("address").as_str().unwrap_or("")).is_some() {
+                    slot.1.insert(Some("axis words".to_string()));
+                }
+                let keep_first = match slot.2 {
+                    None => false,
+                    Some(first) => {
+                        !(tracker.codes[first].get("group").as_str() == Some("nonmodal")
+                            && group.as_deref() != Some("nonmodal"))
+                    }
+                };
+                if !keep_first {
+                    slot.2 = Some(*place);
+                }
+            }
+        }
+        for slot in owners.iter_mut() {
+            let (_, groups, entry) = slot;
+            if let Some(place) = entry {
+                let group = tracker.codes[*place].get("group").as_str();
+                if groups.contains(&Some("nonmodal".to_string()))
+                    && groups.len() == 2
+                    && !groups.contains(&None)
+                    && group != Some("nonmodal")
+                {
+                    *groups = [group.map(str::to_string)].into_iter().collect();
+                }
+            }
+        }
+        let group_params = owners
+            .into_iter()
+            .filter(|(_, groups, entry)| {
+                groups.len() == 1 && !groups.contains(&None) && entry.is_some()
+            })
+            .map(|(address, _, entry)| (address, entry.unwrap_or(0)))
+            .collect();
+        let mut own_params = HashMap::new();
+        for (place, entry) in &codes {
+            if let Some(code) = entry.get("code").as_str() {
+                if param_db(&[*entry], code).is_some() {
+                    own_params.insert(code.to_uppercase(), *place);
+                }
+            }
+        }
+        let patterns = &tracker.cp.patterns;
+        let calls = patterns
+            .outline
+            .iter()
+            .filter(|(kind, _)| kind.as_str() == Some("subprogram-call"))
+            .map(|(_, regex)| regex.clone())
+            .collect();
+        let ranges = patterns
+            .references
+            .iter()
+            .filter(|(_, addresses)| addresses.len() == 2)
+            .map(|(regex, addresses)| {
+                (
+                    regex.clone(),
+                    addresses.iter().map(|a| a.to_uppercase()).collect(),
+                )
+            })
+            .collect();
+        let syntax = dict(profile.get("syntax"));
+        let system_from = match syntax.get("systemVariableNumbers") {
+            Json::Int(first) if *first > 0 => Some(*first),
+            _ => None,
+        };
+        let cycle_r_with = syntax
+            .get("cycleRAbsoluteWith")
+            .items()
+            .iter()
+            .filter_map(|v| v.as_str().map(str::to_string))
+            .collect();
+        let decl = dict(profile.get("machineParams"));
+        let number_input = dict(decl.get("numberInput"));
+        let feed_choices = dict(number_input.get("pointlessFeeds"))
+            .get("choices")
+            .items()
+            .iter()
+            .filter(|c| c.as_obj().is_some())
+            .cloned()
+            .collect();
+        let presets = number_input
+            .get("presets")
+            .items()
+            .iter()
+            .filter(|p| p.as_obj().is_some() && p.get("value").as_obj().is_some())
+            .map(|p| {
+                let mut preset = crate::json::Obj::new();
+                preset.insert("numberInput", p.get("value").clone());
+                Json::Obj(preset)
+            })
+            .collect();
+        GeomData {
+            twins: twins.clone(),
+            axes: axes.clone(),
+            angular,
+            rotary,
+            diameter,
+            centre_words,
+            centre_absolute,
+            direction_words,
+            untouched,
+            rapid,
+            rapid_spellings,
+            spindle,
+            lathe,
+            plane_codes,
+            heads,
+            families,
+            distance_groups,
+            contour_groups,
+            fmt,
+            group_params,
+            own_params,
+            calls,
+            ranges,
+            scope_numbers: std::cell::RefCell::new(None),
+            numbers_above: std::cell::RefCell::new(BTreeSet::new()),
+            rotary_state: std::cell::RefCell::new(RotaryState::new(profile)),
+            system_variables: patterns.system_variables.clone(),
+            continuation_start: patterns.continuation_start.clone(),
+            system_from,
+            first_line: std::cell::Cell::new(None),
+            needs: std::cell::RefCell::new(Vec::new()),
+            blank_noted: std::cell::Cell::new(false),
+            increment_travels_shift: syntax.get("incrementTravelsShift").is_true(),
+            shift_pending: std::cell::RefCell::new(BTreeSet::new()),
+            tcp_table: syntax.get("tcpTableCoordinates").is_true(),
+            tcp_noted: std::cell::Cell::new(false),
+            cycle_r_with,
+            feed_choices,
+            presets,
+            machine: std::cell::RefCell::new(None),
+            reads: std::cell::RefCell::new(HashMap::new()),
+        }
+    }
+
+    /// `machine_params(context)`, read once per context.
+    pub fn machine_of(&self, context: &Json) -> Rc<Json> {
+        let key = context as *const Json as usize;
+        let mut held = self.machine.borrow_mut();
+        if let Some((known, machine)) = held.as_ref() {
+            if *known == key {
+                return machine.clone();
+            }
+        }
+        let machine = Rc::new(machine::machine_params(context));
+        *held = Some((key, machine.clone()));
+        self.reads.borrow_mut().clear();
+        machine
+    }
+
+    /// `resolve_value(literal, cls, machine_of(context), profile, units)`, remembered.
+    pub fn resolve(
+        &self,
+        literal: &lex::NumericLiteral,
+        cls: &str,
+        context: &Json,
+        profile: &Json,
+        units: &str,
+    ) -> (Option<String>, Vec<machine::Reading>) {
+        if cls == "count" {
+            return (None, Vec::new());
+        }
+        let machine = self.machine_of(context);
+        let key = (
+            context as *const Json as usize,
+            literal.raw.clone(),
+            literal.has_point,
+            cls.to_string(),
+            units.to_string(),
+        );
+        if let Some(found) = self.reads.borrow().get(&key) {
+            return found.clone();
+        }
+        let found = machine::resolve_value(literal, Some(cls), &machine, profile, units);
+        let mut reads = self.reads.borrow_mut();
+        if reads.len() > 4096 {
+            reads.clear();
+        }
+        reads.insert(key, found.clone());
+        found
+    }
+
+    /// Some code of the database starts with the letters of `address`.
+    pub fn has_head(&self, address: &str) -> bool {
+        self.heads.contains(&head_text(address))
+    }
+
+    /// The value of a `1` written like the word on `machine`.
+    pub fn unit_of(
+        &self,
+        has_point: bool,
+        cls: &str,
+        machine: &Json,
+        units: &str,
+    ) -> Option<Decimal> {
+        let probe = lex::parse_number(if has_point { "1." } else { "1" })?;
+        path::dec(machine::value_of(&probe, Some(cls), machine, units).as_deref())
+    }
+
+    /// `machine` reads a word with a point of this class exactly as written.
+    pub fn reads_as_written(
+        &self,
+        has_point: bool,
+        cls: &str,
+        machine: &Json,
+        units: &str,
+    ) -> bool {
+        if !(has_point
+            && cls != "increment"
+            && self.unit_of(has_point, cls, machine, units).is_some())
+        {
+            return false;
+        }
+        let params = if machine.get("params").as_obj().is_some() {
+            machine.get("params")
+        } else {
+            machine
+        };
+        let number_input = params.get("numberInput");
+        if number_input.as_obj().is_none() {
+            return true;
+        }
+        let entry = dict(dict(number_input.get("classes")).get(cls));
+        let mode = if !entry.get("mode").is_null() {
+            entry.get("mode")
+        } else {
+            number_input.get("mode")
+        };
+        matches!(mode.as_str(), Some("calculator") | Some("increment"))
+    }
+
+    /// Every preset of the profile writes a result back as `machine` does.
+    pub fn writes_alike(&self, has_point: bool, cls: &str, machine: &Json, units: &str) -> bool {
+        if as_written_everywhere(has_point, cls, &self.presets) {
+            return true;
+        }
+        match self.unit_of(has_point, cls, machine, units) {
+            Some(mine) if mine != int(1) => self
+                .presets
+                .iter()
+                .all(|preset| self.unit_of(has_point, cls, preset, units).as_ref() == Some(&mine)),
+            _ => false,
+        }
+    }
+
+    pub fn axis_of(&self, address: &str) -> Option<String> {
+        let word = address.to_uppercase();
+        if let Some((_, axis)) = self.twins.iter().find(|(twin, _)| *twin == word) {
+            return Some(axis.clone());
+        }
+        self.axes.contains(&word).then_some(word)
+    }
+
+    pub fn is_twin(&self, word: &str) -> bool {
+        self.twins.iter().any(|(twin, _)| twin == word)
+    }
+
+    pub fn family(&self, name: &str) -> Option<&Vec<usize>> {
+        self.families
+            .iter()
+            .find(|(known, _)| known == name)
+            .map(|(_, members)| members)
+    }
+}
+
+/// Makes sure the tracker carries its [`GeomData`] (`_data`).
+pub fn ensure_data(tracker: &mut PathTracker) {
+    let fresh = match tracker.ext.get(DATA_KEY) {
+        Some(found) => !found.is::<GeomData>(),
+        None => true,
+    };
+    if fresh {
+        let data = GeomData::new(tracker);
+        tracker.put_ext(DATA_KEY, Box::new(data));
+    }
+}
+
+/// The tracker's [`GeomData`]; [`ensure_data`] first.
+pub fn data_of<'t>(tracker: &'t PathTracker) -> &'t GeomData {
+    tracker
+        .ext
+        .get(DATA_KEY)
+        .and_then(|found| found.downcast_ref::<GeomData>())
+        .expect("ensure_data before data_of")
+}
+
+/// `_data(tracker)`: the tracker's [`GeomData`], made on first use.
+pub fn data<'t>(tracker: &'t mut PathTracker) -> &'t GeomData {
+    ensure_data(tracker);
+    data_of(tracker)
+}
+
+/// D6-7, SD42440: what a line leaves for the blocks after it (`observe`).
+pub fn observe(step: &Step, tracker: &mut PathTracker) {
+    ensure_data(tracker);
+    observe_in(step, data_of(tracker));
+}
+
+pub fn observe_in(step: &Step, data: &GeomData) {
+    if !data.increment_travels_shift {
+        return;
+    }
+    if shifts_zero(step) {
+        let linear = linear_axes(data);
+        let written = absolute_axes(step);
+        *data.shift_pending.borrow_mut() = linear.difference(&written).cloned().collect();
+        return;
+    }
+    let pending = !data.shift_pending.borrow().is_empty();
+    if pending {
+        let written = absolute_axes(step);
+        if !written.is_empty() {
+            let mut held = data.shift_pending.borrow_mut();
+            *held = held.difference(&written).cloned().collect();
+        }
+    }
+}
+
+/// Whether `step` carries a code that shifts the zero point or changes the work offset.
+fn shifts_zero(step: &Step) -> bool {
+    step.entries.iter().any(|(entry, _, _)| {
+        let entry = dict(entry);
+        entry.get("shift").is_true() || entry.get("group").as_str() == Some("offset")
+    })
+}
+
+/// The axes a change of the zero point shifts: every axis but the rotary ones and the twins.
+fn linear_axes(data: &GeomData) -> BTreeSet<String> {
+    data.axes
+        .iter()
+        .filter(|a| !data.rotary.contains(*a) && !data.is_twin(a))
+        .cloned()
+        .collect()
+}
+
+/// The axes a move `step` writes absolutely.
+fn absolute_axes(step: &Step) -> BTreeSet<String> {
+    if step.kind != "move" {
+        return BTreeSet::new();
+    }
+    step.reads
+        .iter()
+        .filter(|r| r.incremental == Some(false) && r.value.is_some())
+        .map(|r| r.axis.clone())
+        .collect()
+}
+
+// ---------------------------------------------------------------------------
+// One block, as roles_of and refusals_of read it
+// ---------------------------------------------------------------------------
+
+/// A word made up for a value the tokenizer does not give as one (`_synthetic`).
+pub fn synthetic(
+    text: &str,
+    start: usize,
+    end: usize,
+    address: &str,
+    value_text: &str,
+    literal: Option<lex::NumericLiteral>,
+) -> Token {
+    Token {
+        kind: Kind::Word,
+        start,
+        end,
+        text: text.to_string(),
+        address: Some(address.to_string()),
+        value_text: Some(value_text.to_string()),
+        value: literal,
+        incremental: false,
+        index: None,
+    }
+}
+
+/// The arguments of a call as written with their spans (in characters) in `text`.
+pub fn split_arguments(text: &str) -> Vec<(String, usize, usize)> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = Vec::new();
+    let mut depth = 0i64;
+    let mut quoted = false;
+    let mut start = 0usize;
+    let push = |out: &mut Vec<(String, usize, usize)>, start: usize, end: usize| {
+        let piece: String = chars[start..end].iter().collect();
+        let lstripped = piece.trim_start();
+        let lead = piece.chars().count() - lstripped.chars().count();
+        let stripped = piece.trim();
+        let length = stripped.chars().count();
+        out.push((stripped.to_string(), start + lead, start + lead + length));
+    };
+    for (i, ch) in chars.iter().enumerate() {
+        if *ch == '"' {
+            quoted = !quoted;
+        } else if quoted {
+            continue;
+        } else if *ch == '(' || *ch == '[' {
+            depth += 1;
+        } else if *ch == ')' || *ch == ']' {
+            depth -= 1;
+        } else if *ch == ',' && depth == 0 {
+            push(&mut out, start, i);
+            start = i + 1;
+        }
+    }
+    push(&mut out, start, chars.len());
+    out
+}
+
+/// What one step says, read once for [`roles_of`], [`refusals_of`] and [`notes_of`].
+pub struct Block<'s, 'a> {
+    pub step: &'s Step<'a>,
+    pub tracker: &'s PathTracker<'a>,
+    pub data: &'s GeomData,
+    pub tokens: &'s [Token],
+    /// Code token place -> (entry, canonical code).
+    pub codes: BTreeMap<usize, (&'a Json, String)>,
+    pub consumed: BTreeSet<usize>,
+    pub unknown_family: Vec<String>,
+    pub entries: Vec<&'a Json>,
+    pub cycle_block: Option<i64>,
+    pub motion_written: bool,
+    pub motion: Option<&'a Json>,
+    pub arc: Option<&'a Json>,
+    pub cycles: Vec<&'a Json>,
+    pub call_entries: Vec<&'a Json>,
+    pub judged: Vec<&'a Json>,
+    pub defined: Option<&'a Json>,
+    pub in_force: Vec<Ent<'a>>,
+    pub data_entries: Vec<&'a Json>,
+    pub words_are_data: bool,
+    pub machine_entries: Vec<&'a Json>,
+    pub pole_set: bool,
+    pub blank: bool,
+    pub pole_use: bool,
+    pub plane: Option<String>,
+    pub off_turning_plane: Option<String>,
+    pub tool_axis: String,
+    pub distance: String,
+    pub units: String,
+}
+
+impl<'s, 'a> Block<'s, 'a> {
+    pub fn new(
+        step: &'s Step<'a>,
+        tracker: &'s PathTracker<'a>,
+        data: &'s GeomData,
+    ) -> Block<'s, 'a> {
+        let interp = &tracker.interp;
+        let tokens: &[Token] = &step.tokens;
+        let mut codes = BTreeMap::new();
+        let mut consumed = BTreeSet::new();
+        let mut unknown_family = Vec::new();
+        read_codes(
+            tracker,
+            data,
+            tokens,
+            &mut codes,
+            &mut consumed,
+            &mut unknown_family,
+        );
+        let entries: Vec<&'a Json> = codes.values().map(|(entry, _)| *entry).collect();
+        let cycle_block = modal::block_cycle_of(&entries, tokens);
+        let motion_code = interp.group_code("motion").map(str::to_string);
+        let written_motion: Vec<&'a Json> = entries
+            .iter()
+            .filter(|e| {
+                e.get("group").as_str() == Some("motion")
+                    && (truthy(sets(e).get("motion")) || truthy(sets(e).get("path")))
+            })
+            .copied()
+            .collect();
+        let motion_written = !written_motion.is_empty();
+        let in_force_motion = motion_code.as_deref().and_then(|code| interp.entry(code));
+        let motion = written_motion.last().copied().or(in_force_motion);
+        let arc = motion.filter(|m| sets(m).get("path").as_str() == Some("arc"));
+        let cycle_entry = step
+            .cycle
+            .as_deref()
+            .filter(|c| !c.is_empty())
+            .and_then(|c| interp.entry(c));
+        let active_entry = interp
+            .active_cycle()
+            .filter(|c| !c.is_empty())
+            .and_then(|c| interp.entry(c));
+        let mut cycles: Vec<&'a Json> = Vec::new();
+        for entry in entries.iter().copied().chain(cycle_entry) {
+            if is_cycle_run(entry) && !cycles.iter().any(|known| same_json(known, entry)) {
+                cycles.push(entry);
+            }
+        }
+        let call_entries = entries
+            .iter()
+            .filter(|e| {
+                matches!(
+                    sets(e).get("cycle").as_str(),
+                    Some("call") | Some("call-modal")
+                )
+            })
+            .copied()
+            .collect();
+        let judged = cycles
+            .iter()
+            .filter(|e| {
+                matches!(
+                    sets(e).get("cycle").as_str(),
+                    Some("start") | Some("define")
+                )
+            })
+            .copied()
+            .collect();
+        let defined = interp
+            .defined_cycle()
+            .filter(|c| !c.code.is_empty())
+            .and_then(|c| interp.entry(&c.code));
+        let mut in_force: Vec<Ent<'a>> = [in_force_motion, active_entry]
+            .into_iter()
+            .flatten()
+            .filter(|e| !entries.iter().any(|known| same_json(known, e)))
+            .map(Ent::Db)
+            .collect();
+        let mut groups = crate::json::Obj::new();
+        for (group, value) in interp.groups() {
+            let mut held = crate::json::Obj::new();
+            held.insert("code", Json::Str(value.code.clone()));
+            groups.insert(group.as_str(), Json::Obj(held));
+        }
+        let lent = machine::arc_centre_modes(
+            &Json::Obj(groups),
+            |code| interp.entry(code),
+            tracker.profile,
+            &entries,
+        );
+        in_force.extend(lent.into_iter().map(|e| Ent::Lent(Rc::new(e))));
+        let data_entries = entries
+            .iter()
+            .filter(|e| modal::axis_words_of(e) == Some("data"))
+            .copied()
+            .collect();
+        let words_are_data = entries.iter().any(|e| e.get("wordsAreData").is_true());
+        let machine_entries = entries
+            .iter()
+            .filter(|e| modal::axis_words_of(e) == Some("machine"))
+            .copied()
+            .collect();
+        let pole_set = entries
+            .iter()
+            .any(|e| e.get("pole").as_str() == Some("set"));
+        let blank = entries.iter().any(|e| e.get("blank").is_true());
+        let pole_use = entries
+            .iter()
+            .any(|e| e.get("pole").as_str() == Some("use"));
+        let plane_now = interp.plane();
+        let mut plane = path::plane_axes(plane_now).map(|_| plane_now.to_string());
+        if plane.is_none() && data.lathe && !data.plane_codes {
+            plane = Some("ZX".to_string());
+        }
+        let mut off_turning_plane = None;
+        if data.lathe && !data.plane_codes && !path::turning_plane_in_force(interp) {
+            off_turning_plane = Some(
+                interp
+                    .group_code("plane")
+                    .map(str::to_string)
+                    .unwrap_or_else(|| "None".to_string()),
+            );
+        }
+        let tool_axis = path::plane_normal(plane.as_deref().unwrap_or("XY"))
+            .unwrap_or("Z")
+            .to_string();
+        let distance = interp.distance().to_string();
+        let units = match step.units.as_deref() {
+            Some(units @ ("mm" | "inch")) => units.to_string(),
+            _ => match interp.units().value.as_str() {
+                units @ ("mm" | "inch") => units.to_string(),
+                _ => "mm".to_string(),
+            },
+        };
+        Block {
+            step,
+            tracker,
+            data,
+            tokens,
+            codes,
+            consumed,
+            unknown_family,
+            entries,
+            cycle_block,
+            motion_written,
+            motion,
+            arc,
+            cycles,
+            call_entries,
+            judged,
+            defined,
+            in_force,
+            data_entries,
+            words_are_data,
+            machine_entries,
+            pole_set,
+            blank,
+            pole_use,
+            plane,
+            off_turning_plane,
+            tool_axis,
+            distance,
+            units,
+        }
+    }
+
+    /// The block as written, for a finding (a cleaned and cut copy of its text).
+    pub fn written(&self) -> String {
+        quote(
+            &self
+                .tokens
+                .iter()
+                .map(|t| t.text.as_str())
+                .collect::<String>(),
+        )
+    }
+
+    /// Every modal code in force, by group.
+    pub fn in_force_all(&self) -> Vec<&'a Json> {
+        self.tracker
+            .interp
+            .groups()
+            .iter()
+            .filter_map(|(_, value)| self.tracker.interp.entry(&value.code))
+            .collect()
+    }
+
+    /// The tracker's reading of the word at `place`.
+    pub fn read(&self, place: Option<usize>) -> Option<&'s path::WordRead> {
+        let place = place?;
+        self.step.reads.iter().rev().find(|r| r.token == place)
+    }
+
+    /// The keyword tokens of the block.
+    pub fn keywords(&self) -> Vec<&'s Token> {
+        self.tokens
+            .iter()
+            .filter(|t| t.kind == Kind::Keyword)
+            .collect()
+    }
+
+    pub fn has_keywords(&self) -> bool {
+        self.tokens.iter().any(|t| t.kind == Kind::Keyword)
+    }
+
+    /// `param(address, extra)`: over the block's entries, `extra` and those in force.
+    pub fn param(&self, address: &str, extra: &[&'a Json]) -> Option<(Ent<'a>, &Json)> {
+        if let Some((entry, param)) = param_db(&self.entries, address) {
+            return Some((Ent::Db(entry), param));
+        }
+        if let Some((entry, param)) = param_db(extra, address) {
+            return Some((Ent::Db(entry), param));
+        }
+        param_ent(&self.in_force, address).map(|(entry, param)| (entry.clone(), param))
+    }
+
+    /// `number_class(address, entries)`: `number_class_of` with the block's state.
+    pub fn number_class(&self, address: &str, entries: Option<&[&Json]>) -> Option<String> {
+        let interp = &self.tracker.interp;
+        let in_force: Vec<&Json> = self.in_force.iter().map(Ent::json).collect();
+        machine::number_class_of(
+            address,
+            self.tracker.profile,
+            interp.feed_unit(),
+            entries.unwrap_or(&self.entries),
+            interp.pitch_feed(),
+            &in_force,
+            self.cycle_block,
+        )
+    }
+
+    /// How an axis word is read (`incremental`).
+    pub fn incremental(&self, token: &Token, place: Option<usize>, address: &str) -> Option<bool> {
+        if let Some(read) = self.read(place) {
+            if let Some(incremental) = read.incremental {
+                return Some(incremental);
+            }
+        }
+        if self.data.is_twin(address) || token.incremental {
+            return Some(true);
+        }
+        let (_, function) = path::literal_of(token);
+        if let Some(function) = function {
+            return Some(function == "incremental");
+        }
+        match self.distance.as_str() {
+            "incremental" => Some(true),
+            "absolute" => Some(false),
+            _ => None,
+        }
+    }
+
+    /// The word is absolute or incremental only because of the distance mode in force.
+    pub fn mode_from_distance(&self, token: &Token, address: &str) -> bool {
+        if self.data.is_twin(address) || token.incremental {
+            return false;
+        }
+        path::literal_of(token).1.is_none()
+    }
+
+    /// Q4-5: the distance mode is not known, or only assumed from the profile's default.
+    pub fn distance_assumed(&self) -> bool {
+        let known = matches!(self.distance.as_str(), "absolute" | "incremental");
+        if self.data.distance_groups.is_empty() {
+            return !known;
+        }
+        if !known {
+            return true;
+        }
+        for group in &self.data.distance_groups {
+            if let Some((_, found)) = self
+                .tracker
+                .interp
+                .groups()
+                .iter()
+                .find(|(name, _)| name == group)
+            {
+                if found.assumed && found.from.as_deref() != Some("machine") {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+}
+
+fn read_codes<'a>(
+    tracker: &PathTracker<'a>,
+    data: &GeomData,
+    tokens: &[Token],
+    codes: &mut BTreeMap<usize, (&'a Json, String)>,
+    consumed: &mut BTreeSet<usize>,
+    unknown_family: &mut Vec<String>,
+) {
+    let interp = &tracker.interp;
+    for (i, token) in tokens.iter().enumerate() {
+        match token.kind {
+            Kind::Word => {
+                let address = token.address.as_deref().unwrap_or("").to_uppercase();
+                if address.is_empty() || !data.has_head(&address) || modal::is_assignment(token) {
+                    continue;
+                }
+                let code = format!("{}{}", address, token.value_text.as_deref().unwrap_or(""));
+                if let Some(entry) = interp.entry(&code) {
+                    codes.insert(i, (entry, canonical(entry, &code)));
+                }
+            }
+            Kind::Call => {
+                let address = token.address.as_deref().unwrap_or("");
+                if let Some(entry) = interp.entry(address) {
+                    codes.insert(i, (entry, canonical(entry, address)));
+                }
+            }
+            Kind::Keyword => {
+                let name = token
+                    .address
+                    .clone()
+                    .filter(|address| !address.is_empty())
+                    .unwrap_or_else(|| token.text.clone());
+                let mut number = token.value_text.clone();
+                if number.is_none() {
+                    let next = tokens[i + 1..]
+                        .iter()
+                        .enumerate()
+                        .find(|(_, t)| t.kind != Kind::Whitespace);
+                    if let Some((at, next)) = next {
+                        if next.kind == Kind::Word
+                            && next.address.is_none()
+                            && next.value_text.is_some()
+                        {
+                            number = next.value_text.clone();
+                            consumed.insert(i + 1 + at);
+                        }
+                    }
+                }
+                let mut entry = None;
+                if let Some(number) = &number {
+                    entry = interp.entry(&format!("{} {}", name, number));
+                    if entry.is_none() {
+                        if let Some((whole, _)) = number.split_once('.') {
+                            if is_digits(whole) {
+                                entry = interp.entry(&format!("{} {}", name, whole));
+                            }
+                        }
+                    }
+                    if entry.is_none() && data.family(&lex::normalize_code(&name)).is_some() {
+                        unknown_family.push(format!("{} {}", lex::py_strip(&name), number));
+                    }
+                }
+                if entry.is_none() {
+                    entry = interp.entry(&name);
+                }
+                if let Some(entry) = entry {
+                    codes.insert(i, (entry, canonical(entry, &name)));
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// `_block_of(step, tracker)`.
+pub fn block_of<'s, 'a>(step: &'s Step<'a>, tracker: &'s PathTracker<'a>) -> Block<'s, 'a> {
+    Block::new(step, tracker, data_of(tracker))
+}
+
+// ---------------------------------------------------------------------------
+// The roles (contract items 1, 2)
+// ---------------------------------------------------------------------------
+
+/// The number class a role gives its word where the profile does not list the address.
+fn role_class(role: &str) -> Option<&'static str> {
+    match role {
+        "polar-angle" | "polar-angle-inc" => Some("angle"),
+        "polar-radius" | "polar-radius-inc" | "radius" => Some("length"),
+        "turns" => Some("count"),
+        _ => None,
+    }
+}
+
+fn kept_role(number_class: Option<&str>) -> &'static str {
+    if matches!(number_class, Some("length") | Some("increment")) {
+        "length"
+    } else {
+        "untouched"
+    }
+}
+
+/// The number class a parameter declares; the feed marker `feed` is none.
+fn class_of_param(param: Option<&Json>) -> Option<String> {
+    let unit = dict(param.unwrap_or(&NULL)).get("unit").as_str()?;
+    (unit != "feed").then(|| unit.to_string())
+}
+
+/// `(role, axis, entry)` of one word with an address (`_classify`).
+fn classify<'a>(
+    block: &Block<'_, 'a>,
+    token: &Token,
+    place: Option<usize>,
+) -> (&'static str, Option<String>, Option<Ent<'a>>) {
+    let data = block.data;
+    let address = token.address.as_deref().unwrap_or("").to_uppercase();
+    let value_text = token.value_text.as_deref().unwrap_or("");
+    let assignment = modal::is_assignment(token);
+
+    if !assignment {
+        let word = format!("{}{}", address, value_text);
+        if data.direction_words.iter().any(|(known, _)| *known == word) {
+            return ("direction", None, None);
+        }
+    }
+    if value_text.is_empty() {
+        if data.untouched.contains(&address) {
+            return ("untouched", None, None);
+        }
+        if block.blank && data.axis_of(&address).is_some() {
+            return ("untouched", None, None);
+        }
+        return ("unknown", None, None);
+    }
+    let axis = data.axis_of(&address);
+
+    if block.words_are_data {
+        return ("data", None, block.data_entries.first().map(|e| Ent::Db(e)));
+    }
+    if block.pole_set && axis.is_some() {
+        let incremental = block.incremental(token, place, &address);
+        let role = if incremental == Some(true) {
+            "pole-inc"
+        } else {
+            "pole"
+        };
+        return (role, axis, None);
+    }
+    if !block.data_entries.is_empty() {
+        let found = param_db(&block.data_entries, &address);
+        if axis.is_some() || found.is_some() {
+            let entry = found.map(|(e, _)| e).unwrap_or(block.data_entries[0]);
+            return ("data", None, Some(Ent::Db(entry)));
+        }
+    }
+    if !block.machine_entries.is_empty() && axis.is_some() {
+        return ("data", None, Some(Ent::Db(block.machine_entries[0])));
+    }
+
+    if address == path::POLAR_RADIUS {
+        let role = if token.incremental {
+            "polar-radius-inc"
+        } else {
+            "polar-radius"
+        };
+        return (role, None, None);
+    }
+    if address == path::POLAR_ANGLE {
+        let role = if token.incremental {
+            "polar-angle-inc"
+        } else {
+            "polar-angle"
+        };
+        return (role, None, None);
+    }
+    if let Some(arc) = block.arc {
+        if address == path::TURNS_WORD {
+            return ("turns", None, Some(Ent::Db(arc)));
+        }
+        if address == path::ANGLE_WORD {
+            return ("arc-angle", None, Some(Ent::Db(arc)));
+        }
+    }
+
+    if !block.cycles.is_empty() {
+        let found = param_db(&block.cycles, &address);
+        if axis.is_some() {
+            let incremental = block.incremental(token, place, &address);
+            let role = if incremental == Some(true) {
+                "point-inc"
+            } else {
+                "cycle-position"
+            };
+            let entry = found.map(|(e, _)| e).unwrap_or(block.cycles[0]);
+            return (role, axis, Some(Ent::Db(entry)));
+        }
+        if let Some((entry, param)) = found {
+            match modal::position_of(param) {
+                Some("tool-axis") => {
+                    let incremental = block.incremental(token, place, &address);
+                    let role = if incremental == Some(true) {
+                        "point-inc"
+                    } else {
+                        "tool-axis"
+                    };
+                    return (role, Some(block.tool_axis.clone()), Some(Ent::Db(entry)));
+                }
+                Some("other") => return ("cycle-position", None, Some(Ent::Db(entry))),
+                Some("mode") => return ("data", None, Some(Ent::Db(entry))),
+                _ => {
+                    let cls = block.number_class(&address, None);
+                    return (kept_role(cls.as_deref()), None, Some(Ent::Db(entry)));
+                }
+            }
+        }
+    }
+
+    if let Some(arc) = block.arc {
+        let found = param_db(&[arc], &address);
+        if let Some((_, param)) = found {
+            if let Some(coordinate) = param.get("axis").as_str().filter(|a| !a.is_empty()) {
+                let incremental = block.incremental(token, place, &address);
+                let role = if incremental == Some(true) {
+                    "centre-inc"
+                } else {
+                    "centre"
+                };
+                return (role, Some(coordinate.to_uppercase()), Some(Ent::Db(arc)));
+            }
+        }
+        if data.centre_words.contains(&address)
+            && block.number_class(&address, None).as_deref() == Some("length")
+        {
+            let (_, function) = path::literal_of(token);
+            let absolute =
+                function == Some("absolute") || (function.is_none() && data.centre_absolute);
+            let role = if absolute { "centre" } else { "centre-inc" };
+            let axis = path::centre_axis(&address).map(str::to_string);
+            return (role, axis, Some(Ent::Db(arc)));
+        }
+        if path::RADIUS_WORDS.contains(&address.as_str()) {
+            return ("radius", None, Some(Ent::Db(arc)));
+        }
+        if found.is_some()
+            && axis.is_none()
+            && path::declared_radius(Some(arc)).as_deref() == Some(address.as_str())
+            && block.number_class(&address, None).as_deref() == Some("length")
+        {
+            return ("radius", None, Some(Ent::Db(arc)));
+        }
+    }
+
+    if axis.is_some() {
+        let incremental = block.incremental(token, place, &address);
+        let role = if incremental == Some(true) {
+            "point-inc"
+        } else {
+            "point"
+        };
+        return (role, axis, None);
+    }
+
+    if data.untouched.contains(&address) {
+        return ("untouched", None, None);
+    }
+    if let Some(spindle) = &data.spindle {
+        if assignment && address.starts_with(spindle.as_str()) {
+            return ("untouched", None, None);
+        }
+    }
+    if let Some((entry, param)) = block.param(&address, &[]) {
+        if let Some(coordinate) = param.get("axis").as_str().filter(|a| !a.is_empty()) {
+            if let Some(axis) = data.axis_of(&coordinate.to_uppercase()) {
+                if block.incremental(token, place, &address) == Some(false) {
+                    return ("cycle-position", Some(axis), Some(entry));
+                }
+                return ("cycle-position", None, Some(entry));
+            }
+        }
+        let cls = block.number_class(&address, None);
+        return (kept_role(cls.as_deref()), None, Some(entry));
+    }
+    if data.angular.contains(&address) {
+        return ("untouched", None, None);
+    }
+    let owner = data.group_params.get(&address).or_else(|| {
+        if assignment {
+            data.own_params.get(&address)
+        } else {
+            None
+        }
+    });
+    if let Some(place) = owner {
+        let owner = &block.tracker.codes[*place];
+        let cls = block.number_class(&address, Some(&[owner]));
+        return (kept_role(cls.as_deref()), None, Some(Ent::Db(owner)));
+    }
+    ("unknown", None, None)
+}
+
+/// The arguments of a cycle written as a call (`CYCLE81(10,0,2,-5)`), by position.
+fn call_roles<'a>(block: &Block<'_, 'a>, token: &Token, entry: &'a Json) -> Vec<WordRole<'a>> {
+    let text = token.value_text.as_deref().unwrap_or("");
+    let chars: Vec<char> = token.text.chars().collect();
+    let offset = match chars.iter().position(|c| *c == '(') {
+        Some(offset) => offset,
+        None => return Vec::new(),
+    };
+    let length = text.chars().count();
+    let from = (offset + 1).min(chars.len());
+    let to = (offset + 1 + length).min(chars.len());
+    if chars[from..to].iter().collect::<String>() != text {
+        return Vec::new();
+    }
+    let base = token.start + offset + 1;
+    let declared = params(entry);
+    let mut out = Vec::new();
+    for (position, (arg, start, end)) in split_arguments(text).into_iter().enumerate() {
+        let position = position + 1;
+        if arg.is_empty() {
+            continue;
+        }
+        let param = declared.get(position - 1).copied();
+        let literal = lex::parse_number(&arg);
+        let address = match param {
+            Some(param) => param_address(param),
+            None => format!("#{}", position),
+        };
+        let made = synthetic(&arg, base + start, base + end, &address, &arg, literal);
+        out.push(param_role(block, made, entry, param));
+    }
+    out
+}
+
+/// A cycle parameter that is not a word of its own (a call argument, a Klartext Q parameter).
+fn param_role<'a>(
+    block: &Block<'_, 'a>,
+    token: Token,
+    entry: &'a Json,
+    param: Option<&Json>,
+) -> WordRole<'a> {
+    let role = |role: &'static str, axis: Option<String>, cls: Option<String>| WordRole {
+        token: token.clone(),
+        place: None,
+        role,
+        axis,
+        number_class: cls,
+        entry: Some(Ent::Db(entry)),
+    };
+    let param = match param {
+        Some(param) => param,
+        None => return role("unknown", None, None),
+    };
+    match modal::position_of(param) {
+        Some("tool-axis") => {
+            let cls = machine::number_class_of(
+                &block.tool_axis,
+                block.tracker.profile,
+                block.tracker.interp.feed_unit(),
+                &[],
+                false,
+                &[],
+                None,
+            );
+            role("tool-axis", Some(block.tool_axis.clone()), cls)
+        }
+        Some("other") => role("cycle-position", None, None),
+        Some("mode") => role("data", None, class_of_param(Some(param))),
+        _ => {
+            let cls = class_of_param(Some(param));
+            role(kept_role(cls.as_deref()), None, cls)
+        }
+    }
+}
+
+/// A Klartext parameter written `Q203=+0`: its role, and the index of the token after it.
+fn q_role<'a>(block: &Block<'_, 'a>, i: usize) -> (Option<WordRole<'a>>, usize) {
+    let tokens = block.tokens;
+    let count = tokens.len();
+    let token = &tokens[i];
+    let mut j = i + 1;
+    while j < count && tokens[j].kind == Kind::Whitespace {
+        j += 1;
+    }
+    if j >= count || tokens[j].kind != Kind::Operator || lex::py_strip(&tokens[j].text) != "=" {
+        return (None, i + 1);
+    }
+    let mut k = j + 1;
+    while k < count && tokens[k].kind == Kind::Whitespace {
+        k += 1;
+    }
+    let mut end = k;
+    while end < count && !matches!(tokens[end].kind, Kind::Comment | Kind::Continuation) {
+        end += 1;
+    }
+    let values: Vec<usize> = (k..end)
+        .filter(|at| tokens[*at].kind != Kind::Whitespace)
+        .collect();
+    if values.is_empty() {
+        return (None, end);
+    }
+    let defines: Vec<&'a Json> = block
+        .judged
+        .iter()
+        .filter(|e| sets(e).get("cycle").as_str() == Some("define"))
+        .copied()
+        .collect();
+    let owners: Vec<&'a Json> = if !defines.is_empty() {
+        defines
+    } else {
+        match block.defined {
+            Some(defined) if !block.has_keywords() => vec![defined],
+            _ => Vec::new(),
+        }
+    };
+    if owners.is_empty() {
+        return (None, end);
+    }
+    let first = &tokens[values[0]];
+    let last_at = values[values.len() - 1];
+    let last = &tokens[last_at];
+    let literal = if values.len() == 1 && first.kind == Kind::Word && first.address.is_none() {
+        first.value.clone()
+    } else {
+        None
+    };
+    let text: String = tokens[i..=last_at]
+        .iter()
+        .map(|t| t.text.as_str())
+        .collect();
+    let name = lex::py_strip(&token.text).to_uppercase();
+    let value_text: String = tokens[k..=last_at]
+        .iter()
+        .map(|t| t.text.as_str())
+        .collect();
+    let made = synthetic(&text, token.start, last.end, &name, &value_text, literal);
+    let found = param_db(&owners, &name);
+    (
+        Some(param_role(block, made, owners[0], found.map(|(_, p)| p))),
+        end,
+    )
+}
+
+/// The token at `i` is the leading mark of a line that continues the block above it.
+fn continuation_mark(data: &GeomData, tokens: &[Token], i: usize) -> bool {
+    let pattern = match &data.continuation_start {
+        Some(pattern) => pattern,
+        None => return false,
+    };
+    if tokens[..i].iter().any(|t| t.kind != Kind::Whitespace) {
+        return false;
+    }
+    let text: Vec<char> = tokens[i].text.chars().collect();
+    let length = tokens[i].text.trim_end().chars().count();
+    match pattern.match_at(&text, 0) {
+        Some(found) => found.end() >= length,
+        None => false,
+    }
+}
+
+/// A token the tokenizer leaves unread whose text is a one-shot marker code of the database.
+fn marker_code(block: &Block, token: &Token) -> bool {
+    let entry = match block.tracker.interp.entry(lex::py_strip(&token.text)) {
+        Some(entry) if entry.as_obj().is_some() => entry,
+        _ => return false,
+    };
+    if entry.get("group").as_str() != Some("nonmodal") {
+        return false;
+    }
+    params(entry).is_empty() && !truthy(sets(entry)) && modal::axis_words_of(entry).is_none()
+}
+
+/// Every word and every code of `step`, in written order, with its role (contract items 1, 2).
+pub fn roles_of<'a>(step: &Step<'a>, tracker: &mut PathTracker<'a>) -> Vec<WordRole<'a>> {
+    ensure_data(tracker);
+    let tracker = &*tracker;
+    roles_in(&block_of(step, tracker))
+}
+
+/// [`roles_of`] for a block already read.
+pub fn roles_in<'a>(block: &Block<'_, 'a>) -> Vec<WordRole<'a>> {
+    let tokens = block.tokens;
+    let mut out = Vec::new();
+    let mut i = 0;
+    let count = tokens.len();
+    while i < count {
+        let token = &tokens[i];
+        let kind = token.kind;
+        if let Some((entry, _)) = block.codes.get(&i) {
+            let entry = *entry;
+            let role = |role: &'static str| WordRole {
+                token: token.clone(),
+                place: Some(i),
+                role,
+                axis: None,
+                number_class: None,
+                entry: Some(Ent::Db(entry)),
+            };
+            if modal::arc_direction_of(entry).is_some() {
+                out.push(role("code-arc"));
+            } else if modal::comp_side_of(entry).is_some() {
+                out.push(role("code-comp"));
+            }
+            if kind == Kind::Call && is_cycle_run(entry) {
+                out.extend(call_roles(block, token, entry));
+            }
+            i += 1;
+            continue;
+        }
+        if kind == Kind::Variable {
+            let (role, next) = q_role(block, i);
+            if let Some(role) = role {
+                out.push(role);
+            }
+            i = next;
+            continue;
+        }
+        let unknown = || WordRole {
+            token: token.clone(),
+            place: Some(i),
+            role: "unknown",
+            axis: None,
+            number_class: None,
+            entry: None,
+        };
+        if kind == Kind::Unknown && !lex::py_strip(&token.text).is_empty() {
+            if !continuation_mark(block.data, tokens, i) && !marker_code(block, token) {
+                out.push(unknown());
+            }
+        } else if kind == Kind::Word && !block.consumed.contains(&i) {
+            if token.address.as_deref().unwrap_or("").is_empty() {
+                out.push(unknown());
+            } else {
+                let (role, axis, entry) = classify(block, token, Some(i));
+                let cls = match role_class(role) {
+                    Some(cls) => Some(cls.to_string()),
+                    None if role == "unknown" || role == "direction" => None,
+                    None => block.number_class(token.address.as_deref().unwrap_or(""), None),
+                };
+                out.push(WordRole {
+                    token: token.clone(),
+                    place: Some(i),
+                    role,
+                    axis,
+                    number_class: cls,
+                    entry,
+                });
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
+// Reading and writing one word (contract item 5)
+// ---------------------------------------------------------------------------
+
+fn diameter_mode(tracker: &PathTracker) -> Option<String> {
+    tracker
+        .interp
+        .diameter()
+        .map(|setting| setting.value.clone())
+}
+
+/// `diameter`, `radius` or `unknown`: how the control reads this word's X (`_reading`).
+fn reading_of(
+    token: &Token,
+    tracker: &PathTracker,
+    data: &GeomData,
+    role: Option<&WordRole>,
+) -> &'static str {
+    let interp = &tracker.interp;
+    if let Some(role) = role {
+        if role.role == "centre"
+            && role
+                .axis
+                .as_ref()
+                .is_some_and(|a| data.diameter.contains(a))
+        {
+            let mode = diameter_mode(tracker);
+            return path::centre_reading(
+                interp,
+                role.axis.as_deref().unwrap_or(""),
+                mode.as_deref(),
+            )
+            .unwrap_or("unknown");
+        }
+    }
+    let mut address = token.address.as_deref().unwrap_or("").to_uppercase();
+    if let Some(role) = role {
+        if role.role == "cycle-position" {
+            if let Some(axis) = role.axis.as_ref().filter(|a| data.diameter.contains(*a)) {
+                if !data.diameter.contains(&address) {
+                    address = axis.clone();
+                }
+            }
+        }
+    }
+    if !data.diameter.contains(&address) {
+        return "radius";
+    }
+    let mut reading = interp.diameter_reading(Some(&address));
+    let mode = diameter_mode(tracker);
+    let (_, function) = path::literal_of(token);
+    if mode.as_deref() == Some("absolute-only") {
+        if let Some(function) = function {
+            reading = if function == "absolute" {
+                "diameter"
+            } else {
+                "radius"
+            };
+        }
+    }
+    if reading == "diameter" || reading == "radius" {
+        reading
+    } else {
+        "unknown"
+    }
+}
+
+fn units_of(tracker: &PathTracker, units: Option<&str>) -> String {
+    match units {
+        Some(units @ ("mm" | "inch")) => units.to_string(),
+        _ => match tracker.interp.units().value.as_str() {
+            value @ ("mm" | "inch") => value.to_string(),
+            _ => "mm".to_string(),
+        },
+    }
+}
+
+/// `(value, readings)`: the word's value in `units`, geometric (a diameter word is halved),
+/// or `None` and the readings the profile's presets give it when no machine settles it.
+pub fn read_word(
+    role: &WordRole,
+    tracker: &mut PathTracker,
+    units: Option<&str>,
+    context: &Json,
+) -> (Option<Decimal>, Vec<machine::Reading>) {
+    ensure_data(tracker);
+    read_word_in(role, tracker, data_of(tracker), units, context)
+}
+
+pub fn read_word_in(
+    role: &WordRole,
+    tracker: &PathTracker,
+    data: &GeomData,
+    units: Option<&str>,
+    context: &Json,
+) -> (Option<Decimal>, Vec<machine::Reading>) {
+    let token = &role.token;
+    let (literal, _) = path::literal_of(token);
+    let (literal, cls) = match (literal, role.number_class.as_deref()) {
+        (Some(literal), Some(cls)) => (literal, cls),
+        _ => return (None, Vec::new()),
+    };
+    let units = units_of(tracker, units);
+    let (text, readings) = data.resolve(&literal, cls, context, tracker.profile, &units);
+    let value = match path::dec(text.as_deref()) {
+        Some(value) => value,
+        None => return (None, readings),
+    };
+    let reading = reading_of(token, tracker, data, Some(role));
+    if reading == "unknown" {
+        return (None, Vec::new());
+    }
+    if reading == "diameter" {
+        let half = value.div(&int(2), D28).unwrap_or_else(Decimal::zero);
+        return (Some(half), Vec::new());
+    }
+    (Some(value), Vec::new())
+}
+
+/// `write_back` with the decimals of Q4-4 (`_write_value`): `(text, rounded, error)`.
+fn write_value(
+    target: &Decimal,
+    literal: &lex::NumericLiteral,
+    cls: &str,
+    machine: &Json,
+    units: &str,
+    exact: bool,
+    fmt: &Json,
+    data: &GeomData,
+) -> Result<(Option<String>, bool, Option<&'static str>), String> {
+    let mut used = fmt.as_obj().cloned().unwrap_or_default();
+    let own = literal.frac_part.as_deref().unwrap_or("").chars().count() as i64;
+    let as_written = data.reads_as_written(literal.has_point, cls, machine, units);
+    let in_literal = if as_written {
+        target.clone()
+    } else {
+        let unit = data.unit_of(literal.has_point, cls, machine, units);
+        match unit {
+            Some(unit) if !unit.is_zero() => target
+                .div(&unit, Context::new(80, Rounding::HalfEven))
+                .unwrap_or_else(|| target.clone()),
+            _ => target.clone(),
+        }
+    };
+    let decimals = if exact {
+        own.max(frac_digits(&in_literal).min(MAX_DECIMALS))
+    } else {
+        own.max(min_decimals(units).unwrap_or(3))
+    };
+    used.insert("decimals", Json::Int(decimals));
+    if !literal.has_point {
+        used.insert("trailingZeros", Json::Str("drop".to_string()));
+    }
+    let used = Json::Obj(used);
+    if as_written {
+        let wanted = trim(target);
+        let text = lex::format_number(&wanted, Some(literal), &used, true)?;
+        let back = lex::decimal_of_text(&text);
+        let rounded = match back {
+            Some(back) => trim(&back) != wanted,
+            None => true,
+        };
+        if rounded && exact {
+            return Ok((None, true, Some(machine::ERROR_ROUNDED)));
+        }
+        return Ok((Some(text), rounded, None));
+    }
+    let wrote = machine::write_back(
+        &trim(target),
+        literal,
+        Some(cls),
+        machine,
+        units,
+        &used,
+        exact,
+    )?;
+    Ok((wrote.text, wrote.rounded, wrote.error))
+}
+
+/// Every preset reads this word as written (`_as_written_everywhere`).
+fn as_written_everywhere(has_point: bool, cls: &str, presets: &[Json]) -> bool {
+    if cls == "increment" {
+        return false;
+    }
+    for preset in presets {
+        let number_input = dict(preset.get("numberInput"));
+        let entry = dict(dict(number_input.get("classes")).get(cls));
+        let mode = if truthy(entry.get("mode")) {
+            entry.get("mode")
+        } else {
+            number_input.get("mode")
+        };
+        let mode = mode.as_str();
+        if !(mode == Some("calculator") || (mode == Some("increment") && has_point)) {
+            return false;
+        }
+    }
+    true
+}
+
+/// The word's text with its number replaced: the address, `=` and a value function stay.
+pub fn with_value(token: &Token, number_text: &str) -> String {
+    let text = &token.text;
+    let value = token.value_text.as_deref().unwrap_or("");
+    let prefix = match text.strip_suffix(value) {
+        Some(prefix) if !value.is_empty() => prefix,
+        _ => return number_text.to_string(),
+    };
+    let open_at = value.find('(');
+    let close_at = value.trim_end().rfind(')');
+    if let (None, Some(open_at), Some(close_at)) = (&token.value, open_at, close_at) {
+        if open_at > 0 && close_at > open_at {
+            let inner = &value[open_at + 1..close_at];
+            let lead = &inner[..inner.len() - inner.trim_start().len()];
+            let trail = &inner[inner.trim_end().len()..];
+            return format!(
+                "{}{}{}{}{}{}",
+                prefix,
+                &value[..open_at + 1],
+                lead,
+                number_text,
+                trail,
+                &value[close_at..]
+            );
+        }
+    }
+    format!("{}{}", prefix, number_text)
+}
+
+/// The word `role.token` with `value` (geometric: a diameter word is doubled here) in its own
+/// form (contract item 5). A refusal carries line 0.
+pub fn write_word(
+    role: &WordRole,
+    value: &Decimal,
+    tracker: &mut PathTracker,
+    units: &str,
+    exact: bool,
+    context: &Json,
+) -> Result<Wrote, String> {
+    ensure_data(tracker);
+    write_word_in(
+        role,
+        value,
+        tracker,
+        data_of(tracker),
+        units,
+        exact,
+        context,
+    )
+}
+
+pub fn write_word_in(
+    role: &WordRole,
+    value: &Decimal,
+    tracker: &PathTracker,
+    data: &GeomData,
+    units: &str,
+    exact: bool,
+    context: &Json,
+) -> Result<Wrote, String> {
+    let token = &role.token;
+    let written = quote(&token.text);
+    let stripped = lex::py_strip(&token.text).to_string();
+    let refuse =
+        |reason: &str, detail: &str| Ok(Wrote::Refused(Refusal::new(0, reason, &written, detail)));
+    let (literal, _) = path::literal_of(token);
+    let literal = match literal {
+        Some(literal) => literal,
+        None => return refuse("expression", &stripped),
+    };
+    let cls = match role.number_class.as_deref() {
+        Some(cls) if cls != "count" => cls,
+        _ => return refuse("machine-dependent", &stripped),
+    };
+    let reading = reading_of(token, tracker, data, Some(role));
+    if reading == "unknown" {
+        return refuse("distance-assumed", &stripped);
+    }
+    let target = if reading == "diameter" {
+        mul(value, &int(2))
+    } else {
+        value.clone()
+    };
+    let units = units_of(tracker, Some(units));
+    let machine = data.machine_of(context);
+    let (text, rounded, error) = write_value(
+        &target, &literal, cls, &machine, &units, exact, &data.fmt, data,
+    )?;
+    let text = match (text, error) {
+        (Some(text), None) => text,
+        (_, error) => {
+            let reason = if error == Some(machine::ERROR_ROUNDED) {
+                "resolution"
+            } else {
+                "machine-dependent"
+            };
+            return refuse(reason, error.unwrap_or(""));
+        }
+    };
+    let chosen = dict(machine.get("source")).get("numberInput").as_str() == Some("machine");
+    if !data.presets.is_empty()
+        && !chosen
+        && !data.writes_alike(literal.has_point, cls, &machine, &units)
+    {
+        for preset in &data.presets {
+            let other = write_value(
+                &target, &literal, cls, preset, &units, exact, &data.fmt, data,
+            )?;
+            if other != (Some(text.clone()), rounded, None) {
+                return refuse("machine-dependent", &stripped);
+            }
+        }
+    }
+    Ok(Wrote::Written(Written {
+        text: with_value(token, &text),
+        rounded,
+    }))
+}
+
+/// A word a rotation adds to a block that wrote only one axis of the plane: `address` written
+/// in the form of `like` (`write_added`).
+pub fn write_added(
+    address: &str,
+    like: &WordRole,
+    value: &Decimal,
+    tracker: &mut PathTracker,
+    units: &str,
+    exact: bool,
+    context: &Json,
+) -> Result<Wrote, String> {
+    ensure_data(tracker);
+    write_added_in(
+        address,
+        like,
+        value,
+        tracker,
+        data_of(tracker),
+        units,
+        exact,
+        context,
+    )
+}
+
+pub fn write_added_in(
+    address: &str,
+    like: &WordRole,
+    value: &Decimal,
+    tracker: &PathTracker,
+    data: &GeomData,
+    units: &str,
+    exact: bool,
+    context: &Json,
+) -> Result<Wrote, String> {
+    let token = &like.token;
+    let old = token.address.as_deref().unwrap_or("").to_uppercase();
+    let text = &token.text;
+    let value_text = token.value_text.as_deref().unwrap_or("");
+    let prefix = match text.strip_suffix(value_text) {
+        Some(prefix) if !value_text.is_empty() => prefix,
+        _ => text.as_str(),
+    };
+    let upper: Vec<char> = prefix.chars().flat_map(char::to_uppercase).collect();
+    let chars: Vec<char> = prefix.chars().collect();
+    let old_chars: Vec<char> = old.chars().collect();
+    let at = if old.is_empty() || upper.len() != chars.len() {
+        if old.is_empty() {
+            None
+        } else {
+            prefix
+                .to_uppercase()
+                .find(&old)
+                .map(|byte| prefix.to_uppercase()[..byte].chars().count())
+        }
+    } else {
+        (0..=upper.len().saturating_sub(old_chars.len())).find(|start| {
+            upper.len() >= old_chars.len()
+                && upper[*start..*start + old_chars.len()] == old_chars[..]
+        })
+    };
+    let new_prefix = match at {
+        Some(at) => {
+            let head: String = chars[..at.min(chars.len())].iter().collect();
+            let tail: String = chars[(at + old_chars.len()).min(chars.len())..]
+                .iter()
+                .collect();
+            format!("{}{}{}", head, address, tail)
+        }
+        None => address.to_string(),
+    };
+    let made = Token {
+        kind: Kind::Word,
+        start: token.start,
+        end: token.end,
+        text: format!("{}{}", new_prefix, value_text),
+        address: Some(address.to_string()),
+        value_text: Some(value_text.to_string()),
+        value: token.value.clone(),
+        incremental: token.incremental,
+        index: token.index.clone(),
+    };
+    let role = WordRole {
+        token: made,
+        place: None,
+        role: like.role,
+        axis: like.axis.clone(),
+        number_class: like.number_class.clone(),
+        entry: like.entry.clone(),
+    };
+    write_word_in(&role, value, tracker, data, units, exact, context)
+}
+
+// ---------------------------------------------------------------------------
+// The swaps of AD-42 (contract item 4)
+// ---------------------------------------------------------------------------
+
+fn other_flag(value: &str) -> &'static str {
+    match value {
+        "cw" => "ccw",
+        "ccw" => "cw",
+        "left" => "right",
+        _ => "left",
+    }
+}
+
+fn flag_of<'j>(entry: &'j Json, flag: &str) -> Result<Option<&'j str>, String> {
+    match flag {
+        "arcDirection" => Ok(modal::arc_direction_of(entry)),
+        "compSide" => Ok(modal::comp_side_of(entry)),
+        _ => Err(format!(
+            "no such flag: {} (arcDirection or compSide)",
+            crate::json::py_repr(&Json::Str(flag.to_string()))
+        )),
+    }
+}
+
+/// The canonical code a mirror writes instead of `entry`: the one entry of its group whose
+/// `sets[flag]` is the other value; `None` when there is none or more than one.
+pub fn swap_partner(entry: &Json, codes: &[Json], flag: &str) -> Result<Option<String>, String> {
+    let value = flag_of(entry, flag)?;
+    let group = dict(entry).get("group").as_str();
+    let (value, group) = match (value, group) {
+        (Some(value), Some(group)) => (value, group),
+        _ => return Ok(None),
+    };
+    let wanted = other_flag(value);
+    let mut found = Vec::new();
+    for e in codes {
+        if e.as_obj().is_some()
+            && e.get("group").as_str() == Some(group)
+            && flag_of(e, flag)? == Some(wanted)
+        {
+            found.push(e);
+        }
+    }
+    if found.len() != 1 {
+        return Ok(None);
+    }
+    Ok(found[0]
+        .get("code")
+        .as_str()
+        .filter(|code| !code.is_empty())
+        .map(str::to_string))
+}
+
+/// The direction word a mirror writes instead of `word` (`DR+` -> `DR-`).
+pub fn swap_word(word: &str, profile: &Json) -> Option<String> {
+    let words = modal::arc_direction_words_of(profile);
+    let key = lex::py_strip(word).to_uppercase();
+    let direction = words.iter().find(|(known, _)| *known == key)?.1.clone();
+    let others: Vec<&String> = words
+        .iter()
+        .filter(|(_, d)| d == other_flag(&direction))
+        .map(|(w, _)| w)
+        .collect();
+    if others.len() == 1 {
+        Some(others[0].clone())
+    } else {
+        None
+    }
+}
+
+fn is_space(c: char) -> bool {
+    c.is_whitespace()
+}
+
+/// `partner` in the written style of the code it replaces (`G02` -> `G03`, `g2` -> `g3`).
+pub fn partner_text(written: &str, partner: &str) -> String {
+    let chars: Vec<char> = written.chars().collect();
+    let mut at = 0;
+    let lead_end = chars.iter().take_while(|c| is_space(**c)).count();
+    at += lead_end;
+    let letters_end = at
+        + chars[at..]
+            .iter()
+            .take_while(|c| c.is_ascii_alphabetic())
+            .count();
+    if letters_end == at {
+        return partner.to_string();
+    }
+    let gap_end = letters_end
+        + chars[letters_end..]
+            .iter()
+            .take_while(|c| is_space(**c))
+            .count();
+    let trail_start = chars.len()
+        - chars[gap_end..]
+            .iter()
+            .rev()
+            .take_while(|c| is_space(**c))
+            .count();
+    let body: String = chars[gap_end..trail_start.max(gap_end)].iter().collect();
+    let number_ok = |text: &str| -> bool {
+        let (whole, fraction) = match text.split_once('.') {
+            Some((whole, fraction)) => (whole, Some(fraction)),
+            None => (text, None),
+        };
+        is_digits(whole) && fraction.is_none_or(is_digits)
+    };
+    if !number_ok(&body) {
+        return partner.to_string();
+    }
+    let target_letters = partner
+        .chars()
+        .take_while(|c| c.is_ascii_alphabetic())
+        .count();
+    if target_letters == 0 || !number_ok(&partner[target_letters..]) {
+        return partner.to_string();
+    }
+    let lead: String = chars[..lead_end].iter().collect();
+    let letters: String = chars[lead_end..letters_end].iter().collect();
+    let gap: String = chars[letters_end..gap_end].iter().collect();
+    let trail: String = chars[trail_start.max(gap_end)..].iter().collect();
+    let width = body.split('.').next().unwrap_or("").len();
+    let mut head = partner[..target_letters].to_string();
+    if letters.chars().all(|c| c.is_ascii_lowercase()) {
+        head = head.to_lowercase();
+    }
+    let number = &partner[target_letters..];
+    let (whole, dot, fraction) = match number.split_once('.') {
+        Some((whole, fraction)) => (whole, ".", fraction),
+        None => (number, "", ""),
+    };
+    format!(
+        "{}{}{}{:0>width$}{}{}{}",
+        lead,
+        head,
+        gap,
+        whole,
+        dot,
+        fraction,
+        trail,
+        width = width
+    )
+}
+
+// ---------------------------------------------------------------------------
+// The refusals and the information rows
+// ---------------------------------------------------------------------------
+
+fn masked_text(block: &Block) -> String {
+    if block.step.masked.is_empty() {
+        block.tokens.iter().map(|t| t.text.as_str()).collect()
+    } else {
+        block.step.masked.clone()
+    }
+}
+
+/// The subprogram or macro call the block writes, or `None` (`_line_has_call`).
+pub fn line_has_call(block: &Block) -> Option<String> {
+    for entry in &block.entries {
+        if entry.get("call").is_true()
+            || params(entry).iter().any(|p| truthy(p.get("programNumber")))
+        {
+            return Some(modal::py_str(entry.get("code")));
+        }
+    }
+    for (i, token) in block.tokens.iter().enumerate() {
+        if token.kind == Kind::Call && !block.codes.contains_key(&i) {
+            return Some(lex::py_strip(&token.text).to_string());
+        }
+    }
+    let text: Vec<char> = masked_text(block).chars().collect();
+    for regex in &block.data.calls {
+        let found = match regex.search(&text) {
+            Some(found) => found,
+            None => continue,
+        };
+        let span =
+            |span: Option<(usize, usize)>| span.map(|(a, b)| text[a..b].iter().collect::<String>());
+        let named = regex
+            .group_index("text")
+            .and_then(|index| span(found.group(index)))
+            .filter(|t| !t.is_empty());
+        let found_text = named.or_else(|| span(found.group(0))).unwrap_or_default();
+        let name = call_name(&found_text);
+        let entry = name.and_then(|name| block.tracker.interp.entry(&name));
+        if let Some(entry) = entry {
+            if !sets(entry).get("cycle").is_null() || modal::frame_of(entry).is_some() {
+                continue;
+            }
+        }
+        return Some(lex::py_strip(&found_text).to_string());
+    }
+    for entry in block.in_force_all() {
+        if entry.get("modal").is_true()
+            && entry.get("wordsAreData").is_true()
+            && params(entry).iter().any(|p| truthy(p.get("programNumber")))
+            && block.tokens.iter().any(|t| {
+                t.kind == Kind::Word
+                    && block
+                        .data
+                        .axis_of(t.address.as_deref().unwrap_or(""))
+                        .is_some()
+                    && !t.value_text.as_deref().unwrap_or("").is_empty()
+            })
+        {
+            return Some(modal::py_str(entry.get("code")));
+        }
+    }
+    None
+}
+
+/// `re.match(r"\s*([A-Za-z_][A-Za-z0-9_]*)", text)`: the name.
+fn call_name(text: &str) -> Option<String> {
+    let body = text.trim_start();
+    let first = body.chars().next()?;
+    if !(first.is_ascii_alphabetic() || first == '_') {
+        return None;
+    }
+    Some(
+        body.chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect(),
+    )
+}
+
+/// [`line_has_call`] for a step (`_line_has_call(_block_of(step, tracker))`).
+pub fn line_has_call_of(step: &Step, tracker: &mut PathTracker) -> Option<String> {
+    ensure_data(tracker);
+    line_has_call(&block_of(step, tracker))
+}
+
+fn writes_values(block: &Block, axes_only: bool) -> Vec<String> {
+    let mut out = Vec::new();
+    for (i, token) in block.tokens.iter().enumerate() {
+        if token.kind != Kind::Word
+            || block.codes.contains_key(&i)
+            || block.consumed.contains(&i)
+            || token.value_text.as_deref().unwrap_or("").is_empty()
+        {
+            continue;
+        }
+        let address = match token.address.as_deref() {
+            Some(address) if !address.is_empty() => address,
+            _ => continue,
+        };
+        if axes_only && block.data.axis_of(address).is_none() {
+            continue;
+        }
+        out.push(lex::py_strip(&token.text).to_string());
+    }
+    out
+}
+
+fn writes_tool_offset(block: &Block, entry: &Json) -> bool {
+    let codes: Vec<usize> = block.codes.keys().copied().collect();
+    path::writes_tool_offset(entry, block.tokens, &codes)
+}
+
+/// The taper `R` a pass block writes, unless it is written as a plain 0.
+fn taper_word(block: &Block) -> Option<String> {
+    for token in block.tokens {
+        if token.kind != Kind::Word
+            || token.address.as_deref().unwrap_or("").to_uppercase() != "R"
+            || token.value_text.as_deref().unwrap_or("").is_empty()
+        {
+            continue;
+        }
+        let (literal, function) = path::literal_of(token);
+        let number = match (literal, function) {
+            (Some(literal), None) => Some(lex::decimal_of(&literal)),
+            _ => None,
+        };
+        if number.is_none_or(|n| !n.is_zero()) {
+            return Some(lex::py_strip(&token.text).to_string());
+        }
+    }
+    None
+}
+
+/// Every axis value the block writes is a written zero.
+fn all_zero(block: &Block) -> bool {
+    let mut found = false;
+    for (i, token) in block.tokens.iter().enumerate() {
+        if token.kind != Kind::Word
+            || block.codes.contains_key(&i)
+            || block.consumed.contains(&i)
+            || token.value_text.as_deref().unwrap_or("").is_empty()
+        {
+            continue;
+        }
+        let address = token.address.as_deref().unwrap_or("");
+        if address.is_empty() || block.data.axis_of(address).is_none() {
+            continue;
+        }
+        let (literal, _) = path::literal_of(token);
+        match literal {
+            Some(literal) if lex::decimal_of(&literal).is_zero() => found = true,
+            _ => return false,
+        }
+    }
+    found
+}
+
+/// For a machine block whose code takes its axis words as an intermediate point: whether
+/// `op` would move that point (`None` when it cannot be told).
+fn machine_change(
+    block: &Block,
+    roles: &[WordRole],
+    op: &Op,
+    context: &Json,
+) -> Result<Option<bool>, String> {
+    let declared: Vec<&Json> = block
+        .machine_entries
+        .iter()
+        .filter(|e| !params(e).is_empty())
+        .copied()
+        .collect();
+    if declared.is_empty() {
+        return Ok(Some(false));
+    }
+    let mut absolute: OrdMap<Decimal> = OrdMap::new();
+    let mut incremental: OrdMap<Decimal> = OrdMap::new();
+    for role in roles {
+        let token = &role.token;
+        let address = token.address.as_deref().unwrap_or("").to_uppercase();
+        let axis = match block.data.axis_of(&address) {
+            Some(axis) if param_db(&declared, &address).is_some() => axis,
+            _ => continue,
+        };
+        let mode = match block.incremental(token, role.place, &address) {
+            Some(mode) => mode,
+            None => return Ok(None),
+        };
+        if path::literal_of(token).0.is_none() {
+            return Ok(None);
+        }
+        let cls = block.number_class(&address, None);
+        let point = WordRole {
+            token: token.clone(),
+            place: role.place,
+            role: "point",
+            axis: Some(axis.clone()),
+            number_class: cls,
+            entry: None,
+        };
+        let (value, _) = read_word_in(
+            &point,
+            block.tracker,
+            block.data,
+            Some(&block.units),
+            context,
+        );
+        let value = match value {
+            Some(value) => value,
+            None => return Ok(None),
+        };
+        if mode {
+            incremental.insert(&axis, value);
+        } else {
+            absolute.insert(&axis, value);
+        }
+    }
+    let zero = Decimal::zero();
+    let nonzero = |map: &OrdMap<Decimal>, axis: &str| map.get(axis).is_some_and(|v| *v != zero);
+    match op {
+        Op::Translate(translate) => {
+            return Ok(Some(absolute.keys().any(|axis| {
+                translate
+                    .shift
+                    .get(axis)
+                    .is_some_and(|shift| !shift.is_zero())
+            })));
+        }
+        Op::LatheZMirror(mirror) => {
+            if mirror.y_turns && (nonzero(&absolute, "Y") || nonzero(&incremental, "Y")) {
+                return Ok(Some(true));
+            }
+            return Ok(Some(
+                absolute.get("Z").is_some_and(|z| *z != mirror.z0) || nonzero(&incremental, "Z"),
+            ));
+        }
+        Op::Rotate(rotate) => {
+            if quarter(&rotate.degrees) == Some(0)
+                && rem_whole(&rotate.degrees, &int(360), 28).is_zero()
+            {
+                return Ok(Some(false));
+            }
+        }
+        Op::Mirror(_) => {}
+    }
+    if incremental.contains_key("X") || incremental.contains_key("Y") {
+        let mut pair = OrdMap::new();
+        pair.insert(
+            "X",
+            incremental.get("X").cloned().unwrap_or_else(Decimal::zero),
+        );
+        pair.insert(
+            "Y",
+            incremental.get("Y").cloned().unwrap_or_else(Decimal::zero),
+        );
+        let (moved, _) = transform_vector("point-inc", &pair, op)?;
+        if moved != pair {
+            return Ok(Some(true));
+        }
+    }
+    if let Op::Mirror(mirror) = op {
+        if let Some(quarter) = quarter(&mirror.degrees) {
+            if quarter == 1 || quarter == 3 {
+                return Ok(Some(
+                    absolute.get("X").is_some_and(|x| *x != mirror.point.0),
+                ));
+            }
+            return Ok(Some(
+                absolute.get("Y").is_some_and(|y| *y != mirror.point.1),
+            ));
+        }
+    }
+    Ok(Some(
+        absolute.contains_key("X") || absolute.contains_key("Y"),
+    ))
+}
+
+/// The detail of the `roughing-cycle` refusal of the first block of a two-block roughing
+/// cycle, which its second block settles.
+pub const SECOND_BLOCK: &str = "waits for its second block";
+
+/// A block number as a key: its digits without the leading zeros, or `None`.
+pub fn number_of(text: Option<&str>) -> Option<String> {
+    let mut digits = lex::py_strip(text.unwrap_or(""));
+    if digits.starts_with('N') || digits.starts_with('n') {
+        digits = &digits[1..];
+    }
+    if !is_digits(digits) {
+        return None;
+    }
+    let bare = digits.trim_start_matches('0');
+    Some(if bare.is_empty() { "0" } else { bare }.to_string())
+}
+
+/// The block numbers of the scope (number -> its lines) and of the lines above it.
+pub fn set_block_numbers(
+    tracker: &mut PathTracker,
+    scope: &[(String, Vec<i64>)],
+    above: &[String],
+) {
+    ensure_data(tracker);
+    let data = data_of(tracker);
+    *data.scope_numbers.borrow_mut() = Some(scope.iter().cloned().collect());
+    *data.numbers_above.borrow_mut() = above.iter().cloned().collect();
+}
+
+/// The first and the last block number of the contour a cycle block names, or `None`.
+fn contour_range(block: &Block) -> Option<(String, String)> {
+    let data = block.data;
+    if data.ranges.is_empty() {
+        return None;
+    }
+    let text: Vec<char> = masked_text(block).chars().collect();
+    for (regex, addresses) in &data.ranges {
+        if regex.search(&text).is_none() {
+            continue;
+        }
+        let word = |address: &str| {
+            block
+                .step
+                .word(address)
+                .and_then(|token| token.value_text.as_deref())
+        };
+        let a = number_of(word(&addresses[0]));
+        let b = number_of(word(&addresses[1]));
+        if let (Some(a), Some(b)) = (a, b) {
+            return Some((a, b));
+        }
+    }
+    None
+}
+
+/// The contour from block number `found.0` to `found.1` lies in the scope.
+fn contour_in_scope(block: &Block, found: &(String, String)) -> bool {
+    let data = block.data;
+    let numbers = data.scope_numbers.borrow();
+    let numbers = match numbers.as_ref() {
+        Some(numbers) => numbers,
+        None => return false,
+    };
+    let empty = Vec::new();
+    let first = numbers.get(&found.0).unwrap_or(&empty);
+    let last = numbers.get(&found.1).unwrap_or(&empty);
+    let above = data.numbers_above.borrow();
+    if first.len() != 1 || last.len() != 1 || above.contains(&found.0) || above.contains(&found.1) {
+        return false;
+    }
+    first[0] <= last[0]
+}
+
+/// The words of a lathe roughing cycle block that the Z mirror changes the sign of, or
+/// `None` when one cannot be judged (`contour_flips`).
+pub fn contour_flips<'a>(
+    block: &Block<'_, 'a>,
+    roles: &[WordRole<'a>],
+    op: &Op,
+) -> Option<Vec<WordRole<'a>>> {
+    let entries: Vec<&Json> = block
+        .entries
+        .iter()
+        .filter(|e| {
+            sets(e).get("cycle").as_str() == Some("start")
+                && modal::axis_words_of(e) == Some("data")
+        })
+        .copied()
+        .collect();
+    let entry = match entries.last() {
+        Some(entry) => *entry,
+        None => return Some(Vec::new()),
+    };
+    let written: Vec<String> = roles
+        .iter()
+        .filter(|r| {
+            r.token.kind == Kind::Word && !r.token.address.as_deref().unwrap_or("").is_empty()
+        })
+        .map(|r| r.token.address.as_deref().unwrap_or("").to_uppercase())
+        .collect();
+    let written: Vec<&str> = written.iter().map(String::as_str).collect();
+    let number = modal::cycle_block_of(entry, &written);
+    let declared = modal::params_of_block(entry, number);
+    let turned: &[&str] = match op {
+        Op::LatheZMirror(mirror) => lathe_mirror_axes(mirror),
+        _ => &[],
+    };
+    let mut out = Vec::new();
+    for role in roles {
+        let address = role.token.address.as_deref().unwrap_or("").to_uppercase();
+        if role.role != "data" || address.is_empty() {
+            continue;
+        }
+        match block.data.axis_of(&address) {
+            Some(axis) if turned.contains(&axis.as_str()) => {}
+            _ => continue,
+        }
+        let param = declared
+            .iter()
+            .find(|p| modal::py_str(p.get("address")).to_uppercase() == address);
+        let param = param?;
+        let low = match param.get("min") {
+            Json::Int(low) => Some(*low as f64),
+            Json::Float(low) => Some(*low),
+            _ => None,
+        };
+        if low.is_some_and(|low| low >= 0.0) {
+            continue;
+        }
+        out.push(role.clone());
+    }
+    Some(out)
+}
+
+/// [`contour_flips`] for a step.
+pub fn contour_flips_of<'a>(
+    step: &Step<'a>,
+    tracker: &mut PathTracker<'a>,
+    roles: &[WordRole<'a>],
+    op: &Op,
+) -> Option<Vec<WordRole<'a>>> {
+    ensure_data(tracker);
+    contour_flips(&block_of(step, tracker), roles, op)
+}
+
+fn contains_json(list: &[&Json], entry: &Json) -> bool {
+    list.iter().any(|known| same_json(known, entry))
+}
+
+fn group_in(entry: &Json, groups: &BTreeSet<String>) -> bool {
+    entry
+        .get("group")
+        .as_str()
+        .is_some_and(|group| groups.contains(group))
+}
+
+/// The case list of the prelude for the lathe Z mirror (contract item 7), from data.
+fn lathe_reasons(block: &Block, moving: bool) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    let written: Vec<&Json> = block.entries.clone();
+    let running: Vec<&Json> = block
+        .cycles
+        .iter()
+        .filter(|e| !contains_json(&written, e))
+        .copied()
+        .collect();
+    let mut considered: Vec<&Json> = written.iter().chain(running.iter()).copied().collect();
+    if moving {
+        considered.extend(
+            block
+                .in_force_all()
+                .into_iter()
+                .filter(|e| !contains_json(&written, e)),
+        );
+    }
+    for entry in &considered {
+        if entry.get("pitchFeed").is_true() || entry.get("tapping").is_true() {
+            out.push(("thread".to_string(), modal::py_str(entry.get("code"))));
+            break;
+        }
+    }
+    let contour = if written.is_empty() {
+        None
+    } else {
+        contour_range(block)
+    };
+    let along = contour
+        .as_ref()
+        .is_some_and(|found| contour_in_scope(block, found));
+    let mut first_block = false;
+    if !along && !written.is_empty() && running.is_empty() {
+        let starts: Vec<&Json> = written
+            .iter()
+            .filter(|e| {
+                sets(e).get("cycle").as_str() == Some("start")
+                    && modal::axis_words_of(e) == Some("data")
+            })
+            .copied()
+            .collect();
+        if let Some(last) = starts.last() {
+            let names: Vec<String> = block
+                .tokens
+                .iter()
+                .filter(|t| {
+                    t.kind == Kind::Word
+                        && !t.address.as_deref().unwrap_or("").is_empty()
+                        && !t.value_text.as_deref().unwrap_or("").is_empty()
+                })
+                .map(|t| t.address.as_deref().unwrap_or("").to_uppercase())
+                .collect();
+            let names: Vec<&str> = names.iter().map(String::as_str).collect();
+            first_block = modal::cycle_block_of(last, &names) == Some(1);
+        }
+    }
+    let contour_groups = &block.data.contour_groups;
+    let both: Vec<&Json> = written.iter().chain(running.iter()).copied().collect();
+    for entry in &both {
+        let cycle = sets(entry).get("cycle");
+        let start_data =
+            cycle.as_str() == Some("start") && modal::axis_words_of(entry) == Some("data");
+        if start_data || group_in(entry, contour_groups) {
+            if !group_in(entry, contour_groups)
+                && (along || first_block)
+                && contains_json(&written, entry)
+            {
+                break;
+            }
+            out.push((
+                "roughing-cycle".to_string(),
+                modal::py_str(entry.get("code")),
+            ));
+            break;
+        }
+    }
+    for entry in &both {
+        let cycle = sets(entry).get("cycle");
+        if !cycle.is_null() && !matches!(cycle.as_str(), Some("cancel") | Some("call-modal-next")) {
+            if cycle.as_str() == Some("start")
+                && contains_json(&written, entry)
+                && !group_in(entry, contour_groups)
+                && (along || first_block)
+            {
+                break;
+            }
+            out.push(("lathe-cycle".to_string(), modal::py_str(entry.get("code"))));
+            break;
+        }
+    }
+    if first_block
+        && !out
+            .iter()
+            .any(|(reason, _)| reason == "roughing-cycle" || reason == "lathe-cycle")
+    {
+        out.push(("roughing-cycle".to_string(), SECOND_BLOCK.to_string()));
+    }
+    let motion = block.motion;
+    let threaded = out.iter().any(|(reason, _)| reason == "thread");
+    if sets(motion.unwrap_or(&NULL)).get("path").as_str() == Some("cycle")
+        && (moving || block.motion_written)
+        && !threaded
+    {
+        let code = modal::py_str(dict(motion.unwrap_or(&NULL)).get("code"));
+        if taper_word(block).is_some() {
+            out.push(("single-pass-taper".to_string(), code));
+        } else {
+            let tracker = block.tracker;
+            for (address, along) in tracker.pass_lengths_of(motion).iter() {
+                if along != "Z" {
+                    continue;
+                }
+                let found = match tracker.pass_taper(address) {
+                    Some(found) => found,
+                    None => continue,
+                };
+                if found.value.as_ref().is_none_or(|value| !value.is_zero()) {
+                    out.push((
+                        "single-pass-taper".to_string(),
+                        format!("{}, {} in force: {}", code, address, found.word),
+                    ));
+                    break;
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The detail of a `cycle-position` refusal whose only positions are a contour written in the
+/// program between two labels, followed by the labels.
+pub const CONTOUR_LABELS: &str = "contour between the labels ";
+
+fn name_at(chars: &[char], at: usize) -> Option<usize> {
+    let first = *chars.get(at)?;
+    if !(first.is_ascii_alphabetic() || first == '_') {
+        return None;
+    }
+    Some(
+        at + chars[at..]
+            .iter()
+            .take_while(|c| c.is_ascii_alphanumeric() || **c == '_')
+            .count(),
+    )
+}
+
+/// The two labels of a contour written as a section of the program (`"START:END"`), upper
+/// case, or `None` for any other form.
+pub fn contour_labels(text: &str) -> Option<(String, String)> {
+    let chars: Vec<char> = lex::py_strip(text).chars().collect();
+    let skip = |at: usize| at + chars[at..].iter().take_while(|c| c.is_whitespace()).count();
+    if chars.first() != Some(&'"') {
+        return None;
+    }
+    let a0 = skip(1);
+    let a1 = name_at(&chars, a0)?;
+    let colon = skip(a1);
+    if chars.get(colon) != Some(&':') {
+        return None;
+    }
+    let b0 = skip(colon + 1);
+    let b1 = name_at(&chars, b0)?;
+    let close = skip(b1);
+    if close + 1 != chars.len() || chars[close] != '"' {
+        return None;
+    }
+    let first: String = chars[a0..a1].iter().collect();
+    let second: String = chars[b0..b1].iter().collect();
+    Some((first.to_uppercase(), second.to_uppercase()))
+}
+
+fn ent_id(entry: &Ent) -> usize {
+    match entry {
+        Ent::Db(entry) => *entry as *const Json as usize,
+        Ent::Lent(entry) => Rc::as_ptr(entry) as usize,
+    }
+}
+
+/// Contract item 6: a cycle the database describes, whose every value has a reviewed role.
+/// Returns the contours written as a section of the program between two labels.
+fn judge_cycles(
+    block: &Block,
+    roles: &[WordRole],
+    add: &mut dyn FnMut(&str, &str),
+    op: Option<&Op>,
+) -> Vec<(String, String)> {
+    let data = block.data;
+    let translate = matches!(op, Some(Op::Translate(_)));
+    let mut sections = Vec::new();
+    for name in &block.unknown_family {
+        add("cycle-not-reviewed", name);
+    }
+    for entry in &block.judged {
+        if !params(entry)
+            .iter()
+            .any(|p| modal::position_of(p).is_some())
+        {
+            add("cycle-not-reviewed", &modal::py_str(entry.get("code")));
+        }
+    }
+    let written: BTreeSet<String> = block
+        .tokens
+        .iter()
+        .filter(|t| {
+            t.kind == Kind::Word
+                && !t.address.as_deref().unwrap_or("").is_empty()
+                && !t.value_text.as_deref().unwrap_or("").is_empty()
+        })
+        .map(|t| t.address.as_deref().unwrap_or("").to_uppercase())
+        .collect();
+    let in_program: BTreeSet<(usize, String)> = roles
+        .iter()
+        .filter(|r| {
+            r.role == "cycle-position"
+                && r.axis.is_none()
+                && translate
+                && contour_labels(&r.token.text).is_some()
+        })
+        .map(|r| {
+            (
+                r.entry.as_ref().map(ent_id).unwrap_or(0),
+                r.token.address.as_deref().unwrap_or("").to_uppercase(),
+            )
+        })
+        .collect();
+    for entry in block.judged.iter().chain(block.call_entries.iter()) {
+        let id = *entry as *const Json as usize;
+        let mut others: Vec<String> = params(entry)
+            .iter()
+            .filter(|p| {
+                let address = p.get("address").as_str().unwrap_or("");
+                modal::position_of(p) == Some("other")
+                    && data.axis_of(address).is_none()
+                    && !in_program.contains(&(id, address.to_uppercase()))
+            })
+            .map(|p| p.get("address").as_str().unwrap_or("").to_string())
+            .collect();
+        let named: Vec<String> = params(entry)
+            .iter()
+            .filter(|p| {
+                modal::position_of(p) == Some("other")
+                    && data
+                        .axis_of(p.get("address").as_str().unwrap_or(""))
+                        .is_some()
+            })
+            .map(|p| p.get("address").as_str().unwrap_or("").to_string())
+            .collect();
+        if !named.is_empty() && !named.iter().any(|a| written.contains(&a.to_uppercase())) {
+            others.extend(named);
+        }
+        if !others.is_empty() {
+            add(
+                "cycle-position",
+                &format!(
+                    "{} ({})",
+                    modal::py_str(entry.get("code")),
+                    others.join(", ")
+                ),
+            );
+        }
+    }
+    for entry in &block.entries {
+        if entry.get("group").as_str() == Some("cycle") && !truthy(sets(entry).get("cycle")) {
+            let held: Vec<String> = params(entry)
+                .iter()
+                .filter(|p| matches!(modal::position_of(p), Some("tool-axis") | Some("other")))
+                .map(|p| modal::py_str(p.get("address")))
+                .collect();
+            if !held.is_empty() {
+                add(
+                    "cycle-position",
+                    &format!("{} ({})", modal::py_str(entry.get("code")), held.join(", ")),
+                );
+            }
+        }
+    }
+    for entry in &block.entries {
+        let declared = params(entry);
+        if !declared.is_empty()
+            && !contains_json(&block.judged, entry)
+            && !contains_json(&block.call_entries, entry)
+            && declared
+                .iter()
+                .all(|p| modal::position_of(p) == Some("other"))
+        {
+            add("cycle-position", &modal::py_str(entry.get("code")));
+        }
+    }
+    for role in roles {
+        if role.role == "cycle-position" && role.axis.is_none() {
+            let labels = if translate {
+                contour_labels(&role.token.text)
+            } else {
+                None
+            };
+            match labels {
+                Some(labels) => sections.push(labels),
+                None => add("cycle-position", lex::py_strip(&role.token.text)),
+            }
+        }
+        let entry = match &role.entry {
+            Some(entry) => entry,
+            None => continue,
+        };
+        let is_defined = match (entry, block.defined) {
+            (Ent::Db(e), Some(defined)) => std::ptr::eq(*e, defined),
+            _ => false,
+        };
+        if !contains_json(&block.judged, entry.json()) && !is_defined {
+            continue;
+        }
+        let address = role.token.address.as_deref().unwrap_or("").to_uppercase();
+        if data.axis_of(&address).is_some() && !address.starts_with('#') {
+            continue;
+        }
+        let found = params(entry.json())
+            .into_iter()
+            .find(|p| param_address(p) == address);
+        let stripped = lex::py_strip(&role.token.text);
+        match found {
+            None => add("cycle-not-reviewed", stripped),
+            Some(_) if role.role == "unknown" => add("cycle-not-reviewed", stripped),
+            Some(param) => match modal::position_of(param) {
+                None => add("cycle-not-reviewed", stripped),
+                Some("mode") => {
+                    let number = role.token.value.as_ref().map(lex::decimal_of);
+                    if !lex::py_strip(role.token.value_text.as_deref().unwrap_or("")).is_empty()
+                        && number.is_none_or(|n| !n.is_zero())
+                    {
+                        add("cycle-not-reviewed", stripped);
+                    }
+                }
+                Some(_) => {}
+            },
+        }
+    }
+    if roles.iter().any(|r| r.role == "tool-axis") && block.plane.as_deref() != Some("XY") {
+        add("cycle-plane", block.plane.as_deref().unwrap_or(""));
+    }
+    sections
+}
+
+// ---------------------------------------------------------------------------
+// What the straight walk does not see, unknown keywords, system data
+// ---------------------------------------------------------------------------
+
+/// The token kinds that stand in front of a block's first word without being one.
+const LEAD_KINDS: [Kind; 6] = [
+    Kind::Whitespace,
+    Kind::BlockNumber,
+    Kind::Skip,
+    Kind::Comment,
+    Kind::Continuation,
+    Kind::Label,
+];
+
+/// A block that starts with a keyword the database does not know (`_unknown_head`).
+fn unknown_head(block: &Block) -> Option<String> {
+    let data = block.data;
+    for (i, token) in block.tokens.iter().enumerate() {
+        if LEAD_KINDS.contains(&token.kind) {
+            continue;
+        }
+        if token.kind != Kind::Word || block.codes.contains_key(&i) || block.consumed.contains(&i) {
+            return None;
+        }
+        let address = token.address.as_deref().unwrap_or("").to_uppercase();
+        if !token.value_text.as_deref().unwrap_or("").is_empty()
+            || address.chars().count() < 2
+            || !address.chars().all(char::is_alphabetic)
+        {
+            return None;
+        }
+        if data.untouched.contains(&address)
+            || FK_WORDS.contains(&address.as_str())
+            || data.axis_of(&address).is_some()
+        {
+            return None;
+        }
+        return Some(lex::py_strip(&token.text).to_string());
+    }
+    None
+}
+
+/// `^\D*(\d+)$`: the number a variable's name ends in.
+fn trailing_number(text: &str) -> Option<&str> {
+    let digits = text.len() - text.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+    if digits == 0 {
+        return None;
+    }
+    let (head, tail) = text.split_at(text.len() - digits);
+    if head.chars().any(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    Some(tail)
+}
+
+/// `int(digits) >= at_least` for a run of ASCII digits.
+fn digits_at_least(digits: &str, at_least: i64) -> bool {
+    let bare = digits.trim_start_matches('0');
+    if bare.len() > 18 {
+        return true;
+    }
+    bare.parse::<i64>().unwrap_or(0) >= at_least
+}
+
+/// The system variable a block assigns, or `None` (`_system_write`).
+fn system_write(block: &Block) -> Option<String> {
+    let data = block.data;
+    if data.system_variables.is_none() && data.system_from.is_none() {
+        return None;
+    }
+    let tokens = block.tokens;
+    let count = tokens.len();
+    for (i, token) in tokens.iter().enumerate() {
+        if token.kind != Kind::Variable {
+            continue;
+        }
+        let text = lex::py_strip(&token.text);
+        let mut system = false;
+        if let Some(pattern) = &data.system_variables {
+            let chars: Vec<char> = text.chars().collect();
+            system = pattern
+                .match_at(&chars, 0)
+                .is_some_and(|found| found.end() == chars.len());
+        }
+        if !system {
+            if let Some(from) = data.system_from {
+                system = trailing_number(text).is_some_and(|digits| digits_at_least(digits, from));
+            }
+        }
+        if !system {
+            continue;
+        }
+        let mut j = i + 1;
+        while j < count && matches!(tokens[j].kind, Kind::Whitespace | Kind::Expression) {
+            j += 1;
+        }
+        if j < count && tokens[j].kind == Kind::Operator && lex::py_strip(&tokens[j].text) == "=" {
+            let k = j + 1;
+            if k < count
+                && tokens[k].kind == Kind::Operator
+                && lex::py_strip(&tokens[k].text) == "="
+            {
+                continue;
+            }
+            return Some(text.to_string());
+        }
+    }
+    None
+}
+
+/// The first line of the scope.
+fn scope_start(tracker: &PathTracker, data: &GeomData, line: i64) -> i64 {
+    if let Some(first) = tracker.first_recorded {
+        return first;
+    }
+    data.first_line.get().unwrap_or(line)
+}
+
+/// The parameters of `entry` that are an angle or a side of the working plane (NC-2).
+fn in_plane(entry: &Json) -> Vec<String> {
+    params(entry)
+        .iter()
+        .filter(|p| matches!(p.get("inPlane").as_str(), Some("angle") | Some("side")))
+        .map(|p| p.get("address").as_str().unwrap_or("").to_string())
+        .collect()
+}
+
+/// The block moves at rapid (`_rapid`).
+fn rapid(block: &Block) -> bool {
+    if sets(block.motion.unwrap_or(&NULL)).get("motion").as_str() == Some("rapid") {
+        return true;
+    }
+    let rapid = match &block.data.rapid {
+        Some(rapid) => rapid,
+        None => return false,
+    };
+    if block
+        .entries
+        .iter()
+        .any(|e| modal::py_str(e.get("code")).to_uppercase() == *rapid && truthy(e.get("code")))
+    {
+        return true;
+    }
+    let spellings = &block.data.rapid_spellings;
+    let words: Vec<String> = block
+        .tokens
+        .iter()
+        .filter(|t| {
+            matches!(t.kind, Kind::Word | Kind::Keyword)
+                && t.value_text.as_deref().unwrap_or("").is_empty()
+        })
+        .map(|t| t.address.as_deref().unwrap_or("").to_uppercase())
+        .collect();
+    if words.iter().any(|w| spellings.contains(w)) {
+        return true;
+    }
+    words
+        .windows(2)
+        .any(|pair| spellings.contains(&format!("{} {}", pair[0], pair[1])))
+}
+
+/// The axes whose positions `op` changes (NC-9).
+fn changed_axes(op: &Op, data: &GeomData) -> Vec<String> {
+    match op {
+        Op::Translate(translate) => translate
+            .shift
+            .iter()
+            .filter(|(axis, shift)| !shift.is_zero() && data.axes.contains(*axis))
+            .map(|(axis, _)| axis.to_string())
+            .collect(),
+        Op::LatheZMirror(_) => vec!["Z".to_string()],
+        Op::Mirror(mirror) if quarter(&mirror.degrees).is_some() => {
+            if matches!(quarter(&mirror.degrees), Some(1) | Some(3)) {
+                vec!["X".to_string()]
+            } else {
+                vec!["Y".to_string()]
+            }
+        }
+        _ => vec!["X".to_string(), "Y".to_string()],
+    }
+}
+
+fn mask<'x>(axes: impl IntoIterator<Item = &'x String>) -> u8 {
+    let mut out = 0;
+    for axis in axes {
+        out |= match axis.as_str() {
+            "X" => 1,
+            "Y" => 2,
+            "pole" => 4,
+            _ => 0,
+        };
+    }
+    out
+}
+
+/// The axes of the plane (and `pole`) whose position at the start of the block a rotation or
+/// a mirror reads to write the block.
+fn needs(block: &Block, roles: &[WordRole], op: &Op) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    if !matches!(op, Op::Rotate(_) | Op::Mirror(_)) {
+        return out;
+    }
+    let exact = is_exact(op);
+    let both = matches!(op, Op::Rotate(_)) || !exact;
+    let plane: BTreeSet<String> = ["X".to_string(), "Y".to_string()].into_iter().collect();
+    let in_plane = |r: &WordRole| r.axis.as_ref().is_some_and(|a| plane.contains(a));
+    let groups: [(&[&str], &str); 2] = [
+        (&["point", "cycle-position"], "point-inc"),
+        (&["pole"], "pole-inc"),
+    ];
+    for (absolute_roles, increment) in groups {
+        let absolute: BTreeSet<String> = roles
+            .iter()
+            .filter(|r| absolute_roles.contains(&r.role) && in_plane(r))
+            .filter_map(|r| r.axis.clone())
+            .collect();
+        let increments: BTreeSet<String> = roles
+            .iter()
+            .filter(|r| r.role == increment && in_plane(r))
+            .filter_map(|r| r.axis.clone())
+            .collect();
+        if absolute.is_empty() && increments.is_empty() {
+            continue;
+        }
+        if absolute.is_empty() {
+            if !exact {
+                out.extend(plane.iter().cloned());
+            }
+            continue;
+        }
+        if !increments.is_empty() {
+            out.extend(plane.iter().cloned());
+        } else if both && absolute.len() == 1 {
+            out.extend(plane.difference(&absolute).cloned());
+        }
+    }
+    if roles.iter().any(|r| r.role.starts_with("polar"))
+        || (block.pole_use && roles.iter().any(|r| VECTOR_ROLES.contains(&r.role)))
+    {
+        out.insert("pole".to_string());
+    }
+    out
+}
+
+/// What the straight walk does not see (`_flow_reasons`).
+fn flow_reasons(
+    step: &Step,
+    block: &Block,
+    roles: &[WordRole],
+    op: &Op,
+    add: &mut dyn FnMut(&str, &str),
+    found: &std::cell::RefCell<OrdMap<Refusal>>,
+) {
+    let data = block.data;
+    let tracker = block.tracker;
+    let line = step.line;
+    let name = op_name(op);
+    let turning = TURNING.contains(&name);
+    let unsure = &step.unsure;
+    let needs = if turning {
+        needs(block, roles, op)
+    } else {
+        BTreeSet::new()
+    };
+    if !needs.is_empty() && tracker.flow.recording {
+        data.needs.borrow_mut().push((line, mask(&needs)));
+    }
+    for event in &step.flow {
+        if event.kind == "modal" || event.kind == "target" {
+            add("jump", &event.detail);
+        } else if event.kind == "reentry" && turning {
+            let first = scope_start(tracker, data, line);
+            if event.line < first {
+                add(
+                    "position-unknown",
+                    &format!("the blocks from line {} run again from here", event.line),
+                );
+                continue;
+            }
+            let wanted = mask(&event.axes);
+            let held = data.needs.borrow();
+            let from = held.partition_point(|(known, _)| *known < event.line);
+            for (known, bits) in held[from..].iter() {
+                if *known > line {
+                    break;
+                }
+                if bits & wanted != 0 {
+                    add(
+                        "position-unknown",
+                        &format!("line {} runs again from here", known),
+                    );
+                    break;
+                }
+            }
+        }
+    }
+    if !unsure.is_empty() && !needs.is_empty() {
+        let plane: Vec<String> = needs
+            .iter()
+            .filter(|a| unsure.contains(*a) && *a != "pole")
+            .cloned()
+            .collect();
+        if !plane.is_empty() {
+            add("position-unknown", &plane.join(", "));
+        }
+    }
+    if unsure.contains("pole") && needs.contains("pole") {
+        add("pole-unknown", "");
+    }
+    if !unsure.is_empty() {
+        let affected: Vec<&WordRole> = roles.iter().filter(|r| affects(r, op)).collect();
+        let state = data.rotary_state.borrow();
+        let rotary: Vec<&String> = state
+            .rotary
+            .iter()
+            .filter(|a| unsure.contains(*a))
+            .collect();
+        if !affected.is_empty() && !rotary.is_empty() {
+            if turning {
+                add("rotary-word", &format!("{} (not known)", rotary[0]));
+            } else if matches!(op, Op::Translate(_)) && tracker.interp.tcp().is_none() {
+                for role in &affected {
+                    let turned: Vec<String> = state
+                        .turning(role.axis.as_deref().unwrap_or(""))
+                        .into_iter()
+                        .filter(|a| unsure.contains(a))
+                        .collect();
+                    if let Some(first) = turned.first() {
+                        add("rotary-turned", first);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    let mut unwritten: BTreeSet<String> = step.unwritten.iter().cloned().collect();
+    if !unwritten.is_empty() {
+        let motion = sets(block.motion.unwrap_or(&NULL)).get("motion").as_str();
+        let linear = step
+            .moves
+            .iter()
+            .any(|(axis, _)| !data.rotary.contains(axis));
+        let moves = linear || step.arc.is_some();
+        let mut cut =
+            motion == Some("feed") && moves && block.machine_entries.is_empty() && !rapid(block);
+        let mut changed = changed_axes(op, data);
+        let has_cycle = step.cycle.as_deref().is_some_and(|c| !c.is_empty());
+        if !cut && has_cycle && !found.borrow().contains_key("cycle-position") {
+            let written_here: BTreeSet<String> =
+                step.moves.iter().map(|(axis, _)| axis.clone()).collect();
+            unwritten = unwritten.difference(&written_here).cloned().collect();
+            changed.retain(|a| *a != block.tool_axis);
+            cut = true;
+        }
+        if cut {
+            for axis in &changed {
+                if unwritten.contains(axis) {
+                    let reason = if matches!(op, Op::Translate(_)) {
+                        "axis-unwritten"
+                    } else {
+                        "position-unknown"
+                    };
+                    add(reason, axis);
+                    break;
+                }
+            }
+        }
+    }
+}
+
+/// FB-2: whether `role` is a component of the tool direction that a turn or a mirror would
+/// change.
+fn tool_direction_turned(block: &Block, role: &WordRole, op: &Op) -> bool {
+    let address = role.token.address.as_deref().unwrap_or("").to_uppercase();
+    let entry = match &role.entry {
+        Some(entry)
+            if role.role == "untouched"
+                && role.number_class.as_deref() == Some("count")
+                && block.data.centre_words.contains(&address) =>
+        {
+            entry.json()
+        }
+        _ => return false,
+    };
+    if matches!(
+        dict(entry).get("group").as_str(),
+        Some("cycle") | Some("motion")
+    ) {
+        return false;
+    }
+    if !machine::redefines_arc_centre(entry, block.tracker.profile) {
+        return false;
+    }
+    let axis = path::centre_axis(&address);
+    let moved: &[&str] = match op {
+        Op::LatheZMirror(mirror) => lathe_mirror_axes(mirror),
+        _ => &["X", "Y"],
+    };
+    if !axis.is_some_and(|axis| moved.contains(&axis)) {
+        return false;
+    }
+    let (literal, _) = path::literal_of(&role.token);
+    let literal = match literal {
+        Some(literal) => literal,
+        None => return true,
+    };
+    let digits = format!(
+        "{}{}",
+        literal.int_part,
+        literal.frac_part.as_deref().unwrap_or("")
+    );
+    !digits.trim_matches('0').is_empty()
+}
+
+fn applies(table: &[(&str, &[&str], &str)], reason: &str, name: &str) -> bool {
+    table
+        .iter()
+        .find(|(known, _, _)| *known == reason)
+        .is_some_and(|(_, ops, _)| ops.contains(&name))
+}
+
+fn nonzero_at(positions: &path::Positions, axis: &str) -> bool {
+    path::position(positions, axis).is_some_and(|value| !value.is_zero())
+}
+
+/// Why `step` cannot be changed by `op`: the reasons of [`REASONS`] that apply, in the
+/// table's order (`refusals_of`).
+pub fn refusals_of<'a>(
+    step: &Step<'a>,
+    roles: &[WordRole<'a>],
+    tracker: &mut PathTracker<'a>,
+    op: &Op,
+    context: &Json,
+) -> Result<Vec<Refusal>, String> {
+    ensure_data(tracker);
+    let tracker = &*tracker;
+    refusals_in(step, roles, &block_of(step, tracker), op, context)
+}
+
+/// [`refusals_of`] for a block already read.
+pub fn refusals_in<'a>(
+    step: &Step<'a>,
+    roles: &[WordRole<'a>],
+    block: &Block<'_, 'a>,
+    op: &Op,
+    context: &Json,
+) -> Result<Vec<Refusal>, String> {
+    let name = op_name(op);
+    let data = block.data;
+    let tracker = block.tracker;
+    let interp = &tracker.interp;
+    let line = step.line;
+    if data.first_line.get().is_none() {
+        data.first_line.set(Some(line));
+    }
+    let written = block.written();
+    let found: std::cell::RefCell<OrdMap<Refusal>> = std::cell::RefCell::new(OrdMap::new());
+    let mut add = |reason: &str, detail: &str| {
+        let mut held = found.borrow_mut();
+        if !held.contains_key(reason) && applies(REASONS, reason, name) {
+            held.insert(reason, Refusal::new(line, reason, &written, detail));
+        }
+    };
+
+    let affected: Vec<&WordRole> = roles.iter().filter(|r| affects(r, op)).collect();
+    let positions: Vec<&WordRole> = roles
+        .iter()
+        .filter(|r| VECTOR_ROLES.contains(&r.role) || r.role.starts_with("polar"))
+        .collect();
+    let moving = !affected.is_empty()
+        || !positions.is_empty()
+        || block.motion_written
+        || !step.moves.is_empty();
+    let lathe_z = matches!(op, Op::LatheZMirror(_));
+
+    if moving {
+        if name == "rotate" && data.lathe {
+            add("lathe-rotate", "");
+        }
+        if name == "mirror" && data.lathe {
+            add("lathe-x-mirror", "");
+        }
+        if lathe_z && !data.lathe {
+            add("mill-z-mirror", "");
+        }
+        if !found.borrow().is_empty() {
+            let held = found.borrow();
+            return Ok(held.iter().map(|(_, r)| r.clone()).collect());
+        }
+    }
+    if !affected.is_empty() && TURNING.contains(&name) && found.borrow().is_empty() {
+        let wanted = if lathe_z { "ZX" } else { "XY" };
+        if block.plane.as_deref() != Some(wanted) {
+            add("plane", block.plane.as_deref().unwrap_or("not known"));
+        }
+    }
+
+    let opened: Vec<_> = interp
+        .open_frames()
+        .into_iter()
+        .filter(|f| f.line == line)
+        .collect();
+    if !opened.is_empty()
+        && block
+            .entries
+            .iter()
+            .any(|e| modal::frame_of(e) == Some("open"))
+    {
+        add("frame", &opened[opened.len() - 1].code);
+    }
+    if let Some(frame) = interp.frame() {
+        if moving {
+            add("frame", &format!("{} (line {})", frame.code, frame.line));
+        }
+    }
+    for entry in &block.entries {
+        let setting = entry.get("shift").is_true()
+            || (modal::axis_words_of(entry) == Some("data")
+                && entry.get("group").as_str() == Some("offset"));
+        if !setting {
+            continue;
+        }
+        if writes_tool_offset(block, entry) {
+            continue;
+        }
+        let values = writes_values(block, !entry.get("wordsAreData").is_true());
+        if !values.is_empty() && entry.get("shiftZeroIsNone").is_true() && all_zero(block) {
+            continue;
+        }
+        let unplaced = roles.iter().any(|r| {
+            r.role == "unknown" && !r.token.value_text.as_deref().unwrap_or("").is_empty()
+        });
+        if !values.is_empty() || unplaced {
+            add("coordinate-shift", &modal::py_str(entry.get("code")));
+        }
+    }
+    if !block.machine_entries.is_empty() {
+        let change = machine_change(block, roles, op, context)?;
+        if change != Some(false) {
+            add(
+                "intermediate-point",
+                &modal::py_str(block.machine_entries[0].get("code")),
+            );
+        }
+    }
+
+    if let Some(system) = system_write(block) {
+        add("coordinate-shift", &system);
+    }
+
+    if let Some(call) = line_has_call(block) {
+        add("call", &call);
+    }
+    if let Some(first) = step.unknown_codes.first() {
+        add("unknown-code", first);
+    } else if let Some(head) = unknown_head(block) {
+        add("unknown-code", &head);
+    }
+    for role in &affected {
+        if SWAPPED_ROLES.contains(&role.role) {
+            continue;
+        }
+        let token = &role.token;
+        let stripped = lex::py_strip(&token.text);
+        if path::literal_of(token).0.is_none() {
+            add("expression", stripped);
+            continue;
+        }
+        let (value, _) = read_word_in(role, tracker, data, Some(&block.units), context);
+        if value.is_none() {
+            let reason = if reading_of(token, tracker, data, Some(role)) == "unknown" {
+                "distance-assumed"
+            } else {
+                "machine-dependent"
+            };
+            add(reason, stripped);
+        }
+    }
+    for role in &affected {
+        if matches!(
+            role.role,
+            "point" | "point-inc" | "cycle-position" | "tool-axis" | "pole" | "pole-inc"
+        ) {
+            let address = role.token.address.as_deref().unwrap_or("").to_uppercase();
+            if block.mode_from_distance(&role.token, &address) && block.distance_assumed() {
+                add("distance-assumed", lex::py_strip(&role.token.text));
+            }
+        }
+    }
+    let before = &step.before;
+    if let Op::Translate(translate) = op {
+        let shifted: Vec<&str> = translate
+            .shift
+            .iter()
+            .filter(|(axis, shift)| !shift.is_zero() && data.axes.contains(*axis))
+            .map(|(axis, _)| axis)
+            .collect();
+        let moved: BTreeSet<&str> = roles
+            .iter()
+            .filter(|r| r.role == "point-inc")
+            .filter_map(|r| r.axis.as_deref())
+            .collect();
+        for axis in &shifted {
+            if moved.contains(axis) && path::position(before, axis).is_none() {
+                add("axis-unwritten", axis);
+            }
+        }
+        if shifted.contains(&block.tool_axis.as_str()) {
+            for (i, token) in block.tokens.iter().enumerate() {
+                if token.kind != Kind::Call {
+                    continue;
+                }
+                let (entry, code) = match block.codes.get(&i) {
+                    Some(found) => found,
+                    None => continue,
+                };
+                let empty = path::empty_levels(token, entry);
+                if !empty.is_empty() {
+                    add(
+                        "cycle-level-empty",
+                        &format!("{} {}", code, empty.join(", ")),
+                    );
+                    break;
+                }
+            }
+        }
+    }
+    let rounding_mirror = matches!(op, Op::Mirror(mirror) if quarter(&mirror.degrees).is_none());
+    if matches!(op, Op::Rotate(_)) || rounding_mirror {
+        let written_axes: BTreeSet<&str> = roles
+            .iter()
+            .filter(|r| matches!(r.role, "point" | "cycle-position"))
+            .filter_map(|r| r.axis.as_deref())
+            .filter(|a| *a == "X" || *a == "Y")
+            .collect();
+        if written_axes.len() == 1 {
+            let other = if written_axes.contains("X") { "Y" } else { "X" };
+            if path::position(before, other).is_none() {
+                add("position-unknown", other);
+            }
+        }
+    }
+
+    let fk: Vec<&str> = block
+        .tokens
+        .iter()
+        .filter(|t| {
+            t.kind == Kind::Word
+                && FK_WORDS.contains(&t.address.as_deref().unwrap_or("").to_uppercase().as_str())
+                && t.value_text.as_deref().unwrap_or("").is_empty()
+        })
+        .map(|t| lex::py_strip(&t.text))
+        .collect();
+    if let Some(first) = fk.first() {
+        add("fk-contour", first);
+    } else if moving {
+        for role in roles {
+            if role.role != "unknown" {
+                continue;
+            }
+            if TURNING.contains(&name) || modal::is_assignment(&role.token) {
+                add("word-unknown", lex::py_strip(&role.token.text));
+            }
+        }
+    }
+    let after = &step.after;
+    if TURNING.contains(&name) {
+        for role in roles {
+            if tool_direction_turned(block, role, op) {
+                add("word-unknown", lex::py_strip(&role.token.text));
+            }
+        }
+        for role in roles {
+            let axis = match role.axis.as_deref() {
+                Some(axis) if VECTOR_ROLES.contains(&role.role) => axis,
+                _ => continue,
+            };
+            let address = role.token.address.as_deref().unwrap_or("").to_uppercase();
+            if data.rotary.contains(axis) || data.rotary.contains(&address) {
+                let value = path::position(after, axis);
+                if value.is_none_or(|v| !v.is_zero()) {
+                    add("rotary-word", lex::py_strip(&role.token.text));
+                }
+            }
+        }
+        if !affected.is_empty() {
+            let state = data.rotary_state.borrow();
+            for rotary in &state.rotary {
+                for positions in [before, after] {
+                    if let Some(value) = path::position(positions, rotary) {
+                        if !value.is_zero() {
+                            add("rotary-word", &format!("{}{}", rotary, trim(value)));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let shift_pending: BTreeSet<String> = if data.increment_travels_shift && shifts_zero(step) {
+        linear_axes(data)
+    } else {
+        data.shift_pending.borrow().clone()
+    };
+    if TURNING.contains(&name) && !shift_pending.is_empty() {
+        let pending: Vec<String> = changed_axes(op, data)
+            .into_iter()
+            .filter(|a| shift_pending.contains(a))
+            .collect();
+        if !pending.is_empty() && affected.iter().any(|r| r.role == "point-inc") {
+            add("shift-increment", &pending.join(", "));
+        }
+    }
+    if matches!(op, Op::Translate(_)) && interp.tcp().is_none() && !affected.is_empty() {
+        let state = data.rotary_state.borrow();
+        for role in &affected {
+            for rotary in state.turning(role.axis.as_deref().unwrap_or("")) {
+                for positions in [before, after] {
+                    if nonzero_at(positions, &rotary) {
+                        add("rotary-turned", &rotary);
+                    }
+                }
+            }
+        }
+    }
+
+    if lathe_z {
+        for (reason, detail) in lathe_reasons(block, moving) {
+            add(&reason, &detail);
+        }
+        if !found.borrow().contains_key("roughing-cycle")
+            && contour_flips(block, roles, op).is_none()
+        {
+            add("roughing-cycle", "");
+        }
+        let written_words: BTreeSet<String> = block
+            .tokens
+            .iter()
+            .filter(|t| t.kind == Kind::Word && !t.value_text.as_deref().unwrap_or("").is_empty())
+            .map(|t| t.address.as_deref().unwrap_or("").to_uppercase())
+            .collect();
+        for entry in &block.entries {
+            let signed: Vec<String> = params(entry)
+                .iter()
+                .filter(|p| {
+                    p.get("signOf").as_str() == Some("next-move")
+                        && written_words.contains(&param_address(p))
+                })
+                .map(|p| p.get("address").as_str().unwrap_or("").to_string())
+                .collect();
+            if let Some(first) = signed.first() {
+                add(
+                    "chamfer-sign",
+                    &format!("{} {}", modal::py_str(entry.get("code")), first),
+                );
+            }
+        }
+    } else {
+        let sections = judge_cycles(block, roles, &mut add, Some(op));
+        if !sections.is_empty() && !found.borrow().contains_key("cycle-position") {
+            let joined: Vec<String> = sections
+                .iter()
+                .map(|(a, b)| format!("{}:{}", a, b))
+                .collect();
+            add(
+                "cycle-position",
+                &format!("{}{}", CONTOUR_LABELS, joined.join(";")),
+            );
+        }
+        let mut cycles: Vec<&Json> = block.judged.clone();
+        if let Some(defined) = block.defined {
+            let runs_here = !block.call_entries.is_empty()
+                || step
+                    .cycle
+                    .as_deref()
+                    .is_some_and(|c| Some(c) == defined.get("code").as_str());
+            if !contains_json(&cycles, defined) && runs_here {
+                cycles.push(defined);
+            }
+        }
+        for entry in &cycles {
+            let angles = in_plane(entry);
+            if !angles.is_empty() {
+                add(
+                    "cycle-angle",
+                    &format!(
+                        "{} ({})",
+                        modal::py_str(entry.get("code")),
+                        angles.join(", ")
+                    ),
+                );
+                break;
+            }
+        }
+    }
+
+    if let (Some(arc), true) = (block.arc, moving) {
+        let code = modal::py_str(arc.get("code"));
+        if let Some(off) = &block.off_turning_plane {
+            if TURNING.contains(&name) {
+                add("arc-unsupported", &format!("{} ({} in force)", code, off));
+            }
+        }
+        let other_radius = |r: &&WordRole| {
+            r.role == "radius"
+                && !path::RADIUS_WORDS.contains(
+                    &r.token
+                        .address
+                        .as_deref()
+                        .unwrap_or("")
+                        .to_uppercase()
+                        .as_str(),
+                )
+        };
+        if path::UNRESOLVED_ARCS.contains(&code.as_str()) {
+            if !is_exact(op) {
+                add("arc-tangential", &code);
+            }
+        } else if modal::arc_direction_of(arc).is_none() && data.direction_words.is_empty() {
+            add("arc-unsupported", &code);
+        } else if modal::arc_direction_of(arc).is_some() && roles.iter().any(|r| other_radius(&r)) {
+            let declared = path::declared_radius(Some(arc));
+            let plain = roles
+                .iter()
+                .filter(|r| other_radius(r))
+                .all(|r| Some(r.token.address.as_deref().unwrap_or("").to_uppercase()) == declared);
+            if !(plain && declared.is_some() && is_exact(op)) {
+                add("arc-unsupported", &code);
+            }
+        }
+    }
+    if name == "mirror" || name == "lathe-z-mirror" {
+        for role in roles {
+            let entry = role.entry.as_ref().map(Ent::json).unwrap_or(&NULL);
+            let stripped = lex::py_strip(&role.token.text);
+            if role.role == "code-arc" {
+                if swap_partner(entry, tracker.codes, "arcDirection")?.is_none() {
+                    add("swap-unknown", stripped);
+                }
+            } else if role.role == "code-comp" {
+                if swap_partner(entry, tracker.codes, "compSide")?.is_none() {
+                    add("swap-unknown", stripped);
+                }
+            } else if role.role == "direction"
+                && swap_word(&role.token.text, tracker.profile).is_none()
+            {
+                add("swap-unknown", stripped);
+            }
+        }
+        for entry in &block.entries {
+            if sets(entry).get("radiusComp").as_str() == Some("on")
+                && modal::comp_side_of(entry).is_none()
+            {
+                add("swap-unknown", &modal::py_str(entry.get("code")));
+            }
+        }
+    }
+    if block.pole_use && (!positions.is_empty() || !step.moves.is_empty()) {
+        let pair = path::plane_axes(block.plane.as_deref().unwrap_or(""));
+        let pole = &step.pole;
+        let known = pair.is_some_and(|(a, b)| pole.get(a).is_some() && pole.get(b).is_some());
+        if !known {
+            add("pole-unknown", "");
+        } else {
+            let set_at = step.pole_line;
+            let first = scope_start(tracker, data, line);
+            if set_at != 0 && set_at < first {
+                add("pole-unknown", &format!("set on line {}", set_at));
+            }
+        }
+    }
+
+    flow_reasons(step, block, roles, op, &mut add, &found);
+
+    let mut out: Vec<Refusal> = found.borrow().iter().map(|(_, r)| r.clone()).collect();
+    out.sort_by_key(|r| reason_order(&r.reason).unwrap_or(usize::MAX));
+    Ok(out)
+}
+
+/// The information rows of [`INFO`] for `step` (`notes_of`).
+pub fn notes_of<'a>(
+    step: &Step<'a>,
+    roles: &[WordRole<'a>],
+    tracker: &mut PathTracker<'a>,
+    op: &Op,
+    context: &Json,
+) -> Result<Vec<Refusal>, String> {
+    ensure_data(tracker);
+    let tracker = &*tracker;
+    notes_in(step, roles, &block_of(step, tracker), op, context)
+}
+
+/// [`notes_of`] for a block already read.
+pub fn notes_in<'a>(
+    step: &Step<'a>,
+    roles: &[WordRole<'a>],
+    block: &Block<'_, 'a>,
+    op: &Op,
+    context: &Json,
+) -> Result<Vec<Refusal>, String> {
+    let name = op_name(op);
+    let line = step.line;
+    let data = block.data;
+    let mut out = Vec::new();
+    if !block.machine_entries.is_empty()
+        && !writes_values(block, true).is_empty()
+        && machine_change(block, roles, op, context)? == Some(false)
+    {
+        out.push(Refusal::new(
+            line,
+            "machine-position",
+            &block.written(),
+            &modal::py_str(block.machine_entries[0].get("code")),
+        ));
+    }
+    if block.blank && applies(INFO, "blank", name) && !data.blank_noted.get() {
+        data.blank_noted.set(true);
+        out.push(Refusal::new(line, "blank", &block.written(), "BLK FORM"));
+    }
+    if name == "translate" {
+        let moving = roles.iter().any(|r| VECTOR_ROLES.contains(&r.role)) || block.motion_written;
+        for role in roles {
+            if moving && role.role == "unknown" && !modal::is_assignment(&role.token) {
+                out.push(Refusal::new(
+                    line,
+                    "word-left",
+                    &block.written(),
+                    lex::py_strip(&role.token.text),
+                ));
+                break;
+            }
+        }
+        let affected = roles.iter().any(|r| affects(r, op));
+        if data.tcp_table
+            && !data.tcp_noted.get()
+            && block.tracker.interp.tcp().is_some()
+            && affected
+        {
+            data.tcp_noted.set(true);
+            out.push(Refusal::new(line, "tcp-table", &block.written(), ""));
+        }
+        if !data.cycle_r_with.is_empty() && affected {
+            if let Some(left) = cycle_r_left(block, context) {
+                out.push(Refusal::new(line, "cycle-r-left", &block.written(), &left));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Python's `==` of two JSON values (a whole number equals the same float).
+fn py_eq(a: &Json, b: &Json) -> bool {
+    match (a, b) {
+        (Json::Int(x), Json::Float(y)) | (Json::Float(y), Json::Int(x)) => (*x as f64) == *y,
+        (Json::Bool(x), Json::Int(y)) | (Json::Int(y), Json::Bool(x)) => (*x as i64) == *y,
+        _ => a == b,
+    }
+}
+
+/// NC-9: the `R` word a drilling cycle writes and the shift leaves, on a machine set to the
+/// Series 15 format (`_cycle_r_left`).
+fn cycle_r_left(block: &Block, context: &Json) -> Option<String> {
+    let data = block.data;
+    let kept = block.cycles.iter().any(|e| {
+        params(e).iter().any(|p| {
+            modal::py_str(p.get("address")).to_uppercase() == "R"
+                && p.get("position").as_str() == Some("none")
+        })
+    });
+    if !kept {
+        return None;
+    }
+    let word = block.tokens.iter().find(|t| {
+        t.kind == Kind::Word
+            && t.address.as_deref().unwrap_or("").to_uppercase() == "R"
+            && !lex::py_strip(t.value_text.as_deref().unwrap_or("")).is_empty()
+    })?;
+    let machine = data.machine_of(context);
+    let number_input = dict(dict(machine.get("params")).get("numberInput"));
+    let classes = dict(number_input.get("classes"));
+    for choice in &data.feed_choices {
+        let value = choice.get("value").as_str();
+        if !value.is_some_and(|v| data.cycle_r_with.iter().any(|w| w == v)) {
+            continue;
+        }
+        let steps = match dict(choice.get("classes")).as_obj() {
+            Some(steps) if !steps.is_empty() => steps,
+            _ => continue,
+        };
+        let all = steps.iter().all(|(cls, step)| {
+            let class = dict(classes.get(cls));
+            let mode = if truthy(class.get("mode")) {
+                class.get("mode")
+            } else {
+                number_input.get("mode")
+            };
+            mode.as_str() == Some("increment")
+                && py_eq(class.get("increment"), dict(step).get("increment"))
+        });
+        if all {
+            return Some(lex::py_strip(&word.text).to_string());
+        }
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------
+// The arc check of AD-44
+// ---------------------------------------------------------------------------
+
+fn tolerance_of(units: &str) -> Decimal {
+    arc_tolerance(units).unwrap_or_else(|| arc_tolerance("mm").unwrap_or_else(Decimal::zero))
+}
+
+/// The arc check of AD-44 on the arcs of the written program (`check_arcs`).
+pub fn check_arcs(arcs: &[path::Arc], units: &str) -> Vec<Refusal> {
+    let tolerance = tolerance_of(units);
+    let mut out = Vec::new();
+    for arc in arcs {
+        let (start, end) = path::arc_radii(arc);
+        if sub(&start, &end).abs() > tolerance {
+            out.push(Refusal::new(
+                arc.line,
+                "arc-check",
+                "",
+                &format!("{} at the start, {} at the end", trim(&start), trim(&end)),
+            ));
+        }
+    }
+    out
+}
+
+/// The arc check of a radius arc after rounding (`check_chord`).
+pub fn check_chord(
+    line: i64,
+    start: (&Decimal, &Decimal),
+    end: (&Decimal, &Decimal),
+    radius: &Decimal,
+    units: &str,
+) -> Option<Refusal> {
+    let tolerance = tolerance_of(units);
+    let chord = path::distance(&sub(end.0, start.0), &sub(end.1, start.1));
+    let radius = radius.abs();
+    if sub(&chord, &mul(&int(2), &radius)) > tolerance {
+        return Some(Refusal::new(
+            line,
+            "arc-check",
+            "",
+            &format!("chord {}, radius {}", trim(&chord), trim(&radius)),
+        ));
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------
+// Findings (contract item 8)
+// ---------------------------------------------------------------------------
+
+fn capitalised(text: &str) -> String {
+    let mut chars = text.chars();
+    match chars.next() {
+        Some(first) => format!("{}{}", first.to_uppercase(), chars.as_str()),
+        None => String::new(),
+    }
+}
+
+fn finding_json(line: i64, severity: &str, message: String, reason: &str) -> Json {
+    let mut out = crate::json::Obj::new();
+    out.insert("line", Json::Int(line));
+    out.insert("severity", Json::Str(severity.to_string()));
+    out.insert("message", Json::Str(message));
+    out.insert("reason", Json::Str(reason.to_string()));
+    Json::Obj(out)
+}
+
+/// A refusal of [`REASONS`] (`error`) or a row of [`INFO`] (`info`) as a finding.
+pub fn finding_of(item: &Refusal) -> Result<Json, String> {
+    let (severity, text) = if let Some(text) = reason_text(&item.reason) {
+        ("error", text)
+    } else if let Some(text) = info_text(&item.reason) {
+        ("info", text)
+    } else {
+        return Err(format!(
+            "not a reason of _nc_geom: {}",
+            crate::json::py_repr(&Json::Str(item.reason.clone()))
+        ));
+    };
+    let message = if item.written.is_empty() {
+        format!("{}.", capitalised(text))
+    } else {
+        format!("{}: {}.", item.written, text)
+    };
+    Ok(finding_json(item.line, severity, message, &item.reason))
+}
+
+/// A warning of [`WARNINGS`] as a finding: the text with a capital and a full stop.
+pub fn warning_of(reason: &str, line: i64) -> Result<Json, String> {
+    let text = warning_text(reason).ok_or_else(|| format!("KeyError: '{}'", reason))?;
+    Ok(finding_json(
+        line,
+        "warning",
+        format!("{}.", capitalised(text)),
+        reason,
+    ))
+}

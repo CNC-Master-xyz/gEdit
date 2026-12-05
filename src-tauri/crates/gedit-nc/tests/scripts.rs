@@ -5,7 +5,9 @@
 //! says which dialect and machine it runs with, the optional `preceding.nc` (the lines above
 //! a selection), and what the run must produce: `expected.json` (a report, whole), or
 //! `expected.nc` with `envelope.json` (the new text, and the message and findings beside
-//! it). The context is built the way `helpers.ScriptCase.context` and the tests' `context_of`
+//! it), `refused.json` alone (a geometry command that changes nothing: the input comes back
+//! and the file is the message and findings), or `expected.csv` with `envelope.json` (the
+//! statistics, whose folder is `statistics` and whose command is `time_estimate`). The context is built the way `helpers.ScriptCase.context` and the tests' `context_of`
 //! build it: the **effective** profile, its code database and its machine come from
 //! `tests/fixtures/resolved/effective`, which TypeScript wrote.
 
@@ -62,7 +64,7 @@ fn same(a: &Json, b: &Json) -> bool {
 }
 
 /// The `ScriptContextV2` one case runs with.
-fn context_of(script: &str, case: &Path, input: &[String]) -> Json {
+fn context_of(script: &str, folder: &str, case: &Path, input: &[String]) -> Json {
     let params = load_or_empty(&case.join("params.json"));
     let options = load_or_empty(&case.join("case.json"));
     let profile_id = options
@@ -77,7 +79,7 @@ fn context_of(script: &str, case: &Path, input: &[String]) -> Json {
     let resolved = fixtures().join("resolved");
     let effective = if options.get("machine").as_obj().is_some() {
         let index = load(&resolved.join("effective/index.json"));
-        let key = format!("scripts/{}/{}/case.json", script, name);
+        let key = format!("scripts/{}/{}/case.json", folder, name);
         let file = index
             .get(&key)
             .as_str()
@@ -156,11 +158,13 @@ fn context_of(script: &str, case: &Path, input: &[String]) -> Json {
         machine.insert("id", Json::from(name.to_lowercase().replace(' ', "-")));
         machine.insert("name", Json::from(name));
     }
-    if script == "program_checks" && options.get("limits").as_obj().is_some() {
+    if ["program_checks", "time_estimate"].contains(&script)
+        && options.get("limits").as_obj().is_some()
+    {
         machine.insert("limits", options.get("limits").clone());
     }
     context.insert("machine", Json::Obj(machine));
-    if script == "address_arithmetic" {
+    if script == "address_arithmetic" || script == "translate" {
         // A selection case runs to the end of its document: the app sends the lines
         // below a selection, here none (`test_address_arithmetic.context_of`).
         let scope = context.get("input").and_then(Json::as_obj).cloned();
@@ -179,7 +183,12 @@ fn context_of(script: &str, case: &Path, input: &[String]) -> Json {
 /// Runs every case of `script` and compares what it writes with the case's golden. Answers
 /// how many cases there were.
 fn check(script: &str) -> usize {
-    let root = fixtures().join("scripts").join(script);
+    check_in(script, script)
+}
+
+/// [`check`] for a command whose cases live in the folder `folder`.
+fn check_in(script: &str, folder: &str) -> usize {
+    let root = fixtures().join("scripts").join(folder);
     let mut cases: Vec<PathBuf> = std::fs::read_dir(&root)
         .unwrap_or_else(|e| panic!("{}: {}", root.display(), e))
         .filter_map(|entry| Some(entry.ok()?.path()))
@@ -191,7 +200,7 @@ fn check(script: &str) -> usize {
         let name = case.file_name().unwrap().to_string_lossy().into_owned();
         let text = read_text(&case.join("input.nc"));
         let input = lines_of(&text);
-        let context = context_of(script, case, &input);
+        let context = context_of(script, folder, case, &input);
         let outcome = commands::run(script, &context, &input)
             .unwrap_or_else(|| panic!("no command {}", script));
         if outcome.code != 0 || !outcome.stderr.is_empty() {
@@ -216,7 +225,41 @@ fn check(script: &str) -> usize {
             }
             continue;
         }
-        // A `replace` command with an envelope: the text, and the message and findings.
+        // A command with an envelope: the text, and the message and findings. A refused
+        // geometry run hands the input back and has `refused.json` for the rest.
+        let refused = case.join("refused.json");
+        if refused.is_file() || case.join("expected.csv").is_file() {
+            let (expected, beside) = if refused.is_file() {
+                (text.clone(), load(&refused))
+            } else {
+                (
+                    read_text(&case.join("expected.csv")),
+                    load(&case.join("envelope.json")),
+                )
+            };
+            if payload.get("text").as_str() != Some(expected.as_str()) {
+                failures.push(format!(
+                    "{}: the text differs: {}",
+                    name,
+                    payload.get("text").dump()
+                ));
+            }
+            let findings = match payload.get("findings") {
+                Json::Null => Json::Arr(Vec::new()),
+                found => found.clone(),
+            };
+            if !same(payload.get("message"), beside.get("message"))
+                || !same(&findings, beside.get("findings"))
+            {
+                failures.push(format!(
+                    "{}: the envelope differs: message {} findings {}",
+                    name,
+                    payload.get("message").dump(),
+                    findings.dump()
+                ));
+            }
+            continue;
+        }
         let expected = read_text(&case.join("expected.nc"));
         if payload.get("text").as_str() != Some(expected.as_str()) {
             failures.push(format!(
@@ -269,4 +312,34 @@ fn address_arithmetic_writes_every_golden_text_and_envelope() {
 #[test]
 fn check_program_writes_every_golden_report() {
     assert!(check("program_checks") >= 50);
+}
+
+#[test]
+fn translate_writes_every_golden_text_and_envelope() {
+    assert!(check("translate") >= 40);
+}
+
+#[test]
+fn rotate_writes_every_golden_text_and_envelope() {
+    assert!(check("rotate") >= 25);
+}
+
+#[test]
+fn mirror_writes_every_golden_text_and_envelope() {
+    assert!(check("mirror") >= 25);
+}
+
+#[test]
+fn extents_writes_every_golden_report() {
+    assert!(check("extents") >= 25);
+}
+
+#[test]
+fn expand_cycles_writes_every_golden_text_and_envelope() {
+    assert!(check("expand_cycles") >= 45);
+}
+
+#[test]
+fn the_time_estimate_writes_every_golden_table_and_envelope() {
+    assert!(check_in("time_estimate", "statistics") >= 7);
 }

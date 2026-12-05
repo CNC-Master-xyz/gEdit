@@ -14,11 +14,14 @@ use std::io::{Read, Write};
 use std::process::ExitCode;
 
 use gedit_nc::channels;
+use gedit_nc::cycles;
 use gedit_nc::decimal::{Context, Decimal, Rounding};
+use gedit_nc::geom;
 use gedit_nc::json::{Json, Obj};
 use gedit_nc::lex;
 use gedit_nc::machine;
 use gedit_nc::modal::{self, FeedModeTracker, ModalInterpreter, RotaryState};
+use gedit_nc::path;
 use gedit_nc::re::{Flags, Regex};
 
 fn optional(text: &Option<String>) -> Json {
@@ -190,6 +193,7 @@ fn misc(request: &Json, state: &mut State) -> Json {
             Json::Obj(out)
         }
         "dec" => decimal_op(args),
+        "path" => path_op(args),
         "label" => Json::from(gedit_nc::script::tool_label(
             text(1),
             arg(2).is_true(),
@@ -374,6 +378,11 @@ fn decimal_op(args: &[Json]) -> Json {
         "normalize" => return shown(a.normalize(ctx)),
         "scaleb" => return shown(a.scaleb(whole(), ctx)),
         "quantize" => return a.quantize(whole(), rounding, ctx).map_or_else(error, shown),
+        "sqrt" => return a.sqrt(ctx).map_or_else(error, shown),
+        "integral" => return Json::Bool(a.is_integral()),
+        "int" => return a.to_i64().map_or_else(error, Json::Int),
+        "intmod" => return Json::from(a.int_mod(whole() as u32) as i64),
+        "float" => return Json::from(gedit_nc::json::float_repr(a.to_f64())),
         _ => {}
     }
     let b = match Decimal::parse(text(3)) {
@@ -387,6 +396,40 @@ fn decimal_op(args: &[Json]) -> Json {
         "div" => a.div(&b, ctx).map_or_else(error, shown),
         "cmp" => Json::Int(a.compare(&b) as i64),
         _ => error(),
+    }
+}
+
+/// `["path", op, numbers…]`: one of the number helpers of the path tracker, answered as
+/// Python's `str` of each decimal and `repr` of each float.
+fn path_op(args: &[Json]) -> Json {
+    let text = |i: usize| args.get(i).and_then(Json::as_str).unwrap_or("");
+    let number = |i: usize| Decimal::parse(text(i)).unwrap_or_else(Decimal::zero);
+    let float = |i: usize| text(i).parse::<f64>().unwrap_or(0.0);
+    let shown = |value: &Decimal| Json::from(value.to_python_string());
+    let both = |pair: (Decimal, Decimal)| Json::Arr(vec![shown(&pair.0), shown(&pair.1)]);
+    match text(1) {
+        "sqrt" => shown(&path::sqrt(&number(2))),
+        "rounded" => shown(&path::rounded(
+            &number(2),
+            args.get(3).and_then(Json::as_int).unwrap_or(0),
+        )),
+        "distance" => shown(&path::distance(&number(2), &number(3))),
+        "angle" => Json::from(gedit_nc::json::float_repr(path::angle_of(
+            &number(2),
+            &number(3),
+        ))),
+        "polar" => both(path::polar_point(&number(2), &number(3))),
+        "within" => Json::Bool(path::within(float(2), float(3), float(4))),
+        "centre" => path::centre_from_radius(
+            &number(2),
+            &number(3),
+            &number(4),
+            &number(5),
+            &number(6),
+            text(7),
+        )
+        .map_or(Json::Null, both),
+        _ => Json::from("error"),
     }
 }
 
@@ -700,6 +743,783 @@ fn run_command(name: &str) -> ExitCode {
     ExitCode::from(outcome.code.clamp(0, 255) as u8)
 }
 
+// ---------------------------------------------------------------------------
+// path-dump: the path tracker, line by line (tests/python/rust_path_compare.py)
+// ---------------------------------------------------------------------------
+
+fn dec_json(value: &Decimal) -> Json {
+    Json::from(value.to_python_string())
+}
+
+fn opt_dec(value: Option<&Decimal>) -> Json {
+    value.map(dec_json).unwrap_or(Json::Null)
+}
+
+fn positions_json(positions: &path::Positions) -> Json {
+    Json::Arr(
+        positions
+            .iter()
+            .map(|(axis, value)| Json::Arr(vec![Json::from(axis), opt_dec(value.as_ref())]))
+            .collect(),
+    )
+}
+
+fn pole_json(pole: &path::OrdMap<Decimal>) -> Json {
+    Json::Arr(
+        pole.iter()
+            .map(|(axis, value)| Json::Arr(vec![Json::from(axis), dec_json(value)]))
+            .collect(),
+    )
+}
+
+fn readings_json(readings: &[machine::Reading]) -> Json {
+    Json::Arr(
+        readings
+            .iter()
+            .map(|r| {
+                Json::Arr(vec![
+                    Json::from(r.preset.as_str()),
+                    Json::from(r.label.as_str()),
+                    optional(&r.value),
+                ])
+            })
+            .collect(),
+    )
+}
+
+fn pair_json(pair: &(Decimal, Decimal)) -> Json {
+    Json::Arr(vec![dec_json(&pair.0), dec_json(&pair.1)])
+}
+
+fn plane_json(plane: &(String, String)) -> Json {
+    Json::Arr(vec![
+        Json::from(plane.0.as_str()),
+        Json::from(plane.1.as_str()),
+    ])
+}
+
+fn opt_bool(value: Option<bool>) -> Json {
+    value.map(Json::Bool).unwrap_or(Json::Null)
+}
+
+fn event_json(event: &path::Event) -> Json {
+    match event {
+        path::Event::Reach(reach) => Json::Arr(vec![
+            Json::from("reach"),
+            Json::from(reach.axis.as_str()),
+            dec_json(&reach.value),
+            Json::from(reach.line),
+        ]),
+        path::Event::Unknown(unknown) => {
+            let mut extra = Obj::new();
+            match &unknown.extra {
+                Some(path::Extra::Readings {
+                    readings,
+                    angle,
+                    units,
+                }) => {
+                    extra.insert("readings", readings_json(readings));
+                    extra.insert("angle", Json::Bool(*angle));
+                    extra.insert("units", Json::from(units.as_str()));
+                }
+                Some(path::Extra::Names(names)) => {
+                    extra.insert("names", Json::from(names.as_str()));
+                }
+                None => {}
+            }
+            Json::Arr(vec![
+                Json::from("unknown"),
+                Json::from(unknown.kind),
+                texts(&unknown.axes),
+                Json::from(unknown.line),
+                Json::from(unknown.detail.as_str()),
+                Json::from(unknown.key.as_str()),
+                if unknown.extra.is_some() {
+                    Json::Obj(extra)
+                } else {
+                    Json::Null
+                },
+            ])
+        }
+    }
+}
+
+fn arc_json(arc: &path::Arc) -> Json {
+    Json::Arr(vec![
+        Json::from(arc.line),
+        plane_json(&arc.plane),
+        Json::from(arc.direction.as_str()),
+        Json::from(arc.form),
+        pair_json(&arc.centre),
+        pair_json(&arc.start),
+        pair_json(&arc.end),
+        Json::Bool(arc.full),
+        arc.sweep
+            .map(|sweep| Json::from(gedit_nc::json::float_repr(sweep)))
+            .unwrap_or(Json::Null),
+        Json::Arr(
+            arc.helix
+                .iter()
+                .map(|(axis, (from, to))| {
+                    Json::Arr(vec![
+                        Json::from(axis.as_str()),
+                        opt_dec(from.as_ref()),
+                        opt_dec(to.as_ref()),
+                    ])
+                })
+                .collect(),
+        ),
+        Json::Arr(
+            path::arc_extremes(arc)
+                .iter()
+                .map(|(axis, value)| Json::Arr(vec![Json::from(axis.as_str()), dec_json(value)]))
+                .collect(),
+        ),
+        pair_json(&path::arc_radii(arc)),
+    ])
+}
+
+fn pass_length_json(found: &path::PassLength) -> Json {
+    Json::Arr(vec![
+        opt_dec(found.value.as_ref()),
+        Json::from(found.word.as_str()),
+        opt(found.why),
+        found
+            .readings
+            .as_deref()
+            .map(readings_json)
+            .unwrap_or(Json::Null),
+    ])
+}
+
+fn path_dump(path: &str) -> Result<(), String> {
+    let source = std::fs::read_to_string(path).map_err(|e| format!("{}: {}", path, e))?;
+    let document = Json::parse(&source).map_err(|e| format!("{}: {}", path, e))?;
+    let context = document.get("context");
+    let lines: Vec<&str> = document
+        .get("lines")
+        .items()
+        .iter()
+        .filter_map(Json::as_str)
+        .collect();
+    let prime = document.get("prime").as_int().unwrap_or(0);
+    let reach = !document.get("reach").is_false();
+    let flow = !document.get("flow").is_false();
+    let cp = lex::compile_profile(context.get("profile"))?;
+
+    let stdout = std::io::stdout();
+    let mut out = std::io::BufWriter::new(stdout.lock());
+    let mut tracker = path::PathTracker::new(context, &cp, reach, flow);
+    let mut head = Obj::new();
+    head.insert("turningPlane", Json::Bool(tracker.turning_plane));
+    head.insert("order", texts(&tracker.axes.order));
+    head.insert("twins", pairs(&tracker.axes.twins));
+    head.insert("angular", texts(&tracker.axes.angular));
+    head.insert("diameterWords", texts(&tracker.axes.diameter_words));
+    head.insert("latheColumn", Json::Bool(tracker.axes.lathe_column));
+    head.insert("centreWords", texts(&tracker.axes.centre_words));
+    head.insert(
+        "centreIncremental",
+        Json::Bool(tracker.axes.centre_incremental),
+    );
+    head.insert("codeHeads", texts(&tracker.code_heads));
+    head.insert("allHeads", texts(&tracker.all_heads));
+    head.insert("flowHeads", texts(&tracker.flow.heads));
+    head.insert("labelHeads", texts(&tracker.flow.label_heads));
+    head.insert("jumps", Json::Bool(tracker.flow.jumps));
+    head.insert("rotaryCodes", Json::Bool(tracker.flow.rotary_codes));
+    head.insert("rotary", texts(&tracker.flow.rotary));
+    writeln!(out, "{}", Json::Obj(head).dump()).map_err(|e| e.to_string())?;
+
+    let mut state: Option<lex::LineState> = None;
+    for (at, line) in lines.iter().enumerate() {
+        let number = at as i64 + 1;
+        let (next, step) = tracker.line(line, number, state, number > prime);
+        state = Some(next);
+        let entries: Vec<&Json> = step.entries.iter().map(|(entry, _, _)| *entry).collect();
+        let mut obj = Obj::new();
+        obj.insert("line", Json::from(step.line));
+        obj.insert("kind", Json::from(step.kind));
+        obj.insert("tokens", Json::from(step.tokens.len()));
+        obj.insert("masked", Json::from(step.masked.as_str()));
+        obj.insert(
+            "entries",
+            Json::Arr(
+                step.entries
+                    .iter()
+                    .map(|(entry, code, kind)| {
+                        Json::Arr(vec![
+                            entry.get("code").clone(),
+                            Json::from(code.as_str()),
+                            Json::from(kind.as_str()),
+                        ])
+                    })
+                    .collect(),
+            ),
+        );
+        obj.insert("unknownCodes", texts(&step.unknown_codes));
+        obj.insert(
+            "calls",
+            Json::Arr(step.calls.iter().map(|at| Json::from(*at)).collect()),
+        );
+        obj.insert(
+            "moves",
+            Json::Arr(
+                step.moves
+                    .iter()
+                    .map(|(axis, at)| Json::Arr(vec![Json::from(axis.as_str()), Json::from(*at)]))
+                    .collect(),
+            ),
+        );
+        obj.insert(
+            "words",
+            Json::Arr(
+                step.words
+                    .iter()
+                    .map(|(address, at)| Json::Arr(vec![Json::from(address), Json::from(*at)]))
+                    .collect(),
+            ),
+        );
+        obj.insert(
+            "reads",
+            Json::Arr(
+                step.reads
+                    .iter()
+                    .map(|read| {
+                        Json::Arr(vec![
+                            Json::from(read.axis.as_str()),
+                            Json::from(read.token),
+                            Json::from(read.address.as_str()),
+                            opt_bool(read.incremental),
+                            opt(read.function),
+                            opt_dec(read.value.as_ref()),
+                            opt(read.reading),
+                            opt(read.unknown),
+                        ])
+                    })
+                    .collect(),
+            ),
+        );
+        obj.insert("before", positions_json(&step.before));
+        obj.insert("after", positions_json(&step.after));
+        obj.insert("pole", pole_json(&step.pole));
+        obj.insert("arc", step.arc.as_ref().map(arc_json).unwrap_or(Json::Null));
+        obj.insert(
+            "polar",
+            match &step.polar {
+                Some(polar) => Json::Arr(vec![
+                    Json::from(polar.line),
+                    plane_json(&polar.plane),
+                    pair_json(&polar.pole),
+                    dec_json(&polar.radius),
+                    dec_json(&polar.angle),
+                    Json::Bool(polar.arc),
+                ]),
+                None => Json::Null,
+            },
+        );
+        obj.insert("cycle", optional(&step.cycle));
+        obj.insert("units", optional(&step.units));
+        obj.insert(
+            "events",
+            Json::Arr(step.events.iter().map(event_json).collect()),
+        );
+        obj.insert("poleLine", Json::from(step.pole_line));
+        obj.insert("unsure", texts(step.unsure.iter()));
+        obj.insert("unwritten", texts(step.unwritten.iter()));
+        obj.insert("levels", texts(step.levels.iter()));
+        obj.insert(
+            "flow",
+            Json::Arr(
+                step.flow
+                    .iter()
+                    .map(|event| {
+                        Json::Arr(vec![
+                            Json::from(event.kind),
+                            Json::from(event.line),
+                            texts(&event.axes),
+                            Json::from(event.detail.as_str()),
+                        ])
+                    })
+                    .collect(),
+            ),
+        );
+
+        let mut t = Obj::new();
+        t.insert("pos", positions_json(&tracker.pos));
+        t.insert("pole", pole_json(&tracker.pole));
+        t.insert(
+            "lastPolar",
+            tracker
+                .last_polar
+                .as_ref()
+                .map(pair_json)
+                .unwrap_or(Json::Null),
+        );
+        t.insert("reportUnits", optional(&tracker.report_units));
+        t.insert("unitsSwitched", Json::Bool(tracker.units_switched));
+        t.insert("called", optional(&tracker.called));
+        t.insert("unstated", texts(tracker.unstated.iter()));
+        t.insert("poleLine", Json::from(tracker.pole_line));
+        t.insert(
+            "firstRecorded",
+            tracker.first_recorded.map(Json::from).unwrap_or(Json::Null),
+        );
+        t.insert("levels", texts(tracker.levels.iter()));
+        t.insert(
+            "passLengths",
+            Json::Arr(
+                tracker
+                    .pass_lengths
+                    .iter()
+                    .map(|(address, found)| {
+                        Json::Arr(vec![Json::from(address), pass_length_json(found)])
+                    })
+                    .collect(),
+            ),
+        );
+        t.insert("passEnd", pole_json(&tracker.pass_end));
+        t.insert(
+            "passForeign",
+            Json::Arr(
+                tracker
+                    .pass_foreign
+                    .iter()
+                    .map(|(axis, word)| {
+                        Json::Arr(vec![Json::from(axis), Json::from(word.as_str())])
+                    })
+                    .collect(),
+            ),
+        );
+        t.insert("passUnknown", optional(&tracker.pass_unknown));
+        t.insert(
+            "cycleLevels",
+            Json::Arr(
+                tracker
+                    .cycle_levels
+                    .iter()
+                    .map(|(code, written)| {
+                        Json::Arr(vec![Json::from(code.as_str()), Json::Bool(*written)])
+                    })
+                    .collect(),
+            ),
+        );
+        t.insert("recording", Json::Bool(tracker.flow.recording));
+        t.insert("flowUnsure", texts(tracker.flow.unsure.iter()));
+        t.insert("flowUnwritten", texts(tracker.flow.unwritten.iter()));
+        t.insert("wholePass", Json::Bool(tracker.whole_pass(&entries)));
+        t.insert(
+            "passMotion",
+            tracker
+                .pass_motion(&entries)
+                .map(|entry| entry.get("code").clone())
+                .unwrap_or(Json::Null),
+        );
+        t.insert(
+            "passTaper",
+            tracker
+                .pass_taper("r")
+                .as_ref()
+                .map(pass_length_json)
+                .unwrap_or(Json::Null),
+        );
+        t.insert(
+            "wordCycle",
+            Json::Bool(tracker.word_cycle(!step.moves.is_empty())),
+        );
+        t.insert(
+            "planeAxes",
+            texts(tracker.plane_axes(tracker.interp.plane())),
+        );
+        obj.insert("tracker", Json::Obj(t));
+        writeln!(out, "{}", Json::Obj(obj).dump()).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// cycles-dump: the drilling cycles, line by line (tests/python/rust_cycles_compare.py)
+// ---------------------------------------------------------------------------
+
+fn dec_pairs(table: &path::OrdMap<Decimal>) -> Json {
+    Json::Arr(
+        table
+            .iter()
+            .map(|(key, value)| Json::Arr(vec![Json::from(key), dec_json(value)]))
+            .collect(),
+    )
+}
+
+fn hole_json(hole: &cycles::Hole) -> Json {
+    Json::Arr(vec![
+        Json::from(hole.line),
+        Json::from(hole.code.as_str()),
+        Json::from(hole.kind.as_str()),
+        dec_pairs(&hole.position),
+        dec_json(&hole.start),
+        dec_pairs(&hole.levels),
+        Json::Arr(
+            hole.moves
+                .iter()
+                .map(|m| {
+                    Json::Arr(vec![
+                        Json::from(m.kind),
+                        dec_pairs(&m.to),
+                        optional(&m.feed),
+                        opt(m.feed_role),
+                        opt_dec(m.seconds.as_ref()),
+                        optional(&m.dwell),
+                        Json::from(m.step),
+                    ])
+                })
+                .collect(),
+        ),
+        dec_pairs(&hole.end),
+    ])
+}
+
+fn places(items: impl IntoIterator<Item = usize>) -> Json {
+    Json::Arr(items.into_iter().map(Json::from).collect())
+}
+
+fn read_json(tracker: &path::PathTracker, read: &cycles::CycleRead) -> Json {
+    Json::Arr(vec![
+        Json::from(read.line),
+        Json::from(read.code.as_str()),
+        read.entry_of(tracker).get("code").clone(),
+        read.schema.clone(),
+        Json::from(read.form),
+        Json::Arr(
+            read.words
+                .iter()
+                .map(|(role, token)| Json::Arr(vec![Json::from(role), cycles::token_json(token)]))
+                .collect(),
+        ),
+        Json::from(read.units.as_str()),
+        Json::Bool(read.incremental),
+        optional(&read.distance),
+        optional(&read.call),
+        places(read.removed.iter().copied()),
+        places(read.own.iter().copied()),
+        Json::Bool(read.keep_block),
+        places(read.plane_words.iter().copied()),
+        optional(&read.approach),
+        optional(&read.feed),
+        optional(&read.spindle),
+        read.level_token
+            .as_ref()
+            .map_or(Json::Null, cycles::token_json),
+        Json::from(read.first_line),
+    ])
+}
+
+fn cycles_dump(path: &str) -> Result<(), String> {
+    let source = std::fs::read_to_string(path).map_err(|e| format!("{}: {}", path, e))?;
+    let document = Json::parse(&source).map_err(|e| format!("{}: {}", path, e))?;
+    let context = document.get("context");
+    let lines: Vec<&str> = document
+        .get("lines")
+        .items()
+        .iter()
+        .filter_map(Json::as_str)
+        .collect();
+    let prime = document.get("prime").as_int().unwrap_or(0);
+    let reach = !document.get("reach").is_false();
+    let flow = !document.get("flow").is_false();
+    let peck = |at: usize| {
+        document
+            .get("pecks")
+            .items()
+            .get(at)
+            .and_then(Json::as_str)
+            .and_then(Decimal::parse)
+    };
+    let pecks = cycles::PeckValues {
+        retract: peck(0),
+        clearance: peck(1),
+    };
+    let cp = lex::compile_profile(context.get("profile"))?;
+
+    let stdout = std::io::stdout();
+    let mut out = std::io::BufWriter::new(stdout.lock());
+    let mut head = Obj::new();
+    head.insert(
+        "motion",
+        cycles::machine_motion(context)
+            .cloned()
+            .unwrap_or(Json::Null),
+    );
+    head.insert(
+        "limits",
+        cycles::machine_limits(context)
+            .cloned()
+            .unwrap_or(Json::Null),
+    );
+    writeln!(out, "{}", Json::Obj(head).dump()).map_err(|e| e.to_string())?;
+
+    let mut tracker = path::PathTracker::new(context, &cp, reach, flow);
+    let mut state: Option<lex::LineState> = None;
+    for (at, line) in lines.iter().enumerate() {
+        let number = at as i64 + 1;
+        let (next, step) = tracker.line(line, number, state, number > prime);
+        state = Some(next);
+        let (holes, refusals) = cycles::holes_of(&step, &mut tracker, &pecks, context);
+        let mut obj = Obj::new();
+        obj.insert("line", Json::from(step.line));
+        obj.insert("holes", Json::Arr(holes.iter().map(hole_json).collect()));
+        obj.insert(
+            "refusals",
+            Json::Arr(
+                refusals
+                    .iter()
+                    .map(|r| {
+                        Json::Arr(vec![
+                            Json::from(r.line),
+                            Json::from(r.reason.as_str()),
+                            Json::from(r.written.as_str()),
+                            Json::from(r.detail.as_str()),
+                        ])
+                    })
+                    .collect(),
+            ),
+        );
+        obj.insert(
+            "read",
+            cycles::last_read(&tracker).map_or(Json::Null, |read| read_json(&tracker, read)),
+        );
+        obj.insert(
+            "call",
+            cycles::call_of(&step, &tracker.interp).map_or(Json::Null, Json::from),
+        );
+        obj.insert(
+            "straight",
+            Json::Arr(
+                ["rapid", "feed"]
+                    .iter()
+                    .map(|motion| {
+                        cycles::straight_code(&tracker, motion)
+                            .map_or(Json::Null, |e| e.get("code").clone())
+                    })
+                    .collect(),
+            ),
+        );
+        obj.insert(
+            "entries",
+            Json::Arr(
+                step.entries
+                    .iter()
+                    .map(|(entry, _, _)| {
+                        let expand = cycles::expand_of(Some(entry));
+                        let (retract, clearance) = cycles::needs_peck_values(expand);
+                        Json::Arr(vec![
+                            entry.get("code").clone(),
+                            expand.cloned().unwrap_or(Json::Null),
+                            cycles::dwell_form_of(Some(entry))
+                                .cloned()
+                                .unwrap_or(Json::Null),
+                            opt(cycles::cycle_return_of(Some(entry))),
+                            Json::Arr(
+                                cycles::roles_of(Some(entry))
+                                    .iter()
+                                    .map(|(a, r)| texts([a, *r]))
+                                    .collect(),
+                            ),
+                            Json::Arr(vec![Json::Bool(retract), Json::Bool(clearance)]),
+                        ])
+                    })
+                    .collect(),
+            ),
+        );
+        obj.insert("memory", cycles::memory_view(&tracker));
+        writeln!(out, "{}", Json::Obj(obj).dump()).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// geom-dump: what _nc_geom says of every block (tests/python/rust_geom_compare.py)
+// ---------------------------------------------------------------------------
+
+fn dec_of(value: &Json) -> Result<Decimal, String> {
+    value
+        .as_str()
+        .and_then(Decimal::parse)
+        .ok_or_else(|| format!("not a number: {}", value.dump()))
+}
+
+/// The operation a document names: `{"name": ..., ...}` as the compare script writes it.
+fn op_of(spec: &Json, context: &Json) -> Result<geom::Op, String> {
+    let pair = |key: &str| -> Result<(Decimal, Decimal), String> {
+        let items = spec.get(key).items();
+        match items {
+            [a, b] => Ok((dec_of(a)?, dec_of(b)?)),
+            _ => Err(format!("{}: two numbers", key)),
+        }
+    };
+    Ok(match spec.get("name").as_str() {
+        Some("translate") => {
+            let mut shift = path::OrdMap::new();
+            for item in spec.get("shift").items() {
+                if let [axis, value] = item.items() {
+                    shift.insert(axis.as_str().unwrap_or(""), dec_of(value)?);
+                }
+            }
+            geom::Op::Translate(geom::Translate {
+                shift,
+                x_reading: spec.get("xReading").as_str().map(str::to_string),
+            })
+        }
+        Some("rotate") => geom::Op::Rotate(geom::Rotate {
+            centre: pair("centre")?,
+            degrees: dec_of(spec.get("degrees"))?,
+        }),
+        Some("mirror") => geom::Op::Mirror(geom::Mirror {
+            point: pair("point")?,
+            degrees: dec_of(spec.get("degrees"))?,
+        }),
+        Some("lathe-z-mirror") => geom::Op::LatheZMirror(geom::LatheZMirror {
+            z0: dec_of(spec.get("z0"))?,
+            y_turns: geom::counter_spindle_y_turns(context),
+        }),
+        _ => return Err(format!("not an operation: {}", spec.dump())),
+    })
+}
+
+fn refusals_json(found: &Result<Vec<geom::Refusal>, String>) -> Json {
+    match found {
+        Ok(found) => Json::Arr(
+            found
+                .iter()
+                .map(|r| {
+                    Json::Arr(vec![
+                        Json::from(r.line),
+                        Json::from(r.reason.as_str()),
+                        Json::from(r.written.as_str()),
+                        Json::from(r.detail.as_str()),
+                    ])
+                })
+                .collect(),
+        ),
+        Err(_) => Json::from("error"),
+    }
+}
+
+fn value_json(value: &geom::Value) -> Json {
+    match value {
+        geom::Value::Scalar(number) => dec_json(number),
+        geom::Value::Vector(map) => pole_json(map),
+    }
+}
+
+/// What the dump hands `transform` for a word read as `value`: the number of a scalar role, or
+/// the word's axis (X when it has none) and, beside X or Y, the other one at 2.5.
+fn transform_input(role: &geom::WordRole, value: &Decimal) -> geom::Value {
+    if !geom::VECTOR_ROLES.contains(&role.role) {
+        return geom::Value::Scalar(value.clone());
+    }
+    let axis = role.axis.clone().unwrap_or_else(|| "X".to_string());
+    let mut map = path::OrdMap::new();
+    map.insert(&axis, value.clone());
+    let other = match axis.as_str() {
+        "X" => Some("Y"),
+        "Y" => Some("X"),
+        _ => None,
+    };
+    if let Some(other) = other {
+        map.insert(other, Decimal::parse("2.5").unwrap_or_else(Decimal::zero));
+    }
+    geom::Value::Vector(map)
+}
+
+fn geom_dump(path: &str) -> Result<(), String> {
+    let source = std::fs::read_to_string(path).map_err(|e| format!("{}: {}", path, e))?;
+    let document = Json::parse(&source).map_err(|e| format!("{}: {}", path, e))?;
+    let context = document.get("context");
+    let lines: Vec<&str> = document
+        .get("lines")
+        .items()
+        .iter()
+        .filter_map(Json::as_str)
+        .collect();
+    let prime = document.get("prime").as_int().unwrap_or(0);
+    let cp = lex::compile_profile(context.get("profile"))?;
+
+    let stdout = std::io::stdout();
+    let mut out = std::io::BufWriter::new(stdout.lock());
+    for spec in document.get("ops").items() {
+        let op = op_of(spec, context)?;
+        let mut tracker = path::PathTracker::new(context, &cp, false, true);
+        let mut head = Obj::new();
+        head.insert("op", Json::from(geom::op_name(&op)));
+        head.insert("exact", Json::Bool(geom::is_exact(&op)));
+        head.insert("yTurns", Json::Bool(geom::counter_spindle_y_turns(context)));
+        writeln!(out, "{}", Json::Obj(head).dump()).map_err(|e| e.to_string())?;
+
+        let mut state: Option<lex::LineState> = None;
+        for (at, line) in lines.iter().enumerate() {
+            let number = at as i64 + 1;
+            let (next, step) = tracker.line(line, number, state, number > prime);
+            state = Some(next);
+            let roles = geom::roles_of(&step, &mut tracker);
+            let refusals = geom::refusals_of(&step, &roles, &mut tracker, &op, context);
+            geom::observe(&step, &mut tracker);
+            let notes = geom::notes_of(&step, &roles, &mut tracker, &op, context);
+
+            let mut obj = Obj::new();
+            obj.insert("line", Json::from(step.line));
+            obj.insert(
+                "roles",
+                Json::Arr(
+                    roles
+                        .iter()
+                        .map(|role| {
+                            Json::Arr(vec![
+                                role.place.map(Json::from).unwrap_or(Json::Null),
+                                Json::from(role.token.text.as_str()),
+                                Json::from(role.token.start),
+                                Json::from(role.token.end),
+                                Json::from(role.role),
+                                optional(&role.axis),
+                                optional(&role.number_class),
+                                role.entry
+                                    .as_ref()
+                                    .map(|entry| entry.json().get("code").clone())
+                                    .unwrap_or(Json::Null),
+                            ])
+                        })
+                        .collect(),
+                ),
+            );
+            obj.insert("refusals", refusals_json(&refusals));
+            obj.insert("notes", refusals_json(&notes));
+            let mut words = Vec::new();
+            for role in &roles {
+                let (value, readings) = geom::read_word(role, &mut tracker, None, context);
+                let moved = match &value {
+                    None => Json::Null,
+                    Some(value) => {
+                        match geom::transform(role.role, &transform_input(role, value), &op) {
+                            Ok((moved, exact)) => {
+                                Json::Arr(vec![value_json(&moved), Json::Bool(exact)])
+                            }
+                            Err(message) => Json::from(format!("error: {}", message)),
+                        }
+                    }
+                };
+                words.push(Json::Arr(vec![
+                    opt_dec(value.as_ref()),
+                    readings_json(&readings),
+                    moved,
+                    Json::Bool(geom::affects(role, &op)),
+                ]));
+            }
+            obj.insert("words", Json::Arr(words));
+            writeln!(out, "{}", Json::Obj(obj).dump()).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if let [command, name] = args.as_slice() {
@@ -716,8 +1536,11 @@ fn main() -> ExitCode {
         ["lex-dump", profile] => lex_dump(profile),
         ["misc-dump"] => misc_dump(),
         ["modal-dump", document] => modal_dump(document),
+        ["path-dump", document] => path_dump(document),
+        ["cycles-dump", document] => cycles_dump(document),
+        ["geom-dump", document] => geom_dump(document),
         _ => Err(
-            "usage: gedit-nc lex-dump <profile.json> < lines | gedit-nc misc-dump < requests | gedit-nc modal-dump <document.json> | gedit-nc run <command> < input"
+            "usage: gedit-nc lex-dump <profile.json> < lines | gedit-nc misc-dump < requests | gedit-nc modal-dump <document.json> | gedit-nc path-dump <document.json> | gedit-nc cycles-dump <document.json> | gedit-nc geom-dump <document.json> | gedit-nc run <command> < input"
                 .to_string(),
         ),
     };

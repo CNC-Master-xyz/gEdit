@@ -612,6 +612,159 @@ impl Decimal {
     }
 }
 
+/// The integer square root of a digit string: the largest `n` with `n * n <= digits`.
+fn isqrt_digits(digits: &[u8]) -> Vec<u8> {
+    // The schoolbook method, two digits at a time.
+    let mut padded = Vec::with_capacity(digits.len() + 1);
+    if !digits.len().is_multiple_of(2) {
+        padded.push(0);
+    }
+    padded.extend_from_slice(digits);
+    let mut root: Vec<u8> = vec![0];
+    let mut rest: Vec<u8> = vec![0];
+    for pair in padded.chunks(2) {
+        rest = if is_zero(&rest) {
+            strip(pair.to_vec())
+        } else {
+            let mut next = rest.clone();
+            next.extend_from_slice(pair);
+            next
+        };
+        // The largest d with (20 * root + d) * d <= rest.
+        let twenty = mul_digits(&root, &[2, 0]);
+        let mut digit = 0u8;
+        let mut taken: Vec<u8> = vec![0];
+        for d in (1..=9u8).rev() {
+            let trial = mul_digits(&add_digits(&twenty, &[d]), &[d]);
+            if cmp_digits(&trial, &rest) != Ordering::Greater {
+                digit = d;
+                taken = trial;
+                break;
+            }
+        }
+        rest = sub_digits(&rest, &taken);
+        root = if is_zero(&root) {
+            vec![digit]
+        } else {
+            let mut next = root.clone();
+            next.push(digit);
+            next
+        };
+    }
+    strip(root)
+}
+
+impl Decimal {
+    /// `self.sqrt()` in `ctx` (`Decimal.sqrt`): correctly rounded, ties to even, and an exact
+    /// root with the ideal exponent. `None` for a negative number, where Python raises.
+    pub fn sqrt(&self, ctx: Context) -> Option<Decimal> {
+        let half = |exp: i64| exp.div_euclid(2);
+        if self.is_zero() {
+            return Some(Decimal::from_parts(self.negative, vec![0], half(self.exp)).fix(ctx));
+        }
+        if self.negative {
+            return None;
+        }
+        let prec = ctx.prec as i64 + 1;
+        let count = self.digits.len() as i64;
+        let mut e = half(self.exp);
+        let (mut c, l) = if self.exp.rem_euclid(2) == 1 {
+            (shifted(&self.digits, 1), (count >> 1) + 1)
+        } else {
+            (self.digits.clone(), (count + 1) >> 1)
+        };
+        let shift = prec - l;
+        let mut exact = true;
+        if shift >= 0 {
+            c = shifted(&c, 2 * shift as usize);
+        } else {
+            let drop = 2 * (-shift) as usize;
+            if drop >= c.len() {
+                exact = is_zero(&c);
+                c = vec![0];
+            } else {
+                exact = is_zero(&c[c.len() - drop..]);
+                c.truncate(c.len() - drop);
+            }
+        }
+        e -= shift;
+        let mut n = isqrt_digits(&c);
+        exact = exact && cmp_digits(&mul_digits(&n, &n), &strip(c.clone())) == Ordering::Equal;
+        if exact {
+            if shift >= 0 {
+                let keep = n.len().saturating_sub(shift as usize);
+                n = if keep == 0 {
+                    vec![0]
+                } else {
+                    n[..keep].to_vec()
+                };
+            } else {
+                n = shifted(&n, (-shift) as usize);
+            }
+            e += shift;
+        } else if n[n.len() - 1].is_multiple_of(5) {
+            n = increment(&n);
+        }
+        let half_even = Context::new(ctx.prec, Rounding::HalfEven);
+        Some(Decimal::from_parts(false, n, e).fix(half_even))
+    }
+
+    /// Whether the value is a whole number (`value == value.to_integral_value()`).
+    pub fn is_integral(&self) -> bool {
+        if self.exp >= 0 || self.is_zero() {
+            return true;
+        }
+        let fraction = (-self.exp) as usize;
+        fraction < self.digits.len() && is_zero(&self.digits[self.digits.len() - fraction..])
+            || fraction >= self.digits.len() && is_zero(&self.digits)
+    }
+
+    /// `int(value)`: the whole part, toward zero; `None` when it does not fit an `i64`.
+    pub fn to_i64(&self) -> Option<i64> {
+        let whole = self.rescale_toward_zero();
+        let text = Decimal::digit_text(&whole);
+        let value: i64 = text.parse().ok()?;
+        Some(if self.negative { -value } else { value })
+    }
+
+    /// The digits of the whole part (the fraction cut off).
+    fn rescale_toward_zero(&self) -> Vec<u8> {
+        if self.exp >= 0 {
+            return shifted(&self.digits, self.exp as usize);
+        }
+        let fraction = (-self.exp) as usize;
+        if fraction >= self.digits.len() {
+            return vec![0];
+        }
+        strip(self.digits[..self.digits.len() - fraction].to_vec())
+    }
+
+    /// `int(value) % modulus` the way Python counts it (never negative), for a small modulus.
+    pub fn int_mod(&self, modulus: u32) -> u32 {
+        let whole = self.rescale_toward_zero();
+        let mut rest = 0u32;
+        for digit in &whole {
+            rest = (rest * 10 + *digit as u32) % modulus;
+        }
+        if self.negative && rest != 0 {
+            modulus - rest
+        } else {
+            rest
+        }
+    }
+
+    /// `float(value)`: the nearest double.
+    pub fn to_f64(&self) -> f64 {
+        let text = format!(
+            "{}{}e{}",
+            if self.negative { "-" } else { "" },
+            Decimal::digit_text(&self.digits),
+            self.exp
+        );
+        text.parse().unwrap_or(f64::NAN)
+    }
+}
+
 impl PartialEq for Decimal {
     fn eq(&self, other: &Decimal) -> bool {
         self.compare(other) == Ordering::Equal

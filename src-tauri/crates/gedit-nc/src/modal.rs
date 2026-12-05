@@ -1231,6 +1231,17 @@ impl<'a> ModalInterpreter<'a> {
             .map(|(_, value)| value)
     }
 
+    /// The code in force in the modal group `group` (`state["groups"][group]["code"]`).
+    pub fn group_code(&self, group: &str) -> Option<&str> {
+        self.group(group).map(|value| value.code.as_str())
+    }
+
+    /// `state["activeCycle"]`: the modal cycle with its line, or the defined cycle while a
+    /// modal call is on, or the cycle a word in front of it made modal.
+    pub fn active_cycle_at(&self) -> Option<&Cycle> {
+        self.active_cycle_state()
+    }
+
     /// The active code of every modal group that has one, in the order they were first set.
     pub fn groups(&self) -> &[(String, GroupValue)] {
         &self.groups

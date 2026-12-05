@@ -19,7 +19,12 @@
 //! And the first commands (stage 2), which the app runs in-process instead of the script:
 //!
 //! * [`block`]: what the word commands share, a block read to its end (`_nc_block.py`);
-//! * [`tool_list`], [`scale_feed`], [`scale_speed`], [`address_arithmetic`], [`program_checks`]:
+//! * [`path`]: the tool path of a program, line by line (`_nc_path.py`);
+//! * [`geom`]: what a word of a block means for a shift, a turn or a mirror, and how it is
+//!   written back (`_nc_geom.py`); [`run`]: the frame of the commands built on it
+//!   (`_nc_run.py`); [`cycles`]: a drilling cycle as the moves it stands for (`_nc_cycles.py`);
+//! * [`tool_list`], [`scale_feed`], [`scale_speed`], [`address_arithmetic`], [`program_checks`],
+//!   [`translate`], [`rotate`], [`mirror`], [`extents`], [`expand_cycles`], [`time_estimate`]:
 //!   the commands;
 //! * [`commands`]: the commands by name, for the app and for `gedit-nc run <command>`.
 
@@ -27,15 +32,25 @@ pub mod address_arithmetic;
 pub mod block;
 pub mod channels;
 pub mod commands;
+pub mod cycles;
 pub mod decimal;
+pub mod expand_cycles;
+pub mod extents;
+pub mod geom;
 pub mod json;
 pub mod lex;
 pub mod machine;
+pub mod mirror;
 pub mod modal;
+pub mod path;
 pub mod program_checks;
 pub mod re;
+pub mod rotate;
+pub mod run;
 pub mod scale_feed;
 pub mod scale_speed;
 pub mod script;
+pub mod time_estimate;
 pub mod tool_list;
+pub mod translate;
 mod unicode_names;

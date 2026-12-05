@@ -283,6 +283,34 @@ fn py_repr_str(text: &str) -> String {
     out
 }
 
+/// Where a double lies exactly halfway between the two shortest texts that read back as it
+/// (`8388608.0009765625`: `…562` and `…563`), Python's `repr` writes the one whose last
+/// digit is even and `{:e}` the upper one. `digits` are the digits `{:e}` wrote.
+fn tie_to_even(value: f64, digits: String, exponent: i32) -> String {
+    let count = digits.len();
+    // Every digit of the value: a double that ends in a 5 one digit further on has nothing
+    // but zeros behind it.
+    let exact: String = format!("{:.*e}", count + 40, value)
+        .chars()
+        .take_while(|c| *c != 'e')
+        .filter(|c| *c != '.')
+        .collect();
+    let (lower, rest) = exact.split_at(count);
+    let halfway = rest.starts_with('5') && rest[1..].bytes().all(|b| b == b'0');
+    let even = lower
+        .as_bytes()
+        .last()
+        .is_some_and(|last| (last - b'0').is_multiple_of(2));
+    if !halfway || !even || lower == digits {
+        return digits;
+    }
+    let text = format!("{}e{}", lower, exponent - (count as i32 - 1));
+    match text.parse::<f64>() {
+        Ok(read) if read == value => lower.to_string(),
+        _ => digits,
+    }
+}
+
 /// A float as Python's `repr` writes it: the shortest digits that read back as the same
 /// number, in positional notation from `1e-4` up to (not including) `1e16`.
 pub fn float_repr(value: f64) -> String {
@@ -310,6 +338,7 @@ pub fn float_repr(value: f64) -> String {
         .expect("`{:e}` writes an exponent");
     let exponent: i32 = exponent.parse().expect("`{:e}` writes a whole exponent");
     let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
+    let digits = tie_to_even(value.abs(), digits, exponent);
     let sign = if value < 0.0 { "-" } else { "" };
     if (-4..16).contains(&exponent) {
         let count = digits.len() as i32;

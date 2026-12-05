@@ -1,0 +1,2638 @@
+//! The run of the transforms: what every script that rewrites a program shares (`_nc_run.py`).
+//!
+//! Two parts:
+//!
+//! 1. **The frame** (every rewriting command): the form and context checks of `main`
+//!    ([`prepare`]), the scope of the run and the lines above a selection ([`scope_of`]), the
+//!    refusal of a selection whose lines above were not sent ([`unprimed_envelope`]), the machine
+//!    sentence that ends every message ([`machine_note`]), the edits written into a line
+//!    ([`splice`]), and the small text helpers.
+//! 2. **The plane run** of rotate and mirror ([`PlaneRun`], [`plane_main`]): one walk with the
+//!    path tracker, every block judged with [`crate::geom`] and rewritten in memory, the arc
+//!    check after rounding, the findings and the message.
+//!
+//! A command calls [`plane_main`] with its name, a builder of its form (a [`PlaneParams`]) and
+//! the texts of the run's own refusals; Translate and the other commands use the frame only.
+
+#![allow(clippy::too_many_arguments)]
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::block;
+use crate::decimal::{Context, Decimal, Rounding};
+use crate::geom::{self, Op, Refusal, WordRole, Wrote};
+use crate::json::{float_repr, py_repr, Json, Obj};
+use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
+use crate::machine;
+use crate::modal;
+use crate::path::{self, OrdMap, PathTracker, Step};
+use crate::re::Regex;
+use crate::script::{self, Outcome};
+
+// ===========================================================================
+// 1. The frame
+// ===========================================================================
+
+const D28: Context = Context::DEFAULT;
+
+/// One inch in millimetres, exactly.
+pub fn inch() -> Decimal {
+    path::inch()
+}
+
+pub const QUOTE_LENGTH: usize = geom::QUOTE_LENGTH;
+
+static NULL: Json = Json::Null;
+
+/// `as_dict`: the value when it is an object, else null (whose `get` is null too).
+pub fn as_dict(value: &Json) -> &Json {
+    if value.as_obj().is_some() {
+        value
+    } else {
+        &NULL
+    }
+}
+
+/// A number as the message shows it: `90`, `-12.5`, `0`; never in exponent form.
+pub fn trim(value: &Decimal) -> String {
+    geom::trim(value)
+}
+
+/// `count_text(count, singular, plural)`: `1 block`, `1,200 blocks`.
+pub fn count_text(count: i64, singular: &str, plural: Option<&str>) -> String {
+    block::count_text(count, singular, plural.filter(|p| !p.is_empty()))
+}
+
+/// A block or a word as written, its runs of blanks made one, cut to a length a finding can
+/// carry.
+pub fn quote(text: &str) -> String {
+    geom::quote(text)
+}
+
+/// A form value as a decimal: a JSON number as the user typed it, or a numeric string;
+/// `None` for anything else.
+pub fn decimal_text(value: &Json) -> Option<Decimal> {
+    match value {
+        Json::Int(number) => Some(Decimal::from_int(*number)),
+        Json::Float(number) => {
+            if !number.is_finite() {
+                return None;
+            }
+            Decimal::parse(&float_repr(*number))
+        }
+        Json::Str(text) if !lex::py_strip(text).is_empty() => {
+            Decimal::parse(&lex::py_strip(text).replace(',', "."))
+        }
+        _ => None,
+    }
+}
+
+/// The parameter rows of a database entry, the malformed left out.
+pub fn entry_params(entry: Option<&Json>) -> Vec<&Json> {
+    match entry {
+        Some(entry) if entry.as_obj().is_some() => entry
+            .get("params")
+            .items()
+            .iter()
+            .filter(|p| p.as_obj().is_some())
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// `text` with every `(start, end, new)` edit written in (character places), in the order of
+/// their starts; the edits do not overlap.
+pub fn splice(text: &str, edits: &[(usize, usize, String)]) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let mut sorted: Vec<&(usize, usize, String)> = edits.iter().collect();
+    sorted.sort();
+    let mut out = String::new();
+    let mut at = 0usize;
+    for (start, end, new) in sorted {
+        let from = at.min(chars.len());
+        let to = (*start).min(chars.len()).max(from);
+        out.extend(&chars[from..to]);
+        out.push_str(new);
+        at = *end;
+    }
+    out.extend(&chars[at.min(chars.len())..]);
+    out
+}
+
+/// What the run is over (`context.input`).
+#[derive(Clone, Debug)]
+pub struct Scope {
+    pub first: i64,
+    pub selection: bool,
+    pub fragment: bool,
+    pub preceding: Vec<String>,
+}
+
+pub fn scope_of(context: &Json) -> Scope {
+    let scope = as_dict(context.get("input"));
+    let first = match scope.get("startLine") {
+        Json::Int(start) if *start >= 1 => *start,
+        _ => 1,
+    };
+    let selection = scope.get("scope").as_str() == Some("selection");
+    let fragment = selection && first > 1;
+    let preceding = if fragment {
+        script::preceding_lines(context)
+    } else {
+        Vec::new()
+    };
+    Scope {
+        first,
+        selection,
+        fragment,
+        preceding,
+    }
+}
+
+/// The document lines below a selection (`input.followingLines`), or `None` when the run did
+/// not get them.
+pub fn following_lines(context: &Json) -> Option<Vec<String>> {
+    let scope = as_dict(context.get("input"));
+    if scope.get("scope").as_str() != Some("selection") {
+        return None;
+    }
+    let lines = match scope.get("followingLines") {
+        Json::Arr(lines) => lines,
+        _ => return None,
+    };
+    lines
+        .iter()
+        .map(|line| line.as_str().map(str::to_string))
+        .collect()
+}
+
+/// What [`prepare`] hands a command: the context, the input lines and their text, the profile
+/// and its compiled form, the checked form and the code database (empty when the run has none).
+pub struct Setup<'c, P> {
+    pub context: &'c Json,
+    pub lines: Vec<String>,
+    pub text: String,
+    pub profile: &'c Json,
+    pub cp: CompiledProfile,
+    pub params: P,
+    pub codes: &'c [Json],
+}
+
+/// The checks every rewriting command makes before it reads a block. `make` builds the form
+/// from `(values, profile, context)` or answers the plain text of what is wrong. A failure is
+/// the refusal on stderr.
+pub fn prepare<'c, P>(
+    script: &str,
+    context: &'c Json,
+    lines: &[String],
+    make: impl FnOnce(&Json, &Json, &Json) -> Result<P, String>,
+) -> Result<Setup<'c, P>, Outcome> {
+    let profile = context.get("profile");
+    if profile.as_obj().is_none_or(|obj| obj.is_empty()) {
+        return Err(Outcome::refused(&format!(
+            "{} needs a dialect profile. Run it from gEdit, which puts the profile into the script context.",
+            script
+        )));
+    }
+    let cp = match lex::compile_profile(profile) {
+        Ok(cp) => cp,
+        Err(err) => {
+            return Err(Outcome::refused(&format!(
+                "{} cannot use this profile: {}",
+                script, err
+            )))
+        }
+    };
+    let params = match make(as_dict(context.get("params")), profile, context) {
+        Ok(params) => params,
+        Err(err) => return Err(Outcome::refused(&format!("{}: {}", script, err))),
+    };
+    let codes: &[Json] = match context.get("codes") {
+        Json::Arr(items) => items,
+        _ => &[],
+    };
+    Ok(Setup {
+        context,
+        lines: lines.to_vec(),
+        text: lines.join("\n"),
+        profile,
+        cp,
+        params,
+        codes,
+    })
+}
+
+/// The machine sentence without a machine.
+pub const NO_MACHINE: &str =
+    "No machine chosen: a word whose reading depends on the machine would refuse the run.";
+/// A machine whose number reading was not set on its page.
+pub const NO_NUMBER_INPUT: &str = "it does not say how it reads numbers, so a word whose reading depends on that would refuse the run";
+
+fn or_json<'j>(a: &'j Json, b: &'j Json) -> &'j Json {
+    if geom::truthy(a) {
+        a
+    } else {
+        b
+    }
+}
+
+/// How the machine reads a length written without a point, in words, or `None`.
+pub fn number_reading(params: &Json, inch: bool) -> Option<String> {
+    let number_input = as_dict(params.get("numberInput"));
+    let length = as_dict(as_dict(number_input.get("classes")).get("length"));
+    let mode = or_json(length.get("mode"), number_input.get("mode")).as_str();
+    let unit = or_json(
+        length.get(if inch { "incrementInch" } else { "increment" }),
+        number_input.get(if inch { "incrementInch" } else { "incrementMm" }),
+    )
+    .as_str();
+    let unit_name = if inch { "inch" } else { "mm" };
+    match (mode, unit) {
+        (Some("increment"), Some(unit)) => Some(format!(
+            "numbers without a point are increments of {} {}",
+            unit, unit_name
+        )),
+        (Some("scale"), Some(unit)) => Some(format!(
+            "every number counts in units of {} {}, with or without a point",
+            unit, unit_name
+        )),
+        (Some("calculator"), _) => Some("numbers are read as written".to_string()),
+        _ => None,
+    }
+}
+
+/// The machine, always the last sentence of the message.
+pub fn machine_note(machine: &Json, x_reading: Option<&str>, fallback: Option<&str>) -> String {
+    if machine.get("id").is_null() {
+        return NO_MACHINE.to_string();
+    }
+    let name = or_json(machine.get("name"), machine.get("id"));
+    let params = as_dict(machine.get("params"));
+    let mut parts: Vec<String> = Vec::new();
+    if as_dict(machine.get("source")).get("numberInput").as_str() == Some("machine") {
+        let how = number_reading(params, params.get("units").as_str() == Some("inch"))
+            .or_else(|| fallback.map(str::to_string));
+        if let Some(how) = how.filter(|h| !h.is_empty()) {
+            parts.push(how);
+        }
+    } else {
+        parts.push(NO_NUMBER_INPUT.to_string());
+    }
+    if let Some(x_reading) = x_reading {
+        parts.push(format!("X is a {}", x_reading));
+    }
+    format!("Machine '{}': {}.", modal::py_str(name), parts.join("; "))
+}
+
+/// The run of a selection whose lines above were not sent: nothing is changed
+/// (`selection-unprimed`).
+pub fn unprimed_envelope(
+    text: &str,
+    first: i64,
+    script: &str,
+    note: &str,
+    in_force: &str,
+    verb: &str,
+) -> Json {
+    let message = format!(
+        "Nothing was changed: this run saw only the selection, from line {}, so what is in force above it is not known. Run {} on the whole program. {}",
+        first, script, note
+    );
+    let mut finding = Obj::new();
+    finding.insert("line", Json::Int(first));
+    finding.insert("severity", Json::from("error"));
+    finding.insert(
+        "message",
+        Json::Str(format!(
+            "The lines above the selection were not available, so {} in force there are not known; nothing was {}.",
+            in_force, verb
+        )),
+    );
+    finding.insert("reason", Json::from("selection-unprimed"));
+    script::envelope(text, Some(&message), Some(&[Json::Obj(finding)]))
+}
+
+// ===========================================================================
+// 2. The plane run of rotate and mirror
+// ===========================================================================
+
+/// The plane rotate and the mill mirror work in (Q4-3).
+pub const PLANE: [&str; 2] = ["X", "Y"];
+
+/// The centre word of each axis of the plane.
+pub fn centre_word(axis: &str) -> Option<&'static str> {
+    path::CENTRE_AXIS
+        .iter()
+        .find(|(_, known)| *known == axis)
+        .map(|(word, _)| *word)
+}
+
+/// The most findings a run hands back; the message counts the rest.
+pub const PLANE_MAX_FINDINGS: usize = 1000;
+/// The tangential arcs, which start in the direction the move before them ends in.
+pub const TANGENT_ARCS: [&str; 2] = ["CT", "CTP"];
+pub const APPROACH: &str = "APPR";
+pub const DEPARTURE: &str = "DEP";
+
+/// What the message calls a refused block, by reason: (one, several).
+pub const REASON_LABEL: &[(&str, &str, &str)] = &[
+    ("frame", "block in a frame", "blocks in a frame"),
+    (
+        "coordinate-shift",
+        "coordinate setting or shift",
+        "coordinate settings or shifts",
+    ),
+    (
+        "intermediate-point",
+        "return through an intermediate point",
+        "returns through an intermediate point",
+    ),
+    (
+        "call",
+        "subprogram or macro call",
+        "subprogram or macro calls",
+    ),
+    (
+        "jump",
+        "block a jump or a loop may reach with other settings",
+        "blocks a jump or a loop may reach with other settings",
+    ),
+    (
+        "expression",
+        "block with a variable or a calculation",
+        "blocks with a variable or a calculation",
+    ),
+    (
+        "machine-dependent",
+        "block whose reading depends on the machine",
+        "blocks whose reading depends on the machine",
+    ),
+    (
+        "distance-assumed",
+        "block with an assumed distance mode",
+        "blocks with an assumed distance mode",
+    ),
+    (
+        "axis-unwritten",
+        "block with an axis not written yet",
+        "blocks with an axis not written yet",
+    ),
+    (
+        "position-unknown",
+        "block whose start is not known",
+        "blocks whose start is not known",
+    ),
+    (
+        "unknown-code",
+        "block with an unknown code",
+        "blocks with an unknown code",
+    ),
+    (
+        "word-unknown",
+        "block with a word gEdit cannot place",
+        "blocks with a word gEdit cannot place",
+    ),
+    (
+        "rotary-word",
+        "block with a rotary axis away from 0",
+        "blocks with a rotary axis away from 0",
+    ),
+    (
+        "rotary-turned",
+        "block with a turned rotary axis",
+        "blocks with a turned rotary axis",
+    ),
+    (
+        "shift-increment",
+        "incremental move after a shift",
+        "incremental moves after a shift",
+    ),
+    (
+        "selection-inside",
+        "block cut by the selection",
+        "blocks cut by the selection",
+    ),
+    (
+        "selection-mode",
+        "block under a direction or side set above the selection",
+        "blocks under a direction or side set above the selection",
+    ),
+    (
+        "cycle-not-reviewed",
+        "cycle not reviewed",
+        "cycles not reviewed",
+    ),
+    (
+        "cycle-position",
+        "cycle with positions of its own",
+        "cycles with positions of their own",
+    ),
+    (
+        "cycle-angle",
+        "cycle with an angle or a corner of its own",
+        "cycles with an angle or a corner of their own",
+    ),
+    (
+        "cycle-plane",
+        "cycle outside the XY plane",
+        "cycles outside the XY plane",
+    ),
+    (
+        "fk-contour",
+        "free contour (FK) block",
+        "free contour (FK) blocks",
+    ),
+    (
+        "arc-tangential",
+        "tangential arc or arc through a point",
+        "tangential arcs or arcs through a point",
+    ),
+    (
+        "arc-unsupported",
+        "arc gEdit cannot compute",
+        "arcs gEdit cannot compute",
+    ),
+    (
+        "swap-unknown",
+        "direction or side with no opposite code",
+        "directions or sides with no opposite code",
+    ),
+    (
+        "arc-check",
+        "arc off its radius after rounding",
+        "arcs off their radius after rounding",
+    ),
+    (
+        "resolution",
+        "word that does not fit its form",
+        "words that do not fit their form",
+    ),
+    (
+        "pole-unknown",
+        "move around a pole that is not known",
+        "moves around a pole that is not known",
+    ),
+    (
+        "plane",
+        "block outside the working plane",
+        "blocks outside the working plane",
+    ),
+    (
+        "lathe-rotate",
+        "block of a turning program",
+        "blocks of a turning program",
+    ),
+    (
+        "lathe-x-mirror",
+        "block of a turning program",
+        "blocks of a turning program",
+    ),
+    (
+        "mill-z-mirror",
+        "block of a milling program",
+        "blocks of a milling program",
+    ),
+    ("thread", "thread block", "thread blocks"),
+    (
+        "roughing-cycle",
+        "roughing cycle block",
+        "roughing cycle blocks",
+    ),
+    ("lathe-cycle", "turning cycle block", "turning cycle blocks"),
+    ("single-pass-taper", "taper pass", "taper passes"),
+    (
+        "chamfer-sign",
+        "chamfer or corner round whose sign sets the next move",
+        "chamfers or corner rounds whose sign sets the next move",
+    ),
+    (
+        "selection-start",
+        "first move of the selection that would miss the moved path",
+        "first moves of the selection that would miss the moved path",
+    ),
+];
+
+/// The ids of the refusals of the run itself, beside [`geom::REASONS`].
+pub const PLANE_RUN_REASONS: [&str; 1] = ["selection-start"];
+
+/// A number of the form (`0` when it is left empty); the text of a number is read as written.
+pub fn number_param(values: &Json, key: &str, label: &str) -> Result<Decimal, String> {
+    let raw = values.get(key);
+    let refuse = || format!("{}: {} is not a number.", label, py_repr(raw));
+    let value = match raw {
+        Json::Null => return Ok(Decimal::zero()),
+        Json::Str(text) if text.is_empty() => return Ok(Decimal::zero()),
+        Json::Bool(_) => return Err(refuse()),
+        Json::Int(number) => Decimal::from_int(*number),
+        Json::Float(number) => {
+            if !number.is_finite() {
+                return Err(refuse());
+            }
+            Decimal::parse(&float_repr(*number)).ok_or_else(refuse)?
+        }
+        Json::Str(text) => {
+            Decimal::parse(&lex::py_strip(text).replace(',', ".")).ok_or_else(refuse)?
+        }
+        _ => return Err(refuse()),
+    };
+    Decimal::parse(&trim(&value)).ok_or_else(refuse)
+}
+
+/// `None` for "as written", else the decimals a rounded word with a point gets.
+pub fn decimals_param(values: &Json) -> Result<Option<i64>, String> {
+    let raw = values.get("decimals");
+    match raw {
+        Json::Null => return Ok(None),
+        Json::Str(text) if text.is_empty() || text == "keep" => return Ok(None),
+        Json::Int(number) if *number == 3 || *number == 4 => return Ok(Some(*number)),
+        Json::Str(text) => {
+            let text = lex::py_strip(text);
+            if text == "3" || text == "4" {
+                return Ok(text.parse().ok());
+            }
+        }
+        _ => {}
+    }
+    Err(format!(
+        "Decimal places: {} is not 'keep', 3 or 4.",
+        py_repr(raw)
+    ))
+}
+
+/// The place of each reason in the order the findings and the message use: the reasons of
+/// [`geom`], then the run's own.
+pub fn reason_order(reason: &str) -> usize {
+    if let Some(place) = geom::reason_order(reason) {
+        return place;
+    }
+    let count = geom::REASONS.len();
+    match PLANE_RUN_REASONS.iter().position(|r| *r == reason) {
+        Some(place) => count + place,
+        None => count + PLANE_RUN_REASONS.len(),
+    }
+}
+
+fn run_text<'r>(run_reasons: &'r [(&'r str, &'r str)], reason: &str) -> Option<&'r str> {
+    run_reasons
+        .iter()
+        .find(|(known, _)| *known == reason)
+        .map(|(_, text)| *text)
+}
+
+/// A refusal or an information row as a finding (`geom::finding_of`, and the run's own
+/// reasons).
+pub fn finding_of(item: &Refusal, run_reasons: &[(&str, &str)]) -> Result<Json, String> {
+    if let Some(text) = run_text(run_reasons, &item.reason) {
+        let mut out = Obj::new();
+        out.insert("line", Json::Int(item.line));
+        out.insert("severity", Json::from("error"));
+        out.insert("message", Json::Str(format!("{}: {}.", item.written, text)));
+        out.insert("reason", Json::Str(item.reason.clone()));
+        return Ok(Json::Obj(out));
+    }
+    geom::finding_of(item)
+}
+
+/// One line of the scope: what refuses it, what is noted, and the edits that change it.
+#[derive(Clone, Debug)]
+pub struct RunBlock {
+    pub line: i64,
+    pub index: usize,
+    pub text: String,
+    pub refusals: Vec<Refusal>,
+    pub notes: Vec<Refusal>,
+    /// `(start, end, text)` in the line, by characters.
+    pub edits: Vec<(usize, usize, String)>,
+    pub words: i64,
+    pub added: i64,
+    pub swaps: i64,
+    pub rounded: i64,
+    pub helix: bool,
+    pub arc: bool,
+}
+
+impl RunBlock {
+    pub fn new(line: i64, index: usize, text: &str) -> RunBlock {
+        RunBlock {
+            line,
+            index,
+            text: text.to_string(),
+            refusals: Vec::new(),
+            notes: Vec::new(),
+            edits: Vec::new(),
+            words: 0,
+            added: 0,
+            swaps: 0,
+            rounded: 0,
+            helix: false,
+            arc: false,
+        }
+    }
+
+    pub fn refuse(&mut self, reason: &str, written: &str, detail: &str) {
+        if self.refusals.iter().all(|r| r.reason != reason) {
+            self.refusals
+                .push(Refusal::new(self.line, reason, written, detail));
+        }
+    }
+}
+
+/// The form of a plane run (rotate's and mirror's `Params`).
+pub trait PlaneParams {
+    fn op(&self) -> Op;
+    fn headline(&self) -> String;
+    fn verb(&self) -> String;
+    /// The decimals a rounded word with a point gets; `None` keeps the word's own.
+    fn decimals(&self) -> Option<i64>;
+}
+
+fn arc_event(step: &Step) -> bool {
+    step.events
+        .iter()
+        .any(|e| matches!(e, path::Event::Unknown(u) if u.kind == "arc"))
+}
+
+fn code_head(code: &Json) -> String {
+    modal::py_str(code)
+        .split(' ')
+        .next()
+        .unwrap_or("")
+        .to_string()
+}
+
+/// One walk over the scope with the path tracker: every block judged and rewritten in memory;
+/// the text is written only when nothing refused (Q4-1).
+pub struct PlaneRun<'a, P: PlaneParams> {
+    pub context: &'a Json,
+    pub cp: &'a CompiledProfile,
+    pub params: &'a P,
+    pub run_reasons: &'a [(&'a str, &'a str)],
+    pub op: Op,
+    pub name: &'static str,
+    pub exact: bool,
+    pub lathe_z: bool,
+    pub swapping: bool,
+    pub both: bool,
+    pub identity: bool,
+    pub tracker: PathTracker<'a>,
+    pub profile: &'a Json,
+    pub machine: Json,
+    pub selection: bool,
+    pub blocks: Vec<RunBlock>,
+    pub arc_pairs: Vec<String>,
+    pub side_pairs: Vec<String>,
+    pub first: i64,
+    pub continued_at_start: bool,
+    pub inherited_comp: Option<(String, &'a Json)>,
+    pub inherited_arc: Option<&'a Json>,
+    pub outside: bool,
+    pub pass_axes: BTreeSet<String>,
+    pub computed: BTreeSet<String>,
+    /// The first blocks of two-block roughing cycles still waiting for their second block:
+    /// (the block's index, its refusal if none comes, the codes it writes).
+    pub first_blocks: Vec<(usize, Refusal, Vec<Json>)>,
+    pub approach: Option<usize>,
+    pub join: Option<(usize, String)>,
+}
+
+impl<'a, P: PlaneParams> PlaneRun<'a, P> {
+    pub fn new(
+        context: &'a Json,
+        cp: &'a CompiledProfile,
+        params: &'a P,
+        run_reasons: &'a [(&'a str, &'a str)],
+    ) -> PlaneRun<'a, P> {
+        let op = params.op();
+        let name = geom::op_name(&op);
+        let exact = geom::is_exact(&op);
+        let lathe_z = matches!(op, Op::LatheZMirror(_));
+        let swapping = name == "mirror" || name == "lathe-z-mirror";
+        let both = name == "rotate" || (name == "mirror" && !exact);
+        let degrees = match &op {
+            Op::Rotate(rotate) => rotate.degrees.clone(),
+            Op::Mirror(mirror) => mirror.degrees.clone(),
+            _ => Decimal::zero(),
+        };
+        let identity = name == "rotate" && geom::rem_360(&degrees).is_zero();
+        let mut tracker = PathTracker::new(context, cp, false, true);
+        geom::ensure_data(&mut tracker);
+        let profile = tracker.profile;
+        let machine = machine::machine_params(context);
+        let selection = as_dict(context.get("input")).get("scope").as_str() == Some("selection");
+        PlaneRun {
+            context,
+            cp,
+            params,
+            run_reasons,
+            op,
+            name,
+            exact,
+            lathe_z,
+            swapping,
+            both,
+            identity,
+            tracker,
+            profile,
+            machine,
+            selection,
+            blocks: Vec::new(),
+            arc_pairs: Vec::new(),
+            side_pairs: Vec::new(),
+            first: 1,
+            continued_at_start: false,
+            inherited_comp: None,
+            inherited_arc: None,
+            outside: false,
+            pass_axes: BTreeSet::new(),
+            computed: BTreeSet::new(),
+            first_blocks: Vec::new(),
+            approach: None,
+            join: None,
+        }
+    }
+
+    // -- the walk ---------------------------------------------------------------
+
+    pub fn walk(
+        &mut self,
+        preceding: &[String],
+        lines: &[String],
+        first: i64,
+    ) -> Result<(), String> {
+        let mut state: Option<LineState> = None;
+        let mut named_outside: Option<Numbers> = None;
+        if self.lathe_z {
+            let following = if self.selection {
+                following_lines(self.context)
+            } else {
+                Some(Vec::new())
+            };
+            let ranges = geom::data_of(&self.tracker).ranges.clone();
+            let numbers = block_numbers(
+                self.cp,
+                preceding,
+                lines,
+                first,
+                following.as_deref().unwrap_or(&[]),
+                &ranges,
+            );
+            let scope: Vec<(String, Vec<i64>)> = if following.is_some() {
+                numbers.scope.clone()
+            } else {
+                Vec::new()
+            };
+            geom::set_block_numbers(&mut self.tracker, &scope, &numbers.outside);
+            named_outside = Some(numbers);
+        }
+        let start = first - preceding.len() as i64;
+        for (i, text) in preceding.iter().enumerate() {
+            let (next, step) = self.tracker.line(text, start + i as i64, state, false);
+            state = Some(next);
+            geom::observe(&step, &mut self.tracker);
+        }
+        self.first = first;
+        if self.selection {
+            self.prime_selection(state, first);
+        }
+        for (index, text) in lines.iter().enumerate() {
+            let number = first + index as i64;
+            let (next, step) = self.tracker.line(text, number, state, true);
+            state = Some(next);
+            let block = self.judge(&step, index, text)?;
+            self.blocks.push(block);
+        }
+        self.end_first_blocks();
+        if let Some(numbers) = named_outside {
+            if !numbers.named.is_empty() {
+                self.end_contours(&numbers);
+            }
+        }
+        if self.selection && !self.blocks.is_empty() {
+            self.end_selection(state);
+        }
+        Ok(())
+    }
+
+    /// A contour that a cycle above or below the scope names refuses the first block of the
+    /// scope inside it (`roughing-cycle`).
+    pub fn end_contours(&mut self, numbers: &Numbers) {
+        let mut place: BTreeMap<String, Vec<i64>> = BTreeMap::new();
+        for (line, number) in &numbers.carried {
+            place.entry(number.clone()).or_default().push(*line);
+        }
+        let named: BTreeSet<(String, String)> = numbers.named.iter().cloned().collect();
+        let empty = Vec::new();
+        for (start, end) in &named {
+            for line in place.get(start).unwrap_or(&empty) {
+                let last = place
+                    .get(end)
+                    .unwrap_or(&empty)
+                    .iter()
+                    .find(|other| **other >= *line)
+                    .copied();
+                let index = (line - self.first).max(0) as usize;
+                if index < self.blocks.len()
+                    && last.is_none_or(|last| self.blocks[index].line <= last)
+                {
+                    let block = &mut self.blocks[index];
+                    let written = quote(&block.text);
+                    block.refuse("roughing-cycle", &written, "");
+                }
+            }
+        }
+    }
+
+    /// What the lines above a selection leave in force that the selection cannot judge.
+    pub fn prime_selection(&mut self, state: Option<LineState>, first: i64) {
+        self.continued_at_start = state.is_some_and(|s| s.continuation);
+        self.outside = true;
+        if !self.swapping {
+            return;
+        }
+        let interp = &self.tracker.interp;
+        let mut comp = None;
+        let mut arc = None;
+        for (group, value) in interp.groups() {
+            if value.line >= first {
+                continue;
+            }
+            let entry = interp.entry(&value.code);
+            let held = entry.unwrap_or(&NULL);
+            if modal::comp_side_of(held).is_some() {
+                comp = Some((group.clone(), held));
+            } else if modal::arc_direction_of(held).is_some() {
+                arc = entry;
+            }
+        }
+        if comp.is_some() {
+            self.inherited_comp = comp;
+        }
+        if arc.is_some() {
+            self.inherited_arc = arc;
+        }
+    }
+
+    /// `selection-inside` for a block the selection cuts off from its cycle, its block or the
+    /// direction and side in force above it.
+    pub fn selection_reasons(&mut self, step: &Step<'a>, block: &mut RunBlock, written: &str) {
+        if block.index == 0 && self.continued_at_start {
+            block.refuse(
+                "selection-inside",
+                written,
+                "a block that starts above the selection",
+            );
+        }
+        let interp = &self.tracker.interp;
+        if let Some(active) = interp.active_cycle_at() {
+            if active.line < self.first && !step.moves.is_empty() {
+                block.refuse(
+                    "selection-inside",
+                    written,
+                    &format!("{} (line {})", active.code, active.line),
+                );
+            }
+        }
+        if let (Some(cycle), Some(defined)) = (step.cycle.as_deref(), interp.defined_cycle()) {
+            if !cycle.is_empty() && defined.code == cycle && defined.line < self.first {
+                block.refuse(
+                    "selection-inside",
+                    written,
+                    &format!("{} (line {})", defined.code, defined.line),
+                );
+            }
+        }
+        let entries: Vec<&Json> = step.entries.iter().map(|(e, _, _)| *e).collect();
+        if let Some((group, entry)) = &self.inherited_comp {
+            if entries
+                .iter()
+                .any(|e| e.get("group").as_str() == Some(group.as_str()))
+            {
+                self.inherited_comp = None;
+            } else if !step.moves.is_empty() {
+                block.refuse("selection-mode", written, &modal::py_str(entry.get("code")));
+            }
+        }
+        if let Some(entry) = self.inherited_arc {
+            if entries
+                .iter()
+                .any(|e| e.get("group").as_str() == Some("motion"))
+            {
+                self.inherited_arc = None;
+            } else if step.arc.is_some() || arc_event(step) {
+                block.refuse("selection-mode", written, &modal::py_str(entry.get("code")));
+            }
+        }
+    }
+
+    /// A selection that ends inside a block or while a cycle it started is still in force.
+    pub fn end_selection(&mut self, state: Option<LineState>) {
+        let last_at = self.blocks.len() - 1;
+        if state.is_some_and(|s| s.continuation) {
+            let block = &mut self.blocks[last_at];
+            let written = quote(&block.text);
+            block.refuse(
+                "selection-inside",
+                &written,
+                "a block that runs on below the selection",
+            );
+        }
+        let tracker = &self.tracker;
+        if tracker.whole_pass(&[]) && self.blocks.iter().any(|b| !b.edits.is_empty()) {
+            let motion = tracker.pass_motion(&[]);
+            let code = modal::py_str(as_dict(motion.unwrap_or(&NULL)).get("code"));
+            let target = self
+                .blocks
+                .iter()
+                .rposition(|b| !lex::py_strip(&b.text).is_empty())
+                .unwrap_or(last_at);
+            let block = &mut self.blocks[target];
+            let written = quote(&block.text);
+            block.refuse(
+                "selection-inside",
+                &written,
+                &format!("{} is still in force at the end", code),
+            );
+        }
+        if let Some(active) = self.tracker.interp.active_cycle_at().cloned() {
+            if active.line >= self.first {
+                let target = self
+                    .blocks
+                    .iter()
+                    .position(|b| b.line == active.line)
+                    .unwrap_or(last_at);
+                let block = &mut self.blocks[target];
+                let written = quote(&block.text);
+                block.refuse(
+                    "selection-inside",
+                    &written,
+                    &format!("{} (line {})", active.code, active.line),
+                );
+            }
+        }
+        if let (Some(at), false) = (self.approach, self.identity) {
+            let block = &mut self.blocks[at];
+            let written = quote(&block.text);
+            block.refuse(
+                "selection-inside",
+                &written,
+                "an approach to a contour below the selection",
+            );
+        }
+    }
+
+    // -- one block ----------------------------------------------------------------
+
+    pub fn judge(&mut self, step: &Step<'a>, index: usize, text: &str) -> Result<RunBlock, String> {
+        let mut block = RunBlock::new(step.line, index, text);
+        let (roles, mut refusals) = {
+            let read = geom::block_of(step, &self.tracker);
+            let roles = geom::roles_in(&read);
+            let refusals = geom::refusals_in(step, &roles, &read, &self.op, self.context)?;
+            (roles, refusals)
+        };
+        geom::observe_in(step, geom::data_of(&self.tracker));
+        let waiting: Vec<Refusal> = refusals
+            .iter()
+            .filter(|r| r.reason == "roughing-cycle" && r.detail == geom::SECOND_BLOCK)
+            .cloned()
+            .collect();
+        refusals.retain(|r| !waiting.contains(r));
+        self.settle_second(step, &refusals);
+        block.refusals.extend(refusals);
+        let notes = {
+            let read = geom::block_of(step, &self.tracker);
+            geom::notes_in(step, &roles, &read, &self.op, self.context)?
+        };
+        block.notes.extend(notes);
+        let written = quote(
+            &step
+                .tokens
+                .iter()
+                .map(|t| t.text.as_str())
+                .collect::<String>(),
+        );
+        if self.selection {
+            self.selection_reasons(step, &mut block, &written);
+        }
+        let mut moving = false;
+        let passes = self.selection
+            && self.lathe_z
+            && !self.identity
+            && self.check_passes(step, &roles, &mut block, &written);
+        if self.outside && !self.identity && !passes {
+            moving = self.check_outside(step, &roles, &mut block, &written)?;
+        } else if self.join.is_some() && !self.identity {
+            self.check_join(step, &roles);
+        }
+        if block.refusals.is_empty() && !self.identity {
+            self.rewrite(step, &roles, &mut block)?;
+        }
+        if moving {
+            self.outside = false;
+        }
+        if let Some(first) = waiting.first() {
+            let mut refusal = first.clone();
+            refusal.detail = String::new();
+            let codes = step
+                .entries
+                .iter()
+                .map(|(e, _, _)| e.get("code").clone())
+                .collect();
+            self.first_blocks.push((index, refusal, codes));
+        }
+        self.note_computed(step);
+        block.refusals.sort_by_key(|r| reason_order(&r.reason));
+        block.arc = step.arc.is_some() || arc_event(step);
+        if let (Some(arc), true) = (&step.arc, self.swapping) {
+            block.helix = arc
+                .helix
+                .iter()
+                .any(|(_, (start, end))| end.is_some() && start != end);
+        } else if block.arc && self.swapping {
+            let plane: [&str; 2] = if self.lathe_z { ["Z", "X"] } else { PLANE };
+            let rotary = &geom::data_of(&self.tracker).rotary;
+            block.helix = step
+                .moves
+                .iter()
+                .any(|(axis, _)| !plane.contains(&axis.as_str()) && !rotary.contains(axis));
+        }
+        if self.selection {
+            self.note_approach(step, &roles, index);
+        }
+        Ok(block)
+    }
+
+    /// An approach (`APPR`) meets the contour element after it.
+    pub fn note_approach(&mut self, step: &Step<'a>, roles: &[WordRole<'a>], index: usize) {
+        if step
+            .entries
+            .iter()
+            .any(|(e, _, _)| code_head(e.get("code")) == APPROACH)
+        {
+            self.approach = Some(index);
+            return;
+        }
+        if self.approach.is_some() && self.plane_move(step, roles) {
+            self.approach = None;
+        }
+    }
+
+    /// A block judged after the first block of a two-block roughing cycle.
+    pub fn settle_second(&mut self, step: &Step<'a>, refusals: &[Refusal]) {
+        if self.first_blocks.is_empty() {
+            return;
+        }
+        let codes: Vec<&Json> = step.entries.iter().map(|(e, _, _)| e.get("code")).collect();
+        if codes.is_empty()
+            && !step
+                .tokens
+                .iter()
+                .any(|t| !matches!(t.kind, Kind::Whitespace | Kind::Comment | Kind::BlockNumber))
+        {
+            return;
+        }
+        let (at, refusal, wanted) = match self.first_blocks.pop() {
+            Some(found) => found,
+            None => return,
+        };
+        let second = codes.iter().any(|code| wanted.iter().any(|w| w == *code))
+            && !refusals
+                .iter()
+                .any(|r| r.reason == "roughing-cycle" || r.reason == "lathe-cycle");
+        if !second {
+            self.blocks[at].refuse(&refusal.reason, &refusal.written, &refusal.detail);
+        }
+    }
+
+    /// A first block whose second block the scope does not hold is refused.
+    pub fn end_first_blocks(&mut self) {
+        for (at, refusal, _) in std::mem::take(&mut self.first_blocks) {
+            self.blocks[at].refuse(&refusal.reason, &refusal.written, &refusal.detail);
+        }
+    }
+
+    /// The block runs a single pass (`sets.path: 'cycle'`, written or in force).
+    pub fn pass_runs(&self, step: &Step<'a>) -> bool {
+        let entries: Vec<&'a Json> = step.entries.iter().map(|(e, _, _)| *e).collect();
+        if !self.tracker.whole_pass(&entries) {
+            return false;
+        }
+        step.tokens
+            .iter()
+            .any(|t| !matches!(t.kind, Kind::Whitespace | Kind::Comment))
+    }
+
+    /// A single pass in a selection under the Z mirror. Returns whether the block runs a pass.
+    pub fn check_passes(
+        &mut self,
+        step: &Step<'a>,
+        roles: &[WordRole<'a>],
+        block: &mut RunBlock,
+        written: &str,
+    ) -> bool {
+        if !self.pass_runs(step) {
+            return false;
+        }
+        let entries: Vec<&'a Json> = step.entries.iter().map(|(e, _, _)| *e).collect();
+        let motion = self.tracker.pass_motion(&entries);
+        let axes: BTreeSet<String> = motion
+            .unwrap_or(&NULL)
+            .get("params")
+            .items()
+            .iter()
+            .filter(|p| p.as_obj().is_some())
+            .map(|p| {
+                let address = p.get("address");
+                if geom::truthy(address) {
+                    modal::py_str(address).to_uppercase()
+                } else {
+                    String::new()
+                }
+            })
+            .collect();
+        let absolute: BTreeSet<String> = roles
+            .iter()
+            .filter(|r| matches!(r.role, "point" | "cycle-position"))
+            .filter_map(|r| r.axis.clone())
+            .filter(|a| a == "X" || a == "Y" || a == "Z")
+            .collect();
+        let taken = axes.contains("Z") && !absolute.contains("Z") && !self.pass_axes.contains("Z");
+        self.pass_axes.extend(absolute);
+        if self.outside && !self.start_moved(step).is_empty() {
+            block.refuse(
+                "selection-start",
+                written,
+                "a single pass, which goes back to where the lines above left the tool",
+            );
+        } else if taken && self.first > 1 {
+            block.refuse(
+                "selection-start",
+                written,
+                "a single pass that takes its Z from above the selection",
+            );
+        }
+        true
+    }
+
+    /// The axes the lathe Z mirror moves of the point the tool stands at before `step`.
+    pub fn start_moved(&self, step: &Step<'a>) -> BTreeSet<String> {
+        let units = self.units_of(step);
+        let mut known = OrdMap::new();
+        for axis in ["X", "Y", "Z"] {
+            if let Some(value) = self.start(step, axis, &units) {
+                known.insert(axis, value);
+            }
+        }
+        let mut moved: BTreeSet<String> = BTreeSet::new();
+        if let Ok((moved_to, _)) = geom::transform_vector("point", &known, &self.op) {
+            for (axis, value) in known.iter() {
+                if moved_to.get(axis).is_some_and(|to| differs(to, value)) {
+                    moved.insert(axis.to_string());
+                }
+            }
+        }
+        for axis in ["Y", "Z"] {
+            if step.before.contains_key(axis)
+                && path::position(&step.before, axis).is_none()
+                && !step.unwritten.contains(axis)
+            {
+                moved.insert(axis.to_string());
+            }
+        }
+        moved
+    }
+
+    /// A block of a selection while the tool still stands where the lines above left it.
+    /// Returns whether the block moves the tool, which ends this state.
+    pub fn check_outside(
+        &mut self,
+        step: &Step<'a>,
+        roles: &[WordRole<'a>],
+        block: &mut RunBlock,
+        written: &str,
+    ) -> Result<bool, String> {
+        let axes: &[&str] = if self.lathe_z {
+            &["X", "Y", "Z"]
+        } else {
+            &PLANE
+        };
+        let in_axes = |r: &WordRole| r.axis.as_deref().is_some_and(|a| axes.contains(&a));
+        let arc = step.arc.is_some() || arc_event(step);
+        let polar: Vec<&WordRole> = roles
+            .iter()
+            .filter(|r| {
+                matches!(
+                    r.role,
+                    "polar-radius" | "polar-radius-inc" | "polar-angle" | "polar-angle-inc"
+                )
+            })
+            .collect();
+        let moving = arc
+            || step.polar.is_some()
+            || !polar.is_empty()
+            || roles
+                .iter()
+                .any(|r| matches!(r.role, "point" | "point-inc" | "cycle-position") && in_axes(r));
+        if self.continues(step, moving) {
+            block.refuse(
+                "selection-start",
+                written,
+                "a move that continues the direction of the move above the selection",
+            );
+            return Ok(true);
+        }
+        let units = self.units_of(step);
+        let mut known = OrdMap::new();
+        for axis in axes {
+            if let Some(value) = self.start(step, axis, &units) {
+                known.insert(axis, value);
+            }
+        }
+        if !self.lathe_z && known.len() != PLANE.len() {
+            if moving {
+                self.join = Some((block.index, written.to_string()));
+            }
+            return Ok(moving);
+        }
+        let moved: BTreeSet<String> = if self.lathe_z {
+            self.start_moved(step)
+        } else {
+            let (moved_to, _) = geom::transform_vector("point", &known, &self.op)?;
+            known
+                .iter()
+                .filter(|(axis, value)| moved_to.get(axis).is_some_and(|to| differs(to, value)))
+                .map(|(axis, _)| axis.to_string())
+                .collect()
+        };
+        if moved.is_empty() {
+            return Ok(moving);
+        }
+        let increments: Vec<&WordRole> = roles
+            .iter()
+            .filter(|r| matches!(r.role, "point-inc" | "pole-inc") && in_axes(r))
+            .collect();
+        let polar_inc = polar
+            .iter()
+            .any(|r| matches!(r.role, "polar-angle-inc" | "polar-radius-inc"));
+        if arc {
+            block.refuse("selection-start", written, "an arc");
+        } else if polar_inc {
+            block.refuse("selection-start", written, "an incremental polar move");
+        } else if !increments.is_empty()
+            && (!self.lathe_z
+                || increments
+                    .iter()
+                    .any(|r| r.axis.as_ref().is_some_and(|a| moved.contains(a))))
+        {
+            block.refuse("selection-start", written, "an incremental move");
+        } else if self.lathe_z && moving {
+            let absolute: BTreeSet<String> = roles
+                .iter()
+                .filter(|r| matches!(r.role, "point" | "cycle-position"))
+                .filter_map(|r| r.axis.clone())
+                .collect();
+            if moved.iter().any(|axis| !absolute.contains(axis)) {
+                let missing: String = moved.difference(&absolute).cloned().collect();
+                block.refuse(
+                    "selection-start",
+                    written,
+                    &format!("a move without {}", missing),
+                );
+            }
+        }
+        if moving {
+            self.join = Some((block.index, written.to_string()));
+        }
+        Ok(moving)
+    }
+
+    /// The block starts in the direction the move before it ends in.
+    pub fn continues(&self, step: &Step<'a>, moving: bool) -> bool {
+        let motion = self.tracker.interp.group_code("motion");
+        if moving && motion.is_some_and(|m| TANGENT_ARCS.contains(&m)) {
+            return true;
+        }
+        step.entries
+            .iter()
+            .any(|(e, _, _)| code_head(e.get("code")) == DEPARTURE)
+    }
+
+    /// The block moves the tool in the plane of the run.
+    pub fn plane_move(&self, step: &Step<'a>, roles: &[WordRole<'a>]) -> bool {
+        let plane: [&str; 2] = if self.lathe_z { ["Z", "X"] } else { PLANE };
+        step.arc.is_some()
+            || arc_event(step)
+            || step.polar.is_some()
+            || roles.iter().any(|r| {
+                r.role.starts_with("polar-")
+                    || (matches!(r.role, "point" | "point-inc" | "cycle-position")
+                        && r.axis.as_deref().is_some_and(|a| plane.contains(&a)))
+            })
+    }
+
+    /// The move after the join.
+    pub fn check_join(&mut self, step: &Step<'a>, roles: &[WordRole<'a>]) {
+        let moving = self.plane_move(step, roles);
+        if self.continues(step, moving) {
+            if let Some((at, written)) = self.join.take() {
+                self.blocks[at].refuse(
+                    "selection-start",
+                    &written,
+                    "a move that the next block continues in its direction",
+                );
+            }
+        } else if moving {
+            self.join = None;
+        }
+    }
+
+    /// Which axes stand at a position the tracker computed after this block.
+    pub fn note_computed(&mut self, step: &Step<'a>) {
+        for read in &step.reads {
+            if (read.incremental == Some(false) && read.value.is_some()) || read.value.is_none() {
+                self.computed.remove(&read.axis);
+            }
+        }
+        if let Some(polar) = &step.polar {
+            self.computed.insert(polar.plane.0.clone());
+            self.computed.insert(polar.plane.1.clone());
+        }
+    }
+
+    pub fn units_of(&self, step: &Step<'a>) -> String {
+        match step.units.as_deref() {
+            Some(units @ ("mm" | "inch")) => units.to_string(),
+            _ => match self.tracker.interp.units().value.as_str() {
+                units @ ("mm" | "inch") => units.to_string(),
+                _ => "mm".to_string(),
+            },
+        }
+    }
+
+    /// Where `axis` is at the start of the block, as a coordinate in `units`.
+    pub fn start(&self, step: &Step<'a>, axis: &str, units: &str) -> Option<Decimal> {
+        let value = path::position(&step.before, axis)?;
+        Some(in_units(&self.tracker, axis, value, units))
+    }
+
+    pub fn read(&self, role: &WordRole<'a>, units: &str) -> Option<Decimal> {
+        let data = geom::data_of(&self.tracker);
+        geom::read_word_in(role, &self.tracker, data, Some(units), self.context).0
+    }
+
+    /// The role a rounded word is written through: with the decimals the form asks.
+    pub fn form_of(&self, role: &WordRole<'a>) -> WordRole<'a> {
+        let places = self.params.decimals();
+        let token = &role.token;
+        let literal = match (&token.value, places) {
+            (Some(literal), Some(_)) if !self.exact && literal.has_point => literal,
+            _ => return role.clone(),
+        };
+        let places = places.unwrap_or(0).max(0) as usize;
+        let mut frac: String = literal.frac_part.clone().unwrap_or_default();
+        if frac.chars().count() >= places {
+            frac = frac.chars().take(places).collect();
+        } else {
+            let pad = places - frac.chars().count();
+            frac.push_str(&"0".repeat(pad));
+        }
+        let raw = format!("{}{}.{}", literal.sign, literal.int_part, frac);
+        let new_literal = lex::NumericLiteral {
+            raw,
+            sign: literal.sign.clone(),
+            int_part: literal.int_part.clone(),
+            frac_part: Some(frac),
+            has_point: true,
+        };
+        let mut out = role.clone();
+        out.token = Token {
+            value: Some(new_literal),
+            ..token.clone()
+        };
+        out
+    }
+
+    /// The decimals a rounded word of `role` is written with.
+    pub fn places_of(&self, role: &WordRole<'a>, units: &str) -> Option<i64> {
+        let literal = role.token.value.as_ref()?;
+        let least = geom::min_decimals(units).unwrap_or(3);
+        if literal.has_point {
+            let own = literal.frac_part.as_deref().unwrap_or("").chars().count() as i64;
+            let asked = self.params.decimals();
+            return Some(asked.unwrap_or(own).max(least));
+        }
+        let probe = lex::parse_number("1")?;
+        let cls = role.number_class.as_deref().unwrap_or("length");
+        let unit =
+            path::dec(machine::value_of(&probe, Some(cls), &self.machine, units).as_deref())?;
+        if unit <= Decimal::zero() {
+            return None;
+        }
+        if unit == Decimal::from_int(1) {
+            return Some(least);
+        }
+        let exponent = unit.normalize(D28).exponent();
+        Some(if exponent < 0 { -exponent } else { 0 })
+    }
+
+    pub fn rounded(value: &Decimal, places: Option<i64>) -> Decimal {
+        match places {
+            None => value.clone(),
+            Some(places) => value
+                .quantize(-places, Rounding::HalfUp, D28)
+                .unwrap_or_else(|| path::rounded(value, places)),
+        }
+    }
+
+    /// Writes `new` into the word of `role`; a value that did not change keeps its text.
+    pub fn put(
+        &self,
+        block: &mut RunBlock,
+        role: &WordRole<'a>,
+        old: Option<&Decimal>,
+        new: &Decimal,
+        exact: bool,
+        units: &str,
+        approx: bool,
+    ) -> Result<(), String> {
+        if old.is_some_and(|old| old == new) {
+            return Ok(());
+        }
+        let data = geom::data_of(&self.tracker);
+        let form = self.form_of(role);
+        match geom::write_word_in(&form, new, &self.tracker, data, units, exact, self.context)? {
+            Wrote::Refused(mut refusal) => {
+                refusal.line = block.line;
+                block.refusals.push(refusal);
+            }
+            Wrote::Written(written) => {
+                block
+                    .edits
+                    .push((role.token.start, role.token.end, written.text));
+                block.words += 1;
+                if written.rounded || approx {
+                    block.rounded += 1;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Adds the word of `axis` a rotation needs, in the form of `like` (AD-44).
+    pub fn add(
+        &self,
+        block: &mut RunBlock,
+        axis: &str,
+        address: &str,
+        like: &WordRole<'a>,
+        value: &Decimal,
+        exact: bool,
+        units: &str,
+        line: &str,
+        approx: bool,
+    ) -> Result<(), String> {
+        let data = geom::data_of(&self.tracker);
+        let form = self.form_of(like);
+        let written = match geom::write_added_in(
+            address,
+            &form,
+            value,
+            &self.tracker,
+            data,
+            units,
+            exact,
+            self.context,
+        )? {
+            Wrote::Refused(mut refusal) => {
+                refusal.line = block.line;
+                block.refusals.push(refusal);
+                return Ok(());
+            }
+            Wrote::Written(written) => written,
+        };
+        let token = &like.token;
+        let chars: Vec<char> = line.chars().collect();
+        let spaced = if token.start > 0 {
+            chars
+                .get(token.start - 1)
+                .is_some_and(|c| c.is_whitespace())
+        } else if token.end < chars.len() {
+            chars[token.end].is_whitespace()
+        } else {
+            true
+        };
+        let gap = if spaced { " " } else { "" };
+        let place = |a: &str| PLANE.iter().position(|p| *p == a).unwrap_or(0);
+        if place(axis) > place(like.axis.as_deref().unwrap_or("")) {
+            block
+                .edits
+                .push((token.end, token.end, format!("{}{}", gap, written.text)));
+        } else {
+            block
+                .edits
+                .push((token.start, token.start, format!("{}{}", written.text, gap)));
+        }
+        block.words += 1;
+        block.added += 1;
+        if written.rounded || approx {
+            block.rounded += 1;
+        }
+        Ok(())
+    }
+
+    pub fn rewrite(
+        &mut self,
+        step: &Step<'a>,
+        roles: &[WordRole<'a>],
+        block: &mut RunBlock,
+    ) -> Result<(), String> {
+        let units = self.units_of(step);
+        if self.lathe_z {
+            for role in roles {
+                let axis = match role.axis.as_deref() {
+                    Some(axis)
+                        if geom::VECTOR_ROLES.contains(&role.role)
+                            && geom::LATHE_MIRROR_AXES.contains(&axis) =>
+                    {
+                        axis
+                    }
+                    _ => continue,
+                };
+                let old = match self.read(role, &units) {
+                    Some(old) => old,
+                    None => {
+                        block.refuse("machine-dependent", &quote(&role.token.text), "");
+                        continue;
+                    }
+                };
+                let mut value = OrdMap::new();
+                value.insert(axis, old.clone());
+                let (new, exact) = geom::transform_vector(role.role, &value, &self.op)?;
+                let new = new.get(axis).cloned().unwrap_or_else(Decimal::zero);
+                self.put(block, role, Some(&old), &new, exact, &units, false)?;
+            }
+            let flips = {
+                let read = geom::block_of(step, &self.tracker);
+                geom::contour_flips(&read, roles, &self.op).unwrap_or_default()
+            };
+            for role in &flips {
+                let old = match self.read(role, &units) {
+                    Some(old) => old,
+                    None => {
+                        block.refuse("machine-dependent", &quote(&role.token.text), "");
+                        continue;
+                    }
+                };
+                self.put(
+                    block,
+                    role,
+                    Some(&old),
+                    &geom::neg(&old),
+                    true,
+                    &units,
+                    false,
+                )?;
+            }
+        } else {
+            let in_plane = |r: &WordRole| r.axis.as_deref().is_some_and(|a| PLANE.contains(&a));
+            let points: Vec<WordRole<'a>> = roles
+                .iter()
+                .filter(|r| {
+                    matches!(r.role, "point" | "cycle-position" | "point-inc") && in_plane(r)
+                })
+                .cloned()
+                .collect();
+            self.vector(block, step, &points, &["point", "cycle-position"], &units)?;
+            let poles: Vec<WordRole<'a>> = roles
+                .iter()
+                .filter(|r| matches!(r.role, "pole" | "pole-inc") && in_plane(r))
+                .cloned()
+                .collect();
+            self.vector(block, step, &poles, &["pole"], &units)?;
+            let centres: Vec<WordRole<'a>> = roles
+                .iter()
+                .filter(|r| matches!(r.role, "centre" | "centre-inc") && in_plane(r))
+                .cloned()
+                .collect();
+            self.centres(block, &centres, &units)?;
+            for role in roles {
+                if matches!(role.role, "polar-angle" | "polar-angle-inc") {
+                    let old = match self.read(role, &units) {
+                        Some(old) => old,
+                        None => {
+                            block.refuse("machine-dependent", &quote(&role.token.text), "");
+                            continue;
+                        }
+                    };
+                    let (new, exact) = geom::transform_scalar(role.role, &old, &self.op);
+                    self.put(block, role, Some(&old), &new, exact, &units, false)?;
+                }
+            }
+        }
+        if self.swapping {
+            self.swap(block, roles)?;
+        }
+        Ok(())
+    }
+
+    /// The points (or the pole) of one block in the XY plane.
+    pub fn vector(
+        &self,
+        block: &mut RunBlock,
+        step: &Step<'a>,
+        roles: &[WordRole<'a>],
+        absolute: &[&str],
+        units: &str,
+    ) -> Result<(), String> {
+        if roles.is_empty() {
+            return Ok(());
+        }
+        let line = block.text.clone();
+        let op = &self.op;
+        let mut absolute_words: OrdMap<(WordRole<'a>, Decimal)> = OrdMap::new();
+        let mut increments: OrdMap<(WordRole<'a>, Decimal)> = OrdMap::new();
+        for role in roles {
+            let value = match self.read(role, units) {
+                Some(value) => value,
+                None => {
+                    block.refuse("machine-dependent", &quote(&role.token.text), "");
+                    return Ok(());
+                }
+            };
+            let axis = role.axis.clone().unwrap_or_default();
+            if absolute_words.contains_key(&axis) || increments.contains_key(&axis) {
+                block.refuse("word-unknown", &quote(&role.token.text), "");
+                return Ok(());
+            }
+            if absolute.contains(&role.role) {
+                absolute_words.insert(&axis, (role.clone(), value));
+            } else {
+                increments.insert(&axis, (role.clone(), value));
+            }
+        }
+        let start: Vec<(&str, Option<Decimal>)> = PLANE
+            .iter()
+            .map(|axis| (*axis, self.start(step, axis, units)))
+            .collect();
+        let start_of = |axis: &str| {
+            start
+                .iter()
+                .find(|(a, _)| *a == axis)
+                .and_then(|(_, v)| v.clone())
+        };
+        let known = start.iter().all(|(_, v)| v.is_some());
+        let start_map = || {
+            let mut map = OrdMap::new();
+            for (axis, value) in &start {
+                if let Some(value) = value {
+                    map.insert(axis, value.clone());
+                }
+            }
+            map
+        };
+        let first_of =
+            |map: &OrdMap<(WordRole<'a>, Decimal)>| map.iter().next().map(|(_, (r, _))| r.clone());
+
+        if absolute_words.is_empty() {
+            let mut approx_of: BTreeMap<String, bool> = BTreeMap::new();
+            let mut moved = OrdMap::new();
+            for axis in PLANE {
+                let value = increments
+                    .get(axis)
+                    .map(|(_, v)| v.clone())
+                    .unwrap_or_else(Decimal::zero);
+                moved.insert(axis, value);
+            }
+            let (new, mut exact) = geom::transform_vector("point-inc", &moved, op)?;
+            let mut values = OrdMap::new();
+            if exact || !known {
+                for axis in PLANE {
+                    values.insert(axis, new.get(axis).cloned().unwrap_or_else(Decimal::zero));
+                }
+            } else {
+                exact = false;
+                let mut target = OrdMap::new();
+                for axis in PLANE {
+                    let sum = start_of(axis)
+                        .unwrap_or_else(Decimal::zero)
+                        .add(moved.get(axis).unwrap_or(&Decimal::zero()), D28);
+                    target.insert(axis, sum);
+                }
+                let (after, _) = geom::transform_vector("point", &target, op)?;
+                let (before, _) = geom::transform_vector("point", &start_map(), op)?;
+                let like = first_of(&increments).expect("an increment");
+                for axis in PLANE {
+                    let role = increments
+                        .get(axis)
+                        .map(|(r, _)| r.clone())
+                        .unwrap_or_else(|| like.clone());
+                    let places = self.places_of(&role, units);
+                    let a = after.get(axis).cloned().unwrap_or_else(Decimal::zero);
+                    let b = before.get(axis).cloned().unwrap_or_else(Decimal::zero);
+                    let value = Self::rounded(&a, places).sub(&Self::rounded(&b, places), D28);
+                    approx_of.insert(axis.to_string(), differs(&value, &a.sub(&b, D28)));
+                    values.insert(axis, value);
+                }
+            }
+            for (axis, (role, value)) in increments.iter() {
+                let new = values.get(axis).cloned().unwrap_or_else(Decimal::zero);
+                let approx = approx_of.get(axis).copied().unwrap_or(false);
+                self.put(block, role, Some(value), &new, exact, units, approx)?;
+            }
+            if self.both && increments.len() == 1 {
+                let missing = PLANE
+                    .iter()
+                    .find(|a| !increments.contains_key(a))
+                    .copied()
+                    .unwrap_or("Y");
+                let value = values.get(missing).cloned().unwrap_or_else(Decimal::zero);
+                if !value.is_zero() {
+                    let like = first_of(&increments).expect("an increment");
+                    let approx = approx_of.get(missing).copied().unwrap_or(false);
+                    self.add(
+                        block,
+                        missing,
+                        &self.address_of(&like, missing),
+                        &like,
+                        &value,
+                        exact,
+                        units,
+                        &line,
+                        approx,
+                    )?;
+                }
+            }
+            return Ok(());
+        }
+
+        let mut target = OrdMap::new();
+        let mut approx = false;
+        for axis in PLANE {
+            if let Some((_, value)) = absolute_words.get(axis) {
+                target.insert(axis, value.clone());
+            } else if let Some((_, value)) = increments.get(axis) {
+                let begin = match start_of(axis) {
+                    Some(begin) => begin,
+                    None => {
+                        block.refuse("position-unknown", &quote(&line), axis);
+                        return Ok(());
+                    }
+                };
+                target.insert(axis, begin.add(value, D28));
+                approx = approx || self.computed.contains(axis);
+            } else if let Some(begin) = start_of(axis) {
+                target.insert(axis, begin);
+                approx = approx || (self.both && self.computed.contains(axis));
+            } else if !self.both {
+                let point = match op {
+                    Op::Mirror(mirror) => {
+                        if axis == "X" {
+                            mirror.point.0.clone()
+                        } else {
+                            mirror.point.1.clone()
+                        }
+                    }
+                    _ => return Err("AttributeError: 'point'".to_string()),
+                };
+                target.insert(axis, point);
+            } else {
+                block.refuse("position-unknown", &quote(&line), axis);
+                return Ok(());
+            }
+        }
+        let (after, exact) = geom::transform_vector("point", &target, op)?;
+        let exact = exact && !approx;
+        let after_of = |axis: &str| after.get(axis).cloned().unwrap_or_else(Decimal::zero);
+        for (axis, (role, value)) in absolute_words.iter() {
+            self.put(
+                block,
+                role,
+                Some(value),
+                &after_of(axis),
+                exact,
+                units,
+                false,
+            )?;
+        }
+        let before = if known {
+            Some(geom::transform_vector("point", &start_map(), op)?.0)
+        } else {
+            None
+        };
+        if self.outside && increments.is_empty() && absolute_words.len() == 1 {
+            let missing = PLANE
+                .iter()
+                .find(|a| !absolute_words.contains_key(a))
+                .copied()
+                .unwrap_or("Y");
+            if let Some(begin) = start_of(missing) {
+                if after_of(missing) != begin {
+                    let like = first_of(&absolute_words).expect("a word");
+                    let exact = exact && !self.computed.contains(missing);
+                    self.add(
+                        block,
+                        missing,
+                        &self.address_of(&like, missing),
+                        &like,
+                        &after_of(missing),
+                        exact,
+                        units,
+                        &line,
+                        false,
+                    )?;
+                }
+            }
+            return Ok(());
+        }
+        if !increments.is_empty() {
+            let before = match before {
+                Some(before) => before,
+                None => {
+                    block.refuse("position-unknown", &quote(&line), "");
+                    return Ok(());
+                }
+            };
+            let exact = exact && !PLANE.iter().any(|a| self.computed.contains(*a));
+            for (axis, (role, value)) in increments.iter() {
+                let a = after_of(axis);
+                let b = before.get(axis).cloned().unwrap_or_else(Decimal::zero);
+                if exact {
+                    let new = a.sub(&b, D28);
+                    self.put(block, role, Some(value), &new, exact, units, false)?;
+                } else {
+                    let places = self.places_of(role, units);
+                    let new = Self::rounded(&a, places).sub(&Self::rounded(&b, places), D28);
+                    let approx = differs(&new, &a.sub(&b, D28));
+                    self.put(block, role, Some(value), &new, exact, units, approx)?;
+                }
+            }
+            return Ok(());
+        }
+        if self.both && absolute_words.len() == 1 {
+            let missing = PLANE
+                .iter()
+                .find(|a| !absolute_words.contains_key(a))
+                .copied()
+                .unwrap_or("Y");
+            if self.identity {
+                return Ok(());
+            }
+            if let Some(before) = &before {
+                if Some(&after_of(missing)) == before.get(missing) {
+                    return Ok(());
+                }
+            }
+            let like = first_of(&absolute_words).expect("a word");
+            self.add(
+                block,
+                missing,
+                &self.address_of(&like, missing),
+                &like,
+                &after_of(missing),
+                exact,
+                units,
+                &line,
+                false,
+            )?;
+        }
+        Ok(())
+    }
+
+    /// The address the added word of `axis` is written with.
+    pub fn address_of(&self, like: &WordRole<'a>, axis: &str) -> String {
+        if matches!(like.role, "centre" | "centre-inc") {
+            return centre_word(axis).unwrap_or(axis).to_string();
+        }
+        axis.to_string()
+    }
+
+    /// The arc centre of one block in the XY plane.
+    pub fn centres(
+        &self,
+        block: &mut RunBlock,
+        roles: &[WordRole<'a>],
+        units: &str,
+    ) -> Result<(), String> {
+        if roles.is_empty() {
+            return Ok(());
+        }
+        let kinds: BTreeSet<&str> = roles.iter().map(|r| r.role).collect();
+        if kinds.len() > 1 {
+            let written = quote(&block.text);
+            block.refuse(
+                "position-unknown",
+                &written,
+                "a centre written partly absolute",
+            );
+            return Ok(());
+        }
+        let mut words: OrdMap<(WordRole<'a>, Decimal)> = OrdMap::new();
+        for role in roles {
+            let value = match self.read(role, units) {
+                Some(value) => value,
+                None => {
+                    block.refuse("machine-dependent", &quote(&role.token.text), "");
+                    return Ok(());
+                }
+            };
+            let axis = role.axis.clone().unwrap_or_default();
+            if words.contains_key(&axis) {
+                block.refuse("word-unknown", &quote(&role.token.text), "");
+                return Ok(());
+            }
+            words.insert(&axis, (role.clone(), value));
+        }
+        let kind = roles[0].role;
+        let text = block.text.clone();
+        if kind == "centre-inc" {
+            let mut vector = OrdMap::new();
+            for axis in PLANE {
+                vector.insert(
+                    axis,
+                    words
+                        .get(axis)
+                        .map(|(_, v)| v.clone())
+                        .unwrap_or_else(Decimal::zero),
+                );
+            }
+            let (new, exact) = geom::transform_vector("centre-inc", &vector, &self.op)?;
+            let new_of = |axis: &str| new.get(axis).cloned().unwrap_or_else(Decimal::zero);
+            for (axis, (role, value)) in words.iter() {
+                self.put(block, role, Some(value), &new_of(axis), exact, units, false)?;
+            }
+            if words.len() == 1 {
+                let missing = PLANE
+                    .iter()
+                    .find(|a| !words.contains_key(a))
+                    .copied()
+                    .unwrap_or("Y");
+                if !new_of(missing).is_zero() {
+                    let like = words
+                        .iter()
+                        .next()
+                        .map(|(_, (r, _))| r.clone())
+                        .expect("a word");
+                    self.add(
+                        block,
+                        missing,
+                        &self.address_of(&like, missing),
+                        &like,
+                        &new_of(missing),
+                        exact,
+                        units,
+                        &text,
+                        false,
+                    )?;
+                }
+            }
+            return Ok(());
+        }
+        if words.len() != PLANE.len() {
+            let written = quote(&block.text);
+            block.refuse(
+                "position-unknown",
+                &written,
+                "an absolute centre with one coordinate",
+            );
+            return Ok(());
+        }
+        let mut point = OrdMap::new();
+        for axis in PLANE {
+            point.insert(
+                axis,
+                words
+                    .get(axis)
+                    .map(|(_, v)| v.clone())
+                    .unwrap_or_else(Decimal::zero),
+            );
+        }
+        let (new, exact) = geom::transform_vector("centre", &point, &self.op)?;
+        for (axis, (role, value)) in words.iter() {
+            let target = new.get(axis).cloned().unwrap_or_else(Decimal::zero);
+            self.put(block, role, Some(value), &target, exact, units, false)?;
+        }
+        Ok(())
+    }
+
+    /// AD-42: the arc direction and the compensation side, from the data.
+    pub fn swap(&mut self, block: &mut RunBlock, roles: &[WordRole<'a>]) -> Result<(), String> {
+        let codes = self.tracker.codes;
+        for role in roles {
+            let token = &role.token;
+            let (text, pair) = if role.role == "code-arc" || role.role == "code-comp" {
+                let flag = if role.role == "code-arc" {
+                    "arcDirection"
+                } else {
+                    "compSide"
+                };
+                let entry = role.entry.as_ref().map(geom::Ent::json).unwrap_or(&NULL);
+                let partner = match geom::swap_partner(entry, codes, flag)? {
+                    Some(partner) => partner,
+                    None => {
+                        block.refuse("swap-unknown", &quote(&token.text), "");
+                        continue;
+                    }
+                };
+                let text = geom::partner_text(&token.text, &partner);
+                let pair = natural_pair(&modal::py_str(entry.get("code")), &partner);
+                (text, pair)
+            } else if role.role == "direction" {
+                let partner = match geom::swap_word(&token.text, self.profile) {
+                    Some(partner) => partner,
+                    None => {
+                        block.refuse("swap-unknown", &quote(&token.text), "");
+                        continue;
+                    }
+                };
+                let pair = natural_pair(&lex::py_strip(&token.text).to_uppercase(), &partner);
+                (partner, pair)
+            } else {
+                continue;
+            };
+            if text == token.text {
+                continue;
+            }
+            block.edits.push((token.start, token.end, text));
+            block.swaps += 1;
+            let pairs = if role.role == "code-comp" {
+                &mut self.side_pairs
+            } else {
+                &mut self.arc_pairs
+            };
+            if !pairs.contains(&pair) {
+                pairs.push(pair);
+            }
+        }
+        Ok(())
+    }
+
+    // -- the arc check after rounding (AD-44) ---------------------------------------
+
+    /// Walks the written program and checks every arc of a changed block.
+    pub fn check_arcs(&mut self, preceding: &[String], written: &[String]) -> Result<(), String> {
+        if !self.blocks.iter().any(|b| !b.edits.is_empty() && b.arc) {
+            return Ok(());
+        }
+        let mut tracker = PathTracker::new(self.context, self.cp, false, false);
+        geom::ensure_data(&mut tracker);
+        let mut state: Option<LineState> = None;
+        let start = self.first - preceding.len() as i64;
+        for (i, text) in preceding.iter().enumerate() {
+            let (next, _) = tracker.line(text, start + i as i64, state, false);
+            state = Some(next);
+        }
+        for (index, text) in written.iter().enumerate() {
+            let (next, step) = tracker.line(text, self.first + index as i64, state, true);
+            state = Some(next);
+            let at = match self.blocks.iter().position(|b| b.index == index) {
+                Some(at) => at,
+                None => continue,
+            };
+            if self.blocks[at].edits.is_empty() || !self.blocks[at].arc {
+                continue;
+            }
+            // As Python: the units and the start are read with the run's own tracker.
+            let units = self.units_of(&step);
+            let mut found: Vec<Refusal> = Vec::new();
+            if let Some(arc) = &step.arc {
+                if arc.plane.0 == "X" && arc.plane.1 == "Y" && arc.form != "radius" {
+                    found.extend(geom::check_arcs(std::slice::from_ref(arc), &units));
+                }
+            }
+            let mut radius: Option<WordRole<'a>> = None;
+            if step.tokens.iter().any(|t| {
+                t.kind == Kind::Word
+                    && path::RADIUS_WORDS
+                        .contains(&t.address.as_deref().unwrap_or("").to_uppercase().as_str())
+            }) {
+                let roles = geom::roles_in(&geom::block_of(&step, &tracker));
+                radius = roles.into_iter().find(|r| {
+                    r.role == "radius"
+                        && path::RADIUS_WORDS.contains(
+                            &r.token
+                                .address
+                                .as_deref()
+                                .unwrap_or("")
+                                .to_uppercase()
+                                .as_str(),
+                        )
+                });
+            }
+            if let Some(radius) = radius {
+                let data = geom::data_of(&tracker);
+                let (value, _) =
+                    geom::read_word_in(&radius, &tracker, data, Some(&units), self.context);
+                let ends: Vec<Option<Decimal>> = PLANE
+                    .iter()
+                    .map(|axis| self.start(&step, axis, &units))
+                    .collect();
+                let after: Vec<Option<Decimal>> = PLANE
+                    .iter()
+                    .map(|axis| path::position(&step.after, axis).cloned())
+                    .collect();
+                if let (Some(value), true, true) = (
+                    value,
+                    ends.iter().all(Option::is_some),
+                    after.iter().all(Option::is_some),
+                ) {
+                    let end: Vec<Decimal> = PLANE
+                        .iter()
+                        .zip(after.iter())
+                        .map(|(axis, v)| {
+                            in_units(&tracker, axis, v.as_ref().expect("known"), &units)
+                        })
+                        .collect();
+                    let ends: Vec<Decimal> = ends.into_iter().map(|v| v.expect("known")).collect();
+                    if let Some(refusal) = geom::check_chord(
+                        step.line,
+                        (&ends[0], &ends[1]),
+                        (&end[0], &end[1]),
+                        &value,
+                        &units,
+                    ) {
+                        found.push(refusal);
+                    }
+                }
+            }
+            let block = &mut self.blocks[at];
+            for mut refusal in found {
+                refusal.line = block.line;
+                refusal.written = quote(&block.text);
+                block.refusals.push(refusal);
+            }
+        }
+        Ok(())
+    }
+
+    // -- the result ---------------------------------------------------------------
+
+    pub fn refused(&self) -> Vec<&RunBlock> {
+        self.blocks
+            .iter()
+            .filter(|b| !b.refusals.is_empty())
+            .collect()
+    }
+
+    pub fn apply(&self, lines: &[String]) -> Vec<String> {
+        let mut out = lines.to_vec();
+        for block in &self.blocks {
+            if block.edits.is_empty() {
+                continue;
+            }
+            out[block.index] = splice(&out[block.index], &block.edits);
+        }
+        out
+    }
+}
+
+/// A tracker position along `axis` as a coordinate in `units` (`PlaneRun.start`'s reading).
+fn in_units(tracker: &PathTracker, axis: &str, value: &Decimal, units: &str) -> Decimal {
+    let value = tracker.axes.geo(axis, value);
+    match (tracker.report_units.as_deref(), units) {
+        (Some("mm"), "inch") => value.div(&inch(), D28).unwrap_or(value),
+        (Some("inch"), "mm") => value.mul(&inch(), D28),
+        _ => value,
+    }
+}
+
+/// The block numbers [`block_numbers`] reads.
+#[derive(Clone, Debug, Default)]
+pub struct Numbers {
+    /// Number -> the lines of the scope that carry it, in the order first met.
+    pub scope: Vec<(String, Vec<i64>)>,
+    /// The numbers no contour of the scope may use.
+    pub outside: Vec<String>,
+    /// The contours the cycles above and below the scope name: (first number, last number).
+    pub named: Vec<(String, String)>,
+    /// Every line read that carries a number: (its line, the number), in line order.
+    pub carried: Vec<(i64, String)>,
+}
+
+/// The block numbers of the scope and those of the lines above and below it, and the contours
+/// a cycle above or below the scope names.
+pub fn block_numbers(
+    cp: &CompiledProfile,
+    preceding: &[String],
+    lines: &[String],
+    first: i64,
+    following: &[String],
+    ranges: &[(Regex, Vec<String>)],
+) -> Numbers {
+    let mut out = Numbers::default();
+    let mut state: Option<LineState> = None;
+    let inside = preceding.len()..preceding.len() + lines.len();
+    for (index, text) in preceding
+        .iter()
+        .chain(lines.iter())
+        .chain(following.iter())
+        .enumerate()
+    {
+        let line = first + index as i64 - preceding.len() as i64;
+        let (tokens, next) = lex::tokenize_line(text, cp, state);
+        state = Some(next);
+        for token in &tokens {
+            if token.kind != Kind::BlockNumber {
+                continue;
+            }
+            let text = token.value_text.as_deref().unwrap_or(&token.text);
+            let number = match geom::number_of(Some(text)) {
+                Some(number) => number,
+                None => continue,
+            };
+            out.carried.push((line, number.clone()));
+            if inside.contains(&index) {
+                match out.scope.iter_mut().find(|(known, _)| *known == number) {
+                    Some((_, lines)) => lines.push(line),
+                    None => out.scope.push((number, vec![line])),
+                }
+            } else {
+                out.outside.push(number);
+            }
+        }
+        if inside.contains(&index) || ranges.is_empty() {
+            continue;
+        }
+        if let Some(contour) = contour_named(&lex::mask_comments(text, cp), &tokens, ranges) {
+            out.outside.push(contour.0.clone());
+            out.outside.push(contour.1.clone());
+            out.named.push(contour);
+        }
+    }
+    out
+}
+
+/// The first and last block number of the contour a line outside the scope names.
+pub fn contour_named(
+    masked: &str,
+    tokens: &[Token],
+    ranges: &[(Regex, Vec<String>)],
+) -> Option<(String, String)> {
+    let mut words: BTreeMap<String, &Token> = BTreeMap::new();
+    for token in tokens {
+        if let Some(address) = token.address.as_deref() {
+            if token.kind == Kind::Word && !address.is_empty() && token.index.is_none() {
+                words.insert(address.to_uppercase(), token);
+            }
+        }
+    }
+    let chars: Vec<char> = masked.chars().collect();
+    for (regex, addresses) in ranges {
+        if regex.search(&chars).is_none() {
+            continue;
+        }
+        let word = |address: &str| words.get(address).and_then(|t| t.value_text.as_deref());
+        let a = geom::number_of(word(&addresses[0]));
+        let b = geom::number_of(word(&addresses[1]));
+        if let (Some(a), Some(b)) = (a, b) {
+            return Some((a, b));
+        }
+    }
+    None
+}
+
+/// Below this a computed value counts as the value itself.
+pub fn noise() -> Decimal {
+    Decimal::parse("1e-9").expect("a number")
+}
+
+/// Whether an increment written as the difference of two rounded points is not the turned
+/// increment itself.
+pub fn differs(written: &Decimal, wanted: &Decimal) -> bool {
+    written.sub(wanted, D28).abs() > noise()
+}
+
+/// `G2` before `G3` before `G41`: letters, then the number by its value (`natural`).
+fn natural_key(code: &str) -> (String, f64, String) {
+    let head = code.trim_end_matches(|c: char| c.is_ascii_digit() || matches!(c, '.' | '+' | '-'));
+    let rest = &code[head.len()..];
+    let value = rest
+        .parse::<f64>()
+        .ok()
+        .filter(|_| !rest.is_empty())
+        .unwrap_or(0.0);
+    (head.to_string(), value, rest.to_string())
+}
+
+fn natural_pair(a: &str, b: &str) -> String {
+    let (ka, kb) = (natural_key(a), natural_key(b));
+    let order =
+        ka.0.cmp(&kb.0)
+            .then(ka.1.partial_cmp(&kb.1).unwrap_or(std::cmp::Ordering::Equal))
+            .then(ka.2.cmp(&kb.2));
+    if order == std::cmp::Ordering::Greater {
+        format!("{} and {}", b, a)
+    } else {
+        format!("{} and {}", a, b)
+    }
+}
+
+/// The machine sentence of rotate and mirror.
+pub fn plane_machine_note(context: &Json) -> String {
+    machine_note(
+        &machine::machine_params(context),
+        None,
+        Some("numbers are read as written"),
+    )
+}
+
+fn label_of(reason: &str) -> (String, String) {
+    match REASON_LABEL.iter().find(|(known, _, _)| *known == reason) {
+        Some((_, one, many)) => (one.to_string(), many.to_string()),
+        None => (reason.to_string(), reason.to_string()),
+    }
+}
+
+pub fn plane_message<P: PlaneParams>(
+    run: &PlaneRun<'_, P>,
+    refused: &[&RunBlock],
+    dropped: usize,
+) -> String {
+    let params = run.params;
+    let mut sentences: Vec<String> = Vec::new();
+    if !refused.is_empty() {
+        let mut counts: Vec<(String, i64)> = Vec::new();
+        for block in refused {
+            let reason = &block.refusals[0].reason;
+            match counts.iter_mut().find(|(known, _)| known == reason) {
+                Some((_, count)) => *count += 1,
+                None => counts.push((reason.clone(), 1)),
+            }
+        }
+        counts.sort_by_key(|(reason, _)| reason_order(reason));
+        let parts: Vec<String> = counts
+            .iter()
+            .map(|(reason, count)| {
+                let (one, many) = label_of(reason);
+                format!(
+                    "{} {}",
+                    block::thousands(*count),
+                    if *count == 1 { one } else { many }
+                )
+            })
+            .collect();
+        sentences.push(format!(
+            "Nothing was changed: {} cannot be {}: {}.",
+            count_text(refused.len() as i64, "block", None),
+            params.verb(),
+            parts.join(", ")
+        ));
+    } else {
+        let changed: Vec<&RunBlock> = run.blocks.iter().filter(|b| !b.edits.is_empty()).collect();
+        let words: i64 = changed.iter().map(|b| b.words).sum();
+        let swaps: i64 = changed.iter().map(|b| b.swaps).sum();
+        let added: i64 = changed.iter().map(|b| b.added).sum();
+        let rounded: i64 = changed.iter().map(|b| b.rounded).sum();
+        if changed.is_empty() {
+            sentences.push(format!("{}: no word needed a change.", params.headline()));
+        } else {
+            let mut what = count_text(words, "word", None);
+            if swaps != 0 {
+                what.push_str(&format!(" and {}", count_text(swaps, "code", None)));
+            }
+            let mut first = format!(
+                "{}: {} on {}",
+                params.headline(),
+                what,
+                count_text(changed.len() as i64, "block", None)
+            );
+            let mut extras = Vec::new();
+            if added != 0 {
+                extras.push(format!("{} of them added", block::thousands(added)));
+            }
+            if rounded != 0 {
+                extras.push(format!("{} rounded", block::thousands(rounded)));
+            }
+            if !extras.is_empty() {
+                first.push_str(&format!(", {}", extras.join(", ")));
+            }
+            let pairs: Vec<String> = run
+                .arc_pairs
+                .iter()
+                .chain(run.side_pairs.iter())
+                .cloned()
+                .collect();
+            if !pairs.is_empty() {
+                first.push_str(&format!(" ({} swapped)", pairs.join(", ")));
+            }
+            sentences.push(format!("{}.", first));
+        }
+        let blank = run
+            .blocks
+            .iter()
+            .any(|b| b.notes.iter().any(|n| n.reason == "blank"));
+        let left: Vec<&RunBlock> = run
+            .blocks
+            .iter()
+            .filter(|b| !b.notes.is_empty() && b.notes[0].reason != "blank")
+            .collect();
+        if !left.is_empty() {
+            let returns = left
+                .iter()
+                .filter(|b| b.notes[0].reason == "machine-position" && has_point_params(run, b))
+                .count() as i64;
+            let positions = left
+                .iter()
+                .filter(|b| b.notes[0].reason == "machine-position")
+                .count() as i64
+                - returns;
+            let words_left = left
+                .iter()
+                .filter(|b| b.notes[0].reason == "word-left")
+                .count() as i64;
+            let mut parts = Vec::new();
+            if returns != 0 {
+                parts.push(count_text(
+                    returns,
+                    "return to the reference point",
+                    Some("returns to the reference point"),
+                ));
+            }
+            if positions != 0 {
+                parts.push(count_text(
+                    positions,
+                    "position in machine coordinates",
+                    Some("positions in machine coordinates"),
+                ));
+            }
+            if words_left != 0 {
+                parts.push(count_text(
+                    words_left,
+                    "word gEdit cannot place",
+                    Some("words gEdit cannot place"),
+                ));
+            }
+            sentences.push(format!(
+                "Left {} as written: {}.",
+                count_text(left.len() as i64, "block", None),
+                parts.join(", ")
+            ));
+        }
+        if blank {
+            sentences.push("The workpiece blank (BLK FORM) is left as written.".to_string());
+        }
+    }
+    if dropped != 0 {
+        sentences.push(format!(
+            "{} further findings are not listed.",
+            block::thousands(dropped as i64)
+        ));
+    }
+    sentences.push(plane_machine_note(run.context));
+    sentences.join(" ")
+}
+
+/// A machine block whose code takes its axis words as an intermediate point (`G28`).
+pub fn has_point_params<P: PlaneParams>(run: &PlaneRun<'_, P>, block: &RunBlock) -> bool {
+    let detail = &block.notes[0].detail;
+    if detail.is_empty() {
+        return false;
+    }
+    match run.tracker.interp.entry(detail) {
+        Some(entry) => {
+            !as_dict(entry).get("params").items().is_empty()
+                && matches!(as_dict(entry).get("params"), Json::Arr(_))
+        }
+        None => false,
+    }
+}
+
+/// One error per refused block (its first reason), the information rows, and, on a written
+/// run, the warnings and one row for the rounded blocks; in line order.
+pub fn plane_findings<P: PlaneParams>(
+    run: &PlaneRun<'_, P>,
+    refused: &[&RunBlock],
+) -> Result<(Vec<Json>, usize), String> {
+    let mut rows: Vec<(i64, u8, Json)> = Vec::new();
+    let mut warnings: Vec<(i64, u8, Json)> = Vec::new();
+    for block in &run.blocks {
+        if let Some(first) = block.refusals.first() {
+            rows.push((block.line, 0, finding_of(first, run.run_reasons)?));
+        }
+        for note in &block.notes {
+            rows.push((block.line, 1, finding_of(note, run.run_reasons)?));
+        }
+    }
+    if refused.is_empty() {
+        let changed: Vec<&RunBlock> = run.blocks.iter().filter(|b| !b.edits.is_empty()).collect();
+        let rounded: Vec<&&RunBlock> = changed.iter().filter(|b| b.rounded != 0).collect();
+        if let Some(first) = rounded.first() {
+            let mut row = finding_of(
+                &Refusal::new(first.line, "rounded", &quote(&first.text), ""),
+                run.run_reasons,
+            )?;
+            if rounded.len() > 1 {
+                if let Json::Obj(obj) = &mut row {
+                    let message = obj
+                        .get("message")
+                        .and_then(Json::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let mut cut: Vec<char> = message.chars().collect();
+                    cut.pop();
+                    let cut: String = cut.into_iter().collect();
+                    obj.insert(
+                        "message",
+                        Json::Str(format!(
+                            "{} (the first of {}).",
+                            cut,
+                            count_text(rounded.len() as i64, "rounded block", None)
+                        )),
+                    );
+                }
+            }
+            rows.push((first.line, 1, row));
+        }
+        if let Some(first) = changed.first() {
+            let line = first.line;
+            for reason in ["climb-milling", "tool-nose"] {
+                if warning_applies(reason, run.name) {
+                    warnings.push((line, 2, geom::warning_of(reason, line)?));
+                }
+            }
+            if let Some(helix) = changed.iter().find(|b| b.helix) {
+                if warning_applies("helix-hand", run.name) {
+                    warnings.push((helix.line, 2, geom::warning_of("helix-hand", helix.line)?));
+                }
+            }
+        }
+    }
+    rows.sort_by_key(|row| (row.0, row.1));
+    let room = PLANE_MAX_FINDINGS.saturating_sub(warnings.len());
+    let dropped = rows.len().saturating_sub(room);
+    rows.truncate(room);
+    let mut kept = rows;
+    kept.extend(warnings);
+    kept.sort_by_key(|row| (row.0, row.1));
+    Ok((kept.into_iter().map(|row| row.2).collect(), dropped))
+}
+
+fn warning_applies(reason: &str, name: &str) -> bool {
+    geom::WARNINGS
+        .iter()
+        .find(|(known, _, _)| *known == reason)
+        .is_some_and(|(_, ops, _)| ops.contains(&name))
+}
+
+/// What a selection whose lines above were not sent does not know (`selection-unprimed`).
+pub const PLANE_IN_FORCE: &str =
+    "the distance mode, the units, a frame, a cycle, an arc direction and a compensation side";
+
+/// The `main` of rotate and mirror: `script` is the name in the messages, `make` builds the
+/// form from `(values, profile, context)`, `run_reasons` the texts of the run's own refusals.
+pub fn plane_main<P: PlaneParams>(
+    script: &str,
+    context: &Json,
+    lines: &[String],
+    make: impl FnOnce(&Json, &Json, &Json) -> Result<P, String>,
+    run_reasons: &[(&str, &str)],
+) -> Outcome {
+    let setup = match prepare(script, context, lines, make) {
+        Ok(setup) => setup,
+        Err(outcome) => return outcome,
+    };
+    match plane_run(script, &setup, run_reasons) {
+        Ok(payload) => Outcome::ok(&payload),
+        Err(message) => Outcome::refused(&message),
+    }
+}
+
+fn plane_run<P: PlaneParams>(
+    script: &str,
+    setup: &Setup<'_, P>,
+    run_reasons: &[(&str, &str)],
+) -> Result<Json, String> {
+    let context = setup.context;
+    if setup.codes.is_empty() {
+        let message = format!(
+            "Nothing was changed: this run had no code database, so it cannot tell a move from a cycle, a frame or a machine position. {}",
+            plane_machine_note(context)
+        );
+        return Ok(script::envelope(&setup.text, Some(&message), Some(&[])));
+    }
+    let scope = scope_of(context);
+    if scope.fragment && scope.preceding.is_empty() {
+        return Ok(unprimed_envelope(
+            &setup.text,
+            scope.first,
+            script,
+            &plane_machine_note(context),
+            PLANE_IN_FORCE,
+            "changed",
+        ));
+    }
+    let mut run = PlaneRun::new(context, &setup.cp, &setup.params, run_reasons);
+    run.walk(&scope.preceding, &setup.lines, scope.first)?;
+    let written = run.apply(&setup.lines);
+    if run.refused().is_empty() && (!run.exact || run.blocks.iter().any(|b| b.rounded != 0)) {
+        run.check_arcs(&scope.preceding, &written)?;
+    }
+    let refused = run.refused();
+    let (findings, dropped) = plane_findings(&run, &refused)?;
+    let message = plane_message(&run, &refused, dropped);
+    let text = if refused.is_empty() {
+        written.join("\n")
+    } else {
+        setup.text.clone()
+    };
+    Ok(script::envelope(&text, Some(&message), Some(&findings)))
+}
