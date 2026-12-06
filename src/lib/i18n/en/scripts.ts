@@ -80,7 +80,7 @@ export default {
   // -------------------------------------------------------------------------
   // Python
   // -------------------------------------------------------------------------
-  pythonMissing: 'Python 3.9 or newer was not found, so the script commands are off',
+  pythonMissing: 'Python 3.9 or newer was not found, so the scripts that need it are off',
   pythonChecking: 'Looking for a Python interpreter…',
   pythonFound: 'Python {version} ({interpreter})',
 

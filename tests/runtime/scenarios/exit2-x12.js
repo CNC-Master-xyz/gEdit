@@ -12,8 +12,8 @@
 // broken": the channel block is reported with its path, read as layout none, and the rest of the machine
 // is in force (address arithmetic gives the same text as under the valid machine).
 //
-// With `noPython` everything but the tool list and address arithmetic runs (plan §2.2, the
-// `exit2-nopython` scenario).
+// With `noPython` (plan §2.2, the `exit2-nopython` scenario) all of it runs: the tool list and address
+// arithmetic are built into gEdit and give the same goldens.
 
 import { scenario } from '../lib/index.js'
 import { listDir } from './m2-common.js'
@@ -34,7 +34,7 @@ import {
   waitChannel,
   waitReport,
 } from './m12-common.js'
-import { activate, checkToolList, context, exitDir, expectNoPython, firstDifference, gold, goldText, hoverAt, mapTools, ready, textNow, undo } from './exit2-common.js'
+import { activate, checkToolList, context, exitDir, firstDifference, gold, goldText, hoverAt, mapTools, ready, textNow, undo } from './exit2-common.js'
 
 /** @typedef {import('../lib/api.js').Harness} Harness */
 
@@ -99,9 +99,8 @@ async function stepTo(h, combo, expected) {
 
 /**
  * @param {Harness} h
- * @param {{ noPython?: boolean }} [o]
  */
-export async function runX12(h, { noPython = false } = {}) {
+export async function runX12(h) {
   const ctx = context(h)
   await ready(h)
   const dir = await exitDir(h)
@@ -114,8 +113,8 @@ export async function runX12(h, { noPython = false } = {}) {
   const navGold = await gold(h, dir, 'twin-single.nav.json')
   const multiGold = await gold(h, dir, 'twin-multi.check.json')
   const brokenGold = await gold(h, dir, 'twin-broken.json')
-  const split1 = await goldText(h, dir, 'twin-single.split-1.nc', noPython)
-  const split2 = await goldText(h, dir, 'twin-single.split-2.nc', noPython)
+  const split1 = await goldText(h, dir, 'twin-single.split-1.nc')
+  const split2 = await goldText(h, dir, 'twin-single.split-2.nc')
 
   // ============================================================ the four machines, none chosen
   const machines = channelMachines(h)
@@ -161,11 +160,8 @@ export async function runX12(h, { noPython = false } = {}) {
   h.check('and each row reads as the golden text (the channel names, the tool labels, the wait ids)', goldRows.every((/** @type {any} */ r, /** @type {number} */ i) => shown[i] && shown[i].text.includes(r.text)), goldRows.map((/** @type {any} */ r, /** @type {number} */ i) => (shown[i]?.text.includes(r.text) ? null : [r.text, shown[i]?.text])).filter(Boolean))
 
   // ---- the tool list with its Channel column
-  if (noPython) {
-    await expectNoPython(h, 'bundled:tool_list.py', single, 'the tool list', {})
-  } else {
-    await checkToolList(h, toolsGold.toolList, 'twin-single tool list')
-  }
+  // Built into gEdit: the same table with or without an interpreter.
+  await checkToolList(h, toolsGold.toolList, 'twin-single tool list')
 
   // ---- Check wait codes
   await checkSync(h)
@@ -242,8 +238,7 @@ export async function runX12(h, { noPython = false } = {}) {
     const hoversValid = await hoversOfMachineWords(h, single)
     h.check('(d) the hover on X, S and F is the same words under "Twin 31i" as under "Twin broken", byte for byte', hoversValid.every((x) => x !== '') && JSON.stringify(hoversValid) === JSON.stringify(hoversBroken), { broken: hoversBroken, valid: hoversValid })
   }
-  if (noPython) await checkHoverUnderValid()
-  else {
+  {
     const { envelope: broke } = await runReplace(h, SCRIPTS.arithmetic, () => fillForm(h, { operation: pick('subtract', OPERATIONS.indexOf('subtract')), operand: 0.5, addresses: ['Z'] }))
     h.check('(d) address arithmetic under the broken machine says what the golden says', broke?.message === brokenGold.arithMessage.broken, { got: broke?.message, want: brokenGold.arithMessage.broken })
     const afterBroken = textNow(h)

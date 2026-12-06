@@ -22,7 +22,7 @@ the machine, not for the person who builds the editor — the build and design n
 | [Editing comfort](editing.md) | Auto Space, the automatic block number, bookmark names and the bookmark panel, Select and Delete Block Range, Insert and Append File, Print and Export as HTML |
 | [Transformations](transformations.md) | The NC tab: renumbering, removing block numbers, the five cleanups, block skip and selecting a tool's lines |
 | [Channels](channels.md) | Twin-turret and multi-path programs: finding the channels, the wait codes, and checking that the waits fit |
-| [Scripts](scripts.md) | Running Python scripts, the nine that ship (feeds, speeds, tool list, program checks, extents, address arithmetic, translate, rotate, mirror), and how to write one |
+| [Scripts](scripts.md) | Running Python scripts, the eleven that ship (feeds, speeds, tool list, program checks, extents, address arithmetic, translate, rotate, mirror, drilling cycles, statistics and time), and how to write one |
 | [Regular expressions](regex.md) | Patterns for the editor's find and for Python scripts, with NC examples, and where the two differ |
 | [Shortcuts](shortcuts.md) | The keyboard |
 
@@ -1171,10 +1171,10 @@ Being clear about this saves disappointment on the shop floor.
   machine setting, and with no machine configured gEdit says "assumed" and refuses to
   compute the values that depend on it. It never reads a control, and it never imports a
   parameter file — you type it in once. See [Machines](machines.md).
-- **Python is needed only for the script features.** Everything on this page, and
-  everything in [Transformations](transformations.md), works without it. If Python is
-  missing or older than 3.9, the commands that run a script are disabled with a message and
-  nothing else changes.
+- **Python is needed only for your own scripts.** The bundled script commands are built
+  into gEdit, and everything on this page and in [Transformations](transformations.md)
+  works without Python. If Python is missing or older than 3.9, the commands that run one
+  of your own scripts are disabled with a message and nothing else changes.
 - **Scripts are not sandboxed.** A script is an ordinary program running with your rights.
   See [the security section of Scripts](scripts.md#security).
 - **On Windows and Linux, logging out or shutting down skips the unsaved-changes prompt** —

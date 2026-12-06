@@ -20,7 +20,6 @@ import {
   checkToolList,
   context,
   exitDir,
-  expectNoPython,
   firstDifference,
   gold,
   goldText,
@@ -92,13 +91,10 @@ export async function runX2(h, { noPython = false } = {}) {
   await walkTools(h, okumaId, okuma.toolLines, 'Okuma')
   await h.waitFor(() => mapTools(h).length === okuma.mapTools.length, { timeout: 10000 })
   h.check('Okuma: the map reads the four- and the six-digit T words as the golden does (T1, T3, T9, T5, T11)', JSON.stringify(mapTools(h)) === JSON.stringify(okuma.mapTools), { got: mapTools(h), want: okuma.mapTools })
-  if (noPython) {
-    await expectNoPython(h, 'bundled:scale_feed.py', okumaId, 'Okuma: scale feed', { percent: 90 })
-  } else {
-    await checkToolList(h, okuma.toolList, 'Okuma')
-    await runAndCompare(h, { id: okumaId, scriptId: 'bundled:scale_feed.py', fields: { percent: 90 }, golden: await goldText(h, dir, 'okuma-lathe.feed90.MIN'), report: await gold(h, dir, 'okuma-lathe.feed90.report.json'), label: 'Okuma: scale feed 90 % (G04 F a dwell left, SB= untouched, G71 lead listed)', undoAfter: false })
-    h.check('Okuma: the dwell G04 F0.5 and the driven tool SB=2400 are untouched', textNow(h).includes('G04 F0.5') && textNow(h).includes('SB=2400'), null)
-  }
+  // The bundled commands are built into gEdit: the same goldens with or without an interpreter.
+  await checkToolList(h, okuma.toolList, 'Okuma')
+  await runAndCompare(h, { id: okumaId, scriptId: 'bundled:scale_feed.py', fields: { percent: 90 }, golden: await goldText(h, dir, 'okuma-lathe.feed90.MIN'), report: await gold(h, dir, 'okuma-lathe.feed90.report.json'), label: 'Okuma: scale feed 90 % (G04 F a dwell left, SB= untouched, G71 lead listed)', undoAfter: false })
+  h.check('Okuma: the dwell G04 F0.5 and the driven tool SB=2400 are untouched', textNow(h).includes('G04 F0.5') && textNow(h).includes('SB=2400'), null)
 
   // ============================================================ Sinumerik
   const sinuId = files['sinumerik-lathe.MPF'].id
@@ -107,15 +103,11 @@ export async function runX2(h, { noPython = false } = {}) {
   await walkTools(h, sinuId, sinu.toolLines, 'Sinumerik')
   await h.waitFor(() => mapTools(h).length === sinu.mapTools.length, { timeout: 10000 })
   h.check('Sinumerik: the map reads T="NAME" and T1 D1 as the golden does', JSON.stringify(mapTools(h)) === JSON.stringify(sinu.mapTools), { got: mapTools(h), want: sinu.mapTools })
-  if (noPython) {
-    await expectNoPython(h, 'bundled:scale_feed.py', sinuId, 'Sinumerik: scale feed', { percent: 90 })
-    await expectNoPython(h, 'bundled:scale_speed.py', sinuId, 'Sinumerik: scale speed', { percent: 110 })
-  } else {
-    await checkToolList(h, sinu.toolList, 'Sinumerik')
-    await runAndCompare(h, { id: sinuId, scriptId: 'bundled:scale_feed.py', fields: { percent: 90 }, golden: await goldText(h, dir, 'sinumerik-lathe.feed90.MPF'), report: await gold(h, dir, 'sinumerik-lathe.feed90.report.json'), label: 'Sinumerik: scale feed 90 % (the F of the G33 block refused)' })
-    await runAndCompare(h, { id: sinuId, scriptId: 'bundled:scale_speed.py', fields: { percent: 110 }, golden: await goldText(h, dir, 'sinumerik-lathe.speed110.MPF'), report: await gold(h, dir, 'sinumerik-lathe.speed110.report.json'), label: 'Sinumerik: scale speed 110 % (LIMS= clamps kept, G33 blocks flagged)', undoAfter: false })
-    h.check('Sinumerik: the three LIMS= clamps are untouched', ['LIMS=2800', 'LIMS=3200', 'LIMS=2500'].every((word) => textNow(h).includes(word)), null)
-
+  await checkToolList(h, sinu.toolList, 'Sinumerik')
+  await runAndCompare(h, { id: sinuId, scriptId: 'bundled:scale_feed.py', fields: { percent: 90 }, golden: await goldText(h, dir, 'sinumerik-lathe.feed90.MPF'), report: await gold(h, dir, 'sinumerik-lathe.feed90.report.json'), label: 'Sinumerik: scale feed 90 % (the F of the G33 block refused)' })
+  await runAndCompare(h, { id: sinuId, scriptId: 'bundled:scale_speed.py', fields: { percent: 110 }, golden: await goldText(h, dir, 'sinumerik-lathe.speed110.MPF'), report: await gold(h, dir, 'sinumerik-lathe.speed110.report.json'), label: 'Sinumerik: scale speed 110 % (LIMS= clamps kept, G33 blocks flagged)', undoAfter: false })
+  h.check('Sinumerik: the three LIMS= clamps are untouched', ['LIMS=2800', 'LIMS=3200', 'LIMS=2500'].every((word) => textNow(h).includes(word)), null)
+  if (!noPython) {
     // X2: the modal state at the first block and after DIAMOF, from the Python interpreter, through a user script.
     const modalId = await writeUserScript(h, 'exit2_modal.py', await h.disk.read(`${dir}/scripts/report_modal.py`))
     await runScript(h, modalId)
@@ -135,9 +127,9 @@ export async function runX2(h, { noPython = false } = {}) {
     if (ctx.docs.get(id)?.dirty === true && (await ctx.files.save(id)) !== true) throw new Error(`saving ${name} failed`)
     await h.idle()
     const saved = await h.disk.read(path)
-    const want = await goldText(h, dir, golden, noPython)
-    h.check(`${name}: the saved file is ${noPython ? 'the input, byte for byte (nothing edited, nothing rewritten)' : `${golden}, byte for byte`}`, saved === want, { diff: firstDifference(saved, want) })
-    h.check(`${name}: ${noPython ? 'the document was never dirty' : 'and the bytes really changed'}`, noPython ? saved === before : saved !== before, null)
+    const want = await goldText(h, dir, golden)
+    h.check(`${name}: the saved file is ${golden}, byte for byte`, saved === want, { diff: firstDifference(saved, want) })
+    h.check(`${name}: and the bytes really changed`, saved !== before, null)
   }
 }
 

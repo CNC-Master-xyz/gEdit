@@ -8,9 +8,10 @@
 // claim Phase 1 makes is about the file a control will read: the same encoding, the same
 // line ending, the BOM kept and the NUL leader and trailer kept.
 //
-// The second scenario is the same afternoon on a machine with no Python. Only the two
-// script steps fall away; everything else has to work exactly as before, which is the
-// other half of the claim.
+// The second scenario is the same afternoon on a machine with no Python. The bundled
+// commands are built into gEdit, so the two script steps run as well and the bytes are
+// the same goldens; everything has to work exactly as before, which is the other half
+// of the claim.
 //
 // **Which file gets which job**, so a golden can be read by eye (see
 // `tests/fixtures/exit/README.md`):
@@ -105,7 +106,7 @@ async function stepWithUndo(h, docId, commandId, o = {}) {
 }
 
 /**
- * The whole afternoon. `withPython` decides whether the two script steps happen.
+ * The whole afternoon. `withPython` says whether an interpreter is expected (the script steps run either way).
  * @param {Harness} h
  * @param {boolean} withPython
  */
@@ -114,7 +115,7 @@ async function exitCriteria(h, withPython) {
   await ready(h)
   const service = scriptService(h)
   const dir = await h.fixture('exit')
-  const golden = `${dir}/${withPython ? 'expected' : 'expected-nopython'}`
+  const golden = `${dir}/expected`
   const paths = { fanuc: `${dir}/${FANUC}`, packed: `${dir}/${PACKED}`, klartext: `${dir}/${KLARTEXT}` }
 
   const probe = await pythonProbe(h)
@@ -198,8 +199,8 @@ async function exitCriteria(h, withPython) {
   h.check('the blocks are renumbered from N10 in steps of 10', cleaned.includes('\nN10 G21') && cleaned.includes('\nN270 M30'), cleaned.split('\n').slice(2, 5))
   h.check('the tab is marked as modified', h.q('doc-tab', { docId: id.fanuc })?.dataset.dirty === '1')
 
-  // =================================== 4. and 5. the bundled scripts (only with Python)
-  if (withPython) {
+  // =================================== 4. and 5. the bundled scripts (built in: with or without Python)
+  {
     for (const [name, docId] of /** @type {[string, string][]} */ ([['packed', id.packed], ['klartext', id.klartext]])) {
       ctx.docs.activate(docId)
       await h.waitFor(() => h.q('editor-host')?.dataset.docId === docId, { timeout: 10000 })
@@ -233,19 +234,13 @@ async function exitCriteria(h, withPython) {
     h.click(rows[2])
     await h.waitFor(() => h.app.cursor().line === wanted, { timeout: 5000 })
     h.check(`a row click jumps to the line of its tool call (${wanted})`, h.app.cursor().line === wanted && ctx.editor.getLines(id.klartext, wanted, wanted)[0].includes('TOOL CALL'), { cursor: h.app.cursor(), line: ctx.editor.getLines(id.klartext, wanted, wanted) })
-  } else {
-    // The script commands are there, and they say why they are off.
+  }
+  if (!withPython) {
+    // The bundled commands are built into gEdit, so the two steps above ran as with Python.
     await ribbonTab(h, 'tools')
-    h.check('the Tools group says Python was not found', (h.q('scripts-menu')?.textContent ?? '').includes('Python 3.9 or newer was not found'), h.q('scripts-menu')?.textContent?.trim())
-    h.check('no script is offered to run', h.qa('script-item').length === 0)
-    h.check('the run commands are disabled', ctx.commands.has('script.runPicker') && !ctx.commands.isEnabled('script.runPicker'))
-    await service.run('bundled:scale_feed.py')
-    await h.idle()
-    h.check('asking for one anyway answers with the message', messageIsError(h) && message(h) === 'Python 3.9 or newer was not found, so the script commands are off', message(h))
-    h.check('and the two other programs were not touched', read(service.running) === null && h.q('doc-tab', { docId: id.packed })?.dataset.dirty !== '1' && h.q('doc-tab', { docId: id.klartext })?.dataset.dirty !== '1', {
-      packed: h.q('doc-tab', { docId: id.packed })?.dataset.dirty,
-      klartext: h.q('doc-tab', { docId: id.klartext })?.dataset.dirty,
-    })
+    h.check('the Tools group shows no Python notice, and offers the built-in commands', !(h.q('scripts-menu')?.textContent ?? '').includes('Python 3.9 or newer was not found') && h.qa('script-item').length > 0 && h.qa('script-item').every((e) => !(/** @type {HTMLButtonElement} */ (e)).disabled), h.q('scripts-menu')?.textContent?.trim())
+    h.check('the run commands are enabled', ctx.commands.has('script.runPicker') && ctx.commands.isEnabled('script.runPicker') && ctx.commands.isEnabled('script.run:bundled:scale_feed.py'))
+    h.check('and no run is left over', read(service.running) === null)
   }
 
   // ======================================== 6. compare the cleaned program with what is on disk
@@ -275,7 +270,7 @@ async function exitCriteria(h, withPython) {
 
   // ================================================================= 7. Save All, and the bytes
   const dirtyBefore = h.qa('doc-tab', { dirty: '1' }).length
-  h.check(withPython ? 'all three programs are waiting to be saved' : 'only the cleaned program is waiting to be saved', dirtyBefore === (withPython ? 3 : 1), h.qa('doc-tab').map((e) => `${e.dataset.path?.split('/').pop()}:${e.dataset.dirty}`))
+  h.check('all three programs are waiting to be saved', dirtyBefore === 3,h.qa('doc-tab').map((e) => `${e.dataset.path?.split('/').pop()}:${e.dataset.dirty}`))
   const saved = await ctx.commands.run('file.saveAll')
   await h.waitFor(() => h.qa('doc-tab', { dirty: '1' }).length === 0, { timeout: 20000 })
   h.check('Save All wrote every modified program', saved === true && h.qa('doc-tab', { dirty: '1' }).length === 0, h.qa('doc-tab').map((e) => `${e.dataset.path?.split('/').pop()}:${e.dataset.dirty}`))

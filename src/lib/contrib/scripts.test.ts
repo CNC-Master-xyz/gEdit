@@ -305,6 +305,18 @@ describe('canRun', () => {
     expect(last?.enabled?.(ctx())).toBe(true);
   });
 
+  it('opens the picker without an interpreter when a command gEdit runs itself is listed', () => {
+    const picker = byId.get('script.runPicker');
+    pythonStatus.set({ ok: false, interpreter: null, version: null, message: 'not found' });
+    scriptList.set([entry('user:a.py')]);
+    expect(picker?.enabled?.(ctx())).toBe(false);
+    scriptList.set([entry('user:a.py'), entry('bundled:tool_list.py', { builtIn: true })]);
+    expect(picker?.enabled?.(ctx())).toBe(true);
+    // A built-in command a user copy stands in front of does not count: the copy needs Python.
+    scriptList.set([entry('bundled:tool_list.py', { builtIn: true, shadowed: true })]);
+    expect(picker?.enabled?.(ctx())).toBe(false);
+  });
+
   it('enables Cancel only while a run is in flight, whatever Python says', () => {
     const cancel = byId.get('script.cancel');
     expect(cancel?.enabled?.(ctx())).toBe(false);

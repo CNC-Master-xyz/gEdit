@@ -8,7 +8,8 @@
 //   m5-scripts-cancel    Cancel from the status item, and what it leaves behind
 //   m5-scripts-exitkill  `-1` starts a run and closes the window, `-2` looks for survivors
 //   m5-scripts-security  what the webview may and may not ask the backend for
-//   m5-no-python         GEDIT_PYTHON pointing at nothing, and the recovery from it
+//   m5-no-python         GEDIT_PYTHON pointing at nothing: the bundled commands still run,
+//                        the user's own script is off, and the recovery from it
 //
 // **What these add to M4.** `m4-scripts-backend` drives `script_run` at the IPC level. M5
 // is the eight steps in front of it (`app/scripts.ts`): the profile filter, the parameter
@@ -657,21 +658,41 @@ scenario('m5-no-python', { timeout: 300, python: '{run}/no-such-folder/python3' 
   const probe = await pythonProbe(h)
   h.check('the startup probe reports no usable interpreter and names the one it tried', probe?.ok === false && probe?.interpreter === missing && (probe?.message ?? '').includes(missing), probe)
 
-  // ------------------------------------------------------------------ what is switched off
+  // ------------------------------------------- the bundled commands are built in: nothing is off
   await ribbonTab(h, 'tools')
-  h.check('the Tools group says Python was not found', (h.q('scripts-menu')?.textContent ?? '').includes('Python 3.9 or newer was not found'), h.q('scripts-menu')?.textContent?.trim())
-  h.check('so it offers no script to run', h.qa('script-item').length === 0, menuScriptIds(h))
+  h.check('the Tools group shows no Python notice: its commands need none', !(h.q('scripts-menu')?.textContent ?? '').includes('Python 3.9 or newer'), h.q('scripts-menu')?.textContent?.trim())
+  h.check('and it offers every bundled command', h.qa('script-item').length === BUNDLED.length, menuScriptIds(h))
   h.check('discovery still worked: the backend reads no Python to find a script', read(service.list).filter((/** @type {any} */ e) => e.root === 'bundled').length === BUNDLED.length, read(service.list).map((/** @type {any} */ e) => e.id))
 
   const docId = await newDoc(h, PROGRAM)
-  const runCommands = ['script.runPicker', 'script.runLast', ...BUNDLED.map((id) => `script.run:${id}`)]
-  h.check('every command that would *run* something is disabled', runCommands.every((id) => ctx.commands.has(id) && !ctx.commands.isEnabled(id)), runCommands.filter((id) => ctx.commands.isEnabled(id)))
+  const programText = textOf(h, docId)
+  await h.waitFor(() => ctx.commands.isEnabled('script.runPicker'), { timeout: 10000 })
+  const bundledCommands = BUNDLED.map((id) => `script.run:${id}`)
+  h.check('every bundled command is enabled with a document open', bundledCommands.every((id) => ctx.commands.has(id) && ctx.commands.isEnabled(id)), bundledCommands.filter((id) => !ctx.commands.isEnabled(id)))
+  h.check('and so are their buttons', h.qa('script-item').every((e) => !(/** @type {HTMLButtonElement} */ (e)).disabled), h.qa('script-item').filter((e) => /** @type {HTMLButtonElement} */ (e).disabled).map((e) => e.getAttribute('data-script-id')))
+  h.check('the picker is enabled too, because built-in commands exist', ctx.commands.isEnabled('script.runPicker') === true)
   const manageCommands = ['script.new', 'script.openSource', 'script.rescan', 'script.addFolder', 'script.copyToUser']
   h.check('and the ones that only manage files stay on (WP5.2 open question 1)', manageCommands.every((id) => ctx.commands.isEnabled(id)), manageCommands.filter((id) => !ctx.commands.isEnabled(id)))
 
-  await service.run('bundled:tool_list.py')
+  // ------------------------------------------- the Scripts tab: none of the user's own, then one
+  await ribbonTab(h, 'scripts')
+  h.check('with no script of your own the Scripts tab shows no Python notice', !(h.q('scripts-menu')?.textContent ?? '').includes('Python 3.9 or newer') && h.qa('script-item').length === 0, h.q('scripts-menu')?.textContent?.trim())
+  const ownId = await writeUserScript(h, 'rh_needs_python.py', slowReplacer(1))
+  await ribbonTab(h, 'scripts')
+  await h.waitFor(() => (h.q('scripts-menu')?.textContent ?? '').includes('Python 3.9 or newer was not found, so the scripts that need it are off'), { timeout: 10000 })
+  h.check('with one of your own the Scripts tab says the scripts that need Python are off', (h.q('scripts-menu')?.textContent ?? '').includes('Python 3.9 or newer was not found, so the scripts that need it are off'), h.q('scripts-menu')?.textContent?.trim())
+  h.check('its command is disabled', ctx.commands.has(`script.run:${ownId}`) && !ctx.commands.isEnabled(`script.run:${ownId}`))
+
+  // ------------------------------------------- a run
+  await ribbonTab(h, 'tools')
+  await runScript(h, 'bundled:tool_list.py', { form: true })
+  h.check('a bundled command runs without Python and gives its result', /Results panel/.test(message(h)) && !messageIsError(h), message(h))
+  h.check('and the last run, a built-in command, can be repeated', ctx.commands.isEnabled('script.runLast') === true)
+
+  await service.run(ownId)
   await h.idle()
-  h.check('asking for a run anyway answers with the message, not with a hang', messageIsError(h) && message(h) === 'Python 3.9 or newer was not found, so the script commands are off', message(h))
+  h.check('asking for a script that needs Python answers with the message, not with a hang', messageIsError(h) && message(h) === 'Python 3.9 or newer was not found, so the scripts that need it are off', message(h))
+  h.check('and the program is as it was', textOf(h, docId) === programText,textOf(h, docId).slice(0, 80))
 
   // ------------------------------------------------------------------ everything else works
   const before = textOf(h, docId)
@@ -705,13 +726,21 @@ scenario('m5-no-python', { timeout: 300, python: '{run}/no-such-folder/python3' 
     return value?.ok === true ? value : null
   }, { timeout: 30000, interval: 100 })
   h.check('fixing the interpreter in the settings re-probes it, with no restart (I5)', back?.ok === true && back?.interpreter === h.cfg.python, back)
-  await h.waitFor(() => ctx.commands.isEnabled('script.runPicker'), { timeout: 10000 })
-  h.check('the run commands come back on', ctx.commands.isEnabled('script.runPicker') === true && ctx.commands.isEnabled(`script.run:${BUNDLED[0]}`) === true)
+  await h.waitFor(() => ctx.commands.isEnabled(`script.run:${ownId}`), { timeout: 10000 })
+  h.check('the commands of your own scripts come back on, and the bundled ones stayed on', ctx.commands.isEnabled('script.runPicker') === true && ctx.commands.isEnabled(`script.run:${ownId}`) === true && ctx.commands.isEnabled(`script.run:${BUNDLED[0]}`) === true)
+  await ribbonTab(h, 'scripts')
+  h.check('and the Scripts tab drops the notice and offers your script again', !(h.q('scripts-menu')?.textContent ?? '').includes('Python 3.9 or newer') && menuScriptIds(h).includes(ownId) && h.qa('script-item').every((e) => !(/** @type {HTMLButtonElement} */ (e)).disabled), { text: h.q('scripts-menu')?.textContent?.trim(), ids: menuScriptIds(h) })
   await ribbonTab(h, 'tools')
-  h.check('and the Tools group offers the scripts again', h.qa('script-item').length === BUNDLED.length, menuScriptIds(h))
+  h.check('the Tools group still offers every bundled command', h.qa('script-item').length === BUNDLED.length, menuScriptIds(h))
 
   ctx.docs.activate(fanucId)
   await h.waitFor(() => ctx.docs.getActiveId() === fanucId, { timeout: 5000 })
   await runScript(h, 'bundled:tool_list.py', { form: true })
-  h.check('a script runs straight away, without the app being restarted', /Results panel/.test(message(h)) && !messageIsError(h), message(h))
+  h.check('a bundled script runs straight away, without the app being restarted', /Results panel/.test(message(h)) && !messageIsError(h), message(h))
+  // With the interpreter back, a script that needs Python runs as well (a one-second replace of the program).
+  ctx.docs.activate(docId)
+  await h.waitFor(() => ctx.docs.getActiveId() === docId, { timeout: 5000 })
+  await service.run(ownId)
+  await h.idle()
+  h.check('and so does a script of your own, which needs the interpreter', !messageIsError(h), message(h))
 })

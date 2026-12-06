@@ -56,13 +56,15 @@ out is to put its folder on the login `PATH` or to name the interpreter in
 setting names a file, gEdit never starts your login shell at all, and the script keeps the
 `PATH` gEdit was started with.
 
-**If no interpreter is found — or only one older than 3.9 — the commands that run a script
-are disabled and say so. Everything else in gEdit keeps working**, writing and editing
-scripts included. On Windows that covers the case that looks least like it: a
+**If no interpreter is found — or only one older than 3.9 — the commands that run one of
+your own scripts are disabled and say so. The bundled commands still run, and everything
+else in gEdit keeps working**, writing and editing scripts included. On Windows that covers
+the case that looks least like it: a
 clean Windows 10 or 11 already has `python.exe` and `python3.exe` on `PATH` before Python
 is installed, as placeholders that open the Microsoft Store instead of running anything.
-gEdit never takes one of those for an interpreter, and the Tools and Scripts tabs say "Python 3.9 or
-newer was not found, so the script commands are off". A Python you really did install from the Store is used as usual.
+gEdit never takes one of those for an interpreter, and the Scripts tab, if you have scripts
+of your own, says "Python 3.9 or newer was not found, so the scripts that need it are off".
+A Python you really did install from the Store is used as usual.
 
 ## Running a script
 
@@ -143,8 +145,8 @@ not whatever failed first:
 
 A run can also be refused before it starts: no program is open, the script is not for this
 dialect, it needs a selection, its header asks to replace an input it does not take, it
-would replace the text of a locked (read-only) program, another script is running, or no
-Python was found. The status bar says which. A script in any other mode still runs on a
+would replace the text of a locked (read-only) program, another script is running, or it
+is one of your own scripts and no Python was found. The status bar says which. A script in any other mode still runs on a
 locked program: it changes nothing there.
 
 Nothing is ever applied silently: every run ends in a summary, a result, or a message
@@ -2237,7 +2239,7 @@ are short, and they are meant to be read.
 
 | | |
 |---|---|
-| The Tools and Scripts tabs say "Python 3.9 or newer was not found, so the script commands are off" | No Python, or one older than 3.9. Set `Settings ▸ Scripts ▸ Python interpreter` to the interpreter's path |
+| The Scripts tab says "Python 3.9 or newer was not found, so the scripts that need it are off", and your own scripts are greyed out | No Python, or one older than 3.9. The bundled commands on the Tools tab still run. Set `Settings ▸ Scripts ▸ Python interpreter` to the interpreter's path |
 | A script is not on the Tools or Scripts tab | It may be for other dialects (`profiles` in its header), it may be hidden behind a file of the same name in a later folder, its name or its subfolder's name starts with `_` or `.`, it sits more than one folder deep, or the bundled scripts are hidden. Use **Rescan** after adding it |
 | It appears under its file name, and the tooltip says the header could not be read | gEdit refused the header (see [The header](#the-header)); it then runs in panel mode and shows raw output only. Fix it, then **Rescan** |
 | *The program changed while the script ran* | You typed in the document while it ran, so nothing was applied. Run it again, or take **Open in new tab** |

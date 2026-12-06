@@ -130,6 +130,17 @@ export function canRun(activeDocId: string | null, entry?: ScriptEntry): boolean
   return activeDocId !== null && interpreter && get(scripts.running) === null;
 }
 
+/**
+ * Whether the picker may open: a run could start for at least one script. With an
+ * interpreter that is [`canRun`]; without one it still opens when the list has a command
+ * gEdit runs itself, and a script that needs Python answers with the notice when picked.
+ */
+export function canPick(activeDocId: string | null): boolean {
+  if (canRun(activeDocId)) return true;
+  const builtIn = get(scripts.list).find((entry) => entry.builtIn === true && !entry.shadowed);
+  return builtIn !== undefined && canRun(activeDocId, builtIn);
+}
+
 /** The script backend needs Tauri; in a plain browser say so instead of failing. */
 function desktopOnly(): boolean {
   if (isTauriRuntime()) return true;
@@ -432,7 +443,7 @@ export default {
       icon: asIcon(Play),
       keys: 'F9',
       global: true,
-      enabled: (c) => canRun(c.activeDocId),
+      enabled: (c) => canPick(c.activeDocId),
       run: (c) => runPicker(c.profileId),
     },
     {

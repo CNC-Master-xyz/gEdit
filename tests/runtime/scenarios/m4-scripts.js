@@ -3,7 +3,8 @@
 //
 //   m4-scripts-backend   discovery, the bundled scripts against their own goldens, the
 //                        refused ids, the timeout and the cancel
-//   m4-python-missing    a `GEDIT_PYTHON` that points at nothing
+//   m4-python-missing    a `GEDIT_PYTHON` that points at nothing: a bundled command still
+//                        runs, a script of the user's own refuses
 //   m4-scripts-quit-1/-2 a script that is still running when the window closes
 //
 // **Why the goldens are re-run here.** `tests/python/test_tool_list.py` runs the same
@@ -173,7 +174,7 @@ scenario('m4-scripts-backend', { timeout: 420 }, async (h) => {
     got: JSON.stringify(payloadOf(toolRun)).slice(0, 600),
     want: JSON.stringify(toolGolden).slice(0, 600),
   })
-  h.check('the interpreter it reports is the one python_check named', toolRun.ok && toolRun.value.interpreter === h.cfg.python, toolRun.ok ? toolRun.value.interpreter : null)
+  h.check('the interpreter it reports is gEdit itself: a bundled command is built in and starts no Python', toolRun.ok && toolRun.value.interpreter === 'gEdit (built in)', toolRun.ok ? toolRun.value.interpreter : null)
 
   for (const script of ['scale_feed', 'scale_speed']) {
     const dir = await h.fixture(`scripts/${script}/fanuc-basic`)
@@ -290,7 +291,23 @@ scenario('m4-python-missing', { timeout: 180, python: '{run}/no-such-folder/pyth
       timeoutSecs: 10,
     },
   })
-  h.check('a run refuses with a message instead of hanging or pretending to succeed', !run.ok && typeof run.error === 'string' && run.error !== '', run)
+  h.check('a bundled command runs without Python: it succeeds and reports gEdit itself as the interpreter', run.ok && run.value.success === true && run.value.interpreter === 'gEdit (built in)', run.ok ? { success: run.value.success, interpreter: run.value.interpreter, stderr: run.value.stderr.slice(0, 200) } : run)
+  h.check('and its answer is the JSON report the script writes', run.ok && payloadOf(run)?.parseError === undefined, run.ok ? run.value.stdout.slice(0, 200) : run)
+
+  // A script of the user's own needs the interpreter: that run refuses with a message.
+  const paths = configPaths(ctx)
+  await h.disk.write(`${paths.userScriptsDir}/rh_needs_python.py`, '# /// gedit\n# name = "Needs Python"\n# ///\nprint("x")\n')
+  await h.attempt('scripts_list')
+  const own = await h.attempt('script_run', {
+    req: {
+      runId: 'm4-nopython-own',
+      scriptId: 'user:rh_needs_python.py',
+      stdin: '',
+      context: scriptContext(ctx, '', {}),
+      timeoutSecs: 10,
+    },
+  })
+  h.check('a script of the user\'s own refuses with a message instead of hanging or pretending to succeed', !own.ok && typeof own.error === 'string' && own.error !== '', own)
   h.check('the app is still usable afterwards', h.q('app-shell')?.dataset.ready === '1' && h.qa('doc-tab').length >= 1, h.qa('doc-tab').length)
 })
 

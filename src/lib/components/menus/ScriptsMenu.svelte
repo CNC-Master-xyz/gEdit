@@ -28,9 +28,12 @@
    1. Python has not been probed yet (`python === null`) — say nothing. The probe is fired
       detached after the first render, so a "not found" here would be a lie for a few
       hundred milliseconds at every start.
-   2. Python is missing (`ok: false`) — the notice, with the interpreter's own English
-      message as the tooltip. Every run button is off; the Manage group still works,
-      because adding a folder or writing a script needs no interpreter.
+   2. Python is missing (`ok: false`) and this list holds a script that needs it — the
+      notice, with the interpreter's own English message as the tooltip. The commands
+      gEdit runs itself (`entry.builtIn`, the bundled ones) stay listed and run; the
+      buttons of the scripts that need Python are off. A list of built-in commands only
+      (the Tools tab) shows no notice at all. The Manage group still works, because
+      adding a folder or writing a script needs no interpreter.
    3. The folders could not be read (`scriptListError`) — that text, not "no scripts".
    4. There are scripts, but none for this dialect — say *that*, because "no scripts found"
       would send the user looking for a folder problem they do not have.
@@ -67,7 +70,15 @@
   const offered = $derived(mine.length === 0 ? [] : scriptsForProfile(mine, profileId));
   const groups = $derived(offered.length === 0 ? [] : groupScripts(offered));
 
-  const pythonMissing = $derived($python !== null && !$python.ok);
+  // The notice is for the scripts that need an interpreter: a command gEdit runs itself
+  // does not, so a list of those says nothing about Python.
+  const pythonMissing = $derived(
+    $python !== null &&
+      !$python.ok &&
+      mine.some((entry) => !entry.shadowed && entry.builtIn !== true),
+  );
+  /** With the notice up, the list still shows when it has a command that runs without Python. */
+  const runnable = $derived(offered.some((entry) => entry.builtIn === true));
   const hasScripts = $derived(mine.some((entry) => !entry.shadowed));
 
   // A package's scripts are shown under its display name (package.json). The list comes from the
@@ -115,6 +126,9 @@
 <div class="scripts-menu" data-testid="scripts-menu" aria-label={t('scripts.menuLabel')}>
   {#if pythonMissing}
     <p class="notice" title={$python?.message ?? ''}>{t('scripts.pythonMissing')}</p>
+  {/if}
+  {#if pythonMissing && !runnable}
+    <!-- Nothing here runs without Python: the notice is the whole list. -->
   {:else if $scriptListError !== null}
     <p class="notice" title={$scriptListError}>{t('scripts.rescanFailed')}</p>
   {:else if groups.length === 0}

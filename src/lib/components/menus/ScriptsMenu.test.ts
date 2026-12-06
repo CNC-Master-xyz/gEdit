@@ -158,6 +158,26 @@ describe('empty states', () => {
     expect(html).not.toContain('data-testid="script-item"');
   });
 
+  it('says nothing about Python over a list of commands gEdit runs itself', () => {
+    pythonStatus.set({ ok: false, interpreter: null, version: null, message: 'not found' });
+    scriptList.set([entry('bundled:tool_list.py', { builtIn: true, editable: false })]);
+    const html = menu();
+    expect(html).not.toContain('Python 3.9 or newer was not found');
+    expect(html).toContain('data-script-id="bundled:tool_list.py"');
+  });
+
+  it('keeps the built-in commands listed under the notice when a script needs Python', () => {
+    pythonStatus.set({ ok: false, interpreter: null, version: null, message: 'not found' });
+    scriptList.set([
+      entry('bundled:tool_list.py', { builtIn: true, editable: false }),
+      entry('user:a.py'),
+    ]);
+    const html = menu();
+    expect(html).toContain('Python 3.9 or newer was not found');
+    expect(html).toContain('data-script-id="bundled:tool_list.py"');
+    expect(html).toContain('data-script-id="user:a.py"');
+  });
+
   it('names the folder problem instead of claiming there are no scripts', () => {
     scriptListError.set('/work/scripts: permission denied');
     const html = menu();

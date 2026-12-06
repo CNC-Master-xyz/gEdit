@@ -7,7 +7,8 @@
 //      folder (`exitDir`). The README there is the contract: which program, which golden, in
 //      which order, what is compared how. A scenario never retypes an expected answer; it reads
 //      the golden and compares what the running app shows with it. A golden is read from
-//      `expected/`, or from `expected-nopython/` for the run without Python.
+//      `expected/`; the bundled commands are built into gEdit, so the run without Python
+//      compares with the same goldens (`expected-nopython/` is no longer read).
 //   2. **One scenario per criterion** (X1, X2, X5, X6, X8, X9, X11, X12), in the order of the
 //      README. Every scenario starts a fresh app with an empty HOME, so "no machine exists at
 //      all" (X1, X2) holds by construction; the rest of the README's order is kept *inside* a
@@ -273,8 +274,9 @@ export function firstDifference(a, b) {
 }
 
 /**
- * What a script command shows when no interpreter exists: the Phase 1 message, and the
- * document is as it was.
+ * What a script command that needs Python shows when no interpreter exists: the Phase 1 message,
+ * and the document is as it was. No scenario calls it now (the bundled commands need no Python and
+ * the scenarios have no user script to refuse); the message pattern is the old one.
  * @param {Harness} h
  * @param {string} scriptId
  * @param {string} id the document

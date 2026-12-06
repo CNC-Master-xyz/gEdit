@@ -143,7 +143,8 @@ document's machine in a JSON context. Its result can replace the input as one un
 open in a new tab, or come back as a clickable table of findings. Parameters declared in
 the script become a form. Runs have a time limit and a Stop button. Six scripts ship with
 the app — scale feed rates, scale spindle speeds, tool list, program checks, extents and
-address arithmetic — and they use the same contract as one you write yourself.
+address arithmetic — and they use the same contract as one you write yourself. The bundled
+commands are also built into the app and need no Python; your own scripts do.
 
 ![A script run reported in the Results panel](docs/screenshots/script-run.png)
 
@@ -174,7 +175,7 @@ macro somebody mailed you. The full picture is in
 
 No backplot, simulation or 3D display. No DNC or machine communication. No program
 management. Only the six dialects above (and profiles of your own that start
-from them), and milling on an Okuma control is not covered yet. Python is needed **only** for the script features; everything else works
+from them), and milling on an Okuma control is not covered yet. Python is needed **only** for your own scripts; the bundled script commands and everything else work
 without it. On Windows and Linux, logging out or shutting down skips the unsaved-changes
 prompt, and the crash snapshot, taken every half minute, is all that catches the unsaved
 work. Every text in the program is English. The
@@ -213,7 +214,7 @@ Showing the channels of a program side by side is planned for Phase 4.
 ## Requirements
 
 - To build: [Node.js](https://nodejs.org/), [Rust](https://www.rust-lang.org/tools/install), and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your platform.
-- To use the script features: Python 3.9 or newer. On Windows, gEdit asks the `py` launcher which interpreter `py -3` would start, and otherwise takes `python` or `python3` from where a command prompt would find it — never the Microsoft Store placeholders that a clean Windows has on `PATH` before Python is installed. On macOS and Linux it looks up `python3` through your login shell (so a Homebrew or python.org install is found even when the app is started from Finder), then in common install locations; a script also gets the folders of your login shell's `PATH` added to its own (`~/.zshrc` is not read, and with `GEDIT_PYTHON` or the interpreter setting set the login shell is never started). The interpreter can also be set in the settings dialog, or with the `GEDIT_PYTHON` environment variable. `GEDIT_PYTHON` wins over the setting, and the setting — when the file it names exists — over the lookup.
+- To run your own scripts (the bundled commands need no Python): Python 3.9 or newer. On Windows, gEdit asks the `py` launcher which interpreter `py -3` would start, and otherwise takes `python` or `python3` from where a command prompt would find it — never the Microsoft Store placeholders that a clean Windows has on `PATH` before Python is installed. On macOS and Linux it looks up `python3` through your login shell (so a Homebrew or python.org install is found even when the app is started from Finder), then in common install locations; a script also gets the folders of your login shell's `PATH` added to its own (`~/.zshrc` is not read, and with `GEDIT_PYTHON` or the interpreter setting set the login shell is never started). The interpreter can also be set in the settings dialog, or with the `GEDIT_PYTHON` environment variable. `GEDIT_PYTHON` wins over the setting, and the setting — when the file it names exists — over the lookup.
 
 ## Development
 

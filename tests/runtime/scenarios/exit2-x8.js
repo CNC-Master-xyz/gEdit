@@ -8,7 +8,8 @@
 // absolute `Z` words written with a decimal point and reports the `W` words and the point-less `Z`.
 // Block skip insert and remove on the selection of lines 18-23 of the mill program are one undo step
 // each. The two machines are removed at the end of the scenario, and the edited programs are saved
-// and compared with the golden bytes.
+// and compared with the golden bytes. With `noPython` (`exit2-nopython`) the same goldens hold: the
+// commands are built into gEdit.
 
 import { scenario } from '../lib/index.js'
 import { selectLines } from './m4-common.js'
@@ -19,7 +20,6 @@ import {
   context,
   everyRowJumps,
   exitDir,
-  expectNoPython,
   firstDifference,
   gold,
   goldText,
@@ -68,9 +68,8 @@ async function runSkip(h, commandId) {
 /**
  * X8 over the four programs.
  * @param {Harness} h
- * @param {{ noPython?: boolean }} [o]
  */
-export async function runX8(h, { noPython = false } = {}) {
+export async function runX8(h) {
   const ctx = context(h)
   await ready(h)
   const dir = await exitDir(h)
@@ -101,11 +100,7 @@ export async function runX8(h, { noPython = false } = {}) {
       }
       h.check(`${label}: the golden names ${variant === 'none' ? 'no machine' : findingsGold.machine.name}`, (variant === 'none') === (findingsGold.machine === null), findingsGold.machine?.name)
       const before = textNow(h)
-      if (noPython) {
-        await expectNoPython(h, SCRIPTS.checks, id, `${label}: program checks`, {})
-        await expectNoPython(h, SCRIPTS.extents, id, `${label}: extents`, undefined)
-        continue
-      }
+      // Built into gEdit: the same reports with or without an interpreter.
       await runFromTools(h, SCRIPTS.checks, () => {})
       checkStoredReport(h, findingsGold.report, `${label}: program checks`)
       if (variant === 'none' && p.key !== 'checks-sinumerik') {
@@ -127,10 +122,8 @@ export async function runX8(h, { noPython = false } = {}) {
   await activate(h, lathe.id)
   await useNone(h)
   const arith = await gold(h, dir, 'checks-lathe.arith-z-0.5.none.report.json')
-  const arithText = await goldText(h, dir, 'checks-lathe.arith-z-0.5.none.nc', noPython)
-  if (noPython) {
-    await expectNoPython(h, SCRIPTS.arithmetic, lathe.id, 'address arithmetic', { operation: 'subtract', operand: 0.5 })
-  } else {
+  const arithText = await goldText(h, dir, 'checks-lathe.arith-z-0.5.none.nc')
+  {
     const input = textNow(h)
     const { envelope } = await runReplace(h, SCRIPTS.arithmetic, () => fillForm(h, { operation: pick(arith.params.operation, OPERATIONS.indexOf(arith.params.operation)), operand: arith.params.operand, addresses: arith.params.addresses }))
     h.check('address arithmetic Z - 0.5 gives the golden document', textNow(h) === arithText.replace(/\r\n/g, '\n'), { diff: firstDifference(textNow(h), arithText) })
@@ -186,7 +179,7 @@ export async function runX8(h, { noPython = false } = {}) {
     const saved = await h.disk.read(path)
     const want =
       p.file === 'checks-mill.nc' ? skipText : p.file === 'checks-lathe.nc' ? arithText : inputs[p.file]
-    h.check(`${p.file}: saved ${p.file === 'checks-mill.nc' ? 'with the golden block skip' : p.file === 'checks-lathe.nc' ? `as the golden of the last run${noPython ? ' (the input: an unedited document is never rewritten)' : ''}` : 'as its input, byte for byte'}`, saved === want, { diff: firstDifference(saved, want) })
+    h.check(`${p.file}: saved ${p.file === 'checks-mill.nc' ? 'with the golden block skip' : p.file === 'checks-lathe.nc' ? 'as the golden of the last run' : 'as its input, byte for byte'}`, saved === want, { diff: firstDifference(saved, want) })
   }
 }
 

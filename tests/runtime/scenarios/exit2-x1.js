@@ -10,8 +10,8 @@
 // for byte with the golden of the last run (CRLF kept).
 //
 // With `noPython` (the `exit2-nopython` scenario) the same file is driven without an interpreter:
-// detection, F7 and the map work, the renumber (TypeScript) gives its golden, every script
-// command shows the Phase 1 message and leaves the document alone.
+// the bundled commands are built into gEdit, so the tool list, scale feed and scale speed give the
+// same goldens as with Python.
 
 import { scenario } from '../lib/index.js'
 import {
@@ -21,7 +21,6 @@ import {
   checkToolList,
   context,
   exitDir,
-  expectNoPython,
   findings,
   firstDifference,
   gold,
@@ -148,21 +147,16 @@ export async function runX1(h, { noPython = false } = {}) {
   await h.waitFor(() => mapTools(h).length === a.mapTools.length, { timeout: 10000 })
   h.check('A: the map labels its tools as the golden does', JSON.stringify(mapTools(h)) === JSON.stringify(a.mapTools), { got: mapTools(h), want: a.mapTools })
   await checkHovers(h, idA, hover.hovers, 'A')
-  if (noPython) {
-    h.log('no Python: the tool list, scale feed and scale speed are script commands')
-    await expectNoPython(h, 'bundled:tool_list.py', idA, 'A: the tool list', {})
-    await expectNoPython(h, 'bundled:scale_feed.py', idA, 'A: scale feed', { percent: 90 })
-    await expectNoPython(h, 'bundled:scale_speed.py', idA, 'A: scale speed', { percent: 110 })
-  } else {
-    await checkToolList(h, a.toolList, 'A')
-    await runAndCompare(h, { id: idA, scriptId: 'bundled:scale_feed.py', fields: { percent: 90 }, golden: await goldText(h, dir, 'fanuc-lathe-a.feed90.nc'), report: feedA, label: 'A: scale feed 90 %' })
-    await runAndCompare(h, { id: idA, scriptId: 'bundled:scale_speed.py', fields: { percent: 110 }, golden: await goldText(h, dir, 'fanuc-lathe-a.speed110.nc'), report: speedA, label: 'A: scale speed 110 %' })
-  }
+  // The bundled commands are built into gEdit, so with or without an interpreter they give the same goldens.
+  if (noPython) h.log('no Python: the tool list, scale feed and scale speed are built-in commands and run as with Python')
+  await checkToolList(h, a.toolList, 'A')
+  await runAndCompare(h, { id: idA, scriptId: 'bundled:scale_feed.py', fields: { percent: 90 }, golden: await goldText(h, dir, 'fanuc-lathe-a.feed90.nc'), report: feedA, label: 'A: scale feed 90 %' })
+  await runAndCompare(h, { id: idA, scriptId: 'bundled:scale_speed.py', fields: { percent: 110 }, golden: await goldText(h, dir, 'fanuc-lathe-a.speed110.nc'), report: speedA, label: 'A: scale speed 110 %' })
   await activate(h, idA)
-  const renumberText = await goldText(h, dir, 'fanuc-lathe-a.renumber.nc', noPython)
+  const renumberText = await goldText(h, dir, 'fanuc-lathe-a.renumber.nc')
   await renumberAndCompare(h, idA, { text: renumberText, report: renumberA, label: 'A: renumber' })
   // The last run again, so that what is saved is its golden.
-  const lastA = await goldText(h, dir, 'fanuc-lathe-a.renumber.nc', noPython)
+  const lastA = await goldText(h, dir, 'fanuc-lathe-a.renumber.nc')
   await renumberAsOpened(h, renumberA)
   h.check('A: the last run is applied again before the save', textNow(h) === lf(lastA), firstDifference(textNow(h), lf(lastA)))
 
@@ -174,19 +168,14 @@ export async function runX1(h, { noPython = false } = {}) {
   await walkTools(h, idB, b.toolLines, 'B')
   await h.waitFor(() => mapTools(h).length === b.mapTools.length, { timeout: 10000 })
   h.check('B: the map labels its tools as the golden does', JSON.stringify(mapTools(h)) === JSON.stringify(b.mapTools), { got: mapTools(h), want: b.mapTools })
-  if (noPython) {
-    await expectNoPython(h, 'bundled:tool_list.py', idB, 'B: the tool list', {})
-    await expectNoPython(h, 'bundled:scale_feed.py', idB, 'B: scale feed', { percent: 90 })
-  } else {
-    await checkToolList(h, b.toolList, 'B')
-    const feedBText = await goldText(h, dir, 'fanuc-lathe-b.feed90.nc')
-    // One undo step takes the whole run back (the default of `runAndCompare`), then the run is applied
-    // again, so that what is saved is its golden, as the A branch does for the renumber.
-    await runAndCompare(h, { id: idB, scriptId: 'bundled:scale_feed.py', fields: { percent: 90 }, golden: feedBText, report: feedB, label: 'B: scale feed 90 % (G95 feeds scaled, G92 S a clamp)' })
-    await runScript(h, 'bundled:scale_feed.py', { form: true, fields: { percent: 90 } })
-    h.check('B: the run is applied again before the save', textNow(h) === lf(feedBText), firstDifference(textNow(h), lf(feedBText)))
-    h.check('B: the G92 S clamp is still S2200', textNow(h).includes('G92 S2200'), null)
-  }
+  await checkToolList(h, b.toolList, 'B')
+  const feedBText = await goldText(h, dir, 'fanuc-lathe-b.feed90.nc')
+  // One undo step takes the whole run back (the default of `runAndCompare`), then the run is applied
+  // again, so that what is saved is its golden, as the A branch does for the renumber.
+  await runAndCompare(h, { id: idB, scriptId: 'bundled:scale_feed.py', fields: { percent: 90 }, golden: feedBText, report: feedB, label: 'B: scale feed 90 % (G95 feeds scaled, G92 S a clamp)' })
+  await runScript(h, 'bundled:scale_feed.py', { form: true, fields: { percent: 90 } })
+  h.check('B: the run is applied again before the save', textNow(h) === lf(feedBText), firstDifference(textNow(h), lf(feedBText)))
+  h.check('B: the G92 S clamp is still S2200', textNow(h).includes('G92 S2200'), null)
 
   // ============================================================ the saved bytes
   await activate(h, idA)
@@ -197,9 +186,9 @@ export async function runX1(h, { noPython = false } = {}) {
   await activate(h, idB)
   if ((await ctx.files.save(idB)) !== true && ctx.docs.get(idB)?.dirty === true) throw new Error('saving fanuc-lathe-b.nc failed')
   await h.idle()
-  const goldB = await goldText(h, dir, 'fanuc-lathe-b.feed90.nc', noPython)
+  const goldB = await goldText(h, dir, 'fanuc-lathe-b.feed90.nc')
   const savedB = await h.disk.read(fileB.path)
-  h.check(`B: the saved file is ${noPython ? 'the input, byte for byte (an unedited document is never rewritten)' : 'the golden of the last run, byte for byte'}`, savedB === goldB, { diff: firstDifference(lf(savedB), lf(goldB)) })
+  h.check('B: the saved file is the golden of the last run, byte for byte', savedB === goldB, { diff: firstDifference(lf(savedB), lf(goldB)) })
   h.check('A: and the bytes really changed, so the comparison is not a file with itself', savedA !== inputA, null)
 }
 

@@ -192,6 +192,17 @@ jobs:
         working-directory: src-tauri/crates/gedit-nc
         run: cargo test --locked
 
+      # The built-in commands against the Python scripts they stand in for: every golden
+      # case and one generated run per effective profile, the same bytes on both sides
+      # (`tests/python/rust_scripts_compare.py` builds the release binary itself).
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: gedit-nc against the Python scripts
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python -m tests.python.rust_scripts_compare --runs 1
+
   bundle:
     name: Debug bundle (${{ matrix.os }})
     needs: checks
