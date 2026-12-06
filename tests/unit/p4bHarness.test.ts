@@ -1,5 +1,5 @@
 // The helpers and lists of the P4b runtime scenarios (`p4-machines`, `p4-cycles`, `p4-cycles-time`, `p4-perf` sections B and C) that can be
-// held without the app: the suite, the form ids against the script headers, the lists of bundled scripts, and the oracle and the totals
+// held without the app: the suite, the form ids against the script headers, the lists of built-in commands, and the oracle and the totals
 // of the 300,000-line sections (`tests/runtime/scenarios/p4-cycles-common.js`, `tests/fixtures/p4b/harness/README.md`).
 
 import { describe, expect, it } from 'vitest';
@@ -25,7 +25,7 @@ import {
 } from '../runtime/scenarios/p4-cycles-common.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const scriptsDir = join(root, 'src-tauri', 'resources', 'scripts');
+const scriptsDir = join(root, 'tests', 'python', 'oracle');
 const fixtureDir = join(root, 'tests', 'fixtures', 'p4b', 'harness');
 const lines = (text: string): string[] => text.replace(/\r?\n$/, '').split(/\r?\n/);
 
@@ -91,11 +91,11 @@ describe('the forms of the two scripts follow their headers', () => {
   });
 });
 
-describe('the lists of bundled scripts', () => {
-  it('m5-common.BUNDLED and the list of m4-scripts are the scripts the folder ships: every file with a gedit header, sorted', () => {
-    const shipped = readdirSync(scriptsDir)
-      .filter((f) => f.endsWith('.py') && /^# \/\/\/ gedit\s*$/m.test(readFileSync(join(scriptsDir, f), 'utf8')))
-      .map((f) => `bundled:${f}`)
+describe('the lists of built-in commands', () => {
+  it('m5-common.BUNDLED and the list of m4-scripts are the commands built into the app: every embedded header, sorted', () => {
+    const shipped = readdirSync(join(root, 'src-tauri', 'src', 'scripts', 'builtin'))
+      .filter((f) => f.endsWith('.header'))
+      .map((f) => `bundled:${f.replace(/\.header$/, '.py')}`)
       .sort();
     expect(BUNDLED).toEqual(shipped);
     expect(shipped).toContain('bundled:expand_cycles.py');

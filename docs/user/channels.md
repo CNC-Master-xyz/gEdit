@@ -1034,9 +1034,10 @@ has no lines in it.
 
 ## In a script
 
-A script gets the channels of the document it runs on. A script that scales feeds has no
-use for it and does not change. A script that wants one channel's lines can ask for
-them. See [Scripts](scripts.md#channels-in-a-script). The bundled
+A script of your own gets the channels of the document it runs on, as the line ranges of
+each channel in its context file. A script that scales feeds has no use for it and does not
+change. A script that wants one channel's lines reads the ranges. See
+[Scripts](scripts.md#channels-in-a-script). The built-in
 [Tool list](scripts.md#tool-list) groups its rows by channel.
 
 ---

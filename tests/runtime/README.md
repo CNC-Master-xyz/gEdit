@@ -30,9 +30,13 @@ It is not part of `ci.yml`, which runs on every pull request.
   good answer. The spaces around `=` are not always there, which is why the pattern allows
   any number of them: one that requires them reports an unlocked screen while it is locked.
 - Node and Rust as for a normal build (`npm install` once; `cargo` on PATH).
-- Python 3 for the script scenarios. Every run passes an explicit `GEDIT_PYTHON`
-  unless the scenario tests the lookup itself, so your shell setup does not change
-  the result.
+- Python 3 for the scenarios that run a script of the user's own (the built-in commands are
+  Rust and need none). Every run passes an explicit `GEDIT_PYTHON` unless the scenario tests
+  the lookup itself, so your shell setup does not change the result. gEdit ships no Python
+  library and puts nothing on `PYTHONPATH`: a scenario script that says `import gedit_nc` gets
+  the files of `tests/python/oracle` written beside it by `m5-common.writeUserScript` (the
+  script's own folder is on `sys.path`; discovery skips those names), which is the library
+  the old bundled scripts imported.
 
 ## Usage
 
@@ -149,7 +153,7 @@ The Phase 3 criteria that the running app proves (`suites/p3a.txt` and `suites/p
 | X14 hover in context, with the hover half of X11 (c) | `p3-hover` |
 | X16 motion colours | `p3-colors` (also registered as `p3-colours`) |
 | X17 the budgets at 300,000 lines, the typing budget with the inspector open and the colours on, the 8 ms index slices (and a 300,000-line Klartext program) | `p3-perf`, `m3-perf`, `m12-perf` |
-| X9t templates in the window (the templates half of X9), the Insert tab, the form, completion, stars, the cost of the form's live text, of opening it and of the Insert at 300,000 lines (unnumbered and numbered) | `p3-templates` |
+| X9t templates in the window (the templates half of X9), the Insert panel (the Insert tab holds only its toggle, Edit Cycle and the manager), the form, completion, stars, the cost of the form's live text, of opening it and of the Insert at 300,000 lines (unnumbered and numbered) | `p3-templates` |
 | X18 a, b Edit Cycle: read back, changed, nothing else touched, one Undo; insert mode with the renumber | `p3-cycleforms` |
 | X18 c the template manager and New Template from Selection, unsaved edits asked about | `p3-template-manager` |
 
@@ -252,7 +256,7 @@ The bug-fix round B1 (`suites/b1.txt`) adds one scenario or pair for each behavi
 | A4 a transform of 1,500 lines: bookmarks stay, one undo; the program map scrolls to the cursor | `b1-edits-1000`, `b1-map-scroll` |
 | A5 Convert Case keeps program names and lists them | `b1-convert-case` |
 | A9 no colour box on `#101=5`; a hover on the first lines fully visible | `b1-colorbox`, `b1-hover-line1` |
-| A9 the seven ribbon tabs and their groups; the scrollbar below the group labels at a narrow width | `b1-ribbon-tabs`, `b1-ribbon-narrow` |
+| A9 the eight ribbon tabs (the Backplot tab after NC) and their groups; the scrollbar below the group labels at a narrow width | `b1-ribbon-tabs`, `b1-ribbon-narrow` |
 | A2 the recovery warning while snapshots fail; the recent-files list that cannot be saved; a restore onto a file another tab holds | `b1-recovery-status`, `b1-recovery-1`, `b1-recovery-2` |
 | A3, B4 the login shell's PATH behind the app's own; not asked for when `scripts.python` is set | `b1-py3-loginpath`, `b1-py3-setting` |
 
@@ -365,7 +369,7 @@ scenario('m1-example', { timeout: 90 }, async (h) => {
   `measureTyping`). Expected wording is `ctx.t(...)`, expected numbers and kinds come from the goldens of `tests/fixtures/modal/**`
   and `tests/fixtures/motion/**` or from the synthetic programs themselves.
   The P3b scenarios (`p3-templates`, `p3-cycleforms`, `p3-template-manager`) share `p3b-common.js`: the Insert tab read as ribbon
-  groups and template blocks (`ribbonGroups`, `templateBlocks`, `runFromInsertTab`), the form dialog read whole (`formState`,
+  groups (`ribbonGroups`), the Insert panel of the left region opened with the Insert tab's `view.toggleInsertPanel` button and read as groups of rows, the `toolbar` templates first (`showInsertPanel`, `templateBlocks`, `insertItem`, `runFromInsertPanel`), the form dialog read whole (`formState`,
   `typeInField`, `waitForm`), the dialogs' buttons pressed with a real click that is counted (`press`, `pressOk`, `pressCancel`,
   `clicks`; a scenario fails if one fell back to a DOM click), the quick pick and the suggest widget (`pickRows`, `pickByLabel`,
   `suggestItems`), and the goldens and code databases read back (`golden`, `codeFile`, with `files: REPO_FILE` for `{repo}`). Expected
@@ -380,7 +384,7 @@ scenario('m1-example', { timeout: 90 }, async (h) => {
   The P4b scenarios (`p4-cycles`, `p4-cycles-time`, `p4-machines`, `p4-perf` sections B and C) share `p4-cycles-common.js`: a built-in script started from the Tools tab with the form read untouched first (that is where a prefill is seen) and then filled by field id (`runTools`, which tells the end of the run by a subscription to `scripts.running`; `formValues`, `fillForm`, `fieldText`, `fieldPicked`), machines made through the service with a `motion` and a `limits` block (`makeMill`, `useMachine`), the golden's message cut before the sentence about the machine where a machine is chosen (`beforeMachineSentence`), the statistics goldens (`statisticsGolden`, `openStatistics`), the CSV and its table (`csvRows`, `clock`), and for `p4-perf` the 300,000-line drilling program, the oracle that holds its expansion to a walk of the program's text (`drillProgram`, `checkDrillExpansion`, `walkLines`) and the totals of the simple program worked out from its text (`largeProgramTotals`). `p4-machines` finds a field of the page inside the page (`machine-motion-form`): the machine's own form has a `units` field too. Expected text comes from the goldens (`tests/fixtures/scripts/**`, `tests/fixtures/p4b/harness/`) and from `ctx.t(...)`.
   The P4d scenarios (`p4-renumber`, `p4-renumber-others`, and part B of `m6-lathe-renumber`) share `p4-renumber-common.js`: the option and reference cases (`OPTION_CASES`, `REFERENCE_CASES`) with the parameters of the messages they expect, held to the real transform by `tests/unit/p4dHarness.test.ts`; the goldens' options turned into the form's fields (`formFieldsOf`), the form's memory forgotten before a run (`resetRenumberForm`), read without running (`peekForm`) or tried with values (`tryForm`); a run that answers the question the golden says is asked (`renumberAsking`); a case's document undone and closed (`finishCase`, `closeDoc`: a document of the dialect that stays open is read for references after the next run); and the four documents of the other-documents scenario (`world(base)`, one set of program numbers per phase). Expected text comes from the goldens and from `ctx.t(...)`.
   The P4g scenarios (`p4g-keys`, `p4g-packages`, `p4g-config`, `p4g-config-import`, `p4g-settings`, `p4g-language`) share `p4g-common.js`: the config folder as the `files` option spells it (`CONFIG`, `seed`) with the texts of a script, a profile and a code file (`scriptText`, `profileText`, `codesText`, `json`), Settings opened on a tab and closed (`openSettings`, `openTab`, `closeSettings`, `control`), the key a command has now and was registered with (`keyNow`, `keyDefault`), a stored zip built in the page (`zipOf`, `writeZip`: the manifest first, the layout of the zip crate, Unix mode 0644) and the entry names of a zip the app wrote (`zipNames`), and the export and import through the stubbed dialogs (`exportTo`, `pickImport`, `previewState`, `confirmImport`, `leavePreview`, `tick`). Expected text is `ctx.t(...)`.
-  The B1 scenarios (`b1-*`) share `b1-common.js`: the seven ribbon tabs (`TABS`), a symbolic link made outside the app (`symlink`), the
+  The B1 scenarios (`b1-*`) share `b1-common.js`: the eight ribbon tabs (`TABS`), a symbolic link made outside the app (`symlink`), the
   visible hover as a rectangle (`hoverBox`) and whether a row is inside its scrolling panel (`rowVisible`); a folder made read-only
   with `osOp(h, 'chmod', …)` is made writable again in a `finally`.
 - Find elements with `h.q('<test id>', { attr: 'value' })`. The test ids are a contract:

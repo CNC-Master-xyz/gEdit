@@ -1,0 +1,252 @@
+# /// gedit
+# name = "Program checks"
+# description = "Lists what a program does that the control or the machine will not like: cuts with the spindle stopped, tool changes inside a cycle, the stops, the program frame, numbers whose reading depends on the machine, and the rules of each control. Changes nothing."
+# input = "selection-or-document"
+# output = "report"
+# timeout = 300
+#
+# [[params]]
+# id = "programFrame"
+# type = "bool"
+# label = "Program frame"
+# help = "The program's start and end, the tape markers, and code after the end that never runs."
+# default = true
+#
+# [[params]]
+# id = "spindleOff"
+# type = "bool"
+# label = "Spindle"
+# help = "A cut while the spindle is stopped or was never started."
+# default = true
+#
+# [[params]]
+# id = "toolChangeSpindle"
+# type = "bool"
+# label = "Spindle after tool change"
+# help = "A tool change on a machining centre stops the spindle; the first cut after it needs a spindle start."
+# default = true
+#
+# [[params]]
+# id = "toolChangeInCycle"
+# type = "bool"
+# label = "Tool change in a cycle"
+# help = "A tool change while a modal cycle or a modal call is in force."
+# default = true
+#
+# [[params]]
+# id = "offsetCancelCut"
+# type = "bool"
+# label = "Offset cancel"
+# help = "Lathe: a cut after the tool offset was cancelled (T..00)."
+# default = true
+#
+# [[params]]
+# id = "speedAfterTapping"
+# type = "bool"
+# label = "Speed after tapping"
+# help = "A cut after leaving a tapping move that sets the speed to zero, with no new speed."
+# default = true
+#
+# [[params]]
+# id = "cssClamp"
+# type = "bool"
+# label = "Speed clamp"
+# help = "Constant surface speed with no spindle speed clamp before it."
+# default = true
+#
+# [[params]]
+# id = "threadUnderCss"
+# type = "bool"
+# label = "Thread under surface speed"
+# help = "A thread cut under constant surface speed."
+# default = true
+#
+# [[params]]
+# id = "speedLimit"
+# type = "bool"
+# label = "Spindle speed limit"
+# help = "A spindle speed or a speed clamp above the top speed set for the machine (Machines, Motion and limits)."
+# default = true
+#
+# [[params]]
+# id = "travelLimit"
+# type = "bool"
+# label = "Travel"
+# help = "A position in machine coordinates outside the travel set for the machine (an error), or positions in work coordinates that span more of an axis than its travel (a warning: no work offset brings them all inside)."
+# default = true
+#
+# [[params]]
+# id = "stateConflicts"
+# type = "bool"
+# label = "Refused in this state"
+# help = "A code written in a state the control refuses it in: tool centre point control, compensation, a cycle, a frame."
+# default = true
+#
+# [[params]]
+# id = "requiredWords"
+# type = "bool"
+# label = "Missing word"
+# help = "A code whose block lacks a word the control needs with it."
+# default = true
+#
+# [[params]]
+# id = "aloneInBlock"
+# type = "bool"
+# label = "Alone in its block"
+# help = "A code that has to stand in a block of its own."
+# default = true
+#
+# [[params]]
+# id = "rigidTapping"
+# type = "bool"
+# label = "Rigid tapping"
+# help = "The rigid tapping call before its cycle: no speed and no move between them."
+# default = true
+#
+# [[params]]
+# id = "cycleUndefined"
+# type = "bool"
+# label = "Cycle call"
+# help = "A cycle call with no cycle defined before it."
+# default = true
+#
+# [[params]]
+# id = "modalCallOpen"
+# type = "bool"
+# label = "Modal call"
+# help = "A modal call still in force at the end of the program."
+# default = true
+#
+# [[params]]
+# id = "languageSwitch"
+# type = "bool"
+# label = "Control language"
+# help = "A code that switches the control to another programming language."
+# default = true
+#
+# [[params]]
+# id = "profileTargets"
+# type = "bool"
+# label = "Profile targets"
+# help = "Lathe: the P and Q blocks of a roughing or finishing cycle, missing or in the wrong order."
+# default = true
+#
+# [[params]]
+# id = "callInProfile"
+# type = "bool"
+# label = "Call in a profile"
+# help = "Lathe: a subprogram call inside the P to Q profile of a cycle."
+# default = true
+#
+# [[params]]
+# id = "passRepeat"
+# type = "bool"
+# label = "Pass repeated"
+# help = "Fanuc lathe: a block that moves nothing (empty, or only M, S, T, F or a modal G code such as G40 or G97) while a single pass (G90, G92, G94) is in force. The control runs the pass again."
+# default = true
+#
+# [[params]]
+# id = "gcodeSystemC"
+# type = "bool"
+# label = "G-code system"
+# help = "Lathe: blocks written the way G-code system C writes them, which gEdit does not read (G70 or G71 alone, G20, G21 or G24 with a position and a feed)."
+# default = true
+#
+# [[params]]
+# id = "jumpTargets"
+# type = "bool"
+# label = "Jump target"
+# help = "A jump whose target is missing, in the wrong direction or defined twice."
+# default = true
+#
+# [[params]]
+# id = "doEnd"
+# type = "bool"
+# label = "DO and END"
+# help = "Loops whose DO and END numbers do not match."
+# default = true
+#
+# [[params]]
+# id = "blockWords"
+# type = "bool"
+# label = "Words in a block"
+# help = "Two speed or tool words in one block, or more M codes than the control takes."
+# default = true
+#
+# [[params]]
+# id = "toolWordFormat"
+# type = "bool"
+# label = "Tool word"
+# help = "A tool word the machine's tool-word format does not describe, or tool words of different lengths."
+# default = true
+#
+# [[params]]
+# id = "programNameBlock"
+# type = "bool"
+# label = "Program name"
+# help = "A program name that shares its block with other words."
+# default = true
+#
+# [[params]]
+# id = "sequenceSeparator"
+# type = "bool"
+# label = "Sequence name"
+# help = "A sequence name not followed by a space or a tab."
+# default = true
+#
+# [[params]]
+# id = "wordDigits"
+# type = "bool"
+# label = "Digits"
+# help = "A word with more digits than the control stores, once it is converted to increments."
+# default = true
+#
+# [[params]]
+# id = "machineReading"
+# type = "bool"
+# label = "Machine reading"
+# help = "A dimension word without a point whose value depends on how the machine reads numbers."
+# default = true
+#
+# [[params]]
+# id = "tapeMarkerInComment"
+# type = "bool"
+# label = "Tape marker"
+# help = "A % inside a comment, which ends the program when it is read in."
+# default = true
+#
+# [[params]]
+# id = "unclosedComments"
+# type = "bool"
+# label = "Comment"
+# help = "A comment that is not closed on its line."
+# default = true
+#
+# [[params]]
+# id = "brackets"
+# type = "bool"
+# label = "Brackets"
+# help = "Brackets or quotes that are not balanced in a block."
+# default = true
+#
+# [[params]]
+# id = "lowerCase"
+# type = "bool"
+# label = "Lower case"
+# help = "Lower-case addresses outside comments, where the control reads upper case."
+# default = true
+#
+# [[params]]
+# id = "characters"
+# type = "bool"
+# label = "Characters"
+# help = "Characters outside ASCII outside comments, and blocks longer than the control takes."
+# default = true
+#
+# [[params]]
+# id = "stops"
+# type = "bool"
+# label = "Stop"
+# help = "Every program stop and optional stop, as a list."
+# default = true
+# ///

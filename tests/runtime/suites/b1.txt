@@ -3,13 +3,14 @@
 #
 # What the round changed that only the running app can prove: two spellings of one file, the order a session comes back
 # in, Settings asking before it loses typed input, one undo for a transform of more than a thousand lines, the map
-# following the cursor, the ribbon's seven tabs and its scrollbar, no colour box on a variable, a hover on the first
+# following the cursor, the ribbon's tabs (eight since the Backplot tab) and its scrollbar, no colour box on a variable, a hover on the first
 # line, the recovery warning, and the login shell's PATH. Expected text is ctx.t(...) or a golden of the package, never
 # what the app happens to show.
 #
 # Intentional changes to earlier scenarios, made with this suite (B1 B4; the hand-off lists each with its package):
 # the ribbon has seven tabs (File, Edit, Insert, NC, Tools, Scripts, View: no Home tab; scripts of the user's folders are
-# on Scripts, the built-in ones on Tools; Program start only on Insert); Settings asks before it closes with something
+# on Scripts, the built-in ones on Tools; Program start only on Insert), and has eight since the Backplot tab after NC (and
+# the templates in the Insert panel, not on the Insert tab: b1-ribbon-tabs pins that now); Settings asks before it closes with something
 # typed; commands without a key are hidden in the shortcut list until a box is ticked; a restore discards the snapshots
 # one by one; the presets marked "verify" read "(unconfirmed)" in the machine form; G93 is offered as a snippet; the
 # hover of a two-block cycle lists the parameters of its own block; the descriptions of G71 and G76 are the new ones;
@@ -38,7 +39,7 @@ b1-convert-case
 b1-colorbox
 b1-hover-line1
 
-# A9: the seven ribbon tabs, their groups, and the scrollbar below the group labels at a narrow width.
+# A9: the ribbon tabs (eight now), their groups, and the scrollbar below the group labels at a narrow width.
 b1-ribbon-tabs
 b1-ribbon-narrow
 

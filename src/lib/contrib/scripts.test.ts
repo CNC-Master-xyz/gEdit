@@ -36,6 +36,9 @@ const fake = vi.hoisted(() => ({
   confirmed: [] as { title: string; message: string }[],
   /** What `dialogs.pickFolder` answers. */
   folderValue: null as string | null,
+  /** What `scriptDemosInstall` answers, or rejects with. */
+  demos: { folder: '/cfg/scripts/demos', written: [] as string[], skipped: [] as string[] },
+  demosError: null as string | null,
   reset(): void {
     fake.isTauri = true;
     fake.calls = [];
@@ -46,6 +49,12 @@ const fake = vi.hoisted(() => ({
     fake.confirmValue = false;
     fake.confirmed = [];
     fake.folderValue = null;
+    fake.demos = {
+      folder: '/cfg/scripts/demos',
+      written: ['a.py', 'b.py', 'c.py', 'd.py', 'e.py', 'f.py', 'README.md'],
+      skipped: [],
+    };
+    fake.demosError = null;
   },
 }));
 
@@ -109,6 +118,11 @@ vi.mock('$lib/platform/commands', async (original) => ({
   scriptSourcePath: async (id: string) => {
     fake.calls.push(`scriptSourcePath:${id}`);
     return '/cfg/scripts/source.py';
+  },
+  scriptDemosInstall: async (root: string) => {
+    fake.calls.push(`scriptDemosInstall:${root}`);
+    if (fake.demosError !== null) throw fake.demosError;
+    return fake.demos;
   },
 }));
 
@@ -241,6 +255,7 @@ describe('commands', () => {
       'script.openSource',
       'script.rescan',
       'script.addFolder',
+      'script.addDemos',
     ]);
     expect(Object.fromEntries([...byId].map(([id, def]) => [id, def.keys ?? null]))).toEqual({
       'script.runPicker': 'F9',
@@ -251,6 +266,7 @@ describe('commands', () => {
       'script.openSource': null,
       'script.rescan': null,
       'script.addFolder': null,
+      'script.addDemos': null,
     });
   });
 
@@ -312,9 +328,6 @@ describe('canRun', () => {
     expect(picker?.enabled?.(ctx())).toBe(false);
     scriptList.set([entry('user:a.py'), entry('bundled:tool_list.py', { builtIn: true })]);
     expect(picker?.enabled?.(ctx())).toBe(true);
-    // A built-in command a user copy stands in front of does not count: the copy needs Python.
-    scriptList.set([entry('bundled:tool_list.py', { builtIn: true, shadowed: true })]);
-    expect(picker?.enabled?.(ctx())).toBe(false);
   });
 
   it('enables Cancel only while a run is in flight, whatever Python says', () => {
@@ -327,12 +340,20 @@ describe('canRun', () => {
   it('leaves the folder and file commands on without an interpreter', () => {
     // Adding a folder or writing a script is how a user gets *ready* to run one; the
     // `m5-no-python` scenario only asks that running is off.
-    scriptList.set([entry('bundled:a.py')]);
+    scriptList.set([entry('bundled:a.py', { builtIn: true })]);
     expect(byId.get('script.new')?.enabled).toBeUndefined();
     expect(byId.get('script.rescan')?.enabled).toBeUndefined();
     expect(byId.get('script.addFolder')?.enabled).toBeUndefined();
+    expect(byId.get('script.addDemos')?.enabled).toBeUndefined();
     expect(byId.get('script.openSource')?.enabled?.(ctx())).toBe(true);
-    expect(byId.get('script.copyToUser')?.enabled?.(ctx())).toBe(true);
+  });
+
+  it('offers Copy to My Scripts for package scripts only, never for a built-in command', () => {
+    const copy = byId.get('script.copyToUser');
+    scriptList.set([entry('bundled:a.py', { builtIn: true }), entry('user:u.py')]);
+    expect(copy?.enabled?.(ctx())).toBe(false);
+    scriptList.set([entry('bundled:a.py', { builtIn: true }), entry('pkg-shop-a:p.py', { editable: false })]);
+    expect(copy?.enabled?.(ctx())).toBe(true);
   });
 });
 
@@ -351,7 +372,7 @@ describe('the dynamic script.run:<id> commands', () => {
   });
 
   it('leaves out a shadowed script, which is unreachable by id', () => {
-    expect(runCommandsFor([entry('bundled:a.py', { shadowed: true })])).toEqual([]);
+    expect(runCommandsFor([entry('extra0:a.py', { shadowed: true })])).toEqual([]);
   });
 
   it('follows the profile filter, so the palette is not a hole in it', () => {
@@ -387,6 +408,7 @@ describe('registration', () => {
       'script.openSource',
       'script.rescan',
       'script.addFolder',
+      'script.addDemos',
     ]);
     expect(contribution.ribbonGroups?.map((g) => [g.tab, g.group])).toEqual([
       ['scripts', 'scripts.groupOwn'],
@@ -561,50 +583,85 @@ describe('managing scripts', () => {
     ]);
   });
 
-  it('offers the editable copy instead of the error for a bundled script', async () => {
-    scriptList.set([entry('bundled:a.py', { meta: meta({ name: 'Scale feed' }) })]);
-    fake.confirmValue = true;
+  it('says a built-in command has no script file, and calls no backend command, for Edit Script', async () => {
+    scriptList.set([entry('bundled:a.py', { builtIn: true, meta: meta({ name: 'Scale feed' }) })]);
     await run('script.openSource', 'bundled:a.py');
-    expect(fake.calls).toEqual(['confirm', 'scriptCopyToUser:bundled:a.py', 'rescan']);
-    expect(fake.opened).toEqual(['/cfg/scripts/copy.py']);
-    expect(fake.messages).toEqual([t('scripts.copied', { script: 'Scale feed' })]);
+    expect(fake.calls).toEqual([]);
+    expect(fake.opened).toEqual([]);
+    expect(fake.messages).toEqual([
+      t('scripts.builtInNoFile', { script: 'Scale feed', command: t('scripts.addDemos') }),
+    ]);
+    expect(fake.messages[0]).toContain('built into gEdit');
+    expect(fake.messages[0]).toContain('Add Demo Scripts');
   });
 
-  it('says "a package script" when it offers the copy of a package script (P4g)', async () => {
+  it('says the same for Edit Script picked from the list', async () => {
+    scriptList.set([entry('bundled:a.py', { builtIn: true })]);
+    fake.pickValue = 'bundled:a.py';
+    await run('script.openSource');
+    expect(fake.calls).toEqual(['quickPick']);
+    expect(fake.messages).toHaveLength(1);
+    expect(fake.messages[0]).toContain('built into gEdit');
+  });
+
+  it('says a built-in command has no script file, and calls no backend command, for Copy to My Scripts', async () => {
+    scriptList.set([entry('bundled:a.py', { builtIn: true, meta: meta({ name: 'Scale feed' }) })]);
+    await run('script.copyToUser', 'bundled:a.py');
+    expect(fake.calls).toEqual([]);
+    expect(fake.opened).toEqual([]);
+    expect(fake.messages).toEqual([
+      t('scripts.builtInNoFile', { script: 'Scale feed', command: t('scripts.addDemos') }),
+    ]);
+  });
+
+  it('treats an entry of the bundled root as built in even without the flag', async () => {
+    scriptList.set([entry('bundled:a.py')]);
+    await run('script.copyToUser', 'bundled:a.py');
+    await run('script.openSource', 'bundled:a.py');
+    expect(fake.calls).toEqual([]);
+    expect(fake.messages).toHaveLength(2);
+  });
+
+  it('offers the editable copy of a package script instead of editing it in place (P4g)', async () => {
     scriptList.set([entry('pkg-shop-a:finish.py', { meta: meta({ name: 'Finish' }), editable: false })]);
     fake.confirmValue = true;
     await run('script.openSource', 'pkg-shop-a:finish.py');
     expect(fake.confirmed).toHaveLength(1);
     expect(fake.confirmed[0].message).toContain('a package script');
     expect(fake.confirmed[0].message).toContain('shop-a');
-    expect(fake.confirmed[0].message).not.toContain('ships with gEdit');
     expect(fake.calls).toEqual(['confirm', 'scriptCopyToUser:pkg-shop-a:finish.py', 'rescan']);
+    expect(fake.opened).toEqual(['/cfg/scripts/copy.py']);
+    expect(fake.messages).toEqual([t('scripts.copied', { script: 'Finish' })]);
   });
 
-  it('keeps the bundled wording for a bundled script', async () => {
-    scriptList.set([entry('bundled:a.py')]);
-    await run('script.openSource', 'bundled:a.py');
-    expect(fake.confirmed[0].message).toContain('ships with gEdit');
-  });
-
-  it('copies a bundled script and opens the copy, because that is what the grant is for', async () => {
-    scriptList.set([entry('bundled:a.py')]);
-    await run('script.copyToUser', 'bundled:a.py');
-    expect(fake.calls).toEqual(['scriptCopyToUser:bundled:a.py', 'rescan']);
+  it('copies a package script and opens the copy, because that is what the grant is for', async () => {
+    scriptList.set([entry('pkg-shop-a:a.py', { editable: false })]);
+    await run('script.copyToUser', 'pkg-shop-a:a.py');
+    expect(fake.calls).toEqual(['scriptCopyToUser:pkg-shop-a:a.py', 'rescan']);
     expect(fake.opened).toEqual(['/cfg/scripts/copy.py']);
   });
 
+  it('asks which package script to copy, and lists no built-in command', async () => {
+    scriptList.set([
+      entry('bundled:a.py', { builtIn: true }),
+      entry('pkg-shop-a:b.py', { editable: false }),
+    ]);
+    fake.pickValue = 'pkg-shop-a:b.py';
+    await run('script.copyToUser');
+    expect(fake.calls).toEqual(['quickPick', 'scriptCopyToUser:pkg-shop-a:b.py', 'rescan']);
+  });
+
   it('says there is nothing to copy rather than opening an empty picker', async () => {
-    scriptList.set([entry('user:a.py')]);
+    scriptList.set([entry('user:a.py'), entry('bundled:b.py', { builtIn: true })]);
     await run('script.copyToUser');
     expect(fake.calls).toEqual([]);
     expect(fake.messages).toEqual([t('scripts.copyNothing')]);
   });
 
-  it('leaves a bundled script alone when the copy is declined', async () => {
-    scriptList.set([entry('bundled:a.py')]);
+  it('leaves a package script alone when the copy is declined', async () => {
+    scriptList.set([entry('pkg-shop-a:a.py', { editable: false })]);
     fake.confirmValue = false;
-    await run('script.openSource', 'bundled:a.py');
+    await run('script.openSource', 'pkg-shop-a:a.py');
     expect(fake.calls).toEqual(['confirm']);
     expect(fake.opened).toEqual([]);
   });
@@ -617,7 +674,7 @@ describe('managing scripts', () => {
   });
 
   it('reports how many scripts a rescan found', async () => {
-    scriptList.set([entry('user:a.py'), entry('bundled:b.py', { shadowed: true })]);
+    scriptList.set([entry('user:a.py'), entry('extra0:a.py', { shadowed: true })]);
     await run('script.rescan');
     expect(fake.calls).toEqual(['rescan']);
     expect(fake.messages).toEqual(['Found 1 script']);
@@ -632,7 +689,8 @@ describe('managing scripts', () => {
     fake.folderValue = '/work/nc-scripts';
     await run('script.addFolder');
     expect(settings.get('scripts.folders')).toEqual(['/work/nc-scripts']);
-    expect(fake.calls).toEqual(['pickFolder', 'rescan']);
+    // The question about demo scripts follows; the default fake answers No.
+    expect(fake.calls).toEqual(['pickFolder', 'rescan', 'confirm']);
     expect(fake.messages).toEqual([t('scripts.folderAdded', { folder: 'nc-scripts' })]);
     dispose();
   });
@@ -680,5 +738,82 @@ describe('managing scripts', () => {
     await run('script.addFolder');
     expect(settings.get('scripts.folders')).toEqual([]);
     expect(fake.calls).toEqual(['pickFolder']);
+  });
+
+  describe('demo scripts', () => {
+    it('asks after Add Folder, and on Yes places them in that folder and re-lists', async () => {
+      await settings.save({ 'scripts.folders': ['/work/first'] });
+      fake.folderValue = '/work/second';
+      fake.confirmValue = true;
+      await run('script.addFolder');
+      expect(fake.calls).toEqual(['pickFolder', 'confirm', 'scriptDemosInstall:extra1', 'rescan']);
+      expect(fake.confirmed).toEqual([
+        { title: t('scripts.demosAskTitle'), message: t('scripts.demosAskMessage') },
+      ]);
+      expect(fake.confirmed[0].title).toBe('Place demo scripts in this folder?');
+      expect(fake.messages).toEqual([
+        t('scripts.folderAdded', { folder: 'second' }),
+        t('scripts.demosPlaced', { count: 7, folder: '/cfg/scripts/demos' }),
+      ]);
+    });
+
+    it('uses extra0 for the first folder', async () => {
+      fake.folderValue = '/work/nc-scripts';
+      fake.confirmValue = true;
+      await run('script.addFolder');
+      expect(fake.calls).toContain('scriptDemosInstall:extra0');
+    });
+
+    it('does nothing more on No', async () => {
+      fake.folderValue = '/work/nc-scripts';
+      fake.confirmValue = false;
+      await run('script.addFolder');
+      expect(fake.calls).toEqual(['pickFolder', 'confirm']);
+      expect(fake.messages).toEqual([t('scripts.folderAdded', { folder: 'nc-scripts' })]);
+    });
+
+    it('does not ask when no folder was added', async () => {
+      await settings.save({ 'scripts.folders': ['/work/nc-scripts'] });
+      fake.folderValue = '/work/nc-scripts';
+      await run('script.addFolder');
+      fake.folderValue = null;
+      await run('script.addFolder');
+      expect(fake.calls).toEqual(['pickFolder', 'pickFolder']);
+    });
+
+    it('Add Demo Scripts places them in the user folder, re-lists and says how many', async () => {
+      await run('script.addDemos');
+      expect(fake.calls).toEqual(['scriptDemosInstall:user', 'rescan']);
+      expect(fake.messages).toEqual([t('scripts.demosPlaced', { count: 7, folder: '/cfg/scripts/demos' })]);
+    });
+
+    it('says how many were skipped because they exist', async () => {
+      fake.demos = { folder: '/cfg/scripts/demos', written: ['a.py'], skipped: ['b.py', 'c.py'] };
+      await run('script.addDemos');
+      expect(fake.messages).toEqual([
+        t('scripts.demosPlacedSkipped', { count: 1, skipped: 2, folder: '/cfg/scripts/demos' }),
+      ]);
+      expect(fake.messages[0]).toBe('Placed 1 demo file in /cfg/scripts/demos (2 skipped, already there)');
+    });
+
+    it('says nothing changed when every file was already there', async () => {
+      fake.demos = { folder: '/cfg/scripts/demos', written: [], skipped: ['a.py', 'b.py'] };
+      await run('script.addDemos');
+      expect(fake.messages).toEqual([t('scripts.demosAllThere', { folder: '/cfg/scripts/demos' })]);
+    });
+
+    it('shows the backend message when it fails, and does not re-list', async () => {
+      fake.demosError = 'The folder is not writable';
+      await run('script.addDemos');
+      expect(fake.calls).toEqual(['scriptDemosInstall:user', 'errorDialog']);
+      expect(fake.messages).toEqual([t('scripts.demosFailed')]);
+    });
+
+    it('needs the desktop app', async () => {
+      fake.isTauri = false;
+      await run('script.addDemos');
+      expect(fake.calls).toEqual([]);
+      expect(fake.messages).toEqual([t('scripts.desktopOnly')]);
+    });
   });
 });

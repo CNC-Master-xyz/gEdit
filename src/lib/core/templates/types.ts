@@ -100,10 +100,10 @@ export interface TemplateDef {
   /** `TEMPLATE_ID` (`[a-z0-9-]`, at most 64, no leading or trailing `-`); the command is `insert.template:<id>`. */
   id: string;
   label: string;
-  /** The Insert tab's group and the completion's sort key; free text, at most 40 characters. */
+  /** The Insert panel's group and the completion's sort key; free text, at most 40 characters. */
   group: string;
   description?: string;
-  /** A button on the Insert tab (the others are in the group's "More…" list). */
+  /** Shown first in its group of the Insert panel (the others follow in database order). */
   toolbar?: boolean;
   /** No form: the body is Monaco snippet syntax (`${1:Z-5.}`) inserted by the snippet controller. No `params`. */
   snippet?: boolean;
@@ -122,7 +122,7 @@ export interface TemplateDef {
   machineType?: 'mill' | 'lathe';
   /**
    * `'pending'`: the template has not been reviewed by the owner yet (owner decision of
-   * 2026-10-09: the built-in content ships marked so). The Insert tab, the completion item and
+   * 2026-10-09: the built-in content ships marked so). The Insert panel, the completion item and
    * the form say so; removed template by template by the owner's review.
    */
   review?: 'pending';

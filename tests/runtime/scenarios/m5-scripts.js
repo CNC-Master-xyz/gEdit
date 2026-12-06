@@ -640,6 +640,48 @@ scenario('m5-scripts-security', { timeout: 300 }, async (h) => {
     listed.ok ? listed.value.folders : listed,
   )
 
+  // ------------------------- a built-in command has no script file, and a user's script of its name is theirs
+  //
+  // Edit Script and Copy to My Scripts on a `bundled:` entry only say so in the status bar (they call no
+  // backend command and write nothing; Copy to My Scripts is for package scripts); the way to a script of
+  // one's own is Add Demo Scripts, which places seven files under `<user scripts folder>/demos` and never
+  // overwrites one.
+  const docsBeforeBuiltIn = ctx.docs.all().length
+  for (const command of ['script.openSource', 'script.copyToUser']) {
+    await ctx.commands.run(command, 'bundled:tool_list.py')
+    await h.idle()
+    h.check(
+      `${command} on a built-in command only says that it has no script file`,
+      message(h) === 'Tool list is built into gEdit and has no script file. To start a script of your own, use Add Demo Scripts and change one of the examples.' && !messageIsError(h),
+      message(h),
+    )
+  }
+  h.check(
+    'and nothing was copied or opened',
+    (await h.disk.stat(`${paths.userScriptsDir}/tool_list.py`)) === null && ctx.docs.all().length === docsBeforeBuiltIn && h.qa('modal').length === 0,
+    { docs: ctx.docs.all().length, before: docsBeforeBuiltIn },
+  )
+  const sameName = await writeUserScript(h, 'tool_list.py', '# /// gedit\n# name = "My tool list"\n# ///\nprint("mine")\n')
+  const listedNow = /** @type {any[]} */ (read(service.list))
+  h.check(
+    'a script of the user’s named like a built-in command is simply their own: both are listed and neither is shadowed',
+    sameName === 'user:tool_list.py' && listedNow.some((e) => e.id === 'bundled:tool_list.py' && e.shadowed !== true) && listedNow.some((e) => e.id === 'user:tool_list.py' && e.shadowed !== true),
+    listedNow.filter((e) => e.id.endsWith('tool_list.py')).map((e) => ({ id: e.id, shadowed: e.shadowed })),
+  )
+  await ctx.commands.run('script.addDemos')
+  await h.idle()
+  const demoFiles = ['fanuc_tool_count.py', 'fanuc_feed_check.py', 'fanuc_add_header_comment.py', 'heidenhain_tool_count.py', 'heidenhain_feed_check.py', 'heidenhain_summary.py', 'README.md']
+  h.check(
+    'Add Demo Scripts places the seven demo files in the demos folder of the user scripts folder and says so',
+    message(h).startsWith('Placed 7 demo files in ') && (await Promise.all(demoFiles.map((name) => h.disk.stat(`${paths.userScriptsDir}/demos/${name}`)))).every((stat) => stat !== null),
+    message(h),
+  )
+  const demosBefore = await h.disk.read(`${paths.userScriptsDir}/demos/README.md`)
+  await h.disk.write(`${paths.userScriptsDir}/demos/README.md`, `${demosBefore}\nMY NOTE\n`)
+  await ctx.commands.run('script.addDemos')
+  await h.idle()
+  h.check('a second run never overwrites a file that is there', (await h.disk.read(`${paths.userScriptsDir}/demos/README.md`)).includes('MY NOTE'), message(h))
+
   // --------------------------------------------------- the page cannot read the bundle
   const ungranted = await h.attempt('plugin:fs|read_file', { path: `${paths.configDir}/settings.json`, options: {} })
   h.check('the fs scope does not hand the page a path it was never granted', !ungranted.ok, ungranted)
@@ -671,7 +713,7 @@ scenario('m5-no-python', { timeout: 300, python: '{run}/no-such-folder/python3' 
   h.check('every bundled command is enabled with a document open', bundledCommands.every((id) => ctx.commands.has(id) && ctx.commands.isEnabled(id)), bundledCommands.filter((id) => !ctx.commands.isEnabled(id)))
   h.check('and so are their buttons', h.qa('script-item').every((e) => !(/** @type {HTMLButtonElement} */ (e)).disabled), h.qa('script-item').filter((e) => /** @type {HTMLButtonElement} */ (e).disabled).map((e) => e.getAttribute('data-script-id')))
   h.check('the picker is enabled too, because built-in commands exist', ctx.commands.isEnabled('script.runPicker') === true)
-  const manageCommands = ['script.new', 'script.openSource', 'script.rescan', 'script.addFolder', 'script.copyToUser']
+  const manageCommands = ['script.new', 'script.openSource', 'script.rescan', 'script.addFolder', 'script.addDemos', 'script.copyToUser']
   h.check('and the ones that only manage files stay on (WP5.2 open question 1)', manageCommands.every((id) => ctx.commands.isEnabled(id)), manageCommands.filter((id) => !ctx.commands.isEnabled(id)))
 
   // ------------------------------------------- the Scripts tab: none of the user's own, then one

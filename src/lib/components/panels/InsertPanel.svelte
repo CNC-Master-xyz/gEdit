@@ -1,22 +1,24 @@
 <!--
-  The Insert panel of the left region: what the Insert tab offers to insert, as a list grouped
-  by topic. Registered by `contrib/insertPanel.ts`.
+  The Insert panel of the left region: the templates to insert, as a list grouped by topic.
+  Registered by `contrib/insertPanel.ts`.
 
   The list is the active program's own: the templates of its effective database and machine type
   (`templates.list`), in the groups the database gives them (Program, Moves, Drilling, Tool
-  change…), "Favorites" first when the database has starred templates, exactly the groups of the
-  Insert tab (`templateGroups`); here every template of a group is a row, the `toolbar` ones
-  first. The last group is "Cycles" with Edit Cycle…, the Insert tab's other way to put a block
-  in. Labels, groups and descriptions are the database's data (AD-14): shown as text, never
-  translated.
+  change…), "Favorites" first when the database has starred templates (`templateGroups`); every
+  template of a group is a row, the `toolbar` ones first. Labels, groups and descriptions are the
+  database's data (AD-14): shown as text, never translated.
 
-  A row runs the same command as the Insert tab's button (`insert.template:<id>`, `nc.editCycle`),
-  so the form, the place the text goes and every refusal are the same. Managing the templates
-  stays on the Insert tab.
+  Only the templates are here. What the Insert ribbon tab holds (Edit Cycle…, Manage Templates…,
+  New Template from Selection…) is not in the panel, and the tab has no template button: what is
+  on the ribbon is not in the panel and the other way round.
+
+  A row runs the command `insert.template:<id>` (`contrib/templates.ts`), which the palette's
+  "Insert Template…" runs as well, so the form, the place the text goes and every refusal are the
+  same.
 
   Test ids: the panel is `insert-panel`; a group is `insert-panel-group` (`data-group`: the
-  group's name, `favorites`, or `cycles`); a row is `insert-panel-item` with `data-command` and,
-  on a template the owner has not reviewed yet, `data-review="pending"`.
+  group's name, or `favorites`); a row is `insert-panel-item` with `data-command` and, on a
+  template the owner has not reviewed yet, `data-review="pending"`.
 -->
 <script module lang="ts">
   import { templateGroups } from '$lib/app/templateService';
@@ -30,9 +32,9 @@
   }
 
   /**
-   * The panel's groups for `list`: the Insert tab's groups (`templateGroups`: the starred
-   * templates first, then one group per `group` text in order of first appearance), each with
-   * all its templates in one list, the `toolbar` ones first.
+   * The panel's groups for `list` (`templateGroups`: the starred templates first, then one
+   * group per `group` text in order of first appearance), each with all its templates in one
+   * list, the `toolbar` ones first.
    */
   export function insertGroups(list: readonly TemplateDef[], favorites: readonly string[]): InsertGroup[] {
     return templateGroups(list, favorites).map((group) => ({
@@ -49,9 +51,6 @@
   import { templateCommandId } from '$lib/core/templates';
   import { docs } from '$lib/stores/documents';
   import { t } from '$lib/i18n';
-
-  /** The command of the Cycles group's row (`contrib/cycleForms.ts`). */
-  const EDIT_CYCLE = 'nc.editCycle';
 
   const active = docs.active;
   const changed = templates.changed;
@@ -114,25 +113,6 @@
         </ul>
       </details>
     {/each}
-    {#if has(EDIT_CYCLE)}
-      <details class="group" open data-testid="insert-panel-group" data-group="cycles">
-        <summary>{t('cycleForm.group')}</summary>
-        <ul class="items">
-          <li>
-            <button
-              type="button"
-              class="item"
-              data-testid="insert-panel-item"
-              data-command={EDIT_CYCLE}
-              title={t('insertPanel.editCycleHint')}
-              onclick={() => run(EDIT_CYCLE)}
-            >
-              <span class="text">{t('cycleForm.edit')}</span>
-            </button>
-          </li>
-        </ul>
-      </details>
-    {/if}
   {/if}
 </div>
 
@@ -209,7 +189,7 @@
     color: var(--text-disabled);
     cursor: default;
   }
-  /* A template the owner has not reviewed yet: the ribbon button's quiet dot; the tooltip says why. */
+  /* A template the owner has not reviewed yet: a quiet dot; the tooltip says why. */
   .item[data-review='pending']::after {
     position: absolute;
     top: 50%;

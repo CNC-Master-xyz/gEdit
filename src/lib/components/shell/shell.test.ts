@@ -144,6 +144,30 @@ describe('Ribbon', () => {
     expect(selected(render(Ribbon).body)).toBe('file');
   });
 
+  it('shows the Backplot tab between NC and Tools, opens on it when it was the last tab, and falls back to File when it is gone', () => {
+    contribute();
+    ribbon.add([
+      { tab: 'tools', group: 'compare.group', command: 'file.open', order: 10 },
+      { tab: 'nc', group: 'segments.group', command: 'file.open', order: 10 },
+      { tab: 'backplot', group: 'backplot.group.panel', command: 'file.open', order: 10 },
+    ]);
+    const selected = (html: string) => /data-tab="(\w+)"[^>]*aria-selected="true"|aria-selected="true"[^>]*data-tab="(\w+)"/.exec(html)?.slice(1).find(Boolean);
+    const tabs = (html: string) => [...html.matchAll(/data-testid="ribbon-tab" data-tab="(\w+)"/g)].map((m) => m[1]);
+    try {
+      let html = render(Ribbon).body;
+      expect(tabs(html)).toEqual(['file', 'nc', 'backplot', 'tools', 'view']);
+      expect(html).toContain('>Backplot</button>');
+      uiState.update((s) => ({ ...s, ribbonTab: 'backplot' }));
+      html = render(Ribbon).body;
+      expect(selected(html)).toBe('backplot');
+      expect(html).toContain('>Panel</div>');
+      uiState.update((s) => ({ ...s, ribbonTab: 'backplott' }));
+      expect(selected(render(Ribbon).body)).toBe('file');
+    } finally {
+      uiState.update(({ ribbonTab: _gone, ...s }) => s);
+    }
+  });
+
   it('does not repeat the app name above the tabs: the window title bar has it (B1 A9)', () => {
     contribute();
     const html = render(Ribbon).body;

@@ -1,0 +1,88 @@
+# /// gedit
+# name = "Address arithmetic"
+# description = "Adds, subtracts, multiplies or divides the written values of chosen addresses: a Z shift after a stock change, a flipped sign, a scale. A shift of the tool axis moves the positions of the drilling cycles that hold one. Incremental words, variables, machine positions, frames, rotary moves without tool centre point control and cycles that cannot be judged are left as written and listed."
+# input = "selection-or-document"
+# output = "replace"
+# timeout = 300
+# envelope = true
+#
+# [[params]]
+# id = "operation"
+# type = "choice"
+# label = "Operation"
+# default = "add"
+# choices = [
+#   { label = "Add", value = "add" },
+#   { label = "Subtract", value = "subtract" },
+#   { label = "Multiply", value = "multiply" },
+#   { label = "Divide", value = "divide" }
+# ]
+#
+# [[params]]
+# id = "operand"
+# type = "number"
+# label = "Value"
+# help = "For add and subtract, in the program's units (mm or inch; degrees for a rotary axis). For multiply and divide, a plain factor."
+# required = true
+# decimals = 6
+#
+# [[params]]
+# id = "addresses"
+# type = "address-list"
+# label = "Addresses"
+# help = "The words to change. A shift of Z also moves the cycle positions on the tool axis (the R plane of a drilling cycle, Q203, RTP, RFP, DP). When multiplying, add R if arcs are written with a radius; without it, a block with an arc radius is left as written."
+# default = ["Z"]
+# choices = [
+#   { label = "X", value = "X" },
+#   { label = "Y", value = "Y" },
+#   { label = "Z", value = "Z" },
+#   { label = "U", value = "U" },
+#   { label = "V", value = "V" },
+#   { label = "W", value = "W" },
+#   { label = "A", value = "A" },
+#   { label = "B", value = "B" },
+#   { label = "C", value = "C" },
+#   { label = "I", value = "I" },
+#   { label = "J", value = "J" },
+#   { label = "K", value = "K" },
+#   { label = "R", value = "R" }
+# ]
+#
+# [[params]]
+# id = "arcCentres"
+# type = "choice"
+# label = "Arc centres"
+# help = "Also changes the arc centre words of the chosen axes: I with X, J with Y, K with Z. Automatically means no for add and subtract, where they are distances from the start point on most controls, and yes for multiply and divide."
+# default = "auto"
+# choices = [
+#   { label = "Automatically", value = "auto" },
+#   { label = "Yes", value = "yes" },
+#   { label = "No", value = "no" }
+# ]
+#
+# [[params]]
+# id = "xOperand"
+# type = "choice"
+# label = "The X value is"
+# help = "Only on a turning profile, where X is written as a diameter: whether the value added to X is a diameter or a radius. Each X word is converted by the diameter mode it is written in."
+# default = "diameter"
+# choices = [
+#   { label = "A diameter", value = "diameter" },
+#   { label = "A radius", value = "radius" }
+# ]
+#
+# [[params]]
+# id = "decimals"
+# type = "choice"
+# label = "Decimal places"
+# help = "As written keeps the decimals each value was written with, and adds the ones the result needs (at most four)."
+# default = "keep"
+# choices = [
+#   { label = "As written", value = "keep" },
+#   { label = "0", value = "0" },
+#   { label = "1", value = "1" },
+#   { label = "2", value = "2" },
+#   { label = "3", value = "3" },
+#   { label = "4", value = "4" }
+# ]
+# ///

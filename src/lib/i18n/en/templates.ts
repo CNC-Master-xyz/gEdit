@@ -1,7 +1,8 @@
-// Templates: the Insert tab, completion, the palette and the template form (Phase 3 plan §6.7,
+// Templates: the Insert panel, completion, the palette and the template form (Phase 3 plan §6.7,
 // §6.11; Phase 2 plan AD-28). Owner: P3.4 in Wave A (the value messages the engine answers),
-// then P3.5 in Wave B (the Insert tab, the form, completion); the category, the command title and
-// the ribbon groups were pinned by the P3b prelude.
+// then P3.5 in Wave B (the Insert panel, the form, completion); the category and the command title
+// were pinned by the P3b prelude. The Insert tab no longer has template buttons: the templates
+// are inserted from the Insert panel (`insertPanel.ts`).
 // One namespace per feature (plan AD-14); the namespace name is this file's name.
 //
 // A template's label, group, description and help come from its database file: they are data,
@@ -13,17 +14,13 @@ export default {
   category: 'Insert',
   /** `templates.insert`: a quick pick of the active document's templates, by group. */
   insert: 'Insert Template…',
-  /** The Insert tab's custom group of template buttons (one row of buttons and a "More" list per template group). */
-  groupTemplates: 'Templates',
-  /** The "More templates…" list of a template group. */
-  more: 'More Templates…',
   /** Shown on a built-in template that the owner has not reviewed yet (owner decision of 2026-10-09). */
   reviewPending: 'Review pending: check the inserted code against your machine before you run it.',
-  /** The same, short, for a button's tooltip and a list entry (P3.5). */
+  /** The same, short, for a row's tooltip and a list entry (P3.5). */
   reviewPendingShort: 'Not yet reviewed',
 
-  // P3.5: the Insert tab, the palette, completion and the template form.
-  /** The first group of the Insert tab, when the database has starred templates. */
+  // P3.5: the Insert panel, the palette, completion and the template form.
+  /** The first group of the Insert panel, when the database has starred templates. */
   favorites: 'Favorites',
   /** The OK button of a template form. */
   insertOk: 'Insert',

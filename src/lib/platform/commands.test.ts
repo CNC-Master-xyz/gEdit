@@ -24,6 +24,7 @@ const {
   scriptNew,
   scriptCopyToUser,
   scriptSourcePath,
+  scriptDemosInstall,
   filesBackup,
   sessionSave,
   sessionLoad,
@@ -206,14 +207,24 @@ describe('the M4 scripting commands', () => {
     expect(invoke).toHaveBeenCalledWith('script_new', { name: 'mine' });
     invoke.mockReset();
 
-    invoke.mockResolvedValue('/cfg/scripts/tool_list.py');
-    await scriptCopyToUser('bundled:tool_list.py');
-    expect(invoke).toHaveBeenCalledWith('script_copy_to_user', { scriptId: 'bundled:tool_list.py' });
+    invoke.mockResolvedValue('/cfg/scripts/finish.py');
+    await scriptCopyToUser('pkg-shop-a:finish.py');
+    expect(invoke).toHaveBeenCalledWith('script_copy_to_user', { scriptId: 'pkg-shop-a:finish.py' });
     invoke.mockReset();
 
     invoke.mockResolvedValue('/cfg/scripts/grp/mine.py');
     await scriptSourcePath('user:grp/mine.py');
     expect(invoke).toHaveBeenCalledWith('script_source_path', { scriptId: 'user:grp/mine.py' });
+  });
+
+  it('asks for the demo scripts by root name only', async () => {
+    const answer = { folder: '/cfg/scripts/demos', written: ['a.py'], skipped: [] };
+    invoke.mockResolvedValue(answer);
+    await expect(scriptDemosInstall('user')).resolves.toEqual(answer);
+    expect(invoke).toHaveBeenCalledWith('script_demos_install', { root: 'user' });
+    invoke.mockClear();
+    await scriptDemosInstall('extra2');
+    expect(invoke).toHaveBeenCalledWith('script_demos_install', { root: 'extra2' });
   });
 });
 

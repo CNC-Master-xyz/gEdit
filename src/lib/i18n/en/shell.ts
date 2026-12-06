@@ -14,6 +14,7 @@ export default {
   tabEdit: 'Edit',
   tabInsert: 'Insert',
   tabNc: 'NC',
+  tabBackplot: 'Backplot',
   tabTools: 'Tools',
   tabScripts: 'Scripts',
   tabView: 'View',

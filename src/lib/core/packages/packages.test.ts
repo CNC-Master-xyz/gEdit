@@ -147,7 +147,7 @@ describe('the Rust side has a test for each rule', () => {
 
   it('discovery.rs: the roots, the shadowing, the copy, the links and the cap', () => {
     for (const name of [
-      'package_roots_sit_between_bundled_and_user_by_name_and_are_not_editable',
+      'package_roots_come_before_user_by_name_and_are_not_editable',
       'user_scripts_beat_a_package_and_a_later_package_beats_an_earlier_one',
       'a_package_script_resolves_but_is_not_editable_and_the_copy_shadows_it',
       'a_disabled_package_has_no_root',

@@ -5,8 +5,8 @@
 //
 // Every step is the app's own: the file is decoded by `decodeFile`, the profile detected
 // by `detectProfile`, the machine merged by `effectiveMachine`/`applyMachine`, the tokens
-// read by `tokenizeLine`, the map built by `OutlineIndex`, and a bundled script started
-// the way the Rust runner starts it (stdin, `GEDIT_CONTEXT`, `PYTHONPATH`). Nothing here
+// read by `tokenizeLine`, the map built by `OutlineIndex`, and a script of the Python oracle
+// (`tests/python/oracle`, not shipped) started the way the old runner started it (stdin, `GEDIT_CONTEXT`, `PYTHONPATH`). Nothing here
 // is a second implementation of a rule.
 //
 // Standing rule 12: nothing this module returns carries a file name or a line of a
@@ -34,8 +34,8 @@ import type { EffectiveMachine, MachineConfig } from '$lib/core/machines/types';
 import type { LineState } from '$lib/core/nc/types';
 import type { CompiledProfile, Profile } from '$lib/core/profiles/types';
 
-/** The bundled scripts, which are also the `bundled:` root at runtime. */
-export const SCRIPTS_DIR = fileURLToPath(new URL('../../../src-tauri/resources/scripts/', import.meta.url));
+/** The Python oracle of the built-in commands (not shipped; the commands are Rust, `src-tauri/crates/gedit-nc`). */
+export const SCRIPTS_DIR = fileURLToPath(new URL('../../python/oracle/', import.meta.url));
 
 /** The built-ins, through the same gate the registry uses, in registry order. */
 export const BUILTINS: CompiledProfile[] = BUILTIN_PROFILE_JSON.map((raw) => {
@@ -201,7 +201,7 @@ export function rowsOfMap(tools: readonly [number, string][]): { station: string
 }
 
 // ---------------------------------------------------------------------------
-// The bundled scripts
+// The oracle scripts (tests/python/oracle)
 // ---------------------------------------------------------------------------
 
 /** How the scripts are started: an interpreter, or why there is none. */
@@ -228,7 +228,7 @@ export type ScriptRun = { ok: true; json: Record<string, unknown> } | { ok: fals
 export const SCRIPT_TIMEOUT_MS = 120_000;
 
 /**
- * Runs a bundled script over the whole of `text` the way the app does: the text on stdin,
+ * Runs an oracle script over the whole of `text` the way the app used to: the text on stdin,
  * the context in a temporary `GEDIT_CONTEXT` file, the scripts folder as the working
  * directory and on `PYTHONPATH`, UTF-8 on both pipes.
  */

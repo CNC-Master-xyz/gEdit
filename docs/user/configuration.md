@@ -67,7 +67,7 @@ files and says for each whether it is *new*, *replaces yours* or *same as yours*
 For the three merged files it shows the changed lines. Every group that holds a change is ticked,
 except groups that contain scripts, which start unticked. Entries that gEdit does not use are
 listed as *not imported* with the reason (not part of a gEdit configuration; a file name gEdit
-does not use; the name of gEdit's own script library; and so on), and the file is still
+does not use; the name of the library that older versions of gEdit shipped (`gedit_nc`); and so on), and the file is still
 imported without them. A line also names what is kept from this computer.
 
 **Scripts need your trust.** If you tick a group with scripts, the preview says *Scripts and
@@ -132,8 +132,8 @@ when it cannot be trusted:
 The difference from the entries listed as *not imported* is deliberate: an unsafe entry means
 the file as a whole cannot be trusted, while an unknown entry only costs itself. Names are
 ignored, not refused, when they hold invisible characters such as direction marks or zero-width
-characters, when a script sits in a group called `gedit_nc` (that name is gEdit's own script
-library and a file may not replace it), or when they use capitals or other characters that gEdit's
+characters, when a script sits in a group called `gedit_nc` (that was the name of the library older
+versions of gEdit shipped, and a file may not bring one in), or when they use capitals or other characters that gEdit's
 file names do not allow.
 
 gEdit reads the zip itself and writes each file to a path of its own making, so no name in a zip

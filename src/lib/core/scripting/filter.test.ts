@@ -41,7 +41,7 @@ function entry(id: string, over: Partial<ScriptEntry> = {}): ScriptEntry {
 
 describe('scriptsForProfile', () => {
   it('drops a shadowed script, which is unreachable by id anyway', () => {
-    const entries = [entry('bundled:scale_feed.py', { shadowed: true }), entry('user:scale_feed.py')];
+    const entries = [entry('extra0:scale_feed.py', { shadowed: true }), entry('user:scale_feed.py')];
     expect(scriptsForProfile(entries, 'fanuc-gcode').map((s) => s.id)).toEqual(['user:scale_feed.py']);
   });
 

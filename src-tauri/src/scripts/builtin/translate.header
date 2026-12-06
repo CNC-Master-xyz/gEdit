@@ -1,0 +1,42 @@
+# /// gedit
+# name = "Translate"
+# description = "Moves the path by a shift in X, Y and Z: every absolute position, absolute arc centre, pole and cycle position moves; incremental moves, incremental centres, radii and polar values stay. On a turning program the X shift is read as the machine reads X. If one block cannot be moved, nothing is changed and every such block is listed."
+# input = "selection-or-document"
+# output = "replace"
+# timeout = 900
+# envelope = true
+#
+# [[params]]
+# id = "dx"
+# type = "number"
+# label = "X shift"
+# help = "In the program's units (mm or inch). On a turning program, as the machine reads X: a diameter on a machine that reads X as a diameter, a radius on one that reads it as a radius."
+# default = 0
+# decimals = 6
+#
+# [[params]]
+# id = "dy"
+# type = "number"
+# label = "Y shift"
+# help = "In the program's units (mm or inch)."
+# default = 0
+# decimals = 6
+#
+# [[params]]
+# id = "dz"
+# type = "number"
+# label = "Z shift"
+# help = "In the program's units (mm or inch). Also moves the cycle positions on the tool axis (the R plane of a drilling cycle, Q203, RTP, RFP, DP). A Klartext cycle called with CYCL CALL POS is moved in Z only when every call of it is one: then the calls' Z moves and Q203 stays (the call's Z adds to the cycle's surface)."
+# default = 0
+# decimals = 6
+#
+# [[params]]
+# id = "decimals"
+# type = "choice"
+# label = "Decimal places"
+# help = "As written: each word keeps the form it is written in and gets the decimals the shift needs. A shift is never rounded; one a word cannot hold (finer than the machine's increments) refuses the run."
+# default = "keep"
+# choices = [
+#   { label = "As written", value = "keep" }
+# ]
+# ///

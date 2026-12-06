@@ -177,7 +177,7 @@ export interface TemplateManagerDeps {
     path(name: string): Promise<string>;
     create(name: string, text: string): Promise<string>;
   };
-  /** Reads the user folders again (so the registries and the Insert tab see the new file). */
+  /** Reads the user folders again (so the registries and the Insert panel see the new file). */
   reloadUserFiles(): Promise<unknown>;
   docs: DocumentPort;
   confirm(o: { title: string; message: string; ok: string }): Promise<boolean>;

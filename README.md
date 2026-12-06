@@ -40,7 +40,7 @@ program you have open. See [docs/user/profiles.md](docs/user/profiles.md).
 
 ![The gEdit main window in the dark theme](docs/screenshots/main-window.png)
 
-*The ribbon with its seven tabs, here the NC tab with its Numbering, Cleanup, Block Skip,
+*The ribbon with its eight tabs, here the NC tab with its Numbering, Cleanup, Block Skip,
 Segments and Channels groups. A Fanuc mill program and a Klartext program are open in tabs.
 On the left the program map — the program name, the header comments, the three tool calls
 with the comment that describes each one, and the program end — with the tool the cursor is
@@ -114,7 +114,7 @@ hover adds a cycle's parameters and the meaning of a word in its block, and a na
 mark beside the line numbers shows which lines are rapids, straight moves, arcs, threads or
 cycles. See [Understanding a block](docs/user/inspector.md).
 
-**Writing with templates.** The Insert tab, and the Insert panel beside the Program Map, offer the templates of the program you are in: program
+**Writing with templates.** The Insert panel beside the Program Map offers the templates of the program you are in: program
 start and end, tool change, drilling, tapping, turning and threading cycles, for all six dialects.
 A short form asks for the values and shows the text that will be written, with the block numbers
 carried on from where you are (Klartext renumbers the blocks behind); the values are written as you
@@ -137,20 +137,22 @@ the control has several, and takes it off again; one key selects all the lines o
 **Comparison.** Compare the document with the version on disk, another tab, or any file,
 side by side or inline.
 
-**Python scripts.** Run a script over the program or the selection: it gets the text on
-stdin and the document's metadata, the resolved dialect, the code database and the
-document's machine in a JSON context. Its result can replace the input as one undo step,
+**Built-in commands and Python scripts.** Eleven commands are part of the app — scale feed
+rates, scale spindle speeds, tool list, program checks, extents, address arithmetic,
+translate, rotate, mirror, expand drilling cycles and statistics and time — each with a
+button of its own on the Tools tab. They need no Python. gEdit ships no Python scripts and
+no library for them: Python is left to you. Your own scripts are Python files that run over
+the program or the selection: a script gets the text on stdin, and the document's metadata,
+the resolved dialect, the code database and the document's machine in a JSON context file,
+and the standard library does the rest. Its result can replace the input as one undo step,
 open in a new tab, or come back as a clickable table of findings. Parameters declared in
-the script become a form. Runs have a time limit and a Stop button. Eleven scripts ship with
-the app — scale feed rates, scale spindle speeds, tool list, program checks, extents,
-address arithmetic, translate, rotate, mirror, expand drilling cycles and statistics and
-time — each with a button of its own on the Tools tab, and they use the same contract as
-one you write yourself. The bundled
-commands are also built into the app and need no Python; your own scripts do.
+the script become a form. Runs have a time limit and a Stop button. **Add Demo Scripts**
+places six short examples for Fanuc and Heidenhain in your scripts folder, to learn from and
+change.
 
 ![A script run reported in the Results panel](docs/screenshots/script-run.png)
 
-*The Tools tab with the six bundled scripts in the Built-in Scripts group, just after the
+*The Tools tab with the built-in commands in the Built-in Scripts group, just after the
 tool list ran over the program in the editor. Its table is in the Results panel — the
 tools in order of first use, with the comment that describes each one, the line it is first
 called on, the number of calls and the feed and speed range — and under it the one finding:
@@ -164,9 +166,9 @@ with a line number jumps there when you click it.*
 
 A script is an ordinary program running with your rights. It can read and write your files
 and reach the network, and **gEdit cannot sandbox it**. What gEdit does guarantee: nothing
-runs by itself; only scripts in gEdit's script folders (the bundled one, your own and the
-ones you added) can be started; bundled scripts are never writable; and a run is bounded
-by a timeout, a Stop button and capped output. Stopping a run ends the script and the programs
+runs by itself; only scripts in gEdit's script folders (your own, the ones you added and
+those of a package) can be started; the built-in commands are part of gEdit and start no
+other program; and a run is bounded by a timeout, a Stop button and capped output. Stopping a run ends the script and the programs
 it started (on Windows too); only a program the script left running after it finished by itself
 stays. gEdit does not and cannot guarantee anything
 about what is *inside* a script: read one before you run it, the same way you would read a
@@ -177,7 +179,7 @@ macro somebody mailed you. The full picture is in
 
 No backplot, simulation or 3D display. No DNC or machine communication. No program
 management. Only the six dialects above (and profiles of your own that start
-from them), and milling on an Okuma control is not covered yet. Python is needed **only** for your own scripts; the bundled script commands and everything else work
+from them), and milling on an Okuma control is not covered yet. Python is needed **only** for your own scripts; the built-in commands and everything else work
 without it. On Windows and Linux, logging out or shutting down skips the unsaved-changes
 prompt, and the crash snapshot, taken every half minute, is all that catches the unsaved
 work. Every text in the program is English. The
@@ -205,7 +207,7 @@ Showing the channels of a program side by side is planned for Phase 4.
   [channels](docs/user/channels.md),
   [folders and files from the system](docs/user/folders.md) (Find in Folder, double-click, one window),
   [understanding a block](docs/user/inspector.md) (the inspector, the hover and the motion colours),
-  [writing with templates](docs/user/templates.md) (the Insert tab, Edit Cycle, formulas and the template manager),
+  [writing with templates](docs/user/templates.md) (the Insert panel, Edit Cycle, formulas and the template manager),
   [transformations](docs/user/transformations.md), [scripts](docs/user/scripts.md) (with script packages),
   the [keyboard](docs/user/shortcuts.md) (with your own keys) and
   [settings search, language, and exporting or importing your configuration](docs/user/configuration.md).
@@ -215,8 +217,8 @@ Showing the channels of a program side by side is planned for Phase 4.
 
 ## Requirements
 
-- To build: [Node.js](https://nodejs.org/), [Rust](https://www.rust-lang.org/tools/install), and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your platform.
-- To run your own scripts (the bundled commands need no Python): Python 3.9 or newer. On Windows, gEdit asks the `py` launcher which interpreter `py -3` would start, and otherwise takes `python` or `python3` from where a command prompt would find it — never the Microsoft Store placeholders that a clean Windows has on `PATH` before Python is installed. On macOS and Linux it looks up `python3` through your login shell (so a Homebrew or python.org install is found even when the app is started from Finder), then in common install locations; a script also gets the folders of your login shell's `PATH` added to its own (`~/.zshrc` is not read, and with `GEDIT_PYTHON` or the interpreter setting set the login shell is never started). The interpreter can also be set in the settings dialog, or with the `GEDIT_PYTHON` environment variable. `GEDIT_PYTHON` wins over the setting, and the setting — when the file it names exists — over the lookup.
+- To build: [Node.js](https://nodejs.org/), [Rust](https://www.rust-lang.org/tools/install), and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your platform. Python is not needed to build or run gEdit; contributors need it only for the test oracle ([CONTRIBUTING.md](CONTRIBUTING.md)).
+- To run your own scripts (the built-in commands and everything else need no Python): Python 3.9 or newer. On Windows, gEdit asks the `py` launcher which interpreter `py -3` would start, and otherwise takes `python` or `python3` from where a command prompt would find it — never the Microsoft Store placeholders that a clean Windows has on `PATH` before Python is installed. On macOS and Linux it looks up `python3` through your login shell (so a Homebrew or python.org install is found even when the app is started from Finder), then in common install locations; a script also gets the folders of your login shell's `PATH` added to its own (`~/.zshrc` is not read, and with `GEDIT_PYTHON` or the interpreter setting set the login shell is never started). The interpreter can also be set in the settings dialog, or with the `GEDIT_PYTHON` environment variable. `GEDIT_PYTHON` wins over the setting, and the setting — when the file it names exists — over the lookup.
 
 ## Development
 

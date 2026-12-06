@@ -64,8 +64,9 @@ pub struct ScriptSettings {
     pub folders: Vec<PathBuf>,
     /// `scripts.timeoutSeconds`, clamped to [`MIN_TIMEOUT_SECONDS`]..=[`MAX_TIMEOUT_SECONDS`].
     pub timeout_seconds: u64,
-    /// `scripts.showBundled`. False hides the bundled scripts from the list; the
-    /// folder itself is still reported, so the settings dialog can explain why.
+    /// `scripts.showBundled`. False hides the built-in commands from the list (the key
+    /// keeps the name it had when they were bundled scripts); a hidden command still runs
+    /// by its id, so a keyboard shortcut kept from before does not break.
     pub show_bundled: bool,
     /// `packages.disabled`: the folder names of the switched-off packages, as written (a name
     /// with no folder is kept, the folder may come back). A package listed here has no script

@@ -21,8 +21,10 @@ or your tools, and it does not know where the machine is. See [What it does not 
 The panel is in a region on the **right** of the editor, new in this version. It is closed until
 you open it:
 
-- **View ▸ Panels ▸ Backplot** on the ribbon, or
+- **Backplot** on the **Backplot** tab of the ribbon (group *Panel*), or
 - `F1`, then *View: Toggle Backplot* (the command is `view.toggleBackplot`).
+
+**Update**, next to it, computes the plot, and opens the panel first when it is hidden.
 
 It has no default key. You can give it one in the [shortcuts](shortcuts.md).
 
@@ -78,6 +80,28 @@ tool tip really goes on a machine that carries the table round.
 
 ---
 
+## The Backplot tab
+
+The **Backplot** tab of the ribbon, between **NC** and **Tools**, holds the controls of the panel:
+
+| Group | Buttons |
+|---|---|
+| *Panel* | **Backplot** shows or hides the panel. **Update** computes the plot again; it works whenever an NC program is active, and opens the panel first when it is hidden. |
+| *Show* | **Rapid Moves**, **Points**, **Tool Vectors** |
+| *Measure* | **Caliper** |
+| *View* | **2D / 3D**, **Fit**, **Top View**, **Front View**, **Side View**, **Isometric View** |
+
+Each of these does what the button of the same name in the panel does ([below](#the-buttons)).
+Apart from **Backplot** and **Update**, they work only while the Backplot panel is open and has a
+plot. **Tool Vectors** is not available for a program without tool vectors (a lathe program), and
+the four standard views only in 3D.
+
+A ribbon button does not show whether a switch is on; the buttons in the panel do. The small
+buttons in the panel stay, so you can use either. All of the commands are in the palette (`F1`)
+under *Backplot*. None has a key.
+
+---
+
 ## The buttons
 
 | Button | What it does |
@@ -89,7 +113,7 @@ tool tip really goes on a machine that carries the table round.
 | **Tool Vectors** | Draws the tool direction at the programmed points ([below](#tool-vectors)). |
 | **Caliper** | Measures between two points ([below](#the-caliper)). |
 | **Rapids** | Shows or hides the rapid moves. |
-| **Refresh** | Computes the plot again ([below](#when-the-plot-updates)). |
+| **Refresh** | Computes the plot again (**Update** on the Backplot tab) ([below](#when-the-plot-updates)). |
 | *Channel* | A list, for a program with several channels. One channel is shown at a time, and each channel is walked on its own. |
 
 ### The mouse

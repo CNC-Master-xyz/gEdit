@@ -12,7 +12,7 @@ gEdit should be the tool you open after the post-processor has run: read the pro
 
 1. **Keep it simple.** Build a few features well instead of matching every feature of commercial editors. If a feature needs a long settings page to be useful, question it first.
 2. **CAM output first.** The target is code that post-processors emit: rapid, linear and circular moves, feeds and speeds, tool changes, work offsets, standard drilling cycles, comments, block numbers, subprogram calls and simple variables. Hand-written shop-floor programs with proprietary or conversational cycles are not a design driver.
-3. **Scripting-first extensibility.** When a function is a batch computation over the text (scale feeds, build a tool list, shift coordinates), it ships as a bundled Python script that uses the same contract as user scripts. The core stays small, and users can read and adapt every bundled script. See [scripting.md](scripting.md).
+3. **Scripting-first extensibility.** When a function is a batch computation over the text (scale feeds, build a tool list, shift coordinates), it ships as a bundled Python script that uses the same contract as user scripts. The core stays small, and users can read and adapt every bundled script. See [scripting.md](scripting.md). *(Note of 2026-12-06: the owner decided that gEdit ships no Python scripts; these functions are built-in Rust commands, and Python is left to the user. See the note at the top of scripting.md.)*
 4. **Data-driven dialects.** What the editor knows about a control (comments, block numbers, tool calls, extensions, colors, code descriptions) lives in a JSON profile, not in scattered code. See [dialect-profiles.md](dialect-profiles.md).
 5. **Everything is undoable.** Every transformation and every script result is applied as one undo step. Nothing overwrites the document without a way back.
 6. **Never corrupt a program.** Keep encoding, line endings and bytes we do not understand unchanged unless the user asks to change them.
@@ -56,7 +56,7 @@ These are design notes. The manual for the program as it stands is [docs/user](.
 | [code-assistant.md](code-assistant.md) | Hover help, code inspector, parametric templates, completion, code database format |
 | [file-compare.md](file-compare.md) | Comparing two NC files, NC-aware ignore options, merging |
 | [dialect-profiles.md](dialect-profiles.md) | Profile model and JSON schema with Fanuc and Heidenhain examples |
-| [scripting.md](scripting.md) | Script contract, metadata header, parameters, output modes, bundled library (with the status of each script); external commands (cut) and script packages (not built) are kept as design records |
+| [scripting.md](scripting.md) | Script contract, metadata header, parameters, output modes, bundled library (with the status of each script; since 2026-12-06 the bundled scripts are built-in Rust commands and Python is the user's own, see the note at its top); external commands (cut) and script packages (not built) are kept as design records |
 | [settings-ui.md](settings-ui.md) | Preferences, storage layout, themes, shortcuts, UI layout |
 | [GLOSSARY.md](../../GLOSSARY.md) | The words gEdit uses for its own things (channel, section, wait, channel view, change, aligned view, ...) and the words it avoids; the interface text and the docs use these terms |
 | [roadmap.md](roadmap.md) | Phases 0 to 4, the Phase 2 milestones and planned releases, backlog and not-planned list |

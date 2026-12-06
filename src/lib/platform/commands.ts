@@ -494,11 +494,12 @@ export function userFileDelete(kind: UserFileKind, name: string): Promise<void> 
 // interpreter and the folder list from `settings.json` itself. That is what replaced the
 // v1 `run_python_script(folder, name)` surface, removed at I5 (plan D14).
 //
-// Only `scriptNew`, `scriptCopyToUser` and `scriptSourcePath` widen the fs scope, and
-// only for a file the user may edit; a `bundled:` id is refused.
+// Only `scriptNew`, `scriptCopyToUser`, `scriptSourcePath` and `scriptDemosInstall` write or
+// widen the fs scope, and only for a file the user may edit; a `bundled:` id is refused (the
+// built-in commands run in Rust and have no script file).
 //
 // What the id grammar buys is **which file** runs: no path traversal, no editing of a
-// bundled script, one source of truth for the interpreter and a bounded deadline. It says
+// package script in place, one source of truth for the interpreter and a bounded deadline. It says
 // nothing about what is *in* that file — `scriptNew` hands back a writable path in the
 // user folder on purpose, and that path runs by id. A script is an ordinary program with
 // the user's rights (`src-tauri/src/scripts/mod.rs` spells this out; G8 M4 corrected the
@@ -554,13 +555,17 @@ export interface ScriptEntry {
   meta: ScriptMeta | null;
   /** A header that is there but unusable. English detail text (AD-14). */
   headerError: string | null;
-  /** A script of a later root has the same file name and wins. */
+  /**
+   * A script of a later root has the same file name and wins. Only among the user's own
+   * roots and the packages: a built-in command (`bundled:`) is never shadowed.
+   */
   shadowed: boolean;
-  /** False for `bundled:`; the UI offers "Copy to user folder" instead of "Edit". */
+  /** False for `bundled:` and package scripts; a package script can be copied to the user folder. */
   editable: boolean;
   /**
-   * gEdit runs this command itself (the Rust port of a bundled script): it needs no
-   * Python, so a run does not ask for one. Absent means false.
+   * gEdit runs this command itself (the `bundled:` entries): it is not a script file, needs no
+   * Python, so a run does not ask for one, and it can be neither copied nor opened as source.
+   * Absent means false.
    */
   builtIn?: boolean;
 }
@@ -672,14 +677,34 @@ export function scriptNew(name: string): Promise<string> {
   return invoke<string>('script_new', { name });
 }
 
-/** Copies a bundled script into the user folder (where it shadows it) and grants the copy. */
+/**
+ * Copies a package script into the user folder (where it shadows the original) and grants the
+ * copy. A `bundled:` id is refused: a built-in command has no script file to copy.
+ */
 export function scriptCopyToUser(scriptId: string): Promise<string> {
   return invoke<string>('script_copy_to_user', { scriptId });
 }
 
-/** The granted path behind an id, for editing. A `bundled:` id is refused. */
+/** The granted path behind an id, for editing. A `bundled:` id is refused (no script file). */
 export function scriptSourcePath(scriptId: string): Promise<string> {
   return invoke<string>('script_source_path', { scriptId });
+}
+
+/** What `scriptDemosInstall` did: file names, `folder` is the `demos` subfolder. */
+export interface DemoInstall {
+  folder: string;
+  written: string[];
+  /** Left alone because a file of that name already exists. */
+  skipped: string[];
+}
+
+/**
+ * Writes the demo scripts and a README into `<root folder>/demos` without overwriting a file.
+ * `root` names an editable script root: `user` or `extra<N>` (N is the index in
+ * `scripts.folders`). Rejects with an English message.
+ */
+export function scriptDemosInstall(root: string): Promise<DemoInstall> {
+  return invoke<DemoInstall>('script_demos_install', { root });
 }
 
 // ---------------------------------------------------------------------------

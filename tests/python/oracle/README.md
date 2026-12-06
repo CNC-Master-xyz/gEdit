@@ -1,14 +1,18 @@
 # gEdit scripts
 
-This folder is the **`bundled:` script root**. Everything in it ships with gEdit as a
-bundle resource (`bundle.resources` in `src-tauri/tauri.conf.json` maps `resources/scripts/`
-to `scripts/`), so at runtime it is `resource_dir()/scripts`. It is also what gEdit puts on
-`PYTHONPATH`, so **any** script — bundled or your own — can `import gedit_nc`.
+**This folder is not shipped.** gEdit's built-in commands are written in Rust
+(`src-tauri/crates/gedit-nc`) and run without Python; their headers live in
+`src-tauri/src/scripts/builtin/<name>.header`. The Python files here are the **oracle** the
+Rust port is held to, byte for byte: `python -m tests.python.rust_scripts_compare` and the
+other `tests/python/rust_*_compare.py` run both and compare, and `tests/python/test_*.py` is
+the unittest suite of these files (CI runs it). `tests/python/test_builtin_headers.py` keeps
+the header of each command here equal to the embedded one. Nothing in this folder is put on
+`PYTHONPATH` for a user's script any more.
 
-Bundled scripts are **read-only**. The app never grants one to the webview's file scope: to
-change one, use **Copy to My Scripts** (command palette) or **Edit Script ▸ Copy and edit**,
-which puts a copy in `<config>/scripts`, where it shadows the bundled file of the same name
-unless an extra folder holds one too (Phase 1 plan §3, AD-13).
+The rest of this file is the contract these scripts were written to, as it was when they
+shipped (a script that imported `gedit_nc`, found under the `bundled:` root, and so on). Read
+it as the description of the oracle, not of what the app does today; the demo scripts a user
+can place in a folder (`src-tauri/demo-scripts`) use plain stdin and JSON.
 
 | File | What |
 | --- | --- |

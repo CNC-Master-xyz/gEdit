@@ -86,7 +86,7 @@ From M9 (WP9.6) these run for real. Each program goes through every check, under
 machine its entry names (no `machine`: the profile's defaults, and the variant as detected),
 and every step is the app's own: the file is opened by the app's decoder, the dialect
 detected, the machine merged and the program tokenized and mapped by the same code, and
-the bundled scripts are started the way the app starts them:
+the Python oracle of the built-in commands (`tests/python/oracle`) is started the way the old app started its scripts:
 
 | Check | Passes when |
 |---|---|

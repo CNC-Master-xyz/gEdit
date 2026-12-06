@@ -17,13 +17,13 @@ the machine, not for the person who builds the editor — the build and design n
 | [Machines](machines.md) | Machine configurations: what `X50` is worth on **your** control, how to tell gEdit, and how to move your machines to another computer |
 | [Your own profiles and code files](profiles.md) | Profiles for one shop, machine or folder, and your own G and M codes in the help; the Profiles page; when a profile of yours is used |
 | [Understanding a block](inspector.md) | The code inspector (what each word means on your machine and what is in force at the cursor, and changing a value from it), the hover with a cycle's parameters, and the motion colours |
-| [Writing with templates](templates.md) | The Insert tab: program starts, tool changes and cycles from a form, templates in completion, Edit Cycle, formulas, favourites, the template manager, New Template from Selection, and where your templates are kept |
+| [Writing with templates](templates.md) | The Insert panel: program starts, tool changes and cycles from a form, templates in completion, Edit Cycle (Insert tab), formulas, favourites, the template manager, New Template from Selection, and where your templates are kept |
 | [Backplot](backplot.md) | The toolpath of the program as lines in a panel on the right: 2D for turning, 3D for milling, tool vectors, the caliper, the link with the editor, and what is not drawn |
 | [Folders and files from the system](folders.md) | Find in Folder, opening an NC file by double-click and the one running window |
 | [Editing comfort](editing.md) | Auto Space, the automatic block number, bookmark names and the bookmark panel, Select and Delete Block Range, Insert and Append File, Print and Export as HTML |
 | [Transformations](transformations.md) | The NC tab: renumbering, removing block numbers, the five cleanups, block skip and selecting a tool's lines |
 | [Channels](channels.md) | Twin-turret and multi-path programs: finding the channels, the wait codes, and checking that the waits fit |
-| [Scripts](scripts.md) | Running Python scripts, the eleven that ship (feeds, speeds, tool list, program checks, extents, address arithmetic, translate, rotate, mirror, drilling cycles, statistics and time), and how to write one |
+| [Scripts](scripts.md) | The eleven built-in commands (feeds, speeds, tool list, program checks, extents, address arithmetic, translate, rotate, mirror, drilling cycles, statistics and time), and Python scripts of your own: the demo scripts to start from, and how to write one |
 | [Regular expressions](regex.md) | Patterns for the editor's find and for Python scripts, with NC examples, and where the two differ |
 | [Shortcuts](shortcuts.md) | The keyboard |
 
@@ -33,22 +33,23 @@ the machine, not for the person who builds the editor — the build and design n
 
 ![The gEdit window: ribbon, tabs, program map, editor and status bar](../screenshots/main-window.png)
 
-*The ribbon with its seven tabs (here the NC tab), two open programs in the tab bar, the
+*The ribbon with its eight tabs (here the NC tab), two open programs in the tab bar, the
 Program Map on the left with the tool the cursor is in marked, the bar beside the line
 numbers that shows how each line moves, and the status bar along the bottom. The theme here
 is the dark one.*
 
-Across the top is the **ribbon**, with seven tabs:
+Across the top is the **ribbon**, with eight tabs:
 
 | Tab | What it holds |
 |---|---|
 | **File** | New, Open, Save, Save As, Save All, Close, **Reload** (read the file again from disk, [below](#reload-from-disk)) · the recent-files list · **Insert File** and **Append File** (group *Insert*), **Print** and **Export as HTML** (group *Print*) — see [Editing comfort](editing.md) |
 | **Edit** | Undo, redo, find, replace, comment, duplicate, move, delete line, select all, upper and lower case (plain text commands; on a program use **Convert Case…** on the NC tab) · **Find All…**, **Find in Folder…**, **Replace All…**, **Find Whole Address…** ([Searching](#searching)) · **Go to Line or Block…** (group *Go To*) · **Typing**: **Upper-Case Typing** switches [upper case while you type](#typing-forced-upper-case-and-no-accidental-joins) off or on for this session, **Auto Space** and **Automatic Block Number** do the same for the [two helps of Editing comfort](editing.md#auto-space) · **Bookmarks** (Name Bookmark, Bookmark All Matches, Bookmark Panel; [Bookmarks](editing.md#bookmarks)) · **Block Range** (Select and Delete; [Block Range](editing.md#select-and-delete-block-range)) |
-| **Insert** | The **templates** of the active program — **Program start** (the first lines of a program, in the dialect's own style) and end, tool change, drilling, tapping, turning and threading cycles, for all six dialects — as buttons and lists, **Favorites** first; **Edit Cycle…** for the cycle at the cursor; **Manage Templates…** and **New Template from Selection…** for your own. See [Writing with templates](templates.md) |
+| **Insert** | **Insert Panel** (group *Templates*) shows the [Insert panel](templates.md#the-insert-panel), where the templates are inserted · **Edit Cycle…** for the cycle at the cursor (group *Cycles*) · **New Template from Selection…** and **Manage Templates…** for your own (group *Manage*). See [Writing with templates](templates.md) |
 | **NC** | Renumbering, removing block numbers, the cleanups, block skip and selecting a tool segment — see [Transformations](transformations.md) · group **Channels**: the sync-point keys, **Channels Side by Side**, **Split into Channel Documents**, **Merge Channels Back** — see [Channels](channels.md) |
-| **Tools** | Compare ([Comparing two programs](#comparing-two-programs)) · the scripts that come with gEdit, in the **Built-in Scripts** group, a button with an icon for each — **Program checks**, **Scale feed rates**, **Scale spindle speeds**, **Tool list**, **Extents**, **Address arithmetic**, **Translate**, **Rotate**, **Mirror**, **Expand Drilling Cycles**, **Statistics and Time** (see [Scripts](scripts.md)) · **Check Wait Codes** for [channels](channels.md#check-wait-codes) · **Test Profile on Document** for [profiles of your own](profiles.md#testing-a-profile-on-a-program) |
-| **Scripts** | Run a script, stop it, your own scripts (**My Scripts**), **New Script**, **Edit Script**, **Rescan**, **Add Folder** — see [Scripts](scripts.md) |
-| **View** | The command palette, the panels (Side Panel, Insert Panel, Code Inspector, Backplot, Bottom Panel, Script Output), the motion-colour switch, folding, display switches · group **Editor**: **Split Editor**, **Split Editor Down**, **Close Split** ([below](#two-panes-split-editor)) · zoom, **Theme** and **Dark Mode**, settings, the shortcut list and About |
+| **Backplot** | The controls of the [Backplot](backplot.md) panel — group *Panel*: **Backplot** (shows or hides the panel) and **Update** · group *Show*: **Rapid Moves**, **Points**, **Tool Vectors** · group *Measure*: **Caliper** · group *View*: **2D / 3D**, **Fit**, **Top View**, **Front View**, **Side View**, **Isometric View**. See [The Backplot tab](backplot.md#the-backplot-tab) |
+| **Tools** | Compare ([Comparing two programs](#comparing-two-programs)) · the commands built into gEdit, in the **Built-in Scripts** group, a button with an icon for each — **Program checks**, **Scale feed rates**, **Scale spindle speeds**, **Tool list**, **Extents**, **Address arithmetic**, **Translate**, **Rotate**, **Mirror**, **Expand Drilling Cycles**, **Statistics and Time** (see [Scripts](scripts.md)) · **Check Wait Codes** for [channels](channels.md#check-wait-codes) · **Test Profile on Document** for [profiles of your own](profiles.md#testing-a-profile-on-a-program) |
+| **Scripts** | Run a script, stop it, your own scripts (**My Scripts**), **New Script**, **Edit Script**, **Rescan**, **Add Folder**, **Add Demo Scripts** (six example scripts to start from) — see [Scripts](scripts.md) |
+| **View** | The command palette, the panels (Side Panel, Insert Panel, Code Inspector, Bottom Panel, Script Output), the motion-colour switch, folding, display switches · group **Editor**: **Split Editor**, **Split Editor Down**, **Close Split** ([below](#two-panes-split-editor)) · zoom, **Theme** and **Dark Mode**, settings, the shortcut list and About |
 
 The ribbon starts at the top of the window. The program's name is in the window's own title bar
 (with a dot in front of it while the program has unsaved changes); there is no second title row
@@ -78,9 +79,9 @@ sure](dialects.md#when-gedit-is-not-sure).
 There are six panels:
 
 - **Program Map**, on the left (`View ▸ Side Panel`) — the structure of the program.
-- **Insert**, on the left, the tab after the Program Map (`View ▸ Panels ▸ Insert Panel`) — the templates of the program as a list, grouped as on the Insert tab, and Edit Cycle; see [The Insert panel](templates.md#the-insert-panel).
+- **Insert**, on the left, the tab after the Program Map (**Insert Panel** on the Insert tab or on the View tab) — the templates of the program as a list, Favorites first and then one heading for each group; see [The Insert panel](templates.md#the-insert-panel).
 - **Inspector**, on the left beside the Program Map, closed until you open it (`View ▸ Panels ▸ Code Inspector`, `Cmd/Ctrl+Alt+A`) — what each word of the block at the cursor means on your machine, and what is in force after it; see [Understanding a block](inspector.md).
-- **Backplot**, on the right, closed until you open it (`View ▸ Panels ▸ Backplot`) — the toolpath of the program as lines; see [Backplot](backplot.md).
+- **Backplot**, on the right, closed until you open it (**Backplot** on the Backplot tab) — the toolpath of the program as lines; see [Backplot](backplot.md).
 - **Results**, at the bottom — what a transformation skipped, and the tables and findings
   a script reports. A row with a line number jumps there when you click it.
 - **Script Output**, at the bottom (`View ▸ Script Output`) — the raw output of a script
@@ -518,7 +519,7 @@ tab is locked, Save goes to Save As as well. The lock lasts as long as the tab: 
 file or restart gEdit and it opens unlocked.
 
 **Both locks cover everything that would change the text.** Typing, pasting, a
-template or Edit Cycle from the Insert tab, every command on the NC tab, a script whose result replaces the
+template from the Insert panel, Edit Cycle from the Insert tab, every command on the NC tab, a script whose result replaces the
 text, a change of line endings in the status bar and the revert arrows in a comparison are
 all refused, and the status bar says which lock stopped them and how to lift it. A
 transformation or a script is refused before it runs, so nothing is computed and thrown
@@ -562,7 +563,7 @@ is that program.
 | A line, or a block number | `Ctrl+G`, then `120` for the line or `N120` for the block |
 | The next or previous tool change | `F7` / `Shift+F7`, wrapping around with a message |
 | The structure of the program | The Program Map panel |
-| A program start, a tool change or a cycle written for you | The Insert tab, the Insert panel on the left, or a word typed on an empty line — see [Writing with templates](templates.md) |
+| A program start, a tool change or a cycle written for you | The Insert panel on the left (**Insert Panel** on the Insert tab), or a word typed on an empty line — see [Writing with templates](templates.md) |
 | Change one value of a cycle in a form | **Edit Cycle…** on the Insert tab — see [Edit Cycle](templates.md#edit-cycle) |
 | What each word of this block means, and what is in force here | The inspector (`Cmd/Ctrl+Alt+A`) — see [Understanding a block](inspector.md) |
 | Which lines are rapids, straight moves, arcs, threads or cycles | The coloured mark beside the line numbers — see [Motion colours](inspector.md#motion-colours) |
@@ -741,7 +742,7 @@ at hand.
 
 ## Checking a program before the machine
 
-Two bundled scripts read a program without running it, and four more change its numbers.
+Two built-in commands read a program without running it, and four more change its numbers.
 They are on the Tools tab (group *Built-in Scripts*) and are described in [Scripts](scripts.md):
 
 | | What it tells you |
@@ -1094,7 +1095,7 @@ in lower case, on every shipped dialect.
 | **Editor** | Tab width (a [profile of yours](profiles.md#colours-tab-width-and-rulers-in-a-profile) can set its own), spaces or tabs, whitespace display, word wrap, minimap, line numbers, current-line highlight, sticky scroll, text drag and drop, copy without a selection |
 | **Assistance** | Hover help on or off; completion automatic, manual or off; [colouring the lines by how they move](inspector.md#motion-colours) on or off |
 | **Files** | Length of the recent list, what happens when a file changes outside gEdit, the dialect new files start in, and what [Never losing work](#never-losing-work) sets: where the backup copy goes, how many versions to keep, the most space they may take and when the earlier versions of deleted files go, and the switches for crash recovery, session restore and per-file memory |
-| **Scripts** | The Python interpreter, extra script folders, the time limit for a run, whether the bundled scripts are listed — and the path of your own scripts folder |
+| **Scripts** | The Python interpreter, extra script folders, the time limit for a run, whether the built-in commands are listed — and the path of your own scripts folder |
 | **Machines** | Your machine configurations: add, edit, duplicate, remove, import and export, and which one is the default for a dialect — see [Machines](machines.md) |
 | **Profiles** | Your own profiles and code files: new, open, edit in a form with a live preview, import, export, remove, test on the open program — see [Your own profiles and code files](profiles.md). **Manage Profiles…** in the palette opens the dialog on this page |
 | **Keyboard** | Your own key for any command, reset, and the keys that clash — see [Your own keys](shortcuts.md#your-own-keys) |
@@ -1179,9 +1180,9 @@ Being clear about this saves disappointment on the shop floor.
   machine setting, and with no machine configured gEdit says "assumed" and refuses to
   compute the values that depend on it. It never reads a control, and it never imports a
   parameter file — you type it in once. See [Machines](machines.md).
-- **Python is needed only for your own scripts.** The bundled script commands are built
-  into gEdit, and everything on this page and in [Transformations](transformations.md)
-  works without Python. If Python is missing or older than 3.9, the commands that run one
+- **Python is needed only for your own scripts.** gEdit ships no Python scripts: the eleven
+  commands on the Tools tab are built into gEdit, and everything on this page and in
+  [Transformations](transformations.md) works without Python. If Python is missing or older than 3.9, the commands that run one
   of your own scripts are disabled with a message and nothing else changes.
 - **Scripts are not sandboxed.** A script is an ordinary program running with your rights.
   See [the security section of Scripts](scripts.md#security).

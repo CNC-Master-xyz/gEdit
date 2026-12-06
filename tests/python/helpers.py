@@ -4,14 +4,14 @@ Skeleton written by the M4 prelude: the paths, the fixture walk and the subproce
 runner. WP4.6 added the profile and code-database loaders and the per-case
 ``case.json``, so a golden case says which dialect it is written in. Standard
 library only, Python 3.9 and newer, like everything else under
-``src-tauri/resources/scripts``.
+``tests/python/oracle``.
 
 Two kinds of test use this:
 
 * **parity** — ``gedit_nc`` has to reach the same answer as the TypeScript core on the
   goldens in ``tests/fixtures/tokens/`` and ``tests/fixtures/numberformat.cases.json``.
   Import the module (:func:`import_gedit_nc`) and call it directly.
-* **golden** — a bundled script turned ``input.nc`` plus ``params.json`` into
+* **golden** — an oracle script turned ``input.nc`` plus ``params.json`` into
   ``expected.*``. Run the real file in a subprocess (:func:`run_script`), because the
   header, stdin and ``GEDIT_CONTEXT`` are part of what is being tested.
 
@@ -35,8 +35,10 @@ from typing import Any, Dict, List, Optional, Sequence
 #: ``<repo>``; this file is ``<repo>/tests/python/helpers.py``.
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-#: The bundled scripts folder, which is also the ``bundled:`` root at runtime.
-SCRIPTS_DIR = REPO_ROOT / "src-tauri" / "resources" / "scripts"
+#: The oracle: the Python scripts gEdit no longer ships. The built-in commands are Rust
+#: (``src-tauri/crates/gedit-nc``), and this folder is what the crate is held byte for byte
+#: equal to (``tests/python/rust_*_compare.py``).
+SCRIPTS_DIR = REPO_ROOT / "tests" / "python" / "oracle"
 
 #: ``tests/fixtures`` — shared with the vitest suite.
 FIXTURES_DIR = REPO_ROOT / "tests" / "fixtures"
@@ -71,9 +73,9 @@ RUN_TIMEOUT_SECONDS = 60
 
 
 def import_gedit_nc() -> Any:
-    """Imports ``gedit_nc`` from the bundled scripts folder.
+    """Imports ``gedit_nc`` from the oracle folder.
 
-    The app puts that folder on ``PYTHONPATH``; a test has to do the same, and it has to
+    The old runner put that folder on ``PYTHONPATH``; a test has to do the same, and it has to
     do it without shadowing anything already importable.
     """
     path = str(SCRIPTS_DIR)
@@ -547,17 +549,17 @@ def run_script(
     context: Optional[Dict[str, Any]] = None,
     interpreter: Optional[str] = None,
 ) -> RunOutput:
-    """Runs a bundled script the way the app does, and returns its output.
+    """Runs an oracle script the way the app used to run it, and returns its output.
 
-    The same environment as the real runner (plan AD-13): the script's own folder as the
-    working directory, ``PYTHONPATH`` pointing at the bundled folder so ``import
+    The environment of the old runner (plan AD-13): the script's own folder as the
+    working directory, ``PYTHONPATH`` pointing at the oracle folder so ``import
     gedit_nc`` works, UTF-8 forced on both pipes, no ``.pyc`` files, and ``GEDIT_CONTEXT``
     naming a temporary JSON file that is removed afterwards. Passing ``context=None``
     leaves ``GEDIT_CONTEXT`` unset, which is the v1 run a script also has to survive.
     """
     script = SCRIPTS_DIR / script_name
     if not script.is_file():
-        raise AssertionError(f"no such bundled script: {script}")
+        raise AssertionError(f"no such oracle script: {script}")
 
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(SCRIPTS_DIR), env.get("PYTHONPATH", "")]))
@@ -598,7 +600,7 @@ OWNER_PUBLIC_DIR = FIXTURES_DIR / "nc" / "owner-public"
 
 
 def require_script(script_file: str) -> None:
-    """Fails (an ``AssertionError``, never a skip) when a bundled script (``translate.py``) is not
+    """Fails (an ``AssertionError``, never a skip) when an oracle script (``translate.py``) is not
     there: a deleted script has to turn the suite red, not quietly shrink it."""
     if not (SCRIPTS_DIR / script_file).is_file():
         raise AssertionError("%s is missing from %s" % (script_file, SCRIPTS_DIR))

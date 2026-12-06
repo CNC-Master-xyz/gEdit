@@ -1,21 +1,21 @@
 // The template manager and "New Template from Selection" (Phase 3 plan H3b `p3-template-manager`; X18 c): the user's own
-// templates, made in a dialog, kept in `<config>/codes/<code set>.json`, shown on the Insert tab and in completion.
+// templates, made in a dialog, kept in `<config>/codes/<code set>.json`, shown in the Insert panel and in completion.
 //
 //   A. Open it from the Insert tab ("Manage Templates…") on a Fanuc lathe program. It manages the program's code set
 //      (`fanuc-lathe`), the file does not exist yet, the built-in rows are the data's templates, every one read-only
 //      and marked "Review pending", with the two notes, a locked body and parameters, and no Delete.
 //   B. Add a template of your own: a name typed with real keys, an id, a group, a parameter (its id renamed after the
-//      placeholder was used, which rewrites the text), the text with {{N}} and the placeholder, the "button on the
-//      Insert tab" box. Save writes the file; the file holds exactly what was entered; the row stays selected; the
-//      Insert tab has the button in the new group; the template inserts through its form with the program's block
+//      placeholder was used, which rewrites the text), the text with {{N}} and the placeholder, the "Show first in its
+//      group" box. Save writes the file; the file holds exactly what was entered; the row stays selected; the
+//      Insert panel has the row in the new group; the template inserts through its form with the program's block
 //      numbers; completion offers it by its name.
-//   C. Stars are one list: a star set in the manager is a Favorites button on the Insert tab, and a star set in the
-//      service shows in the manager.
+//   C. Stars are one list: a star set in the manager is a row of the Favorites group of the Insert panel, and a star
+//      set in the service shows in the manager.
 //   D. Unsaved edits are never lost silently: a click outside the panel, Esc with the focus inside it, Esc with the
 //      focus outside it, and Close all ask first ("Discard changes" / Cancel); declining keeps the dialog open with the
 //      edit; accepting closes it without writing.
 //   E. Editing a saved template and saving again changes the file; the file's own tab opens, is clean, and the program
-//      is the active tab again; the Insert tab shows the new name.
+//      is the active tab again; the Insert panel shows the new name.
 //   F. "New Template from Selection…": two selected lines of a mill program open the manager on a draft (the code set
 //      cannot be switched), the block numbers become {{N}}, a ticked number becomes a value ({{z}}), nothing else does;
 //      the template is added, saved and inserted with a different value.
@@ -27,9 +27,9 @@ import { scenario } from '../lib/index.js'
 import { guard } from './m10-common.js'
 import { message, newDoc, ready, ribbonTab, selectLines } from './m4-common.js'
 import { undo } from './m5-common.js'
-import { context, revealLine, suggestShowing } from './m3-common.js'
+import { context, plain, revealLine, suggestShowing } from './m3-common.js'
 import { userDirs } from './exit2-common.js'
-import { clicks, codeFile, formState, linesOf, press, pressCancel, pressOk, REPO_FILE, runFromInsertTab, suggestItems, templateBlocks, typeInField, waitForm } from './p3b-common.js'
+import { clicks, codeFile, formState, linesOf, press, pressCancel, pressOk, REPO_FILE, runFromInsertPanel, showInsertPanel, suggestItems, templateBlocks, typeInField, waitForm } from './p3b-common.js'
 
 /** @typedef {import('../lib/api.js').Harness} Harness */
 
@@ -165,7 +165,8 @@ scenario('p3-template-manager', { timeout: 900, files: REPO_FILE }, async (h) =>
     await setValue(h, field(h, 'description'), 'Probe the bore before the cut.')
     h.click(field(h, 'toolbar'))
     await h.idle({ quiet: 60 })
-    h.check('the box "Button on the Insert tab" is ticked', /** @type {HTMLInputElement} */ (field(h, 'toolbar')).checked === true)
+    const toolbarLabel = plain(field(h, 'toolbar')?.closest('label')?.textContent).trim()
+    h.check('the box "Show first in its group" is ticked', ctx.t('templateManager.flag.toolbar') === 'Show first in its group' && toolbarLabel === 'Show first in its group' && /** @type {HTMLInputElement} */ (field(h, 'toolbar')).checked === true, toolbarLabel)
 
     // A parameter: its starting id is replaced after the placeholder was used, which rewrites the text.
     h.click(action(h, 'add-param'))
@@ -209,13 +210,13 @@ scenario('p3-template-manager', { timeout: 900, files: REPO_FILE }, async (h) =>
     h.check('the manager closes without a question (nothing is unsaved)', await closeManager(h))
     h.check('and no alert is up', (await h.alert.visible()) === null)
 
-    // On the Insert tab, in the program, in completion.
+    // In the Insert panel, in the program, in completion.
     await revealLine(h, program, 5, 1)
-    await ribbonTab(h, 'insert')
+    await showInsertPanel(h)
     await h.waitFor(() => templateBlocks(h).some((b) => b.key === 'Shop'), { timeout: 8000 })
     const shop = templateBlocks(h).find((b) => b.key === 'Shop')
-    h.check('the Insert tab has a new block "Shop" with a button labelled Probe approach, no review mark', shop?.buttons.length === 1 && shop.buttons[0].id === 'probe-approach' && shop.buttons[0].label === 'Probe approach' && shop.buttons[0].review === '' && shop.buttons[0].title === 'Probe the bore before the cut.', shop?.buttons)
-    await runFromInsertTab(h, 'probe-approach')
+    h.check('the Insert panel has a new group "Shop" with one row labelled Probe approach, no review mark, its description as the tooltip', shop?.items.length === 1 && shop.items[0].id === 'probe-approach' && shop.items[0].label === 'Probe approach' && shop.items[0].review === '' && shop.items[0].title === 'Probe the bore before the cut.', shop?.items)
+    await runFromInsertPanel(h, 'probe-approach')
     await waitForm(h)
     const state = formState(h)
     h.check('its form has one field, Probe depth, at 5, and no review note', state?.fields.size === 1 && state.fields.get('z')?.value === '5' && state.note === '' && state.title === 'Probe approach', state && { title: state.title, values: state.values, note: state.note })
@@ -248,7 +249,7 @@ scenario('p3-template-manager', { timeout: 900, files: REPO_FILE }, async (h) =>
   await guard(h, 'C. stars', async () => {
     const active = ctx.docs.getActiveId() ?? ''
     // The active program is the lathe program again (section B ended by putting its cursor back); the manager and the
-    // Insert tab read the active program's code set.
+    // Insert panel read the active program's code set.
     const dialect = ctx.templates.dialectOf(active) ?? ''
     await openManager(h)
     const star = (/** @type {string} */ id) => action(h, 'favorite', id)
@@ -260,10 +261,10 @@ scenario('p3-template-manager', { timeout: 900, files: REPO_FILE }, async (h) =>
     h.check('and does not make the manager unsaved (a star is not in the file)', manager(h)?.dataset.dirty === 'false')
     h.check('the service has the same two stars in the order they were set', JSON.stringify(ctx.templates.favorites(dialect)) === JSON.stringify(['probe-approach', 'threading']), ctx.templates.favorites(dialect))
     await closeManager(h)
-    await ribbonTab(h, 'insert')
+    await showInsertPanel(h)
     await h.waitFor(() => templateBlocks(h)[0]?.key === 'favorites', { timeout: 5000 })
     const first = templateBlocks(h)[0]
-    h.check('the Insert tab\'s first block is Favorites with those two as buttons', first?.key === 'favorites' && first.buttons.map((b) => b.id).join() === 'probe-approach,threading', first?.buttons.map((b) => b.id))
+    h.check('the Insert panel\'s first group is Favorites with those two as rows', first?.key === 'favorites' && first.items.map((b) => b.id).join() === 'probe-approach,threading', first?.items.map((b) => b.id))
 
     // The other way: removed through the service, gone from the manager.
     ctx.templates.setFavorite(dialect, 'threading', false)
@@ -353,10 +354,10 @@ scenario('p3-template-manager', { timeout: 900, files: REPO_FILE }, async (h) =>
     h.check('the file is open in a tab of its own, clean, with the text that is on disk', !!tab && ctx.docs.get(tab.id)?.dirty === false && ctx.editor.getText(tab.id).replace(/\r\n/g, '\n') === (await h.disk.read(latheFile)).replace(/\r\n/g, '\n'), { open: !!tab, dirty: tab && ctx.docs.get(tab.id)?.dirty })
     h.check('and the program is the active tab again', ctx.docs.getActiveId() === active, ctx.docs.getActiveId())
     await closeManager(h)
-    await ribbonTab(h, 'insert')
+    await showInsertPanel(h)
     await h.waitFor(() => templateBlocks(h).some((b) => b.key === 'Shop floor'), { timeout: 8000 })
     const block = templateBlocks(h).find((b) => b.key === 'Shop floor')
-    h.check('the Insert tab shows the new name in the new group, and the old group is gone', block?.buttons[0]?.label === 'Probe the bore' && !templateBlocks(h).some((b) => b.key === 'Shop'), templateBlocks(h).map((b) => b.key))
+    h.check('the Insert panel shows the new name in the new group, and the old group is gone', block?.items[0]?.label === 'Probe the bore' && !templateBlocks(h).some((b) => b.key === 'Shop'), templateBlocks(h).map((b) => b.key))
   })
 
   // ============================================================ F. New Template from Selection
@@ -398,8 +399,9 @@ scenario('p3-template-manager', { timeout: 900, files: REPO_FILE }, async (h) =>
 
     // Insert it with another value, after N110.
     await revealLine(h, mill, 5, 1)
-    const how = await runFromInsertTab(h, 'peck-hole')
-    h.check('it is not a toolbar template (the manager made it so), so it is in the group\'s More list', how === 'more')
+    const how = await runFromInsertPanel(h, 'peck-hole')
+    const peck = ctx.templates.list(mill).find((t) => t.id === 'peck-hole')
+    h.check('it is not a toolbar template (the manager made it so), and the Insert panel lists it in its group, Shop', !!peck && peck.toolbar !== true && how.group === 'Shop' && how.index >= 0, { how, toolbar: peck?.toolbar })
     await waitForm(h)
     const state = formState(h)
     h.check('its form has the one field, at the starting value', state?.fields.size === 1 && state.fields.get('z')?.value === '-7.5', state?.values)

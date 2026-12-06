@@ -2,7 +2,7 @@
 // AD-19). Implemented by P3.1.
 //
 // What it does, in one paragraph: it reads the same state out of a program as the Python
-// interpreter (`src-tauri/resources/scripts/_nc_modal.py`), rule for rule (AD-19 rules 1-12,
+// interpreter (`tests/python/oracle/_nc_modal.py`), rule for rule (AD-19 rules 1-12,
 // the defined cycle of §7.4 and rule 11b, the cycle a word in front of it makes modal
 // (Sinumerik `MCALL`), rules 13-17, the speed-limit bound, indexed assignment words,
 // the main spindle by number), driven by the **effective** compiled profile and code

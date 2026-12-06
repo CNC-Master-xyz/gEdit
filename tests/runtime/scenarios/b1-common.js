@@ -14,8 +14,8 @@ export { context, message, newDoc, osOp, python, ready, revealLine, ribbonTab }
 
 /** @typedef {import('../lib/api.js').Harness} Harness */
 
-/** The ribbon tabs of B1 A9, in order. */
-export const TABS = ['file', 'edit', 'insert', 'nc', 'tools', 'scripts', 'view']
+/** The ribbon tabs, in order: the seven of B1 A9 and the Backplot tab after NC (no Home tab). */
+export const TABS = ['file', 'edit', 'insert', 'nc', 'backplot', 'tools', 'scripts', 'view']
 
 const SYMLINK = `import json, os, sys
 req = json.loads(sys.stdin.read())

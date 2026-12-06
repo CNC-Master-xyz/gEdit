@@ -1779,12 +1779,12 @@ class TestContinuesBlock(unittest.TestCase):
         self.assertEqual((unknown.active_cycle, unknown.pitch_feed), (None, False))
 
 
-class TestBundledFolderStaysShippable(unittest.TestCase):
-    def test_no_compiled_bytecode_is_left_where_it_would_be_bundled(self):
-        # `tauri build` copies this folder into the app as a resource, untracked files
-        # included, so a `__pycache__` left by a test run or a manual `python gedit_nc.py`
-        # would ship. Everything that imports the module sets `-B` or
-        # `PYTHONDONTWRITEBYTECODE`; if this fails, delete the folder and find what did not.
+class TestOracleFolderStaysClean(unittest.TestCase):
+    def test_no_compiled_bytecode_is_left_in_the_oracle_folder(self):
+        # The folder used to be copied into the app as a resource, so a stray `__pycache__`
+        # would have shipped; now it only litters the working tree and goes stale. Everything
+        # that imports the module sets `-B` or `PYTHONDONTWRITEBYTECODE`; if this fails,
+        # delete the folder and find what did not.
         stray = sorted(path.name for path in helpers.SCRIPTS_DIR.glob("__pycache__"))
         stray += sorted(path.name for path in helpers.SCRIPTS_DIR.glob("*.pyc"))
         self.assertEqual(stray, [], "delete %s" % (helpers.SCRIPTS_DIR / "__pycache__"))
@@ -1814,8 +1814,7 @@ class TestOutput(unittest.TestCase):
         import sys as system
 
         source = (self.SNIPPET % str(helpers.SCRIPTS_DIR)) + body
-        # `-B`: nothing may leave a `.pyc` in the bundled scripts folder, because that
-        # folder ships as an app resource (see `tests/python/__init__.py`).
+        # `-B`: nothing may leave a `.pyc` in the oracle folder (see `tests/python/__init__.py`).
         # The app runs every script with UTF-8 standard streams (`scripts/runner.rs`);
         # without these, Python on Windows writes the result in the system code page.
         env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")

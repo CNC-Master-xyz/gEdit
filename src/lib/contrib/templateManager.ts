@@ -6,7 +6,7 @@
 //   templates.fromSelection  the selected blocks become the draft of a new template, in the manager
 //
 // No default keys (§6.7): both are rare. Both are buttons of the Insert tab, group
-// `templateManager.group`, after the templates, and palette commands. The model is
+// `templateManager.group`, and palette commands. The model is
 // `app/templateManager.ts` (no Tauri, no Monaco); this file wires it to the real services:
 //
 //   - the user's code files:  `user_files_list`, `user_file_create`, `user_file_path` (no new command);
@@ -60,7 +60,7 @@ function detailOf(err: unknown): string {
 }
 
 /**
- * The environment the preview renders in: the one the Insert tab's insert builds (`templateEnv`,
+ * The environment the preview renders in: the one a template's insert builds (`templateEnv`,
  * `app/templateService.ts`) for the active document's effective profile, the cursor's line, and the
  * date, time and file name as the insert would write them. Null for a document with no model.
  */
@@ -112,10 +112,10 @@ export function machineTypesOf(dialect: string): (string | undefined)[] {
 }
 
 /**
- * The key a star is kept under. The Insert tab reads the stars of the document's **effective**
+ * The key a star is kept under. The Insert panel reads the stars of the document's **effective**
  * database (`templates.dialectOf`: `fanuc-lathe-b` under G-code system B), while the manager edits the
  * code set the profile names (`fanuc-lathe`). For that code set the star goes under the effective key,
- * so a star in the manager and one on the Insert tab are the same star; for any other code set picked in
+ * so a star in the manager and one in the Insert panel are the same star; for any other code set picked in
  * the manager it stays under that set's own id.
  */
 export function starKey(docId: string, dialect: string): string {

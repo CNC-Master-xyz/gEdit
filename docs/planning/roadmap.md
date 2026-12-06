@@ -199,6 +199,9 @@ Status: **built on `dev` (2026-12-06), not released.** Work for a release after 
 | Area | Item | Size | Delivery | Status |
 |---|---|---|---|---|
 | Editor | [Backplot](backplot.md): the toolpath of the active program as lines in a panel in a new right region, 2D for turning and 3D for milling, tool vectors, a caliper, a link with the editor, and a list of what is not drawn | L | Core | built on `dev` (2026-12-06), not released |
+| Scripting | The eleven bundled commands as built-in commands in Rust (the crate `gedit-nc`), without Python; no script files and no library shipped; demo scripts and **Add Demo Scripts** for the user's own Python scripts (the owner, 2026-12-06) | L | Core | built on `dev` (2026-12-06), not released |
+
+**Scripting, 2026-12-06.** The Python scripts that used to ship with the app (`src-tauri/resources/scripts/`) were replaced by the built-in Rust commands of the crate `gedit-nc`, on the owner's decision that gEdit no longer ships Python scripts and leaves Python entirely to the user. The eleven commands keep their place, forms and results; the Python library `gedit_nc` is no longer provided, gEdit sets no `PYTHONPATH`, and a user script gets the program on stdin and the JSON context file named by `GEDIT_CONTEXT`. The contract of [scripting.md](scripting.md) is otherwise unchanged. The old Python files moved to `tests/python/oracle/` and are not shipped. For now they stay as the test oracle that the Rust crate is held equal to (`python -m tests.python.rust_scripts_compare`). **Follow-up, not done:** retire the oracle by recording its cases as fixtures that the Rust tests replay, then delete the Python. Rows above that name a script file (`extents.py` and the like) describe how the feature was first built.
 
 ## Backlog (unscheduled)
 
@@ -211,7 +214,6 @@ Good candidates for contributed scripts. See [nc-transformations backlog](nc-tra
 - Multi-level outline from keywords in comments (tool → operation → step)
 - Illustrations for templates and cycle parameters
 - Findings from check scripts shown as editor markers while typing (live lint)
-- Native application menus on Windows and Linux (macOS has one; the owner, 2026-10-08)
 - A Klartext comment toggle that puts the `;` after the block number (the owner, 2026-10-08)
 - The backlog stays out of v1.2.0 (the owner, 2026-10-17); R9 and R10 below wait on a fact only the owner can supply and stay here: nothing arrived by Wave Y, so T089, T100, R9 and R10 are one backlog milestone, *Okuma machining-centre profile* (the owner, 2026-10-27).
 - R9, an Okuma machining-centre profile: when a programming manual of the machining-centre control arrives ([source review §5](source-review-2026-09.md#5-roadmap-proposals); moved here from the open questions on 2026-10-08)
@@ -226,6 +228,7 @@ Splitting multi-channel lathe programs by channel and checking their wait codes 
 
 Out of scope for gEdit for now. We may revisit them later, but no design work is planned.
 
+- **Native application menus on Windows and Linux:** the ribbon and the command palette carry every command, and macOS keeps its menu (the owner, 2026-12-06; it was a backlog item since 2026-10-08).
 - **Toolpath display and simulation:** animation, material-removal simulation, comparison against a design model, machine kinematics and collision checks, machine and tool geometry libraries, simulation setup data (stock, fixtures, tool dimensions), toolpath export to drawing formats. The backplot itself was moved to planned work by the owner on 2026-12-06 (see [After v1.2.0](#after-v120)); what stays out is everything listed here, and with it the removal of material, stock and fixtures, tools drawn to size, the moves to and from the tool change and anything in the machine coordinate system.
 - **Machine communication (DNC):** sending and receiving programs over serial lines, network or FTP transfer, and transfer monitors.
 - **Program management:** program databases with machine assignment, revision servers, check-in/check-out, and ERP/PDM integration.

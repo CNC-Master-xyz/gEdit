@@ -173,7 +173,7 @@ describe('ScriptOutputPanel', () => {
   });
 
   it('offers a hint before the first run and after a silent one', () => {
-    expect(panel()).toContain('Run a Python script to see its output here.');
+    expect(panel()).toContain('Run a script to see its output here.');
     show({});
     expect(panel()).toContain('The script printed nothing on stdout.');
   });

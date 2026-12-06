@@ -1,0 +1,94 @@
+# /// gedit
+# name = "Scale feed rates"
+# description = "Multiplies F values by a percentage, an F written in a rapid block included: it is the feed of the moves after it. Thread leads and tapping feeds, rapid keywords such as FMAX, feeds written as variables and feeds under a code the database does not know are left alone and reported."
+# input = "selection-or-document"
+# output = "replace"
+# envelope = true
+#
+# [[params]]
+# id = "percent"
+# type = "number"
+# label = "Percentage"
+# help = "100 % leaves every feed as it is."
+# default = 100
+# required = true
+# min = 0.1
+# max = 1000
+# decimals = 3
+#
+# [[params]]
+# id = "decimals"
+# type = "choice"
+# label = "Decimal places"
+# help = "As written keeps the number of decimals each value was written with."
+# default = "keep"
+# choices = [
+#   { label = "As written", value = "keep" },
+#   { label = "0", value = "0" },
+#   { label = "1", value = "1" },
+#   { label = "2", value = "2" },
+#   { label = "3", value = "3" },
+#   { label = "4", value = "4" }
+# ]
+#
+# [[params]]
+# id = "minFeed"
+# type = "number"
+# label = "Smallest feed"
+# help = "A scaled feed below this is raised to it. Empty means no limit."
+# required = false
+# min = 0
+#
+# [[params]]
+# id = "maxFeed"
+# type = "number"
+# label = "Largest feed"
+# help = "A scaled feed above this is lowered to it. Empty means no limit."
+# required = false
+# min = 0
+#
+# [[params]]
+# id = "onlyAbove"
+# type = "number"
+# label = "Only feeds above"
+# help = "Feeds at or below this value are left as they are."
+# required = false
+#
+# [[params]]
+# id = "onlyBelow"
+# type = "number"
+# label = "Only feeds below"
+# help = "Feeds at or above this value are left as they are."
+# required = false
+#
+# [[params]]
+# id = "limitUnit"
+# type = "choice"
+# label = "The limits are in"
+# help = "Which feeds the smallest and largest feed and the two filters above are compared with. A feed in another unit is scaled without the smallest and largest feed, and left as it is while a filter is set, and the run says so: a largest feed of 0.3 meant per revolution must never lower a feed per minute, nor a smallest feed of 100 per minute raise a feed per revolution. Automatically means per revolution on a turning profile and per minute on a milling profile."
+# default = "auto"
+# choices = [
+#   { label = "Automatically (per revolution when turning)", value = "auto" },
+#   { label = "Feed per minute", value = "per-minute" },
+#   { label = "Feed per revolution", value = "per-rev" }
+# ]
+#
+# [[params]]
+# id = "perRevolution"
+# type = "choice"
+# label = "Also scale per-revolution feeds"
+# help = "A feed per revolution (G99 or G95, and the Klartext FU and FZ feeds) is not millimetres per minute. Automatically means yes on a turning profile, where nearly every feed is one, and no on a milling profile."
+# default = "auto"
+# choices = [
+#   { label = "Automatically (yes when turning)", value = "auto" },
+#   { label = "Yes", value = "yes" },
+#   { label = "No", value = "no" }
+# ]
+#
+# [[params]]
+# id = "inverseTime"
+# type = "bool"
+# label = "Also scale inverse-time feeds"
+# help = "G93, where F is the reciprocal of the time the block may take."
+# default = false
+# ///

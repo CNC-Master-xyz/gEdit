@@ -1,7 +1,8 @@
 // The Backplot panel's markup for each state of the service, rendered with `svelte/server` and
 // a fake service: the toolbar (2D/3D, Fit, the standard views in 3D only, the toggles, the
-// caliper, Refresh), the vectors button disabled where there are none, the stale state, the
-// channel picker, the notes and the "Not drawn" list. The gestures, the link to the editor and
+// caliper, Refresh), the buttons following the service's shared controls (the Backplot ribbon
+// tab drives the same state), the vectors button disabled where there are none, the stale state,
+// the channel picker, the notes and the "Not drawn" list. The gestures, the link to the editor and
 // the caliper are `backplotView.test.ts` (the test environment has no DOM and no canvas).
 
 import { render } from 'svelte/server';
@@ -12,6 +13,7 @@ import type { BackplotData } from '$lib/core/backplot';
 
 const fake = vi.hoisted(() => ({
   state: null as unknown as import('svelte/store').Writable<import('$lib/app/backplot').BackplotState>,
+  controls: null as unknown as import('svelte/store').Writable<import('$lib/app/backplot').BackplotControls>,
   modes: new Map<string, '2d' | '3d'>(),
 }));
 
@@ -19,10 +21,17 @@ vi.mock('$lib/app/backplot', async (original) => {
   const actual = await original<typeof import('$lib/app/backplot')>();
   const { writable: w } = await import('svelte/store');
   fake.state = w({} as never);
+  fake.controls = w({ rapids: true, points: false, vectors: false, caliper: false });
   return {
     ...actual,
     backplot: {
       state: { subscribe: (run: (value: BackplotState) => void) => fake.state.subscribe(run) },
+      controls: { subscribe: (run: (value: import('$lib/app/backplot').BackplotControls) => void) => fake.controls.subscribe(run) },
+      setControls: (patch: Partial<import('$lib/app/backplot').BackplotControls>) => fake.controls.update((c) => ({ ...c, ...patch })),
+      viewRequest: { subscribe: (run: (value: null) => void) => w(null).subscribe(run) },
+      requestView: () => {},
+      toggleMode: () => {},
+      prefs: { subscribe: (run: (value: number) => void) => w(0).subscribe(run) },
       setVisible: () => {},
       refresh: () => {},
       modeOf: (id: string) => fake.modes.get(id) ?? null,
@@ -66,6 +75,7 @@ const button = (html: string, id: string): string => html.match(new RegExp(`<[a-
 
 beforeEach(() => {
   fake.modes.clear();
+  fake.controls.set({ rapids: true, points: false, vectors: false, caliper: false });
 });
 
 describe('the Backplot panel', () => {
@@ -114,6 +124,22 @@ describe('the Backplot panel', () => {
     const vectors = button(html, 'backplot-vectors');
     expect(vectors).toContain('disabled');
     expect(vectors).toContain('title="This program has no tool vectors (a lathe program has none)"');
+  });
+
+  it('shows the toggles and the caliper as the service has them: what the ribbon tab sets is pressed here', () => {
+    fake.controls.set({ rapids: false, points: true, vectors: true, caliper: true });
+    const html = markup(ready(MILL));
+    expect(button(html, 'backplot-rapids')).toContain('aria-pressed="false"');
+    expect(button(html, 'backplot-points')).toContain('aria-pressed="true"');
+    expect(button(html, 'backplot-vectors')).toContain('aria-pressed="true"');
+    expect(button(html, 'backplot-caliper')).toContain('aria-pressed="true"');
+    expect(html).toContain('data-testid="backplot-measure"');
+    expect(html).toContain('Click the first point.');
+  });
+
+  it('does not show the vectors as on for a program that has none, whatever the service says', () => {
+    fake.controls.set({ rapids: true, points: false, vectors: true, caliper: false });
+    expect(button(markup(ready(LATHE)), 'backplot-vectors')).toContain('aria-pressed="false"');
   });
 
   it('follows the 2D/3D choice of the document', () => {

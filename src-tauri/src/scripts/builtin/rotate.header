@@ -1,0 +1,44 @@
+# /// gedit
+# name = "Rotate"
+# description = "Turns a milling program's path in the XY plane about a point by an angle, counter-clockwise positive. Points, arc centres and incremental moves turn with it, and X and Y are both written on every block that now moves in both. A rotation by 90, 180 or 270 degrees is exact; any other angle rounds and checks every arc. If one block cannot be turned safely, nothing is changed and every such block is listed."
+# input = "selection-or-document"
+# output = "replace"
+# timeout = 900
+# envelope = true
+#
+# [[params]]
+# id = "cx"
+# type = "number"
+# label = "Centre X"
+# help = "The X of the point the path turns about, in the program's units."
+# default = 0
+# decimals = 6
+#
+# [[params]]
+# id = "cy"
+# type = "number"
+# label = "Centre Y"
+# help = "The Y of the point the path turns about, in the program's units."
+# default = 0
+# decimals = 6
+#
+# [[params]]
+# id = "angle"
+# type = "number"
+# label = "Angle (degrees)"
+# help = "Counter-clockwise is positive, as the controls count it (seen from +Z). 90, 180 and 270 are exact; any other angle rounds the words and checks the arcs."
+# required = true
+# decimals = 6
+#
+# [[params]]
+# id = "decimals"
+# type = "choice"
+# label = "Decimal places"
+# help = "Only for an angle that is not a multiple of 90 degrees. As written keeps each word's own decimals, with at least 3 in mm and 4 in inch; 3 or 4 writes every rounded word with a point with that many (an inch program keeps at least 4). A word without a point stays whole increments where the machine reads it in increments; where the machine reads numbers as written, a rounded word gets a point and 3 decimals in mm, 4 in inch."
+# default = "keep"
+# choices = [
+#   { label = "As written", value = "keep" },
+#   { label = "3", value = "3" },
+#   { label = "4", value = "4" }
+# ]
+# ///

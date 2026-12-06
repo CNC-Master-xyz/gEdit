@@ -89,7 +89,7 @@ jobs:
           echo "$REF_NAME is version $version, on main, with a CHANGELOG entry."
 
   # The same checks as every push to main: type check, unit tests, frontend build,
-  # notices, versions, the bundle scan, the Python scripts on 3.9 and 3.12, and cargo
+  # notices, versions, the bundle scan, the Python oracle and demo-script tests on 3.9 and 3.12, and cargo
   # fmt, clippy and test on the three systems, on the commit that is tagged. The debug
   # bundles are left out: the release bundles below replace them. A dry run skips this
   # (it exists to try the build) and so does nothing else: the draft needs it.

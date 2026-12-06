@@ -22,7 +22,7 @@ import unittest
 from tests.python import helpers
 
 gedit_nc = helpers.import_gedit_nc()
-import extents  # noqa: E402  (the bundled folder is on sys.path from here on)
+import extents  # noqa: E402  (the oracle folder is on sys.path from here on)
 
 
 def run(script, text, profile_id, params, variant=None):

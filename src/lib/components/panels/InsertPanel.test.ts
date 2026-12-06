@@ -1,7 +1,8 @@
 // The Insert panel of the left region: one group per template group of the active program, named
-// by the group, every template a row with the Insert tab's command, a favourites group first and
-// the Cycles group last. Rendered with `svelte/server` and a fake service; a click runs the
-// command, which `contrib/templates.test.ts` and `contrib/cycleForms.test.ts` cover.
+// by the group, every template a row with its `insert.template:<id>` command, a favourites group
+// first, and nothing else: no Cycles group, no Edit Cycle (that is on the Insert tab). Rendered
+// with `svelte/server` and a fake service; a click runs the command, which
+// `contrib/templates.test.ts` covers.
 
 import { readable } from 'svelte/store';
 import { render } from 'svelte/server';
@@ -77,6 +78,7 @@ beforeEach(() => {
   fake.dialect = 'demo';
   openDoc();
   register([...RAW.map((x) => templateCommandId(x.id)), 'nc.editCycle']);
+
 });
 afterEach(() => {
   if (docId !== null) docs.remove(docId);
@@ -110,16 +112,15 @@ describe('insertGroups', () => {
 });
 
 describe('InsertPanel', () => {
-  it('draws one group per template group, named by the group, and the Cycles group last', () => {
+  it('draws one group per template group, named by the group, and nothing after them', () => {
     const html = markup();
     expect(html).toContain('data-testid="insert-panel"');
-    expect(groupsIn(html)).toEqual(['Program', 'Moves', 'Drilling', 'cycles']);
+    expect(groupsIn(html)).toEqual(['Program', 'Moves', 'Drilling']);
     expect(html).toContain('>Program</summary>');
     expect(html).toContain('>Moves</summary>');
-    expect(html).toContain('>Cycles</summary>');
   });
 
-  it('draws every template as a row with the Insert tab’s command, its label and its review mark', () => {
+  it('draws every template as a row with its template command, its label and its review mark', () => {
     const html = markup();
     expect(commandsIn(html)).toEqual([
       'insert.template:program-start',
@@ -127,7 +128,6 @@ describe('InsertPanel', () => {
       'insert.template:stop',
       'insert.template:rapid',
       'insert.template:drill',
-      'nc.editCycle',
     ]);
     expect(html).toMatch(/data-command="insert.template:program-start" data-review="pending"/);
     expect(html).not.toMatch(/data-command="insert.template:program-end" data-review/);
@@ -138,33 +138,36 @@ describe('InsertPanel', () => {
     expect(html).toContain('title="Rapid move"');
   });
 
-  it('offers Edit Cycle in the Cycles group', () => {
+  it('has no Cycles group and no Edit Cycle row, though the command is registered: it lives on the Insert tab', () => {
     const html = markup();
-    expect(html).toContain('>Edit Cycle…</span>');
-    expect(html).toContain('title="Edit the cycle at the cursor, or insert a new cycle"');
+    expect(html).not.toContain('nc.editCycle');
+    expect(html).not.toContain('Edit Cycle');
+    expect(html).not.toContain('>Cycles</summary>');
+    expect(groupsIn(html)).not.toContain('cycles');
   });
 
   it('shows a Favorites group first, and does not repeat a starred template', () => {
     fake.stars = ['drill', 'program-end'];
     const html = markup();
-    expect(groupsIn(html)).toEqual(['favorites', 'Program', 'Moves', 'cycles']);
+    expect(groupsIn(html)).toEqual(['favorites', 'Program', 'Moves']);
     expect(html).toContain('>Favorites</summary>');
     expect(html.match(/data-command="insert.template:drill"/g)).toHaveLength(1);
     expect(html.match(/data-command="insert.template:program-end"/g)).toHaveLength(1);
   });
 
-  it('disables the row of a command that is not registered, and leaves the Cycles group out without Edit Cycle', () => {
+  it('disables the row of a command that is not registered', () => {
     resetCommandsForTest();
     const html = markup();
     expect(html).toMatch(/data-command="insert.template:program-start"[^>]*disabled/);
     expect(groupsIn(html)).toEqual(['Program', 'Moves', 'Drilling']);
   });
 
-  it('says so when the program has no templates, and still offers Edit Cycle', () => {
+  it('says so when the program has no templates, and shows no group', () => {
     fake.list = [];
     const html = markup();
     expect(html).toContain('This kind of program has no templates yet.');
-    expect(groupsIn(html)).toEqual(['cycles']);
+    expect(groupsIn(html)).toEqual([]);
+    expect(commandsIn(html)).toEqual([]);
   });
 
   it('says why it is empty while no program is open', () => {

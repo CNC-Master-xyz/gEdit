@@ -94,8 +94,8 @@ scenario('m0-main', { timeout: 180 }, async (h) => {
     (starterMap?.length ?? 0) === 2 && !!h.q('program-map-item', { line: 2, kind: 'program' }),
     h.qa('program-map-item').map((e) => e.dataset.line + ':' + e.dataset.kind),
   )
-  // B1 A9: the Home tab is gone; the ribbon starts on File (the seven tabs are File, Edit, Insert,
-  // NC, Tools, Scripts, View).
+  // B1 A9: the Home tab is gone; the ribbon starts on File (the eight tabs are File, Edit, Insert,
+  // NC, Backplot, Tools, Scripts, View).
   h.check('the File tab is selected, and there is no Home tab', h.q('ribbon-tab', { tab: 'file', 'aria-selected': 'true' }) !== null && h.q('ribbon-tab', { tab: 'home' }) === null)
 
   // The hook switches the profile the same way the picker does. The store changes in the
@@ -138,7 +138,17 @@ scenario('m0-main', { timeout: 180 }, async (h) => {
   // then run by its **id**, never by a path (§3, AD-13). The claims are the M0 ones.
   const ctx = /** @type {any} */ (h.app.ctx)
   await h.dialogs.queue('folder', scripts)
-  const added = await ctx.commands.run('script.addFolder')
+  // Since the demo scripts: once the folder is added the command asks whether to place them in it,
+  // and it does not return before the answer. This run says No, so the folder keeps only its own files.
+  const adding = ctx.commands.run('script.addFolder')
+  const demoQuestion = await h.alert.wait({ timeout: 20000 })
+  h.check(
+    'after the folder is added the app asks "Place demo scripts in this folder?" with Yes and No',
+    !!demoQuestion && demoQuestion.texts.join(' ').includes(ctx.t('scripts.demosAskTitle')) && demoQuestion.buttons.includes(ctx.t('common.yes')) && demoQuestion.buttons.includes(ctx.t('common.no')),
+    demoQuestion,
+  )
+  await h.alert.click(ctx.t('common.no'))
+  const added = await adding
   const inRoot = await h.waitFor(async () => {
     const r = await h.attempt('scripts_list')
     if (!r.ok) return null

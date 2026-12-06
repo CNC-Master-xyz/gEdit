@@ -52,6 +52,7 @@ import CircleStop from 'lucide-svelte/icons/circle-stop';
 import Copy from 'lucide-svelte/icons/copy';
 import FileCode from 'lucide-svelte/icons/file-code';
 import FilePlus from 'lucide-svelte/icons/file-plus';
+import FileStack from 'lucide-svelte/icons/file-stack';
 import FolderPlus from 'lucide-svelte/icons/folder-plus';
 import Play from 'lucide-svelte/icons/play';
 import RefreshCw from 'lucide-svelte/icons/refresh-cw';
@@ -75,8 +76,10 @@ import { t } from '$lib/i18n';
 import { baseName, isDeviceName, isTauriRuntime } from '$lib/utils/platform';
 import {
   scriptCopyToUser,
+  scriptDemosInstall,
   scriptNew,
   scriptSourcePath,
+  type DemoInstall,
   type ScriptEntry,
 } from '$lib/platform/commands';
 import type { CommandDef, Contribution, Disposable, Msg, QuickPickItem } from '$lib/app/types';
@@ -108,6 +111,23 @@ function entryById(scriptId: string): ScriptEntry | undefined {
   return get(scripts.list).find((entry) => entry.id === scriptId);
 }
 
+/** A command gEdit runs itself (the `bundled:` entries): not a script file, so nothing to copy or edit. */
+function isBuiltIn(entry: ScriptEntry): boolean {
+  return entry.builtIn === true || entry.root === 'bundled';
+}
+
+/** The scripts Copy to My Scripts can act on: package scripts, which are read-only where they are. */
+function copyable(): ScriptEntry[] {
+  return visibleScripts().filter((entry) => !entry.editable && !isBuiltIn(entry));
+}
+
+/** Says that `entry` is built into gEdit and points to Add Demo Scripts. Nothing is called. */
+function sayBuiltIn(entry: ScriptEntry): void {
+  status.show(
+    t('scripts.builtInNoFile', { script: scriptLabel(entry), command: t('scripts.addDemos') }),
+  );
+}
+
 /** A script's display name. Data, untranslated (AD-14). */
 function labelOf(scriptId: string): string {
   const entry = entryById(scriptId);
@@ -137,7 +157,7 @@ export function canRun(activeDocId: string | null, entry?: ScriptEntry): boolean
  */
 export function canPick(activeDocId: string | null): boolean {
   if (canRun(activeDocId)) return true;
-  const builtIn = get(scripts.list).find((entry) => entry.builtIn === true && !entry.shadowed);
+  const builtIn = get(scripts.list).find((entry) => entry.builtIn === true);
   return builtIn !== undefined && canRun(activeDocId, builtIn);
 }
 
@@ -264,18 +284,26 @@ async function newScript(): Promise<void> {
   status.show(t('scripts.created', { name: baseName(path) }));
 }
 
-/** Copies a script into the user folder, where it shadows the original, and opens it. */
+/**
+ * Copies a package script into the user folder, where it shadows the original, and opens it.
+ * A built-in command has no script file, so it is answered with a message and nothing is called.
+ */
 async function copyToUser(scriptId?: string): Promise<void> {
   if (!desktopOnly()) return;
   let wanted = scriptId;
   if (wanted === undefined) {
-    const editable = visibleScripts().filter((entry) => !entry.editable);
-    if (editable.length === 0) {
+    const packaged = copyable();
+    if (packaged.length === 0) {
       status.show(t('scripts.copyNothing'));
       return;
     }
-    wanted = await pickScript(editable, t('scripts.pickPlaceholder'));
+    wanted = await pickScript(packaged, t('scripts.pickPlaceholder'));
     if (wanted === undefined) return;
+  }
+  const entry = entryById(wanted);
+  if (entry && isBuiltIn(entry)) {
+    sayBuiltIn(entry);
+    return;
   }
   const label = labelOf(wanted);
   let path: string;
@@ -297,9 +325,9 @@ async function copyToUser(scriptId?: string): Promise<void> {
 /**
  * Opens a script's source.
  *
- * A bundled script has no editable source — Rust refuses `script_source_path` for a
- * `bundled:` id (plan §3) — so instead of showing that error the user is offered the copy
- * that *is* editable, which is what `ScriptEntry.editable` exists for.
+ * A built-in command has no script file — Rust refuses `script_source_path` for a `bundled:`
+ * id — so it is answered with a message and nothing is called. A package script is not edited
+ * in place either (Q4g-3): the user is offered the copy that *is* editable.
  */
 async function openSource(scriptId?: string): Promise<void> {
   if (!desktopOnly()) return;
@@ -311,15 +339,16 @@ async function openSource(scriptId?: string): Promise<void> {
   const entry = entryById(wanted);
   const label = labelOf(wanted);
 
-  if (entry && !entry.editable) {
-    // A package script is not edited in place either (Q4g-3); the question says what it is.
-    const pkg = packageOfRoot(entry.root);
+  if (entry && isBuiltIn(entry)) {
+    sayBuiltIn(entry);
+    return;
+  }
+
+  const pkg = entry && !entry.editable ? packageOfRoot(entry.root) : null;
+  if (pkg !== null) {
     const copy = await dialogs.confirm({
-      title: pkg === null ? t('scripts.openBundledTitle') : t('scripts.openPackageTitle'),
-      message:
-        pkg === null
-          ? t('scripts.openBundledMessage', { script: label })
-          : t('scripts.openPackageMessage', { script: label, package: pkg }),
+      title: t('scripts.openPackageTitle'),
+      message: t('scripts.openPackageMessage', { script: label, package: pkg }),
       ok: t('scripts.copyButton'),
       cancel: t('common.cancel'),
       kind: 'info',
@@ -385,6 +414,49 @@ async function addFolder(): Promise<void> {
   // "the folder list changed, re-list", and it covers a folder added in the settings dialog
   // too. This command only exists while that subscription does, so it cannot be missed.
   status.show(t('scripts.folderAdded', { folder: baseName(folder) }));
+
+  // The new folder is the last extra root (`extra<N>`, N its index in `scripts.folders`). Its demos
+  // are an offer, never a default: nothing is written unless the user says yes.
+  const index = settings.get('scripts.folders').indexOf(folder);
+  const yes = await dialogs.confirm({
+    title: t('scripts.demosAskTitle'),
+    message: t('scripts.demosAskMessage'),
+    ok: t('common.yes'),
+    cancel: t('common.no'),
+    kind: 'info',
+  });
+  if (!yes) return;
+  await placeDemos(`extra${index >= 0 ? index : current.length}`);
+}
+
+/**
+ * Writes the demo scripts into `<root folder>/demos` (Rust never overwrites a file), re-lists
+ * and says how many files were placed. An error shows the backend's English message.
+ */
+async function placeDemos(root: string): Promise<void> {
+  let result: DemoInstall;
+  try {
+    result = await scriptDemosInstall(root);
+  } catch (err) {
+    status.show(t('scripts.demosFailed'), { error: true, detail: detailOf(err) });
+    await dialogs.error(t('scripts.demosFailed'), err);
+    return;
+  }
+  await rescanQuietly();
+  const { folder, written, skipped } = result;
+  status.show(
+    written.length === 0
+      ? t('scripts.demosAllThere', { folder })
+      : skipped.length === 0
+        ? t('scripts.demosPlaced', { count: written.length, folder })
+        : t('scripts.demosPlacedSkipped', { count: written.length, skipped: skipped.length, folder }),
+  );
+}
+
+/** Places the demo scripts in the user's own scripts folder. */
+async function addDemos(): Promise<void> {
+  if (!desktopOnly()) return;
+  await placeDemos('user');
 }
 
 function detailOf(err: unknown): string {
@@ -481,7 +553,7 @@ export default {
       category: 'scripts.category',
       icon: asIcon(Copy),
       global: true,
-      enabled: () => visibleScripts().some((entry) => !entry.editable),
+      enabled: () => copyable().length > 0,
       run: (_c, arg) => dialogs.exclusive(() => copyToUser(idArg(arg))),
     },
     {
@@ -509,6 +581,14 @@ export default {
       global: true,
       run: () => dialogs.exclusive(() => addFolder()),
     },
+    {
+      id: 'script.addDemos',
+      title: 'scripts.addDemos',
+      category: 'scripts.category',
+      icon: asIcon(FileStack),
+      global: true,
+      run: () => dialogs.exclusive(() => addDemos()),
+    },
   ],
   ribbon: [
     // The Scripts tab (B1 A9): Run, then the user's own scripts, then Manage.
@@ -518,6 +598,7 @@ export default {
     { tab: 'scripts', group: 'scripts.groupManage', command: 'script.openSource', order: 50 },
     { tab: 'scripts', group: 'scripts.groupManage', command: 'script.rescan', order: 60 },
     { tab: 'scripts', group: 'scripts.groupManage', command: 'script.addFolder', order: 70 },
+    { tab: 'scripts', group: 'scripts.groupManage', command: 'script.addDemos', order: 80 },
   ],
   ribbonGroups: [
     { tab: 'scripts', group: 'scripts.groupOwn', order: 30, component: OwnScriptsMenu },

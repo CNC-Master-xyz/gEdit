@@ -409,7 +409,7 @@ harmless because the scripts never touch comments. `tests/unit/fixtures.test.ts`
 | `scripts/<script>/<case>/` | `tests/python/test_<script>.py` | `input.nc` (stdin), the golden (below), optionally `params.json` and `preceding.nc` (the part of the document above a selection, which fills `input.precedingLines`), and a `case.json` naming the profile or replacing a member of the script context. |
 
 A script's golden has one of two shapes, decided by what the script's header declares as
-its `output` (`src-tauri/resources/scripts/README.md`):
+its `output` (`tests/python/oracle/README.md`):
 
 - **a `report` script (`tool_list.py`)** writes `expected.json`: the whole stdout envelope,
   compared field for field.

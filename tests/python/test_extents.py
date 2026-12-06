@@ -70,7 +70,7 @@ REQUIRED_CASES = [
 
 gedit_nc = helpers.import_gedit_nc()
 import _nc_path  # noqa: E402  (the arc geometry is the tracker's)
-import extents  # noqa: E402  (the bundled folder is on sys.path from here on)
+import extents  # noqa: E402  (the oracle folder is on sys.path from here on)
 
 
 def run_case(case, drop_preceding=False):

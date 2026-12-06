@@ -10,8 +10,8 @@
 
 import { scenario } from '../lib/index.js'
 
-// B1 A9: the seven tabs (no Home tab; Edit, NC and Scripts are tabs of their own).
-const TABS = ['file', 'edit', 'insert', 'nc', 'tools', 'scripts', 'view']
+// B1 A9: no Home tab; Edit, NC and Scripts are tabs of their own. The Backplot tab joined after NC: eight tabs.
+const TABS = ['file', 'edit', 'insert', 'nc', 'backplot', 'tools', 'scripts', 'view']
 
 scenario('m1-layout', { timeout: 180 }, async (h) => {
   const ctx = /** @type {import('$lib/app/types').AppContext} */ (h.app.ctx)
@@ -66,6 +66,7 @@ scenario('m1-layout', { timeout: 180 }, async (h) => {
   await h.idle()
   const viewButtons = h.qa('cmd-button').map((e) => e.dataset.command)
   const at = (/** @type {string} */ command) => viewButtons.indexOf(command)
+  h.check('the View tab lists the Insert Panel between Side Panel and Code Inspector, and the Backplot toggle is on the Backplot tab, not here', at('view.toggleInsertPanel') > at('view.toggleSidePanel') && at('view.toggleInsertPanel') < at('view.toggleInspector') && at('view.toggleBackplot') === -1, viewButtons)
   h.check('P3a: the View tab lists Side Panel, Code Inspector and Bottom Panel in that order, and offers Motion Colors', at('view.toggleSidePanel') >= 0 && at('view.toggleSidePanel') < at('view.toggleInspector') && at('view.toggleInspector') < at('view.toggleBottomPanel') && at('view.toggleMotionColors') > at('view.toggleBottomPanel'), viewButtons)
   h.click(h.q('ribbon-tab', { tab: 'file' }))
   await h.waitFor(() => h.q('ribbon-tab', { tab: 'file', 'aria-selected': 'true' }), { timeout: 5000 })

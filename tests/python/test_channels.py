@@ -46,7 +46,7 @@ class ChannelApiTest(unittest.TestCase):
             self.assertTrue(callable(getattr(self.gedit_nc, name)))
 
     def test_the_scripts_readme_documents_every_channel_name(self) -> None:
-        readme = (pathlib.Path(__file__).resolve().parents[2] / "src-tauri" / "resources" / "scripts" / "README.md").read_text(encoding="utf-8")
+        readme = (pathlib.Path(__file__).resolve().parent / "oracle" / "README.md").read_text(encoding="utf-8")
         for name in CHANNEL_NAMES:
             self.assertIn("`" + name + "(", readme, name)
 

@@ -14,6 +14,7 @@ import { keyEvent, typeEvents } from './keys.js'
  * @property {string} run run folder (canonical path)
  * @property {string} home HOME of the app
  * @property {string} python interpreter the harness uses for GEDIT_PYTHON by default
+ * @property {string} [repo] the repository root (where `tests/python/oracle` is)
  * @property {string} appVersion version in the synced package.json
  * @property {boolean} [ci] the harness ran with `CI` set (a hosted runner): wall-clock budgets
  *   that are measured on the owner's Mac get `CI_TIME_FACTOR` (see `h.checkTime`)

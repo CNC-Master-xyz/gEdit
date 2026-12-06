@@ -245,8 +245,8 @@ are reported with the reason, never rewritten. The built-in Fanuc profiles carry
 `M98`, `M98 Q`, `M98 P… Q…`, `M99 P`, `G65`, `G66`, `G66.1`, `G72.1`, `G72.2`, `M96` and
 `M198`; Okuma and Sinumerik need no call rules for their jumps.
 
-`numbering.calls`, `program` and `rewrite` are read by Renumber Blocks only. The scripts
-(Python) read just the `trigger` and `addresses` of `numbering.references`, so a script that
+`numbering.calls`, `program` and `rewrite` are read by Renumber Blocks only. The built-in
+commands read just the `trigger` and `addresses` of `numbering.references`, so a command or script that
 asks where block numbers are named does not know which program a value belongs to or whether
 a rule never rewrites it.
 
@@ -510,7 +510,7 @@ A profile's `codes` has to name a database that exists, or the profile is report
 ### Templates in a code file
 
 A code file can also hold a `templates` list: the program starts, tool changes and cycles of the
-Insert tab. They follow the same rules as the codes: a file named after a built-in set adds
+Insert panel. They follow the same rules as the codes: a file named after a built-in set adds
 to that set's templates (an id of yours that matches a built-in one replaces it whole), and a
 set of your own starts from the templates of the set it `extends`. You do not have to write
 the list by hand: the template manager makes and saves it. See

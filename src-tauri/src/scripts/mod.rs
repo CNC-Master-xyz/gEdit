@@ -3,7 +3,9 @@
 //! One concern per module:
 //!
 //! - [`meta`] — the `# /// gedit` TOML header and what it declares
+//! - [`builtin`] — the commands gEdit runs itself, and their embedded headers
 //! - [`discovery`] — the script roots, the id grammar, and the four path commands
+//! - [`demos`] — the demo scripts `script_demos_install` writes into a folder of the user's
 //! - `job` (Windows only) — the job object that ends what a script started
 //! - [`runner`] — spawning, the deadline, cancel, the output caps and `python_check`
 //! - [`context`] — the `GEDIT_CONTEXT` temp folder and its RAII guard
@@ -17,9 +19,12 @@
 //!    absolute path and a symlink out of the root are all refused. **No path traversal:**
 //!    a run can only name a file that is already in a script folder.
 //! 2. Only `script_new`, `script_copy_to_user` and `script_source_path` ever widen the
-//!    fs scope, and only for a file in the user folder or an extra folder. **A bundled
-//!    script is never writable**, so the scripts that ship with gEdit are the scripts
-//!    that run.
+//!    fs scope, and only for a file in the user folder or an extra folder. **gEdit ships no
+//!    script files**: the commands it offers are built into the app ([`builtin`]) and run
+//!    without an interpreter, so there is nothing of gEdit's on disk that could be changed
+//!    under it. Python runs only the user's own scripts (the user folder, the extra
+//!    folders, the packages), which get their input on stdin and `GEDIT_CONTEXT`, and
+//!    nothing else from gEdit.
 //! 3. The script settings (`scripts.python`, `scripts.folders`, `scripts.timeoutSeconds`,
 //!    `scripts.showBundled`) are read in [`settings`], from `settings.json`, so they have
 //!    **one source of truth** and a run cannot carry its own (AD-8). See that module for
@@ -42,7 +47,9 @@
 //! The modules are `pub` on purpose: the webview reaches them only through the commands,
 //! but the commands are named at their own module path in `lib.rs` (see below).
 
+pub mod builtin;
 pub mod context;
+pub mod demos;
 pub mod discovery;
 #[cfg(windows)]
 pub mod job;

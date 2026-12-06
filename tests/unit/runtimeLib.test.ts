@@ -175,7 +175,7 @@ describe('the form of the geometry scenarios follows the headers of the three sc
   // A choice control carries the index of the choice as its value, so the order of CHOICES must be the
   // header's (the P4a review put "Automatic" first in mirror's list, which moved every other choice by one).
   const header = (script: string): { id: string; type: string; default?: string; values: string[] }[] => {
-    const source = readFileSync(join('src-tauri', 'resources', 'scripts', `${script}.py`), 'utf8');
+    const source = readFileSync(join('tests', 'python', 'oracle', `${script}.py`), 'utf8');
     const block = source.slice(0, source.indexOf('# ///', source.indexOf('# /// gedit') + 1));
     return block
       .split('# [[params]]')

@@ -16,7 +16,7 @@ You need:
   ```sh
   sudo apt-get install libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
   ```
-- **Python 3.9 or newer**, only for the script features and their tests. CI runs them on 3.9 and 3.12, so do not use syntax the older one rejects.
+- **Python 3.9 or newer**, only for the Python tests (the oracle of the built-in commands and the demo scripts), and to try your own scripts. You do not need Python to build or run gEdit. CI runs the Python tests on 3.9 and 3.12, so do not use syntax the older one rejects.
 
 Then:
 
@@ -48,7 +48,7 @@ cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
 ```
 
-Python tests (the bundled scripts and their shared library): `python3 -m unittest discover -s tests/python -t .`
+Python tests (the oracle of the Rust commands in `tests/python/oracle`, and the demo scripts): `python3 -m unittest discover -s tests/python -t .`
 
 A unit test that asserts a wall-clock budget goes through `tests/unit/helpers/budget.ts`: the budget is measured on the development machine, and CI multiplies it by a fixed factor (see [phase-2-implementation.md](docs/planning/phase-2-implementation.md) §5.2, rule 13). One that times 100,000 lines or more, or simulates typing, lives in a `.slow.test.ts` file (see [Tests](#tests)).
 
@@ -66,14 +66,14 @@ The full test suite and the Rust and Python suites load every core for minutes, 
 
 Run `npm run hooks:install` once in your clone: it turns on the tracked `.githooks/pre-push`, which runs `npm run check` before every push and refuses the push unless it reports 0 errors and 0 warnings (`GEDIT_SKIP_PREPUSH=1 git push` skips it, for an emergency only).
 
-Run what CI runs: `npm run check`, `npm test`, `npm run build`, `npm run licenses:check`, `npm run versions:check`, and the three cargo commands above. `npm run check` must report **0 errors and 0 warnings**. If you touched `src-tauri/resources/scripts/` or `tests/python/`, run the Python tests too. If your change touches the window, dialogs, file handling or keyboard handling, also run the runtime harness on a Mac (see below), or push to a branch and start the Harness workflow by hand (Actions tab), or ask a maintainer to run it. Since M9 the runtime suite runs on GitHub on every push to `main`, so the owner's Mac is no longer needed for it.
+Run what CI runs: `npm run check`, `npm test`, `npm run build`, `npm run licenses:check`, `npm run versions:check`, and the three cargo commands above. `npm run check` must report **0 errors and 0 warnings**. If you touched `src-tauri/crates/gedit-nc/`, `tests/python/` (the oracle) or `src-tauri/demo-scripts/`, run the Python tests too, and `python -m tests.python.rust_scripts_compare --runs 1` for the Rust commands. If your change touches the window, dialogs, file handling or keyboard handling, also run the runtime harness on a Mac (see below), or push to a branch and start the Harness workflow by hand (Actions tab), or ask a maintainer to run it. Since M9 the runtime suite runs on GitHub on every push to `main`, so the owner's Mac is no longer needed for it.
 
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on pushes to `main` and on every pull request:
 
 - **checks** (Linux): type check, unit tests, slow tests, frontend build, license notices, versions, a scan of the built bundle for `eval`, `Function(…)` and the test hook, and `rustfmt --check` on the harness source.
-- **python** (Linux, on 3.9 and 3.12): the bundled scripts' tests. The 3.9 leg is what keeps the oldest supported interpreter honest.
+- **python** (Linux, on 3.9 and 3.12; Windows on 3.12): the tests of the Python oracle of the built-in commands, of the demo scripts, and the guard that the embedded command headers equal the oracle's. The 3.9 leg is what keeps the demo scripts honest on the oldest supported interpreter.
 - **rust** (macOS, Windows, Linux): `cargo fmt`, `clippy` with warnings as errors, `cargo test`.
 - **bundle** (macOS, Windows, Linux): an unsigned debug build of the installers, uploaded as workflow artifacts for manual smoke tests.
 
@@ -115,7 +115,9 @@ src/lib/
   data/        Profiles, code database, blocks, and the generated licenses.json.
   utils/       Small helpers: platform detection, path spelling (plainPath), the code-block lookup.
 src-tauri/src/ Rust: a thin lib.rs plus one module per concern (menu, files, config, state, scripts, ...).
-src-tauri/resources/scripts/  Bundled Python scripts and gedit_nc.py (see its README.md).
+src-tauri/crates/gedit-nc/    The built-in commands, in Rust (no Python at run time).
+src-tauri/demo-scripts/      Example scripts gEdit offers to place in a user's folder (Add Demo Scripts).
+tests/python/oracle/         The Python scripts the Rust commands were ported from; not shipped, and what the crate is held byte for byte equal to (see its README.md).
 tests/         fixtures/ gen/ unit/ python/ runtime/ real/ (real/ is gitignored except its README)
 docs/user/     The user guide. docs/planning/ is the design and roadmap notes.
 ```
@@ -181,9 +183,9 @@ Completion texts, code descriptions, templates, help and documentation are writt
 
 What was learned from real programs (counts, the labels of a review's findings, what particular programs write) is recorded in `docs/planning/` and nowhere else. Code, tests, fixtures, data files, the user guide, the changelog and the TODO list say what a rule does and why, in neutral words, and never name where the knowledge came from. `tests/unit/evidenceGate.test.ts` enforces it: it fails when a text file outside `docs/planning/` contains "clean-room", the phrase "real CAM output", the word "survey", "aggregate:", or a finding label (`F` and a number from 1 to 15) next to the milestone's name. Format markers such as `<PROG_BEGIN_C1>` are not evidence and are fine. The header of the test has the exact rules; only the test and this file are allowed to name them.
 
-### Bundled Python scripts
+### Built-in commands, the Python oracle and the demo scripts
 
-`src-tauri/resources/scripts/` ships with the app, and a script there is a user-visible feature with a public contract. Read [its README](src-tauri/resources/scripts/README.md) before adding or changing one. In short: standard library only, it has to run on Python 3.9 as well as on the newest release, work on tokens from `gedit_nc.tokenize_line` rather than on a regex over raw lines, and use `scale_decimal` / `format_number` for every number. The tokenizer and number formatting of `gedit_nc` are ports of `src/lib/core/nc/*.ts`, and its number rules a port of `src/lib/core/machines/numbers.ts`; they are held to the same goldens under `tests/fixtures/` (`tokens/`, `numberformat.cases.json`, `machines/numbers.json`), and the Python modal interpreter to `tests/fixtures/modal/`. When one side changes, the fixture changes with it and **both** sides are re-run.
+The built-in commands are Rust (`src-tauri/crates/gedit-nc`, headers in `src-tauri/src/scripts/builtin/<name>.header`), and a command there is a user-visible feature with a public contract. `tests/python/oracle/` holds the Python scripts they were ported from; they are **not shipped**, they are the oracle: `python -m tests.python.rust_scripts_compare` (and the other `tests/python/rust_*_compare.py`) hold the crate byte for byte equal to them, so a fix to a command is made in the Rust crate and, while the oracle exists, in the Python oracle too, and `tests/python/test_builtin_headers.py` keeps the embedded header equal to the oracle's. Read [the oracle's README](tests/python/oracle/README.md) for the rules they follow. In short: standard library only on the Python side, it has to run on Python 3.9 as well as on the newest release, work on tokens from `gedit_nc.tokenize_line` rather than on a regex over raw lines, and use `scale_decimal` / `format_number` for every number. Retiring the oracle (recording its cases as fixtures that the Rust tests replay, then deleting the Python) is a follow-up that has not been done. The demo scripts in `src-tauri/demo-scripts/` (tested by `tests/python/test_demo_scripts.py`, which runs each one the way gEdit does: program on stdin, a JSON context file named by `GEDIT_CONTEXT`) are what gEdit hands to a user to start a script of their own, and they are written for an NC programmer who is not a software developer: plain Python 3.9, standard library only, no import from gEdit, simple loops, and comments that say what each one does and what it does not handle. The folder is pinned to LF in `.gitattributes`, because the files are embedded and handed out as they are. The tokenizer and number formatting of `gedit_nc` are ports of `src/lib/core/nc/*.ts`, and its number rules a port of `src/lib/core/machines/numbers.ts`; they are held to the same goldens under `tests/fixtures/` (`tokens/`, `numberformat.cases.json`, `machines/numbers.json`), and the Python modal interpreter to `tests/fixtures/modal/`. When one side changes, the fixture changes with it and **both** sides are re-run.
 
 ### Documentation
 
@@ -219,15 +221,15 @@ These rules are checked in review. Changing one needs a discussion first.
 5. No dependency that uses `eval` or `Function(…)`, with or without `new`.
 6. Scripts never run automatically. The webview sends a script id, never a script path or an interpreter path.
 
-Scripts go through `src-tauri/src/scripts/`, whose module documentation states both what those rules buy (no path traversal, no editable bundled script, no shell, a bounded deadline, capped output, killed on exit) and what they do not: a script is an ordinary program with the user's rights, and gEdit cannot sandbox it. Do not restate that guarantee more strongly than the module does — the user guide's "only run scripts you trust" is the actual security model, and the CSP is the primary barrier. The first script runner (`run_python_script` and `list_python_scripts`, which took a folder) predated rules 3 and 6 and was removed at the end of Phase 1 (plan D14); `m0-main` checks that neither command answers any more.
+Scripts go through `src-tauri/src/scripts/`, whose module documentation states both what those rules buy (no path traversal, no script file behind a built-in command, no shell, a bounded deadline, capped output, killed on exit) and what they do not: a script is an ordinary program with the user's rights, and gEdit cannot sandbox it. Do not restate that guarantee more strongly than the module does — the user guide's "only run scripts you trust" is the actual security model, and the CSP is the primary barrier. The first script runner (`run_python_script` and `list_python_scripts`, which took a folder) predated rules 3 and 6 and was removed at the end of Phase 1 (plan D14); `m0-main` checks that neither command answers any more.
 
 ## Tests
 
 - **Unit tests (vitest):** `*.test.ts` next to the module under `src/`, or under `tests/unit/`. They run in node; never import Monaco or the Tauri API in a unit test. Test services through their `createX(deps)` factory with fakes.
 - **Slow tests (vitest):** a test that times work over 100,000 lines or more, or simulates typing, against a wall clock goes into `<name>.slow.test.ts`, next to its `<name>.test.ts`. `npm test` runs these after the unit tests, alone and with two workers, so a busy run neither fails their budgets nor waits for them. CI runs them as a step of their own. Tests of correctness stay in the unit file, however long they take.
 - **Rust:** `cargo test` in `src-tauri/`.
-- **Python:** standard-library `unittest` under `tests/python/`, with the same golden files as the TypeScript side where both implement the same logic.
-  `tests/python/test_exit2_goldens.py` rebuilds every exit-criteria golden a script makes (`tests/fixtures/exit2/expected/`) and compares it byte for byte, so a script change that moves one fails in CI and not a day later in the Harness run. `GEDIT_UPDATE_EXIT2=1` rewrites the stale files; read the diff against the criterion in the README of that folder before committing it. The effective profile of each run is recorded by `tests/unit/resolved.test.ts` (`UPDATE_RESOLVED=1 npx vitest run --project unit resolved`).
+- **Python:** standard-library `unittest` under `tests/python/`: the tests of the oracle (`tests/python/oracle/`, not shipped), its comparisons with the Rust crate, and the demo scripts, with the same golden files as the TypeScript side where both implement the same logic.
+  `tests/python/test_exit2_goldens.py` rebuilds every exit-criteria golden a command makes (`tests/fixtures/exit2/expected/`) and compares it byte for byte, so a script change that moves one fails in CI and not a day later in the Harness run. `GEDIT_UPDATE_EXIT2=1` rewrites the stale files; read the diff against the criterion in the README of that folder before committing it. The effective profile of each run is recorded by `tests/unit/resolved.test.ts` (`UPDATE_RESOLVED=1 npx vitest run --project unit resolved`).
 - **Runtime harness (macOS):** see the next section.
 
 ## Runtime harness (macOS)

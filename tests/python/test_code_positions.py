@@ -96,7 +96,7 @@ class OkumaHomeReturnTest(unittest.TestCase):
                 self.assertEqual(gedit_nc.axis_words_of(fanuc[code]), "machine")
 
     def test_extents_keep_a_home_return_out_of_the_ranges(self):
-        import extents  # the bundled folder is on sys.path once gedit_nc is imported
+        import extents  # the oracle folder is on sys.path once gedit_nc is imported
 
         # A machine in the 1 mm unit system, so a written X100. is 100 mm and is resolved.
         context = helpers.effective_context("okuma-osp", preset="okuma-1mm")

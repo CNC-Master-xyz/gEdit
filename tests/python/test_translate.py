@@ -36,7 +36,7 @@ except ImportError:  # Python 3.9 and 3.10
     HAS_TOMLLIB = False
 
 gedit_nc = helpers.import_gedit_nc()
-import _nc_path  # noqa: E402  (the bundled folder is on sys.path from here on)
+import _nc_path  # noqa: E402  (the oracle folder is on sys.path from here on)
 
 SCRIPT = "translate.py"
 

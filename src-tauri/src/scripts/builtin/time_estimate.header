@@ -1,0 +1,121 @@
+# /// gedit
+# name = "Statistics and Time"
+# description = "Adds up the feed and rapid lengths of a program per tool and works out a time estimate from the machine's rapid rates, top feed and tool-change time: feed time, rapid time, dwell time, tool-change time and the total. Opens the table, or a CSV, in a new document. The estimate is a lower bound, and every block it cannot time is listed. Changes nothing."
+# input = "selection-or-document"
+# output = "new-document"
+# timeout = 900
+# envelope = true
+#
+# [[params]]
+# id = "peckRetract"
+# type = "number"
+# prefill = "machine.motion.peckRetract"
+# label = "High-speed peck retract (G73)"
+# help = "How far the drill pulls back between the pecks of a high-speed peck cycle. A setting of the control, not of the program: read it off the machine. Without it such a cycle is not estimated."
+# min = 0
+#
+# [[params]]
+# id = "peckClearance"
+# type = "number"
+# prefill = "machine.motion.peckClearance"
+# label = "Deep peck clearance (G83)"
+# help = "How far above the last depth the drill comes back down at rapid in a deep peck cycle. A setting of the control, not of the program: read it off the machine. Without it such a cycle is not estimated."
+# min = 0
+#
+# [[params]]
+# id = "motionUnits"
+# type = "choice"
+# prefill = "machine.motion.units"
+# label = "Units of the rates"
+# help = "The unit of the rapid rates, the top feed and the peck values below: mm or inch (per minute for a rate). A rotary axis's rate is in degrees per minute."
+# choices = [
+#   { label = "mm", value = "mm" },
+#   { label = "inch", value = "inch" }
+# ]
+#
+# [[params]]
+# id = "rapidX"
+# type = "number"
+# prefill = "machine.motion.rapid.X"
+# label = "Rapid rate X (per minute)"
+# help = "The rapid traverse rate of the X axis, from the machine's documentation. Empty: the rapid time is not set."
+# min = 0
+#
+# [[params]]
+# id = "rapidY"
+# type = "number"
+# prefill = "machine.motion.rapid.Y"
+# label = "Rapid rate Y (per minute)"
+# help = "The rapid traverse rate of the Y axis, from the machine's documentation."
+# min = 0
+#
+# [[params]]
+# id = "rapidZ"
+# type = "number"
+# prefill = "machine.motion.rapid.Z"
+# label = "Rapid rate Z (per minute)"
+# help = "The rapid traverse rate of the Z axis, from the machine's documentation."
+# min = 0
+#
+# [[params]]
+# id = "rapidA"
+# type = "number"
+# prefill = "machine.motion.rapid.A"
+# label = "Rapid rate A (degrees per minute)"
+# help = "The rapid rate of the A axis, in degrees per minute. Only needed where the program turns it at rapid."
+# min = 0
+#
+# [[params]]
+# id = "rapidB"
+# type = "number"
+# prefill = "machine.motion.rapid.B"
+# label = "Rapid rate B (degrees per minute)"
+# help = "The rapid rate of the B axis, in degrees per minute. Only needed where the program turns it at rapid."
+# min = 0
+#
+# [[params]]
+# id = "rapidC"
+# type = "number"
+# prefill = "machine.motion.rapid.C"
+# label = "Rapid rate C (degrees per minute)"
+# help = "The rapid rate of the C axis, in degrees per minute. Only needed where the program turns it at rapid."
+# min = 0
+#
+# [[params]]
+# id = "rapidKind"
+# type = "choice"
+# prefill = "machine.motion.rapidKind"
+# label = "Rapid moves"
+# help = "Straight: all axes move on one line, at the rate of the slowest axis that moves (the longer, safer estimate). Each axis at its own rate: every axis runs at its own rate and the move takes as long as the slowest one. Empty is read as straight."
+# choices = [
+#   { label = "Straight", value = "straight" },
+#   { label = "Each axis at its own rate", value = "per-axis" }
+# ]
+#
+# [[params]]
+# id = "maxFeed"
+# type = "number"
+# prefill = "machine.motion.maxFeed"
+# label = "Top cutting feed (per minute)"
+# help = "The highest feed the machine cuts at. A programmed feed above it is timed at it. Empty: no feed is limited."
+# min = 0
+#
+# [[params]]
+# id = "toolChange"
+# type = "number"
+# prefill = "machine.motion.toolChange"
+# label = "Tool-change time (seconds)"
+# help = "How long one tool change takes on this machine. Empty: the tool-change time is not set."
+# min = 0
+#
+# [[params]]
+# id = "format"
+# type = "choice"
+# label = "Output"
+# help = "A table to read, or comma-separated values for a spreadsheet."
+# default = "table"
+# choices = [
+#   { label = "Table", value = "table" },
+#   { label = "CSV", value = "csv" }
+# ]
+# ///

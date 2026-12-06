@@ -141,20 +141,20 @@ export interface TemplateServiceDeps {
 // Pure helpers
 // ---------------------------------------------------------------------------------------------
 
-/** One template group of the Insert tab and of the quick pick. */
+/** One template group of the Insert panel and of the quick pick. */
 export interface TemplateGroupView {
   /** The group's name (data), or `''` for the favourites. */
   key: string;
   favorites: boolean;
-  /** The templates shown as buttons: the `toolbar` ones (all of them in the favourites). */
+  /** The templates shown first: the `toolbar` ones (all of them in the favourites). */
   buttons: TemplateDef[];
-  /** The rest, in the group's "More templates…" list. */
+  /** The rest of the group. */
   more: TemplateDef[];
 }
 
 /**
- * The Insert tab's groups for `list`: the starred templates first in one favourites group (all
- * as buttons, in the order they were starred), then one group per `group` text in order of first
+ * The Insert panel's groups for `list`: the starred templates first in one favourites group (all
+ * of them first, in the order they were starred), then one group per `group` text in order of first
  * appearance; a starred template appears only in the favourites. A starred id that is no
  * template of the list is skipped.
  */
@@ -756,7 +756,7 @@ export function createTemplateService(deps: TemplateServiceDeps): TemplateServic
   };
 }
 
-/** The application-wide template service; `ctx.templates`, the Insert tab, completion and the palette use it. */
+/** The application-wide template service; `ctx.templates`, the Insert panel, completion and the palette use it. */
 export const templates: TemplateService = createTemplateService({
   docs: appDocs,
   editor: appEditor,

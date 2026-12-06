@@ -169,8 +169,8 @@ const PINNED: { id: string; keys?: Keys; title: string; owner: string; pending?:
   // reached from the Insert tab and the palette, and the `Mod+Alt` letters left are on the AltGr
   // manual check. The templates (`contrib/templates.ts`, P3.5): one `insert.template:<id>` command
   // per template id, built at run time from the databases (`templateCommandId`, checked below),
-  // and a quick pick of the active document's templates; Program start is only on the Insert tab
-  // (B1 A9 removed the Home tab's second button). The cycle form
+  // and a quick pick of the active document's templates; the templates are inserted from the Insert panel
+  // (the Insert tab keeps Edit Cycle and the manager). The cycle form
   // (`contrib/cycleForms.ts`, P3.5): Insert tab, group `cycleForm.group`. The manager
   // (`contrib/templateManager.ts`, P3.9): Insert tab, group `templateManager.group`.
   { id: 'templates.insert', title: 'templates.insert', owner: 'templates.ts' },
@@ -239,7 +239,7 @@ const PINNED_GROUPS = [
   'typing.group',
   'view.groupPanels',
   'motionColors.group',
-  'templates.groupTemplates',
+  'insertPanel.group',
   'cycleForm.group',
   'templateManager.group',
   'splitView.group',

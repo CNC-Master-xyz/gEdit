@@ -1,0 +1,39 @@
+# /// gedit
+# name = "Tool list"
+# description = "Lists the tools in order of first use, with the description, the first call and the number of calls."
+# input = "selection-or-document"
+# output = "report"
+#
+# [[params]]
+# id = "description"
+# type = "choice"
+# label = "Description from"
+# help = "Where the comment that describes a tool call sits."
+# default = "profile"
+# choices = [
+#   { label = "The profile's rule", value = "profile" },
+#   { label = "Trailing, else above, else below", value = "auto" },
+#   { label = "The lines above the call", value = "above" },
+#   { label = "The lines below the call", value = "below" },
+#   { label = "The end of the call line", value = "trailing" }
+# ]
+#
+# [[params]]
+# id = "dropLeadingZeros"
+# type = "choice"
+# label = "Tool numbers"
+# help = "T01 and T1 are the same station; this decides how the list writes it."
+# default = "profile"
+# choices = [
+#   { label = "The profile's rule", value = "profile" },
+#   { label = "Without leading zeros (T1)", value = "yes" },
+#   { label = "As written (T01)", value = "no" }
+# ]
+#
+# [[params]]
+# id = "feedSpeed"
+# type = "bool"
+# label = "Feed and speed range"
+# help = "Adds the range of F and S values each tool is used with."
+# default = true
+# ///

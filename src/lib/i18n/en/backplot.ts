@@ -2,6 +2,9 @@
 // program as lines, in 2D (turning) or 3D (milling).
 // One namespace per feature (plan AD-14); the namespace name is this file's name.
 //
+// The Backplot ribbon tab (`group.*`, `command.*`) and the panel's own toolbar (`toolbar.*`) offer
+// the same controls; the toolbar's texts are the tooltips of the buttons next to the picture.
+//
 // The reasons and notes come from Rust as ids (`notDrawn[].reason`, `notes[]`); each id has a
 // text here (`reason.*`, `note.*`), and an id without one is shown as it is. The detail of a
 // "not drawn" row comes from Rust as text and is shown as it is.
@@ -11,8 +14,33 @@ import type { Messages } from '../types';
 export default {
   /** The panel's tab in the right region. */
   title: 'Backplot',
-  /** `view.toggleBackplot`: the View tab's button and the palette entry. */
+  /** `view.toggleBackplot`: the Backplot tab's first button and the palette entry. */
   toggle: 'Backplot',
+  /** The palette category of the Backplot tab's commands. */
+  category: 'Backplot',
+
+  /** The Backplot ribbon tab's group captions. */
+  group: {
+    panel: 'Panel',
+    show: 'Show',
+    measure: 'Measure',
+    view: 'View',
+  },
+
+  /** The Backplot ribbon tab's commands: the panel's own buttons, and Update. Titles are the buttons' labels. */
+  command: {
+    refresh: 'Update',
+    rapids: 'Rapid Moves',
+    points: 'Points',
+    vectors: 'Tool Vectors',
+    caliper: 'Caliper',
+    mode: '2D / 3D',
+    fit: 'Fit',
+    top: 'Top View',
+    front: 'Front View',
+    side: 'Side View',
+    iso: 'Isometric View',
+  },
 
   noDocument: 'Open a program to see its toolpath.',
   notNc: 'This file is not an NC program, so there is no toolpath to draw.',

@@ -1,0 +1,87 @@
+# /// gedit
+# name = "Scale spindle speeds"
+# description = "Multiplies S values by a percentage, constant surface speeds included on a turning profile (a choice below). Tapping speeds, speed limits and speeds written as variables are left alone and reported."
+# input = "selection-or-document"
+# output = "replace"
+# envelope = true
+#
+# [[params]]
+# id = "percent"
+# type = "number"
+# label = "Percentage"
+# help = "100 % leaves every speed as it is."
+# default = 100
+# required = true
+# min = 0.1
+# max = 1000
+# decimals = 3
+#
+# [[params]]
+# id = "decimals"
+# type = "choice"
+# label = "Decimal places"
+# help = "A spindle speed is a whole number of revolutions on nearly every control."
+# default = "0"
+# choices = [
+#   { label = "0", value = "0" },
+#   { label = "1", value = "1" },
+#   { label = "2", value = "2" },
+#   { label = "As written", value = "keep" }
+# ]
+#
+# [[params]]
+# id = "minSpeed"
+# type = "number"
+# label = "Smallest speed"
+# help = "A scaled speed below this is raised to it. Empty means no limit."
+# required = false
+# min = 0
+#
+# [[params]]
+# id = "maxSpeed"
+# type = "number"
+# label = "Largest speed"
+# help = "A scaled speed above this is lowered to it. Empty means no limit."
+# required = false
+# min = 0
+#
+# [[params]]
+# id = "onlyAbove"
+# type = "number"
+# label = "Only speeds above"
+# help = "Speeds at or below this value are left as they are."
+# required = false
+#
+# [[params]]
+# id = "onlyBelow"
+# type = "number"
+# label = "Only speeds below"
+# help = "Speeds at or above this value are left as they are."
+# required = false
+#
+# [[params]]
+# id = "surfaceSpeed"
+# type = "choice"
+# label = "Also scale constant surface speeds"
+# help = "Under G96 the S word is a surface speed in metres or feet per minute, not revolutions, and so is a tool's cutting speed written as a word of its own (SVC= on a Sinumerik, VC: in a Klartext turning block). Automatically means yes on a turning profile, where nearly every cut is one, and no on a milling profile."
+# default = "auto"
+# choices = [
+#   { label = "Automatically (yes when turning)", value = "auto" },
+#   { label = "Yes", value = "yes" },
+#   { label = "No", value = "no" }
+# ]
+#
+# [[params]]
+# id = "speedLimits"
+# type = "bool"
+# label = "Also scale spindle speed limits"
+# help = "The S of a clamp block (G50 in G-code system A, G92 in system B, G26 on a Sinumerik) and a clamp written as a word of its own (LIMS=) are the highest speeds the spindle may reach, not cutting speeds. A lowest speed (G25 on a Sinumerik) is a lower limit and no clamp: it is never scaled, with this option or without it."
+# default = false
+#
+# [[params]]
+# id = "otherSpindles"
+# type = "bool"
+# label = "Also scale other spindles"
+# help = "A speed written for a spindle by its number or letter (S3=, SB=), and a plain S while the program has made another spindle the master (SETMS(3) on a Sinumerik). The main spindle is never another spindle: on a Sinumerik that is spindle 1, so S1= and a plain S after SETMS(1) are scaled. Off: the others are reported and left as written."
+# default = false
+# ///

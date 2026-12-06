@@ -1,13 +1,13 @@
 [package]
 name = "gedit-nc"
 version = "0.1.0"
-description = "gEdit's NC readers and transforms in Rust: the port of the bundled Python scripts."
+description = "gEdit's NC readers and transforms in Rust: the port of the Python scripts in tests/python/oracle."
 license = "MIT"
 repository = "https://github.com/CNC-Master-xyz/gEdit"
 edition = "2021"
 publish = false
 
-# No dependencies, on purpose. The crate is the twin of `src-tauri/resources/scripts`, which is
+# No dependencies, on purpose. The crate is the twin of `tests/python/oracle` (the unshipped Python scripts), which is
 # standard-library Python only; its regular expressions (`re.rs`) and its JSON (`json.rs`) have
 # to behave like Python's `re` and `json`, which no general crate promises.
 

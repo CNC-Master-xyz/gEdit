@@ -1,5 +1,5 @@
-// Where the shipped contributions put their ribbon buttons (B1 A9): the seven tabs
-// File · Edit · Insert · NC · Tools · Scripts · View.
+// Where the shipped contributions put their ribbon buttons (B1 A9, then the Backplot tab): the
+// eight tabs File · Edit · Insert · NC · Backplot · Tools · Scripts · View.
 //
 // The modules reach for Tauri when they load and cannot be imported here, so this reads the
 // `{ tab, group, command }` literals out of the contribution sources (the same approach as
@@ -42,7 +42,8 @@ const groupsOf = (tab: string): string[] => [...new Set(placed.filter((p) => p.t
 const inGroup = (group: string): string[] => placed.filter((p) => p.group === group).map((p) => p.what);
 
 describe('the ribbon layout', () => {
-  it('only uses the seven tabs, and no `home`', () => {
+  it('only uses the eight tabs, in the order File, Edit, Insert, NC, Backplot, Tools, Scripts, View, and no `home`', () => {
+    expect([...TAB_ORDER]).toEqual(['file', 'edit', 'insert', 'nc', 'backplot', 'tools', 'scripts', 'view']);
     const used = new Set(placed.map((p) => p.tab));
     expect(used.has('home')).toBe(false);
     for (const tab of used) expect(TAB_ORDER as readonly string[], tab).toContain(tab);
@@ -98,14 +99,45 @@ describe('the ribbon layout', () => {
     expect(['search.findAll', 'search.replace', 'search.wholeAddressInFind', 'search.findInFolder'].map(searchOrder)).toEqual([130, 131, 132, 133]);
   });
 
-  it('Insert: the template groups, Edit Cycle and Manage Templates', () => {
-    expect(groupsOf('insert').sort()).toEqual(['cycleForm.group', 'templateManager.group', 'templates.groupTemplates'].sort());
+  it('Insert: the Insert Panel button, Edit Cycle and Manage Templates, and no template button', () => {
+    expect(groupsOf('insert').sort()).toEqual(['cycleForm.group', 'insertPanel.group', 'templateManager.group'].sort());
+    expect(inGroup('insertPanel.group')).toEqual(['view.toggleInsertPanel']);
+    expect(inGroup('cycleForm.group')).toEqual(['nc.editCycle']);
     expect(inGroup('templateManager.group')).toEqual(['templates.fromSelection', 'templates.manage']);
+    // What is on the ribbon is not in the Insert panel and the other way round: the templates are
+    // inserted from the panel (and the palette), so no ribbon entry names one, and no component
+    // draws template buttons in any tab.
+    expect(placed.filter((p) => p.what.startsWith('insert.template'))).toEqual([]);
+    expect(placed.filter((p) => p.what.includes('program-start'))).toEqual([]);
+    expect(placed.filter((p) => p.group.startsWith('templates.'))).toEqual([]);
+    expect(placed.filter((p) => p.tab === 'insert' && p.what.startsWith('component:'))).toEqual([]);
+    expect(readFileSync(join(CONTRIB, 'templates.ts'), 'utf8')).not.toMatch(/ribbonGroups|ribbon:/);
   });
 
-  it('Program start is offered on the Insert tab only: no ribbon entry names it anywhere else', () => {
-    expect(placed.filter((p) => p.what.includes('program-start'))).toEqual([]);
-    expect(placed.filter((p) => p.group === 'templates.groupProgram')).toEqual([]);
+  it('The Insert Panel button is on the View tab, group Panels, as well: View lists every panel', () => {
+    expect(placed.filter((p) => p.what === 'view.toggleInsertPanel').map((p) => [p.tab, p.group]).sort()).toEqual([
+      ['insert', 'insertPanel.group'],
+      ['view', 'view.groupPanels'],
+    ]);
+  });
+
+  it('Backplot: the panel toggle, Update, Show, Measure and View, and the toggle is not on the View tab any more', () => {
+    expect(groupsOf('backplot')).toEqual(['backplot.group.panel', 'backplot.group.show', 'backplot.group.measure', 'backplot.group.view']);
+    expect(inGroup('backplot.group.panel')).toEqual(['view.toggleBackplot', 'backplot.refresh']);
+    expect(inGroup('backplot.group.show')).toEqual(['backplot.rapids', 'backplot.points', 'backplot.vectors']);
+    expect(inGroup('backplot.group.measure')).toEqual(['backplot.caliper']);
+    expect(inGroup('backplot.group.view')).toEqual([
+      'backplot.toggleMode',
+      'backplot.fit',
+      'backplot.viewTop',
+      'backplot.viewFront',
+      'backplot.viewSide',
+      'backplot.viewIso',
+    ]);
+    expect(placed.filter((p) => p.what === 'view.toggleBackplot').map((p) => p.tab)).toEqual(['backplot']);
+    expect(inGroup('view.groupPanels')).not.toContain('view.toggleBackplot');
+    // Nothing but the Backplot's own file puts a button on that tab.
+    expect([...new Set(placed.filter((p) => p.tab === 'backplot').map((p) => p.file))]).toEqual(['backplot.ts']);
   });
 
   it('NC: numbering, cleanup, block skip, segments and channels', () => {
@@ -134,7 +166,7 @@ describe('the ribbon layout', () => {
   it('Scripts: Run, Rescan, New Script, Edit Script, Add Folder and the user\'s own scripts', () => {
     expect(groupsOf('scripts').sort()).toEqual(['scripts.groupManage', 'scripts.groupOwn', 'scripts.groupScripts'].sort());
     expect(inGroup('scripts.groupScripts')).toEqual(['script.runPicker', 'script.cancel']);
-    expect(inGroup('scripts.groupManage')).toEqual(['script.new', 'script.openSource', 'script.rescan', 'script.addFolder']);
+    expect(inGroup('scripts.groupManage')).toEqual(['script.new', 'script.openSource', 'script.rescan', 'script.addFolder', 'script.addDemos']);
     expect(inGroup('scripts.groupOwn')).toEqual(['component:OwnScriptsMenu']);
   });
 
@@ -144,7 +176,7 @@ describe('the ribbon layout', () => {
       expect(view, group).toContain(group);
     }
     expect(inGroup('view.groupPanels')).toEqual(
-      expect.arrayContaining(['view.toggleSidePanel', 'view.toggleInspector', 'view.toggleBottomPanel', 'view.showOutput']),
+      expect.arrayContaining(['view.toggleSidePanel', 'view.toggleInspector', 'view.toggleBottomPanel', 'view.showOutput', 'view.toggleInsertPanel']),
     );
   });
 

@@ -25,12 +25,13 @@
 import {
   FLAG_ROTARY,
   VEC_COMPUTED,
-  VEC_NONE,
   boundsCentre,
   createCamera,
+  defaultViewMode,
   draw,
   fit,
   formatLength,
+  hasToolVectors,
   highlightForLine,
   lineForSegment,
   measure,
@@ -351,12 +352,12 @@ function sameVec(a: Vec3, b: Vec3): boolean {
 
 /** The view a program opens in: 2D for a lathe, 3D for a mill. */
 export function defaultMode(data: BackplotData): '2d' | '3d' {
-  return data.machineType === 'lathe' ? '2d' : '3d';
+  return defaultViewMode(data);
 }
 
 /** True when some programmed point has a tool vector. */
 export function hasVectors(data: BackplotData): boolean {
-  return data.pt.vecSource.some((source) => source !== VEC_NONE);
+  return hasToolVectors(data);
 }
 
 /** True when some tool vector is computed from rotary angles (an assumption). */

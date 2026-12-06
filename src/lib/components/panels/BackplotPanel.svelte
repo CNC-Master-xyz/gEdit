@@ -5,6 +5,9 @@
 
   - 2D (turning: pan and zoom) or 3D (milling: rotate, pan, zoom), first by the program's
     machine type, then as the 2D/3D button sets it for the document (for the session).
+  - The toggles, the caliper, Fit and the standard views are the service's state and requests
+    (`app/backplot.ts`): the buttons here and the Backplot ribbon tab drive the same ones, and
+    the panel follows them.
   - A click on a line puts the editor's cursor on the block whose coordinates begin that line;
     the editor's cursor line is highlighted in the plot while the plotted program is active.
   - The caliper measures between two snapped points (read-out in the plot's corner).
@@ -18,11 +21,6 @@
   `backplot-notdrawn` (`data-count`), `backplot-notdrawn-row` (`data-line`, `data-reason`).
 -->
 <script module lang="ts">
-  import type { ViewOptions } from './backplotView';
-
-  /** The toggles, kept while the panel is hidden (for the session). */
-  let savedOptions: ViewOptions = { rapids: true, points: false, vectors: false };
-
   /** Rows shown per reason in the "Not drawn" list; the rest is a count. */
   const ROW_LIMIT = 200;
 </script>
@@ -38,7 +36,7 @@
   import Ruler from 'lucide-svelte/icons/ruler';
   import { backplot } from '$lib/app/backplot';
   import { effectiveTheme } from '$lib/app/theme';
-  import { buildModel, resolveStyle, VEC_WRITTEN, type BackplotStyle, type StandardView, type ViewMode } from '$lib/core/backplot';
+  import { buildModel, resolveStyle, VEC_WRITTEN, type BackplotStyle, type ViewMode } from '$lib/core/backplot';
   import { MOTION_COLORS } from '$lib/core/nc/motion';
   import { editor } from '$lib/monaco/editorService';
   import { docs } from '$lib/stores/documents';
@@ -56,19 +54,19 @@
     readoutLabel,
     readoutRows,
     reasonLabel,
+    type ViewOptions,
   } from './backplotView';
 
   const st = backplot.state;
+  const controls = backplot.controls;
+  const prefs = backplot.prefs;
+  const requested = backplot.viewRequest;
   const theme = effectiveTheme;
 
   let host = $state<HTMLDivElement>();
   let canvas = $state<HTMLCanvasElement>();
   /** Bumped when the view's caliper changed: the read-out reads it. */
   let viewTick = $state(0);
-  /** Bumped when a per-document choice (mode, channel) changed. */
-  let prefsTick = $state(0);
-  let options = $state<ViewOptions>({ ...savedOptions });
-  let caliperOn = $state(false);
   let now = $state(Date.now());
 
   let frame = 0;
@@ -84,19 +82,22 @@
     },
     invalidate,
   });
-  view.options = { ...savedOptions };
+  view.options = { rapids: get(controls).rapids, points: get(controls).points, vectors: get(controls).vectors };
+
+  const options = $derived<ViewOptions>({ rapids: $controls.rapids, points: $controls.points, vectors: $controls.vectors });
+  const caliperOn = $derived($controls.caliper);
 
   const data = $derived($st.data);
   const docId = $derived($st.docId);
   const status = $derived($st.status);
 
   const mode = $derived.by<ViewMode>(() => {
-    void prefsTick;
+    void $prefs;
     return docId !== null && data !== null ? (backplot.modeOf(docId) ?? defaultMode(data)) : '3d';
   });
 
   const channel = $derived.by<number | null>(() => {
-    void prefsTick;
+    void $prefs;
     if (docId === null || data === null) return null;
     const id = docId;
     const line = untrack(() => (docs.getActiveId() === id ? (editor.cursor()?.line ?? null) : null));
@@ -179,6 +180,27 @@
       }
       view.setModel(next, refit);
     });
+  });
+
+  // The toggles and the caliper as the service has them (the buttons here, the ribbon tab).
+  $effect(() => {
+    view.setOptions(options);
+  });
+  $effect(() => {
+    const on = caliperOn;
+    untrack(() => {
+      if (view.caliperOn !== on) view.setCaliper(on);
+    });
+  });
+
+  // Fit and the standard views asked for by the ribbon tab: each request runs once, and one made
+  // before this panel was built is not replayed.
+  let handledRequest = untrack(() => get(requested)?.seq ?? 0);
+  $effect(() => {
+    const request = $requested;
+    if (request === null || request.seq === handledRequest) return;
+    handledRequest = request.seq;
+    untrack(() => (request.view === 'fit' ? view.fit() : view.standardView(request.view)));
   });
 
   // The editor's cursor line in the plotted program → the highlight.
@@ -320,31 +342,13 @@
   }
 
   function setOption(patch: Partial<ViewOptions>): void {
-    options = { ...options, ...patch };
-    savedOptions = { ...options };
-    view.setOptions(patch);
-  }
-
-  function toggleMode(): void {
-    if (docId === null || data === null) return;
-    backplot.setMode(docId, mode === '2d' ? '3d' : '2d');
-    prefsTick++;
+    backplot.setControls(patch);
   }
 
   function setChannel(value: string): void {
     if (docId === null) return;
     const index = Number(value);
     backplot.setChannel(docId, index < 0 ? null : index);
-    prefsTick++;
-  }
-
-  function toggleCaliper(): void {
-    caliperOn = !caliperOn;
-    view.setCaliper(caliperOn);
-  }
-
-  function showView(which: StandardView): void {
-    view.standardView(which);
   }
 
   function goTo(line: number): void {
@@ -368,7 +372,7 @@
         title={mode === '2d' ? t('backplot.toolbar.to3d') : t('backplot.toolbar.to2d')}
         aria-label={mode === '2d' ? t('backplot.toolbar.to3d') : t('backplot.toolbar.to2d')}
         disabled={data === null}
-        onclick={toggleMode}
+        onclick={() => backplot.toggleMode()}
       >{mode === '2d' ? t('backplot.toolbar.mode2d') : t('backplot.toolbar.mode3d')}</button>
       <button
         type="button"
@@ -377,14 +381,14 @@
         title={t('backplot.toolbar.fit')}
         aria-label={t('backplot.toolbar.fit')}
         disabled={model === null}
-        onclick={() => view.fit()}
+        onclick={() => backplot.requestView('fit')}
       ><Maximize size={14} /></button>
       {#if mode === '3d'}
         <span class="sep" aria-hidden="true"></span>
-        <button type="button" class="tool text" data-testid="backplot-view-top" title={t('backplot.toolbar.topTitle')} aria-label={t('backplot.toolbar.topTitle')} disabled={model === null} onclick={() => showView('top')}>{t('backplot.toolbar.top')}</button>
-        <button type="button" class="tool text" data-testid="backplot-view-front" title={t('backplot.toolbar.frontTitle')} aria-label={t('backplot.toolbar.frontTitle')} disabled={model === null} onclick={() => showView('front')}>{t('backplot.toolbar.front')}</button>
-        <button type="button" class="tool text" data-testid="backplot-view-side" title={t('backplot.toolbar.sideTitle')} aria-label={t('backplot.toolbar.sideTitle')} disabled={model === null} onclick={() => showView('side')}>{t('backplot.toolbar.side')}</button>
-        <button type="button" class="tool text" data-testid="backplot-view-iso" title={t('backplot.toolbar.isoTitle')} aria-label={t('backplot.toolbar.isoTitle')} disabled={model === null} onclick={() => showView('iso')}>{t('backplot.toolbar.iso')}</button>
+        <button type="button" class="tool text" data-testid="backplot-view-top" title={t('backplot.toolbar.topTitle')} aria-label={t('backplot.toolbar.topTitle')} disabled={model === null} onclick={() => backplot.requestView('top')}>{t('backplot.toolbar.top')}</button>
+        <button type="button" class="tool text" data-testid="backplot-view-front" title={t('backplot.toolbar.frontTitle')} aria-label={t('backplot.toolbar.frontTitle')} disabled={model === null} onclick={() => backplot.requestView('front')}>{t('backplot.toolbar.front')}</button>
+        <button type="button" class="tool text" data-testid="backplot-view-side" title={t('backplot.toolbar.sideTitle')} aria-label={t('backplot.toolbar.sideTitle')} disabled={model === null} onclick={() => backplot.requestView('side')}>{t('backplot.toolbar.side')}</button>
+        <button type="button" class="tool text" data-testid="backplot-view-iso" title={t('backplot.toolbar.isoTitle')} aria-label={t('backplot.toolbar.isoTitle')} disabled={model === null} onclick={() => backplot.requestView('iso')}>{t('backplot.toolbar.iso')}</button>
       {/if}
       <span class="sep" aria-hidden="true"></span>
       <button
@@ -423,7 +427,7 @@
         title={t('backplot.toolbar.caliper')}
         aria-label={t('backplot.toolbar.caliper')}
         disabled={model === null}
-        onclick={toggleCaliper}
+        onclick={() => backplot.setControls({ caliper: !caliperOn })}
       ><Ruler size={14} /></button>
       {#if data !== null && data.channels.length > 0}
         <span class="sep" aria-hidden="true"></span>

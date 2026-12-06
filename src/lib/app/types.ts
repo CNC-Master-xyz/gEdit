@@ -108,7 +108,7 @@ export interface CommandDef {
   run: (c: CommandContext, arg?: unknown) => unknown | Promise<unknown>;
 }
 
-export type RibbonTab = 'file' | 'edit' | 'insert' | 'nc' | 'tools' | 'scripts' | 'view';
+export type RibbonTab = 'file' | 'edit' | 'insert' | 'nc' | 'backplot' | 'tools' | 'scripts' | 'view';
 
 export interface RibbonItemDef {
   tab: RibbonTab;
@@ -1728,7 +1728,7 @@ export interface ChannelPaneService {
  * The templates a document sees are those of its **effective** database
  * (`machines.effective(docId).codes.templates`, AD-28, AD-31) for its profile's machine type
  * (`templatesForMachine`), so a system-B lathe document sees the `fanuc-lathe-b` overrides and the
- * same document under system A the `fanuc-lathe` ones. The Insert tab, completion, the palette and
+ * same document under system A the `fanuc-lathe` ones. The Insert panel, completion, the palette and
  * the template manager all read them here, never from a profile id.
  */
 export interface TemplateService {
@@ -1751,7 +1751,7 @@ export interface TemplateService {
   insert(templateId: string, values?: Record<string, unknown>): Promise<boolean>;
   /**
    * The ids the user starred in database `dialect` (the manager's star, P3.9), shown first as a
-   * "Favorites" group by the Insert tab and the quick pick. Kept in `state.json` under
+   * "Favorites" group by the Insert panel and the quick pick. Kept in `state.json` under
    * `ui.lastParams['templates:favorites']` as `{ "<dialect>": ["<id>", …] }`, at most 200 ids per
    * database, read as untrusted (an id that is no template is skipped, not removed).
    */

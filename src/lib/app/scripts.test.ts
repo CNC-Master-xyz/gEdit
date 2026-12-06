@@ -481,8 +481,8 @@ describe('ScriptService.run: the refusals before anything starts', () => {
   });
 
   it('refuses a shadowed id, which the filter drops', async () => {
-    const h = await ready({ entries: [entry('bundled:scale_feed.py', { shadowed: true })] });
-    await h.service.run('bundled:scale_feed.py');
+    const h = await ready({ entries: [entry('extra0:scale_feed.py', { shadowed: true })] });
+    await h.service.run('extra0:scale_feed.py');
     expect(lastStatus(h).error).toBe(true);
     expect(h.requests).toHaveLength(0);
   });

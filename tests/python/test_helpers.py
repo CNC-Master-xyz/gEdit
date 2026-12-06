@@ -115,14 +115,14 @@ class TestGeditNcApi(unittest.TestCase):
 
 
 class TestRunScript(unittest.TestCase):
-    def test_a_bundled_module_runs_cleanly_in_the_app_environment(self) -> None:
+    def test_an_oracle_module_runs_cleanly_in_the_old_app_environment(self) -> None:
         # gedit_nc.py is a library: importing it as a script must do nothing at all.
         result = helpers.run_script("gedit_nc.py", stdin="G0 X0\n", context=helpers.make_context())
         self.assertTrue(result.ok, result.stderr)
         self.assertEqual(result.stdout, "")
         self.assertEqual(result.stderr, "")
 
-    def test_a_script_that_is_not_bundled_fails_loudly(self) -> None:
+    def test_a_script_that_is_not_in_the_oracle_fails_loudly(self) -> None:
         with self.assertRaises(AssertionError):
             helpers.run_script("no_such_script.py")
 

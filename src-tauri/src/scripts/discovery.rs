@@ -1,24 +1,32 @@
 //! Script discovery and the id grammar (plan AD-13, §7.6). Owner: **WP4.5**.
 //!
-//! Roots, in listing order:
+//! What the Scripts menu lists, in listing order:
 //!
 //! | Root | Folder | Editable | Note |
 //! |---|---|---|---|
-//! | `bundled` | `resource_dir()/scripts` | no | hidden when `scripts.showBundled` is false |
+//! | `bundled` | none | no | the commands gEdit runs itself ([`super::builtin`]); hidden when `scripts.showBundled` is false |
 //! | `pkg-<name>` | `<config>/packages/<name>/scripts` | no | one per enabled package, by name; see below |
 //! | `user` | `<config>/scripts` | yes | created at startup by `paths::ensure_dirs` |
 //! | `extra<N>` | `scripts.folders[N]` | yes | `N` is the index in the settings list |
 //!
-//! The rules:
+//! **The built-in commands are not files.** gEdit ships no scripts: each command of the Rust
+//! port is listed from the header embedded in the app, keeps the id its bundled script had
+//! (`bundled:tool_list.py`), and runs without an interpreter. There is no `bundled` folder,
+//! so there is no [`RootDir`] for it, no [`FolderInfo`], nothing to copy and nothing to edit,
+//! and a user's `tool_list.py` is simply a script of the user's own: it neither shadows the
+//! built-in command nor is shadowed by it.
+//!
+//! The rules for the folders:
 //!
 //! - One level of subfolders becomes a group; deeper folders are not walked.
 //! - `gedit_nc.py`, and any name starting with `_` or `.`, is skipped — in both files and
-//!   folders, which is also what keeps `__pycache__` out of the menu. Those are library
-//!   code, not commands.
+//!   folders, which is also what keeps `__pycache__` out of the menu. Those are helper
+//!   modules a user keeps next to their scripts, not commands (`gedit_nc.py` is the name
+//!   the library that used to ship with gEdit had, and a user who copied it keeps it).
 //! - A script shadows one with the same file name in an **earlier** root, so the user
-//!   folder wins over the bundled folder and an extra folder wins over both. The losing
-//!   entry stays in the list with `shadowed: true`, so the UI can explain itself instead
-//!   of silently dropping a script the user can see on disk.
+//!   folder wins over a package and an extra folder wins over both. The losing entry
+//!   stays in the list with `shadowed: true`, so the UI can explain itself instead of
+//!   silently dropping a script the user can see on disk.
 //! - An id is `root:name.py` or `root:group/name.py`. Every segment must be a plain file
 //!   name (no separators, no `.` or `..`, nothing starting with `.`, and — on Windows
 //!   only, where they are not files — none of DOS's device names: `NUL.py` is the bit
@@ -28,11 +36,11 @@
 //!   leaves here is in the ordinary spelling (`paths::plain`), so that one file is one
 //!   string wherever the webview got it from.
 //! - A missing folder is not an error: the root is reported with `exists: false` and no
-//!   scripts. A dev build without the bundled resource, and an extra folder on a network
-//!   share that is not mounted today, both have to give a working Scripts menu.
+//!   scripts. An extra folder on a network share that is not mounted today has to give a
+//!   working Scripts menu.
 //!
-//! **Packages** (Phase 4 plan §6.9 rules 8, 10, 12): the roots of the enabled packages sit
-//! between `bundled` and `user`, by package name, so the user's scripts beat a package's and a
+//! **Packages** (Phase 4 plan §6.9 rules 8, 10, 12): the roots of the enabled packages come
+//! before `user`, by package name, so the user's scripts beat a package's and a
 //! later package beats an earlier one. A package root is not editable (`script_source_path`
 //! refuses it, "Copy to user folder" works), a disabled package has no root, and nothing inside
 //! a package is a link that is followed: a linked package or `scripts` folder gets no root, a
@@ -40,8 +48,8 @@
 //! package root count against the 32 MiB of all packages (`packages::MAX_TOTAL_BYTES`).
 //!
 //! The three path commands are the only ones that widen the fs scope, and only for a
-//! file the user may edit. `script_source_path` on a `bundled:` id is an error, not a
-//! silent copy (plan §3).
+//! file the user may edit. `script_source_path` and `script_copy_to_user` on a `bundled:`
+//! id are errors: a built-in command has no file (plan §3).
 //!
 //! Everything that decides anything takes plain paths, not an `AppHandle`, so the rules
 //! above are tested against scratch folders rather than a mock app.
@@ -52,20 +60,20 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
+use super::builtin;
 use super::meta::{parse_header, Header, ScriptMeta};
 use super::settings::ScriptSettings;
 use crate::packages;
 use crate::paths;
 use crate::userfiles;
 
-/// The name of the bundled scripts folder inside `resource_dir()`, and of the user's
-/// own folder inside the config directory.
-pub const SCRIPTS_DIR_NAME: &str = "scripts";
-
-/// The shared library that ships next to the bundled scripts. It is importable, not
-/// runnable, so it is never listed.
+/// The name of the library module that used to ship with gEdit's scripts (`import
+/// gedit_nc`). gEdit no longer ships it, but a user may still keep a copy next to their own
+/// scripts, where it is a module and not a command: so a file of this name is never
+/// listed, never addressed by an id and never created by "New script", and a configuration
+/// archive may not hold a script or a group of that name (`configzip`).
 pub const LIBRARY_FILE_NAME: &str = "gedit_nc.py";
 
 /// How much of a script is read to find its header. A `# /// gedit` block that has not
@@ -84,7 +92,8 @@ const TEMPLATE_NAME: &str = "{{name}}";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FolderInfo {
-    /// `bundled`, `user` or `extra<N>`.
+    /// `pkg-<name>`, `user` or `extra<N>`. The built-in commands have no folder, so there is
+    /// no `bundled` entry.
     pub root: String,
     pub path: String,
     pub exists: bool,
@@ -96,7 +105,7 @@ pub struct FolderInfo {
 pub struct ScriptEntry {
     /// `bundled:x.py`, `user:grp/x.py`, `extra0:x.py`. The only thing the webview sends back.
     pub id: String,
-    /// `bundled`, `user` or `extra<N>`.
+    /// `bundled` (a built-in command), `pkg-<name>`, `user` or `extra<N>`.
     pub root: String,
     /// The one subfolder level, if the script sits in one.
     pub group: Option<String>,
@@ -105,29 +114,57 @@ pub struct ScriptEntry {
     pub meta: Option<ScriptMeta>,
     /// A header that is present but unusable. English detail text (AD-14).
     pub header_error: Option<String>,
-    /// A script with the same file name in a root that comes later and wins.
+    /// A script with the same file name in a root that comes later and wins. Never set for
+    /// a built-in command, which no file can shadow.
     pub shadowed: bool,
-    /// False for `bundled:`; the UI hides "Edit" and offers "Copy to user folder".
+    /// False for a built-in command and a package script: the UI hides "Edit", and offers
+    /// "Copy to user folder" for a package script only.
     pub editable: bool,
-    /// gEdit runs this command itself, without an interpreter ([`built_in`]): the webview
-    /// does not ask for Python before it runs one.
+    /// gEdit runs this command itself, without an interpreter ([`built_in_of_id`]): the
+    /// webview does not ask for Python before it runs one. True exactly for `bundled:`.
     pub built_in: bool,
 }
 
-/// The command of the Rust port (`gedit-nc`) that stands in for a script, or `None`.
+/// The built-in command a `bundled:` id names: `None` when `id` is not of the `bundled`
+/// root at all, `Some(Err)` when it is but names no command gEdit has.
 ///
-/// Only a script of the bundled root, outside every group, whose file name is one the
-/// port has: `bundled:tool_list.py` is the `tool_list` command. A copy in the user folder
-/// is the user's own script and runs with Python as it always did, changed or not.
-pub fn built_in(root: &str, group: Option<&str>, file_name: &str) -> Option<&'static str> {
-    if root != "bundled" || group.is_some() {
-        return None;
-    }
-    let stem = file_name.strip_suffix(".py")?;
-    gedit_nc::commands::NAMES
+/// Only `bundled:<command>.py` names one; there are no groups. A file of the same name in
+/// the user folder is the user's own script and runs with Python, whatever it holds.
+pub fn built_in_of_id(id: &str) -> Option<Result<&'static str, String>> {
+    let rest = id.strip_prefix(builtin::ROOT)?.strip_prefix(':')?;
+    Some(
+        rest.strip_suffix(".py")
+            .and_then(builtin::command)
+            .ok_or_else(|| format!("Script not found: {id}")),
+    )
+}
+
+/// One entry per built-in command, in [`builtin::HEADERS`] order (by file name), each
+/// described by its embedded header.
+///
+/// The id is `bundled:<name>.py`, the id the command's bundled script had, **on purpose**:
+/// the webview keeps the last run, the per-script settings and the favourites by id, and
+/// they must survive the scripts becoming built-in.
+pub fn built_in_entries() -> Vec<ScriptEntry> {
+    builtin::HEADERS
         .iter()
-        .copied()
-        .find(|name| *name == stem)
+        .map(|(name, _)| {
+            let file_name = format!("{name}.py");
+            let header = builtin::header(name);
+            ScriptEntry {
+                id: format!("{}:{file_name}", builtin::ROOT),
+                root: builtin::ROOT.to_string(),
+                group: None,
+                file_name,
+                meta: header.meta,
+                // The headers are part of the app and a test parses every one of them.
+                header_error: header.error,
+                shadowed: false,
+                editable: false,
+                built_in: true,
+            }
+        })
+        .collect()
 }
 
 /// What `scripts_list` answers (§7.6 `ScriptList`).
@@ -138,19 +175,16 @@ pub struct ScriptList {
     pub folders: Vec<FolderInfo>,
 }
 
-/// One root to look in. Built from the app handle and the settings by [`roots`]; the
-/// walk and the id resolution take these, so neither needs an `AppHandle`.
+/// One folder to look in. Built from the app handle and the settings by [`roots`]; the
+/// walk and the id resolution take these, so neither needs an `AppHandle`. The built-in
+/// commands have no folder and so no `RootDir` ([`built_in_entries`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RootDir {
-    /// `bundled`, `user` or `extra<N>`.
+    /// `pkg-<name>`, `user` or `extra<N>`.
     pub name: String,
     pub dir: PathBuf,
     /// Whether the files in it may be opened for editing and granted to the fs scope.
     pub editable: bool,
-    /// False for the bundled root when `scripts.showBundled` is off: the folder is still
-    /// reported, its scripts are not listed — but an id that names one still resolves,
-    /// so a keyboard shortcut kept from before does not break.
-    pub listed: bool,
 }
 
 /// A script id, resolved against the roots.
@@ -178,8 +212,8 @@ impl Resolved {
 // Roots
 // ---------------------------------------------------------------------------
 
-/// The roots for this app, in listing order. `Err` only when the platform reports no
-/// config directory at all, which on the desktop means `$HOME` is unset.
+/// The script folders for this app, in listing order. `Err` only when the platform
+/// reports no config directory at all, which on the desktop means `$HOME` is unset.
 pub fn roots(app: &AppHandle) -> Result<Vec<RootDir>, String> {
     roots_with(app, &ScriptSettings::load(app))
 }
@@ -190,63 +224,35 @@ pub fn roots_with(app: &AppHandle, settings: &ScriptSettings) -> Result<Vec<Root
     let dirs = paths::app_dirs(app)?;
     let package_dirs = packages::script_roots(&dirs.packages_dir(), &settings.packages_disabled);
     Ok(roots_with_packages(
-        bundled_dir(app),
         &package_dirs,
         dirs.user_scripts_dir(),
         &settings.folders,
-        settings.show_bundled,
     ))
-}
-
-/// `resource_dir()/scripts`. `None` on the rare platform error; the bundled root is then
-/// left out entirely rather than reported as an empty path.
-pub fn bundled_dir(app: &AppHandle) -> Option<PathBuf> {
-    app.path()
-        .resource_dir()
-        .ok()
-        .map(|dir| dir.join(SCRIPTS_DIR_NAME))
 }
 
 /// [`roots`] with the folders passed in, so the ordering and the `extra<N>` numbering
 /// can be tested without an app.
-pub fn roots_in(
-    bundled: Option<PathBuf>,
-    user: PathBuf,
-    extra: &[PathBuf],
-    show_bundled: bool,
-) -> Vec<RootDir> {
-    roots_with_packages(bundled, &[], user, extra, show_bundled)
+pub fn roots_in(user: PathBuf, extra: &[PathBuf]) -> Vec<RootDir> {
+    roots_with_packages(&[], user, extra)
 }
 
 /// [`roots_in`] with the script folders of the enabled packages (`packages::script_roots`:
-/// package name and `scripts` folder, by name), which sit between `bundled` and `user`.
+/// package name and `scripts` folder, by name), which come before `user`.
 pub fn roots_with_packages(
-    bundled: Option<PathBuf>,
     package_dirs: &[(String, PathBuf)],
     user: PathBuf,
     extra: &[PathBuf],
-    show_bundled: bool,
 ) -> Vec<RootDir> {
-    let mut roots = Vec::with_capacity(extra.len() + package_dirs.len() + 2);
-    if let Some(dir) = bundled {
-        roots.push(RootDir {
-            name: "bundled".to_string(),
-            dir,
-            editable: false,
-            listed: show_bundled,
-        });
-    }
+    let mut roots = Vec::with_capacity(extra.len() + package_dirs.len() + 1);
     roots.extend(package_dirs.iter().map(|(name, dir)| RootDir {
         name: packages::root_name(name),
         dir: dir.clone(),
         editable: false,
-        listed: true,
     }));
     roots.push(RootDir {
         name: "user".to_string(),
         dir: user,
         editable: true,
-        listed: true,
     });
     // The index is part of the id, so it is the position in `scripts.folders` and not
     // the position among the folders that happen to exist today.
@@ -254,7 +260,6 @@ pub fn roots_with_packages(
         name: format!("extra{index}"),
         dir: dir.clone(),
         editable: true,
-        listed: true,
     }));
     roots
 }
@@ -263,7 +268,21 @@ pub fn roots_with_packages(
 // The walk
 // ---------------------------------------------------------------------------
 
-/// Every script in every root, with its header already parsed.
+/// What `scripts_list` answers: the built-in commands first (unless `show_built_in` is
+/// false, which is `scripts.showBundled`), then every script in every folder.
+///
+/// A hidden built-in command still runs by its id, so a keyboard shortcut kept from before
+/// does not break. The built-in commands take no part in the shadowing: they are not
+/// files, and a file of the same name in a folder is that folder's own script.
+pub fn list(roots: &[RootDir], show_built_in: bool) -> ScriptList {
+    let mut list = discover(roots);
+    if show_built_in {
+        list.scripts.splice(0..0, built_in_entries());
+    }
+    list
+}
+
+/// Every script in every folder, with its header already parsed. No built-in command.
 pub fn discover(roots: &[RootDir]) -> ScriptList {
     discover_with_budget(roots, packages::MAX_TOTAL_BYTES)
 }
@@ -280,10 +299,8 @@ fn discover_with_budget(roots: &[RootDir], package_budget: u64) -> ScriptList {
             path: root.dir.to_string_lossy().into_owned(),
             exists: root.dir.is_dir(),
         });
-        if root.listed {
-            let budget = is_package_root(root).then_some(&mut package_budget);
-            scripts.extend(scan_root(root, budget));
-        }
+        let budget = is_package_root(root).then_some(&mut package_budget);
+        scripts.extend(scan_root(root, budget));
     }
     mark_shadowed(&mut scripts);
     ScriptList { scripts, folders }
@@ -418,7 +435,6 @@ fn entry(
             }
         }
     };
-    let built_in = built_in(&root.name, group.as_deref(), &file_name).is_some();
     ScriptEntry {
         id: match &group {
             Some(group) => format!("{}:{group}/{file_name}", root.name),
@@ -431,7 +447,8 @@ fn entry(
         header_error: header.error,
         shadowed: false,
         editable: root.editable,
-        built_in,
+        // A file is always run by an interpreter, whatever its name.
+        built_in: false,
     }
 }
 
@@ -459,8 +476,9 @@ pub fn header_of(path: &Path) -> Header {
 
 /// Marks every script that a **later root** overrides.
 ///
-/// Shadowing is a rule between roots: the user folder wins over the bundled one, an extra
-/// folder over both. Two scripts with the same file name *inside one root* — a
+/// Shadowing is a rule between roots: the user folder wins over a package, an extra
+/// folder over both. (The built-in commands are not in `scripts` here: no file shadows
+/// them and they shadow no file.) Two scripts with the same file name *inside one root* — a
 /// `scale_feed.py` beside a `turning/scale_feed.py` — shadow nothing: both ids resolve,
 /// both run, and the menu has to show both. Keying the whole flattened list on the file
 /// name alone marked the first of them shadowed although nothing shadowed it (G8 M4).
@@ -540,6 +558,10 @@ pub fn has_windows_reserved_char(name: &str) -> bool {
 pub fn resolve_id(roots: &[RootDir], id: &str) -> Result<Resolved, String> {
     let invalid = || format!("Invalid script id: {id}");
     let (root_name, rest) = id.split_once(':').ok_or_else(invalid)?;
+    // A built-in command is run by its name ([`built_in_of_id`]); it has no file to resolve.
+    if root_name == builtin::ROOT {
+        return Err(no_file(id));
+    }
     let root = roots
         .iter()
         .find(|root| root.name == root_name)
@@ -620,7 +642,8 @@ pub fn resolve_id(roots: &[RootDir], id: &str) -> Result<Resolved, String> {
 /// `async` so the `read_dir` walk and the header reads stay off the main thread.
 #[tauri::command(async)]
 pub fn scripts_list(app: AppHandle) -> Result<ScriptList, String> {
-    Ok(discover(&roots(&app)?))
+    let settings = ScriptSettings::load(&app);
+    Ok(list(&roots_with(&app, &settings)?, settings.show_bundled))
 }
 
 /// Creates `<config>/scripts/<name>.py` from the commented template, grants that one
@@ -632,9 +655,10 @@ pub fn script_new(app: AppHandle, name: String) -> Result<String, String> {
 }
 
 /// Copies a script into the user folder (where it shadows the original), grants the copy
-/// and returns its path.
+/// and returns its path. A `bundled:` id is refused: a built-in command has no file.
 #[tauri::command]
 pub fn script_copy_to_user(app: AppHandle, script_id: String) -> Result<String, String> {
+    refuse_built_in(&script_id, "copy")?;
     let dir = paths::app_dirs(&app)?.user_scripts_dir();
     let source = resolve_id(&roots(&app)?, &script_id)?;
     let path = copy_into(&dir, &source, &script_id)?;
@@ -642,9 +666,10 @@ pub fn script_copy_to_user(app: AppHandle, script_id: String) -> Result<String, 
 }
 
 /// The file behind an id, granted so it can be opened for editing.
-/// A `bundled:` id is refused: bundled scripts are read-only (plan §3).
+/// A `bundled:` id is refused: a built-in command has no file (plan §3).
 #[tauri::command]
 pub fn script_source_path(app: AppHandle, script_id: String) -> Result<String, String> {
+    refuse_built_in(&script_id, "edit")?;
     let script = resolve_id(&roots(&app)?, &script_id)?;
     Ok(grant(&app, editable_source(&script, &script_id)?))
 }
@@ -653,6 +678,21 @@ pub fn script_source_path(app: AppHandle, script_id: String) -> Result<String, S
 // The command bodies, split from the commands so that the rules can be tested
 // against a scratch folder instead of an app handle.
 // ---------------------------------------------------------------------------
+
+/// Why an id of the built-in root has no file behind it.
+fn no_file(script_id: &str) -> String {
+    format!("{script_id} is built into gEdit; there is no script file")
+}
+
+/// `Err` for an id of the built-in root, with what there is no file `to` do: `bundled:x.py
+/// is built into gEdit; there is no script file to copy`. `Ok` for any other id, which
+/// [`resolve_id`] then judges.
+pub fn refuse_built_in(script_id: &str, to: &str) -> Result<(), String> {
+    match script_id.split_once(':') {
+        Some((root, _)) if root == builtin::ROOT => Err(format!("{} to {to}", no_file(script_id))),
+        _ => Ok(()),
+    }
+}
 
 /// The body of [`script_new`].
 pub fn create_script(dir: &Path, name: &str) -> Result<PathBuf, String> {
@@ -677,22 +717,19 @@ pub fn copy_into(dir: &Path, source: &Resolved, script_id: &str) -> Result<PathB
     let path = dir.join(&source.file_name);
     let bytes = fs::read(&source.path).map_err(|err| format!("{script_id}: {err}"))?;
     write_new_file(&path, &bytes).map_err(|err| format!("{}: {err}", source.file_name))?;
-    // A bundled resource can be installed read-only, and `fs::copy` would carry that
-    // over; the whole point of the copy is that it can be edited.
+    // A package's file can be read-only (a package folder copied from a share or a
+    // read-only medium), and a copy that kept that would defeat its whole point: that it
+    // can be edited.
     make_writable(&path);
     Ok(path)
 }
 
-/// The body of [`script_source_path`]: the file, or why it must not be handed out.
+/// The body of [`script_source_path`]: the file, or why it must not be handed out. The
+/// only folders that are not editable are the packages'.
 pub fn editable_source<'a>(script: &'a Resolved, script_id: &str) -> Result<&'a Path, String> {
     if !script.editable {
-        let kind = if packages::package_of_root(&script.root).is_some() {
-            "a package script"
-        } else {
-            "a bundled script"
-        };
         return Err(format!(
-            "{script_id} is {kind} and cannot be edited; copy it to the user folder first"
+            "{script_id} is a package script and cannot be edited; copy it to the user folder first"
         ));
     }
     Ok(&script.path)
@@ -739,8 +776,10 @@ fn template_for(title: &str) -> String {
     TEMPLATE.replace(TEMPLATE_NAME, &escaped)
 }
 
-/// Writes a file that must not exist yet.
-fn write_new_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+/// Writes a file that must not exist yet. `create_new` refuses a name that is taken by
+/// anything, a link included (a dangling one too), so nothing is overwritten and no link
+/// is written through.
+pub(crate) fn write_new_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
     fs::OpenOptions::new()
         .write(true)
@@ -749,7 +788,7 @@ fn write_new_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
         .write_all(bytes)
 }
 
-/// Clears the read-only bit, so a copy of a read-only bundled script can be edited.
+/// Clears the read-only bit, so a copy of a read-only package script can be edited.
 fn make_writable(path: &Path) {
     let Ok(metadata) = fs::metadata(path) else {
         return;
@@ -803,7 +842,6 @@ mod tests {
             name: name.to_string(),
             dir: dir.to_path_buf(),
             editable,
-            listed: true,
         }
     }
 
@@ -860,17 +898,17 @@ mod tests {
 
     #[test]
     fn a_later_root_shadows_the_same_file_name_in_an_earlier_one() {
-        let bundled = scratch(
-            "shadow-bundled",
+        let package = scratch(
+            "shadow-package",
             &[
-                ("scale_feed.py", &header("Bundled")),
+                ("scale_feed.py", &header("Package")),
                 ("only.py", &header("Only")),
             ],
         );
         let user = scratch("shadow-user", &[("scale_feed.py", &header("Mine"))]);
         let extra = scratch("shadow-extra", &[("only.py", &header("Override"))]);
         let list = discover(&[
-            root("bundled", &bundled, false),
+            root("pkg-shop", &package, false),
             root("user", &user, true),
             root("extra0", &extra, true),
         ]);
@@ -882,13 +920,13 @@ mod tests {
         assert_eq!(
             shadowed,
             [
-                ("bundled:only.py", true),
-                ("bundled:scale_feed.py", true),
+                ("pkg-shop:only.py", true),
+                ("pkg-shop:scale_feed.py", true),
                 ("user:scale_feed.py", false),
                 ("extra0:only.py", false),
             ]
         );
-        for dir in [bundled, user, extra] {
+        for dir in [package, user, extra] {
             let _ = fs::remove_dir_all(&dir);
         }
     }
@@ -937,9 +975,9 @@ mod tests {
     /// The cross-root rule still holds when the winning root has the name twice.
     #[test]
     fn a_later_root_wins_with_every_entry_of_that_name_it_holds() {
-        let bundled = scratch(
-            "shadow-multi-bundled",
-            &[("scale_feed.py", &header("Bundled"))],
+        let package = scratch(
+            "shadow-multi-package",
+            &[("scale_feed.py", &header("Package"))],
         );
         let user = scratch(
             "shadow-multi-user",
@@ -948,7 +986,7 @@ mod tests {
                 ("turning/scale_feed.py", &header("Turning")),
             ],
         );
-        let list = discover(&[root("bundled", &bundled, false), root("user", &user, true)]);
+        let list = discover(&[root("pkg-shop", &package, false), root("user", &user, true)]);
         let shadowed: Vec<(&str, bool)> = list
             .scripts
             .iter()
@@ -957,43 +995,28 @@ mod tests {
         assert_eq!(
             shadowed,
             [
-                ("bundled:scale_feed.py", true),
+                ("pkg-shop:scale_feed.py", true),
                 ("user:scale_feed.py", false),
                 ("user:turning/scale_feed.py", false),
             ]
         );
-        for dir in [bundled, user] {
+        for dir in [package, user] {
             let _ = fs::remove_dir_all(&dir);
         }
     }
 
-    /// A dev build has no bundled resource, and an extra folder can be on a share that
-    /// is not mounted. Both have to give a working list.
+    /// An extra folder can be on a share that is not mounted. It has to give a working
+    /// list.
     #[test]
     fn a_missing_folder_is_reported_not_an_error() {
         let user = scratch("missing-user", &[("a.py", &header("A"))]);
         let gone = user.join("not-there");
-        let list = discover(&[root("bundled", &gone, false), root("user", &user, true)]);
+        let list = discover(&[root("user", &user, true), root("extra0", &gone, true)]);
         assert_eq!(ids(&list), ["user:a.py"]);
         assert_eq!(list.folders.len(), 2);
-        assert!(!list.folders[0].exists);
-        assert!(list.folders[1].exists);
-        let _ = fs::remove_dir_all(&user);
-    }
-
-    #[test]
-    fn show_bundled_hides_the_scripts_but_keeps_the_folder() {
-        let bundled = scratch("hide", &[("a.py", &header("A"))]);
-        let user = scratch("hide-user", &[]);
-        let mut roots = vec![root("bundled", &bundled, false), root("user", &user, true)];
-        roots[0].listed = false;
-        let list = discover(&roots);
-        assert!(list.scripts.is_empty());
-        assert_eq!(list.folders[0].root, "bundled");
         assert!(list.folders[0].exists);
-        for dir in [bundled, user] {
-            let _ = fs::remove_dir_all(&dir);
-        }
+        assert!(!list.folders[1].exists);
+        let _ = fs::remove_dir_all(&user);
     }
 
     #[test]
@@ -1018,20 +1041,17 @@ mod tests {
     #[test]
     fn extra_folders_are_numbered_by_their_place_in_the_settings_list() {
         let roots = roots_in(
-            Some(PathBuf::from("/res/scripts")),
             PathBuf::from("/cfg/scripts"),
             &[PathBuf::from("/a"), PathBuf::from("/b")],
-            true,
         );
         let names: Vec<&str> = roots.iter().map(|r| r.name.as_str()).collect();
-        assert_eq!(names, ["bundled", "user", "extra0", "extra1"]);
+        // No `bundled`: the built-in commands have no folder.
+        assert_eq!(names, ["user", "extra0", "extra1"]);
         assert_eq!(
             roots.iter().map(|r| r.editable).collect::<Vec<_>>(),
-            [false, true, true, true]
+            [true, true, true]
         );
-        // Without a resource directory the bundled root is left out, and `user` keeps
-        // its name so ids stay stable.
-        let roots = roots_in(None, PathBuf::from("/cfg/scripts"), &[], true);
+        let roots = roots_in(PathBuf::from("/cfg/scripts"), &[]);
         assert_eq!(roots.len(), 1);
         assert_eq!(roots[0].name, "user");
     }
@@ -1245,7 +1265,7 @@ mod tests {
             "devices",
             &[("NUL.py", "# nul"), ("con/", ""), ("con/a.py", "# a")],
         );
-        let roots = roots_in(None, dir.clone(), &[], true);
+        let roots = roots_in(dir.clone(), &[]);
         for id in ["user:NUL.py", "user:con/a.py"] {
             let resolved = resolve_id(&roots, id).unwrap_or_else(|err| panic!("{id}: {err}"));
             assert!(resolved.path.is_file(), "{id} does not point at the file");
@@ -1279,24 +1299,24 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// The copy has to be editable even when the bundled original was installed
-    /// read-only, or "Copy to user folder" produces a file the user cannot change.
+    /// The copy has to be editable even when the package's original is read-only, or
+    /// "Copy to user folder" produces a file the user cannot change.
     #[test]
     fn copying_to_the_user_folder_makes_an_editable_copy_that_shadows_the_original() {
-        let bundled = scratch(
-            "copy-bundled",
-            &[("turning/scale_feed.py", &header("Bundled"))],
+        let package = scratch(
+            "copy-package",
+            &[("turning/scale_feed.py", &header("Package"))],
         );
         let user = scratch("copy-user", &[]);
-        let original = bundled.join("turning").join("scale_feed.py");
+        let original = package.join("turning").join("scale_feed.py");
         set_read_only(&original);
-        let roots = [root("bundled", &bundled, false), root("user", &user, true)];
+        let roots = [root("pkg-shop", &package, false), root("user", &user, true)];
 
-        let source = resolve_id(&roots, "bundled:turning/scale_feed.py").unwrap();
-        let path = copy_into(&user, &source, "bundled:turning/scale_feed.py").unwrap();
+        let source = resolve_id(&roots, "pkg-shop:turning/scale_feed.py").unwrap();
+        let path = copy_into(&user, &source, "pkg-shop:turning/scale_feed.py").unwrap();
         // The group is dropped, so the copy shadows the original by file name.
         assert_eq!(path, user.join("scale_feed.py"));
-        assert_eq!(fs::read_to_string(&path).unwrap(), header("Bundled"));
+        assert_eq!(fs::read_to_string(&path).unwrap(), header("Package"));
         assert!(is_writable(&path), "the copy is read-only");
         let list = discover(&roots);
         assert_eq!(
@@ -1305,20 +1325,20 @@ mod tests {
                 .map(|s| (s.id.as_str(), s.shadowed))
                 .collect::<Vec<_>>(),
             [
-                ("bundled:turning/scale_feed.py", true),
+                ("pkg-shop:turning/scale_feed.py", true),
                 ("user:scale_feed.py", false)
             ]
         );
 
         // A second copy would silently throw the user's edits away.
-        assert!(copy_into(&user, &source, "bundled:turning/scale_feed.py").is_err());
+        assert!(copy_into(&user, &source, "pkg-shop:turning/scale_feed.py").is_err());
         // And a script that is already in the user folder has nowhere to go.
         let mine = resolve_id(&roots, "user:scale_feed.py").unwrap();
         assert!(copy_into(&user, &mine, "user:scale_feed.py").is_err());
 
         // Removing a read-only file fails on Windows.
         make_writable(&original);
-        for dir in [bundled, user] {
+        for dir in [package, user] {
             let _ = fs::remove_dir_all(&dir);
         }
     }
@@ -1338,7 +1358,7 @@ mod tests {
     fn the_new_and_the_edit_path_of_one_script_are_one_string() {
         let dir = canonical(&scratch("one-spelling", &[]));
         let created = create_script(&dir, "Deburr").unwrap();
-        let roots = roots_in(None, dir.clone(), &[], true);
+        let roots = roots_in(dir.clone(), &[]);
         let resolved = resolve_id(&roots, "user:Deburr.py").unwrap();
         let edited = editable_source(&resolved, "user:Deburr.py").unwrap();
         assert_eq!(
@@ -1347,12 +1367,12 @@ mod tests {
             "two spellings of one file are two tabs"
         );
 
-        // And so does a copy out of the bundled folder, which builds its path the
-        // same way `script_new` does.
-        let bundled = canonical(&scratch("one-spelling-bundled", &[("b.py", "# b")]));
-        let roots = roots_in(Some(bundled.clone()), dir.clone(), &[], true);
-        let source = resolve_id(&roots, "bundled:b.py").unwrap();
-        let copied = copy_into(&dir, &source, "bundled:b.py").unwrap();
+        // And so does a copy out of a package, which builds its path the same way
+        // `script_new` does.
+        let package = canonical(&scratch("one-spelling-package", &[("b.py", "# b")]));
+        let roots = roots_with_packages(&[("shop".to_string(), package.clone())], dir.clone(), &[]);
+        let source = resolve_id(&roots, "pkg-shop:b.py").unwrap();
+        let copied = copy_into(&dir, &source, "pkg-shop:b.py").unwrap();
         let resolved = resolve_id(&roots, "user:b.py").unwrap();
         assert_eq!(
             editable_source(&resolved, "user:b.py")
@@ -1360,26 +1380,27 @@ mod tests {
                 .to_string_lossy(),
             copied.to_string_lossy()
         );
-        for dir in [dir, bundled] {
+        for dir in [dir, package] {
             let _ = fs::remove_dir_all(&dir);
         }
     }
 
-    /// Plan §3: a bundled script is never granted to the webview.
+    /// Plan §3: a package script is never granted to the webview, and a built-in command
+    /// has no file that could be.
     #[test]
     fn only_an_editable_script_hands_its_path_out() {
-        let bundled = scratch("grant-bundled", &[("a.py", &header("A"))]);
+        let package = scratch("grant-package", &[("a.py", &header("A"))]);
         let user = scratch("grant-user", &[("b.py", &header("B"))]);
-        let roots = [root("bundled", &bundled, false), root("user", &user, true)];
-        let script = resolve_id(&roots, "bundled:a.py").unwrap();
-        let refused = editable_source(&script, "bundled:a.py").unwrap_err();
-        assert!(refused.contains("bundled"), "{refused}");
+        let roots = [root("pkg-shop", &package, false), root("user", &user, true)];
+        let script = resolve_id(&roots, "pkg-shop:a.py").unwrap();
+        let refused = editable_source(&script, "pkg-shop:a.py").unwrap_err();
+        assert!(refused.contains("a package script"), "{refused}");
         let script = resolve_id(&roots, "user:b.py").unwrap();
         assert_eq!(
             editable_source(&script, "user:b.py").unwrap(),
             canonical(&user.join("b.py"))
         );
-        for dir in [bundled, user] {
+        for dir in [package, user] {
             let _ = fs::remove_dir_all(&dir);
         }
     }
@@ -1405,9 +1426,8 @@ mod tests {
     }
 
     #[test]
-    fn package_roots_sit_between_bundled_and_user_by_name_and_are_not_editable() {
+    fn package_roots_come_before_user_by_name_and_are_not_editable() {
         let roots = roots_with_packages(
-            Some(PathBuf::from("/res/scripts")),
             &[
                 (
                     "shop-a".to_string(),
@@ -1420,7 +1440,6 @@ mod tests {
             ],
             PathBuf::from("/cfg/scripts"),
             &[PathBuf::from("/extra")],
-            true,
         );
         let names: Vec<(&str, bool)> = roots
             .iter()
@@ -1429,7 +1448,6 @@ mod tests {
         assert_eq!(
             names,
             [
-                ("bundled", false),
                 ("pkg-shop-a", false),
                 ("pkg-shop-b", false),
                 ("user", true),
@@ -1438,8 +1456,8 @@ mod tests {
         );
         // No packages: the roots are the ones there always were.
         assert_eq!(
-            roots_with_packages(None, &[], PathBuf::from("/u"), &[], true),
-            roots_in(None, PathBuf::from("/u"), &[], true)
+            roots_with_packages(&[], PathBuf::from("/u"), &[]),
+            roots_in(PathBuf::from("/u"), &[])
         );
     }
 
@@ -1456,11 +1474,9 @@ mod tests {
             ],
         );
         let mut roots = roots_with_packages(
-            None,
             &package_roots(&base, &["shop-a", "shop-b"]),
             base.join("user"),
             &[],
-            true,
         );
         let list = discover(&roots);
         let state: Vec<(&str, bool, bool)> = list
@@ -1506,13 +1522,7 @@ mod tests {
                 ("user/", ""),
             ],
         );
-        let roots = roots_with_packages(
-            None,
-            &package_roots(&base, &["shop-a"]),
-            base.join("user"),
-            &[],
-            true,
-        );
+        let roots = roots_with_packages(&package_roots(&base, &["shop-a"]), base.join("user"), &[]);
         let script = resolve_id(&roots, "pkg-shop-a:finish/chamfer.py").unwrap();
         assert!(!script.editable);
         let refusal = editable_source(&script, "pkg-shop-a:finish/chamfer.py").unwrap_err();
@@ -1551,7 +1561,7 @@ mod tests {
             ],
         );
         let enabled = crate::packages::script_roots(&base, &["off".to_string()]);
-        let roots = roots_with_packages(None, &enabled, base.join("user"), &[], true);
+        let roots = roots_with_packages(&enabled, base.join("user"), &[]);
         assert_eq!(ids(&discover(&roots)), ["pkg-on:a.py"]);
         assert_eq!(
             resolve_id(&roots, "pkg-off:b.py").unwrap_err(),
@@ -1559,11 +1569,9 @@ mod tests {
         );
         // Switched on again: back.
         let roots = roots_with_packages(
-            None,
             &crate::packages::script_roots(&base, &[]),
             base.join("user"),
             &[],
-            true,
         );
         assert_eq!(ids(&discover(&roots)), ["pkg-off:b.py", "pkg-on:a.py"]);
         assert!(resolve_id(&roots, "pkg-off:b.py").is_ok());
@@ -1589,13 +1597,7 @@ mod tests {
         std::os::unix::fs::symlink(base.join("outside/grp"), scripts.join("linkedgrp")).unwrap();
         // A link that stays inside the package is not followed either.
         std::os::unix::fs::symlink(scripts.join("real.py"), scripts.join("alias.py")).unwrap();
-        let roots = roots_with_packages(
-            None,
-            &package_roots(&base, &["shop"]),
-            base.join("user"),
-            &[],
-            true,
-        );
+        let roots = roots_with_packages(&package_roots(&base, &["shop"]), base.join("user"), &[]);
         assert_eq!(ids(&discover(&roots)), ["pkg-shop:real.py"]);
         for id in [
             "pkg-shop:linked.py",
@@ -1632,13 +1634,7 @@ mod tests {
         );
         std::os::unix::fs::symlink(base.join("outside"), base.join("shop/scripts")).unwrap();
         assert!(crate::packages::script_roots(&base, &[]).is_empty());
-        let roots = roots_with_packages(
-            None,
-            &package_roots(&base, &["shop"]),
-            base.join("user"),
-            &[],
-            true,
-        );
+        let roots = roots_with_packages(&package_roots(&base, &["shop"]), base.join("user"), &[]);
         assert_eq!(
             resolve_id(&roots, "pkg-shop:a.py").unwrap_err(),
             "Script not found: pkg-shop:a.py"
@@ -1658,13 +1654,7 @@ mod tests {
                 ("user/mine.py", &big),
             ],
         );
-        let roots = roots_with_packages(
-            None,
-            &package_roots(&base, &["a", "b"]),
-            base.join("user"),
-            &[],
-            true,
-        );
+        let roots = roots_with_packages(&package_roots(&base, &["a", "b"]), base.join("user"), &[]);
         let one = big.len() as u64;
         // Room for two headers: the third script of the packages is listed, unread, with the reason.
         let list = discover_with_budget(&roots, one * 2);
@@ -1692,50 +1682,152 @@ mod tests {
 
     // -- commands gEdit runs itself -------------------------------------------
 
+    /// The built-in commands come first, one per command, by file name, with the ids their
+    /// bundled scripts had; nothing about them comes from a folder.
     #[test]
-    fn a_bundled_command_the_rust_port_has_is_built_in_and_a_copy_of_it_is_not() {
-        let bundled = scratch(
-            "builtin-bundled",
-            &[
-                ("tool_list.py", &header("Tool list")),
-                ("other.py", &header("Other")),
-                ("turning/tool_list.py", &header("Grouped")),
-            ],
-        );
-        let user = scratch("builtin-user", &[("scale_feed.py", &header("Mine"))]);
-        let list = discover(&[root("bundled", &bundled, false), root("user", &user, true)]);
-        let built_in: Vec<(&str, bool)> = list
-            .scripts
+    fn the_built_in_commands_are_listed_first_from_their_embedded_headers() {
+        let user = scratch("builtin-list", &[("a.py", &header("A"))]);
+        let roots = [root("user", &user, true)];
+        let listed = list(&roots, true);
+        let expected: Vec<String> = gedit_nc::commands::NAMES
             .iter()
-            .map(|s| (s.id.as_str(), s.built_in))
+            .map(|name| format!("bundled:{name}.py"))
+            .chain(["user:a.py".to_string()])
             .collect();
+        assert_eq!(ids(&listed), expected);
+        for entry in &listed.scripts[..gedit_nc::commands::NAMES.len()] {
+            assert_eq!(entry.root, "bundled");
+            assert_eq!(entry.group, None);
+            assert_eq!(entry.id, format!("bundled:{}", entry.file_name));
+            assert!(
+                entry.built_in && !entry.editable && !entry.shadowed,
+                "{entry:?}"
+            );
+            assert_eq!(entry.header_error, None, "{}", entry.id);
+            assert!(!entry.meta.as_ref().expect("no meta").name.is_empty());
+        }
+        let tool_list = &listed.scripts[gedit_nc::commands::NAMES
+            .iter()
+            .position(|name| *name == "tool_list")
+            .unwrap()];
         assert_eq!(
-            built_in,
-            [
-                ("bundled:other.py", false),
-                ("bundled:tool_list.py", true),
-                ("bundled:turning/tool_list.py", false),
-                // The user's own file runs with Python, whatever it is called.
-                ("user:scale_feed.py", false),
-            ]
+            tool_list.meta,
+            parse_header(builtin::header_text("tool_list").unwrap()).meta
         );
-        let _ = fs::remove_dir_all(&bundled);
+        // The built-in commands have no folder.
+        assert_eq!(
+            listed
+                .folders
+                .iter()
+                .map(|f| f.root.as_str())
+                .collect::<Vec<_>>(),
+            ["user"]
+        );
         let _ = fs::remove_dir_all(&user);
     }
 
+    /// `scripts.showBundled` off: the built-in commands are not listed, the folders are,
+    /// and a built-in command still resolves by its id for a run.
     #[test]
-    fn every_command_of_the_rust_port_has_its_bundled_script() {
-        // The port stands in for a script by its file name, so a name without a script
-        // would be a command nothing can reach.
-        let scripts = Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/scripts");
+    fn hidden_built_in_commands_are_not_listed_but_still_run_by_id() {
+        let user = scratch("builtin-hidden", &[("a.py", &header("A"))]);
+        let roots = [root("user", &user, true)];
+        let listed = list(&roots, false);
+        assert_eq!(ids(&listed), ["user:a.py"]);
+        assert_eq!(listed.folders.len(), 1);
+        assert_eq!(
+            built_in_of_id("bundled:tool_list.py"),
+            Some(Ok("tool_list"))
+        );
+        let _ = fs::remove_dir_all(&user);
+    }
+
+    /// A file named like a built-in command is the folder's own script: it runs with
+    /// Python, does not shadow the command and is not shadowed by it. Shadowing among the
+    /// folders is untouched.
+    #[test]
+    fn a_file_named_like_a_built_in_command_is_its_folders_own_script() {
+        let base = scratch(
+            "builtin-names",
+            &[
+                ("shop/scripts/tool_list.py", &header("Package's")),
+                ("user/tool_list.py", &header("Mine")),
+                ("user/turning/scale_feed.py", &header("Grouped")),
+                ("extra/extents.py", &header("Extra's")),
+            ],
+        );
+        let roots = roots_with_packages(
+            &package_roots(&base, &["shop"]),
+            base.join("user"),
+            &[base.join("extra")],
+        );
+        let listed = list(&roots, true);
+        let state: Vec<(&str, bool, bool)> = listed
+            .scripts
+            .iter()
+            .filter(|s| {
+                !s.built_in || ["tool_list.py", "extents.py"].contains(&s.file_name.as_str())
+            })
+            .map(|s| (s.id.as_str(), s.shadowed, s.built_in))
+            .collect();
+        assert_eq!(
+            state,
+            [
+                ("bundled:extents.py", false, true),
+                ("bundled:tool_list.py", false, true),
+                ("pkg-shop:tool_list.py", true, false),
+                ("user:tool_list.py", false, false),
+                ("user:turning/scale_feed.py", false, false),
+                ("extra0:extents.py", false, false),
+            ]
+        );
+        // The file resolves as a file; the built-in id names the command, not a file.
+        assert!(resolve_id(&roots, "user:tool_list.py").is_ok());
+        assert_eq!(built_in_of_id("user:tool_list.py"), None);
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn a_built_in_id_names_a_command_and_never_a_file() {
         for name in gedit_nc::commands::NAMES {
-            let file = format!("{name}.py");
-            assert!(scripts.join(&file).is_file(), "{file}");
-            assert_eq!(built_in("bundled", None, &file), Some(name));
-            assert_eq!(built_in("user", None, &file), None);
-            assert_eq!(built_in("bundled", Some("turning"), &file), None);
+            assert_eq!(
+                built_in_of_id(&format!("bundled:{name}.py")),
+                Some(Ok(name))
+            );
         }
-        assert_eq!(built_in("bundled", None, "gedit_nc.py"), None);
-        assert_eq!(built_in("bundled", None, "tool_list"), None);
+        for id in [
+            "bundled:gedit_nc.py",
+            "bundled:tool_list",
+            "bundled:turning/tool_list.py",
+            "bundled:nothing.py",
+            "bundled:",
+        ] {
+            assert_eq!(
+                built_in_of_id(id),
+                Some(Err(format!("Script not found: {id}"))),
+                "{id}"
+            );
+        }
+        for id in ["user:tool_list.py", "bundledx:tool_list.py", "tool_list.py"] {
+            assert_eq!(built_in_of_id(id), None, "{id}");
+        }
+        // There is no file behind one: resolving, editing and copying all say so.
+        let dir = scratch("builtin-nofile", &[("tool_list.py", &header("Mine"))]);
+        let roots = roots_in(dir.clone(), &[]);
+        assert_eq!(
+            resolve_id(&roots, "bundled:tool_list.py").unwrap_err(),
+            "bundled:tool_list.py is built into gEdit; there is no script file"
+        );
+        assert_eq!(
+            refuse_built_in("bundled:tool_list.py", "copy").unwrap_err(),
+            "bundled:tool_list.py is built into gEdit; there is no script file to copy"
+        );
+        assert_eq!(
+            refuse_built_in("bundled:tool_list.py", "edit").unwrap_err(),
+            "bundled:tool_list.py is built into gEdit; there is no script file to edit"
+        );
+        assert_eq!(refuse_built_in("user:tool_list.py", "copy"), Ok(()));
+        assert_eq!(refuse_built_in("pkg-shop:a.py", "edit"), Ok(()));
+        let _ = fs::remove_dir_all(&dir);
     }
 }

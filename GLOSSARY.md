@@ -96,3 +96,17 @@ An editor group inside the channel view, showing the lines of one channel.
 **Aligned view**:
 The compare view that faces the two programs line by line, with fillers where one side has no line.
 _Avoid_: side by side (that is the compare layout opposite to inline)
+
+## Scripts
+
+**Built-in command**:
+One of the eleven commands that are part of gEdit and run without Python (Tool list, Scale feed rates, Scale spindle speeds, Address arithmetic, Program checks, Translate, Rotate, Mirror, Extents, Expand Drilling Cycles, Statistics and Time). It has no script file. Its buttons are in the Built-in Scripts group of the Tools tab.
+_Avoid_: bundled script, shipped script, standard script
+
+**Script**:
+A Python file of your own that gEdit runs on the program: it gets the text on stdin and a JSON context file, and gives back a table, new text or a new document. gEdit ships none.
+_Avoid_: macro, plugin (a package is a folder of scripts, profiles and code files)
+
+**Demo script**:
+One of six short example scripts for Fanuc and Heidenhain that Add Demo Scripts places in a folder of yours, in a subfolder named demos. After that it is your script like any other.
+_Avoid_: sample script, template (a template is the NC text of the Insert panel)

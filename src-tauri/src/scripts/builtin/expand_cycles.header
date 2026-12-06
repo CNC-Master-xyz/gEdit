@@ -1,0 +1,35 @@
+# /// gedit
+# name = "Expand Drilling Cycles"
+# description = "Replaces the drilling, peck drilling and boring cycles of a milling program with the plain moves they make: rapid to the start, feed to the depth in one go or in pecks, the dwell, the way out. If one cycle cannot be written out safely, nothing is changed and every such cycle is listed."
+# input = "selection-or-document"
+# output = "replace"
+# timeout = 900
+# envelope = true
+#
+# [[params]]
+# id = "peckRetract"
+# type = "number"
+# prefill = "machine.motion.peckRetract"
+# label = "High-speed peck retract (G73)"
+# help = "How far the drill pulls back between the pecks of a high-speed peck cycle. It is a setting of the control, not of the program: read it off the machine. Needed only when the program has such a cycle."
+# min = 0
+#
+# [[params]]
+# id = "peckClearance"
+# type = "number"
+# prefill = "machine.motion.peckClearance"
+# label = "Deep peck clearance (G83)"
+# help = "How far above the last depth the drill comes back down at rapid in a deep peck cycle. It is a setting of the control, not of the program: read it off the machine. Needed only when the program has such a cycle."
+# min = 0
+#
+# [[params]]
+# id = "motionUnits"
+# type = "choice"
+# prefill = "machine.motion.units"
+# label = "Units of the peck values"
+# help = "The unit of the two peck values above: mm or inch, as the machine's settings give them. They are converted to the units of the program. Empty: the values are in the units of the program."
+# choices = [
+#   { label = "mm", value = "mm" },
+#   { label = "inch", value = "inch" }
+# ]
+# ///

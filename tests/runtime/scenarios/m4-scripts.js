@@ -9,11 +9,11 @@
 //
 // **Why the goldens are re-run here.** `tests/python/test_tool_list.py` runs the same
 // fixtures, but it runs them with the interpreter of the person running the tests, a
-// hand-built context and `PYTHONPATH` set by the test. What this scenario adds is the
-// path nobody else takes: the Rust runner resolving the id, choosing the interpreter,
-// writing `GEDIT_CONTEXT` into a temp folder, putting the bundled folder on
-// `PYTHONPATH` so `import gedit_nc` finds ours and not someone else's, and the context
-// coming from the **live** profile registry and code database rather than from a copy.
+// hand-built context. What this scenario adds is the path nobody else takes: the app
+// resolving the id, running the built-in command (Rust, no Python) or choosing the
+// interpreter for a script of the user's, writing `GEDIT_CONTEXT` into a temp folder for
+// that script (which gets no `PYTHONPATH`: gEdit ships no library to import), and the
+// context coming from the **live** profile registry and code database rather than from a copy.
 //
 // **How the process checks are made.** A run's child is `<interpreter> <script>`, so
 // `h.pgrep('rh_sleeper.py')` finds it. The script also starts a grandchild that carries
@@ -30,7 +30,7 @@ import { scenario } from '../lib/index.js'
 import { configPaths } from './m2-common.js'
 import { context, ready } from './m4-common.js'
 
-/** The scripts `src-tauri/resources/scripts` ships, sorted (M10 added three, P4a added mirror, rotate and translate, P4b expand_cycles and time_estimate). */
+/** The commands built into the app (`src-tauri/src/scripts/builtin/*.header`), sorted (M10 added three, P4a added mirror, rotate and translate, P4b expand_cycles and time_estimate). */
 const BUNDLED = [
   'bundled:address_arithmetic.py',
   'bundled:expand_cycles.py',
@@ -153,10 +153,11 @@ scenario('m4-scripts-backend', { timeout: 420 }, async (h) => {
   /** @type {any[]} */
   const folders = list.ok ? list.value.folders : []
   h.check(
-    'the folder list names the bundled and the user root, and the user folder exists',
-    folders.some((f) => f.root === 'bundled') && folders.some((f) => f.root === 'user' && f.path === paths.userScriptsDir && f.exists === true),
+    'the folder list names the user root, which exists, and no bundled folder: the built-in commands have none',
+    !folders.some((f) => f.root === 'bundled') && folders.some((f) => f.root === 'user' && f.path === paths.userScriptsDir && f.exists === true),
     folders,
   )
+  h.check('a built-in command is never shadowed', scripts.filter((s) => s.root === 'bundled').every((s) => s.shadowed !== true), scripts.filter((s) => s.shadowed === true).map((s) => s.id))
 
   // ============================================== C. the bundled scripts on their goldens
   const toolCase = await h.fixture('scripts/tool_list/fanuc-preselect')

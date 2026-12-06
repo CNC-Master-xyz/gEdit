@@ -29,9 +29,10 @@ export { context, ready, ribbonTab, setField, setInput }
 /** @typedef {import('../lib/api.js').Harness} Harness */
 
 /**
- * The scripts `src-tauri/resources/scripts` ships, sorted: the three of Phase 1, since
- * M10 address arithmetic, extents and the program checks, since P4a mirror, rotate and
- * translate, and since P4b expand_cycles and time_estimate.
+ * The commands built into the app (`src-tauri/src/scripts/builtin/*.header`, run by
+ * `src-tauri/crates/gedit-nc`), sorted: the three of Phase 1, since M10 address arithmetic,
+ * extents and the program checks, since P4a mirror, rotate and translate, and since P4b
+ * expand_cycles and time_estimate. Their ids are still `bundled:<name>.py`.
  */
 export const BUNDLED = [
   'bundled:address_arithmetic.py',
@@ -57,6 +58,7 @@ export const SCRIPT_COMMANDS = [
   'script.openSource',
   'script.rescan',
   'script.addFolder',
+  'script.addDemos',
 ]
 
 /** The two commands the removed v1 UI carried (plan D14); neither may exist any more. */
@@ -125,7 +127,44 @@ export async function waitForScript(h, scriptId, timeout = 15000) {
 }
 
 /**
+ * The library the Python oracle of the built-in commands is made of (`tests/python/oracle`).
+ * gEdit no longer ships it and puts nothing on `PYTHONPATH`, so a user script that says
+ * `import gedit_nc` finds it only if it sits next to the script (the script's own folder is
+ * the working directory and `sys.path[0]`). Discovery skips these names, so they are never
+ * listed as scripts.
+ */
+export const ORACLE_LIBRARY = [
+  'gedit_nc.py',
+  '_nc_block.py',
+  '_nc_channels.py',
+  '_nc_cycles.py',
+  '_nc_geom.py',
+  '_nc_lex.py',
+  '_nc_machine.py',
+  '_nc_modal.py',
+  '_nc_path.py',
+  '_nc_run.py',
+]
+
+/**
+ * Puts the oracle library next to a user script that imports it (once per folder).
+ * @param {Harness} h
+ * @param {string} folder the user scripts folder
+ * @param {string} source the script's text
+ */
+async function provideLibrary(h, folder, source) {
+  if (!/^\s*(import gedit_nc\b|from gedit_nc import\b)/m.test(source)) return
+  const repo = h.cfg.repo
+  if (!repo) throw new Error('h.cfg.repo is not set: the harness is older than the scenario')
+  for (const file of ORACLE_LIBRARY) {
+    if (await h.disk.stat(`${folder}/${file}`)) continue
+    await h.disk.write(`${folder}/${file}`, await h.disk.read(`${repo}/tests/python/oracle/${file}`))
+  }
+}
+
+/**
  * Writes a script into the user scripts folder and waits until discovery sees it.
+ * A script that imports `gedit_nc` gets the oracle library beside it (`ORACLE_LIBRARY`).
  *
  * The user folder is a script **root**, which is the only reason an id exists for it; a
  * file in the run folder cannot be run at all (AD-13). It is left behind on purpose —
@@ -140,6 +179,7 @@ export async function waitForScript(h, scriptId, timeout = 15000) {
 export async function writeUserScript(h, name, source) {
   const paths = read(context(h).settings.paths)
   if (!paths) throw new Error('settings.paths is null: config_load did not answer')
+  await provideLibrary(h, paths.userScriptsDir, source)
   await h.disk.write(`${paths.userScriptsDir}/${name}`, source)
   await scriptService(h).rescan()
   const id = `user:${name}`

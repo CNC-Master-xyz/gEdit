@@ -13,7 +13,7 @@
 import type { RibbonGroupDef, RibbonItemDef, RibbonTab, UiState } from '$lib/app/types';
 
 /** Left-to-right order of the ribbon tabs (plan AD-6). */
-export const TAB_ORDER: readonly RibbonTab[] = ['file', 'edit', 'insert', 'nc', 'tools', 'scripts', 'view'];
+export const TAB_ORDER: readonly RibbonTab[] = ['file', 'edit', 'insert', 'nc', 'backplot', 'tools', 'scripts', 'view'];
 
 /** i18n key of each tab's label. Kept here so the component has no dynamic key building. */
 export const TAB_LABEL: Readonly<Record<RibbonTab, string>> = {
@@ -21,6 +21,7 @@ export const TAB_LABEL: Readonly<Record<RibbonTab, string>> = {
   edit: 'shell.tabEdit',
   insert: 'shell.tabInsert',
   nc: 'shell.tabNc',
+  backplot: 'shell.tabBackplot',
   tools: 'shell.tabTools',
   scripts: 'shell.tabScripts',
   view: 'shell.tabView',

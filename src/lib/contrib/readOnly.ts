@@ -9,7 +9,7 @@
 //     switch, so no paint ever shows a locked program in an editable editor;
 //   - `components/editor/TabBar.svelte` and `ReadOnlyStatus.svelte` show it.
 //   - `app/readOnlyLock.ts` is what the writers that bypass the editor ask first — the
-//     transforms, a script's `replace` result, the Insert tab's blocks — and
+//     transforms, a script's `replace` result, a template's insert and Edit Cycle — and
 //     `monaco/applyLines.ts` refuses a locked model as the backstop; `monaco/diff.ts`
 //     locks the comparison's editable side.
 //

@@ -53,6 +53,10 @@ JSON text, parsed and checked once in the panel (`src/lib/core/backplot/types.ts
 - `notDrawn`: `line`, `reason`, `detail`.
 - `notes`: `offsets-overlaid`, `vector-from-angles`, `units-switched`, `tool-axis-unknown`.
 
+## Ribbon tab
+
+2026-12-06: the Backplot got its own ribbon tab, between NC and Tools, at the owner's request. Group Panel: Backplot (it moved from the View tab) and Update; group Show: Rapid Moves, Points, Tool Vectors; group Measure: Caliper; group View: 2D / 3D, Fit and the four standard views. The commands live in `src/lib/contrib/backplot.ts` (category Backplot, no keys); future additions go to this tab. See [The Backplot tab](../user/backplot.md#the-backplot-tab).
+
 ## Updating and speed
 
 The panel listens only while it is shown. An edit waits for a short pause and then recomputes, for a document up to 20,000 lines (`AUTO_LINE_LIMIT` in `src/lib/app/backplot.ts`); a longer one is marked out of date and **Refresh** computes it. One run at a time. Measured: about 30 to 65 microseconds a line, so 10 to 20 seconds for 300,000 lines. The path tracker is the slow part.

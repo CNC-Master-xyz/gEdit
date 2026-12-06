@@ -25,7 +25,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from tests.python import helpers
 
 gedit_nc = helpers.import_gedit_nc()
-import _nc_path  # noqa: E402  (the bundled folder is on sys.path from here on)
+import _nc_path  # noqa: E402  (the oracle folder is on sys.path from here on)
 
 SCRIPT = "rotate.py"
 OWNER_PUBLIC = helpers.FIXTURES_DIR / "nc" / "owner-public"

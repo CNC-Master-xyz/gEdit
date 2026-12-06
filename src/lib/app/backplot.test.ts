@@ -349,3 +349,64 @@ describe('per-document choices', () => {
     expect(channelIndexOf(['a'], null)).toBe(-1);
   });
 });
+
+describe('the controls the panel and the ribbon share', () => {
+  it('starts with the rapid moves on and the rest off, and merges a patch', () => {
+    expect(get(service.controls)).toEqual({ rapids: true, points: false, vectors: false, caliper: false });
+    service.setControls({ points: true });
+    service.setControls({ caliper: true, rapids: false });
+    expect(get(service.controls)).toEqual({ rapids: false, points: true, vectors: false, caliper: true });
+  });
+
+  it('keeps the toggles while the panel is hidden, and drops the caliper', () => {
+    service.setVisible(true);
+    service.setControls({ points: true, vectors: true, caliper: true });
+    service.setVisible(false);
+    expect(get(service.controls)).toEqual({ rapids: true, points: true, vectors: true, caliper: false });
+  });
+
+  it('drops the caliper on dispose as well', () => {
+    service.setControls({ caliper: true });
+    service.dispose();
+    expect(get(service.controls).caliper).toBe(false);
+  });
+
+  it('numbers the requests for Fit and the standard views, so the panel runs each once', () => {
+    expect(get(service.viewRequest)).toBeNull();
+    service.requestView('fit');
+    expect(get(service.viewRequest)).toEqual({ seq: 1, view: 'fit' });
+    service.requestView('fit');
+    service.requestView('iso');
+    expect(get(service.viewRequest)).toEqual({ seq: 3, view: 'iso' });
+  });
+
+  it('bumps prefs when a mode or a channel is chosen', () => {
+    const seen: number[] = [];
+    const stop = service.prefs.subscribe((n) => seen.push(n));
+    service.setMode('a', '2d');
+    service.setChannel('a', 1);
+    stop();
+    expect(seen).toEqual([0, 1, 2]);
+  });
+
+  it('turns the plot’s mode the other way round: from the machine type’s default, then back', async () => {
+    service.toggleMode();
+    expect(service.modeOf('a')).toBeNull();
+    service.setVisible(true);
+    calls[0].resolve(DATA);
+    await settle();
+    // `makeData` is a mill: 3D by default.
+    service.toggleMode();
+    expect(service.modeOf('a')).toBe('2d');
+    service.toggleMode();
+    expect(service.modeOf('a')).toBe('3d');
+  });
+
+  it('turns a lathe plot to 3D first', async () => {
+    service.setVisible(true);
+    calls[0].resolve(JSON.stringify(makeData([{ from: [10, null, 0], to: [10, null, -30] }], { machineType: 'lathe' })));
+    await settle();
+    service.toggleMode();
+    expect(service.modeOf('a')).toBe('3d');
+  });
+});

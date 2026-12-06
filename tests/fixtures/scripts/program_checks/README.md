@@ -1,6 +1,6 @@
 # Program checks goldens
 
-The golden cases of `src-tauri/resources/scripts/program_checks.py` (plan §6 M10 WP10.2;
+The golden cases of `tests/python/oracle/program_checks.py` (plan §6 M10 WP10.2;
 roadmap R7). Written as a contract by the M10 prelude (P10), before the script existed;
 WP10.2 owns this folder, the script and `tests/python/test_program_checks.py`. Every program
 here is synthetic and carries the `WRITTEN FOR GEDIT` marker (plan §9.1).

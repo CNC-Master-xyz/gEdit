@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from tests.python import helpers
 
-helpers.import_gedit_nc()  # puts the bundled scripts on sys.path
+helpers.import_gedit_nc()  # puts the oracle scripts on sys.path
 import _nc_cycles  # noqa: E402
 
 EXPAND_TS = helpers.REPO_ROOT / "src" / "lib" / "core" / "codes" / "expand.ts"

@@ -13,10 +13,13 @@
 //      a message is `ctx.t(...)`; a template's own label, group and text are data and are read from
 //      `src/lib/data/codes/*.json` through the `{repo}` placeholder (`REPO_FILE`), as `loadPalette` reads the
 //      colours.
-//   2. **The Insert tab is read through its test ids** (`template-group`, `template-more`, `cmd-button` with
-//      `data-command="insert.template:<id>"` and `data-review`), the group captions from the ribbon's own
-//      `.group-label`. The forms are the app's one form dialog (`modal[data-modal=form]`, `form-field`,
-//      `template-preview`, `form-note` or `cycle-form`).
+//   2. **The templates are read from the Insert panel** (left region, panel `insertPanel`; the test ids
+//      `insert-panel`, `insert-panel-group` with `data-group`, `insert-panel-item` with `data-command="insert.template:<id>"`
+//      and `data-review`); the Insert *tab* has no template button any more (it holds the panel's toggle, Edit
+//      Cycle and the manager), and its groups are read with `ribbonGroups` from the ribbon's own `.group-label`.
+//      The panel is opened with the tab's `view.toggleInsertPanel` button (`showInsertPanel`). In a group the
+//      `toolbar` templates come first: that order is what "button or More list" used to be. The forms are the
+//      app's one form dialog (`modal[data-modal=form]`, `form-field`, `template-preview`, `form-note` or `cycle-form`).
 //   3. **The OK and Cancel of a dialog are pressed with a real mouse click.** A click can be lost when another
 //      app took the keyboard a moment before; `press` tries the real click up to three times (window brought to
 //      the front first) and only then falls back to a DOM click, counting which one it was (`clicks`), so a
@@ -66,7 +69,7 @@ export const linesOf = (h, id) => {
 
 /**
  * The groups of the active ribbon tab, in order: the caption under the group and the commands of its
- * buttons. A custom group (the Insert tab's templates) shows its own captions inside.
+ * buttons. (Not the Insert panel's groups: they are not on the ribbon; see `templateBlocks`.)
  * @param {Harness} h
  */
 export function ribbonGroups(h) {
@@ -78,21 +81,55 @@ export function ribbonGroups(h) {
 }
 
 /**
- * The template blocks of the Insert tab (`template-group`): the caption, the buttons (command, label, tooltip,
- * review mark) and the options of the "More Templates…" list.
+ * The groups of the Insert panel (`insert-panel-group`), in order: the group's name (`data-group`: the name from the
+ * data, or `favorites`), its caption (the `<summary>`), and its rows (`insert-panel-item`: command, template id,
+ * label, tooltip, review mark, disabled). The rows of a group are in the panel's order: the `toolbar` templates
+ * first. The panel must be on show (`showInsertPanel`); with none, the list is empty.
  * @param {Harness} h
  */
 export function templateBlocks(h) {
-  return h.qa('template-group').map((block) => ({
-    key: block.dataset.group ?? '',
-    caption: plain(block.querySelector('.tcaption')?.textContent).trim(),
-    buttons: [...block.querySelectorAll('[data-testid="cmd-button"]')].map((b) => {
+  return h.qa('insert-panel-group').map((group) => ({
+    key: group.dataset.group ?? '',
+    caption: plain(group.querySelector(':scope > summary')?.textContent).trim(),
+    element: group,
+    items: [...group.querySelectorAll('[data-testid="insert-panel-item"]')].map((b) => {
       const el = /** @type {HTMLElement} */ (b)
-      return { element: el, command: el.dataset.command ?? '', id: (el.dataset.command ?? '').replace(/^insert\.template:/, ''), label: plain(el.querySelector('.btn-label')?.textContent).trim(), title: el.title, review: el.dataset.review ?? '', disabled: /** @type {HTMLButtonElement} */ (el).disabled }
+      return { element: el, command: el.dataset.command ?? '', id: (el.dataset.command ?? '').replace(/^insert\.template:/, ''), label: plain(el.querySelector('.text')?.textContent).trim(), title: el.title, review: el.dataset.review ?? '', disabled: /** @type {HTMLButtonElement} */ (el).disabled }
     }),
-    more: /** @type {HTMLSelectElement | null} */ (block.querySelector('[data-testid="template-more"]')),
-    moreOptions: [...block.querySelectorAll('[data-testid="template-more"] option:not([disabled])')].map((o) => ({ id: /** @type {HTMLOptionElement} */ (o).value, label: plain(o.textContent).trim(), review: /** @type {HTMLElement} */ (o).dataset.review ?? '' })),
   }))
+}
+
+/** Whether the Insert panel is the one on show in the left region. @param {Harness} h */
+export const insertPanelShown = (h) => h.q('panel', { region: 'left', panel: 'insertPanel' }) !== null && h.q('insert-panel') !== null
+
+/**
+ * Shows the Insert panel: when it is not the panel on show, the Insert tab's "Insert Panel" button
+ * (`view.toggleInsertPanel`) is clicked (it toggles, so it is never clicked while the panel is on show). The panel
+ * replaces the Program Map in the left region until another panel is chosen.
+ * @param {Harness} h
+ */
+export async function showInsertPanel(h) {
+  if (!insertPanelShown(h)) {
+    await ribbonTab(h, 'insert')
+    const button = h.q('cmd-button', { command: 'view.toggleInsertPanel' })
+    if (!button) throw new Error('the Insert tab has no Insert Panel button')
+    h.click(button)
+    if (!(await h.waitFor(() => insertPanelShown(h), { timeout: 8000 }))) throw new Error('the Insert panel did not open')
+  }
+  await h.idle()
+}
+
+/**
+ * The panel's row of a template, after showing the panel and waiting for the row (the list follows the active
+ * program, a frame after it changed).
+ * @param {Harness} h
+ * @param {string} id
+ * @returns {Promise<HTMLElement | null>}
+ */
+export async function insertItem(h, id) {
+  await showInsertPanel(h)
+  const item = await h.waitFor(() => templateBlocks(h).flatMap((b) => b.items).find((i) => i.id === id)?.element ?? null, { timeout: 8000 })
+  return item ?? null
 }
 
 /** Opens a ribbon tab and returns its button for a command (or null). @param {Harness} h @param {string} tab @param {string} command */
@@ -101,19 +138,21 @@ export async function ribbonButton(h, tab, command) {
   return h.q('cmd-button', { command })
 }
 
-/** Runs a template from the Insert tab: its button when it has one, else the option of its "More Templates…" list. @param {Harness} h @param {string} id */
-export async function runFromInsertTab(h, id) {
-  await ribbonTab(h, 'insert')
-  const blocks = templateBlocks(h)
-  const button = blocks.flatMap((b) => b.buttons).find((b) => b.id === id)
-  if (button) {
-    h.click(button.element)
-    return 'button'
-  }
-  const block = blocks.find((b) => b.moreOptions.some((o) => o.id === id))
-  if (!block?.more) throw new Error(`the Insert tab offers no template ${id}`)
-  h.select(block.more, id)
-  return 'more'
+/**
+ * Runs a template from the Insert panel: shows the panel and clicks the template's row. Resolves with where the row
+ * stood: the group's name (`favorites` for the Favorites group) and the row's place in it, counted from 0 (the
+ * `toolbar` templates come first, so a template of the data's `toolbar` set has a place below their number).
+ * @param {Harness} h
+ * @param {string} id
+ * @returns {Promise<{ group: string, index: number }>}
+ */
+export async function runFromInsertPanel(h, id) {
+  const element = await insertItem(h, id)
+  if (!element) throw new Error(`the Insert panel offers no template ${id}: ${JSON.stringify(templateBlocks(h).map((b) => `${b.key}: ${b.items.map((i) => i.id)}`))}`)
+  const block = templateBlocks(h).find((b) => b.items.some((i) => i.element === element))
+  const where = { group: block?.key ?? '', index: block?.items.findIndex((i) => i.element === element) ?? -1 }
+  h.click(element)
+  return where
 }
 
 // ---------------------------------------------------------------- the form dialog

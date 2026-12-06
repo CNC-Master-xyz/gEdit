@@ -4,8 +4,8 @@ The **NC** tab holds the changes you make to a whole program rather than to one 
 renumbering it, unpacking or packing it, throwing out empty lines or comments, fixing
 the case, and marking lines to be skipped. It also selects the lines of one tool. They are
 built into the editor, so they work whether or not Python is installed. Feeds, speeds, tool
-lists, program checks, extents and arithmetic on address values are done by scripts instead
-— see [Scripts](scripts.md).
+lists, program checks, extents and arithmetic on address values are done by the built-in
+commands on the Tools tab, which need no Python either — see [Scripts](scripts.md).
 
 ## Four rules that hold for all of them
 
@@ -575,10 +575,11 @@ mill, the `T` word on a lathe, `TOOL CALL` in Klartext.
 
 | You want | Where |
 |---|---|
-| Scale feeds or spindle speeds | A bundled script — [Scripts](scripts.md) |
-| A tool list | A bundled script — [Scripts](scripts.md) |
-| Program checks, the smallest and largest value of every axis | Bundled scripts — [Program checks](scripts.md#program-checks) and [Extents](scripts.md#extents) |
-| Adding to, subtracting from, multiplying or dividing the values of chosen addresses (a Z shift, say) | A bundled script — [Address arithmetic](scripts.md#address-arithmetic) |
-| Mirroring, splitting by tool, joining programs | Not in this version; write a script, or wait for the bundled library to grow |
+| Scale feeds or spindle speeds | A built-in command — [Scripts](scripts.md) |
+| A tool list | A built-in command — [Scripts](scripts.md) |
+| Program checks, the smallest and largest value of every axis | Built-in commands — [Program checks](scripts.md#program-checks) and [Extents](scripts.md#extents) |
+| Adding to, subtracting from, multiplying or dividing the values of chosen addresses (a Z shift, say) | A built-in command — [Address arithmetic](scripts.md#address-arithmetic) |
+| Moving, turning or mirroring the path | Built-in commands — [Translate](scripts.md#translate), [Rotate](scripts.md#rotate) and [Mirror](scripts.md#mirror) |
+| Splitting by tool, joining programs | Not in this version; write a [script of your own](scripts.md#your-own-scripts) |
 | Find and replace | The editor's own: `Cmd/Ctrl+F` to find, `Ctrl+H` on Windows and Linux or `Cmd+Alt+F` on macOS to replace |
 | Find an address or a value everywhere (`G1`, `S>12000`), list the hits, or replace them in place or into a new tab | **Find All…** and **Replace All…** on the Edit tab, which follow the four rules above — [Searching](README.md#searching), and [Regular expressions](regex.md) for patterns |

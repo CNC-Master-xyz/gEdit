@@ -1951,7 +1951,7 @@ class TestEveryReasonHasItsWords(unittest.TestCase):
     def test_every_block_and_word_reason_has_its_words(self):
         import importlib
 
-        helpers.import_gedit_nc()  # puts the bundled scripts on sys.path
+        helpers.import_gedit_nc()  # puts the oracle scripts on sys.path
         module = importlib.import_module("address_arithmetic")
         self.assertEqual(set(module.BLOCK_REASONS), BLOCK_REASONS)
         self.assertEqual(set(module.WORD_REASONS), WORD_REASONS)

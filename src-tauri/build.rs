@@ -6,7 +6,6 @@ fn main() {
         && env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc");
     if !windows_msvc {
         tauri_build::build();
-        place_resources();
         return;
     }
 
@@ -31,40 +30,4 @@ fn main() {
     let windows = tauri_build::WindowsAttributes::new_without_app_manifest();
     tauri_build::try_build(tauri_build::Attributes::new().windows_attributes(windows))
         .expect("failed to run tauri-build");
-    place_resources();
-}
-
-/// Puts the bundled scripts next to the executable, where `resource_dir()` looks for them
-/// in a development run (`tauri dev`, `cargo run`).
-///
-/// tauri-build copies the resources itself, to the folder three levels above `OUT_DIR`.
-/// That was `target/<profile>` while Cargo wrote `build/<package>-<hash>/out`; a newer
-/// Cargo writes `build/<package>/<hash>/out`, so the copy lands in `target/<profile>/build`
-/// and the app started from the target folder lists no bundled script. The profile folder
-/// is found here by name instead: the parent of the `build` folder above `OUT_DIR`. An
-/// installed app is not affected, the bundler takes the resources from the source.
-fn place_resources() {
-    let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
-    let Some(profile_dir) = out_dir
-        .ancestors()
-        .find(|dir| dir.file_name().is_some_and(|name| name == "build"))
-        .and_then(|build| build.parent())
-    else {
-        return;
-    };
-    // Where tauri-build put them; the same folder with the older layout, nothing to do then.
-    if out_dir.ancestors().nth(3) == Some(profile_dir) {
-        return;
-    }
-    let source = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("resources/scripts");
-    let target = profile_dir.join("scripts");
-    let entries = std::fs::read_dir(&source).expect("resources/scripts is readable");
-    std::fs::create_dir_all(&target).expect("the scripts folder can be created");
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_file() {
-            std::fs::copy(&path, target.join(entry.file_name()))
-                .expect("a bundled script can be copied");
-        }
-    }
 }

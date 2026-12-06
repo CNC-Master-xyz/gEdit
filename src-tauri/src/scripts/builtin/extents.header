@@ -1,0 +1,7 @@
+# /// gedit
+# name = "Extents"
+# description = "The smallest and largest value of every axis, for the whole program, per work offset and per tool, with arc extremes. A value the script cannot be sure of is counted as not resolved, never guessed."
+# input = "selection-or-document"
+# output = "report"
+# timeout = 300
+# ///

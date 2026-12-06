@@ -220,8 +220,8 @@ export default {
       help: 'Seconds a script may run before it is stopped.',
     },
     showBundled: {
-      label: 'Show the scripts that ship with gEdit',
-      help: 'Turn this off to see only your own scripts.',
+      label: 'Show the built-in commands',
+      help: 'Turn this off to hide the Built-in Scripts group on the Tools tab and see only your own scripts.',
     },
   },
 

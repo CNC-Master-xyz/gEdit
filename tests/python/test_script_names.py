@@ -1,8 +1,8 @@
-"""No bundled script takes the name of a standard-library module (v1.2.0, P4.9).
+"""No oracle script takes the name of a standard-library module (v1.2.0, P4.9).
 
-The app runs every script, a user's own included, with the bundled scripts folder on
+The app used to run every script, a user's own included, with the bundled scripts folder on
 ``PYTHONPATH`` (plan §7.10), and ``PYTHONPATH`` comes before the standard library on
-``sys.path``. A bundled ``statistics.py`` therefore hid the standard library's ``statistics``
+``sys.path``; the tests still run the oracle that way. A ``statistics.py`` there hid the standard library's ``statistics``
 module from every script: ``import statistics; statistics.mean(...)`` failed with an
 ``AttributeError``. The time estimate is ``time_estimate.py`` for that reason.
 
@@ -31,7 +31,7 @@ def clashes(folder: Path) -> List[str]:
 
 @unittest.skipIf(STDLIB is None, "sys.stdlib_module_names needs Python 3.10 or newer")
 class ScriptNameTest(unittest.TestCase):
-    def test_no_bundled_script_hides_a_standard_library_module(self):
+    def test_no_oracle_script_hides_a_standard_library_module(self):
         self.assertEqual(clashes(helpers.SCRIPTS_DIR), [])
 
     def test_the_check_finds_a_script_named_statistics(self):

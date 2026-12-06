@@ -96,9 +96,14 @@ jobs:
       - name: Harness Rust is formatted
         run: rustfmt --check --edition 2021 tests/runtime/harness/harness.rs
 
-  # Gate G4. The bundled scripts are standard library only and have to run on the oldest
-  # interpreter gEdit supports (3.9, which is what macOS still ships) as well as on a
-  # current one, so both ends of the range are checked and nothing in between can drift.
+  # Gate G4. gEdit no longer ships Python scripts: its commands are built in, in Rust. This
+  # suite is the oracle of that port (`tests/python/oracle` is held byte for byte equal to
+  # the crate by the `rust` job below) and the tests of the demo scripts gEdit offers to
+  # place in a user's folder (`src-tauri/demo-scripts`), plus the guard that the embedded
+  # command headers equal the oracle's. The demos are what a user runs with their own
+  # interpreter, so they have to run on the oldest one gEdit supports (3.9, which is what
+  # macOS still ships) as well as on a current one: both ends of the range are checked and
+  # nothing in between can drift.
   python:
     name: Python ${{ matrix.python }}${{ matrix.os == 'windows-latest' && ' (Windows)' || '' }}
     runs-on: ${{ matrix.os }}
@@ -113,8 +118,8 @@ jobs:
         os: [ubuntu-22.04]
         python: ['3.9', '3.12']
         include:
-          # The scripts run on a user's Windows machine too (`python.rs` has a Windows branch),
-          # and the suite had never run there. One interpreter: the newest, which is what a fresh
+          # The demo scripts run on a user's Windows machine too (`python.rs` has a Windows
+          # branch), and the suite had never run there. One interpreter: the newest, which is what a fresh
           # install gives; 3.9, the macOS floor, is covered on Linux above.
           - os: windows-latest
             python: '3.12'
@@ -133,8 +138,8 @@ jobs:
           python-version: ${{ matrix.python }}
 
       # No `pip install`: a dependency here would mean an NC programmer cannot run the
-      # bundled scripts on a fresh machine.
-      - name: Bundled scripts (unittest)
+      # demo scripts on a fresh machine.
+      - name: Python oracle and demo scripts (unittest)
         run: python -m unittest discover -s tests/python -t .
 
   rust:
@@ -180,8 +185,9 @@ jobs:
         working-directory: src-tauri
         run: cargo test --locked
 
-      # The Rust port of the bundled NC scripts (a crate of its own, no dependencies): the
-      # token goldens and the number cases the TypeScript and Python sides are held to.
+      # The Rust commands (a crate of its own, no dependencies; the port of the Python oracle
+      # in `tests/python/oracle`): the token goldens and the number cases the TypeScript and
+      # Python sides are held to.
       - name: gedit-nc fmt
         working-directory: src-tauri/crates/gedit-nc
         run: cargo fmt --check
@@ -192,9 +198,10 @@ jobs:
         working-directory: src-tauri/crates/gedit-nc
         run: cargo test --locked
 
-      # The built-in commands against the Python scripts they stand in for: every golden
-      # case and one generated run per effective profile, the same bytes on both sides
-      # (`tests/python/rust_scripts_compare.py` builds the release binary itself).
+      # The built-in commands against the Python oracle (`tests/python/oracle`, not shipped)
+      # they were ported from: every golden case and one generated run per effective profile,
+      # the same bytes on both sides (`tests/python/rust_scripts_compare.py` builds the
+      # release binary itself).
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'

@@ -1,6 +1,6 @@
 # Extents goldens
 
-The golden cases of `src-tauri/resources/scripts/extents.py` (plan §6 M10 WP10.3; roadmap
+The golden cases of `tests/python/oracle/extents.py` (plan §6 M10 WP10.3; roadmap
 R3 and R6). P10 wrote this file as the contract before the script existed; WP10.3 owns this
 folder, the script and `tests/python/test_extents.py` from Wave A on, and the sections below
 are what the script does (the changes to P10's draft are listed at the end). Every program

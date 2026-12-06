@@ -1,5 +1,6 @@
 // The Insert panel's contribution: the panel in the left region, right after the Program Map,
-// and `view.toggleInsertPanel` on the View tab with no key. The panel's markup is
+// and `view.toggleInsertPanel` on the Insert tab (the way to where the templates are) and on the
+// View tab (which lists every panel), with no key. The panel's markup is
 // `components/panels/InsertPanel.test.ts`.
 
 import { get } from 'svelte/store';
@@ -28,11 +29,14 @@ describe('the Insert panel contribution', () => {
     expect(INSERT_PANEL_ID).toBe('insertPanel');
   });
 
-  it('declares the toggle on the View tab, group Panels, with no key, and no button on the Insert tab', () => {
+  it('declares the toggle with no key, on the View tab (group Panels) and as the Insert tab’s first group', () => {
     expect(declared.commands?.map((c) => [c.id, c.title, c.category, c.keys ?? null, c.global])).toEqual([
       ['view.toggleInsertPanel', 'insertPanel.toggle', 'view.category', null, true],
     ]);
-    expect(declared.ribbon).toEqual([{ tab: 'view', group: 'view.groupPanels', command: 'view.toggleInsertPanel', order: 12 }]);
+    expect(declared.ribbon).toEqual([
+      { tab: 'view', group: 'view.groupPanels', command: 'view.toggleInsertPanel', order: 12 },
+      { tab: 'insert', group: 'insertPanel.group', command: 'view.toggleInsertPanel', order: 10 },
+    ]);
     expect(declared.ribbonGroups).toBeUndefined();
   });
 

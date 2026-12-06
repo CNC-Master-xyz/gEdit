@@ -1,8 +1,8 @@
 //! gEdit's NC readers and transforms in Rust.
 //!
-//! The port of the bundled Python scripts (`src-tauri/resources/scripts`), so that the
-//! built-in commands work on a machine without Python. The Python stays in the repository as
-//! the oracle the tests compare this crate against.
+//! The port of the Python scripts the app used to bundle, so that the built-in commands work
+//! on a machine without Python. The Python files are not shipped any more; they stay in the
+//! repository as the oracle (`tests/python/oracle`) the tests compare this crate against.
 //!
 //! Stage 1 of the port, everything a command reads a program with:
 //!

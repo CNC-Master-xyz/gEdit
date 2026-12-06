@@ -18,7 +18,7 @@
 // An optional flag written as anything but `true`/`false` is reported and read as absent. Unknown
 // members are ignored (a file may carry `$comment`).
 //
-// The limits (`TEMPLATE_LIMITS`) keep one file from making the Insert tab, the completion list
+// The limits (`TEMPLATE_LIMITS`) keep one file from making the Insert panel, the completion list
 // or a form unusable; they are well above what a real template needs (the longest built-in
 // template has a dozen lines and eight parameters).
 
@@ -66,7 +66,7 @@ export const TEMPLATE_ID = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
 export const TEMPLATE_PARAM_ID = /^[a-z_][a-z0-9_]{0,31}$/;
 /** The command that inserts template `<id>` of the active document's database (§6.7). */
 export const TEMPLATE_COMMAND_PREFIX = 'insert.template:';
-/** The template every built-in database has (P3.6), on the Insert tab (§6.7; its old Home-tab "Program" button is gone, B1 A9). */
+/** The template every built-in database has (P3.6), in the Insert panel's Program group (§6.7; its old Home-tab "Program" button is gone, B1 A9). */
 export const PROGRAM_START_TEMPLATE_ID = 'program-start';
 /** The placeholders that are no parameter. */
 export const SYS_PLACEHOLDERS = ['sys.date', 'sys.time', 'sys.file', 'sys.stem'] as const;

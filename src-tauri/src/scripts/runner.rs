@@ -5,10 +5,10 @@
 //! learns anything from the webview it was not given:
 //!
 //! - cwd is the script's own folder, so relative imports and data files work.
-//! - Environment: `PYTHONUTF8=1`, `PYTHONIOENCODING=utf-8`, `PYTHONDONTWRITEBYTECODE=1`,
-//!   `PYTHONPATH=<bundled scripts folder>` (so a user script can `import gedit_nc`), and
-//!   `GEDIT_CONTEXT=<the temp file from [`super::context`]>`. `PYTHONPATH` is **set**,
-//!   not extended: an inherited one could shadow `gedit_nc` with anything.
+//! - Environment: `PYTHONUTF8=1`, `PYTHONIOENCODING=utf-8`, `PYTHONDONTWRITEBYTECODE=1`
+//!   and `GEDIT_CONTEXT=<the temp file from [`super::context`]>`, on top of what the app
+//!   inherited. gEdit puts nothing on `PYTHONPATH`: it ships no library for a script to
+//!   import, and a `PYTHONPATH` of the user's own reaches the script unchanged.
 //! - On Unix the child gets `process_group(0)` and is killed with `killpg`, so a script
 //!   that spawned its own children does not leave grandchildren behind (F19). On Windows
 //!   the child is put in a job object ([`super::job`]) that is terminated the same way,
@@ -40,10 +40,11 @@
 //! 3.9 or newer, and reads exit code 9009 on Windows as "Python was not found" (that is
 //! what the Windows Store alias returns).
 //!
-//! **A bundled command the Rust port has runs without any of this** (`gedit-nc`,
-//! [`execute_built_in`]): no interpreter, no process, no context file. It gets the same
-//! context and the same input and answers what the Python script would write, so it
-//! works on a machine without Python. The deadline and the cancel still hold: the
+//! **A built-in command runs without any of this** (`gedit-nc`, [`execute_built_in`]): no
+//! file, no interpreter, no process, no context file. Its header is the one embedded in
+//! the app ([`super::builtin`]); it gets the same context and the same input a script
+//! would and answers what its Python script used to write, so it works on a machine
+//! without Python. The deadline and the cancel still hold: the
 //! command runs on a thread of its own, and a run that is cancelled or out of time is
 //! answered as such and its result dropped.
 //!
@@ -64,6 +65,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 
+use super::builtin;
 use super::context::ContextDir;
 use super::discovery::{self, Resolved};
 use super::meta::{ScriptInput, ScriptMeta, ScriptOutput};
@@ -112,7 +114,7 @@ pub const EXIT_GRACE: Duration = Duration::from_millis(300);
 #[cfg(test)]
 const TEST_WAIT: Duration = Duration::from_millis(1500);
 
-/// The oldest Python the bundled scripts are written for (plan AD-13, gate G4).
+/// The oldest Python gEdit accepts for scripts (plan AD-13, gate G4).
 pub const MIN_PYTHON: (u32, u32) = (3, 9);
 
 /// What the Windows Store's `python` alias exits with when nothing is installed.
@@ -887,8 +889,11 @@ pub fn timeout_secs(
 }
 
 /// The environment a script is given, on top of the one it inherits (plan AD-13).
-pub fn script_env(bundled: Option<&Path>, context_file: &Path) -> Vec<(String, OsString)> {
-    let mut env = vec![
+///
+/// No `PYTHONPATH`: gEdit ships no library a script could import, so a user script gets
+/// its input and `GEDIT_CONTEXT` and nothing else from gEdit.
+pub fn script_env(context_file: &Path) -> Vec<(String, OsString)> {
+    vec![
         ("PYTHONUTF8".to_string(), OsString::from("1")),
         ("PYTHONIOENCODING".to_string(), OsString::from("utf-8")),
         ("PYTHONDONTWRITEBYTECODE".to_string(), OsString::from("1")),
@@ -896,13 +901,7 @@ pub fn script_env(bundled: Option<&Path>, context_file: &Path) -> Vec<(String, O
             "GEDIT_CONTEXT".to_string(),
             context_file.as_os_str().to_os_string(),
         ),
-    ];
-    if let Some(bundled) = bundled {
-        // Set, not prepended: an inherited `PYTHONPATH` could put another `gedit_nc`
-        // ahead of ours, and a bundled script would then be running someone else's code.
-        env.push(("PYTHONPATH".to_string(), bundled.as_os_str().to_os_string()));
-    }
-    env
+    ]
 }
 
 /// The `PATH` a script gets: the one the app has, with the login shell's directories that
@@ -967,13 +966,12 @@ pub fn header_conflict(meta: Option<&ScriptMeta>, script_id: &str) -> Option<Str
 fn plan_run(
     script: &Resolved,
     interpreter: &Path,
-    bundled: Option<&Path>,
     context: &ContextDir,
     path: Option<OsString>,
     stdin: String,
     timeout: Duration,
 ) -> RunPlan {
-    let mut env = script_env(bundled, &context.context_file());
+    let mut env = script_env(&context.context_file());
     if let Some(path) = path {
         env.push(("PATH".to_string(), path));
     }
@@ -994,6 +992,12 @@ fn plan_run(
 // Commands
 // ---------------------------------------------------------------------------
 
+/// What a run request names: a built-in command, or a script file it resolved to.
+enum Target {
+    BuiltIn(&'static str),
+    File(Resolved),
+}
+
 /// Runs a script and answers with everything the output panel needs.
 ///
 /// `async` so the run happens on Tauri's runtime and the window stays responsive.
@@ -1004,11 +1008,22 @@ pub fn script_run(
     req: RunRequest,
 ) -> Result<RunResult, String> {
     let settings = ScriptSettings::load(&app);
-    let roots = discovery::roots_with(&app, &settings)?;
-    let script = discovery::resolve_id(&roots, &req.script_id)?;
-    // The header is read again here rather than trusted from the webview's last
-    // `scripts_list`: the file on disk is what is about to run.
-    let header = discovery::header_of(&script.path);
+    let (target, header) = match discovery::built_in_of_id(&req.script_id) {
+        // A built-in command has no file: its header is the one embedded in the app, and
+        // nothing on disk is looked at.
+        Some(name) => {
+            let name = name?;
+            (Target::BuiltIn(name), builtin::header(name))
+        }
+        None => {
+            let roots = discovery::roots_with(&app, &settings)?;
+            let script = discovery::resolve_id(&roots, &req.script_id)?;
+            // The header is read again here rather than trusted from the webview's last
+            // `scripts_list`: the file on disk is what is about to run.
+            let header = discovery::header_of(&script.path);
+            (Target::File(script), header)
+        }
+    };
     // The webview decides what to send on stdin, whether to ask for a selection and what
     // to do with the answer from the modes it saw at the last scan. A header edited since
     // then would run with the new code under the old modes (a `replace` script that is
@@ -1025,25 +1040,26 @@ pub fn script_run(
     let from_header = header.meta.as_ref().and_then(|meta| meta.timeout);
     let timeout = Duration::from_secs(timeout_secs(req.timeout_secs, from_header, &settings));
 
-    // A bundled command the Rust port has needs no interpreter and no process.
-    if let Some(name) =
-        discovery::built_in(&script.root, script.group.as_deref(), &script.file_name)
-    {
-        let (state, _registered) = Registered::start(&runs, &req.run_id);
-        let outcome = execute_built_in(name, &req.context, req.stdin, timeout, &state)?;
-        return Ok(RunResult {
-            exit_code: outcome.exit_code,
-            success: outcome.success(),
-            stdout: outcome.stdout,
-            stderr: outcome.stderr,
-            timed_out: outcome.timed_out,
-            cancelled: outcome.cancelled,
-            stdout_truncated: false,
-            stderr_truncated: false,
-            duration_ms: outcome.duration_ms,
-            interpreter: BUILT_IN.to_string(),
-        });
-    }
+    let script = match target {
+        // A built-in command needs no interpreter and no process.
+        Target::BuiltIn(name) => {
+            let (state, _registered) = Registered::start(&runs, &req.run_id);
+            let outcome = execute_built_in(name, &req.context, req.stdin, timeout, &state)?;
+            return Ok(RunResult {
+                exit_code: outcome.exit_code,
+                success: outcome.success(),
+                stdout: outcome.stdout,
+                stderr: outcome.stderr,
+                timed_out: outcome.timed_out,
+                cancelled: outcome.cancelled,
+                stdout_truncated: false,
+                stderr_truncated: false,
+                duration_ms: outcome.duration_ms,
+                interpreter: BUILT_IN.to_string(),
+            });
+        }
+        Target::File(script) => script,
+    };
 
     let interpreter = interpreter(&settings);
     let login = login_path_for(
@@ -1052,18 +1068,9 @@ pub fn script_run(
         crate::python::login_path,
     );
     let path = path_with_login(std::env::var_os("PATH").as_deref(), login.as_deref());
-    let bundled = discovery::bundled_dir(&app);
     // Dropped at the end of this function, whichever way it leaves.
     let context = ContextDir::create(&req.context)?;
-    let plan = plan_run(
-        &script,
-        &interpreter,
-        bundled.as_deref(),
-        &context,
-        path,
-        req.stdin,
-        timeout,
-    );
+    let plan = plan_run(&script, &interpreter, &context, path, req.stdin, timeout);
 
     let (state, _registered) = Registered::start(&runs, &req.run_id);
     let outcome = execute(&plan, &state)?;
@@ -1512,7 +1519,7 @@ mod tests {
     }
 
     #[test]
-    fn refuses_a_python_older_than_the_bundled_scripts_need() {
+    fn refuses_a_python_older_than_gedit_accepts() {
         let status = judge("p", outcome(0, "3.8.10\n", ""));
         assert!(!status.ok);
         assert_eq!(status.version.as_deref(), Some("3.8.10"));
@@ -1573,10 +1580,7 @@ mod tests {
 
     #[test]
     fn the_environment_is_the_one_ad_13_asks_for() {
-        let env = script_env(
-            Some(Path::new("/res/scripts")),
-            Path::new("/tmp/x/context.json"),
-        );
+        let env = script_env(Path::new("/tmp/x/context.json"));
         let of = |key: &str| {
             env.iter()
                 .find(|(name, _)| name == key)
@@ -1585,11 +1589,10 @@ mod tests {
         assert_eq!(of("PYTHONUTF8").as_deref(), Some("1"));
         assert_eq!(of("PYTHONIOENCODING").as_deref(), Some("utf-8"));
         assert_eq!(of("PYTHONDONTWRITEBYTECODE").as_deref(), Some("1"));
-        assert_eq!(of("PYTHONPATH").as_deref(), Some("/res/scripts"));
         assert_eq!(of("GEDIT_CONTEXT").as_deref(), Some("/tmp/x/context.json"));
-        assert_eq!(env.len(), 5);
-        // A dev build without the resource still gets a usable environment.
-        assert_eq!(script_env(None, Path::new("/tmp/x/context.json")).len(), 4);
+        // gEdit ships no library, so it puts nothing on the import path.
+        assert_eq!(of("PYTHONPATH"), None);
+        assert_eq!(env.len(), 4);
     }
 
     /// A configured interpreter means the login shell is not started for the `PATH` either
@@ -1864,14 +1867,14 @@ mod unix_tests {
     fn the_environment_reaches_the_child() {
         let context = ContextDir::create(&serde_json::json!({ "contract": 2 })).unwrap();
         let mut plan = sh(
-            "printf '%s|%s|%s|%s\\n' \"$PYTHONUTF8\" \"$PYTHONIOENCODING\" \
-             \"$PYTHONDONTWRITEBYTECODE\" \"$PYTHONPATH\"; cat \"$GEDIT_CONTEXT\"",
+            "printf '%s|%s|%s\\n' \"$PYTHONUTF8\" \"$PYTHONIOENCODING\" \
+             \"$PYTHONDONTWRITEBYTECODE\"; cat \"$GEDIT_CONTEXT\"",
             Duration::from_secs(10),
         );
-        plan.env = script_env(Some(Path::new("/res/scripts")), &context.context_file());
+        plan.env = script_env(&context.context_file());
         let outcome = run(&plan);
         let mut lines = outcome.stdout.lines();
-        assert_eq!(lines.next(), Some("1|utf-8|1|/res/scripts"));
+        assert_eq!(lines.next(), Some("1|utf-8|1"));
         assert_eq!(lines.next(), Some(r#"{"contract":2}"#));
     }
 
@@ -2004,7 +2007,7 @@ mod unix_tests {
                 let context = ContextDir::create(&serde_json::json!({ "contract": 2 })).unwrap();
                 dir = context.dir().to_path_buf();
                 let mut plan = sh(script, Duration::from_millis(200));
-                plan.env = script_env(None, &context.context_file());
+                plan.env = script_env(&context.context_file());
                 let _ = run(&plan);
                 assert!(dir.is_dir(), "{script}");
             }
@@ -2054,8 +2057,6 @@ mod unix_tests {
     #[test]
     fn a_script_runs_from_its_id_with_its_header_its_context_and_its_stdin() {
         let dir = scratch("end-to-end");
-        let bundled = dir.join("bundled");
-        std::fs::create_dir_all(&bundled).unwrap();
         let script = dir.join("echo.py");
         std::fs::write(
             &script,
@@ -2065,7 +2066,6 @@ mod unix_tests {
              # timeout = 7\n\
              # ///\n\
              printf 'cwd=%s\\n' \"$(pwd -P)\"\n\
-             printf 'path=%s\\n' \"$PYTHONPATH\"\n\
              printf 'context=%s\\n' \"$(cat \"$GEDIT_CONTEXT\")\"\n\
              cat\n",
         )
@@ -2076,7 +2076,6 @@ mod unix_tests {
             name: "user".to_string(),
             dir: dir.clone(),
             editable: true,
-            listed: true,
         }];
         let list = discovery::discover(&roots);
         assert_eq!(list.scripts.len(), 1);
@@ -2098,7 +2097,6 @@ mod unix_tests {
         let plan = plan_run(
             &resolved,
             Path::new("/bin/sh"),
-            Some(&bundled),
             &context,
             None,
             "N10 G0 X1.\n".to_string(),
@@ -2107,10 +2105,9 @@ mod unix_tests {
         let outcome = run(&plan);
         assert!(outcome.success(), "{outcome:?}");
         let expected = format!(
-            "cwd={}\npath={}\ncontext={{\"contract\":2}}\nN10 G0 X1.\n",
+            "cwd={}\ncontext={{\"contract\":2}}\nN10 G0 X1.\n",
             // The ordinary spelling, which is what `Resolved.folder()` is (M8).
             crate::paths::plain(&std::fs::canonicalize(&dir).unwrap()).display(),
-            bundled.display()
         );
         assert_eq!(outcome.stdout, expected);
         let _ = std::fs::remove_dir_all(&dir);
@@ -2264,7 +2261,6 @@ mod windows_tests {
                 "echo %PYTHONUTF8%",
                 "echo %PYTHONIOENCODING%",
                 "echo %PYTHONDONTWRITEBYTECODE%",
-                "echo %PYTHONPATH%",
                 "echo %GEDIT_CONTEXT%",
                 "type \"%GEDIT_CONTEXT%\"",
             ],
@@ -2356,7 +2352,7 @@ mod windows_tests {
         let dir = scratch("env");
         let context = ContextDir::create(&serde_json::json!({ "contract": 2 })).unwrap();
         let mut plan = reads_the_context(&dir, Duration::from_secs(20));
-        plan.env = script_env(Some(Path::new(r"C:\res\scripts")), &context.context_file());
+        plan.env = script_env(&context.context_file());
         let outcome = run(&plan);
         let context_file = context.context_file().display().to_string();
         assert_eq!(
@@ -2365,7 +2361,6 @@ mod windows_tests {
                 "1",
                 "utf-8",
                 "1",
-                r"C:\res\scripts",
                 context_file.as_str(),
                 r#"{"contract":2}"#,
             ],
@@ -2639,7 +2634,7 @@ mod windows_tests {
                         hang
                     }
                 };
-                plan.env = script_env(None, &context.context_file());
+                plan.env = script_env(&context.context_file());
                 let _ = run(&plan);
                 assert!(dir.is_dir(), "{which}");
             }
@@ -2690,8 +2685,6 @@ mod windows_tests {
     #[test]
     fn a_script_runs_from_its_id_with_its_header_its_context_and_its_stdin() {
         let dir = scratch("end-to-end");
-        let bundled = dir.join("bundled");
-        std::fs::create_dir_all(&bundled).unwrap();
         std::fs::write(dir.join("data.txt"), "in the script's folder\r\n").unwrap();
         let script = dir.join("echo.py");
         std::fs::write(
@@ -2715,7 +2708,6 @@ mod windows_tests {
                 "@echo off",
                 "echo script=%~nx1",
                 "type data.txt",
-                "echo path=%PYTHONPATH%",
                 "type \"%GEDIT_CONTEXT%\"",
                 "echo.",
                 "set /p stdin=",
@@ -2728,7 +2720,6 @@ mod windows_tests {
             name: "user".to_string(),
             dir: dir.clone(),
             editable: true,
-            listed: true,
         }];
         let list = discovery::discover(&roots);
         assert_eq!(list.scripts.len(), 1);
@@ -2750,7 +2741,6 @@ mod windows_tests {
         let plan = plan_run(
             &resolved,
             &interpreter,
-            Some(&bundled),
             &context,
             None,
             "N10 G0 X1.\n".to_string(),
@@ -2758,13 +2748,11 @@ mod windows_tests {
         );
         let outcome = run(&plan);
         assert!(outcome.success(), "{outcome:?}");
-        let on_the_path = format!("path={}", bundled.display());
         assert_eq!(
             lines(&outcome.stdout),
             [
                 "script=echo.py",
                 "in the script's folder",
-                on_the_path.as_str(),
                 r#"{"contract":2}"#,
                 "N10 G0 X1.",
             ],

@@ -13,6 +13,10 @@
 *.rs text eol=lf
 *.ts text eol=lf
 *.py text eol=lf
+# The headers of the built-in commands and the demo scripts are embedded with
+# `include_str!` and handed out as they are, so they must be LF on every checkout too.
+src-tauri/src/scripts/builtin/*.header text eol=lf
+src-tauri/demo-scripts/** text eol=lf
 
 # Test fixtures are byte-exact (CRLF, CR-only, Latin-1, NUL, UTF-16): never normalize
 tests/fixtures/** -text

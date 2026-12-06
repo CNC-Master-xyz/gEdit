@@ -19,12 +19,12 @@ and never corrects a value for you.
 > They are a starting point: speeds, positions, feeds and the M codes in them are samples.
 > Read the lines a template inserts against what your control accepts before you run them.
 > The form says so ("Review pending: check the inserted code against your machine before
-> you run it."), and a button's tooltip says "Not yet reviewed".
+> you run it."), and a row's tooltip says "Not yet reviewed".
 
 | | |
 |---|---|
-| [The Insert tab](#the-insert-tab) | Where the templates are, and where Program start is |
-| [The Insert panel](#the-insert-panel) | The same templates as a list on the left |
+| [The Insert tab](#the-insert-tab) | What is on the tab (Edit Cycle, the manager), and what is in the panel |
+| [The Insert panel](#the-insert-panel) | Where the templates are inserted: a list on the left |
 | [Inserting a template](#inserting-a-template) | The form, the values, the preview, one undo step |
 | [Block numbers](#block-numbers) | How the numbers continue, and where they do not; contour numbers of their own |
 | [Formulas](#formulas) | A value that is worked out from the others |
@@ -38,30 +38,26 @@ and never corrects a value for you.
 
 ## The Insert tab
 
-The **Insert** tab shows the templates of the program you are in. A Fanuc lathe program shows
+The templates are not on the **Insert** tab. They are in the [Insert panel](#the-insert-panel)
+on the left. The tab holds what is not a template to insert:
+
+- **Templates** with **Insert Panel**, which shows the Insert panel.
+- **Cycles** with **Edit Cycle…** ([Edit Cycle](#edit-cycle)).
+- **Manage** with **New Template from Selection…** and **Manage Templates…**
+  ([from selection](#new-template-from-selection), [the manager](#the-template-manager)).
+
+The panel shows the templates of the program you are in. A Fanuc lathe program shows
 the lathe's templates and not the mill's; a Klartext program shows the Klartext ones. The
 list follows the program's dialect, its machine type (mill or lathe) and, on a Fanuc lathe,
 the G-code system: a program under G-code system B gets that system's own **Tool start**
 (`G92 S` instead of `G50 S`), the same program under system A gets the other. See
 [Machines](machines.md#the-fanuc-lathe) for how a program's G-code system is decided.
 
-The tab has these groups:
+A built-in template's row in the panel carries a small dot and the tooltip "Not yet
+reviewed"; the tooltip also shows the template's description.
 
-- **Templates.** One block of buttons for every group the templates are filed under
-  (*Program*, *Tool change*, *Drilling*, *Tapping*, *Turning*, *Threading*, …; the group
-  names are part of the template and can be your own). The templates the author marked as
-  a button are buttons; the rest are in the block's **More Templates…** list. **Favorites**
-  comes first when you have starred templates ([Favourites](#favourites)).
-- **Cycles** with **Edit Cycle…** ([Edit Cycle](#edit-cycle)).
-- **Manage** with **Manage Templates…** and **New Template from Selection…**
-  ([the manager](#the-template-manager), [from selection](#new-template-from-selection)).
-
-A built-in template's button carries a small dot and the tooltip "Not yet reviewed"; the
-tooltip also shows the template's description.
-
-**Program start**, the first lines of a program in the dialect's own style, is the first button
-of the **Templates** group. In a new, empty file it writes into line 1. It is on the Insert tab
-and in the Insert panel.
+**Program start**, the first lines of a program in the dialect's own style, is a template like
+the others: it is in its own group in the Insert panel. In a new, empty file it writes into line 1.
 
 The same commands are in the command palette (**F1**): *Insert: Insert Template…* lists the
 templates of the program in groups, favourites first; *Insert: <template name>* inserts one
@@ -73,7 +69,7 @@ template command says so in the status bar and does nothing: templates go into N
 
 ## Inserting a template
 
-Press a template's button (or pick it from the palette). A form opens, titled with the
+Click a template in the Insert panel (or pick it from the palette). A form opens, titled with the
 template's name, with one field for every value the template needs:
 
 - **Starting values.** Each field starts with the template's own sample value, or, for a
@@ -232,7 +228,7 @@ codes. Type the first letters of the name or of any word of it: `peck` finds *Pe
 - Pick one with `Tab` (in gEdit `Enter` goes on to a new line, as it does for the codes).
   Each entry shows *Template: <group>* and the template's description, and "Not yet
   reviewed" for a built-in one.
-- A template with fields opens its form, as if you had pressed its button. If you cancel the
+- A template with fields opens its form, as if you had clicked it in the Insert panel. If you cancel the
   form, the word you had typed comes back (while the line is still empty). A template that is
   a **snippet** (a template of your own written with tab stops, see
   [Templates in a file](#what-a-template-is-made-of)) is written straight into the line.
@@ -243,26 +239,28 @@ completion key (`Ctrl+Space`) first.
 
 ## The Insert panel
 
-The **Insert** panel is on the left, the tab after the Program Map. **Insert Panel** on the View
-tab (group *Panels*, or *View: Insert Panel* in the palette) shows it; the same button, with
-the panel on show, brings the Program Map back. It has no key.
+The **Insert** panel is on the left, the tab after the Program Map. **Insert Panel** on the Insert
+tab (group *Templates*) shows it, and so does **Insert Panel** on the View tab (group *Panels*, or
+*View: Insert Panel* in the palette); the same button, with the panel on show, brings the Program
+Map back. It has no key.
 
-It lists what the Insert tab offers for the program you are in, under the same headings:
+This is where the templates are inserted. It lists the templates of the program you are in:
 **Favorites** first when you have starred templates, then one heading for every group the
-templates are filed under (*Program*, *Tool change*, *Drilling*, …), and **Cycles** with
-**Edit Cycle…** last. Under a heading every template of the group is a row, the ones that are
-buttons on the Insert tab first and the ones of its **More Templates…** list after them. A
-built-in template that is not yet reviewed carries the same dot as its button.
+templates are filed under (*Program*, *Tool change*, *Drilling*, …). Under a heading every
+template of the group is a row; the ones marked **Show first in its group** in the manager come
+first. **Program start** is in its group. A built-in template that is not yet reviewed carries a
+small dot and the tooltip "Not yet reviewed".
 
-A click on a row does what the button on the Insert tab does: the same form, the same place in
-the program, the same refusals. While no program is open the panel says *Open a program to see
-what you can insert.* Managing the templates stays on the Insert tab (group *Manage*).
+A click on a row opens the template's form: the same form, the same place in the program and the
+same refusals as for a template from the palette. While no program is open the panel says *Open a
+program to see what you can insert.* **Edit Cycle…** is not in the panel; it is on the Insert tab
+(group *Cycles*), as is managing the templates (group *Manage*).
 
 ## Favourites
 
 Star the templates you use most in the manager (the star on a row, or the **Add to Favorites** /
 **Remove from Favorites** button). Starred templates form a **Favorites** group at
-the front of the Insert tab and of the Insert panel. The stars are one list for the manager and the Insert tab, kept
+the front of the Insert panel. The stars are one list for the manager and the Insert panel, kept
 per code set (per kind of program), at most 200 of them; they are a preference of yours and
 change nothing in any template or file. A lathe under G-code system B has its own stars,
 separate from those of system A.
@@ -400,7 +398,7 @@ The star on a row is the [favourite](#favourites).
 - **Duplicate** copies the selected template under a **new id** (`<id>-copy`), into your
   file, to change from there. The copy is a template of its own.
 - **Change a copy** (on a built-in template) copies it with **the same id**: your copy
-  **replaces the built-in one** wherever the id is looked up, the Insert tab and completion
+  **replaces the built-in one** wherever the id is looked up, the Insert panel and completion
   included. The built-in row is hidden while your copy exists. A copy is whole: it does not
   merge with the built-in text.
 - **Delete** (your own templates only) asks *Delete "<name>"? It is removed from your file
@@ -417,9 +415,10 @@ says so, on that template only: *G-code system B documents use their own version
 
 - **Name** (the label), **Id** (lower-case letters, digits and `-`, up to 64 characters: it is
   what the command is called, and what makes a copy replace a built-in one), **Group** (the
-  Insert tab block it goes in), **Description** (the tooltip), **Machine type** (*Any
+  heading it has in the Insert panel), **Description** (the tooltip), **Machine type** (*Any
   machine*, *Milling machines only* or *Lathes only*; a program of the other kind does not
-  see it), **Button on the Insert tab** and **Snippet**.
+  see it), **Show first in its group** (the template comes before the others under its heading in the
+  Insert panel) and **Snippet**.
 - **Text.** The lines of the template in a plain monospace box. Buttons insert
   placeholders at the cursor: the **next block number** (`{{N}}`, written at the very start
   of a line), the **system** values (`{{sys.date}}`, `{{sys.time}}`, `{{sys.file}}`,
@@ -473,7 +472,7 @@ Smallest value*. The check stops at a template's first problem, so one shows at 
 - **A list that would make the file larger than 1 MiB** is not saved (*<file> would be larger than
   1 MiB, which is more than the program reads ...*): gEdit reads no larger file, so the templates
   would not load at the next start. Delete templates you do not need.
-- When it has worked, *Saved <file>.* The new templates are on the Insert tab and in
+- When it has worked, *Saved <file>.* The new templates are in the Insert panel and in
   completion at once.
 - **A file that is not valid JSON**, or holds more than one JSON object, is reported at the top
   and blocks saving: open the file (**Open file**) and correct it first.
@@ -603,7 +602,7 @@ You rarely need to read the file; the manager writes it. If you do edit it by ha
 |---|---|
 | `id`, `label`, `group` | **Required.** `id`: lower-case letters, digits and `-`, up to 64 characters |
 | `body` | **Required.** The text, lines separated by `\n`. `{{N}}` is the next block number and may stand only at the very start of a line; `{{sys.date}}`, `{{sys.time}}`, `{{sys.file}}`, `{{sys.stem}}`; `{{<id>}}` a field; `\{{` a literal `{{` |
-| `description`, `toolbar`, `machineType` | The tooltip; `true` for a button on the Insert tab; `"mill"` or `"lathe"` to show it only to programs of that kind |
+| `description`, `toolbar`, `machineType` | The tooltip; `true` to show the template first in its group in the Insert panel; `"mill"` or `"lathe"` to show it only to programs of that kind |
 | `snippet` | `true` for a template with editor tab stops (`${1:text}`) in the body and **no fields**: it is written straight into the line and offers no form |
 | `params` | The fields, at most 40, each with `id` (a lower-case letter or `_`, then letters, digits or `_`, up to 32; not `sys`, `pi`, `__proto__` or a function name), `label`, `type` (`number`, `integer`, `text`, `choice`, `formula`) and, where they fit the type: `help`, `required`, `min`, `max`, `default`, `choices` (a list of `{ "label", "value" }`, up to 50), `prefix`, `suffix`, `decimals` (`"as-entered"`, `"min1"` or a count 0 to 6), `digits` (1 to 9), `plusSign`, `uppercase`, `comment`, `remember`, `formula`, `hidden` |
 
@@ -612,7 +611,7 @@ A number `default` is at most 40 characters, and no text of a template (the `bod
 A member on a kind it does not fit (`decimals` on a text, `choices` on a number, `required` on a
 formula) is a problem and the template is left out. An unknown member is ignored; a flag that
 is not `true` or `false` is reported and read as absent. The **limits** keep one file from
-making the Insert tab unusable: 200 templates per file; a body of at most 8,000 characters and
+making the Insert panel unusable: 200 templates per file; a body of at most 8,000 characters and
 200 lines; a name of at most 80 characters, a group of 40, a description of 500, a help text
 of 300, a prefix or suffix of 16. Nothing is shortened for you.
 
@@ -621,8 +620,8 @@ of it, and a template of yours does not need it.
 
 ## What ships
 
-Every built-in template is marked *Review pending*. The names are as the Insert tab shows them.
-Bold are the buttons, the others are in *More Templates…*.
+Every built-in template is marked *Review pending*. The names are as the Insert panel shows them.
+Bold are the ones shown first in their group, the others follow them.
 
 | Control | Templates |
 |---|---|

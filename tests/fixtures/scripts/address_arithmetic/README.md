@@ -1,6 +1,6 @@
 # Address arithmetic goldens
 
-The golden cases of `src-tauri/resources/scripts/address_arithmetic.py` (plan §6 M10
+The golden cases of `tests/python/oracle/address_arithmetic.py` (plan §6 M10
 WP10.4; roadmap R3, R6 and R8). Written as a contract by the M10 prelude (P10 item 3), before
 the script existed; WP10.4 owns this folder, the script and `tests/python/test_address_arithmetic.py`
 and wrote the cases (listed at the end). Every program here is synthetic and carries the

@@ -1023,7 +1023,7 @@ is used, is on its own page: [Your own profiles and code files](profiles.md).
 
 What differs from machine to machine in how a control *reads* a program belongs in a
 [machine configuration](machines.md) instead, not in a profile
-([which is which](profiles.md#profile-or-machine)). The script library is the third
+([which is which](profiles.md#profile-or-machine)). A script of your own is the third
 way to shape gEdit — see [scripts.md](scripts.md). A script always gets the profile and the
 code database of the document it runs on, **with the document's machine already applied**,
 so it can be written against whatever dialect and whatever G-code system is in front of it

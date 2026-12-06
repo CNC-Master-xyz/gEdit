@@ -29,9 +29,15 @@
 //
 // The view mode (2D or 3D) and the channel chosen per document live here too, for the session:
 // the panel is destroyed when it is hidden and asks again when it comes back.
+//
+// So do the panel's controls: the toggles (rapid moves, programmed points, tool vectors), the
+// caliper, and the one-shot requests Fit and a standard view. The panel's own buttons and the
+// Backplot ribbon tab (`contrib/backplot.ts`) drive the same state through `setControls`,
+// `requestView`, `setMode` and `toggleMode`, and the panel follows `controls`, `viewRequest` and
+// `prefs`. The caliper is the one that is not kept: it goes off when the panel is hidden.
 
 import { get, writable, type Readable } from 'svelte/store';
-import { parseBackplot, type BackplotData, type ViewMode } from '$lib/core/backplot';
+import { defaultViewMode, parseBackplot, type BackplotData, type StandardView, type ViewMode } from '$lib/core/backplot';
 import { limitsBlock, motionBlock } from '$lib/core/machines/motion';
 import { isNcDocumentPath } from '$lib/core/profiles/ncDocument';
 import { buildContext } from '$lib/core/scripting/context';
@@ -72,6 +78,20 @@ export interface BackplotState {
   computingSince: number | null;
 }
 
+/** The panel's toggles and the caliper, for the session (the caliper only while the panel is on show). */
+export interface BackplotControls {
+  rapids: boolean;
+  points: boolean;
+  vectors: boolean;
+  caliper: boolean;
+}
+
+/** A one-shot request to the panel's camera: Fit, or a standard view (3D only). `seq` tells a new request from an old one. */
+export interface ViewRequest {
+  seq: number;
+  view: 'fit' | StandardView;
+}
+
 /** What `backplot_compute` takes. */
 export interface BackplotRequest {
   context: unknown;
@@ -101,6 +121,16 @@ export interface BackplotService {
   setVisible(visible: boolean): void;
   /** Computes the active document again, whatever its size or state. */
   refresh(): void;
+  /** The toggles and the caliper the panel's buttons and the ribbon share. */
+  readonly controls: Readable<BackplotControls>;
+  setControls(patch: Partial<BackplotControls>): void;
+  /** The latest Fit or standard view asked for; the panel runs each `seq` once. Null before the first. */
+  readonly viewRequest: Readable<ViewRequest | null>;
+  requestView(view: ViewRequest['view']): void;
+  /** Bumps when a view mode or a channel was chosen, so the panel asks again. */
+  readonly prefs: Readable<number>;
+  /** The active document's view mode the other way round (2D to 3D and back); nothing without a plot. */
+  toggleMode(): void;
   /** The view mode chosen for the document in this session, or null when none was. */
   modeOf(docId: DocId): ViewMode | null;
   setMode(docId: DocId, mode: ViewMode): void;
@@ -158,6 +188,10 @@ export function createBackplotService(deps: BackplotDeps): BackplotService {
   const entries = new Map<DocId, Entry>();
   const modes = new Map<DocId, ViewMode>();
   const chosenChannels = new Map<DocId, number | null>();
+  const controls = writable<BackplotControls>({ rapids: true, points: false, vectors: false, caliper: false });
+  const viewRequest = writable<ViewRequest | null>(null);
+  const prefs = writable(0);
+  let requestSeq = 0;
 
   let visible = false;
   let listeners: Disposable[] = [];
@@ -415,6 +449,7 @@ export function createBackplotService(deps: BackplotDeps): BackplotService {
       visible = next;
       if (!next) {
         detach();
+        controls.update((c) => (c.caliper ? { ...c, caliper: false } : c));
         return;
       }
       attach();
@@ -426,12 +461,36 @@ export function createBackplotService(deps: BackplotDeps): BackplotService {
       update(true, false);
     },
 
+    controls: { subscribe: controls.subscribe },
+
+    setControls(patch) {
+      controls.update((c) => ({ ...c, ...patch }));
+    },
+
+    viewRequest: { subscribe: viewRequest.subscribe },
+
+    requestView(view) {
+      requestSeq += 1;
+      viewRequest.set({ seq: requestSeq, view });
+    },
+
+    prefs: { subscribe: prefs.subscribe },
+
+    toggleMode() {
+      const { docId, data } = get(state);
+      if (docId === null || data === null) return;
+      const current = modes.get(docId) ?? defaultViewMode(data);
+      modes.set(docId, current === '2d' ? '3d' : '2d');
+      prefs.update((n) => n + 1);
+    },
+
     modeOf(docId) {
       return modes.get(docId) ?? null;
     },
 
     setMode(docId, mode) {
       modes.set(docId, mode);
+      prefs.update((n) => n + 1);
     },
 
     channelOf(docId, data, cursorLine) {
@@ -455,11 +514,13 @@ export function createBackplotService(deps: BackplotDeps): BackplotService {
 
     setChannel(docId, channel) {
       chosenChannels.set(docId, channel);
+      prefs.update((n) => n + 1);
     },
 
     dispose() {
       visible = false;
       detach();
+      controls.update((c) => (c.caliper ? { ...c, caliper: false } : c));
     },
   };
 }

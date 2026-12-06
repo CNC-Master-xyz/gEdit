@@ -1727,7 +1727,7 @@ class TestTurningDialects(unittest.TestCase):
         # FRF multiplies the feed for the first peck; it follows the feed it multiplies. The
         # shipped database marks FFR of CYCLE85 a feed and leaves FRF of CYCLE83 unmarked (T210).
         helpers.import_gedit_nc()
-        import scale_feed  # the bundled folder is on sys.path now
+        import scale_feed  # the oracle folder is on sys.path now
 
         entries = {e["code"]: e for e in helpers.effective_context("sinumerik-mill")["codes"] if isinstance(e, dict)}
         params = lambda code: {p["address"]: p for p in entries[code]["params"]}
@@ -1810,7 +1810,7 @@ class TestLeadsTheDatabaseKnows(unittest.TestCase):
 
     def test_the_letter_of_the_moves_comes_from_the_database(self):
         helpers.import_gedit_nc()
-        import scale_feed  # the bundled folder is on sys.path now
+        import scale_feed  # the oracle folder is on sys.path now
 
         self.assertEqual(scale_feed.code_letters([{"code": "G1", "group": "motion", "label": "x"}]), frozenset({"G"}))
         # Klartext writes its moves as keywords, so no letter is a code letter there.

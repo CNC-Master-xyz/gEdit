@@ -1,26 +1,28 @@
-// Templates in the window (Phase 3 plan H3b `p3-templates`; X9t, the templates half of X9, and the Insert tab of P3.5):
-// the Insert tab shows the active program's templates in groups, a template is inserted through its form with the
-// program's own block numbers as one undo step, completion offers the templates on an empty line, and a star puts a
-// template first. The blocks of Phase 1 are gone.
+// Templates in the window (Phase 3 plan H3b `p3-templates`; X9t, the templates half of X9, and the Insert panel of P3.5):
+// the Insert panel (left region) shows the active program's templates in groups, a template is inserted through its
+// form with the program's own block numbers as one undo step, completion offers the templates on an empty line, and a
+// star puts a template first. The blocks of Phase 1 are gone, and so are the template buttons of the Insert tab: it
+// holds the panel's toggle, Edit Cycle and the template manager.
 //
-//   A. The ribbon. The seven tabs (B1 A9: no Home tab); the program-start template has one button, on the Insert tab
-//      (B1 A9: the Home tab's "Program" group is gone); no `insert.block:*` command, no "Blocks" group and no
-//      "More Blocks…" list is left on any tab; the Insert tab reads Templates, Cycles, Manage.
-//      On a Fanuc lathe program the template blocks are the lathe code set's groups, the buttons its `toolbar`
-//      templates, the rest in each group's "More Templates…" list, every one marked "review pending"; a mill program
-//      shows the mill set and none of the lathe's. (Expected: `src/lib/data/codes/*.json`, read through `{repo}`.)
-//   B. Program start from the Insert tab on an empty new program and on one that is numbered below the cursor: the
+//   A. The ribbon. The eight tabs (B1 A9: no Home tab; the Backplot tab after NC); no template button, template list
+//      or "Program" group on any tab; no `insert.block:*` command, no "Blocks" group and no "More Blocks…" list is left
+//      on any tab; the Insert tab reads Templates (the Insert Panel button), Cycles, Manage. The Insert panel has Program
+//      start, no Edit Cycle row and no "cycles" group.
+//      On a Fanuc lathe program the panel's groups are the lathe code set's groups, in each the `toolbar` templates
+//      first, then the rest, every one marked "review pending"; a mill program shows the mill set and none of the
+//      lathe's. (Expected: `src/lib/data/codes/*.json`, read through `{repo}`.)
+//   B. Program start from the Insert panel on an empty new program and on one that is numbered below the cursor: the
 //      golden `templates/fanuc/program-start` (numbered) and the same text without its block numbers (a program with
 //      no number anywhere is not numbered by a template). The form has the fields of the data, with their defaults.
 //   C. Tool start on a numbered lathe program (X9t): the form (fields, defaults, the "review pending" note, a live
 //      preview that is the golden text), a refused value (the preview says so, OK is disabled), a changed value in the
 //      text with the next block numbers, one Undo per insertion, Cancel writes nothing. G-code system B: the same
 //      button gives `G92 S` (golden `templates/fanuc-lathe-b/tool-start`), system A gives `G50 S`.
-//   D. A formula: the mill's rigid tapping from the "More Templates…" list; its feed is read-only and follows pitch
-//      times speed in the preview and in the text.
+//   D. A formula: the mill's rigid tapping (not a toolbar template: below the group's toolbar templates in the panel);
+//      its feed is read-only and follows pitch times speed in the preview and in the text.
 //   E. Completion: on an empty last line `tool` lists "Tool start" with its group; Tab accepts it, the form opens, the
 //      typed word is gone and the template takes the blank line.
-//   F. Stars: a starred template is a button in the first block, "Favorites", and is not repeated in its own group;
+//   F. Stars: a starred template is a row of the panel's first group, "Favorites", and is not repeated in its own group;
 //      the star is in state.json; the quick pick lists starred templates first; removing the star puts it back.
 //   G. Klartext: the cycle 200 template after block 4 gets blocks 5 and 6 and the blocks behind it move up, in one edit.
 //   H. A locked program refuses an insertion in plain words and writes nothing.
@@ -40,8 +42,9 @@ import { message, newDoc, ready, ribbonTab } from './m4-common.js'
 import { undo } from './m5-common.js'
 import { context, drawn, percentile, untilDom } from './p3-common.js'
 import { suggestShowing } from './m3-common.js'
-import { clicks, codeFile, formDialog, formNow, formState, golden, linesOf, pickRows, pickCancelled, pressCancel, pressOk, REPO_FILE, ribbonGroups, runFromInsertTab, shiftNumbers, suggestItems, templateBlocks, typeInField, waitForm } from './p3b-common.js'
+import { clicks, codeFile, formDialog, formNow, formState, golden, insertItem, linesOf, pickRows, pickCancelled, pressCancel, pressOk, REPO_FILE, ribbonGroups, runFromInsertPanel, shiftNumbers, showInsertPanel, suggestItems, templateBlocks, typeInField, waitForm } from './p3b-common.js'
 import { revealLine } from './m3-common.js'
+import { TABS } from './b1-common.js'
 
 /** @typedef {import('../lib/api.js').Harness} Harness */
 
@@ -97,47 +100,50 @@ function formMatches(state, def) {
 }
 
 /**
- * The Insert tab of the active program against its code set's data: the groups, the toolbar buttons and the More lists.
+ * The Insert panel of the active program against its code set's data: the groups, and in each group the toolbar
+ * templates first, then the rest (what used to be "buttons, then the More list").
  * @param {Harness} h
  * @param {string} what
  * @param {any[]} data the templates the program must be offered
  * @param {string[]} absent template ids that must not be offered
  */
-async function checkInsertTab(h, what, data, absent) {
+async function checkInsertPanel(h, what, data, absent) {
   const ctx = context(h)
-  await ribbonTab(h, 'insert')
+  await showInsertPanel(h)
+  // The panel follows the active program a frame after a switch: wait for the rows of this code set.
+  const wanted = data.map((t) => t.id).sort().join()
+  const offeredIds = () => templateBlocks(h).flatMap((b) => b.items.map((i) => i.id)).sort().join()
+  await h.waitFor(() => offeredIds() === wanted, { timeout: 8000 })
   await h.idle()
   const blocks = templateBlocks(h)
   const groups = [...new Set(data.map((t) => t.group))]
-  h.check(`${what}: one block per group of the code set, no other (${groups.join(', ')})`, [...blocks.map((b) => b.key)].sort().join('|') === [...groups].sort().join('|'), blocks.map((b) => b.key))
-  h.check(`${what}: each block's caption is its group's name`, blocks.every((b) => b.caption === b.key), blocks.map((b) => b.caption))
+  h.check(`${what}: one group per group of the code set, no other (${groups.join(', ')})`, [...blocks.map((b) => b.key)].sort().join('|') === [...groups].sort().join('|'), blocks.map((b) => b.key))
+  h.check(`${what}: each group's caption is its name`, blocks.every((b) => b.caption === b.key), blocks.map((b) => b.caption))
   /** @type {string[]} */
   const wrong = []
   for (const group of groups) {
     const block = blocks.find((b) => b.key === group)
     const members = data.filter((t) => t.group === group)
-    const buttons = members.filter((t) => t.toolbar === true)
-    const more = members.filter((t) => t.toolbar !== true)
+    const first = members.filter((t) => t.toolbar === true)
+    const rest = members.filter((t) => t.toolbar !== true)
     if (!block) {
-      wrong.push(`${group}: no block`)
+      wrong.push(`${group}: no group`)
       continue
     }
-    if (block.buttons.map((b) => b.id).sort().join() !== buttons.map((t) => t.id).sort().join()) wrong.push(`${group}: buttons ${block.buttons.map((b) => b.id)} against ${buttons.map((t) => t.id)}`)
-    if (block.moreOptions.map((o) => o.id).sort().join() !== more.map((t) => t.id).sort().join()) wrong.push(`${group}: more ${block.moreOptions.map((o) => o.id)} against ${more.map((t) => t.id)}`)
-    if ((more.length > 0) !== (block.more !== null)) wrong.push(`${group}: the More list is ${block.more === null ? 'missing' : 'there'}`)
-    for (const b of block.buttons) {
-      const t = buttons.find((x) => x.id === b.id)
-      if (t && (b.label !== t.label || b.title !== `${t.description} · ${ctx.t('templates.reviewPendingShort')}` || b.review !== 'pending')) wrong.push(`${b.id}: label ${b.label}, title ${b.title}, review ${b.review}`)
-    }
-    for (const o of block.moreOptions) {
-      const t = more.find((x) => x.id === o.id)
-      if (t && (o.label !== t.label || o.review !== 'pending')) wrong.push(`${o.id}: option ${o.label} ${o.review}`)
+    const ids = block.items.map((i) => i.id)
+    if (ids.slice(0, first.length).sort().join() !== first.map((t) => t.id).sort().join()) wrong.push(`${group}: the first rows ${ids.slice(0, first.length)} against the toolbar templates ${first.map((t) => t.id)}`)
+    if (ids.slice(first.length).sort().join() !== rest.map((t) => t.id).sort().join()) wrong.push(`${group}: the rows after them ${ids.slice(first.length)} against ${rest.map((t) => t.id)}`)
+    for (const item of block.items) {
+      const t = members.find((x) => x.id === item.id)
+      if (!t) continue
+      const title = [t.description, ctx.t('templates.reviewPendingShort')].filter(Boolean).join(' · ')
+      if (item.label !== t.label || item.title !== title || item.review !== 'pending') wrong.push(`${item.id}: label ${item.label}, title ${item.title}, review ${item.review}`)
     }
   }
-  h.check(`${what}: the toolbar templates are buttons with their label, description and "${ctx.t('templates.reviewPendingShort')}", the others are in the group's More list`, wrong.length === 0, wrong)
-  const offered = new Set([...blocks.flatMap((b) => b.buttons.map((x) => x.id)), ...blocks.flatMap((b) => b.moreOptions.map((o) => o.id))])
+  h.check(`${what}: in each group the toolbar templates come first, every row has its label, description and "${ctx.t('templates.reviewPendingShort')}"`, wrong.length === 0, wrong)
+  const offered = new Set(blocks.flatMap((b) => b.items.map((x) => x.id)))
   h.check(`${what}: the other machine type's templates are not offered (${absent.join(', ')})`, absent.every((id) => !offered.has(id)), [...offered])
-  h.check(`${what}: every button is enabled`, blocks.flatMap((b) => b.buttons).every((b) => !b.disabled))
+  h.check(`${what}: every row is enabled, and every row runs a template command`, blocks.flatMap((b) => b.items).every((i) => !i.disabled && i.command === `insert.template:${i.id}`))
 }
 
 scenario('p3-templates', { timeout: 900, files: REPO_FILE }, async (h) => {
@@ -153,23 +159,22 @@ scenario('p3-templates', { timeout: 900, files: REPO_FILE }, async (h) => {
   await guard(h, 'A. the ribbon', async () => {
     const first = ctx.docs.getActiveId() ?? ''
     h.check('the first program is a Fanuc mill program', ctx.docs.get(first)?.profileId === 'fanuc-gcode', ctx.docs.get(first)?.profileId)
-    // B1 A9 (owner decision): the Home tab is gone and Program start is offered on the Insert tab only,
-    // in the Templates group. The ribbon has the seven tabs File, Edit, Insert, NC, Tools, Scripts, View.
+    // B1 A9 (owner decision): the Home tab is gone. The Backplot tab joined after NC, so the ribbon has the eight tabs
+    // File, Edit, Insert, NC, Backplot, Tools, Scripts, View. The Insert tab has no template button: the templates are
+    // inserted from the Insert panel (and the palette).
     const tabIds = h.qa('ribbon-tab').map((e) => e.dataset.tab)
-    h.check('the ribbon has the seven tabs File, Edit, Insert, NC, Tools, Scripts and View, and no Home tab', JSON.stringify(tabIds) === JSON.stringify(['file', 'edit', 'insert', 'nc', 'tools', 'scripts', 'view']), tabIds)
+    h.check('the ribbon has the eight tabs File, Edit, Insert, NC, Backplot, Tools, Scripts and View, and no Home tab', JSON.stringify(tabIds) === JSON.stringify(TABS), tabIds)
     /** @type {string[]} */
-    const programStartOn = []
+    const onRibbon = []
     for (const tab of tabIds) {
       await ribbonTab(h, /** @type {string} */ (tab))
-      if (h.q('cmd-button', { command: 'insert.template:program-start' })) programStartOn.push(/** @type {string} */ (tab))
-      if (ribbonGroups(h).some((g) => g.label === 'Program')) programStartOn.push(`${tab}: a group called Program`)
+      for (const b of h.qa('cmd-button')) if ((b.dataset.command ?? '').startsWith('insert.template:')) onRibbon.push(`${tab}: button ${b.dataset.command}`)
+      if (h.q('template-group') || h.q('template-more')) onRibbon.push(`${tab}: a template block or list`)
+      if (ribbonGroups(h).some((g) => g.label === 'Program')) onRibbon.push(`${tab}: a group called Program`)
     }
-    h.check('Program start has one button, on the Insert tab, and no group "Program" on any other tab', programStartOn.join() === 'insert', programStartOn)
-    await ribbonTab(h, 'insert')
-    const button = h.q('cmd-button', { command: 'insert.template:program-start' })
-    h.check('and its button is enabled and reads the template\'s own label', !!button && !(/** @type {HTMLButtonElement} */ (button).disabled) && button.querySelector('.btn-label')?.textContent?.trim() === byId(fanuc, 'program-start').label, button?.textContent)
+    h.check('no tab has a template button (Program start included), a template group or a "More Templates…" list, and none has a group "Program"', onRibbon.length === 0, onRibbon)
     const ids = ctx.commands.list().map((c) => c.id)
-    h.check('no Phase 1 block is left: not one insert.block:* command is registered', ids.every((id) => !id.startsWith('insert.block:')) && ids.includes('insert.template:program-start'), ids.filter((id) => id.startsWith('insert.')))
+    h.check('no Phase 1 block is left: not one insert.block:* command is registered, and the template commands still are (insert.template:program-start, templates.insert)', ids.every((id) => !id.startsWith('insert.block:')) && ids.includes('insert.template:program-start') && ids.includes('templates.insert'), ids.filter((id) => id.startsWith('insert.')))
     /** @type {string[]} */
     const leftovers = []
     for (const tab of tabIds) {
@@ -182,28 +187,37 @@ scenario('p3-templates', { timeout: 900, files: REPO_FILE }, async (h) => {
     h.check('no tab has a button, a group or a list of the old blocks ("Blocks", "More Blocks…", "Program Header")', leftovers.length === 0, leftovers)
     await ribbonTab(h, 'insert')
     const insert = ribbonGroups(h)
-    h.check('Insert tab: the groups are Templates, Cycles, Manage, in that order', insert.map((g) => g.label).join('|') === [ctx.t('templates.groupTemplates'), ctx.t('cycleForm.group'), ctx.t('templateManager.group')].join('|'), insert.map((g) => g.label))
-    h.check('Cycles holds Edit Cycle; Manage holds New Template from Selection, then Manage Templates', insert[1]?.commands.join() === 'nc.editCycle' && insert[2]?.commands.join() === 'templates.fromSelection,templates.manage', insert.map((g) => g.commands))
-    h.check('the buttons read their command titles', h.q('cmd-button', { command: 'nc.editCycle' })?.textContent?.includes(ctx.t('cycleForm.edit')) === true && h.q('cmd-button', { command: 'templates.manage' })?.textContent?.includes(ctx.t('templateManager.manage')) === true)
-    await checkInsertTab(h, 'mill program', fanuc, ['tool-start', 'rough-finish', 'threading', 'grooving', 'face-drill'])
+    h.check('Insert tab: the groups are Templates, Cycles, Manage, in that order', insert.map((g) => g.label).join('|') === [ctx.t('insertPanel.group'), ctx.t('cycleForm.group'), ctx.t('templateManager.group')].join('|'), insert.map((g) => g.label))
+    h.check('Templates holds the Insert Panel button and nothing else; Cycles holds Edit Cycle; Manage holds New Template from Selection, then Manage Templates', insert[0]?.commands.join() === 'view.toggleInsertPanel' && insert[1]?.commands.join() === 'nc.editCycle' && insert[2]?.commands.join() === 'templates.fromSelection,templates.manage', insert.map((g) => g.commands))
+    h.check('the buttons read their command titles', h.q('cmd-button', { command: 'view.toggleInsertPanel' })?.textContent?.includes(ctx.t('insertPanel.toggle')) === true && h.q('cmd-button', { command: 'nc.editCycle' })?.textContent?.includes(ctx.t('cycleForm.edit')) === true && h.q('cmd-button', { command: 'templates.manage' })?.textContent?.includes(ctx.t('templateManager.manage')) === true)
+    // The panel: the Insert Panel button shows it in the left region, in place of the Program Map.
+    h.check('before the button is pressed the left region shows the Program Map, not the Insert panel', !!h.q('panel', { region: 'left', panel: 'programMap' }) && h.q('insert-panel') === null, h.qa('panel').map((e) => `${e.dataset.region}/${e.dataset.panel}`))
+    await showInsertPanel(h)
+    h.check('the Insert Panel button shows the Insert panel in the left region', !!h.q('panel', { region: 'left', panel: 'insertPanel' }) && h.q('panel', { region: 'left' })?.contains(h.q('insert-panel')) === true, h.qa('panel').map((e) => `${e.dataset.region}/${e.dataset.panel}`))
+    const program = await insertItem(h, 'program-start')
+    h.check('Program start is a row of the panel, enabled, reading the template\'s own label', !!program && !(/** @type {HTMLButtonElement} */ (program).disabled) && program.querySelector('.text')?.textContent?.trim() === byId(fanuc, 'program-start').label, program?.textContent)
+    const rowsNow = templateBlocks(h).flatMap((b) => b.items)
+    h.check('the panel holds the templates only: no Edit Cycle row, no "cycles" group, every row is insert.template:<id>', rowsNow.length > 0 && rowsNow.every((i) => i.command.startsWith('insert.template:')) && !templateBlocks(h).some((b) => b.key.toLowerCase() === 'cycles'), templateBlocks(h).map((b) => b.key))
+    await checkInsertPanel(h, 'mill program', fanuc, ['tool-start', 'rough-finish', 'threading', 'grooving', 'face-drill'])
     h.check('the command palette titles of the templates are their labels, as data (no key leaks)', ctx.commands.list().find((c) => c.id === 'insert.template:peck-drill')?.title === byId(fanuc, 'peck-drill').label && ctx.commands.list().find((c) => c.id === 'insert.template:peck-drill')?.category === 'templates.category', ctx.commands.list().find((c) => c.id === 'insert.template:peck-drill')?.title)
 
     const doc = await newDoc(h, LATHE_PROGRAM.join('\n'), 'fanuc-lathe')
     h.check('a Fanuc lathe program', ctx.docs.get(doc)?.profileId === 'fanuc-lathe')
-    await checkInsertTab(h, 'lathe program', lathe, ['peck-drill', 'drill', 'tapping', 'tool-change', 'boring', 'chip-break-drill', 'drill-dwell'])
-    h.check('the lathe\'s Program start is the lathe\'s (one button, the lathe text)', templateBlocks(h).find((b) => b.key === 'Program')?.buttons.filter((b) => b.id === 'program-start').length === 1 && ctx.templates.list(doc).find((t) => t.id === 'program-start')?.machineType === 'lathe')
+    await checkInsertPanel(h, 'lathe program', lathe, ['peck-drill', 'drill', 'tapping', 'tool-change', 'boring', 'chip-break-drill', 'drill-dwell'])
+    h.check('the lathe\'s Program start is the lathe\'s (one row, the lathe text)', templateBlocks(h).find((b) => b.key === 'Program')?.items.filter((b) => b.id === 'program-start').length === 1 && ctx.templates.list(doc).find((t) => t.id === 'program-start')?.machineType === 'lathe')
   })
 
-  // ============================================================ B. Program start on the Insert tab
+  // ============================================================ B. Program start from the Insert panel
   await guard(h, 'B. Program start', async () => {
     const g = await golden(h, 'templates/fanuc/program-start')
     const def = byId(fanuc, 'program-start')
     // 1. An empty new program: no block number anywhere, so the template writes none.
     const empty = await newDoc(h, '', 'fanuc-gcode')
     await revealLine(h, empty, 1, 1)
-    await ribbonTab(h, 'insert')
-    const button = h.q('cmd-button', { command: 'insert.template:program-start' })
-    if (!button) throw new Error('no Program start button')
+    const button = await insertItem(h, 'program-start')
+    if (!button) throw new Error('no Program start row in the Insert panel')
+    button.scrollIntoView({ block: 'center' })
+    await h.frame()
     await h.window.ensureFront()
     await h.nativeClick(button)
     h.check('Program start opens the form of the template', (await waitForm(h)) !== null)
@@ -221,8 +235,7 @@ scenario('p3-templates', { timeout: 900, files: REPO_FILE }, async (h) => {
     // 2. A program that is numbered below the cursor: the template numbers its blocks from the start (golden).
     const numbered = await newDoc(h, '\nN10 G0 X0. Y0.\nM30', 'fanuc-gcode')
     await revealLine(h, numbered, 1, 1)
-    await ribbonTab(h, 'insert')
-    h.click(h.q('cmd-button', { command: 'insert.template:program-start' }))
+    h.click(await insertItem(h, 'program-start'))
     await waitForm(h)
     state = formNow(h)
     h.check('in a program that has block numbers the live text is the golden with N10 and N20', state?.preview === g.expected, { preview: state?.preview, want: g.expected })
@@ -242,8 +255,9 @@ scenario('p3-templates', { timeout: 900, files: REPO_FILE }, async (h) => {
     const id = await newDoc(h, LATHE_PROGRAM.join('\n'), 'fanuc-lathe')
     await ctx.modal.whenReady(id)
     await revealLine(h, id, 5, 1)
-    const how = await runFromInsertTab(h, 'tool-start')
-    h.check('Tool start is a button of the Insert tab', how === 'button')
+    const how = await runFromInsertPanel(h, 'tool-start')
+    const latheToolbar = lathe.filter((t) => t.group === def.group && t.toolbar === true).length
+    h.check('Tool start is a toolbar template: it is among the first rows of its group in the Insert panel', def.toolbar === true && how.group === def.group && how.index >= 0 && how.index < latheToolbar, { how, group: def.group, toolbar: latheToolbar })
     h.check('its form opens', (await waitForm(h)) !== null)
     let state = formNow(h)
     const match = formMatches(state, def)
@@ -267,13 +281,13 @@ scenario('p3-templates', { timeout: 900, files: REPO_FILE }, async (h) => {
     h.check('Cancel writes nothing', JSON.stringify(linesOf(h, id)) === JSON.stringify(LATHE_PROGRAM) && !ctx.docs.get(id)?.dirty, linesOf(h, id))
 
     // The insertion itself: golden defaults, then the changed values after it, block numbers carried on.
-    await runFromInsertTab(h, 'tool-start')
+    await runFromInsertPanel(h, 'tool-start')
     await waitForm(h)
     await pressOk(h)
     const want1 = inserted(LATHE_PROGRAM, 5, g.expected.split('\n'))
     h.check('OK inserts the golden after the cursor block N100 (N110-N140); the rest of the program is as it was', JSON.stringify(linesOf(h, id)) === JSON.stringify(want1), linesOf(h, id))
     h.check('the cursor stands at the end of the last inserted line', h.app.cursor().line === 9, h.app.cursor())
-    await runFromInsertTab(h, 'tool-start')
+    await runFromInsertPanel(h, 'tool-start')
     await waitForm(h)
     await typeInField(h, 'smax', '3000')
     await typeInField(h, 'vc', '180')
@@ -291,7 +305,7 @@ scenario('p3-templates', { timeout: 900, files: REPO_FILE }, async (h) => {
     await maker.use('Lathe system B')
     await ctx.modal.whenReady(id)
     await revealLine(h, id, 5, 1)
-    await runFromInsertTab(h, 'tool-start')
+    await runFromInsertPanel(h, 'tool-start')
     await waitForm(h)
     state = formNow(h)
     h.check('under a system B machine the form is the lathe-b one and its text is the golden with G92 S', state?.preview === gB.expected && state.preview.includes('G92 S2500') && !state.preview.includes('G50'), state?.preview)
@@ -302,7 +316,7 @@ scenario('p3-templates', { timeout: 900, files: REPO_FILE }, async (h) => {
     await maker.none()
     await ctx.modal.whenReady(id)
     await revealLine(h, id, 5, 1)
-    await runFromInsertTab(h, 'tool-start')
+    await runFromInsertPanel(h, 'tool-start')
     await waitForm(h)
     h.check('with no machine (system A) the text is the golden with G50 S again', formState(h)?.preview === g.expected, formState(h)?.preview)
     await pressCancel(h)
@@ -313,8 +327,10 @@ scenario('p3-templates', { timeout: 900, files: REPO_FILE }, async (h) => {
     const g = await golden(h, 'templates/fanuc/tapping')
     const id = await newDoc(h, MILL_PROGRAM.join('\n'), 'fanuc-gcode')
     await revealLine(h, id, 4, 1)
-    const how = await runFromInsertTab(h, 'tapping')
-    h.check('Rigid tapping is not on the toolbar: it is chosen from the group\'s "More Templates…" list', how === 'more')
+    const how = await runFromInsertPanel(h, 'tapping')
+    const tapping = byId(fanuc, 'tapping')
+    const millToolbar = fanuc.filter((t) => t.group === tapping.group && t.toolbar === true).length
+    h.check('Rigid tapping is not a toolbar template: its row comes after the toolbar templates of its group in the Insert panel', tapping.toolbar !== true && how.group === tapping.group && how.index >= millToolbar, { how, group: tapping.group, toolbar: millToolbar })
     await waitForm(h)
     let state = formNow(h)
     const f = state?.fields.get('f')
@@ -387,12 +403,12 @@ scenario('p3-templates', { timeout: 900, files: REPO_FILE }, async (h) => {
     h.check('the program\'s code set is fanuc-lathe', dialect === 'fanuc-lathe', dialect)
     ctx.templates.setFavorite(dialect, 'threading', true)
     ctx.templates.setFavorite(dialect, 'grooving', true)
-    await ribbonTab(h, 'insert')
+    await showInsertPanel(h)
     await h.waitFor(() => templateBlocks(h)[0]?.key === 'favorites', { timeout: 5000 })
     let blocks = templateBlocks(h)
-    h.check('the first block is Favorites and holds both starred templates as buttons, in the order they were starred', blocks[0]?.key === 'favorites' && blocks[0].caption === ctx.t('templates.favorites') && blocks[0].buttons.map((b) => b.id).join() === 'threading,grooving' && blocks[0].moreOptions.length === 0, blocks[0] && { key: blocks[0].key, caption: blocks[0].caption, ids: blocks[0].buttons.map((b) => b.id) })
-    h.check('their labels are the data\'s and Grooving, which is not a toolbar template, is a button now', blocks[0]?.buttons.map((b) => b.label).join('|') === [byId(lathe, 'threading').label, byId(lathe, 'grooving').label].join('|'), blocks[0]?.buttons.map((b) => b.label))
-    h.check('a starred template is not repeated in its own group: Threading is gone (its only template is starred), Turning keeps Roughing and finishing and no longer lists Grooving', !blocks.some((b) => b.key === 'Threading') && !!blocks.find((b) => b.key === 'Turning') && !blocks.find((b) => b.key === 'Turning')?.moreOptions.some((o) => o.id === 'grooving'), blocks.map((b) => `${b.key}: ${b.buttons.map((x) => x.id)} / ${b.moreOptions.map((x) => x.id)}`))
+    h.check('the first group of the Insert panel is Favorites and holds both starred templates, in the order they were starred', blocks[0]?.key === 'favorites' && blocks[0].caption === ctx.t('templates.favorites') && blocks[0].items.map((b) => b.id).join() === 'threading,grooving', blocks[0] && { key: blocks[0].key, caption: blocks[0].caption, ids: blocks[0].items.map((b) => b.id) })
+    h.check('their labels are the data\'s (Grooving, which is not a toolbar template, is listed in Favorites like the other)', blocks[0]?.items.map((b) => b.label).join('|') === [byId(lathe, 'threading').label, byId(lathe, 'grooving').label].join('|'), blocks[0]?.items.map((b) => b.label))
+    h.check('a starred template is not repeated in its own group: Threading is gone (its only template is starred), Turning keeps Roughing and finishing and no longer lists Grooving', !blocks.some((b) => b.key === 'Threading') && !!blocks.find((b) => b.key === 'Turning') && !blocks.find((b) => b.key === 'Turning')?.items.some((o) => o.id === 'grooving'), blocks.map((b) => `${b.key}: ${b.items.map((x) => x.id)}`))
     const file = await h.waitFor(async () => {
       const state = /** @type {any} */ (await h.config.read('state.json'))
       const kept = state?.ui?.lastParams?.['templates:favorites']?.[dialect]
@@ -409,17 +425,17 @@ scenario('p3-templates', { timeout: 900, files: REPO_FILE }, async (h) => {
     await pickCancelled(h)
     await running
 
-    // The starred button works like any other.
-    h.click(templateBlocks(h)[0].buttons[0].element)
+    // The starred row works like any other.
+    h.click(templateBlocks(h)[0].items[0].element)
     await waitForm(h)
-    h.check('the starred Threading button opens the Threading form', formState(h)?.title === byId(lathe, 'threading').label, formState(h)?.title)
+    h.check('the starred Threading row opens the Threading form', formState(h)?.title === byId(lathe, 'threading').label, formState(h)?.title)
     await pressCancel(h)
 
     ctx.templates.setFavorite(dialect, 'threading', false)
     ctx.templates.setFavorite(dialect, 'grooving', false)
     await h.waitFor(() => templateBlocks(h)[0]?.key !== 'favorites', { timeout: 5000 })
     blocks = templateBlocks(h)
-    h.check('removing the stars puts the templates back into their groups and drops the Favorites block', blocks.every((b) => b.key !== 'favorites') && blocks.some((b) => b.key === 'Threading') && !!blocks.find((b) => b.key === 'Turning')?.moreOptions.some((o) => o.id === 'grooving'), blocks.map((b) => b.key))
+    h.check('removing the stars puts the templates back into their groups and drops the Favorites group', blocks.every((b) => b.key !== 'favorites') && blocks.some((b) => b.key === 'Threading') && !!blocks.find((b) => b.key === 'Turning')?.items.some((o) => o.id === 'grooving'), blocks.map((b) => b.key))
   })
 
   // ============================================================ G. Klartext
@@ -428,7 +444,7 @@ scenario('p3-templates', { timeout: 900, files: REPO_FILE }, async (h) => {
     const id = await newDoc(h, KLARTEXT_PROGRAM.join('\n'), 'heidenhain-klartext')
     await ctx.modal.whenReady(id)
     await revealLine(h, id, 5, 1)
-    await runFromInsertTab(h, 'drill')
+    await runFromInsertPanel(h, 'drill')
     await waitForm(h)
     h.check('the cycle 200 form\'s text is the golden: blocks 5 and 6 after block 4', formState(h)?.preview === g.expected, { preview: formState(h)?.preview, want: g.expected })
     await pressOk(h)
@@ -446,7 +462,7 @@ scenario('p3-templates', { timeout: 900, files: REPO_FILE }, async (h) => {
     await revealLine(h, id, 5, 1)
     await ctx.commands.run('file.toggleReadOnly')
     await h.waitFor(() => ctx.docs.get(id)?.readOnly === true, { timeout: 5000 })
-    await runFromInsertTab(h, 'tool-start')
+    await runFromInsertPanel(h, 'tool-start')
     const want = ctx.t('readOnly.refusedUser', { name: ctx.docs.get(id)?.title ?? '', action: ctx.t('readOnly.insertTemplate', { template: byId(lathe, 'tool-start').label }) })
     const said = await h.waitFor(() => message(h) === want, { timeout: 5000 })
     h.check('Tool start on a locked program says why in plain words', !!said, { status: message(h), want })
@@ -468,8 +484,7 @@ scenario('p3-templates', { timeout: 900, files: REPO_FILE }, async (h) => {
       const program = ['', 'N10 G0 X0 Z0', 'M30']
       const id = await newDoc(h, program.join('\n'), profileId)
       await revealLine(h, id, 1, 1)
-      await ribbonTab(h, 'insert')
-      h.click(h.q('cmd-button', { command: 'insert.template:program-start' }))
+      h.click(await insertItem(h, 'program-start'))
       await waitForm(h)
       const state = formNow(h)
       h.check(`${profileId}: the Program start has no Machining choice, opens on the golden and OK is on`, !start.params.some((/** @type {any} */ p) => p.id === 'setup') && state.preview === g.expected && !state.okDisabled, { preview: state.preview, want: g.expected, ok: state.okDisabled })
@@ -560,10 +575,9 @@ scenario('p3-templates', { timeout: 900, files: REPO_FILE }, async (h) => {
 
     // 1. The template form (Tool change of the mill, text field "Tool description" appended to).
     await revealLine(h, id, AT, 1)
-    await ribbonTab(h, 'insert')
-    const tc = templateBlocks(h).flatMap((b) => b.buttons).find((b) => b.id === 'tool-change')
-    if (!tc) throw new Error('no Tool change button')
-    const formMs = await openForm(tc.element)
+    const tc = await insertItem(h, 'tool-change')
+    if (!tc) throw new Error('no Tool change row in the Insert panel')
+    const formMs = await openForm(tc)
     h.check(`the template form opens at line ${AT} of ${lines.length} and shows its text (G43 ... H01), no block number in a program that has none`, (formState(h)?.preview ?? '').includes('G43 Z25. H01') && !/^N\d/m.test(formState(h)?.preview ?? ''), formState(h)?.preview)
     h.checkTime(`opening the template form at line ${AT}: click to its first live text`, formMs, OPEN_BUDGET_MS, { formMs }, { also: formMs > 0 })
     const typed = await typeInto('name', 24, letter)
@@ -588,7 +602,7 @@ scenario('p3-templates', { timeout: 900, files: REPO_FILE }, async (h) => {
     // The same form in a small program: what the size costs.
     const small = await newDoc(h, MILL_PROGRAM.join('\n'), 'fanuc-gcode')
     await revealLine(h, small, 4, 1)
-    await runFromInsertTab(h, 'tool-change')
+    await runFromInsertPanel(h, 'tool-change')
     await waitForm(h)
     const base = await typeInto('name', 24, letter)
     await pressCancel(h)
@@ -631,11 +645,10 @@ scenario('p3-templates', { timeout: 900, files: REPO_FILE }, async (h) => {
     const AT = lines.length - 30
     const prev = Number(/^N(\d+)/.exec(lines[AT - 1])?.[1])
     await revealLine(h, id, AT, 1)
-    await ribbonTab(h, 'insert')
-    const tc = templateBlocks(h).flatMap((b) => b.buttons).find((b) => b.id === 'tool-change')
-    if (!tc) throw new Error('no Tool change button')
+    const tc = await insertItem(h, 'tool-change')
+    if (!tc) throw new Error('no Tool change row in the Insert panel')
     const started = performance.now()
-    h.click(tc.element)
+    h.click(tc)
     const at = await untilDom(() => {
       const state = formState(h)
       return !!state && (state.preview !== '' || state.previewError !== '')

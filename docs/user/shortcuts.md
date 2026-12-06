@@ -64,7 +64,7 @@ On Windows and Linux, `Ctrl+Alt+A` is `AltGr+A` on some keyboard layouts (a Poli
 `ą` with it). If the key types a letter on your keyboard, use the **Code Inspector** button on the
 View tab (*Panels*) or the palette; they do the same.
 
-**Insert Panel** (View tab, *Panels*) and **Dark Mode** (View tab, beside **Theme**, and the sun or moon at the right end of the status bar) have no key; see [The Insert panel](templates.md#the-insert-panel) and [The window](README.md#the-window).
+**Insert Panel** (Insert tab, *Templates*, and View tab, *Panels*), the **Backplot** commands (Backplot tab; palette category *Backplot*: **Backplot**, **Update**, **Rapid Moves**, **Points**, **Tool Vectors**, **Caliper**, **2D / 3D**, **Fit** and the four standard views) and **Dark Mode** (View tab, beside **Theme**, and the sun or moon at the right end of the status bar) have no key; see [The Insert panel](templates.md#the-insert-panel) and [The window](README.md#the-window).
 
 **Split Editor**, **Split Editor Down** and **Close Split** (View tab, *Editor*) have no key; see [Two panes](README.md#two-panes-split-editor). **Channels Side by Side** has none either (NC tab, *Channels*).
 
@@ -157,26 +157,27 @@ Channel…** have no key; they are on the ribbon (NC and Tools tabs) and in the 
 
 | Keys | |
 |---|---|
-| `F9` | Pick a script and run it |
-| `Cmd/Ctrl+F9` | Run the last script again, straight away, with the values you used last time — it does not open the parameter form |
+| `F9` | Pick a command or script and run it |
+| `Cmd/Ctrl+F9` | Run the last command or script again, straight away, with the values you used last time — it does not open the parameter form |
 
-**Run Script**, **Stop**, **New Script**, **Edit Script**, **Rescan** and **Add Folder**
-are on the Scripts tab and in the palette, with your own scripts; the bundled scripts,
-**Program checks**, **Extents** and **Address arithmetic** included, are buttons on the Tools tab
-and are in the palette. **Copy to My Scripts** is in the palette only;
-**Edit Script** on a bundled script offers the same copy (*Copy and edit*). See
-[scripts.md](scripts.md).
+**Run Script**, **Stop**, **New Script**, **Edit Script**, **Rescan**, **Add Folder** and
+**Add Demo Scripts** are on the Scripts tab and in the palette, with your own scripts; the
+built-in commands, **Program checks**, **Extents** and **Address arithmetic** included, are
+buttons on the Tools tab and are in the palette. **Copy to My Scripts** is in the palette only,
+and copies the script of a package; **Edit Script** on a script of a package offers the same
+copy (*Copy and edit*). A built-in command has no script file, so **Edit Script** and **Copy to
+My Scripts** on one only say so. See [scripts.md](scripts.md).
 
 ## Templates
 
-None of these has a key, on purpose; each is on the Insert tab and in the palette (`F1`), except Insert Template…, which is in the palette only. See
+None of these has a key, on purpose. The templates are in the Insert panel and in the palette (`F1`); Edit Cycle… and the two manager commands are on the Insert tab as well. See
 [Writing with templates](templates.md).
 
 - **Insert Template…** (palette only, not on the ribbon) lists the templates of the program,
   favourites first, and inserts the one you pick. Each template also has a command of its own, *Insert: <template name>*.
-- **Program start** (Insert tab) is the first of them.
-- The **Insert panel** on the left lists the same templates and Edit Cycle; a row does what the
-  button does.
+- **Program start** is the first template of its group in the **Insert panel**.
+- The **Insert panel** on the left lists the templates; a click on a row inserts it. **Insert
+  Panel** (Insert tab, *Templates*, and View tab, *Panels*) shows it.
 - **Edit Cycle…** (Insert tab, *Cycles*) changes the cycle at the cursor in a form, or inserts a
   new one.
 - **Manage Templates…** and **New Template from Selection…** (Insert tab, *Manage*; palette

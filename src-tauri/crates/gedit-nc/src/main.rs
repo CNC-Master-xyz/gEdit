@@ -719,8 +719,9 @@ fn modal_dump(path: &str) -> Result<(), String> {
     out.flush().map_err(|e| e.to_string())
 }
 
-/// `gedit-nc run <command>`: the command the way the app runs its Python script, with the
-/// context out of the file `GEDIT_CONTEXT` names and the input on stdin.
+/// `gedit-nc run <command>`: the command the way the app ran its Python script
+/// (`tests/python/oracle`), with the context out of the file `GEDIT_CONTEXT` names and the
+/// input on stdin.
 fn run_command(name: &str) -> ExitCode {
     let context = gedit_nc::script::load_context();
     let lines = match gedit_nc::script::read_input() {

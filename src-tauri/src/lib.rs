@@ -198,6 +198,7 @@ pub fn run() {
             scripts::discovery::script_new,
             scripts::discovery::script_copy_to_user,
             scripts::discovery::script_source_path,
+            scripts::demos::script_demos_install,
             scripts::runner::script_run,
             scripts::runner::script_cancel,
             scripts::runner::python_check,

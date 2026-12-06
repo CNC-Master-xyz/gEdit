@@ -1,6 +1,6 @@
 // The templates contribution (Phase 3 plan §5 P3.5, §6.7): one command per template id of the
-// loaded databases, kept in step with the service; the palette's quick pick; the Insert
-// tab's group (Program start is only there).
+// loaded databases, kept in step with the service; the palette's quick pick; and no ribbon
+// entry at all (the templates are inserted from the Insert panel and the palette).
 
 import { readable, writable } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -51,7 +51,6 @@ vi.mock('$lib/app/modals', () => ({
 vi.mock('$lib/app/status', () => ({
   status: { show: (text: string, o?: { error?: boolean }) => fake.shown.push({ text, error: o?.error === true }) },
 }));
-vi.mock('$lib/components/shell/TemplatesGroup.svelte', () => ({ default: {} }));
 
 const { default: contrib, keepCommandsInStep, loadedTemplateIds, pickAndInsert, pickItems } = await import('./templates');
 const { templates } = await import('$lib/app/templateService');
@@ -70,14 +69,14 @@ beforeEach(() => {
 });
 
 describe('the templates contribution', () => {
-  it('declares templates.insert without a key and the Insert tab’s group, and no button of its own on any other tab', () => {
+  it('declares templates.insert without a key and puts nothing on the ribbon: no group, no button, on any tab', () => {
     const insert = contrib.commands.find((c) => c.id === 'templates.insert')!;
     expect(insert.title).toBe('templates.insert');
     expect(insert.category).toBe('templates.category');
     expect((insert as { keys?: unknown }).keys).toBeUndefined();
-    // B1 A9: the Home tab's "Program" group (a second Program start) is gone.
+    // B1 A9: the Home tab's "Program" group is gone; the Insert tab's template buttons went to the Insert panel.
     expect((contrib as { ribbon?: unknown }).ribbon).toBeUndefined();
-    expect(contrib.ribbonGroups).toEqual([{ tab: 'insert', group: 'templates.groupTemplates', order: 10, component: expect.anything() }]);
+    expect((contrib as { ribbonGroups?: unknown }).ribbonGroups).toBeUndefined();
     // No command is spelled out: the ids come from the databases.
     expect(contrib.commands.map((c) => c.id)).toEqual(['templates.insert']);
   });

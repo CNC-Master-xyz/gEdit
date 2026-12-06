@@ -2,7 +2,7 @@
   "note": [
     "How a control reads a written number (plan section 7.15, AD-31). One golden set for two",
     "implementations: src/lib/core/machines/numbers.ts (vitest) and",
-    "src-tauri/resources/scripts/_nc_machine.py (unittest). A disagreement between them is a",
+    "tests/python/oracle/_nc_machine.py (unittest). A disagreement between them is a",
     "failure, not a rounding detail.",
     "",
     "Every value below comes from the arithmetic of the declared parameters, not from anyone's",

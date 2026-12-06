@@ -14,7 +14,7 @@ export default {
   manage: 'Manage Templates…',
   /** `templates.fromSelection`: the selected lines become a new template, in the manager. */
   fromSelection: 'New Template from Selection…',
-  /** The Insert tab's group of the two buttons, after the templates. */
+  /** The Insert tab's group of the two buttons. */
   group: 'Manage',
 
   /** Why a command does nothing (status bar). */
@@ -99,7 +99,7 @@ export default {
     description: 'Description',
     body: 'Text',
     machineType: 'Machine type',
-    toolbar: 'Button on the Insert tab',
+    toolbar: 'Show first in its group',
     snippet: 'Snippet',
     review: 'Review',
     params: 'Parameters',
@@ -137,7 +137,7 @@ export default {
     okumaProgram: 'Digits only, or a letter, then letters and digits',
   },
   flag: {
-    toolbar: 'Button on the Insert tab',
+    toolbar: 'Show first in its group',
     snippet: 'Snippet (tab stops, no form)',
     required: 'Required',
     plusSign: 'Write + before a positive number',

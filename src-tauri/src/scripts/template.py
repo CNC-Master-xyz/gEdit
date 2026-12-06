@@ -32,53 +32,65 @@
 # ///
 """A gEdit script.
 
-Standard library only, and it has to run on Python 3.9 as well as on the newest
-release. There is no pip install step, by design.
+What this template does
+    Counts the lines of the text it gets and prints the count and the number of
+    form values. With output = "panel" the printed text appears in the Script
+    Output panel. Replace section 2 with your own work.
 
-The text to work on arrives on stdin as UTF-8 with LF line endings; the document
-keeps its own encoding and line ending when it is saved. Everything else - the
-document's metadata, the input range, the cursor, the parameter values, the
-resolved profile and the code database - is in the JSON file named by the
-GEDIT_CONTEXT environment variable. Write the result to stdout and anything else
-to stderr.
+How a script works
+    gEdit gives the script the text on its standard input, as UTF-8 with LF line
+    endings (the document keeps its own encoding and line ending when it is
+    saved). Whatever the script prints becomes its result. Everything else is in
+    a JSON file whose path is in the environment variable GEDIT_CONTEXT: the
+    form values ("params"), the lines the text covers ("input"), the dialect
+    ("profile"), what each code means ("codes") and the machine ("machine").
+    Nothing is imported from gEdit and nothing has to be installed: this script
+    uses only what comes with Python, and it has to run on Python 3.9 as well
+    as on the newest release.
 
-Five rules that matter more than any feature (the user guide explains each one):
-
-1. A selection is a fragment of a modal language: `G95` far above it still
-   decides what every `F` in it means. Prime your tracker with
-   `preceding_lines` and `prime_tracker`, and say so in a finding when they
-   give you nothing.
-2. Work on tokens, never on a regex over raw lines. `gedit_nc.tokenize_line`
-   knows what is a comment, a string, a variable and an expression in *this*
-   dialect. A naive `re.sub` rewrites the `G1` inside `(FINISH G1 PASS)` and
-   corrupts the program.
-3. Never widen or narrow a number by accident. Use `scale_decimal` and
-   `format_number`; they keep `10.` from becoming `10` and round the same way
-   the editor's own transforms do.
-4. Ask the code database in `context["codes"]` what a value means: the same
-   `F` is a feed, a thread pitch or a thread lead depending on what is in force.
-5. When you are not sure, leave the value alone and say so in a finding on its
-   line. Refusing a feed costs one edit; scaling a thread lead scraps the part.
+Five rules for a script that changes the program
+    1. Counting and listing is safe: a wrong pattern gives a wrong list. Changing
+       numbers is not. For that, the built-in commands (Scale feed rates, Address
+       arithmetic, Translate ...) know comments, strings, variables and the modal
+       state; a script of your own does not.
+    2. A pattern over a raw line does not know what a comment is. Cut the
+       comments away before you look, and keep every other character as it is.
+    3. A selection is a fragment of a modal language: a G95 far above it still
+       decides what every F in it means. context["input"]["precedingLines"] has
+       the lines above the selection when they are not too many.
+    4. Never write a value back through a float: 10. is not 10 on every control.
+       Change only the characters of the number and keep its decimals.
+    5. When you are not sure, leave the value alone and say so. Test on a copy.
 """
 
-from __future__ import annotations
-
+import json
+import os
 import sys
 
-import gedit_nc
+# --- 1. Read what gEdit gives us -------------------------------------------
+program_text = sys.stdin.read()            # the text, one string
+lines = program_text.split("\n")           # now a list: one entry per line
 
+context = {}
+context_path = os.environ.get("GEDIT_CONTEXT")
+if context_path:                           # not set when run by hand
+    with open(context_path, encoding="utf-8") as context_file:
+        context = json.load(context_file)
 
-def main() -> int:
-    context = gedit_nc.load_context()
-    lines = gedit_nc.read_input()
+# The values of the form (see [[params]] in the header). A number field that was
+# left empty is not in the list at all, so ask with .get().
+params = context.get("params", {})
 
-    # Your work goes here. `context["params"]` holds the form values,
-    # `context["profile"]` the resolved dialect and `context["codes"]` what each
-    # code means in it.
-    params = context.get("params", {})
-    print("{} line(s), {} parameter(s)".format(len(lines), len(params)))
-    return 0
+# gEdit counts lines from 1. On a selection the first line of the text is not
+# line 1 of the program: the context says which line it is.
+first_line = context.get("input", {}).get("startLine", 1)
 
+# --- 2. Your work goes here -------------------------------------------------
+line_number = first_line
+for line in lines:
+    # Look at `line` here. This template does nothing with it.
+    line_number = line_number + 1
 
-if __name__ == "__main__":
-    sys.exit(main())
+# --- 3. Print the result ----------------------------------------------------
+print(str(len(lines)) + " line(s), " + str(len(params)) + " parameter(s)")
+print("The first line is line " + str(first_line) + " of the program.")

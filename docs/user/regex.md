@@ -56,8 +56,8 @@ Two of these are worth a closer look.
 but is not part of the match. Replacing the match with `12000` turns `S800` into `S12000`
 and leaves the `S` alone. It also matches the `1` of `S1=500` and a digit in a comment: it
 knows nothing about NC code (in the editor's find box; **Replace All…** drops a hit in a
-comment unless you tick *Also in comments*). To change feeds or speeds on a program, use the bundled
-scripts ([Scripts](scripts.md)), which know what is a comment and what is modal.
+comment unless you tick *Also in comments*). To change feeds or speeds on a program, use the built-in
+commands ([Scripts](scripts.md)), which know what is a comment and what is modal.
 
 **`G1` in one line, `(?<![A-Z])G0*1(?:\.0*)?(?![\d.])`.** Read it from the left: not
 preceded by a letter, `G`, any number of zeros, `1`, an optional point with zeros, and not
@@ -94,17 +94,19 @@ gEdit and not in the find box.
 
 ## In a script
 
-Scripts use `re`, but the first of the [five rules](scripts.md#five-rules-that-matter-more-than-any-feature)
-is the reason to be careful: **work on tokens, not on a regular expression over raw lines.**
-`tokenize_line` knows what a comment, a string and a variable are in this dialect; a pattern
-does not. A pattern is the right tool for what is *inside* a word or a comment you already
-isolated: the digits of a value, the text of a message.
+A script of your own uses `re`, and the second of the [five rules](scripts.md#five-rules-that-matter-more-than-any-feature)
+is the reason to be careful: **a pattern over raw lines does not know what a comment is,**
+nor a string or a variable in your dialect. A pattern is fine
+for counting and listing words, and it is the right tool for what is *inside* a word or a
+comment you already isolated: the digits of a value, the text of a message. To change
+numbers in a program, the built-in commands ([Scripts](scripts.md)) know what a pattern does
+not.
 
 ```python
 import re
 
-# The number after F, on a token that is already known to be a feed word.
-m = re.fullmatch(r"F(\d+)(\.\d*)?", token_text)
+# The number after F, on a word you have already cut out of the block.
+m = re.fullmatch(r"F(\d+)(\.\d*)?", word)
 
 # Add a point to a whole number: 5 -> 5.
 text = re.sub(r"(?<![\d.])(\d+)(?![\d.])", r"\1.", value)
@@ -116,9 +118,11 @@ m = re.search(r"(?P<code>[GM])0*(?P<num>\d+)", word)
 Two habits that save a program:
 
 - **Never run `re.sub` over a whole line** to change a number. `re.sub(r"F\d+", "F100", line)`
-  rewrites `(FINISH F1 PASS)` as well.
-- **Keep numbers as text.** `10.` is not `10`. `scale_decimal` and `format_number` in the
-  library keep the point and the precision a value was written with.
+  rewrites `(FINISH F1 PASS)` as well. Cut the comments away first and keep every other
+  character as it is.
+- **Keep numbers as text.** `10.` is not `10`. Change only the characters of the number, keep
+  the point and the decimals it was written with, and do not write a value back through a
+  `float`.
 
 ## When a pattern is slow
 

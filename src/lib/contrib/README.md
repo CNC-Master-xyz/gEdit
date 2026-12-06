@@ -94,13 +94,13 @@ Each row names the owning work package and the feature.
 | File | Owner | Feature |
 | --- | --- | --- |
 | `assistant.ts` | WP3.6 | hover and completion providers over the code database |
-| `backplot.ts` | after v1.2.0 | the Backplot panel (right region): the toolpath of the active program as lines, 2D for turning and 3D for milling, computed by Rust (`backplot_compute`, service `app/backplot.ts`, drawing `core/backplot`) only while the panel is on show; a click on a line goes to its block, the cursor line is highlighted, a caliper, and a "Not drawn" list; `view.toggleBackplot` (View tab, group Panels; no key) |
+| `backplot.ts` | after v1.2.0 | the Backplot panel (right region): the toolpath of the active program as lines, 2D for turning and 3D for milling, computed by Rust (`backplot_compute`, service `app/backplot.ts`, drawing `core/backplot`) only while the panel is on show; a click on a line goes to its block, the cursor line is highlighted, a caliper, and a "Not drawn" list; the Backplot ribbon tab (between NC and Tools): `view.toggleBackplot` and `backplot.refresh` (Update) in Panel, `backplot.rapids|points|vectors` in Show, `backplot.caliper` in Measure, `backplot.toggleMode|fit|viewTop|viewFront|viewSide|viewIso` in View, category Backplot, no keys; they drive the service's shared controls, which the panel's own buttons follow, and are enabled only while the panel shows a plot (Update: for any NC program, opening the panel first) |
 | `bookmarks.ts` | WP4.4, P4.13 | `bookmark.toggle` / `next` / `prev` / `clear` and the F2 removals; P4.13: named bookmarks (`bookmark.rename`), `bookmark.addAllMatches`, the Bookmarks panel (left region) and `view.toggleBookmarks` (Edit tab group Bookmarks, View tab group Panels; no new key) (Phase 4, P4c) |
 | `channels.ts` | WP12.5 | multi-channel programs: channel status item, sync-point navigation (`Alt+F7`, `Shift+Alt+F7`, `Mod+Alt+P`), `channels.checkSync`, `channels.assign`, `channels.splitToDocuments`, the `togglePreserveCase` removal |
 | `compare.ts` | WP2.5 | compare with a document, a file or the saved version (overlay) |
 | `configuration.ts` | P4.36 | `config.export` and `config.import` (palette category Configuration; no key): the whole configuration folder as one zip, and a zip taken in after a preview of what it would change (the same actions as Settings ▸ Configuration); the zip is read, checked and written by Rust (`src-tauri/src/configzip.rs`), never extracted, and code in it needs the "I trust this file" tick (Phase 4, P4g; §6.9 rules 16–36) |
 | `cursor.ts` | WP1.2 | cursor status item |
-| `cycleForms.ts` | P3.5 | Edit Cycle: the form of the cycle at the cursor, or a new cycle, `nc.editCycle` (Phase 3, P3b; the prelude pinned it; engine `core/templates/cycleForm.ts`, P3.8) |
+| `cycleForms.ts` | P3.5 | Edit Cycle: the form of the cycle at the cursor, or a new cycle, `nc.editCycle` (Insert tab, group Cycles; not in the Insert panel) (Phase 3, P3b; the prelude pinned it; engine `core/templates/cycleForm.ts`, P3.8) |
 | `editing.ts` | WP4.4 | Edit-tab "Edit" and View-tab wrappers around Monaco actions |
 | `encoding.ts` | WP1.6 | encoding and EOL status items and pickers |
 | `externalChange.ts` | WP2.3 | the external-change banner and the poll |
@@ -109,7 +109,7 @@ Each row names the owning work package and the feature.
 | `help.ts` | WP2.4 | About and the shortcut reference |
 | `layoutPersist.ts` | WP2.3 | restores `ui.layout` and then follows it |
 | `inspector.ts` | P3.2b | the code inspector (left panel): `view.toggleInspector` (Mod+Alt+A), `inspector.editValue` (Phase 3, P3a; the prelude pinned them) |
-| `insertPanel.ts` | after v1.2.0 | the Insert panel (left region, the tab after the Program Map): the active program's templates in the groups of their database, Favorites first, and Edit Cycle; a row runs the Insert tab's own command (`insert.template:<id>`, `nc.editCycle`); `view.toggleInsertPanel` (View tab, group Panels; no key) |
+| `insertPanel.ts` | after v1.2.0 | the Insert panel (left region, the tab after the Program Map): the active program's templates (and only them) in the groups of their database, Favorites first, the `toolbar` ones first in a group; a row runs `insert.template:<id>`; `view.toggleInsertPanel` (Insert tab, group Templates, and View tab, group Panels; no key) |
 | `insertFile.ts` | P4.14b | `file.insertFile` and `file.appendFile` (File tab, group Insert; no key): one file from the dialog, read the way Open reads it, put in as one undo step and selected; the placement, the program-end warning and the Klartext numbering are `core/nc/insertFile.ts` (Phase 4, P4c) |
 | `machineSelect.ts` | WP6.10 | machine status item and picker, `file.setMachine`, `machines.manage`, `machines.openFile` |
 | `modal.ts` | P3.1 | starts the modal service (`app/modalService.ts`), which keeps the modal state of every open document for the inspector, the hover and the motion colors (Phase 3, P3a) |
@@ -131,7 +131,7 @@ Each row names the owning work package and the feature.
 | `recent.ts` | WP2.3 | Recent dropdown, `file.openRecent`, `file.clearRecent` |
 | `recovery.ts` | WP7.4 | crash-recovery snapshots, the restore dialog, `recovery.showPending` |
 | `results.ts` | WP4.1 | the Results panel (bottom region) |
-| `scripts.ts` | WP5.2 | the script UI: Tools group, `script.*` commands, Output panel, status item |
+| `scripts.ts` | WP5.2 | the script UI: Scripts tab (own scripts, Manage incl. Add Folder and Add Demo Scripts), Built-in Scripts group of the Tools tab (commands gEdit runs itself, no script file: Edit Script and Copy to My Scripts only say so; Copy works for package scripts), `script.*` commands, Output panel, status item |
 | `search.ts` | WP11.1 | Edit tab "Search": `search.findAll` (Mod+Shift+F), `search.replace`, `search.wholeAddressInFind` |
 | `segments.ts` | WP10.1 | `nav.selectToolSegment` (Mod+F7): select from one tool change to the next |
 | `session.ts` | WP7.5 | session restore at start, and the per-file memory that follows the tabs; claims the restore at activation and marks it over in a `finally` (`claimSessionRestore` / `markSessionRestored`), which `openRequests.ts` waits on |
@@ -139,8 +139,8 @@ Each row names the owning work package and the feature.
 | `splitView.ts` | P4.21 | split view: `view.splitEditor`, `view.splitEditorDown`, `view.closeSplit` (View tab, group Editor; no key), `view.focusNextPane` / `view.focusPreviousPane` (`F6` / `Shift+F6`); the groups are `monaco/editorService.ts` (Phase 4, P4e; the prelude pinned them) |
 | `channelPanes.ts` | P4.22b | the channel view: `channels.sideBySide` (NC tab, group Channels; no key) opens one pane per channel (sections of one program, or the open channel documents, the other channel files offered through the file dialog) lined up at the wait codes; the bar above the panes is a `banner` panel; the panes are `monaco/channelPanes.ts` (Phase 4, P4e) |
 | `tabs.ts` | WP1.2 | next/previous/switch tab |
-| `templates.ts` | P3.5 | the Insert tab's templates of the active document's effective database, `insert.template:<id>` per template, `templates.insert`, templates in completion (Phase 3, P3b; the prelude pinned them) |
-| `templateManager.ts` | P3.9 | the template manager and New Template from Selection: `templates.manage`, `templates.fromSelection` (Phase 3, P3b; the prelude pinned them) |
+| `templates.ts` | P3.5 | the templates of the active document's effective database, `insert.template:<id>` per template (inserted from the Insert panel, the palette and completion; no ribbon button), `templates.insert` (Phase 3, P3b; the prelude pinned them) |
+| `templateManager.ts` | P3.9 | the template manager and New Template from Selection: `templates.manage`, `templates.fromSelection` (Insert tab, group Manage) (Phase 3, P3b; the prelude pinned them) |
 | `theme.ts` | WP2.6 | `view.setTheme`, `view.toggleDarkMode` (the button beside Theme and the sun or moon at the right end of the status bar; no key), the settings → editor-option bridge |
 | `typing.ts` | WP13.4, P4.12 | upper-case typing and no join of two blocks (AD-30), `edit.toggleForceUppercase` (M13; P13 pinned it); P4.12: automatic space between words and the automatic block number on Enter, `edit.toggleAutoSpace` / `edit.toggleAutoNumber` (Edit tab group Typing; no key; engine `core/nc/{autoSpace,autoNumber,blockNumbering}.ts`) (Phase 4, P4c) |
 | `userConfig.ts` | WP13.3 | the user's own profiles and code files: `profile.*`, `machines.import` / `machines.export`, the reload after a save in either folder (M13; P13 pinned them) |

@@ -5,7 +5,7 @@
   come from Rust and change on every open and save. File names are data and stay
   untranslated (AD-14); everything around them goes through `t()`.
 
-  A `<select>`, like the Insert tab's "more blocks" control: it is one tab stop, works
+  A `<select>`, like the ribbon's other dropdown controls: it is one tab stop, works
   with the keyboard on every platform, and needs no click-outside or focus trap. Missing
   entries are marked in their label, and the last option clears the list.
 

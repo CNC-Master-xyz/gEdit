@@ -37,10 +37,10 @@ export default {
   running: 'Running {script}…',
   finished: '{script} finished',
   runFailed: 'Could not run {script}',
-  desktopOnly: 'Python scripts are only available in the gEdit desktop app',
+  desktopOnly: 'Scripts are only available in the gEdit desktop app',
 
   outputTitle: 'Script Output',
-  outputEmpty: 'Run a Python script to see its output here.',
+  outputEmpty: 'Run a script to see its output here.',
   outputRunning: 'Running the script…',
   labelStdout: 'Raw stdout',
   labelStderr: 'stderr',
@@ -64,6 +64,7 @@ export default {
   openSource: 'Edit Script',
   rescan: 'Rescan',
   addFolder: 'Add Folder',
+  addDemos: 'Add Demo Scripts',
 
   // -------------------------------------------------------------------------
   // the Tools group (`ScriptsMenu.svelte`)
@@ -74,7 +75,7 @@ export default {
   noneForProfile: 'No scripts for this dialect',
   noneAtAll: 'No scripts found. Use New Script or Add Folder.',
   /** The Scripts tab's own list while the user folders hold no script (the built-in ones are on the Tools tab). */
-  noneOwn: 'No scripts of your own yet. Use New Script or Add Folder.',
+  noneOwn: 'No scripts of your own yet. Use New Script or Add Folder, or Add Demo Scripts for a few examples.',
   headerProblem: '{script}: the header could not be read, so it runs in output mode',
 
   // -------------------------------------------------------------------------
@@ -97,11 +98,11 @@ export default {
   newFailed: 'Could not create the script',
   copied: 'Copied {script} to your scripts folder',
   copyFailed: 'Could not copy {script}',
-  copyNothing: 'Every script is already in a folder you can edit',
+  copyNothing: 'There are no package scripts to copy',
   openFailed: 'Could not open {script}',
-  openBundledTitle: 'Bundled script',
-  openBundledMessage:
-    '{script} ships with gEdit and cannot be edited in place. Copy it to your scripts folder and edit the copy?',
+  // Edit Script and Copy to My Scripts on a command that is built into gEdit: there is no file.
+  builtInNoFile:
+    '{script} is built into gEdit and has no script file. To start a script of your own, use {command} and change one of the examples.',
   openPackageTitle: 'Package script',
   openPackageMessage:
     '{script} is a package script (package {package}) and cannot be edited in place. Copy it to your scripts folder and edit the copy?',
@@ -113,6 +114,16 @@ export default {
   folderAdded: 'Added {folder} to the script folders',
   folderAlready: '{folder} is already a script folder',
   folderAddFailed: 'Could not add the script folder',
+  // Demo scripts: asked after Add Folder, and the Add Demo Scripts command (the user's own folder).
+  demosAskTitle: 'Place demo scripts in this folder?',
+  demosAskMessage:
+    'Six short example scripts for Fanuc and Heidenhain, in a subfolder named demos. They are yours to change or delete.',
+  demosPlaced_one: 'Placed {count} demo file in {folder}',
+  demosPlaced_other: 'Placed {count} demo files in {folder}',
+  demosPlacedSkipped_one: 'Placed {count} demo file in {folder} ({skipped} skipped, already there)',
+  demosPlacedSkipped_other: 'Placed {count} demo files in {folder} ({skipped} skipped, already there)',
+  demosAllThere: 'The demo files are already in {folder}; nothing was changed',
+  demosFailed: 'Could not place the demo scripts',
   rescanned_one: 'Found {count} script',
   rescanned_other: 'Found {count} scripts',
   rescanFailed: 'Could not read the script folders',

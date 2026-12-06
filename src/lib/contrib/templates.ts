@@ -1,5 +1,5 @@
-// The Insert tab's templates (Phase 3 plan §5 P3.5, §6.7; Phase 2 plan AD-28). One feature per
-// file (plan AD-3); see ./README.md. Owner: P3.5; it replaces `blocks.ts`.
+// The templates (Phase 3 plan §5 P3.5, §6.7; Phase 2 plan AD-28). One feature per file (plan
+// AD-3); see ./README.md. Owner: P3.5; it replaces `blocks.ts`.
 //
 // One `insert.template:<id>` command per template id of the union of all loaded databases
 // (`templateCommandId`; never spelled out here, so a command cannot outlive its template). It is
@@ -7,12 +7,12 @@
 // database and machine type) has the id, and registered again whenever the lists may have
 // changed (`templates.changed`: a code reload, a machine, a profile switch, a favourite).
 //
-//   - The Insert tab shows `TemplatesGroup`: one block of buttons per template group (the
-//     `toolbar` templates), the others in the group's "More templates…" list, a "Favorites"
-//     group first when the database has starred templates.
-//   - "Program start" (`insert.template:program-start`, a form per database) is one of those
-//     buttons and the only place it is offered: the old one-button "Program" group of the Home
-//     tab is gone with the Home tab (B1 A9).
+//   - The templates are inserted from the Insert panel (`contrib/insertPanel.ts`, the left
+//     region), which lists them by group with the favourites first, and from the palette. The
+//     Insert ribbon tab has no template button: what is on the ribbon (Edit Cycle, the manager)
+//     is not in the panel, and the other way round.
+//   - "Program start" (`insert.template:program-start`, a form per database) is one of the
+//     templates, in the panel's Program group.
 //   - `templates.insert` (palette, no key) is a quick pick of the active program's templates,
 //     favourites first, then by group.
 //
@@ -24,7 +24,6 @@ import { asIcon } from '$lib/app/icons';
 import { commands } from '$lib/app/registry/commands';
 import { templates } from '$lib/app/templateService';
 import { codes } from '$lib/stores/codes';
-import TemplatesGroup from '$lib/components/shell/TemplatesGroup.svelte';
 import { modals } from '$lib/app/modals';
 import { status } from '$lib/app/status';
 import { t } from '$lib/i18n';
@@ -123,6 +122,5 @@ export default {
       run: (c) => pickAndInsert(c.activeDocId),
     },
   ],
-  ribbonGroups: [{ tab: 'insert', group: 'templates.groupTemplates', order: 10, component: TemplatesGroup }],
   activate: () => keepCommandsInStep(templates),
 } satisfies Contribution;

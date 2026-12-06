@@ -18,7 +18,7 @@ writes into, the numbering step, your own M codes: those belong to a
 
 You do not have to. Everything in this editor works without a single machine configured:
 the highlighting, the program map, the code help, the renumbering, the cleanups, the tool
-list, the scaling scripts, the program checks, the extents and address arithmetic.
+list, the scaling commands, the program checks, the extents and address arithmetic.
 What a machine buys you is that gEdit stops saying "I cannot
 know that" about the values in your program. A control that runs several programs at once, such as a
 twin-turret lathe, has [channel settings](#channels) as well; those are the one thing that needs a machine.
@@ -213,7 +213,7 @@ Concretely, with no machine:
   maximum.
 - A word whose value depends on the machine is **listed, never converted**. Where gEdit can
   show you what each preset would make of it, it does — the assumed default first.
-- The three scripts that came with the checks follow the same rule. **Program checks** lists
+- The three built-in commands that came with the checks follow the same rule. **Program checks** lists
   the readings of every preset for a word without a point (the **Machine reading** rows);
   **Extents** counts a position it cannot read as "not resolved" instead of putting a guess
   into a minimum or maximum; **Address arithmetic** leaves such a word as written and lists
@@ -673,7 +673,7 @@ writes the offset with three digits, and `T2000` is then station 2 and not tool 
 *Three-digit offsets*. Under that reading a word has three, four, five or seven digits
 (`T100`, `T2000`, `T12345`, `T0102003`); a six-digit word fits neither split and is not read
 as a tool change. So an Okuma `T010101` in a program for such a machine is no tool change in
-the program map or the tool list, and [Check Program](scripts.md#check-program) warns about
+the program map or the tool list, and [Check Program](scripts.md#program-checks) warns about
 it in its *Tool word* check ("not a tool word this machine's tool-word format describes").
 
 **Known limits of the Okuma tool word.** The multitask forms `TL=`, `TG=` and `TD=` with
@@ -792,7 +792,7 @@ script that needs to know what a block does still refuses it.
 ## Motion and limits
 
 The page **Motion and limits** of the machine form holds what the machine's own documentation
-says about how fast it moves and how far it goes. Three scripts read it: [Statistics and
+says about how fast it moves and how far it goes. Three built-in commands read it: [Statistics and
 Time](scripts.md#statistics-and-time) for the estimated time,
 [Expand Drilling Cycles](scripts.md#expand-drilling-cycles) for the two peck values, and the
 **Spindle speed limit** and **Travel** checks of

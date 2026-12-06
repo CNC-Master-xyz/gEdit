@@ -1,4 +1,4 @@
-# P3b: "Write with templates" - the Insert tab's templates, Edit Cycle, formulas and the template manager of Phase 3
+# P3b: "Write with templates" - the Insert panel's templates, Edit Cycle, formulas and the template manager of Phase 3
 # (plan docs/planning/phase-3-implementation.md, H3b), and the Phase 3 exit criteria that the running app proves for
 # them: X9t (the templates half of X9), X18 a and b (Edit Cycle), X18 c (the manager) and the budgets of X17 with the
 # 8 ms index slices.
@@ -17,8 +17,8 @@
 # Blocks..."), the Home tab's Program button, the Insert tab and the dev i18n warning found no scenario that pinned
 # them; p3-templates holds the new state (and that the old one is gone) instead.
 
-# X9t: the Insert tab of a lathe and of a mill program against the code databases (groups, toolbar buttons, More
-# lists, "review pending"), Program start (since B1 A9 on the Insert tab only; unnumbered in a program without block numbers, golden
+# X9t: the Insert panel of a lathe and of a mill program against the code databases (groups, the toolbar templates
+# first in each, "review pending"; the Insert tab has no template button), Program start (a row of the panel; unnumbered in a program without block numbers, golden
 # otherwise), Tool start on a numbered lathe program (form, defaults, live text, refused values, a changed value, the
 # next block numbers, one Undo, Cancel; system B writes G92 S), a formula (rigid tapping's feed, read-only), the
 # completion item accepted with Tab, the stars (Favorites first, state.json, the quick pick), a Klartext template with
@@ -34,7 +34,7 @@ p3-templates
 p3-cycleforms
 
 # X18 c: the manager and New Template from Selection: the built-in rows read-only and "Review pending", a template of
-# your own added, saved to <config>/codes, on the Insert tab and in completion, the stars shared with the Insert tab,
+# your own added, saved to <config>/codes, in the Insert panel and in completion, the stars shared with the Insert panel,
 # unsaved edits asked about on a click outside, Esc and Close (declining keeps the dialog), a second save, and a
 # template made from two selected lines with a ticked number as its parameter.
 p3-template-manager

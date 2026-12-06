@@ -1,30 +1,49 @@
 # Scripts
 
-A script is a small Python program that reads your NC code and gives something back: new
-code, or a table. Scripts are how gEdit is extended. Scaling feeds, scaling spindle speeds,
-listing tools, checking a program, finding its extents, writing drilling cycles out as plain
-moves, estimating the running time, doing arithmetic on address
-values and moving, turning or mirroring the path are done by scripts that ship with the app, and they use exactly the same contract
-as one you write yourself — so if a bundled script is nearly what you need, copy it and
-change the part that is not.
+gEdit has two kinds of commands that read your NC code and give something back: new code, or
+a table. This page covers both.
 
-> **Only run scripts you trust.** A script is an ordinary program running with your rights:
-> it can read and write your files and reach the network. gEdit does not sandbox it.
-> See [Security](#security) at the end of this page.
+- **The built-in commands** are part of gEdit. Scaling feeds, scaling spindle speeds,
+  listing tools, checking a program, finding its extents, writing drilling cycles out as
+  plain moves, estimating the running time, doing arithmetic on address values and moving,
+  turning or mirroring the path are done by eleven of them. They need nothing else
+  installed. Their buttons are in the **Built-in Scripts** group of the **Tools** tab, and
+  [The built-in commands](#the-built-in-commands) says what each one does and what it
+  refuses.
+- **Your own scripts** are small Python programs: ones you write, or one of the demo scripts
+  that you have changed. They are how you extend gEdit. They need Python 3.9 or newer, and
+  nothing else.
+
+| | |
+|---|---|
+| [What you need](#what-you-need) | Nothing for the built-in commands; Python for your own scripts |
+| [Running a command or a script](#running-a-command-or-a-script) | The buttons, the keys, what comes back, and when nothing is applied |
+| [The built-in commands](#the-built-in-commands) | The eleven commands, one section each, with what they refuse |
+| [Your own scripts](#your-own-scripts) | Where they live, and [the demo scripts](#the-demo-scripts) to start from |
+| [Writing a script](#writing-a-script) | The header, the parameters, what the script gets, the output, an example |
+| [Script packages](#script-packages) | Folders of scripts, profiles and code files, switched on or off |
+| [Security](#security) | What a script can do, and what gEdit does not promise |
+| [When something does not work](#when-something-does-not-work) | The usual causes |
+
+> **Only run scripts you trust.** A script of your own, or one you add from somebody else, is
+> an ordinary program running with your rights: it can read and write your files and reach
+> the network. gEdit does not sandbox it. See [Security](#security) at the end of this page.
+> The built-in commands are not scripts in this sense: they run inside gEdit, start no other
+> program, and need no file.
 
 ## What you need
 
-Python **3.9 or newer**. Nothing else — no `pip install`, no packages. The bundled scripts
-use the standard library only, on purpose: you should be able to run them on a fresh
+**For the built-in commands: nothing.** **Tool list**, **Scale feed rates**, **Scale spindle
+speeds**, **Address arithmetic**, **Program checks**, **Translate**, **Rotate**, **Mirror**,
+**Extents**, **Expand Drilling Cycles** and **Statistics and Time** are written into gEdit
+itself. They run on a machine that has no Python, and they give the same result on every
 machine.
 
-The bundled commands need no Python at all: **Tool list**, **Scale feed rates**, **Scale
-spindle speeds**, **Address arithmetic**, **Program checks**, **Translate**, **Rotate**,
-**Mirror**, **Extents**, **Expand Drilling Cycles** and **Statistics and Time** are also
-built into gEdit, and gEdit runs the built-in command when you start one of them. The result
-is the same as the script's, byte for byte. Python is needed for your own scripts, and for a
-copy of a bundled script in your own scripts folder: that copy is your script and runs with
-Python, as before.
+**For your own scripts: Python 3.9 or newer.** Nothing else, no `pip install`, no packages.
+gEdit gives a script no library to import: a script gets the program as plain text and a
+small JSON file about the run, and the standard library of Python does the rest
+([What the script gets](#what-the-script-gets)). If you want packages of your own, point the
+interpreter setting at a virtual environment's interpreter.
 
 gEdit looks for an interpreter at startup, in this order:
 
@@ -57,7 +76,7 @@ setting names a file, gEdit never starts your login shell at all, and the script
 `PATH` gEdit was started with.
 
 **If no interpreter is found — or only one older than 3.9 — the commands that run one of
-your own scripts are disabled and say so. The bundled commands still run, and everything
+your own scripts are disabled and say so. The built-in commands still run, and everything
 else in gEdit keeps working**, writing and editing scripts included. On Windows that covers
 the case that looks least like it: a
 clean Windows 10 or 11 already has `python.exe` and `python3.exe` on `PATH` before Python
@@ -66,38 +85,39 @@ gEdit never takes one of those for an interpreter, and the Scripts tab, if you h
 of your own, says "Python 3.9 or newer was not found, so the scripts that need it are off".
 A Python you really did install from the Store is used as usual.
 
-## Running a script
+## Running a command or a script
 
-The scripts that come with gEdit are in the **Built-in Scripts** group of the **Tools** tab,
-a button with an icon for each, and your own are in the **My Scripts** group of the
-**Scripts** tab as buttons with the name only — a subfolder's scripts
-under its name, the rest together — with the script's own description as the
-tooltip. A long name on the Tools tab is cut short on its button; the tooltip has it in full. A script that declares which dialects it is for is only offered on those.
+The built-in commands are in the **Built-in Scripts** group of the **Tools** tab, a button
+with an icon for each. Your own scripts are in the **My Scripts** group of the **Scripts**
+tab as buttons with the name only — a subfolder's scripts under its name, the rest
+together — with the script's own description as the tooltip. A long name on the Tools tab is
+cut short on its button; the tooltip has it in full. A command or script that declares which
+dialects it is for is only offered on those.
 
 | | |
 |---|---|
-| Pick a script from a list | **F9** |
-| Run the last script again | **Cmd/Ctrl+F9** |
-| Run a particular script | Its button on the Tools tab (bundled) or the Scripts tab (yours), or its own entry in the `F1` command palette |
+| Pick a command or script from a list | **F9** |
+| Run the last one again | **Cmd/Ctrl+F9** |
+| Run a particular one | Its button on the Tools tab (built-in) or the Scripts tab (yours), or its own entry in the `F1` command palette |
 
-**Cmd/Ctrl+F9 does not ask again.** It runs the last script straight away, with the values
-you used last time — running the same thing again is what the command is for. To change a
-parameter, start the script from **F9** or from its Tools button, which opens the form.
+**Cmd/Ctrl+F9 does not ask again.** It runs the last command or script straight away, with
+the values you used last time — running the same thing again is what the key is for. To
+change a parameter, start it from **F9** or from its button, which opens the form.
 
 What then happens, in order:
 
-1. **Parameters.** If the script declares any, a form opens, pre-filled with the values you
-   used last time for that script. A script without parameters runs immediately.
-2. **The input.** Most scripts take the selection, or the whole program when nothing is
-   selected. A selection is extended to whole lines. The text goes to the script as UTF-8
-   with LF line endings, whatever the file's own encoding and line ending are.
-3. **The run.** The status bar shows that a script is running: click it to stop the run.
-   The **Script Output** panel has a **Stop** button too. One script runs at a time.
-4. **The result.** What happens depends on the script — see below.
+1. **Parameters.** If it declares any, a form opens, pre-filled with the values you used last
+   time. One without parameters runs immediately.
+2. **The input.** Most take the selection, or the whole program when nothing is selected. A
+   selection is extended to whole lines. A script gets the text as UTF-8 with LF line
+   endings, whatever the file's own encoding and line ending are.
+3. **The run.** The status bar shows that a run is going: click it to stop the run. The
+   **Script Output** panel has a **Stop** button too. One run goes at a time.
+4. **The result.** What happens depends on the command or script — see below.
 
 A run that takes longer than the time limit is stopped. The limit is
-`Settings ▸ Scripts ▸ Script timeout` (60 seconds by default) unless the script's own
-header sets one. A stopped or cancelled run changes nothing.
+`Settings ▸ Scripts ▸ Script timeout` (60 seconds by default) unless the header of the
+command or script sets one. A stopped or cancelled run changes nothing.
 
 **Stopping ends what the script started.** The **Stop** button, the time limit and quitting
 gEdit end the script and the programs it started: on macOS and Linux as a group, on Windows
@@ -108,7 +128,7 @@ a third of a second for a running script to end.
 
 ### What comes back
 
-| The script declares | What gEdit does with its output |
+| It declares | What gEdit does with its output |
 |---|---|
 | `replace` | Replaces the input lines, as **one undo step** |
 | `new-document` | Opens the text in a new untitled tab, in the same dialect |
@@ -144,22 +164,33 @@ not whatever failed first:
 8. **You locked the document while it ran**, in `replace` mode. Nothing is written into it;
    the same **Open in new tab** is offered.
 
-A run can also be refused before it starts: no program is open, the script is not for this
-dialect, it needs a selection, its header asks to replace an input it does not take, it
-would replace the text of a locked (read-only) program, another script is running, or it
-is one of your own scripts and no Python was found. The status bar says which. A script in any other mode still runs on a
-locked program: it changes nothing there.
+A run can also be refused before it starts: no program is open, the command or script is not
+for this dialect, it needs a selection, its header asks to replace an input it does not take,
+it would replace the text of a locked (read-only) program, another run is going, or it is
+one of your own scripts and no Python was found. The status bar says which. One in any other
+mode still runs on a locked program: it changes nothing there.
 
 Nothing is ever applied silently: every run ends in a summary, a result, or a message
 saying why not.
 
-## The scripts that ship with gEdit
+## The built-in commands
 
-They are read-only. To change one, use **Copy to My Scripts** in the `F1` palette, or
-**Edit Script**, which offers the copy (**Copy and edit**). The copy lands in your own
-scripts folder, where it takes the place of the bundled one with the same file name, and
-gEdit opens it for editing. A file of that name already in your folder is never
-overwritten: the copy is refused and says so.
+These eleven commands are part of gEdit. There is no script file behind them, so there is
+nothing to open, copy or change: **Edit Script** or **Copy to My Scripts** on one answers
+that it *is built into gEdit and has no script file*, and points to **Add Demo Scripts**
+([the demo scripts](#the-demo-scripts)) for a start on a script of your own. They are in the
+**Built-in Scripts** group of the **Tools** tab, in the `F1` palette and in the `F9` picker, and
+they work without Python. Each takes the same kinds of input, gives the same kinds of
+result and stops under the same rules as a script ([Running a command or a
+script](#running-a-command-or-a-script)).
+
+A script of yours with the same file name as one of them (a `tool_list.py`, say) is simply
+your own script: it is listed on the **Scripts** tab beside the built-in command on the
+**Tools** tab, and neither replaces the other.
+
+`Settings ▸ Scripts ▸ Show the built-in commands` decides whether the built-in
+commands are listed at all. Turned off, the Tools tab has no group of them and the palette
+and the picker do not offer them; turn it on again to have them back.
 
 ### Scale feed rates
 
@@ -260,7 +291,7 @@ arguments, scale that feed by hand. A cycle that always takes its lead from its 
 (`CYCLE84`, `CYCLE99`) changes nothing about the feeds around it.
 
 Feed *mode* is tracked as it goes, out of the dialect's own code database rather than out
-of a table in the script: on the Fanuc mill that is `G93`/`G94`/`G95`; on a Fanuc lathe
+of a table in the command: on the Fanuc mill that is `G93`/`G94`/`G95`; on a Fanuc lathe
 `G98`/`G99` in G-code system A and `G94`/`G95` in system B; on an Okuma `G94`/`G95`; on a
 Sinumerik `G93`/`G94`/`G95`, and there `G96`/`G97` (per revolution) and `G961`/`G971` (per
 minute) switch the feed unit too. On a Fanuc lathe, a feed inside the finishing profile of
@@ -282,7 +313,7 @@ feed is still **scaled** and simply not compared, and the run says which ones th
 The summary names the machine it worked with, or says that none was chosen and the
 dialect's defaults were assumed.
 
-**A selection is read in the state it is really written in.** When you run the script on
+**A selection is read in the state it is really written in.** When you run the command on
 part of a program, the lines above the selection are read for their modal state before the
 first line it may change, so a `G95`, a `G96` or a tapping cycle set higher up is in force.
 The run tells you what it inherited, as an ordinary note on its first line. Started inside a
@@ -290,7 +321,7 @@ modal tapping call that repeats (Sinumerik `MCALL CYCLE840`), the selection stil
 next tap's lead, because the run knows it is still inside the call.
 
 There is one limit. A very large amount of text above the selection is not sent to the
-script — a selection tens of thousands of lines into a program — and the run then says so
+command — a selection tens of thousands of lines into a program — and the run then says so
 with a **warning** instead: it saw only the selection, the modes above it are unknown, and
 a thread pitch belonging to a cycle that starts higher up may have been scaled. That
 warning is the one case where you should run the command on the whole program, or check
@@ -339,7 +370,7 @@ constant surface speed — `G50 S` on a Fanuc lathe in G-code system A and on an
 `G92 S` in system B, `G26 S` on a Sinumerik — is left alone by default and reported, and so is a clamp written as a word of its own (`LIMS=3000`,
 `LIMS[2]=1800`). In such a block every speed word is a limit, the ones for other spindles
 included (`G26 S3000 S2=2000`). Which code or word that is comes from the dialect's code
-database and profile, so the script is right on every dialect without knowing any of them.
+database and profile, so the command is right on every dialect without knowing any of them.
 The Sinumerik `G25 S` is the **lowest** speed, not a clamp: it is never scaled, with "Also
 scale spindle speed limits" or without it, and it is still counted as a limit left as written. A word
 with an index — `S[2]=500`, `LIMS[2]=1800` — belongs to the spindle the index names: it is
@@ -352,7 +383,7 @@ spindle's plain `S` is scaled the same way. A speed written with an address of i
 `SB=2000` for a driven tool, `S3=2400` for spindle 3, `S[SPI]=2400` for the spindle whose
 number is in `SPI` — is reported and left, and so is a plain `S` while the program has made
 another spindle the master (`SETMS(2)` on a Sinumerik, `G141` on an Okuma — the sub spindle
-question there still needs the project's answer), because the script cannot tell which
+question there still needs the project's answer), because the command cannot tell which
 spindle is your main one otherwise. **Also scale other spindles** scales them with the rest.
 The `S` of a dwell is never a speed (`G4 S2` waits two spindle revolutions), and neither is
 a word the dialect lists as an angle (the start angle `SF=` of a thread).
@@ -438,7 +469,7 @@ several sections gets its rows from all of them, in program order. A tool called
 that belong to no channel (a shared subprogram, for instance) is listed last, under
 **Outside the channels**; with no such tool there is no such group. With **one file for each channel** the list is for the
 file in front of you. The summary names its channel and says that the others are separate
-runs. A single list over several channel files is not possible, because a script sees one
+runs. A single list over several channel files is not possible, because a command sees one
 document ([Channels in a script](#channels-in-a-script)). A program without channels gives
 the list described above, unchanged.
 
@@ -578,8 +609,8 @@ error on the last line of a very long program is still there.
 
 **It takes time on a long program.** Tokenizing and following the modal state are most of
 the cost: a 300,000-line program takes about a minute on a busy machine, roughly a third
-less than before the tokenizer was made faster. The three
-scripts of this section ask for 300 seconds in their headers, which wins over
+less than before the tokenizer was made faster. Program checks,
+Extents and Address arithmetic ask for 300 seconds, which wins over
 `Settings ▸ Scripts ▸ Script timeout`.
 
 ### Extents
@@ -828,7 +859,7 @@ safety distance above the surface first and then the rapid up to the return plan
 end at the same point, so the program is the same where it counts; the path between is not
 the control's, so do not use the written-out moves to judge clearance beside a wall.
 
-The expansion is also what the other scripts read: the [time estimate](#statistics-and-time)
+The expansion is also what the other commands read: the [time estimate](#statistics-and-time)
 times the same moves, and [Extents](#extents) counts the depths of the holes.
 
 ### Statistics and Time
@@ -1009,7 +1040,7 @@ The summary counts them (*approach or departure sizes*). An approach on an arc (
 `APPR LCT`) is an arc too: with only one axis of the plane scaled it is left (above).
 
 A shift never changes any of them. Words that are feeds, smoothing distances or counts
-(`ADIS=`, `ADISPOS=`, `FRC=`, `FRCM=`) are kept by every script.
+(`ADIS=`, `ADISPOS=`, `FRC=`, `FRCM=`) are kept by every command.
 
 **A tool offset is no shift.** A Fanuc `G10 L1` and `L10` to `L13` write a tool offset and
 set no coordinate system, so they do not stop Translate, Rotate and Mirror. `G10 L2` and
@@ -1183,7 +1214,7 @@ centre cannot be computed (`I=AC(R1)`) or cannot be changed while the end point 
 refused.
 
 A Klartext value that changes sign is written without its plus: `Z-2` plus 5 becomes `Z3`.
-That is the editor's number format for the dialect, not something this script chose.
+That is the editor's number format for the dialect, not something this command chose.
 
 #### Not covered yet
 
@@ -1196,7 +1227,7 @@ subprogram or another part of the program, where the call cannot judge it. Klart
 multiply or divide leaves them because of their sizes, see above). A Klartext cycle the
 database still lacks does not replace the earlier definition in the modal state, so address
 arithmetic refuses it with its calls; the same goes for cycle 20 and the pattern cycles 220 and
-221. The fix for these is database content, not the script.
+221. The fix for these is database content, not the command.
 
 ### Translate
 
@@ -1380,7 +1411,7 @@ Klartext `CCA` and `LEN`, and the axes outside the plane.
 **What swaps.** The arc direction and the compensation side swap, because a mirror turns
 a path the other way round: `G2` and `G3`, `G41` and `G42`, in Klartext `RL` and `RR` and
 `DR+` and `DR-`. gEdit reads which codes belong together from the code database of the
-dialect, never from a list in the script, and writes the new code in the style of the one it
+dialect, never from a list in the command, and writes the new code in the style of the one it
 replaces (`G02` becomes `G03`). A block with a code that has no single opposite in the database (Fanuc `G41.2` to `G42.6`,
 Okuma `G102` and `G103`) or an arc gEdit cannot check afterwards (`CT`, `CTP`, `CIP`)
 refuses the run.
@@ -1499,7 +1530,7 @@ This differs from [Address arithmetic](#address-arithmetic), which changes what 
 and lists the rest.
 
 A row reads `<the block as written>: <reason>`. These are the reasons, in the words of the
-rows. The second column is the id the Results panel and the scripts' test files use. Translate
+rows. The second column is the id of the reason. Translate
 words some of them in its own terms, for example for a cycle call with a position of its own
 (see "What moves" under [Translate](#translate)).
 
@@ -1623,7 +1654,7 @@ known, and only the selected lines change. A selection is refused when:
   selection at the block that sets it.
 
 A selection from **line 1** is a selection too: its end is judged like any other. One that
-starts lower needs the lines above it, and all three scripts refuse a run whose lines above
+starts lower needs the lines above it, and all three commands refuse a run whose lines above
 were not sent (`selection-unprimed`): run it on the whole program.
 
 **The first move of a selection** starts where the lines above leave the tool, and that
@@ -1667,9 +1698,10 @@ run changes nothing and has no undo step.
 
 #### How long it may run
 
-The three scripts are allowed 15 minutes (900 seconds), more than the other scripts, because
-a rotation or an angled mirror of a program with several hundred thousand lines of arcs takes
-minutes. A script that runs past the limit is stopped and the document is not touched.
+Translate, Rotate and Mirror are allowed 15 minutes (900 seconds), far more than the 60
+seconds of an ordinary run, because a rotation or an angled mirror of a program with several
+hundred thousand lines of arcs takes minutes. A run that goes past the limit is stopped and
+the document is not touched.
 
 #### What translate, rotate and mirror do not cover
 
@@ -1686,22 +1718,35 @@ variable, or Klartext `FN 17`, as a coordinate shift. A scaling factor of 1 (Kla
 and 26) ends the scaling, so it is no frame. A later version may allow some of them.
 Under the Z mirror, also not covered: a roughing cycle with its contour in the selection.
 
-## Where scripts live
+
+## Your own scripts
+
+A script of your own is a Python file in one of your script folders. It is listed on the
+**Scripts** tab, runs when you ask, and gets the program as text. It can count, list, check,
+make a new document or, if you let it, change the program. gEdit ships no script to start
+from; the [demo scripts](#the-demo-scripts) below are six short examples that you can place
+in a folder of yours and change.
+
+### Where scripts live
 
 | Folder | |
 |---|---|
-| The bundled folder, inside the application | Read-only. Hide it with `Settings ▸ Scripts ▸ Show the scripts that ship with gEdit`, then **Rescan** |
 | **Your own folder**, `scripts`, in the folder that holds your settings ([Where things are](README.md#where-things-are)) | Created on first start. The settings dialog shows the path |
 | **Extra folders** you add | `Settings ▸ Scripts ▸ Extra script folders`, or the **Add Folder** command. A shop can keep its scripts on a share this way |
+
+[Packages](#script-packages) add a third place for scripts: one folder per package.
 
 Rules worth knowing:
 
 - **One level of subfolders** becomes the groups on the Scripts tab. Deeper folders are
   ignored.
 - A script **takes the place of** one with the same file name in an earlier folder: yours
-  wins over a bundled one, an extra folder wins over both.
-- `gedit_nc.py`, and any file whose name starts with `_` or `.`, is library code and is
-  not listed as a script. A subfolder whose name starts with `_` or `.` is skipped too.
+  wins over a package's, an extra folder wins over both. The built-in commands are not
+  files and take no part in this: a `tool_list.py` of yours and the built-in **Tool list**
+  are two commands, and both are listed.
+- `gedit_nc.py` (the name of the library that used to come with gEdit), and any file whose
+  name starts with `_` or `.`, is not listed as a script, so a helper module of your own can
+  sit beside your scripts. A subfolder whose name starts with `_` or `.` is skipped too.
 - A folder that is missing — an unmounted share, say — is not an error: its scripts are
   simply not listed until it is back and the list is read again (**Rescan**, or a restart),
   and the rest of the list works.
@@ -1719,12 +1764,624 @@ Rules worth knowing:
   or ."). On Windows a file that carries one of these characters is not offered as a script
   either.
 
-[Packages](#script-packages) add a fourth place for scripts: one folder per package.
+The commands on the **Scripts** tab, group **Manage**, and in the `F1` palette:
 
-The script commands also include **New Script** (writes a commented template into your
-folder, opens it for editing and lists it) and **Edit Script** (opens the source of a
-script in your own folder or an extra folder; on a bundled script it offers **Copy and
-edit** instead — the bundled file itself is never made writable).
+| Command | What it does |
+|---|---|
+| **New Script** | Writes a commented template into your folder, opens it for editing and lists it |
+| **Edit Script** | Opens the source of a script in your own folder or an extra folder. On a script of a [package](#script-packages) it offers to copy it first (**Copy and edit**). On a built-in command it says that the command is built into gEdit and has no script file |
+| **Copy to My Scripts** | In the palette only. Copies a script of a package into your own folder, where it takes the place of the original. A built-in command has no file to copy |
+| **Rescan** | Reads the script folders again |
+| **Add Folder** | Adds an extra script folder, and asks whether to place the demo scripts in it |
+| **Add Demo Scripts** | Places the [demo scripts](#the-demo-scripts) in your own scripts folder. No key; it is in the palette too |
+
+### The demo scripts
+
+Six short scripts, for Fanuc and for Heidenhain, that show how a script of your own is
+written. They are not installed until you ask, and they are yours to change or delete.
+
+**Placing them.** There are two ways.
+
+- **Add Demo Scripts** (Scripts tab, group **Manage**, after **Add Folder**; also in the
+  palette) places them in your own scripts folder.
+- **Add Folder** adds an extra script folder, and then asks *Place demo scripts in this
+  folder?* — *Six short example scripts for Fanuc and Heidenhain, in a subfolder named
+  demos. They are yours to change or delete.* **Yes** places them in the folder you added;
+  **No** adds the folder and nothing else.
+
+The files go into a subfolder named `demos`, so they appear on the Scripts tab under the
+caption *demos*. A file that is already there is **never overwritten**: place the demos
+again and a demo you deleted comes back, while one you changed stays as you left it. The
+status bar says what happened: *Placed 7 demo files in <folder>* (the six scripts and a
+`README.md`), or how many were skipped because they were already there, or *The demo
+files are already in <folder>; nothing was changed*.
+
+| File | Offered on | Result | What it does |
+|---|---|---|---|
+| `fanuc_tool_count.py` | Fanuc mill and lathe programs | Table in the **Results** panel | Lists every tool (`T` word), how often it is called and the line of its first call |
+| `fanuc_feed_check.py` | Fanuc mill and lathe | Findings in the **Results** panel | Asks for a **Maximum feed** (1000 to start with) and lists every line with an `F` above it |
+| `fanuc_add_header_comment.py` | Fanuc mill and lathe | **Replaces the program** | Asks for a text and puts it, in capitals, with today's date as a comment under the program number: `(PROGRAMMED BY ME 2026-03-14)` |
+| `heidenhain_tool_count.py` | Klartext programs | Table in the **Results** panel | Lists every `TOOL CALL`, by number or by name, how often and where first |
+| `heidenhain_feed_check.py` | Klartext | Findings in the **Results** panel | The same feed check, for Klartext blocks |
+| `heidenhain_summary.py` | Klartext | A **new document** | A short text: program name, number of blocks, tool calls, `CYCL DEF`, `CYCL CALL` and the highest feed |
+| `README.md` | | | The same notes, for somebody who opens the folder |
+
+A demo is offered only on programs of its own kind: the Fanuc ones on Fanuc programs (mill
+and lathe), the Heidenhain ones on Klartext programs. Run one like any script: from the
+Scripts tab, with **F9**, or from the palette. The three that ask a question open a form
+first.
+
+Together the demos show three of the four kinds of output ([The output](#the-output)): a
+table or findings (`report`), a new document (`new-document`) and a changed program
+(`replace`, one undo step as always).
+
+**What they leave out.** They are deliberately simple, and each says in its comments what it
+does not handle. The tool counts ignore text in brackets (Fanuc) or after `;` (Klartext) and
+nothing else; a `T` in a macro expression is counted as a tool, a tool prepared on one line
+and changed on the next is counted twice, and on a lathe a real tool number ending in `00`
+is taken for an offset cancel and missed. The Fanuc feed check only compares numbers: it does
+not know a feed per minute from a feed per revolution, it skips a feed written as a variable,
+and it reports the `F` of a thread cycle, which is a pitch. The Klartext feed check skips
+`FMAX`, `F AUTO` and `FQ…` and does not look inside cycles. Where you need all of that right, use the
+built-in **Tool list** and **Program checks**; the demos are for learning.
+
+#### A walk through `fanuc_tool_count.py`
+
+The script is about 90 lines, a third of them comments. These are its essential parts, as
+they are in the file.
+
+**The header.** A block of comments at the top tells gEdit what the script is called, which
+programs it is for and what it gives back ([The header](#the-header) has every key):
+
+```python
+# /// gedit
+# name = "Fanuc: tool count"
+# description = "Lists every tool (T word) of the program, how often it is called and where it first appears."
+# profiles = ["fanuc-gcode", "fanuc-lathe"]
+# input = "document"
+# output = "report"
+# ///
+```
+
+`input = "document"` means the script always gets the whole program, selected or not.
+`output = "report"` means that what it prints is a table for the **Results** panel.
+
+**Reading the program.** gEdit puts the program on the script's standard input. Python reads
+it as one text and splits it into lines:
+
+```python
+program_text = sys.stdin.read()            # the program, one string
+lines = program_text.split("\n")           # now a list: one entry per line
+```
+
+**Going through the lines.** A regular expression finds the letter `T` followed by digits,
+but not when another letter stands in front of it, so the `T` of `STOP` is no tool. The
+comments are cut away first, and `T0100` and its kind, which only cancel an offset on a
+lathe, are skipped:
+
+```python
+tool_word = re.compile(r"(?<![A-Z])T(\d+)")
+
+line_number = 0
+for line in lines:
+    line_number = line_number + 1          # gEdit counts lines from 1
+
+    # Throw away comments: everything between ( and ).
+    block = re.sub(r"\([^)]*\)", "", line).upper()
+
+    for number in tool_word.findall(block):
+        # T0100, T0300 ... on a lathe only cancel the offset: not a tool.
+        if len(number) == 4 and number.endswith("00"):
+            continue
+        tool = "T" + number
+        if tool not in counts:
+            counts[tool] = 0
+            first_line[tool] = line_number
+        counts[tool] = counts[tool] + 1
+```
+
+(`counts` and `first_line` are two empty dictionaries made just before the loop.)
+
+**Giving the table back.** The result is one line of JSON: a title, the columns, the rows
+and a message. A row with a `line` can be clicked to jump there:
+
+```python
+report = {
+    "title": "Tool calls",
+    "columns": [
+        {"key": "tool", "label": "Tool"},
+        {"key": "calls", "label": "Calls"},
+        {"key": "line", "label": "First line"},
+    ],
+    "rows": rows,
+    "message": str(len(rows)) + " different tool(s) found",
+}
+print(json.dumps(report))
+```
+
+On a Fanuc program with `T1`, `T2` and `T1` again, the **Results** panel shows a row for
+`T1` (2 calls, first on line 4) and a row for `T2` (1 call, line 8), and the message *2
+different tool(s) found*.
+
+Now change something. Open `fanuc_tool_count.py` with **Edit Script**, change `"Tool calls"`
+to a title of your own, save, and run it again. The code runs as it is saved; **Rescan** is
+needed only after you change the name, the description, the dialects or the parameters in
+the header. The docstring at the top of the file suggests two more changes to try.
+
+## Writing a script
+
+**New Script** gives you a working template with the whole header commented, written in the
+same simple way as the [demo scripts](#the-demo-scripts): read the program, read the context,
+go through the lines, print the result. What follows is the reference.
+
+A script is a Python file that reads the program on its standard input and writes its
+result to its standard output. Nothing is imported from gEdit; the standard library of
+Python is all a script needs.
+
+### The header
+
+A comment block at the top of the file. The content is TOML. gEdit reads it; your script
+never has to.
+
+```python
+#!/usr/bin/env python3
+# /// gedit
+# name = "Scale lathe feeds"
+# description = "Multiply F values by a percentage."     # the tooltip
+# profiles = ["fanuc-lathe", "okuma-osp", "sinumerik"]   # omit = offered everywhere
+# input = "selection-or-document"                        # document | selection | selection-or-document | none
+# output = "replace"                                     # panel | replace | new-document | report
+# timeout = 60                                           # seconds; omit = the setting
+# envelope = true                                        # stdout is {"text", "message", "findings"}
+#
+# [[params]]
+# id = "percent"
+# label = "Percentage"
+# type = "number"
+# default = 100
+# min = 1
+# max = 500
+# ///
+```
+
+| Key | |
+|---|---|
+| `name` | The name on the button, in the list and in the palette. Required |
+| `description` | The tooltip |
+| `profiles` | The dialects the script is offered on. Omit it, or leave the list empty, for every dialect |
+| `input` | What arrives on stdin: `document` (always the whole program), `selection` (the selection; the script is refused when there is none), `selection-or-document` (the selection, or the whole program when nothing is selected; the default) or `none` (nothing) |
+| `output` | What the output means: `panel`, `replace`, `new-document` or `report` ([The output](#the-output)). The default is `panel` |
+| `timeout` | Seconds, 1 to 86,400. Omit it to use `Settings ▸ Scripts ▸ Script timeout` |
+| `envelope` | `true` if stdout is a JSON object with the text, a message and findings ([The output](#the-output)) |
+| `[[params]]` | One block for each question the form asks ([Parameters](#parameters)) |
+
+`profiles` lists dialect ids — `fanuc-gcode`, `fanuc-lathe`, `heidenhain-klartext`,
+`okuma-osp`, `sinumerik`, `sinumerik-mill` — compared exactly: a script for `fanuc-gcode` is
+not offered on `fanuc-lathe`, and one for `sinumerik` is not offered on `sinumerik-mill`. An
+empty list means every dialect, and an id gEdit does not know is not reported.
+
+The block has to come first: only blank lines, a `#!` line (line 1) and a coding line
+(line 1 or 2) may stand above it. Every line of it is a comment, it ends at `# ///`, and it
+has to close within the first 64 KiB of the file. `name` is required. A key gEdit does not
+know is ignored, and the script still runs with everything else it declared, so a misspelt
+`ouput = "replace"` leaves the script in panel mode. `documents` is accepted (`"active"`,
+`"all-open"` or `"pick"`), but a script always gets the active document.
+
+When gEdit refuses a header, the script is listed under its file name, runs in panel mode,
+and its tooltip says that the header could not be read — not why. A script with no header
+at all runs the same way: stdin in, raw output in the Script Output panel.
+
+### Parameters
+
+Each `[[params]]` block becomes one field of the form that opens before the run, and the
+values arrive in the context as `params`. Fields are remembered per script.
+
+| `type` | The field |
+|---|---|
+| `number`, `integer` | A number, with optional `min`, `max`, `decimals` |
+| `text` | A line of text |
+| `bool` | A checkbox |
+| `choice` | One of `choices = [{ label = "...", value = ... }]` |
+| `file`, `folder` | A path, picked with the system dialog |
+| `address-list` | Check boxes over the `choices` you list; the value is the list of the checked values |
+
+`label` is what the form shows, `help` the line under it, `default` the pre-filled value,
+`required` whether it may be left empty.
+
+Every field needs an `id` (ASCII letters, digits, `_` and `-`, not starting with a digit,
+and not used twice), a `label` and a `type`. A field is optional unless it sets
+`required = true`. A `choice` needs `choices`, and a `default` must suit the type.
+Otherwise gEdit refuses the whole header, and the script runs in panel mode.
+
+### What the script gets
+
+A script gets exactly two things, and a few settings of its process.
+
+- **stdin**: the input text, UTF-8, lines separated by LF, whatever the file's own encoding
+  and line ending are. With `sys.stdin.read()` you have the text; `text.split("\n")` makes
+  it a list of lines. A program that ends with a line break gives an empty last entry.
+- **The environment variable `GEDIT_CONTEXT`**: the path of a JSON file, deleted after the
+  run. Read it with `json.load`:
+
+```python
+import json
+import os
+
+context = {}
+context_path = os.environ.get("GEDIT_CONTEXT")
+if context_path:
+    with open(context_path, encoding="utf-8") as context_file:
+        context = json.load(context_file)
+```
+
+That is how the demo scripts do it. A script started by hand in a terminal has no
+`GEDIT_CONTEXT`; the lines above then leave `context` empty, and the script should fall back
+to defaults, or say what it is missing, rather than fail with a traceback.
+
+What is in the file:
+
+```json
+{
+  "contract": 2,
+  "document": { "path": "/jobs/part42.nc", "name": "part42.nc", "profile": "fanuc-lathe",
+                "encoding": "windows-1252", "hasBom": false, "lineEnding": "crlf", "modified": true },
+  "input":    { "scope": "selection", "startLine": 120, "endLine": 180,
+                "precedingLines": ["%", "O1000 (BRACKET)", "..."], "followingLines": ["..."] },
+  "cursor":   { "line": 130, "column": 5 },
+  "params":   { "percent": 90 },
+  "profile":  { "id": "fanuc-lathe", "syntax": {}, "addresses": {}, "numbering": {} },
+  "codes":    [ { "code": "G84", "group": "cycle", "pitchFeed": true } ],
+  "machine":  { "id": "lathe-2", "name": "Lathe 2", "choice": "document",
+                "params": { "numberInput": { "mode": "increment", "incrementMm": "0.001" },
+                            "units": "mm", "diameter": "on",
+                            "variants": { "gcodeSystem": "B" },
+                            "modalInitial": { "feedmode": "G95" } },
+                "source": { "numberInput": "machine", "units": "profile",
+                            "diameter": "profile", "variants": { "gcodeSystem": "machine" },
+                            "modalInitial": { "feedmode": "machine", "plane": "profile",
+                                              "spindlemode": "profile" } } }
+}
+```
+
+`document` describes the **file**, not stdin: `encoding`, `hasBom` and `lineEnding` say what
+the bytes on disk look like, while stdin and stdout are always UTF-8 with LF. gEdit puts the
+document's own line ending back when it saves. `modified` is true when the document has
+unsaved changes of any kind.
+
+`input.scope` is `"selection"`, `"document"` or `"none"`, already decided: a header's
+`selection-or-document` never reaches the script. `startLine` and `endLine` are the lines
+stdin covers, counted in the document, from 1 and including both ends. A selection is always
+extended to whole lines first. For a whole-document run they are 1 and the last line; for
+`none` they are 0.
+
+A number field left empty — and a choice with no default that nobody picked — is not in
+`params` at all: read it with `params.get(…)`. An empty text, file or folder field arrives
+as `""`, an unticked box as `false`, an empty address list as `[]`.
+
+`profile` is the dialect the document is read with, and `codes` is its code database: every
+code with its group and, where it applies, whether its `F` is a thread pitch. A script can
+look up what `G84` means **in this dialect** instead of assuming Fanuc. To see everything
+that is there, print it once: `print(json.dumps(context["profile"], indent=2))` in a script
+with the `panel` output shows it in the **Script Output** panel. `contract: 2` marks the
+shape of the file.
+
+Both of them arrive with the document's [machine](machines.md) **already applied**: the
+G-code system the machine is set to has picked the code database, its power-on modes are in
+the profile, and `syntax.decimalPointSignificant` follows how that control reads numbers.
+
+`machine` is the machine itself. `source` says where each parameter came from — `"machine"`,
+`"detected"` or `"profile"` — so a script can tell a value it was told from one it is
+assuming. A document with no machine still gets the member: the dialect's documented
+defaults, except a G-code system gEdit detected in the program, and the power-on feed mode
+that system brings, whose source is then `"detected"`; every other source is `"profile"`.
+When the machine has [motion data and limits](machines.md#motion-and-limits), they are in
+`machine.motion` and `machine.limits`; a machine without them, or with a broken block, gives
+no such member.
+
+`choice` is `"document"` (chosen for this program or remembered for its file; `id` is
+`null` when that choice was "none"), `"folder"` (the machine of the folder the program is
+saved in), `"default"` (the dialect's default machine) or `"none"` (nothing chosen and no
+default set). Test `id`, not `choice`.
+
+`input.precedingLines` is the document lines above `startLine`, so that a script can work
+out the modal state — feed mode, the active cycle, constant surface speed — that a selection
+is really written in. `input.followingLines` is the lines below `endLine`. Both are for a
+selection only. `precedingLines` is **absent** for a whole-document run, which already sees
+everything, and for a selection that starts on line 1; both are **absent** when more than
+50,000 lines or about 4 MB of text would have to be sent. A script that needs them and finds
+them missing should say so rather than guess. `followingLines` is `[]` for a selection that
+ends at the end of the document.
+
+Also set for you: `PYTHONUTF8=1` and `PYTHONIOENCODING=utf-8` (so comments with umlauts
+survive on Windows), and `PYTHONDONTWRITEBYTECODE=1`, which keeps `__pycache__` out of your
+folders. The working directory is the script's own folder, so a helper module or a data file
+next to it is found. gEdit sets no `PYTHONPATH`: one of your own reaches the script unchanged.
+
+Write **the result** to stdout and anything else to stderr.
+
+### The output
+
+`output = "replace"` or `"new-document"`: stdout is the new text.
+
+**The trailing-newline rule, in full**, because half of it is a trap. One trailing newline
+is dropped **only when the input did not end with one**. So `print("\n".join(lines))` is
+right on a program whose file has no final newline, and adds a blank line at the end of one
+that has — which is the normal case, and invisible to the person running it. The rule
+cannot be better than that: always dropping would eat the real trailing blank line of an
+echo written with `sys.stdout.write(text)`.
+
+Write the result with **`sys.stdout.write("\n".join(lines))`**, which is correct either
+way, or as the `text` of an envelope (below), which is used exactly as you gave it.
+
+gEdit puts every text it gets back into LF form itself. On Windows `print` writes a line
+break as CR LF, and that is fine: the CR is removed before the text reaches the program.
+
+`output = "report"`: stdout is one JSON object. In Python:
+
+```python
+print(json.dumps({
+    "title": "Tool list",
+    "columns": [{"key": "tool", "label": "T"}, {"key": "line", "label": "Line"}],
+    "rows": [{"tool": 1, "line": 12}],
+    "message": "8 tools, 2 without a description",
+    "findings": [{"line": 250, "severity": "warning", "message": "Feed move while the spindle is stopped"}],
+}))
+```
+
+`title`, `columns` (each with a `key` and a `label`) and `rows` are required; `message` and
+`findings` are optional. A row or a finding that carries `line` is clickable. `severity` is
+`info`, `warning` or `error`. `line` is a line number of the document, not of stdin: in a
+selection run add `context["input"]["startLine"] - 1`. A finding needs `line` and `message`,
+or the whole result is refused. At most 1000 findings and 5000 rows are taken, and the
+panel says how many more there were.
+
+`envelope = true` on a `replace` or `new-document` script: stdout is always one JSON object
+`{"text": …, "message": …, "findings": […]}`, so a script can hand back new text **and** a
+summary **and** warnings together. `text` is required and is used exactly as given: the
+trailing-newline rule does not apply to it. `message` and `findings` are optional, and
+`findings` are as in a report.
+
+### Channels in a script
+
+On a machine with [channel settings](channels.md), the context has one more member,
+`channels`. A document with no channels does not have it, so a script that does not care
+about channels needs no change, and `contract` stays 2.
+
+```json
+"channels": {
+  "layout": "single-file",
+  "self": null,
+  "list": [ { "id": "a", "name": "Turret A", "ranges": [ { "startLine": 3, "endLine": 7 },
+                                                         { "startLine": 13, "endLine": 14 } ] },
+            { "id": "b", "name": "Turret B", "ranges": [ { "startLine": 8, "endLine": 12 } ] } ],
+  "outside": [ { "startLine": 1, "endLine": 2 } ],
+  "marks": [ { "id": "P10", "line": 5, "channel": "a", "partners": ["b"], "blocking": true } ]
+}
+```
+
+- `layout` is `"single-file"` (one program, a section for each channel) or `"multi-file"`
+  (one program for each channel).
+- `self` is the channel this document is, in `multi-file`. In `single-file` it is `null`,
+  because the document holds several.
+- `list` has every channel the machine declares. In `single-file` each has `ranges`: every
+  stretch of lines that belongs to it, in program order, empty if the channel was not found.
+  In `multi-file` each has `file`, `path` and `open`.
+- `outside` (`single-file`) holds the stretches that belong to no channel.
+- `marks` are the waits found in **this document** only: the line, the channel the wait is
+  in, the channels it waits for, and its number (`id`; `""` for a rule that only counts
+  and has no code). `channel` is `""` for a wait outside every section. A script never
+  receives the text of another file.
+
+Line numbers are the document's, as everywhere in the context, counted from 1 and including
+both ends. In a run on a selection the member still describes the whole document: a stretch
+may reach beyond the selection, and the script compares it with `input.startLine` and
+`input.endLine` itself.
+
+To get the lines of one channel, a script walks its `ranges` over the document's lines. This
+one counts the lines of each channel in a single-file program, using the context and the
+text it already has:
+
+```python
+channels = context.get("channels")
+if channels and channels["layout"] == "single-file":
+    first = context["input"]["startLine"]          # line number of lines[0]
+    for channel in channels["list"]:
+        count = 0
+        for stretch in channel["ranges"]:
+            for number in range(stretch["startLine"], stretch["endLine"] + 1):
+                if 0 <= number - first < len(lines):
+                    count = count + 1
+        print(channel["name"], count)
+```
+
+A tool list that groups its rows by channel is the built-in [Tool list](#tool-list); a
+script of your own has to do that bookkeeping itself.
+
+### Five rules that matter more than any feature
+
+A script that **counts and lists** is simple, and a pattern that looks for words is enough:
+the worst a wrong pattern does is give a wrong list. A script that **changes the program**
+can scrap a part. These five rules are about that difference.
+
+1. **For changing numbers, prefer the built-in commands.** **Scale feed rates**, **Scale
+   spindle speeds**, **Address arithmetic**, **Translate**, **Rotate** and **Mirror** know
+   what is a comment, a string, a variable and an expression in the dialect; they follow the
+   modal state (the feed mode, the cycle that is running, constant surface speed), read a
+   number the way your machine reads it, keep the precision each value was written with, and
+   refuse and list a block they cannot judge. A script of your own has none of that unless
+   you write it.
+2. **A pattern over raw lines does not know what a comment is.** `re.sub(r"G1", …)` rewrites
+   the `G1` inside `(FINISH G1 PASS)`, and a pattern for a number finds the digits of a
+   message, a string or a program number. If you change the program in a script, **skip the
+   comments** (the demo scripts cut them away before they look: `( … )` on Fanuc, `;` on
+   Klartext and Sinumerik) **and keep every other character as it is.** How Python's `re`
+   differs from the editor's find, with NC examples, is on
+   [Regular expressions](regex.md#in-a-script).
+3. **A selection is a fragment of a modal language.** A `G95` three hundred blocks above the
+   selection still decides what every `F` in it means. A script that depends on that state
+   reads `input.precedingLines` and works it out from there, and says so in a finding when
+   the field is absent; or it asks to be run on the whole program (`input = "document"`).
+4. **Never widen or narrow a number by accident.** Do not write a value back through a
+   `float`: `float("10.")` is 10.0 and `10` is not `10.` on a control that reads a number
+   without a point as a count of increments. Change only the characters of the number, keep
+   the decimals it was written with, and leave a number alone that you cannot read with
+   certainty (a variable, an expression). See [Numbers, and the machine](#numbers-and-the-machine).
+5. **When you are not sure, leave the value alone and say so** in a finding on its line —
+   the value, the reason, what to do — and **test on a copy** of the program first. Undo
+   takes a run back in one step, but a program that has already gone to the machine cannot
+   be taken back. Refusing a feed costs one edit; scaling a thread lead scraps the part.
+
+Write for Python 3.9 as well as for the newest release: no `match` statement and no `X | Y`
+for types outside annotations, and `from __future__ import annotations` at the top if you use
+annotations. A script that you share with colleagues should use the standard library only, so
+that it runs on any machine that has Python; one of your own may use a virtual
+environment's interpreter.
+
+### Numbers, and the machine
+
+`X50` is 50 mm on one control and 0.050 mm on the next, and which one it is depends on a
+machine parameter rather than on the dialect ([Machines](machines.md)).
+
+A script that only **looks for words** or **counts** them can ignore all of it. A script
+that **compares** a value with a limit, or **computes** with one, has to ask. What it has
+to go on, in the context:
+
+- `machine.params.numberInput`, when the machine or the dialect states one: `mode` is
+  `"increment"` (a number without a point counts increments), `"calculator"` (it is read as
+  written) or `"scale"` (every number is multiplied by the unit), and `incrementMm` is the
+  increment or unit, as text, in a metric program. It is text on purpose: `0.001` has to
+  stay `0.001`, and a float cannot promise that.
+- `machine.params.units` (`"mm"` or `"inch"`) and, on a lathe, `diameter`.
+- `profile.syntax.decimalPointSignificant`, which already follows the machine.
+- `machine.source`, to tell a value the machine states from one gEdit assumes.
+
+**Never divide by a thousand yourself, and never assume a point-less word is a count.** The
+machine decides, and where no machine was chosen (`machine["id"]` is `null`) gEdit refuses
+to decide for it. A script that has to know what a point-less number is worth should list
+the word in a finding and say that no machine was chosen, as the built-in commands do. The
+built-in **Program checks** lists the readings of every number without a point under
+*Machine reading*, and **Extents** counts a position it cannot read as not resolved.
+
+### A minimal example
+
+A script that lists the lines with an optional stop (`M1`), outside comments. It needs only
+the standard library, it changes nothing, and it works on a selection as well as on the
+whole program.
+
+```python
+#!/usr/bin/env python3
+# /// gedit
+# name = "Optional stops"
+# description = "Lists the lines that contain an M1 (optional stop), outside comments."
+# input = "selection-or-document"
+# output = "report"
+# ///
+import json
+import os
+import re
+import sys
+
+text = sys.stdin.read()
+
+# What gEdit tells the script about this run (see "What the script gets").
+context = {}
+context_path = os.environ.get("GEDIT_CONTEXT")
+if context_path:
+    with open(context_path, encoding="utf-8") as context_file:
+        context = json.load(context_file)
+
+# On a selection, the first line of the text is not line 1 of the program.
+first_line = context.get("input", {}).get("startLine", 1)
+
+# M1, M01 and M001, but not M10 or M12, and not the M of another word.
+stop = re.compile(r"(?<![A-Z])M0*1(?!\d)")
+
+rows = []
+for number, line in enumerate(text.split("\n"), start=first_line):
+    code = re.sub(r"\([^)]*\)", "", line)    # cut away (comments)
+    code = code.split(";")[0]                # and ; comments
+    if stop.search(code.upper()):
+        rows.append({"line": number, "text": line.strip()})
+
+print(json.dumps({
+    "title": "Optional stops",
+    "columns": [{"key": "line", "label": "Line"}, {"key": "text", "label": "Block"}],
+    "rows": rows,
+    "message": str(len(rows)) + " line(s) with M1",
+}))
+```
+
+Save it as `optional_stops.py` in your scripts folder, **Rescan**, and run it from the Scripts
+tab. Each row of the table jumps to its line when you click it.
+
+To try a script without gEdit, give it a program on its standard input. In a terminal on
+macOS or Linux:
+
+```text
+python3 optional_stops.py < part42.nc
+```
+
+and in PowerShell on Windows:
+
+```text
+Get-Content part42.nc | python optional_stops.py
+```
+
+It prints the JSON that gEdit would turn into the table. There is no `GEDIT_CONTEXT` then, so
+the script reads line numbers from 1, which is also what gEdit gives for a whole program.
+
+### Running another program from a script
+
+A script is an ordinary program, so it can start another one: the shop's own formatter, a
+checker that reads the NC text, a converter. gEdit has no "external commands" feature of its
+own; this is how you get one. The example passes the selection through a tool and replaces
+it with what the tool prints.
+
+```python
+#!/usr/bin/env python3
+# /// gedit
+# name = "Format with the shop tool"
+# description = "Pass the selection through the shop's own formatter and replace it with the result."
+# input = "selection-or-document"
+# output = "replace"
+# timeout = 60
+# ///
+import subprocess
+import sys
+
+TOOL = ["/opt/shop/bin/ncformat", "--stdin", "--stdout"]   # your program and its arguments
+
+text = sys.stdin.read()
+try:
+    done = subprocess.run(
+        TOOL,
+        input=text,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=45,          # shorter than the script's own `timeout`
+    )
+except (OSError, subprocess.TimeoutExpired) as err:
+    print("Could not run %s: %s" % (TOOL[0], err), file=sys.stderr)
+    sys.exit(1)
+if done.returncode != 0 or not done.stdout.strip():
+    print(done.stderr or "The tool returned nothing.", file=sys.stderr)
+    sys.exit(1)
+sys.stdout.write(done.stdout.rstrip("\n"))
+```
+
+Four habits keep it safe:
+
+- **A list of arguments, never `shell=True`.** A file name or a program fragment must never
+  be read as a command line.
+- **A timeout on the child, shorter than the script's own.** Stopping a script ends the
+  programs it started as well, but a child that hangs should fail with a clear message of
+  its own instead of waiting for the script's limit.
+- **A failure ends the script with an error.** A non-zero exit means gEdit applies nothing
+  and shows what the script wrote on its error output; an empty result in `replace` mode is
+  refused too. Never print half an answer.
+- **The tool runs with your rights**, like the script. Read it before you trust it with a
+  program, and see [Security](#security).
 
 ## Script packages
 
@@ -1765,7 +2422,7 @@ names; a name in it with no folder is kept in case the folder comes back.
 
 **Which one wins.** Where two sources have the same name, the nearer to you wins:
 
-- **Scripts.** The order is the bundled scripts, the packages by name, your own folder, then your
+- **Scripts.** The order is the packages by name, your own folder, then your
   extra folders. A script replaces one with the same file name from an earlier source, so your
   own scripts beat a package's, and a package further down the alphabet beats an earlier one.
   The replaced script stays listed, marked as hidden behind the other.
@@ -1780,7 +2437,8 @@ names; a name in it with no folder is kept in case the folder comes back.
 A problem says where it is, for example *package shop-a: lathe.json*.
 
 **A package script cannot be edited in place.** Its commands in the Scripts tab are listed
-under the package's name. **Edit Script** asks whether to copy it to your scripts folder and edit the copy; the copy goes
+under the package's name. **Edit Script** asks whether to copy it to your scripts folder and edit the copy, and
+**Copy to My Scripts** in the palette makes the same copy. The copy goes
 to your own folder, shadows the original, and is yours to change. To change the package itself,
 edit the files in its folder.
 
@@ -1789,418 +2447,6 @@ edit the files in its folder.
 package is listed. A package that arrives in a [configuration
 file](configuration.md#export-and-import) needs the trust tick when it holds scripts.
 
----
-
-## Writing a script
-
-**New Script** gives you a working template with the whole header commented. What follows
-is the reference; the [script contract](../../src-tauri/resources/scripts/README.md) that
-ships next to the bundled scripts has the same rules in full, for a developer.
-
-### The header
-
-A comment block at the top of the file. The content is TOML. gEdit reads it; your script
-never has to.
-
-```python
-#!/usr/bin/env python3
-# /// gedit
-# name = "Scale lathe feeds"
-# description = "Multiply F values by a percentage."     # the tooltip
-# profiles = ["fanuc-lathe", "okuma-osp", "sinumerik"]   # omit = offered everywhere
-# input = "selection-or-document"                        # document | selection | selection-or-document | none
-# output = "replace"                                     # panel | replace | new-document | report
-# timeout = 60                                           # seconds; omit = the setting
-# envelope = true                                        # stdout is {"text", "message", "findings"}
-#
-# [[params]]
-# id = "percent"
-# label = "Percentage"
-# type = "number"
-# default = 100
-# min = 1
-# max = 500
-# ///
-```
-
-An example. The bundled **Scale feed rates** declares no `profiles`, so it is offered on
-every dialect.
-
-`profiles` lists dialect ids — `fanuc-gcode`, `fanuc-lathe`, `heidenhain-klartext`,
-`okuma-osp`, `sinumerik`, `sinumerik-mill` — compared exactly: a script for `fanuc-gcode` is
-not offered on `fanuc-lathe`, and one for `sinumerik` is not offered on `sinumerik-mill`. An empty list means every dialect, and an id gEdit does not know is not
-reported.
-
-The block has to come first: only blank lines, a `#!` line (line 1) and a coding line
-(line 1 or 2) may stand above it. Every line of it is a comment, it ends at `# ///`, and it
-has to close within the first 64 KiB of the file. `name` is required. A key gEdit does not
-know is ignored without a message, so a misspelt `ouput = "replace"` leaves the script in
-panel mode. `documents` is accepted (`"active"`, `"all-open"` or `"pick"`), but a script
-always gets the active document.
-
-When gEdit refuses a header, the script is listed under its file name, runs in panel mode,
-and its tooltip says that the header could not be read — not why. A script with no header
-at all runs the same way: stdin in, raw output in the Script Output panel.
-
-### Parameters
-
-Each `[[params]]` block becomes one field of the form that opens before the run, and the
-values arrive in the context as `params`. Fields are remembered per script.
-
-| `type` | The field |
-|---|---|
-| `number`, `integer` | A number, with optional `min`, `max`, `decimals` |
-| `text` | A line of text |
-| `bool` | A checkbox |
-| `choice` | One of `choices = [{ label = "...", value = ... }]` |
-| `file`, `folder` | A path, picked with the system dialog |
-| `address-list` | Check boxes over the `choices` you list; the value is the list of the checked values |
-
-`label` is what the form shows, `help` the line under it, `default` the pre-filled value,
-`required` whether it may be left empty.
-
-Every field needs an `id` (ASCII letters, digits, `_` and `-`, not starting with a digit,
-and not used twice), a `label` and a `type`. A field is optional unless it sets
-`required = true`. A `choice` needs `choices`, and a `default` must suit the type.
-Otherwise gEdit refuses the whole header, and the script runs in panel mode.
-
-### What the script gets
-
-- **stdin**: the input text, UTF-8, lines separated by LF. `gedit_nc.read_input()` gives
-  it to you as a list of lines.
-- **The environment variable `GEDIT_CONTEXT`**: the path of a JSON file, deleted after the
-  run. `gedit_nc.load_context()` reads it.
-
-```json
-{
-  "contract": 2,
-  "document": { "path": "/jobs/part42.nc", "name": "part42.nc", "profile": "fanuc-lathe",
-                "encoding": "windows-1252", "hasBom": false, "lineEnding": "crlf", "modified": true },
-  "input":    { "scope": "selection", "startLine": 120, "endLine": 180,
-                "precedingLines": ["%", "O1000 (BRACKET)", "..."] },
-  "cursor":   { "line": 130, "column": 5 },
-  "params":   { "percent": 90 },
-  "profile":  { "id": "fanuc-lathe", "syntax": {}, "addresses": {}, "numbering": {} },
-  "codes":    [ { "code": "G84", "group": "cycle", "pitchFeed": true } ],
-  "machine":  { "id": "lathe-2", "name": "Lathe 2", "choice": "document",
-                "params": { "numberInput": { "mode": "increment", "incrementMm": "0.001" },
-                            "units": "mm", "diameter": "on",
-                            "variants": { "gcodeSystem": "B" },
-                            "modalInitial": { "feedmode": "G95" } },
-                "source": { "numberInput": "machine", "units": "profile",
-                            "diameter": "profile", "variants": { "gcodeSystem": "machine" },
-                            "modalInitial": { "feedmode": "machine", "plane": "profile",
-                                              "spindlemode": "profile" } } }
-}
-```
-
-A number field left empty — and a choice with no default that nobody picked — is not in
-`params` at all: read it with `params.get(…)`. An empty text, file or folder field arrives
-as `""`, an unticked box as `false`, an empty address list as `[]`.
-
-`profile` is the dialect and `codes` is its code database, so a script can ask what a
-comment looks like, how blocks are numbered or what `G84` means **in this dialect** instead
-of assuming Fanuc. `contract: 2` marks the shape; a script started without a context gets
-`{}` and should fall back to defaults, or say what it is missing, rather than fail with a
-traceback.
-
-Both of them arrive with the document's [machine](machines.md) **already applied**: the
-G-code system the machine is set to has picked the code database, its power-on modes are in
-the profile, and `syntax.decimalPointSignificant` follows how that control reads numbers. A
-script that only scales values never has to know that machines exist.
-
-`machine` is the machine itself, for the scripts that do. `source` says where each parameter
-came from — `"machine"`, `"detected"` or `"profile"` — so a script can tell a value it was
-told from one it is assuming. A document with no machine still gets the member: the
-dialect's documented defaults, except a G-code system gEdit detected in the program, and
-the power-on feed mode that system brings, whose source is then `"detected"`; every other
-source is `"profile"`. Read it with `gedit_nc.machine_params(context)`, which answers the
-defaults, every source `"profile"`, for a context from an older version of gEdit that does
-not carry the member at all.
-
-`choice` is `"document"` (chosen for this program or remembered for its file; `id` is
-`null` when that choice was "none"), `"default"` (the dialect's default machine) or
-`"none"` (nothing chosen and no default set). Test `id`, not `choice`.
-
-`input.precedingLines` is what makes a selection run trustworthy: the document lines above
-`startLine`, so a script can work out the modal state — feed mode, the active cycle,
-constant surface speed — that the selection is really written in. It is **absent** for a
-whole-document run, which already sees everything, for a selection that starts on line 1,
-and when more than 50,000 lines or about 4 MB of text stand above the selection. Read it
-with `gedit_nc.preceding_lines(context)`, which answers `[]` in all of those cases and in
-every case where the field cannot be trusted; a script that gets `[]` for a selection that
-does not start on line 1 should say so rather than guess.
-
-Also set for you: `PYTHONUTF8=1` and `PYTHONIOENCODING=utf-8` (so comments with umlauts
-survive on Windows), the working directory is the script's own folder (so a helper module
-next to it imports), and `PYTHONPATH` is set to the bundled folder (so `import gedit_nc`
-works from your own scripts too) — replacing one of your own, so keep helpers next to the
-script or use a virtual environment's interpreter. `PYTHONDONTWRITEBYTECODE=1` keeps
-`__pycache__` out of your folders.
-
-Write **the result** to stdout and anything else to stderr.
-
-### The output
-
-`output = "replace"` or `"new-document"`: stdout is the new text.
-
-**The trailing-newline rule, in full**, because half of it is a trap. One trailing newline
-is dropped **only when the input did not end with one**. So `print("\n".join(lines))` is
-right on a program whose file has no final newline, and adds a blank line at the end of one
-that has — which is the normal case, and invisible to the person running it. The rule
-cannot be better than that: always dropping would eat the real trailing blank line of an
-echo written with `sys.stdout.write(stdin)`.
-
-Write the result with **`sys.stdout.write("\n".join(lines))`**, which is correct either
-way, or with `gedit_nc.envelope()`, whose `text` is used exactly as you gave it. The
-example at the end of this page does the first.
-
-`output = "report"`: stdout is JSON. `gedit_nc.report()` writes it for you:
-
-```python
-gedit_nc.report(
-    title="Tool list",
-    columns=[{"key": "tool", "label": "T"}, {"key": "line", "label": "Line"}],
-    rows=[{"tool": 1, "line": 12}],
-    message="8 tools, 2 without a description",
-    findings=[{"line": 250, "severity": "warning", "message": "Feed move while the spindle is stopped"}],
-)
-```
-
-A row or a finding that carries `line` is clickable. `severity` is `info`, `warning` or
-`error`. `line` is a line number of the document, not of stdin: in a selection run add
-`context["input"]["startLine"] - 1`. A finding needs `line` and `message`, or the whole
-result is refused. At most 1000 findings and 5000 rows are taken, and the panel says how
-many more there were.
-
-`envelope = true` on a `replace` or `new-document` script: stdout is always JSON, so a
-script can hand back new text **and** a summary **and** warnings together —
-`gedit_nc.envelope(text, message, findings)`. This is how the bundled scale scripts report
-the feeds they refused to touch.
-
-### Channels in a script
-
-On a machine with [channel settings](channels.md), the context has one more member,
-`channels`. A document with no channels does not have it, so a script written before
-channels existed runs unchanged, and `contract` stays 2.
-
-```json
-"channels": {
-  "layout": "single-file",
-  "self": null,
-  "list": [ { "id": "a", "name": "Turret A", "ranges": [ { "startLine": 3, "endLine": 7 },
-                                                         { "startLine": 13, "endLine": 14 } ] },
-            { "id": "b", "name": "Turret B", "ranges": [ { "startLine": 8, "endLine": 12 } ] } ],
-  "outside": [ { "startLine": 1, "endLine": 2 } ],
-  "marks": [ { "id": "P10", "line": 5, "channel": "a", "partners": ["b"], "blocking": true } ]
-}
-```
-
-- `layout` is `"single-file"` (one program, a section for each channel) or `"multi-file"`
-  (one program for each channel).
-- `self` is the channel this document is, in `multi-file`. In `single-file` it is `null`,
-  because the document holds several.
-- `list` has every channel the machine declares. In `single-file` each has `ranges`: every
-  stretch of lines that belongs to it, in program order, empty if the channel was not found.
-  In `multi-file` each has `file`, `path` and `open`.
-- `outside` (`single-file`) holds the stretches that belong to no channel.
-- `marks` are the waits found in **this document** only: the line, the channel the wait is
-  in, the channels it waits for, and its number (`id`; `""` for a rule that only counts
-  and has no code). `channel` is `""` for a wait outside every section. A script never
-  receives the text of another file.
-
-Line numbers are the document's, as everywhere in the context. In a run on a selection, the
-`channels` member still describes the whole document, but the helpers below give only the
-part of each channel inside the selection.
-
-`gedit_nc` reads it for you. Each answers an empty result on a document without channels,
-so a script that uses them also runs on a plain program:
-
-| Call | Gives |
-|---|---|
-| `gedit_nc.channels(ctx)` | The member, or an empty one with the same keys (`"layout": "none"`, `"self": None`, and empty `list`, `outside` and `marks`), so any of them can be read without checking |
-| `gedit_nc.channel_of(ctx, line)` | The id of the channel a line belongs to, or `None` |
-| `gedit_nc.channel_lines(ctx, lines, channel_id)` | The lines of one channel: all of its sections joined in program order, which is what a control does when it splits a program into one program for each turret. Never a line from outside the channels |
-| `gedit_nc.channel_line_numbers(ctx, lines, channel_id)` | The program line number of each line `channel_lines` gives, in the same order |
-| `gedit_nc.outside_lines(ctx, lines)` | The lines that belong to no channel |
-| `gedit_nc.outside_line_numbers(ctx, lines)` | Their program line numbers |
-| `gedit_nc.sync_marks(ctx, channel_id=None)` | The waits found, of one channel or of all |
-
-A script that works per channel groups its results with `channel_of`. A script that does
-not care about channels needs no change.
-
-### The library
-
-`gedit_nc.py` sits next to the bundled scripts and is importable from yours: it reads the
-context and the input, reads a line the way the dialect does (`tokenize_line`), keeps NC
-numbers as decimal text rather than floats, follows what is modal (`ModalInterpreter`, and
-the smaller `FeedModeTracker`), reads a word's number the way the machine does, and writes
-the two JSON result shapes. Every public name, with what it is for, is listed in
-[the library reference](../../src-tauri/resources/scripts/README.md#7-what-gedit_nc-gives-you);
-the docstrings in the file have the detail.
-
-On a dialect that defines a cycle once and calls it later (Klartext), `ModalInterpreter.state`
-also carries `definedCycle` (the last `CYCL DEF`, which no call ends) and `modalCall` (the
-`M89` that runs it after every positioning block); `defined_cycle` and `modal_call` read them.
-`active_cycle` includes the defined cycle while a modal call runs it. `FeedModeTracker` is
-unchanged. On the other dialects both are `None`.
-
-The modal state also carries, since the checks and the arithmetic needed them, the
-coordinate **frame** in force (`frame`: a tilted plane, a rotation, a mirror, a scaling, or
-`None`) and **tool centre point control** (`tcp`: the code that switched it on, or `None`);
-`RotaryState` follows where each rotary axis stands while tool centre point control is off,
-and `position_of` says what a cycle parameter is to a shift of positions (an absolute
-coordinate on the tool axis or not). The three bundled scripts use them; so can yours. A
-code database entry can also carry a few optional members that the checks read, for example
-`conflicts`, `alone` and `requires` ([the library reference](../../src-tauri/resources/scripts/README.md)
-lists them all).
-
-### Five rules that matter more than any feature
-
-1. **A selection is a fragment of a modal language.** `G95` three hundred blocks above the
-   selection still decides what every `F` in it means. Prime your tracker with
-   `preceding_lines` + `prime_tracker`, and when they give you nothing, say so in a finding
-   instead of assuming the top-of-program state.
-2. **Work on tokens, not on a regular expression over raw lines.** `tokenize_line` knows
-   what is a comment, a string, a variable and an expression *in this dialect*. A naive
-   `re.sub` rewrites the `G1` inside `(FINISH G1 PASS)` and corrupts the program. Inside a word
-   or a comment you already isolated a pattern is fine; how Python's `re` differs from the
-   editor's find, and the NC examples, are on [Regular expressions](regex.md#in-a-script).
-3. **Never widen or narrow a number by accident.** Use `scale_decimal` and `format_number`,
-   never a float. They keep `10.` from becoming `10`, keep the precision each value was
-   written with, and round the way the editor's own transformations do.
-4. **Ask the code database what a value means, not a table of your own.** The same `F` is a
-   feed, a thread pitch or a thread lead depending on what is in force, and the dialect's
-   database in `context["codes"]` is what says which; the trackers read it for you.
-5. **When you are not sure, leave the value alone and say so** in a finding on its line —
-   the value, the reason, what to do. Refusing a feed costs one edit; scaling a thread lead
-   scraps the part.
-
-Write for Python 3.9 as well as for the newest release: no `match`, no `X | Y` outside
-annotations, and `from __future__ import annotations` at the top. A script you share, like
-the bundled ones, uses the standard library only; your own may use a virtual environment's
-interpreter.
-
-### Numbers, and the machine
-
-`X50` is 50 mm on one control and 0.050 mm on the next, and which one it is depends on a
-machine parameter rather than on the dialect ([Machines](machines.md)).
-
-A script that only **scales** can ignore all of it. Multiplying is unit-free: the same
-arithmetic is right in every reading, and `syntax.decimalPointSignificant` already follows
-the machine. A script that **compares** a value with a limit, or **computes** with one, has
-to ask: `machine_params` for the machine, `number_class_of` for what kind of number the word
-is in this block, `resolve_value` for what it is worth — decimal text in millimetres,
-inches, degrees or seconds, or nothing when the reading depends on a machine nobody chose —
-and `write_back` to put a value back into the word in its own form: a point stays a point,
-a point-less word stays a count, and you are told when it had to round.
-[The library reference](../../src-tauri/resources/scripts/README.md#why-your-script-needs-the-number-rules)
-has the whole loop as a worked example that runs as it stands.
-
-**Never divide by a thousand yourself, and never assume a point-less word is a count.** The
-machine decides, and where no machine was chosen gEdit refuses to decide for it. Say so in a
-finding instead.
-
-### A minimal example
-
-```python
-#!/usr/bin/env python3
-# /// gedit
-# name = "Remove optional stops"
-# description = "Delete every line that contains M1 outside a comment."
-# output = "replace"
-# ///
-from __future__ import annotations
-
-import sys
-
-import gedit_nc
-
-
-def main() -> int:
-    context = gedit_nc.load_context()
-    if not context.get("profile"):
-        print("Run this from gEdit: it needs the dialect.", file=sys.stderr)
-        return 1
-    cp = gedit_nc.compile_profile(context["profile"])
-    kept = []
-    state = None
-    for line in gedit_nc.read_input():
-        tokens, state = gedit_nc.tokenize_line(line, cp, state)
-        if any(t.kind == "word" and gedit_nc.normalize_code(t.text) == "M1" for t in tokens):
-            continue
-        kept.append(line)
-    sys.stdout.write("\n".join(kept))
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
-```
-
-### Running another program from a script
-
-A script is an ordinary program, so it can start another one: the shop's own formatter, a
-checker that reads the NC text, a converter. gEdit has no "external commands" feature of its
-own; this is how you get one. The example passes the selection through a tool and replaces
-it with what the tool prints.
-
-```python
-#!/usr/bin/env python3
-# /// gedit
-# name = "Format with the shop tool"
-# description = "Pass the selection through the shop's own formatter and replace it with the result."
-# input = "selection-or-document"
-# output = "replace"
-# timeout = 60
-# ///
-from __future__ import annotations
-
-import subprocess
-import sys
-
-import gedit_nc
-
-TOOL = ["/opt/shop/bin/ncformat", "--stdin", "--stdout"]   # your program and its arguments
-
-
-def main() -> int:
-    lines = gedit_nc.read_input()
-    try:
-        done = subprocess.run(
-            TOOL,
-            input="\n".join(lines),
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            timeout=45,          # shorter than the script's own `timeout`
-        )
-    except (OSError, subprocess.TimeoutExpired) as err:
-        print("Could not run %s: %s" % (TOOL[0], err), file=sys.stderr)
-        return 1
-    if done.returncode != 0 or not done.stdout.strip():
-        print(done.stderr or "The tool returned nothing.", file=sys.stderr)
-        return 1
-    sys.stdout.write(done.stdout.rstrip("\n"))
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
-```
-
-Four habits keep it safe:
-
-- **A list of arguments, never `shell=True`.** A file name or a program fragment must never
-  be read as a command line.
-- **A timeout on the child, shorter than the script's own.** Stopping a script ends the
-  programs it started as well, but a child that hangs should fail with a clear message of
-  its own instead of waiting for the script's limit.
-- **A failure ends the script with an error.** A non-zero exit means gEdit applies nothing
-  and shows what the script wrote on its error output; an empty result in `replace` mode is
-  refused too. Never print half an answer.
-- **The tool runs with your rights**, like the script. Read it before you trust it with a
-  program, and see [Security](#security).
 
 ---
 
@@ -2209,18 +2455,22 @@ Four habits keep it safe:
 This is the honest version, because a comfortable one would be misleading.
 
 **A script is an ordinary program with your rights.** It can read and write any file you
-can, and reach the network. gEdit cannot sandbox it, and does not pretend to.
+can, and reach the network. gEdit cannot sandbox it, and does not pretend to. This is about
+every script that runs through Python: the ones you write, the demo scripts once you have
+placed them, and the ones in a package or a folder somebody gave you. The built-in commands
+are different: they run inside gEdit, start no other program and need no file.
 
 What gEdit does guarantee:
 
 - **Nothing runs by itself.** Not on open, not on save, not on a timer. A script runs
-  because you asked for it.
+  because you asked for it. The demo scripts are placed only when you ask, and are not run
+  when they are placed.
 - **Only scripts in the listed folders run**, named by an id the editor validates: no
   path outside a script folder, no `..`, no symlink out of one, and no shell — the
   interpreter is started directly with the script as an argument, so a file name can never
   be read as a command line.
-- **Bundled scripts are never writable.** The scripts that ship with gEdit are the scripts
-  that run.
+- **The built-in commands cannot be changed from outside.** They are part of gEdit and not
+  files, so there is no file to swap.
 - **A run is bounded**: a time limit, a **Stop** button, capped output (64 MiB of result,
   1 MiB of error output), and it is killed when the app exits. The processes the script
   started are stopped with it, on Windows too; only a program the script left running after
@@ -2240,11 +2490,15 @@ are short, and they are meant to be read.
 
 | | |
 |---|---|
-| The Scripts tab says "Python 3.9 or newer was not found, so the scripts that need it are off", and your own scripts are greyed out | No Python, or one older than 3.9. The bundled commands on the Tools tab still run. Set `Settings ▸ Scripts ▸ Python interpreter` to the interpreter's path |
-| A script is not on the Tools or Scripts tab | It may be for other dialects (`profiles` in its header), it may be hidden behind a file of the same name in a later folder, its name or its subfolder's name starts with `_` or `.`, it sits more than one folder deep, or the bundled scripts are hidden. Use **Rescan** after adding it |
+| The Scripts tab says "Python 3.9 or newer was not found, so the scripts that need it are off", and your own scripts are greyed out | No Python, or one older than 3.9. The built-in commands on the Tools tab still run. Set `Settings ▸ Scripts ▸ Python interpreter` to the interpreter's path |
+| A built-in command is not on the Tools tab | It may be for other dialects, or `Settings ▸ Scripts ▸ Show the built-in commands` is off |
+| A script of yours is not on the Scripts tab | It may be for other dialects (`profiles` in its header), it may be hidden behind a file of the same name in a later folder, its name or its subfolder's name starts with `_` or `.`, or it sits more than one folder deep. Use **Rescan** after adding it |
+| **Edit Script** or **Copy to My Scripts** on a built-in command says *… is built into gEdit and has no script file* | A built-in command is not a file, so there is nothing to open or copy. To start a script of your own, use **Add Demo Scripts** and change one of the examples |
+| A script stops with *ModuleNotFoundError: No module named 'gedit_nc'* | It was written for a library that older versions of gEdit shipped and that gEdit no longer provides. Make the script read the program from standard input and the context from the `GEDIT_CONTEXT` file itself ([What the script gets](#what-the-script-gets)). A copy of the old library that you keep beside the script still imports, since a script runs in its own folder, but gEdit does not provide or test it |
 | It appears under its file name, and the tooltip says the header could not be read | gEdit refused the header (see [The header](#the-header)); it then runs in panel mode and shows raw output only. Fix it, then **Rescan** |
 | *The program changed while the script ran* | You typed in the document while it ran, so nothing was applied. Run it again, or take **Open in new tab** |
 | *<script> was changed since the script list was loaded* | You edited the script's `input` or `output` and ran it without Rescan. gEdit reloads the list and runs it again with the new header; nothing to do |
 | New Script says *Use a plain file name* | The name has one of `/ \ : < > " | ? *` or starts with `_` or `.` |
 | It is stopped every time | It needs longer than the time limit: raise `Settings ▸ Scripts ▸ Script timeout` (up to an hour), or set `timeout` in the script's header (up to a day) |
 | Nothing comes back at all | Look in the **Script Output** panel: whatever the script wrote to its error output is there |
+| The result has a blank line too many at the end | The script printed a final line break with `print` and the program already ended with one. Use `sys.stdout.write("\n".join(lines))` ([The output](#the-output)) |

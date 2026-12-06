@@ -20,9 +20,9 @@ describe('tab labels', () => {
     for (const tab of TAB_ORDER) expect(hasKey(TAB_LABEL[tab]), tab).toBe(true);
   });
 
-  it('lists the seven tabs in the order File, Edit, Insert, NC, Tools, Scripts, View (B1 A9)', () => {
-    expect([...TAB_ORDER]).toEqual(['file', 'edit', 'insert', 'nc', 'tools', 'scripts', 'view']);
-    expect(TAB_ORDER.map((tab) => t(TAB_LABEL[tab]))).toEqual(['File', 'Edit', 'Insert', 'NC', 'Tools', 'Scripts', 'View']);
+  it('lists the eight tabs in the order File, Edit, Insert, NC, Backplot, Tools, Scripts, View (B1 A9, then the Backplot tab)', () => {
+    expect([...TAB_ORDER]).toEqual(['file', 'edit', 'insert', 'nc', 'backplot', 'tools', 'scripts', 'view']);
+    expect(TAB_ORDER.map((tab) => t(TAB_LABEL[tab]))).toEqual(['File', 'Edit', 'Insert', 'NC', 'Backplot', 'Tools', 'Scripts', 'View']);
   });
 });
 
@@ -53,6 +53,7 @@ describe('resolveTab', () => {
 
   it('keeps a tab that is offered', () => {
     expect(resolveTab('tools', all)).toBe('tools');
+    expect(resolveTab('backplot', all)).toBe('backplot');
   });
 
   it("turns the retired 'home' of the old layout into the File tab", () => {
@@ -63,6 +64,7 @@ describe('resolveTab', () => {
 
   it('falls back to the first tab for anything unknown or no longer offered', () => {
     expect(resolveTab('nonsense', all)).toBe('file');
+    expect(resolveTab('backplot', ['file', 'view'])).toBe('file');
     expect(resolveTab(undefined, all)).toBe('file');
     expect(resolveTab('scripts', ['file', 'view'])).toBe('file');
     expect(resolveTab('home', ['view'])).toBe('view');
@@ -74,16 +76,16 @@ describe('tabsOf', () => {
   it('keeps only the tabs that have entries, in AD-6 order', () => {
     const entries: RibbonEntry[] = [
       item('view', 'view.groupPanels', 'view.toggleSidePanel', 10),
-      item('insert', 'templates.groupTemplates', 'insert.template:program-start', 10),
+      item('insert', 'cycleForm.group', 'nc.editCycle', 10),
     ];
     expect(tabsOf(entries)).toEqual(['file', 'insert', 'view']);
   });
 
-  it('keeps the order File, Edit, Insert, NC, Tools, Scripts, View whatever the registration order', () => {
-    const entries: RibbonEntry[] = ['view', 'scripts', 'tools', 'nc', 'insert', 'edit', 'file'].map((tab, i) =>
+  it('keeps the order File, Edit, Insert, NC, Backplot, Tools, Scripts, View whatever the registration order', () => {
+    const entries: RibbonEntry[] = ['view', 'scripts', 'tools', 'backplot', 'nc', 'insert', 'edit', 'file'].map((tab, i) =>
       item(tab as RibbonTab, 'g', `c${i}`, i),
     );
-    expect(tabsOf(entries)).toEqual(['file', 'edit', 'insert', 'nc', 'tools', 'scripts', 'view']);
+    expect(tabsOf(entries)).toEqual(['file', 'edit', 'insert', 'nc', 'backplot', 'tools', 'scripts', 'view']);
   });
 
   it('always offers File, so the ribbon has a selected tab before anything loads', () => {

@@ -277,9 +277,11 @@ describe('the two lists (B1 A9)', () => {
     expect(own).not.toContain('<svg');
   });
 
-  it('has an icon of its own for every script that ships with gEdit', () => {
-    const shipped = readdirSync('src-tauri/resources/scripts')
-      .filter((name) => name.endsWith('.py') && !name.startsWith('_') && name !== 'gedit_nc.py')
+  it('has an icon of its own for every command that is built into gEdit', () => {
+    // The built-in commands are the headers the app embeds: `<name>.header` is the command `<name>.py`.
+    const shipped = readdirSync('src-tauri/src/scripts/builtin')
+      .filter((name) => name.endsWith('.header'))
+      .map((name) => name.replace(/\.header$/, '.py'))
       .sort();
     expect([...SCRIPT_ICON_FILES].sort()).toEqual(shipped);
     expect(bundledScriptIcon('mirror.py')).not.toBe(bundledScriptIcon('not_in_the_table.py'));

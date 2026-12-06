@@ -43,9 +43,6 @@
     "macOS": {
       "signingIdentity": "-"
     },
-    "resources": {
-      "resources/scripts/": "scripts/"
-    },
     "fileAssociations": [
       {
         "ext": ["nc", "tap", "cnc", "eia", "ncc", "ptp", "min", "ssb", "mpf", "spf"],

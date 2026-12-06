@@ -1,6 +1,6 @@
 // Templates (Phase 2 plan §7.8, AD-28; Phase 3 plan §6.11).
 //
-// The one import for everything else: the Insert tab, completion and the palette (P3.5), the
+// The one import for everything else: the Insert panel, completion and the palette (P3.5), the
 // cycle forms (P3.8 engine, P3.5 command), the template manager (P3.9) and the code database
 // loader (`core/codes/load.ts`, which reads the `templates` member through `loadTemplates`).
 //
@@ -42,13 +42,11 @@ export { applyCycleForm, cycleEntries, cycleFormAt, cycleFormFor, cycleFormReadi
 export { draftToTemplate, templateFromSelection } from './fromSelection';
 
 /**
- * The test ids of P3b (Phase 3 plan §6.8). `cmd-button` (P1) keeps carrying the Insert tab's
- * buttons with `data-command="insert.template:<id>"`; the forms keep `form-field` (P1) with
+ * The test ids of P3b (Phase 3 plan §6.8). The Insert panel's rows (`insert-panel-item`) carry
+ * `data-command="insert.template:<id>"`; the forms keep `form-field` (P1) with
  * `data-field="<param id>"` (a cycle form: the address).
  */
 export const TEMPLATE_TEST_IDS = {
-  /** The Insert tab's "More templates…" list of a group: `data-group`. */
-  more: 'template-more',
   /** The live preview under a template form and in the manager: `data-error` (the message key while the values are refused). */
   preview: 'template-preview',
   /** The cycle form's note of the words it keeps: `data-cycle` (the code), `data-mode` (`edit` | `insert`). */

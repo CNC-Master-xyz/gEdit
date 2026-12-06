@@ -101,6 +101,16 @@ export interface BackplotData {
   notes: string[];
 }
 
+/** The view a program opens in: 2D for a lathe, 3D for a mill. */
+export function defaultViewMode(data: BackplotData): ViewMode {
+  return data.machineType === 'lathe' ? '2d' : '3d';
+}
+
+/** True when some programmed point has a tool vector. */
+export function hasToolVectors(data: BackplotData): boolean {
+  return data.pt.vecSource.some((source) => source !== VEC_NONE);
+}
+
 function fail(message: string): never {
   throw new Error(`Backplot data: ${message}`);
 }
