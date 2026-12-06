@@ -7,8 +7,8 @@
 //
 // Numbers are kept as text (`NumericLiteral`), never as JS `number`: `10.` and `10` are
 // different values on a Fanuc control (`syntax.decimalPointSignificant`), trailing zeros
-// carry the programmer's intent, and the Python side (§7.10) has to reach the same result
-// with `Decimal` arithmetic. Everything that computes with NC numbers therefore works on
+// carry the programmer's intent, and the Rust crate (`decimal.rs`) has to reach the same result
+// with exact decimal arithmetic. Everything that computes with NC numbers therefore works on
 // decimal strings and rounds half away from zero.
 //
 // The implementations live in the modules WP3.2 owns, one concern per file:
@@ -115,9 +115,9 @@ export interface TokenizeResult {
 }
 
 // ---------------------------------------------------------------------------
-// The modal state (P6, §7.4, AD-19). Python fills it in M6 (`_nc_modal.py`,
-// WP6.4), TypeScript in M11 (`core/nc/modal.ts`, WP11.1); both are held to the
-// goldens in `tests/fixtures/modal/<profileId>/<case>.json`.
+// The modal state (P6, §7.4, AD-19). The built-in commands fill it in the Rust crate (`modal.rs`;
+// first written in Python as `_nc_modal.py`, M6, WP6.4, now the oracle), TypeScript in M11
+// (`core/nc/modal.ts`, WP11.1); all are held to the goldens in `tests/fixtures/modal/<profileId>/<case>.json`.
 //
 // NC is a modal language: `G95`, a tapping cycle or `G96` stays in force until
 // something cancels it. Everything below is what "in force" means, and every

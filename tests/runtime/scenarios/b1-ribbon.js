@@ -3,7 +3,7 @@
 //   b1-ribbon-tabs   The eight tabs File, Edit, Insert, NC, Backplot, Tools, Scripts, View, the group labels and the
 //                    buttons the owner's layout puts on them (Reload on File, Go To on Edit, the Insert Panel, Edit
 //                    Cycle and the template manager on Insert and no template button, the panel toggle, Update, Show,
-//                    Measure and View on Backplot, Built-in Scripts on Tools, Run and My Scripts on Scripts), the
+//                    Measure and View on Backplot, Built-in Commands on Tools, Run and My Scripts on Scripts), the
 //                    View tab's Panels group (the Insert Panel on it, the Backplot not), and the window title row
 //                    that is gone.
 //   b1-ribbon-narrow At a narrow width the ribbon scrolls, and the scrollbar takes its own room below the group
@@ -56,7 +56,7 @@ scenario('b1-ribbon-tabs', { timeout: 180 }, async (h) => {
 
   const tools = await groupsOn('tools')
   const bundled = tools.find((g) => g.label === ctx.t('scripts.groupBundled'))
-  h.check('Tools: Compare and a group "Built-in Scripts" that offers the built-in scripts', !!bundled && h.qa('script-item').length > 0 && h.qa('script-item').every((e) => (e.dataset.scriptId ?? '').startsWith('bundled:')) && labels(tools).includes(ctx.t('compare.group')), { groups: labels(tools), items: h.qa('script-item').map((e) => e.dataset.scriptId) })
+  h.check('Tools: Compare and a group "Built-in Commands" that offers the built-in scripts', !!bundled && h.qa('script-item').length > 0 && h.qa('script-item').every((e) => (e.dataset.scriptId ?? '').startsWith('bundled:')) && labels(tools).includes(ctx.t('compare.group')), { groups: labels(tools), items: h.qa('script-item').map((e) => e.dataset.scriptId) })
   h.check('and none of the Scripts tab’s groups is on Tools', !labels(tools).includes(ctx.t('scripts.groupScripts')) && !labels(tools).includes(ctx.t('scripts.groupOwn')), labels(tools))
 
   const scripts = await groupsOn('scripts')

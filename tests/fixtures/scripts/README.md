@@ -1,7 +1,8 @@
 # Script goldens
 
-One folder per bundled script; each has a README with its format where the script needs
-more than `input.nc`, `params.json` and one `expected.*` file:
+One folder per built-in command (the goldens of its Python oracle in `tests/python/oracle`,
+which the Rust command is held equal to); each has a README with its format where the
+command needs more than `input.nc`, `params.json` and one `expected.*` file:
 [address arithmetic](address_arithmetic/README.md), [extents](extents/README.md),
 [program checks](program_checks/README.md). `scale_feed`, `scale_speed` and `tool_list`
 use the plain format of `tests/python/helpers.py` (`script_cases`). Every program in these

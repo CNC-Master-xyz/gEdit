@@ -38,8 +38,9 @@ goldens are CRLF, and the `checks-*` programs hold an en dash in UTF-8.
   - the channel service, `groupByChannel`, `stepSync`, `findPartner`, `splitTexts` and
     `checkReport`.
 
-  The bundled Python scripts were run with `python3 -S` and a `GEDIT_CONTEXT` built by
-  `buildContext`, with the form's starting values plus the parameters named in each golden.
+  The commands were then Python scripts that gEdit bundled (they are built in, in Rust, now;
+  the Python files are the unshipped oracle in `tests/python/oracle`). They were run with
+  `python3 -S` and a `GEDIT_CONTEXT` built by `buildContext`, with the form's starting values plus the parameters named in each golden.
   Every golden was then checked by hand against its criterion. Where the output looked wrong,
   the program was changed so the criterion does not depend on the doubtful behaviour, and the
   behaviour was reported (`SP/handoff/m13-h13a.md`, "Findings"). A changed program means the
@@ -60,7 +61,7 @@ goldens are CRLF, and the `checks-*` programs hold an en dash in UTF-8.
 - **`*.tools.json`**:
   - `toolLines` are the lines F7/Shift+F7 visit (`ctx.outline.toolLines(id)`).
   - `mapTools` are the program map's tool rows (`line`, `text`).
-  - `toolList` is the whole envelope of the bundled `tool_list.py` with its form defaults:
+  - `toolList` is the whole envelope of the `tool_list` command with its form defaults:
     `title`, `columns`, `rows`, `message`, `findings`. The rows read as in `m6-lathe-scripts`.
   - `variants` are the effective variant choices with their source; `detected` marks what the
     machine item shows as detected.
@@ -95,8 +96,8 @@ goldens are CRLF, and the `checks-*` programs hold an en dash in UTF-8.
    - **X12 runs last.** Its machines carry channel blocks that no earlier criterion may see.
      X12(c) re-checks `fanuc-lathe-a.nc` with those machines defined but not chosen.
 4. **Saving at the end.** Every document whose criterion edits it is saved and compared byte
-   for byte with its golden. With Python the golden is in `expected/`; without Python it is
-   in `expected-nopython/`. Several goldens may come from one input (feed, then speed, then
+   for byte with its golden. The golden is in `expected/`, with or without Python (the commands are
+   built in). Several goldens may come from one input (feed, then speed, then
    renumber). Run each from the input and undo it, as `m6-lathe-scripts` does. Apply the last
    one again before the save, so that the saved bytes are the golden of that last run.
 
@@ -298,7 +299,7 @@ Under IS-B it is a sensible facing pass; read as written, the point-less words a
 |---|---|
 | `machines.x12.json` | `Twin 31i` (single file, section start `^O(?<channel>[12])\d{3}(?![\d.])`, end `M99`/`M30`, one blocking rendezvous rule "prefix `M1`, two digits, all channels"). `Twin 31i lines` (the same, partners from `M1\d\d\s*P(?<channels>\d+)`). `Twin 31i multi` (multi-file, `^(?<stem>.+)_CH(?<channel>\d+)\.nc$`). `Twin broken` (a section start that does not compile). |
 | `twin-single.map.json` | The sections, the outside ranges and the marks. Every map row with its depth: two channel groups, each holding the tools, programs and `sync` rows of both its sections; then "Outside the channels" with the header comments and `O9001`. |
-| `twin-single.tools.json` | `tool_list.py` with the channels in the context: the Channel column. Not run without Python. |
+| `twin-single.tools.json` | The `tool_list` command with the channels in the context: the Channel column. |
 | `twin-single.check.json` | "Check wait codes" under `Twin 31i`: `count-mismatch` (line 18), `out-of-order` (37), `missing` (41, channel 1) and `missing` (54, channel 2), each with its text. The report title is "Wait codes, Twin 31i: 4 to look at". |
 | `twin-single.lines.check.json` | (a2) Under `Twin 31i lines`: the same four plus `unknown-channel` (line 44). |
 | `twin-single.nav.json` | Alt+F7 from the first line of each channel's first section, wrapping. The Shift+Alt+F7 step back. The matching mark of every mark (`none` where the check reports it). |
@@ -309,23 +310,3 @@ Under IS-B it is a sensible facing pass; read as written, the point-less words a
 (c) has no golden of its own. `fanuc-lathe-a.nc`, with the X12 machines defined but none
 chosen, shows no channel item, and its map rows are `fanuc-lathe-a.tools.json`'s
 `mapTools`.
-
-## `expected-nopython/`: what `m13-exit-criteria-nopython` saves
-
-This is the same run with `GEDIT_PYTHON` pointing at nothing (plan §2.2).
-
-- **TypeScript features** work as with Python: detection, navigation, renumber with its
-  rewrite, compare, search, block skip, the machine choice and the whole of X12 except the
-  tool list. Their goldens here are the same bytes as in `expected/`: `fanuc-lathe-a.renumber.nc`,
-  `shop/part-17.renumber5.nc`, `search-a.replaced.nc`, `checks-mill.blockskip.nc`,
-  `twin-single.split-1/2.nc` and `repost.review.diff`. Their JSON goldens are read from
-  `expected/`.
-- **Script commands** (scale feed and speed, the tool list, the checks, the extents, address
-  arithmetic, the two report scripts) show the Phase 1 "Python not found" message. Every
-  document only they would have changed is saved **byte for byte as its input**, because an
-  unedited document is never rewritten (D3). The goldens of this kind here are copies of the
-  inputs:
-  - `fanuc-lathe-a.feed90.nc`, `fanuc-lathe-a.speed110.nc`, `fanuc-lathe-b.feed90.nc`;
-  - `okuma-lathe.feed90.MIN`, `sinumerik-lathe.feed90.MPF`, `sinumerik-lathe.speed110.MPF`;
-  - `checks-lathe.arith-z-0.5.none.nc`;
-  - `decimal-lathe.arith-z-0.5.{is-b,calc,none}.nc`, `decimal-lathe.feed90.nc`.

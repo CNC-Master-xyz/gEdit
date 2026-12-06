@@ -6,8 +6,7 @@ image; a ``G68.2`` tilted plane ends with ``G69.1``. The program used to close i
 ``G69``, which now leaves the rest of the program inside the frame, so address arithmetic left ten
 blocks as written and the runtime scenarios (exit2-x8) would have failed on the golden. This runs
 the script on the same input, with the same parameters, and compares the saved text byte for byte
-with the golden (``expected/`` and the text of ``expected-nopython/``, which is the input again
-for the lines that matter here), so the runtime harness does not have to be the first to say so.
+with the golden (``expected/``), so the runtime harness does not have to be the first to say so.
 
 After P4a it compares the summary and the findings too, in the context the app runs with no machine
 (the effective profile's defaults): the bare resolved profile has no ``U``/``W`` twins, so a check
@@ -79,12 +78,6 @@ class TestExit2LatheGolden(unittest.TestCase):
         self.assertEqual(lines[41], "W-2.")
         self.assertIn("2 incremental words", envelope["message"])
         self.assertNotIn("cycle-not-reviewed", [f["reason"] for f in envelope["findings"] if f["line"] in (12, 13, 20)])
-
-    def test_the_two_goldens_differ_only_in_what_the_script_changed(self) -> None:
-        saved = (EXIT2 / "expected" / "checks-lathe.arith-z-0.5.none.nc").read_text(encoding="utf-8").split("\n")
-        nopython = (EXIT2 / "expected-nopython" / "checks-lathe.arith-z-0.5.none.nc").read_text(encoding="utf-8").split("\n")
-        self.assertEqual(saved[36], "G69.1")
-        self.assertEqual(nopython[36], "G69.1")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,7 @@
 # gEdit: final implementation plan for Phase 0 cleanup and Phase 1
 
+> **Status of this document (2026-12-06).** The plan of record of Phase 0 and Phase 1, built, and shipping in v1.2.0. The code, the tests and the data cite its AD and § numbers (AD-1 to AD-15, the contracts of §7), so it is kept unchanged. Where it names bundled Python scripts and the `gedit_nc` library (AD-13, §7.10), the owner replaced them on 2026-12-05/06 with built-in Rust commands; where it names the five-tab ribbon (AD-6), the ribbon has eight tabs now. For a summary and an index of its decisions and contracts, see [architecture.md](architecture.md).
+
 Scope: the roadmap's Phase 0 "Remaining cleanup" and every Phase 1 row, finished when the Phase 1 exit criteria pass (`docs/planning/roadmap.md`).
 
 Status: this plan replaces `plan-A.md` and `plan-B.md`. It uses Plan B's execution skeleton (6 milestones; each one runs a serial prelude, parallel waves, then integration and gates) and Plan B's feature layout (one contribution file per feature). Most of the technical content comes from Plan A, whose claims held up against the installed sources. The details and scores are in §0.

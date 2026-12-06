@@ -790,32 +790,48 @@ mod tests {
     #[test]
     fn the_list_is_sorted_and_names_that_fail_the_rule_are_listed_unread() {
         let (root, folder) = with_folder("sorted");
-        for name in [
+        // `con.json` is a device name: on Windows a file of that name goes to the CON device
+        // and is never created, so there it is left out of what is written and of what is
+        // expected. The device-name rule itself is covered on every platform by the name
+        // tables of `a_name_is_a_plain_lower_case_json_name` and
+        // `every_windows_and_path_form_of_a_name_is_refused` above.
+        let device = !cfg!(windows);
+        let mut written = vec![
             "b.json",
             "a.json",
             "c.txt",
             "Upper.json",
             ".hidden.json",
-            "con.json",
             "d e.json",
-        ] {
+        ];
+        if device {
+            written.push("con.json");
+        }
+        for name in written {
             fs::write(folder.join(name), "{}").unwrap();
         }
         fs::create_dir(folder.join("sub")).unwrap();
         let listed = list_in(&folder).unwrap();
         let names: Vec<&str> = listed.iter().map(|f| f.name.as_str()).collect();
         // `c.txt`, the hidden file and the folder are not `.json` files of the user's.
-        assert_eq!(
-            names,
-            ["Upper.json", "a.json", "b.json", "con.json", "d e.json"]
-        );
+        let expected: &[&str] = if device {
+            &["Upper.json", "a.json", "b.json", "con.json", "d e.json"]
+        } else {
+            &["Upper.json", "a.json", "b.json", "d e.json"]
+        };
+        assert_eq!(names, expected);
         // A name that follows the rule is read; one that does not is listed with the reason, unread.
         for name in ["a.json", "b.json"] {
             let file = listed.iter().find(|f| f.name == name).unwrap();
             assert_eq!(file.text.as_deref(), Some("{}"));
             assert_eq!(file.error, None);
         }
-        for name in ["Upper.json", "con.json", "d e.json"] {
+        let unread: &[&str] = if device {
+            &["Upper.json", "con.json", "d e.json"]
+        } else {
+            &["Upper.json", "d e.json"]
+        };
+        for &name in unread {
             let file = listed.iter().find(|f| f.name == name).unwrap();
             assert_eq!(file.text, None, "{name}");
             let error = file.error.as_deref().unwrap();

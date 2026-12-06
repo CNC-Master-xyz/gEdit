@@ -24,12 +24,12 @@
 //     it and no profile field carries it yet.
 //
 // Decimal text only, never a JS `number`: `0.1` is not representable in binary floating
-// point, and the Python twin (`_nc_machine.py`) has to reach the same digits with
-// `Decimal`. The arithmetic below is exact integer arithmetic on `bigint` digits, and
+// point, and the twin in the Rust crate (`machine.rs`, on the exact decimals of `decimal.rs`) has to reach
+// the same digits. The arithmetic below is exact integer arithmetic on `bigint` digits, and
 // rounding is half away from zero, as everywhere else in gEdit.
 //
-// The golden set `tests/fixtures/machines/numbers.json` is the contract between the two
-// implementations: a disagreement is a failure, not a rounding detail.
+// The golden set `tests/fixtures/machines/numbers.json` is the contract between the
+// implementations (this file, the Rust crate and, while it exists, the Python oracle): a disagreement is a failure, not a rounding detail.
 
 import type { Msg } from '$lib/app/types';
 import type { CodeEntry, CodeParam } from '$lib/core/codes/types';
@@ -72,8 +72,9 @@ const DIVISION_SCALE = 24;
 
 /**
  * Why `writeBack` refused. Exported so a caller can tell the cases apart without matching
- * text, and so the Python twin (`_nc_machine.WRITE_BACK_ERRORS`) can be checked against
- * the same three codes on the same golden cases.
+ * text, and so the Rust twin (`ERROR_ROUNDED`, `ERROR_NO_READING`, `ERROR_NOT_A_NUMBER` in the
+ * crate's `machine.rs`; the Python oracle has `_nc_machine.WRITE_BACK_ERRORS`) can be checked
+ * against the same three codes on the same golden cases.
  *
  * The keys belong to the `machines` i18n namespace, which WP6.10 owns; until it ships
  * them, a caller that shows one of these gets the key back from `t()`.
@@ -255,8 +256,8 @@ type DeclaredUnit = Exclude<NonNullable<CodeParam['unit']>, 'feed'>;
  * other block's unit. Every other entry is read whole.
  *
  * T210: the feed marker `unit: 'feed'` declares nothing here. It says the parameter is a feed
- * rate in the unit in force, which is how the word is read without it (Python twin:
- * `_nc_machine._declared_unit`).
+ * rate in the unit in force, which is how the word is read without it (Rust twin:
+ * `declared_unit` in the crate's `machine.rs`).
  */
 function declaredUnit(
   codes: readonly CodeEntry[],
@@ -317,7 +318,7 @@ function paramsOf(entry: CodeEntry | undefined): readonly CodeParam[] {
  * keeps `pitchFeed` (nothing may scale its feed) and its `F` follows rule 5; a code whose
  * `F` really is the lead says so with its parameter's unit (rule 1). A `G63` mode in force
  * reaches this function through `inForce` like any other code: it is a tap, so its feed
- * is in the feed unit (the modal pitch-feed mode is tracked by the Python `FeedModeTracker` only; `numberClassOf` does not read it
+ * is in the feed unit (the modal pitch-feed mode is tracked by the Rust crate's `FeedModeTracker` (`modal.rs`) only; `numberClassOf` does not read it
  * yet, a documented gap in the Phase 2 plan).
  *
  * `null` also means "undecidable": a feed while the feed unit is unknown, the feed of a

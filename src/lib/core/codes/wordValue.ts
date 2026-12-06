@@ -7,7 +7,7 @@
 //
 //   1. A word is read in the state **after** its block, in which the block's own codes are
 //      in force (`G91 X10.` is incremental, `G99 F.2` a feed per revolution), the way the
-//      Python scripts read it (`update`, then the state).
+//      built-in commands read it (the Rust crate's `modal.rs`: `update`, then the state).
 //   2. Its class is `numberClassOf` (AD-31) with the block's entries, the codes in force
 //      (`after.activeCycle`, the cycle the block calls, the motion code, a pitch-feed mode, a
 //      mode that redefines the arc-centre words such as `G43.5`: `inForce`) and the
@@ -128,8 +128,8 @@ export function keywordEntry(
 const ENTRIES = new WeakMap<readonly NcToken[], WeakMap<CodeDb, CodeEntry[]>>();
 
 /**
- * The database entries of the codes the block writes, in written order (the twin of the
- * Python scripts' `block_entries`): a code word (`G76`), a keyword with its number
+ * The database entries of the codes the block writes, in written order (the twin of
+ * `block_entries` in the Rust crate's `block.rs`): a code word (`G76`), a keyword with its number
  * (`CYCL DEF 200`), a call by its name (`CYCLE83`). A word written with `=` is a value and
  * never a code (`M3=3` is not `M33`). Cached per token array.
  */
@@ -161,12 +161,12 @@ export function blockEntries(tokens: readonly NcToken[], db: CodeDb): CodeEntry[
  * The entries of the codes in force that the block does not write (rule 2): the modal cycle,
  * the cycle the block calls (a defined cycle), the motion code, a pitch-feed mode of any
  * other group (Fanuc `G63`, the tapping mode, in force until `G64`: `pitchFeed` on a modal
- * code outside the cycle and motion groups), which the Python scripts read off the groups
- * as `FeedModeTracker.pitch_mode` and hand to `number_class_of` the same way, and (T120) a
- * mode that gives the arc-centre words a meaning of its own (`redefinesArcCentre`). Such a
- * mode lends the block those words only (FB-2, `arcCentreEntry`): the `Q` angle of `G43.5`
- * does not reach a block under a modal `G83`, whose `Q` stays a length. The Python scripts
- * read the same through `gedit_nc.arc_centre_modes`.
+ * code outside the cycle and motion groups), which the Rust crate reads off the groups
+ * as `FeedModeTracker`'s pitch mode (`modal.rs`) and hands to `number_class_of` (`machine.rs`)
+ * the same way, and (T120) a mode that gives the arc-centre words a meaning of its own
+ * (`redefinesArcCentre`). Such a mode lends the block those words only (FB-2,
+ * `arcCentreEntry`): the `Q` angle of `G43.5` does not reach a block under a modal `G83`,
+ * whose `Q` stays a length. The crate reads the same through `arc_centre_modes` (`machine.rs`).
  *
  * `profile` names the arc-centre words for that last rule; `null` leaves it out, for a caller
  * that only looks for the owner of a feed word (`feedUnitSource`), which it never names.
@@ -216,7 +216,7 @@ const LENT = new WeakMap<CodeEntry, Map<string, CodeEntry | null>>();
  * profile's `addresses.arcCenter`, or null when it declares none of them. Its other
  * parameters stay its own: under `G43.5` and a modal `G83`, the `Q` of the cycle is a length
  * and not the angle `G43.5` declares, and the two never disagree (T212). The same copy every
- * time for the same entry. The Python twin is `_nc_machine.arc_centre_entry`.
+ * time for the same entry. The twin is `arc_centre_entry` in the Rust crate's `machine.rs`.
  */
 export function arcCentreEntry(entry: CodeEntry, profile: Profile): CodeEntry | null {
   const centres = listOf(profile.addresses?.arcCenter);
@@ -257,8 +257,8 @@ export function valueWordEntry(db: CodeDb, token: NcToken, lookup: CodeLookup | 
  * is: `cycleBlockOf` of the entry of `blockCodes` that declares its blocks, read from the
  * addresses the block writes. Null when no entry of the block declares blocks, when the words
  * do not tell, and when two such entries in one block answer differently (refuse rather than
- * guess). The Python twin is `block_cycle_of` (`_nc_modal.py`): every Python caller of
- * `number_class_of` passes its answer as `cycle_block`, read from the tokens of the whole block.
+ * guess). The twin is `block_cycle_of` (the Rust crate's `modal.rs`): every caller of
+ * `number_class_of` there passes its answer as `cycle_block`, read from the tokens of the whole block.
  */
 export function blockCycleOf(blockCodes: readonly CodeEntry[], blockTokens: readonly NcToken[]): CycleBlock | null {
   const cycles = blockCodes.filter((entry) => declaresBlocks(entry));
@@ -452,7 +452,7 @@ export function feedUnitSource(
 }
 
 /**
- * AD-19 rule 11, the twin of Python's `ModalInterpreter.diameter_reading`: whether a word of
+ * AD-19 rule 11, the twin of `ModalInterpreter::diameter_reading` in the Rust crate's `modal.rs`: whether a word of
  * `address` is a diameter or a radius value in the state `s`. A word the profile does not list
  * under `addresses.diameter` is a radius; `absolute-only` (`DIAM90`) is a diameter while the
  * distance is absolute and a radius while it is incremental; `unknown` while that is unknown.

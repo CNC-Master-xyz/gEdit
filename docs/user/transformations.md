@@ -7,6 +7,22 @@ built into the editor, so they work whether or not Python is installed. Feeds, s
 lists, program checks, extents and arithmetic on address values are done by the built-in
 commands on the Tools tab, which need no Python either — see [Scripts](scripts.md).
 
+## In brief
+
+- **Renumber Blocks…** and **Remove Block Numbers** (NC tab) rewrite the jumps, subprogram calls and cycle references whose target block they can prove, and ask before they leave one behind.
+- The cleanups: insert or remove spaces, remove empty lines, remove comments (the program name stays), convert case.
+- **Insert / Remove Block Skip** marks a selection with the skip mark, at a level where the control has several. **Select Tool Segment** (`Cmd/Ctrl+F7`) selects all the lines of a tool.
+- Each runs on the selection or the whole program, is **one undo step**, and lists in the Results panel every line it refused to touch and why.
+- They work without Python.
+
+| On this page | |
+|---|---|
+| [Four rules that hold for all of them](#four-rules-that-hold-for-all-of-them) | Selection or program, one undo step, what is refused, the dialect check |
+| [Numbering](#numbering) | Renumber Blocks, the references it follows, Remove Block Numbers |
+| [Cleanup](#cleanup) | Spaces, empty lines, comments, case |
+| [Block skip](#block-skip), [Tool segments](#tool-segments) | Skip marks; the lines of one tool |
+| [Where the rest is](#where-the-rest-is) | Feeds, checks, find and replace |
+
 ## Four rules that hold for all of them
 
 **1. Selection or program.** With text selected, the transformation runs on the selected
@@ -580,6 +596,6 @@ mill, the `T` word on a lathe, `TOOL CALL` in Klartext.
 | Program checks, the smallest and largest value of every axis | Built-in commands — [Program checks](scripts.md#program-checks) and [Extents](scripts.md#extents) |
 | Adding to, subtracting from, multiplying or dividing the values of chosen addresses (a Z shift, say) | A built-in command — [Address arithmetic](scripts.md#address-arithmetic) |
 | Moving, turning or mirroring the path | Built-in commands — [Translate](scripts.md#translate), [Rotate](scripts.md#rotate) and [Mirror](scripts.md#mirror) |
-| Splitting by tool, joining programs | Not in this version; write a [script of your own](scripts.md#your-own-scripts) |
+| Splitting by tool, joining programs | Not offered; write a [script of your own](scripts.md#your-own-scripts) |
 | Find and replace | The editor's own: `Cmd/Ctrl+F` to find, `Ctrl+H` on Windows and Linux or `Cmd+Alt+F` on macOS to replace |
 | Find an address or a value everywhere (`G1`, `S>12000`), list the hits, or replace them in place or into a new tab | **Find All…** and **Replace All…** on the Edit tab, which follow the four rules above — [Searching](README.md#searching), and [Regular expressions](regex.md) for patterns |

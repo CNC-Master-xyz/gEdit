@@ -15,6 +15,22 @@ program starts — is a separate thing, and it lives in a
 write [profiles and code files of your own](profiles.md), which start from one of them and
 change only what differs.
 
+## In brief
+
+- Six dialects ship: Fanuc mill, Fanuc lathe, Heidenhain Klartext, Okuma OSP lathe, Sinumerik 840D turning and milling. The status bar shows which one a program has.
+- gEdit picks the dialect from the file extension and the content (the first 400 non-empty lines). Content beats extension. A dialect you pick by hand is remembered for that file.
+- Milling on an Okuma control is not covered: the program opens with the turning profile and its code help cannot be trusted. A control with no profile is read by the closest dialect.
+- Changing the dialect changes nothing in the text. If the status bar shows the wrong one, click it and choose.
+- The code help is written for the subset CAM systems emit. Your control's manual is the authority.
+
+| On this page | |
+|---|---|
+| [What ships](#what-ships), [Which dialect a file gets](#which-dialect-a-file-gets), [When gEdit is not sure](#when-gedit-is-not-sure) | The six profiles and how one is chosen |
+| [What a profile decides](#what-a-profile-decides) | Comments, block numbers, tool changes, program start and end |
+| [The Fanuc lathe](#the-fanuc-iso-lathe-profile), [Okuma](#the-okuma-osp-lathe-profile), [Sinumerik turning](#the-sinumerik-840d-turning-profile), [Milling on Okuma and Sinumerik](#milling-on-okuma-and-sinumerik) | What is special to each |
+| [Names, texts and keywords](#names-texts-and-keywords-that-are-read-as-such), [Codes added from the control manuals](#codes-added-from-the-control-manuals) | What the code help covers |
+| [What the checks and the arithmetic read](#what-the-checks-and-the-arithmetic-read-from-a-dialect), [Other controls](#other-controls), [Writing your own profile](#writing-your-own-profile) | The rest |
+
 ## What ships
 
 | Profile | Status bar | For |
@@ -74,7 +90,7 @@ profile:
      lines. A `$` with a blank behind it counts for much less, because other controls write
      `$` comments (`$ ROUGH TURNING`) and must not be taken for Okuma. Further, `SB=`, `V1 =`, `IF […] N…`, a six-digit `T` word, a
      sequence name such as `NLAP1` and every numbered block (`N10 …`, a little, as on Fanuc)
-     point at Okuma. A `G180`–`G189` driven-tool cycle is only a hint now, not a strong
+     point at Okuma. A `G180`–`G189` driven-tool cycle is only a hint, not a strong
      marker: a Fanuc lathe's own builder macros can use the same numbers.
 
    Each line counts once, for the strongest thing it matched.
@@ -97,16 +113,16 @@ The extension is a **hint, not a verdict**. A Klartext program that somebody sav
 program saved as `.MPF` usually opens as Fanuc too, when it has a `%` line or an `O` program
 number; without them the extension can win — check the status bar.
 
-**The Okuma extensions used to be an exception, and no longer are.** Line for line, an
+**The Okuma extensions are not a verdict either.** Line for line, an
 Okuma turning program is Fanuc lathe code: `G00 X600 Z400`, `G96 S180 M03` and `G50 S2500`
 read the same on both controls. What tells them apart is a handful of words that many
 programs never use. And mistaking one for the other is not harmless: an Okuma `G71` cuts a
 thread and its `F` is the lead, a Fanuc `G71` roughs a contour and its `F` is a feed — read
 the wrong way, a feed script would change the pitch of the thread. A `.MIN`, `.SUB` or
-`.SSB` file still weighs in Okuma's favour more than any one ordinary line can, but clear
-Fanuc content now outweighs it:
+`.SSB` file weighs in Okuma's favour more than any one ordinary line can, but clear
+Fanuc content outweighs it:
 
-- **A Fanuc program named `.MIN` opens as Fanuc again**, when its content says so (a `G74`
+- **A Fanuc program named `.MIN` opens as Fanuc**, when its content says so (a `G74`
   mill tap, a lathe roughing cycle with `P`/`Q`). A very short `.MIN` file with little
   content of its own may still open as Okuma — check the status bar, and set the dialect by
   hand once per file if your shop names Fanuc programs this way; gEdit remembers the choice.
@@ -116,9 +132,8 @@ Fanuc content now outweighs it:
   the driven-tool cycles, a LAP call, a `G71`/`G72` with an end point and no `P`, a `G77` tap
   with `K`, a line that starts with `$`; six-digit `T` words, `SB=`, `V` variables and named
   sequences help. A program with nothing Okuma-only in it — plain `G`/`M` codes and
-  four-digit `T` words — now opens as a **Fanuc lathe program**, whatever document was open
-  before it (the guesswork that used to decide a tie is gone: every code Okuma writes that
-  means something else on a Fanuc lathe now has a marker of its own). Check the status bar.
+  four-digit `T` words — opens as a **Fanuc lathe program**, whatever document was open
+  before it. Check the status bar.
 
 A schedule program (`.SDF`) is not claimed by its extension, and on Windows and Linux the
 Open dialog lists it only under All files. Its content decides: a `$NAME.SDF%` header line
@@ -159,7 +174,7 @@ program moves `Y` on many lines too, and stays with turning because of its one t
 `M2=`), outside a comment or string, sends the whole file to the turning profile, however many
 milling operations it has. `G96`/`G97` alone and `DIAMOF` do not decide; a milling post that
 writes `G97 S…` stays milling. A folder rule of a profile of your own still wins. A file with neither kind of evidence — a subprogram that
-only moves — goes to the turning profile. Okuma has no milling partner yet: an Okuma
+only moves — goes to the turning profile. Okuma has no milling profile: an Okuma
 milling program opens with the turning profile, from its `G15 H`/`G56 H` offsets as much as
 from its extension.
 
@@ -181,8 +196,8 @@ decide. These shapes are read as they should be:
   where a mill-turn program moves `Y` all the time.
 - **A five-axis Fanuc milling program** that calls tools in blocks such as `T1205 T1310 M6` is a
   mill. A four- or five-digit `T` word in a block with `M6`, or a block with two `T` words, is
-  no longer taken as turret-lathe evidence.
-- **A `$` comment line** of another control (`$ ROUGH TURNING`) no longer sends the file to Okuma.
+  not taken as turret-lathe evidence.
+- **A `$` comment line** of another control (`$ ROUGH TURNING`) does not send the file to Okuma.
 
 If one of these programs still lands in the wrong dialect, say so in the status bar by
 choosing the right one; gEdit remembers it ([When gEdit is not sure](#when-gedit-is-not-sure)).
@@ -217,7 +232,7 @@ show nothing that says "lathe", and it then opens as a mill: the turret tool cha
 not appear in the program map, and the `P`/`Q` of a `G70`–`G73` are never rewritten.
 **Set the dialect by hand when the status bar shows the wrong one.** The transformations
 know they are out of their depth there — renumbering or removing the block numbers of such
-a program asks first and lists every `P`/`Q` it will not touch — and `Tools ▸ Built-in Scripts ▸ Tool list`
+a program asks first and lists every `P`/`Q` it will not touch — and `Tools ▸ Built-in Commands ▸ Tool list`
 says to open the file with a lathe profile.
 
 The dialect of the document is shown in the status bar. Click it to change it — the
@@ -836,10 +851,6 @@ language on both kinds of machine. It changes what is different about a milling 
 - **Nothing else changes.** Comments, strings, labels, main blocks, the number reading
   ("as written"), the cleanups and the scripts work as described for the turning profile.
 
-On the published drilling program, five tools are five entries in the map and five rows in the
-tool list, each with its own feed and speed; the turning profile gave nine map entries, and
-the tool list moved every tool's feed and speed one row down.
-
 **What the code help covers.** The database describes what CAM writes for five-axis and
 high-speed milling: `CYCLE800` (swivel), `CYCLE832` (high-speed settings), `TRAORI` and
 `TRAFOOF`, `TRANSMIT`, `TRACYL`, `G75` (a fixed-point approach), the `ORI…` orientation words
@@ -875,8 +886,7 @@ programs and the control's programming manual to write it from.
 ## Names, texts and keywords that are read as such
 
 A program is full of words that are not codes: the name of a cycle, the name of a program, a
-label, a variable, a message. gEdit used to colour many of them as unknown marks. These are
-read correctly now:
+label, a variable, a message. gEdit reads these as what they are, not as unknown marks:
 
 **Heidenhain Klartext.**
 
@@ -887,7 +897,7 @@ read correctly now:
 - The colon words `VCONST`, `VC` and `HSC-MODE` are known: `FUNCTION TURNDATA SPIN
   VCONST:ON VC:120` and `CYCL DEF 32.2 HSC-MODE:1 TA0.5` raise no unknown marks.
 - `PLANE POINTS P1X+0 P1Y+0 … P3Z+32.5` and the auxiliary points of an FK contour
-  (`FC … P1X+70 P1Y+60`) are words with a value, no longer unknown text. Double-clicking
+  (`FC … P1X+70 P1Y+60`) are words with a value, not unknown text. Double-clicking
   `241,781` selects the whole number, decimal comma included.
 - A `%` in a comment (`; INPUT 50...150 %`) is a percent sign. Klartext has no tape marker,
   so the program check *Tape marker* does not report it.
@@ -921,22 +931,21 @@ read correctly now:
 - `CALL OABCD` names a program, whether the name is letters or digits.
 - `VTLL` and `VTLD` (the tool length and diameter variables) are variables, as in
   `NOEX VTLL[1]=50 VTLD[1]=8`.
-- `NOEX` at the start of a block is a command, no longer a sequence name (`OEX`), and two such
-  blocks no longer raise *the label is defined twice*. `DRAW` and `CLEAR` are commands.
+- `NOEX` at the start of a block is a command, not a sequence name (`OEX`), and two such
+  blocks do not raise *the label is defined twice*. `DRAW` and `CLEAR` are commands.
 
 **Fanuc.** Words of free text outside parentheses, such as a message a post writes in the
 program (`M797 SPINDLE ONE DONE`), are read as **one** unknown piece after the code, not as
 a row of `S`, `P`, `I` words. They are still unknown: the program map and the cleanups do not
-treat them as codes, and the *Words in a block* check no longer sees tool words in them.
+treat them as codes, and the *Words in a block* check does not see tool words in them.
 
 What is still not read as a name, and shows as unknown: the machine data words of a Sinumerik
 (`GUD` qualifiers, `AA<n>`, `_N<n>`), `WORK`, `PS` and `LC` on Okuma, and the text behind
 `//` on Siemens.
 
-**The colours follow the same reading.** The syntax colours now agree with what gEdit reads
+**The colours follow the same reading.** The syntax colours agree with what gEdit reads
 from the same line. In Klartext the name of a cycle, the program name in `BEGIN`/`END PGM` and
-the paths of `CALL PGM` and `FN 16:` are one uncoloured piece of text (before, the digits and
-words inside them took code colours); `VCONST:ON`, `VC:120`, `HSC-MODE:1` and `#5` are one word
+the paths of `CALL PGM` and `FN 16:` are one uncoloured piece of text; `VCONST:ON`, `VC:120`, `HSC-MODE:1` and `#5` are one word
 each in the colour of other addresses; `R0,5` is a radius. In Fanuc programs free text outside
 parentheses (`M797 SPINDLE ONE DONE`) is not coloured as code, and a four-digit G or M code
 (`G1900`) is coloured whole. In Okuma programs the target of a `CALL` can be 16 characters,
@@ -948,11 +957,10 @@ marks.
 
 ## Codes added from the control manuals
 
-This version fills in code help, labels and parameters from the manufacturers' manuals for
+The code help, labels and parameters of these codes come from the manufacturers' manuals for
 the four control families. They are written in the project's own words, and every one is marked
 inside the project as **not yet reviewed**; gEdit does not show the mark in the
-hover, so read them with your manual at hand and tell the project where one is wrong. What was
-added:
+hover, so read them with your manual at hand and tell the project where one is wrong. The codes:
 
 - **Fanuc.** `G5.4`, `G6.2` (NURBS, with the knot and the weight as real numbers), `G29` and
   `G30.1` (read like `G28`/`G30`: positions to go to through a stored intermediate point, listed
@@ -966,17 +974,17 @@ added:
   `CYCLE97`; `G601`–`G603` as their own group (exact-stop criterion), `G643`–`G645`; `CUT3DCC`,
   `CUT3DCCD`, `COMPSURF`; the tolerances `CTOL=` and `OTOL=`; and the channel commands `WAITM`,
   `WAITMC`, `WAITE`, `SETM`, `CLEARM`, `INIT`, `START`. `SLOT1` changed meaning between versions
-  of the cycle; the labels say both. Added later: `SLOT2` (circular slots) and `CYCLE72` (path
+  of the cycle; the labels say both. Also `SLOT2` (circular slots) and `CYCLE72` (path
   milling along a contour) with their arguments in call order and their feeds labelled, and the
   rounding distances `ADIS=` (for `G641` on path moves) and `ADISPOS=` (the same for `G0`),
-  which are lengths, not feeds: Scale Feed leaves them alone. Older versions of `SLOT2` read
-  the milling direction and four finishing arguments differently, and older versions of
-  `CYCLE72` retract to a different height; the labels say both. `CYCLE62` now also names
+  which are lengths, not feeds: Scale Feed leaves them alone. Older versions of the `SLOT2`
+  cycle read the milling direction and four finishing arguments differently, and older versions of
+  `CYCLE72` retract to a different height; the labels say both. `CYCLE62` names
   `CYCLE72` as a cycle it can give a contour to.
 - **Heidenhain Klartext.** Cycles 251, 252, 253, 254, 256 and 257 (milling), the contour cycles
   14 and 21 to 25, the cutting speed `VC`, the points `P1X` to `P3Z`, and labels for the feed of
   the `PLANE` functions and of cycle 19 (*Feed for the tilting move*). Cycle 20 and the pattern
-  cycles 220 and 221 are not described yet.
+  cycles 220 and 221 are not described.
 - **Okuma.** `G93` (inverse-time feed), `G119` (the C-X-Z plane), `G132` and `G133` (contour arcs
   on the cylinder surface), `G313` (turret C) and `M85` (with LAP). `G20` and `G21` are read as
   moves to machine positions (`HP` says which); `G17`, `G18` and `G119` written while radius

@@ -14,7 +14,7 @@
 # also counts the F9 picker and the Tools group by it) are eleven long (bundled:address_arithmetic.py, expand_cycles.py, extents.py,
 # mirror.py, program_checks.py, rotate.py, scale_feed.py, scale_speed.py, time_estimate.py, tool_list.py, translate.py), and the labels
 # of the checks that count them say eleven (m4-scripts, m5-scripts). The grep of tests/runtime for bundled:, BUNDLED, script-item,
-# menuScriptIds, quick-pick-item, scripts_list and the Built-in Scripts group found no other scenario that pins the list or its count
+# menuScriptIds, quick-pick-item, scripts_list and the Built-in Commands group found no other scenario that pins the list or its count
 # (m10-scripts picks its three by id, b1-ribbon asks for "at least one", m5-perf for "more than none"). The record BUNDLED_M10 in
 # m10-common is the six of M10 and is not read.
 

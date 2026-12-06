@@ -13,9 +13,6 @@ use crate::unicode_names::{DASHES, NAMES};
 /// The environment variable that names the context JSON file.
 pub const CONTEXT_ENV: &str = "GEDIT_CONTEXT";
 
-/// The contract version the app writes and this module understands.
-pub const CONTRACT: i64 = 2;
-
 // ---------------------------------------------------------------------------
 // Input
 // ---------------------------------------------------------------------------

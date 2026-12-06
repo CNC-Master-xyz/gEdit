@@ -2440,7 +2440,9 @@ mod windows_tests {
     }
 
     /// The run's child waits for that grandchild, so only the run's end can stop either.
-    const RUNS_THE_GRANDCHILD: &str = "cmd /c inner.bat";
+    /// `.\` because with `NoDefaultCurrentDirectoryInExePath=1` set, `cmd` does not look for
+    /// a bare `inner.bat` in the current directory.
+    const RUNS_THE_GRANDCHILD: &str = "cmd /c .\\inner.bat";
 
     /// The point of the job object: a timeout ends the program the script started, not
     /// only the script. Without the job the grandchild kept appending for its 30 seconds.
@@ -2538,7 +2540,7 @@ mod windows_tests {
         let marker = dir.join("alive");
         // `start /b` returns at once, so the run is over while the loop goes on.
         let outcome = run(&cmd(
-            "start /b cmd /c inner.bat",
+            "start /b cmd /c .\\inner.bat",
             &dir,
             Duration::from_secs(20),
         ));

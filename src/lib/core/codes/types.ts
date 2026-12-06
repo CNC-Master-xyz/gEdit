@@ -46,8 +46,8 @@ export interface CodeParam {
    * marks it"): the parameter is a **feed rate** whose unit is not fixed by the code — the
    * feed unit in force, or the control's own unit for a cycle feed (`F` of Fanuc `G81`,
    * Klartext `Q206`, Sinumerik `_FFP1`). It is a marker only: every number reader reads such a
-   * parameter as if it declared no unit (`numberClassOf`, `gedit_nc.number_class_of`), so the
-   * value is read exactly as before. What reads it is the feed question of the scripts (Scale
+   * parameter as if it declared no unit (`numberClassOf`, `number_class_of` in the Rust crate's `machine.rs`), so the
+   * value is read exactly as before. What reads it is the feed question of the built-in commands (Scale
    * feed rates lists a marked cycle feed it leaves alone). A parameter whose unit is fixed says
    * so with `'feedPerMin'` (Okuma `G101`) and is a feed too; `'feedPerRev'` is the thread
    * **lead** and no feed. A parameter that only speaks of a feed (a feed factor, a percentage
@@ -83,7 +83,7 @@ export interface CodeParam {
    * Absent: **not reviewed**. A cycle call that writes a parameter without a role, or an
    * argument its entry does not describe, is refused and listed; an axis word is an axis
    * word unless its own parameter says `'other'`. Read through `positionOf` (`lookup.ts`) /
-   * `gedit_nc.position_of`; the G10 table lists every role.
+   * `position_of` (the Rust crate's `modal.rs`); the G10 table lists every role.
    */
   position?: 'tool-axis' | 'none' | 'other' | 'mode';
   /**
@@ -117,8 +117,8 @@ export interface CodeParam {
    * may differ between a `block: 1` and a `block: 2` declaration; a reader that knows the block
    * (`numberClassOf`'s `cycleBlock`) reads that block's unit, one that does not reads no class.
    *
-   * Which block a written block is (`cycleBlockOf`, `core/codes/blocks.ts`; Python
-   * `gedit_nc.cycle_block_of`): the second when it writes an address declared for the second
+   * Which block a written block is (`cycleBlockOf`, `core/codes/blocks.ts`; Rust
+   * `cycle_block_of` in the crate's `modal.rs`): the second when it writes an address declared for the second
    * block only (`P`/`Q` of `G71`, an axis word of `G74`, `X`/`Z` of `G76`, as the manuals
    * decide it), else the first when it writes an address declared for the first block; else
    * unknown, and the inspector falls back to its pairing of neighbouring blocks.
@@ -145,7 +145,7 @@ export interface CodeParam {
    * v1.2.0 manual-check fix round (D6-6). On a code with `positionsRotary`: the code turns the
    * rotary axes only in a block that writes this parameter (Klartext cycle 19: the feed `F` or
    * the set-up clearance `ABST` of its 19.1 make the machine position them itself). Read by the
-   * scripts (`_nc_path` `turns_rotary`).
+   * built-in commands (`turns_rotary` in the Rust crate's `path.rs`).
    */
   turnsRotary?: boolean;
   /**
@@ -210,18 +210,19 @@ export interface CodeParam {
    * reads as 0. So an empty parameter of such a pair is **covered** when its twin is written: it
    * is no level the run would have to move. Both sides name each other, and the pair is always
    * one `'tool-axis'` and one `'none'` parameter (`core/codes/load.ts` drops a pair that is not).
-   * Python reads the same member from the loaded entry (`param.get("twin")`). Absent: the
+   * The Rust crate reads the same member from the loaded entry (`address_arithmetic.rs`,
+   * `path.rs`: `param.get("twin")`). Absent: the
    * parameter has no twin, and an empty one reads as 0 on its own.
    */
   twin?: string;
   /**
    * Phase 4 (P4b prelude; Phase 4 plan §6.3, AD-45). What this parameter is to the expansion
-   * of a drilling cycle into plain moves (`expand_cycles.py`) and to the time estimate
-   * (`time_estimate.py`). Only on an entry with `expand` (`core/codes/load.ts` drops it
+   * of a drilling cycle into plain moves (`expand_cycles.rs` in the Rust crate) and to the time estimate
+   * (`time_estimate.rs`). Only on an entry with `expand` (`core/codes/load.ts` drops it
    * otherwise). A parameter of such an entry **without** a role is not understood: a cycle
    * block that writes it is refused, never expanded with the value ignored. The meaning of
    * each role is the table of §6.3; `'default'` is understood only at the value
-   * `CodeExpand.defaults` gives it. Read by `_nc_cycles.expand_role_of`; nothing in the app
+   * `CodeExpand.defaults` gives it. Read by `expand_role_of` (the Rust crate's `cycles.rs`); nothing in the webview
    * reads it.
    */
   expandRole?: ExpandRole;
@@ -230,7 +231,8 @@ export interface CodeParam {
 /**
  * Phase 4 (P4b prelude; plan §6.3, AD-45). The roles a cycle parameter can have in an
  * expansion; the list and its order are `EXPAND_ROLES` in `core/codes/load.ts` and
- * `_nc_cycles.EXPAND_ROLES` (held equal by `tests/python/test_nc_cycles.py`).
+ * `EXPAND_ROLES` in the Rust crate's `cycles.rs` (and in the Python oracle `_nc_cycles.py`; the
+ * Python test `tests/python/test_nc_cycles.py` holds the oracle's list equal).
  *
  * Levels are positions on the tool axis (Z under `G17`). The in-feed goes toward the
  * material (−Z); "above" is away from it.
@@ -427,7 +429,8 @@ export interface CodeSets {
    * A cycle that takes effect where it is defined (a datum shift, a working-plane tilt)
    * carries none of the three: it is never called and never replaces the defined cycle.
    * The interpreter reads these values and no dialect name; WP9.5 implements them in
-   * `_nc_modal.py`, the TypeScript interpreter follows the same goldens in Phase 3.
+   * the Rust crate's `modal.rs` (and the Python oracle), the TypeScript interpreter follows the
+   * same goldens in Phase 3.
    */
   cycle?: 'start' | 'cancel' | 'define' | 'call' | 'call-modal' | 'call-modal-next';
   /**
@@ -499,7 +502,7 @@ export interface CodeSets {
    * means the same, and that is what is recorded. Only on an entry with `path: 'arc'`
    * (`core/codes/load.ts` drops it otherwise). A mirror swaps the code for the one of the same
    * group with the other value, so an arc code without it (`CIP`, `CT`, Okuma `G102`) cannot be
-   * mirrored. Read by `_nc_path`/`_nc_geom` (`gedit_nc.arc_direction_of`) and `arcDirectionOf`.
+   * mirrored. Read by the Rust crate's `path.rs`/`geom.rs` (`arc_direction_of` in `modal.rs`) and `arcDirectionOf`.
    */
   arcDirection?: 'cw' | 'ccw';
   /** M10 (WP10.2). Cutter or nose radius compensation on (`G41`, `G42`, `RL`, `RR`) or off (`G40`, `R0`). */
@@ -630,7 +633,7 @@ export interface CodeEntry {
    *
    * P9 (roadmap R3, §7.16): **every** word of such a block is data, its axis words
    * included, so `wordsAreData: true` also means `axisWords: 'data'` — read both through
-   * `axisWordsOf` (`lookup.ts`) / `axis_words_of` (`gedit_nc`), never one of them alone.
+   * `axisWordsOf` (`lookup.ts`) / `axis_words_of` (the Rust crate's `modal.rs`), never one of them alone.
    */
   wordsAreData?: boolean;
   /**
@@ -685,7 +688,7 @@ export interface CodeEntry {
    * frames of its `group` once all of them are zero. A word the block does not write keeps
    * its earlier value (the TNC manual: an angle that is not programmed stays unchanged), and
    * a value that is not a plain number (`SPB+Q5`) counts as not zero, so a frame stays open
-   * when in doubt. Read by the modal interpreter (`_nc_modal.py`).
+   * when in doubt. Read by the modal interpreter (the Rust crate's `modal.rs`).
    */
   frameZeroWords?: string[];
   /**
@@ -696,7 +699,7 @@ export interface CodeEntry {
    * Any other block that writes none of them still changes nothing (`CYCL DEF 19.0` only
    * names the cycle), and a sub-block that writes some of them keeps the `frameZeroWords`
    * reading. Only meaningful with `frameZeroWords`. Read by the modal interpreter
-   * (`_nc_modal.py`); the loader (`load.ts`) copies it (WP-RP4).
+   * (the Rust crate's `modal.rs`); the loader (`load.ts`) copies it (WP-RP4).
    */
   frameEmptyCloses?: string;
   /**
@@ -728,7 +731,7 @@ export interface CodeEntry {
    * path. Klartext `M128 F800` is the feed of the compensating moves, `PLANE … MOVE … F2000`
    * the feed of the tilting move, cycle 19's `F` the feed of the rotary axes — none of them is
    * a path feed. A word in front of the code is not its own (`L X+10 F500 M128 F800`: `F500`
-   * is the path feed). Read by the scripts (`gedit_nc.FeedModeTracker.own_word_of`).
+   * is the path feed). Read by the built-in commands (`FeedModeTracker::own_word_of` in the Rust crate's `modal.rs`).
    */
   ownWords?: string[];
   /**
@@ -757,7 +760,7 @@ export interface CodeEntry {
    * section of this one and comes back, where no parameter names the program by number
    * (`programNumber`): Klartext `CALL LBL`, `CALL PGM`; Sinumerik `CALL`, `PCALL`, `EXTCALL`;
    * Okuma `CALL`, `MODIN`. Expand Drilling Cycles refuses such a block while a modal cycle is
-   * in force (`_nc_cycles.call_of`), and the time estimate leaves it out; a cycle entry
+   * in force (`call_of` in the Rust crate's `cycles.rs`), and the time estimate leaves it out; a cycle entry
    * (`sets.cycle`) is never read as a call.
    */
   call?: boolean;
@@ -782,7 +785,7 @@ export interface CodeEntry {
    * P4a integration (plan §7 #299). A block of this shift code whose every axis value is a
    * written zero sets **no** shift: the manual's reset (Klartext cycle 7 with `X+0`, Fanuc
    * `G52` with every axis at zero, Sinumerik `TRANS X0`) or an addition of nothing
-   * (`ATRANS X0`). The geometry transforms (`_nc_geom.py`) then do not refuse the block as a
+   * (`ATRANS X0`). The geometry transforms (the Rust crate's `geom.rs`) then do not refuse the block as a
    * coordinate shift; any other value, a variable, or a code without the flag (`G92 X0` sets
    * the position, which is no reset) still refuses. Only `true`, only with `shift` or a
    * data code of the offset group. Nothing in the app reads it.
@@ -809,8 +812,8 @@ export interface CodeEntry {
    *     `ENDFOR`, `LOOP`/`ENDLOOP`, `REPEAT`/`UNTIL`; Fanuc `DO`/`END`);
    *   - `'repeat'`: with a label behind it, runs the section from that label again (Sinumerik
    *     `REPEAT MARK1 P=2`, `REPEATB`); without one, a loop start (`REPEAT` … `UNTIL`).
-   * Block numbers and the dialects' label tokens are labels as written. Read by `_nc_path`
-   * (the tracker's flow reading) and `_nc_geom`; nothing in the app reads it.
+   * Block numbers and the dialects' label tokens are labels as written. Read by the Rust crate's
+   * `path.rs` (the tracker's flow reading) and `geom.rs`; nothing in the webview reads it.
    */
   flow?: 'jump' | 'label' | 'branch' | 'else' | 'branch-end' | 'loop' | 'loop-end' | 'repeat';
   /**
@@ -835,7 +838,7 @@ export interface CodeEntry {
    * thread entry (`tapping`, `pitchFeed`, `pitchFeedAmbiguous`); `core/codes/load.ts` drops a
    * schema that breaks a rule of §6.3 whole and reports it, so a broken schema is no schema.
    * Written by P4.6 from the manuals, each one `review: 'pending'` until G10. Read by
-   * `_nc_cycles.expand_of`; nothing in the app reads it.
+   * `expand_of` (the Rust crate's `cycles.rs`); nothing in the webview reads it.
    */
   expand?: CodeExpand;
   /** Phase 4 (P4b prelude; plan §6.3). On a dwell code: how a dwell is written with it. */
@@ -859,7 +862,15 @@ export interface CodeEntry {
   machineType?: 'mill' | 'lathe';
 }
 
-/** One dialect's database, as stored in JSON. */
+/**
+ * One dialect's database, as stored in JSON (P6, AD-17: this is what loading and resolving give;
+ * the files themselves are read as untyped JSON).
+ *
+ * A file may name a parent dialect with `extends` and list parent codes it does not have in
+ * `remove`. The child's entries **replace** the parent's by normalized code — the whole entry,
+ * not a field merge, because a reviewer has to be able to read one entry and know what it says.
+ * Addresses override by letter, and aliases are re-checked after the merge.
+ */
 export interface CodeDb {
   /** Database id, e.g. `fanuc`; `profile.codes` names it. */
   dialect: string;
@@ -875,27 +886,6 @@ export interface CodeDb {
    * .codes`), filtered by its profile's machine type (`templatesForMachine`).
    */
   templates?: TemplateDef[];
-}
-
-/**
- * P6, AD-17. The database **file** format; [`CodeDb`] is what loading and resolving give.
- *
- * A file may name a parent dialect with `extends` and list parent codes it does not have
- * in `remove`. The child's entries **replace** the parent's by normalized code — the whole
- * entry, not a field merge, because a reviewer has to be able to read one entry and know
- * what it says. Addresses override by letter, and aliases are re-checked after the merge.
- */
-export interface CodeDbFile {
-  dialect: string;
-  version: 1;
-  /** Parent dialect id. */
-  extends?: string;
-  /** Codes of the parent this database does not have, as written in the parent. */
-  remove?: string[];
-  addresses?: CodeDb['addresses'];
-  codes: unknown[];
-  /** Phase 3 (P3b prelude): the file's templates, as written; merged by `id` (a child's replaces the parent's). */
-  templates?: unknown[];
 }
 
 /**

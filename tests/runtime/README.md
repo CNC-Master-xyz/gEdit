@@ -161,7 +161,7 @@ The Phase 4 criteria that the running app proves (`suites/p4a.txt`, plan `docs/p
 
 | Criterion | Scenario |
 |---|---|
-| X19 to X22 Translate, Rotate and Mirror from the Tools tab's Built-in Scripts on the goldens of `tests/fixtures/scripts/{translate,rotate,mirror}`: the form, the golden's text, message and findings, one undo; a refused run that changes nothing and lists every refused block in Results | `p4-geometry` |
+| X19 to X22 Translate, Rotate and Mirror from the Tools tab's Built-in Commands on the goldens of `tests/fixtures/scripts/{translate,rotate,mirror}`: the form, the golden's text, message and findings, one undo; a refused run that changes nothing and lists every refused block in Results | `p4-geometry` |
 | X34 (geometry) the three scripts on a 300,000-line program, and rotate and mirror at 30 degrees on an arc-heavy one, within the 900 s of their timeout (a target of 450 s on the development Mac), the result compared line by line, one undo; never retried | `p4-perf` |
 
 The Phase 4 criteria of P4c "Typing help and bookmarks" that the running app proves (`suites/p4c.txt`, plan `docs/planning/phase-4-implementation.md` §2.2 and §6.5; none of them has been run on a runner yet). The programs are `tests/fixtures/p4c/harness/` (its README lists the lines the checks rely on, `tests/unit/p4cHarnessFixtures.test.ts` holds the expected texts to what the core says for them). No scenario opens a system dialog: `h.app.ctx.print.setPrintFunction` is a stub and the save and open dialogs are the harness's queued answers.

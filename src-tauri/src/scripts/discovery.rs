@@ -10,7 +10,7 @@
 //! | `extra<N>` | `scripts.folders[N]` | yes | `N` is the index in the settings list |
 //!
 //! **The built-in commands are not files.** gEdit ships no scripts: each command of the Rust
-//! port is listed from the header embedded in the app, keeps the id its bundled script had
+//! port is listed from the header embedded in the app, keeps the id it had as a Python script
 //! (`bundled:tool_list.py`), and runs without an interpreter. There is no `bundled` folder,
 //! so there is no [`RootDir`] for it, no [`FolderInfo`], nothing to copy and nothing to edit,
 //! and a user's `tool_list.py` is simply a script of the user's own: it neither shadows the
@@ -142,9 +142,9 @@ pub fn built_in_of_id(id: &str) -> Option<Result<&'static str, String>> {
 /// One entry per built-in command, in [`builtin::HEADERS`] order (by file name), each
 /// described by its embedded header.
 ///
-/// The id is `bundled:<name>.py`, the id the command's bundled script had, **on purpose**:
+/// The id is `bundled:<name>.py`, the id the command had as a Python script, **on purpose**:
 /// the webview keeps the last run, the per-script settings and the favourites by id, and
-/// they must survive the scripts becoming built-in.
+/// they must survive the commands becoming built-in.
 pub fn built_in_entries() -> Vec<ScriptEntry> {
     builtin::HEADERS
         .iter()
@@ -1683,7 +1683,7 @@ mod tests {
     // -- commands gEdit runs itself -------------------------------------------
 
     /// The built-in commands come first, one per command, by file name, with the ids their
-    /// bundled scripts had; nothing about them comes from a folder.
+    /// Python scripts had; nothing about them comes from a folder.
     #[test]
     fn the_built_in_commands_are_listed_first_from_their_embedded_headers() {
         let user = scratch("builtin-list", &[("a.py", &header("A"))]);

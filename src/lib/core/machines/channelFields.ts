@@ -61,10 +61,7 @@ export const CF = {
   lineDecode: 'lineDecode',
 } as const;
 
-/** The layout choice's values; `none` means "remove the block". */
-export type LayoutChoice = 'none' | 'single-file' | 'multi-file';
-export type PartnersChoice = 'all' | 'fixed' | 'digits' | 'bitmask' | 'line';
-export type MatchChoice = 'codes' | 'prefix' | 'regex';
+/** The values of the "when absent" choice. */
 export type AbsentChoice = 'none' | 'all' | 'fixed';
 
 export interface ChannelFieldOptions {

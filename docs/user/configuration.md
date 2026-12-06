@@ -4,6 +4,20 @@ This page covers three things in the settings dialog (`Cmd/Ctrl+,`): finding a s
 language of the program, and exporting or importing everything you have set up. The pages
 themselves are described under [Settings](README.md#settings).
 
+## In brief
+
+- The search box at the top of the settings dialog finds a setting by its name or help text and opens its page.
+- gEdit is in English only. The language row appears in the dialog when a second language is available.
+- **Settings ▸ Configuration** exports your settings, keys, machines, profiles, code files, templates and scripts to one zip file, and imports such a file on another computer.
+- An import shows a preview first and writes nothing until you confirm. It makes a backup of what it replaces, and it never deletes a file.
+- A zip with scripts asks you to tick **I trust this file**, because scripts run on your computer with your rights.
+
+| On this page | |
+|---|---|
+| [Finding a setting](#finding-a-setting) | The search box |
+| [Language](#language) | English only |
+| [Export and import](#export-and-import) | One zip file: what goes in, the preview, the backup, what is refused |
+
 ## Finding a setting
 
 The box at the top of the dialog finds a setting by its name, its help text or its key in
@@ -19,9 +33,9 @@ box on the Keyboard page.
 ## Language
 
 The program's menus and messages are in English. gEdit is built so that another language can be
-added: a language is a set of message files that ships with the program. **No other language
-ships in this version**, so the Language row of the settings dialog is not shown yet. When one
-does, the row offers it, and:
+added: a language is a set of message files that ships with the program. **Only English
+ships**, so the Language row of the settings dialog is not shown. With a second language, the
+row offers it, and:
 
 - the change applies the next time gEdit starts (the dialog says so);
 - a text that the chosen language lacks is shown in English;
@@ -67,7 +81,7 @@ files and says for each whether it is *new*, *replaces yours* or *same as yours*
 For the three merged files it shows the changed lines. Every group that holds a change is ticked,
 except groups that contain scripts, which start unticked. Entries that gEdit does not use are
 listed as *not imported* with the reason (not part of a gEdit configuration; a file name gEdit
-does not use; the name of the library that older versions of gEdit shipped (`gedit_nc`); and so on), and the file is still
+does not use; the library name `gedit_nc`, which a configuration may not bring in; and so on), and the file is still
 imported without them. A line also names what is kept from this computer.
 
 **Scripts need your trust.** If you tick a group with scripts, the preview says *Scripts and
@@ -132,8 +146,8 @@ when it cannot be trusted:
 The difference from the entries listed as *not imported* is deliberate: an unsafe entry means
 the file as a whole cannot be trusted, while an unknown entry only costs itself. Names are
 ignored, not refused, when they hold invisible characters such as direction marks or zero-width
-characters, when a script sits in a group called `gedit_nc` (that was the name of the library older
-versions of gEdit shipped, and a file may not bring one in), or when they use capitals or other characters that gEdit's
+characters, when a script sits in a group called `gedit_nc` (the name of a library that gEdit
+does not ship, and a file may not bring one in), or when they use capitals or other characters that gEdit's
 file names do not allow.
 
 gEdit reads the zip itself and writes each file to a path of its own making, so no name in a zip

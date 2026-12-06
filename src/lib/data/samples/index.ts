@@ -6,7 +6,8 @@ const raw = import.meta.glob<string>('./*.nc', { query: '?raw', import: 'default
 
 /** The templates by `<grammar>-<machine type>`, e.g. `iso-mill`. */
 export const SAMPLE_TEMPLATES: Readonly<Record<string, string>> = Object.fromEntries(
-  Object.entries(raw).map(([path, text]) => [path.slice(path.lastIndexOf('/') + 1, -'.nc'.length), text]),
+  // `\r\n` is folded to `\n`: the samples are LF programs whatever line endings the checkout gave the files.
+  Object.entries(raw).map(([path, text]) => [path.slice(path.lastIndexOf('/') + 1, -'.nc'.length), text.replace(/\r\n/g, '\n')]),
 );
 
 /** The grammars and machine types there is a sample for. */

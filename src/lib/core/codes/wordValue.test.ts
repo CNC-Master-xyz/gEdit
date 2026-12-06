@@ -1,6 +1,6 @@
 // P3.2a: reading one word on the document's machine (Phase 3 plan §6.3, AD-35). Every state
-// here is built by hand, the way the modal interpreter leaves it after the block (the Python
-// goldens under `tests/fixtures/modal/**` show the same members); nothing depends on P3.1.
+// here is built by hand, the way the modal interpreter leaves it after the block (the modal
+// goldens, which the Rust crate and the Python oracle pass too, under `tests/fixtures/modal/**` show the same members); nothing depends on P3.1.
 
 import { describe, expect, it } from 'vitest';
 import { loadCodeDb } from '$lib/core/codes/load';
@@ -107,7 +107,7 @@ const LATHE_A = {
   diameter: { mode: 'on' as const, line: 0, assumed: true, from: 'profile' as const },
 };
 
-describe('diameterReading (AD-19 rule 11, the twin of Python diameter_reading)', () => {
+describe('diameterReading (AD-19 rule 11, the twin of `diameter_reading` in `modal.rs` of the Rust crate)', () => {
   const profile = profileOf('sinumerik');
   const on = state({ diameter: { mode: 'on', line: 0, assumed: true, from: 'profile' }, distance: 'absolute' });
 
@@ -302,7 +302,7 @@ describe('readWord on a Fanuc mill', () => {
   });
 
   // B1: a pitch-feed mode in force (G63, the tapping mode, until G64) is a code in force as
-  // the Python scripts read it (`FeedModeTracker.pitch_mode`), not only the cycle and the move.
+  // the built-in commands read it (`FeedModeTracker`'s `pitch_mode` in the Rust crate's `modal.rs`), not only the cycle and the move.
   const g63 = state({ ...g94, groups: { ...g94.groups, motion: mv('G1', 2), pathmode: mv('G63', 1) } });
 
   it('counts the tapping mode G63 among the codes in force', () => {

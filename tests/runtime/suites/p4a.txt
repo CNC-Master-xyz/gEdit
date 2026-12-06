@@ -13,11 +13,11 @@
 # m5-scripts, which also counts the F9 picker and the Tools group by it) and the record in m10-common are nine long
 # (bundled:address_arithmetic.py, extents.py, mirror.py, program_checks.py, rotate.py, scale_feed.py, scale_speed.py,
 # tool_list.py, translate.py). The grep of tests/runtime for bundled:, BUNDLED, script-item, menuScriptIds,
-# quick-pick-item, scripts_list and the Built-in Scripts group found no other scenario that pins the list or its
+# quick-pick-item, scripts_list and the Built-in Commands group found no other scenario that pins the list or its
 # count (m10-scripts picks its three by id, b1-ribbon asks for "at least one", m5-perf for "more than none").
 
 # X19 to X22: Translate by X1.25 Y-2 Z0.5, Rotate by 90 degrees and Mirror in X (a mill) and in Z (a lathe, for the
-# counter spindle) started from the Tools tab's Built-in Scripts on the goldens of tests/fixtures/scripts: the form's
+# counter spindle) started from the Tools tab's Built-in Commands on the goldens of tests/fixtures/scripts: the form's
 # field ids and first values, the text equal to the golden byte for byte, the golden's message and findings in the status
 # line and the Results panel, one undo back to the input byte for byte (and one redo forward); then one refused run
 # per script (frames and coordinate settings; thirteen kinds of block) that leaves the document the same bytes, never

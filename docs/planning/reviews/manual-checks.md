@@ -75,7 +75,7 @@ Plan: [P2 section 8.8](../phase-2-implementation.md#88-machine-parameters-per-pr
 
 ## 6. Decisions of bug-fix round 1 you may veto
 
-[The record, section 2](../bugfix-round-1.md#2-owner-decisions-and-the-defaults-taken). Expect for each: you agree, or say what you want instead.
+[The record, section 2](../archive/bugfix-round-1.md#2-owner-decisions-and-the-defaults-taken). Expect for each: you agree, or say what you want instead.
 
 1. Earlier versions of a file on a stick, a share or another disk never expire, and the space limit keeps the newest copy of every file. [ ]
 2. A save of a file whose size and time are unchanged still compares the content. [ ]

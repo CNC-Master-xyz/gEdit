@@ -1,6 +1,6 @@
 // B1 (plan "Two-block schema"): which block of a two-block lathe cycle a block is, and its
 // parameters. The cases of `tests/fixtures/codes/blocks.json` run against the shipped databases
-// as the app resolves them; `tests/python/test_code_blocks.py` holds the Python twins to the same.
+// as the app resolves them; `tests/python/test_code_blocks.py` holds the twins (the Rust crate's `modal.rs` and the Python oracle) to the same.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

@@ -1,4 +1,4 @@
-// The v2 script UI: the Scripts tab, the Built-in Scripts group of the Tools tab, the `script.*` commands, the Output panel and the
+// The v2 script UI: the Scripts tab, the Built-in Commands group of the Tools tab, the `script.*` commands, the Output panel and the
 // status item (plan §5 WP5.2, §7.9, §7.11). Owner: **WP5.2**.
 // One feature per file (plan AD-3); see ./README.md.
 //
@@ -90,7 +90,11 @@ export const OUTPUT_PANEL_ID = 'output';
 /** The prefix of the per-script commands. `script.run:bundled:scale_feed.py`. */
 export const RUN_COMMAND_PREFIX = 'script.run:';
 
-/** `gedit_nc.py` is the script library, not a script (`scripts/discovery.rs`). */
+/**
+ * `gedit_nc.py` is the name of the library module that used to ship with gEdit's scripts; a user
+ * may still keep a copy next to their own, where it is a module, not a script, so the name stays
+ * reserved (`LIBRARY_FILE_NAME` in `scripts/discovery.rs`).
+ */
 const LIBRARY_FILE_NAME = 'gedit_nc.py';
 
 // ---------------------------------------------------------------------------
@@ -602,7 +606,7 @@ export default {
   ],
   ribbonGroups: [
     { tab: 'scripts', group: 'scripts.groupOwn', order: 30, component: OwnScriptsMenu },
-    // The scripts that ship with gEdit are tools, not something the user maintains: the
+    // The built-in commands are tools, not something the user maintains: the
     // Tools tab, after Compare (10) and before the channel check (60) and the profile tester (70).
     { tab: 'tools', group: 'scripts.groupBundled', order: 30, component: BundledScriptsMenu },
   ],
@@ -630,7 +634,7 @@ export default {
     // nothing reacted: a user who fixed `scripts.python` had to restart before the script
     // commands came back on — exactly the moment they are trying to recover from — a folder
     // added in the dialog stayed invisible until the next rescan, and `scripts.showBundled`
-    // (the "show the scripts that ship with gEdit" toggle) is applied by Rust's `scripts_list`
+    // (the "Show the built-in commands" toggle) is applied by Rust's `scripts_list`
     // (`core/scripting/filter.ts`), so flipping it left the Scripts group showing the old list
     // until a manual Rescan.
     //

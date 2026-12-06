@@ -5,6 +5,8 @@ A **profile** is everything gEdit knows about one kind of NC file: extensions an
 Tag format: `Priority · Size · Delivery`.
 
 > **Status.** Design note from 2026-09-19. What shipped is described in the user guide ([Dialects](../user/dialects.md), [Machines](../user/machines.md), [Your own profiles and code files](../user/profiles.md)); where this note and the guide differ, the guide is right. Status per section: the profile model, detection, the outline, numbering, the generated grammars, `extends`, user profiles with a lean editor (the JSON in a tab, a Profiles page, a test on the open program) and the editing options (including `autoSpace` and `autoNumber`, P4c) shipped; the JSON Schemas of profiles, machines and code files, per-profile `colors`, per-profile `tabWidth` and `rulers`, and a form generated from the schema with a live preview shipped in P4h (§6.10 of the Phase 4 plan); load and save formatting, per-profile `completion`, `autoIndent` and `highlight` did not (backlog). The JSON examples below are the Phase 1 shape: the shipped files carry more members (see `src/lib/data/profiles/`).
+>
+> **Note of 2026-12-06.** Kept as the design note of profiles: `extends`, user profiles, machine configurations and the profile form are built (M6, M13, P4h). The built-in profiles are six JSON files in `src/lib/data/profiles`. For a summary of how gEdit is built, see [architecture.md](architecture.md).
 
 ## Where the knowledge was, and where it is
 

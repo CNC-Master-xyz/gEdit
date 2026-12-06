@@ -1,5 +1,7 @@
 # gEdit: implementation plan for Phase 4
 
+> **Status of this document (2026-12-06).** The plan of record of Phase 4 (P4a to P4h), built, and shipping in v1.2.0; the status paragraph below was written on 2026-10-12 and is not updated. The code cites its AD and § numbers (AD-41 to AD-57, the contracts of §6 and its deviation rows #292 to #645), so it is kept unchanged. Its scripts (`translate.py`, `_nc_path.py`, `_nc_cycles.py` and the rest) are built-in Rust commands since 2026-12-05/06, and its "no backplot" rule was lifted the same day (the Backplot of lines is built; simulation stays out). For a summary and an index of its decisions and contracts, see [architecture.md](architecture.md).
+
 Scope: the roadmap's Phase 4, **"Comfort and geometry"** (`docs/planning/roadmap.md`): translate, rotate and mirror a program's path, expand drilling cycles into plain moves, report path lengths and an estimated run time, and give the editor the comfort features long-time users of NC editors expect (split view, printing, finding files in folders, typing help, named bookmarks, block ranges, inserting files, file associations, renumbering options, the side-by-side channel view, word-level compare marks, shortcut and colour settings, script packages, a form editor for profiles). Phase 4 is finished when the exit criteria in §2.2 pass.
 
 Status: **plan of record since 2026-10-12, the owner's answers to §9 are in; P4a is on `main` (v1.1.0, draft built); P4e is built, reviewed and fixed (2026-10-17) and lands next**. The owner answered all 25 questions of §9 on 2026-10-12: 20 as proposed and 5 changed (Q4-2, Q4-9, Q4-14, Q4-23 and Q4-24), each marked under its question. The plan splits the work into eight milestones, in order of value; since 2026-10-17 P4e (the side-by-side channel view) comes right after P4a, then P4b, P4c, P4d and the rest (§9, "Channel view and order"):
@@ -1980,7 +1982,7 @@ The owner answered all 25 questions on 2026-10-12. Each item keeps its question 
 
 **v1.2.0 triage (the owner, 2026-10-17)**
 
-The owner approved the triage of every TODO item ([v1.2-triage.md](v1.2-triage.md): 267 rows, 152 to build, 51 closed, 48 for the owner, 12 waiting on a fact, 4 umbrellas) and answered its 16 questions. Row numbers are the triage's.
+The owner approved the triage of every TODO item ([v1.2-triage.md](archive/v1.2-triage.md): 267 rows, 152 to build, 51 closed, 48 for the owner, 12 waiting on a fact, 4 umbrellas) and answered its 16 questions. Row numbers are the triage's.
 
 - **A1. The NC fix round runs now**, beside the Brand batch and before Wave X, not as a Wave X backlog batch: it edits `address_arithmetic.py`, `translate.py`, `_nc_geom.py` and `_nc_path.py`, which P4b's prelude moves onto `_nc_run.py`, and the code databases that P4.6 owns alone. P4b's prelude branches from `main` after it has landed. It holds T009, T010, T011, T012, T013, T044 and T111; BL-NC-fuzz (T003, the read-only fuzz review of the transforms) runs beside it.
 - **A2. The roadmap backlog R01–R14 stays out of v1.2.0** and stays in the roadmap's backlog. R10 and R11 (the Okuma machining-centre profile and the Klartext Q-parameter feeds) wait on a fact.

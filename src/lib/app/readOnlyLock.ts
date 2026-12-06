@@ -9,7 +9,7 @@
 // never refused.
 //
 // Reload from disk is deliberately not a writer this covers: the lock keeps a hand off a
-// proven program, and the file on disk is that program (docs/user/guide.md, Read-only).
+// proven program, and the file on disk is that program (docs/user/README.md, "Read-only programs": "Reloading is not an edit").
 
 import type { DocMeta, Msg } from '$lib/app/types';
 

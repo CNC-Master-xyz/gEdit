@@ -131,7 +131,7 @@ Each row names the owning work package and the feature.
 | `recent.ts` | WP2.3 | Recent dropdown, `file.openRecent`, `file.clearRecent` |
 | `recovery.ts` | WP7.4 | crash-recovery snapshots, the restore dialog, `recovery.showPending` |
 | `results.ts` | WP4.1 | the Results panel (bottom region) |
-| `scripts.ts` | WP5.2 | the script UI: Scripts tab (own scripts, Manage incl. Add Folder and Add Demo Scripts), Built-in Scripts group of the Tools tab (commands gEdit runs itself, no script file: Edit Script and Copy to My Scripts only say so; Copy works for package scripts), `script.*` commands, Output panel, status item |
+| `scripts.ts` | WP5.2 | the script UI: Scripts tab (own scripts, Manage incl. Add Folder and Add Demo Scripts), Built-in Commands group of the Tools tab (the eleven commands gEdit runs itself, written in Rust, no script file: Edit Script and Copy to My Scripts only say so; Copy works for package scripts), `script.*` commands, Output panel, status item |
 | `search.ts` | WP11.1 | Edit tab "Search": `search.findAll` (Mod+Shift+F), `search.replace`, `search.wholeAddressInFind` |
 | `segments.ts` | WP10.1 | `nav.selectToolSegment` (Mod+F7): select from one tool change to the next |
 | `session.ts` | WP7.5 | session restore at start, and the per-file memory that follows the tabs; claims the restore at activation and marks it over in a `finally` (`claimSessionRestore` / `markSessionRestored`), which `openRequests.ts` waits on |

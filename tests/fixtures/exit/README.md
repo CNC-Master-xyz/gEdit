@@ -46,13 +46,3 @@ its own encoding and line ending, with the BOM and the NUL leader and trailer ke
 - **`klartext-utf8bom-crlf.h`** — feeds × 90 %, then speeds × 110 %. `Q206=150` is a cycle
   feed and stays, reported as a finding rather than scaled; the `F` of a `TOOL CALL` is a
   feed and is scaled.
-
-## `expected-nopython/`: what `m5-exit-criteria-nopython` saves
-
-The same run with `GEDIT_PYTHON` pointing at nothing. The scripts are the only thing that
-is gone, so:
-
-- `fanuc-cp1252-crlf.nc` is **the same golden** — the three transforms are TypeScript and
-  do not need Python.
-- the other two files are **byte for byte their inputs**: nothing edited them, and an
-  unedited document is never rewritten (D3).

@@ -4,7 +4,7 @@
 // Four things are worth knowing before reading a check that uses these:
 //
 //   1. **A script is started the way a user starts it: from the Tools tab.** Expand Drilling Cycles and Statistics and
-//      Time are built-in scripts (B1 A9), so their buttons are on the Tools tab in the group "Built-in Scripts".
+//      Time are built-in scripts (B1 A9), so their buttons are on the Tools tab in the group "Built-in Commands".
 //      `runTools` clicks the button, reads what the form shows before it is touched (that is where a prefill from the
 //      machine is seen), fills it, clicks OK and waits for the run to end. The end of a run is told by `scripts.running`
 //      going up and down (a subscription, so a run too short for a poll is still seen), never by a wait of a fixed length.
@@ -186,7 +186,7 @@ export function fillForm(h, values) {
  */
 
 /**
- * Runs a built-in script from the Tools tab: the button of the group "Built-in Scripts", the form, OK. Waits until the run
+ * Runs a built-in script from the Tools tab: the button of the group "Built-in Commands", the form, OK. Waits until the run
  * has ended (point 1 of the header) and the editor has settled.
  * @param {Harness} h
  * @param {string} scriptId

@@ -65,23 +65,6 @@ pub const EXPAND_ROLES: [&str; 28] = [
     "lift-off-axis",
     "default",
 ];
-/// The roles one entry may give to more than one parameter.
-pub const REPEATABLE_ROLES: [&str; 2] = ["position", "default"];
-pub const EXPAND_KINDS: [&str; 3] = ["drill", "peck", "bore"];
-pub const EXPAND_LEVELS: [&str; 5] = ["start", "r-plane", "clearance", "depth", "return"];
-pub const EXPAND_STEPS: [&str; 8] = [
-    "rapid",
-    "feed",
-    "pecks",
-    "dwell",
-    "spindle-stop",
-    "spindle-restore",
-    "orient",
-    "lift-off",
-];
-pub const PECK_MODES: [&str; 3] = ["chip-break", "full-retract", "universal"];
-/// The form fields a step may take a value from (Q4-9).
-pub const PECK_FIELDS: [&str; 2] = ["peckRetract", "peckClearance"];
 /// What `ExpandSchema.feedOutZero` may say a `feed-out` of 0 means.
 pub const FEED_OUT_ZERO: [&str; 1] = ["feed"];
 /// `CodeSets.cycleReturn`.

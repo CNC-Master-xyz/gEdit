@@ -709,8 +709,8 @@ describe('managing scripts', () => {
   });
 
   // The Scripts group is Rust's list, filtered by `scripts.showBundled` in `scripts_list`
-  // (`core/scripting/filter.ts`). Before this fix, flipping the "Show the scripts that ship
-  // with gEdit" toggle left the group showing the pre-toggle list until a manual Rescan.
+  // (`core/scripting/filter.ts`). Before this fix, flipping the "Show the built-in commands"
+  // toggle left the group showing the pre-toggle list until a manual Rescan.
   it('re-lists when `scripts.showBundled` changes, same as the folders', async () => {
     const dispose = await registerContributions([contribution]);
     fake.calls = [];

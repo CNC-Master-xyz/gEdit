@@ -13,6 +13,14 @@ gEdit can show you the channels apart and check that the waits fit each other. T
 says how to set that up, what you see afterwards, and what the check can and cannot tell
 you.
 
+## In brief
+
+- A **channel** is one of a machine's parallel program streams: a turret, a path. A **wait** is a code that makes channels meet.
+- Everything here is off until you give a machine **channel settings** (Settings ▸ Machines). Presets exist for the Fanuc lathe, Okuma and Sinumerik. Check them on your machine.
+- **Check Wait Codes** (Tools tab) compares the waits of the channels and lists the ones that do not fit. A clean result is not a proof that the program runs.
+- **Channels Side by Side** shows one pane for each channel, lined up at the waits. **Split into Channel Documents** and **Merge Channels Back** work on one document for each channel.
+- gEdit reads channels. It runs nothing, reorders nothing and never adds or removes a wait.
+
 | In this page | |
 |---|---|
 | [What gEdit does with a channel, and what it does not](#what-gedit-does-with-a-channel-and-what-it-does-not) | Read this first |

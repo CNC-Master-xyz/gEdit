@@ -71,7 +71,8 @@ export interface ScriptContextInput {
    * Carry-over from M4 (G8 M4 finding 6): a selection run cannot see a `G95` or a `G84`
    * set above the selection, and `scale_feed` / `scale_speed` therefore emit a warning
    * finding instead of a wrong number. Filling this field is the durable fix, and it takes
-   * both sides — the TS runner and `gedit_nc` — plus integration approval.
+   * both sides — the TS runner and the script side (now the Rust crate's `script.rs`) — plus
+   * integration approval.
    *
    * It is optional on purpose: **absent means exactly today's M4 behaviour**, so nothing
    * breaks if M5 ships without it. Present only when `scope === 'selection'` and
@@ -108,8 +109,9 @@ export interface ScriptContextDocument {
 }
 
 /**
- * The JSON the runner writes to the `GEDIT_CONTEXT` file, which Python reads back with
- * `gedit_nc.load_context()` (plan §7.10). stdin stays plain text, so a v1 script that
+ * The JSON the runner writes to the `GEDIT_CONTEXT` file, which a built-in command reads back
+ * with `load_context` (the Rust crate's `script.rs`, plan §7.10) and a script of the user's own
+ * reads as plain JSON. stdin stays plain text, so a v1 script that
  * ignores the context keeps working.
  *
  * `contract: 2` is the version marker: a script that finds `{}` was started the v1 way and
@@ -137,7 +139,7 @@ export interface ScriptContextV2 {
   codes: CodeEntry[];
   /**
    * M6, AD-31. The document's effective machine. `contract` stays 2: the member is
-   * additive, and `gedit_nc.machine_params(ctx)` answers the profile's defaults (every
+   * additive, and `machine_params` (the Rust crate's `machine.rs`) answers the profile's defaults (every
    * source `profile`) for a context that does not carry it, so an M5 script is unaffected.
    */
   machine: {
@@ -150,8 +152,8 @@ export interface ScriptContextV2 {
      * Phase 4 (P4b prelude; plan §6.4, AD-46): the machine's motion data and limits, each
      * **absent** when the machine has none or its block is broken (`motionBlock`,
      * `limitsBlock`); additive, `contract` stays 2. Filled by `buildContext` from
-     * `BuildContextInput.motion` / `.limits` (P4.8). Read by `_nc_cycles.machine_motion` and
-     * `machine_limits`.
+     * `BuildContextInput.motion` / `.limits` (P4.8). Read by `machine_motion` and
+     * `machine_limits` in the Rust crate's `cycles.rs`.
      */
     motion?: MachineMotion;
     limits?: MachineLimits;
@@ -210,8 +212,10 @@ export interface BuildContextInput {
 // ---------------------------------------------------------------------------
 
 /**
- * stdout when the header sets `envelope = true`, whatever the output mode
- * (`gedit_nc.envelope()`). It lets a script hand back text **and** a summary and warnings.
+ * The wire format `parseEnvelope` (`./apply.ts`) reads: stdout when the header sets
+ * `envelope = true`, whatever the output mode. A built-in command writes it with `envelope` in
+ * the Rust crate's `script.rs`; a script of the user's own prints the JSON itself. It lets a
+ * script hand back text **and** a summary and warnings.
  *
  * `text` is used exactly as given — the "drop one trailing LF" rule of plain stdout does
  * **not** apply to it, because the script chose the string deliberately.
@@ -224,8 +228,9 @@ export interface ScriptEnvelope {
 }
 
 /**
- * stdout for `output = "report"` (`gedit_nc.report()`). It becomes a `ReportData` in the
- * Results panel; `docId` is filled in by the caller, which knows which document ran.
+ * The wire format `parseReport` (`./apply.ts`) reads: stdout for `output = "report"`, written
+ * by a built-in command through `report` in the Rust crate's `script.rs` or printed by a script
+ * of the user's own. It becomes a `ReportData` in the Results panel; `docId` is filled in by the caller, which knows which document ran.
  */
 export interface ScriptReportPayload {
   title: string;

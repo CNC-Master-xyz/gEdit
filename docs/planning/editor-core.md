@@ -5,6 +5,8 @@ Core editing, file handling and navigation. NC-specific text transformations are
 Tag format: `Priority · Size · Delivery` (see [README](README.md#conventions-used-in-these-documents)).
 
 > **Status.** Design note from 2026-09-21. What shipped is described in the [user guide](../user/README.md); where this note and the guide differ, the guide is right. The [roadmap](roadmap.md) gives the status of every item (its rows link to the sections below), and a *Status* line under a heading below says where this note was brought up to date. In short: Phases 1 and 2 shipped everything tagged P1 and P2 except the items the roadmap lists as deferred (OS file associations, next and previous NC event) or cut (a global viewer mode, an in-app user guide); the P3 items are Phase 4: split view is built (P4e, see [Split view](#split-view)); bookmark names and panel, block range, insert and append file, printing, auto-space and the automatic block number are built (P4c, see the sections below and [Editing comfort](../user/editing.md)); find files in folders is not built.
+>
+> **Note of 2026-12-06.** Kept as the design note of the editor core: each item is built, cut or left to the backlog, as its *Status* line says. Two things are newer than this note: the Backplot (a panel in a right region, [backplot.md](backplot.md)) and the Insert panel for templates. For a summary of how gEdit is built and an index of its decisions, see [architecture.md](architecture.md).
 
 ## What Monaco gives us
 
@@ -56,7 +58,7 @@ Closing a modified document asks Save / Don't Save / Cancel. Close all and app q
 ### Split view
 `P3 · M · Core`
 
-**Status:** built in P4e (P4.21): **Split Editor**, **Split Editor Down**, **Close Split** on the View tab, `F6` / `Shift+F6` to move between the panes, the active pane with an accent border; see [Two panes](../user/README.md#two-panes-split-editor). The same editor groups carry the channel view ([Channels side by side](../user/channels.md#channels-side-by-side)).
+**Status:** built in P4e (P4.21): **Split Editor**, **Split Editor Down**, **Close Split** on the View tab, `F6` / `Shift+F6` to move between the panes, the active pane with an accent border; see [Two panes](../user/README.md#two-panes-split-editor). The same editor groups carry the channel view ([Channels side by side](../user/channels.md#the-channel-view)).
 
 Two editor groups side by side or stacked. The same document can be shown in both, sharing one model, for example to view the header while editing further down. Overlapping child windows are not needed.
 

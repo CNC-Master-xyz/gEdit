@@ -2,8 +2,8 @@
 // pinned here is how the loader reads `CodeEntry.expand`, `CodeParam.expandRole`,
 // `CodeSets.cycleReturn` and `CodeEntry.dwell` (`core/codes/expand.ts`), not which entry
 // carries a schema: P4.6 writes the data and `src/lib/data/codes/expand.test.ts` lists it. The
-// Python readers (`_nc_cycles.expand_of`, `expand_role_of`, …) read the loaded form and are
-// held to the same lists in `tests/python/test_nc_cycles.py`.
+// readers in the Rust crate (`cycles.rs`: `expand_of`, `expand_role_of`, …) read the loaded form;
+// the Python oracle's `_nc_cycles.py` is held to the same lists in `tests/python/test_nc_cycles.py`.
 
 import { describe, expect, it } from 'vitest';
 import { schemaFor } from './expand';

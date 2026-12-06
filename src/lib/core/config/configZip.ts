@@ -10,7 +10,6 @@ export const MACHINE_SPECIFIC_KEYS: readonly string[] = ['scripts.python', 'scri
 
 /** The groups that always exist, in the order the preview lists them; a package is `package:<name>`, after these. */
 export const FIXED_GROUPS = ['settings', 'keys', 'machines', 'profiles', 'codes', 'scripts'] as const;
-export type FixedGroup = (typeof FIXED_GROUPS)[number];
 
 /** Every reason Rust can refuse with, in the order of the enum in `configzip.rs` (a test holds the two together). */
 export const CONFIG_REFUSAL_REASONS: readonly ConfigRefusalReason[] = [
@@ -115,7 +114,6 @@ export const IGNORED_REASONS = [
   'unreadable',
   'too-big-on-disk',
 ] as const;
-export type IgnoredReason = (typeof IGNORED_REASONS)[number];
 
 function camel(id: string): string {
   return id.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());

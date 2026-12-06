@@ -438,7 +438,7 @@ describe('the M6 profile fields', () => {
     expect(words({ 'DR+': 'ccw', 'DR-': 'cw' })).toEqual([]);
   });
 
-  it('agree with the Python reader on which words are words (tests/fixtures/codes/arc-direction-words.json)', () => {
+  it('agree with the reader of the Python oracle (`arc_direction_words_of`) on which words are words (tests/fixtures/codes/arc-direction-words.json)', () => {
     const golden = JSON.parse(
       readFileSync(join(FIXTURES_DIR, 'codes', 'arc-direction-words.json'), 'utf8'),
     ) as { cases: { name: string; words: Record<string, string>; valid: boolean }[] };
@@ -838,7 +838,7 @@ describe('the M12.5 syntax fields', () => {
     expect(pathsOf((p) => (syntaxOf(p).tapeMarker = 'no'))).toEqual(['syntax.tapeMarker']);
   });
 
-  it('are set on the shipped profiles in the AD-11 subset, so the Python side compiles them too', () => {
+  it('are set on the shipped profiles in the AD-11 subset, so the Rust crate (`re.rs`) compiles them too', () => {
     const sources = BUILTIN_PROFILE_JSON.flatMap((raw) => {
       const syntax = ((raw as Profile).syntax ?? {}) as Profile['syntax'];
       return [...(syntax.freeText ?? []), ...(syntax.callTargets ? [syntax.callTargets.pattern] : [])];

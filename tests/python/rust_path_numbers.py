@@ -12,6 +12,8 @@ text: the square root, the whole part and the float of a ``Decimal`` (``["dec", 
 (``GEDIT_NC_BIN`` names another one). Exit code 0 when nothing differs. Not a test module.
 """
 
+# A manual tool: nothing in the tests or in CI runs it; run it by hand after a change to the path tracker's number helpers.
+
 from __future__ import annotations
 
 import argparse

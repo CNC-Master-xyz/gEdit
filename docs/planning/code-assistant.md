@@ -5,6 +5,8 @@ Help for reading and writing NC code: explanations of the codes on the current l
 Tag format: `Priority · Size · Delivery`.
 
 > **Status.** Design note from 2026-09-19. What shipped is described in the user guide ([Code help](../user/README.md#code-help), [Understanding a block](../user/inspector.md), [Writing with templates](../user/templates.md)); where this note and the guide differ, the guide is right. Status per section: the code dictionary, hover (with cycle parameters and modal context), completion and the inspector with value editing shipped in Phase 1 and in P3a; templates, template files, formulas, cycle forms (as **Edit Cycle**) and the template manager shipped in P3b. The `P2` and `P3` tags below are the tags of the original plan; the *Status* lines say what happened. Not built: the assistant master switch, the inspector's Templates part (templates are in the Insert tab, in completion and in the manager instead), template illustrations (backlog).
+>
+> **Note of 2026-12-06.** Kept as the design note of the code assistant, each part built, cut or left out, as its *Status* lines say. Templates are listed in the Insert panel (the left region) since 2026-12-06, not as buttons on the Insert tab. For a summary of how gEdit is built, see [architecture.md](architecture.md).
 
 ## Design
 

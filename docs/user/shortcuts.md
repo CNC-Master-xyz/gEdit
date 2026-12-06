@@ -23,6 +23,22 @@ that have no shortcut at all.
 
 On a Mac laptop the F-keys may need the `fn` key, depending on your keyboard settings.
 
+## In brief
+
+- `F1` is the command palette. It finds every command by name, also the many that have no key.
+- **View ▸ Keyboard Shortcuts** lists the keys as they are on your machine. It is generated from the commands, so it wins over this page if the two differ.
+- The keys you will use most: `Ctrl+G` go to a line or block, `F7` next tool change, `Cmd/Ctrl+Shift+F` find all, `F9` run a command or script, `Cmd/Ctrl+Alt+C` compare.
+- `Cmd` is for macOS, `Ctrl` for Windows and Linux. Plain `Ctrl` means the Control key on every platform.
+- Any command can have a key of your own: [Your own keys](#your-own-keys).
+
+| On this page | |
+|---|---|
+| [Files](#files), [Tabs and panels](#tabs-and-panels) | Open, save, print, switch tabs and panels |
+| [Moving around the program](#moving-around-the-program), [Editing](#editing), [Search](#search) | Go to, bookmarks, the editor's own keys, find |
+| [NC](#nc), [Channels](#channels), [Scripts](#scripts), [Templates](#templates) | Keys of the NC tab, wait codes, running scripts, templates |
+| [Typing, profiles and machines](#typing-profiles-and-machines), [Compare, settings, help](#compare-settings-help) | The rest |
+| [Your own keys](#your-own-keys) | Change or add a key |
+
 ## Files
 
 | Keys | |
@@ -64,7 +80,7 @@ On Windows and Linux, `Ctrl+Alt+A` is `AltGr+A` on some keyboard layouts (a Poli
 `ą` with it). If the key types a letter on your keyboard, use the **Code Inspector** button on the
 View tab (*Panels*) or the palette; they do the same.
 
-**Insert Panel** (Insert tab, *Templates*, and View tab, *Panels*), the **Backplot** commands (Backplot tab; palette category *Backplot*: **Backplot**, **Update**, **Rapid Moves**, **Points**, **Tool Vectors**, **Caliper**, **2D / 3D**, **Fit** and the four standard views) and **Dark Mode** (View tab, beside **Theme**, and the sun or moon at the right end of the status bar) have no key; see [The Insert panel](templates.md#the-insert-panel) and [The window](README.md#the-window).
+**Insert Panel**, the **Backplot** commands and **Dark Mode** have no key; see [The Insert panel](templates.md#the-insert-panel), [The Backplot tab](backplot.md#the-backplot-tab) and [The window](README.md#the-window).
 
 **Split Editor**, **Split Editor Down** and **Close Split** (View tab, *Editor*) have no key; see [Two panes](README.md#two-panes-split-editor). **Channels Side by Side** has none either (NC tab, *Channels*).
 
@@ -170,18 +186,11 @@ My Scripts** on one only say so. See [scripts.md](scripts.md).
 
 ## Templates
 
-None of these has a key, on purpose. The templates are in the Insert panel and in the palette (`F1`); Edit Cycle… and the two manager commands are on the Insert tab as well. See
-[Writing with templates](templates.md).
+None of these has a key, on purpose. They are in the Insert panel, on the Insert tab and in the
+palette (`F1`); see [Writing with templates](templates.md).
 
-- **Insert Template…** (palette only, not on the ribbon) lists the templates of the program,
-  favourites first, and inserts the one you pick. Each template also has a command of its own, *Insert: <template name>*.
-- **Program start** is the first template of its group in the **Insert panel**.
-- The **Insert panel** on the left lists the templates; a click on a row inserts it. **Insert
-  Panel** (Insert tab, *Templates*, and View tab, *Panels*) shows it.
-- **Edit Cycle…** (Insert tab, *Cycles*) changes the cycle at the cursor in a form, or inserts a
-  new one.
-- **Manage Templates…** and **New Template from Selection…** (Insert tab, *Manage*; palette
-  category *Templates*) open the [template manager](templates.md#the-template-manager).
+- **Insert Template…** (palette only) lists the templates of the program, favourites first, and
+  inserts the one you pick. Each template also has a command of its own, *Insert: <template name>*.
 - In completion, `Tab` accepts a template on a line with nothing before the word (`Enter`
   goes to a new line there, as it does for the codes).
 

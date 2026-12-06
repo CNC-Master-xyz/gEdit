@@ -2,8 +2,8 @@
 // AD-45; the P4b prelude). `core/codes/load.ts` calls `readExpandRole`, `readExpand` and
 // `readDwell`; the rules here are the loader rules of §6.3, and a schema that breaks one is
 // dropped whole and reported, so a broken schema is no schema (the expansion then refuses the
-// cycle, which is the safe side). Nothing in the app reads a schema: the scripts do
-// (`_nc_cycles.py`), from the loaded database the context carries.
+// cycle, which is the safe side). Nothing in the webview reads a schema: the built-in commands
+// do (the Rust crate's `cycles.rs`), from the loaded database the context carries.
 
 import type {
   CodeEntry,
@@ -18,7 +18,7 @@ import type {
   ExpandValue,
 } from './types';
 
-/** The roles of `CodeParam.expandRole`, in the order of §6.3 (and of `_nc_cycles.EXPAND_ROLES`). */
+/** The roles of `CodeParam.expandRole`, in the order of §6.3 (and of `EXPAND_ROLES` in the Rust crate's `cycles.rs`). */
 export const EXPAND_ROLES = [
   'position',
   'r-plane',

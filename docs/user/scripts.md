@@ -3,16 +3,22 @@
 gEdit has two kinds of commands that read your NC code and give something back: new code, or
 a table. This page covers both.
 
-- **The built-in commands** are part of gEdit. Scaling feeds, scaling spindle speeds,
-  listing tools, checking a program, finding its extents, writing drilling cycles out as
-  plain moves, estimating the running time, doing arithmetic on address values and moving,
-  turning or mirroring the path are done by eleven of them. They need nothing else
-  installed. Their buttons are in the **Built-in Scripts** group of the **Tools** tab, and
-  [The built-in commands](#the-built-in-commands) says what each one does and what it
-  refuses.
+- **The built-in commands** are eleven commands that are part of gEdit. They need nothing
+  else installed. Their buttons are in the **Built-in Commands** group of the **Tools** tab,
+  and [The built-in commands](#the-built-in-commands) lists them and says what each one does
+  and what it refuses.
 - **Your own scripts** are small Python programs: ones you write, or one of the demo scripts
   that you have changed. They are how you extend gEdit. They need Python 3.9 or newer, and
   nothing else.
+
+## In brief
+
+- Press **F9** to pick a command or script and run it, **Cmd/Ctrl+F9** to run the last one again with the same values.
+- The built-in commands run inside gEdit without Python: feeds, spindle speeds, the tool list, program checks, extents, address arithmetic, translate, rotate, mirror, drilling cycles written out, statistics and time. Where one leaves a value alone, it says so.
+- Translate, rotate and mirror **stop and write nothing** when they meet a block they cannot judge, and list every such block.
+- Your own scripts are Python files (3.9 or newer, standard library only). They get the program as text and a small JSON file about the run, and give back a table, new text or a new document. **Add Demo Scripts** puts six examples in your scripts folder.
+- A script is an ordinary program with your rights, and gEdit cannot sandbox it. Run only scripts you trust ([Security](#security)).
+- A run that takes longer than the time limit (60 seconds by default) is stopped and changes nothing.
 
 | | |
 |---|---|
@@ -33,11 +39,8 @@ a table. This page covers both.
 
 ## What you need
 
-**For the built-in commands: nothing.** **Tool list**, **Scale feed rates**, **Scale spindle
-speeds**, **Address arithmetic**, **Program checks**, **Translate**, **Rotate**, **Mirror**,
-**Extents**, **Expand Drilling Cycles** and **Statistics and Time** are written into gEdit
-itself. They run on a machine that has no Python, and they give the same result on every
-machine.
+**For the built-in commands: nothing.** They are written into gEdit itself. They run on a
+machine that has no Python, and they give the same result on every machine.
 
 **For your own scripts: Python 3.9 or newer.** Nothing else, no `pip install`, no packages.
 gEdit gives a script no library to import: a script gets the program as plain text and a
@@ -87,7 +90,7 @@ A Python you really did install from the Store is used as usual.
 
 ## Running a command or a script
 
-The built-in commands are in the **Built-in Scripts** group of the **Tools** tab, a button
+The built-in commands are in the **Built-in Commands** group of the **Tools** tab, a button
 with an icon for each. Your own scripts are in the **My Scripts** group of the **Scripts**
 tab as buttons with the name only — a subfolder's scripts under its name, the rest
 together — with the script's own description as the tooltip. A long name on the Tools tab is
@@ -175,11 +178,24 @@ saying why not.
 
 ## The built-in commands
 
-These eleven commands are part of gEdit. There is no script file behind them, so there is
+There are eleven, each with a section below:
+
+| Command | What it does |
+|---|---|
+| [Scale feed rates](#scale-feed-rates), [Scale spindle speeds](#scale-spindle-speeds) | Multiply `F` or `S` values by a percentage, with limits |
+| [Tool list](#tool-list) | The tools in order of first use, with feeds, speeds and line numbers |
+| [Program checks](#program-checks) | What the control or the machine will not like |
+| [Extents](#extents) | The smallest and largest value of every axis |
+| [Expand Drilling Cycles](#expand-drilling-cycles) | Write a cycle out as the rapid and feed blocks it makes |
+| [Statistics and Time](#statistics-and-time) | Counts, and an estimated running time |
+| [Address arithmetic](#address-arithmetic) | Add, subtract, multiply or divide chosen addresses (a Z shift, say) |
+| [Translate](#translate), [Rotate](#rotate), [Mirror](#mirror) | Move, turn or mirror the path |
+
+There is no script file behind them, so there is
 nothing to open, copy or change: **Edit Script** or **Copy to My Scripts** on one answers
 that it *is built into gEdit and has no script file*, and points to **Add Demo Scripts**
 ([the demo scripts](#the-demo-scripts)) for a start on a script of your own. They are in the
-**Built-in Scripts** group of the **Tools** tab, in the `F1` palette and in the `F9` picker, and
+**Built-in Commands** group of the **Tools** tab, in the `F1` palette and in the `F9` picker, and
 they work without Python. Each takes the same kinds of input, gives the same kinds of
 result and stops under the same rules as a script ([Running a command or a
 script](#running-a-command-or-a-script)).
@@ -225,9 +241,7 @@ scaled like any other and written back with its comma; a limit compares it corre
 
 **A thread lead is a lead only where the database says so.** The `F` of a threading code is
 never scaled. A tapping cycle is different: its `F` follows the feed unit in force, so under
-`G94` it is a feed per minute and is scaled like one (it used to be taken for a feed per
-revolution, which is a hundred times too small on an Okuma set to 1 µm). Its speed is still
-left, as below. A Sinumerik `G33`, `G331`, `G332`, `G335` or `G336` takes its lead from `I`,
+`G94` it is a feed per minute and is scaled like one. Its speed is left, as below. A Sinumerik `G33`, `G331`, `G332`, `G335` or `G336` takes its lead from `I`,
 `J` or `K`: the block's `F` does not cut the thread, stays the feed in force, and is left as
 written with a finding that says so. After a Sinumerik `G931` an `F` is a travel time, not a
 feed: it is never scaled, whatever the options, and each one is reported.
@@ -539,8 +553,9 @@ not a feed. A thread cycle that carries a tool word starts the cycle, and `G80 T
 it, so neither is a tool change inside one. The blocks that describe an Okuma LAP shape are
 not cuts.
 
-**The decimal-point finding.** `X50` is 50 mm on one control and 0.050 mm on the next
-([Machines](machines.md)). **Machine reading** names the words whose value depends on that:
+**The decimal-point finding.** **Machine reading** names the words whose value depends on how
+the machine reads a number without a decimal point
+([why that matters](machines.md#why-it-matters-the-number-without-a-decimal-point)):
 
 - With a machine whose numbers are **increments**, one row per such word says what it is
   read as on that machine ("0.050 mm on machine 'Lathe 2'") and what it would be with a
@@ -607,11 +622,10 @@ you run on a selection.
 information; what is kept stays in line order, and a note says how many were left out. An
 error on the last line of a very long program is still there.
 
-**It takes time on a long program.** Tokenizing and following the modal state are most of
-the cost: a 300,000-line program takes about a minute on a busy machine, roughly a third
-less than before the tokenizer was made faster. Program checks,
-Extents and Address arithmetic ask for 300 seconds, which wins over
-`Settings ▸ Scripts ▸ Script timeout`.
+**It takes time on a long program.** Reading the program and following the modal state are
+most of the cost. Program checks, Extents and Address arithmetic ask for 300 seconds, which
+wins over `Settings ▸ Scripts ▸ Script timeout`; a run that takes longer is stopped and
+changes nothing.
 
 ### Extents
 
@@ -1319,26 +1333,6 @@ under tool centre point control*) and a sentence at the end of the message, *Too
 control: the shift assumes the table coordinate system (parameter 19696 bit 5 = 0). Check your
 machine.* Nothing is refused for it.
 
-**A Sinumerik incremental move after a shift.** With the control's setting `SD42440` at 1, an
-incremental move also travels the change of the zero point that a `TRANS`, an `ATRANS` or a
-work offset (`G54` to `G57`, `G500`) made since the axis was last written absolutely. A turn
-or a mirror cannot carry that over, so Rotate and Mirror refuse such a move (*shift-increment*)
-until the program writes the axis absolutely. gEdit does not know your setting and takes the
-safe side. Two cases decide it block by block. A block that changes the work offset and moves
-to an absolute position on an axis in the same block (`G54 G0 X0 Y0 Z100`) has taken the
-change along on those axes, so the incremental moves after it are turned or mirrored as
-written. A block that changes the work offset and moves incrementally itself (`G55 G91 G1 X5
-Y5`) is refused, because its own increments travel the change of the offset too. A `TRANS`
-written as data is no move and makes no axis absolute.
-
-**Jumps** (all three). A jump, a loop or a block marked with `/` can reach a block with another distance
-mode, plane, unit, frame or cycle than the lines above it have. Where it does, the block is
-refused (`jump`). Where the state is the same, the program is moved as written.
-
-**Returns and machine positions.** `G53`, `M91`, `SUPA` and an incremental return
-(`G91 G28 Z0.`) are left as written and listed as information. A return through an
-**absolute** intermediate point (`G90 G28 Z50.`) would be moved, so it refuses the run.
-
 ### Rotate
 
 Turns the path of a **milling** program in the XY plane about a point, by an angle: a
@@ -1377,12 +1371,6 @@ known until the program writes them. A `PLANE` with every angle at 0, and `PLANE
 turn no axis for gEdit: it keeps what it knew about the rotary axes and does not assume the
 home position the control turns them to (that depends on `M138` and the settings of the
 machine).
-
-**The workpiece blank.** A Klartext `BLK FORM` is left as written, with one information row
-per run. Check the blank in the control's graphics.
-
-**Pocket cycles with an angle** (Klartext 251, 253, 254, 256, 257) are refused with their
-calls, see the table below.
 
 A rotation by **360** degrees gives the program back byte for byte. A turning program
 is refused: you can translate it, or mirror it in Z, but not rotate it. This includes an
@@ -1425,8 +1413,6 @@ gives every value back.
 
 An axis mirror writes only the words that were there. The first block of a selection is the one exception, see [Selections](#selections).
 
-A Klartext **`BLK FORM`** is left as written, with one information row per run.
-
 #### The Z mirror for the counter spindle
 
 A lathe program written for the main spindle, turned into one for the counter spindle.
@@ -1457,7 +1443,9 @@ spindle before this program runs.* The tool nose direction is a number in the to
 offset on the control, not in the program, so gEdit cannot change it. Set it by hand.
 
 **What it refuses, and why.** The result of these cycles is not just points, so mirroring
-the numbers would make the cycle cut the wrong way:
+the numbers would make the cycle cut the wrong way. Each is refused, and the rows
+(`thread`, `roughing-cycle`, `lathe-cycle`, `chamfer-sign`, `single-pass-taper`) are in
+[the table below](#what-translate-rotate-and-mirror-refuse-and-list):
 
 - **Threads** — thread cutting moves and cycles (`G32`, `G33`, `G76`, the single threading
   pass `G92` or, in system B, `G78`, with or without a taper, and their relatives in each
@@ -1465,14 +1453,14 @@ the numbers would make the cycle cut the wrong way:
   together with the direction the spindle turns. The mirror reverses the travel, and
   whether the counter spindle turns the same way seen from the part is a fact of the
   machine that the program does not state. Write the threads for the counter spindle by hand.
-- **Roughing cycles** (`G71` to `G73`, the Okuma contour cycles). Their finishing allowance
-  along Z has a direction, which depends on the contour. gEdit does not mirror them yet.
+- **Roughing cycles** (`G71` to `G73`, the Okuma contour cycles), whose finishing allowance
+  along Z has a direction that depends on the contour.
 - **Other turning, grooving and drilling cycles** (Fanuc `G70`, `G74`, `G75`, `G83`
   to `G89`; Sinumerik `CYCLE92` to `CYCLE99`, `CYCLE930` and `CYCLE940` to `CYCLE952`;
   the Okuma cycles). Their parameters hold the side and the direction of the machining.
 - **A chamfer or a corner round whose sign is a direction** (Okuma `G75`, `G76` with `L`):
   the sign of `L` gives the direction of the next move along the other axis, which a Z
-  mirror reverses. Write it for the counter spindle by hand.
+  mirror reverses.
 - **A single turning or facing pass with a taper** (`G90`, `G94`, `G77`, `G79` with `R`):
   the taper of one changes sign and the taper of another does not, and the database does not
   say which is which. The passes keep `R` until a block writes it again, so a facing pass
@@ -1481,10 +1469,8 @@ the numbers would make the cycle cut the wrong way:
   taper: one that cannot be read, and any after a subprogram or macro call. A one-shot code
   other than a dwell (`G04`), or a plane code, ends the taper. `R0` is no taper, and a
   turning taper (`G90`, `G77`, along X) in force does not change sign under the Z mirror. The
-  same pass without a taper is points and is mirrored. (Kept refused in this version. A later
-  one may let `R` of `G90` and `G92` stay and change the sign of `R` of `G94` and `G79`; `G92`
-  would stay refused as a thread.) A tapered threading pass (`G92`,
-  `G78`) is not listed here: it is refused as a thread above, with that one reason.
+  same pass without a taper is points and is mirrored. A tapered threading pass (`G92`,
+  `G78`) is refused as a thread, with that one reason.
 
 The Z mirror is for turning programs only. A milling program is mirrored about a line in the
 XY plane, and a turning program is not mirrored in X: both are refused with a row that says so.
@@ -1544,6 +1530,20 @@ words some of them in its own terms, for example for a cycle call with a positio
 | Rotate and mirror | `rotary-word` | A rotary axis moves to an angle other than 0 here, or stands at one; turning or mirroring the path would need its angle changed too, which gEdit does not do. |
 | Translate | `rotary-turned` | A rotary axis stands turned here and tool centre point control is off, so a shift of the program is not a shift of these machine axes. |
 | Rotate and mirror | `shift-increment` | An incremental move along an axis the program has not written absolutely since the zero point was shifted or the work offset changed (`TRANS`, `ATRANS`, `G54` to `G57`, `G500`); with the control's setting `SD42440` at 1 such a move also travels the change of the shift, which a turn or a mirror cannot carry over. Write the axis absolutely first. |
+
+*About `shift-increment`.* gEdit does not know your `SD42440` and takes the safe side. Two cases
+decide it block by block. A block that changes the work offset and moves to an absolute
+position on an axis in the same block (`G54 G0 X0 Y0 Z100`) has taken the change along on those
+axes, so the incremental moves after it are turned or mirrored as written. A block that changes
+the work offset and moves incrementally itself (`G55 G91 G1 X5 Y5`) is refused, because its own
+increments travel the change of the offset too. A `TRANS` written as data is no move and makes
+no axis absolute.
+
+A jump, a loop or a block marked with `/` that reaches a block with another distance mode,
+plane, unit, frame or cycle than the lines above it is refused (`jump`); where the state is
+the same, the program is moved as written. `G53`, `M91`, `SUPA` and an incremental return
+(`G91 G28 Z0.`) are left as written and listed as information; a return through an
+**absolute** intermediate point (`G90 G28 Z50.`) refuses the run (`intermediate-point`).
 
 **The program around the block**
 
@@ -1699,9 +1699,8 @@ run changes nothing and has no undo step.
 #### How long it may run
 
 Translate, Rotate and Mirror are allowed 15 minutes (900 seconds), far more than the 60
-seconds of an ordinary run, because a rotation or an angled mirror of a program with several
-hundred thousand lines of arcs takes minutes. A run that goes past the limit is stopped and
-the document is not touched.
+seconds of an ordinary run. A run that goes past the limit is stopped and the document is
+not touched.
 
 #### What translate, rotate and mirror do not cover
 
@@ -1715,7 +1714,7 @@ pocket cycles with an angle under rotate and mirror. A block that starts with a 
 gEdit does not know and that has no value (Klartext `TCH PROBE`, `FUNCTION …`, `DECLARE`,
 `SEL`) is refused as a code the database does not know, and an assignment to a system
 variable, or Klartext `FN 17`, as a coordinate shift. A scaling factor of 1 (Klartext cycles 11
-and 26) ends the scaling, so it is no frame. A later version may allow some of them.
+and 26) ends the scaling, so it is no frame.
 Under the Z mirror, also not covered: a roughing cycle with its contour in the selection.
 
 
@@ -1744,7 +1743,7 @@ Rules worth knowing:
   wins over a package's, an extra folder wins over both. The built-in commands are not
   files and take no part in this: a `tool_list.py` of yours and the built-in **Tool list**
   are two commands, and both are listed.
-- `gedit_nc.py` (the name of the library that used to come with gEdit), and any file whose
+- `gedit_nc.py`, and any file whose
   name starts with `_` or `.`, is not listed as a script, so a helper module of your own can
   sit beside your scripts. A subfolder whose name starts with `_` or `.` is skipped too.
 - A folder that is missing — an unmounted share, say — is not an error: its scripts are
@@ -2239,8 +2238,8 @@ environment's interpreter.
 
 ### Numbers, and the machine
 
-`X50` is 50 mm on one control and 0.050 mm on the next, and which one it is depends on a
-machine parameter rather than on the dialect ([Machines](machines.md)).
+What a number without a decimal point is worth depends on a machine parameter rather than on
+the dialect ([Machines](machines.md#why-it-matters-the-number-without-a-decimal-point)).
 
 A script that only **looks for words** or **counts** them can ignore all of it. A script
 that **compares** a value with a limit, or **computes** with one, has to ask. What it has
@@ -2494,7 +2493,7 @@ are short, and they are meant to be read.
 | A built-in command is not on the Tools tab | It may be for other dialects, or `Settings ▸ Scripts ▸ Show the built-in commands` is off |
 | A script of yours is not on the Scripts tab | It may be for other dialects (`profiles` in its header), it may be hidden behind a file of the same name in a later folder, its name or its subfolder's name starts with `_` or `.`, or it sits more than one folder deep. Use **Rescan** after adding it |
 | **Edit Script** or **Copy to My Scripts** on a built-in command says *… is built into gEdit and has no script file* | A built-in command is not a file, so there is nothing to open or copy. To start a script of your own, use **Add Demo Scripts** and change one of the examples |
-| A script stops with *ModuleNotFoundError: No module named 'gedit_nc'* | It was written for a library that older versions of gEdit shipped and that gEdit no longer provides. Make the script read the program from standard input and the context from the `GEDIT_CONTEXT` file itself ([What the script gets](#what-the-script-gets)). A copy of the old library that you keep beside the script still imports, since a script runs in its own folder, but gEdit does not provide or test it |
+| A script stops with *ModuleNotFoundError: No module named 'gedit_nc'* | gEdit provides no library to import. Make the script read the program from standard input and the context from the `GEDIT_CONTEXT` file itself ([What the script gets](#what-the-script-gets)). A library of your own that you keep beside the script imports, since a script runs in its own folder, but gEdit does not provide or test it |
 | It appears under its file name, and the tooltip says the header could not be read | gEdit refused the header (see [The header](#the-header)); it then runs in panel mode and shows raw output only. Fix it, then **Rescan** |
 | *The program changed while the script ran* | You typed in the document while it ran, so nothing was applied. Run it again, or take **Open in new tab** |
 | *<script> was changed since the script list was loaded* | You edited the script's `input` or `output` and ran it without Rescan. gEdit reloads the list and runs it again with the new header; nothing to do |

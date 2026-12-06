@@ -1,5 +1,6 @@
 # Continuous integration: type check, unit tests, frontend build and notices on Linux;
-# the bundled Python scripts on the oldest and the newest supported interpreter;
+# the Python oracle in full on Linux, and the demo scripts and the header guard on the oldest
+# and the newest supported interpreter;
 # Rust checks and debug bundles on macOS, Windows and Linux. The release workflow
 # (release.yml) calls this one on a version tag, without the debug bundles.
 # The runtime harness (tests/runtime) drives native macOS UI; it runs in its own workflow
@@ -87,6 +88,10 @@ jobs:
         # Reads the bytes itself: the grep this replaces passed on macOS without looking.
         run: node scripts/check-control-bytes.mjs
 
+      - name: Links in the documentation resolve
+        # Every relative link and #anchor in the tracked Markdown files.
+        run: npm run docs:check
+
       - name: Harness scripts type-check
         # tests/runtime/harness/*.mjs are not in `npm run check` (it reads .js and .ts only).
         run: npx tsc -p tests/runtime/harness
@@ -96,37 +101,42 @@ jobs:
       - name: Harness Rust is formatted
         run: rustfmt --check --edition 2021 tests/runtime/harness/harness.rs
 
-  # Gate G4. gEdit no longer ships Python scripts: its commands are built in, in Rust. This
-  # suite is the oracle of that port (`tests/python/oracle` is held byte for byte equal to
-  # the crate by the `rust` job below) and the tests of the demo scripts gEdit offers to
-  # place in a user's folder (`src-tauri/demo-scripts`), plus the guard that the embedded
-  # command headers equal the oracle's. The demos are what a user runs with their own
-  # interpreter, so they have to run on the oldest one gEdit supports (3.9, which is what
-  # macOS still ships) as well as on a current one: both ends of the range are checked and
-  # nothing in between can drift.
+  # Gate G4. gEdit ships no Python scripts: its commands are built in, in Rust. What is left
+  # of Python is of two kinds.
+  #   1. The oracle of that port (`tests/python/oracle`, held equal to the crate by the `rust`
+  #      job below), its tests and the NC-rule tests. This is the long suite, 13 to 19 minutes,
+  #      and it runs once, in full, on Linux with Python 3.12: it tests Rust and Python
+  #      code of ours, and its answer does not depend on the interpreter or the system.
+  #   2. What reaches a user: the demo scripts gEdit offers to place in a user's folder
+  #      (`src-tauri/demo-scripts`, `test_demo_scripts`), which the user runs with their own
+  #      interpreter, and the guard that the command headers embedded in the app equal the
+  #      oracle's (`test_builtin_headers`), which must not drift. Both are quick, so they run
+  #      at both ends of the range as well: Python 3.9 on Linux (the oldest gEdit supports,
+  #      and what macOS still ships) and Python 3.12 on Windows (`python.rs` has a Windows
+  #      branch, and a fresh install gives the newest). Nothing in between can drift.
   python:
+    # The names are kept as they were, and not made to say what each leg runs (the step names
+    # do): a branch protection rule on GitHub may name these checks, and a new name would
+    # leave the old one pending for ever. The legs are `Python 3.12` (the full suite),
+    # `Python 3.9` and `Python 3.12 (Windows)` (the demo scripts and the header guard).
     name: Python ${{ matrix.python }}${{ matrix.os == 'windows-latest' && ' (Windows)' || '' }}
     runs-on: ${{ matrix.os }}
-    # The P4a tests (the geometry oracle, the owner-public runs) made the suite ~9.5 min on
-    # 3.12 and longer on 3.9 (cancelled at 10 min on 2026-10-16); 30 leaves room on both.
-    # Windows starts a process much more slowly than Linux and the suite starts hundreds:
-    # not measured yet, so the limit is double.
-    timeout-minutes: ${{ matrix.os == 'windows-latest' && 60 || 30 }}
+    # The full suite took 13 to 19 minutes on 3.12 (the geometry oracle, the owner-public
+    # runs); 30 leaves room. The two short legs run a handful of tests (about a second) and need
+    # a few minutes at most with the checkout and the interpreter: 10 is generous, and a hang there should
+    # not hold the run for half an hour.
+    timeout-minutes: ${{ matrix.full && 30 || 10 }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04]
-        python: ['3.9', '3.12']
         include:
-          # The demo scripts run on a user's Windows machine too (`python.rs` has a Windows
-          # branch), and the suite had never run there. One interpreter: the newest, which is what a fresh
-          # install gives; 3.9, the macOS floor, is covered on Linux above.
-          - os: windows-latest
-            python: '3.12'
+          - { os: ubuntu-22.04, python: '3.12', full: true }
+          - { os: ubuntu-22.04, python: '3.9', full: false }
+          - { os: windows-latest, python: '3.12', full: false }
     steps:
       # Git for Windows turns core.autocrlf on, which would give the line-ending-sensitive
-      # fixtures CRLF. `.gitattributes` already pins what it can (`tests/fixtures/** -text`,
-      # `*.py eol=lf`); this makes the checkout itself take no part in it.
+      # fixtures CRLF. `.gitattributes` already pins what it can (`* text=auto eol=lf`,
+      # `tests/fixtures/** -text`); this makes the checkout itself take no part in it.
       - name: Check out without line-ending conversion
         if: runner.os == 'Windows'
         run: git config --global core.autocrlf false
@@ -139,8 +149,13 @@ jobs:
 
       # No `pip install`: a dependency here would mean an NC programmer cannot run the
       # demo scripts on a fresh machine.
-      - name: Python oracle and demo scripts (unittest)
+      - name: Python oracle, demo scripts and header guard (full suite)
+        if: matrix.full
         run: python -m unittest discover -s tests/python -t .
+
+      - name: Demo scripts and header guard
+        if: ${{ !matrix.full }}
+        run: python -m unittest tests.python.test_demo_scripts tests.python.test_builtin_headers
 
   rust:
     name: Rust (${{ matrix.os }})

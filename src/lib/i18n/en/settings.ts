@@ -221,7 +221,7 @@ export default {
     },
     showBundled: {
       label: 'Show the built-in commands',
-      help: 'Turn this off to hide the Built-in Scripts group on the Tools tab and see only your own scripts.',
+      help: 'Turn this off to hide the Built-in Commands group on the Tools tab and see only your own scripts.',
     },
   },
 

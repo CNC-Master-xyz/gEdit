@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-220 entries of the code databases carry `"review": "pending"`. Bug-fix round 1 filled them in from the manuals (the record is [bugfix-round-1.md](../bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+220 entries of the code databases carry `"review": "pending"`. Bug-fix round 1 filled them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 

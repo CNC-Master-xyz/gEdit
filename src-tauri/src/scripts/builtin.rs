@@ -19,14 +19,14 @@ use super::meta::{parse_header, Header};
 
 /// The root of a built-in command's script id: `bundled:tool_list.py`.
 ///
-/// The name is the one the bundled scripts folder had, kept on purpose: the webview keeps
+/// The name is the one the folder of bundled Python scripts had in earlier versions, kept on purpose: the webview keeps
 /// the last run, the per-script settings and the favourites by id, and an id that changed
 /// would lose all three for every user.
 pub const ROOT: &str = "bundled";
 
 /// Every built-in command and its header, by command name, in the order of the Scripts
-/// listing: by file name (`<name>.py`), case-insensitively, which is the order the bundled
-/// scripts folder was listed in.
+/// listing: by file name (`<name>.py`), case-insensitively, which is the order the commands
+/// had when they were script files in a folder.
 pub const HEADERS: [(&str, &str); 11] = [
     (
         "address_arithmetic",
@@ -115,8 +115,8 @@ mod tests {
         }
     }
 
-    /// The listing shows the built-in commands in the order the bundled folder was listed
-    /// in: by file name, case-insensitively.
+    /// The listing shows the built-in commands in the order of the file names they had as
+    /// scripts: by file name, case-insensitively.
     #[test]
     fn the_headers_are_in_the_listing_order() {
         let names: Vec<String> = HEADERS

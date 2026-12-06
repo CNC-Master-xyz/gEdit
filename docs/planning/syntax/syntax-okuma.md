@@ -1,11 +1,11 @@
 # Okuma OSP (lathe): syntax notes (CAM-output subset)
 
-Proposed dialect id in gEdit: `okuma-osp`, with a `lathe` profile first and a `mill` profile later. These are planning notes. Nothing here is implemented unless §11 says so.
+Dialect id in gEdit: `okuma-osp`, a `lathe` profile; a `mill` profile waits for a machining-centre manual (roadmap R9). *Note of 2026-12-06:* these are the planning notes the lathe profile was written from, and it is built and shipping in v1.2.0 (`src/lib/data/profiles/okuma-osp.json`, database `okuma.json`; the Okuma unit systems are machine presets); the owner's open "verify" items are on the [machine facts page](../reviews/machine-facts.md). §11 is a record of the editor before Phase 1. The body below is kept as written.
 
 Sources:
 
 - OSP-P200L / P20L programming manual (English). It covers 2-axis and two-turret lathes, C-axis and live tools.
-- Added by the source review of 2026-09 ([source-review-2026-09.md](../source-review-2026-09.md)): the OSP-P300S/L lathe programming manual (German, the 2014 and the 2020 edition), the special-functions manual for the same controls (2020, the options: arc threading, synchronized tapping, work coordinate systems, 3D coordinate conversion, turret synchronous mode) and the operation manual of a multi-tasking turning-centre series (2017: Y-axis and tilted mode, sub-spindle mode, tool words). Where they settle a point below, the text says so.
+- Added by the source review of 2026-09 ([source-review-2026-09.md](../archive/source-review-2026-09.md)): the OSP-P300S/L lathe programming manual (German, the 2014 and the 2020 edition), the special-functions manual for the same controls (2020, the options: arc threading, synchronized tapping, work coordinate systems, 3D coordinate conversion, turret synchronous mode) and the operation manual of a multi-tasking turning-centre series (2017: Y-axis and tilted mode, sub-spindle mode, tool words). Where they settle a point below, the text says so.
 - General DIN 66025 introductions (German).
 
 Anything marked **(verify)** is general knowledge or an interpretation that the manuals do not state clearly. Check it against real CAM output before hard-coding it. Okuma machining centres (OSP "M" controls) share much of the lexical syntax but differ in code meanings. They are not covered here, and none of the manuals above covers them either: four of the owner's five Okuma programs are machining-centre programs, which open with this lathe profile today (see the review).

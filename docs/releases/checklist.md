@@ -12,6 +12,9 @@ person on a real machine can see.
 
 - [ ] The release's milestone is on `main` and CI is green.
 - [ ] `CHANGELOG.md` has the `## vX.Y.Z (date)` entry, and what it says is what the build does.
+- [ ] The date is set in the heading of that entry before the tag (v1.2.0: replace "date to be set
+      at the tag" in `## v1.2.0 (date to be set at the tag)` with the date, e.g. `## v1.2.0 (2026-12-20)`),
+      and the line marked *Owner* under its Known limits is filled in or deleted.
 - [ ] The tag ruleset on `refs/tags/v*` (only the owner may create, update or delete) and the
       branch protection on `main` are still in place (see CONTRIBUTING.md, Releases).
 - [ ] `npm run versions:check` agrees with the tag you are about to push (`vX.Y.Z`).
@@ -50,8 +53,9 @@ purpose).
 | **Edit**: type a change, undo it, type it again; the tab shows it as modified | [ ] | [ ] | [ ] |
 | **Save byte-exact**: open a sample and save it with no edit; the file's hash is the same as before (`shasum -a 256`, `sha256sum`, `certutil -hashfile <file> SHA256`) | [ ] | [ ] | [ ] |
 | **Close guard**: close the window with a modified tab; gEdit asks, Cancel keeps it open, Discard closes (on a Mac also Cmd+Q and Dock > Quit) | [ ] | [ ] | [ ] |
-| **A script with Python**: Tools tab, *Built-in Scripts* group, Tool list on a sample shows its table in the Results panel; a script from the Scripts tab runs too | [ ] | [ ] | [ ] |
-| **A script without Python**: on a machine or account where Python 3.9+ is not installed, the script commands are disabled with a message and everything else still works | [ ] | [ ] | [ ] |
+| **The ribbon and the Backplot**: the ribbon has eight tabs (File, Edit, Insert, NC, Backplot, Tools, Scripts, View); **Backplot** on the Backplot tab draws a lathe sample in 2D and a mill sample in 3D | [ ] | [ ] | [ ] |
+| **A script with Python**: Scripts tab, **Add Demo Scripts**, then the demo *Fanuc: tool count* on a Fanuc sample shows its table in the Results panel | [ ] | [ ] | [ ] |
+| **A script without Python**: on a machine or account where Python 3.9+ is not installed, a built-in command (Tools tab, *Built-in Commands*, Tool list) still shows its table; a script of your own is off and the Scripts tab says "Python 3.9 or newer was not found, so the scripts that need it are off"; everything else works | [ ] | [ ] | [ ] |
 | About shows the version of the tag | [ ] | [ ] | [ ] |
 
 The "without Python" row needs a machine that has none (a fresh account, a clean VM).
@@ -60,7 +64,7 @@ rather than ticking it.
 
 ## The release's own checks
 
-- [ ] The release's manual checks from the phase plan (§10 of [phase-4-implementation.md](../planning/phase-4-implementation.md#10-manual-checks-for-the-owner)) are done, or what is not done is written into the notes as a known limit. (v1.2.0: P4a's four checks and P4e's.)
+- [ ] The release's manual checks from the phase plan (§10 of [phase-4-implementation.md](../planning/phase-4-implementation.md#10-manual-checks-for-the-owner)) are done, or what is not done is written into the notes as a known limit. (v1.2.0: the owner's test, part B of [v1.2-finish.md](../planning/v1.2-finish.md#b-the-owners-test-of-v120-holds-the-tag).)
 
 ## Publish
 

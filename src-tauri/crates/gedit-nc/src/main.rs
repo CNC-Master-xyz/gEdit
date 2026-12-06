@@ -8,10 +8,6 @@
 //! `gedit-nc misc-dump` reads one JSON request per line (`["scale", "12.5", "90"]`,
 //! `["search", pattern, ignoreCase, text, pos]`, …) and writes one JSON answer per line, for
 //! `tests/python/rust_misc_compare.py`: numbers, codes and the regular expressions.
-//!
-//! `gedit-nc backplot` reads a document from stdin and the context from the file
-//! `GEDIT_CONTEXT` names (as `gedit-nc run`), and writes the backplot's JSON
-//! ([`gedit_nc::backplot::compute`]), for debugging the drawing.
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -746,35 +742,6 @@ fn run_command(name: &str) -> ExitCode {
         return ExitCode::FAILURE;
     }
     ExitCode::from(outcome.code.clamp(0, 255) as u8)
-}
-
-/// `gedit-nc backplot`: the backplot of the document on stdin, with the context of
-/// `GEDIT_CONTEXT` (as `run`), as the JSON text the app's `backplot_compute` answers.
-fn backplot_command() -> ExitCode {
-    let context = gedit_nc::script::load_context();
-    let lines = match gedit_nc::script::read_input() {
-        Ok(lines) => lines,
-        Err(message) => {
-            eprintln!("gedit-nc: {}", message);
-            return ExitCode::FAILURE;
-        }
-    };
-    match gedit_nc::backplot::compute(&context, &lines) {
-        Ok(text) => {
-            let wrote = std::io::stdout()
-                .write_all(text.as_bytes())
-                .and_then(|_| std::io::stdout().write_all(b"\n"))
-                .and_then(|_| std::io::stdout().flush());
-            if wrote.is_err() {
-                return ExitCode::FAILURE;
-            }
-            ExitCode::SUCCESS
-        }
-        Err(message) => {
-            eprintln!("gedit-nc: {}", message);
-            ExitCode::FAILURE
-        }
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1561,11 +1528,6 @@ fn main() -> ExitCode {
             return run_command(name);
         }
     }
-    if let [command] = args.as_slice() {
-        if command == "backplot" {
-            return backplot_command();
-        }
-    }
     let result = match args
         .iter()
         .map(String::as_str)
@@ -1579,7 +1541,7 @@ fn main() -> ExitCode {
         ["cycles-dump", document] => cycles_dump(document),
         ["geom-dump", document] => geom_dump(document),
         _ => Err(
-            "usage: gedit-nc lex-dump <profile.json> < lines | gedit-nc misc-dump < requests | gedit-nc modal-dump <document.json> | gedit-nc path-dump <document.json> | gedit-nc cycles-dump <document.json> | gedit-nc geom-dump <document.json> | gedit-nc run <command> < input | gedit-nc backplot < input"
+            "usage: gedit-nc lex-dump <profile.json> < lines | gedit-nc misc-dump < requests | gedit-nc modal-dump <document.json> | gedit-nc path-dump <document.json> | gedit-nc cycles-dump <document.json> | gedit-nc geom-dump <document.json> | gedit-nc run <command> < input"
                 .to_string(),
         ),
     };

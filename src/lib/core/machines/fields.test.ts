@@ -519,7 +519,7 @@ describe('presets nobody has confirmed (B1 A4)', () => {
 
 // T084 (the owner's decision of 2026-10-19): "Point-less feeds" is a machine option on the
 // Machines page, beside the number-input preset. The machine stores the steps in its own number
-// rules, so every reader (numbers.ts, _nc_machine.py and the scripts) reads them without
+// rules, so every reader (numbers.ts, the Rust crate's machine.rs and the scripts) reads them without
 // knowing the option; with no machine it is never assumed.
 describe('the point-less feeds option (T084)', () => {
   it('has a help text that names no one step, since the choices differ between mill and lathe (manual-check D4-1, D4-2)', () => {

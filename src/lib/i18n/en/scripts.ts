@@ -25,11 +25,11 @@ import type { Messages } from '../types';
 
 export default {
   // The palette category and the captions of the ribbon groups: Run and Manage on the Scripts tab,
-  // "My Scripts" (the user's own) beside them, and "Built-in Scripts" on the Tools tab (B1 A9).
+  // "My Scripts" (the user's own) beside them, and "Built-in Commands" on the Tools tab (B1 A9).
   category: 'Scripts',
   groupScripts: 'Run',
   groupOwn: 'My Scripts',
-  groupBundled: 'Built-in Scripts',
+  groupBundled: 'Built-in Commands',
 
   // -------------------------------------------------------------------------
   // The run, as the status bar and the panel title say it
@@ -54,9 +54,8 @@ export default {
   groupManage: 'Manage',
 
   runPicker: 'Run Script',
-  runPickerPlaceholder: 'Type to find a script…',
+  runPickerPlaceholder: 'Type to find a command or script…',
   runLast: 'Run Last Script',
-  runLastTooltip: 'Run {script} again',
   cancel: 'Stop',
   cancelTooltip: 'Stop {script}',
   newScript: 'New Script',
@@ -82,8 +81,6 @@ export default {
   // Python
   // -------------------------------------------------------------------------
   pythonMissing: 'Python 3.9 or newer was not found, so the scripts that need it are off',
-  pythonChecking: 'Looking for a Python interpreter…',
-  pythonFound: 'Python {version} ({interpreter})',
 
   // -------------------------------------------------------------------------
   // New script, folders, rescan
@@ -92,7 +89,7 @@ export default {
   newPlaceholder: 'scale_feed',
   nameEmpty: 'Enter a name',
   nameInvalid: 'Use a plain file name: none of / \\ : < > " | ? * and no leading _ or .',
-  nameReserved: 'gedit_nc.py is the script library and cannot be used as a name',
+  nameReserved: 'gedit_nc.py is a name gEdit keeps for itself and cannot be used',
   nameDevice: 'CON, PRN, AUX, NUL, COM0-COM9 and LPT0-LPT9 name Windows devices, not files',
   created: 'Created {name}',
   newFailed: 'Could not create the script',

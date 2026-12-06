@@ -21,7 +21,6 @@ export default {
   none: 'None',
   error: 'Error',
   warning: 'Warning',
-  unknownError: 'Unknown error',
   lineNumber: 'Line {line}',
   lines_one: '{count} line',
   lines_other: '{count} lines',

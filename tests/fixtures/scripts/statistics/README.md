@@ -1,7 +1,7 @@
 # Statistics and Time goldens (P4.9)
 
 The goldens of `tests/python/oracle/time_estimate.py` ("Statistics and Time"; named
-`statistics.py` in the plan until P4.9: a bundled script must not take the name of a
+`statistics.py` in the plan until P4.9: an oracle script must not take the name of a
 standard-library module, `tests/python/test_script_names.py`). The format is `../README.md`, "The
 drilling and time goldens": each folder holds `input.nc`, `params.json` (the form of plan §6.4
 rule 6 with `format: "csv"`), `case.json` (the profile; a `limits` member is put into

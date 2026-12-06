@@ -2,7 +2,7 @@
 // NC fixture.
 //
 // The fixture answers and the list of results that moved since the M0 characterization
-// live in `tests/fixtures/expected/detect/fixtures.json`, so the Python side (§7.10) and
+// live in `tests/fixtures/expected/detect/fixtures.json`, so the runtime scenarios (`tests/runtime`) and
 // a future profile can be checked against the same table.
 
 import { readFileSync, readdirSync } from 'node:fs';

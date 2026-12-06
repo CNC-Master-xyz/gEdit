@@ -2,7 +2,8 @@
 //
 // One line in, one token list out, plus the state the next line needs. Everything that
 // reads NC code goes through here: the outline runner, the transforms, hover, completion
-// and the Python side (§7.10 mirrors this file).
+// and the built-in commands (the Rust crate's `lex.rs` mirrors this file, as the Python oracle's
+// `_nc_lex.py` does).
 //
 // The tokenizer is driven by the profile, not by the dialect: there is no `if (fanuc)`
 // anywhere below. The fields that shape it are

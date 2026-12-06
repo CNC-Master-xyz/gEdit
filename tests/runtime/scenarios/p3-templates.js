@@ -256,7 +256,7 @@ scenario('p3-templates', { timeout: 900, files: REPO_FILE }, async (h) => {
     await ctx.modal.whenReady(id)
     await revealLine(h, id, 5, 1)
     const how = await runFromInsertPanel(h, 'tool-start')
-    const latheToolbar = lathe.filter((t) => t.group === def.group && t.toolbar === true).length
+    const latheToolbar = lathe.filter((/** @type {any} */ t) => t.group === def.group && t.toolbar === true).length
     h.check('Tool start is a toolbar template: it is among the first rows of its group in the Insert panel', def.toolbar === true && how.group === def.group && how.index >= 0 && how.index < latheToolbar, { how, group: def.group, toolbar: latheToolbar })
     h.check('its form opens', (await waitForm(h)) !== null)
     let state = formNow(h)
@@ -329,7 +329,7 @@ scenario('p3-templates', { timeout: 900, files: REPO_FILE }, async (h) => {
     await revealLine(h, id, 4, 1)
     const how = await runFromInsertPanel(h, 'tapping')
     const tapping = byId(fanuc, 'tapping')
-    const millToolbar = fanuc.filter((t) => t.group === tapping.group && t.toolbar === true).length
+    const millToolbar = fanuc.filter((/** @type {any} */ t) => t.group === tapping.group && t.toolbar === true).length
     h.check('Rigid tapping is not a toolbar template: its row comes after the toolbar templates of its group in the Insert panel', tapping.toolbar !== true && how.group === tapping.group && how.index >= millToolbar, { how, group: tapping.group, toolbar: millToolbar })
     await waitForm(h)
     let state = formNow(h)

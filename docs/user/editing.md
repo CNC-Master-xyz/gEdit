@@ -5,6 +5,14 @@ of a new line, bookmarks with names, selecting or deleting a range of blocks, pu
 another file into the program, and printing. The older typing helps (upper case, no
 accidental joins) are in the [user guide](README.md#typing-forced-upper-case-and-no-accidental-joins).
 
+## In brief
+
+- **Auto Space** puts a space before a new word as you type; **Automatic Block Number** numbers a new line. Both are off until you switch them on (Edit tab, *Typing*).
+- Bookmarks can have names and are listed in a panel. **Select Block Range** and **Delete Block Range** work on the lines from one block to another.
+- **Insert File** and **Append File** put another file into the program at the cursor or at the end.
+- **Print** writes the program through the system's print dialog (also to PDF). **Export as HTML** writes the same pages as a web page.
+- Everything here that changes the program is one undo step.
+
 | What | Where |
 |---|---|
 | [Auto Space](#auto-space) | Edit tab, *Typing* |
@@ -283,7 +291,7 @@ lines 40–51. Undo takes them back.*
   was read.
 
 Both commands are not offered with no document open, in a locked document, or while the
-comparison or the [channel view](channels.md#channels-side-by-side) is open: the channel view
+comparison or the [channel view](channels.md#the-channel-view) is open: the channel view
 sorts lines into channels again, and an insert could move lines into another channel.
 
 ## Print and Export as HTML

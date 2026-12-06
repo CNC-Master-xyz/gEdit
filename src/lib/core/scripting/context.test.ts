@@ -1,5 +1,5 @@
 // `buildContext` (plan §5 WP5.1 "Tests: … Also `buildContext`", §7.5): the JSON a script
-// reads back with `gedit_nc.load_context()`, pinned without an editor.
+// reads back from the `GEDIT_CONTEXT` file (the Rust crate's `script.rs`, `load_context`), pinned without an editor.
 //
 // Two things the tests below are really about. The **document block describes the file**
 // and not stdin, which is what stops a script from writing CRLF into a CRLF document and

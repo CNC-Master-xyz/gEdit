@@ -1,17 +1,19 @@
 // The TypeScript modal interpreter and its index (Phase 3 plan §6.1, Phase 2 plan §7.4 and
 // AD-19). Implemented by P3.1.
 //
-// What it does, in one paragraph: it reads the same state out of a program as the Python
-// interpreter (`tests/python/oracle/_nc_modal.py`), rule for rule (AD-19 rules 1-12,
+// What it does, in one paragraph: it reads the same state out of a program as the Rust
+// interpreter the built-in commands run on (`src-tauri/crates/gedit-nc/src/modal.rs`), which
+// is held equal to the Python oracle (`tests/python/oracle/_nc_modal.py`, not shipped), rule for
+// rule (AD-19 rules 1-12,
 // the defined cycle of §7.4 and rule 11b, the cycle a word in front of it makes modal
 // (Sinumerik `MCALL`), rules 13-17, the speed-limit bound, indexed assignment words,
 // the main spindle by number), driven by the **effective** compiled profile and code
 // database it is given and by no dialect name. The oracle is `tests/fixtures/modal/**`, every
 // golden unchanged (`modal.golden.test.ts`), and the per-line parity check
-// `tests/unit/modalParity.slow.test.ts`, which runs both interpreters over every golden's program
-// and every owner-public program and compares the state after every line.
+// `tests/unit/modalParity.slow.test.ts`, which runs this interpreter and the Python oracle over
+// every golden's program and every owner-public program and compares the state after every line.
 //
-// Where this file departs from a literal transcription of the Python, it does so for speed
+// Where this file departs from a literal transcription of the Python oracle, it does so for speed
 // and never for meaning (each is pinned by a test):
 //   - a written code is looked up through a small memo, and only when its first letter can
 //     start a code of the database at all: `X10.123` never reaches `normalizeCode` (three
@@ -22,7 +24,7 @@
 //   - the per-line state lives in one plain record (`Inner`), so `snapshot`/`restore` are a
 //     structured copy of it.
 //
-// What it does **not** follow, on purpose and as in Python (P3a prelude, decision 7): the
+// What it does **not** follow, on purpose and as in the Rust crate and the Python oracle (P3a prelude, decision 7): the
 // master spindle a program switches with `SETMS(n)`, and the Okuma `G141` spindle selection.
 // A plain `S` is the master spindle's speed, whichever spindle that is. Following them is a
 // later decision for both languages at once, with goldens.
@@ -60,7 +62,7 @@ export class ModalNotImplemented extends Error {
 }
 
 // ---------------------------------------------------------------------------
-// Reading one entry and one token (the twins of `_nc_modal.py`'s helpers)
+// Reading one entry and one token (the twins of the helpers of the Rust crate's `modal.rs`)
 // ---------------------------------------------------------------------------
 
 /** What a value or a group reads as while nothing has said anything. */
@@ -74,7 +76,7 @@ const MEMO_MAX = 4096;
 
 const DIGITS = /^[0-9]+$/;
 
-/** A Python `float()` literal (`+0`, `-0.000`, `1_0e2`, `.5`), without `inf`/`nan`, which are never zero. */
+/** A Python `float()` literal (`+0`, `-0.000`, `1_0e2`, `.5`), without `inf`/`nan`, which are never zero (`py_float` in `modal.rs` reads the same set). */
 const PY_FLOAT = /^[+-]?(?:\d(?:_?\d)*(?:\.(?:\d(?:_?\d)*)?)?|\.\d(?:_?\d)*)(?:[eE][+-]?\d(?:_?\d)*)?$/;
 
 /** `_is_zero`: a value written as a plain number that is zero; anything else is not. */
@@ -522,12 +524,12 @@ export class ModalInterpreter {
   /**
    * Applies one line. `tokens` from `tokenizeLine` with the state of the line before,
    * `line` 1-based, `masked` the line from `maskComments` (the tool rule reads it; an empty
-   * `masked` skips the tool rule, as in Python).
+   * `masked` skips the tool rule, as in the Rust crate).
    *
    * Whether the line continues the block above by a marker at its **start**
    * (`syntax.continuationStart`, Okuma `$`; P2 §7.16 #27) the interpreter asks its own
-   * profile, on the line the tokens give back — the text Python's `continues_block` reads,
-   * so a comment holding the marker's look-ahead (`%`) reads alike in both languages.
+   * profile, on the line the tokens give back — the text `continues_block` reads in the Rust
+   * crate's `lex.rs`, so a comment holding the marker's look-ahead (`%`) reads alike in both languages.
    */
   update(tokens: NcToken[], line: number, masked: string): void {
     const s = this.s;
@@ -955,7 +957,7 @@ export class ModalInterpreter {
   private applySets(sets: CodeSets | undefined, line: number, assumed: boolean): void {
     if (sets === undefined) return;
     const s = this.s;
-    // Read as Python reads it (any non-empty string); the loader already kept only known units.
+    // Read as the Rust crate reads it (any non-empty string); the loader already kept only known units.
     const feedUnit: unknown = sets.feedUnit;
     if (typeof feedUnit === 'string' && feedUnit !== '') {
       s.feedUnitGroup = feedUnit;

@@ -4,9 +4,9 @@
 // Each golden runs with its own effective profile, made here the way the app makes it: the
 // built-in profile through the registry's gate, the golden's `machine` (a partial
 // `MachineParams`) through `effectiveMachine` and `applyMachine`, and no machine at all when it
-// names none. The same merge also wrote `tests/fixtures/resolved/effective/**`, which Python
-// reads; this test checks that both are one merge result, so the TypeScript reading of a
-// golden and the Python one can never differ by their input.
+// names none. The same merge also wrote `tests/fixtures/resolved/effective/**`, which the
+// Rust crate's tests and the Python oracle read; this test checks that both are one merge result,
+// so the TypeScript reading of a golden and theirs can never differ by their input.
 //
 // Only the claims a golden lists are compared (`claimDiffers`, the TypeScript twin of
 // `test_modal.check`); the per-line comparison with Python is `tests/unit/modalParity.slow.test.ts`.
@@ -67,7 +67,7 @@ describe('the modal goldens (TypeScript)', () => {
     const golden = JSON.parse(readFileSync(join(FIXTURES, name), 'utf8')) as Golden;
     const eff = effective(name, golden);
 
-    it('runs with the effective profile Python reads (one merge result)', () => {
+    it('runs with the effective profile the Rust crate and the Python oracle read (one merge result)', () => {
       const file = JSON.parse(readFileSync(join(RESOLVED, INDEX[name]), 'utf8')) as { profile: unknown; codes: string };
       expect(JSON.parse(JSON.stringify(eff.profile))).toEqual(file.profile);
       expect(eff.codes).toBe(file.codes);

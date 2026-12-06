@@ -113,7 +113,7 @@ export function numberRows(input: NumberInput): NumberClassRow[] {
  * undefined when the base reading already does.
  *
  * An entry's `incrementInch` is read only beside its own `increment` (`numbers.ts` `unitOf`,
- * `_nc_machine._unit_of`), so an inch step is always written with the metric one. An empty inch
+ * `unit_of` in the Rust crate's `machine.rs`), so an inch step is always written with the metric one. An empty inch
  * field (null) asks for nothing: the reader's own inch step applies.
  */
 function entryFor(base: NumberInput, row: NumberClassRow): ClassEntry | undefined {

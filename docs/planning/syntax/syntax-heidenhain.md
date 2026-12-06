@@ -1,10 +1,10 @@
 # Heidenhain Klartext: syntax notes (CAM-output subset)
 
-Dialect id in gEdit: `heidenhain-klartext`.
+Dialect id in gEdit: `heidenhain-klartext`. *Note of 2026-12-06:* these are the notes the dialect was written from; it is built and shipping in v1.2.0 (`src/lib/data/profiles/heidenhain-klartext.json`, database `heidenhain.json`); the owner's open "verify" items are on the [machine facts page](../reviews/machine-facts.md). The body below is kept as written.
 
 Klartext is Heidenhain's plain-language program format. Heidenhain calls it "conversational", but CAM post-processors emit it, so it is in scope. What is excluded is input that only makes sense at the control, such as FK free contours (§1).
 
-Primary source: the TNC 640 user manual for Klartext programming (German edition, NC software 34059x-07, 2016). The source review of 2026-09 ([source-review-2026-09.md](../source-review-2026-09.md)) added the 34059x-08 edition (2017) of the same manual and the TNC 640 cycle programming manuals for -07 and -08, and settled most of what these notes had marked. Anything that comes from general knowledge and not from those manuals is marked **(verify)**. All examples below were written for this document. The manual's own examples are not reproduced.
+Primary source: the TNC 640 user manual for Klartext programming (German edition, NC software 34059x-07, 2016). The source review of 2026-09 ([source-review-2026-09.md](../archive/source-review-2026-09.md)) added the 34059x-08 edition (2017) of the same manual and the TNC 640 cycle programming manuals for -07 and -08, and settled most of what these notes had marked. Anything that comes from general knowledge and not from those manuals is marked **(verify)**. All examples below were written for this document. The manual's own examples are not reproduced.
 
 The German manual prints some examples with a decimal comma (`DL+0,2`). This document uses points throughout, but **CAM output with a decimal comma exists**: six of the seven Klartext programs the owner has published write `X241,781` and `Q206=636,62`. gEdit now reads both the point and the comma in a Klartext number (`syntax.decimalSeparatorAlt`, `dec/klartext`), and writes a value back with whichever mark it was written with; see §10.
 

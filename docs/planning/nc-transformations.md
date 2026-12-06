@@ -5,6 +5,8 @@ Operations that rewrite NC code or report on it. For each one: what it does, its
 Tag format: `Priority · Size · Delivery`. **Core** = built into the app, works without Python. **Script** = bundled Python script ([scripting.md](scripting.md#bundled-script-library)).
 
 > **Status.** Design note from 2026-09-19. What shipped is described in the user guide ([Transformations](../user/transformations.md) and [Scripts](../user/scripts.md)); where this note and the guide differ, the guide is right. The [roadmap](roadmap.md) gives the status of each item (its rows link to the sections below), and a *Status* line under a heading says what happened to it. In short: the transform framework, number formatting, the tokenizer and both modal interpreters (Python in M6, TypeScript in P3a), renumbering (with references) and the cleanups shipped in Phase 1 and M6; block skip, extents, program checks and address arithmetic in M10; scale feed, scale speed and tool list in Phase 1. Deferred to the backlog: text insert and removal by rule, batch replace, split, join, combined tool list. Cut: character cleanup (its reporting half is in the program checks). Phase 4 (tagged `P3` below): geometry transforms, drilling-cycle expansion, statistics and time estimate. Where a command is "disabled" below, the program does not offer it for that dialect and says why.
+>
+> **Note of 2026-12-06.** Where this note says *Script* or "bundled Python script", read the built-in commands: since 2026-12-05/06 the eleven commands are written in Rust (the crate `gedit-nc`), gEdit ships no Python, and the forms, results and refusals are as described here. For a summary of how gEdit is built, see [architecture.md](architecture.md).
 
 ## Shared foundations
 

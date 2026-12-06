@@ -10,8 +10,21 @@ This guide describes what the program does today. It is written for the person w
 the machine, not for the person who builds the editor — the build and design notes are in
 [the planning notes](../planning/README.md).
 
+**New here? Start with [the quick start](start.md).** It takes you from opening a program to
+saving it in a few steps.
+
+## In brief
+
+- gEdit opens the program a post-processor wrote, in tabs, and saves it **byte for byte** unless you change it. It detects the dialect and the encoding, and says so in the status bar.
+- Your work is kept safe: a copy of the old file before a save (unless you turn it off), a snapshot of unsaved text every 30 seconds, and your tabs come back after a crash or a restart ([Never losing work](#never-losing-work)).
+- Find your way with the Program Map, `Ctrl+G`, `F7`, bookmarks and the search forms ([Finding your way around](#finding-your-way-around-a-program), [Searching](#searching)).
+- Check and change a program with the **NC** tab, the built-in commands on the **Tools** tab and the [Backplot](backplot.md). Compare it with the version on disk or another file ([Comparing two programs](#comparing-two-programs)).
+- Tell gEdit about your machine once ([Machines](machines.md)); without it, gEdit says "assumed" and refuses to compute what depends on it.
+- gEdit does not simulate, does not talk to the machine and does not manage programs ([What gEdit does not do](#what-gedit-does-not-do)).
+
 | Page | What is in it |
 |---|---|
+| [Quick start](start.md) | Open a program, find your way, run a command, see the path, compare, save, and get help |
 | This page | The window, files, never losing work, navigation, searching, code help, comparing, settings, and the limits |
 | [Dialects](dialects.md) | Dialect profiles: what they decide, which six ship, how the dialect is picked |
 | [Machines](machines.md) | Machine configurations: what `X50` is worth on **your** control, how to tell gEdit, and how to move your machines to another computer |
@@ -23,9 +36,20 @@ the machine, not for the person who builds the editor — the build and design n
 | [Editing comfort](editing.md) | Auto Space, the automatic block number, bookmark names and the bookmark panel, Select and Delete Block Range, Insert and Append File, Print and Export as HTML |
 | [Transformations](transformations.md) | The NC tab: renumbering, removing block numbers, the five cleanups, block skip and selecting a tool's lines |
 | [Channels](channels.md) | Twin-turret and multi-path programs: finding the channels, the wait codes, and checking that the waits fit |
-| [Scripts](scripts.md) | The eleven built-in commands (feeds, speeds, tool list, program checks, extents, address arithmetic, translate, rotate, mirror, drilling cycles, statistics and time), and Python scripts of your own: the demo scripts to start from, and how to write one |
+| [Scripts](scripts.md) | The eleven built-in commands, and Python scripts of your own: the demo scripts to start from, and how to write one |
 | [Regular expressions](regex.md) | Patterns for the editor's find and for Python scripts, with NC examples, and where the two differ |
 | [Shortcuts](shortcuts.md) | The keyboard |
+| [Settings search, language, and moving your configuration](configuration.md) | Finding a setting, the language, and exporting or importing everything you set up |
+
+| On this page | |
+|---|---|
+| [The window](#the-window), [Two panes](#two-panes-split-editor) | The ribbon, the status bar, the panels, split editor |
+| [Files](#files), [Never losing work](#never-losing-work) | Open, save, encoding, reload, backups, crash recovery |
+| [Finding your way around a program](#finding-your-way-around-a-program), [Searching](#searching) | Go to, the Program Map, find and replace |
+| [Code help](#code-help), [Checking a program before the machine](#checking-a-program-before-the-machine) | The hover, completion, the checks |
+| [Comparing two programs](#comparing-two-programs) | Raw, review and aligned views, merging |
+| [Typing](#typing-forced-upper-case-and-no-accidental-joins), [Settings](#settings) | Upper case and joins; the settings dialog |
+| [What gEdit does not do](#what-gedit-does-not-do), [Where things are](#where-things-are) | Limits; the files gEdit keeps |
 
 ---
 
@@ -33,22 +57,21 @@ the machine, not for the person who builds the editor — the build and design n
 
 ![The gEdit window: ribbon, tabs, program map, editor and status bar](../screenshots/main-window.png)
 
-*The ribbon with its eight tabs (here the NC tab), two open programs in the tab bar, the
-Program Map on the left with the tool the cursor is in marked, the bar beside the line
-numbers that shows how each line moves, and the status bar along the bottom. The theme here
-is the dark one.*
+*The gEdit window: the ribbon with its eight tabs along the top, the tab bar with the open
+programs, the Program Map on the left, the editor in the middle and the status bar along the
+bottom.*
 
 Across the top is the **ribbon**, with eight tabs:
 
 | Tab | What it holds |
 |---|---|
-| **File** | New, Open, Save, Save As, Save All, Close, **Reload** (read the file again from disk, [below](#reload-from-disk)) · the recent-files list · **Insert File** and **Append File** (group *Insert*), **Print** and **Export as HTML** (group *Print*) — see [Editing comfort](editing.md) |
-| **Edit** | Undo, redo, find, replace, comment, duplicate, move, delete line, select all, upper and lower case (plain text commands; on a program use **Convert Case…** on the NC tab) · **Find All…**, **Find in Folder…**, **Replace All…**, **Find Whole Address…** ([Searching](#searching)) · **Go to Line or Block…** (group *Go To*) · **Typing**: **Upper-Case Typing** switches [upper case while you type](#typing-forced-upper-case-and-no-accidental-joins) off or on for this session, **Auto Space** and **Automatic Block Number** do the same for the [two helps of Editing comfort](editing.md#auto-space) · **Bookmarks** (Name Bookmark, Bookmark All Matches, Bookmark Panel; [Bookmarks](editing.md#bookmarks)) · **Block Range** (Select and Delete; [Block Range](editing.md#select-and-delete-block-range)) |
-| **Insert** | **Insert Panel** (group *Templates*) shows the [Insert panel](templates.md#the-insert-panel), where the templates are inserted · **Edit Cycle…** for the cycle at the cursor (group *Cycles*) · **New Template from Selection…** and **Manage Templates…** for your own (group *Manage*). See [Writing with templates](templates.md) |
-| **NC** | Renumbering, removing block numbers, the cleanups, block skip and selecting a tool segment — see [Transformations](transformations.md) · group **Channels**: the sync-point keys, **Channels Side by Side**, **Split into Channel Documents**, **Merge Channels Back** — see [Channels](channels.md) |
-| **Backplot** | The controls of the [Backplot](backplot.md) panel — group *Panel*: **Backplot** (shows or hides the panel) and **Update** · group *Show*: **Rapid Moves**, **Points**, **Tool Vectors** · group *Measure*: **Caliper** · group *View*: **2D / 3D**, **Fit**, **Top View**, **Front View**, **Side View**, **Isometric View**. See [The Backplot tab](backplot.md#the-backplot-tab) |
-| **Tools** | Compare ([Comparing two programs](#comparing-two-programs)) · the commands built into gEdit, in the **Built-in Scripts** group, a button with an icon for each — **Program checks**, **Scale feed rates**, **Scale spindle speeds**, **Tool list**, **Extents**, **Address arithmetic**, **Translate**, **Rotate**, **Mirror**, **Expand Drilling Cycles**, **Statistics and Time** (see [Scripts](scripts.md)) · **Check Wait Codes** for [channels](channels.md#check-wait-codes) · **Test Profile on Document** for [profiles of your own](profiles.md#testing-a-profile-on-a-program) |
-| **Scripts** | Run a script, stop it, your own scripts (**My Scripts**), **New Script**, **Edit Script**, **Rescan**, **Add Folder**, **Add Demo Scripts** (six example scripts to start from) — see [Scripts](scripts.md) |
+| **File** | New, Open, Save, Save As, Save All, Close, **Reload** (read the file again from disk, [below](#reload-from-disk)) · the recent-files list · **Insert File** and **Append File**, **Print** and **Export as HTML** — see [Editing comfort](editing.md) |
+| **Edit** | Undo, redo, find, replace, comment, duplicate, move, delete line, select all, upper and lower case (plain text commands; on a program use **Convert Case…** on the NC tab) · **Find All…**, **Find in Folder…**, **Replace All…**, **Find Whole Address…** ([Searching](#searching)) · **Go to Line or Block…** · **Typing**: **Upper-Case Typing** switches [upper case while you type](#typing-forced-upper-case-and-no-accidental-joins) off or on for this session, **Auto Space** and **Automatic Block Number** do the same for the [two helps of Editing comfort](editing.md#auto-space) · **Bookmarks** ([Bookmarks](editing.md#bookmarks)) · **Block Range** ([Block Range](editing.md#select-and-delete-block-range)) |
+| **Insert** | The [Insert panel](templates.md#the-insert-tab), **Edit Cycle…**, and the template manager — see [Writing with templates](templates.md) |
+| **NC** | Renumbering, removing block numbers, the cleanups, block skip and selecting a tool segment — see [Transformations](transformations.md) · group **Channels** — see [Channels](channels.md) |
+| **Backplot** | The controls of the [Backplot](backplot.md) panel, listed in [The Backplot tab](backplot.md#the-backplot-tab) |
+| **Tools** | Compare ([Comparing two programs](#comparing-two-programs)) · the **Built-in Commands** group, a button with an icon for each of the eleven built-in commands — **Program checks**, **Scale feed rates**, **Scale spindle speeds**, **Tool list**, **Extents**, **Address arithmetic**, **Translate**, **Rotate**, **Mirror**, **Expand Drilling Cycles**, **Statistics and Time** (see [Scripts](scripts.md#the-built-in-commands)) · **Check Wait Codes** for [channels](channels.md#check-wait-codes) · **Test Profile on Document** for [profiles of your own](profiles.md#testing-a-profile-on-a-program) |
+| **Scripts** | Run a script, stop it, your own scripts (**My Scripts**), **New Script**, **Edit Script**, **Rescan**, **Add Folder**, **Add Demo Scripts** — see [Scripts](scripts.md) |
 | **View** | The command palette, the panels (Side Panel, Insert Panel, Code Inspector, Bottom Panel, Script Output), the motion-colour switch, folding, display switches · group **Editor**: **Split Editor**, **Split Editor Down**, **Close Split** ([below](#two-panes-split-editor)) · zoom, **Theme** and **Dark Mode**, settings, the shortcut list and About |
 
 The ribbon starts at the top of the window. The program's name is in the window's own title bar
@@ -79,7 +102,7 @@ sure](dialects.md#when-gedit-is-not-sure).
 There are six panels:
 
 - **Program Map**, on the left (`View ▸ Side Panel`) — the structure of the program.
-- **Insert**, on the left, the tab after the Program Map (**Insert Panel** on the Insert tab or on the View tab) — the templates of the program as a list, Favorites first and then one heading for each group; see [The Insert panel](templates.md#the-insert-panel).
+- **Insert**, on the left, the tab after the Program Map — the templates of the program; see [The Insert panel](templates.md#the-insert-panel).
 - **Inspector**, on the left beside the Program Map, closed until you open it (`View ▸ Panels ▸ Code Inspector`, `Cmd/Ctrl+Alt+A`) — what each word of the block at the cursor means on your machine, and what is in force after it; see [Understanding a block](inspector.md).
 - **Backplot**, on the right, closed until you open it (**Backplot** on the Backplot tab) — the toolpath of the program as lines; see [Backplot](backplot.md).
 - **Results**, at the bottom — what a transformation skipped, and the tables and findings
@@ -126,11 +149,9 @@ the channels of a program lined up at their waits, use the channel view: **Chann
 the first 50 open, with a message. You can also drag files onto the window from Finder or
 Explorer; folders are ignored with a message.
 
-Double-click an NC file in Explorer or Finder, or choose gEdit in *Open With*, and it opens in
-the running gEdit; on Windows and Linux a second start hands its files to the open window
-instead of opening another. **On Linux, double-click does not start gEdit in this version**:
-the package does not register the NC file types; use **Open** or drop the files on the window
-([Folders and files from the system](folders.md#opening-files-from-the-system)).
+Double-click on an NC file opens it in the running gEdit on Windows and macOS; on Linux use
+**Open** or drop the files on the window ([Folders and files from the
+system](folders.md#opening-files-from-the-system)).
 
 A file that is already open is brought forward instead of being opened twice, and the status
 bar says *<name> is already open*. gEdit asks the file system for the file's real path, so
@@ -328,30 +349,17 @@ compare it with what you have now (`Cmd/Ctrl+Alt+C`, then pick the file).
 of the name, and a name plus a stamp can be longer than a file name is allowed to be.
 gEdit counts that limit as 255 bytes on every system — 255 plain letters, fewer with
 umlauts. A program whose name is longer than 205 bytes is therefore filed under the
-beginning of its name, cut where the room ends, then a dash, eight hex digits worked out
-from the whole name, and its extension:
+beginning of its name, a dash, eight hex digits worked out from the whole name, and its
+extension. Only the backup's name is shortened: the copy is the file, byte for byte, and
+your program keeps the name you gave it.
 
-```
-<the first 193 bytes of the name>-3dbc6d6b.NC
-```
-
-The name is simply cut: nothing from its end survives but the extension (one longer than
-eight characters is dropped), and the eight digits keep two long names that begin alike
-apart. The copy itself is untouched — it is the file, byte for byte, under a name you can
-still recognise. Only the backup's name is shortened; your program keeps the name you gave
-it.
-
-**On Windows, long names need one setting.** gEdit reads and writes its own backups
-whatever they are called, but Windows Explorer and older programs stop at 260 characters
-for a whole path. A backup's path holds the program's name twice — as its folder and in
-the file name — so a name of about 90 characters is enough to pass that, whatever folder
-the program itself is in, and the result is a backup you cannot reach by hand. If that
-happens, switch the machine's long-path support on: `Computer
-Configuration ▸ Administrative Templates ▸ System ▸ Filesystem ▸ Enable Win32 long paths`
-in `gpedit.msc`, or set `LongPathsEnabled` to `1` under
-`HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\FileSystem` and restart. It needs
-Windows 10 version 1607 or newer; on an older Windows there is no such setting, and the
-way to reach the file is to copy the folder nearer the drive's root first.
+**On Windows, very long names need one setting.** Windows Explorer and older programs stop
+at 260 characters for a whole path, and a backup's path holds the program's name twice, so a
+name of about 90 characters is enough to pass that. If you cannot reach such a backup by
+hand, switch long-path support on: `Computer Configuration ▸ Administrative Templates ▸
+System ▸ Filesystem ▸ Enable Win32 long paths` in `gpedit.msc`, or set `LongPathsEnabled` to
+`1` under `HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\FileSystem` and restart
+(Windows 10 version 1607 or newer).
 
 **A new program has nothing to copy.** The first save of a file that is not on disk yet
 writes no backup, because there is no earlier version of it.
@@ -563,8 +571,7 @@ is that program.
 | A line, or a block number | `Ctrl+G`, then `120` for the line or `N120` for the block |
 | The next or previous tool change | `F7` / `Shift+F7`, wrapping around with a message |
 | The structure of the program | The Program Map panel |
-| A program start, a tool change or a cycle written for you | The Insert panel on the left (**Insert Panel** on the Insert tab), or a word typed on an empty line — see [Writing with templates](templates.md) |
-| Change one value of a cycle in a form | **Edit Cycle…** on the Insert tab — see [Edit Cycle](templates.md#edit-cycle) |
+| A program start, a tool change or a cycle written for you, or one value of a cycle changed in a form | The Insert panel, or a word typed on an empty line — see [Writing with templates](templates.md) |
 | What each word of this block means, and what is in force here | The inspector (`Cmd/Ctrl+Alt+A`) — see [Understanding a block](inspector.md) |
 | Which lines are rapids, straight moves, arcs, threads or cycles | The coloured mark beside the line numbers — see [Motion colours](inspector.md#motion-colours) |
 | A place you keep coming back to | A bookmark: `Cmd/Ctrl+F2` to set or clear it, `F2` and `Shift+F2` to step through them. Names, the panel of all bookmarks and Bookmark All Matches: [Bookmarks](editing.md#bookmarks) |
@@ -698,8 +705,7 @@ that is exactly the place where scaling a feed would cut a different thread.
 
 The hover opens above the word, or below it when there is no room above in the window. For a
 word on one of the first lines it can therefore be drawn over the tab bar and the ribbon while
-it is shown. The tips of the buttons in the search box at the top right of the editor are
-not cut off at the edge of the editor any more either.
+it is shown.
 
 gEdit draws no colour swatches in the editor: a line such as `#101=5` has no coloured square in
 front of the number, whatever the number looks like.
@@ -735,29 +741,28 @@ entry the project has written but not yet checked against a control's documentat
 **not shown in the hover at all** — the hover says the database does not describe the word,
 which is the honest answer while nobody has confirmed it; the completion list shows it with
 a "Not verified yet" note instead. **Your control's manual is the authority, not this
-editor.** The codes added in this version from the control manuals
+editor.** The codes taken from the control manuals
 ([listed in Dialects](dialects.md#codes-added-from-the-control-manuals)) are marked inside the
 project as waiting for a review, but gEdit does not show that mark: read them with the manual
 at hand.
 
 ## Checking a program before the machine
 
-Two built-in commands read a program without running it, and four more change its numbers.
-They are on the Tools tab (group *Built-in Scripts*) and are described in [Scripts](scripts.md):
-
-| | What it tells you |
-|---|---|
-| [Program checks](scripts.md#program-checks) | What the program does that the control or the machine will not like: a cut with the spindle stopped, a tool change inside a cycle, a jump to a block that is not there, a thread under constant surface speed, a number whose value depends on how your machine reads it, the stops |
-| [Extents](scripts.md#extents) | The smallest and largest value of every axis, for the program, each work offset and each tool, with the arcs counted, and how many positions could not be worked out |
-| [Address arithmetic](scripts.md#address-arithmetic) | Adds to, subtracts from, multiplies or divides chosen addresses. A Z shift moves the cycle positions that go with it, or refuses a block it cannot judge and lists it |
-| [Translate](scripts.md#translate), [Rotate](scripts.md#rotate), [Mirror](scripts.md#mirror) | Move the path by a shift, turn it about a point, or mirror it (on a lathe, in Z for the counter spindle). Arcs, cycle positions and the poles go with it, `G2`/`G3` and `G41`/`G42` swap in a mirror, and a block they cannot judge stops the whole run: nothing is written and every such block is listed |
+The built-in commands on the Tools tab read a program without running it. **Program checks**
+lists what the control or the machine will not like (a cut with the spindle stopped, a tool
+change inside a cycle, a jump to a block that is not there, a thread under constant surface
+speed), **Extents** gives the smallest and largest value of every axis, and **Tool list** the
+tools. The rest scale feeds and speeds, do arithmetic on addresses, move, turn or mirror the
+path, write drilling cycles out and estimate the time. All are described in
+[Scripts](scripts.md#the-built-in-commands).
 
 For a control that runs several programs at once, **Check Wait Codes** on the Tools tab
 compares the wait codes of the channels. It is described in [Channels](channels.md#check-wait-codes).
 
-None of this is a backplot or a simulation: they read the text, and a result is only as
+None of this is a simulation: the commands read the text, and a result is only as
 good as what gEdit is told about the machine. With no machine chosen they say "assumed" or
-leave a value alone rather than guess ([Machines](machines.md)). Block skip, for marking a
+leave a value alone rather than guess ([Machines](machines.md)). The [Backplot](backplot.md)
+shows the path as lines. Block skip, for marking a
 prove-out section, is on the NC tab ([Transformations](transformations.md#block-skip)).
 
 ## Comparing two programs
@@ -1017,16 +1022,9 @@ out) gets a message instead.
 
 ## Checking gEdit against your own programs
 
-gEdit is tested against programs written for it and against a few the owner published. If you
-build it yourself you can also check it against your own, which never leave your disk: put
-them in `tests/real/` (or the folder `GEDIT_REAL_FIXTURES` names) with a `manifest.json`, and
-run `npx vitest run realFixtures`. For each program it checks that the dialect is detected as
-you said, that no unknown mark is left outside comments (except the ones you list with a
-reason), that the program map and the tool list name the tools you expect, that the file
-survives a byte-exact round trip, that Scale Feed and Scale Speed at 100 % give back every
-byte, that the program checks, the extents and Address arithmetic run without a crash (adding 0 to `Z` must give back every byte), and that nothing else crashes. It prints counts only, never a file name or program text, and
-for the program checks a line of how many findings each check made in how many programs, which is where a check that cries wolf shows.
-The manifest and the report are described in [tests/real/README.md](../../tests/real/README.md).
+gEdit's own tests run on programs written for it. If you build gEdit from source, you can run
+them on your own programs as well; they never leave your disk and only counts are printed. The
+steps are in [tests/real/README.md](../../tests/real/README.md).
 
 ## Typing: forced upper case and no accidental joins
 
@@ -1134,7 +1132,7 @@ records with names of their own, and they live in their own file (`machines.json
 `settings.json`; your profiles and code files are files of their own in two folders.
 
 Settings are stored as a small JSON file that holds only what you changed, so a default
-that improves in a later version reaches you. `Open settings file` in the dialog opens it
+that gEdit improves reaches you. `Open settings file` in the dialog opens it
 as a document, for the few keys that are not in the dialog (column rulers, for example; a [profile](profiles.md#colours-tab-width-and-rulers-in-a-profile) can also set its own).
 
 Where that file is, and your own scripts folder beside it, is listed under
@@ -1144,20 +1142,19 @@ Where that file is, and your own scripts folder beside it, is listed under
 
 Being clear about this saves disappointment on the shop floor.
 
-- **No backplot, no 3D display, no simulation.** gEdit reads and writes text. It does not
-  know where the tool is.
+- **No simulation.** The [Backplot](backplot.md) draws the lines of the programmed path, in 2D
+  for turning and 3D for milling. It removes no material and knows no stock, fixture, tool or
+  machine, so it cannot say where the tool really is, and it draws only what it can place with
+  certainty.
 - **No machine communication.** No DNC, no serial, no FTP, no drip feed.
 - **No program management.** No library, no job queue, no PDM or ERP link. (A Siemens *job
   list* file is read for one thing only: which program is which channel, see
   [Channels](channels.md#the-siemens-job-list).)
-- **Translate, rotate and mirror move the path, not the machine.** They work in the XY plane
-  of a milling program (rotate and mirror) and, on a lathe, translate and mirror in Z for the
-  counter spindle. They do not rotate a lathe program, do not follow a subprogram or macro
-  call, do not work on a program in a tilted plane, mirror or scaling, and do not reverse
-  the path to turn conventional milling back into climb milling. A block they cannot judge
-  stops the run and nothing is written. They do not set the tool nose direction of a
-  mirrored lathe program: you do. Check the result on the machine's own simulation. See
-  [Scripts](scripts.md#translate).
+- **Translate, rotate and mirror move the path, not the machine.** A block they cannot judge
+  stops the run and nothing is written. They do not set the tool nose direction of a mirrored
+  lathe program, and do not turn conventional milling back into climb milling: you do. Check
+  the result on the machine's own simulation. What they do not cover is under
+  [What translate, rotate and mirror do not cover](scripts.md#what-translate-rotate-and-mirror-do-not-cover).
 - **Six dialects: Fanuc mill, Fanuc lathe, Heidenhain Klartext, Okuma OSP for turning, and
   Sinumerik 840D for turning and for milling.** Milling on an Okuma control is not covered:
   an Okuma milling program opens with the turning profile, which reads some of its codes
@@ -1165,25 +1162,23 @@ Being clear about this saves disappointment on the shop floor.
   other control opens with the profile that fits best.
 - **Channels are read, not run.** For a control with several channels (two turrets, two
   paths) gEdit can show the channels apart and check that the wait codes fit each other. It
-  does not know what a wait does at the machine, it reorders and synchronizes nothing, and a
-  clean check is no proof that the program runs. **Channels Side by Side** opens the channel view, which shows the channels
-  in panes next to each other, lined up at the waits, up to four; it does not run them or
-  show a time axis. **Split into Channel
-  Documents** makes one document for each channel, and **Merge Channels Back** writes your
-  changes in them back into the program. See [Channels](channels.md).
+  does not know what a wait does at the machine, it reorders and synchronizes nothing, shows
+  no time axis, and a clean check is no proof that the program runs. See
+  [Channels](channels.md#what-gedit-does-with-a-channel-and-what-it-does-not).
 - **A profile of your own describes; it does not compute.** It changes how a dialect's
   programs are recognised, numbered and explained and what typing does. It cannot run code,
   and a control gEdit has no profile for is still read by the closest dialect — see
   [Your own profiles and code files](profiles.md#what-a-profile-of-yours-is-not).
-- **gEdit does not know your machine unless you tell it.** Whether `X50` is 50 mm or
-  0.050 mm, which G-code system a lathe uses, what is modal at power-on: all of that is a
-  machine setting, and with no machine configured gEdit says "assumed" and refuses to
+- **gEdit does not know your machine unless you tell it.** What a number without a decimal
+  point is worth, which G-code system a lathe uses, what is modal at power-on: all of that is
+  a machine setting, and with no machine configured gEdit says "assumed" and refuses to
   compute the values that depend on it. It never reads a control, and it never imports a
   parameter file — you type it in once. See [Machines](machines.md).
-- **Python is needed only for your own scripts.** gEdit ships no Python scripts: the eleven
-  commands on the Tools tab are built into gEdit, and everything on this page and in
-  [Transformations](transformations.md) works without Python. If Python is missing or older than 3.9, the commands that run one
-  of your own scripts are disabled with a message and nothing else changes.
+- **Python is needed only for your own scripts.** gEdit ships no Python scripts: the
+  [built-in commands](scripts.md#the-built-in-commands) are part of gEdit, and everything on
+  this page and in [Transformations](transformations.md) works without Python. If Python is
+  missing or older than 3.9, the commands that run one of your own scripts are disabled with
+  a message and nothing else changes.
 - **Scripts are not sandboxed.** A script is an ordinary program running with your rights.
   See [the security section of Scripts](scripts.md#security).
 - **On Windows and Linux, logging out or shutting down skips the unsaved-changes prompt** —

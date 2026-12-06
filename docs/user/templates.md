@@ -8,6 +8,14 @@ You can change a cycle that is already in the program through the same kind of f
 keep templates of your own: write them in the **template manager**, or turn a few lines of
 a program into one.
 
+## In brief
+
+- Open the **Insert panel** (Insert tab) and click a template: a form asks for the values and shows the text that will be written. Insert is one undo step.
+- gEdit writes exactly what you type and refuses what does not fit. It never rounds. A field can be a formula.
+- **Edit Cycle…** changes the cycle at the cursor in a form and rewrites only the words you changed.
+- Starred templates come first. You can write your own in the template manager or from a few selected lines of a program.
+- Every template that ships is marked "Review pending": read what it inserts against your control before you run it.
+
 This page covers inserting a template, completion, favourites, Edit Cycle, the template
 manager, **New Template from Selection**, and where your templates are kept. What gEdit does
 with a number you type is the same everywhere: it writes **exactly what you typed**, in the
@@ -38,26 +46,13 @@ and never corrects a value for you.
 
 ## The Insert tab
 
-The templates are not on the **Insert** tab. They are in the [Insert panel](#the-insert-panel)
-on the left. The tab holds what is not a template to insert:
+The templates themselves are not on the **Insert** tab. They are in the
+[Insert panel](#the-insert-panel) on the left. The tab holds three groups:
 
-- **Templates** with **Insert Panel**, which shows the Insert panel.
+- **Templates** with **Insert Panel**, which shows the panel.
 - **Cycles** with **Edit Cycle…** ([Edit Cycle](#edit-cycle)).
 - **Manage** with **New Template from Selection…** and **Manage Templates…**
   ([from selection](#new-template-from-selection), [the manager](#the-template-manager)).
-
-The panel shows the templates of the program you are in. A Fanuc lathe program shows
-the lathe's templates and not the mill's; a Klartext program shows the Klartext ones. The
-list follows the program's dialect, its machine type (mill or lathe) and, on a Fanuc lathe,
-the G-code system: a program under G-code system B gets that system's own **Tool start**
-(`G92 S` instead of `G50 S`), the same program under system A gets the other. See
-[Machines](machines.md#the-fanuc-lathe) for how a program's G-code system is decided.
-
-A built-in template's row in the panel carries a small dot and the tooltip "Not yet
-reviewed"; the tooltip also shows the template's description.
-
-**Program start**, the first lines of a program in the dialect's own style, is a template like
-the others: it is in its own group in the Insert panel. In a new, empty file it writes into line 1.
 
 The same commands are in the command palette (**F1**): *Insert: Insert Template…* lists the
 templates of the program in groups, favourites first; *Insert: <template name>* inserts one
@@ -248,8 +243,15 @@ This is where the templates are inserted. It lists the templates of the program 
 **Favorites** first when you have starred templates, then one heading for every group the
 templates are filed under (*Program*, *Tool change*, *Drilling*, …). Under a heading every
 template of the group is a row; the ones marked **Show first in its group** in the manager come
-first. **Program start** is in its group. A built-in template that is not yet reviewed carries a
-small dot and the tooltip "Not yet reviewed".
+first. **Program start**, the first lines of a program in the dialect's own style, is a template
+like the others, in its own group; in a new, empty file it writes into line 1. A built-in template
+that is not yet reviewed carries a small dot and the tooltip "Not yet reviewed", which also shows
+the template's description.
+
+The list follows the program's dialect, its machine type (mill or lathe) and, on a Fanuc lathe,
+the G-code system: a program under G-code system B gets that system's own **Tool start**
+(`G92 S` instead of `G50 S`), the same program under system A gets the other. See
+[Machines](machines.md#the-fanuc-lathe) for how a program's G-code system is decided.
 
 A click on a row opens the template's form: the same form, the same place in the program and the
 same refusals as for a template from the palette. While no program is open the panel says *Open a
@@ -321,14 +323,17 @@ in the text.*
 - **Okuma:** the `G181` and other cycle blocks are edited word by word, like Fanuc. A
   one-block cycle written twice in a row (two `G74` blocks) is two cycles, each with its own
   form.
+- **A cycle written in two blocks** (the lathe roughing, grooving and threading cycles
+  `G71` to `G76` in their two-block form) is edited **one block at a time**: the form shows
+  the parameters of the block the cursor is on, and its title says which (*block 2 of 2*).
 
 **Where Edit Cycle says no.** It tells you in the status bar, in plain words, and opens no
 form:
 
 - *This cycle is written in two blocks. Edit it in the text, or insert it from a template.*
-  The lathe roughing and threading cycles `G71` to `G76` in their two-block form have
-  parameters that belong to the first or the second block, and a form could put a word in
-  the wrong one. Their templates insert both blocks.
+  This is said only for a two-block cycle whose parameters gEdit cannot assign to the first
+  or the second block; a form could put a word in the wrong one. A new two-block cycle is
+  inserted from its template, which writes both blocks.
 - *This block runs the cycle written on line N. Edit the cycle there.* A position line
   under a modal cycle (`X80.` after `G83`, a Klartext `CYCL CALL`, a Sinumerik position
   after `MCALL`) is not the cycle: edit it where it is defined.
@@ -660,8 +665,8 @@ as a recommendation for your machine. Some things the templates do on purpose:
   beyond the dialect, the machine type and the G-code system of the program.
 - Only the lines a template writes get block numbers; see [Block numbers](#block-numbers) for
   what that leaves behind.
-- Edit Cycle does not edit a cycle that is written in two blocks, nor one that is a variable
-  or an expression.
+- Edit Cycle edits a cycle that is written in two blocks one block at a time, and does not
+  edit a cycle that is a variable or an expression.
 - A formula has no units.
 - The manager does not reorder built-in templates, import or export a single template, or
   edit the other members of the code file. Copy the file, or open it in a tab, for that

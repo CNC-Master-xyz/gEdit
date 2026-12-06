@@ -260,11 +260,6 @@ function releaseScratch(owner: ScratchOwner): void {
   }
 }
 
-/** The models a comparison runs on (a test counts them through Monaco's registry). */
-export function scratchModelCount(): number {
-  return Object.values(scratch).filter((model) => model && !model.isDisposed()).length;
-}
-
 // ---------------------------------------------------------------------------
 // The diff editor
 // ---------------------------------------------------------------------------

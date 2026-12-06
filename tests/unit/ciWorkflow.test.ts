@@ -47,11 +47,24 @@ describe('ci.yml: the checks job', () => {
 describe('ci.yml: the python job', () => {
   const python = job(CI, 'python');
 
-  it('runs the whole suite on Windows as well, with the newest interpreter', () => {
-    expect(python).toMatch(/os: \[ubuntu-22\.04\]/);
-    expect(python).toMatch(/include:[\s\S]*- os: windows-latest\n\s+python: '3\.12'/);
+  it('runs the whole suite once, on Linux with Python 3.12', () => {
+    expect(python).toContain("- { os: ubuntu-22.04, python: '3.12', full: true }");
+    expect(python.match(/full: true/g)).toHaveLength(1);
     expect(python).toContain('runs-on: ${{ matrix.os }}');
-    expect(python).toContain('python -m unittest discover -s tests/python -t .');
+    expect(python).toMatch(/- name: [^\n]*\n\s+if: matrix\.full\n\s+run: python -m unittest discover -s tests\/python -t \./);
+  });
+
+  it('runs only the demo scripts and the header guard on Python 3.9 and on Windows', () => {
+    expect(python).toContain("- { os: ubuntu-22.04, python: '3.9', full: false }");
+    expect(python).toContain("- { os: windows-latest, python: '3.12', full: false }");
+    expect(python).toMatch(/if: \$\{\{ !matrix\.full \}\}\n\s+run: python -m unittest tests\.python\.test_demo_scripts tests\.python\.test_builtin_headers\n/);
+    // Both modules exist, so the short legs cannot silently run nothing.
+    expect(existsSync(ROOT + 'tests/python/test_demo_scripts.py')).toBe(true);
+    expect(existsSync(ROOT + 'tests/python/test_builtin_headers.py')).toBe(true);
+  });
+
+  it('gives the short legs a shorter time limit than the full suite', () => {
+    expect(python).toContain('timeout-minutes: ${{ matrix.full && 30 || 10 }}');
   });
 
   it('turns line-ending conversion off for the Windows checkout, before the checkout', () => {

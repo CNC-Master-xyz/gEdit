@@ -5,6 +5,8 @@ Compare two NC programs side by side, for example a re-posted program against th
 Tag format: `Priority · Size · Delivery`.
 
 > **Status.** Design note from 2026-09-19. What shipped is described in the user guide ([Comparing two programs](../user/README.md#comparing-two-programs)); where this note and the guide differ, the guide is right. Status per section: starting a comparison, the review mode with its ignore options, merging in both directions, export and two files on disk shipped (Phase 1 and M11). Not built: a numeric tolerance (cut). Built in Phase 4: word-level marking (P4.24) and the aligned diff with merge (P4.25). The `P2` tags below were met in M11, not earlier; the tag `P3` on the aligned diff means Phase 4 (the roadmap says which is which).
+>
+> **Note of 2026-12-06.** Kept as the design note of compare: review mode, merge, word marks and the aligned view are built (M11, P4e). For a summary of how gEdit is built, see [architecture.md](architecture.md).
 
 ## Starting a comparison
 

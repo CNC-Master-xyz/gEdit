@@ -10,7 +10,7 @@
 // taken where it means something, against a real editor, in the `m3-perf` scenario.
 //
 // The goldens live in `tests/fixtures/expected/outline/<fixture>.json`, one file per
-// fixture, so the Python side (§7.10) and a future profile can be checked against the
+// fixture, so the runtime scenarios (`tests/runtime`) and a future profile can be checked against the
 // same tables. Regenerate them with `npx vitest run outline -u`.
 
 import { existsSync, readFileSync } from 'node:fs';

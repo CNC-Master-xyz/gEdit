@@ -3379,17 +3379,6 @@ pub fn contour_flips<'a>(
     Some(out)
 }
 
-/// [`contour_flips`] for a step.
-pub fn contour_flips_of<'a>(
-    step: &Step<'a>,
-    tracker: &mut PathTracker<'a>,
-    roles: &[WordRole<'a>],
-    op: &Op,
-) -> Option<Vec<WordRole<'a>>> {
-    ensure_data(tracker);
-    contour_flips(&block_of(step, tracker), roles, op)
-}
-
 fn contains_json(list: &[&Json], entry: &Json) -> bool {
     list.iter().any(|known| same_json(known, entry))
 }

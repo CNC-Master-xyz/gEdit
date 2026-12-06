@@ -15,8 +15,9 @@
 //     declares no `block` at all (a user database written before B1). The inspector then
 //     pairs neighbouring blocks (`inspect.ts` `isPair`), as it did before.
 //
-// The Python twin is `_nc_modal.cycle_block_of` / `params_of_block` (exported by `gedit_nc`);
-// both are held to the same cases.
+// The twin is `cycle_block_of` / `params_of_block` in the Rust crate (`src-tauri/crates/gedit-nc`,
+// `modal.rs`; the Python oracle `tests/python/oracle/_nc_modal.py` has them too); they are held
+// to the same cases.
 
 import type { CodeEntry, CodeParam } from './types';
 

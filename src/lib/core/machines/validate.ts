@@ -9,7 +9,7 @@
 //                      it sets have to be ones that profile offers, and the values have to
 //                      be ones it declares.
 //
-// The rule both halves serve: **a record that is not understood is kept, reported and not
+// The rule both steps serve: **a record that is not understood is kept, reported and not
 // used.** Never dropped (a hand edit is the user's work), never repaired (a repaired
 // machine reads numbers differently from the one the user wrote down), never silently
 // selectable. `validateMachine` therefore reports and the caller treats any problem as
@@ -57,8 +57,8 @@ const UNIT_CLASSES: readonly NumberClass[] = ['length', 'feedPerMin', 'feedPerRe
 
 /**
  * Decimal text, the way an increment is stored: digits, optionally a point and more
- * digits. No exponent, no sign, no spaces — the value goes into `Decimal` arithmetic in
- * Python and into string arithmetic in TypeScript, and a float would already have lost
+ * digits. No exponent, no sign, no spaces — the value goes into exact decimal arithmetic in
+ * Rust and into string arithmetic in TypeScript, and a float would already have lost
  * `0.001` by the time anyone noticed.
  */
 const DECIMAL_RE = /^\d+(?:\.\d+)?$/;

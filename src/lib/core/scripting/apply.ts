@@ -47,7 +47,7 @@
 // **The trailing-LF rule** (plan §5 WP5.1): a single trailing LF in *plain* stdout is
 // dropped when the input did not end with one. `print()` adds a newline, and without this
 // every replace run would grow the program by one empty line. It does **not** apply to an
-// envelope's `text`, which the script chose deliberately (`gedit_nc.envelope`).
+// envelope's `text`, which the script chose deliberately (`envelope` in the Rust crate's `script.rs` writes it).
 //
 // **One addition WP5.1 made to that rule: every text is put into LF form first** (`toLf`,
 // `core/text/eol.ts`). A document is held as LF in memory and gets its own ending back on
@@ -59,7 +59,7 @@
 // trailing-LF rule, so "a single trailing LF" also covers a trailing CRLF.
 //
 // **What is *not* checked here.** Findings are the script's own line numbers in the
-// *document*'s coordinates (the bundled scripts add `input.startLine` themselves), so this
+// *document*'s coordinates (the built-in commands add `input.startLine` themselves), so this
 // function neither shifts nor clamps them; a finding that points past the end is the
 // script's bug and stays visible as one.
 //
@@ -68,7 +68,7 @@
 // Results panel renders one real `<button>` per row and per finding with no virtualisation.
 // A script that returns a finding per line of a 300k-line program — easy to write by
 // accident, and bounded only by the 64 MiB stdout cap — would otherwise stall the UI
-// thread. The two bundled `Findings` classes cap themselves at 200 and report what they
+// thread. The built-in commands cap their findings at 200 themselves and report what they
 // dropped; `MAX_FINDINGS` is the same promise made where it cannot be removed by copying a
 // script to My Scripts. What was dropped is counted, never silently discarded:
 // `ReportData.dropped` carries it and the panel says so.
@@ -99,7 +99,7 @@ const SEVERITIES = new Set(['info', 'warning', 'error']);
 /**
  * At most this many findings are taken from one envelope or report.
  *
- * Generous next to the 200 the bundled scripts cap themselves at, and small enough that
+ * Generous next to the 200 the built-in commands cap themselves at, and small enough that
  * the Results panel's one-button-per-finding markup stays a list and not a freeze.
  */
 export const MAX_FINDINGS = 1000;
@@ -181,7 +181,8 @@ function error(reason: ApplyErrorKey, r: RunResult, params?: Record<string, numb
 }
 
 /**
- * `gedit_nc.report()`'s JSON as the Results panel's shape, or null when it is not one.
+ * The JSON of a `report` result (written by the Rust crate's `script.rs`, or by a script's own
+ * `print`) as the Results panel's shape, or null when it is not one.
  *
  * `docId` is left off: the caller knows which document ran, this function does not.
  */
@@ -217,7 +218,7 @@ export function parseReport(stdout: string): ReportData | null {
   return report;
 }
 
-/** The `{ text, message, findings }` of `gedit_nc.envelope()`, or null when it is not one. */
+/** The `{ text, message, findings }` of an envelope result (`script.rs` writes it), or null when it is not one. */
 export function parseEnvelope(
   stdout: string,
 ): { text: string; message?: string; findings?: Located[]; dropped?: number } | null {

@@ -678,27 +678,38 @@ mod tests {
 
     #[test]
     fn a_folder_that_is_not_a_package_name_is_listed_with_the_reason_and_not_read() {
-        let dir = scratch(
-            "badname",
-            &[
-                ("My Shop/profiles/p.json", PROFILE),
-                ("con/scripts/a.py", "#"),
-                ("ok/", ""),
-            ],
-        );
+        // `con` is a device name: Windows refuses to create a folder of that name (os error
+        // 267), so there the folder is left out of what is created and of what is expected.
+        // The name rule itself, device names included, is pinned on every platform by the
+        // table in `the_name_rule_is_the_one_of_a_user_file_stem` above and the one in
+        // `userfiles.rs`.
+        let device = !cfg!(windows);
+        let mut files = vec![("My Shop/profiles/p.json", PROFILE)];
+        if device {
+            files.push(("con/scripts/a.py", "#"));
+        }
+        files.push(("ok/", ""));
+        let dir = scratch("badname", &files);
         let list = list_in(&dir, &[]);
-        assert_eq!(names(&list), ["My Shop", "con", "ok"]);
+        let expected: &[&str] = if device {
+            &["My Shop", "con", "ok"]
+        } else {
+            &["My Shop", "ok"]
+        };
+        assert_eq!(names(&list), expected);
         assert_eq!(
             list.packages[0].error.as_deref(),
             Some("not a package name: has to start with a lower-case letter or a digit")
         );
-        assert_eq!(
-            list.packages[1].error.as_deref(),
-            Some("not a package name: device name")
-        );
+        if device {
+            assert_eq!(
+                list.packages[1].error.as_deref(),
+                Some("not a package name: device name")
+            );
+        }
         assert_eq!(list.packages[0].profiles, 0);
-        assert!(list.packages[2].error.is_none());
-        // Nothing of the two reaches a load.
+        assert!(list.packages[list.packages.len() - 1].error.is_none());
+        // Nothing of the bad names reaches a load.
         assert!(files_in(&dir, crate::userfiles::Kind::Profiles, &[]).is_empty());
         assert!(script_roots(&dir, &[]).iter().all(|(name, _)| name == "ok"));
         let _ = fs::remove_dir_all(&dir);

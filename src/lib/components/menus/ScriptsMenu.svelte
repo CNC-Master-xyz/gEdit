@@ -3,7 +3,7 @@
   `data-script-id`). Owner: WP5.2. Registered by `contrib/scripts.ts`.
 
   **Two lists, one component (B1 A9).** `scope="bundled"` is the Tools tab's list of the
-  scripts that ship with gEdit (program checks, scale feed, tool list, ...); `scope="own"`
+  built-in commands (program checks, scale feed, tool list, ...); `scope="own"`
   is the Scripts tab's list of the user's own scripts (the user folder and any folder added
   by hand). `scope="all"` (the default) is both, as before. `BundledScriptsMenu.svelte` and
   `OwnScriptsMenu.svelte` are the two registrations, because a ribbon group component takes
@@ -13,7 +13,7 @@
   come from `scripts_list` and change with every rescan, every new script and every folder
   the user adds.
 
-  **The built-in scripts are ribbon buttons with an icon** (`RibbonButton`, the icon from
+  **The built-in commands are ribbon buttons with an icon** (`RibbonButton`, the icon from
   `app/scriptIcons.ts` by file name), in one row like the commands of any other group: they
   are a fixed set gEdit knows. The user's own scripts stay the small text buttons below,
   because there can be any number of them and a header names no icon.
@@ -205,7 +205,7 @@
     overflow-x: auto;
     padding: 0 4px;
   }
-  /* The built-in scripts: one row of ribbon buttons; the ribbon itself scrolls. */
+  /* The built-in commands: one row of ribbon buttons; the ribbon itself scrolls. */
   .scripts-menu.bundled {
     max-width: none;
     overflow-x: visible;

@@ -23,6 +23,24 @@ What a machine buys you is that gEdit stops saying "I cannot
 know that" about the values in your program. A control that runs several programs at once, such as a
 twin-turret lathe, has [channel settings](#channels) as well; those are the one thing that needs a machine.
 
+## In brief
+
+- A **dialect** says how a program is written. A **machine** says how one control reads it: whether `X50` is 50 mm or 0.050 mm, which G-code system a lathe uses, whether `X` is a diameter, what is in force at power-on.
+- **No machine, no guess.** Where the readings disagree and you have not said which control a program is for, a word gets no value, only the list of readings. Everything else works without a machine.
+- Define a machine once under **Settings ▸ Machines**, then pick it in the status bar for a program, or make it the default for its dialect. A machine can also own a folder.
+- Your machines are one file. Export and import move them to another computer; an import only adds.
+- gEdit never reads your control and never rewrites your program because of a machine setting.
+
+| On this page | |
+|---|---|
+| [Why it matters](#why-it-matters-the-number-without-a-decimal-point), [The three ways a control reads a number](#the-three-ways-a-control-reads-a-number) | The number without a decimal point |
+| [The Numbers table](#the-numbers-table), [What "none" means](#what-none-means) | How a machine's number rule is stated |
+| [Defining a machine](#defining-a-machine), [Choosing the machine for a document](#choosing-the-machine-for-a-document), [Folders of a machine](#folders-of-a-machine) | Set up and use a machine |
+| [The Fanuc mill](#the-fanuc-mill-the-t-word-and-m6), [The Fanuc lathe](#the-fanuc-lathe), [Okuma](#okuma-the-unit-system-scales-every-number), [Sinumerik](#sinumerik-diameter-programming-and-the-rest) | What each family needs from a machine |
+| [Motion and limits](#motion-and-limits), [Channels](#channels) | Rapid rates, travel, channel settings |
+| [Where the file is](#where-the-file-is-and-how-to-back-it-up), [Moving machines to another computer](#moving-machines-to-another-computer) | The file, backup, import and export |
+| [What gEdit assumes](#what-gedit-assumes-and-what-it-does-not-know) | The defaults, and what is not known |
+
 ---
 
 ## Why it matters: the number without a decimal point
@@ -1142,6 +1160,6 @@ And three things gEdit does not do at all, so that nothing here is oversold:
 - **It does not read your control.** There is no connection to a machine, and no import of a
   parameter file. What gEdit knows is what you typed into the form.
 - **It does not simulate.** A machine configuration changes how a value is *read*, not where
-  the tool goes. There is no backplot.
+  the tool goes. The [Backplot](backplot.md) draws the programmed path and knows no machine.
 - **It does not correct your program.** Choosing a machine never rewrites a single byte.
   What changes is what gEdit is willing to tell you about the bytes that are there.

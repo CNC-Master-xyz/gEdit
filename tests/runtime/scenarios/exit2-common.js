@@ -7,8 +7,8 @@
 //      folder (`exitDir`). The README there is the contract: which program, which golden, in
 //      which order, what is compared how. A scenario never retypes an expected answer; it reads
 //      the golden and compares what the running app shows with it. A golden is read from
-//      `expected/`; the bundled commands are built into gEdit, so the run without Python
-//      compares with the same goldens (`expected-nopython/` is no longer read).
+//      `expected/`; the built-in commands are built into gEdit, so the run without Python
+//      compares with the same goldens.
 //   2. **One scenario per criterion** (X1, X2, X5, X6, X8, X9, X11, X12), in the order of the
 //      README. Every scenario starts a fresh app with an empty HOME, so "no machine exists at
 //      all" (X1, X2) holds by construction; the rest of the README's order is kept *inside* a
@@ -81,15 +81,14 @@ export async function gold(h, dir, name) {
 }
 
 /**
- * The text of a golden program, from `expected/` or from `expected-nopython/`.
+ * The text of a golden program, from `expected/`.
  * @param {Harness} h
  * @param {string} dir
  * @param {string} name
- * @param {boolean} [noPython]
  * @returns {Promise<string>} the bytes as a string (CRLF kept)
  */
-export async function goldText(h, dir, name, noPython = false) {
-  return h.disk.read(`${dir}/${noPython ? 'expected-nopython' : 'expected'}/${name}`)
+export async function goldText(h, dir, name) {
+  return h.disk.read(`${dir}/expected/${name}`)
 }
 
 /** CRLF folded to LF. @param {string} text */

@@ -17,6 +17,8 @@
 // point here: this runs on the owner's own machine, on files they chose.
 
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 /**
  * What is worth a second look, and why. The wording is what the owner reads.
@@ -180,4 +182,4 @@ function main(argv) {
   return flagged > 0 ? 1 : 0;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) process.exit(main(process.argv));
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) process.exit(main(process.argv));

@@ -174,7 +174,7 @@ function countsFeed(value: NumberInput, cls: (typeof POINTLESS_FEED_CLASSES)[num
  * inch step the choice does not name is not kept from the preset either (it belonged to the
  * old step); the class then falls back to a tenth of the metric one, as an increment does.
  * The machine stores the result whole, like a preset, so nothing has to read the option
- * itself: `numbers.ts`, `_nc_machine.py` and every script read the classes they always read.
+ * itself: `numbers.ts`, the Rust crate's `machine.rs` and every script read the classes they always read.
  */
 export function withPointlessFeeds(value: NumberInput, choice: PointlessFeedChoice | undefined): NumberInput {
   const out = clone(value);

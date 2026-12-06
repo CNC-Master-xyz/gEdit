@@ -66,7 +66,7 @@ export function scriptsForProfile(
  * subfolder. Within a section the order is `scripts_list`'s.
  *
  * The sections follow the order their first script appears in, rather than an alphabetical
- * one, so the menu mirrors what the backend listed — bundled scripts first, then the packages
+ * one, so the menu mirrors what the backend listed — the built-in commands first, then the packages
  * by name, then the user folder, then the extra folders — and a rescan cannot reshuffle it.
  * The scripts of a package are sections of their own (`ScriptGroup.package`), one per package
  * and subfolder, after the ungrouped section of everything else.

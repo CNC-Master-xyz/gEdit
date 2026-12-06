@@ -23,9 +23,8 @@ import { profiles } from '$lib/stores/profiles';
 import { t } from '$lib/i18n';
 import type { NewDocMeta } from '$lib/app/types';
 
-// The Insert tab's component and the dialogs it never opens here.
+// The dialogs it never opens here.
 vi.mock('$lib/components/forms/FormDialog.svelte', () => ({ default: {} }));
-vi.mock('$lib/components/shell/TemplatesGroup.svelte', () => ({ default: {} }));
 
 const meta: NewDocMeta = {
   path: '/nc/part.nc',

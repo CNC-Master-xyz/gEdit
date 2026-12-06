@@ -4,6 +4,22 @@ The **Backplot** panel draws the toolpath of the active program as lines, so you
 a program makes before it goes to the machine, and find the block behind a line you do not
 understand.
 
+## In brief
+
+- The panel is on the right of the editor and closed until you open it (**Backplot** on the **Backplot** tab).
+- A lathe program is drawn in 2D (Z across, X up), a milling program in 3D. Click a line to go to its block.
+- Only what gEdit can place with certainty is drawn. The rest is listed under **Not drawn**, with the line and the reason.
+- It draws lines of the programmed path. It is not a simulation: no material removal, no stock, fixtures or tools, no machine model.
+- A program of more than 20,000 lines is not redrawn as you type: press **Update**.
+
+| On this page | |
+|---|---|
+| [Opening it](#opening-it), [What you see](#what-you-see) | Where the panel is, 2D or 3D, how each kind of move is drawn |
+| [The Backplot tab](#the-backplot-tab), [The buttons](#the-buttons) | Every control, and the mouse |
+| [The link with the editor](#the-link-with-the-editor), [The caliper](#the-caliper), [Tool vectors](#tool-vectors) | Click a line to find the block; measure; tool direction |
+| [Work offsets](#work-offsets), [What is not drawn](#what-is-not-drawn) | What is left out and why |
+| [When the plot updates](#when-the-plot-updates), [What it does not do](#what-it-does-not-do) | Refresh, and the limits |
+
 It reads the program the way [Extents](scripts.md#extents) does: from the top, block by block,
 keeping track of the units, the plane, absolute and incremental input and what is in force. It
 draws what it can place **with certainty**. What it cannot place is listed, with the line and the
@@ -18,7 +34,7 @@ or your tools, and it does not know where the machine is. See [What it does not 
 
 ## Opening it
 
-The panel is in a region on the **right** of the editor, new in this version. It is closed until
+The panel is in a region on the **right** of the editor. It is closed until
 you open it:
 
 - **Backplot** on the **Backplot** tab of the ribbon (group *Panel*), or
@@ -92,13 +108,12 @@ The **Backplot** tab of the ribbon, between **NC** and **Tools**, holds the cont
 | *View* | **2D / 3D**, **Fit**, **Top View**, **Front View**, **Side View**, **Isometric View** |
 
 Each of these does what the button of the same name in the panel does ([below](#the-buttons)).
-Apart from **Backplot** and **Update**, they work only while the Backplot panel is open and has a
+Apart from **Backplot** and **Update**, they work only while the panel is open and has a
 plot. **Tool Vectors** is not available for a program without tool vectors (a lathe program), and
 the four standard views only in 3D.
 
-A ribbon button does not show whether a switch is on; the buttons in the panel do. The small
-buttons in the panel stay, so you can use either. All of the commands are in the palette (`F1`)
-under *Backplot*. None has a key.
+A ribbon button does not show whether a switch is on; the buttons in the panel do, so you can use
+either. All of the commands are in the palette (`F1`) under *Backplot*. None has a key.
 
 ---
 
@@ -192,7 +207,7 @@ A click on a row goes to that line. Nothing is guessed.
 | Reason | What it means |
 |---|---|
 | A variable or an expression | The value is not a number in the program text (`#101`, `R5`, `X[#1+2]`). |
-| A subprogram call | Calls are **not followed** in this version. The positions after a call are not known until the program states them again. |
+| A subprogram call | Calls are **not followed**. The positions after a call are not known until the program states them again. |
 | A frame, or a tilted or rotated plane | Moves inside `G68`, `PLANE SPATIAL`, `ROT` and the like are not drawn. |
 | Machine coordinates | `G53`, `G28`, Klartext `M91` and `M92`. The position after the move is not known either. |
 | The passes of a roughing cycle | The control computes them. The contour blocks are drawn. |
@@ -217,13 +232,9 @@ the same reader that Extents uses. Only one run goes at a time.
 
 ## What it does not do
 
-These are not planned.
-
 - Removing material, a stock, fixtures.
 - Drawing the tools to size, or automatic tool shapes.
 - The moves to and from the tool change, and anything in the machine coordinate system. gEdit does not
   know where the machine is.
-- Following subprogram calls (in this version).
+- Following subprogram calls.
 - Animation.
-
-The plot is drawn with the canvas of the window. gEdit has not added a graphics library for it.

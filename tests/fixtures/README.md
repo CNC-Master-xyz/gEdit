@@ -314,8 +314,8 @@ All of them except `nul-heavy.bin` hold the same short milling program.
 ## `exit/`: the Phase 1 exit-criteria programs
 
 Three programs and the bytes `m5-exit-criteria` and `m5-exit-criteria-nopython` must save
-(`expected/`, `expected-nopython/`); they are also the programs of the screenshots in the
-top-level README. Written by `exit/gen-exit.py`; do not edit them by hand.
+(`expected/`; the built-in commands give the same bytes without Python); they are also the
+programs of the screenshots in the top-level README. Written by `exit/gen-exit.py`; do not edit them by hand.
 `exit/README.md` describes each file. `tests/unit/fixtures.test.ts` does not walk `exit/`.
 
 ## `exit2/`: the Phase 2 exit-criteria programs
@@ -325,8 +325,9 @@ The programs, user files and goldens of `m13-exit-criteria` and
 
 - **The inputs** are written by `exit2/gen-exit2.py`; do not edit them by hand. The two
   report scripts under `exit2/scripts/` are plain files.
-- **The goldens** under `exit2/expected/` and `exit2/expected-nopython/` are what gEdit's own
-  TypeScript core and bundled Python scripts made of the inputs, each checked by hand
+- **The goldens** under `exit2/expected/` are what gEdit's own
+  TypeScript core and the Python commands (which were bundled then and are built in, in Rust,
+  now) made of the inputs, each checked by hand
   against its criterion.
 - **`exit2/README.md`** describes every file, the order of the run and the conventions.
 - **Test coverage.** `tests/unit/fixtures.test.ts` does not walk `exit2/`, and no unit test

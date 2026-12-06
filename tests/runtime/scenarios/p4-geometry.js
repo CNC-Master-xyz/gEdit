@@ -8,7 +8,7 @@
 //   D. Refused runs     one refused golden per script (`translate/fanuc-mill-frames-settings`, `rotate/fanuc-mill-refused`,
 //                       `mirror/fanuc-mill-refused`): the document is untouched and every refused block is a row in Results
 //
-// **Everything is started from the Tools tab**, in the group "Built-in Scripts" (`p4-geometry-common.runGeometry`), the
+// **Everything is started from the Tools tab**, in the group "Built-in Commands" (`p4-geometry-common.runGeometry`), the
 // way the owner starts it; the form is filled by the field ids the golden README pins. **Every expected answer is a
 // golden** (`tests/fixtures/scripts/**`): the program is `input.nc` byte for byte, the result `expected.nc` byte for
 // byte, the status line ends with the golden's `message`, the Results panel holds the golden's findings (line, severity
@@ -121,7 +121,7 @@ scenario('p4-geometry', { timeout: 900 }, async (h) => {
     const group = ctx.t('scripts.groupBundled')
     const groups = ribbonGroups(h)
     const holder = groups.find((g) => g.label === group)
-    h.check('the Tools tab has the group "Built-in Scripts"', holder !== undefined, groups.map((g) => g.label))
+    h.check('the Tools tab has the group "Built-in Commands"', holder !== undefined, groups.map((g) => g.label))
     const items = Object.entries(GEOMETRY).map(([script, scriptId]) => ({ script, scriptId, item: h.q('script-item', { scriptId }) }))
     h.check('and it offers Translate, Rotate and Mirror, each as its own button with its own run command', items.every((i) => i.item !== null && holder?.element.contains(i.item) === true && i.item.getAttribute('data-command') === `script.run:${i.scriptId}`), items.map((i) => [i.scriptId, i.item?.getAttribute('data-command')]))
     h.check('named by the headers: Translate, Rotate, Mirror', JSON.stringify(items.map((i) => i.item?.textContent?.trim())) === JSON.stringify(['Translate', 'Rotate', 'Mirror']), items.map((i) => i.item?.textContent?.trim()))

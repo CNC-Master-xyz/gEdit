@@ -3,10 +3,18 @@
 Three things in gEdit answer the question you ask a hundred times in a program you did not
 write: *what does this line do, and what is in force when it runs?*
 
+## In brief
+
+- The **inspector** (`Cmd/Ctrl+Alt+A`) lists the words of the block at the cursor with what each means on your machine, and what is in force after the block (feed unit, plane, work offset, tool, active cycle).
+- Double-click a number in the inspector to change it. gEdit writes it the way your machine reads it, and refuses what it cannot hold exactly. It never rounds.
+- The **hover** adds a cycle's parameters and what a word means in its block.
+- The **motion colours** are a narrow bar beside the line numbers: rapid, straight move, arc, thread or cycle.
+- With no machine chosen, a number that depends on the control gets no value, only the possible readings.
+
 | | What it does |
 |---|---|
 | [The inspector](#the-inspector) | A panel that lists the words of the block at the cursor, what each one means **on your machine**, and what is in force after the block. You can change one value from it. |
-| [The hover in context](#the-hover-in-context) | The explanation you already get when you rest the pointer on a word, now with the parameters of a cycle and what the word means *here*. |
+| [The hover in context](#the-hover-in-context) | The explanation you get when you rest the pointer on a word, with the parameters of a cycle and what the word means *here*. |
 | [Motion colours](#motion-colours) | A narrow coloured mark beside every line that moves: rapid, straight, arc, thread or cycle. |
 
 All three read the program the way the machine will: from the top, line by line, keeping track of
@@ -93,13 +101,12 @@ a lead. So the inspector, the hover and an edit agree with each other.
 When a word is a number whose reading depends on the control, the row shows the **effective value**,
 the one your machine reads, with the reason:
 
-- With a machine chosen for the document, `X50` on a Fanuc lathe set to IS-B reads as `0.05 mm`:
-  no decimal point, so the digits are counted in steps of 0.001 mm. `X50.` with the point reads 50 mm.
-  On an Okuma unit system of 10 µm, `X50` is `0.5 mm`, point or no point.
+- With a machine chosen for the document, the row shows the value that machine reads, for example
+  `0.05 mm` for `X50` on a lathe set to IS-B. Why one word can mean two values is explained in
+  [Machines](machines.md#why-it-matters-the-number-without-a-decimal-point).
 - With **no machine**, the row shows no value at all. It shows the list **Depends on the
-  machine:** with one line for each way the control could read it (calculator-type input,
-  IS-B, IS-C; or the three Okuma unit systems), the dialect's default first, and the note *Depends on
-  the machine; choose a machine*. That is the rule of [Machines](machines.md): no machine, no
+  machine:** with one line for each way the control could read it, the dialect's default first, and the note *Depends on
+  the machine; choose a machine*. That is the rule of Machines: no machine, no
   guess. Choose the machine in the status bar and the rows change.
 
 A word whose every possible reading agrees (a value with a decimal point on a Fanuc, say) shows
@@ -182,9 +189,9 @@ inspected.
 
 ## The hover in context
 
-Resting the pointer on a word still shows what [Code help](README.md#code-help) always showed:
-what the code does, its group, whether it is modal, which addresses it needs. That text comes first,
-unchanged. Once the program has been read, the hover adds what the word means **in this block**.
+Resting the pointer on a word shows what [Code help](README.md#code-help) shows:
+what the code does, its group, whether it is modal, which addresses it needs. That text comes first.
+Once the program has been read, the hover adds what the word means **in this block**.
 
 ### A cycle word: a table of its parameters
 
@@ -236,9 +243,8 @@ default*. On a milling profile a position is not called a radius or a diameter, 
 
 Over a word whose reading depends on the machine, the hover says what it is worth:
 
-- **With a machine chosen:** `X50 — 0.05 mm: no decimal point, increments of 0.001 mm (machine 'Lathe IS-B')`.
-  Under calculator-type input it says `50 mm: as written`. On an Okuma unit system:
-  `X27.55 — 0.2755 mm: every number counts in units of 0.01 mm (machine 'Okuma 10um')`.
+- **With a machine chosen:** one line with the value and the reason, for example
+  `X50 — 0.05 mm: no decimal point, increments of 0.001 mm (machine 'Lathe IS-B')`.
 - **With no machine:** `X50 — depends on the machine; choose a machine:`, then one line for each
   reading, the profile's default marked:
 
@@ -259,7 +265,7 @@ A word that a machine's channel settings list as a wait keeps the wait text
 ### When the hover is the plain one
 
 The extra paragraphs appear only when gEdit has read the program up to the line. Until then, and in
-a comparison view or a scratch document, you get the plain explanation exactly as before. The text
+a comparison view or a scratch document, you get the plain explanation. The text
 that comes from a profile, a code file or the program is always shown as text, never as markup.
 
 ---

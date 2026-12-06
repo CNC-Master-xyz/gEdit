@@ -1,7 +1,7 @@
 // The NC tokenizer (plan §7.4, WP3.2).
 //
-// The goldens in `tests/fixtures/tokens/<profileId>.json` are the contract `gedit_nc.py`
-// (§7.10) has to reproduce: one entry per line, the tokens without the whitespace ones,
+// The goldens in `tests/fixtures/tokens/<profileId>.json` are the contract the Rust crate
+// (`lex.rs`; the Python oracle's `_nc_lex.py` too) has to reproduce: one entry per line, the tokens without the whitespace ones,
 // and each entry compared on the fields it lists. Everything below the goldens is about a
 // rule that is easier to read as a sentence than as a fixture line.
 //
@@ -70,7 +70,7 @@ describe.each([
   // same way. WP6.2 replaces this golden with lathe lines (`T0101`, `U`/`W`, `G96 S`).
   ['fanuc-lathe', lathe],
   ['heidenhain-klartext', klartext],
-  // M8: the two turning dialects. Their goldens are also what `_nc_lex.py` is held to
+  // M8: the two turning dialects. Their goldens are also what the Rust crate's `lex.rs` (and the Python oracle's `_nc_lex.py`) is held to
   // (WP8.6), and the two above them are the regression gate for the opt-in fields of
   // AD-24: every one of those is off on the Fanuc and Klartext profiles, so their lines
   // have to come back exactly as they did in M3.
@@ -97,8 +97,8 @@ describe.each([
     expect(state).toEqual(entry.state ?? { continuation: false });
   });
 
-  // The comparison above reads only the fields an entry lists, which is what the Python
-  // side does too (§7.10). This keeps our own file from going quiet about one of them.
+  // The comparison above reads only the fields an entry lists, which is what the Rust crate
+  // (`lex.rs`) does too. This keeps our own file from going quiet about one of them.
   it('spells out every address, value, incremental flag and index', () => {
     for (const entry of entries) {
       const actual = code(tokenizeLine(entry.line, cp, entry.prev).tokens);
@@ -569,7 +569,7 @@ describe('an address that takes `=` and an expression (`assignment`)', () => {
 
   // G8 M8 review: a block pasted from a word processor can carry a no-break space in front
   // of the `=`. It is whitespace to the tokenizer, so `S3` is another spindle's address —
-  // and `gedit_nc` has to read it the same way, or a script scales it as the main
+  // and the Rust crate has to read it the same way, or a built-in command scales it as the main
   // spindle's `S3` and writes `S2` (the golden line of `tokens/sinumerik.json`).
   it('reads a no-break space in front of the `=` as whitespace', () => {
     expect(siemensTokens('N20 S3\u00a0=2500 M3=3').slice(1)).toEqual([
@@ -962,7 +962,7 @@ describe('a variable pattern that can match nothing', () => {
 
 // ---------------------------------------------------------------------------
 // M9, WP9.3 (R4): the remaining tokenizer rules. The goldens above carry one line per case
-// for both tokenizers (`tests/python/test_gedit_nc.py` runs the same entries); what follows
+// for the tokenizers (the Rust crate's `lex.rs` and, in `tests/python/test_gedit_nc.py`, the Python oracle run the same entries); what follows
 // says in sentences what a golden cannot — the value, the edge of a rule, and that each rule
 // is the profile's data and nothing else.
 // ---------------------------------------------------------------------------
@@ -1265,7 +1265,7 @@ describe('the end of block `;` and a name that starts with digits', () => {
 
 // The `subprogram-call` rules of `sinumerik.json` (and so of `sinumerik-mill`) leave the
 // control's own commands out of the program map: a predefined procedure is a call of the
-// control, not a subprogram. One golden shared with `tests/python/test_gedit_nc.py`.
+// control, not a subprogram. One golden shared with the Rust crate and `tests/python/test_gedit_nc.py`.
 describe('a name alone in its block is a call (owner decision of 2026-10-08, M9-3)', () => {
   const shape = (line: string, cp: CompiledProfile): string[][] =>
     code(tokenizeLine(line, cp).tokens).map((token) => [token.kind, token.text, token.address ?? '']);

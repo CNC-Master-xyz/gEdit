@@ -56,10 +56,8 @@ export default {
     unreadable: 'That file is not a machines file',
     notJson: 'That file is not valid JSON',
     tooBig: 'That file is larger than 1 MiB',
-    importFailed: 'The machines could not be imported',
 
     // Export
-    saveTitle: 'Save a copy of your machines',
     exported: 'Your machines were saved to {file}',
     exportFailed: 'The machines could not be exported',
   },
@@ -204,9 +202,9 @@ export default {
     'This program looks like {label} "{detected}"; machine "{name}" is set to "{chosen}". Nothing was changed.',
 
   // ---------------------------------------------------------------------------
-  // Why a number could not be written back (WP6.9, `WRITE_BACK_ERRORS`). The Python twin
-  // carries the same three codes as plain sentences, so a script and the UI refuse for
-  // the same reason in the same words.
+  // Why a number could not be written back (WP6.9, `WRITE_BACK_ERRORS`). The Rust crate
+  // (`machine.rs`: `ERROR_ROUNDED` and its two siblings) carries the same three codes as plain
+  // sentences, so a built-in command and the UI refuse for the same reason in the same words.
   // ---------------------------------------------------------------------------
   numbers: {
     rounded: 'The value does not fit the form this word is written in; it would have to be rounded.',
@@ -293,8 +291,6 @@ export default {
       'The channel settings stored for this machine are not in a form this page can show. They are listed below and kept in the file. Remove them to start again, or fix them in the machines file.',
     removeUnreadable: 'Remove the channel settings',
     regexHelpAt: 'Help with patterns: docs/user/regex.md in the gEdit folder, or {url}',
-    problemsKept:
-      'These channel settings cannot be used as they are written. They are kept in the file and the channels are off; everything else about the machine still works.',
     assignOnly:
       'Nothing here tells gEdit which file is which channel. Open the files and assign each one to its channel by hand.',
 
@@ -361,7 +357,6 @@ export default {
       title: 'The channels',
       help: 'In the order they are shown.',
       id: 'Short name',
-      idHelp: 'Letters, digits, - or _; the check and the scripts use it.',
       name: 'Name',
       aliases: 'Also written as',
       aliasesHelp: 'Other spellings of this {noun} in programs, separated by commas, for example G13.',

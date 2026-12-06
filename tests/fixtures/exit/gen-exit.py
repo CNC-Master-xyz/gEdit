@@ -246,20 +246,17 @@ def main():
     cp = crlf(FANUC_CP1252_IN).encode("cp1252")
     write("fanuc-cp1252-crlf.nc", cp)
     write("expected/fanuc-cp1252-crlf.nc", crlf(FANUC_CP1252_OUT).encode("cp1252"))
-    write("expected-nopython/fanuc-cp1252-crlf.nc", crlf(FANUC_CP1252_OUT).encode("cp1252"))
 
     lead = b"\x00" * NUL_LEADER
     trail = b"\x00" * NUL_TRAILER
     packed_in = lead + lf(FANUC_PACKED_IN).encode("utf-8") + trail
     write("fanuc-utf8-lf-packed-nul.nc", packed_in)
     write("expected/fanuc-utf8-lf-packed-nul.nc", lead + lf(FANUC_PACKED_OUT).encode("utf-8") + trail)
-    write("expected-nopython/fanuc-utf8-lf-packed-nul.nc", packed_in)
 
     bom = b"\xef\xbb\xbf"
     kt_in = bom + crlf(KLARTEXT_IN).encode("utf-8")
     write("klartext-utf8bom-crlf.h", kt_in)
     write("expected/klartext-utf8bom-crlf.h", bom + crlf(KLARTEXT_OUT).encode("utf-8"))
-    write("expected-nopython/klartext-utf8bom-crlf.h", kt_in)
 
 
 if __name__ == "__main__":

@@ -6,9 +6,9 @@ Run from the repository root:
     python3 tests/fixtures/exit2/gen-exit2.py .
 
 It writes the programs, the user profile and code files and the two report scripts. The
-goldens under ``expected/`` and ``expected-nopython/`` are **not** written here: they are
-what gEdit's own code makes of these inputs (the TypeScript core and the bundled Python
-scripts, run once by H13a and checked by hand against the criterion, README "How the
+goldens under ``expected/`` are **not** written here: they are
+what gEdit's own code makes of these inputs (the TypeScript core and the Python commands of
+the time, run once by H13a and checked by hand against the criterion, README "How the
 goldens were made"), and they are committed as they came out. Change a program here and
 the goldens that read it have to be made and checked again.
 

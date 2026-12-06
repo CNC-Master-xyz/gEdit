@@ -1,10 +1,11 @@
-// The icons of the scripts that ship with gEdit, for their buttons on the Tools tab
+// The icons of the built-in commands, for their buttons on the Tools tab
 // (`ScriptsMenu.svelte`, `scope="bundled"`).
 //
 // A script's header has no icon field, and the user's own scripts stay plain text buttons:
-// the picture belongs to a command gEdit knows, so it is chosen here by the file name of
-// the bundled script, which is also the name the Rust port answers to. A bundled script
-// that is not in the table (a new one, before its row is added) gets the generic icon.
+// the picture belongs to a command gEdit knows, so it is chosen here by the name a built-in
+// command goes by (`<name>.py`, the id `bundled:<name>.py`), which is also the name the Rust
+// implementation answers to. A built-in command that is not in the table (a new one, before
+// its row is added) gets the generic icon.
 
 import type { Component } from 'svelte';
 import Calculator from 'lucide-svelte/icons/calculator';
@@ -41,7 +42,7 @@ const FALLBACK = asIcon(Play);
 /** The file names that have an icon of their own (for the test that holds the table complete). */
 export const SCRIPT_ICON_FILES: readonly string[] = Object.keys(ICONS);
 
-/** The icon of the bundled script `fileName`. */
+/** The icon of the built-in command `fileName` (`<name>.py`). */
 export function bundledScriptIcon(fileName: string): Component {
   return Object.hasOwn(ICONS, fileName) ? ICONS[fileName] : FALLBACK;
 }

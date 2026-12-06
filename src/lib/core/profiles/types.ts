@@ -13,7 +13,8 @@
 // next to it), so it can be imported from anywhere, `core/` included (AD-1).
 //
 // **Pattern rule (AD-11).** Every `Pattern` stays inside the common subset of ECMAScript
-// and Python `re`, because `gedit_nc.py` compiles the same profiles (§7.10): no
+// and Python `re`, because the Rust crate (`src-tauri/crates/gedit-nc/src/re.rs`, which has the
+// semantics of Python's `re`) compiles the same profiles (and so does the Python oracle): no
 // variable-width lookbehind, no `\p{…}`, no `\k<…>`. Code patterns use `(?<![A-Z])`
 // before the address and `(?!\d)` after the number instead of `\b`, because CAM output is
 // packed (`N10T1M6`) and `\b` finds no boundary between a digit and the next letter.
@@ -693,8 +694,8 @@ export interface Profile {
      * the word as written, an address followed by its sign alone, mapped to the direction as
      * the control defines it (`CodeSets.arcDirection`). `DR-1` (a tool call's radius delta) is
      * no direction word: only the sign may follow the address. At most one word per direction,
-     * so a mirror can swap one for the other. Read by `_nc_path`/`_nc_geom`
-     * (`gedit_nc.arc_direction_words_of`); absent on a dialect whose arcs are codes.
+     * so a mirror can swap one for the other. Read by the Rust crate's `path.rs`/`geom.rs`
+     * (`arc_direction_words_of` in `modal.rs`); absent on a dialect whose arcs are codes.
      */
     arcDirectionWords?: Record<string, 'cw' | 'ccw'>;
   };

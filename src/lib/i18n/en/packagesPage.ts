@@ -32,5 +32,4 @@ export default {
   switchedOffStatus: 'Package {name} is off.',
   switchFailed: 'Package {name} could not be switched.',
   reloaded: 'Packages reloaded.',
-  reloadFailed: 'The packages could not be reloaded.',
 } satisfies Messages;

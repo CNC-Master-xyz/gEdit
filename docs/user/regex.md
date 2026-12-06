@@ -13,6 +13,20 @@ word query is often better than a pattern: see [Searching](README.md#searching),
 `G1` as a word and never inside a comment, with no pattern at all. Use a regular expression
 for what is not a word: a pattern in a comment, a run of lines, the shape of a number.
 
+## In brief
+
+- The editor's find and replace use the JavaScript flavour. A Python script uses Python's `re`. Most of the page is the same for both.
+- For an address such as `G1` or `T17` a word query (**Find All…**, *Whole address*) is better than a pattern: it never matches inside a comment.
+- Use a pattern for what is not a word: text in a comment, a run of lines, the shape of a number.
+- A pattern that backtracks a lot can make a search slow. [When a pattern is slow](#when-a-pattern-is-slow) says what to avoid.
+
+| On this page | |
+|---|---|
+| [The pieces you need](#the-pieces-you-need) | The few symbols that cover most uses |
+| [Examples for NC code](#examples-for-nc-code) | Patterns for feeds, comments, numbers |
+| [The differences that bite](#the-differences-that-bite) | Where JavaScript and Python differ |
+| [In a script](#in-a-script), [When a pattern is slow](#when-a-pattern-is-slow) | Using `re` in a script; slow patterns |
+
 ## The pieces you need
 
 | Pattern | Matches |

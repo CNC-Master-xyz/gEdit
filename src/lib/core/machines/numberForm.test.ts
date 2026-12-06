@@ -206,7 +206,7 @@ describe('the shared goldens', () => {
   // `tests/fixtures/machines/numbers.json` input `form-rows` is the value this table saves for an
   // IS-B mill whose dwell is read as written and whose angles count in 0.0001°; its value cases
   // are read by `numbers.test.ts` and `tests/python/test_machine.py` alike.
-  it('every value reads back through numbers.ts and _nc_machine.py the same (the form-rows input)', () => {
+  it('every value reads back through numbers.ts and machine.rs of the Rust crate the same (the form-rows input)', () => {
     const base = preset('fanuc-gcode', 'is-b');
     const rows = edit(edit(numberRows(base), 'dwell', { mode: 'calculator' }), 'angle', { increment: '0.0001' });
     const { note: _note, ...written } = GOLDEN.inputs['form-rows'];

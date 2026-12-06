@@ -129,7 +129,7 @@ scenario('p4-cycles', { timeout: 900 }, async (h) => {
     await openGolden(h, golden, 'p4-cycles-tools.nc')
     await ribbonTab(h, 'tools')
     const holder = ribbonGroups(h).find((g) => g.label === ctx.t('scripts.groupBundled'))
-    h.check('the Tools tab has the group "Built-in Scripts"', holder !== undefined, ribbonGroups(h).map((g) => g.label))
+    h.check('the Tools tab has the group "Built-in Commands"', holder !== undefined, ribbonGroups(h).map((g) => g.label))
     const wanted = [
       { scriptId: CYCLE_SCRIPTS.expand, name: 'Expand Drilling Cycles' },
       { scriptId: CYCLE_SCRIPTS.time, name: 'Statistics and Time' },

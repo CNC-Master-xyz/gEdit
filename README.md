@@ -1,249 +1,113 @@
 # gEdit
 
-A desktop editor for NC code. It is the tool you open after the post-processor has run:
-read the program, find your way around it, clean it up, renumber it, scale the feeds, list
-the tools, check it before it goes to the machine, compare it with the last version, and
-save it without changing a byte you did not ask to change.
+A desktop editor for CNC programs, for the people who run the machines. It is the tool you open
+after the post-processor has run: read the program, find your way around it, check it, clean it
+up, renumber it, compare it with the last version, and save it without changing a byte you did
+not ask to change. It works offline, and it reads Fanuc, Heidenhain Klartext, Okuma OSP and
+Sinumerik 840D programs.
 
-Built with Tauri, SvelteKit and Monaco. It works offline — the editor is bundled with the
-app and nothing is loaded from the network.
+![The gEdit main window](docs/screenshots/main-window.png)
 
-Six dialects:
+*The gEdit window: the ribbon with its eight tabs, the tab bar, the Program Map on the left, the
+editor and the status bar with the dialect and the machine.*
 
-- **Fanuc (ISO) mill** — `.nc`, `.tap`, `.cnc`, `.eia`, `.iso`, `.ncc`, `.ptp`, `.txt`
-- **Fanuc (ISO) lathe** — the same extensions; turret tool changes, the lathe meanings of
-  the cycle and threading codes, `U`/`W` incremental and `X` as a diameter
-- **Heidenhain Klartext** — `.h`
-- **Okuma OSP lathe** — `.min`, `.sub`, `.ssb`; sequence names, four- and six-digit turret
-  tool words, `CALL`/`RTS`, and the machine's unit system, which can scale every number
-- **Sinumerik 840D (turning)** — `.mpf`, `.spf`; `;` comments and strings, labels, cycle
-  calls, tools by number or by name, and diameter programming on from the start
-- **Sinumerik 840D (milling)** — the same language; `M6` changes the tool and a `T` alone
-  only preselects it, the program starts in `G17`/`G94`, `X` is a radius
-
-Next to the dialect sits the **machine configuration**: how one particular control reads
-what the dialect describes — whether a number without a decimal point means millimetres or
-the smallest input increment (or, on an Okuma, what unit every number is counted in,
-decimal point or not), which G-code system a lathe uses, whether `X` is a diameter, and
-what is already in effect when a program starts. You define your machines once and pick
-one per file (Klartext has no machine settings); without a machine gEdit says which
-defaults it is assuming, and where the possible readings disagree it refuses to convert
-rather than guess. Your machines can be exported to a file and imported on another computer.
-See [docs/user/machines.md](docs/user/machines.md).
-
-Next to the six dialects you can write **profiles and code files of your own**: a profile for
-the programs of one machine or one folder that starts from a shipped dialect and changes only
-what differs (the folder it is picked for, the numbering step, the typing options), and a
-code file with the M codes your machine builder added, for the hover and the completion. A
-Profiles page manages them, and a test shows what every rule of a profile finds in the
-program you have open. See [docs/user/profiles.md](docs/user/profiles.md).
-
-![The gEdit main window in the dark theme](docs/screenshots/main-window.png)
-
-*The ribbon with its eight tabs, here the NC tab with its Numbering, Cleanup, Block Skip,
-Segments and Channels groups. A Fanuc mill program and a Klartext program are open in tabs.
-On the left the program map — the program name, the header comments, the three tool calls
-with the comment that describes each one, and the program end — with the tool the cursor is
-in marked. Beside the line numbers a coloured bar shows how each line moves (rapid, feed,
-cycle). At the bottom the status bar: the file, the dialect, the machine, the encoding, the
-line ending and the cursor position. The programs are the project's own synthetic samples
-from `tests/fixtures/exit/`.*
-
-## Download
+## Download and install
 
 Installers for macOS, Windows and Linux are on the
-[GitHub Releases page](https://github.com/CNC-Master-xyz/gEdit/releases): a `.dmg` for macOS (Apple
-Silicon and Intel), an `.msi` and a setup `.exe` for Windows, and a `.deb`, an `.rpm` and an
-`.AppImage` for Linux, with a `SHA256SUMS` file to check them against. On Linux the installed
-program is called `gedit-nc`, so it does not clash with the GNOME text editor `gedit`. On Linux, double-clicking an NC file does not start gEdit in this version (no file association is registered); use File > Open or drop the file on the window. What each
-release contains is in the [CHANGELOG](CHANGELOG.md).
+[GitHub Releases page](https://github.com/CNC-Master-xyz/gEdit/releases): a `.dmg` for macOS
+(Apple Silicon and Intel), an `.msi` and a setup `.exe` for Windows, and a `.deb`, an `.rpm`
+and an `.AppImage` for Linux, with a `SHA256SUMS` file to check them against.
 
-**The installers are not signed.** macOS and Windows warn you the first time you start
-gEdit, and each needs one confirmation; the steps are under
-[Installing an unsigned build](CHANGELOG.md#installing-an-unsigned-build) in the CHANGELOG.
+**The installers are not signed.** Each system asks you to confirm once:
 
-## Features
+- **macOS:** drag gEdit to Applications and try to open it. Then open **System Settings >
+  Privacy & Security**, scroll to the message about gEdit, click **Open Anyway** and confirm.
+- **Windows:** when SmartScreen says "Windows protected your PC", click **More info**, then
+  **Run anyway**. With Smart App Control on (Windows 11), Windows blocks unsigned installers
+  and offers no such button.
+- **Linux:** install the `.deb` or `.rpm` with your package manager, or make the `.AppImage`
+  executable and run it (it needs FUSE 2: `libfuse2`). The installed program is called
+  `gedit-nc`, so it does not clash with the GNOME editor `gedit`.
 
-**Files that survive the round trip.** Several files open at once, in tabs, by dialog or by
-drag and drop. Encoding (UTF-8, UTF-8 with BOM, UTF-16, Windows-1252), line endings and the
-punched-tape NUL leader and trailer are detected and written back unchanged. A program you
-open and save without editing is byte for byte the file you started with (the one exception is
-a file with CRLF line endings and a single stray CR, which is saved with a CRLF there; the
-[user guide](docs/user/README.md#files) says so). Unsaved changes
-are marked and are asked about before they are lost, and a file changed on disk by the CAM
-system is noticed while you work.
+Then follow the [quick start](docs/user/start.md).
 
-**Work you cannot lose.** Before a save overwrites a file, the version on disk is copied
-aside — by default into a history of five versions in gEdit's own data folder, so no stray
-`.bak` turns up where a DNC or CAM system looks — and a copy that cannot be made is a
-question, never a silent save. Unsaved work is snapshotted every half minute and whenever
-the window loses focus, so a crash or a power cut is offered back the next time you start.
-Restoring only reopens the text — nothing on disk is written until you save — and a file
-that changed on disk since the snapshot is flagged so you can compare first. Your tabs come
-back, each file with its cursor, its bookmarks and a dialect or machine you chose by hand.
-A file you may not write opens locked, and Save goes to Save As. You can also lock a tab
-yourself to keep your keystrokes, the NC transformations and a script's result out of a
-proven program.
+## What it does
 
-**Dialect profiles.** What a control considers a comment, a block number, a tool change or
-a program start is data, not code. The dialect is detected from the extension *and* the
-content — an Okuma extension settles it on its own — and can be changed in the status bar.
-Typing follows the dialect too: letters typed in code come out in upper case (comments,
-strings and free text stay as typed), and `Backspace` or `Delete` will not run two blocks
-together by accident.
-
-**Reading a program.** Syntax highlighting; a program map of tool calls, sections,
-comments, labels, stops and subprogram calls; go to line or block number (`Ctrl+G`); next
-and previous tool change (`F7`); bookmarks; folding and a sticky section heading; hover
-help and completion from a code database written for the subset of code CAM systems emit.
+- **Dialects and machines.** Six dialects, detected from the extension and the content. You
+  tell gEdit once what your control does with a number without a decimal point; without that
+  it refuses to guess. [Dialects](docs/user/dialects.md), [machines](docs/user/machines.md).
+- **Work you cannot lose.** A file you open and save unchanged is byte for byte the same. A
+  copy is made before a save, unsaved text is kept every half minute, and your tabs come back
+  after a crash. [Never losing work](docs/user/README.md#never-losing-work).
+- **Finding your way.** The Program Map, go to a line or a block, the next tool change,
+  bookmarks, and search by address and value (`T1` but not `T10`, `S>2000`).
+  [Navigation and search](docs/user/README.md#finding-your-way-around-a-program).
+- **Code help and the inspector.** Hover and completion for the codes CAM systems write, and a
+  panel that says what each word of a block means on your machine and what is in force.
+  [Understanding a block](docs/user/inspector.md).
+- **Transformations and built-in commands.** Renumber, clean up, scale feeds and speeds, list
+  the tools, check a program, find the extents, translate, rotate and mirror the path. They are
+  part of gEdit and need no Python. [Transformations](docs/user/transformations.md),
+  [built-in commands](docs/user/scripts.md#the-built-in-commands).
+- **Backplot.** The tool path of the program as lines, 2D for turning and 3D for milling.
+  [Backplot](docs/user/backplot.md).
+- **Channels.** Twin-turret and multi-path programs, side by side and lined up at the wait
+  codes, with a check that the waits fit. [Channels](docs/user/channels.md).
+- **Compare.** The version on disk, another tab or any file, with an aligned view that ignores
+  the noise of a re-posted program, and merging in both directions.
+  [Comparing two programs](docs/user/README.md#comparing-two-programs).
+- **Templates.** Program starts, tool changes and cycles from a form, and Edit Cycle.
+  [Templates](docs/user/templates.md).
+- **Your own Python scripts.** Over the program or the selection, with six demo scripts to
+  start from. [Scripts](docs/user/scripts.md#your-own-scripts).
+- **Folders and settings.** Find in Folder, profiles and code files for your shop, and your
+  whole setup in one file. [Folders](docs/user/folders.md),
+  [profiles](docs/user/profiles.md), [settings](docs/user/configuration.md).
 
 ![Hover help on a G code](docs/screenshots/hover.png)
 
-*The hover on `G81`: what the code does, that it is a modal cycle, the words it needs, and
-a table of its parameters with the values this block writes. The description comes from the
-code database, not from the program on screen, and a code the database
-does not describe says so rather than guessing.*
+*Rest the pointer on `G81`: what the code does, that it is a modal cycle, the words it needs and
+the values this block writes.*
 
-**Understanding a block.** Put the cursor in a block and the code inspector (`Cmd/Ctrl+Alt+A`) lists
-each word with what it means on your machine, and what is in force after the block (feed unit,
-plane, work offset, tool, active cycle, speed limit), each with the line that set it or marked
-*assumed*. A number whose value depends on the control shows what it is worth on the machine
-you chose, or every reading when you chose none, and you can change it from there: gEdit writes
-it the way your machine reads it and refuses what it cannot hold exactly, never rounding. The
-hover adds a cycle's parameters and the meaning of a word in its block, and a narrow coloured
-mark beside the line numbers shows which lines are rapids, straight moves, arcs, threads or
-cycles. See [Understanding a block](docs/user/inspector.md).
+![The result of a built-in command in the Results panel](docs/screenshots/script-run.png)
 
-**Writing with templates.** The Insert panel beside the Program Map offers the templates of the program you are in: program
-start and end, tool change, drilling, tapping, turning and threading cycles, for all six dialects.
-A short form asks for the values and shows the text that will be written, with the block numbers
-carried on from where you are (Klartext renumbers the blocks behind); the values are written as you
-type them and refused when they do not fit, never rounded. A field can be a formula (a feed from a
-pitch and a speed, worked out exactly). **Edit Cycle** changes the cycle at the cursor in a form and
-rewrites only the words you changed. Templates appear in completion on an empty line, can be starred,
-and you can make your own in a template manager or from a few selected lines; they are kept in your
-code files. The templates that ship are marked *review pending* until they have been checked against a
-machine. See [Writing with templates](docs/user/templates.md).
+*The result of a built-in command, here the tool list, in the Results panel. A click on a row
+jumps to the line.*
 
-**NC transformations.** Renumber blocks and remove block numbers, insert or remove the
-spaces between words, remove empty lines, remove comments (keeping the program name and,
-if you ask, your header), convert case. Each one runs on the selection or the whole
-program, is one undo step, and lists in a Results panel every line it refused to touch and
-why. Renumbering rewrites the jumps, subprogram calls and cycle references whose target
-block it can prove, and asks before it leaves one behind; removing block numbers keeps the
-numbers something points at. Block skip puts the skip mark on a selection, at a level where
-the control has several, and takes it off again; one key selects all the lines of a tool.
+## What gEdit is not
 
-**Comparison.** Compare the document with the version on disk, another tab, or any file,
-side by side or inline.
+No simulation: the Backplot draws the programmed path and nothing more. No DNC or machine
+communication. No program management. Milling on an Okuma control is not covered, and every
+text in the program is English. The [limits](docs/user/README.md#what-gedit-does-not-do) are
+listed in the guide.
 
-**Built-in commands and Python scripts.** Eleven commands are part of the app — scale feed
-rates, scale spindle speeds, tool list, program checks, extents, address arithmetic,
-translate, rotate, mirror, expand drilling cycles and statistics and time — each with a
-button of its own on the Tools tab. They need no Python. gEdit ships no Python scripts and
-no library for them: Python is left to you. Your own scripts are Python files that run over
-the program or the selection: a script gets the text on stdin, and the document's metadata,
-the resolved dialect, the code database and the document's machine in a JSON context file,
-and the standard library does the rest. Its result can replace the input as one undo step,
-open in a new tab, or come back as a clickable table of findings. Parameters declared in
-the script become a form. Runs have a time limit and a Stop button. **Add Demo Scripts**
-places six short examples for Fanuc and Heidenhain in your scripts folder, to learn from and
-change.
+**Only run scripts you trust.** A script is an ordinary program with your rights, and gEdit
+cannot sandbox it. [Security](docs/user/scripts.md#security).
 
-![A script run reported in the Results panel](docs/screenshots/script-run.png)
+## Requirements and documentation
 
-*The Tools tab with the built-in commands in the Built-in Scripts group, just after the
-tool list ran over the program in the editor. Its table is in the Results panel — the
-tools in order of first use, with the comment that describes each one, the line it is first
-called on, the number of calls and the feed and speed range — and under it the one finding:
-the `F` of the tapping block is a thread pitch, so it is not counted as a feed rate. A row
-with a line number jumps there when you click it.*
+Nothing but gEdit. Python 3.9 or newer is needed only to run scripts of your own; the
+built-in commands and everything else work without it
+([how gEdit finds Python](docs/user/scripts.md#what-you-need)).
 
-**The rest.** Light, dark or system theme, with a Dark Mode switch in the status bar; a settings dialog; recent files; a command palette
-(`F1`) and a shortcut list that are generated from the commands themselves.
+The [user guide](docs/user/README.md) starts with the [quick start](docs/user/start.md), and every
+page begins with a short summary. [CHANGELOG.md](CHANGELOG.md) says what each release contains,
+and the [planning notes](docs/planning/README.md) what comes next.
 
-### Only run scripts you trust
+## Building from source
 
-A script is an ordinary program running with your rights. It can read and write your files
-and reach the network, and **gEdit cannot sandbox it**. What gEdit does guarantee: nothing
-runs by itself; only scripts in gEdit's script folders (your own, the ones you added and
-those of a package) can be started; the built-in commands are part of gEdit and start no
-other program; and a run is bounded by a timeout, a Stop button and capped output. Stopping a run ends the script and the programs
-it started (on Windows too); only a program the script left running after it finished by itself
-stays. gEdit does not and cannot guarantee anything
-about what is *inside* a script: read one before you run it, the same way you would read a
-macro somebody mailed you. The full picture is in
-[docs/user/scripts.md](docs/user/scripts.md#security).
-
-### What gEdit does not do
-
-No backplot, simulation or 3D display. No DNC or machine communication. No program
-management. Only the six dialects above (and profiles of your own that start
-from them), and milling on an Okuma control is not covered yet. Python is needed **only** for your own scripts; the built-in commands and everything else work
-without it. On Windows and Linux, logging out or shutting down skips the unsaved-changes
-prompt, and the crash snapshot, taken every half minute, is all that catches the unsaved
-work. Every text in the program is English. The
-[user guide](docs/user/README.md#what-gedit-does-not-do) lists the limits in full, and
-[TODO.md](TODO.md) the open items and decisions.
-
-### Still to come
-
-Phase 2 is done: reading real programs right, block skip, program checks, extents and
-arithmetic on address values, comparing a re-posted program without the noise of renumbering
-and number formatting, merging in both directions, search and replace by word value
-(`T1` but not `T10`, `S>2000`), multi-channel programs with a check that the wait codes of the
-channels match, your own profiles and code files, and the typing options such as forced upper
-case (see the [roadmap](docs/planning/roadmap.md)). Phase 3, "Understand and write", is done: the code
-inspector, hover help with the modal state and the motion colours, and templates with Edit Cycle,
-formulas and a template manager. The built-in templates are still marked "review pending" until
-they have been checked against a machine. The first release, 1.0, is prepared: the owner checks its installers and publishes it. A round of fixes and manual-based code data for all four control families has landed since; it is listed under *Unreleased* in the [CHANGELOG](CHANGELOG.md).
-Showing the channels of a program side by side is planned for Phase 4.
-
-## Documentation
-
-- **[User guide](docs/user/README.md)** — what the program does and how to use it, plus
-  [dialects](docs/user/dialects.md), [machines](docs/user/machines.md),
-  [your own profiles and code files](docs/user/profiles.md),
-  [channels](docs/user/channels.md),
-  [folders and files from the system](docs/user/folders.md) (Find in Folder, double-click, one window),
-  [understanding a block](docs/user/inspector.md) (the inspector, the hover and the motion colours),
-  [writing with templates](docs/user/templates.md) (the Insert panel, Edit Cycle, formulas and the template manager),
-  [transformations](docs/user/transformations.md), [scripts](docs/user/scripts.md) (with script packages),
-  the [keyboard](docs/user/shortcuts.md) (with your own keys) and
-  [settings search, language, and exporting or importing your configuration](docs/user/configuration.md).
-- **[Planning](docs/planning/README.md)** — scope, roadmap and feature notes.
-- **[TODO.md](TODO.md)** — the open items and the decisions still to be made.
-- **[CONTRIBUTING.md](CONTRIBUTING.md)** — setup, conventions, checks and the runtime harness.
-
-## Requirements
-
-- To build: [Node.js](https://nodejs.org/), [Rust](https://www.rust-lang.org/tools/install), and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your platform. Python is not needed to build or run gEdit; contributors need it only for the test oracle ([CONTRIBUTING.md](CONTRIBUTING.md)).
-- To run your own scripts (the built-in commands and everything else need no Python): Python 3.9 or newer. On Windows, gEdit asks the `py` launcher which interpreter `py -3` would start, and otherwise takes `python` or `python3` from where a command prompt would find it — never the Microsoft Store placeholders that a clean Windows has on `PATH` before Python is installed. On macOS and Linux it looks up `python3` through your login shell (so a Homebrew or python.org install is found even when the app is started from Finder), then in common install locations; a script also gets the folders of your login shell's `PATH` added to its own (`~/.zshrc` is not read, and with `GEDIT_PYTHON` or the interpreter setting set the login shell is never started). The interpreter can also be set in the settings dialog, or with the `GEDIT_PYTHON` environment variable. `GEDIT_PYTHON` wins over the setting, and the setting — when the file it names exists — over the lookup.
-
-## Development
+You need [Node.js](https://nodejs.org/), [Rust](https://www.rust-lang.org/tools/install) and the
+[Tauri prerequisites](https://tauri.app/start/prerequisites/) for your platform.
 
 ```bash
 npm ci
-npm run tauri dev
+npm run tauri dev     # run it
+npm run tauri build   # installers in src-tauri/target/release/bundle/
 ```
 
-Type check and unit tests: `npm run check` and `npm test`. Setup, conventions, the full list
-of checks and the macOS runtime harness are described in [CONTRIBUTING.md](CONTRIBUTING.md).
+Setup, conventions and the checks are in [CONTRIBUTING.md](CONTRIBUTING.md). Contributions are
+welcome; please read it before you open a pull request.
 
-## Build
+## Licence
 
-```bash
-npm run tauri build
-```
-
-Installers are written to `src-tauri/target/release/bundle/`.
-
-## Contributing
-
-Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a
-pull request.
-
-## License
-
-MIT, see [LICENSE](LICENSE). Third-party license notices are generated into `src/lib/data/licenses.json`
-(`npm run licenses`) and shown in the About dialog.
+MIT, see [LICENSE](LICENSE). Third-party notices are shown in the About dialog.

@@ -14,9 +14,6 @@ export const PACKAGE_ROOT_PREFIX = 'pkg-';
 /** The most package folders listed. Must match `MAX_PACKAGES` in `src-tauri/src/packages.rs`. */
 export const MAX_PACKAGES = 32;
 
-/** The manifest of a package. */
-export const PACKAGE_MANIFEST = 'package.json';
-
 const DEVICE_NAME = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
 const NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 

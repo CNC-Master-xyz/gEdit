@@ -9,8 +9,6 @@
 // `findInLines` after the regular-expression guard (`findInLinesGuarded`). The query is never
 // sent to Rust, except as the literal prefilter `contains`.
 
-import type { Msg } from '$lib/app/types';
-
 /** The hits kept in the Results panel; the search stops past it and says "at least". */
 export const FOLDER_MAX_HITS = 10_000;
 
@@ -53,6 +51,3 @@ export interface FolderRow {
   /** The id of the search that made the row; set when the report is shown (`folder_grant` opens only the last search's files). */
   search?: string;
 }
-
-/** The plain-words refusals of the form; the keys live in `i18n/en/findInFolder.ts`. */
-export type FolderFormError = { error: Msg };

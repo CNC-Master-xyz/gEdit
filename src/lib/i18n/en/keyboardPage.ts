@@ -12,8 +12,6 @@ export default {
     'Give a command your own key. A key needs Ctrl, Cmd or Alt, or is a function key. The clipboard, undo and the keys of the system are not offered. Your key wins over a built-in key; the command that loses its key shows none.',
   search: 'Search commands',
   searchPlaceholder: 'Name, group or key…',
-  columnCommand: 'Command',
-  columnKey: 'Key',
   columnDefault: 'Built-in key',
   none: 'none',
   capture: 'Press a key',

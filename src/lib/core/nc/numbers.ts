@@ -1,8 +1,9 @@
 // Parsing NC numbers (plan §7.4, AD-12). Owner: WP3.2.
 //
 // NC numbers are kept as text. `10.` and `10` differ on a control with a significant
-// decimal point, trailing zeros carry intent, and the Python side has to reach the same
-// result with `Decimal`, so nothing here goes through a JS `number`.
+// decimal point, trailing zeros carry intent, and the Rust crate has to reach the same
+// result with its exact decimals (`decimal.rs`, which follows Python's `Decimal`), so nothing
+// here goes through a JS `number`.
 //
 // The accepted grammar is the one both dialects use (`syntax-fanuc` §3.2,
 // `syntax-heidenhain` §3.2):

@@ -2348,11 +2348,6 @@ impl<'a> ModalInterpreter<'a> {
         nonempty(self.block_ambiguous.as_deref()).or(self.modal_ambiguous.as_deref())
     }
 
-    /// This block's speed word is a clamp, not a speed (rule 4).
-    pub fn block_speed_limit(&self) -> bool {
-        self.block.speed_limit
-    }
-
     /// This block's feed word is a time, not a feed (rule 6).
     pub fn block_f_not_feed(&self) -> bool {
         self.block.f_not_feed

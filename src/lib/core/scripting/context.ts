@@ -1,8 +1,9 @@
 // `buildContext` (plan §7.5). The signature is
 // binding, the body is not.
 //
-// Pure: it maps what the app already knows onto the JSON the script reads back with
-// `gedit_nc.load_context()`. No Monaco, no store, no Tauri, so the shape of the context
+// Pure: it maps what the app already knows onto the JSON the script reads back from the
+// `GEDIT_CONTEXT` file (a built-in command through `load_context` in the Rust crate's `script.rs`,
+// a script of the user's own as plain JSON). No Monaco, no store, no Tauri, so the shape of the context
 // can be pinned by a unit test without an editor (plan §5 WP5.1 "Tests": "Also
 // `buildContext`").
 //
@@ -41,10 +42,11 @@
 //    worse answer but an honest one. So a program with more preceding text than the caps
 //    below simply does not get the field, and behaves exactly as it did in M4.
 //
-// The caps bound what the *Python* side has to chew through before the first line it may
-// edit: every preceding line is tokenised in pure Python. 50k lines is roughly a second
-// of that on a normal machine, which is a tolerable share of the 60 s default deadline;
-// past it the warning is the better trade. They are TS-side caps and may be raised once a
+// The caps bound what the script side (a built-in command, or a script of the user's own) has to
+// chew through before the first line it may edit: every preceding line is tokenised. 50k lines
+// was roughly a second of that in Python (the original implementation; a user's own script
+// still runs in it) on a normal machine, which is a tolerable share of the 60 s default
+// deadline; past it the warning is the better trade. They are TS-side caps and may be raised once a
 // measurement says so — see the WP5.1 hand-off.
 
 import type { ChannelSet } from '$lib/core/channels/types';
@@ -190,7 +192,7 @@ export function buildContext(i: BuildContextInput): ScriptContextV2 {
     codes: [...i.codes],
     // M6, AD-31: what the document's machine decides, and where each value came from.
     // `id`/`name` are null for "none", and the script then reads every `source` as
-    // `profile` — which is what `gedit_nc.machine_params` answers for an older context.
+    // `profile` — which is what `machine_params` in the Rust crate's `machine.rs` answers for an older context.
     machine: {
       id: i.machine.id,
       name: i.machine.name,

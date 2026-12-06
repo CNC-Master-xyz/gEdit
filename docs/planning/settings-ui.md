@@ -5,6 +5,8 @@ Preferences, where they are stored, themes, keyboard shortcuts and the principle
 Tag format: `Priority · Size · Delivery`.
 
 > **Status.** Design note from 2026-09-19. What shipped is described in the user guide ([Settings](../user/README.md#settings), [Shortcuts](../user/shortcuts.md), [Where things are](../user/README.md#where-things-are), [The window](../user/README.md#the-window)); where this note and the guide differ, the guide is right. Status per section: the storage layout, a settings dialog (seven pages, no search box), light/dark/system theme, default shortcuts, window state, session restore and per-file memory shipped in Phase 1 and Phase 2. The role colour editor shipped in P4h. Not built: user-rebindable shortcuts, a settings search box, full configuration export and relocation, UI translations (all in the Phase 4 table of the [roadmap](roadmap.md)). Cut in Phase 2: a global viewer mode and external commands (so neither is a setting).
+>
+> **Note of 2026-12-06.** Kept as the design note of settings and layout. The ribbon has eight tabs since 2026-12-06 (File, Edit, Insert, NC, Backplot, Tools, Scripts, View) and the window has a right region for the Backplot; native menus on Windows and Linux are not planned. For a summary of how gEdit is built, see [architecture.md](architecture.md).
 
 ## Storage layout
 `P1 · S · Core`

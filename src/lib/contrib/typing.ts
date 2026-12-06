@@ -97,11 +97,6 @@ export function autoNumberOn(docId: DocId): boolean {
   return numberOverride ?? machines.effective(docId).profile.editing?.autoNumber === true;
 }
 
-/** Forgets the upper-case session switch (tests, and a fresh app state). */
-export function resetUppercaseOverride(): void {
-  override = null;
-}
-
 /** Forgets all three session switches. */
 export function resetTypingOverrides(): void {
   override = null;

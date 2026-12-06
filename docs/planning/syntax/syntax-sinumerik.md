@@ -1,13 +1,13 @@
 # Siemens Sinumerik 840D sl: syntax notes (CAM-output subset)
 
-The dialect id in gEdit is `sinumerik` (`src/lib/data/profiles/sinumerik.json`, database `src/lib/data/codes/sinumerik.json`). These are planning notes; what shipped is in those two files. Sections 1–10 describe the control, §11 is a record of the editor before Phase 1.
+The dialect id in gEdit is `sinumerik` (`src/lib/data/profiles/sinumerik.json`, database `src/lib/data/codes/sinumerik.json`). These are planning notes; what shipped is in those two files. Sections 1–10 describe the control, §11 is a record of the editor before Phase 1. *Note of 2026-12-06:* turning (`sinumerik`) and milling (`sinumerik-mill`) are both built and shipping in v1.2.0; the owner's open "verify" items are on the [machine facts page](../reviews/machine-facts.md). The body below is kept as written.
 
 Sources:
 
 - The control maker's NC programming manual for the 840D sl, software 4.92, edition 06/2019 (German). It settles most of what the first version of these notes had to leave open; the tag below cites its section and page. The notes say what it says in their own words and quote nothing.
 - An 840D sl programming manual from a machine builder (German). Most of it covers the builder's own cycles, which are out of scope. Only general control syntax that is visible in its examples was used.
 - General DIN 66025 introductions (German).
-- Added by the source review of 2026-09 ([source-review-2026-09.md](../source-review-2026-09.md)): the control maker's cycles manual (01/2008), its fundamentals and job-planning manuals (2006, 2013), its measuring-cycles manuals (2008, 2019), its 5-axis machining handbook (2009) and its training material on the high-level language (2010). Where one of them settles a point below, the text says so without a page tag.
+- Added by the source review of 2026-09 ([source-review-2026-09.md](../archive/source-review-2026-09.md)): the control maker's cycles manual (01/2008), its fundamentals and job-planning manuals (2006, 2013), its measuring-cycles manuals (2008, 2019), its 5-axis machining handbook (2009) and its training material on the high-level language (2010). Where one of them settles a point below, the text says so without a page tag.
 - General knowledge where those sources say nothing.
 
 Source tags used below:

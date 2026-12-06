@@ -1,8 +1,9 @@
 // How the control reads numbers (plan §7.15, AD-31). Owner: WP6.9.
 //
-// The table lives in `tests/fixtures/machines/numbers.json` because `_nc_machine.py` has
-// to answer every case the same way (`tests/python/test_machine.py` reads the same file).
-// A disagreement between the two implementations is a failure, not a rounding detail, so
+// The table lives in `tests/fixtures/machines/numbers.json` because the Rust crate's
+// `machine.rs` has to answer every case the same way (its tests and, for the Python oracle's
+// `_nc_machine.py`, `tests/python/test_machine.py` read the same file).
+// A disagreement between the implementations is a failure, not a rounding detail, so
 // a case is added here and there or nowhere.
 //
 // The cases below the table are the ones that are about these functions' own edges rather
@@ -164,7 +165,7 @@ describe('machines/numbers.json', () => {
 
   it.each(GOLDEN.class.map((c, i) => [`${i + 1}. ${c.note}`, c] as const))('class %s', (_name, c) => {
     const profile = profileOf(c.profile);
-    // FB-2: what the modes in force lend, as `inForceEntries` adds it (`arc_centre_entry` in Python).
+    // FB-2: what the modes in force lend, as `inForceEntries` adds it (`arc_centre_entry` in the Rust crate's `machine.rs`).
     const lent = ((c.modes ?? []) as CodeEntry[]).map((entry) => arcCentreEntry(entry, profile)).filter((e): e is CodeEntry => e !== null);
     const inForce = c.inForce !== undefined || lent.length > 0 ? [...((c.inForce ?? []) as CodeEntry[]), ...lent] : undefined;
     expect(

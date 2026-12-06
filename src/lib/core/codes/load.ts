@@ -122,8 +122,8 @@ function readConflicts(raw: unknown, path: string, report: (p: CodeDbProblem) =>
   }
   const out: string[] = [];
   raw.forEach((item, i) => {
-    // P4.39b (the agreement with codes.schema.json): read exactly as written, as the scripts
-    // compare it; " tcp" with a blank was read as "tcp" here and as nothing by Python.
+    // P4.39b (the agreement with codes.schema.json): read exactly as written, as the Rust
+    // crate compares it; " tcp" with a blank was read as "tcp" here and as nothing there.
     const text = typeof item === 'string' && item !== '' ? item : undefined;
     const name = text?.startsWith('!') ? text.slice(1) : text;
     const ok =
@@ -612,7 +612,7 @@ function readEntry(
   // interpreters read it from the loaded database (rule 17).
   if (flag(raw.blockFeed, `${path}.blockFeed`, report)) entry.blockFeed = true;
   if (flag(raw.shift, `${path}.shift`, report)) entry.shift = true;
-  // P4a integration (§7 #299): a shift whose all-zero block is the reset (`_nc_geom.py` reads it).
+  // P4a integration (§7 #299): a shift whose all-zero block is the reset (the Rust crate's `geom.rs` reads it).
   // P4a fix B1 (CODE-13): only on a shift or a data code of the offset group, as types.ts says.
   if (flag(raw.shiftZeroIsNone, `${path}.shiftZeroIsNone`, report)) {
     if (entry.shift === true || (entry.axisWords === 'data' && entry.group === 'offset')) entry.shiftZeroIsNone = true;

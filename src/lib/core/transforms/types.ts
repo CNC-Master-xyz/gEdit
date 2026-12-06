@@ -23,8 +23,8 @@
 //     such as `,R` and `,C` all appear in the fixtures for a reason.
 //  3. **Numbers keep their written form.** Go through `formatNumber` (WP3.2): `10.` and
 //     `10` are different positions where `decimalPointSignificant` is set, `F.15` keeps
-//     its missing leading zero, and rounding is half away from zero so the Python side
-//     agrees to the last digit.
+//     its missing leading zero, and rounding is half away from zero so the Rust crate
+//     (`decimal.rs`, `lex.rs`) agrees to the last digit.
 //  4. **Return only what changed.** `lineMap` lets `computeLineEdits` build minimal edits,
 //     so bookmarks, folds and the cursor on untouched lines survive.
 //  5. **The document's encoding, line ending and trailing state are not yours.** A

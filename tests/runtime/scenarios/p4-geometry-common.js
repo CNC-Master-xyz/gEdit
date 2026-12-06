@@ -4,7 +4,7 @@
 // Four things are worth knowing before reading a check that uses these:
 //
 //   1. **A script is started the way a user starts it: from the Tools tab.** The three geometry scripts
-//      are built-in scripts (B1 A9), so their buttons are on the Tools tab in the group "Built-in Scripts".
+//      are built-in scripts (B1 A9), so their buttons are on the Tools tab in the group "Built-in Commands".
 //      `runGeometry` clicks the button, fills the form that opens, clicks OK and waits for the run to end.
 //      The run is told by `scripts.running` going up and down (a subscription, so a run too short for a
 //      poll is still seen), never by a wait of a fixed length. The form is filled through the field ids
@@ -190,7 +190,7 @@ export function fieldChoice(h, field) {
  */
 
 /**
- * Runs a geometry script from the Tools tab: the button of the group "Built-in Scripts", the form, OK.
+ * Runs a geometry script from the Tools tab: the button of the group "Built-in Commands", the form, OK.
  * Waits until the run has ended (see point 1 of the header) and the editor has settled.
  *
  * `inspect` is called with the form open and before it is filled, for a check of what the user first sees.

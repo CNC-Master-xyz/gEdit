@@ -9,6 +9,19 @@ Two things in gEdit start from a folder or from outside the window:
 A machine can also own a folder, so that every program saved there uses that machine. That is
 in [Machines](machines.md#folders-of-a-machine). The folders of a machine belong to this computer: importing a configuration or a machines file never takes them from the file.
 
+## In brief
+
+- **Edit ▸ Search ▸ Find in Folder…** searches the programs of a folder, open or not. Every file is read with its own dialect, so a word is not found in a comment.
+- A click on a row of the result opens that file at the line. Only the rows of the latest search open.
+- It only reads. What it leaves out (files that are not text, files over 16 MB, links, hidden files) is counted under the list, and a search stops by itself at a limit and says why.
+- Double-click on an NC file opens it in gEdit on Windows and macOS. On Linux there is no such association: use **File ▸ Open**, drop the file, or start `gedit-nc` with the file name.
+- Starting gEdit a second time on Windows and Linux hands its files to the running window.
+
+| On this page | |
+|---|---|
+| [Find in Folder](#find-in-folder) | The form, the result, what is left out, the limits, the folder you pick |
+| [Opening files from the system](#opening-files-from-the-system) | The extensions, double-click, one window, what this cannot do |
+
 ## Find in Folder
 
 **Edit ▸ Search ▸ Find in Folder…** (also in the command palette, `F1`; it has no key) searches
@@ -115,10 +128,10 @@ programs. A file with another name opens through *Open With* or **File ▸ Open*
 program already owns them on your computer, choose gEdit under *Open With* (and your system's
 *Always use this app*).
 
-**On Linux, there is no double-click association in this version.** The package does not make
+**On Linux, there is no double-click association.** The package does not make
 gEdit the program for NC files. Open files with **File ▸ Open** or drop them on the window;
 both work as everywhere. You can start it from a terminal with the file names
-(`gedit-nc part.mpf`). The association is on the list for a later version.
+(`gedit-nc part.mpf`).
 
 ### One window
 
@@ -151,7 +164,7 @@ window of its own, with its own state. Do not edit one program in two of them.
 
 **On macOS** the system itself keeps one gEdit and sends the files to it. A second copy can be
 started on purpose with `open -n`; the two then overwrite each other's settings and
-session state, as before.
+session state.
 
 ### What this cannot do
 

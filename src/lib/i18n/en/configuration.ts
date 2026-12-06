@@ -78,7 +78,7 @@ export default {
   ignored: {
     outsideLayout: 'not part of a gEdit configuration',
     nameNotAllowed: 'a file name gEdit does not use (lower case letters, digits, . _ - only; scripts end in .py)',
-    reservedName: 'the name of gEdit’s own script library, which a file may not replace',
+    reservedName: 'a name gEdit keeps for itself, which a file may not use',
     notJsonObject: 'not a JSON object',
     notText: 'not readable text',
     badContent: 'a part of the file has the wrong shape',

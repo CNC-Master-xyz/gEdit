@@ -34,10 +34,10 @@
 // against the parent's entry (`label` and `description` are text, not meaning) is handed to
 // `onMerge`, so the caller can tell the user.
 //
-// Two functions, because the resolved JSON is needed on both sides of the app:
+// Two functions, because the resolved JSON is needed in two forms:
 // [`resolveCodeDbFiles`] answers with the merged **file** objects (what
-// `tests/fixtures/resolved/codes/**` holds and what the Python side reads, so no second
-// implementation ever merges a database), and [`resolveCodeDbs`] loads those into the
+// `tests/fixtures/resolved/codes/**` holds and what the Rust crate's tests and the Python
+// oracle read, so no second implementation ever merges a database), and [`resolveCodeDbs`] loads those into the
 // `CodeDb` the app uses.
 //
 // Nothing throws. A file that cannot be resolved is reported and left out, so one broken

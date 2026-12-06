@@ -11,7 +11,7 @@
 // that a broken helper cannot silently pass the palette.
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EDITOR_CHROME } from '$lib/core/grammar/chrome';
 import { EDITOR_COLORS, ROLES, ROLE_COLORS } from '$lib/core/grammar/roles';
@@ -20,6 +20,19 @@ const ROOT = join(__dirname, '../../..');
 const SRC = join(ROOT, 'src');
 const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8');
 const css = read('src/app.css');
+
+/** `f` relative to the checkout, with `/` on every platform (`relative` gives `\` on Windows). */
+const rel = (f: string): string => relative(ROOT, f).split(sep).join('/');
+
+/** Every file under `dir`, as absolute paths in the platform's own form. */
+function walk(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) walk(path, out);
+    else out.push(path);
+  }
+  return out;
+}
 
 type Mode = 'dark' | 'light';
 const MODES: readonly Mode[] = ['dark', 'light'];
@@ -368,15 +381,6 @@ describe('the feed word is not orange', () => {
 });
 
 describe('no colour is written out in a component', () => {
-  function walk(dir: string, out: string[] = []): string[] {
-    for (const name of readdirSync(dir)) {
-      const path = join(dir, name);
-      if (statSync(path).isDirectory()) walk(path, out);
-      else out.push(path);
-    }
-    return out;
-  }
-
   // The tables that hand a colour to Monaco's JavaScript API (it cannot read a CSS variable)
   // and the two margin-mark sheets with their own contrast tests; everything else uses a token.
   const ALLOWED = new Set([
@@ -391,7 +395,7 @@ describe('no colour is written out in a component', () => {
   ]);
 
   const files = walk(SRC)
-    .map((f) => relative(ROOT, f))
+    .map(rel)
     .filter((f) => /\.(svelte|css|html|ts)$/.test(f) && !/\.test\.ts$/.test(f) && !ALLOWED.has(f) && !f.includes('/data/'));
 
   const COLOUR = /(?<![\w&])#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3}(?:[0-9a-fA-F]{2})?)?\b(?![\w-])|\b(?:rgba?|hsla?|oklch|oklab|lab|lch)\(/;
@@ -419,9 +423,9 @@ describe('no colour is written out in a component', () => {
   it('has none of the old blues anywhere in the sources', () => {
     const blues = /#(?:0078d4|005fb8|2b88d8|004a93|0e639c|1177bb)\b/i;
     const offenders = walk(SRC)
+      .map(rel)
       .filter((f) => /\.(svelte|css|html|ts)$/.test(f) && !f.includes('/data/') && !/\.test\.ts$/.test(f))
-      .filter((f) => blues.test(readFileSync(f, 'utf8')))
-      .map((f) => relative(ROOT, f));
+      .filter((f) => blues.test(read(f)));
     expect(offenders).toEqual([]);
   });
 });
@@ -452,16 +456,16 @@ describe('the fonts', () => {
     }
     const conf = JSON.parse(read('src-tauri/tauri.conf.json')) as { app?: { security?: { csp?: Record<string, unknown> } } };
     expect(conf.app?.security?.csp?.['font-src']).toEqual(["'self'"]);
-    const sources = [...walk(SRC)].filter((f) => /\.(svelte|css|html|ts)$/.test(f) && !f.includes('/data/'));
-    for (const f of sources) expect(readFileSync(f, 'utf8'), f).not.toMatch(/fonts\.(googleapis|gstatic)\.com|@import\s+url\(/);
+    const sources = walk(SRC).map(rel).filter((f) => /\.(svelte|css|html|ts)$/.test(f) && !f.includes('/data/'));
+    for (const f of sources) expect(read(f), f).not.toMatch(/fonts\.(googleapis|gstatic)\.com|@import\s+url\(/);
   });
 
   it('uses the display font for headings only', () => {
     expect(TOKENS.dark.get('--font-display')).toMatch(/^"Space Grotesk Variable"/);
     const users = walk(SRC)
+      .map(rel)
       .filter((f) => /\.(svelte|css)$/.test(f))
-      .filter((f) => readFileSync(f, 'utf8').includes('var(--font-display)'))
-      .map((f) => relative(ROOT, f))
+      .filter((f) => read(f).includes('var(--font-display)'))
       .sort();
     expect(users).toEqual([
       'src/lib/components/common/Modal.svelte',
@@ -469,15 +473,6 @@ describe('the fonts', () => {
       'src/lib/components/dialogs/ShortcutsDialog.svelte',
     ]);
   });
-
-  function walk(dir: string, out: string[] = []): string[] {
-    for (const name of readdirSync(dir)) {
-      const path = join(dir, name);
-      if (statSync(path).isDirectory()) walk(path, out);
-      else out.push(path);
-    }
-    return out;
-  }
 });
 
 describe('the licence of the font', () => {

@@ -1,10 +1,12 @@
 # Source review, September 2026
 
+> **Archived on 2026-12-06.** A finished record, kept because the syntax notes and the plans cite its sections. Its corrections (§4) were applied in 2026-09 and 2026-10; its roadmap proposals (§5, R1 to R10) were decided in the phase plans or are on the roadmap backlog (R9, R10). Its relative links were corrected after the move; the text is as written.
+
 What the new control manuals and the owner's example programs showed, what gEdit had missed, what this review corrected, and what it proposes for the roadmap. Written against the tree after M8 (integration C) and the housekeeping pass.
 
-**Status:** the corrections in §4 are applied. Every proposal in §5 is **proposed — owner to decide**; neither the [roadmap](roadmap.md) nor the milestones of the [Phase 2 plan](phase-2-implementation.md) were changed. The open items are in [TODO.md](../../TODO.md).
+**Status:** the corrections in §4 are applied. Every proposal in §5 is **proposed — owner to decide**; neither the [roadmap](../roadmap.md) nor the milestones of the [Phase 2 plan](../phase-2-implementation.md) were changed. The open items are in [TODO.md](../../../TODO.md).
 
-**Status 2026-09-27.** The owner decided the tapping-speed question and reviewed the 24 published example programs (§2, §5 R10, §7); both are implemented. Of §5's roadmap proposals, **R1** (detection that cannot wreck a program) is accepted and implemented, and **R2** (a built-in Sinumerik milling profile) is accepted into the M9 prelude — this review's own findings and sizing are unchanged, only their status. Later the same day, **R3** (5-axis and high-speed codes, and words that are data), **R4** (the remaining tokenizer rules), **R6** (per-machine tool words and `U`/`W`) and **R7** (the program checks the manuals make certain) were accepted as well, placed as §5 proposes: R3, R4's remaining parts and R6 into the M9 prelude, R7 into WP9.4. Two questions this review did not raise were also answered the same day: the plan's own D49 (a five-digit Fanuc lathe `T` word is a 3-digit tool plus a 2-digit offset) and the Sinumerik main spindle (spindle 1). §3, §4.4 and §6 below are marked where this closed them; the findings themselves are not rewritten — the plan (`phase-2-implementation.md` §7.16, §10) and [TODO.md](../../TODO.md) carry the current contract and status. R5, R8, R9 and the rest of R10 are still open.
+**Status 2026-09-27.** The owner decided the tapping-speed question and reviewed the 24 published example programs (§2, §5 R10, §7); both are implemented. Of §5's roadmap proposals, **R1** (detection that cannot wreck a program) is accepted and implemented, and **R2** (a built-in Sinumerik milling profile) is accepted into the M9 prelude — this review's own findings and sizing are unchanged, only their status. Later the same day, **R3** (5-axis and high-speed codes, and words that are data), **R4** (the remaining tokenizer rules), **R6** (per-machine tool words and `U`/`W`) and **R7** (the program checks the manuals make certain) were accepted as well, placed as §5 proposes: R3, R4's remaining parts and R6 into the M9 prelude, R7 into WP9.4. Two questions this review did not raise were also answered the same day: the plan's own D49 (a five-digit Fanuc lathe `T` word is a 3-digit tool plus a 2-digit offset) and the Sinumerik main spindle (spindle 1). §3, §4.4 and §6 below are marked where this closed them; the findings themselves are not rewritten — the plan (`phase-2-implementation.md` §7.16, §10) and [TODO.md](../../../TODO.md) carry the current contract and status. R5, R8, R9 and the rest of R10 are still open.
 
 **Status 2026-09-30 (placements moved by the re-cut of the roadmap).** The milestones this review names were renumbered; the findings and headings below keep the old names. R2, R3, R4 and R6 now go into M9, "Real programs read right" (the prelude of the old M9 became a milestone of its own). R7 now goes into WP10.2 (program checks, M10). R8 now goes into M10, with its smallest version in the prelude of WP10.4, and is needed before M10 starts. R5 now goes into the prelude of M12 (multi-channel programs, the old M10) and is needed before M12 starts. The "M12 user profiles" of the old plan are M13. Where a proposal below says M9, M10, M11 or M12, read this paragraph first.
 
@@ -89,7 +91,7 @@ All four notes name the new sources, drop the **(verify)** marks the manuals set
 - **Sinumerik:** `CYCLE800`, `CYCLE832` (the second argument changes meaning between versions), the older boring and turning cycles, `G58`/`G59`/`G74`/`G75`, the predefined M functions, ISO mode, channel coordination, block-number range.
 - **Okuma:** the Y-axis and conversion modes, contour generation, sub-spindle mode, work coordinate systems, arc threading, synchronized tapping, the T word per machine, the two-turret rules for M10, the machining-centre gap.
 
-The user guide follows the data: the code-help counts and the "not verified yet" lists in [dialects.md](../user/dialects.md), and the Sinumerik renumbering default there and in [transformations.md](../user/transformations.md).
+The user guide follows the data: the code-help counts and the "not verified yet" lists in [dialects.md](../../user/dialects.md), and the Sinumerik renumbering default there and in [transformations.md](../../user/transformations.md).
 
 ### 4.4 What this review deliberately did not change
 
@@ -104,7 +106,7 @@ The user guide follows the data: the code-help counts and the "not verified yet"
 
 ## 5. Roadmap proposals
 
-Each one is **proposed — owner to decide**. Sizes as in the [planning README](README.md#conventions-used-in-these-documents). Ranked by value for the owner's CAM output.
+Each one is **proposed — owner to decide**. Sizes as in the [planning README](../README.md#conventions-used-in-these-documents). Ranked by value for the owner's CAM output.
 
 ### R1. Detection that cannot wreck a program
 

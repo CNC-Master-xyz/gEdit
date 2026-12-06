@@ -238,7 +238,7 @@ describe('the script items', () => {
   });
 });
 
-// B1 A9: the Tools tab lists the scripts that ship with gEdit, the Scripts tab the user's own.
+// B1 A9: the Tools tab lists the built-in commands, the Scripts tab the user's own.
 describe('the two lists (B1 A9)', () => {
   const Bundled = async () => (await import('./BundledScriptsMenu.svelte')).default;
   const Own = async () => (await import('./OwnScriptsMenu.svelte')).default;

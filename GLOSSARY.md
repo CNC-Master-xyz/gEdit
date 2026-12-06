@@ -100,7 +100,7 @@ _Avoid_: side by side (that is the compare layout opposite to inline)
 ## Scripts
 
 **Built-in command**:
-One of the eleven commands that are part of gEdit and run without Python (Tool list, Scale feed rates, Scale spindle speeds, Address arithmetic, Program checks, Translate, Rotate, Mirror, Extents, Expand Drilling Cycles, Statistics and Time). It has no script file. Its buttons are in the Built-in Scripts group of the Tools tab.
+One of the eleven commands that are part of gEdit and run without Python (Tool list, Scale feed rates, Scale spindle speeds, Address arithmetic, Program checks, Translate, Rotate, Mirror, Extents, Expand Drilling Cycles, Statistics and Time). It has no script file. Its buttons are in the Built-in Commands group of the Tools tab.
 _Avoid_: bundled script, shipped script, standard script
 
 **Script**:

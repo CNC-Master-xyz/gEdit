@@ -16,6 +16,7 @@
     "licenses": "node scripts/gen-licenses.mjs",
     "licenses:check": "node scripts/gen-licenses.mjs --check",
     "versions:check": "node scripts/check-versions.mjs",
+    "docs:check": "node scripts/check-docs-links.mjs",
     "hooks:install": "git config core.hooksPath .githooks",
     "tauri": "tauri"
   },
@@ -40,8 +41,6 @@
     "@tauri-apps/cli": "^2.11.4",
     "@types/node": "^22.20.4",
     "ajv": "^8.20.0",
-    "autoprefixer": "^10.5.0",
-    "postcss": "^8.5.10",
     "svelte": "^5.0.0",
     "svelte-check": "^4.0.0",
     "tailwindcss": "^4.2.2",

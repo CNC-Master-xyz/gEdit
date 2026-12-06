@@ -14,8 +14,8 @@
 //     speed with its clamp), incremental, diameter or radius (AD-19 rule 11), data or machine
 //     coordinates, how the machine reads it (no decimal point: steps of 0.001 mm), and last
 //     where an assumed reading comes from. A word is read in the state **after** its block,
-//     in which the block's own codes are in force (`G91 X10.` is incremental), as the Python
-//     scripts read it (Phase 3 AD-35);
+//     in which the block's own codes are in force (`G91 X10.` is incremental), as the built-in
+//     commands (the Rust crate) read it (Phase 3 AD-35);
 //   - the cycle of the block (a cycle entry it writes, or the cycle it runs: the modal cycle
 //     on a positioning block, the defined cycle a call runs) with each of its parameters and
 //     the value written for it, or none: a Klartext definition over several lines, a call's

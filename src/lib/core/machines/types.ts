@@ -68,7 +68,7 @@ export type NumberReading = 'increment' | 'calculator' | 'scale';
  * One way of reading numbers, as a preset stores it and as a machine keeps it.
  *
  * Increments are **decimal text**, never a JS number: `0.001` and `0.0001` have to survive
- * a round trip through JSON and through Python's `Decimal` unchanged, and a float would
+ * a round trip through JSON and through the Rust crate's exact decimals unchanged, and a float would
  * quietly turn `0.1` into `0.1000000000000000055…`.
  */
 export interface NumberInput {
@@ -263,15 +263,6 @@ export interface MachineFolder {
   subfolders?: boolean;
 }
 
-/** `<config>/machines.json` (AD-31, D50). Rust owns the file; this is its shape. */
-export interface MachinesFile {
-  $version: 1;
-  /** ≤ 100 records. */
-  machines: MachineConfig[];
-  /** Base profile id → the default machine for documents of that profile. */
-  defaults: Record<string, string>;
-}
-
 /** Where `machines.json` is broken. `path` is a JSON path, so the message points at the file. */
 export interface MachineProblem {
   machineId: string | null;
@@ -310,36 +301,10 @@ export interface ParsedMachinesFile {
 }
 
 // ---------------------------------------------------------------------------
-// The pure functions, `src/lib/core/machines/effective.ts` (WP6.8). The signatures are the contract; the bodies are not.
-// ---------------------------------------------------------------------------
-
-/** The declaration's defaults; for a profile without `machineParams`, its own JSON. */
-export type DefaultParams = (p: Profile) => MachineParams;
-
-/**
- * The effective machine of one document: `machine` → `detected` (only when there is no
- * machine) → `profile`, per parameter, with the source recorded next to it.
- */
-export type EffectiveMachineFn = (
-  p: Profile,
-  m: MachineConfig | null,
-  choice: EffectiveMachine['choice'],
-  detected: Record<string, { value: string; margin: number }>,
-) => EffectiveMachine;
-
-/** The resolved profile with the machine applied: overlays, `modal.*`, the variant database. */
-export type ApplyMachine = (p: Profile, eff: EffectiveMachine) => { profile: Profile; codes: string };
-
-/** Profile id + a canonical string of the parameters; two equal machines share one compile. */
-export type EffectiveKey = (profileId: string, params: MachineParams) => string;
-
-/** True when `chain` (the document profile's resolution chain) contains the machine's base profile. */
-export type Compatible = (m: MachineConfig, chain: readonly string[]) => boolean;
-
-// ---------------------------------------------------------------------------
-// The number rules, `src/lib/core/machines/numbers.ts` (WP6.9), with Python twins
-// in `_nc_machine.py` and one golden set in `tests/fixtures/machines/numbers.json`.
-// The declarations live here so both halves of M6 read one contract.
+// The number rules, `src/lib/core/machines/numbers.ts` (WP6.9), with twins in the Rust crate's
+// `machine.rs` (and in the Python oracle's `_nc_machine.py`) and one golden set in
+// `tests/fixtures/machines/numbers.json`. The declarations live here so the webview and the
+// crate read one contract.
 // ---------------------------------------------------------------------------
 
 /**

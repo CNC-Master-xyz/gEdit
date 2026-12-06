@@ -15,6 +15,14 @@ Both are plain text files in JSON, kept in gEdit's configuration folder. You can
 in gEdit itself (it starts a new file for you), you can send them to a colleague, and you
 can copy them to another computer.
 
+## In brief
+
+- A **profile** starts from one of the six dialects (or from another profile of yours) and changes only what differs: the folder or extension its programs come in, the numbering step, the typing options, colours.
+- A **code file** adds your own G and M codes, with a description each, to the hover and the completion. It can hold your templates too.
+- A profile describes how a program is **written**. How a control **reads** it (what `X50` is worth, the G-code system) belongs in a [machine configuration](machines.md).
+- Manage them on **Settings ▸ Profiles**: new, edit in a form with a live preview, import, export, and **Test Profile on Document**, which shows what every rule finds in the open program.
+- A profile is data: it cannot run code. A computation over a program is a [script](scripts.md).
+
 | In this page | |
 |---|---|
 | [Profile or machine?](#profile-or-machine) | Which of the two is the right place for a setting |
