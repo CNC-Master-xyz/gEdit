@@ -612,6 +612,74 @@ impl Decimal {
     }
 }
 
+/// A whole number below 2^256, as four 64-bit limbs, least significant first: wide enough
+/// for the coefficient a square root of up to 38 digits works on (77 digits).
+type U256 = [u64; 4];
+
+/// The most digits a [`U256`] always holds (10^77 < 2^256).
+const U256_DIGITS: usize = 77;
+
+fn u256_of_digits(digits: &[u8]) -> U256 {
+    let mut out = [0u64; 4];
+    for digit in digits {
+        let mut carry = *digit as u128;
+        for limb in out.iter_mut() {
+            let wide = (*limb as u128) * 10 + carry;
+            *limb = wide as u64;
+            carry = wide >> 64;
+        }
+    }
+    out
+}
+
+/// `value * value`, which always fits: `value` is below 2^128.
+fn u256_square(value: u128) -> U256 {
+    let (lo, hi) = (value as u64 as u128, value >> 64);
+    let low = lo * lo;
+    let cross = lo * hi;
+    let high = hi * hi;
+    // low + (2 * cross << 64) + (high << 128), with the carries.
+    let (cross_lo, cross_hi) = (cross as u64 as u128, cross >> 64);
+    let mid = (low >> 64) + 2 * cross_lo;
+    let top = high + 2 * cross_hi + (mid >> 64);
+    [low as u64, mid as u64, top as u64, (top >> 64) as u64]
+}
+
+fn u256_cmp(a: &U256, b: &U256) -> Ordering {
+    a.iter().rev().cmp(b.iter().rev())
+}
+
+/// `(isqrt(digits), isqrt(digits)^2 == digits)` for a digit string of at most
+/// [`U256_DIGITS`] digits, bit by bit on machine words.
+fn isqrt_small(digits: &[u8]) -> (Vec<u8>, bool) {
+    let value = u256_of_digits(digits);
+    let bits = value
+        .iter()
+        .rposition(|limb| *limb != 0)
+        .map_or(0, |top| 64 * top + 64 - value[top].leading_zeros() as usize);
+    let mut root = 0u128;
+    for bit in (0..bits.div_ceil(2)).rev() {
+        let trial = root | (1u128 << bit);
+        if u256_cmp(&u256_square(trial), &value) != Ordering::Greater {
+            root = trial;
+        }
+    }
+    let exact = u256_cmp(&u256_square(root), &value) == Ordering::Equal;
+    let text = root.to_string();
+    (text.bytes().map(|b| b - b'0').collect(), exact)
+}
+
+/// `(isqrt(digits), isqrt(digits)^2 == digits)`.
+fn isqrt_exact(digits: &[u8]) -> (Vec<u8>, bool) {
+    let digits = strip(digits.to_vec());
+    if digits.len() <= U256_DIGITS {
+        return isqrt_small(&digits);
+    }
+    let root = isqrt_digits(&digits);
+    let exact = cmp_digits(&mul_digits(&root, &root), &digits) == Ordering::Equal;
+    (root, exact)
+}
+
 /// The integer square root of a digit string: the largest `n` with `n * n <= digits`.
 fn isqrt_digits(digits: &[u8]) -> Vec<u8> {
     // The schoolbook method, two digits at a time.
@@ -688,8 +756,8 @@ impl Decimal {
             }
         }
         e -= shift;
-        let mut n = isqrt_digits(&c);
-        exact = exact && cmp_digits(&mul_digits(&n, &n), &strip(c.clone())) == Ordering::Equal;
+        let (mut n, square) = isqrt_exact(&c);
+        exact = exact && square;
         if exact {
             if shift >= 0 {
                 let keep = n.len().saturating_sub(shift as usize);
@@ -707,6 +775,12 @@ impl Decimal {
         }
         let half_even = Context::new(ctx.prec, Rounding::HalfEven);
         Some(Decimal::from_parts(false, n, e).fix(half_even))
+    }
+
+    /// Whether `other` is this number written the same way: the same sign, digits and
+    /// exponent (`1.5` and `1.50` are equal numbers, but not the same).
+    pub fn is_same(&self, other: &Decimal) -> bool {
+        self.negative == other.negative && self.exp == other.exp && self.digits == other.digits
     }
 
     /// Whether the value is a whole number (`value == value.to_integral_value()`).
@@ -836,6 +910,51 @@ mod tests {
             dec("999.9").mul(&dec("1"), three).to_python_string(),
             "1.00E+3"
         );
+    }
+
+    #[test]
+    fn the_word_sized_square_root_is_the_digit_by_digit_one() {
+        let digits = |text: &str| text.bytes().map(|b| b - b'0').collect::<Vec<u8>>();
+        let mut cases: Vec<Vec<u8>> = ["0", "1", "2", "3", "4", "8", "9", "10", "99", "100"]
+            .iter()
+            .map(|t| digits(t))
+            .collect();
+        cases.push(vec![9; U256_DIGITS]);
+        cases.push(digits(&format!("1{}", "0".repeat(U256_DIGITS - 1))));
+        // The largest root the words give: (2^128 - 1)^2 = 2^256 - 2^129 + 1.
+        assert_eq!(u256_square(u128::MAX), [1, 0, u64::MAX - 1, u64::MAX]);
+        // A spread of lengths and digits, squares among them.
+        let mut seed = 0x2545F4914F6CDD1Du64;
+        for length in 1..=U256_DIGITS {
+            for _ in 0..20 {
+                let mut value = Vec::with_capacity(length);
+                for _ in 0..length {
+                    seed ^= seed << 13;
+                    seed ^= seed >> 7;
+                    seed ^= seed << 17;
+                    value.push((seed % 10) as u8);
+                }
+                cases.push(strip(value));
+            }
+            let root = strip(vec![7; length.div_ceil(2)]);
+            let squared = mul_digits(&root, &root);
+            if squared.len() <= U256_DIGITS {
+                cases.push(increment(&squared));
+                cases.push(sub_digits(&squared, &[1]));
+                cases.push(squared);
+            }
+        }
+        for case in cases {
+            let (root, exact) = isqrt_small(&case);
+            let slow = isqrt_digits(&case);
+            assert_eq!(root, slow, "{:?}", case);
+            assert_eq!(
+                exact,
+                cmp_digits(&mul_digits(&slow, &slow), &case) == Ordering::Equal,
+                "{:?}",
+                case
+            );
+        }
     }
 
     #[test]

@@ -2084,9 +2084,15 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         for (index, text) in written.iter().enumerate() {
             let (next, step) = tracker.line(text, self.first + index as i64, state, true);
             state = Some(next);
-            let at = match self.blocks.iter().position(|b| b.index == index) {
-                Some(at) => at,
-                None => continue,
+            // The walk pushes one block per line in order, so the block of line `index` is
+            // `blocks[index]`; a search from the top for every line made the check quadratic.
+            let at = if self.blocks.get(index).is_some_and(|b| b.index == index) {
+                index
+            } else {
+                match self.blocks.iter().position(|b| b.index == index) {
+                    Some(at) => at,
+                    None => continue,
+                }
             };
             if self.blocks[at].edits.is_empty() || !self.blocks[at].arc {
                 continue;

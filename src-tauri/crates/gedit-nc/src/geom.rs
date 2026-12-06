@@ -511,8 +511,64 @@ pub fn op_name(op: &Op) -> &'static str {
 // Exactness and the arithmetic of one value (contract item 3, AD-44)
 // ---------------------------------------------------------------------------
 
+/// The answers [`quarter`] and [`trig`] last gave, by the angle as written.
+///
+/// A run turns or mirrors every word by the same angle (and a mirror asks for twice it as
+/// well), and working an answer out again (a division in 28 digits, two cosines written out
+/// as text) cost more than the turn itself: on an arc-heavy program it was a quarter of the
+/// run. The key is the number written the same way ([`Decimal::is_same`]), so a kept answer
+/// never stands for another number; the few angles of a run fit in [`ANGLES_KEPT`].
+struct Angles {
+    quarters: Vec<(Decimal, Option<u32>)>,
+    trig: Vec<(Decimal, (Decimal, Decimal, bool))>,
+}
+
+const ANGLES_KEPT: usize = 8;
+
+thread_local! {
+    static ANGLES: std::cell::RefCell<Angles> = const {
+        std::cell::RefCell::new(Angles { quarters: Vec::new(), trig: Vec::new() })
+    };
+}
+
+/// The answer `table` of [`ANGLES`] keeps for `key`, or `work()`, kept from now on. The work
+/// is done outside the borrow: [`trig_of`] asks [`quarter`], which looks in the table too.
+fn remembered<T: Clone>(
+    table: fn(&mut Angles) -> &mut Vec<(Decimal, T)>,
+    key: &Decimal,
+    work: impl FnOnce() -> T,
+) -> T {
+    let held = ANGLES.with(|angles| {
+        table(&mut angles.borrow_mut())
+            .iter()
+            .find(|(held, _)| held.is_same(key))
+            .map(|(_, found)| found.clone())
+    });
+    if let Some(found) = held {
+        return found;
+    }
+    let found = work();
+    ANGLES.with(|angles| {
+        let mut angles = angles.borrow_mut();
+        let kept = table(&mut angles);
+        if kept.len() == ANGLES_KEPT {
+            kept.remove(0);
+        }
+        kept.push((key.clone(), found.clone()));
+    });
+    found
+}
+
 /// `degrees` as a whole number of quarter turns (0 to 3), or `None`.
 fn quarter(degrees: &Decimal) -> Option<u32> {
+    remembered(
+        |angles| &mut angles.quarters,
+        degrees,
+        || quarter_of(degrees),
+    )
+}
+
+fn quarter_of(degrees: &Decimal) -> Option<u32> {
     let quarter = degrees.div(&int(90), D28)?;
     if !quarter.is_integral() {
         return None;
@@ -522,6 +578,10 @@ fn quarter(degrees: &Decimal) -> Option<u32> {
 
 /// `(cos, sin, exact)`: exact on the quarter turns, double precision elsewhere.
 fn trig(degrees: &Decimal) -> (Decimal, Decimal, bool) {
+    remembered(|angles| &mut angles.trig, degrees, || trig_of(degrees))
+}
+
+fn trig_of(degrees: &Decimal) -> (Decimal, Decimal, bool) {
     if let Some(quarter) = quarter(degrees) {
         let (c, s) = match quarter {
             0 => (1, 0),

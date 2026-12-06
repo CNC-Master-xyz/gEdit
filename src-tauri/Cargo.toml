@@ -75,3 +75,12 @@ objc2 = "0.6"
 # resolves against the locked tauri. Licence: Apache-2.0 OR MIT, checked 2026-10-27.
 [target.'cfg(any(windows, target_os = "linux"))'.dependencies]
 tauri-plugin-single-instance = "~2.4.5"
+
+# The NC commands optimised in a debug build too (`tauri dev`, the runtime harness, `cargo test`
+# here). The crate is pure computation on decimal text: unoptimised it is about five times slower,
+# so a 300,000-line rotate or mirror at 30 degrees, under a minute in a release build, takes minutes
+# in the harness's debug app on a hosted Mac (it ran into the 900 s limit). Only this crate: the
+# app's own code stays quick to build. Debug assertions and overflow checks stay on (they are
+# separate settings); the crate's own `cargo test` in its folder is its own workspace, unaffected.
+[profile.dev.package.gedit-nc]
+opt-level = 3

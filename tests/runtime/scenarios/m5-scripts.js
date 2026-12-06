@@ -642,12 +642,12 @@ scenario('m5-scripts-security', { timeout: 300 }, async (h) => {
 
   // ------------------------- a built-in command has no script file, and a user's script of its name is theirs
   //
-  // Edit Script and Copy to My Scripts on a `bundled:` entry only say so in the status bar (they call no
-  // backend command and write nothing; Copy to My Scripts is for package scripts); the way to a script of
+  // Edit Script on a `bundled:` entry only says so in the status bar (it calls no
+  // backend command and writes nothing; Copy to My Scripts is off without a package script); the way to a script of
   // one's own is Add Demo Scripts, which places seven files under `<user scripts folder>/demos` and never
   // overwrites one.
   const docsBeforeBuiltIn = ctx.docs.all().length
-  for (const command of ['script.openSource', 'script.copyToUser']) {
+  for (const command of ['script.openSource']) {
     await ctx.commands.run(command, 'bundled:tool_list.py')
     await h.idle()
     h.check(
@@ -713,7 +713,7 @@ scenario('m5-no-python', { timeout: 300, python: '{run}/no-such-folder/python3' 
   h.check('every bundled command is enabled with a document open', bundledCommands.every((id) => ctx.commands.has(id) && ctx.commands.isEnabled(id)), bundledCommands.filter((id) => !ctx.commands.isEnabled(id)))
   h.check('and so are their buttons', h.qa('script-item').every((e) => !(/** @type {HTMLButtonElement} */ (e)).disabled), h.qa('script-item').filter((e) => /** @type {HTMLButtonElement} */ (e).disabled).map((e) => e.getAttribute('data-script-id')))
   h.check('the picker is enabled too, because built-in commands exist', ctx.commands.isEnabled('script.runPicker') === true)
-  const manageCommands = ['script.new', 'script.openSource', 'script.rescan', 'script.addFolder', 'script.addDemos', 'script.copyToUser']
+  const manageCommands = ['script.new', 'script.openSource', 'script.rescan', 'script.addFolder', 'script.addDemos']
   h.check('and the ones that only manage files stay on (WP5.2 open question 1)', manageCommands.every((id) => ctx.commands.isEnabled(id)), manageCommands.filter((id) => !ctx.commands.isEnabled(id)))
 
   // ------------------------------------------- the Scripts tab: none of the user's own, then one
