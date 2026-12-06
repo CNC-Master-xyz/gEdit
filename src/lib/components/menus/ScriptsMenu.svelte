@@ -13,6 +13,11 @@
   come from `scripts_list` and change with every rescan, every new script and every folder
   the user adds.
 
+  **The built-in scripts are ribbon buttons with an icon** (`RibbonButton`, the icon from
+  `app/scriptIcons.ts` by file name), in one row like the commands of any other group: they
+  are a fixed set gEdit knows. The user's own scripts stay the small text buttons below,
+  because there can be any number of them and a header names no icon.
+
   **Buttons, not a `<select>`.** `RecentMenu` can be a dropdown because every entry does
   the same thing to a different path; here each entry is a *different program* with its own
   description, its own dialect and its own enablement, and §7.9 pins `script-item` as the
@@ -40,12 +45,14 @@
 -->
 <script lang="ts">
   import { commands } from '$lib/app/registry/commands';
+  import { bundledScriptIcon } from '$lib/app/scriptIcons';
   import { scripts } from '$lib/app/scripts';
   import { userConfig } from '$lib/app/userConfig';
   import { packageOfRoot, packageTitle } from '$lib/core/packages/packages';
   import { groupScripts, scriptLabel, scriptsForProfile } from '$lib/core/scripting/filter';
   import { docs } from '$lib/stores/documents';
   import { scriptListError } from '$lib/stores/scripts';
+  import RibbonButton from '$lib/components/shell/RibbonButton.svelte';
   import { t } from '$lib/i18n';
   import type { ScriptEntry } from '$lib/platform/commands';
 
@@ -123,7 +130,11 @@
   }
 </script>
 
-<div class="scripts-menu" data-testid="scripts-menu" aria-label={t('scripts.menuLabel')}>
+<div
+  class="scripts-menu"
+  class:bundled={scope === 'bundled'}
+  data-testid="scripts-menu"
+  aria-label={t('scripts.menuLabel')}>
   {#if pythonMissing}
     <p class="notice" title={$python?.message ?? ''}>{t('scripts.pythonMissing')}</p>
   {/if}
@@ -152,18 +163,31 @@
         {/if}
         <div class="items">
           {#each group.scripts as entry (entry.id)}
-            <button
-              type="button"
-              class="item"
-              data-testid="script-item"
-              data-script-id={entry.id}
-              data-command={commandId(entry)}
-              title={tooltipOf(entry)}
-              disabled={!enabledOf(entry)}
-              onclick={() => void commands.run(commandId(entry))}
-            >
-              {scriptLabel(entry)}
-            </button>
+            {#if entry.root === 'bundled'}
+              <RibbonButton
+                testid="script-item"
+                script={entry.id}
+                command={commandId(entry)}
+                label={scriptLabel(entry)}
+                title={tooltipOf(entry)}
+                icon={bundledScriptIcon(entry.fileName)}
+                disabled={!enabledOf(entry)}
+                onclick={() => void commands.run(commandId(entry))}
+              />
+            {:else}
+              <button
+                type="button"
+                class="item"
+                data-testid="script-item"
+                data-script-id={entry.id}
+                data-command={commandId(entry)}
+                title={tooltipOf(entry)}
+                disabled={!enabledOf(entry)}
+                onclick={() => void commands.run(commandId(entry))}
+              >
+                {scriptLabel(entry)}
+              </button>
+            {/if}
           {/each}
         </div>
       </div>
@@ -180,6 +204,16 @@
     max-width: 480px;
     overflow-x: auto;
     padding: 0 4px;
+  }
+  /* The built-in scripts: one row of ribbon buttons; the ribbon itself scrolls. */
+  .scripts-menu.bundled {
+    max-width: none;
+    overflow-x: visible;
+    padding: 0;
+  }
+  .scripts-menu.bundled .items {
+    flex-wrap: nowrap;
+    max-width: none;
   }
 
   .notice,

@@ -24,6 +24,7 @@ and never corrects a value for you.
 | | |
 |---|---|
 | [The Insert tab](#the-insert-tab) | Where the templates are, and where Program start is |
+| [The Insert panel](#the-insert-panel) | The same templates as a list on the left |
 | [Inserting a template](#inserting-a-template) | The form, the values, the preview, one undo step |
 | [Block numbers](#block-numbers) | How the numbers continue, and where they do not; contour numbers of their own |
 | [Formulas](#formulas) | A value that is worked out from the others |
@@ -59,7 +60,8 @@ A built-in template's button carries a small dot and the tooltip "Not yet review
 tooltip also shows the template's description.
 
 **Program start**, the first lines of a program in the dialect's own style, is the first button
-of the **Templates** group. In a new, empty file it writes into line 1. It is only on the Insert tab.
+of the **Templates** group. In a new, empty file it writes into line 1. It is on the Insert tab
+and in the Insert panel.
 
 The same commands are in the command palette (**F1**): *Insert: Insert Template…* lists the
 templates of the program in groups, favourites first; *Insert: <template name>* inserts one
@@ -239,11 +241,28 @@ codes. Type the first letters of the name or of any word of it: `peck` finds *Pe
 Completion is set on `Settings ▸ Assistance`; if you have it on *manual*, press the
 completion key (`Ctrl+Space`) first.
 
+## The Insert panel
+
+The **Insert** panel is on the left, the tab after the Program Map. **Insert Panel** on the View
+tab (group *Panels*, or *View: Insert Panel* in the palette) shows it; the same button, with
+the panel on show, brings the Program Map back. It has no key.
+
+It lists what the Insert tab offers for the program you are in, under the same headings:
+**Favorites** first when you have starred templates, then one heading for every group the
+templates are filed under (*Program*, *Tool change*, *Drilling*, …), and **Cycles** with
+**Edit Cycle…** last. Under a heading every template of the group is a row, the ones that are
+buttons on the Insert tab first and the ones of its **More Templates…** list after them. A
+built-in template that is not yet reviewed carries the same dot as its button.
+
+A click on a row does what the button on the Insert tab does: the same form, the same place in
+the program, the same refusals. While no program is open the panel says *Open a program to see
+what you can insert.* Managing the templates stays on the Insert tab (group *Manage*).
+
 ## Favourites
 
 Star the templates you use most in the manager (the star on a row, or the **Add to Favorites** /
 **Remove from Favorites** button). Starred templates form a **Favorites** group at
-the front of the Insert tab. The stars are one list for the manager and the Insert tab, kept
+the front of the Insert tab and of the Insert panel. The stars are one list for the manager and the Insert tab, kept
 per code set (per kind of program), at most 200 of them; they are a preference of yours and
 change nothing in any template or file. A lathe under G-code system B has its own stars,
 separate from those of system A.

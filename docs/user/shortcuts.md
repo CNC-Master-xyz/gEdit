@@ -64,6 +64,8 @@ On Windows and Linux, `Ctrl+Alt+A` is `AltGr+A` on some keyboard layouts (a Poli
 `ą` with it). If the key types a letter on your keyboard, use the **Code Inspector** button on the
 View tab (*Panels*) or the palette; they do the same.
 
+**Insert Panel** (View tab, *Panels*) and **Dark Mode** (View tab, beside **Theme**, and the sun or moon at the right end of the status bar) have no key; see [The Insert panel](templates.md#the-insert-panel) and [The window](README.md#the-window).
+
 **Split Editor**, **Split Editor Down** and **Close Split** (View tab, *Editor*) have no key; see [Two panes](README.md#two-panes-split-editor). **Channels Side by Side** has none either (NC tab, *Channels*).
 
 The side panel, the bottom panel, the Script Output panel, the display switches and the zoom
@@ -160,8 +162,8 @@ Channel…** have no key; they are on the ribbon (NC and Tools tabs) and in the 
 
 **Run Script**, **Stop**, **New Script**, **Edit Script**, **Rescan** and **Add Folder**
 are on the Scripts tab and in the palette, with your own scripts; the bundled scripts,
-**Program checks**, **Extents** and **Address arithmetic** included, are on the Tools tab
-and in the palette. **Copy to My Scripts** is in the palette only;
+**Program checks**, **Extents** and **Address arithmetic** included, are buttons on the Tools tab
+and are in the palette. **Copy to My Scripts** is in the palette only;
 **Edit Script** on a bundled script offers the same copy (*Copy and edit*). See
 [scripts.md](scripts.md).
 
@@ -173,6 +175,8 @@ None of these has a key, on purpose; each is on the Insert tab and in the palett
 - **Insert Template…** (palette only, not on the ribbon) lists the templates of the program,
   favourites first, and inserts the one you pick. Each template also has a command of its own, *Insert: <template name>*.
 - **Program start** (Insert tab) is the first of them.
+- The **Insert panel** on the left lists the same templates and Edit Cycle; a row does what the
+  button does.
 - **Edit Cycle…** (Insert tab, *Cycles*) changes the cycle at the cursor in a form, or inserts a
   new one.
 - **Manage Templates…** and **New Template from Selection…** (Insert tab, *Manage*; palette

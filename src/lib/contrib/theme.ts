@@ -9,14 +9,21 @@
 // writes `appearance.theme` and the subscription below is the one place that applies it,
 // so the settings dialog, the file on disk and this button can never disagree.
 //
+// `view.toggleDarkMode` is the quick switch: the button beside Theme and the sun or moon at the
+// right end of the status bar (`ThemeStatus.svelte`). It writes the same setting, `light` or
+// `dark`, the opposite of the theme in force; "System" stays a choice of `view.setTheme`.
+//
 // No shortcut: §7.11 lists every default binding, and anything else would log a key
 // conflict that fails the runtime harness.
 
+import Moon from 'lucide-svelte/icons/moon';
 import SunMoon from 'lucide-svelte/icons/sun-moon';
+import { get } from 'svelte/store';
 import { asIcon } from '$lib/app/icons';
-import { applyTheme, themeMode, type ThemeMode } from '$lib/app/theme';
+import { applyTheme, effectiveTheme, themeMode, type ThemeMode } from '$lib/app/theme';
 import { modals } from '$lib/app/modals';
 import { status } from '$lib/app/status';
+import ThemeStatus from '$lib/components/status/ThemeStatus.svelte';
 import { installEditorSettings } from '$lib/monaco/editorOptions';
 import { settings } from '$lib/stores/settings';
 import { t } from '$lib/i18n';
@@ -48,6 +55,14 @@ async function setTheme(mode: ThemeMode): Promise<void> {
   status.show(t('theme.changed', { name: modeLabel(mode) }));
 }
 
+/**
+ * Dark Mode on or off: the opposite of the theme in force, so from "System" on a dark desktop
+ * the first click gives the light theme.
+ */
+export async function toggleDarkMode(): Promise<void> {
+  await setTheme(get(effectiveTheme) === 'dark' ? 'light' : 'dark');
+}
+
 /** The ribbon button has no argument, so it asks. */
 async function pickTheme(): Promise<void> {
   const current = themeMode();
@@ -75,10 +90,23 @@ export default {
       global: true,
       run: (_c, arg) => (isMode(arg) ? setTheme(arg) : pickTheme()),
     },
+    {
+      id: 'view.toggleDarkMode',
+      title: 'theme.toggleDark',
+      category: 'theme.category',
+      icon: asIcon(Moon),
+      global: true,
+      run: () => toggleDarkMode(),
+    },
   ],
   // A group's place in the tab is the smallest `order` its items carry, so 90 puts
   // Appearance after WP1.5's Panels group (10-30) whatever order the contributions load in.
-  ribbon: [{ tab: 'view', group: 'theme.group', command: 'view.setTheme', order: 90 }],
+  ribbon: [
+    { tab: 'view', group: 'theme.group', command: 'view.setTheme', order: 90 },
+    { tab: 'view', group: 'theme.group', command: 'view.toggleDarkMode', order: 91 },
+  ],
+  // The last item of the row: it never comes or goes, so the right corner is where it stays.
+  statusItems: [{ id: 'theme', side: 'right', order: 90, component: ThemeStatus }],
   activate(): Disposable {
     // `settings.load()` has already run (bootstrap step 2), so the first subscriber call
     // carries the effective values and the app never flashes the wrong theme.

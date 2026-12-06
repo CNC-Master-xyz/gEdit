@@ -114,7 +114,7 @@ hover adds a cycle's parameters and the meaning of a word in its block, and a na
 mark beside the line numbers shows which lines are rapids, straight moves, arcs, threads or
 cycles. See [Understanding a block](docs/user/inspector.md).
 
-**Writing with templates.** The Insert tab offers the templates of the program you are in: program
+**Writing with templates.** The Insert tab, and the Insert panel beside the Program Map, offer the templates of the program you are in: program
 start and end, tool change, drilling, tapping, turning and threading cycles, for all six dialects.
 A short form asks for the values and shows the text that will be written, with the block numbers
 carried on from where you are (Klartext renumbers the blocks behind); the values are written as you
@@ -141,9 +141,11 @@ side by side or inline.
 stdin and the document's metadata, the resolved dialect, the code database and the
 document's machine in a JSON context. Its result can replace the input as one undo step,
 open in a new tab, or come back as a clickable table of findings. Parameters declared in
-the script become a form. Runs have a time limit and a Stop button. Six scripts ship with
-the app — scale feed rates, scale spindle speeds, tool list, program checks, extents and
-address arithmetic — and they use the same contract as one you write yourself. The bundled
+the script become a form. Runs have a time limit and a Stop button. Eleven scripts ship with
+the app — scale feed rates, scale spindle speeds, tool list, program checks, extents,
+address arithmetic, translate, rotate, mirror, expand drilling cycles and statistics and
+time — each with a button of its own on the Tools tab, and they use the same contract as
+one you write yourself. The bundled
 commands are also built into the app and need no Python; your own scripts do.
 
 ![A script run reported in the Results panel](docs/screenshots/script-run.png)
@@ -155,7 +157,7 @@ called on, the number of calls and the feed and speed range — and under it the
 the `F` of the tapping block is a thread pitch, so it is not counted as a feed rate. A row
 with a line number jumps there when you click it.*
 
-**The rest.** Light, dark or system theme; a settings dialog; recent files; a command palette
+**The rest.** Light, dark or system theme, with a Dark Mode switch in the status bar; a settings dialog; recent files; a command palette
 (`F1`) and a shortcut list that are generated from the commands themselves.
 
 ### Only run scripts you trust

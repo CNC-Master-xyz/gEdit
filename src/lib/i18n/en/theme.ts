@@ -20,6 +20,11 @@ export default {
   dark: 'Dark',
   darkDetail: 'Always use the dark theme',
   changed: 'Theme: {name}',
+  /** `view.toggleDarkMode`: the button beside Theme and the name of the status bar's switch. */
+  toggleDark: 'Dark Mode',
+  /** The tooltip of the status bar's switch: what a click does. */
+  switchToLight: 'Switch to the light theme',
+  switchToDark: 'Switch to the dark theme',
   settingsUnreadable: 'The settings could not be read; the defaults are in use',
   settingsIgnored_one: 'One setting was ignored; its default is in use',
   settingsIgnored_other: '{count} settings were ignored; their defaults are in use',

@@ -9,6 +9,7 @@
 // The filter of `core/scripting/filter.ts` is faked with
 // the rules its header states.
 
+import { readdirSync } from 'node:fs';
 import { render } from 'svelte/server';
 import { writable } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -73,6 +74,7 @@ vi.mock('$lib/app/userConfig', async () => {
 });
 
 const ScriptsMenu = (await import('./ScriptsMenu.svelte')).default;
+const { SCRIPT_ICON_FILES, bundledScriptIcon } = await import('$lib/app/scriptIcons');
 const { commands, resetCommandsForTest } = await import('$lib/app/registry/commands');
 const { pythonStatus, resetScriptsForTest, scriptList, scriptListError } = await import(
   '$lib/stores/scripts'
@@ -263,6 +265,25 @@ describe('the two lists (B1 A9)', () => {
     expect(html).toContain('data-script-id="user:mine.py"');
     expect(html).toContain('data-script-id="extra0:other.py"');
     expect(html).not.toContain('bundled:');
+  });
+
+  it('gives the built-in scripts ribbon buttons with an icon, and leaves the own scripts as text buttons', async () => {
+    const bundled = render(await Bundled()).body;
+    expect(bundled.match(/class="ribbon-btn[^"]*"/g)).toHaveLength(2);
+    expect(bundled.match(/<svg/g)).toHaveLength(2);
+    expect(bundled).toMatch(/data-testid="script-item"[^>]*data-command="script.run:bundled:tool_list.py"/);
+    const own = render(await Own()).body;
+    expect(own).not.toContain('ribbon-btn');
+    expect(own).not.toContain('<svg');
+  });
+
+  it('has an icon of its own for every script that ships with gEdit', () => {
+    const shipped = readdirSync('src-tauri/resources/scripts')
+      .filter((name) => name.endsWith('.py') && !name.startsWith('_') && name !== 'gedit_nc.py')
+      .sort();
+    expect([...SCRIPT_ICON_FILES].sort()).toEqual(shipped);
+    expect(bundledScriptIcon('mirror.py')).not.toBe(bundledScriptIcon('not_in_the_table.py'));
+    expect(bundledScriptIcon('toString')).toBe(bundledScriptIcon('not_in_the_table.py'));
   });
 
   it('does not caption a single ungrouped list inside a group that already has a label', async () => {

@@ -69,9 +69,10 @@ A Python you really did install from the Store is used as usual.
 ## Running a script
 
 The scripts that come with gEdit are in the **Built-in Scripts** group of the **Tools** tab,
-and your own are in the **My Scripts** group of the **Scripts** tab — a subfolder's scripts
+a button with an icon for each, and your own are in the **My Scripts** group of the
+**Scripts** tab as buttons with the name only — a subfolder's scripts
 under its name, the rest together — with the script's own description as the
-tooltip. A script that declares which dialects it is for is only offered on those.
+tooltip. A long name on the Tools tab is cut short on its button; the tooltip has it in full. A script that declares which dialects it is for is only offered on those.
 
 | | |
 |---|---|

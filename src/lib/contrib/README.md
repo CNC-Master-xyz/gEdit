@@ -108,6 +108,7 @@ Each row names the owning work package and the feature.
 | `help.ts` | WP2.4 | About and the shortcut reference |
 | `layoutPersist.ts` | WP2.3 | restores `ui.layout` and then follows it |
 | `inspector.ts` | P3.2b | the code inspector (left panel): `view.toggleInspector` (Mod+Alt+A), `inspector.editValue` (Phase 3, P3a; the prelude pinned them) |
+| `insertPanel.ts` | after v1.2.0 | the Insert panel (left region, the tab after the Program Map): the active program's templates in the groups of their database, Favorites first, and Edit Cycle; a row runs the Insert tab's own command (`insert.template:<id>`, `nc.editCycle`); `view.toggleInsertPanel` (View tab, group Panels; no key) |
 | `insertFile.ts` | P4.14b | `file.insertFile` and `file.appendFile` (File tab, group Insert; no key): one file from the dialog, read the way Open reads it, put in as one undo step and selected; the placement, the program-end warning and the Klartext numbering are `core/nc/insertFile.ts` (Phase 4, P4c) |
 | `machineSelect.ts` | WP6.10 | machine status item and picker, `file.setMachine`, `machines.manage`, `machines.openFile` |
 | `modal.ts` | P3.1 | starts the modal service (`app/modalService.ts`), which keeps the modal state of every open document for the inspector, the hover and the motion colors (Phase 3, P3a) |
@@ -139,7 +140,7 @@ Each row names the owning work package and the feature.
 | `tabs.ts` | WP1.2 | next/previous/switch tab |
 | `templates.ts` | P3.5 | the Insert tab's templates of the active document's effective database, `insert.template:<id>` per template, `templates.insert`, templates in completion (Phase 3, P3b; the prelude pinned them) |
 | `templateManager.ts` | P3.9 | the template manager and New Template from Selection: `templates.manage`, `templates.fromSelection` (Phase 3, P3b; the prelude pinned them) |
-| `theme.ts` | WP2.6 | `view.setTheme`, the settings → editor-option bridge |
+| `theme.ts` | WP2.6 | `view.setTheme`, `view.toggleDarkMode` (the button beside Theme and the sun or moon at the right end of the status bar; no key), the settings → editor-option bridge |
 | `typing.ts` | WP13.4, P4.12 | upper-case typing and no join of two blocks (AD-30), `edit.toggleForceUppercase` (M13; P13 pinned it); P4.12: automatic space between words and the automatic block number on Enter, `edit.toggleAutoSpace` / `edit.toggleAutoNumber` (Edit tab group Typing; no key; engine `core/nc/{autoSpace,autoNumber,blockNumbering}.ts`) (Phase 4, P4c) |
 | `userConfig.ts` | WP13.3 | the user's own profiles and code files: `profile.*`, `machines.import` / `machines.export`, the reload after a save in either folder (M13; P13 pinned them) |
 | `view.ts` | WP1.5 | panel toggles |

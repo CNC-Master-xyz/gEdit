@@ -19,6 +19,8 @@
     testid?: string;
     /** Phase 3 (P3.5): `data-review`, a template's `pending` mark; omitted from the DOM when absent. */
     review?: string;
+    /** `data-script-id`, for a button that starts a script; omitted from the DOM when absent. */
+    script?: string;
     onclick: () => void;
   }
 
@@ -30,6 +32,7 @@
     disabled = false,
     testid = 'cmd-button',
     review = undefined,
+    script = undefined,
     onclick,
   }: Props = $props();
 </script>
@@ -40,6 +43,7 @@
   data-testid={testid}
   data-command={command}
   data-review={review}
+  data-script-id={script}
   title={title || label}
   {disabled}
   {onclick}

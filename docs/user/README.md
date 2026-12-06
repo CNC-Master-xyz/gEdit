@@ -45,9 +45,9 @@ Across the top is the **ribbon**, with seven tabs:
 | **Edit** | Undo, redo, find, replace, comment, duplicate, move, delete line, select all, upper and lower case (plain text commands; on a program use **Convert Case…** on the NC tab) · **Find All…**, **Find in Folder…**, **Replace All…**, **Find Whole Address…** ([Searching](#searching)) · **Go to Line or Block…** (group *Go To*) · **Typing**: **Upper-Case Typing** switches [upper case while you type](#typing-forced-upper-case-and-no-accidental-joins) off or on for this session, **Auto Space** and **Automatic Block Number** do the same for the [two helps of Editing comfort](editing.md#auto-space) · **Bookmarks** (Name Bookmark, Bookmark All Matches, Bookmark Panel; [Bookmarks](editing.md#bookmarks)) · **Block Range** (Select and Delete; [Block Range](editing.md#select-and-delete-block-range)) |
 | **Insert** | The **templates** of the active program — **Program start** (the first lines of a program, in the dialect's own style) and end, tool change, drilling, tapping, turning and threading cycles, for all six dialects — as buttons and lists, **Favorites** first; **Edit Cycle…** for the cycle at the cursor; **Manage Templates…** and **New Template from Selection…** for your own. See [Writing with templates](templates.md) |
 | **NC** | Renumbering, removing block numbers, the cleanups, block skip and selecting a tool segment — see [Transformations](transformations.md) · group **Channels**: the sync-point keys, **Channels Side by Side**, **Split into Channel Documents**, **Merge Channels Back** — see [Channels](channels.md) |
-| **Tools** | Compare ([Comparing two programs](#comparing-two-programs)) · the scripts that come with gEdit, in the **Built-in Scripts** group — **Program checks**, **Scale feed rates**, **Scale spindle speeds**, **Tool list**, **Extents**, **Address arithmetic**, **Translate**, **Rotate**, **Mirror** (see [Scripts](scripts.md)) · **Check Wait Codes** for [channels](channels.md#check-wait-codes) · **Test Profile on Document** for [profiles of your own](profiles.md#testing-a-profile-on-a-program) |
+| **Tools** | Compare ([Comparing two programs](#comparing-two-programs)) · the scripts that come with gEdit, in the **Built-in Scripts** group, a button with an icon for each — **Program checks**, **Scale feed rates**, **Scale spindle speeds**, **Tool list**, **Extents**, **Address arithmetic**, **Translate**, **Rotate**, **Mirror**, **Expand Drilling Cycles**, **Statistics and Time** (see [Scripts](scripts.md)) · **Check Wait Codes** for [channels](channels.md#check-wait-codes) · **Test Profile on Document** for [profiles of your own](profiles.md#testing-a-profile-on-a-program) |
 | **Scripts** | Run a script, stop it, your own scripts (**My Scripts**), **New Script**, **Edit Script**, **Rescan**, **Add Folder** — see [Scripts](scripts.md) |
-| **View** | The command palette, the panels (Side Panel, Code Inspector, Bottom Panel, Script Output), the motion-colour switch, folding, display switches · group **Editor**: **Split Editor**, **Split Editor Down**, **Close Split** ([below](#two-panes-split-editor)) · zoom, theme, settings, the shortcut list and About |
+| **View** | The command palette, the panels (Side Panel, Insert Panel, Code Inspector, Bottom Panel, Script Output), the motion-colour switch, folding, display switches · group **Editor**: **Split Editor**, **Split Editor Down**, **Close Split** ([below](#two-panes-split-editor)) · zoom, **Theme** and **Dark Mode**, settings, the shortcut list and About |
 
 The ribbon starts at the top of the window. The program's name is in the window's own title bar
 (with a dot in front of it while the program has unsaved changes); there is no second title row
@@ -56,8 +56,8 @@ scrollbar sits below the group names instead of over them.
 
 Below it are the **tabs**, one per open program, then the editor, and at the bottom the
 **status bar**: the file on the left, and on the right the dialect, the machine, the
-encoding, the line ending, the cursor position, the script while one runs, and
-**Read-only** while the document is locked.
+encoding, the line ending, the cursor position, the script while one runs,
+**Read-only** while the document is locked, and at the right end the **Dark Mode** switch.
 
 Every field but the file name and the cursor position is a button. Click the dialect to
 change it, the machine to say which control this program is for ([Machines](machines.md)),
@@ -65,13 +65,19 @@ the encoding to change what the file is written as, the line ending to change th
 the script to stop the run, and **Read-only** to unlock the document. The machine field is
 not shown for a dialect that has no machine settings.
 
+The **Dark Mode** switch shows a moon while the dark theme is on and a sun while the light one
+is; one click changes to the other. **View ▸ Dark Mode** does the same. The choice of three
+(System, Light or Dark) stays with **View ▸ Theme** and the [settings](#settings); with
+*System* chosen, the switch shows what the system says, and a click sets Light or Dark.
+
 A dialect with a question mark (`Fanuc T?`) is a guess: the program fits none of the dialects
 well. Click it to keep the guess or to choose the control — see [When gEdit is not
 sure](dialects.md#when-gedit-is-not-sure).
 
-There are four panels:
+There are five panels:
 
 - **Program Map**, on the left (`View ▸ Side Panel`) — the structure of the program.
+- **Insert**, on the left, the tab after the Program Map (`View ▸ Panels ▸ Insert Panel`) — the templates of the program as a list, grouped as on the Insert tab, and Edit Cycle; see [The Insert panel](templates.md#the-insert-panel).
 - **Inspector**, on the left beside the Program Map, closed until you open it (`View ▸ Panels ▸ Code Inspector`, `Cmd/Ctrl+Alt+A`) — what each word of the block at the cursor means on your machine, and what is in force after it; see [Understanding a block](inspector.md).
 - **Results**, at the bottom — what a transformation skipped, and the tables and findings
   a script reports. A row with a line number jumps there when you click it.
@@ -554,7 +560,7 @@ is that program.
 | A line, or a block number | `Ctrl+G`, then `120` for the line or `N120` for the block |
 | The next or previous tool change | `F7` / `Shift+F7`, wrapping around with a message |
 | The structure of the program | The Program Map panel |
-| A program start, a tool change or a cycle written for you | The Insert tab, or a word typed on an empty line — see [Writing with templates](templates.md) |
+| A program start, a tool change or a cycle written for you | The Insert tab, the Insert panel on the left, or a word typed on an empty line — see [Writing with templates](templates.md) |
 | Change one value of a cycle in a form | **Edit Cycle…** on the Insert tab — see [Edit Cycle](templates.md#edit-cycle) |
 | What each word of this block means, and what is in force here | The inspector (`Cmd/Ctrl+Alt+A`) — see [Understanding a block](inspector.md) |
 | Which lines are rapids, straight moves, arcs, threads or cycles | The coloured mark beside the line numbers — see [Motion colours](inspector.md#motion-colours) |
