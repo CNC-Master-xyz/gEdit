@@ -1,5 +1,9 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Text files are stored and checked out with LF on every platform. `text=auto` alone only
+# decides what is *stored*; with Git for Windows' `core.autocrlf` the checkout would be CRLF,
+# and that is not harmless here: a `.mjs` with a shebang and CRLF does not load in the tests,
+# a shell script or git hook with CRLF does not run, and the sample programs and style sheets
+# are read as bytes (the samples are built into the app).
+* text=auto eol=lf
 
 # `text=auto` only decides what is *stored*; what is *checked out* is still up to
 # `core.autocrlf`, which Git for Windows turns on by default — so on Windows these
