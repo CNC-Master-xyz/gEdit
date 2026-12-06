@@ -128,7 +128,7 @@ export interface RibbonGroupDef {
   component: Component;
 }
 
-export type PanelRegion = 'left' | 'bottom' | 'overlay' | 'banner';
+export type PanelRegion = 'left' | 'right' | 'bottom' | 'overlay' | 'banner';
 
 export interface PanelDef {
   id: string;
@@ -769,16 +769,20 @@ export interface StatusService {
 export interface LayoutState {
   left: { visible: boolean; width: number; active: string | null };
   bottom: { visible: boolean; height: number; active: string | null };
+  right: { visible: boolean; width: number; active: string | null };
   overlay: string | null;
 }
+
+/** The regions that dock beside or under the editor and have a size of their own. */
+export type DockedRegion = 'left' | 'bottom' | 'right';
 
 /** stores/layout.ts → `export const layout: LayoutStore` */
 export interface LayoutStore {
   readonly state: Readable<LayoutState>;
   show(panelId: string): void;
-  hide(region: 'left' | 'bottom'): void;
-  toggle(region: 'left' | 'bottom'): void;
-  setSize(region: 'left' | 'bottom', px: number): void;
+  hide(region: DockedRegion): void;
+  toggle(region: DockedRegion): void;
+  setSize(region: DockedRegion, px: number): void;
   openOverlay(panelId: string): void;
   closeOverlay(): void;
   restore(s: Partial<LayoutState>): void;

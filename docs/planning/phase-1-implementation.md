@@ -1495,7 +1495,7 @@ export interface CommandDef {
 export type RibbonTab = 'home' | 'insert' | 'nc' | 'tools' | 'view';
 export interface RibbonItemDef { tab: RibbonTab; group: string /* i18n key */; command: string; order: number; size?: 'large' | 'small' }
 export interface RibbonGroupDef { tab: RibbonTab; group: string; order: number; component: Component }   // custom group
-export type PanelRegion = 'left' | 'bottom' | 'overlay' | 'banner';
+export type PanelRegion = 'left' | 'right' | 'bottom' | 'overlay' | 'banner';
 export interface PanelDef { id: string; region: PanelRegion; title: string /* i18n key */; icon?: Component; component: Component; order: number }
 export interface StatusItemDef { id: string; side: 'left' | 'right'; order: number; component: Component }
 
@@ -1664,11 +1664,14 @@ export interface StatusService {
 }
 
 // stores/layout.ts → export const layout: LayoutStore
-export interface LayoutState { left: { visible: boolean; width: number; active: string | null }; bottom: { visible: boolean; height: number; active: string | null }; overlay: string | null }
+export interface LayoutState { left: { visible: boolean; width: number; active: string | null }; bottom: { visible: boolean; height: number; active: string | null }; right: { visible: boolean; width: number; active: string | null }; overlay: string | null }
+// 'right' is the mirror of 'left': a region beside the editor for a panel that needs width (a plot).
+// It is closed by default, 480 px wide, 240 to 1600 px; a persisted state without it restores to that.
+export type DockedRegion = 'left' | 'bottom' | 'right';
 export interface LayoutStore {
   readonly state: Readable<LayoutState>;
-  show(panelId: string): void; hide(region: 'left' | 'bottom'): void; toggle(region: 'left' | 'bottom'): void;
-  setSize(region: 'left' | 'bottom', px: number): void; openOverlay(panelId: string): void; closeOverlay(): void;
+  show(panelId: string): void; hide(region: DockedRegion): void; toggle(region: DockedRegion): void;
+  setSize(region: DockedRegion, px: number): void; openOverlay(panelId: string): void; closeOverlay(): void;
   restore(s: Partial<LayoutState>): void;
 }
 

@@ -27,8 +27,14 @@
 //!   [`translate`], [`rotate`], [`mirror`], [`extents`], [`expand_cycles`], [`time_estimate`]:
 //!   the commands;
 //! * [`commands`]: the commands by name, for the app and for `gedit-nc run <command>`.
+//!
+//! And what the app draws with, which no Python script has:
+//!
+//! * [`backplot`]: the tool path of a whole document as lines and arcs, with what could not
+//!   be drawn and why (the app's `backplot_compute`).
 
 pub mod address_arithmetic;
+pub mod backplot;
 pub mod block;
 pub mod channels;
 pub mod commands;

@@ -42,6 +42,7 @@ const {
   userFilePath,
   userFileImport,
   userFileDelete,
+  backplotCompute,
   RECOVERY_HEADER,
 } = await import('./commands');
 
@@ -379,5 +380,21 @@ describe('the M13 user files', () => {
     invoke.mockResolvedValue(undefined);
     await userFileDelete('profiles', 'lathe-shop.json');
     expect(invoke).toHaveBeenLastCalledWith('user_file_delete', { kind: 'profiles', name: 'lathe-shop.json' });
+  });
+});
+
+// The backplot (`src-tauri/src/backplot.rs`): the context and the text go as they are, the
+// JSON text comes back as it is, and a refusal is the rejection.
+describe('the backplot command', () => {
+  it('sends the context and the text, and answers the JSON text', async () => {
+    invoke.mockResolvedValue('{"units":"mm"}');
+    const context = { contract: 2, profile: { id: 'demo' } };
+    await expect(backplotCompute(context, 'G0 X1\nG1 X2')).resolves.toBe('{"units":"mm"}');
+    expect(invoke).toHaveBeenCalledWith('backplot_compute', { context, text: 'G0 X1\nG1 X2' });
+  });
+
+  it('passes a refusal through as the rejection', async () => {
+    invoke.mockRejectedValue('The backplot needs a dialect profile.');
+    await expect(backplotCompute({}, '')).rejects.toBe('The backplot needs a dialect profile.');
   });
 });

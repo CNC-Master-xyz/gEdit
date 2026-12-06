@@ -24,6 +24,8 @@
 //! - [`folders`] — the folder commands: search, sibling names, one file's grant (P4f, AD-53)
 //! - [`open_requests`] — files the operating system asks gEdit to open, and the single
 //!   running instance (P4f, AD-54)
+//! - [`backplot`] — `backplot_compute`: the tool path of a document as lines, for the
+//!   backplot view (`gedit_nc::backplot`)
 //!
 //! Window geometry is not ours: `tauri-plugin-window-state` saves and restores it
 //! into `.window-state.json` next to `settings.json` in the config folder. Its
@@ -36,6 +38,7 @@
 //! of them more than once — a mention in a comment counts.
 
 mod atomic;
+mod backplot;
 mod backup;
 mod channels;
 mod config;
@@ -197,7 +200,8 @@ pub fn run() {
             scripts::discovery::script_source_path,
             scripts::runner::script_run,
             scripts::runner::script_cancel,
-            scripts::runner::python_check
+            scripts::runner::python_check,
+            backplot::backplot_compute
         ]);
 
     #[cfg(target_os = "macos")]

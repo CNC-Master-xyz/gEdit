@@ -1,7 +1,7 @@
 <!--
   The whole window (plan AD-6, §5 WP1.5, §7.9). Owner: WP1.5.
 
-  Top to bottom: ribbon, tab bar, a row with the left panel and the center, the bottom
+  Top to bottom: ribbon, tab bar, a row with the left panel, the center and the right panel, the bottom
   panel, the status bar. The center shows either the banner region plus the editor, or the
   overlay panel in its place (compare, M2). Exactly one ModalHost is mounted here.
 
@@ -38,6 +38,8 @@
   );
 
   const leftOpen = $derived(hasLeft && $layoutState.left.visible);
+  const hasRight = $derived($all.some((panel) => panel.region === 'right'));
+  const rightOpen = $derived(hasRight && $layoutState.right.visible);
   const bottomOpen = $derived(hasBottom && $layoutState.bottom.visible);
 
   onMount(() => {
@@ -93,6 +95,21 @@
         <EditorHost />
       {/if}
     </div>
+
+    {#if rightOpen}
+      <Splitter
+        orientation="vertical"
+        label={t('shell.resizeRightPanel')}
+        value={$layoutState.right.width}
+        min={SIZE_LIMITS.right.min}
+        max={SIZE_LIMITS.right.max}
+        invert
+        onresize={(px) => layout.setSize('right', px)}
+      />
+      <div class="right-panel" style="width: {$layoutState.right.width}px">
+        <PanelHost region="right" />
+      </div>
+    {/if}
   </div>
 
   {#if bottomOpen}
@@ -140,11 +157,20 @@
     max-width: 60%;
   }
 
+  /* Same as the left panel, but the right one can be much wider (a plot), so the editor
+     keeps at least 200 px and the side panels give way (they shrink: flex-shrink 1). */
+  .right-panel {
+    display: flex;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 80%;
+  }
+
   .center {
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
-    min-width: 0;
+    min-width: 200px;
     min-height: 0;
   }
 

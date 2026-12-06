@@ -28,7 +28,7 @@ function reset(): void {
   resetRibbonForTest();
   resetPanelsForTest();
   resetStatusItemsForTest();
-  layout.restore({ left: { visible: true, width: 260, active: null }, bottom: { visible: false, height: 200, active: null }, overlay: null });
+  layout.restore({ left: { visible: true, width: 260, active: null }, bottom: { visible: false, height: 200, active: null }, right: { visible: false, width: 480, active: null }, overlay: null });
 }
 
 /** A small stand-in for the contributions the real app loads. */
@@ -81,6 +81,28 @@ describe('AppShell', () => {
     expect(html).toContain('data-region="bottom"');
     expect(html).toContain('data-panel="output"');
     expect(html).toContain('data-testid="output-panel"');
+  });
+
+  it('renders the right region, with its splitter, only while it is shown', () => {
+    contribute();
+    panels.add({ id: 'plot', region: 'right', title: 'common.open', component: ScriptOutputPanel, order: 10 });
+    const closed = render(AppShell).body;
+    expect(closed).not.toContain('data-region="right"');
+    expect(closed).not.toContain('Resize the right panel');
+    layout.show('plot');
+    const html = render(AppShell).body;
+    expect(html).toContain('data-region="right"');
+    expect(html).toContain('data-panel="plot"');
+    expect(html).toContain('Resize the right panel');
+    expect(html).toContain('width: 480px');
+    layout.hide('right');
+    expect(render(AppShell).body).not.toContain('data-region="right"');
+  });
+
+  it('renders nothing for the right region when no panel is registered there', () => {
+    contribute();
+    layout.restore({ right: { visible: true, width: 480, active: null } });
+    expect(render(AppShell).body).not.toContain('data-region="right"');
   });
 
   it('hides the editor behind the overlay panel', () => {

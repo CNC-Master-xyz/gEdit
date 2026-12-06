@@ -109,6 +109,8 @@ function layoutOf(value: unknown): Partial<LayoutState> {
   if (left) layout.left = left as LayoutState['left'];
   const bottom = regionOf(value.bottom, 'height');
   if (bottom) layout.bottom = bottom as LayoutState['bottom'];
+  const right = regionOf(value.right, 'width');
+  if (right) layout.right = right as LayoutState['right'];
   const overlay = panelIdOf(value.overlay);
   if (overlay !== undefined) layout.overlay = overlay;
   return layout;

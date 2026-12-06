@@ -1,6 +1,6 @@
 // The layout store (plan §7.2, AD-6). Owner: WP1.5.
 //
-// Regions: 'left' (program map), 'bottom' (Output, Results) and 'overlay' (compare, which
+// Regions: 'left' (program map), 'right' (wide panels such as a plot), 'bottom' (Output, Results) and 'overlay' (compare, which
 // takes the editor's place). 'banner' panels are always shown above the editor and have no
 // layout state of their own.
 //
@@ -11,17 +11,19 @@
 
 import { derived, get, writable } from 'svelte/store';
 import { panels } from '$lib/app/registry/panels';
-import type { LayoutState, LayoutStore, PanelRegion } from '$lib/app/types';
+import type { DockedRegion, LayoutState, LayoutStore, PanelRegion } from '$lib/app/types';
 
 /** Sizes are in CSS pixels; the splitters clamp to the same range. */
 export const SIZE_LIMITS = {
   left: { min: 160, max: 640, default: 260 },
   bottom: { min: 80, max: 640, default: 200 },
+  right: { min: 240, max: 1600, default: 480 },
 } as const;
 
 export const DEFAULT_LAYOUT: LayoutState = {
   left: { visible: true, width: SIZE_LIMITS.left.default, active: null },
   bottom: { visible: false, height: SIZE_LIMITS.bottom.default, active: null },
+  right: { visible: false, width: SIZE_LIMITS.right.default, active: null },
   overlay: null,
 };
 
@@ -40,6 +42,7 @@ export function defaultLayout(): LayoutState {
   return {
     left: { ...DEFAULT_LAYOUT.left },
     bottom: { ...DEFAULT_LAYOUT.bottom },
+    right: { ...DEFAULT_LAYOUT.right },
     overlay: DEFAULT_LAYOUT.overlay,
   };
 }
@@ -47,7 +50,7 @@ export function defaultLayout(): LayoutState {
 export function createLayoutStore(deps: LayoutStoreDeps): LayoutStore {
   const state = writable<LayoutState>(defaultLayout());
 
-  function setRegion(region: 'left' | 'bottom', patch: Partial<LayoutState['left' | 'bottom']>): void {
+  function setRegion(region: DockedRegion, patch: Partial<LayoutState[DockedRegion]>): void {
     state.update((s) => ({ ...s, [region]: { ...s[region], ...patch } }));
   }
 
@@ -60,7 +63,7 @@ export function createLayoutStore(deps: LayoutStoreDeps): LayoutStore {
         state.update((s) => ({ ...s, overlay: panelId }));
         return;
       }
-      if (region === 'left' || region === 'bottom') {
+      if (region === 'left' || region === 'bottom' || region === 'right') {
         setRegion(region, { visible: true, active: panelId });
         return;
       }
@@ -69,18 +72,18 @@ export function createLayoutStore(deps: LayoutStoreDeps): LayoutStore {
       if (region === undefined) console.warn(`layout: no panel "${panelId}" is registered`);
     },
 
-    hide(region: 'left' | 'bottom'): void {
+    hide(region: DockedRegion): void {
       setRegion(region, { visible: false });
     },
 
-    toggle(region: 'left' | 'bottom'): void {
+    toggle(region: DockedRegion): void {
       state.update((s) => ({ ...s, [region]: { ...s[region], visible: !s[region].visible } }));
     },
 
-    setSize(region: 'left' | 'bottom', px: number): void {
+    setSize(region: DockedRegion, px: number): void {
       const { min, max } = SIZE_LIMITS[region];
       const size = clamp(px, min, max);
-      setRegion(region, region === 'left' ? { width: size } : { height: size });
+      setRegion(region, region === 'bottom' ? { height: size } : { width: size });
     },
 
     openOverlay(panelId: string): void {
@@ -111,6 +114,11 @@ export function createLayoutStore(deps: LayoutStoreDeps): LayoutStore {
             SIZE_LIMITS.bottom.min,
             SIZE_LIMITS.bottom.max,
           ),
+        },
+        right: {
+          ...current.right,
+          ...s.right,
+          width: clamp(s.right?.width ?? current.right.width, SIZE_LIMITS.right.min, SIZE_LIMITS.right.max),
         },
         overlay: s.overlay === undefined ? current.overlay : s.overlay,
       }));

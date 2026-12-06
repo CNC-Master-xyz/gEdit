@@ -11,6 +11,7 @@ const REGIONS: Record<string, PanelRegion> = {
   results: 'bottom',
   compare: 'overlay',
   externalChange: 'banner',
+  plot: 'right',
 };
 
 function store() {
@@ -97,6 +98,49 @@ describe('setSize', () => {
     const layout = store();
     layout.setSize('bottom', Number.NaN);
     expect(get(layout.state).bottom.height).toBe(SIZE_LIMITS.bottom.min);
+  });
+});
+
+describe('right region', () => {
+  it('is closed by default, 480 px wide, with 240 to 1600 px limits', () => {
+    expect(get(store().state).right).toEqual({ visible: false, width: 480, active: null });
+    expect(SIZE_LIMITS.right).toEqual({ min: 240, max: 1600, default: 480 });
+  });
+
+  it('show reveals it and makes the panel active, hide and toggle keep the rest', () => {
+    const layout = store();
+    layout.show('plot');
+    expect(get(layout.state).right).toEqual({ visible: true, width: 480, active: 'plot' });
+    layout.hide('right');
+    expect(get(layout.state).right).toEqual({ visible: false, width: 480, active: 'plot' });
+    layout.toggle('right');
+    expect(get(layout.state).right.visible).toBe(true);
+    expect(get(layout.state).left.visible).toBe(true);
+  });
+
+  it('setSize clamps and rounds, and leaves the other regions alone', () => {
+    const layout = store();
+    layout.setSize('right', 10);
+    expect(get(layout.state).right.width).toBe(240);
+    layout.setSize('right', 9000);
+    expect(get(layout.state).right.width).toBe(1600);
+    layout.setSize('right', 600.4);
+    expect(get(layout.state).right.width).toBe(600);
+    expect(get(layout.state).left.width).toBe(SIZE_LIMITS.left.default);
+  });
+
+  it('restore of an old state without right keeps the default', () => {
+    const layout = store();
+    layout.restore({ left: { visible: false, width: 300, active: null } });
+    expect(get(layout.state).right).toEqual(defaultLayout().right);
+  });
+
+  it('restore clamps a persisted right width', () => {
+    const layout = store();
+    layout.restore({ right: { visible: true, width: 5000, active: 'plot' } });
+    expect(get(layout.state).right).toEqual({ visible: true, width: 1600, active: 'plot' });
+    layout.restore({ right: { visible: true, width: 3, active: 'plot' } });
+    expect(get(layout.state).right.width).toBe(240);
   });
 });
 

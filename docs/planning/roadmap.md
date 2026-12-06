@@ -192,6 +192,14 @@ Status: **plan of record since 2026-10-12 ([phase-4-implementation.md](phase-4-i
 
 Reference-aware renumbering, once a Phase 3 row, was pulled forward and shipped in Phase 2 (M6). The Phase 2 rows marked "deferred (Phase 4)" are in this table; §11 of [phase-2-implementation.md](phase-2-implementation.md#11-deferred-or-cut-items-phase-2--phase-3-or-backlog) lists them with the reasons.
 
+## After v1.2.0
+
+Status: **built on `dev` (2026-12-06), not released.** Work for a release after v1.2.0, started by the owner's decision of 2026-12-06.
+
+| Area | Item | Size | Delivery | Status |
+|---|---|---|---|---|
+| Editor | [Backplot](backplot.md): the toolpath of the active program as lines in a panel in a new right region, 2D for turning and 3D for milling, tool vectors, a caliper, a link with the editor, and a list of what is not drawn | L | Core | built on `dev` (2026-12-06), not released |
+
 ## Backlog (unscheduled)
 
 Good candidates for contributed scripts. See [nc-transformations backlog](nc-transformations.md#backlog).
@@ -218,7 +226,7 @@ Splitting multi-channel lathe programs by channel and checking their wait codes 
 
 Out of scope for gEdit for now. We may revisit them later, but no design work is planned.
 
-- **Toolpath display and simulation:** backplot and 3D toolpath view, animation, material-removal simulation, comparison against a design model, machine kinematics and collision checks, machine and tool geometry libraries, simulation setup data (stock, fixtures, tool dimensions), toolpath export to drawing formats.
+- **Toolpath display and simulation:** animation, material-removal simulation, comparison against a design model, machine kinematics and collision checks, machine and tool geometry libraries, simulation setup data (stock, fixtures, tool dimensions), toolpath export to drawing formats. The backplot itself was moved to planned work by the owner on 2026-12-06 (see [After v1.2.0](#after-v120)); what stays out is everything listed here, and with it the removal of material, stock and fixtures, tools drawn to size, the moves to and from the tool change and anything in the machine coordinate system.
 - **Machine communication (DNC):** sending and receiving programs over serial lines, network or FTP transfer, and transfer monitors.
 - **Program management:** program databases with machine assignment, revision servers, check-in/check-out, and ERP/PDM integration.
 - **Conversational and proprietary formats:** conversational shop-floor formats and viewers for them, and machine-builder-specific cycles. gEdit ships no wait-code (sync) set of any machine builder either. The channel and wait-code patterns of your own machines, on the other hand, are a supported machine setting that you write yourself (built in M12; the presets are generic and marked *verify*), and your own M codes go in a code file of your own (M13).

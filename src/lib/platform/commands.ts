@@ -1040,3 +1040,14 @@ export const OPEN_REQUESTS_EVENT = 'gedit-open-requests';
 export function openRequestsReady(): Promise<OpenRequestsReady> {
   return invoke<OpenRequestsReady>('open_requests_ready');
 }
+
+/**
+ * The backplot of a whole document (`src-tauri/src/backplot.rs`, the geometry is
+ * `gedit_nc::backplot`): `context` is the script context of the document (`buildContext`, the
+ * whole document as the input), `text` the document's text, LF-joined. Answers the backplot's
+ * JSON text, which `parseBackplot` (`core/backplot`) checks. Rejects with a refusal in plain
+ * words (no profile, a profile that does not compile, no code database), which the panel shows.
+ */
+export function backplotCompute(context: unknown, text: string): Promise<string> {
+  return invoke<string>('backplot_compute', { context, text });
+}

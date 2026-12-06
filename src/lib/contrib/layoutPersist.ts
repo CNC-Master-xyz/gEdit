@@ -23,12 +23,12 @@ import { get } from 'svelte/store';
 import type { Contribution, Disposable, LayoutState } from '$lib/app/types';
 
 /**
- * What is worth remembering: the two docked regions. `overlay` is deliberately left out —
+ * What is worth remembering: the docked regions. `overlay` is deliberately left out —
  * it names a mode (a comparison, WP2.5), not a layout, and restoring it would open an
  * overlay panel at startup for a session that no longer exists.
  */
 export function persistable(state: LayoutState): Partial<LayoutState> {
-  return { left: state.left, bottom: state.bottom };
+  return { left: state.left, bottom: state.bottom, right: state.right };
 }
 
 export default {
@@ -37,7 +37,7 @@ export default {
     const saved = get(uiState.state).layout;
     // `restore` keeps the current value for every member it is not given, and clamps the
     // sizes it is, so a hand-edited file cannot produce a panel that covers the editor.
-    if (Object.keys(saved).length > 0) layout.restore({ left: saved.left, bottom: saved.bottom });
+    if (Object.keys(saved).length > 0) layout.restore({ left: saved.left, bottom: saved.bottom, right: saved.right });
 
     // Taken after `restore()`, so the subscription's first emission — the value that was
     // just read from the file — is recognised as "nothing changed" and never written back.

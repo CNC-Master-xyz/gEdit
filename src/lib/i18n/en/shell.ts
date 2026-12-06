@@ -22,6 +22,7 @@ export default {
   panels: 'Panels',
   hidePanel: 'Hide the {panel} panel',
   resizeSidePanel: 'Resize the side panel',
+  resizeRightPanel: 'Resize the right panel',
   resizeBottomPanel: 'Resize the bottom panel',
 
   // Status bar. The file name lives in the `files` namespace: it is `contrib/files.ts`

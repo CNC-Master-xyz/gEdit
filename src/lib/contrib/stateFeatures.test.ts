@@ -185,11 +185,13 @@ describe('layoutPersist', () => {
       persistable({
         left: { visible: true, width: 300, active: 'programMap' },
         bottom: { visible: false, height: 200, active: 'output' },
+        right: { visible: true, width: 520, active: 'plot' },
         overlay: 'compare',
       }),
     ).toEqual({
       left: { visible: true, width: 300, active: 'programMap' },
       bottom: { visible: false, height: 200, active: 'output' },
+      right: { visible: true, width: 520, active: 'plot' },
     });
   });
 });

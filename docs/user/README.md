@@ -18,6 +18,7 @@ the machine, not for the person who builds the editor — the build and design n
 | [Your own profiles and code files](profiles.md) | Profiles for one shop, machine or folder, and your own G and M codes in the help; the Profiles page; when a profile of yours is used |
 | [Understanding a block](inspector.md) | The code inspector (what each word means on your machine and what is in force at the cursor, and changing a value from it), the hover with a cycle's parameters, and the motion colours |
 | [Writing with templates](templates.md) | The Insert tab: program starts, tool changes and cycles from a form, templates in completion, Edit Cycle, formulas, favourites, the template manager, New Template from Selection, and where your templates are kept |
+| [Backplot](backplot.md) | The toolpath of the program as lines in a panel on the right: 2D for turning, 3D for milling, tool vectors, the caliper, the link with the editor, and what is not drawn |
 | [Folders and files from the system](folders.md) | Find in Folder, opening an NC file by double-click and the one running window |
 | [Editing comfort](editing.md) | Auto Space, the automatic block number, bookmark names and the bookmark panel, Select and Delete Block Range, Insert and Append File, Print and Export as HTML |
 | [Transformations](transformations.md) | The NC tab: renumbering, removing block numbers, the five cleanups, block skip and selecting a tool's lines |
@@ -47,7 +48,7 @@ Across the top is the **ribbon**, with seven tabs:
 | **NC** | Renumbering, removing block numbers, the cleanups, block skip and selecting a tool segment — see [Transformations](transformations.md) · group **Channels**: the sync-point keys, **Channels Side by Side**, **Split into Channel Documents**, **Merge Channels Back** — see [Channels](channels.md) |
 | **Tools** | Compare ([Comparing two programs](#comparing-two-programs)) · the scripts that come with gEdit, in the **Built-in Scripts** group, a button with an icon for each — **Program checks**, **Scale feed rates**, **Scale spindle speeds**, **Tool list**, **Extents**, **Address arithmetic**, **Translate**, **Rotate**, **Mirror**, **Expand Drilling Cycles**, **Statistics and Time** (see [Scripts](scripts.md)) · **Check Wait Codes** for [channels](channels.md#check-wait-codes) · **Test Profile on Document** for [profiles of your own](profiles.md#testing-a-profile-on-a-program) |
 | **Scripts** | Run a script, stop it, your own scripts (**My Scripts**), **New Script**, **Edit Script**, **Rescan**, **Add Folder** — see [Scripts](scripts.md) |
-| **View** | The command palette, the panels (Side Panel, Insert Panel, Code Inspector, Bottom Panel, Script Output), the motion-colour switch, folding, display switches · group **Editor**: **Split Editor**, **Split Editor Down**, **Close Split** ([below](#two-panes-split-editor)) · zoom, **Theme** and **Dark Mode**, settings, the shortcut list and About |
+| **View** | The command palette, the panels (Side Panel, Insert Panel, Code Inspector, Backplot, Bottom Panel, Script Output), the motion-colour switch, folding, display switches · group **Editor**: **Split Editor**, **Split Editor Down**, **Close Split** ([below](#two-panes-split-editor)) · zoom, **Theme** and **Dark Mode**, settings, the shortcut list and About |
 
 The ribbon starts at the top of the window. The program's name is in the window's own title bar
 (with a dot in front of it while the program has unsaved changes); there is no second title row
@@ -74,11 +75,12 @@ A dialect with a question mark (`Fanuc T?`) is a guess: the program fits none of
 well. Click it to keep the guess or to choose the control — see [When gEdit is not
 sure](dialects.md#when-gedit-is-not-sure).
 
-There are five panels:
+There are six panels:
 
 - **Program Map**, on the left (`View ▸ Side Panel`) — the structure of the program.
 - **Insert**, on the left, the tab after the Program Map (`View ▸ Panels ▸ Insert Panel`) — the templates of the program as a list, grouped as on the Insert tab, and Edit Cycle; see [The Insert panel](templates.md#the-insert-panel).
 - **Inspector**, on the left beside the Program Map, closed until you open it (`View ▸ Panels ▸ Code Inspector`, `Cmd/Ctrl+Alt+A`) — what each word of the block at the cursor means on your machine, and what is in force after it; see [Understanding a block](inspector.md).
+- **Backplot**, on the right, closed until you open it (`View ▸ Panels ▸ Backplot`) — the toolpath of the program as lines; see [Backplot](backplot.md).
 - **Results**, at the bottom — what a transformation skipped, and the tables and findings
   a script reports. A row with a line number jumps there when you click it.
 - **Script Output**, at the bottom (`View ▸ Script Output`) — the raw output of a script

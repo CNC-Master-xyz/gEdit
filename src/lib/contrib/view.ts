@@ -13,12 +13,12 @@ import { status } from '$lib/app/status';
 import { layout } from '$lib/stores/layout';
 import { t } from '$lib/i18n';
 import { get } from 'svelte/store';
-import type { Contribution } from '$lib/app/types';
+import type { Contribution, DockedRegion } from '$lib/app/types';
 
 /** The id the script output panel registers under (`contrib/scripts.ts`, §7.9 `output-*`). */
 const OUTPUT_PANEL = 'output';
 
-function hasPanels(region: 'left' | 'bottom'): boolean {
+function hasPanels(region: DockedRegion): boolean {
   return get(panels.panels).some((panel) => panel.region === region);
 }
 

@@ -1,6 +1,6 @@
 // The panel registry (plan §7.1, AD-6). Owner: WP1.1.
 //
-// `panels` is sorted by region ('left', 'bottom', 'overlay', 'banner'), then by `order`,
+// `panels` is sorted by region ('left', 'right', 'bottom', 'overlay', 'banner'), then by `order`,
 // then by registration order. AppShell (WP1.5) renders each region from this list.
 // A duplicate panel id throws, the same way a duplicate command id does: ids address
 // panels in `layout.show()` and in the `panel` test id, so two of them is a defect.
@@ -8,7 +8,7 @@
 import { derived, writable } from 'svelte/store';
 import type { Disposable, PanelDef, PanelRegion, PanelRegistry } from '$lib/app/types';
 
-const REGION_ORDER: readonly PanelRegion[] = ['left', 'bottom', 'overlay', 'banner'];
+const REGION_ORDER: readonly PanelRegion[] = ['left', 'right', 'bottom', 'overlay', 'banner'];
 
 interface Entry {
   def: PanelDef;

@@ -13,7 +13,7 @@
   import type { PanelDef } from '$lib/app/types';
 
   interface Props {
-    region: 'left' | 'bottom' | 'overlay';
+    region: 'left' | 'right' | 'bottom' | 'overlay';
   }
 
   let { region }: Props = $props();
@@ -85,6 +85,11 @@
     width: 100%;
     height: 100%;
     border-right: 1px solid var(--border-color);
+  }
+  .panel-host.right {
+    width: 100%;
+    height: 100%;
+    border-left: 1px solid var(--border-color);
   }
   .panel-host.bottom {
     width: 100%;

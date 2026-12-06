@@ -19,7 +19,7 @@ export default {
   commands: [ /* CommandDef[] */ ],
   ribbon: [ /* RibbonItemDef[] */ ],
   ribbonGroups: [ /* RibbonGroupDef[] — a group that renders its own component */ ],
-  panels: [ /* PanelDef[] — region 'left' | 'bottom' | 'overlay' | 'banner' */ ],
+  panels: [ /* PanelDef[] — region 'left' | 'right' | 'bottom' | 'overlay' | 'banner' */ ],
   statusItems: [ /* StatusItemDef[] */ ],
   keybindingRemovals: [{ keys: 'F2', command: 'editor.action.rename' }],
   activate() {
@@ -94,6 +94,7 @@ Each row names the owning work package and the feature.
 | File | Owner | Feature |
 | --- | --- | --- |
 | `assistant.ts` | WP3.6 | hover and completion providers over the code database |
+| `backplot.ts` | after v1.2.0 | the Backplot panel (right region): the toolpath of the active program as lines, 2D for turning and 3D for milling, computed by Rust (`backplot_compute`, service `app/backplot.ts`, drawing `core/backplot`) only while the panel is on show; a click on a line goes to its block, the cursor line is highlighted, a caliper, and a "Not drawn" list; `view.toggleBackplot` (View tab, group Panels; no key) |
 | `bookmarks.ts` | WP4.4, P4.13 | `bookmark.toggle` / `next` / `prev` / `clear` and the F2 removals; P4.13: named bookmarks (`bookmark.rename`), `bookmark.addAllMatches`, the Bookmarks panel (left region) and `view.toggleBookmarks` (Edit tab group Bookmarks, View tab group Panels; no new key) (Phase 4, P4c) |
 | `channels.ts` | WP12.5 | multi-channel programs: channel status item, sync-point navigation (`Alt+F7`, `Shift+Alt+F7`, `Mod+Alt+P`), `channels.checkSync`, `channels.assign`, `channels.splitToDocuments`, the `togglePreserveCase` removal |
 | `compare.ts` | WP2.5 | compare with a document, a file or the saved version (overlay) |
