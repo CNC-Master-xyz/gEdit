@@ -2,7 +2,7 @@
 
 What changed in each release of gEdit, written for the person who edits NC programs. The release workflow publishes the entry of a version as the notes of its draft release, so the top of each entry has to make sense on its own. An entry called `Unreleased`, when there is one, is what has been fixed or added on `main` since the last release; it gets its version and date when that version is tagged. A long release keeps its full list in a section `Details of vX.Y.Z` after its entry; that section is not part of the release notes.
 
-## v1.2.0 (date to be set at the tag)
+## v1.2.0 (2026-12-08)
 
 The first public 1.x release of gEdit, the desktop editor for the NC programs that come out of a CAM post-processor. It includes everything of [v1.0.0](https://github.com/CNC-Master-xyz/gEdit/blob/v1.2.0/CHANGELOG.md#v100-2026-10-10) and [v1.1.0](https://github.com/CNC-Master-xyz/gEdit/blob/v1.2.0/CHANGELOG.md#v110-2026-10-17), which were built but never published, so if you come from v0.5.0 this is everything that changed for you.
 
@@ -56,7 +56,6 @@ macOS on Apple Silicon or Intel, 64-bit Windows, or a Linux with WebKitGTK 4.1 (
 - **On Windows and Linux, logging out or shutting down skips the unsaved-changes prompt;** the half-minute snapshot is what catches that work.
 - Address arithmetic leaves the absolute points of a Klartext FK contour as written, with a warning. A runaway pattern is stopped in Find All, Replace All and the channel rules, but not yet in the editor's own find box or a profile's patterns. A CRLF file with one stray CR is saved with a CRLF at that spot.
 - Scripts of your own are ordinary programs running with your rights; gEdit cannot sandbox them. Every text in the program is English.
-- **[Owner: before publishing, add here what the test of the release build found and every box of the release checklist that is not ticked, then delete this line.]**
 
 The full list of what changed since v1.1.0 is under [Details of v1.2.0](https://github.com/CNC-Master-xyz/gEdit/blob/v1.2.0/CHANGELOG.md#details-of-v120), and the [user guide](https://github.com/CNC-Master-xyz/gEdit/blob/v1.2.0/docs/user/README.md) describes every command.
 
