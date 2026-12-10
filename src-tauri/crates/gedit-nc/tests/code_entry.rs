@@ -470,3 +470,290 @@ fn what_is_no_object_has_no_marks() {
         );
     }
 }
+
+// -- may this block call ------------------------------------------------------------
+
+use gedit_nc::code_entry::{may_call, CallReading, CallSigns};
+
+/// The entries of `texts`, read.
+fn entries(texts: &[&str]) -> Vec<Json> {
+    texts.iter().map(|text| json(text)).collect()
+}
+
+/// `may_call` over `written`; `in_force` and `text` answer the two late questions and count
+/// how often they were asked.
+fn ask(
+    reading: CallReading,
+    calls_found: bool,
+    written: &[Json],
+    macro_seen: &mut bool,
+    in_force: bool,
+    text: bool,
+) -> (bool, u32) {
+    let mut asked = 0u32;
+    let signs = CallSigns {
+        calls_found,
+        written: written.iter().map(CodeEntry::read),
+        macro_seen,
+    };
+    let answer = may_call(
+        reading,
+        signs,
+        &mut asked,
+        |asked| {
+            assert_eq!(*asked, 0, "in force is asked first");
+            in_force
+        },
+        |asked| {
+            *asked += 1;
+            text
+        },
+    );
+    (answer, asked)
+}
+
+#[test]
+fn an_entry_calls_by_its_mark_or_by_a_program_number() {
+    let read = |text: &str| {
+        let entry = json(text);
+        let read = CodeEntry::read(&entry);
+        (read.calls(), read.calls_addressed(), read.modal_data())
+    };
+    assert_eq!(read(r#"{"call": true}"#), (true, true, false));
+    assert_eq!(
+        read(r#"{"params": [{"address": "P", "programNumber": "plain"}]}"#),
+        (true, true, false)
+    );
+    assert_eq!(
+        read(r#"{"params": [{"programNumber": "plain"}]}"#),
+        (true, false, false)
+    );
+    assert_eq!(
+        read(r#"{"modal": true, "wordsAreData": true}"#),
+        (false, false, true)
+    );
+    assert_eq!(
+        read(r#"{"modal": true, "wordsAreData": 1}"#),
+        (false, false, false)
+    );
+    assert_eq!(read(r#"{"code": "G1"}"#), (false, false, false));
+}
+
+#[test]
+fn the_walk_asks_the_codes_then_the_codes_in_force_then_the_text() {
+    let none = entries(&[r#"{"code": "G1"}"#]);
+    let calls = entries(&[r#"{"code": "G1"}"#, r#"{"code": "M98", "call": true}"#]);
+    let macro_modal = entries(&[r#"{"code": "G66", "modal": true, "wordsAreData": true}"#]);
+    let walk = CallReading::Walk;
+    let mut seen = false;
+    assert_eq!(ask(walk, true, &none, &mut seen, false, false), (true, 0));
+    assert_eq!(ask(walk, false, &calls, &mut seen, false, false), (true, 0));
+    assert_eq!(
+        ask(walk, false, &macro_modal, &mut seen, false, false),
+        (true, 0)
+    );
+    assert_eq!(ask(walk, false, &none, &mut seen, true, false), (true, 0));
+    assert_eq!(ask(walk, false, &none, &mut seen, false, true), (true, 1));
+    assert_eq!(ask(walk, false, &none, &mut seen, false, false), (false, 1));
+    assert!(!seen, "the walk keeps no memory");
+}
+
+#[test]
+fn translate_latches_a_modal_macro_call_and_asks_nothing_in_force() {
+    let none = entries(&[r#"{"code": "G1"}"#]);
+    let macro_modal = entries(&[r#"{"code": "G66", "modal": true, "wordsAreData": true}"#]);
+    let macro_call = entries(&[
+        r#"{"code": "G1"}"#,
+        r#"{"code": "G66", "modal": true, "wordsAreData": true, "call": true}"#,
+    ]);
+    let plain_call = entries(&[r#"{"code": "M98", "call": true}"#]);
+    let translate = CallReading::Translate;
+    let mut seen = false;
+    // A modal code whose words are data counts only where it calls itself.
+    assert_eq!(
+        ask(translate, false, &macro_modal, &mut seen, true, false),
+        (false, 1)
+    );
+    assert_eq!(
+        ask(translate, false, &plain_call, &mut seen, false, false),
+        (true, 0)
+    );
+    assert!(!seen);
+    assert_eq!(
+        ask(translate, false, &macro_call, &mut seen, false, false),
+        (true, 0)
+    );
+    assert!(seen, "a modal macro call is latched");
+    assert_eq!(
+        ask(translate, false, &none, &mut seen, false, false),
+        (true, 0)
+    );
+    let mut fresh = false;
+    assert_eq!(
+        ask(translate, true, &macro_call, &mut fresh, false, false),
+        (true, 0)
+    );
+    assert!(!fresh, "a call the lexer found answers before the codes");
+    assert_eq!(
+        ask(translate, false, &none, &mut fresh, false, true),
+        (true, 1)
+    );
+}
+
+// -- the rule: commands read the code data here ---------------------------------------
+
+/// The data marks of an entry. Read in `src/code_entry.rs` only.
+const MARKS: [&str; 12] = [
+    "sets",
+    "call",
+    "programNumber",
+    "modal",
+    "wordsAreData",
+    "axisWords",
+    "fNotFeed",
+    "pitchFeed",
+    "pitchFeedAmbiguous",
+    "tapping",
+    "tappingElsewhere",
+    "expand",
+];
+
+/// Reads of a mark name that are no read of a code entry: `(file, the text up to the name)`.
+/// The profile has a `modal` section of its own.
+const OTHER_READS: [(&str, &str); 4] = [
+    ("block.rs", r#"cp.profile.get("modal""#),
+    ("machine.rs", r#"= profile.get("modal""#),
+    ("machine.rs", r#"choice.get("overlay").get("modal""#),
+    ("modal.rs", r#"self.profile.get("modal""#),
+];
+
+/// The modules that read an entry a caller lends them (`CodeEntry::read`, `Sets::of`,
+/// `CodeEntries::read`) instead of one of the run's code entries, and why.
+const LENT_READERS: [(&str, &str); 6] = [
+    ("run.rs", "the run frame reads the database"),
+    (
+        "modal.rs",
+        "the interpreter of a database, and the entry readers of the dumps",
+    ),
+    ("path.rs", "the tracker of a database (`PathTracker::new`)"),
+    ("cycles.rs", "`cycle_return_of` of an entry the dumps lend"),
+    (
+        "machine.rs",
+        "`number_class_of` and `arc_centre_modes` get the entries of a block",
+    ),
+    ("block.rs", "`plain_owner_of` gets the entries of a block"),
+];
+
+fn sources() -> Vec<(String, String)> {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut out: Vec<(String, String)> = std::fs::read_dir(&dir)
+        .expect("src")
+        .map(|item| item.expect("a file").path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "rs"))
+        .map(|path| {
+            let name = path.file_name().unwrap().to_string_lossy().to_string();
+            (name, std::fs::read_to_string(&path).expect("source"))
+        })
+        .collect();
+    out.sort();
+    assert!(out.len() > 20, "the crate's sources");
+    out
+}
+
+/// `text` with every run of white space made one space, and none after `(` or `.` or before
+/// `)`: a read that `rustfmt` breaks over lines reads as one.
+fn squeezed(text: &str) -> String {
+    let mut out = String::new();
+    for word in text.split_whitespace() {
+        let joins = out.ends_with(['(', '.', '[']) || word.starts_with([')', '.', ']', ',']);
+        if !out.is_empty() && !joins {
+            out.push(' ');
+        }
+        out.push_str(word);
+    }
+    out
+}
+
+#[test]
+fn only_the_code_entry_reads_a_data_mark() {
+    let mut found: Vec<String> = Vec::new();
+    let mut used = vec![0usize; OTHER_READS.len()];
+    for (name, text) in sources() {
+        if name == "code_entry.rs" {
+            continue;
+        }
+        let text = squeezed(&text);
+        for mark in MARKS {
+            for form in [
+                format!(".get(\"{}\"", mark),
+                format!(".contains_key(\"{}\"", mark),
+                format!("[\"{}\"]", mark),
+                format!("get(&\"{}\"", mark),
+            ] {
+                for (at, _) in text.match_indices(&form) {
+                    let allowed = OTHER_READS.iter().enumerate().find(|(_, (file, read))| {
+                        *file == name
+                            && read.ends_with(&form)
+                            && text[..at + form.len()].ends_with(read)
+                    });
+                    match allowed {
+                        Some((place, _)) => used[place] += 1,
+                        None => {
+                            let start = text[..at].len().saturating_sub(60);
+                            let start = (start..at)
+                                .find(|i| text.is_char_boundary(*i))
+                                .unwrap_or(at);
+                            found.push(format!("{}: …{}", name, &text[start..at + form.len()]));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "read these data marks through the code entry (src/code_entry.rs):\n{}",
+        found.join("\n")
+    );
+    for (place, count) in used.iter().enumerate() {
+        assert!(
+            *count > 0,
+            "OTHER_READS has a read that is gone: {:?}",
+            OTHER_READS[place]
+        );
+    }
+}
+
+#[test]
+fn only_the_listed_modules_read_a_lent_entry() {
+    let mut found: Vec<String> = Vec::new();
+    let mut used = vec![false; LENT_READERS.len()];
+    for (name, text) in sources() {
+        if name == "code_entry.rs" {
+            continue;
+        }
+        let text = squeezed(&text);
+        let reads = ["CodeEntry::read", "CodeEntries::read", "Sets::of"]
+            .iter()
+            .any(|form| text.contains(form));
+        if !reads {
+            continue;
+        }
+        match LENT_READERS.iter().position(|(file, _)| *file == name) {
+            Some(place) => used[place] = true,
+            None => found.push(name),
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "a command gets the run's code entries (`Setup.codes`, `tracker.entries`), it does not read one: {:?}",
+        found
+    );
+    for (place, used) in used.iter().enumerate() {
+        assert!(
+            *used,
+            "LENT_READERS lists a module that reads none: {:?}",
+            LENT_READERS[place]
+        );
+    }
+}

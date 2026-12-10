@@ -12,7 +12,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
-use crate::code_entry::CodeEntries;
+use crate::code_entry::{self, CallReading, CallSigns, CodeEntries};
 use crate::decimal::{Context, Decimal};
 use crate::geom::{self, Op, Refusal, WordRole, Written, Wrote};
 use crate::json::{py_repr, Json, Obj};
@@ -1010,23 +1010,26 @@ impl<'a> Run<'a> {
 
     /// A quick look whether `step` may call a program (`may_call`).
     fn may_call(&mut self, step: &Step<'a>) -> bool {
-        if !step.calls.is_empty() || self.macro_seen {
-            return true;
-        }
-        for (entry, _, _) in &step.entries {
-            let read = self.tracker.entries.of(entry);
-            if read.call || read.program_number.is_some() {
-                if read.modal && read.words_are_data {
-                    self.macro_seen = true;
-                }
-                return true;
-            }
-        }
-        let text: Vec<char> = step.masked.chars().collect();
-        geom::data_of(&self.tracker)
-            .calls
-            .iter()
-            .any(|regex| regex.search(&text).is_some())
+        let entries = Rc::clone(&self.tracker.entries);
+        let signs = CallSigns {
+            calls_found: !step.calls.is_empty(),
+            written: step.entries.iter().map(|(entry, _, _)| entries.of(entry)),
+            macro_seen: &mut self.macro_seen,
+        };
+        let text_calls = |tracker: &mut PathTracker| {
+            let text: Vec<char> = step.masked.chars().collect();
+            geom::data_of(tracker)
+                .calls
+                .iter()
+                .any(|regex| regex.search(&text).is_some())
+        };
+        code_entry::may_call(
+            CallReading::Translate,
+            signs,
+            &mut self.tracker,
+            |_| false,
+            text_calls,
+        )
     }
 
     // -- one line -----------------------------------------------------------------

@@ -612,7 +612,7 @@ pub fn call_of(step: &Step, interp: &ModalInterpreter) -> Option<String> {
         if entry.as_obj().is_none() || read.sets.get("cycle").truthy() {
             continue;
         }
-        if read.call || read.program_number_addressed {
+        if read.calls_addressed() {
             return Some(code_text(entry));
         }
         if one_of(entry.get("flow"), &FLOW_CALLS) {

@@ -115,6 +115,10 @@ _Avoid_: preamble, harness, boilerplate
 The one walk along the tool path that Extents and the Backplot share. It follows the path through subprogram calls, rotary tilt and the holes of drilling cycles. Extents keeps the ranges and the Backplot keeps the segments.
 _Avoid_: tracker (the path tracker is the part both walks already share)
 
+**Code entry**:
+One code of the code data (`G81`, `M98`) with its data marks: what it sets, whether it calls, whether its words are data, a feed that is no feed, a program number, an expansion schema. The run frame reads the code data into code entries once, and every built-in command reads the marks there. The same word names the TypeScript type.
+_Avoid_: code record, database row, raw entry
+
 **Demo script**:
 One of six short example scripts for Fanuc and Heidenhain that Add Demo Scripts places in a folder of yours, in a subfolder named demos. After that it is your script like any other.
 _Avoid_: sample script, template (a template is the NC text of the Insert panel)

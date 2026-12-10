@@ -3035,8 +3035,7 @@ fn masked_text(block: &Block) -> String {
 /// The subprogram or macro call the block writes, or `None` (`_line_has_call`).
 pub fn line_has_call(block: &Block) -> Option<String> {
     for entry in &block.entries {
-        let read = block.tracker.entries.of(entry);
-        if read.call || read.program_number_addressed {
+        if block.tracker.entries.of(entry).calls_addressed() {
             return Some(modal::py_str(entry.get("code")));
         }
     }
@@ -3071,8 +3070,7 @@ pub fn line_has_call(block: &Block) -> Option<String> {
     }
     for entry in block.in_force_all() {
         let read = block.tracker.entries.of(entry);
-        if read.modal
-            && read.words_are_data
+        if read.modal_data()
             && read.program_number_addressed
             && block.tokens.iter().any(|t| {
                 t.kind == Kind::Word

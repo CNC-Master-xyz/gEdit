@@ -12,7 +12,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 
-use crate::code_entry::{CodeEntries, CodeEntry};
+use crate::code_entry::{self, CallReading, CallSigns, CodeEntries, CodeEntry};
 use crate::cycles::{self, CycleRefusal, Hole, PeckValues};
 use crate::decimal::Decimal;
 use crate::geom;
@@ -73,8 +73,7 @@ pub struct PathWalker<'a> {
 impl<'a> PathWalker<'a> {
     /// `reach` as for [`PathTracker::new`]; the tracker keeps its flow bookkeeping.
     pub fn new(context: &'a Json, cp: &'a CompiledProfile, reach: bool) -> PathWalker<'a> {
-        let entries = Rc::new(CodeEntries::read(run::codes_of(context)));
-        PathWalker::with_entries(context, cp, entries, reach)
+        PathWalker::with_entries(context, cp, run::entries_of(context), reach)
     }
 
     /// [`PathWalker::new`] with the context's code database already read (the run frame's).
@@ -314,31 +313,34 @@ impl<'a> PathWalker<'a> {
 
     /// A cheap test before the full one.
     fn may_call(&mut self, step: &Step<'a>) -> bool {
-        if !step.calls.is_empty() {
-            return true;
-        }
-        for (entry, _, _) in &step.entries {
-            let read = self.tracker.entries.of(entry);
-            if read.call || read.program_number.is_some() {
-                return true;
-            }
-            if read.modal && read.words_are_data {
-                return true;
-            }
-        }
-        let interp = &self.tracker.interp;
-        if interp.groups().iter().any(|(_, value)| {
-            interp
-                .code_entry(&value.code)
-                .is_some_and(|read| read.words_are_data && read.modal)
-        }) {
-            return true;
-        }
-        let text: Vec<char> = step.masked.chars().collect();
-        geom::data(&mut self.tracker)
-            .calls
-            .iter()
-            .any(|regex| regex.search(&text).is_some())
+        let entries = Rc::clone(&self.tracker.entries);
+        let signs = CallSigns {
+            calls_found: !step.calls.is_empty(),
+            written: step.entries.iter().map(|(entry, _, _)| entries.of(entry)),
+            macro_seen: &mut false,
+        };
+        let in_force = |tracker: &PathTracker| {
+            let interp = &tracker.interp;
+            interp.groups().iter().any(|(_, value)| {
+                interp
+                    .code_entry(&value.code)
+                    .is_some_and(|read| read.modal_data())
+            })
+        };
+        let text_calls = |tracker: &mut PathTracker| {
+            let text: Vec<char> = step.masked.chars().collect();
+            geom::data(tracker)
+                .calls
+                .iter()
+                .any(|regex| regex.search(&text).is_some())
+        };
+        code_entry::may_call(
+            CallReading::Walk,
+            signs,
+            &mut self.tracker,
+            in_force,
+            text_calls,
+        )
     }
 
     /// The lines of the program a block calls when the walk follows it, else `None`.
@@ -347,7 +349,7 @@ impl<'a> PathWalker<'a> {
             .entries
             .iter()
             .map(|(e, _, _)| self.tracker.entries.of(e))
-            .filter(|read| read.call || read.program_number.is_some())
+            .filter(CodeEntry::calls)
             .collect();
         if entries.len() != 1 || !step.calls.is_empty() || entries[0].words_are_data {
             return None;

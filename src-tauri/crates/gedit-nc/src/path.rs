@@ -1898,10 +1898,10 @@ impl<'a> PathTracker<'a> {
         let has_units = units == "mm" || units == "inch";
         step.units = if has_units { Some(units.clone()) } else { None };
         self.clear_passes(&entries, &moves);
-        let call = written.entries.iter().find(|(e, _, _)| {
-            let read = self.entries.of(e);
-            read.call || read.program_number.is_some()
-        });
+        let call = written
+            .entries
+            .iter()
+            .find(|(e, _, _)| self.entries.of(e).calls());
         if let Some((_, code, _)) = call {
             // A subprogram may write the taper the passes share.
             self.pass_unknown = Some(format!("{} (line {})", code, line));

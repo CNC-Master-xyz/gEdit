@@ -7,7 +7,9 @@
 //! and one test (`tests/code_entry.rs`). The members keep the names of the data files.
 //!
 //! What an entry carries besides its marks (its code, aliases, group and parameters) is the
-//! entry as written, [`CodeEntry::json`].
+//! entry as written, [`CodeEntry::json`]. The one question the marks answer together, "may
+//! this block call a program", is [`may_call`]. A test of `tests/code_entry.rs` searches the
+//! crate's sources for a mark read anywhere else.
 
 use std::ops::Deref;
 
@@ -228,6 +230,24 @@ impl<'c> CodeEntry<'c> {
         read
     }
 
+    /// The code calls a program: [`CodeEntry::call`], or a parameter holds the number of the
+    /// program ([`CodeEntry::program_number`]).
+    pub fn calls(&self) -> bool {
+        self.call || self.program_number.is_some()
+    }
+
+    /// [`CodeEntry::calls`] with the parameters that have a text address only (the reading of
+    /// the cycle expansion and of the geometry checks).
+    pub fn calls_addressed(&self) -> bool {
+        self.call || self.program_number_addressed
+    }
+
+    /// A modal code whose words are data: a modal macro call (`G66`), which calls again in
+    /// every block while it is in force.
+    pub fn modal_data(&self) -> bool {
+        self.modal && self.words_are_data
+    }
+
     /// The parameters of the entry that are objects (`CodeEntry.params`).
     pub fn params(&self) -> impl Iterator<Item = &'c Json> {
         params_of(self.json)
@@ -333,4 +353,72 @@ impl<'c> Deref for CodeEntries<'c> {
     fn deref(&self) -> &[CodeEntry<'c>] {
         &self.entries
     }
+}
+
+/// The two readings of "may this block call a program", the quick test before the full one
+/// (the scripts' `may_call`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CallReading {
+    /// The path walker (Extents, the Backplot): a modal code whose words are data may call
+    /// whether it calls itself or not, in the block that writes it and in every block while
+    /// it is in force.
+    Walk,
+    /// Translate (and rotate, mirror): a modal code whose words are data counts only where it
+    /// calls itself; from then on every block may call (`macro_seen`). The codes in force are
+    /// not asked.
+    Translate,
+}
+
+/// What a block shows of a call, for [`may_call`].
+pub struct CallSigns<'s, 'e, W: IntoIterator<Item = CodeEntry<'e>>> {
+    /// The lexer found a call in the block (`Step.calls`).
+    pub calls_found: bool,
+    /// The code entries the block writes, in their order.
+    pub written: W,
+    /// [`CallReading::Translate`]: a modal macro call was seen earlier in the run; set here
+    /// when the block writes one.
+    pub macro_seen: &'s mut bool,
+}
+
+/// May the block call a program: the one quick test of the walker and of Translate. `in_force`
+/// asks `walk` (the caller's walk, a path tracker) whether a modal code whose words are data
+/// is in force ([`CallReading::Walk`] only); `text_calls` asks whether a call rule of the
+/// profile matches the text of the block. Both are asked last, and only when the codes do not
+/// answer.
+pub fn may_call<'e, T, W: IntoIterator<Item = CodeEntry<'e>>>(
+    reading: CallReading,
+    signs: CallSigns<'_, 'e, W>,
+    walk: &mut T,
+    in_force: impl FnOnce(&T) -> bool,
+    text_calls: impl FnOnce(&mut T) -> bool,
+) -> bool {
+    match reading {
+        CallReading::Walk => {
+            if signs.calls_found {
+                return true;
+            }
+            if signs
+                .written
+                .into_iter()
+                .any(|read| read.calls() || read.modal_data())
+            {
+                return true;
+            }
+            if in_force(walk) {
+                return true;
+            }
+        }
+        CallReading::Translate => {
+            if signs.calls_found || *signs.macro_seen {
+                return true;
+            }
+            if let Some(read) = signs.written.into_iter().find(CodeEntry::calls) {
+                if read.modal_data() {
+                    *signs.macro_seen = true;
+                }
+                return true;
+            }
+        }
+    }
+    text_calls(walk)
 }
