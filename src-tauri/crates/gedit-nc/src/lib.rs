@@ -18,11 +18,13 @@
 //!
 //! And the first commands (stage 2), which the app runs in-process instead of the script:
 //!
-//! * [`block`]: what the word commands share, a block read to its end (`_nc_block.py`);
+//! * [`run`]: the run frame, the start and the end of every command's run, and the plane run of
+//!   rotate and mirror (`_nc_run.py`);
+//! * [`block`]: the words of a block, a block read to its end (`_nc_block.py`);
 //! * [`path`]: the tool path of a program, line by line (`_nc_path.py`);
 //! * [`geom`]: what a word of a block means for a shift, a turn or a mirror, and how it is
-//!   written back (`_nc_geom.py`); [`run`]: the frame of the commands built on it
-//!   (`_nc_run.py`); [`cycles`]: a drilling cycle as the moves it stands for (`_nc_cycles.py`);
+//!   written back (`_nc_geom.py`); [`cycles`]: a drilling cycle as the moves it stands for
+//!   (`_nc_cycles.py`);
 //! * [`tool_list`], [`scale_feed`], [`scale_speed`], [`address_arithmetic`], [`program_checks`],
 //!   [`translate`], [`rotate`], [`mirror`], [`extents`], [`expand_cycles`], [`time_estimate`]:
 //!   the commands;

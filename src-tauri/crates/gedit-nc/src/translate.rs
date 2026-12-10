@@ -18,7 +18,7 @@ use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::machine;
 use crate::modal::{self, RotaryState};
 use crate::path::{self, OrdMap, PathTracker, Step};
-use crate::run::{self, as_dict, count_text, decimal_text, entry_params, quote, trim};
+use crate::run::{self, as_dict, count_text, decimal_value, entry_params, quote, thousands, trim};
 use crate::script::{self, Outcome};
 
 const D28: Context = Context::DEFAULT;
@@ -349,7 +349,7 @@ impl Params {
             let number = if raw.is_null() || raw.as_str() == Some("") {
                 Decimal::zero()
             } else {
-                let found = decimal_text(raw).ok_or_else(|| {
+                let found = decimal_value(raw).ok_or_else(|| {
                     format!("{}: {} is not a number.", PARAM_LABELS[i], py_repr(raw))
                 })?;
                 Decimal::parse(&trim(&found)).ok_or_else(|| {
@@ -2047,21 +2047,8 @@ fn first_refusal(refusals: &[Refusal]) -> Result<&Refusal, String> {
 // Findings and the message
 // ---------------------------------------------------------------------------
 
-/// The findings of a run, capped so that a huge program cannot flood the panel.
-struct Findings {
-    items: Vec<Json>,
-    dropped: i64,
-}
-
-impl Findings {
-    fn add(&mut self, finding: Json) {
-        if self.items.len() >= MAX_FINDINGS {
-            self.dropped += 1;
-            return;
-        }
-        self.items.push(finding);
-    }
-}
+/// The findings of a run, at most [`MAX_FINDINGS`].
+type Findings = run::Findings<Json>;
 
 /// The text of a refusal translate words itself (NC-3, NCR-3), or `None` (`own_text`).
 fn own_text(refusal: &Refusal) -> Option<String> {
@@ -2218,7 +2205,7 @@ fn collect(run: &Run, findings: &mut Findings) -> Result<Counts, String> {
             format!(
                 "{} and {} more {}",
                 named.join(", "),
-                crate::block::thousands(rest as i64),
+                thousands(rest as i64),
                 if rest == 1 { "word" } else { "words" }
             )
         } else if named.len() == 1 {
@@ -2244,7 +2231,7 @@ fn collect(run: &Run, findings: &mut Findings) -> Result<Counts, String> {
     }
     rows.sort_by_key(|row| (row.0, row.1));
     for (_, _, item) in rows {
-        findings.add(item);
+        findings.push(item);
     }
     Ok(Counts {
         refused,
@@ -2277,7 +2264,8 @@ fn shift_text(run: &Run) -> String {
 }
 
 fn machine_note_of(machine: &Json, x_reading: Option<&str>) -> String {
-    run::machine_note(machine, x_reading, None)
+    let x_reading = x_reading.map(|reading| format!("X is a {}", reading));
+    run::machine_note(machine, &run::REFUSE_WORDS, x_reading.as_deref())
 }
 
 fn info_words(key: &str) -> (&'static str, &'static str) {
@@ -2381,11 +2369,8 @@ fn summary(run: &Run, findings: &Findings, counts: &Counts) -> String {
             sentences.push(TCP_SENTENCE.to_string());
         }
     }
-    if findings.dropped != 0 {
-        sentences.push(format!(
-            "{} further findings are not listed.",
-            crate::block::thousands(findings.dropped)
-        ));
+    if let Some(left_out) = findings.left_out("findings") {
+        sentences.push(left_out);
     }
     sentences.push(machine_note_of(&run.machine, run.x_reading.as_deref()));
     sentences.join(" ")
@@ -2425,7 +2410,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
 
 fn main(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
     let context = setup.context;
-    let scope = run::scope_of(context);
+    let scope = &setup.scope;
     let base_line = scope.first;
     let mut run = Run::new(context, &setup.cp, &setup.params);
     let note = machine_note_of(&run.machine, run.x_reading.as_deref());
@@ -2441,14 +2426,14 @@ fn main(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
             "no-database",
         );
         return Ok(script::envelope(
-            &setup.text,
+            &setup.text(),
             Some(&message),
             Some(&[finding]),
         ));
     }
-    if scope.fragment && scope.preceding.is_empty() {
+    if scope.unprimed() {
         return Ok(run::unprimed_envelope(
-            &setup.text,
+            &setup.text(),
             base_line,
             SCRIPT,
             &note,
@@ -2460,19 +2445,16 @@ fn main(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
     let following = run::following_lines(context);
     run.walk(
         &scope.preceding,
-        &setup.lines,
+        setup.lines,
         base_line,
         following.as_deref(),
     )?;
-    let mut findings = Findings {
-        items: Vec::new(),
-        dropped: 0,
-    };
+    let mut findings = Findings::new(MAX_FINDINGS);
     let counts = collect(&run, &mut findings)?;
     let out = if counts.blocks_refused != 0 {
-        setup.lines.clone()
+        setup.lines.to_vec()
     } else {
-        apply_edits(&setup.lines, &run)
+        apply_edits(setup.lines, &run)
     };
     Ok(script::envelope(
         &out.join("\n"),

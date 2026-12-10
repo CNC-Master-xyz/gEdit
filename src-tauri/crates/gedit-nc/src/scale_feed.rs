@@ -8,16 +8,25 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::block::{
-    self, apply_edits, assignment_word, block_entries, call_arguments, choice_param, count_text,
-    decimal_param, decimals_param, exact_value_of_text, lower_first, power_on_state, thousands,
-    trim, BlockFlags, BlockReader, Decimals, Findings, NumberFormat,
+    self, apply_edits, assignment_word, block_entries, call_arguments, exact_value_of_text,
+    power_on_state, trim, BlockFlags, BlockReader, NumberFormat,
 };
 use crate::decimal::{Context, Decimal};
 use crate::json::{py_repr, Json};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::machine;
 use crate::modal::{self, py_str, FeedModeTracker};
+use crate::run::{
+    self, choice_param, count_text, decimal_param, decimals_param, lower_first, or_list, thousands,
+    Decimals, Finding, Findings,
+};
 use crate::script::{self, Outcome};
+
+/// The command's name in its errors.
+const SCRIPT: &str = "Scale feed rates";
+
+/// At most this many findings; the rest are counted in the message.
+const MAX_FINDINGS: usize = 200;
 
 /// The feed mode a plain `F` is written in; `FeedModeTracker` starts here.
 const PER_MINUTE: &str = "G94";
@@ -1060,15 +1069,6 @@ fn lead_addresses<'a>(entry: Option<&'a Json>, feed_address: &str) -> Vec<&'a st
     leads
 }
 
-/// `K` / `I or K` / `I, J or K`.
-fn or_list(words: &[&str]) -> String {
-    match words {
-        [] => String::new(),
-        [one] => one.to_string(),
-        [head @ .., last] => format!("{} or {}", head.join(", "), last),
-    }
-}
-
 /// The class a code of the block, or else one in force, declares for this feed word. The
 /// feed marker (T210) declares no class.
 fn declared_feed_class<'a>(
@@ -1165,11 +1165,7 @@ fn readings_text(readings: &[machine::Reading]) -> String {
             )
         })
         .collect();
-    match parts.as_slice() {
-        [] => String::new(),
-        [one] => one.clone(),
-        [head @ .., last] => format!("{} or {}", head.join(", "), last),
-    }
+    or_list(&parts)
 }
 
 /// Whether two written decimals are the same value: `700.` and `700` are.
@@ -1738,7 +1734,7 @@ fn walk(
     let mut tracker = FeedModeTracker::new(codes);
     let power_on = power_on_state(&mut tracker, cp);
     reading.sets_feed_code(&power_on);
-    let mut findings = Findings::default();
+    let mut findings = Findings::new(MAX_FINDINGS);
     let mut counts = Counts::default();
     let mut out: Vec<String> = Vec::with_capacity(lines.len());
     let mut state: Option<LineState> = None;
@@ -2132,11 +2128,9 @@ fn summary(counts: &Counts, findings: &Findings, params: &Params, reading: &Read
         message.push(' ');
         message.push_str(&reading.note());
     }
-    if findings.dropped > 0 {
-        message.push_str(&format!(
-            " {} further notes are not listed.",
-            thousands(findings.dropped as i64)
-        ));
+    if let Some(left_out) = findings.left_out("notes") {
+        message.push(' ');
+        message.push_str(&left_out);
     }
     message
 }
@@ -2144,58 +2138,33 @@ fn summary(counts: &Counts, findings: &Findings, params: &Params, reading: &Read
 /// Runs Scale feed rates over `lines` (the input, split at `\n`) with the script context
 /// `context`, and answers what `scale_feed.py` writes.
 pub fn run(context: &Json, lines: &[String]) -> Outcome {
-    let profile = context.get("profile");
-    if profile.as_obj().is_none_or(|profile| profile.is_empty()) {
-        return Outcome::refused(
-            "Scale feed rates needs a dialect profile. Run it from gEdit, which puts the \
-             profile into the script context.",
-        );
-    }
-    let cp = match lex::compile_profile(profile) {
-        Ok(cp) => cp,
-        Err(error) => {
-            return Outcome::refused(&format!(
-                "Scale feed rates cannot use this profile: {}",
-                error
-            ))
-        }
+    let setup = match run::prepare(SCRIPT, context, lines, |values, profile, _| {
+        Params::new(values, profile)
+    }) {
+        Ok(setup) => setup,
+        Err(outcome) => return outcome,
     };
-    let params = match Params::new(context.get("params"), profile) {
-        Ok(params) => params,
-        Err(error) => return Outcome::refused(&format!("Scale feed rates: {}", error)),
-    };
-
-    let codes = context.get("codes").items();
-    let scope = context.get("input");
-    let base_line = match scope.get("startLine").as_int() {
-        Some(start) if start >= 1 => start,
-        _ => 1,
-    };
-    // A selection is a fragment of a modal language. A run that starts at line 1 is the
-    // program from the top even when the user selected it by hand.
-    let fragment = scope.get("scope").as_str() == Some("selection") && base_line > 1;
-    let preceding = script::preceding_lines(context);
-
+    let (profile, codes, params, scope) = (setup.profile, setup.codes, &setup.params, &setup.scope);
     let mut reading = Reading::new(context, profile, codes);
     let (text, counts, findings) = match walk(
         lines,
-        &cp,
+        &setup.cp,
         codes,
-        &params,
+        params,
         &mut reading,
-        base_line,
-        fragment,
-        &preceding,
+        scope.first,
+        scope.fragment,
+        &scope.preceding,
     ) {
         Ok(done) => done,
         // Where Python raises (a number format the profile got wrong), this run refuses.
-        Err(error) => return Outcome::refused(&format!("Scale feed rates: {}", error)),
+        Err(error) => return Outcome::refused(&format!("{}: {}", SCRIPT, error)),
     };
-    let message = summary(&counts, &findings, &params, &reading);
+    let message = summary(&counts, &findings, params, &reading);
     let listed: Vec<Json> = findings
         .in_line_order()
         .iter()
-        .map(block::Finding::to_json)
+        .map(Finding::to_json)
         .collect();
     Outcome::ok(&script::envelope(&text, Some(&message), Some(&listed)))
 }

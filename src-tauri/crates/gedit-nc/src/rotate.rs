@@ -5,7 +5,7 @@ use crate::decimal::Decimal;
 use crate::geom::{self, Op};
 use crate::json::Json;
 use crate::modal;
-use crate::run::{self, decimals_param, number_param, trim, PlaneParams};
+use crate::run::{self, number_param, plane_decimals_param, trim, PlaneParams};
 use crate::script::Outcome;
 
 /// The command's name in an error on stderr.
@@ -29,7 +29,7 @@ impl Params {
             return Err("Angle: enter the angle to rotate by, in degrees.".to_string());
         }
         let angle = number_param(values, "angle", "Angle")?;
-        let decimals = decimals_param(values)?;
+        let decimals = plane_decimals_param(values)?;
         Ok(Params {
             cx,
             cy,

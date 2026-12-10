@@ -107,6 +107,14 @@ _Avoid_: bundled script, shipped script, standard script
 A Python file of your own that gEdit runs on the program: it gets the text on stdin and a JSON context file, and gives back a table, new text or a new document. gEdit ships none.
 _Avoid_: macro, plugin (a package is a folder of scripts, profiles and code files)
 
+**Run frame**:
+The start and the end of every run of a built-in command: the profile and form checks, the selection and the lines above it, the channels, the findings cap and the machine sentence. Each command gives it its own wording. The Backplot starts in it too.
+_Avoid_: preamble, harness, boilerplate
+
+**Path walker**:
+Planned: the one walk along the tool path that Extents and the Backplot will share. Today each of the two walks the path itself.
+_Avoid_: tracker (the path tracker is the part both walks already share)
+
 **Demo script**:
 One of six short example scripts for Fanuc and Heidenhain that Add Demo Scripts places in a folder of yours, in a subfolder named demos. After that it is your script like any other.
 _Avoid_: sample script, template (a template is the NC text of the Insert panel)

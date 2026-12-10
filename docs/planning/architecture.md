@@ -4,7 +4,7 @@ A summary and an index of the architecture, written on 2026-12-06 for a new cont
 
 > **What this page is, and is not.** It is an **index and a summary**, never a replacement. The four phase plans ([P1](phase-1-implementation.md), [P2](phase-2-implementation.md), [P3](phase-3-implementation.md), [P4](phase-4-implementation.md)) hold the full text of every decision and contract, and the source code, the tests and the data cite them by id: `AD-n` (an architecture decision), `plan §7.x` and `§6.x` (a contract), `#n` (a recorded deviation), `WP` and `P4.n` (a work package). The ids on this page are the original ones, exactly; nothing is renumbered, and the plans are not moved, merged or rewritten. Where this page and a plan differ about **the present**, this page and the code are right (a decision that was later reversed says so below, with its date); where they differ about **what was decided and why**, the plan is right. For what the program does today, read the [user guide](../user/README.md).
 
-The sections: [1. The architecture as it is now](#1-the-architecture-as-it-is-now), [2. Index of the architecture decisions AD-1 to AD-57](#2-index-of-the-architecture-decisions-ad-1-to-ad-57), [3. Index of the contracts](#3-index-of-the-contracts), [4. The other ids the code cites](#4-the-other-ids-the-code-cites), [5. Where to look](#5-where-to-look).
+The sections: [1. The architecture as it is now](#1-the-architecture-as-it-is-now), [2. Index of the architecture decisions AD-1 to AD-58](#2-index-of-the-architecture-decisions-ad-1-to-ad-58), [3. Index of the contracts](#3-index-of-the-contracts), [4. The other ids the code cites](#4-the-other-ids-the-code-cites), [5. Where to look](#5-where-to-look).
 
 ## 1. The architecture as it is now
 
@@ -70,7 +70,7 @@ What Rust does **not** do: it does not edit text and it does not interpret NC co
 
 ### 1.3 The Rust crate `gedit-nc` and the eleven built-in commands (`src-tauri/crates/gedit-nc`)
 
-A crate of its own with no dependencies: the NC readers (`re` with the semantics of Python's `re`, `json` that keeps key order, `lex`, `decimal`, `machine`, `modal`, `channels`) and the commands built on them. The eleven built-in commands are **Tool list, Scale feed rates, Scale spindle speeds, Address arithmetic, Program checks, Translate, Rotate, Mirror, Extents, Expand Drilling Cycles and Statistics and Time** (`gedit_nc::commands::NAMES`). The app runs them in-process, on a machine without Python. Each keeps its place on the Tools tab and the form and result of its header (`src-tauri/src/scripts/builtin/<name>.header`, embedded in the app). `gedit-nc run <command>` runs one from a shell. The commands share one path tracker (`path`), one set of transform rules (`geom`), one run frame (`run`) and one drilling-cycle model (`cycles`); the Backplot (`backplot`) is the one part with no Python ancestor.
+A crate of its own with no dependencies: the NC readers (`re` with the semantics of Python's `re`, `json` that keeps key order, `lex`, `decimal`, `machine`, `modal`, `channels`) and the commands built on them. The eleven built-in commands are **Tool list, Scale feed rates, Scale spindle speeds, Address arithmetic, Program checks, Translate, Rotate, Mirror, Extents, Expand Drilling Cycles and Statistics and Time** (`gedit_nc::commands::NAMES`). The app runs them in-process, on a machine without Python. Each keeps its place on the Tools tab and the form and result of its header (`src-tauri/src/scripts/builtin/<name>.header`, embedded in the app). `gedit-nc run <command>` runs one from a shell. The commands share one path tracker (`path`), one set of transform rules (`geom`), one run frame (`run`) and one drilling-cycle model (`cycles`). Every command starts and ends its run in the run frame, and the Backplot (`backplot`), the one part with no Python ancestor, starts in it too (AD-58).
 
 ### 1.4 User scripts
 
@@ -136,7 +136,7 @@ These are the places where a plan says one thing and the code does another. The 
 
 Between the phases sit [bug-fix round 1](archive/bugfix-round-1.md) (2026-10-10), the [source review](archive/source-review-2026-09.md) that corrected the control data, and the [v1.2.0 triage](archive/v1.2-triage.md) that sorted every open item. The order of work after v1.2.0 is [v1.2-finish.md](v1.2-finish.md).
 
-## 2. Index of the architecture decisions AD-1 to AD-57
+## 2. Index of the architecture decisions AD-1 to AD-58
 
 One or two sentences each: what was decided and why. The last part names where the full text is: **P1 §2** is the section "Architecture decisions" of [the Phase 1 plan](phase-1-implementation.md#2-architecture-decisions), **P2 §3**, **P3 §3** and **P4 §3** those of the [Phase 2](phase-2-implementation.md#3-architecture-decisions), [Phase 3](phase-3-implementation.md#3-architecture-decisions) and [Phase 4](phase-4-implementation.md#3-architecture-decisions) plans; the contract that goes with a decision is named after it.
 
@@ -208,6 +208,10 @@ One or two sentences each: what was decided and why. The last part names where t
 - **AD-55: User keys are one file of overrides, checked like the defaults.** `keybindings.json` maps a command id to a key (or `null`); conflicts are checked on both platforms and shown, never silently resolved; a script can have a key. (P4 §3, §6.9)
 - **AD-56: A script package is a folder that adds user files, and switching it off removes them.** `<config>/packages/<name>` with scripts, profiles and code files as a layer between the built-ins and the user's own, switched on and off without a restart; Export and Import Configuration is one zip that gEdit reads itself under limits. (P4 §3, §6.9)
 - **AD-57: The JSON Schemas drive the profile form and are held to the hand-written validators.** `schemas/profile.schema.json` and `machines.schema.json` (a third, `codes.schema.json`, was added later) generate the form's sections and help, and a test keeps schema and validator to the same answer on every built-in and fixture profile. (P4 §3, §6.10)
+
+### After v1.2.0 ([deepening.md](deepening.md))
+
+- **AD-58: Every built-in command and the Backplot enter and leave through the run frame.** One frame (`run.rs`) starts every run: it checks the profile, compiles it, builds the form, takes the code database and works out the scope (the selection and the lines above it) and the walks over the channels. It also holds the end of a run: the findings with the cap each command gives it, the sentence for the findings left out, the machine sentence in the command's own words and the refusal of a selection whose lines above were not sent. A command hands its wording and its cap to the frame as data, so every output stays byte for byte the same. The Backplot starts in it (profile, code database, channels) and writes no envelope. Before, six commands copied the start by hand and the channel grouping existed three times. ([deepening.md](deepening.md#candidate-1-one-run-frame-and-one-path-walker), step 1)
 
 ## 3. Index of the contracts
 
@@ -296,7 +300,7 @@ A contract is a section that **pins a shape** (a type, a file format, a command,
 | What the program does, in a CNC programmer's words | [docs/user](../user/README.md) |
 | What a word means here (channel, section, wait, demo script, ...) | [GLOSSARY.md](../../GLOSSARY.md) |
 | How the code is laid out, and why | this page; the module header of the file; [src/lib/contrib/README.md](../../src/lib/contrib/README.md) |
-| The full text of a decision `AD-n` | the plan and section named in [§2](#2-index-of-the-architecture-decisions-ad-1-to-ad-57) |
+| The full text of a decision `AD-n` | the plan and section named in [§2](#2-index-of-the-architecture-decisions-ad-1-to-ad-58) |
 | The exact shape of a type, a file, a command, a test id | the contract section in [§3](#3-index-of-the-contracts); `src-tauri/src/*.rs` module headers |
 | Why a contract was changed, and what a `#n` is | the deviations table at the end of each plan |
 | What a control's syntax is, and what is still marked "verify" | [syntax/](syntax/syntax-fanuc.md) (Fanuc, [Heidenhain](syntax/syntax-heidenhain.md), [Sinumerik](syntax/syntax-sinumerik.md), [Okuma](syntax/syntax-okuma.md)); the machine facts page in [reviews/](reviews/README.md) |

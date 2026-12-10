@@ -19,7 +19,6 @@
 use std::collections::BTreeSet;
 use std::f64::consts::PI;
 
-use crate::channels;
 use crate::cycles::{self, CycleRefusal, Hole, HoleMove, PeckValues};
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::geom;
@@ -29,7 +28,7 @@ use crate::machine;
 use crate::modal::{self, py_str};
 use crate::path::{self, position, Arc, Event, OrdMap, PathTracker, Positions, Step, WordRead};
 use crate::re::{Flags, Regex};
-use crate::run::{self, as_dict};
+use crate::run::{self, as_dict, Findings, Group, OUTSIDE_NAME};
 use crate::script::{self, Outcome};
 
 /// The script's name in an error on stderr.
@@ -155,7 +154,6 @@ const MAX_LINES_SHOWN: usize = 20;
 
 /// A row before the program's first tool.
 const NO_TOOL: &str = "No tool";
-const OUTSIDE_NAME: &str = "Outside the channels";
 const TOTAL: &str = "Total";
 
 /// The tool axis of the drilling plane (`_nc_path.PLANE_NORMAL["XY"]`).
@@ -223,19 +221,6 @@ fn int_text(value: &Decimal) -> String {
     value
         .normalize(Context::new(1000, Rounding::HalfEven))
         .to_plain()
-}
-
-/// `"{:,}".format(count)`.
-fn thousands(count: usize) -> String {
-    let digits = count.to_string();
-    let mut out = String::new();
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
 }
 
 fn sets_of(entry: &Json) -> &Json {
@@ -398,7 +383,7 @@ fn form_number(
     if empty_value(raw) {
         return Ok(None);
     }
-    let found = match run::decimal_text(raw) {
+    let found = match run::decimal_value(raw) {
         Some(found) => found,
         None => return Err(format!("{}: {} is not a number.", label, py_repr(raw))),
     };
@@ -794,13 +779,14 @@ impl<'a, 'p> Walk<'a, 'p> {
 
     fn walk(
         &mut self,
-        preceding: &[String],
-        lines: &[String],
+        preceding: &[impl AsRef<str>],
+        lines: &[impl AsRef<str>],
         numbers: &[i64],
     ) -> Result<(), String> {
         let mut state: Option<LineState> = None;
         let first = numbers.first().copied().unwrap_or(1) - preceding.len() as i64;
         for (offset, text) in preceding.iter().enumerate() {
+            let text = text.as_ref();
             let (next, step) = self.tracker.line(text, first + offset as i64, state, false);
             state = Some(next);
             let pecks = self.pecks_for(&step);
@@ -811,6 +797,7 @@ impl<'a, 'p> Walk<'a, 'p> {
             self.update_held(&step, &holes, ran, !refusals.is_empty());
         }
         for (text, &number) in lines.iter().zip(numbers) {
+            let text = text.as_ref();
             let (next, step) = self.tracker.line(text, number, state, true);
             state = Some(next);
             let pecks = self.pecks_for(&step);
@@ -1765,8 +1752,8 @@ impl<'a, 'p> Walk<'a, 'p> {
         let limits = self.limits.unwrap_or(&NULL);
         let main = as_dict(as_dict(limits).get("spindle")).get("main");
         match main {
-            Json::Int(value) if *value > 0 => run::decimal_text(main),
-            Json::Float(value) if *value > 0.0 => run::decimal_text(main),
+            Json::Int(value) if *value > 0 => run::decimal_value(main),
+            Json::Float(value) if *value > 0.0 => run::decimal_value(main),
             _ => None,
         }
     }
@@ -2490,91 +2477,6 @@ fn css_minutes(
 }
 
 // ---------------------------------------------------------------------------
-// Channels (as the tool list groups them)
-// ---------------------------------------------------------------------------
-
-struct Group {
-    channel: Option<String>,
-    name: String,
-    lines: Vec<String>,
-    numbers: Vec<i64>,
-    preceding: Vec<String>,
-}
-
-/// One group per channel of a `single-file` document, plus the lines outside every channel;
-/// `None` without channels.
-fn groups_of(
-    context: &Json,
-    lines: &[String],
-    first: i64,
-    preceding: &[String],
-) -> Option<Vec<Group>> {
-    let member = channels::channels(context);
-    if member.get("layout").as_str() != Some("single-file") {
-        return None;
-    }
-    let mut above_input = Obj::new();
-    above_input.insert("scope", Json::from("document"));
-    above_input.insert("startLine", Json::Int(1));
-    above_input.insert("endLine", Json::Int(0));
-    let mut above = Obj::new();
-    above.insert("channels", context.get("channels").clone());
-    above.insert("input", Json::Obj(above_input));
-    let above = Json::Obj(above);
-    let pick = |numbers: &[i64]| -> Vec<String> {
-        numbers
-            .iter()
-            .map(|n| lines[(n - first) as usize].clone())
-            .collect()
-    };
-    let mut out: Vec<Group> = Vec::new();
-    for entry in member.get("list").items() {
-        let channel_id = match entry.get("id").as_str() {
-            Some(id) => id,
-            None => continue,
-        };
-        let numbers = channels::channel_line_numbers(context, lines.len(), channel_id);
-        if numbers.is_empty() {
-            continue;
-        }
-        let name = entry
-            .get("name")
-            .as_str()
-            .filter(|name| !name.is_empty())
-            .unwrap_or(channel_id);
-        let mut primed: Vec<String> = Vec::new();
-        if !preceding.is_empty() {
-            let kept = channels::channel_line_numbers(&above, preceding.len(), channel_id);
-            primed = kept
-                .iter()
-                .map(|n| preceding[(n - 1) as usize].clone())
-                .collect();
-        }
-        out.push(Group {
-            channel: Some(channel_id.to_string()),
-            name: name.to_string(),
-            lines: pick(&numbers),
-            numbers,
-            preceding: primed,
-        });
-    }
-    if out.is_empty() {
-        return None;
-    }
-    let numbers = channels::outside_line_numbers(context, lines.len());
-    if !numbers.is_empty() {
-        out.push(Group {
-            channel: None,
-            name: OUTSIDE_NAME.to_string(),
-            lines: pick(&numbers),
-            numbers,
-            preceding: Vec::new(),
-        });
-    }
-    Some(out)
-}
-
-// ---------------------------------------------------------------------------
 // The output
 // ---------------------------------------------------------------------------
 
@@ -2791,7 +2693,7 @@ fn message_of(
     params: &Params,
     channels: bool,
     note: &str,
-    dropped: usize,
+    findings: &Findings<Finding>,
 ) -> Result<String, String> {
     let mut sentences: Vec<String> = Vec::new();
     let totals: Vec<&Row> = rows.iter().filter(|r| r.total).collect();
@@ -2911,11 +2813,8 @@ fn message_of(
             run::count_text(whole.clamped, "move is", Some("moves are"))
         ));
     }
-    if dropped != 0 {
-        sentences.push(format!(
-            "{} further findings are not listed.",
-            thousands(dropped)
-        ));
+    if let Some(left_out) = findings.left_out("findings") {
+        sentences.push(left_out);
     }
     sentences.push(LOWER_BOUND.to_string());
     sentences.push(note.to_string());
@@ -3005,30 +2904,12 @@ fn is_dwell(entry: &Json) -> bool {
             .any(|p| p.get("unit").as_str() == Some("dwell"))
 }
 
-/// The machine, always the last sentence.
-fn machine_note(machine: &Json) -> String {
-    if machine.get("id").is_null() {
-        return "No machine chosen: a value whose reading depends on the machine is not estimated."
-            .to_string();
-    }
-    let name = if geom::truthy(machine.get("name")) {
-        machine.get("name")
-    } else {
-        machine.get("id")
-    };
-    let name = py_str(name);
-    let params = as_dict(machine.get("params"));
-    if as_dict(machine.get("source")).get("numberInput").as_str() == Some("machine") {
-        let how = run::number_reading(params, params.get("units").as_str() == Some("inch"))
-            .filter(|how| !how.is_empty())
-            .unwrap_or_else(|| "numbers are read as written".to_string());
-        return format!("Machine '{}': {}.", name, how);
-    }
-    format!(
-        "Machine '{}': it does not say how it reads numbers, so a value whose reading depends on that is not estimated.",
-        name
-    )
-}
+/// The machine sentence: a value whose reading is not known is not estimated.
+const MACHINE_WORDS: run::MachineWords = run::MachineWords {
+    none: "No machine chosen: a value whose reading depends on the machine is not estimated.",
+    unset: "it does not say how it reads numbers, so a value whose reading depends on that is not estimated",
+    fallback: Some("numbers are read as written"),
+};
 
 fn counts(t: &Totals) -> bool {
     !t.feed_len.is_zero()
@@ -3062,27 +2943,24 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
             SCRIPT
         ));
     }
-    match estimate(setup.context, &setup.lines, &setup.cp, &setup.params) {
+    match estimate(&setup) {
         Ok(payload) => Outcome::ok(&payload),
         Err(message) => Outcome::refused(&format!("{}: {}", SCRIPT, message)),
     }
 }
 
-fn estimate(
-    context: &Json,
-    lines: &[String],
-    cp: &CompiledProfile,
-    params: &Params,
-) -> Result<Json, String> {
-    let scope = run::scope_of(context);
-    let note = machine_note(&machine::machine_params(context));
-    let mut lines: Vec<String> = lines.to_vec();
+fn estimate(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
+    let (context, cp, params) = (setup.context, &setup.cp, &setup.params);
+    let scope = &setup.scope;
+    let note = run::machine_note(&machine::machine_params(context), &MACHINE_WORDS, None);
+    // A trailing newline leaves one empty element that is not a line of the program.
+    let mut lines: &[String] = setup.lines;
     if lines.len() > 1 && lines.last().is_some_and(|last| last.is_empty()) {
-        lines.pop();
+        lines = &lines[..lines.len() - 1];
     }
     let numbers: Vec<i64> = (0..lines.len()).map(|i| scope.first + i as i64).collect();
     let mut findings: Vec<Finding> = Vec::new();
-    if scope.fragment && scope.preceding.is_empty() {
+    if scope.unprimed() {
         findings.push(Finding {
             line: scope.first,
             severity: "warning",
@@ -3090,13 +2968,13 @@ fn estimate(
             reason: "selection-unprimed",
         });
     }
-    let groups = groups_of(context, &lines, scope.first, &scope.preceding);
+    let groups = setup.channel_groups(lines);
     let mut walks: Vec<Walk> = Vec::new();
     let mut rows: Vec<Row> = Vec::new();
     match &groups {
         None => {
             let mut walk = Walk::new(context, cp, params, None);
-            walk.walk(&scope.preceding, &lines, &numbers)?;
+            walk.walk(&scope.preceding, lines, &numbers)?;
             let mut total = Totals::new();
             for (label, totals) in &walk.rows {
                 if label == NO_TOOL && !counts(totals) {
@@ -3163,16 +3041,12 @@ fn estimate(
     }
     findings.extend(missing_findings(&walks));
     findings.sort_by_key(|f| (f.line, if f.severity == "warning" { 0 } else { 1 }));
-    let dropped = findings.len().saturating_sub(MAX_FINDINGS);
+    let findings = Findings::cut(findings, MAX_FINDINGS);
     let inch = walks.iter().any(|w| w.report_units == "inch")
         && walks.iter().all(|w| w.report_units == "inch");
     let body = render(&rows, params, groups.is_some(), inch)?;
-    let message = message_of(&rows, &walks, params, groups.is_some(), &note, dropped)?;
-    let listed: Vec<Json> = findings
-        .iter()
-        .take(MAX_FINDINGS)
-        .map(Finding::json)
-        .collect();
+    let message = message_of(&rows, &walks, params, groups.is_some(), &note, &findings)?;
+    let listed: Vec<Json> = findings.items.iter().map(Finding::json).collect();
     Ok(script::envelope(&body, Some(&message), Some(&listed)))
 }
 
@@ -3191,7 +3065,7 @@ mod tests {
         assert_eq!(length_text(&d("12.345"), false).unwrap(), "12.35");
         assert_eq!(length_text(&d("0"), true).unwrap(), "0.000");
         assert_eq!(lines_text(&[5, 6, 7, 9, 9, 12]), "5-7, 9, 12");
-        assert_eq!(thousands(1234567), "1,234,567");
+        assert_eq!(run::thousands(1234567), "1,234,567");
         assert_eq!(csv_field("a, b"), "\"a, b\"");
         assert_eq!(csv_field("q\"q"), "\"q\"\"q\"");
     }

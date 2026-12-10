@@ -1,24 +1,29 @@
-//! The run of the transforms: what every script that rewrites a program shares (`_nc_run.py`).
+//! The run frame: the start and the end of every built-in command, and the plane run of rotate
+//! and mirror (`_nc_run.py`).
 //!
 //! Two parts:
 //!
-//! 1. **The frame** (every rewriting command): the form and context checks of `main`
-//!    ([`prepare`]), the scope of the run and the lines above a selection ([`scope_of`]), the
-//!    refusal of a selection whose lines above were not sent ([`unprimed_envelope`]), the machine
-//!    sentence that ends every message ([`machine_note`]), the edits written into a line
-//!    ([`splice`]), and the small text helpers.
+//! 1. **The frame** (every command, and the Backplot for its start). The start: the profile
+//!    check, the compiled profile, the form and the code database ([`prepare`]); the scope of
+//!    the run and the lines above a selection ([`Scope`]); the walks over the channels of a
+//!    document ([`channel_groups`]). The end: the findings, at most as many as the command
+//!    lists ([`Findings`]); the machine sentence, in the command's own words ([`machine_note`]);
+//!    the refusal of a selection whose lines above were not sent ([`unprimed_envelope`]). And
+//!    the form values, the edits written into a line ([`splice`]) and the small text helpers.
 //! 2. **The plane run** of rotate and mirror ([`PlaneRun`], [`plane_main`]): one walk with the
 //!    path tracker, every block judged with [`crate::geom`] and rewritten in memory, the arc
 //!    check after rounding, the findings and the message.
 //!
-//! A command calls [`plane_main`] with its name, a builder of its form (a [`PlaneParams`]) and
-//! the texts of the run's own refusals; Translate and the other commands use the frame only.
+//! A command calls [`prepare`] with its name and a builder of its form, and hands the frame its
+//! own words as data: its machine sentence ([`MachineWords`]) and its findings cap. Rotate and
+//! mirror call [`plane_main`], which does the same.
 
 #![allow(clippy::too_many_arguments)]
 
+use std::borrow::Borrow;
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::block;
+use crate::channels;
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::geom::{self, Op, Refusal, WordRole, Wrote};
 use crate::json::{float_repr, py_repr, Json, Obj};
@@ -53,14 +58,50 @@ pub fn as_dict(value: &Json) -> &Json {
     }
 }
 
+// -- text ------------------------------------------------------------------------
+
 /// A number as the message shows it: `90`, `-12.5`, `0`; never in exponent form.
 pub fn trim(value: &Decimal) -> String {
     geom::trim(value)
 }
 
-/// `count_text(count, singular, plural)`: `1 block`, `1,200 blocks`.
+/// `1,234` for `1234` (`"{:,}".format`).
+pub fn thousands(count: i64) -> String {
+    let digits = count.unsigned_abs().to_string();
+    let mut out = String::new();
+    if count < 0 {
+        out.push('-');
+    }
+    for (i, digit) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    out
+}
+
+/// `count_text(count, singular, plural)`: `1 block`, `1,200 blocks`; an empty plural is the
+/// singular with an `s`.
 pub fn count_text(count: i64, singular: &str, plural: Option<&str>) -> String {
-    block::count_text(count, singular, plural.filter(|p| !p.is_empty()))
+    let noun = if count == 1 {
+        singular.to_string()
+    } else {
+        match plural.filter(|plural| !plural.is_empty()) {
+            Some(plural) => plural.to_string(),
+            None => format!("{}s", singular),
+        }
+    };
+    format!("{} {}", thousands(count), noun)
+}
+
+/// `K`, `I or K`, `I, J or K`: the readings of a number, the words of a finding.
+pub fn or_list<S: Borrow<str>>(parts: &[S]) -> String {
+    match parts {
+        [] => String::new(),
+        [one] => one.borrow().to_string(),
+        [head @ .., last] => format!("{} or {}", head.join(", "), last.borrow()),
+    }
 }
 
 /// A block or a word as written, its runs of blanks made one, cut to a length a finding can
@@ -69,9 +110,45 @@ pub fn quote(text: &str) -> String {
     geom::quote(text)
 }
 
-/// A form value as a decimal: a JSON number as the user typed it, or a numeric string;
-/// `None` for anything else.
-pub fn decimal_text(value: &Json) -> Option<Decimal> {
+/// `Feed on the way in` → `feed on the way in`, for the middle of a sentence.
+pub fn lower_first(label: &str) -> String {
+    let mut chars = label.chars();
+    let first = match chars.next() {
+        Some(first) => first,
+        None => return String::new(),
+    };
+    if chars.next().is_some_and(char::is_lowercase) {
+        let rest: String = label.chars().skip(1).collect();
+        format!("{}{}", first.to_lowercase(), rest)
+    } else {
+        label.to_string()
+    }
+}
+
+// -- form values -----------------------------------------------------------------
+
+/// A form value as an exact decimal string, as written: a JSON number, or a string the lexer
+/// reads as a number (blanks around it dropped). `None` for anything else.
+pub fn decimal_string(value: &Json) -> Option<String> {
+    match value {
+        Json::Int(number) => Some(number.to_string()),
+        Json::Float(number) => {
+            if !number.is_finite() {
+                return None;
+            }
+            Decimal::parse(&float_repr(*number)).map(|number| number.to_plain())
+        }
+        Json::Str(text) => {
+            let text = lex::py_strip(text);
+            lex::parse_number(text).map(|_| text.to_string())
+        }
+        _ => None,
+    }
+}
+
+/// A form value as a decimal: a JSON number as the user typed it, or a numeric string, a
+/// comma read as the point; `None` for anything else.
+pub fn decimal_value(value: &Json) -> Option<Decimal> {
     match value {
         Json::Int(number) => Some(Decimal::from_int(*number)),
         Json::Float(number) => {
@@ -84,6 +161,82 @@ pub fn decimal_text(value: &Json) -> Option<Decimal> {
             Decimal::parse(&lex::py_strip(text).replace(',', "."))
         }
         _ => None,
+    }
+}
+
+/// One numeric form value as a decimal string ([`decimal_string`]). An unusable value is an
+/// error, not a guess.
+pub fn decimal_param(
+    values: &Json,
+    key: &str,
+    label: &str,
+    default: Option<&str>,
+) -> Result<Option<String>, String> {
+    let value = values.get(key);
+    if value.is_null() || value.as_str() == Some("") {
+        return Ok(default.map(str::to_string));
+    }
+    match decimal_string(value) {
+        Some(text) => Ok(Some(text)),
+        None => Err(format!("{}: {} is not a number.", label, py_repr(value))),
+    }
+}
+
+/// How many decimals a run writes: as the value had them, or a fixed count.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Decimals {
+    Keep,
+    Count(i64),
+}
+
+/// `'keep'` or a decimal count from 0 to 10; `default` when the field is empty. Anything else
+/// is an error.
+pub fn decimals_param(value: &Json, default: Decimals) -> Result<Decimals, String> {
+    if value.is_null() || value.as_str() == Some("") {
+        return Ok(default);
+    }
+    if value.as_str() == Some("keep") {
+        return Ok(Decimals::Keep);
+    }
+    let refuse = || {
+        Err(format!(
+            "Decimal places: {} is not a number of decimals.",
+            py_repr(value)
+        ))
+    };
+    let count = match value {
+        Json::Int(count) => *count,
+        Json::Str(text) => {
+            let digits = lex::py_strip(text);
+            if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+                return refuse();
+            }
+            match digits.parse::<i64>() {
+                Ok(count) => count,
+                Err(_) => {
+                    // More digits than an `i64` holds: far outside the range, as written.
+                    return Err(format!(
+                        "Decimal places: {} is outside 0 to 10.",
+                        digits.trim_start_matches('0')
+                    ));
+                }
+            }
+        }
+        _ => return refuse(),
+    };
+    if !(0..=10).contains(&count) {
+        return Err(format!("Decimal places: {} is outside 0 to 10.", count));
+    }
+    Ok(Decimals::Count(count))
+}
+
+/// An `auto` / `yes` / `no` option, from the form or from an older context.
+pub fn choice_param<'v>(value: &'v Json, default: &'v str) -> &'v str {
+    match value {
+        Json::Bool(true) => "yes",
+        Json::Bool(false) => "no",
+        Json::Str(text) if matches!(text.as_str(), "auto" | "yes" | "no") => text,
+        _ => default,
     }
 }
 
@@ -119,13 +272,26 @@ pub fn splice(text: &str, edits: &[(usize, usize, String)]) -> String {
     out
 }
 
+// -- the scope -------------------------------------------------------------------
+
 /// What the run is over (`context.input`).
 #[derive(Clone, Debug)]
 pub struct Scope {
+    /// The document line of the first input line (`input.startLine`, at least 1).
     pub first: i64,
+    /// The input is a selection.
     pub selection: bool,
+    /// A selection that does not start at line 1: a fragment of a modal language.
     pub fragment: bool,
+    /// The document lines above a fragment, when the context carries all of them.
     pub preceding: Vec<String>,
+}
+
+impl Scope {
+    /// A fragment whose lines above were not sent: what is in force there is not known.
+    pub fn unprimed(&self) -> bool {
+        self.fragment && self.preceding.is_empty()
+    }
 }
 
 pub fn scope_of(context: &Json) -> Scope {
@@ -166,34 +332,220 @@ pub fn following_lines(context: &Json) -> Option<Vec<String>> {
         .collect()
 }
 
-/// What [`prepare`] hands a command: the context, the input lines and their text, the profile
-/// and its compiled form, the checked form and the code database (empty when the run has none).
+// -- the channels ----------------------------------------------------------------
+
+/// What a grouped report calls the lines outside every channel.
+pub const OUTSIDE_NAME: &str = "Outside the channels";
+
+/// One walk of a run: the lines of one channel of a `single-file` document, or the lines
+/// outside every channel.
+#[derive(Clone, Debug)]
+pub struct Group<'l> {
+    /// The channel's place among the channels of the context (those with an id); `None` for
+    /// the lines outside every channel.
+    pub index: Option<usize>,
+    /// The channel id; `None` for the lines outside every channel.
+    pub channel: Option<String>,
+    pub name: String,
+    /// The document line number of each of `lines`.
+    pub numbers: Vec<i64>,
+    pub lines: Vec<&'l str>,
+    /// The lines above a selection that belong to this channel, in document order.
+    pub preceding: Vec<&'l str>,
+}
+
+impl<'l> Group<'l> {
+    /// One walk over all of `lines`, the first of them document line `first`.
+    pub fn whole(lines: &'l [String], first: i64) -> Group<'l> {
+        Group {
+            index: None,
+            channel: None,
+            name: String::new(),
+            numbers: (0..lines.len() as i64).map(|i| first + i).collect(),
+            lines: lines.iter().map(String::as_str).collect(),
+            preceding: Vec::new(),
+        }
+    }
+}
+
+/// The context's channels over the whole document from line 1, whatever its input is: for the
+/// lines above a selection, and for the Backplot, which draws the whole document.
+pub fn document_view(context: &Json) -> Json {
+    let mut input = Obj::new();
+    input.insert("scope", Json::from("document"));
+    input.insert("startLine", Json::Int(1));
+    input.insert("endLine", Json::Int(0));
+    let mut view = Obj::new();
+    view.insert("channels", context.get("channels").clone());
+    view.insert("input", Json::Obj(input));
+    Json::Obj(view)
+}
+
+fn channel_name(entry: &Json, id: &str) -> String {
+    entry
+        .get("name")
+        .as_str()
+        .filter(|name| !name.is_empty())
+        .unwrap_or(id)
+        .to_string()
+}
+
+/// One [`Group`] per channel of a `single-file` document that has lines in the input, then
+/// the lines outside every channel. `lines` start at document line `first`, `preceding` are
+/// the lines above them. `None` when the context has no sections to group by.
+pub fn channel_groups<'l>(
+    context: &Json,
+    lines: &'l [String],
+    first: i64,
+    preceding: &'l [String],
+) -> Option<Vec<Group<'l>>> {
+    let member = channels::channels(context);
+    if member.get("layout").as_str() != Some("single-file") {
+        return None;
+    }
+    let above = (!preceding.is_empty()).then(|| document_view(context));
+    let pick = |numbers: &[i64]| -> Vec<&'l str> {
+        numbers
+            .iter()
+            .map(|n| lines[(n - first) as usize].as_str())
+            .collect()
+    };
+    let mut groups: Vec<Group<'l>> = Vec::new();
+    let mut index = 0usize;
+    for entry in member.get("list").items() {
+        let id = match entry.get("id").as_str() {
+            Some(id) => id,
+            None => continue,
+        };
+        index += 1;
+        let numbers = channels::channel_line_numbers(context, lines.len(), id);
+        if numbers.is_empty() {
+            continue;
+        }
+        let primed = match &above {
+            Some(above) => channels::channel_line_numbers(above, preceding.len(), id)
+                .iter()
+                .map(|n| preceding[(n - 1) as usize].as_str())
+                .collect(),
+            None => Vec::new(),
+        };
+        groups.push(Group {
+            index: Some(index - 1),
+            channel: Some(id.to_string()),
+            name: channel_name(entry, id),
+            lines: pick(&numbers),
+            numbers,
+            preceding: primed,
+        });
+    }
+    if groups.is_empty() {
+        return None;
+    }
+    let numbers = channels::outside_line_numbers(context, lines.len());
+    if !numbers.is_empty() {
+        groups.push(Group {
+            index: None,
+            channel: None,
+            name: OUTSIDE_NAME.to_string(),
+            lines: pick(&numbers),
+            numbers,
+            preceding: Vec::new(),
+        });
+    }
+    Some(groups)
+}
+
+/// The names of the channels of a `single-file` document (those with an id), in their order.
+pub fn channel_names(context: &Json) -> Vec<String> {
+    let member = channels::channels(context);
+    if member.get("layout").as_str() != Some("single-file") {
+        return Vec::new();
+    }
+    member
+        .get("list")
+        .items()
+        .iter()
+        .filter_map(|entry| entry.get("id").as_str().map(|id| channel_name(entry, id)))
+        .collect()
+}
+
+/// The name of the channel this document is, for a one-file-per-channel machine.
+pub fn own_channel(context: &Json) -> Option<String> {
+    let member = channels::channels(context);
+    if member.get("layout").as_str() != Some("multi-file") {
+        return None;
+    }
+    let own = member.get("self").as_str()?;
+    Some(
+        member
+            .get("list")
+            .items()
+            .iter()
+            .find(|entry| entry.get("id").as_str() == Some(own))
+            .map_or_else(|| own.to_string(), |entry| channel_name(entry, own)),
+    )
+}
+
+// -- the start -------------------------------------------------------------------
+
+/// The profile of the context, or `None` when it has none (or an empty one).
+pub fn profile_of(context: &Json) -> Option<&Json> {
+    let profile = context.get("profile");
+    profile
+        .as_obj()
+        .is_some_and(|obj| !obj.is_empty())
+        .then_some(profile)
+}
+
+/// The code database of the context, empty when the run has none.
+pub fn codes_of(context: &Json) -> &[Json] {
+    context.get("codes").items()
+}
+
+/// What [`prepare`] hands a command: the context, the input lines, the profile and its
+/// compiled form, the checked form, the code database (empty when the run has none) and the
+/// scope.
 pub struct Setup<'c, P> {
     pub context: &'c Json,
-    pub lines: Vec<String>,
-    pub text: String,
+    pub lines: &'c [String],
     pub profile: &'c Json,
     pub cp: CompiledProfile,
     pub params: P,
     pub codes: &'c [Json],
+    pub scope: Scope,
 }
 
-/// The checks every rewriting command makes before it reads a block. `make` builds the form
-/// from `(values, profile, context)` or answers the plain text of what is wrong. A failure is
-/// the refusal on stderr.
+impl<P> Setup<'_, P> {
+    /// The input as one text.
+    pub fn text(&self) -> String {
+        self.lines.join("\n")
+    }
+
+    /// The walks over the channels of the input ([`channel_groups`]); `lines` are the input
+    /// lines the command walks (without a trailing empty one, where it drops that).
+    pub fn channel_groups<'l>(&'l self, lines: &'l [String]) -> Option<Vec<Group<'l>>> {
+        channel_groups(self.context, lines, self.scope.first, &self.scope.preceding)
+    }
+}
+
+/// The checks every command makes before it reads a block. `make` builds the form from
+/// `(values, profile, context)` or answers the plain text of what is wrong. A failure is the
+/// refusal on stderr, with the command's name `script`.
 pub fn prepare<'c, P>(
     script: &str,
     context: &'c Json,
-    lines: &[String],
+    lines: &'c [String],
     make: impl FnOnce(&Json, &Json, &Json) -> Result<P, String>,
 ) -> Result<Setup<'c, P>, Outcome> {
-    let profile = context.get("profile");
-    if profile.as_obj().is_none_or(|obj| obj.is_empty()) {
-        return Err(Outcome::refused(&format!(
-            "{} needs a dialect profile. Run it from gEdit, which puts the profile into the script context.",
-            script
-        )));
-    }
+    let profile = match profile_of(context) {
+        Some(profile) => profile,
+        None => {
+            return Err(Outcome::refused(&format!(
+                "{} needs a dialect profile. Run it from gEdit, which puts the profile into the script context.",
+                script
+            )))
+        }
+    };
     let cp = match lex::compile_profile(profile) {
         Ok(cp) => cp,
         Err(err) => {
@@ -207,26 +559,127 @@ pub fn prepare<'c, P>(
         Ok(params) => params,
         Err(err) => return Err(Outcome::refused(&format!("{}: {}", script, err))),
     };
-    let codes: &[Json] = match context.get("codes") {
-        Json::Arr(items) => items,
-        _ => &[],
-    };
     Ok(Setup {
         context,
-        lines: lines.to_vec(),
-        text: lines.join("\n"),
+        lines,
         profile,
         cp,
         params,
-        codes,
+        codes: codes_of(context),
+        scope: scope_of(context),
     })
 }
 
-/// The machine sentence without a machine.
-pub const NO_MACHINE: &str =
-    "No machine chosen: a word whose reading depends on the machine would refuse the run.";
-/// A machine whose number reading was not set on its page.
-pub const NO_NUMBER_INPUT: &str = "it does not say how it reads numbers, so a word whose reading depends on that would refuse the run";
+// -- the end ---------------------------------------------------------------------
+
+/// One finding of a run.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Finding {
+    pub line: i64,
+    pub severity: String,
+    pub message: String,
+}
+
+impl Finding {
+    pub fn new(line: i64, severity: &str, message: impl Into<String>) -> Finding {
+        Finding {
+            line,
+            severity: severity.to_string(),
+            message: message.into(),
+        }
+    }
+
+    /// `{"line", "severity", "message"}`, in the order Python writes them.
+    pub fn to_json(&self) -> Json {
+        let mut obj = Obj::new();
+        obj.insert("line", Json::Int(self.line));
+        obj.insert("severity", Json::from(self.severity.as_str()));
+        obj.insert("message", Json::from(self.message.as_str()));
+        Json::Obj(obj)
+    }
+}
+
+/// The findings of a run, at most `limit` of them, so that a huge program cannot flood the
+/// panel; the rest are counted. Each command gives its own limit.
+#[derive(Clone, Debug)]
+pub struct Findings<T = Finding> {
+    pub items: Vec<T>,
+    pub dropped: usize,
+    pub limit: usize,
+}
+
+impl<T> Findings<T> {
+    pub fn new(limit: usize) -> Findings<T> {
+        Findings {
+            items: Vec::new(),
+            dropped: 0,
+            limit,
+        }
+    }
+
+    /// Lists `item`, or counts it when the list is full.
+    pub fn push(&mut self, item: T) {
+        if self.items.len() >= self.limit {
+            self.dropped += 1;
+            return;
+        }
+        self.items.push(item);
+    }
+
+    /// The first `limit` of `items` (already in the order they are listed); the rest counted.
+    pub fn cut(mut items: Vec<T>, limit: usize) -> Findings<T> {
+        let dropped = items.len().saturating_sub(limit);
+        items.truncate(limit);
+        Findings {
+            items,
+            dropped,
+            limit,
+        }
+    }
+
+    /// `1,234 further findings are not listed.`, with the command's word for them; `None`
+    /// when every one is listed.
+    pub fn left_out(&self, noun: &str) -> Option<String> {
+        (self.dropped != 0).then(|| {
+            format!(
+                "{} further {} are not listed.",
+                thousands(self.dropped as i64),
+                noun
+            )
+        })
+    }
+}
+
+impl Findings<Finding> {
+    pub fn add(&mut self, line: i64, severity: &str, message: impl Into<String>) {
+        self.push(Finding::new(line, severity, message));
+    }
+
+    /// The findings, by line; one line keeps its order.
+    pub fn in_line_order(&self) -> Vec<Finding> {
+        let mut out = self.items.clone();
+        out.sort_by_key(|finding| finding.line);
+        out
+    }
+}
+
+/// How a command words its machine sentence: without a machine, with a machine that does not
+/// say how it reads numbers, and the reading it falls back to when the machine's own is not
+/// one of the known ones.
+#[derive(Clone, Copy, Debug)]
+pub struct MachineWords {
+    pub none: &'static str,
+    pub unset: &'static str,
+    pub fallback: Option<&'static str>,
+}
+
+/// The machine sentence of the commands that refuse a word they cannot read (Translate,
+/// Rotate, Mirror, Expand Drilling Cycles).
+pub const REFUSE_WORDS: MachineWords = MachineWords {
+    none: "No machine chosen: a word whose reading depends on the machine would refuse the run.",
+    unset: "it does not say how it reads numbers, so a word whose reading depends on that would refuse the run",
+    fallback: None,
+};
 
 fn or_json<'j>(a: &'j Json, b: &'j Json) -> &'j Json {
     if geom::truthy(a) {
@@ -261,25 +714,26 @@ pub fn number_reading(params: &Json, inch: bool) -> Option<String> {
     }
 }
 
-/// The machine, always the last sentence of the message.
-pub fn machine_note(machine: &Json, x_reading: Option<&str>, fallback: Option<&str>) -> String {
+/// The machine, always the last sentence of the message, in the command's `words`; `extra` is
+/// a clause of the command's own after the number reading (`X is a diameter`).
+pub fn machine_note(machine: &Json, words: &MachineWords, extra: Option<&str>) -> String {
     if machine.get("id").is_null() {
-        return NO_MACHINE.to_string();
+        return words.none.to_string();
     }
     let name = or_json(machine.get("name"), machine.get("id"));
     let params = as_dict(machine.get("params"));
     let mut parts: Vec<String> = Vec::new();
     if as_dict(machine.get("source")).get("numberInput").as_str() == Some("machine") {
         let how = number_reading(params, params.get("units").as_str() == Some("inch"))
-            .or_else(|| fallback.map(str::to_string));
+            .or_else(|| words.fallback.map(str::to_string));
         if let Some(how) = how.filter(|h| !h.is_empty()) {
             parts.push(how);
         }
     } else {
-        parts.push(NO_NUMBER_INPUT.to_string());
+        parts.push(words.unset.to_string());
     }
-    if let Some(x_reading) = x_reading {
-        parts.push(format!("X is a {}", x_reading));
+    if let Some(extra) = extra {
+        parts.push(extra.to_string());
     }
     format!("Machine '{}': {}.", modal::py_str(name), parts.join("; "))
 }
@@ -538,8 +992,8 @@ pub fn number_param(values: &Json, key: &str, label: &str) -> Result<Decimal, St
     Decimal::parse(&trim(&value)).ok_or_else(refuse)
 }
 
-/// `None` for "as written", else the decimals a rounded word with a point gets.
-pub fn decimals_param(values: &Json) -> Result<Option<i64>, String> {
+/// `None` for "as written", else the decimals a rounded word with a point gets (3 or 4).
+pub fn plane_decimals_param(values: &Json) -> Result<Option<i64>, String> {
     let raw = values.get("decimals");
     match raw {
         Json::Null => return Ok(None),
@@ -2332,13 +2786,16 @@ fn natural_pair(a: &str, b: &str) -> String {
     }
 }
 
+/// The machine sentence of rotate and mirror: a machine whose reading is not one of the known
+/// ones is said to read numbers as written.
+pub const PLANE_WORDS: MachineWords = MachineWords {
+    fallback: Some("numbers are read as written"),
+    ..REFUSE_WORDS
+};
+
 /// The machine sentence of rotate and mirror.
 pub fn plane_machine_note(context: &Json) -> String {
-    machine_note(
-        &machine::machine_params(context),
-        None,
-        Some("numbers are read as written"),
-    )
+    machine_note(&machine::machine_params(context), &PLANE_WORDS, None)
 }
 
 fn label_of(reason: &str) -> (String, String) {
@@ -2371,7 +2828,7 @@ pub fn plane_message<P: PlaneParams>(
                 let (one, many) = label_of(reason);
                 format!(
                     "{} {}",
-                    block::thousands(*count),
+                    thousands(*count),
                     if *count == 1 { one } else { many }
                 )
             })
@@ -2403,10 +2860,10 @@ pub fn plane_message<P: PlaneParams>(
             );
             let mut extras = Vec::new();
             if added != 0 {
-                extras.push(format!("{} of them added", block::thousands(added)));
+                extras.push(format!("{} of them added", thousands(added)));
             }
             if rounded != 0 {
-                extras.push(format!("{} rounded", block::thousands(rounded)));
+                extras.push(format!("{} rounded", thousands(rounded)));
             }
             if !extras.is_empty() {
                 first.push_str(&format!(", {}", extras.join(", ")));
@@ -2480,7 +2937,7 @@ pub fn plane_message<P: PlaneParams>(
     if dropped != 0 {
         sentences.push(format!(
             "{} further findings are not listed.",
-            block::thousands(dropped as i64)
+            thousands(dropped as i64)
         ));
     }
     sentences.push(plane_machine_note(run.context));
@@ -2564,9 +3021,9 @@ pub fn plane_findings<P: PlaneParams>(
     }
     rows.sort_by_key(|row| (row.0, row.1));
     let room = PLANE_MAX_FINDINGS.saturating_sub(warnings.len());
-    let dropped = rows.len().saturating_sub(room);
-    rows.truncate(room);
-    let mut kept = rows;
+    let cut = Findings::cut(rows, room);
+    let dropped = cut.dropped;
+    let mut kept = cut.items;
     kept.extend(warnings);
     kept.sort_by_key(|row| (row.0, row.1));
     Ok((kept.into_iter().map(|row| row.2).collect(), dropped))
@@ -2613,12 +3070,12 @@ fn plane_run<P: PlaneParams>(
             "Nothing was changed: this run had no code database, so it cannot tell a move from a cycle, a frame or a machine position. {}",
             plane_machine_note(context)
         );
-        return Ok(script::envelope(&setup.text, Some(&message), Some(&[])));
+        return Ok(script::envelope(&setup.text(), Some(&message), Some(&[])));
     }
-    let scope = scope_of(context);
-    if scope.fragment && scope.preceding.is_empty() {
+    let scope = &setup.scope;
+    if scope.unprimed() {
         return Ok(unprimed_envelope(
-            &setup.text,
+            &setup.text(),
             scope.first,
             script,
             &plane_machine_note(context),
@@ -2627,8 +3084,8 @@ fn plane_run<P: PlaneParams>(
         ));
     }
     let mut run = PlaneRun::new(context, &setup.cp, &setup.params, run_reasons);
-    run.walk(&scope.preceding, &setup.lines, scope.first)?;
-    let written = run.apply(&setup.lines);
+    run.walk(&scope.preceding, setup.lines, scope.first)?;
+    let written = run.apply(setup.lines);
     if run.refused().is_empty() && (!run.exact || run.blocks.iter().any(|b| b.rounded != 0)) {
         run.check_arcs(&scope.preceding, &written)?;
     }
@@ -2638,7 +3095,7 @@ fn plane_run<P: PlaneParams>(
     let text = if refused.is_empty() {
         written.join("\n")
     } else {
-        setup.text.clone()
+        setup.text()
     };
     Ok(script::envelope(&text, Some(&message), Some(&findings)))
 }

@@ -1,4 +1,6 @@
-//! What the word commands share: Scale feed rates, Scale spindle speeds and the Tool list.
+//! The words of a block, as the word commands read and write them: Scale feed rates, Scale
+//! spindle speeds and the Tool list. The start and the end of their runs are the run frame's
+//! ([`crate::run`]).
 //!
 //! The port of `_nc_block.py`; see that file for the rules. A block may run over several
 //! lines (Klartext `~`, Okuma `$`), and a code on any of them counts for the whole block:
@@ -12,140 +14,20 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 
 use crate::decimal::{Context, Decimal};
-use crate::json::{float_repr, py_repr, Json};
+use crate::json::{py_repr, Json};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::modal::{py_str, FeedModeTracker};
-
-/// At most this many findings by default; the rest are counted in the message.
-pub const MAX_FINDINGS: usize = 200;
+use crate::run::Decimals;
 
 fn upper(text: &str) -> String {
     text.to_uppercase()
 }
 
-// -- parameters and numbers ----------------------------------------------------
-
-/// A parameter value as an exact decimal string, or `None` when it is not a number.
-pub fn decimal_text(value: &Json) -> Option<String> {
-    match value {
-        Json::Int(number) => Some(number.to_string()),
-        Json::Float(number) => {
-            if !number.is_finite() {
-                return None;
-            }
-            Decimal::parse(&float_repr(*number)).map(|number| number.to_plain())
-        }
-        Json::Str(text) => {
-            let text = lex::py_strip(text);
-            lex::parse_number(text).map(|_| text.to_string())
-        }
-        _ => None,
-    }
-}
-
-/// One numeric parameter as a decimal string. An unusable value is an error, not a guess.
-pub fn decimal_param(
-    values: &Json,
-    key: &str,
-    label: &str,
-    default: Option<&str>,
-) -> Result<Option<String>, String> {
-    let value = values.get(key);
-    if value.is_null() || value.as_str() == Some("") {
-        return Ok(default.map(str::to_string));
-    }
-    match decimal_text(value) {
-        Some(text) => Ok(Some(text)),
-        None => Err(format!("{}: {} is not a number.", label, py_repr(value))),
-    }
-}
-
-/// How many decimals a run writes: as the value had them, or a fixed count.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Decimals {
-    Keep,
-    Count(i64),
-}
-
-/// `'keep'` or a decimal count; `default` when the field is empty. Anything else is an error.
-pub fn decimals_param(value: &Json, default: Decimals) -> Result<Decimals, String> {
-    if value.is_null() || value.as_str() == Some("") {
-        return Ok(default);
-    }
-    if value.as_str() == Some("keep") {
-        return Ok(Decimals::Keep);
-    }
-    let refuse = || {
-        Err(format!(
-            "Decimal places: {} is not a number of decimals.",
-            py_repr(value)
-        ))
-    };
-    let count = match value {
-        Json::Int(count) => *count,
-        Json::Str(text) => {
-            let digits = lex::py_strip(text);
-            if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
-                return refuse();
-            }
-            match digits.parse::<i64>() {
-                Ok(count) => count,
-                Err(_) => {
-                    // More digits than an `i64` holds: far outside the range, as written.
-                    return Err(format!(
-                        "Decimal places: {} is outside 0 to 10.",
-                        digits.trim_start_matches('0')
-                    ));
-                }
-            }
-        }
-        _ => return refuse(),
-    };
-    if !(0..=10).contains(&count) {
-        return Err(format!("Decimal places: {} is outside 0 to 10.", count));
-    }
-    Ok(Decimals::Count(count))
-}
-
-/// An `auto` / `yes` / `no` option, from the form or from an older context.
-pub fn choice_param<'v>(value: &'v Json, default: &'v str) -> &'v str {
-    match value {
-        Json::Bool(true) => "yes",
-        Json::Bool(false) => "no",
-        Json::Str(text) if matches!(text.as_str(), "auto" | "yes" | "no") => text,
-        _ => default,
-    }
-}
+// -- numbers as a word writes them ---------------------------------------------
 
 /// A decimal as short text, never in exponent form: `90.0` is `90`.
 pub fn trim(value: &Decimal) -> String {
     value.normalize(Context::DEFAULT).to_plain()
-}
-
-/// `1,234` for `1234` (`"{:,}".format`).
-pub fn thousands(count: i64) -> String {
-    let digits = count.unsigned_abs().to_string();
-    let mut out = String::new();
-    if count < 0 {
-        out.push('-');
-    }
-    for (i, digit) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(digit);
-    }
-    out
-}
-
-/// `1 feed rate` / `4 feed rates`.
-pub fn count_text(count: i64, singular: &str, plural: Option<&str>) -> String {
-    let noun = if count == 1 {
-        singular.to_string()
-    } else {
-        plural.map_or_else(|| format!("{}s", singular), str::to_string)
-    };
-    format!("{} {}", thousands(count), noun)
 }
 
 /// The exact value of a written number (what `format_number` wrote). `Err` for anything
@@ -252,73 +134,7 @@ impl NumberFormat {
     }
 }
 
-// -- findings and edits ----------------------------------------------------------
-
-/// One finding of a run.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Finding {
-    pub line: i64,
-    pub severity: String,
-    pub message: String,
-}
-
-impl Finding {
-    pub fn new(line: i64, severity: &str, message: impl Into<String>) -> Finding {
-        Finding {
-            line,
-            severity: severity.to_string(),
-            message: message.into(),
-        }
-    }
-
-    /// `{"line", "severity", "message"}`, in the order Python writes them.
-    pub fn to_json(&self) -> Json {
-        let mut obj = crate::json::Obj::new();
-        obj.insert("line", Json::Int(self.line));
-        obj.insert("severity", Json::from(self.severity.as_str()));
-        obj.insert("message", Json::from(self.message.as_str()));
-        Json::Obj(obj)
-    }
-}
-
-/// The findings of a run, capped so that a huge program cannot flood the panel.
-#[derive(Clone, Debug)]
-pub struct Findings {
-    pub items: Vec<Finding>,
-    pub dropped: usize,
-    pub limit: usize,
-}
-
-impl Default for Findings {
-    fn default() -> Findings {
-        Findings::new(MAX_FINDINGS)
-    }
-}
-
-impl Findings {
-    pub fn new(limit: usize) -> Findings {
-        Findings {
-            items: Vec::new(),
-            dropped: 0,
-            limit,
-        }
-    }
-
-    pub fn add(&mut self, line: i64, severity: &str, message: impl Into<String>) {
-        if self.items.len() >= self.limit {
-            self.dropped += 1;
-            return;
-        }
-        self.items.push(Finding::new(line, severity, message));
-    }
-
-    /// The findings, by line; one line keeps its order.
-    pub fn in_line_order(&self) -> Vec<Finding> {
-        let mut out = self.items.clone();
-        out.sort_by_key(|finding| finding.line);
-        out
-    }
-}
+// -- edits ---------------------------------------------------------------------
 
 /// Replaces the given spans of `line` (offsets in characters). The spans come from tokens, so
 /// they never overlap.
@@ -497,21 +313,6 @@ pub fn call_arguments(text: Option<&str>) -> Vec<String> {
     }
     out.push(lex::py_strip(&current).to_string());
     out
-}
-
-/// `Feed on the way in` → `feed on the way in`, for the middle of a sentence.
-pub fn lower_first(label: &str) -> String {
-    let mut chars = label.chars();
-    let first = match chars.next() {
-        Some(first) => first,
-        None => return String::new(),
-    };
-    if chars.next().is_some_and(char::is_lowercase) {
-        let rest: String = label.chars().skip(1).collect();
-        format!("{}{}", first.to_lowercase(), rest)
-    } else {
-        label.to_string()
-    }
 }
 
 // -- a block, not a line (T090) --------------------------------------------------
@@ -762,47 +563,13 @@ mod tests {
     }
 
     #[test]
-    fn counts_and_trims_read_like_python() {
-        assert_eq!(count_text(1, "feed rate", None), "1 feed rate");
-        assert_eq!(count_text(12345, "feed rate", None), "12,345 feed rates");
+    fn trims_read_like_python() {
         assert_eq!(trim(&Decimal::parse("90.0").unwrap()), "90");
-        assert_eq!(lower_first("Feed on the way in"), "feed on the way in");
-        assert_eq!(lower_first("F word"), "F word");
     }
 
     #[test]
     fn edits_replace_spans_in_order() {
         let edits = vec![(8, 12, "F90".to_string()), (0, 3, "G1".to_string())];
         assert_eq!(apply_edits("G01 X10 F100", &edits), "G1 X10 F90");
-    }
-
-    #[test]
-    fn parameters_refuse_what_is_no_number() {
-        let values = Json::parse(r#"{"a": "12.5", "b": 3, "c": "x", "d": 0.1, "e": ""}"#).unwrap();
-        assert_eq!(
-            decimal_param(&values, "a", "A", None),
-            Ok(Some("12.5".into()))
-        );
-        assert_eq!(decimal_param(&values, "b", "B", None), Ok(Some("3".into())));
-        assert_eq!(
-            decimal_param(&values, "c", "C", None),
-            Err("C: 'x' is not a number.".into())
-        );
-        assert_eq!(
-            decimal_param(&values, "d", "D", None),
-            Ok(Some("0.1".into()))
-        );
-        assert_eq!(
-            decimal_param(&values, "e", "E", Some("100")),
-            Ok(Some("100".into()))
-        );
-        assert_eq!(
-            decimals_param(&Json::from("12"), Decimals::Keep),
-            Err("Decimal places: 12 is outside 0 to 10.".into())
-        );
-        assert_eq!(
-            decimals_param(&Json::from(" 3 "), Decimals::Keep),
-            Ok(Decimals::Count(3))
-        );
     }
 }

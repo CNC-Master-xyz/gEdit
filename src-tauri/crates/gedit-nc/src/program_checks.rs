@@ -17,6 +17,7 @@ use crate::lex::{
 use crate::machine::{self, Reading};
 use crate::modal::{self, py_str, ModalInterpreter};
 use crate::re::{Match, Regex};
+use crate::run::{self, Scope};
 use crate::script::{self, Outcome};
 
 const TITLE: &str = "Program checks";
@@ -754,7 +755,7 @@ fn pattern_kind<'a>(cp: &'a CompiledProfile, kind: &str) -> Vec<&'a Regex> {
 }
 
 impl<'a> Run<'a> {
-    fn new(context: &'a Json, cp: &'a CompiledProfile) -> Run<'a> {
+    fn new(context: &'a Json, cp: &'a CompiledProfile, scope: Scope) -> Run<'a> {
         let profile = context.get("profile");
         let all_codes = context.get("codes").items();
         let codes: Vec<&'a Json> = all_codes
@@ -770,14 +771,9 @@ impl<'a> Run<'a> {
             .map(|(id, _)| !params.get(id).is_false())
             .collect();
 
-        let scope = context.get("input");
-        let first = match scope.get("startLine").as_int() {
-            Some(start) if start >= 1 => start,
-            _ => 1,
-        };
-        let selection = scope.get("scope").as_str() == Some("selection");
-        let above = script::preceding_lines(context);
-        let from_start = !selection || first == 1 || !above.is_empty();
+        let (first, selection) = (scope.first, scope.selection);
+        let from_start = !scope.unprimed();
+        let above = scope.preceding;
 
         let addresses = profile.get("addresses");
         let syntax = profile.get("syntax");
@@ -5089,23 +5085,11 @@ fn column(key: &str, label: &str) -> Json {
 /// Runs the program checks over `lines` (the input, split at `\n`) with the script context
 /// `context`, and answers what `program_checks.py` writes.
 pub fn run(context: &Json, lines: &[String]) -> Outcome {
-    let profile = context.get("profile");
-    if profile.as_obj().is_none_or(|profile| profile.is_empty()) {
-        return Outcome::refused(
-            "Program checks needs a dialect profile. Run it from gEdit, which puts the profile \
-             into the script context.",
-        );
-    }
-    let cp = match lex::compile_profile(profile) {
-        Ok(cp) => cp,
-        Err(error) => {
-            return Outcome::refused(&format!(
-                "Program checks cannot use this profile: {}",
-                error
-            ))
-        }
+    let setup = match run::prepare(TITLE, context, lines, |_, _, _| Ok(())) {
+        Ok(setup) => setup,
+        Err(outcome) => return outcome,
     };
-    let mut run = Run::new(context, &cp);
+    let mut run = Run::new(context, &setup.cp, setup.scope);
     walk(&mut run, lines);
 
     let mut found = std::mem::take(&mut run.rows);

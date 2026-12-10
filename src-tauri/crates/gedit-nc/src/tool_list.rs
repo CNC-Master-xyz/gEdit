@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use crate::block::{self, BlockFlags, BlockReader, Finding};
+use crate::block::{self, BlockFlags, BlockReader};
 use crate::channels;
 use crate::decimal::Decimal;
 use crate::json::{Json, Obj};
@@ -13,6 +13,7 @@ use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::machine;
 use crate::modal::{self, py_str, FeedModeTracker};
 use crate::re::{Match, Regex};
+use crate::run::{self, Finding, Group};
 use crate::script::{self, Outcome};
 
 /// Between the tool and its description in the summary counts.
@@ -24,8 +25,6 @@ const PER_TOOTH_ADDRESSES: [&str; 2] = ["FU", "FZ"];
 
 /// The units a feed range may be in.
 const RANGE_UNITS: [&str; 3] = ["per-minute", "per-rev", "per-tooth"];
-
-const OUTSIDE_NAME: &str = "Outside the channels";
 
 /// A `FeedModeTracker.feed_mode` as the §7.1 feed unit.
 fn unit_of_mode(mode: &str) -> Option<&'static str> {
@@ -1603,115 +1602,6 @@ fn summary(rows: &[&Row], unnamed: i64, tool_words: i64, lathe: bool) -> String 
     }
 }
 
-/// The lines of one channel (or of the lines no channel owns), ready for [`build`].
-struct Group<'l> {
-    /// The channel id; `None` for the lines outside every channel.
-    channel: Option<String>,
-    name: String,
-    lines: Vec<&'l str>,
-    /// The document line number of each of `lines`.
-    numbers: Vec<i64>,
-    preceding: Option<Vec<&'l str>>,
-}
-
-/// One [`Group`] per channel of a `single-file` document, plus the outside lines. `None`
-/// when the context has no sections to group by.
-fn channel_groups<'l>(
-    context: &Json,
-    lines: &'l [String],
-    base_line: i64,
-    preceding: &'l [String],
-) -> Option<Vec<Group<'l>>> {
-    let member = channels::channels(context);
-    if member.get("layout").as_str() != Some("single-file") {
-        return None;
-    }
-    // The lines above a selection, cut to each channel the same way as the input is.
-    let mut above_input = Obj::new();
-    above_input.insert("scope", Json::from("document"));
-    above_input.insert("startLine", Json::Int(1));
-    above_input.insert("endLine", Json::Int(0));
-    let mut above_context = Obj::new();
-    above_context.insert("channels", context.get("channels").clone());
-    above_context.insert("input", Json::Obj(above_input));
-    let above_context = Json::Obj(above_context);
-
-    let pick = |numbers: &[i64]| -> Vec<&'l str> {
-        numbers
-            .iter()
-            .map(|n| lines[(n - base_line) as usize].as_str())
-            .collect()
-    };
-    let mut groups: Vec<Group<'l>> = Vec::new();
-    for entry in member.get("list").items() {
-        let channel_id = match entry.get("id").as_str() {
-            Some(id) => id,
-            None => continue,
-        };
-        let numbers = channels::channel_line_numbers(context, lines.len(), channel_id);
-        if numbers.is_empty() {
-            continue;
-        }
-        let name = entry
-            .get("name")
-            .as_str()
-            .filter(|name| !name.is_empty())
-            .unwrap_or(channel_id);
-        let mut primed = None;
-        if !preceding.is_empty() {
-            let kept = channels::channel_line_numbers(&above_context, preceding.len(), channel_id);
-            let kept: Vec<&'l str> = kept
-                .iter()
-                .map(|number| preceding[(number - 1) as usize].as_str())
-                .collect();
-            primed = (!kept.is_empty()).then_some(kept);
-        }
-        groups.push(Group {
-            channel: Some(channel_id.to_string()),
-            name: name.to_string(),
-            lines: pick(&numbers),
-            numbers,
-            preceding: primed,
-        });
-    }
-    if groups.is_empty() {
-        return None;
-    }
-    let numbers = channels::outside_line_numbers(context, lines.len());
-    if !numbers.is_empty() {
-        groups.push(Group {
-            channel: None,
-            name: OUTSIDE_NAME.to_string(),
-            lines: pick(&numbers),
-            numbers,
-            preceding: None,
-        });
-    }
-    Some(groups)
-}
-
-/// The name of the channel this document is, for a one-file-per-channel machine.
-fn own_channel(context: &Json) -> Option<String> {
-    let member = channels::channels(context);
-    if member.get("layout").as_str() != Some("multi-file") {
-        return None;
-    }
-    let own = member.get("self").as_str()?;
-    for entry in member.get("list").items() {
-        if entry.get("id").as_str() == Some(own) {
-            return Some(
-                entry
-                    .get("name")
-                    .as_str()
-                    .filter(|name| !name.is_empty())
-                    .unwrap_or(own)
-                    .to_string(),
-            );
-        }
-    }
-    Some(own.to_string())
-}
-
 fn column(key: &str, label: &str) -> Json {
     let mut obj = Obj::new();
     obj.insert("key", Json::from(key));
@@ -1719,43 +1609,34 @@ fn column(key: &str, label: &str) -> Json {
     Json::Obj(obj)
 }
 
+/// The command's name in an error on stderr.
+const SCRIPT: &str = "Tool list";
+
 /// Runs the Tool list over `lines` (the input, split at `\n`) with the script context
 /// `context`, and answers what `tool_list.py` writes.
 pub fn run(context: &Json, lines: &[String]) -> Outcome {
-    let profile = context.get("profile");
-    if profile.as_obj().is_none_or(|profile| profile.is_empty()) {
-        return Outcome::refused(
-            "Tool list needs a dialect profile. Run it from gEdit, which puts the profile \
-             into the script context.",
-        );
-    }
-    let cp = match lex::compile_profile(profile) {
-        Ok(cp) => cp,
-        Err(error) => {
-            return Outcome::refused(&format!("Tool list cannot use this profile: {}", error))
-        }
+    let setup = match run::prepare(SCRIPT, context, lines, |_, _, _| Ok(())) {
+        Ok(setup) => setup,
+        Err(outcome) => return outcome,
     };
-
+    let cp = &setup.cp;
     let params = context.get("params");
-    let codes = context.get("codes").items();
-    let base_line = match context.get("input").get("startLine").as_int() {
-        Some(start) if start >= 1 => start,
-        _ => 1,
-    };
+    let codes = setup.codes;
+    let base_line = setup.scope.first;
 
-    let mut spec = Spec::new(&cp, params);
+    let mut spec = Spec::new(cp, params);
     let machine_params = machine::machine_params(context);
     spec.units = match machine_params.get("params").get("units").as_str() {
         Some(units) if surface_unit(units).is_some() => units.to_string(),
         _ => "mm".to_string(),
     };
     // The lines above a selection, when the context carries all of them.
-    let preceding = script::preceding_lines(context);
+    let preceding = &setup.scope.preceding;
     let line_refs: Vec<&str> = lines.iter().map(String::as_str).collect();
     let preceding_refs: Vec<&str> = preceding.iter().map(String::as_str).collect();
 
     // M12 (AD-32): a program whose channels are sections of one file is listed per channel.
-    let groups = channel_groups(context, lines, base_line, &preceding);
+    let groups = setup.channel_groups(lines);
     let mut grouped: Vec<(Option<&Group>, Vec<Row>)> = Vec::new();
     let mut findings: Vec<Finding> = Vec::new();
     let (mut unnamed, mut tool_words) = (0i64, 0i64);
@@ -1763,7 +1644,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         None => {
             let built = build(
                 &line_refs,
-                &cp,
+                cp,
                 &mut spec,
                 codes,
                 base_line,
@@ -1781,11 +1662,11 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
             for group in groups {
                 let built = build(
                     &group.lines,
-                    &cp,
+                    cp,
                     &mut spec,
                     codes,
                     base_line,
-                    group.preceding.as_deref(),
+                    Some(&group.preceding),
                     Some(&group.numbers),
                     group.channel.is_some().then_some(outside.as_slice()),
                 );
@@ -1877,7 +1758,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
 
     let message = if groups.is_none() {
         let message = summary(&rows, unnamed, tool_words, spec.lathe);
-        match own_channel(context) {
+        match run::own_channel(context) {
             Some(own) => format!(
                 "{}. This document is {}; the other channels are separate runs.",
                 message.trim_end_matches('.'),
@@ -1912,7 +1793,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
 
     let findings: Vec<Json> = findings.iter().map(Finding::to_json).collect();
     Outcome::ok(&script::report(
-        "Tool list",
+        SCRIPT,
         &columns,
         &table,
         Some(&message),

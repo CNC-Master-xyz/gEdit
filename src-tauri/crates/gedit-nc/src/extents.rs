@@ -19,6 +19,7 @@ use crate::machine::Reading;
 use crate::modal::{self, py_str, RotaryState, Setting};
 use crate::path::{self, Event, Extra, PathTracker, Step};
 use crate::re::{Flags, Regex};
+use crate::run;
 use crate::script::{self, Outcome};
 
 const TITLE: &str = "Extents";
@@ -1674,27 +1675,14 @@ fn unicode_spaces(pattern: &str) -> String {
 
 /// Runs the command over `lines` with the script context `context`.
 pub fn run(context: &Json, lines: &[String]) -> Outcome {
-    let profile = context.get("profile");
-    if profile.as_obj().is_none_or(|profile| profile.is_empty()) {
-        return Outcome::refused(
-            "Extents needs a dialect profile. Run it from gEdit, which puts the profile into \
-             the script context.",
-        );
-    }
-    let cp = match lex::compile_profile(profile) {
-        Ok(cp) => cp,
-        Err(error) => {
-            return Outcome::refused(&format!("Extents cannot use this profile: {}", error))
-        }
+    let setup = match run::prepare(TITLE, context, lines, |_, _, _| Ok(())) {
+        Ok(setup) => setup,
+        Err(outcome) => return outcome,
     };
+    let scope = &setup.scope;
+    let (first, above) = (scope.first, &scope.preceding);
 
-    let first = match context.get("input").get("startLine").as_int() {
-        Some(start) if start >= 1 => start,
-        _ => 1,
-    };
-    let above = script::preceding_lines(context);
-
-    let mut walk = Extents::new(context, &cp);
+    let mut walk = Extents::new(context, &setup.cp);
     let mut state: Option<LineState> = None;
     // The programs of the scope, for the calls the walk follows.
     let trailing = lines.len() > 1 && lines[lines.len() - 1].is_empty();
@@ -1708,10 +1696,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         let number = first - above.len() as i64 + index as i64;
         state = Some(walk.line(line, number, state, false));
     }
-    if context.get("input").get("scope").as_str() == Some("selection")
-        && first > 1
-        && above.is_empty()
-    {
+    if scope.unprimed() {
         walk.findings.add(
             "selection",
             first,

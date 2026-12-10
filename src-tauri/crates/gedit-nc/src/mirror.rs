@@ -5,7 +5,7 @@ use crate::decimal::Decimal;
 use crate::geom::{self, Op};
 use crate::json::{py_repr, Json};
 use crate::modal;
-use crate::run::{self, decimals_param, number_param, trim, PlaneParams};
+use crate::run::{self, number_param, plane_decimals_param, trim, PlaneParams};
 use crate::script::Outcome;
 
 /// The command's name in an error on stderr.
@@ -46,7 +46,7 @@ impl Params {
         let py = number_param(values, "py", "Point Y")?;
         let angle = number_param(values, "angle", "Line angle")?;
         let z0 = number_param(values, "z0", "Mirror Z")?;
-        let decimals = decimals_param(values)?;
+        let decimals = plane_decimals_param(values)?;
         let y_turns = if about == "z" {
             geom::counter_spindle_y_turns(context)
         } else {

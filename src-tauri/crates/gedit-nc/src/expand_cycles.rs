@@ -8,7 +8,6 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 
-use crate::block;
 use crate::cycles::{self, CycleRead, CycleRefusal, Hole, HoleMove, PeckValues};
 use crate::decimal::{Context, Decimal};
 use crate::geom::{self, Wrote};
@@ -18,8 +17,8 @@ use crate::machine;
 use crate::modal::{self, py_str};
 use crate::path::{PathTracker, Step};
 use crate::run::{
-    self, count_text, decimal_text, entry_params, machine_note, prepare, quote, scope_of, splice,
-    trim, unprimed_envelope,
+    self, count_text, decimal_value, entry_params, machine_note, prepare, quote, splice, trim,
+    unprimed_envelope, Findings,
 };
 use crate::script::{self, Outcome};
 
@@ -223,7 +222,7 @@ impl Params {
                 found.push(None);
                 continue;
             }
-            let number = match decimal_text(raw) {
+            let number = match decimal_value(raw) {
                 Some(number) => number,
                 None => return Err(format!("{}: {} is not a number.", label, py_repr(raw))),
             };
@@ -1904,10 +1903,9 @@ fn finding_of(refusal: &CycleRefusal) -> Result<Json, String> {
 
 /// One error per refused block, its first reason in the order of [`cycles::REASONS`].
 struct Collected {
-    findings: Vec<Json>,
+    findings: Findings<Json>,
     counts: BTreeMap<String, i64>,
     refused: i64,
-    dropped: i64,
 }
 
 fn collect(writer: &Writer) -> Result<Collected, String> {
@@ -1931,13 +1929,10 @@ fn collect(writer: &Writer) -> Result<Collected, String> {
         *counts.entry(first.reason.clone()).or_insert(0) += 1;
         findings.push(finding_of(first)?);
     }
-    let dropped = findings.len().saturating_sub(MAX_FINDINGS) as i64;
-    findings.truncate(MAX_FINDINGS);
     Ok(Collected {
-        findings,
+        findings: Findings::cut(findings, MAX_FINDINGS),
         counts,
         refused: by_line.len() as i64,
-        dropped,
     })
 }
 
@@ -1976,11 +1971,8 @@ fn message(writer: &Writer, collected: &Collected, note: &str) -> String {
     } else {
         sentences.push("No drilling cycle to expand: nothing was changed.".to_string());
     }
-    if collected.dropped > 0 {
-        sentences.push(format!(
-            "{} further findings are not listed.",
-            block::thousands(collected.dropped)
-        ));
+    if let Some(left_out) = collected.findings.left_out("findings") {
+        sentences.push(left_out);
     }
     sentences.push(note.to_string());
     sentences.join(" ")
@@ -2015,9 +2007,9 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
 
 fn main(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
     let context = setup.context;
-    let text = &setup.text;
-    let scope = scope_of(context);
-    let note = machine_note(&machine::machine_params(context), None, None);
+    let text = &setup.text();
+    let scope = &setup.scope;
+    let note = machine_note(&machine::machine_params(context), &run::REFUSE_WORDS, None);
     if setup.codes.is_empty() {
         return Ok(refused_run(
             text,
@@ -2045,7 +2037,7 @@ fn main(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
             ),
         ));
     }
-    if scope.fragment && scope.preceding.is_empty() {
+    if scope.unprimed() {
         return Ok(unprimed_envelope(
             text,
             scope.first,
@@ -2057,7 +2049,7 @@ fn main(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
     }
     let mut writer = Writer::new(context, &setup.cp, &setup.params);
     writer.is_selection = scope.selection;
-    writer.walk(&scope.preceding, &setup.lines, scope.first);
+    writer.walk(&scope.preceding, setup.lines, scope.first);
     if let Some(error) = writer.error.take() {
         return Err(error);
     }
@@ -2066,7 +2058,7 @@ fn main(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
         return Ok(script::envelope(
             text,
             Some(&message(&writer, &collected, &note)),
-            Some(&collected.findings),
+            Some(&collected.findings.items),
         ));
     }
     let out = writer.text_out()?;
@@ -2082,7 +2074,7 @@ fn main(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
         item.insert("severity", Json::from("info"));
         item.insert("message", Json::Str(format!("{}{}.", head, chars.as_str())));
         item.insert("reason", Json::from("definition-kept"));
-        collected.findings.push(Json::Obj(item));
+        collected.findings.items.push(Json::Obj(item));
     }
     for (li, repeat) in &writer.kept_data {
         let line = &writer.lines[*li];
@@ -2103,11 +2095,11 @@ fn main(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
             )),
         );
         item.insert("reason", Json::from("data-kept"));
-        collected.findings.push(Json::Obj(item));
+        collected.findings.items.push(Json::Obj(item));
     }
     Ok(script::envelope(
         &out.join("\n"),
         Some(&message(&writer, &collected, &note)),
-        Some(&collected.findings),
+        Some(&collected.findings.items),
     ))
 }

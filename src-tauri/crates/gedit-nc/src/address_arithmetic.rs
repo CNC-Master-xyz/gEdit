@@ -13,12 +13,13 @@ use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use crate::block::{self, count_text, decimals_param, thousands, Decimals};
+use crate::block;
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::json::{py_repr, Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, NumericLiteral, Token};
 use crate::machine;
 use crate::modal::{self, py_str, ModalInterpreter, Rotary, RotaryState};
+use crate::run::{self, count_text, decimals_param, thousands, Decimals};
 use crate::script::{self, Outcome};
 
 /// The tool axis a drilling cycle drills along while the plane in force is `XY` (R8).
@@ -480,7 +481,7 @@ impl Params {
                 verb_phrase(operation)
             ));
         }
-        let text = match block::decimal_text(raw) {
+        let text = match run::decimal_string(raw) {
             Some(text) => text,
             None => return Err(format!("Value: {} is not a number.", py_repr(raw))),
         };
@@ -604,7 +605,6 @@ struct Setup<'a> {
     letters: BTreeSet<String>,
     machine: Json,
     power_on_units: String,
-    chosen_numbers: bool,
     /// The presets a no-machine result has to agree with.
     presets: Vec<Json>,
     resolved: RefCell<HashMap<(String, bool, String, String), Resolved>>,
@@ -718,7 +718,6 @@ impl<'a> Setup<'a> {
             scaled_axes,
             machine,
             power_on_units,
-            chosen_numbers,
             presets,
             resolved: RefCell::new(HashMap::new()),
         }
@@ -1498,34 +1497,25 @@ fn fk_text(line: &str) -> bool {
 // The run
 // ---------------------------------------------------------------------------
 
-/// The findings of a run, capped so that a huge program cannot flood the panel.
-struct Findings {
-    items: Vec<(i64, &'static str, String, &'static str)>,
-    dropped: i64,
-}
+/// One finding: (line, severity, message, reason).
+type Row = (i64, &'static str, String, &'static str);
 
-impl Findings {
-    fn add(&mut self, line: i64, severity: &'static str, message: String, reason: &'static str) {
-        if self.items.len() >= MAX_FINDINGS {
-            self.dropped += 1;
-            return;
-        }
-        self.items.push((line, severity, message, reason));
-    }
+/// The findings of a run, at most [`MAX_FINDINGS`].
+type Findings = run::Findings<Row>;
 
-    fn to_json(&self) -> Vec<Json> {
-        self.items
-            .iter()
-            .map(|(line, severity, message, reason)| {
-                let mut finding = Obj::new();
-                finding.insert("line", Json::Int(*line));
-                finding.insert("severity", Json::from(*severity));
-                finding.insert("message", Json::from(message.as_str()));
-                finding.insert("reason", Json::from(*reason));
-                Json::Obj(finding)
-            })
-            .collect()
-    }
+fn findings_json(findings: &Findings) -> Vec<Json> {
+    findings
+        .items
+        .iter()
+        .map(|(line, severity, message, reason)| {
+            let mut finding = Obj::new();
+            finding.insert("line", Json::Int(*line));
+            finding.insert("severity", Json::from(*severity));
+            finding.insert("message", Json::from(message.as_str()));
+            finding.insert("reason", Json::from(*reason));
+            Json::Obj(finding)
+        })
+        .collect()
 }
 
 /// A value the run would change, or why it leaves it.
@@ -5270,56 +5260,23 @@ fn readings_text(readings: &[machine::Reading], unit: &str) -> String {
             format!("{} under \"{}\"", shown, label)
         })
         .collect();
-    match parts.len() {
-        0 => String::new(),
-        1 => parts[0].clone(),
-        count => format!("{} or {}", parts[..count - 1].join(", "), parts[count - 1]),
-    }
+    run::or_list(&parts)
 }
 
 // ---------------------------------------------------------------------------
 // The message
 // ---------------------------------------------------------------------------
 
+/// The machine sentence: a word whose reading is not known is left alone.
+const MACHINE_WORDS: run::MachineWords = run::MachineWords {
+    none: "No machine chosen: words whose reading depends on the machine are left alone.",
+    unset: "it does not say how it reads numbers, so words whose reading depends on that are left alone",
+    fallback: None,
+};
+
 /// The machine, as every M10 script says it.
 fn machine_note(setup: &Setup) -> String {
-    let machine = &setup.machine;
-    if machine.get("id").is_null() {
-        return "No machine chosen: words whose reading depends on the machine are left alone."
-            .to_string();
-    }
-    let name = py_str(either(machine.get("name"), machine.get("id")));
-    let params = machine.get("params");
-    let mut parts: Vec<String> = Vec::new();
-    if setup.chosen_numbers {
-        let number_input = params.get("numberInput");
-        let length = number_input.get("classes").get("length");
-        let mode = either(length.get("mode"), number_input.get("mode")).as_str();
-        let inch = setup.power_on_units == "inch";
-        let unit = either(
-            length.get(if inch { "incrementInch" } else { "increment" }),
-            number_input.get(if inch { "incrementInch" } else { "incrementMm" }),
-        )
-        .as_str();
-        let unit_name = if inch { "inch" } else { "mm" };
-        match (mode, unit) {
-            (Some("increment"), Some(unit)) => parts.push(format!(
-                "numbers without a point are increments of {} {}",
-                unit, unit_name
-            )),
-            (Some("scale"), Some(unit)) => parts.push(format!(
-                "every number counts in units of {} {}, with or without a point",
-                unit, unit_name
-            )),
-            (Some("calculator"), _) => parts.push("numbers are read as written".to_string()),
-            _ => {}
-        }
-    } else {
-        parts.push(
-            "it does not say how it reads numbers, so words whose reading depends on that are left alone"
-                .to_string(),
-        );
-    }
+    let mut diameter = None;
     if !setup.diameter_words.is_empty() && setup.lathe {
         // NC-1: only a turning profile reads X as a diameter or a radius by its machine.
         let word = if has(&setup.diameter_words, "X") {
@@ -5332,13 +5289,13 @@ fn machine_note(setup: &Setup) -> String {
                 .cloned()
                 .unwrap_or_default()
         };
-        match params.get("diameter").as_str() {
-            Some("on") => parts.push(format!("{} is a diameter", word)),
-            Some("off") => parts.push(format!("{} is a radius", word)),
-            _ => {}
-        }
+        diameter = match setup.machine.get("params").get("diameter").as_str() {
+            Some("on") => Some(format!("{} is a diameter", word)),
+            Some("off") => Some(format!("{} is a radius", word)),
+            _ => None,
+        };
     }
-    format!("Machine '{}': {}.", name, parts.join("; "))
+    run::machine_note(&setup.machine, &MACHINE_WORDS, diameter.as_deref())
 }
 
 fn summary(run: &Run, findings: &Findings) -> String {
@@ -5479,11 +5436,8 @@ fn summary(run: &Run, findings: &Findings) -> String {
             parts.join(", ")
         ));
     }
-    if findings.dropped != 0 {
-        sentences.push(format!(
-            "{} further findings are not listed.",
-            thousands(findings.dropped)
-        ));
+    if let Some(left_out) = findings.left_out("findings") {
+        sentences.push(left_out);
     }
     sentences.push(machine_note(&run.setup));
     sentences.join(" ")
@@ -5558,7 +5512,7 @@ fn collect_findings(run: &Run, findings: &mut Findings) {
     }
     rows.sort_by_key(|row| (row.0, row.1));
     for (number, _, severity, message, reason) in rows {
-        findings.add(number, severity, message, reason);
+        findings.push((number, severity, message, reason));
     }
 }
 
@@ -5585,82 +5539,48 @@ fn apply_edits(lines: &[String], run: &Run) -> Vec<String> {
     out
 }
 
-/// The document lines below a selection (`input.followingLines`), or `None` when the run did
-/// not get them.
-fn following_lines(context: &Json) -> Option<Vec<String>> {
-    let scope = context.get("input");
-    if scope.get("scope").as_str() != Some("selection") {
-        return None;
-    }
-    match scope.get("followingLines") {
-        Json::Arr(lines) => lines
-            .iter()
-            .map(|line| line.as_str().map(str::to_string))
-            .collect(),
-        _ => None,
-    }
-}
+/// The command's name in its errors.
+const SCRIPT: &str = "Address arithmetic";
 
 /// Runs the command over `lines` with the script context `context`.
 pub fn run(context: &Json, lines: &[String]) -> Outcome {
-    let profile = context.get("profile");
-    if profile.as_obj().is_none_or(|profile| profile.is_empty()) {
-        return Outcome::refused(
-            "Address arithmetic needs a dialect profile. Run it from gEdit, which puts the \
-             profile into the script context.",
-        );
-    }
-    let cp = match lex::compile_profile(profile) {
-        Ok(cp) => cp,
-        Err(error) => {
-            return Outcome::refused(&format!(
-                "Address arithmetic cannot use this profile: {}",
-                error
-            ))
-        }
+    let frame = match run::prepare(SCRIPT, context, lines, |values, profile, _| {
+        Params::new(values, profile)
+    }) {
+        Ok(frame) => frame,
+        Err(outcome) => return outcome,
     };
-    let params = match Params::new(context.get("params"), profile) {
-        Ok(params) => params,
-        Err(error) => return Outcome::refused(&format!("Address arithmetic: {}", error)),
-    };
-
-    let codes = context.get("codes").items();
-    let scope = context.get("input");
-    let base_line = match scope.get("startLine").as_int() {
-        Some(start) if start >= 1 => start,
-        _ => 1,
-    };
-    let selection = scope.get("scope").as_str() == Some("selection");
-    let fragment = selection && base_line > 1;
-    let preceding = if fragment {
-        script::preceding_lines(context)
-    } else {
-        Vec::new()
-    };
+    let run::Setup {
+        profile,
+        cp,
+        params,
+        codes,
+        scope,
+        ..
+    } = frame;
+    let base_line = scope.first;
+    let preceding = scope.preceding;
 
     let setup = Setup::new(context, profile, codes, params);
-    let mut findings = Findings {
-        items: Vec::new(),
-        dropped: 0,
-    };
+    let mut findings = Findings::new(MAX_FINDINGS);
     if codes.is_empty() {
-        findings.add(
+        findings.push((
             base_line,
             "warning",
             "This run had no code database, so it cannot tell a machine position, a frame or a \
              cycle from a move: nothing was changed."
                 .to_string(),
             "no-database",
-        );
+        ));
         let message = format!("Changed nothing. {}", machine_note(&setup));
         return Outcome::ok(&script::envelope(
             &lines.join("\n"),
             Some(&message),
-            Some(&findings.to_json()),
+            Some(&findings_json(&findings)),
         ));
     }
-    if fragment && preceding.is_empty() {
-        findings.add(
+    if scope.fragment && preceding.is_empty() {
+        findings.push((
             base_line,
             "warning",
             format!(
@@ -5670,22 +5590,22 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
                 base_line
             ),
             "selection",
-        );
+        ));
     }
 
     let mut run = Run::new(setup, &cp, codes);
-    run.is_selection = selection;
-    run.following = following_lines(context);
+    run.is_selection = scope.selection;
+    run.following = run::following_lines(context);
     let mut all: Vec<String> = preceding.clone();
     all.extend(lines.iter().cloned());
     let above = preceding.len();
     // Where Python raises (a number format the profile got wrong), this run refuses.
     if let Err(error) = run.walk(&all, base_line - above as i64, above) {
-        return Outcome::refused(&format!("Address arithmetic: {}", error));
+        return Outcome::refused(&format!("{}: {}", SCRIPT, error));
     }
     if run.is_selection {
         run.refuse_end(base_line + lines.len() as i64 - 1);
-        let below = match scope.get("endLine").as_int() {
+        let below = match context.get("input").get("endLine").as_int() {
             Some(end) if end >= base_line => end + 1,
             _ => base_line + lines.len() as i64,
         };
@@ -5699,7 +5619,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     Outcome::ok(&script::envelope(
         &out[above..].join("\n"),
         Some(&message),
-        Some(&findings.to_json()),
+        Some(&findings_json(&findings)),
     ))
 }
 

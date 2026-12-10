@@ -7,14 +7,20 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::block::{
-    self, apply_edits, block_entries, call_arguments, count_text, lower_first, thousands, trim,
-    BlockFlags, BlockReader, Decimals, Findings, NumberFormat,
+    self, apply_edits, block_entries, call_arguments, trim, BlockFlags, BlockReader, NumberFormat,
 };
 use crate::decimal::{Context, Decimal};
 use crate::json::Json;
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::modal::{self, py_str, FeedModeTracker};
+use crate::run::{self, count_text, lower_first, thousands, Decimals, Finding, Findings};
 use crate::script::{self, Outcome};
+
+/// The command's name in its errors.
+const SCRIPT: &str = "Scale spindle speeds";
+
+/// At most this many findings; the rest are counted in the message.
+const MAX_FINDINGS: usize = 200;
 
 fn upper(text: &str) -> String {
     text.to_uppercase()
@@ -106,15 +112,15 @@ fn decimal_of_param(text: &Option<String>) -> Result<Option<Decimal>, String> {
 
 impl Params {
     fn new(values: &Json, profile: &Json) -> Result<Params, String> {
-        let percent_text = block::decimal_param(values, "percent", "Percentage", Some("100"))?
+        let percent_text = run::decimal_param(values, "percent", "Percentage", Some("100"))?
             .unwrap_or_else(|| "100".to_string());
         let percent = decimal_of_param(&Some(percent_text.clone()))?.expect("a percentage");
         if percent.is_zero() || percent.is_negative() {
             return Err("Percentage must be greater than zero.".to_string());
         }
 
-        let min_text = block::decimal_param(values, "minSpeed", "Smallest speed", None)?;
-        let max_text = block::decimal_param(values, "maxSpeed", "Largest speed", None)?;
+        let min_text = run::decimal_param(values, "minSpeed", "Smallest speed", None)?;
+        let max_text = run::decimal_param(values, "maxSpeed", "Largest speed", None)?;
         let min_speed = decimal_of_param(&min_text)?;
         let max_speed = decimal_of_param(&max_text)?;
         if let (Some(low), Some(high)) = (&min_speed, &max_speed) {
@@ -123,13 +129,13 @@ impl Params {
             }
         }
 
-        let above = block::decimal_param(values, "onlyAbove", "Only speeds above", None)?;
-        let below = block::decimal_param(values, "onlyBelow", "Only speeds below", None)?;
+        let above = run::decimal_param(values, "onlyAbove", "Only speeds above", None)?;
+        let below = run::decimal_param(values, "onlyBelow", "Only speeds below", None)?;
         let only_above = decimal_of_param(&above)?;
         let only_below = decimal_of_param(&below)?;
 
         // A spindle speed is a whole number of revolutions unless the run says otherwise.
-        let decimals = block::decimals_param(values.get("decimals"), Decimals::Count(0))?;
+        let decimals = run::decimals_param(values.get("decimals"), Decimals::Count(0))?;
         let numbers = NumberFormat::new(profile, decimals);
 
         let addresses = profile.get("addresses");
@@ -141,7 +147,7 @@ impl Params {
                 .map(upper)
                 .collect()
         };
-        let surface_speed_choice = block::choice_param(values.get("surfaceSpeed"), "auto");
+        let surface_speed_choice = run::choice_param(values.get("surfaceSpeed"), "auto");
         let lathe = modal::machine_type_of(profile) == "lathe";
         Ok(Params {
             percent_text,
@@ -1457,7 +1463,7 @@ fn walk(
     let mut css_code: String = code_with(&block::power_on_state(&mut tracker, cp), sets_surface)
         .unwrap_or("G96")
         .to_string();
-    let mut findings = Findings::default();
+    let mut findings = Findings::new(MAX_FINDINGS);
     let mut counts = Counts::default();
     let mut out: Vec<String> = Vec::new();
     let mut state: Option<LineState> = None;
@@ -1940,11 +1946,9 @@ fn summary(counts: &Counts, findings: &Findings, params: &Params) -> String {
         message.push_str(&parts.join(", "));
     }
     message.push('.');
-    if findings.dropped > 0 {
-        message.push_str(&format!(
-            " {} further notes are not listed.",
-            thousands(findings.dropped as i64)
-        ));
+    if let Some(left_out) = findings.left_out("notes") {
+        message.push(' ');
+        message.push_str(&left_out);
     }
     message
 }
@@ -1952,59 +1956,34 @@ fn summary(counts: &Counts, findings: &Findings, params: &Params) -> String {
 /// Runs the command over `lines` (the input, split at `\n`) with the script context
 /// `context`, and answers what `scale_speed.py` writes.
 pub fn run(context: &Json, lines: &[String]) -> Outcome {
-    let profile = context.get("profile");
-    if profile.as_obj().is_none_or(|profile| profile.is_empty()) {
-        return Outcome::refused(
-            "Scale spindle speeds needs a dialect profile. Run it from gEdit, which puts \
-             the profile into the script context.",
-        );
-    }
-    let cp = match lex::compile_profile(profile) {
-        Ok(cp) => cp,
-        Err(error) => {
-            return Outcome::refused(&format!(
-                "Scale spindle speeds cannot use this profile: {}",
-                error
-            ))
-        }
+    let mut setup = match run::prepare(SCRIPT, context, lines, |values, profile, _| {
+        Params::new(values, profile)
+    }) {
+        Ok(setup) => setup,
+        Err(outcome) => return outcome,
     };
-    let mut params = match Params::new(context.get("params"), profile) {
-        Ok(params) => params,
-        Err(error) => return Outcome::refused(&format!("Scale spindle speeds: {}", error)),
-    };
-
-    let codes = context.get("codes").items();
-    let scope = context.get("input");
-    let base_line = match scope.get("startLine").as_int() {
-        Some(start) if start >= 1 => start,
-        _ => 1,
-    };
-    // A selection is a fragment of a modal language.
-    let fragment = scope.get("scope").as_str() == Some("selection") && base_line > 1;
-    // The lines above the selection, when the context carries them and they are all of them.
-    let preceding = script::preceding_lines(context);
-
+    let scope = &setup.scope;
     match walk(
         lines,
-        &cp,
-        codes,
-        &mut params,
-        base_line,
-        fragment,
-        &preceding,
+        &setup.cp,
+        setup.codes,
+        &mut setup.params,
+        scope.first,
+        scope.fragment,
+        &scope.preceding,
     ) {
         Ok((text, counts, findings)) => {
             let listed: Vec<Json> = findings
                 .in_line_order()
                 .iter()
-                .map(block::Finding::to_json)
+                .map(Finding::to_json)
                 .collect();
             Outcome::ok(&script::envelope(
                 &text,
-                Some(&summary(&counts, &findings, &params)),
+                Some(&summary(&counts, &findings, &setup.params)),
                 Some(&listed),
             ))
         }
-        Err(error) => Outcome::refused(&format!("Scale spindle speeds: {}", error)),
+        Err(error) => Outcome::refused(&format!("{}: {}", SCRIPT, error)),
     }
 }

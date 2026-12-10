@@ -26,11 +26,10 @@
 use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write as _;
 
-use crate::channels;
 use crate::cycles::{self, Hole, PeckValues};
 use crate::decimal::{Context, Decimal};
 use crate::geom;
-use crate::json::{Json, Obj};
+use crate::json::Json;
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::modal::{self, py_str, Rotary, RotaryState};
 use crate::path::{self, Event, PathTracker, Positions, Step};
@@ -1812,83 +1811,24 @@ fn render(out: &Out, machine_type: &str, lines: usize, channels: &[String]) -> S
 // The command
 // ---------------------------------------------------------------------------
 
-/// The lines of one walk: the channel's index (-1: none) and the document line numbers.
-struct Group {
-    channel: i64,
-    numbers: Vec<i64>,
-}
-
 /// The channels of the document (their names) and the walks over it: one per channel of a
-/// `single-file` document plus the lines outside every channel, else one over everything.
-fn groups_of(context: &Json, count: usize) -> (Vec<String>, Vec<Group>) {
-    let whole = || Group {
-        channel: -1,
-        numbers: (1..=count as i64).collect(),
-    };
-    let member = channels::channels(context);
-    let name_of = |entry: &Json, id: &str| {
-        entry
-            .get("name")
-            .as_str()
-            .filter(|name| !name.is_empty())
-            .unwrap_or(id)
-            .to_string()
-    };
-    match member.get("layout").as_str() {
-        Some("single-file") => {
-            // The whole document, whatever the context says the input is.
-            let mut input = Obj::new();
-            input.insert("scope", Json::from("document"));
-            input.insert("startLine", Json::Int(1));
-            let mut ctx = Obj::new();
-            ctx.insert("channels", context.get("channels").clone());
-            ctx.insert("input", Json::Obj(input));
-            let ctx = Json::Obj(ctx);
-            let mut names = Vec::new();
-            let mut groups = Vec::new();
-            for entry in member.get("list").items() {
-                let id = match entry.get("id").as_str() {
-                    Some(id) => id,
-                    None => continue,
-                };
-                let channel = names.len() as i64;
-                names.push(name_of(entry, id));
-                let numbers = channels::channel_line_numbers(&ctx, count, id);
-                if !numbers.is_empty() {
-                    groups.push(Group { channel, numbers });
-                }
+/// `single-file` document plus the lines outside every channel, else one over everything. The
+/// whole document is drawn, whatever the context says the input is.
+fn groups_of<'l>(context: &Json, body: &'l [String]) -> (Vec<String>, Vec<run::Group<'l>>) {
+    let view = run::document_view(context);
+    match run::channel_groups(&view, body, 1, &[]) {
+        Some(groups) => (run::channel_names(context), groups),
+        None => match run::own_channel(context) {
+            Some(name) => {
+                let mut whole = run::Group::whole(body, 1);
+                whole.index = Some(0);
+                (vec![name], vec![whole])
             }
-            if groups.is_empty() {
-                return (names, vec![whole()]);
-            }
-            let outside = channels::outside_line_numbers(&ctx, count);
-            if !outside.is_empty() {
-                groups.push(Group {
-                    channel: -1,
-                    numbers: outside,
-                });
-            }
-            (names, groups)
-        }
-        Some("multi-file") => match member.get("self").as_str() {
-            Some(id) => {
-                let name = member
-                    .get("list")
-                    .items()
-                    .iter()
-                    .find(|entry| entry.get("id").as_str() == Some(id))
-                    .map_or_else(|| id.to_string(), |entry| name_of(entry, id));
-                (
-                    vec![name],
-                    vec![Group {
-                        channel: 0,
-                        numbers: (1..=count as i64).collect(),
-                    }],
-                )
-            }
-            None => (Vec::new(), vec![whole()]),
+            None => (
+                run::channel_names(context),
+                vec![run::Group::whole(body, 1)],
+            ),
         },
-        _ => (Vec::new(), vec![whole()]),
     }
 }
 
@@ -1905,15 +1845,12 @@ fn groups_of(context: &Json, count: usize) -> (Vec<String>, Vec<Group>) {
 ///
 /// `Err` is a refusal: no profile, a profile that does not compile, no code database.
 pub fn compute(context: &Json, lines: &[String]) -> Result<String, String> {
-    let profile = context.get("profile");
-    if profile.as_obj().is_none_or(|profile| profile.is_empty()) {
-        return Err(
-            "The backplot needs a dialect profile. gEdit puts the profile of the \
+    let profile = run::profile_of(context).ok_or_else(|| {
+        "The backplot needs a dialect profile. gEdit puts the profile of the \
                     document into the context."
-                .to_string(),
-        );
-    }
-    if context.get("codes").items().is_empty() {
+            .to_string()
+    })?;
+    if run::codes_of(context).is_empty() {
         return Err(
             "The backplot needs the code database of this control, which tells a \
                     rapid from a feed move."
@@ -1928,7 +1865,7 @@ pub fn compute(context: &Json, lines: &[String]) -> Result<String, String> {
     } else {
         lines
     };
-    let (names, groups) = groups_of(context, body.len());
+    let (names, groups) = groups_of(context, body);
     let mut out = Out::default();
     for group in &groups {
         let marks = Marks {
@@ -1936,9 +1873,9 @@ pub fn compute(context: &Json, lines: &[String]) -> Result<String, String> {
             arcs: out.arcs.len(),
             pt: out.pt_line.len(),
         };
-        let mut walker = Walker::new(context, &cp, &mut out, group.channel);
-        for &number in &group.numbers {
-            let text = &body[(number - 1) as usize];
+        let channel = group.index.map_or(-1, |index| index as i64);
+        let mut walker = Walker::new(context, &cp, &mut out, channel);
+        for (&number, &text) in group.numbers.iter().zip(&group.lines) {
             let text = text.strip_suffix('\r').unwrap_or(text);
             walker.line(text, number);
         }
