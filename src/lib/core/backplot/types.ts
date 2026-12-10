@@ -21,24 +21,30 @@ export type Vec3 = [number, number, number];
 /** A point in machine coordinates (X, Y, Z) where an unknown component is null. */
 export type MaybeVec3 = [number | null, number | null, number | null];
 
+// The constants below have the names and numbers of the crate's; `contract.test.ts` holds them equal to
+// `tests/fixtures/backplot/contract.json`, which the crate writes.
+
 /** `seg.kind` */
 export const KIND_RAPID = 0;
 export const KIND_FEED = 1;
 /** Clockwise, seen from the positive side of the plane's normal axis. */
-export const KIND_ARC_CW = 2;
-export const KIND_ARC_CCW = 3;
+export const KIND_CW = 2;
+export const KIND_CCW = 3;
 
-/** `seg.flags` bit 0: a move of an expanded drilling cycle. */
+/** `seg.flags` bit 0: a move of an expanded drilling cycle or of a single pass. */
 export const FLAG_CYCLE = 1;
 /** `seg.flags` bit 1: made while rotary axes are turned (drawn as programmed). */
 export const FLAG_ROTARY = 2;
+/** `seg.flags` bit 2: a block of a multi-pass cycle's contour, drawn where it stands. */
+export const FLAG_CONTOUR = 4;
 
 /** `pt.vecSource` */
 export const VEC_NONE = 0;
-export const VEC_TOOL_AXIS = 1;
+/** The tool axis of the working plane. */
+export const VEC_PLANE = 1;
 export const VEC_WRITTEN = 2;
 /** Computed from rotary angles: an assumption, drawn differently. */
-export const VEC_COMPUTED = 3;
+export const VEC_ANGLES = 3;
 
 /** The segments, as parallel arrays: n entries each, `from`/`to` 3n (x, y, z per segment). */
 export interface BackplotSegments {
@@ -46,9 +52,9 @@ export interface BackplotSegments {
   line: number[];
   /** 1-based line of the block whose coordinates are the start of the segment. */
   fromLine: number[];
-  /** KIND_RAPID, KIND_FEED, KIND_ARC_CW, KIND_ARC_CCW. */
+  /** KIND_RAPID, KIND_FEED, KIND_CW, KIND_CCW. */
   kind: number[];
-  /** FLAG_CYCLE | FLAG_ROTARY. */
+  /** FLAG_CYCLE | FLAG_ROTARY | FLAG_CONTOUR. */
   flags: number[];
   /** Index into `tools`, -1 none. */
   tool: number[];
@@ -76,7 +82,7 @@ export interface BackplotPoints {
   at: (number | null)[];
   /** Unit tool vector from the tip towards the spindle, or three nulls. */
   vec: (number | null)[];
-  /** VEC_NONE, VEC_TOOL_AXIS, VEC_WRITTEN, VEC_COMPUTED. */
+  /** VEC_NONE, VEC_PLANE, VEC_WRITTEN, VEC_ANGLES. */
   vecSource: number[];
 }
 
@@ -197,7 +203,7 @@ export function validateBackplot(value: unknown): BackplotData {
     const arc = record(arcs[i], path);
     const s = arc.seg;
     if (typeof s !== 'number' || !Number.isInteger(s) || s < 0 || s >= n) fail(`${path}.seg is ${JSON.stringify(s)}, expected a segment index below ${n}`);
-    if (kind[s] !== KIND_ARC_CW && kind[s] !== KIND_ARC_CCW) fail(`${path}.seg is ${s}, a segment of kind ${kind[s]}, not an arc`);
+    if (kind[s] !== KIND_CW && kind[s] !== KIND_CCW) fail(`${path}.seg is ${s}, a segment of kind ${kind[s]}, not an arc`);
     if (seen[s]) fail(`${path}.seg is ${s}, which an earlier arc already describes`);
     seen[s] = 1;
     if (typeof arc.plane !== 'string' || !PLANES.includes(arc.plane)) fail(`${path}.plane is ${JSON.stringify(arc.plane)}, expected "XY", "ZX" or "YZ"`);

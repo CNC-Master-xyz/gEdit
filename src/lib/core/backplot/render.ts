@@ -17,7 +17,7 @@
 
 import { projectionOf, rotationOf, type Camera } from './camera';
 import { GROUP_ARC, GROUP_FEED, GROUP_RAPID, type BackplotModel } from './model';
-import { VEC_COMPUTED, VEC_TOOL_AXIS, VEC_WRITTEN, type Vec3 } from './types';
+import { VEC_ANGLES, VEC_PLANE, VEC_WRITTEN, type Vec3 } from './types';
 
 /** The part of CanvasRenderingContext2D that `draw` uses. */
 export interface RenderContext {
@@ -296,9 +296,9 @@ export function draw(
   if (options.showVectors && points.count > 0) {
     const unit = style.vectorLength / camera.scale;
     const sources: [number, string, number[]][] = [
-      [VEC_TOOL_AXIS, style.vectorToolAxis, []],
+      [VEC_PLANE, style.vectorToolAxis, []],
       [VEC_WRITTEN, style.vectorWritten, []],
-      [VEC_COMPUTED, style.vectorComputed, [3, 3]],
+      [VEC_ANGLES, style.vectorComputed, [3, 3]],
     ];
     ctx.lineWidth = 1.5;
     for (const [source, colour, dash] of sources) {

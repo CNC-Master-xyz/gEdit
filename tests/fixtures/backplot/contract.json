@@ -1,0 +1,19 @@
+{
+  "kind": {
+    "KIND_RAPID": 0,
+    "KIND_FEED": 1,
+    "KIND_CW": 2,
+    "KIND_CCW": 3
+  },
+  "flag": {
+    "FLAG_CYCLE": 1,
+    "FLAG_ROTARY": 2,
+    "FLAG_CONTOUR": 4
+  },
+  "vecSource": {
+    "VEC_NONE": 0,
+    "VEC_PLANE": 1,
+    "VEC_WRITTEN": 2,
+    "VEC_ANGLES": 3
+  }
+}

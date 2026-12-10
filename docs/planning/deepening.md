@@ -4,7 +4,7 @@ This file records the decisions from the architecture review of 10 December 2026
 The review found six candidates. Each candidate makes a shallow module deep.
 Work on all candidates starts after v1.2.0 is published.
 
-Status: all six candidates are agreed. No work is done yet.
+Status: all six candidates are agreed. Done: candidate 6 and the changelog process.
 
 Build order: 6, 1, 4, 3, then 2 together with 5. Candidates 1 and 3 need the comparison with the oracle. Candidate 2 removes the oracle.
 

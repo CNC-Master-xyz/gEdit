@@ -1,7 +1,7 @@
 // Backplot data for the tests of this folder: a small builder from readable segment specs, and a generated large
 // program for the timing tests. Not used by the app.
 
-import { KIND_ARC_CCW, KIND_ARC_CW, KIND_FEED, type ArcPlane, type BackplotData, type MachineType } from './types';
+import { KIND_CCW, KIND_CW, KIND_FEED, type ArcPlane, type BackplotData, type MachineType } from './types';
 
 export interface SegSpec {
   from: (number | null)[];
@@ -94,7 +94,7 @@ export function bigData(n: number): BackplotData {
     let k = i % 50 === 0 ? 0 : 1;
     if (i % 4 === 3) {
       // A half circle of radius 1 along +X.
-      k = (i >> 2) % 2 ? KIND_ARC_CW : KIND_ARC_CCW;
+      k = (i >> 2) % 2 ? KIND_CW : KIND_CCW;
       arcs.push({ seg: i, plane: 'XY', centre: [x + 1, y], full: false, turns: 0 });
       x += 2;
     } else {

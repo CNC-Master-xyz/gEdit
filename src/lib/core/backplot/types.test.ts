@@ -3,13 +3,13 @@
 
 import { describe, expect, it } from 'vitest';
 import { makeData } from './testData';
-import { KIND_ARC_CW, KIND_RAPID, parseBackplot, validateBackplot, type BackplotData } from './types';
+import { KIND_CW, KIND_RAPID, parseBackplot, validateBackplot, type BackplotData } from './types';
 
 function valid(): BackplotData {
   return makeData(
     [
       { from: [0, 0, 0], to: [10, 0, 0], kind: KIND_RAPID },
-      { from: [10, 0, 0], to: [0, 10, 0], kind: KIND_ARC_CW, arc: { plane: 'XY', centre: [0, 0] } },
+      { from: [10, 0, 0], to: [0, 10, 0], kind: KIND_CW, arc: { plane: 'XY', centre: [0, 0] } },
     ],
     { points: [{ line: 2, at: [10, 0, 0], vec: [0, 0, 1], vecSource: 1 }] },
   );

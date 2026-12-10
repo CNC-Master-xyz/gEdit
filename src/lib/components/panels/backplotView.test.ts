@@ -4,13 +4,12 @@
 // decimated while dragging, and the texts of the reason and note ids fall back to the id.
 
 import { describe, expect, it, vi } from 'vitest';
-import { buildModel, project, resolveStyle, type RenderContext } from '$lib/core/backplot';
+import { FLAG_CONTOUR, buildModel, project, resolveStyle, type RenderContext } from '$lib/core/backplot';
 import { bigData, makeData } from '$lib/core/backplot/testData';
 import {
   BackplotView,
   CLICK_SLOP_PX,
   DECIMATE_ABOVE_VERTICES,
-  FLAG_CONTOUR,
   hasContourMoves,
   hasRotaryMoves,
   hasVectors,

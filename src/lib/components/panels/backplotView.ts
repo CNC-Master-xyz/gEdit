@@ -23,8 +23,9 @@
 // of the reason and note ids) are what the panel's HTML shows; they are pure.
 
 import {
+  FLAG_CONTOUR,
   FLAG_ROTARY,
-  VEC_COMPUTED,
+  VEC_ANGLES,
   boundsCentre,
   createCamera,
   defaultViewMode,
@@ -69,8 +70,6 @@ export const DECIMATE_ABOVE_VERTICES = 200_000;
 export const DECIMATE = 8;
 /** Free pixels around the path after Fit. */
 export const FIT_MARGIN_PX = 16;
-/** `seg.flags` bit 2 (Rust `FLAG_CONTOUR`): a block of a multi-pass cycle's contour, drawn where it stands. */
-export const FLAG_CONTOUR = 4;
 
 export interface ViewOptions {
   rapids: boolean;
@@ -362,7 +361,7 @@ export function hasVectors(data: BackplotData): boolean {
 
 /** True when some tool vector is computed from rotary angles (an assumption). */
 export function hasComputedVectors(data: BackplotData): boolean {
-  return data.pt.vecSource.some((source) => source === VEC_COMPUTED);
+  return data.pt.vecSource.some((source) => source === VEC_ANGLES);
 }
 
 /** True when some segment carries `flag`. */

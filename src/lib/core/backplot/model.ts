@@ -28,8 +28,8 @@
 // counted in `arcs.asChord`. The last vertex of an arc is exactly `to`.
 
 import {
-  KIND_ARC_CCW,
-  KIND_ARC_CW,
+  KIND_CCW,
+  KIND_CW,
   KIND_RAPID,
   type BackplotData,
   type MachineType,
@@ -151,7 +151,7 @@ function arcGeometry(data: BackplotData, s: number, arcIndex: number): boolean {
   const cb = arc.centre[1];
   const t0 = Math.atan2(sb - cb, sa - ca);
   const t1 = Math.atan2(eb - cb, ea - ca);
-  const ccw = data.seg.kind[s] === KIND_ARC_CCW;
+  const ccw = data.seg.kind[s] === KIND_CCW;
   let sweep = ccw ? t1 - t0 : t0 - t1;
   sweep = ((sweep % TWO_PI) + TWO_PI) % TWO_PI;
   // Start = end in the plane: a whole turn when the data says so, else nothing (rounding must not make it a turn).
@@ -223,7 +223,7 @@ export function buildModel(data: BackplotData, options: ModelOptions): BackplotM
       continue;
     }
     const k = kind[i];
-    if (k === KIND_ARC_CW || k === KIND_ARC_CCW) {
+    if (k === KIND_CW || k === KIND_CCW) {
       group[i] = GROUP_ARC;
       const a = arcOf[i];
       if (a >= 0 && arcGeometry(data, i, a)) {

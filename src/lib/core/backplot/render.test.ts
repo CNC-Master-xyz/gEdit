@@ -7,7 +7,7 @@ import { createCamera, fit, type Camera } from './camera';
 import { buildModel, type BackplotModel } from './model';
 import { draw, resolveStyle, DEFAULT_STYLE, type DrawOptions, type RenderContext } from './render';
 import { makeData } from './testData';
-import { KIND_ARC_CW, KIND_RAPID } from './types';
+import { KIND_CW, KIND_RAPID } from './types';
 
 type Call = { op: string; args: number[]; strokeStyle: unknown; fillStyle: unknown; lineWidth: number; dash: number[] };
 
@@ -83,7 +83,7 @@ const mill = makeData(
     { from: [0, 0, 10], to: [0, 0, 1], kind: KIND_RAPID },
     { from: [0, 0, 1], to: [0, 0, -1] },
     { from: [0, 0, -1], to: [20, 0, -1] },
-    { from: [20, 0, -1], to: [20, 20, -1], kind: KIND_ARC_CW, arc: { plane: 'XY', centre: [20, 10] } },
+    { from: [20, 0, -1], to: [20, 20, -1], kind: KIND_CW, arc: { plane: 'XY', centre: [20, 10] } },
     { from: [20, 20, -1], to: [20, 20, 10], kind: KIND_RAPID },
   ],
   {

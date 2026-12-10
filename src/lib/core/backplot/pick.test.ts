@@ -7,7 +7,7 @@ import { createCamera, project, standardView, type Camera } from './camera';
 import { buildModel } from './model';
 import { pickIndex, pickPiece, pickSegment, snap } from './pick';
 import { makeData } from './testData';
-import { KIND_ARC_CCW, KIND_RAPID } from './types';
+import { KIND_CCW, KIND_RAPID } from './types';
 
 const top: Camera = { ...standardView(createCamera('3d'), 'top'), scale: 10, panX: 200, panY: 200 };
 const iso: Camera = { ...standardView(createCamera('3d'), 'iso'), scale: 10, panX: 200, panY: 200 };
@@ -70,7 +70,7 @@ describe('pickSegment', () => {
   });
 
   it('picks on arcs and returns the point on the chord', () => {
-    const d = makeData([{ from: [10, 0, 0], to: [-10, 0, 0], kind: KIND_ARC_CCW, arc: { plane: 'XY', centre: [0, 0] } }]);
+    const d = makeData([{ from: [10, 0, 0], to: [-10, 0, 0], kind: KIND_CCW, arc: { plane: 'XY', centre: [0, 0] } }]);
     const m = buildModel(d, { mode: '3d' });
     const hit = pickPiece(m, top, ...at(top, 0, 10, 0), 3);
     expect(hit?.seg).toBe(0);
@@ -91,7 +91,7 @@ describe('snap', () => {
     [
       { from: [0, 0, 0], to: [10, 0, 0], line: 2, fromLine: 1 },
       { from: [10, 0, 0], to: [10, 10, 5], line: 3, fromLine: 2 },
-      { from: [10, 10, 5], to: [10, 20, 5], line: 4, fromLine: 3, kind: KIND_ARC_CCW, arc: { plane: 'XY', centre: [10, 15] } },
+      { from: [10, 10, 5], to: [10, 20, 5], line: 4, fromLine: 3, kind: KIND_CCW, arc: { plane: 'XY', centre: [10, 15] } },
     ],
     { points: [{ line: 2, at: [10, 0, 0] }] },
   );

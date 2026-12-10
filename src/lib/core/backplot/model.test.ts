@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildModel, GROUP_ARC, GROUP_FEED, GROUP_RAPID, planeAxes, type BackplotModel } from './model';
 import { makeData, type SegSpec } from './testData';
-import { KIND_ARC_CCW, KIND_ARC_CW, KIND_RAPID, type ArcPlane } from './types';
+import { KIND_CCW, KIND_CW, KIND_RAPID, type ArcPlane } from './types';
 
 const R = 10;
 const NORMAL = 5;
@@ -51,7 +51,7 @@ describe('quarter arcs', () => {
         const from = inPlane(plane, R, 0, NORMAL);
         const to = inPlane(plane, 0, ccw ? R : -R, NORMAL);
         const data = makeData([
-          { from, to, kind: ccw ? KIND_ARC_CCW : KIND_ARC_CW, arc: { plane, centre: [0, 0] } },
+          { from, to, kind: ccw ? KIND_CCW : KIND_CW, arc: { plane, centre: [0, 0] } },
         ]);
         const model = buildModel(data, { mode: '3d' });
         expect(model.drawCount).toBe(1);
@@ -83,7 +83,7 @@ describe('quarter arcs', () => {
   it('G2 in ZX turns from +X towards +Z seen from +Y (from +Z to +X is ccw)', () => {
     // Start on +X (Z = 0, X = 10), cw by a quarter: in (Z, X) coordinates (0, 10) at 90° goes to 0°, i.e. +Z.
     const data = makeData([
-      { from: [R, 0, 0], to: [0, 0, R], kind: KIND_ARC_CW, arc: { plane: 'ZX', centre: [0, 0] } },
+      { from: [R, 0, 0], to: [0, 0, R], kind: KIND_CW, arc: { plane: 'ZX', centre: [0, 0] } },
     ]);
     const points = polyline(buildModel(data, { mode: '3d' }), 0);
     const mid = points[Math.floor(points.length / 2)];
@@ -95,7 +95,7 @@ describe('quarter arcs', () => {
 describe('full circles and helices', () => {
   it('a full circle sweeps one whole turn and closes', () => {
     const data = makeData([
-      { from: [R, 0, 0], to: [R, 0, 0], kind: KIND_ARC_CCW, arc: { plane: 'XY', centre: [0, 0], full: true } },
+      { from: [R, 0, 0], to: [R, 0, 0], kind: KIND_CCW, arc: { plane: 'XY', centre: [0, 0], full: true } },
     ]);
     const points = polyline(buildModel(data, { mode: '3d' }), 0);
     expect(sweptAngle('XY', points)).toBeCloseTo(2 * Math.PI, 9);
@@ -104,14 +104,14 @@ describe('full circles and helices', () => {
   });
 
   it('start = end without `full` is no turn at all', () => {
-    const data = makeData([{ from: [R, 0, 0], to: [R, 0, 0], kind: KIND_ARC_CW, arc: { plane: 'XY', centre: [0, 0] } }]);
+    const data = makeData([{ from: [R, 0, 0], to: [R, 0, 0], kind: KIND_CW, arc: { plane: 'XY', centre: [0, 0] } }]);
     const model = buildModel(data, { mode: '3d' });
     expect(model.drawStart[1] - model.drawStart[0]).toBe(2);
   });
 
   it('a helix with turns: 1 winds a quarter plus one turn and climbs linearly with the angle', () => {
     const data = makeData([
-      { from: [R, 0, 0], to: [0, R, 10], kind: KIND_ARC_CCW, arc: { plane: 'XY', centre: [0, 0], turns: 1 } },
+      { from: [R, 0, 0], to: [0, R, 10], kind: KIND_CCW, arc: { plane: 'XY', centre: [0, 0], turns: 1 } },
     ]);
     const points = polyline(buildModel(data, { mode: '3d' }), 0);
     const total = 2.5 * Math.PI;
@@ -126,7 +126,7 @@ describe('full circles and helices', () => {
 
   it('a full helix in YZ (cw, turns: 1) makes two turns along X', () => {
     const data = makeData([
-      { from: [0, R, 0], to: [-4, R, 0], kind: KIND_ARC_CW, arc: { plane: 'YZ', centre: [0, 0], full: true, turns: 1 } },
+      { from: [0, R, 0], to: [-4, R, 0], kind: KIND_CW, arc: { plane: 'YZ', centre: [0, 0], full: true, turns: 1 } },
     ]);
     const points = polyline(buildModel(data, { mode: '3d' }), 0);
     expect(sweptAngle('YZ', points)).toBeCloseTo(-4 * Math.PI, 9);
@@ -136,7 +136,7 @@ describe('full circles and helices', () => {
 
 describe('degenerate arcs', () => {
   it('draws an arc whose end radius disagrees, spiralling from the start radius to the end radius, and counts it', () => {
-    const data = makeData([{ from: [R, 0, 0], to: [0, 12, 0], kind: KIND_ARC_CCW, arc: { plane: 'XY', centre: [0, 0] } }]);
+    const data = makeData([{ from: [R, 0, 0], to: [0, 12, 0], kind: KIND_CCW, arc: { plane: 'XY', centre: [0, 0] } }]);
     const model = buildModel(data, { mode: '3d' });
     expect(model.arcs.radiusMismatch).toBe(1);
     const points = polyline(model, 0);
@@ -151,7 +151,7 @@ describe('degenerate arcs', () => {
   });
 
   it('draws an arc segment without an arc entry as its chord, and counts it', () => {
-    const data = makeData([{ from: [R, 0, 0], to: [0, R, 0], kind: KIND_ARC_CW }]);
+    const data = makeData([{ from: [R, 0, 0], to: [0, R, 0], kind: KIND_CW }]);
     const model = buildModel(data, { mode: '3d' });
     expect(model.arcs.asChord).toBe(1);
     expect(polyline(model, 0)).toEqual([
@@ -169,7 +169,7 @@ describe('what each view draws', () => {
       { from: [20, null, null], to: [20, null, 2], kind: KIND_RAPID },
       { from: [20, null, 2], to: [10, null, 2], kind: KIND_RAPID },
       { from: [10, null, 2], to: [10, null, -30] },
-      { from: [10, null, -30], to: [15, null, -35], kind: KIND_ARC_CW, arc: { plane: 'ZX', centre: [-30, 15] } },
+      { from: [10, null, -30], to: [15, null, -35], kind: KIND_CW, arc: { plane: 'ZX', centre: [-30, 15] } },
     ],
     { machineType: 'lathe', points: [{ line: 4, at: [10, null, 2] }, { line: 6, at: [15, null, -35] }] },
   );
@@ -209,7 +209,7 @@ describe('what each view draws', () => {
   });
 
   it('2D draws an XY arc with unknown Y as its chord', () => {
-    const data = makeData([{ from: [10, null, 0], to: [0, null, 0], kind: KIND_ARC_CW, arc: { plane: 'XY', centre: [0, 0] } }]);
+    const data = makeData([{ from: [10, null, 0], to: [0, null, 0], kind: KIND_CW, arc: { plane: 'XY', centre: [0, 0] } }]);
     const model = buildModel(data, { mode: '2d' });
     expect(model.arcs.asChord).toBe(1);
     expect(model.drawCount).toBe(1);
@@ -220,7 +220,7 @@ describe('layout', () => {
   const segs: SegSpec[] = [
     { from: [0, 0, 0], to: [1, 0, 0], kind: KIND_RAPID, channel: 0 },
     { from: [1, 0, 0], to: [1, 1, 0], channel: 0 },
-    { from: [1, 1, 0], to: [0, 2, 0], kind: KIND_ARC_CCW, arc: { plane: 'XY', centre: [0, 1] }, channel: 1 },
+    { from: [1, 1, 0], to: [0, 2, 0], kind: KIND_CCW, arc: { plane: 'XY', centre: [0, 1] }, channel: 1 },
     { from: [0, 2, 0], to: [0, 0, 0], kind: KIND_RAPID, channel: 1 },
     { from: [0, 0, 0], to: [0, 0, -1], channel: 1, flags: 1 },
   ];
@@ -250,7 +250,7 @@ describe('layout', () => {
       Array.from({ length: 20 }, () => ({
         from: [R, 0, 0],
         to: [R, 0, 0],
-        kind: KIND_ARC_CCW,
+        kind: KIND_CCW,
         arc: { plane: 'XY' as ArcPlane, centre: [0, 0] as [number, number], full: true },
       })),
     );
