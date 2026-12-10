@@ -1,11 +1,12 @@
 //! The backplot: the tool path of a whole document as straight lines and arcs, for the
 //! editor's drawing of it.
 //!
-//! Where the tool is comes from [`PathTracker`], walked over the whole document the way
-//! [`crate::extents`] walks it; a drilling cycle of a milling program is drawn as the moves
-//! [`cycles::holes_of`] gives for it, and a block of a single-pass turning cycle (`G90`,
-//! `G92`, `G94`) as the four moves of its pass. What the tracker does not resolve is not drawn: it is
-//! listed in `notDrawn` with its line and the reason, never guessed (the owner's rule).
+//! Where the tool is comes from the [`PathWalker`], walked over the whole document as
+//! [`crate::extents`] walks it; a drilling cycle of a milling program is drawn as the holes
+//! the walker gives for it ([`cycles::holes_of`]), and a block of a single-pass turning
+//! cycle (`G90`, `G92`, `G94`) as the four moves of its pass. What the tracker does not
+//! resolve is not drawn: it is listed in `notDrawn` with its line and the reason, never
+//! guessed (the owner's rule).
 //!
 //! The result is one JSON text (see [`compute`]); its numbers are geometric (a lathe's X is
 //! a radius) and in the one unit the tracker reports in (`report_units`).
@@ -26,14 +27,14 @@
 use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write as _;
 
-use crate::cycles::{self, Hole, PeckValues};
+use crate::cycles::{self, Hole};
 use crate::decimal::{Context, Decimal};
-use crate::geom;
 use crate::json::Json;
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
-use crate::modal::{self, py_str, Rotary, RotaryState};
-use crate::path::{self, Event, PathTracker, Positions, Step};
+use crate::modal::{self, py_str, Rotary};
+use crate::path::{self, Event, Positions, Step};
 use crate::run;
+use crate::walker::{hole_event, Call, PathWalker};
 
 /// The linear axes a segment has, in this order.
 const LINEAR: [&str; 3] = ["X", "Y", "Z"];
@@ -244,18 +245,14 @@ struct Marks {
 // One walk: a channel's lines (or the whole document) with a tracker of its own
 // ---------------------------------------------------------------------------
 
-struct Walker<'a, 'o> {
-    tracker: PathTracker<'a>,
-    context: &'a Json,
+struct Walk<'a, 'o> {
+    walker: PathWalker<'a>,
     cp: &'a CompiledProfile,
     out: &'o mut Out,
     channel: i64,
     state: Option<LineState>,
-    holes_on: bool,
     lathe: bool,
     rapid_word: Option<String>,
-    pecks: PeckValues,
-    rotary: RotaryState,
     /// The profile's rotary axes among A, B and C, in that order.
     abc: Vec<&'static str>,
     /// Where a drilling cycle left an axis the tracker forgets (column values).
@@ -284,48 +281,41 @@ struct Walker<'a, 'o> {
     line_now: i64,
 }
 
-impl<'a, 'o> Walker<'a, 'o> {
+impl<'a, 'o> Walk<'a, 'o> {
     fn new(
         context: &'a Json,
         cp: &'a CompiledProfile,
         out: &'o mut Out,
         channel: i64,
-    ) -> Walker<'a, 'o> {
-        // `flow`: the tracker says which axes a jump, a loop, a call of a label or a block
+    ) -> Walk<'a, 'o> {
+        // The tracker's flow says which axes a jump, a loop, a call of a label or a block
         // that can be skipped leaves uncertain (`Step::unsure`).
-        let tracker = PathTracker::new(context, cp, false, true);
-        let profile = tracker.profile;
+        let walker = PathWalker::new(context, cp, false);
+        let profile = walker.tracker.profile;
         let lathe = modal::machine_type_of(profile) == "lathe";
         let rapid_word = match profile.get("addresses").get("rapid").as_str() {
             Some(rapid) if !rapid.is_empty() => Some(lex::normalize_code(rapid)),
             _ => None,
         };
-        let rotary = RotaryState::new(profile);
         let abc: Vec<&'static str> = ROTARY
             .iter()
             .copied()
-            .filter(|axis| rotary.rotary.contains(*axis))
+            .filter(|axis| walker.rotary.rotary.contains(*axis))
             .collect();
-        let contour_groups = tracker
+        let contour_groups = walker
+            .tracker
             .codes
             .iter()
             .filter(|e| e.as_obj().is_some() && !e.get("contour").is_null())
             .filter_map(|e| e.get("group").as_str().map(str::to_string))
             .collect();
-        Walker {
-            holes_on: !lathe && !tracker.codes.is_empty(),
-            context,
+        Walk {
             cp,
             out,
             channel,
             state: None,
             lathe,
             rapid_word,
-            pecks: PeckValues {
-                retract: Some(Decimal::from_int(0)),
-                clearance: Decimal::parse("0.001"),
-            },
-            rotary,
             abc,
             held: [None, None, None],
             lost: [false; 3],
@@ -343,7 +333,7 @@ impl<'a, 'o> Walker<'a, 'o> {
             pending_pt: Vec::new(),
             listed: Vec::new(),
             line_now: 0,
-            tracker,
+            walker,
         }
     }
 
@@ -371,7 +361,7 @@ impl<'a, 'o> Walker<'a, 'o> {
         if let Some(units @ ("mm" | "inch")) = step.units.as_deref() {
             return units.to_string();
         }
-        match self.tracker.interp.units().value.as_str() {
+        match self.walker.tracker.interp.units().value.as_str() {
             units @ ("mm" | "inch") => units.to_string(),
             _ => "mm".to_string(),
         }
@@ -379,7 +369,7 @@ impl<'a, 'o> Walker<'a, 'o> {
 
     /// A value in the block's units, in the units the tracker reports in.
     fn to_report(&self, value: &Decimal, units: &str) -> Decimal {
-        match self.tracker.report_units.as_deref() {
+        match self.walker.tracker.report_units.as_deref() {
             Some(report @ ("mm" | "inch")) if report != units => {
                 if units == "inch" {
                     d28_mul(value, &path::inch())
@@ -394,7 +384,7 @@ impl<'a, 'o> Walker<'a, 'o> {
     /// A column value of linear axis `i` as a geometric f64.
     fn geo_f(&self, i: usize, value: &Decimal) -> f64 {
         let v = value.to_f64();
-        if i == 0 && self.tracker.axes.lathe_column {
+        if i == 0 && self.walker.tracker.axes.lathe_column {
             v / 2.0
         } else {
             v
@@ -404,23 +394,16 @@ impl<'a, 'o> Walker<'a, 'o> {
     // -- one line -----------------------------------------------------------------
 
     fn line(&mut self, text: &str, number: i64) {
-        let (next, step) = self.tracker.line(text, number, self.state.take(), true);
-        self.state = Some(next);
-        let (holes, refusals) = if self.holes_on {
-            cycles::holes_of(&step, &mut self.tracker, &self.pecks, self.context)
-        } else {
-            (Vec::new(), Vec::new())
-        };
+        let walked = self.walker.line(text, number, self.state.take(), true);
+        self.state = Some(walked.state);
+        let (step, holes, refusals) = (walked.step, walked.holes, walked.refusals);
         // The tool in the spindle (as the time estimate counts a change).
-        let changed = self.tracker.interp.tool().and_then(|tool| {
-            if tool.line == number && self.tracker.interp.block_flags().tool_change {
-                Some(tool.clone())
-            } else {
-                None
-            }
-        });
-        if let Some(tool) = changed {
-            let mut word = tool_word(&step.tokens, &step.masked, &tool);
+        let changed = if self.walker.tracker.interp.block_flags().tool_change {
+            self.walker.tool_named(&step, number)
+        } else {
+            None
+        };
+        if let Some((tool, mut word)) = changed {
             // The profile's pattern may take the block number with it (`N40 T1`).
             if let Some(found) = lex::block_number_of(&word, self.cp) {
                 if found.start == 0 {
@@ -469,7 +452,7 @@ impl<'a, 'o> Walker<'a, 'o> {
 
         // The rotary axes: drawn as programmed while one stands turned.
         let mut unwritten: Vec<String> = Vec::new();
-        if !self.rotary.rotary.is_empty() {
+        if !self.walker.rotary.rotary.is_empty() {
             let (turned, open) = self.track_rotary(&step, number);
             if turned {
                 flags |= FLAG_ROTARY;
@@ -487,14 +470,7 @@ impl<'a, 'o> Walker<'a, 'o> {
         );
 
         // A call is not followed: where the called program leaves the tool is not known.
-        let call = if self.may_call(&step) {
-            geom::line_has_call_of(&step, &mut self.tracker)
-        } else {
-            None
-        };
-        if let Some(call) = call {
-            self.tracker
-                .forget_all(&format!("{} (line {})", call, number));
+        if let Call::Lost(call) = self.walker.call(&step, number, false) {
             self.not_drawn(
                 number,
                 "called-program",
@@ -512,7 +488,9 @@ impl<'a, 'o> Walker<'a, 'o> {
             // A label is where a jump or a call goes: the tool comes there from elsewhere
             // too (a subprogram after the program's end is reached only so), so the straight
             // walk does not know where it stands.
-            self.tracker.forget_all(&format!("label (line {})", number));
+            self.walker
+                .tracker
+                .forget_all(&format!("label (line {})", number));
             self.held = [None, None, None];
         } else {
             let ran = self.runs_cycle(&step) || !refusals.is_empty();
@@ -535,8 +513,8 @@ impl<'a, 'o> Walker<'a, 'o> {
             self.lost = [true; 3];
             self.held = [None, None, None];
         }
-        if self.tracker.called != self.called {
-            self.called = self.tracker.called.clone();
+        if self.walker.tracker.called != self.called {
+            self.called = self.walker.tracker.called.clone();
         }
     }
 
@@ -549,6 +527,7 @@ impl<'a, 'o> Walker<'a, 'o> {
             None => return false,
         };
         !self
+            .walker
             .tracker
             .interp
             .entry(code)
@@ -594,7 +573,7 @@ impl<'a, 'o> Walker<'a, 'o> {
     /// `update_held` of the time estimate: what a drilling cycle leaves where the tracker
     /// forgets the axis.
     fn update_held(&mut self, step: &Step<'a>, holes: &[Hole], ran: bool, refused: bool) {
-        if self.tracker.called != self.called {
+        if self.walker.tracker.called != self.called {
             self.held = [None, None, None];
             return;
         }
@@ -648,62 +627,21 @@ impl<'a, 'o> Walker<'a, 'o> {
 
     // -- the rotary axes ------------------------------------------------------------
 
-    /// Feeds the block's rotary words to the rotary state (as `Extents.track_rotary`), and
-    /// answers whether a linear axis stands turned, and the rotary axes still unwritten.
+    /// Feeds the block's rotary words to the walker, and answers whether a linear axis stands
+    /// turned, and the rotary axes still unwritten.
     fn track_rotary(&mut self, step: &Step<'a>, line: i64) -> (bool, Vec<String>) {
-        let distance = self.tracker.interp.distance().to_string();
-        let mut words: Vec<(String, Option<Decimal>, Option<bool>)> = Vec::new();
-        for (axis, place) in &step.moves {
-            if !self.rotary.rotary.contains(axis) {
-                continue;
-            }
-            let token = &step.tokens[*place];
-            let (literal, function) = path::literal_of(token);
-            let address = token.address.as_deref().unwrap_or("").to_uppercase();
-            let incremental = if self.rotary.twins.contains_key(&address)
-                || token.incremental
-                || function == Some("incremental")
-            {
-                Some(true)
-            } else if function == Some("absolute") || distance == "absolute" {
-                Some(false)
-            } else if distance == "incremental" {
-                Some(true)
-            } else {
-                None
-            };
-            words.push((
-                address,
-                literal.as_ref().map(|literal| lex::decimal_of(literal)),
-                incremental,
-            ));
-        }
-        let flags: Vec<Option<&str>> = step
-            .entries
-            .iter()
-            .map(|(e, _, _)| modal::axis_words_of(e))
-            .collect();
-        let before = self.rotary.state.clone();
-        if !words.is_empty() && !flags.contains(&Some("data")) {
-            let given: Vec<(&str, Option<&Decimal>, Option<bool>)> = words
-                .iter()
-                .map(|(address, value, incremental)| {
-                    (address.as_str(), value.as_ref(), *incremental)
-                })
-                .collect();
-            self.rotary
-                .update(&given, line, flags.contains(&Some("machine")));
+        let turn = self.walker.turn(step, line);
+        if turn.written {
             // A rotary word turns the tool: a vector written before no longer holds.
             self.last_vector = None;
         }
-        if self.tracker.interp.tcp().is_some() || self.tracker.interp.frame().is_some() {
+        if turn.resolved {
             return (false, Vec::new());
         }
-        let after = &self.rotary.state;
         let mut turned = false;
         let mut open: BTreeSet<String> = BTreeSet::new();
         for axis in LINEAR {
-            let (t, u) = self.rotary.blocking(axis, &[&before, after]);
+            let (t, u) = self.walker.blocking(axis, &turn);
             turned = turned || !t.is_empty();
             open.extend(u);
         }
@@ -724,7 +662,7 @@ impl<'a, 'o> Walker<'a, 'o> {
         if let Some(v) = self.last_vector {
             return (Some(v), VEC_WRITTEN, Vec::new());
         }
-        let t = match plane_tool_axis(self.tracker.interp.plane()) {
+        let t = match plane_tool_axis(self.walker.tracker.interp.plane()) {
             Some(t) => t,
             None => {
                 self.out.tool_axis_unknown = true;
@@ -738,7 +676,7 @@ impl<'a, 'o> Walker<'a, 'o> {
             match path::position(&step.after, axis) {
                 Some(value) => angles[slot] = value.to_f64(),
                 None => {
-                    let state = self.rotary.state.get(axis);
+                    let state = self.walker.rotary.state.get(axis);
                     if state == Some(&Rotary::Unwritten) {
                         open.push(axis.to_string());
                     } else if state != Some(&Rotary::Zero) {
@@ -776,16 +714,20 @@ impl<'a, 'o> Walker<'a, 'o> {
             found = vector_of(step, ["TX", "TY", "TZ"]);
         }
         if matches!(found, WrittenVector::None) {
-            let by_direction = self.tracker.interp.tcp().is_some_and(|tcp| {
-                self.tracker.interp.entry(&tcp.code).is_some_and(|entry| {
-                    let params: Vec<String> = run::entry_params(Some(entry))
-                        .iter()
-                        .map(|p| py_str(p.get("address")).to_uppercase())
-                        .collect();
-                    ["I", "J", "K"]
-                        .iter()
-                        .all(|word| params.iter().any(|p| p == word))
-                })
+            let by_direction = self.walker.tracker.interp.tcp().is_some_and(|tcp| {
+                self.walker
+                    .tracker
+                    .interp
+                    .entry(&tcp.code)
+                    .is_some_and(|entry| {
+                        let params: Vec<String> = run::entry_params(Some(entry))
+                            .iter()
+                            .map(|p| py_str(p.get("address")).to_uppercase())
+                            .collect();
+                        ["I", "J", "K"]
+                            .iter()
+                            .all(|word| params.iter().any(|p| p == word))
+                    })
             });
             if by_direction {
                 found = vector_of(step, ["I", "J", "K"]);
@@ -827,7 +769,7 @@ impl<'a, 'o> Walker<'a, 'o> {
         unwritten: &[String],
     ) {
         let entries: Vec<&'a Json> = step.entries.iter().map(|(e, _, _)| *e).collect();
-        let motion = self.tracker.pass_motion(&entries);
+        let motion = self.walker.tracker.pass_motion(&entries);
         let arc_motion = motion.is_some_and(|m| sets_of(m).get("path").as_str() == Some("arc"));
         let unclear = self.read_written_vector(step, number, step.arc.is_some() || arc_motion);
 
@@ -920,7 +862,8 @@ impl<'a, 'o> Walker<'a, 'o> {
             return;
         }
         if !holes.is_empty() {
-            let keep_block = cycles::last_read(&self.tracker).is_some_and(|read| read.keep_block);
+            let keep_block =
+                cycles::last_read(&self.walker.tracker).is_some_and(|read| read.keep_block);
             let mut cur = start.clone();
             if keep_block && step.kind == "move" {
                 // The block's own move runs first (a positioning block under `M99`, `M89`,
@@ -960,7 +903,7 @@ impl<'a, 'o> Walker<'a, 'o> {
             return;
         }
         if self.runs_cycle(step) {
-            if !self.holes_on {
+            if !self.walker.holes_on() {
                 let code = step.cycle.clone().unwrap_or_default();
                 let why = if self.lathe {
                     "cycles are drawn as their moves on milling programs only (drilling cycles)"
@@ -991,7 +934,7 @@ impl<'a, 'o> Walker<'a, 'o> {
 
     /// Whether the block writes a length of the single pass `pass` (its taper `R`).
     fn writes_pass_length(&self, step: &Step, pass: &Json) -> bool {
-        let lengths = self.tracker.pass_lengths_of(Some(pass));
+        let lengths = self.walker.tracker.pass_lengths_of(Some(pass));
         step.tokens.iter().any(|token| {
             token.kind == Kind::Word
                 && token
@@ -1032,7 +975,7 @@ impl<'a, 'o> Walker<'a, 'o> {
         unclear: bool,
     ) {
         let code = py_str(pass.get("code"));
-        let lengths = self.tracker.pass_lengths_of(Some(pass));
+        let lengths = self.walker.tracker.pass_lengths_of(Some(pass));
         let (infeed, cut) = match lengths.get("R").and_then(|along| index_of(along)) {
             Some(0) => (0, 2),
             Some(2) => (2, 0),
@@ -1048,8 +991,8 @@ impl<'a, 'o> Walker<'a, 'o> {
                 return;
             }
         };
-        let end_infeed = self.tracker.pass_end.get(LINEAR[infeed]).cloned();
-        let end_cut = self.tracker.pass_end.get(LINEAR[cut]).cloned();
+        let end_infeed = self.walker.tracker.pass_end.get(LINEAR[infeed]).cloned();
+        let end_cut = self.walker.tracker.pass_end.get(LINEAR[cut]).cloned();
         let ends: Vec<&str> = [(infeed, &end_infeed), (cut, &end_cut)]
             .into_iter()
             .filter(|(_, end)| end.is_none())
@@ -1084,10 +1027,10 @@ impl<'a, 'o> Walker<'a, 'o> {
             );
             return;
         };
-        let taper = match self.tracker.pass_taper("R") {
+        let taper = match self.walker.tracker.pass_taper("R") {
             None => Decimal::zero(),
             Some(found) => match &found.value {
-                Some(value) => self.tracker.axes.col(LINEAR[infeed], value),
+                Some(value) => self.walker.tracker.axes.col(LINEAR[infeed], value),
                 None => {
                     self.not_drawn(
                         number,
@@ -1513,42 +1456,6 @@ impl<'a, 'o> Walker<'a, 'o> {
         true
     }
 
-    // -- subprogram calls ---------------------------------------------------------------
-
-    /// `Extents.may_call`: a cheap test before the full one.
-    fn may_call(&mut self, step: &Step<'a>) -> bool {
-        if !step.calls.is_empty() {
-            return true;
-        }
-        for (entry, _, _) in &step.entries {
-            if entry.get("call").is_true()
-                || entry
-                    .get("params")
-                    .items()
-                    .iter()
-                    .any(|p| p.as_obj().is_some() && geom::truthy(p.get("programNumber")))
-            {
-                return true;
-            }
-            if entry.get("modal").is_true() && entry.get("wordsAreData").is_true() {
-                return true;
-            }
-        }
-        let interp = &self.tracker.interp;
-        if interp.groups().iter().any(|(_, value)| {
-            interp.entry(&value.code).is_some_and(|entry| {
-                entry.get("wordsAreData").is_true() && entry.get("modal").is_true()
-            })
-        }) {
-            return true;
-        }
-        let text: Vec<char> = step.masked.chars().collect();
-        geom::data(&mut self.tracker)
-            .calls
-            .iter()
-            .any(|regex| regex.search(&text).is_some())
-    }
-
     // -- the end of the walk ------------------------------------------------------------
 
     /// Settles what waited for the end of the walk, and brings the walker's values into the
@@ -1557,6 +1464,7 @@ impl<'a, 'o> Walker<'a, 'o> {
         let pending_seg = std::mem::take(&mut self.pending_seg);
         for (index, open) in pending_seg {
             if !self
+                .walker
                 .rotary
                 .known_later(open.iter().map(String::as_str))
                 .is_empty()
@@ -1566,7 +1474,10 @@ impl<'a, 'o> Walker<'a, 'o> {
         }
         let pending_pt = std::mem::take(&mut self.pending_pt);
         for (index, line, open) in pending_pt {
-            let later = self.rotary.known_later(open.iter().map(String::as_str));
+            let later = self
+                .walker
+                .rotary
+                .known_later(open.iter().map(String::as_str));
             if later.is_empty() {
                 continue;
             }
@@ -1583,10 +1494,10 @@ impl<'a, 'o> Walker<'a, 'o> {
                 ),
             ));
         }
-        if self.tracker.units_switched {
+        if self.walker.tracker.units_switched {
             self.out.units_switched = true;
         }
-        let units = self.tracker.report_units.clone();
+        let units = self.walker.tracker.report_units.clone();
         let factor = match (&self.out.units, &units) {
             (None, Some(_)) => {
                 self.out.units = units;
@@ -1613,49 +1524,6 @@ impl<'a, 'o> Walker<'a, 'o> {
             }
         }
     }
-}
-
-/// Whether the tracker's `event` is about where a cycle's holes take the tool, which the
-/// holes say instead (`extents::hole_event`).
-fn hole_event(event: &Event) -> bool {
-    match event {
-        Event::Reach(reach) => index_of(&reach.axis).is_some(),
-        Event::Unknown(unknown) => {
-            !unknown.axes.is_empty() && unknown.axes.iter().all(|axis| index_of(axis).is_some())
-        }
-    }
-}
-
-/// The word of a tool line that names the tool (`T010101`, `T="ROUGH"`), or the text the
-/// profile's pattern matched (`extents::tool_word`).
-fn tool_word(tokens: &[Token], masked: &str, tool: &modal::Tool) -> String {
-    let written = lex::py_strip(&tool.written).to_string();
-    let station = &tool.station;
-    let at = if written.is_empty() {
-        None
-    } else {
-        masked
-            .find(&written)
-            .map(|byte| masked[..byte].chars().count())
-    };
-    if let Some(at) = at {
-        if !station.is_empty() {
-            let width = written.chars().count();
-            for token in tokens {
-                if token.kind != Kind::Word
-                    || token.address.as_deref().is_none_or(str::is_empty)
-                    || token.start >= at + width
-                    || token.end <= at
-                {
-                    continue;
-                }
-                if token.text.contains(station.as_str()) {
-                    return lex::py_strip(&token.text).to_string();
-                }
-            }
-        }
-    }
-    written
 }
 
 // ---------------------------------------------------------------------------
@@ -1874,7 +1742,7 @@ pub fn compute(context: &Json, lines: &[String]) -> Result<String, String> {
             pt: out.pt_line.len(),
         };
         let channel = group.index.map_or(-1, |index| index as i64);
-        let mut walker = Walker::new(context, &cp, &mut out, channel);
+        let mut walker = Walk::new(context, &cp, &mut out, channel);
         for (&number, &text) in group.numbers.iter().zip(&group.lines) {
             let text = text.strip_suffix('\r').unwrap_or(text);
             walker.line(text, number);

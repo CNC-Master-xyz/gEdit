@@ -21,7 +21,8 @@
 //! * [`run`]: the run frame, the start and the end of every command's run, and the plane run of
 //!   rotate and mirror (`_nc_run.py`);
 //! * [`block`]: the words of a block, a block read to its end (`_nc_block.py`);
-//! * [`path`]: the tool path of a program, line by line (`_nc_path.py`);
+//! * [`path`]: the tool path of a program, line by line (`_nc_path.py`); [`walker`]: the path
+//!   through subprogram calls, rotary tilt and drilling holes, for Extents and the Backplot;
 //! * [`geom`]: what a word of a block means for a shift, a turn or a mirror, and how it is
 //!   written back (`_nc_geom.py`); [`cycles`]: a drilling cycle as the moves it stands for
 //!   (`_nc_cycles.py`);
@@ -62,3 +63,4 @@ pub mod time_estimate;
 pub mod tool_list;
 pub mod translate;
 mod unicode_names;
+pub mod walker;

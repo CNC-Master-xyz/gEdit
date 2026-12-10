@@ -112,7 +112,7 @@ The start and the end of every run of a built-in command: the profile and form c
 _Avoid_: preamble, harness, boilerplate
 
 **Path walker**:
-Planned: the one walk along the tool path that Extents and the Backplot will share. Today each of the two walks the path itself.
+The one walk along the tool path that Extents and the Backplot share. It follows the path through subprogram calls, rotary tilt and the holes of drilling cycles. Extents keeps the ranges and the Backplot keeps the segments.
 _Avoid_: tracker (the path tracker is the part both walks already share)
 
 **Demo script**:
