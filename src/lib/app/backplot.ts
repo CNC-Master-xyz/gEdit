@@ -37,10 +37,9 @@
 // `prefs`. The caliper is the one that is not kept: it goes off when the panel is hidden.
 
 import { get, writable, type Readable } from 'svelte/store';
+import { createDocumentContext, type DocumentContext } from '$lib/app/documentContext';
 import { defaultViewMode, parseBackplot, type BackplotData, type StandardView, type ViewMode } from '$lib/core/backplot';
-import { limitsBlock, motionBlock } from '$lib/core/machines/motion';
 import { isNcDocumentPath } from '$lib/core/profiles/ncDocument';
-import { buildContext } from '$lib/core/scripting/context';
 import { editor as appEditor } from '$lib/monaco/editorService';
 import { backplotCompute } from '$lib/platform/commands';
 import { channels as appChannels } from '$lib/stores/channels';
@@ -48,9 +47,8 @@ import { docs as appDocs } from '$lib/stores/documents';
 import { machines as appMachines } from '$lib/stores/machines';
 import { profiles as appProfiles } from '$lib/stores/profiles';
 import { t } from '$lib/i18n';
-import type { ChannelSet } from '$lib/core/channels/types';
-import type { EffectiveProfile, MachineLimits, MachineMotion } from '$lib/core/machines/types';
-import type { Disposable, DocId, DocumentStore, EditorService } from '$lib/app/types';
+import type { EffectiveProfile } from '$lib/core/machines/types';
+import type { Disposable, DocId, DocumentStore, EditorService, MachineService } from '$lib/app/types';
 
 /** Above this many lines an edit does not recompute on its own: the plot becomes `stale`. */
 export const AUTO_LINE_LIMIT = 20_000;
@@ -527,53 +525,34 @@ export function createBackplotService(deps: BackplotDeps): BackplotService {
 
 // --- The real wiring ----------------------------------------------------------------------
 
-/** The valid motion and limits blocks of the document's machine (as `app/scripts.ts` reads them). */
-function machineBlocksOf(effective: EffectiveProfile): { motion?: MachineMotion; limits?: MachineLimits } {
-  const id = effective.machine.id;
-  const record = id === null ? undefined : appMachines.get(id);
-  if (record === undefined) return {};
-  const sets = { axes: effective.profile.addresses?.axes ?? [], angular: effective.profile.addresses?.angular ?? [] };
-  const motion = motionBlock(record, 'machine', sets);
-  const limits = limitsBlock(record, 'machine', sets);
-  return {
-    ...(motion.state === 'valid' ? { motion: motion.motion } : {}),
-    ...(limits.state === 'valid' ? { limits: limits.limits } : {}),
+export interface BackplotRequestDeps {
+  docs: Pick<DocumentStore, 'get'>;
+  machines: Pick<MachineService, 'effective'>;
+  editor: Pick<EditorService, 'getLineCount' | 'getText'>;
+  context: Pick<DocumentContext, 'build'>;
+}
+
+/** The request for a document: the script context of the whole document (no selection, no parameters) and its text. */
+export function createBackplotRequest(deps: BackplotRequestDeps): (docId: DocId) => BackplotRequest {
+  return (docId) => {
+    const doc = deps.docs.get(docId);
+    if (doc === undefined) throw new Error(t('backplot.noDocument'));
+    let effective: EffectiveProfile;
+    try {
+      effective = deps.machines.effective(docId);
+    } catch {
+      throw new Error(t('backplot.noProfile', { profile: doc.profileId }));
+    }
+    const lineCount = deps.editor.getLineCount(docId);
+    const context = deps.context.build({
+      doc,
+      effective,
+      input: { scope: 'document', startLine: 1, endLine: Math.max(1, lineCount) },
+      cursor: { line: 1, column: 1 },
+      params: {},
+    });
+    return { context, text: deps.editor.getText(docId) };
   };
-}
-
-/** The channel set of the document, or nothing when there is none or it cannot be had. */
-function channelSetOf(docId: DocId): ChannelSet | undefined {
-  try {
-    const set = appChannels.fresh(docId);
-    return set.layout !== 'none' ? set : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** The script context of the whole document (no selection, no parameters) and its text. */
-function requestFor(docId: DocId): BackplotRequest {
-  const doc = appDocs.get(docId);
-  if (doc === undefined) throw new Error(t('backplot.noDocument'));
-  let effective: EffectiveProfile;
-  try {
-    effective = appMachines.effective(docId);
-  } catch {
-    throw new Error(t('backplot.noProfile', { profile: doc.profileId }));
-  }
-  const lineCount = appEditor.getLineCount(docId);
-  const context = buildContext({
-    doc,
-    profile: effective.profile,
-    codes: effective.codes.codes,
-    machine: effective.machine,
-    channels: channelSetOf(docId),
-    ...machineBlocksOf(effective),
-    input: { scope: 'document', startLine: 1, endLine: Math.max(1, lineCount) },
-    cursor: { line: 1, column: 1 },
-    params: {},
-  });
-  return { context, text: appEditor.getText(docId) };
 }
 
 function schedule(fn: () => void, ms: number): Disposable {
@@ -585,7 +564,12 @@ function schedule(fn: () => void, ms: number): Disposable {
 export const backplot: BackplotService = createBackplotService({
   docs: appDocs,
   editor: appEditor,
-  request: requestFor,
+  request: createBackplotRequest({
+    docs: appDocs,
+    machines: appMachines,
+    editor: appEditor,
+    context: createDocumentContext({ machines: appMachines, channels: appChannels }),
+  }),
   compute: backplotCompute,
   revisions: [appMachines.revision, appProfiles.revision],
   schedule,

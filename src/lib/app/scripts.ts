@@ -38,6 +38,7 @@
 
 import { derived, get } from 'svelte/store';
 import { dialogs as appDialogs } from '$lib/app/dialogs';
+import { createDocumentContext } from '$lib/app/documentContext';
 import { files as appFiles } from '$lib/app/fileOps';
 import { modals as appModals } from '$lib/app/modals';
 import { status as appStatus } from '$lib/app/status';
@@ -45,9 +46,9 @@ import { lockRefusal } from '$lib/app/readOnlyLock';
 import { contradictionRefusal, guardsScriptOutput } from '$lib/core/profiles/contradiction';
 import { initialValues } from '$lib/core/forms/values';
 import { validateFields } from '$lib/core/forms/validate';
-import { limitsBlock, motionBlock, prefillMemberOf, prefillValue } from '$lib/core/machines/motion';
+import { prefillMemberOf, prefillValue } from '$lib/core/machines/motion';
 import { decideApply } from '$lib/core/scripting/apply';
-import { buildContext, MAX_PRECEDING_LINES } from '$lib/core/scripting/context';
+import { MAX_PRECEDING_LINES } from '$lib/core/scripting/context';
 import { scriptLabel, scriptsForProfile } from '$lib/core/scripting/filter';
 import { SELECTION_CROSSES, transformScope } from '$lib/core/transforms/scope';
 import { applyLines as applyLinesToModel } from '$lib/monaco/applyLines';
@@ -102,9 +103,8 @@ import type {
   Translate,
   UiStateStore,
 } from '$lib/app/types';
-import type { ChannelSet } from '$lib/core/channels/types';
 import type { FieldSpec } from '$lib/core/forms/types';
-import type { EffectiveProfile, MachineLimits, MachineMotion } from '$lib/core/machines/types';
+import type { EffectiveProfile, MachineMotion } from '$lib/core/machines/types';
 import type { ScriptContextInput } from '$lib/core/scripting/types';
 
 /** The `uiState.lastParams` key a script's form values are remembered under (§7.3). */
@@ -270,6 +270,7 @@ export interface ScriptDeps {
 
 export function createScriptService(deps: ScriptDeps): ScriptService {
   const { t } = deps;
+  const documentContext = createDocumentContext({ machines: deps.machines, channels: deps.channels });
 
   /** The report this service last published, so it can retract that one and no other. */
   let ownReport: ReportData | null = null;
@@ -350,23 +351,6 @@ export function createScriptService(deps: ScriptDeps): ScriptService {
       values[field.id] = wanted !== undefined && Object.keys(validateFields([field], { [field.id]: wanted })).length === 0 ? wanted : own;
     }
     return values;
-  }
-
-  /**
-   * The valid motion and limits blocks of the document's machine, for the context and the
-   * prefill; a broken or missing block gives nothing, and the run goes on without it.
-   */
-  function machineBlocksOf(effective: EffectiveProfile): { motion?: MachineMotion; limits?: MachineLimits } {
-    const id = effective.machine.id;
-    const record = id === null ? undefined : deps.machines.get(id);
-    if (record === undefined) return {};
-    const sets = { axes: effective.profile.addresses?.axes ?? [], angular: effective.profile.addresses?.angular ?? [] };
-    const motion = motionBlock(record, 'machine', sets);
-    const limits = limitsBlock(record, 'machine', sets);
-    return {
-      ...(motion.state === 'valid' ? { motion: motion.motion } : {}),
-      ...(limits.state === 'valid' ? { limits: limits.limits } : {}),
-    };
   }
 
   /** Publishes `status` and answers whether scripts can run at all. */
@@ -477,16 +461,6 @@ export function createScriptService(deps: ScriptDeps): ScriptService {
     }
   }
 
-  /** The channel set of the document, or nothing when there is none or it cannot be had. */
-  function channelSetOf(docId: DocId): ChannelSet | undefined {
-    try {
-      const set = deps.channels?.fresh(docId);
-      return set !== undefined && set.layout !== 'none' ? set : undefined;
-    } catch {
-      return undefined;
-    }
-  }
-
   /** `run` with the slot already claimed; every way out of it releases it. */
   async function runClaimed(
     scriptId: string,
@@ -560,7 +534,7 @@ export function createScriptService(deps: ScriptDeps): ScriptService {
 
     // 2. The parameter form. A script with no parameters runs immediately.
     const fields = entry.meta?.params ?? [];
-    const blocks = machineBlocksOf(effective);
+    const blocks = documentContext.blocksOf(effective);
     let params = startingValues(fields, scriptId, o, blocks.motion);
     if (fields.length > 0 && o?.skipForm !== true) {
       const answered = await deps.modals.form({ title: label, fields, values: params });
@@ -583,13 +557,10 @@ export function createScriptService(deps: ScriptDeps): ScriptService {
     }
 
     // 4. The context file.
-    const context = buildContext({
+    const context = documentContext.build({
       doc,
-      profile: effective.profile,
-      codes: effective.codes.codes,
-      machine: effective.machine,
-      channels: channelSetOf(docId),
-      ...blocks,
+      effective,
+      blocks,
       input: resolved.input,
       cursor: { line: cursor.line, column: cursor.column },
       params,

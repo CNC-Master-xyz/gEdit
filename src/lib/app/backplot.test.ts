@@ -6,7 +6,8 @@
 import { get, writable } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeData } from '$lib/core/backplot/testData';
-import { AUTO_LINE_LIMIT, DEBOUNCE_MS, channelIndexOf, createBackplotService, type BackplotService } from './backplot';
+import { AUTO_LINE_LIMIT, DEBOUNCE_MS, channelIndexOf, createBackplotRequest, createBackplotService, type BackplotService } from './backplot';
+import type { DocumentContextRequest } from './documentContext';
 import type { DocMeta } from './types';
 
 interface Deferred {
@@ -408,5 +409,44 @@ describe('the controls the panel and the ribbon share', () => {
     await settle();
     service.toggleMode();
     expect(service.modeOf('a')).toBe('3d');
+  });
+});
+
+describe('the request for a document', () => {
+  const effective = { profile: { id: 'fanuc-mill' } } as never;
+
+  function requestOf(over: { doc?: DocMeta; effective?: () => never; lines?: number } = {}) {
+    const built: DocumentContextRequest[] = [];
+    const doc = over.doc ?? meta('a', '/a.nc');
+    const request = createBackplotRequest({
+      docs: { get: (id) => (id === doc.id ? doc : undefined) },
+      machines: { effective: over.effective ?? (() => effective) },
+      editor: { getLineCount: () => over.lines ?? 40, getText: (id) => `text of ${id}` },
+      context: { build: (r) => (built.push(r), { contract: 2 } as never) },
+    });
+    return { request, built, doc };
+  }
+
+  it('asks for the context of the whole document, at line 1, with no parameters, and sends the text with it', () => {
+    const { request, built, doc } = requestOf();
+    expect(request('a')).toEqual({ context: { contract: 2 }, text: 'text of a' });
+    expect(built).toEqual([{ doc, effective, input: { scope: 'document', startLine: 1, endLine: 40 }, cursor: { line: 1, column: 1 }, params: {} }]);
+  });
+
+  it('takes an empty document as one line', () => {
+    const { request, built } = requestOf({ lines: 0 });
+    request('a');
+    expect(built[0].input).toEqual({ scope: 'document', startLine: 1, endLine: 1 });
+  });
+
+  it('refuses a document that is gone, and a profile that cannot be loaded, with a message', () => {
+    expect(() => requestOf().request('b')).toThrow('Open a program');
+    const failing = requestOf({
+      effective: () => {
+        throw new Error('no profile');
+      },
+    });
+    expect(() => failing.request('a')).toThrow('"fanuc-mill" of this program cannot be loaded');
+    expect(failing.built).toEqual([]);
   });
 });

@@ -589,7 +589,7 @@ describe('ScriptService.run: parameters', () => {
 });
 
 // ---------------------------------------------------------------------------
-// P4.8 (plan §6.4 rules 4 and 5): the machine's motion and limits, and the prefill
+// P4.8 (plan §6.4 rule 5): the prefill from the machine's motion
 // ---------------------------------------------------------------------------
 
 const MILL_1 = (params: Record<string, unknown>): MachineConfig =>
@@ -600,58 +600,6 @@ const PECK = (over: Record<string, unknown> = {}): FieldSpec =>
 const SCRIPT = 'bundled:expand.py';
 const withParams = (...params: FieldSpec[]): ScriptEntry[] => [entry(SCRIPT, { meta: meta({ params, output: 'panel' }) })];
 const MOTION = { units: 'mm', rapid: { X: 30_000 }, rapidKind: 'per-axis', maxFeed: 9000, peckRetract: 0.5 };
-
-describe('ScriptService.run: the machine motion and limits in the context', () => {
-  it('gives a document without a machine neither member', async () => {
-    const h = await ready();
-    h.runs = [result()];
-    await h.service.run('bundled:scale_feed.py');
-    const machine = (h.requests[0].context as ScriptContextV2).machine;
-    expect('motion' in machine).toBe(false);
-    expect('limits' in machine).toBe(false);
-  });
-
-  it('gives a machine without blocks neither member', async () => {
-    const h = await ready();
-    h.machine = MILL_1({});
-    h.runs = [result()];
-    await h.service.run('bundled:scale_feed.py');
-    const machine = (h.requests[0].context as ScriptContextV2).machine;
-    expect(machine.id).toBe('mill-1');
-    expect('motion' in machine).toBe(false);
-    expect('limits' in machine).toBe(false);
-  });
-
-  it('carries a valid block of the chosen machine, copied from the record', async () => {
-    const h = await ready();
-    h.machine = MILL_1({ motion: MOTION, limits: { spindle: { main: 6000 } } });
-    h.runs = [result()];
-    await h.service.run('bundled:scale_feed.py');
-    const machine = (h.requests[0].context as ScriptContextV2).machine;
-    expect(machine.motion).toEqual(MOTION);
-    expect(machine.limits).toEqual({ spindle: { main: 6000 } });
-    expect(machine.motion).not.toBe(MOTION);
-  });
-
-  it('a broken block gives no member, the other block and the run are unaffected', async () => {
-    const h = await ready();
-    h.machine = MILL_1({ motion: { maxFeed: -1, units: 'mm' }, limits: { spindle: { main: 6000 } } });
-    h.runs = [result()];
-    await h.service.run('bundled:scale_feed.py');
-    expect(h.requests).toHaveLength(1);
-    const machine = (h.requests[0].context as ScriptContextV2).machine;
-    expect('motion' in machine).toBe(false);
-    expect(machine.limits).toEqual({ spindle: { main: 6000 } });
-  });
-
-  it('judges an axis against the dialect of the document: a rate for an axis it lacks breaks the block', async () => {
-    const h = await ready();
-    h.machine = MILL_1({ motion: { units: 'mm', rapid: { Q: 1000 } } });
-    h.runs = [result()];
-    await h.service.run('bundled:scale_feed.py');
-    expect('motion' in (h.requests[0].context as ScriptContextV2).machine).toBe(false);
-  });
-});
 
 describe('ScriptService.run: prefill = "machine.motion.<member>"', () => {
   it('opens the form with the machine value in the field', async () => {
@@ -758,6 +706,17 @@ describe('ScriptService.run: prefill = "machine.motion.<member>"', () => {
     // @ts-expect-error `get` is required
     const without: ScriptDeps['machines'] = onlyEffective;
     expect(without).toBeDefined();
+  });
+
+  it('hands the context the blocks the form was filled from, not a later reading of the machine', async () => {
+    const h = await ready({ entries: withParams(PECK()) });
+    h.machine = MILL_1({ motion: MOTION });
+    h.formAnswers = [{ peckRetract: 0.5 }];
+    h.duringForm = () => {
+      h.machine = MILL_1({ motion: { units: 'mm', peckRetract: 7 } });
+    };
+    await h.service.run(SCRIPT);
+    expect((h.requests[0].context as ScriptContextV2).machine.motion).toEqual(MOTION);
   });
 
   it('a value the caller passes explicitly wins over the machine', async () => {
@@ -912,31 +871,16 @@ describe('ScriptService.run: the input scope', () => {
     expect((h.requests[0].context as ScriptContextV2).input.precedingLines).toBeUndefined();
   });
 
-  it('describes the document and the caret', async () => {
+  it('hands the active document and the caret to the context', async () => {
     const h = await ready();
     h.cursor = { line: 4, column: 12, selectedChars: 0, selections: 1 };
     await h.service.run('bundled:scale_feed.py');
     const context = h.requests[0].context as ScriptContextV2;
-    expect(context.contract).toBe(2);
-    expect(context.document).toMatchObject({
-      path: '/jobs/part42.nc',
-      name: 'part42.nc',
-      profile: 'fanuc-gcode',
-      encoding: 'utf-8',
-      lineEnding: 'crlf',
-    });
+    expect(context.document).toMatchObject({ path: '/jobs/part42.nc', profile: 'fanuc-gcode' });
     expect(context.cursor).toEqual({ line: 4, column: 12 });
-    expect(context.profile.id).toBe('fanuc-gcode');
-    expect(context.codes).toHaveLength(1);
   });
 
-  it('has no channels member for a document without channels, so no script changes', async () => {
-    const h = await ready();
-    await h.service.run('bundled:scale_feed.py');
-    expect('channels' in (h.requests[0].context as ScriptContextV2)).toBe(false);
-  });
-
-  it('hands the service channel set over as the channels member (M12)', async () => {
+  it('hands the service channel set to the context (M12)', async () => {
     const h = await ready();
     h.channelSet = {
       ...noChannelSet(),
@@ -944,19 +888,11 @@ describe('ScriptService.run: the input scope', () => {
       members: [
         { kind: 'section', channel: { id: '1', name: 'Channel 1', index: 0 }, docId: h.docId, ranges: [{ startLine: 2, endLine: 3 }] },
       ],
-      outside: [{ startLine: 1, endLine: 1 }],
-      marks: [{ ruleId: 'r', mark: 'M901', line: 3, channel: '1', partners: ['2'], blocking: true }],
     };
     await h.service.run('bundled:scale_feed.py');
-    const context = h.requests[0].context as ScriptContextV2;
-    expect(context.contract).toBe(2);
-    expect(context.channels).toEqual({
-      layout: 'single-file',
-      self: null,
-      list: [{ id: '1', name: 'Channel 1', ranges: [{ startLine: 2, endLine: 3 }] }],
-      outside: [{ startLine: 1, endLine: 1 }],
-      marks: [{ id: 'M901', line: 3, channel: '1', partners: ['2'], blocking: true }],
-    });
+    expect((h.requests[0].context as ScriptContextV2).channels?.list).toEqual([
+      { id: '1', name: 'Channel 1', ranges: [{ startLine: 2, endLine: 3 }] },
+    ]);
   });
 
   it('leaves the timeout to Rust', async () => {
