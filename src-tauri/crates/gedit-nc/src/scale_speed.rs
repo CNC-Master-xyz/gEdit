@@ -5,10 +5,12 @@
 //! database, and the only edits made are the value spans of spindle word tokens.
 
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 use crate::block::{
     self, apply_edits, block_entries, call_arguments, trim, BlockFlags, BlockReader, NumberFormat,
 };
+use crate::code_entry::CodeEntries;
 use crate::decimal::{Context, Decimal};
 use crate::json::Json;
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
@@ -186,14 +188,13 @@ impl Params {
     }
 
     /// Reads the cutting-speed words off the code database: Sinumerik `SVC`.
-    fn use_codes(&mut self, codes: &[Json]) {
+    fn use_codes(&mut self, codes: &CodeEntries) {
         self.surface_words = codes
             .iter()
             .filter_map(|entry| {
-                let code = entry.get("code").as_str()?;
+                let code = entry.json.get("code").as_str()?;
                 let named = !code.is_empty() && code.chars().all(char::is_alphabetic);
-                (named && entry.get("sets").get("speedUnit").as_str() == Some("surface"))
-                    .then(|| upper(code))
+                (named && entry.sets.text("speedUnit") == Some("surface")).then(|| upper(code))
             })
             .collect();
     }
@@ -262,8 +263,9 @@ fn code_with<'a>(entries: &[&'a Json], test: impl Fn(&Json) -> bool) -> Option<&
     })
 }
 
-fn sets_surface(entry: &Json) -> bool {
-    entry.get("sets").get("speedUnit").as_str() == Some("surface")
+/// The entry of `entries` (the run's database) sets a constant surface speed.
+fn sets_surface(entries: &CodeEntries, entry: &Json) -> bool {
+    entries.of(entry).sets.text("speedUnit") == Some("surface")
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -829,7 +831,7 @@ fn another_definition(code: &str, armed: &str) -> bool {
 fn tap_speeds(
     lines: &[String],
     cp: &CompiledProfile,
-    codes: &[Json],
+    codes: &Rc<CodeEntries>,
     params: &Params,
     preceding: Option<&[String]>,
     base_line: i64,
@@ -839,7 +841,7 @@ fn tap_speeds(
     let above = preceding.unwrap_or(&[]);
     let all: Vec<&str> = above.iter().chain(lines).map(String::as_str).collect();
     // A tap is written with its code, so a program whose text names none cannot have one.
-    let written = tapping_spelling(codes);
+    let written = tapping_spelling(codes.json());
     if written.is_empty() {
         return (marks, blocks);
     }
@@ -847,7 +849,7 @@ fn tap_speeds(
     if !spelled_in(&written, &joined) {
         return (marks, blocks);
     }
-    let mut tracker = FeedModeTracker::new(codes);
+    let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes));
     block::power_on_state(&mut tracker, cp);
     let axes = axis_letters(&cp.profile);
     let first = above.len() as i64;
@@ -874,7 +876,7 @@ fn tap_speeds(
             let number = base_line + line.index as i64 - first;
             for (entry, kind) in &line.written {
                 let code = entry.get("code").as_str().unwrap_or("");
-                let cycle = entry.get("sets").get("cycle").as_str();
+                let cycle = codes.of(entry).sets.text("cycle");
                 if matches!(cycle, Some("start") | Some("define")) {
                     let defined = *kind == Kind::Keyword
                         && !entry.get("modal").is_true()
@@ -893,7 +895,7 @@ fn tap_speeds(
             }
             let keywords = line.written.iter().any(|(entry, kind)| {
                 *kind == Kind::Keyword
-                    && entry.get("sets").get("cycle").as_str() == Some("call-modal-next")
+                    && codes.of(entry).sets.text("cycle") == Some("call-modal-next")
             });
             if keywords {
                 // A new modal call replaces the one before it, whether it taps or not.
@@ -945,7 +947,7 @@ fn tap_speeds(
         let clamp = flags
             .written
             .iter()
-            .any(|(entry, _)| entry.get("sets").get("speedLimit").is_true());
+            .any(|(entry, _)| codes.of(entry).sets.get("speedLimit").is_true());
         let mut words: Vec<(i64, usize)> = Vec::new();
         if !(flags.f_not_feed || flags.data_code.is_some() || clamp) {
             for line in &block {
@@ -1450,7 +1452,7 @@ fn master_of(choice: (Option<String>, String), params: &Params, line: i64) -> Op
 fn walk(
     lines: &[String],
     cp: &CompiledProfile,
-    codes: &[Json],
+    codes: &Rc<CodeEntries>,
     params: &mut Params,
     base_line: i64,
     fragment: bool,
@@ -1458,11 +1460,13 @@ fn walk(
 ) -> Result<(String, Counts, Findings), String> {
     params.use_codes(codes);
     let params: &Params = params;
-    let mut tracker = FeedModeTracker::new(codes);
+    let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes));
     // The code that put the constant surface speed in force, for the finding that names it.
-    let mut css_code: String = code_with(&block::power_on_state(&mut tracker, cp), sets_surface)
-        .unwrap_or("G96")
-        .to_string();
+    let mut css_code: String = code_with(&block::power_on_state(&mut tracker, cp), |entry| {
+        sets_surface(codes, entry)
+    })
+    .unwrap_or("G96")
+    .to_string();
     let mut findings = Findings::new(MAX_FINDINGS);
     let mut counts = Counts::default();
     let mut out: Vec<String> = Vec::new();
@@ -1483,7 +1487,9 @@ fn walk(
         for (offset, above) in preceding.iter().enumerate() {
             let (above_tokens, next) = lex::tokenize_line(above, cp, above_state);
             above_state = Some(next);
-            if let Some(code) = code_with(&block_entries(&above_tokens, &tracker), sets_surface) {
+            if let Some(code) = code_with(&block_entries(&above_tokens, &tracker), |entry| {
+                sets_surface(codes, entry)
+            }) {
                 css_code = code.to_string();
             }
             if let Some(choice) = spindle_choice(&above_tokens, &tracker) {
@@ -1553,7 +1559,7 @@ fn walk(
         for line in block.iter_mut() {
             block::read_line(&mut tracker, line, false, true);
             flags.add(&tracker, line);
-            if let Some(code) = code_with(&line.entries, sets_surface) {
+            if let Some(code) = code_with(&line.entries, |entry| sets_surface(codes, entry)) {
                 css_code = code.to_string();
             }
         }
@@ -1966,7 +1972,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     match walk(
         lines,
         &setup.cp,
-        setup.codes,
+        &setup.codes,
         &mut setup.params,
         scope.first,
         scope.fragment,

@@ -10,7 +10,9 @@
 //! function and names the Python function where the two could drift.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::rc::Rc;
 
+use crate::code_entry::CodeEntries;
 use crate::decimal::{Context, Decimal};
 use crate::geom::{self, Op, Refusal, WordRole, Written, Wrote};
 use crate::json::{py_repr, Json, Obj};
@@ -687,8 +689,13 @@ struct Run<'a> {
 }
 
 impl<'a> Run<'a> {
-    fn new(context: &'a Json, cp: &'a CompiledProfile, params: &'a Params) -> Run<'a> {
-        let mut tracker = PathTracker::new(context, cp, false, true);
+    fn new(
+        context: &'a Json,
+        cp: &'a CompiledProfile,
+        entries: Rc<CodeEntries<'a>>,
+        params: &'a Params,
+    ) -> Run<'a> {
+        let mut tracker = PathTracker::with_entries(context, cp, entries, false, true);
         geom::ensure_data(&mut tracker);
         let profile = tracker.profile;
         let lathe = modal::machine_type_of(profile) == "lathe";
@@ -1007,7 +1014,7 @@ impl<'a> Run<'a> {
             return true;
         }
         for (entry, _, _) in &step.entries {
-            if entry.get("call").is_true()
+            if self.tracker.entries.of(entry).call
                 || entry_params(Some(entry))
                     .iter()
                     .any(|p| geom::truthy(p.get("programNumber")))
@@ -1208,11 +1215,8 @@ impl<'a> Run<'a> {
     /// zero: the call and the definition it runs are refused (`call_position`).
     fn call_position(&mut self, li: usize, step: &Step<'a>) {
         for (entry, _, _) in &step.entries {
-            let sets = as_dict(entry.get("sets"));
-            if !matches!(
-                sets.get("cycle").as_str(),
-                Some("call") | Some("call-modal")
-            ) {
+            let sets = self.tracker.entries.of(entry).sets;
+            if !matches!(sets.text("cycle"), Some("call") | Some("call-modal")) {
                 continue;
             }
             let named: Vec<String> = entry_params(Some(entry))
@@ -2412,7 +2416,7 @@ fn main(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
     let context = setup.context;
     let scope = &setup.scope;
     let base_line = scope.first;
-    let mut run = Run::new(context, &setup.cp, &setup.params);
+    let mut run = Run::new(context, &setup.cp, Rc::clone(&setup.codes), &setup.params);
     let note = machine_note_of(&run.machine, run.x_reading.as_deref());
     if setup.codes.is_empty() {
         let message = format!(

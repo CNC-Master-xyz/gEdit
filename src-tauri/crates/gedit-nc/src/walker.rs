@@ -10,7 +10,9 @@
 //! of Extents, the segments of the Backplot) stays with the consumer.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::rc::Rc;
 
+use crate::code_entry::CodeEntries;
 use crate::cycles::{self, CycleRefusal, Hole, PeckValues};
 use crate::decimal::Decimal;
 use crate::geom;
@@ -19,6 +21,7 @@ use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::modal::{self, py_str, Rotary, RotaryState, Tool};
 use crate::path::{self, Event, PathTracker, Step};
 use crate::re::{Flags, Regex};
+use crate::run;
 
 /// The axes a drilling cycle's holes move.
 const HOLE_AXES: [&str; 3] = ["X", "Y", "Z"];
@@ -70,7 +73,18 @@ pub struct PathWalker<'a> {
 impl<'a> PathWalker<'a> {
     /// `reach` as for [`PathTracker::new`]; the tracker keeps its flow bookkeeping.
     pub fn new(context: &'a Json, cp: &'a CompiledProfile, reach: bool) -> PathWalker<'a> {
-        let tracker = PathTracker::new(context, cp, reach, true);
+        let entries = Rc::new(CodeEntries::read(run::codes_of(context)));
+        PathWalker::with_entries(context, cp, entries, reach)
+    }
+
+    /// [`PathWalker::new`] with the context's code database already read (the run frame's).
+    pub fn with_entries(
+        context: &'a Json,
+        cp: &'a CompiledProfile,
+        entries: Rc<CodeEntries<'a>>,
+        reach: bool,
+    ) -> PathWalker<'a> {
+        let tracker = PathTracker::with_entries(context, cp, entries, reach, true);
         let profile = tracker.profile;
         PathWalker {
             holes_on: modal::machine_type_of(profile) != "lathe" && !tracker.codes.is_empty(),
@@ -304,7 +318,7 @@ impl<'a> PathWalker<'a> {
             return true;
         }
         for (entry, _, _) in &step.entries {
-            if entry.get("call").is_true()
+            if self.tracker.entries.of(entry).call
                 || entry
                     .get("params")
                     .items()
@@ -339,7 +353,7 @@ impl<'a> PathWalker<'a> {
             .iter()
             .map(|(e, _, _)| *e)
             .filter(|e| {
-                e.get("call").is_true()
+                self.tracker.entries.of(e).call
                     || e.get("params")
                         .items()
                         .iter()
@@ -437,12 +451,12 @@ impl<'a> PathWalker<'a> {
                         && self
                             .tracker
                             .interp
-                            .entry(&format!(
+                            .code_entry(&format!(
                                 "{}{}",
                                 t.address.as_deref().unwrap_or(""),
                                 t.value_text.as_deref().unwrap_or("")
                             ))
-                            .is_some_and(|entry| entry.get("call").is_true())
+                            .is_some_and(|entry| entry.call)
                 })
             {
                 return None;

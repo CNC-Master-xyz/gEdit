@@ -15,6 +15,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 
+use crate::code_entry::Sets;
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::json::{float_repr, Json};
 use crate::lex::{self, Kind, Token};
@@ -877,9 +878,14 @@ fn dict(value: &Json) -> &Json {
     }
 }
 
-/// `_sets`: the entry's `sets` object, or null.
-fn sets(entry: &Json) -> &Json {
-    dict(dict(entry).get("sets"))
+/// `_sets`: the `sets` of `entry`, one of the tracker's database.
+fn sets<'a: 'e, 'e>(tracker: &PathTracker<'a>, entry: &'e Json) -> Sets<'e> {
+    tracker.entries.of(entry).sets
+}
+
+/// The `sets` of the motion code a block runs with, or of none.
+fn motion_sets<'a: 'e, 'e>(tracker: &PathTracker<'a>, motion: Option<&'e Json>) -> Sets<'e> {
+    motion.map_or_else(Sets::default, |motion| sets(tracker, motion))
 }
 
 /// `_params`: the entry's parameters that are objects with a text address.
@@ -949,10 +955,8 @@ fn canonical(entry: &Json, written: &str) -> String {
     }
 }
 
-fn is_cycle_run(entry: &Json) -> bool {
-    sets(entry)
-        .get("cycle")
-        .as_str()
+fn is_cycle_run(sets: Sets) -> bool {
+    sets.text("cycle")
         .is_some_and(|cycle| CYCLE_RUNS.contains(&cycle))
 }
 
@@ -1113,7 +1117,7 @@ impl GeomData {
             .map(str::to_uppercase);
         let lathe = modal::machine_type_of(profile) == "lathe";
         let plane_codes = codes.iter().any(|(_, entry)| {
-            sets(entry)
+            sets(tracker, entry)
                 .get("plane")
                 .as_str()
                 .is_some_and(|plane| path::plane_axes(plane).is_some())
@@ -1145,14 +1149,14 @@ impl GeomData {
             .filter(|(_, members)| {
                 members
                     .iter()
-                    .any(|place| is_cycle_run(&tracker.codes[*place]))
+                    .any(|place| is_cycle_run(tracker.entries[*place].sets))
             })
             .collect();
         let distance_groups = codes
             .iter()
             .filter(|(_, e)| {
                 matches!(
-                    sets(e).get("distance").as_str(),
+                    sets(tracker, e).get("distance").as_str(),
                     Some("absolute") | Some("incremental")
                 )
             })
@@ -1187,7 +1191,9 @@ impl GeomData {
                 };
                 let slot = &mut owners[at];
                 slot.1.insert(group.clone());
-                if group.as_deref() == Some("motion") || !sets(entry).get("cycle").is_null() {
+                if group.as_deref() == Some("motion")
+                    || !sets(tracker, entry).get("cycle").is_null()
+                {
                     slot.1.insert(Some("motion or cycle".to_string()));
                 }
                 if positions || axis_of(param.get("address").as_str().unwrap_or("")).is_some() {
@@ -1657,14 +1663,15 @@ impl<'s, 'a> Block<'s, 'a> {
             .iter()
             .filter(|e| {
                 e.get("group").as_str() == Some("motion")
-                    && (truthy(sets(e).get("motion")) || truthy(sets(e).get("path")))
+                    && (truthy(sets(tracker, e).get("motion"))
+                        || truthy(sets(tracker, e).get("path")))
             })
             .copied()
             .collect();
         let motion_written = !written_motion.is_empty();
         let in_force_motion = motion_code.as_deref().and_then(|code| interp.entry(code));
         let motion = written_motion.last().copied().or(in_force_motion);
-        let arc = motion.filter(|m| sets(m).get("path").as_str() == Some("arc"));
+        let arc = motion.filter(|m| sets(tracker, m).get("path").as_str() == Some("arc"));
         let cycle_entry = step
             .cycle
             .as_deref()
@@ -1676,7 +1683,9 @@ impl<'s, 'a> Block<'s, 'a> {
             .and_then(|c| interp.entry(c));
         let mut cycles: Vec<&'a Json> = Vec::new();
         for entry in entries.iter().copied().chain(cycle_entry) {
-            if is_cycle_run(entry) && !cycles.iter().any(|known| same_json(known, entry)) {
+            if is_cycle_run(sets(tracker, entry))
+                && !cycles.iter().any(|known| same_json(known, entry))
+            {
                 cycles.push(entry);
             }
         }
@@ -1684,7 +1693,7 @@ impl<'s, 'a> Block<'s, 'a> {
             .iter()
             .filter(|e| {
                 matches!(
-                    sets(e).get("cycle").as_str(),
+                    sets(tracker, e).get("cycle").as_str(),
                     Some("call") | Some("call-modal")
                 )
             })
@@ -1694,7 +1703,7 @@ impl<'s, 'a> Block<'s, 'a> {
             .iter()
             .filter(|e| {
                 matches!(
-                    sets(e).get("cycle").as_str(),
+                    sets(tracker, e).get("cycle").as_str(),
                     Some("start") | Some("define")
                 )
             })
@@ -2322,7 +2331,7 @@ fn q_role<'a>(block: &Block<'_, 'a>, i: usize) -> (Option<WordRole<'a>>, usize) 
     let defines: Vec<&'a Json> = block
         .judged
         .iter()
-        .filter(|e| sets(e).get("cycle").as_str() == Some("define"))
+        .filter(|e| sets(block.tracker, e).get("cycle").as_str() == Some("define"))
         .copied()
         .collect();
     let owners: Vec<&'a Json> = if !defines.is_empty() {
@@ -2387,7 +2396,9 @@ fn marker_code(block: &Block, token: &Token) -> bool {
     if entry.get("group").as_str() != Some("nonmodal") {
         return false;
     }
-    params(entry).is_empty() && !truthy(sets(entry)) && modal::axis_words_of(entry).is_none()
+    params(entry).is_empty()
+        && !sets(block.tracker, entry).truthy()
+        && modal::axis_words_of(entry).is_none()
 }
 
 /// Every word and every code of `step`, in written order, with its role (contract items 1, 2).
@@ -2421,7 +2432,7 @@ pub fn roles_in<'a>(block: &Block<'_, 'a>) -> Vec<WordRole<'a>> {
             } else if modal::comp_side_of(entry).is_some() {
                 out.push(role("code-comp"));
             }
-            if kind == Kind::Call && is_cycle_run(entry) {
+            if kind == Kind::Call && is_cycle_run(sets(block.tracker, entry)) {
                 out.extend(call_roles(block, token, entry));
             }
             i += 1;
@@ -3042,7 +3053,7 @@ fn masked_text(block: &Block) -> String {
 /// The subprogram or macro call the block writes, or `None` (`_line_has_call`).
 pub fn line_has_call(block: &Block) -> Option<String> {
     for entry in &block.entries {
-        if entry.get("call").is_true()
+        if block.tracker.entries.of(entry).call
             || params(entry).iter().any(|p| truthy(p.get("programNumber")))
         {
             return Some(modal::py_str(entry.get("code")));
@@ -3069,7 +3080,9 @@ pub fn line_has_call(block: &Block) -> Option<String> {
         let name = call_name(&found_text);
         let entry = name.and_then(|name| block.tracker.interp.entry(&name));
         if let Some(entry) = entry {
-            if !sets(entry).get("cycle").is_null() || modal::frame_of(entry).is_some() {
+            if !sets(block.tracker, entry).get("cycle").is_null()
+                || modal::frame_of(entry).is_some()
+            {
                 continue;
             }
         }
@@ -3389,7 +3402,7 @@ pub fn contour_flips<'a>(
         .entries
         .iter()
         .filter(|e| {
-            sets(e).get("cycle").as_str() == Some("start")
+            sets(block.tracker, e).get("cycle").as_str() == Some("start")
                 && modal::axis_words_of(e) == Some("data")
         })
         .copied()
@@ -3488,7 +3501,7 @@ fn lathe_reasons(block: &Block, moving: bool) -> Vec<(String, String)> {
         let starts: Vec<&Json> = written
             .iter()
             .filter(|e| {
-                sets(e).get("cycle").as_str() == Some("start")
+                sets(block.tracker, e).get("cycle").as_str() == Some("start")
                     && modal::axis_words_of(e) == Some("data")
             })
             .copied()
@@ -3511,7 +3524,7 @@ fn lathe_reasons(block: &Block, moving: bool) -> Vec<(String, String)> {
     let contour_groups = &block.data.contour_groups;
     let both: Vec<&Json> = written.iter().chain(running.iter()).copied().collect();
     for entry in &both {
-        let cycle = sets(entry).get("cycle");
+        let cycle = sets(block.tracker, entry).get("cycle");
         let start_data =
             cycle.as_str() == Some("start") && modal::axis_words_of(entry) == Some("data");
         if start_data || group_in(entry, contour_groups) {
@@ -3529,7 +3542,7 @@ fn lathe_reasons(block: &Block, moving: bool) -> Vec<(String, String)> {
         }
     }
     for entry in &both {
-        let cycle = sets(entry).get("cycle");
+        let cycle = sets(block.tracker, entry).get("cycle");
         if !cycle.is_null() && !matches!(cycle.as_str(), Some("cancel") | Some("call-modal-next")) {
             if cycle.as_str() == Some("start")
                 && contains_json(&written, entry)
@@ -3551,7 +3564,7 @@ fn lathe_reasons(block: &Block, moving: bool) -> Vec<(String, String)> {
     }
     let motion = block.motion;
     let threaded = out.iter().any(|(reason, _)| reason == "thread");
-    if sets(motion.unwrap_or(&NULL)).get("path").as_str() == Some("cycle")
+    if motion_sets(block.tracker, motion).get("path").as_str() == Some("cycle")
         && (moving || block.motion_written)
         && !threaded
     {
@@ -3714,7 +3727,9 @@ fn judge_cycles(
         }
     }
     for entry in &block.entries {
-        if entry.get("group").as_str() == Some("cycle") && !truthy(sets(entry).get("cycle")) {
+        if entry.get("group").as_str() == Some("cycle")
+            && !truthy(sets(block.tracker, entry).get("cycle"))
+        {
             let held: Vec<String> = params(entry)
                 .iter()
                 .filter(|p| matches!(modal::position_of(p), Some("tool-axis") | Some("other")))
@@ -3923,7 +3938,11 @@ fn in_plane(entry: &Json) -> Vec<String> {
 
 /// The block moves at rapid (`_rapid`).
 fn rapid(block: &Block) -> bool {
-    if sets(block.motion.unwrap_or(&NULL)).get("motion").as_str() == Some("rapid") {
+    if motion_sets(block.tracker, block.motion)
+        .get("motion")
+        .as_str()
+        == Some("rapid")
+    {
         return true;
     }
     let rapid = match &block.data.rapid {
@@ -4131,7 +4150,9 @@ fn flow_reasons(
     }
     let mut unwritten: BTreeSet<String> = step.unwritten.iter().cloned().collect();
     if !unwritten.is_empty() {
-        let motion = sets(block.motion.unwrap_or(&NULL)).get("motion").as_str();
+        let motion = motion_sets(block.tracker, block.motion)
+            .get("motion")
+            .as_str();
         let linear = step
             .moves
             .iter()
@@ -4643,7 +4664,7 @@ pub fn refusals_in<'a>(
             }
         }
         for entry in &block.entries {
-            if sets(entry).get("radiusComp").as_str() == Some("on")
+            if sets(block.tracker, entry).get("radiusComp").as_str() == Some("on")
                 && modal::comp_side_of(entry).is_none()
             {
                 add("swap-unknown", &modal::py_str(entry.get("code")));

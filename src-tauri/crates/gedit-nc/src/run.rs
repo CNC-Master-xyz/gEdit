@@ -22,8 +22,10 @@
 
 use std::borrow::Borrow;
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 
 use crate::channels;
+use crate::code_entry::CodeEntries;
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::geom::{self, Op, Refusal, WordRole, Wrote};
 use crate::json::{float_repr, py_repr, Json, Obj};
@@ -497,21 +499,27 @@ pub fn profile_of(context: &Json) -> Option<&Json> {
         .then_some(profile)
 }
 
-/// The code database of the context, empty when the run has none.
+/// The code database of the context as written, empty when the run has none.
 pub fn codes_of(context: &Json) -> &[Json] {
     context.get("codes").items()
 }
 
+/// The code database of the context read into code entries, one time for the whole run: the
+/// commands, the path walker and the Backplot share it.
+pub fn entries_of(context: &Json) -> Rc<CodeEntries<'_>> {
+    Rc::new(CodeEntries::read(codes_of(context)))
+}
+
 /// What [`prepare`] hands a command: the context, the input lines, the profile and its
-/// compiled form, the checked form, the code database (empty when the run has none) and the
-/// scope.
+/// compiled form, the checked form, the code database read into code entries (empty when the
+/// run has none) and the scope.
 pub struct Setup<'c, P> {
     pub context: &'c Json,
     pub lines: &'c [String],
     pub profile: &'c Json,
     pub cp: CompiledProfile,
     pub params: P,
-    pub codes: &'c [Json],
+    pub codes: Rc<CodeEntries<'c>>,
     pub scope: Scope,
 }
 
@@ -565,7 +573,7 @@ pub fn prepare<'c, P>(
         profile,
         cp,
         params,
-        codes: codes_of(context),
+        codes: entries_of(context),
         scope: scope_of(context),
     })
 }
@@ -1119,6 +1127,8 @@ fn code_head(code: &Json) -> String {
 pub struct PlaneRun<'a, P: PlaneParams> {
     pub context: &'a Json,
     pub cp: &'a CompiledProfile,
+    /// The run frame's code entries.
+    pub entries: Rc<CodeEntries<'a>>,
     pub params: &'a P,
     pub run_reasons: &'a [(&'a str, &'a str)],
     pub op: Op,
@@ -1153,6 +1163,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
     pub fn new(
         context: &'a Json,
         cp: &'a CompiledProfile,
+        entries: Rc<CodeEntries<'a>>,
         params: &'a P,
         run_reasons: &'a [(&'a str, &'a str)],
     ) -> PlaneRun<'a, P> {
@@ -1168,7 +1179,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             _ => Decimal::zero(),
         };
         let identity = name == "rotate" && geom::rem_360(&degrees).is_zero();
-        let mut tracker = PathTracker::new(context, cp, false, true);
+        let mut tracker = PathTracker::with_entries(context, cp, Rc::clone(&entries), false, true);
         geom::ensure_data(&mut tracker);
         let profile = tracker.profile;
         let machine = machine::machine_params(context);
@@ -1176,6 +1187,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         PlaneRun {
             context,
             cp,
+            entries,
             params,
             run_reasons,
             op,
@@ -2527,7 +2539,13 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         if !self.blocks.iter().any(|b| !b.edits.is_empty() && b.arc) {
             return Ok(());
         }
-        let mut tracker = PathTracker::new(self.context, self.cp, false, false);
+        let mut tracker = PathTracker::with_entries(
+            self.context,
+            self.cp,
+            Rc::clone(&self.entries),
+            false,
+            false,
+        );
         geom::ensure_data(&mut tracker);
         let mut state: Option<LineState> = None;
         let start = self.first - preceding.len() as i64;
@@ -3083,7 +3101,13 @@ fn plane_run<P: PlaneParams>(
             "changed",
         ));
     }
-    let mut run = PlaneRun::new(context, &setup.cp, &setup.params, run_reasons);
+    let mut run = PlaneRun::new(
+        context,
+        &setup.cp,
+        Rc::clone(&setup.codes),
+        &setup.params,
+        run_reasons,
+    );
     run.walk(&scope.preceding, setup.lines, scope.first)?;
     let written = run.apply(setup.lines);
     if run.refused().is_empty() && (!run.exact || run.blocks.iter().any(|b| b.rounded != 0)) {

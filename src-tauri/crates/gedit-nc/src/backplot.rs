@@ -26,7 +26,9 @@
 
 use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write as _;
+use std::rc::Rc;
 
+use crate::code_entry::CodeEntries;
 use crate::cycles::{self, Hole};
 use crate::decimal::{Context, Decimal};
 use crate::json::Json;
@@ -69,10 +71,6 @@ fn d28_mul(a: &Decimal, b: &Decimal) -> Decimal {
 
 fn d28_div(a: &Decimal, b: &Decimal) -> Decimal {
     a.div(b, Context::DEFAULT).unwrap_or_else(Decimal::zero)
-}
-
-fn sets_of(entry: &Json) -> &Json {
-    entry.get("sets")
 }
 
 fn index_of(axis: &str) -> Option<usize> {
@@ -285,12 +283,13 @@ impl<'a, 'o> Walk<'a, 'o> {
     fn new(
         context: &'a Json,
         cp: &'a CompiledProfile,
+        entries: Rc<CodeEntries<'a>>,
         out: &'o mut Out,
         channel: i64,
     ) -> Walk<'a, 'o> {
         // The tracker's flow says which axes a jump, a loop, a call of a label or a block
         // that can be skipped leaves uncertain (`Step::unsure`).
-        let walker = PathWalker::new(context, cp, false);
+        let walker = PathWalker::with_entries(context, cp, entries, false);
         let profile = walker.tracker.profile;
         let lathe = modal::machine_type_of(profile) == "lathe";
         let rapid_word = match profile.get("addresses").get("rapid").as_str() {
@@ -770,7 +769,9 @@ impl<'a, 'o> Walk<'a, 'o> {
     ) {
         let entries: Vec<&'a Json> = step.entries.iter().map(|(e, _, _)| *e).collect();
         let motion = self.walker.tracker.pass_motion(&entries);
-        let arc_motion = motion.is_some_and(|m| sets_of(m).get("path").as_str() == Some("arc"));
+        let arc_motion = motion.is_some_and(|m| {
+            self.walker.tracker.entries.of(m).sets.get("path").as_str() == Some("arc")
+        });
         let unclear = self.read_written_vector(step, number, step.arc.is_some() || arc_motion);
 
         if step.kind == "machine" {
@@ -801,7 +802,10 @@ impl<'a, 'o> Walk<'a, 'o> {
                 .or_else(|| {
                     entries
                         .iter()
-                        .find(|e| sets_of(e).get("cycle").as_str() == Some("start"))
+                        .find(|e| {
+                            self.walker.tracker.entries.of(e).sets.get("cycle").as_str()
+                                == Some("start")
+                        })
                         .map(|e| py_str(e.get("code")))
                 })
                 .unwrap_or_default();
@@ -917,7 +921,9 @@ impl<'a, 'o> Walk<'a, 'o> {
         }
         // A single pass (`G90`, `G92`, `G94`): a block that moves runs it, and so does one that
         // writes only a length of it (`R-1.`).
-        if let Some(pass) = motion.filter(|m| sets_of(m).get("path").as_str() == Some("cycle")) {
+        if let Some(pass) = motion.filter(|m| {
+            self.walker.tracker.entries.of(m).sets.get("path").as_str() == Some("cycle")
+        }) {
             // (A pass the tracker could not resolve is listed above with its reason.)
             let runs =
                 step.kind == "move" || (step.kind == "none" && self.writes_pass_length(step, pass));
@@ -1131,7 +1137,7 @@ impl<'a, 'o> Walk<'a, 'o> {
                 .iter()
                 .any(|(e, _, _)| lex::normalize_code(&py_str(e.get("code"))) == *word)
         });
-        let sets = motion.map(sets_of);
+        let sets = motion.map(|m| self.walker.tracker.entries.of(m).sets);
         let arc_motion = sets.is_some_and(|s| s.get("path").as_str() == Some("arc"));
         let kind = match &step.arc {
             Some(arc) => {
@@ -1387,7 +1393,15 @@ impl<'a, 'o> Walk<'a, 'o> {
     /// time estimate's `roughing_contour`).
     fn roughing_contour(&self, step: &Step, entries: &[&Json]) -> Option<(Decimal, Decimal)> {
         for entry in entries {
-            if sets_of(entry).get("cycle").as_str() != Some("start")
+            if self
+                .walker
+                .tracker
+                .entries
+                .of(entry)
+                .sets
+                .get("cycle")
+                .as_str()
+                != Some("start")
                 || modal::axis_words_of(entry) != Some("data")
             {
                 continue;
@@ -1718,7 +1732,8 @@ pub fn compute(context: &Json, lines: &[String]) -> Result<String, String> {
                     document into the context."
             .to_string()
     })?;
-    if run::codes_of(context).is_empty() {
+    let entries = run::entries_of(context);
+    if entries.is_empty() {
         return Err(
             "The backplot needs the code database of this control, which tells a \
                     rapid from a feed move."
@@ -1742,7 +1757,7 @@ pub fn compute(context: &Json, lines: &[String]) -> Result<String, String> {
             pt: out.pt_line.len(),
         };
         let channel = group.index.map_or(-1, |index| index as i64);
-        let mut walker = Walk::new(context, &cp, &mut out, channel);
+        let mut walker = Walk::new(context, &cp, Rc::clone(&entries), &mut out, channel);
         for (&number, &text) in group.numbers.iter().zip(&group.lines) {
             let text = text.strip_suffix('\r').unwrap_or(text);
             walker.line(text, number);

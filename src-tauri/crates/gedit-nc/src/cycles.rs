@@ -24,6 +24,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
+use crate::code_entry::{CodeEntries, CodeEntry, Sets};
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::json::Json;
 use crate::lex::{self, Kind, Token};
@@ -372,15 +373,9 @@ fn one_of(value: &Json, texts: &[&str]) -> bool {
     value.as_str().is_some_and(|value| texts.contains(&value))
 }
 
-fn sets(entry: &Json) -> &Json {
-    entry.get("sets")
-}
-
-fn sets_opt(entry: Option<&Json>) -> &Json {
-    match entry {
-        Some(entry) => entry.get("sets"),
-        None => &Json::Null,
-    }
+/// The `sets` of `entry`, one of the interpreter's database, or of no entry.
+fn sets_in<'a: 'e, 'e>(interp: &ModalInterpreter<'a>, entry: Option<&'e Json>) -> Sets<'e> {
+    entry.map_or_else(Sets::default, |entry| interp.entries.of(entry).sets)
 }
 
 /// `_params`: the parameters that are dicts with a string address.
@@ -571,7 +566,9 @@ pub fn schema_for<'j>(expand: Option<&'j Json>, variant: Option<&str>) -> Option
 
 /// `CodeSets.cycleReturn` of a loaded entry: `initial`, `r-plane` or `None`.
 pub fn cycle_return_of(entry: Option<&Json>) -> Option<&'static str> {
-    let value = sets_opt(entry).get("cycleReturn").as_str()?;
+    let value = entry
+        .map_or_else(Sets::default, Sets::of)
+        .text("cycleReturn")?;
     CYCLE_RETURNS.iter().find(|known| **known == value).copied()
 }
 
@@ -633,10 +630,11 @@ pub fn needs_peck_values(schema: Option<&Json>) -> (bool, bool) {
 /// entry is no call here.
 pub fn call_of(step: &Step, interp: &ModalInterpreter) -> Option<String> {
     for (entry, _, _) in &step.entries {
-        if entry.as_obj().is_none() || truthy(sets(entry).get("cycle")) {
+        let read = interp.entries.of(entry);
+        if entry.as_obj().is_none() || truthy(read.sets.get("cycle")) {
             continue;
         }
-        if entry.get("call").is_true()
+        if read.call
             || params_of(entry)
                 .iter()
                 .any(|p| truthy(p.get("programNumber")))
@@ -779,21 +777,22 @@ struct Memory {
     database: Option<Database>,
 }
 
-fn database_of(codes: &[Json]) -> Database {
-    let dicts: Vec<(usize, &Json)> = codes
+fn database_of(entries: &CodeEntries) -> Database {
+    let dicts: Vec<(usize, CodeEntry)> = entries
         .iter()
         .enumerate()
-        .filter(|(_, e)| e.as_obj().is_some())
+        .filter(|(_, e)| e.json.as_obj().is_some())
+        .map(|(at, e)| (at, *e))
         .collect();
     let distance: BTreeSet<String> = dicts
         .iter()
-        .filter(|(_, e)| one_of(sets(e).get("distance"), &["absolute", "incremental"]))
-        .map(|(_, e)| modal::py_str(e.get("group")))
+        .filter(|(_, e)| one_of(e.sets.get("distance"), &["absolute", "incremental"]))
+        .map(|(_, e)| modal::py_str(e.json.get("group")))
         .collect();
     let returns: BTreeSet<String> = dicts
         .iter()
-        .filter(|(_, e)| cycle_return_of(Some(e)).is_some())
-        .map(|(_, e)| modal::py_str(e.get("group")))
+        .filter(|(_, e)| cycle_return_of(Some(e.json)).is_some())
+        .map(|(_, e)| modal::py_str(e.json.get("group")))
         .collect();
     Database {
         distance: distance.into_iter().collect(),
@@ -804,13 +803,13 @@ fn database_of(codes: &[Json]) -> Database {
     }
 }
 
-fn database<'m>(memory: &'m mut Memory, codes: &[Json]) -> &'m mut Database {
-    memory.database.get_or_insert_with(|| database_of(codes))
+fn database<'m>(memory: &'m mut Memory, entries: &CodeEntries) -> &'m mut Database {
+    memory.database.get_or_insert_with(|| database_of(entries))
 }
 
 /// `_roles`: [`roles_of`], once per entry and walk.
-fn roles(memory: &mut Memory, codes: &[Json], entry: &Json) -> OrdMap<&'static str> {
-    database(memory, codes)
+fn roles(memory: &mut Memory, entries: &CodeEntries, entry: &Json) -> OrdMap<&'static str> {
+    database(memory, entries)
         .roles
         .entry(entry_id(entry))
         .or_insert_with(|| roles_of(Some(entry)))
@@ -818,13 +817,14 @@ fn roles(memory: &mut Memory, codes: &[Json], entry: &Json) -> OrdMap<&'static s
 }
 
 /// `_straight_codes`: the entries that make a plain straight move of the kind `motion`.
-fn straight_codes(codes: &[(usize, &Json)], motion: &str) -> Vec<usize> {
+fn straight_codes(codes: &[(usize, CodeEntry)], motion: &str) -> Vec<usize> {
     let mut out = Vec::new();
-    for (at, entry) in codes {
+    for (at, read) in codes {
+        let entry = read.json;
         if !is(entry.get("group"), "motion") {
             continue;
         }
-        let sets = sets(entry);
+        let sets = read.sets;
         if !is(sets.get("motion"), motion) || truthy(sets.get("path")) {
             continue;
         }
@@ -867,7 +867,7 @@ pub fn straight_code<'a>(tracker: &PathTracker<'a>, motion: &str) -> Option<&'a 
     let database = match memory.and_then(|m| m.database.as_ref()) {
         Some(database) => database,
         None => {
-            fresh = database_of(codes);
+            fresh = database_of(&tracker.entries);
             &fresh
         }
     };
@@ -1194,7 +1194,7 @@ fn hidden_cycle(step: &Step, tracker: &PathTracker) -> Option<String> {
     }
     let running = running.filter(|r| !r.is_empty())?;
     let entry = interp.entry(&running);
-    if !one_of(sets_opt(entry).get("cycle"), &["start", "define"]) {
+    if !one_of(sets_in(interp, entry).get("cycle"), &["start", "define"]) {
         return None;
     }
     if step.kind == "frame" {
@@ -1242,14 +1242,15 @@ fn runs_under_mcall(
     if step
         .entries
         .iter()
-        .any(|(e, _, _)| truthy(sets(e).get("cycle")))
+        .any(|(e, _, _)| truthy(interp.entries.of(e).sets.get("cycle")))
     {
         return None;
     }
     let straight = step.entries.iter().find(|(e, _, _)| {
+        let sets = interp.entries.of(e).sets;
         is(e.get("group"), "motion")
-            && one_of(sets(e).get("motion"), &["rapid", "feed"])
-            && !truthy(sets(e).get("path"))
+            && one_of(sets.get("motion"), &["rapid", "feed"])
+            && !truthy(sets.get("path"))
     });
     if let Some((e, _, _)) = straight {
         return Some(format!(
@@ -1258,8 +1259,8 @@ fn runs_under_mcall(
         ));
     }
     let motion = match interp.group_code("motion") {
-        Some(code) => sets_opt(interp.entry(code)),
-        None => &Json::Null,
+        Some(code) => sets_in(interp, interp.entry(code)),
+        None => Sets::default(),
     };
     if !one_of(motion.get("motion"), &["rapid", "feed"]) || truthy(motion.get("path")) {
         return None;
@@ -1308,7 +1309,7 @@ fn data_alone(step: &Step, tracker: &PathTracker) -> Option<String> {
         return None;
     }
     let entry = interp.entry(running);
-    if !is(sets_opt(entry).get("cycle"), "start") {
+    if !is(sets_in(interp, entry).get("cycle"), "start") {
         return None;
     }
     let feed = upper_json(tracker.profile.get("addresses").get("feed"));
@@ -1403,8 +1404,9 @@ fn call_arguments(token: &Token, entry: &Json) -> (OrdMap<Token>, BTreeSet<Strin
 fn observe(memory: &mut Memory, step: &Step, tracker: &PathTracker) {
     let tokens = &step.tokens;
     let continues = tokens.iter().any(|t| t.kind == Kind::Continuation);
+    let entries = &tracker.interp.entries;
     for (entry, _, kind) in &step.entries {
-        if *kind == Kind::Keyword && is(sets(entry).get("cycle"), "define") {
+        if *kind == Kind::Keyword && is(entries.of(entry).sets.get("cycle"), "define") {
             memory.defining = Some((code_text(entry), step.line, OrdMap::new()));
         }
     }
@@ -1419,7 +1421,7 @@ fn observe(memory: &mut Memory, step: &Step, tracker: &PathTracker) {
     if step
         .entries
         .iter()
-        .any(|(e, _, _)| is(sets(e).get("cycle"), "call-modal-next"))
+        .any(|(e, _, _)| is(entries.of(e).sets.get("cycle"), "call-modal-next"))
     {
         memory.mcall = None;
         for token in tokens {
@@ -1428,7 +1430,7 @@ fn observe(memory: &mut Memory, step: &Step, tracker: &PathTracker) {
             }
             let entry = tracker.interp.entry(token.address.as_deref().unwrap_or(""));
             if let Some(entry) = entry {
-                if is(sets(entry).get("cycle"), "start") {
+                if is(entries.of(entry).sets.get("cycle"), "start") {
                     let (args, written) = call_arguments(token, entry);
                     memory.mcall = Some(((code_text(entry), step.line, args), written));
                 }
@@ -1436,13 +1438,14 @@ fn observe(memory: &mut Memory, step: &Step, tracker: &PathTracker) {
         }
     }
     for (entry, _, _) in &step.entries {
-        let comp = sets(entry).get("radiusComp");
+        let sets = entries.of(entry).sets;
+        let comp = sets.get("radiusComp");
         if one_of(comp, &["on", "off"]) {
             memory.comp_on = Some(is(comp, "on"));
         }
         if is(entry.get("group"), "motion")
-            && one_of(sets(entry).get("motion"), &["rapid", "feed"])
-            && !truthy(sets(entry).get("path"))
+            && one_of(sets.get("motion"), &["rapid", "feed"])
+            && !truthy(sets.get("path"))
         {
             let code = code_text(entry);
             if !memory.straight.contains(&code) {
@@ -1693,7 +1696,7 @@ impl<'t, 'a> Block<'t, 'a> {
     }
 
     fn roles(&mut self, entry: &Json) -> OrdMap<&'static str> {
-        roles(self.memory, self.tracker.codes, entry)
+        roles(self.memory, &self.tracker.entries, entry)
     }
 
     // -- the run ----------------------------------------------------------------
@@ -1746,7 +1749,7 @@ impl<'t, 'a> Block<'t, 'a> {
             }
         };
         self.codes = code_tokens(step, self.interp());
-        let kind = sets(entry).get("cycle");
+        let kind = self.interp().entries.of(entry).sets.get("cycle");
         let call_token = (0..step.tokens.len()).find(|at| {
             step.tokens[*at].kind == Kind::Call
                 && self.codes.get(at).is_some_and(|e| std::ptr::eq(*e, entry))
@@ -1754,7 +1757,10 @@ impl<'t, 'a> Block<'t, 'a> {
         let calls: Vec<(usize, &'a Json)> = (0..step.tokens.len())
             .filter_map(|at| {
                 let e = *self.codes.get(&at)?;
-                if one_of(sets(e).get("cycle"), &["call", "call-modal"]) {
+                if one_of(
+                    self.interp().entries.of(e).sets.get("cycle"),
+                    &["call", "call-modal"],
+                ) {
                     Some((at, e))
                 } else {
                     None
@@ -1980,7 +1986,7 @@ impl<'t, 'a> Block<'t, 'a> {
             let starts = self
                 .codes
                 .values()
-                .any(|e| is(sets(e).get("cycle"), "start"));
+                .any(|e| is(self.interp().entries.of(e).sets.get("cycle"), "start"));
             if starts && self.memory.initial.is_some() {
                 let initial = self.col(self.memory.initial.as_ref());
                 if initial.as_ref() != Some(&start_z) {
@@ -2134,8 +2140,9 @@ impl<'t, 'a> Block<'t, 'a> {
         let mut covered: BTreeSet<String> = BTreeSet::new();
         for at in 0..self.step.tokens.len() {
             if let Some(e) = self.codes.get(&at) {
-                if !is(sets(e).get("cycle"), "start")
-                    && (is(e.get("group"), "motion") || truthy(sets(e).get("lengthComp")))
+                let sets = self.interp().entries.of(e).sets;
+                if !is(sets.get("cycle"), "start")
+                    && (is(e.get("group"), "motion") || truthy(sets.get("lengthComp")))
                 {
                     for p in params_of(e) {
                         covered.insert(address_of(p).to_uppercase());
@@ -2147,7 +2154,8 @@ impl<'t, 'a> Block<'t, 'a> {
         for at in 0..self.step.tokens.len() {
             let token = self.token(at);
             if let Some(entry_of) = self.codes.get(&at).copied() {
-                if is(sets(entry_of).get("cycle"), "start") {
+                let sets = self.interp().entries.of(entry_of).sets;
+                if is(sets.get("cycle"), "start") {
                     removed.insert(at);
                 } else if is(entry_of.get("group"), "motion") {
                     // A motion code and a drilling cycle in one block: the control cancels the
@@ -2156,7 +2164,7 @@ impl<'t, 'a> Block<'t, 'a> {
                         "param-unknown",
                         format!("{}, a motion code in the cycle block", text_of(token)),
                     );
-                } else if truthy(sets(entry_of).get("lengthComp")) {
+                } else if truthy(sets.get("lengthComp")) {
                     // Fix batch 1 (NC-16): a tool length offset taken in the cycle block.
                     self.refuse(
                         "param-unknown",
@@ -2427,7 +2435,10 @@ impl<'t, 'a> Block<'t, 'a> {
         let interp = &self.tracker.interp;
         let mut comp = self.memory.comp_on == Some(true);
         for (_, value) in interp.groups() {
-            if is(sets_opt(interp.entry(&value.code)).get("radiusComp"), "on") {
+            if is(
+                sets_in(interp, interp.entry(&value.code)).get("radiusComp"),
+                "on",
+            ) {
                 comp = true;
             }
         }
@@ -2442,7 +2453,9 @@ impl<'t, 'a> Block<'t, 'a> {
         if let Some(frame) = frame {
             self.refuse("frame", format!("{} (line {})", frame.code, frame.line));
         }
-        let groups = database(self.memory, self.tracker.codes).distance.clone();
+        let groups = database(self.memory, &self.tracker.entries)
+            .distance
+            .clone();
         if !groups.is_empty() {
             let interp = &self.tracker.interp;
             let distance = interp.distance();
@@ -2459,7 +2472,7 @@ impl<'t, 'a> Block<'t, 'a> {
         if !is(schema.get("returnBy"), "code") {
             return None;
         }
-        let groups = database(self.memory, self.tracker.codes).returns.clone();
+        let groups = database(self.memory, &self.tracker.entries).returns.clone();
         let interp = &self.tracker.interp;
         for value in group_state(interp, &groups) {
             if assumed(value) {
@@ -2574,7 +2587,7 @@ impl<'t, 'a> Block<'t, 'a> {
     fn spindle_code(&self) -> Option<String> {
         let interp = self.interp();
         let entry = interp.entry(interp.group_code("spindle")?)?;
-        if is(sets(entry).get("spindle"), "on") {
+        if is(interp.entries.of(entry).sets.get("spindle"), "on") {
             Some(code_text(entry))
         } else {
             None

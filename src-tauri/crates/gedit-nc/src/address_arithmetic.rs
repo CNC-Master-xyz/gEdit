@@ -12,8 +12,10 @@
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::rc::Rc;
 
 use crate::block;
+use crate::code_entry::{CodeEntries, Sets};
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::json::{py_repr, Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, NumericLiteral, Token};
@@ -80,8 +82,6 @@ const FK_KEPT: [&str; 34] = [
     "PR", "PA", "IPR", "IPA", "CCPR", "CCPA", "ICCPR", "ICCPA", "ICCX", "ICCY", "RX", "RY", "RPR",
     "RPA", "RAN", "PAR", "RCCX", "RCCY", "RCCPR", "RCCPA",
 ];
-
-static NULL: Json = Json::Null;
 
 type Refusal = Option<(&'static str, String)>;
 type Run2<T> = Result<T, String>;
@@ -770,18 +770,8 @@ fn motion_letters(codes: &[Json]) -> BTreeSet<String> {
     out
 }
 
-fn sets_of(entry: &Json) -> &Json {
-    let sets = entry.get("sets");
-    if sets.as_obj().is_some() {
-        sets
-    } else {
-        &NULL
-    }
-}
-
-/// `sets_of(entry).get(key)` when it is text.
-fn sets_str<'j>(entry: &'j Json, key: &str) -> Option<&'j str> {
-    sets_of(entry).get(key).as_str()
+fn sets_of<'a: 'e, 'e>(entries: &CodeEntries<'a>, entry: &'e Json) -> Sets<'e> {
+    entries.of(entry).sets
 }
 
 fn params_of(entry: &Json) -> impl Iterator<Item = &Json> {
@@ -822,13 +812,13 @@ fn param_axis(codes: &[&Json], address: &str) -> Option<String> {
 
 /// The code of a parameter of `codes` that is a coordinate of an axis and belongs to no arc;
 /// `None` for an arc's point or any other word.
-fn point_owner(codes: &[&Json], address: &str) -> Option<String> {
+fn point_owner(entries: &CodeEntries, codes: &[&Json], address: &str) -> Option<String> {
     for entry in codes {
         let axis = param_named(entry, address)
             .and_then(|param| param.get("axis").as_str())
             .filter(|axis| !axis.is_empty());
         if axis.is_some() {
-            return if sets_str(entry, "path") == Some("arc") {
+            return if sets_of(entries, entry).text("path") == Some("arc") {
                 None
             } else {
                 Some(code_of(Some(entry), "the cycle"))
@@ -907,9 +897,9 @@ fn name_of(entry: &Json) -> String {
 }
 
 /// T093: a DEF-active cycle whose parameters the run judges (Klartext cycle 20).
-fn is_def_active(entry: &Json) -> bool {
+fn is_def_active(entries: &CodeEntries, entry: &Json) -> bool {
     entry.get("group").as_str() == Some("cycle")
-        && !truthy(sets_of(entry).get("cycle"))
+        && !truthy(sets_of(entries, entry).get("cycle"))
         && params_of(entry).next().is_some()
 }
 
@@ -1204,6 +1194,7 @@ fn has_number(text: &str, name: &str) -> bool {
 /// Fills in what the block writes, from its tokens and the database.
 fn read_block<'a>(
     block: &mut Block<'a>,
+    entries: &CodeEntries<'a>,
     entry_of: &dyn Fn(&str) -> Option<&'a Json>,
     letters: &BTreeSet<String>,
 ) {
@@ -1286,7 +1277,7 @@ fn read_block<'a>(
                                 block.generic_cycle =
                                     Some(format!("{} {}", name, number.as_deref().unwrap_or("")));
                             }
-                            if sets_str(entry, "cycle") == Some("call-modal-next") {
+                            if sets_of(entries, entry).text("cycle") == Some("call-modal-next") {
                                 block.modal_keyword = true;
                             }
                         }
@@ -1363,6 +1354,7 @@ fn blocks_of<'a>(
     first_number: i64,
     mut state: Option<LineState>,
     cp: &CompiledProfile,
+    entries: &CodeEntries<'a>,
     entry_of: &dyn Fn(&str) -> Option<&'a Json>,
     letters: &BTreeSet<String>,
 ) -> Vec<Block<'a>> {
@@ -1389,7 +1381,7 @@ fn blocks_of<'a>(
         out.push(Block::new(pending));
     }
     for block in &mut out {
-        read_block(block, entry_of, letters);
+        read_block(block, entries, entry_of, letters);
     }
     out
 }
@@ -1648,12 +1640,12 @@ struct Run<'a> {
 }
 
 impl<'a> Run<'a> {
-    fn new(setup: Setup<'a>, cp: &'a CompiledProfile, codes: &'a [Json]) -> Run<'a> {
+    fn new(setup: Setup<'a>, cp: &'a CompiledProfile, entries: Rc<CodeEntries<'a>>) -> Run<'a> {
         let rotary = RotaryState::new(setup.profile);
         Run {
             setup,
             cp,
-            interp: ModalInterpreter::new(Some(cp), codes),
+            interp: ModalInterpreter::with_entries(Some(cp), entries),
             blocks: Vec::new(),
             groups: Vec::new(),
             iso_group: None,
@@ -1693,7 +1685,12 @@ impl<'a> Run<'a> {
 
     fn read(&self, block: &mut Block<'a>) {
         let interp = &self.interp;
-        read_block(block, &|code| interp.entry(code), &self.setup.letters);
+        read_block(
+            block,
+            &interp.entries,
+            &|code| interp.entry(code),
+            &self.setup.letters,
+        );
     }
 
     fn plane(&self) -> &str {
@@ -2059,7 +2056,11 @@ impl<'a> Run<'a> {
         let entry = code.as_deref().and_then(|code| self.entry(code));
         self.motion_entry = entry;
         let lengths = pass_lengths(entry);
-        if lengths.is_empty() || entry.is_some_and(|entry| sets_str(entry, "path") == Some("arc")) {
+        if lengths.is_empty()
+            || entry.is_some_and(|entry| {
+                sets_of(&self.interp.entries, entry).text("path") == Some("arc")
+            })
+        {
             self.pass_entry = None;
             self.pass_group = None;
             return;
@@ -2216,7 +2217,7 @@ impl<'a> Run<'a> {
         if let Some((entry, _)) = entries
             .iter()
             .rev()
-            .find(|(e, _)| is_def_active(e))
+            .find(|(e, _)| is_def_active(&self.interp.entries, e))
             .copied()
         {
             let group = self.new_group(GroupKind::Active, Some(entry), number);
@@ -2236,7 +2237,7 @@ impl<'a> Run<'a> {
             .iter()
             .filter(|(e, _)| {
                 matches!(
-                    sets_str(e, "cycle"),
+                    sets_of(&self.interp.entries, e).text("cycle"),
                     Some("start" | "define" | "call" | "call-modal")
                 )
             })
@@ -2246,7 +2247,7 @@ impl<'a> Run<'a> {
         // A definition, known or not, replaces the one before it and ends a modal call.
         let defines: Vec<&'a Json> = cycles
             .iter()
-            .filter(|(e, _)| sets_str(e, "cycle") == Some("define"))
+            .filter(|(e, _)| sets_of(&self.interp.entries, e).text("cycle") == Some("define"))
             .map(|(e, _)| *e)
             .collect();
         if !defines.is_empty() || block.generic_cycle.is_some() {
@@ -2261,13 +2262,18 @@ impl<'a> Run<'a> {
         }
         let calls: Vec<&'a Json> = cycles
             .iter()
-            .filter(|(e, _)| matches!(sets_str(e, "cycle"), Some("call" | "call-modal")))
+            .filter(|(e, _)| {
+                matches!(
+                    sets_of(&self.interp.entries, e).text("cycle"),
+                    Some("call" | "call-modal")
+                )
+            })
             .map(|(e, _)| *e)
             .collect();
         if !calls.is_empty() {
             self.modal_call = calls
                 .iter()
-                .any(|e| sets_str(e, "cycle") == Some("call-modal"));
+                .any(|e| sets_of(&self.interp.entries, e).text("cycle") == Some("call-modal"));
             block.call_entries = calls;
             if self.defined.is_none() {
                 return Some(self.new_group(GroupKind::Undefined, None, number));
@@ -2281,7 +2287,7 @@ impl<'a> Run<'a> {
         // A cycle written as a call (`CYCLE81(…)`), repeated behind `MCALL`.
         let starts: Vec<(&'a Json, Kind)> = cycles
             .iter()
-            .filter(|(e, _)| sets_str(e, "cycle") == Some("start"))
+            .filter(|(e, _)| sets_of(&self.interp.entries, e).text("cycle") == Some("start"))
             .copied()
             .collect();
         let call_starts: Vec<&'a Json> = starts
@@ -2409,8 +2415,9 @@ impl<'a> Run<'a> {
             (Some(first), Some(second)) if first.is_alphabetic() && second.is_ascii_digit() => {}
             _ => return false,
         }
-        self.entry(&running)
-            .is_some_and(|entry| sets_str(entry, "cycle") == Some("start"))
+        self.entry(&running).is_some_and(|entry| {
+            sets_of(&self.interp.entries, entry).text("cycle") == Some("start")
+        })
     }
 
     /// The motion code in force, as a code whose lengths the block may write, unless the
@@ -2554,8 +2561,14 @@ impl<'a> Run<'a> {
         }
         if block.word_cycle {
             // NCR-1: a cycle and an arc code in one block (`G2 G81 … R2.`).
-            if let Some(arc) = codes.iter().find(|e| sets_str(e, "path") == Some("arc")) {
-                let cycle = match codes.iter().find(|e| sets_str(e, "cycle") == Some("start")) {
+            if let Some(arc) = codes
+                .iter()
+                .find(|e| sets_of(&self.interp.entries, e).text("path") == Some("arc"))
+            {
+                let cycle = match codes
+                    .iter()
+                    .find(|e| sets_of(&self.interp.entries, e).text("cycle") == Some("start"))
+                {
                     Some(entry) => name_of(entry),
                     None => code_of(group.and_then(|g| self.groups[g].entry), "the cycle"),
                 };
@@ -2715,7 +2728,7 @@ impl<'a> Run<'a> {
             // axis, moved with the end point or the arc is not left whole.
             let geo = self.geometry_of(token, &address, &plain);
             if let Some(geo) = geo.as_ref().filter(|geo| has(&setup.chosen, &geo.1)) {
-                let owner = point_owner(&plain, &address);
+                let owner = point_owner(&self.interp.entries, &plain, &address);
                 if geo.0 == "expression" {
                     let message = match &owner {
                         Some(owner) => format!(
@@ -3050,7 +3063,7 @@ impl<'a> Run<'a> {
             ));
         }
         for entry in codes {
-            if !entry.get("call").is_true() {
+            if !self.interp.entries.of(entry).call {
                 continue;
             }
             // NC-6: a program call hands the block's words to another program.
@@ -3240,7 +3253,7 @@ impl<'a> Run<'a> {
         let mut entries: Vec<&'a Json> = Vec::new();
         for entry in block.codes().into_iter().chain(self.motion_lengths(block)) {
             if self.pass_entry.is_some_and(|pass| same(pass, entry))
-                || !sets_of(entry).get("cycle").is_null()
+                || !sets_of(&self.interp.entries, entry).get("cycle").is_null()
                 || entries.iter().any(|known| same(known, entry))
             {
                 continue;
@@ -3263,7 +3276,7 @@ impl<'a> Run<'a> {
                     _ => continue,
                 };
                 if has(chosen, &address) {
-                    if sets_str(entry, "path") == Some("arc") {
+                    if sets_of(&self.interp.entries, entry).text("path") == Some("arc") {
                         let refusal = self.chosen_radius(block, entry, *id, &along);
                         if refusal.is_some() {
                             return refusal;
@@ -3483,18 +3496,18 @@ impl<'a> Run<'a> {
         let codes = block.codes();
         if codes
             .iter()
-            .any(|e| modal::axis_words_of(e) == Some("data") || e.get("call").is_true())
+            .any(|e| modal::axis_words_of(e) == Some("data") || self.interp.entries.of(e).call)
         {
             return None;
         }
         let mut arc = codes
             .iter()
-            .find(|e| sets_str(e, "path") == Some("arc"))
+            .find(|e| sets_of(&self.interp.entries, e).text("path") == Some("arc"))
             .copied();
         if arc.is_none()
-            && self
-                .motion_entry
-                .is_some_and(|entry| sets_str(entry, "path") == Some("arc"))
+            && self.motion_entry.is_some_and(|entry| {
+                sets_of(&self.interp.entries, entry).text("path") == Some("arc")
+            })
             && self.positions(block)
         {
             arc = self.motion_entry;
@@ -3549,11 +3562,11 @@ impl<'a> Run<'a> {
         };
         if found.is_none() {
             if let Some(motion) = motion {
-                if sets_str(motion, "path") != Some("arc")
-                    && sets_str(motion, "motion") != Some("rapid")
-                    && !codes
-                        .iter()
-                        .any(|e| modal::axis_words_of(e) == Some("data") || e.get("call").is_true())
+                if sets_of(&self.interp.entries, motion).text("path") != Some("arc")
+                    && sets_of(&self.interp.entries, motion).text("motion") != Some("rapid")
+                    && !codes.iter().any(|e| {
+                        modal::axis_words_of(e) == Some("data") || self.interp.entries.of(e).call
+                    })
                     && (self.positions(block)
                         || codes
                             .iter()
@@ -3613,7 +3626,7 @@ impl<'a> Run<'a> {
         let mut out: Vec<(TokId, &'a Json)> = Vec::new();
         for entry in block.codes() {
             if entry.get("group").as_str() != Some("motion")
-                || !sets_of(entry).get("cycle").is_null()
+                || !sets_of(&self.interp.entries, entry).get("cycle").is_null()
             {
                 continue;
             }
@@ -4330,7 +4343,7 @@ impl<'a> Run<'a> {
         if block
             .codes()
             .iter()
-            .any(|entry| truthy(sets_of(entry).get("motion")))
+            .any(|entry| truthy(sets_of(&self.interp.entries, entry).get("motion")))
             && self.positions(block)
         {
             return Some("end");
@@ -4393,6 +4406,7 @@ impl<'a> Run<'a> {
             self.selection_first,
             self.selection_state,
             self.cp,
+            &interp.entries,
             &entry_of,
             &self.setup.letters,
         );
@@ -4469,8 +4483,15 @@ impl<'a> Run<'a> {
                 Some(following) => {
                     let mut still_open = current.is_some();
                     let mut pole_below = false;
-                    let below =
-                        blocks_of(following, 0, None, self.cp, &entry_of, &self.setup.letters);
+                    let below = blocks_of(
+                        following,
+                        0,
+                        None,
+                        self.cp,
+                        &interp.entries,
+                        &entry_of,
+                        &self.setup.letters,
+                    );
                     for block in &below {
                         match self.fk_kind(block) {
                             Some("element") => {
@@ -5560,6 +5581,8 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     } = frame;
     let base_line = scope.first;
     let preceding = scope.preceding;
+    let entries = codes;
+    let codes = entries.json();
 
     let setup = Setup::new(context, profile, codes, params);
     let mut findings = Findings::new(MAX_FINDINGS);
@@ -5593,7 +5616,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         ));
     }
 
-    let mut run = Run::new(setup, &cp, codes);
+    let mut run = Run::new(setup, &cp, entries);
     run.is_selection = scope.selection;
     run.following = run::following_lines(context);
     let mut all: Vec<String> = preceding.clone();

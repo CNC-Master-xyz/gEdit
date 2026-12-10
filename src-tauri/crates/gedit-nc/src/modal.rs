@@ -11,6 +11,9 @@
 //! side by side. `tests/fixtures/modal` holds the goldens all three implementations pass.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::rc::Rc;
+
+use crate::code_entry::{CodeEntries, CodeEntry, Sets};
 
 use crate::decimal::Decimal;
 use crate::json::{float_repr, Json, Obj};
@@ -156,25 +159,15 @@ pub fn build_index(codes: &[Json]) -> HashMap<String, usize> {
     index
 }
 
-/// The entry's `sets` member (plan §7.2), or null.
-fn sets_of(entry: &Json) -> &Json {
-    let sets = entry.get("sets");
-    if sets.as_obj().is_some() {
-        sets
-    } else {
-        &NULL
-    }
-}
-
 /// The code in `tokens` that makes this block's speed word a clamp, or `None` (AD-19 rule
 /// 4). The answer is the entry's canonical code, so `G050` and `G50` give `G50`.
 pub fn speed_limit_of(codes: &[Json], tokens: &[Token]) -> Option<String> {
-    speed_limit_with(codes, &build_index(codes), tokens)
+    speed_limit_with(&CodeEntries::read(codes), &build_index(codes), tokens)
 }
 
-/// [`speed_limit_of`] with the index of `codes` already built ([`build_index`]).
+/// [`speed_limit_of`] with the database already read and its index built ([`build_index`]).
 pub fn speed_limit_with(
-    codes: &[Json],
+    entries: &CodeEntries,
     index: &HashMap<String, usize>,
     tokens: &[Token],
 ) -> Option<String> {
@@ -183,8 +176,9 @@ pub fn speed_limit_with(
     }
     for code in codes_in(tokens, index) {
         if let Some(place) = index.get(&lex::normalize_code(&code)) {
-            let entry = &codes[*place];
-            if sets_of(entry).get("speedLimit").is_true() {
+            let read = &entries[*place];
+            let entry = read.json;
+            if read.sets.get("speedLimit").is_true() {
                 return Some(
                     nonempty(entry.get("code").as_str())
                         .map(str::to_string)
@@ -365,15 +359,7 @@ pub fn zero_call_closes(entry: &Json, args_text: Option<&str>) -> bool {
 /// Which side of the speed range this code's `S` bounds: `upper`, `lower` or `None` when the
 /// code sets no speed limit at all.
 pub fn speed_limit_bound_of(entry: &Json) -> Option<&'static str> {
-    let sets = sets_of(entry);
-    if !sets.get("speedLimit").is_true() {
-        return None;
-    }
-    Some(if sets.get("speedLimitBound").as_str() == Some("lower") {
-        "lower"
-    } else {
-        "upper"
-    })
+    Sets::of(entry).speed_limit_bound()
 }
 
 /// What a code parameter is to a program shift (R8): `tool-axis`, `none`, `other`, `mode`,
@@ -387,27 +373,19 @@ pub fn position_of(param: &Json) -> Option<&str> {
 
 /// `on` or `off` for a code that switches tool centre point control, else `None`.
 pub fn tcp_of(entry: &Json) -> Option<&str> {
-    one_of(sets_of(entry).get("tcp"), &["on", "off"])
+    Sets::of(entry).tcp()
 }
 
 /// `cw` or `ccw`: the direction of the arc this code cuts, or `None`. Only on an entry with
 /// `sets.path == 'arc'`.
 pub fn arc_direction_of(entry: &Json) -> Option<&str> {
-    let sets = sets_of(entry);
-    if sets.get("path").as_str() != Some("arc") {
-        return None;
-    }
-    one_of(sets.get("arcDirection"), &["cw", "ccw"])
+    Sets::of(entry).arc_direction()
 }
 
 /// `left` or `right`: the side the tool keeps to under this compensation code, or `None`.
 /// Only with `sets.radiusComp == 'on'`.
 pub fn comp_side_of(entry: &Json) -> Option<&str> {
-    let sets = sets_of(entry);
-    if sets.get("radiusComp").as_str() != Some("on") {
-        return None;
-    }
-    one_of(sets.get("compSide"), &["left", "right"])
+    Sets::of(entry).comp_side()
 }
 
 /// What the app's validator accepts as a direction word: an ASCII letter, ASCII letters and
@@ -807,8 +785,8 @@ struct Facts {
     cycle: Option<String>,
 }
 
-fn facts_of(entry: &Json) -> Facts {
-    let sets = sets_of(entry);
+fn facts_of(read: &CodeEntry) -> Facts {
+    let (entry, sets) = (read.json, read.sets);
     Facts {
         canonical: nonempty(entry.get("code").as_str()).map(str::to_string),
         group: nonempty(entry.get("group").as_str()).map(str::to_string),
@@ -888,8 +866,10 @@ pub struct ModalInterpreter<'a> {
     cp: Option<&'a CompiledProfile>,
     /// The code database the interpreter was given.
     pub codes: &'a [Json],
+    /// The code database, read into code entries.
+    pub entries: Rc<CodeEntries<'a>>,
     /// Written code (normalized) -> the place of its entry in `codes`.
-    entries: HashMap<String, usize>,
+    index: HashMap<String, usize>,
     facts: Vec<Facts>,
     profile: &'a Json,
 
@@ -967,7 +947,16 @@ impl<'a> ModalInterpreter<'a> {
     /// `cp` is the compiled effective profile, or `None` for no profile at all (what
     /// [`FeedModeTracker`] runs with); `codes` the context's code database.
     pub fn new(cp: Option<&'a CompiledProfile>, codes: &'a [Json]) -> ModalInterpreter<'a> {
-        let entries = build_index(codes);
+        ModalInterpreter::with_entries(cp, Rc::new(CodeEntries::read(codes)))
+    }
+
+    /// [`ModalInterpreter::new`] with the code database already read (the run frame's).
+    pub fn with_entries(
+        cp: Option<&'a CompiledProfile>,
+        entries: Rc<CodeEntries<'a>>,
+    ) -> ModalInterpreter<'a> {
+        let codes = entries.json();
+        let index = build_index(codes);
         let profile: &'a Json = match cp {
             Some(cp) if cp.profile.as_obj().is_some() => &cp.profile,
             _ => &NULL,
@@ -1007,7 +996,7 @@ impl<'a> ModalInterpreter<'a> {
 
         let mut owners = HashMap::new();
         let mut owner_heads = HashSet::new();
-        for (key, place) in &entries {
+        for (key, place) in &index {
             let words = own_words_of(&codes[*place]);
             if words.is_empty() {
                 continue;
@@ -1016,13 +1005,12 @@ impl<'a> ModalInterpreter<'a> {
             let code = codes[*place].get("code").as_str().unwrap_or("").to_string();
             owners.insert(*place, (code, words));
         }
-        let cycle_is =
-            |entry: &Json, value: &str| sets_of(entry).get("cycle").as_str() == Some(value);
+        let cycle_is = |entry: &CodeEntry, value: &str| entry.sets.text("cycle") == Some(value);
 
         let mut interp = ModalInterpreter {
             cp,
             codes,
-            facts: codes.iter().map(facts_of).collect(),
+            facts: entries.iter().map(facts_of).collect(),
             profile,
             feed_address,
             speed_address,
@@ -1042,8 +1030,8 @@ impl<'a> ModalInterpreter<'a> {
                 .get("toolList")
                 .get("collapseOffsetDigits")
                 .is_true(),
-            has_distance: codes.iter().any(|entry| {
-                one_of(sets_of(entry).get("distance"), &["absolute", "incremental"]).is_some()
+            has_distance: entries.iter().any(|entry| {
+                one_of(entry.sets.get("distance"), &["absolute", "incremental"]).is_some()
             }),
             has_bare_frames: codes
                 .iter()
@@ -1057,10 +1045,13 @@ impl<'a> ModalInterpreter<'a> {
                 .map_or(String::new(), upper),
             has_empty_closes: codes.iter().any(|entry| empty_closes_of(entry).is_some()),
             has_block_feed: codes.iter().any(|entry| entry.get("blockFeed").is_true()),
-            has_modal_next: codes.iter().any(|entry| cycle_is(entry, "call-modal-next")),
+            has_modal_next: entries
+                .iter()
+                .any(|entry| cycle_is(entry, "call-modal-next")),
             owners,
             owner_heads,
             entries,
+            index,
 
             groups: Vec::new(),
             feed_unit_group: UNKNOWN.to_string(),
@@ -1113,7 +1104,7 @@ impl<'a> ModalInterpreter<'a> {
     }
 
     fn entry_at(&self, code: &str) -> Option<usize> {
-        self.entries.get(&lex::normalize_code(code)).copied()
+        self.index.get(&lex::normalize_code(code)).copied()
     }
 
     // -- the power-on state -------------------------------------------------
@@ -1192,8 +1183,8 @@ impl<'a> ModalInterpreter<'a> {
                 // The power-on code carries its own meaning: a lathe that powers on in
                 // `G99` powers on in feed per revolution.
                 if let Some(place) = self.entry_at(code) {
-                    let codes = self.codes;
-                    self.apply_sets(sets_of(&codes[place]), 0, true);
+                    let sets = self.entries[place].sets;
+                    self.apply_sets(sets, 0, true);
                 }
             }
         }
@@ -1277,11 +1268,10 @@ impl<'a> ModalInterpreter<'a> {
         // before a single address word is read (rules 4 and 6 both depend on it).
         self.axis_plane = false;
         self.read_values(tokens);
-        let database = self.codes;
         // Rule 11b: a `'call-modal-next'` word ends the modal call in force.
         self.block_modal_next = self.has_modal_next
             && codes.iter().any(|(_, place)| {
-                sets_of(&database[*place]).get("cycle").as_str() == Some("call-modal-next")
+                self.entries[*place].sets.text("cycle") == Some("call-modal-next")
             });
         if self.block_modal_next {
             self.mcall = None;
@@ -1293,7 +1283,7 @@ impl<'a> ModalInterpreter<'a> {
             && self.feed_back.is_none()
             && codes
                 .iter()
-                .any(|(_, place)| database[*place].get("blockFeed").is_true())
+                .any(|(_, place)| self.codes[*place].get("blockFeed").is_true())
         {
             // Rule 17: what is in force before the block's own feed word is read.
             self.feed_back = Some((self.feed.clone(), self.feed_unit_word.clone()));
@@ -1370,7 +1360,7 @@ impl<'a> ModalInterpreter<'a> {
                     if !self.owner_heads.contains(head_of(&upper(strip(name)))) {
                         continue;
                     }
-                    self.entry_at(&keyword_code(tokens, i, &self.entries))
+                    self.entry_at(&keyword_code(tokens, i, &self.index))
                 }
                 _ => continue,
             };
@@ -1425,7 +1415,7 @@ impl<'a> ModalInterpreter<'a> {
                     }
                 }
                 Kind::Keyword => {
-                    let code = keyword_code(tokens, i, &self.entries);
+                    let code = keyword_code(tokens, i, &self.index);
                     if let Some(place) = self.entry_at(&code) {
                         out.push((code, place));
                     }
@@ -1442,7 +1432,7 @@ impl<'a> ModalInterpreter<'a> {
         let entry: &'a Json = &self.codes[place];
         let facts = self.facts[place].clone();
         let canonical = facts.canonical.unwrap_or_else(|| code.to_string());
-        let sets = sets_of(entry);
+        let sets = self.entries[place].sets;
 
         // Rule 1: a modal entry becomes the active code of its group.
         if let (true, Some(group)) = (facts.modal, facts.group.as_deref()) {
@@ -1579,7 +1569,7 @@ impl<'a> ModalInterpreter<'a> {
                 let name = nonempty(token.address.as_deref()).unwrap_or(&token.text);
                 if let (Some((_, part)), Some(joined)) = (
                     number.split_once('.'),
-                    joined_code(name, Some(number), &self.entries),
+                    joined_code(name, Some(number), &self.index),
                 ) {
                     if all_digits(part) {
                         self.block_subs
@@ -1743,7 +1733,7 @@ impl<'a> ModalInterpreter<'a> {
 
     /// Rule 14 (P10): tool centre point control (`sets.tcp`), which is no frame. A modal code
     /// of the same group as the code that switched it on ends it too.
-    fn apply_tcp(&mut self, sets: &Json, code: &str, group: Option<&str>, line: i64) {
+    fn apply_tcp(&mut self, sets: Sets, code: &str, group: Option<&str>, line: i64) {
         match sets.get("tcp").as_str() {
             Some("on") => {
                 self.tcp = Some(Tcp {
@@ -1857,8 +1847,8 @@ impl<'a> ModalInterpreter<'a> {
     }
 
     /// What a code switches on (§7.2): the derived units of the state.
-    fn apply_sets(&mut self, sets: &Json, line: i64, assumed: bool) {
-        if !truthy(sets) {
+    fn apply_sets(&mut self, sets: Sets, line: i64, assumed: bool) {
+        if !sets.truthy() {
             return;
         }
         if let Some(feed_unit) = nonempty(sets.get("feedUnit").as_str()) {
@@ -2367,6 +2357,14 @@ impl<'a> ModalInterpreter<'a> {
         self.entry_at(code).map(|place| &codes[place])
     }
 
+    /// The code entry for a written code, following aliases, or `None`.
+    pub fn code_entry(&self, code: &str) -> Option<CodeEntry<'a>> {
+        if code.is_empty() {
+            return None;
+        }
+        self.entry_at(code).map(|place| self.entries[place])
+    }
+
     /// AD-19 rule 10: is such a word a `diameter`, a `radius` or unknown? The mode alone
     /// does not answer it: `absolute-only` is a diameter while the distance mode is absolute
     /// and a radius while it is incremental. With an `address`, a word the profile does not
@@ -2445,9 +2443,15 @@ pub struct FeedModeTracker<'a> {
 impl<'a> FeedModeTracker<'a> {
     /// `codes` is the context's code database.
     pub fn new(codes: &'a [Json]) -> FeedModeTracker<'a> {
-        let interp = ModalInterpreter::new(None, codes);
+        FeedModeTracker::with_entries(Rc::new(CodeEntries::read(codes)))
+    }
+
+    /// [`FeedModeTracker::new`] with the code database already read (the run frame's).
+    pub fn with_entries(entries: Rc<CodeEntries<'a>>) -> FeedModeTracker<'a> {
+        let codes = entries.json();
+        let interp = ModalInterpreter::with_entries(None, entries);
         let heads = interp
-            .entries
+            .index
             .keys()
             .map(|key| head_of(key).to_string())
             .collect();
@@ -2526,7 +2530,7 @@ impl<'a> FeedModeTracker<'a> {
 
     /// [`speed_limit_of`] over this tracker's database, without indexing it again.
     pub fn speed_limit_of(&self, tokens: &[Token]) -> Option<String> {
-        speed_limit_with(self.interp.codes, &self.interp.entries, tokens)
+        speed_limit_with(&self.interp.entries, &self.interp.index, tokens)
     }
 
     /// Whether any code of the database owns words (`ownWords`); without one no word is
@@ -2543,6 +2547,16 @@ impl<'a> FeedModeTracker<'a> {
     /// The database entry for a written code, following aliases, or `None`.
     pub fn entry(&self, code: &str) -> Option<&'a Json> {
         self.interp.entry(code)
+    }
+
+    /// The code entry for a written code, following aliases, or `None`.
+    pub fn code_entry(&self, code: &str) -> Option<CodeEntry<'a>> {
+        self.interp.code_entry(code)
+    }
+
+    /// The tracker's code database, read into code entries.
+    pub fn entries(&self) -> &Rc<CodeEntries<'a>> {
+        &self.interp.entries
     }
 
     /// The entries of the codes the line just applied wrote, with the kind of token.
@@ -2586,7 +2600,7 @@ impl<'a> FeedModeTracker<'a> {
                     None => None,
                 },
                 Kind::Keyword => {
-                    let code = keyword_code(tokens, i, &self.interp.entries);
+                    let code = keyword_code(tokens, i, &self.interp.index);
                     if code.is_empty() {
                         None
                     } else {
@@ -2631,11 +2645,13 @@ impl<'a> FeedModeTracker<'a> {
     /// database does not have (`G95`, `G96`), and cycle entries written without a `sets`
     /// member.
     fn apply_fallbacks(&mut self, tokens: &[Token]) {
-        let codes = self.interp.codes;
-        for code in codes_in(tokens, &self.interp.entries) {
+        for code in codes_in(tokens, &self.interp.index) {
             let key = lex::normalize_code(&code);
-            match self.interp.entries.get(&key) {
-                Some(place) => self.apply_old_cycle_rules(&codes[*place], &key),
+            match self.interp.index.get(&key) {
+                Some(place) => {
+                    let entry = self.interp.entries[*place];
+                    self.apply_old_cycle_rules(entry, &key)
+                }
                 None => {
                     if FEED_MODE_CODES.contains(&key.as_str()) {
                         self.fallback_feed_mode = Some(key);
@@ -2666,14 +2682,15 @@ impl<'a> FeedModeTracker<'a> {
     }
 
     /// Phase 1's cycle inference, for an entry that carries no `sets` member.
-    fn apply_old_cycle_rules(&mut self, entry: &Json, key: &str) {
+    fn apply_old_cycle_rules(&mut self, read: CodeEntry, key: &str) {
+        let entry = read.json;
         let group = entry.get("group").as_str();
         let pitch = entry.get("pitchFeed").is_true();
         let ambiguous = entry.get("pitchFeedAmbiguous").is_true();
         if !matches!(group, Some("cycle" | "motion")) {
             return;
         }
-        if entry.get("sets").as_obj().is_some() {
+        if read.sets.is_some() {
             // The entry says what it does, so the interpreter owns the cycle state.
             self.clear_old_cycle();
             return;

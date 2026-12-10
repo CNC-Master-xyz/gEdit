@@ -6,11 +6,13 @@
 //! scaled, and which word is which comes from the tokens and the code database.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::rc::Rc;
 
 use crate::block::{
     self, apply_edits, assignment_word, block_entries, call_arguments, exact_value_of_text,
     power_on_state, trim, BlockFlags, BlockReader, NumberFormat,
 };
+use crate::code_entry::CodeEntries;
 use crate::decimal::{Context, Decimal};
 use crate::json::{py_repr, Json};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
@@ -305,10 +307,12 @@ struct Reading<'p> {
     /// The code whose `sets.feedUnit` is in force, and that unit.
     feed_code: Option<String>,
     feed_code_unit: Option<String>,
+    /// The run frame's code entries.
+    entries: Rc<CodeEntries<'p>>,
 }
 
 impl<'p> Reading<'p> {
-    fn new(context: &Json, profile: &'p Json, codes: &[Json]) -> Reading<'p> {
+    fn new(context: &Json, profile: &'p Json, codes: &Rc<CodeEntries<'p>>) -> Reading<'p> {
         let effective = machine::machine_params(context);
         let units = match effective.get("params").get("units").as_str() {
             Some(units) if units == "mm" || units == "inch" => units.to_string(),
@@ -318,6 +322,7 @@ impl<'p> Reading<'p> {
             profile,
             words: feed_unit_words(profile),
             by_unit: codes_by_unit(codes),
+            entries: Rc::clone(codes),
             chosen: !effective.get("id").is_null(),
             effective,
             units,
@@ -340,7 +345,7 @@ impl<'p> Reading<'p> {
     /// Applies this block's `sets.units` (Fanuc `G20` / `G21`), AD-19 rule 1.
     fn sets_units(&mut self, entries: &[&Json]) {
         for entry in entries {
-            if let Some(units) = entry.get("sets").get("units").as_str() {
+            if let Some(units) = self.entries.of(entry).sets.text("units") {
                 if units == "mm" || units == "inch" {
                     self.units = units.to_string();
                 }
@@ -351,7 +356,7 @@ impl<'p> Reading<'p> {
     /// Remembers the code of this block that switches the feed unit, if it has one.
     fn sets_feed_code(&mut self, entries: &[&Json]) {
         for entry in entries {
-            let unit = entry.get("sets").get("feedUnit").as_str();
+            let unit = self.entries.of(entry).sets.text("feedUnit");
             let code = entry.get("code").as_str().filter(|code| !code.is_empty());
             if let (Some(unit), Some(code)) = (unit, code) {
                 self.feed_code = Some(code.to_string());
@@ -462,11 +467,15 @@ fn feed_unit_words(profile: &Json) -> HashMap<String, String> {
 }
 
 /// Feed unit -> the code that switches the dialect to it, where exactly one does.
-fn codes_by_unit(codes: &[Json]) -> HashMap<String, String> {
+fn codes_by_unit(codes: &CodeEntries) -> HashMap<String, String> {
     let mut found: HashMap<String, Option<String>> = HashMap::new();
-    for entry in codes {
-        let unit = entry.get("sets").get("feedUnit").as_str();
-        let code = entry.get("code").as_str().filter(|code| !code.is_empty());
+    for read in codes.iter() {
+        let unit = read.sets.text("feedUnit");
+        let code = read
+            .json
+            .get("code")
+            .as_str()
+            .filter(|code| !code.is_empty());
         if let (Some(unit), Some(code)) = (unit, code) {
             let next = match found.get(unit) {
                 Some(known) if known.as_deref() != Some(code) => None,
@@ -678,8 +687,8 @@ fn cycle_keyword(token: &Token, lookup: &FeedModeTracker) -> Option<String> {
         Some(address) => address,
         None => &token.text,
     });
-    let entry = lookup.entry(&name)?;
-    if entry.get("sets").get("cycle").as_str() != Some("call-modal-next") {
+    let entry = lookup.code_entry(&name)?;
+    if entry.sets.text("cycle") != Some("call-modal-next") {
         return None;
     }
     Some(name)
@@ -698,7 +707,7 @@ fn starts_like_a_name(code: &str) -> bool {
 fn lead_carriers(
     lines: &[String],
     cp: &CompiledProfile,
-    codes: &[Json],
+    codes: &Rc<CodeEntries>,
     params: &Params,
     preceding: Option<&[String]>,
     base_line: i64,
@@ -709,6 +718,7 @@ fn lead_carriers(
     }
     // Only a name can be written as a call (`CYCLE840(`).
     let names: HashSet<String> = codes
+        .json()
         .iter()
         .filter(|entry| entry.get("pitchFeed").is_true())
         .filter_map(|entry| entry.get("code").as_str())
@@ -721,7 +731,7 @@ fn lead_carriers(
     if !names.iter().any(|name| text.contains(name.as_str())) {
         return carriers;
     }
-    let lookup = FeedModeTracker::new(codes);
+    let lookup = FeedModeTracker::with_entries(Rc::clone(codes));
     // The feed word in force, `(index, start)`, or `None` when it is not a number.
     let mut in_force: Option<(i64, usize)> = None;
     // `(keyword, code, line)` while a modal call that may take its lead from F repeats.
@@ -1724,14 +1734,14 @@ fn inherited_text(tracker: &FeedModeTracker, reading: &Reading) -> Option<String
 fn walk(
     lines: &[String],
     cp: &CompiledProfile,
-    codes: &[Json],
+    codes: &Rc<CodeEntries>,
     params: &Params,
     reading: &mut Reading,
     base_line: i64,
     fragment: bool,
     preceding: &[String],
 ) -> Result<(String, Counts, Findings), String> {
-    let mut tracker = FeedModeTracker::new(codes);
+    let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes));
     let power_on = power_on_state(&mut tracker, cp);
     reading.sets_feed_code(&power_on);
     let mut findings = Findings::new(MAX_FINDINGS);
@@ -1817,7 +1827,7 @@ fn walk(
         primed.then_some(preceding),
         base_line,
     );
-    let letters = code_letters(codes);
+    let letters = code_letters(codes.json());
 
     // T090: a block is read to its end before a word of it is decided.
     let open_above = state.is_some_and(|state| state.continuation);
@@ -2144,7 +2154,8 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         Ok(setup) => setup,
         Err(outcome) => return outcome,
     };
-    let (profile, codes, params, scope) = (setup.profile, setup.codes, &setup.params, &setup.scope);
+    let (profile, codes, params, scope) =
+        (setup.profile, &setup.codes, &setup.params, &setup.scope);
     let mut reading = Reading::new(context, profile, codes);
     let (text, counts, findings) = match walk(
         lines,

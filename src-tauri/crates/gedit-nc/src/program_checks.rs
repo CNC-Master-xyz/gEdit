@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::channels;
+use crate::code_entry::{CodeEntries, CodeEntry};
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::json::{float_repr, Json, Obj};
 use crate::lex::{
@@ -198,17 +199,6 @@ fn py_int(value: &Json) -> Option<i64> {
 /// A non-empty string member, upper case.
 fn upper_text(value: &Json) -> Option<String> {
     value.as_str().filter(|text| !text.is_empty()).map(upper)
-}
-
-fn sets_of(entry: &Json) -> &Json {
-    match entry.get("sets") {
-        sets @ Json::Obj(_) => sets,
-        _ => &Json::Null,
-    }
-}
-
-fn has_member(value: &Json, key: &str) -> bool {
-    value.as_obj().is_some_and(|obj| obj.contains_key(key))
 }
 
 fn code_of(entry: Option<&Json>, fallback: &str) -> String {
@@ -755,14 +745,19 @@ fn pattern_kind<'a>(cp: &'a CompiledProfile, kind: &str) -> Vec<&'a Regex> {
 }
 
 impl<'a> Run<'a> {
-    fn new(context: &'a Json, cp: &'a CompiledProfile, scope: Scope) -> Run<'a> {
+    fn new(
+        context: &'a Json,
+        cp: &'a CompiledProfile,
+        entries: Rc<CodeEntries<'a>>,
+        scope: Scope,
+    ) -> Run<'a> {
         let profile = context.get("profile");
-        let all_codes = context.get("codes").items();
+        let all_codes = entries.json();
         let codes: Vec<&'a Json> = all_codes
             .iter()
             .filter(|code| code.as_obj().is_some())
             .collect();
-        let interp = ModalInterpreter::new(Some(cp), all_codes);
+        let interp = ModalInterpreter::with_entries(Some(cp), entries);
         let machine = machine::machine_params(context);
 
         let params = context.get("params");
@@ -1075,7 +1070,9 @@ impl<'a> Run<'a> {
 
     fn read_database(&mut self) {
         let codes = &self.codes;
-        let any_sets = |member: &str| codes.iter().any(|e| has_member(sets_of(e), member));
+        let entries = &self.interp.entries;
+        let sets_of = |entry: &'a Json| entries.of(entry).sets;
+        let any_sets = |member: &str| codes.iter().any(|e| sets_of(e).has(member));
         self.has_spindle = any_sets("spindle") || any_sets("toolSpindle");
         self.has_motion = codes
             .iter()
@@ -1180,14 +1177,15 @@ impl<'a> Run<'a> {
         }
         self.check_speeds = self.has_limits && self.on(SPEED_LIMIT);
         self.check_travel = self.has_limits && self.on(TRAVEL_LIMIT);
+        let entries = &self.interp.entries;
         self.has_surface = self
             .codes
             .iter()
-            .any(|e| sets_of(e).get("speedUnit").as_str() == Some("surface"));
+            .any(|e| entries.of(e).sets.text("speedUnit") == Some("surface"));
         self.has_rpm = self
             .codes
             .iter()
-            .any(|e| sets_of(e).get("speedUnit").as_str() == Some("rpm"));
+            .any(|e| entries.of(e).sets.text("speedUnit") == Some("rpm"));
         self.twins = modal::incremental_axes(self.profile)
             .into_iter()
             .map(|(word, _)| word)
@@ -1210,7 +1208,8 @@ impl<'a> Run<'a> {
         if let Some(facts) = self.facts.get(&key) {
             return Some(facts.clone());
         }
-        let facts = Rc::new(Facts::new(entry, &self.tap_calls, &self.tap_cycles));
+        let read = self.interp.entries.of(entry);
+        let facts = Rc::new(Facts::new(read, &self.tap_calls, &self.tap_cycles));
         self.facts.insert(key, facts.clone());
         Some(facts)
     }
@@ -1811,8 +1810,8 @@ fn on_off(value: &Json) -> Option<bool> {
 }
 
 impl Facts {
-    fn new(entry: &Json, tap_calls: &HashSet<String>, tap_cycles: &HashSet<String>) -> Facts {
-        let sets = sets_of(entry);
+    fn new(read: CodeEntry, tap_calls: &HashSet<String>, tap_cycles: &HashSet<String>) -> Facts {
+        let (entry, sets) = (read.json, read.sets);
         let code = code_of(Some(entry), "");
         let group = entry.get("group").as_str();
         let cycle = sets.get("cycle").as_str();
@@ -2395,7 +2394,7 @@ fn pass_entry<'a>(run: &Run<'a>) -> Option<&'a Json> {
     let entry = run.interp.entry(code)?;
     (entry.as_obj().is_some()
         && entry.get("modal").is_true()
-        && sets_of(entry).get("path").as_str() == Some("cycle"))
+        && run.interp.entries.of(entry).sets.text("path") == Some("cycle"))
     .then_some(entry)
 }
 
@@ -2415,7 +2414,9 @@ fn check_pass_repeat(run: &mut Run, block: &Block, moves: bool, emit: bool) {
             Some(e) => e,
             None => continue,
         };
-        if e.get("group").as_str() == Some("nonmodal") || !sets_of(e).get("plane").is_null() {
+        if e.get("group").as_str() == Some("nonmodal")
+            || !run.interp.entries.of(e).sets.get("plane").is_null()
+        {
             let dwell = e
                 .get("params")
                 .items()
@@ -3522,7 +3523,7 @@ fn condition(run: &Run, w: &Written, name: &str) -> Option<(bool, Option<String>
         "lengthComp" => Some(match &run.length_comp {
             None => (false, None),
             // D6-3: an offset in force that is tool centre point control is judged by `tcp`.
-            Some((code, _)) if interp.entry(code).is_some_and(|e| sets_of(e).get("tcp").as_str() == Some("on")) => {
+            Some((code, _)) if interp.entry(code).is_some_and(|e| interp.entries.of(e).sets.text("tcp") == Some("on")) => {
                 (false, None)
             }
             Some((code, line)) => (
@@ -5089,7 +5090,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         Ok(setup) => setup,
         Err(outcome) => return outcome,
     };
-    let mut run = Run::new(context, &setup.cp, setup.scope);
+    let mut run = Run::new(context, &setup.cp, Rc::clone(&setup.codes), setup.scope);
     walk(&mut run, lines);
 
     let mut found = std::mem::take(&mut run.rows);

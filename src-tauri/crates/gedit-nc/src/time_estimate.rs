@@ -18,7 +18,9 @@
 
 use std::collections::BTreeSet;
 use std::f64::consts::PI;
+use std::rc::Rc;
 
+use crate::code_entry::{CodeEntries, Sets};
 use crate::cycles::{self, CycleRefusal, Hole, HoleMove, PeckValues};
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::geom;
@@ -223,8 +225,8 @@ fn int_text(value: &Decimal) -> String {
         .to_plain()
 }
 
-fn sets_of(entry: &Json) -> &Json {
-    as_dict(as_dict(entry).get("sets"))
+fn sets_of<'a: 'e, 'e>(entries: &CodeEntries<'a>, entry: &'e Json) -> Sets<'e> {
+    entries.of(entry).sets
 }
 
 // ---------------------------------------------------------------------------
@@ -708,10 +710,11 @@ impl<'a, 'p> Walk<'a, 'p> {
     fn new(
         context: &'a Json,
         cp: &'a CompiledProfile,
+        entries: Rc<CodeEntries<'a>>,
         params: &'p Params,
         channel: Option<String>,
     ) -> Walk<'a, 'p> {
-        let tracker = PathTracker::new(context, cp, false, false);
+        let tracker = PathTracker::with_entries(context, cp, entries, false, false);
         let profile = tracker.profile;
         let addresses = as_dict(profile.get("addresses"));
         let feed = addresses.get("feed");
@@ -1154,7 +1157,9 @@ impl<'a, 'p> Walk<'a, 'p> {
                 Some(code) => code.to_string(),
                 None => entries
                     .iter()
-                    .find(|e| sets_of(e).get("cycle").as_str() == Some("start"))
+                    .find(|e| {
+                        sets_of(&self.tracker.entries, e).get("cycle").as_str() == Some("start")
+                    })
                     .map(|e| py_str(e.get("code")))
                     .unwrap_or_default(),
             };
@@ -1186,7 +1191,7 @@ impl<'a, 'p> Walk<'a, 'p> {
         if runs_cycle(step) || !holes.is_empty() || !refusals.is_empty() {
             return self.cycle(step, text, holes, refusals, out, &entries);
         }
-        if let Some(dwell) = entries.iter().find(|e| is_dwell(e)) {
+        if let Some(dwell) = entries.iter().find(|e| is_dwell(&self.tracker.entries, e)) {
             let seconds = self.dwell_block(step, dwell)?;
             out.dwell_s = add(&out.dwell_s, &seconds);
             return Ok(());
@@ -1222,7 +1227,7 @@ impl<'a, 'p> Walk<'a, 'p> {
     /// `(ns, nf)` of a multi-pass cycle block that names its contour by block numbers.
     fn roughing_contour(&self, step: &Step, entries: &[&Json]) -> Option<(Decimal, Decimal)> {
         for entry in entries {
-            if sets_of(entry).get("cycle").as_str() != Some("start")
+            if sets_of(&self.tracker.entries, entry).get("cycle").as_str() != Some("start")
                 || modal::axis_words_of(entry) != Some("data")
             {
                 continue;
@@ -1420,7 +1425,7 @@ impl<'a, 'p> Walk<'a, 'p> {
             .map(|t| t.address.as_deref().unwrap_or("").to_uppercase())
             .collect();
         for (entry, _, _) in &step.entries {
-            let cycle = sets_of(entry).get("cycle").as_str();
+            let cycle = sets_of(&self.tracker.entries, entry).get("cycle").as_str();
             if cycle != Some("call") && cycle != Some("call-modal") {
                 continue;
             }
@@ -2203,7 +2208,7 @@ impl<'a, 'p> Walk<'a, 'p> {
             if motion.get("pitchFeed").is_true() || motion.get("tapping").is_true() {
                 return skip("thread", py_str(motion.get("code")));
             }
-            if sets_of(motion).get("path").as_str() == Some("cycle") {
+            if sets_of(&self.tracker.entries, motion).get("path").as_str() == Some("cycle") {
                 return skip(
                     "cycle",
                     format!(
@@ -2219,7 +2224,9 @@ impl<'a, 'p> Walk<'a, 'p> {
                 .iter()
                 .any(|e| lex::normalize_code(&py_str(e.get("code"))) == *word)
         });
-        let sets = motion.map_or(&NULL, |motion| sets_of(motion));
+        let sets = motion.map_or_else(Sets::default, |motion| {
+            sets_of(&self.tracker.entries, motion)
+        });
         if !rapid {
             match sets.get("motion").as_str() {
                 Some("rapid") => rapid = true,
@@ -2894,11 +2901,11 @@ fn unknown_text(unknowns: &[&path::Unknown], axis: &str, fallback: &str) -> Stri
 
 /// A dwell code: one with a `dwell` form, one whose feed word is a time (`fNotFeed`), or one
 /// that is no cycle and takes a time in seconds (`unit: 'dwell'`).
-fn is_dwell(entry: &Json) -> bool {
+fn is_dwell(entries: &CodeEntries, entry: &Json) -> bool {
     if cycles::dwell_form_of(Some(entry)).is_some() || entry.get("fNotFeed").is_true() {
         return true;
     }
-    !geom::truthy(sets_of(entry).get("cycle"))
+    !geom::truthy(sets_of(entries, entry).get("cycle"))
         && run::entry_params(Some(entry))
             .iter()
             .any(|p| p.get("unit").as_str() == Some("dwell"))
@@ -2973,7 +2980,7 @@ fn estimate(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
     let mut rows: Vec<Row> = Vec::new();
     match &groups {
         None => {
-            let mut walk = Walk::new(context, cp, params, None);
+            let mut walk = Walk::new(context, cp, Rc::clone(&setup.codes), params, None);
             walk.walk(&scope.preceding, lines, &numbers)?;
             let mut total = Totals::new();
             for (label, totals) in &walk.rows {
@@ -2998,7 +3005,13 @@ fn estimate(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
         }
         Some(groups) => {
             for group in groups {
-                let mut walk = Walk::new(context, cp, params, group.channel.clone());
+                let mut walk = Walk::new(
+                    context,
+                    cp,
+                    Rc::clone(&setup.codes),
+                    params,
+                    group.channel.clone(),
+                );
                 walk.walk(&group.preceding, &group.lines, &group.numbers)?;
                 let mut total = Totals::new();
                 let mut kept: Vec<Row> = Vec::new();

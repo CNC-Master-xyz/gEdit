@@ -8,6 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 
+use crate::code_entry::CodeEntries;
 use crate::cycles::{self, CycleRead, CycleRefusal, Hole, HoleMove, PeckValues};
 use crate::decimal::{Context, Decimal};
 use crate::geom::{self, Wrote};
@@ -286,11 +287,6 @@ fn significant(token: &Token) -> bool {
 
 static NULL: Json = Json::Null;
 
-/// `as_dict(as_dict(entry).get("sets"))`.
-fn sets_of(entry: Option<&Json>) -> &Json {
-    entry.map_or(&NULL, |entry| entry.get("sets"))
-}
-
 fn py_rstrip(text: &str) -> &str {
     text.trim_end_matches(lex::py_isspace)
 }
@@ -379,8 +375,13 @@ struct Writer<'a> {
 }
 
 impl<'a> Writer<'a> {
-    fn new(context: &'a Json, cp: &'a CompiledProfile, params: &Params) -> Writer<'a> {
-        let tracker = PathTracker::new(context, cp, false, true);
+    fn new(
+        context: &'a Json,
+        cp: &'a CompiledProfile,
+        entries: Rc<CodeEntries<'a>>,
+        params: &Params,
+    ) -> Writer<'a> {
+        let tracker = PathTracker::with_entries(context, cp, entries, false, true);
         let profile = tracker.profile;
         let addresses = profile.get("addresses");
         let feed = addresses.get("feed");
@@ -410,7 +411,7 @@ impl<'a> Writer<'a> {
             .collect();
         let mut stops: BTreeMap<String, Vec<&'a Json>> = BTreeMap::new();
         for entry in &codes {
-            if entry.get("sets").get("spindle").as_str() == Some("off") {
+            if tracker.entries.of(entry).sets.text("spindle") == Some("off") {
                 stops
                     .entry(py_str(entry.get("group")))
                     .or_default()
@@ -577,7 +578,7 @@ impl<'a> Writer<'a> {
     fn skipped_cycle_data(&self, step: &Step<'a>) -> bool {
         let in_force = self.before_cycle.is_some() || self.tracker.interp.active_cycle().is_some();
         for (entry, _, _) in &step.entries {
-            let sets = entry.get("sets");
+            let sets = self.tracker.entries.of(entry).sets;
             let cycle = sets.get("cycle");
             if matches!(
                 cycle.as_str(),
@@ -672,13 +673,15 @@ impl<'a> Writer<'a> {
         }
         let interp = &self.tracker.interp;
         let entry = self.in_motion().and_then(|code| interp.entry(&code));
-        sets_of(entry).get("motion").as_str() == Some("rapid")
+        entry.is_some_and(|entry| {
+            self.tracker.entries.of(entry).sets.text("motion") == Some("rapid")
+        })
     }
 
     fn writes_motion(&self, step: &Step<'a>) -> bool {
         step.entries.iter().any(|(entry, _, _)| {
             entry.get("group").as_str() == Some("motion")
-                && geom::truthy(entry.get("sets").get("motion"))
+                && geom::truthy(self.tracker.entries.of(entry).sets.get("motion"))
         })
     }
 
@@ -688,7 +691,7 @@ impl<'a> Writer<'a> {
         step.entries.iter().any(|(entry, _, _)| {
             entry.get("group").as_str() != Some("motion")
                 && matches!(
-                    entry.get("sets").get("motion").as_str(),
+                    self.tracker.entries.of(entry).sets.text("motion"),
                     Some("rapid") | Some("feed")
                 )
         })
@@ -708,8 +711,9 @@ impl<'a> Writer<'a> {
 
     /// A line written as it stands, with what a cycle above it left to write back.
     fn keep(&mut self, li: usize, step: &Step<'a>) {
+        let entries = std::rc::Rc::clone(&self.tracker.entries);
         let modal_next =
-            |entry: &Json| entry.get("sets").get("cycle").as_str() == Some("call-modal-next");
+            |entry: &Json| entries.of(entry).sets.text("cycle") == Some("call-modal-next");
         if step.entries.iter().any(|(entry, _, _)| modal_next(entry)) {
             let mut gone: Vec<usize> = Vec::new();
             for (at, token) in step.tokens.iter().enumerate() {
@@ -733,7 +737,7 @@ impl<'a> Writer<'a> {
         if step
             .entries
             .iter()
-            .any(|(entry, _, _)| entry.get("sets").get("cycle").as_str() == Some("define"))
+            .any(|(entry, _, _)| entries.of(entry).sets.text("cycle") == Some("define"))
         {
             self.definitions.push(self.lines[li].number);
         }
@@ -2047,7 +2051,7 @@ fn main(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
             "written out",
         ));
     }
-    let mut writer = Writer::new(context, &setup.cp, &setup.params);
+    let mut writer = Writer::new(context, &setup.cp, Rc::clone(&setup.codes), &setup.params);
     writer.is_selection = scope.selection;
     writer.walk(&scope.preceding, setup.lines, scope.first);
     if let Some(error) = writer.error.take() {

@@ -11,6 +11,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
+use crate::code_entry::CodeEntries;
 use crate::cycles::Hole;
 use crate::decimal::{Context, Decimal};
 use crate::json::{py_repr, Json, Obj};
@@ -502,8 +503,12 @@ fn state_key(state: &BTreeMap<String, modal::Rotary>) -> String {
 }
 
 impl<'a> Extents<'a> {
-    fn new(context: &'a Json, cp: &'a CompiledProfile) -> Extents<'a> {
-        let walker = PathWalker::new(context, cp, true);
+    fn new(
+        context: &'a Json,
+        cp: &'a CompiledProfile,
+        entries: Rc<CodeEntries<'a>>,
+    ) -> Extents<'a> {
+        let walker = PathWalker::with_entries(context, cp, entries, true);
         let axes = &walker.tracker.axes;
         let linear_axes: Vec<String> = axes
             .order
@@ -905,7 +910,7 @@ impl<'a> Extents<'a> {
     fn block(&mut self, step: &Step<'a>, line: i64, holes: &[Hole]) {
         let moves = &step.moves;
         for (entry, code, _) in &step.entries {
-            let diameter = entry.get("sets").get("diameter").as_str();
+            let diameter = self.walker.tracker.entries.of(entry).sets.text("diameter");
             if matches!(diameter, Some("on" | "off" | "absolute-only")) && self.record {
                 self.diameter_switches.push((code.clone(), line));
             }
@@ -1272,7 +1277,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     let scope = &setup.scope;
     let (first, above) = (scope.first, &scope.preceding);
 
-    let mut walk = Extents::new(context, &setup.cp);
+    let mut walk = Extents::new(context, &setup.cp, Rc::clone(&setup.codes));
     let mut state: Option<LineState> = None;
     // The programs of the scope, for the calls the walk follows.
     let trailing = lines.len() > 1 && lines[lines.len() - 1].is_empty();

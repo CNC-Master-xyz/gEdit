@@ -29,6 +29,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 
+use crate::code_entry::CodeEntries;
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::json::{float_repr, Json};
 use crate::lex::{self, CompiledProfile, Kind, LineState, NumericLiteral, Token};
@@ -925,10 +926,6 @@ pub fn zero(token: &Token) -> bool {
         .is_some_and(|value| lex::decimal_of(value).is_zero())
 }
 
-fn sets_of(entry: &Json) -> &Json {
-    entry.get("sets")
-}
-
 // ---------------------------------------------------------------------------
 // The profile's axes
 // ---------------------------------------------------------------------------
@@ -1519,7 +1516,9 @@ pub struct PathTracker<'a> {
     pub context: &'a Json,
     pub profile: &'a Json,
     pub cp: &'a CompiledProfile,
+    /// The code database as written, and read into code entries.
     pub codes: &'a [Json],
+    pub entries: Rc<CodeEntries<'a>>,
     /// A turning profile whose database has no code that sets a working plane.
     pub turning_plane: bool,
     pub interp: ModalInterpreter<'a>,
@@ -1580,15 +1579,26 @@ impl<'a> PathTracker<'a> {
         reach: bool,
         flow: bool,
     ) -> PathTracker<'a> {
+        let entries = Rc::new(CodeEntries::read(context.get("codes").items()));
+        PathTracker::with_entries(context, cp, entries, reach, flow)
+    }
+
+    /// [`PathTracker::new`] with the context's code database already read (the run frame's).
+    pub fn with_entries(
+        context: &'a Json,
+        cp: &'a CompiledProfile,
+        entries: Rc<CodeEntries<'a>>,
+        reach: bool,
+        flow: bool,
+    ) -> PathTracker<'a> {
         let profile = context.get("profile");
-        let codes = context.get("codes").items();
+        let codes = entries.json();
         let lathe = modal::machine_type_of(profile) == "lathe";
         let turning_plane = lathe
-            && !codes.iter().any(|e| {
-                is_dict(e)
-                    && sets_of(e)
-                        .get("plane")
-                        .as_str()
+            && !entries.iter().any(|e| {
+                is_dict(e.json)
+                    && e.sets
+                        .text("plane")
                         .is_some_and(|plane| plane_axes(plane).is_some())
             });
         let machine = machine::machine_params(context);
@@ -1625,7 +1635,8 @@ impl<'a> PathTracker<'a> {
             cp,
             codes,
             turning_plane,
-            interp: ModalInterpreter::new(Some(cp), codes),
+            interp: ModalInterpreter::with_entries(Some(cp), Rc::clone(&entries)),
+            entries,
             readings: Readings::new(machine.clone(), profile),
             machine,
             axes,
@@ -1900,7 +1911,7 @@ impl<'a> PathTracker<'a> {
         step.units = if has_units { Some(units.clone()) } else { None };
         self.clear_passes(&entries, &moves);
         let call = written.entries.iter().find(|(e, _, _)| {
-            e.get("call").is_true()
+            self.entries.of(e).call
                 || e.get("params")
                     .items()
                     .iter()
@@ -1923,7 +1934,7 @@ impl<'a> PathTracker<'a> {
             .collect();
         let machine = flags.iter().find(|(f, _, _)| *f == Some("machine"));
         let multipass = flags.iter().find(|(f, e, _)| {
-            *f == Some("data") && sets_of(e).get("cycle").as_str() == Some("start")
+            *f == Some("data") && self.entries.of(e).sets.text("cycle") == Some("start")
         });
         let data: Vec<(&'a Json, &str)> = flags
             .iter()
@@ -2121,7 +2132,7 @@ impl<'a> PathTracker<'a> {
         for place in &written.calls {
             let token = &tokens[*place];
             if let Some(entry) = self.interp.entry(token.address.as_deref().unwrap_or("")) {
-                if is_dict(entry) && !sets_of(entry).get("cycle").is_null() {
+                if is_dict(entry) && !self.entries.of(entry).sets.get("cycle").is_null() {
                     self.cycle_levels.insert(
                         modal::py_str(entry.get("code")),
                         empty_levels(token, entry).is_empty(),
@@ -2130,7 +2141,8 @@ impl<'a> PathTracker<'a> {
             }
         }
         for (entry, _, kind) in &written.entries {
-            if *kind != Kind::Keyword || sets_of(entry).get("cycle").as_str() != Some("define") {
+            if *kind != Kind::Keyword || self.entries.of(entry).sets.text("cycle") != Some("define")
+            {
                 continue;
             }
             let wanted: BTreeSet<String> = entry
@@ -2153,8 +2165,9 @@ impl<'a> PathTracker<'a> {
     /// The motion code the block runs: one it writes, else the one in force.
     pub fn pass_motion(&self, entries: &[&'a Json]) -> Option<&'a Json> {
         let written = entries.iter().rev().find(|e| {
+            let sets = self.entries.of(e).sets;
             e.get("group").as_str() == Some("motion")
-                && (truthy(sets_of(e).get("motion")) || truthy(sets_of(e).get("path")))
+                && (truthy(sets.get("motion")) || truthy(sets.get("path")))
         });
         if let Some(entry) = written {
             return Some(entry);
@@ -2163,16 +2176,16 @@ impl<'a> PathTracker<'a> {
         self.interp.entry(code).filter(|entry| is_dict(entry))
     }
 
-    fn is_pass(motion: Option<&Json>) -> bool {
+    fn is_pass(&self, motion: Option<&Json>) -> bool {
         motion.is_some_and(|motion| {
-            is_dict(motion) && sets_of(motion).get("path").as_str() == Some("cycle")
+            is_dict(motion) && self.entries.of(motion).sets.text("path") == Some("cycle")
         })
     }
 
     /// The addresses the single pass a block runs declares as no position.
     pub fn pass_values(&self, entries: &[&'a Json]) -> BTreeSet<String> {
         let motion = self.pass_motion(entries);
-        if !PathTracker::is_pass(motion) {
+        if !self.is_pass(motion) {
             return BTreeSet::new();
         }
         motion
@@ -2187,7 +2200,7 @@ impl<'a> PathTracker<'a> {
     /// The length parameters of a single pass and the axis each lies along.
     pub fn pass_lengths_of(&self, motion: Option<&Json>) -> OrdMap<String> {
         let mut out = OrdMap::new();
-        if !PathTracker::is_pass(motion) {
+        if !self.is_pass(motion) {
             return out;
         }
         for param in motion.map(|m| m.get("params").items()).unwrap_or(&[]) {
@@ -2239,7 +2252,7 @@ impl<'a> PathTracker<'a> {
         tokens: &[Token],
     ) -> Vec<(String, usize)> {
         let mut out: Vec<(String, usize)> = Vec::new();
-        if !PathTracker::is_pass(motion) {
+        if !self.is_pass(motion) {
             return out;
         }
         let described: BTreeSet<String> = motion
@@ -2291,7 +2304,7 @@ impl<'a> PathTracker<'a> {
                 .iter()
                 .any(|p| is_dict(p) && p.get("unit").as_str() == Some("dwell"));
             if (entry.get("group").as_str() == Some("nonmodal") && !dwell)
-                || !sets_of(entry).get("plane").is_null()
+                || !self.entries.of(entry).sets.get("plane").is_null()
             {
                 self.pass_lengths.clear();
                 self.pass_end.clear();
@@ -2508,7 +2521,7 @@ impl<'a> PathTracker<'a> {
 
     /// The block runs a code whose every block is a whole pass that returns to its start.
     pub fn whole_pass(&self, entries: &[&'a Json]) -> bool {
-        PathTracker::is_pass(self.pass_motion(entries))
+        self.is_pass(self.pass_motion(entries))
     }
 
     // -- the kinds of block ---------------------------------------------------
@@ -3234,7 +3247,7 @@ impl<'a> PathTracker<'a> {
         }
         self.interp
             .entry(&running)
-            .is_some_and(|entry| sets_of(entry).get("cycle").as_str() == Some("start"))
+            .is_some_and(|entry| self.entries.of(entry).sets.text("cycle") == Some("start"))
     }
 
     /// The words of a block that runs a cycle written as a word, as the control reads them
@@ -3515,7 +3528,7 @@ impl<'a> PathTracker<'a> {
             None => {
                 let no_defined = self.interp.defined_cycle().is_none();
                 for (entry, code, _) in &written.entries {
-                    let cycle = sets_of(entry).get("cycle").as_str();
+                    let cycle = self.entries.of(entry).sets.text("cycle");
                     if matches!(cycle, Some("call") | Some("call-modal")) && no_defined {
                         let detail = format!(
                             "{} (line {}), with no cycle the database describes defined",
@@ -3539,7 +3552,7 @@ impl<'a> PathTracker<'a> {
             }
         };
         let entry = self.interp.entry(&running);
-        let cycle = entry.and_then(|entry| sets_of(entry).get("cycle").as_str());
+        let cycle = entry.and_then(|entry| self.entries.of(entry).sets.text("cycle"));
         if !matches!(cycle, Some("start") | Some("define")) {
             return; // a thread move (`G32`) is a move, not a cycle
         }

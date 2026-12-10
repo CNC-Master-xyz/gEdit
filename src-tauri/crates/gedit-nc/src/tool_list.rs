@@ -4,9 +4,11 @@
 //! them. Everything that decides what a tool call *is* comes out of the profile.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::rc::Rc;
 
 use crate::block::{self, BlockFlags, BlockReader};
 use crate::channels;
+use crate::code_entry::CodeEntries;
 use crate::decimal::Decimal;
 use crate::json::{Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
@@ -821,10 +823,10 @@ impl Surface {
     }
 
     /// Takes what the codes a line just wrote say about the two.
-    fn read(&mut self, written: &[(&Json, Kind)]) {
+    fn read(&mut self, entries: &CodeEntries, written: &[(&Json, Kind)]) {
         for (entry, _) in written {
-            let sets = entry.get("sets");
-            if let Some(units) = sets.get("units").as_str() {
+            let sets = entries.of(entry).sets;
+            if let Some(units) = sets.text("units") {
                 if surface_unit(units).is_some() {
                     self.units = units.to_string();
                 }
@@ -867,7 +869,7 @@ fn build(
     lines: &[&str],
     cp: &CompiledProfile,
     spec: &mut Spec,
-    codes: &[Json],
+    codes: &Rc<CodeEntries>,
     base_line: i64,
     preceding: Option<&[&str]>,
     line_numbers: Option<&[i64]>,
@@ -898,13 +900,13 @@ fn build(
     let mut tool_words = 0i64;
     let mut first_tool_word = 0i64;
 
-    let mut tracker = FeedModeTracker::new(codes);
+    let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes));
     block::power_on_state(&mut tracker, cp);
     // What the ranges are in, before the program says anything: this control's own units.
     spec.feed_unit = unit_of(&tracker.feed_mode, spec).to_string();
     spec.speed_unit = if tracker.css { "surface" } else { "rpm" }.to_string();
     let mut surface = Surface::new(&spec.units);
-    surface.read(&tracker.written_entries());
+    surface.read(codes, &tracker.written_entries());
     let mut state: Option<LineState> = None;
     // The program starts seen so far, and the rows that stand for the programs after the
     // first one and for the tool changes without a number.
@@ -914,13 +916,13 @@ fn build(
     let mut called_rows: Vec<usize> = Vec::new();
     if let Some(preceding) = preceding.filter(|preceding| !preceding.is_empty()) {
         // The codes above a selection are read for the same two answers.
-        let mut above = FeedModeTracker::new(codes);
+        let mut above = FeedModeTracker::with_entries(Rc::clone(codes));
         let mut above_state: Option<LineState> = None;
         for text in preceding {
             let (above_tokens, next) = lex::tokenize_line(text, cp, above_state);
             above_state = Some(next);
             above.update(&above_tokens, lex::continues_block(text, cp));
-            surface.read(&above.written_entries());
+            surface.read(codes, &above.written_entries());
             if modal::program_start_of(text, cp).is_some() {
                 programs += 1;
             }
@@ -960,7 +962,7 @@ fn build(
             let line = block_line.text;
             block::read_line(&mut tracker, block_line, true, false);
             flags.add(&tracker, block_line);
-            surface.read(&block_line.written);
+            surface.read(codes, &block_line.written);
             let number_line = number_of(i);
             if let Some(start) = modal::program_start_of(line, cp) {
                 programs += 1;
@@ -1621,7 +1623,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     };
     let cp = &setup.cp;
     let params = context.get("params");
-    let codes = setup.codes;
+    let codes = &setup.codes;
     let base_line = setup.scope.first;
 
     let mut spec = Spec::new(cp, params);
