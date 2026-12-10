@@ -104,28 +104,182 @@ impl<'c> Sets<'c> {
 }
 
 /// One entry of the code database, its data marks read.
+///
+/// A flag mark counts only when it is `true` (`is True`). Where a command of the Python
+/// scripts reads a mark by its truth value instead (`1` and `"yes"` count too), the entry
+/// keeps that reading as a variant of its own, named `…_truthy`; the two differ only for a
+/// database that writes a flag as something other than a boolean.
 #[derive(Clone, Copy, Debug)]
 pub struct CodeEntry<'c> {
     /// The entry as the database writes it, for what is no data mark: its `code`,
-    /// `aliases`, `group` and `params`.
+    /// `aliases`, `group`, `params` and the schemas of a cycle.
     pub json: &'c Json,
     /// `sets`: what the code switches on.
     pub sets: Sets<'c>,
-    /// `call`: the code runs another program or a section of this one and comes back. Only
-    /// `true` counts.
+    /// `call`: the code runs another program or a section of this one and comes back.
     pub call: bool,
+    /// The first parameter (an object) that holds the number of the program a code calls
+    /// (`CodeParam.programNumber`, `plain` or `packed`: any true value), or `None`.
+    pub program_number: Option<&'c Json>,
+    /// [`CodeEntry::program_number`] among the parameters with a text `address` only (the
+    /// reading of the cycle expansion and of the geometry checks).
+    pub program_number_addressed: bool,
+    /// `modal`: the code stays in force until another code of its group.
+    pub modal: bool,
+    /// `wordsAreData`: every word of a block with this code is data, no position.
+    pub words_are_data: bool,
+    /// What the axis words of a block with this code are: `data` (also for
+    /// [`CodeEntry::words_are_data`]), `machine` (`axisWords`), or `None`: positions in the
+    /// program's own frame.
+    pub axis_words: Option<&'c str>,
+    /// `axisWords` by its truth value, whatever it says.
+    pub axis_words_truthy: bool,
+    /// `fNotFeed`: the feed word of a block with this code is no feed (a dwell time).
+    pub f_not_feed: bool,
+    /// `pitchFeed`: the feed word of a block with this code is a thread pitch.
+    pub pitch_feed: bool,
+    /// `pitchFeedAmbiguous`: the code is a threading cycle on some controls only.
+    pub pitch_feed_ambiguous: bool,
+    /// `tapping`: the code taps or cuts a thread with the spindle and the feed in step.
+    pub tapping: bool,
+    /// `tapping` by its truth value.
+    pub tapping_truthy: bool,
+    /// `tappingElsewhere`: the code taps on other controls of the family.
+    pub tapping_elsewhere: bool,
+    /// `pitchFeed`, `tapping` or `pitchFeedAmbiguous` by their truth value: the cycle
+    /// expansion's test for a code that keeps the spindle and the feed in step.
+    pub threads_truthy: bool,
+    /// `expand`: the schema a cycle expands by (one schema, or `{by, cases}`); `None` when
+    /// it is absent, empty or not an object.
+    pub expand: Option<&'c Json>,
 }
 
 impl<'c> CodeEntry<'c> {
     /// Reads the marks of one entry. Anything that is not an object reads as an entry with no
     /// marks.
     pub fn read(json: &'c Json) -> CodeEntry<'c> {
-        CodeEntry {
+        let mut read = CodeEntry {
             json,
-            sets: Sets::of(json),
-            call: json.get("call").is_true(),
+            sets: Sets::default(),
+            call: false,
+            program_number: None,
+            program_number_addressed: false,
+            modal: false,
+            words_are_data: false,
+            axis_words: None,
+            axis_words_truthy: false,
+            f_not_feed: false,
+            pitch_feed: false,
+            pitch_feed_ambiguous: false,
+            tapping: false,
+            tapping_truthy: false,
+            tapping_elsewhere: false,
+            threads_truthy: false,
+            expand: None,
+        };
+        let obj = match json.as_obj() {
+            Some(obj) => obj,
+            None => return read,
+        };
+        // One pass over the members (a key is there once: the parser keeps the last).
+        let mut axis_words = &NULL;
+        let mut threads = false;
+        for (key, value) in obj.iter() {
+            match key {
+                "sets" => {
+                    read.sets = Sets {
+                        obj: value.as_obj(),
+                    }
+                }
+                "call" => read.call = value.is_true(),
+                "params" => {
+                    read.program_number = program_number_of(json, false);
+                    read.program_number_addressed = program_number_of(json, true).is_some();
+                }
+                "modal" => read.modal = value.is_true(),
+                "wordsAreData" => read.words_are_data = value.is_true(),
+                "axisWords" => axis_words = value,
+                "fNotFeed" => read.f_not_feed = value.is_true(),
+                "pitchFeed" => {
+                    read.pitch_feed = value.is_true();
+                    threads |= value.truthy();
+                }
+                "pitchFeedAmbiguous" => {
+                    read.pitch_feed_ambiguous = value.is_true();
+                    threads |= value.truthy();
+                }
+                "tapping" => {
+                    read.tapping = value.is_true();
+                    read.tapping_truthy = value.truthy();
+                    threads |= value.truthy();
+                }
+                "tappingElsewhere" => read.tapping_elsewhere = value.is_true(),
+                "expand" => read.expand = expand_of(json),
+                _ => {}
+            }
         }
+        read.axis_words = if read.words_are_data {
+            Some("data")
+        } else {
+            one_of(axis_words, &["data", "machine"])
+        };
+        read.axis_words_truthy = axis_words.truthy();
+        read.threads_truthy = threads;
+        read
     }
+
+    /// The parameters of the entry that are objects (`CodeEntry.params`).
+    pub fn params(&self) -> impl Iterator<Item = &'c Json> {
+        params_of(self.json)
+    }
+
+    /// The parameters of the entry that are objects with a text `address`.
+    pub fn addressed_params(&self) -> impl Iterator<Item = &'c Json> {
+        addressed_params_of(self.json)
+    }
+}
+
+/// [`CodeEntry::axis_words`] of an entry that is not read into code entries (one a caller
+/// lends).
+pub fn axis_words_of(entry: &Json) -> Option<&str> {
+    if entry.get("wordsAreData").is_true() {
+        return Some("data");
+    }
+    one_of(entry.get("axisWords"), &["data", "machine"])
+}
+
+/// [`CodeEntry::expand`] of an entry that is not read into code entries.
+pub fn expand_of(entry: &Json) -> Option<&Json> {
+    let value = entry.get("expand");
+    value.as_obj().filter(|obj| !obj.is_empty()).map(|_| value)
+}
+
+/// The parameters of an entry that are objects; none when the entry has no `params` list.
+pub fn params_of(entry: &Json) -> impl Iterator<Item = &Json> {
+    entry
+        .get("params")
+        .items()
+        .iter()
+        .filter(|param| param.as_obj().is_some())
+}
+
+/// The parameters of an entry that are objects with a text `address`.
+pub fn addressed_params_of(entry: &Json) -> impl Iterator<Item = &Json> {
+    params_of(entry).filter(|param| param.get("address").as_str().is_some())
+}
+
+/// The first parameter (of those with an address when `addressed`) that holds a program
+/// number.
+fn program_number_of(entry: &Json, addressed: bool) -> Option<&Json> {
+    params_of(entry).find(|param| {
+        param.get("programNumber").truthy()
+            && (!addressed || param.get("address").as_str().is_some())
+    })
+}
+
+/// The value of `member` when it is text and one of `allowed`.
+fn one_of<'a>(value: &'a Json, allowed: &[&str]) -> Option<&'a str> {
+    value.as_str().filter(|text| allowed.contains(text))
 }
 
 /// The code database of a run, read into code entries one time. It dereferences to the entries

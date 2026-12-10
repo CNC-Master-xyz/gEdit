@@ -612,7 +612,7 @@ impl<'a, 'o> Walk<'a, 'o> {
             || step
                 .entries
                 .iter()
-                .any(|(entry, _, _)| entry.get("wordsAreData").is_true())
+                .any(|(entry, _, _)| self.walker.tracker.entries.of(entry).words_are_data)
         {
             self.held = [None, None, None];
             return;
@@ -1053,7 +1053,7 @@ impl<'a, 'o> Walk<'a, 'o> {
             point[cut] = Some(cut_value.clone());
             point
         };
-        let thread = pass.get("pitchFeed").is_true();
+        let thread = self.walker.tracker.entries.of(pass).pitch_feed;
         let corners = [
             (KIND_RAPID, at(&d28_add(&end_infeed, &taper), &s_cut)),
             (KIND_FEED, at(&end_infeed, &end_cut)),

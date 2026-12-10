@@ -531,7 +531,7 @@ fn spindle_choice(tokens: &[Token], tracker: &FeedModeTracker) -> Option<(Option
             Some(entry) => entry,
             None => continue,
         };
-        if entry.get("group").as_str() != Some("spindle") || entry.get("modal").is_true() {
+        if entry.get("group").as_str() != Some("spindle") || tracker.entries().of(entry).modal {
             continue;
         }
         let argument = if token.kind == Kind::Call {
@@ -705,12 +705,11 @@ fn piece_match(pieces: &[Piece], text: &[char], at: usize) -> bool {
 
 /// Every way the text could write a tapping code (`tapping_spelling`): a superset on
 /// purpose. Empty when the database has no tapping code.
-fn tapping_spelling(codes: &[Json]) -> Vec<Vec<Piece>> {
+fn tapping_spelling(codes: &CodeEntries) -> Vec<Vec<Piece>> {
     let mut parts: Vec<Vec<Piece>> = Vec::new();
-    for entry in codes {
-        if entry.as_obj().is_none()
-            || (!entry.get("tapping").is_true() && !entry.get("tappingElsewhere").is_true())
-        {
+    for read in codes.iter() {
+        let entry = read.json;
+        if entry.as_obj().is_none() || (!read.tapping && !read.tapping_elsewhere) {
             continue;
         }
         let mut spellings: Vec<&str> = Vec::new();
@@ -841,7 +840,7 @@ fn tap_speeds(
     let above = preceding.unwrap_or(&[]);
     let all: Vec<&str> = above.iter().chain(lines).map(String::as_str).collect();
     // A tap is written with its code, so a program whose text names none cannot have one.
-    let written = tapping_spelling(codes.json());
+    let written = tapping_spelling(codes);
     if written.is_empty() {
         return (marks, blocks);
     }
@@ -878,9 +877,8 @@ fn tap_speeds(
                 let code = entry.get("code").as_str().unwrap_or("");
                 let cycle = codes.of(entry).sets.text("cycle");
                 if matches!(cycle, Some("start") | Some("define")) {
-                    let defined = *kind == Kind::Keyword
-                        && !entry.get("modal").is_true()
-                        && entry.get("tapping").is_true();
+                    let defined =
+                        *kind == Kind::Keyword && !codes.of(entry).modal && codes.of(entry).tapping;
                     armed = defined.then(|| (code.to_string(), number));
                 } else if entry.get("group").as_str() == Some("cycle") {
                     // Another definition under the keyword that defined the armed cycle is
@@ -903,7 +901,7 @@ fn tap_speeds(
                     .written
                     .iter()
                     .find(|(_, kind)| *kind == Kind::Call)
-                    .filter(|(call, _)| call.get("tapping").is_true())
+                    .filter(|(call, _)| codes.of(call).tapping)
                     .map(|(call, _)| {
                         let code = match call.get("code") {
                             Json::Null | Json::Bool(false) => String::new(),
@@ -912,11 +910,11 @@ fn tap_speeds(
                         (code, number)
                     });
             }
-            acts = acts
-                || moves_axis(&line.tokens, &axes)
-                || line.written.iter().any(|(entry, _)| {
-                    entry.get("tapping").is_true() || entry.get("tappingElsewhere").is_true()
-                });
+            acts =
+                acts || moves_axis(&line.tokens, &axes)
+                    || line.written.iter().any(|(entry, _)| {
+                        codes.of(entry).tapping || codes.of(entry).tapping_elsewhere
+                    });
         }
 
         let number = base_line + block[0].index as i64 - first;
@@ -930,7 +928,7 @@ fn tap_speeds(
                 // A code that is a tap on the other kind of machine (`tappingElsewhere`).
                 if tracker
                     .entry(ambiguous_code)
-                    .is_some_and(|entry| entry.get("tappingElsewhere").is_true())
+                    .is_some_and(|entry| codes.of(entry).tapping_elsewhere)
                 {
                     code = Some(ambiguous_code.clone());
                 }
@@ -1564,7 +1562,7 @@ fn walk(
             }
         }
         let number = base_line + block[0].index as i64;
-        let pitch_code = code_with(&flags.entries, |entry| entry.get("pitchFeed").is_true())
+        let pitch_code = code_with(&flags.entries, |entry| codes.of(entry).pitch_feed)
             .map(str::to_string)
             .or_else(|| flags.active_cycle.clone().filter(|code| !code.is_empty()))
             .or_else(|| flags.pitch_mode.clone());
@@ -1735,7 +1733,7 @@ fn walk(
                     // The speed of a tap: left exactly as written.
                     counts.total += 1;
                     let elsewhere = tracker.entry(&tap.0).is_some_and(|entry| {
-                        entry.get("tappingElsewhere").is_true() && !entry.get("tapping").is_true()
+                        codes.of(entry).tapping_elsewhere && !codes.of(entry).tapping
                     });
                     report_tap(&word, tap, number, &mut findings, &mut counts, elsewhere);
                     last_speed = None;

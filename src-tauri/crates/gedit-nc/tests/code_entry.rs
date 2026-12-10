@@ -232,3 +232,241 @@ fn no_database_reads_as_none() {
     assert!(entries.is_empty());
     assert!(!entries.of(&json(r#"{"call": false}"#)).call);
 }
+
+// -- the flags ----------------------------------------------------------------------
+
+/// Reads `{"<member>": <value>}`.
+fn with(member: &str, value: &str) -> Json {
+    json(&format!(r#"{{"code": "G1", "{}": {}}}"#, member, value))
+}
+
+/// A flag of a code entry.
+type Flag = fn(&CodeEntry) -> bool;
+
+#[test]
+fn every_flag_counts_only_when_true() {
+    let flags: [(&str, Flag); 7] = [
+        ("modal", |read| read.modal),
+        ("wordsAreData", |read| read.words_are_data),
+        ("fNotFeed", |read| read.f_not_feed),
+        ("pitchFeed", |read| read.pitch_feed),
+        ("pitchFeedAmbiguous", |read| read.pitch_feed_ambiguous),
+        ("tapping", |read| read.tapping),
+        ("tappingElsewhere", |read| read.tapping_elsewhere),
+    ];
+    for (member, flag) in flags {
+        assert!(flag(&CodeEntry::read(&with(member, "true"))), "{}", member);
+        assert!(
+            !flag(&CodeEntry::read(&json(r#"{"code": "G1"}"#))),
+            "{}",
+            member
+        );
+        for odd in NOT_TRUE {
+            assert!(
+                !flag(&CodeEntry::read(&with(member, odd))),
+                "{} {}",
+                member,
+                odd
+            );
+        }
+    }
+}
+
+/// Python's falsy values, then truthy ones of every type.
+const FALSY: [&str; 7] = ["null", "false", "0", "0.0", "\"\"", "[]", "{}"];
+const TRUTHY: [&str; 7] = ["true", "1", "-1", "0.5", "\"no\"", "[0]", "{\"a\": null}"];
+
+#[test]
+fn json_truth_is_pythons() {
+    for value in FALSY {
+        assert!(!json(value).truthy(), "{}", value);
+    }
+    for value in TRUTHY {
+        assert!(json(value).truthy(), "{}", value);
+    }
+    assert!(!Json::Float(-0.0).truthy());
+}
+
+#[test]
+fn the_truthy_variants_follow_pythons_truth() {
+    for value in FALSY {
+        let entry = with("tapping", value);
+        let read = CodeEntry::read(&entry);
+        assert!(!read.tapping_truthy && !read.threads_truthy, "{}", value);
+        assert!(
+            !CodeEntry::read(&with("axisWords", value)).axis_words_truthy,
+            "{}",
+            value
+        );
+    }
+    for value in TRUTHY {
+        assert!(
+            CodeEntry::read(&with("tapping", value)).tapping_truthy,
+            "{}",
+            value
+        );
+        for member in ["pitchFeed", "tapping", "pitchFeedAmbiguous"] {
+            assert!(
+                CodeEntry::read(&with(member, value)).threads_truthy,
+                "{} {}",
+                member,
+                value
+            );
+        }
+        assert!(
+            CodeEntry::read(&with("axisWords", value)).axis_words_truthy,
+            "{}",
+            value
+        );
+    }
+    // The two readings part where the database writes a flag as no boolean.
+    let entry = with("pitchFeed", "1");
+    let read = CodeEntry::read(&entry);
+    assert!(read.threads_truthy && !read.pitch_feed);
+}
+
+#[test]
+fn axis_words_are_data_machine_or_none() {
+    let words = |text: &str| CodeEntry::read(&json(text)).axis_words.map(str::to_string);
+    assert_eq!(words(r#"{"axisWords": "data"}"#).as_deref(), Some("data"));
+    assert_eq!(
+        words(r#"{"axisWords": "machine"}"#).as_deref(),
+        Some("machine")
+    );
+    assert_eq!(
+        words(r#"{"wordsAreData": true, "axisWords": "machine"}"#).as_deref(),
+        Some("data")
+    );
+    assert_eq!(words(r#"{"wordsAreData": true}"#).as_deref(), Some("data"));
+    for odd in [
+        r#""DATA""#,
+        r#""other""#,
+        "true",
+        "1",
+        "null",
+        r#"["data"]"#,
+    ] {
+        assert_eq!(
+            words(&format!(r#"{{"axisWords": {}}}"#, odd)),
+            None,
+            "{}",
+            odd
+        );
+    }
+    assert_eq!(
+        words(r#"{"wordsAreData": 1, "axisWords": "machine"}"#).as_deref(),
+        Some("machine")
+    );
+    let lent = json(r#"{"axisWords": "machine"}"#);
+    assert_eq!(gedit_nc::code_entry::axis_words_of(&lent), Some("machine"));
+}
+
+// -- the program number and the parameters ------------------------------------------
+
+#[test]
+fn program_number_is_the_first_object_parameter_that_holds_one() {
+    let entry = json(
+        r#"{"code": "M98", "params": ["P", {"address": "L"}, {"address": "P", "programNumber": "plain"},
+            {"address": "Q", "programNumber": "packed"}]}"#,
+    );
+    let read = CodeEntry::read(&entry);
+    assert_eq!(
+        read.program_number.map(|p| p.get("address")),
+        Some(&Json::from("P"))
+    );
+    assert!(read.program_number_addressed);
+    for odd in FALSY {
+        let text = format!(
+            r#"{{"params": [{{"address": "P", "programNumber": {}}}]}}"#,
+            odd
+        );
+        let entry = json(&text);
+        let read = CodeEntry::read(&entry);
+        assert!(
+            read.program_number.is_none() && !read.program_number_addressed,
+            "{}",
+            odd
+        );
+    }
+    for value in TRUTHY {
+        let text = format!(
+            r#"{{"params": [{{"address": "P", "programNumber": {}}}]}}"#,
+            value
+        );
+        assert!(
+            CodeEntry::read(&json(&text)).program_number.is_some(),
+            "{}",
+            value
+        );
+    }
+    assert!(CodeEntry::read(&json(r#"{"params": "P"}"#))
+        .program_number
+        .is_none());
+    assert!(CodeEntry::read(&json(r#"{"code": "M98"}"#))
+        .program_number
+        .is_none());
+}
+
+#[test]
+fn the_addressed_program_number_needs_a_text_address() {
+    let entry = json(
+        r#"{"params": [{"programNumber": "plain"}, {"address": 1, "programNumber": "plain"}]}"#,
+    );
+    let read = CodeEntry::read(&entry);
+    assert!(read.program_number.is_some());
+    assert!(!read.program_number_addressed);
+}
+
+#[test]
+fn the_parameters_are_objects_and_the_addressed_ones_have_a_text_address() {
+    let entry =
+        json(r#"{"params": [{"address": "P"}, "Q", null, {"label": "x"}, {"address": 2}]}"#);
+    let read = CodeEntry::read(&entry);
+    assert_eq!(read.params().count(), 3);
+    assert_eq!(read.addressed_params().count(), 1);
+    assert_eq!(
+        gedit_nc::code_entry::params_of(&json(r#"{"params": {"a": 1}}"#)).count(),
+        0
+    );
+}
+
+// -- the expansion schema -----------------------------------------------------------
+
+#[test]
+fn expand_is_a_schema_object_with_a_member() {
+    let read = |text: &str| CodeEntry::read(&json(text)).expand.is_some();
+    assert!(read(r#"{"expand": {"by": "P", "cases": {}}}"#));
+    assert!(read(r#"{"expand": {"moves": []}}"#));
+    for odd in [
+        "{}",
+        "null",
+        "true",
+        "1",
+        r#""schema""#,
+        r#"[{"moves": []}]"#,
+    ] {
+        assert!(!read(&format!(r#"{{"expand": {}}}"#, odd)), "{}", odd);
+    }
+    assert!(!read(r#"{"code": "G81"}"#));
+}
+
+#[test]
+fn what_is_no_object_has_no_marks() {
+    for text in ["null", "true", "1", r#""G1""#, r#"[{"call": true}]"#] {
+        let entry = json(text);
+        let read = CodeEntry::read(&entry);
+        assert!(
+            !read.call && !read.modal && !read.words_are_data && !read.f_not_feed,
+            "{}",
+            text
+        );
+        assert!(
+            !read.pitch_feed && !read.tapping && !read.threads_truthy,
+            "{}",
+            text
+        );
+        assert!(
+            read.axis_words.is_none() && read.program_number.is_none() && read.expand.is_none()
+        );
+    }
+}

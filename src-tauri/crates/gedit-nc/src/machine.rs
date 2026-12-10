@@ -9,6 +9,7 @@
 //!
 //! Decimal strings only, never floats, and rounding is half away from zero.
 
+use crate::code_entry::CodeEntry;
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::json::{Json, Obj};
 use crate::lex::{self, NumericLiteral};
@@ -35,19 +36,6 @@ const UNDECLARED_CLASSES: [&str; 2] = ["feedPerTooth", "inverseTime"];
 const DIVISION_SCALE: i64 = 24;
 
 static NULL: Json = Json::Null;
-
-/// Python's truth of a JSON value (`value or default`).
-fn truthy(value: &Json) -> bool {
-    match value {
-        Json::Null => false,
-        Json::Bool(flag) => *flag,
-        Json::Int(number) => *number != 0,
-        Json::Float(number) => *number != 0.0,
-        Json::Str(text) => !text.is_empty(),
-        Json::Arr(items) => !items.is_empty(),
-        Json::Obj(obj) => !obj.is_empty(),
-    }
-}
 
 /// `_first_present`: the first candidate that is not null.
 fn first_present<'a>(candidates: &[&'a Json]) -> &'a Json {
@@ -209,7 +197,7 @@ pub fn machine_params(ctx: &Json) -> Json {
     out.insert("name", machine.get("name").clone());
     out.insert(
         "choice",
-        if truthy(machine.get("choice")) {
+        if machine.get("choice").truthy() {
             machine.get("choice").clone()
         } else {
             Json::from("none")
@@ -402,21 +390,21 @@ pub fn number_class_of(
 
     if is_feed_word {
         // 2. a block where the feed word is a time
-        if codes.iter().any(|entry| entry.get("fNotFeed").is_true()) {
+        if codes.iter().any(|entry| CodeEntry::read(entry).f_not_feed) {
             return Some("dwell".to_string());
         }
         // 3. a code that may be a threading cycle somewhere else tells us nothing, and
         //    neither does a pitch nobody named
         if codes
             .iter()
-            .any(|entry| entry.get("pitchFeedAmbiguous").is_true())
+            .any(|entry| CodeEntry::read(entry).pitch_feed_ambiguous)
         {
             return None;
         }
         let named = codes
             .iter()
             .chain(active.iter())
-            .any(|entry| entry.get("pitchFeed").is_true());
+            .any(|entry| CodeEntry::read(entry).pitch_feed);
         if pitch_feed && !named {
             return if unit_in_force == "per-rev" {
                 Some("feedPerRev".to_string())
@@ -545,7 +533,7 @@ pub fn arc_centre_modes<'a>(
             },
             _ => continue,
         };
-        if !entry.get("modal").is_true()
+        if !CodeEntry::read(entry).modal
             || written.iter().any(|w| std::ptr::eq(*w, entry))
             || lenders.iter().any(|l| std::ptr::eq(*l, entry))
         {

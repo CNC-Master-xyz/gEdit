@@ -13,7 +13,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
-use crate::code_entry::{CodeEntries, CodeEntry, Sets};
+use crate::code_entry::{self, CodeEntries, CodeEntry, Sets};
 
 use crate::decimal::Decimal;
 use crate::json::{float_repr, Json, Obj};
@@ -57,19 +57,6 @@ fn strip(text: &str) -> &str {
 /// `text or None`: an empty text is no text.
 fn nonempty(text: Option<&str>) -> Option<&str> {
     text.filter(|text| !text.is_empty())
-}
-
-/// Python's truth of a JSON value.
-fn truthy(value: &Json) -> bool {
-    match value {
-        Json::Null => false,
-        Json::Bool(flag) => *flag,
-        Json::Int(number) => *number != 0,
-        Json::Float(number) => *number != 0.0,
-        Json::Str(text) => !text.is_empty(),
-        Json::Arr(items) => !items.is_empty(),
-        Json::Obj(obj) => !obj.is_empty(),
-    }
 }
 
 /// Python's `str` of a JSON scalar; a profile's values are text, so the rest is a courtesy.
@@ -197,10 +184,7 @@ fn one_of<'a>(value: &'a Json, allowed: &[&str]) -> Option<&'a str> {
 /// What the axis words of a block with this code are: `data`, `machine` or `None` (positions
 /// in the program's own frame). `wordsAreData` makes every word of the block data.
 pub fn axis_words_of(entry: &Json) -> Option<&str> {
-    if entry.get("wordsAreData").is_true() {
-        return Some("data");
-    }
-    one_of(entry.get("axisWords"), &["data", "machine"])
+    code_entry::axis_words_of(entry)
 }
 
 /// `open` or `close` for a code that opens or closes a coordinate frame, else `None`.
@@ -790,14 +774,14 @@ fn facts_of(read: &CodeEntry) -> Facts {
     Facts {
         canonical: nonempty(entry.get("code").as_str()).map(str::to_string),
         group: nonempty(entry.get("group").as_str()).map(str::to_string),
-        modal: entry.get("modal").is_true(),
-        ambiguous: entry.get("pitchFeedAmbiguous").is_true(),
-        pitch: entry.get("pitchFeed").is_true(),
+        modal: read.modal,
+        ambiguous: read.pitch_feed_ambiguous,
+        pitch: read.pitch_feed,
         framed: !zero_words_of(entry).is_empty()
             || frame_of(entry).is_some()
             || entry.get("frameWithoutValues").as_str() == Some("close"),
         axis_plane: sets.get("planeFromAxisWord").is_true(),
-        f_not_feed: entry.get("fNotFeed").is_true(),
+        f_not_feed: read.f_not_feed,
         cycle: sets.get("cycle").as_str().map(str::to_string),
     }
 }
@@ -1843,7 +1827,7 @@ impl<'a> ModalInterpreter<'a> {
         moves
             && !codes
                 .iter()
-                .any(|(_, place)| axis_words_of(entry(place)) == Some("data"))
+                .any(|(_, place)| self.entries[*place].axis_words == Some("data"))
     }
 
     /// What a code switches on (§7.2): the derived units of the state.
@@ -2456,15 +2440,16 @@ impl<'a> FeedModeTracker<'a> {
             .map(|key| head_of(key).to_string())
             .collect();
         let mut mode_groups: Vec<(String, Vec<(String, usize)>)> = Vec::new();
-        for (place, entry) in codes.iter().enumerate() {
-            if !entry.get("modal").is_true() {
+        for (place, read) in interp.entries.iter().enumerate() {
+            let entry = &codes[place];
+            if !read.modal {
                 continue;
             }
             let (group, code) = match (entry.get("group").as_str(), entry.get("code").as_str()) {
                 (Some(group), Some(code)) if group != "cycle" && group != "motion" => (group, code),
                 _ => continue,
             };
-            if !(entry.get("pitchFeed").is_true() || entry.get("tapping").is_true()) {
+            if !(read.pitch_feed || read.tapping) {
                 continue;
             }
             let at = match mode_groups.iter().position(|(name, _)| name == group) {
@@ -2626,14 +2611,13 @@ impl<'a> FeedModeTracker<'a> {
         }
         self.interp.update(tokens, self.line, "", Some(continued));
         self.written = self.written_of(tokens);
-        let codes = self.interp.codes;
         for (place, _) in &self.written {
-            let entry = &codes[*place];
-            let canonical = entry.get("code").as_str().map(str::to_string);
-            if entry.get("tapping").is_true() && self.block_tapping.is_none() {
+            let read = self.interp.entries[*place];
+            let canonical = read.json.get("code").as_str().map(str::to_string);
+            if read.tapping && self.block_tapping.is_none() {
                 self.block_tapping = canonical.clone();
             }
-            if entry.get("wordsAreData").is_true() && self.block_data.is_none() {
+            if read.words_are_data && self.block_data.is_none() {
                 self.block_data = canonical;
             }
         }
@@ -2685,8 +2669,7 @@ impl<'a> FeedModeTracker<'a> {
     fn apply_old_cycle_rules(&mut self, read: CodeEntry, key: &str) {
         let entry = read.json;
         let group = entry.get("group").as_str();
-        let pitch = entry.get("pitchFeed").is_true();
-        let ambiguous = entry.get("pitchFeedAmbiguous").is_true();
+        let (pitch, ambiguous) = (read.pitch_feed, read.pitch_feed_ambiguous);
         if !matches!(group, Some("cycle" | "motion")) {
             return;
         }
@@ -2696,7 +2679,7 @@ impl<'a> FeedModeTracker<'a> {
             return;
         }
         let starts = if group == Some("cycle") {
-            truthy(entry.get("params")) || pitch || ambiguous
+            entry.get("params").truthy() || pitch || ambiguous
         } else {
             pitch || ambiguous
         };
@@ -2716,17 +2699,16 @@ impl<'a> FeedModeTracker<'a> {
     }
 
     /// The active modal code outside the cycle and motion groups whose entry has `flag`.
-    fn mode_with(&self, flag: &str) -> Option<String> {
-        let codes = self.interp.codes;
+    fn mode_with(&self, flag: fn(&CodeEntry) -> bool) -> Option<String> {
         for (group, modes) in &self.mode_groups {
             let active = match self.interp.group(group) {
                 Some(value) => &value.code,
                 None => continue,
             };
             if let Some((_, place)) = modes.iter().find(|(code, _)| code == active) {
-                let entry = &codes[*place];
-                if entry.get(flag).is_true() {
-                    return entry.get("code").as_str().map(str::to_string);
+                let read = &self.interp.entries[*place];
+                if flag(read) {
+                    return read.json.get("code").as_str().map(str::to_string);
                 }
             }
         }
@@ -2761,15 +2743,15 @@ impl<'a> FeedModeTracker<'a> {
             .or(nonempty(defined.map(|cycle| cycle.code.as_str())))
             .or(self.old_cycle.as_deref())
             .map(str::to_string);
-        self.pitch_mode = self.mode_with("pitchFeed");
+        self.pitch_mode = self.mode_with(|read| read.pitch_feed);
         self.pitch_feed = interp.pitch_feed()
             || defined.is_some_and(|cycle| cycle.pitch_feed)
             || (self.old_cycle.is_some() && self.old_pitch)
             || self.pitch_mode.is_some();
         // Tapping: the block's own code first, then the cycle in force, then a mode.
         let cycle_taps = nonempty(self.active_cycle.as_deref())
-            .and_then(|code| interp.entry(code))
-            .is_some_and(|entry| entry.get("tapping").is_true());
+            .and_then(|code| interp.code_entry(code))
+            .is_some_and(|read| read.tapping);
         self.tapping_code = nonempty(self.block_tapping.as_deref())
             .map(str::to_string)
             .or_else(|| {
@@ -2779,7 +2761,7 @@ impl<'a> FeedModeTracker<'a> {
                     None
                 }
             })
-            .or_else(|| self.mode_with("tapping"));
+            .or_else(|| self.mode_with(|read| read.tapping));
         self.tapping = self.tapping_code.is_some();
         self.data_code = self.block_data.clone();
         self.ambiguous_code = interp

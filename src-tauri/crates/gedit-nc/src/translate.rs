@@ -307,7 +307,7 @@ fn is_axis(axis: Option<&str>) -> bool {
 
 /// `str(value or "")`.
 fn text_or_empty(value: &Json) -> String {
-    if geom::truthy(value) {
+    if value.truthy() {
         modal::py_str(value)
     } else {
         String::new()
@@ -1014,12 +1014,9 @@ impl<'a> Run<'a> {
             return true;
         }
         for (entry, _, _) in &step.entries {
-            if self.tracker.entries.of(entry).call
-                || entry_params(Some(entry))
-                    .iter()
-                    .any(|p| geom::truthy(p.get("programNumber")))
-            {
-                if entry.get("modal").is_true() && entry.get("wordsAreData").is_true() {
+            let read = self.tracker.entries.of(entry);
+            if read.call || read.program_number.is_some() {
+                if read.modal && read.words_are_data {
                     self.macro_seen = true;
                 }
                 return true;

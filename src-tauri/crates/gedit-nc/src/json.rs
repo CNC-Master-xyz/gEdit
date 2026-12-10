@@ -112,6 +112,20 @@ impl Json {
         matches!(self, Json::Bool(false))
     }
 
+    /// Python's truth value (`bool(value)`): null, `false`, `0`, `0.0`, `""`, `[]` and `{}`
+    /// are false, everything else is true.
+    pub fn truthy(&self) -> bool {
+        match self {
+            Json::Null => false,
+            Json::Bool(flag) => *flag,
+            Json::Int(number) => *number != 0,
+            Json::Float(number) => *number != 0.0,
+            Json::Str(text) => !text.is_empty(),
+            Json::Arr(items) => !items.is_empty(),
+            Json::Obj(obj) => !obj.is_empty(),
+        }
+    }
+
     /// An integer that is not a boolean (`isinstance(x, int) and not isinstance(x, bool)`).
     pub fn as_int(&self) -> Option<i64> {
         match self {

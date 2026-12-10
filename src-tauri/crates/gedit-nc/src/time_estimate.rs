@@ -718,7 +718,7 @@ impl<'a, 'p> Walk<'a, 'p> {
         let profile = tracker.profile;
         let addresses = as_dict(profile.get("addresses"));
         let feed = addresses.get("feed");
-        let feed_address = if geom::truthy(feed) {
+        let feed_address = if feed.truthy() {
             py_str(feed)
         } else {
             "F".to_string()
@@ -988,7 +988,7 @@ impl<'a, 'p> Walk<'a, 'p> {
             || step
                 .entries
                 .iter()
-                .any(|(entry, _, _)| entry.get("wordsAreData").is_true())
+                .any(|(entry, _, _)| self.tracker.entries.of(entry).words_are_data)
         {
             self.held = OrdMap::new();
             return;
@@ -1292,15 +1292,16 @@ impl<'a, 'p> Walk<'a, 'p> {
         };
         if let Some(entry) = entry {
             if entry.get("group").as_str() == Some("motion")
-                && (entry.get("pitchFeed").is_true() || entry.get("tapping").is_true())
+                && (self.tracker.entries.of(entry).pitch_feed
+                    || self.tracker.entries.of(entry).tapping)
             {
                 // A thread move or pass (`G32`, `G33`, `G92`): the interpreter runs it as a
                 // cycle.
                 return skip("thread", running);
             }
-            if !entry.get("modal").is_true()
-                && entry.get("pitchFeed").is_true()
-                && !geom::truthy(entry.get("tapping"))
+            if !self.tracker.entries.of(entry).modal
+                && self.tracker.entries.of(entry).pitch_feed
+                && !self.tracker.entries.of(entry).tapping_truthy
             {
                 return skip("multi-pass", running);
             }
@@ -1694,10 +1695,10 @@ impl<'a, 'p> Walk<'a, 'p> {
             let ni = as_dict(number_input);
             let dwell = as_dict(as_dict(ni.get("classes")).get("dwell"));
             let mut text = dwell.get("increment");
-            if !geom::truthy(text) {
+            if !text.truthy() {
                 text = ni.get("incrementSec");
             }
-            if !geom::truthy(text) {
+            if !text.truthy() {
                 text = ni.get("incrementMm");
             }
             found.push(text.as_str().and_then(number_text));
@@ -2205,7 +2206,8 @@ impl<'a, 'p> Walk<'a, 'p> {
                     .and_then(|code| interp.entry(code))
             });
         if let Some(motion) = motion {
-            if motion.get("pitchFeed").is_true() || motion.get("tapping").is_true() {
+            if self.tracker.entries.of(motion).pitch_feed || self.tracker.entries.of(motion).tapping
+            {
                 return skip("thread", py_str(motion.get("code")));
             }
             if sets_of(&self.tracker.entries, motion).get("path").as_str() == Some("cycle") {
@@ -2902,10 +2904,10 @@ fn unknown_text(unknowns: &[&path::Unknown], axis: &str, fallback: &str) -> Stri
 /// A dwell code: one with a `dwell` form, one whose feed word is a time (`fNotFeed`), or one
 /// that is no cycle and takes a time in seconds (`unit: 'dwell'`).
 fn is_dwell(entries: &CodeEntries, entry: &Json) -> bool {
-    if cycles::dwell_form_of(Some(entry)).is_some() || entry.get("fNotFeed").is_true() {
+    if cycles::dwell_form_of(Some(entry)).is_some() || entries.of(entry).f_not_feed {
         return true;
     }
-    !geom::truthy(sets_of(entries, entry).get("cycle"))
+    !sets_of(entries, entry).get("cycle").truthy()
         && run::entry_params(Some(entry))
             .iter()
             .any(|p| p.get("unit").as_str() == Some("dwell"))

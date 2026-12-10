@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::block;
-use crate::code_entry::{CodeEntries, Sets};
+use crate::code_entry::{params_of, CodeEntries, Sets};
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::json::{py_repr, Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, NumericLiteral, Token};
@@ -242,22 +242,9 @@ fn char_len(text: &str) -> usize {
     text.chars().count()
 }
 
-/// Python's truth of a JSON value.
-fn truthy(value: &Json) -> bool {
-    match value {
-        Json::Null => false,
-        Json::Bool(flag) => *flag,
-        Json::Int(number) => *number != 0,
-        Json::Float(number) => *number != 0.0,
-        Json::Str(text) => !text.is_empty(),
-        Json::Arr(items) => !items.is_empty(),
-        Json::Obj(obj) => !obj.is_empty(),
-    }
-}
-
 /// `a or b`.
 fn either<'j>(a: &'j Json, b: &'j Json) -> &'j Json {
-    if truthy(a) {
+    if a.truthy() {
         a
     } else {
         b
@@ -774,14 +761,6 @@ fn sets_of<'a: 'e, 'e>(entries: &CodeEntries<'a>, entry: &'e Json) -> Sets<'e> {
     entries.of(entry).sets
 }
 
-fn params_of(entry: &Json) -> impl Iterator<Item = &Json> {
-    entry
-        .get("params")
-        .items()
-        .iter()
-        .filter(|param| param.as_obj().is_some())
-}
-
 fn param_named<'j>(entry: &'j Json, address: &str) -> Option<&'j Json> {
     let wanted = upper(address);
     params_of(entry).find(|param| {
@@ -875,7 +854,7 @@ fn is_packed_count(entry: &Json, param: Option<&Json>) -> bool {
     if param.get("unit").as_str() != Some("count") || !modal::declares_blocks(entry) {
         return false;
     }
-    let address = if truthy(param.get("address")) {
+    let address = if param.get("address").truthy() {
         upper(&py_str(param.get("address")))
     } else {
         String::new()
@@ -899,7 +878,7 @@ fn name_of(entry: &Json) -> String {
 /// T093: a DEF-active cycle whose parameters the run judges (Klartext cycle 20).
 fn is_def_active(entries: &CodeEntries, entry: &Json) -> bool {
     entry.get("group").as_str() == Some("cycle")
-        && !truthy(sets_of(entries, entry).get("cycle"))
+        && !sets_of(entries, entry).get("cycle").truthy()
         && params_of(entry).next().is_some()
 }
 
@@ -2195,10 +2174,10 @@ impl<'a> Run<'a> {
         // A modal macro call (`G66`), until another modal code of its group (`G67`).
         for (entry, _) in &entries {
             let group = match entry.get("group").as_str() {
-                Some(group) if entry.get("modal").is_true() => group,
+                Some(group) if self.interp.entries.of(entry).modal => group,
                 _ => continue,
             };
-            if entry.get("wordsAreData").is_true() {
+            if self.interp.entries.of(entry).words_are_data {
                 let made = self.new_group(GroupKind::Macro, Some(entry), number);
                 self.macro_group = Some(made);
                 self.macro_modal_group = Some(group.to_string());
@@ -2333,7 +2312,7 @@ impl<'a> Run<'a> {
             let modal_start = word_starts
                 .iter()
                 .rev()
-                .find(|e| e.get("modal").is_true())
+                .find(|e| self.interp.entries.of(e).modal)
                 .copied();
             if let (Some(modal_start), Some(active)) = (modal_start, active.as_deref()) {
                 let group = match self.iso_group {
@@ -3638,7 +3617,7 @@ impl<'a> Run<'a> {
                 if param.get("unit").as_str() != Some("length")
                     || length_along(Some(param)).is_some()
                     || modal::position_of(param).is_some()
-                    || truthy(param.get("axis"))
+                    || param.get("axis").truthy()
                 {
                     continue;
                 }
@@ -4093,7 +4072,7 @@ impl<'a> Run<'a> {
             .collect();
         let name = name_of(entry);
         let address_of = |param: &Json| -> String {
-            if truthy(param.get("address")) {
+            if param.get("address").truthy() {
                 py_str(param.get("address"))
             } else {
                 String::new()
@@ -4138,7 +4117,7 @@ impl<'a> Run<'a> {
     /// Whether the cycle declares an axis word of its own without a role (NC-16).
     fn has_axis_values(&self, entry: &Json) -> bool {
         params_of(entry).any(|p| {
-            let address = if truthy(p.get("address")) {
+            let address = if p.get("address").truthy() {
                 upper(&py_str(p.get("address")))
             } else {
                 String::new()
@@ -4156,7 +4135,7 @@ impl<'a> Run<'a> {
     ) -> Vec<String> {
         let mut found: Vec<String> = Vec::new();
         for param in params_of(entry) {
-            let address = if truthy(param.get("address")) {
+            let address = if param.get("address").truthy() {
                 py_str(param.get("address"))
             } else {
                 String::new()
@@ -4198,7 +4177,7 @@ impl<'a> Run<'a> {
         if matches!(cycle_block, Some(1 | 2)) && modal::declares_blocks(entry) {
             let wanted = upper(&arg.name);
             for param in modal::params_of_block(entry, cycle_block) {
-                let address = if truthy(param.get("address")) {
+                let address = if param.get("address").truthy() {
                     upper(&py_str(param.get("address")))
                 } else {
                     String::new()
@@ -4343,7 +4322,7 @@ impl<'a> Run<'a> {
         if block
             .codes()
             .iter()
-            .any(|entry| truthy(sets_of(&self.interp.entries, entry).get("motion")))
+            .any(|entry| sets_of(&self.interp.entries, entry).get("motion").truthy())
             && self.positions(block)
         {
             return Some("end");

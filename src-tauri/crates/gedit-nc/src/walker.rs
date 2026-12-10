@@ -12,7 +12,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 
-use crate::code_entry::CodeEntries;
+use crate::code_entry::{CodeEntries, CodeEntry};
 use crate::cycles::{self, CycleRefusal, Hole, PeckValues};
 use crate::decimal::Decimal;
 use crate::geom;
@@ -318,24 +318,19 @@ impl<'a> PathWalker<'a> {
             return true;
         }
         for (entry, _, _) in &step.entries {
-            if self.tracker.entries.of(entry).call
-                || entry
-                    .get("params")
-                    .items()
-                    .iter()
-                    .any(|p| p.as_obj().is_some() && geom::truthy(p.get("programNumber")))
-            {
+            let read = self.tracker.entries.of(entry);
+            if read.call || read.program_number.is_some() {
                 return true;
             }
-            if entry.get("modal").is_true() && entry.get("wordsAreData").is_true() {
+            if read.modal && read.words_are_data {
                 return true;
             }
         }
         let interp = &self.tracker.interp;
         if interp.groups().iter().any(|(_, value)| {
-            interp.entry(&value.code).is_some_and(|entry| {
-                entry.get("wordsAreData").is_true() && entry.get("modal").is_true()
-            })
+            interp
+                .code_entry(&value.code)
+                .is_some_and(|read| read.words_are_data && read.modal)
         }) {
             return true;
         }
@@ -348,27 +343,17 @@ impl<'a> PathWalker<'a> {
 
     /// The lines of the program a block calls when the walk follows it, else `None`.
     fn body_of(&mut self, step: &Step<'a>) -> Option<(i64, i64)> {
-        let entries: Vec<&Json> = step
+        let entries: Vec<CodeEntry> = step
             .entries
             .iter()
-            .map(|(e, _, _)| *e)
-            .filter(|e| {
-                self.tracker.entries.of(e).call
-                    || e.get("params")
-                        .items()
-                        .iter()
-                        .any(|p| p.as_obj().is_some() && geom::truthy(p.get("programNumber")))
-            })
+            .map(|(e, _, _)| self.tracker.entries.of(e))
+            .filter(|read| read.call || read.program_number.is_some())
             .collect();
-        if entries.len() != 1 || !step.calls.is_empty() || entries[0].get("wordsAreData").is_true()
-        {
+        if entries.len() != 1 || !step.calls.is_empty() || entries[0].words_are_data {
             return None;
         }
         let address: Option<String> = entries[0]
-            .get("params")
-            .items()
-            .iter()
-            .find(|p| p.as_obj().is_some() && geom::truthy(p.get("programNumber")))
+            .program_number
             .map(|p| py_str(p.get("address")).to_uppercase());
         let address = address.filter(|a| !a.is_empty())?;
         let token = step.word(&address)?;
@@ -383,7 +368,7 @@ impl<'a> PathWalker<'a> {
                 Some(trigger) => trigger,
                 None => continue,
             };
-            let named = if geom::truthy(found.get("address")) {
+            let named = if found.get("address").truthy() {
                 py_str(found.get("address")).to_uppercase()
             } else {
                 String::new()

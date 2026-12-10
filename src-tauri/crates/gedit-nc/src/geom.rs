@@ -15,7 +15,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 
-use crate::code_entry::Sets;
+use crate::code_entry::{self, Sets};
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::json::{float_repr, Json};
 use crate::lex::{self, Kind, Token};
@@ -890,12 +890,7 @@ fn motion_sets<'a: 'e, 'e>(tracker: &PathTracker<'a>, motion: Option<&'e Json>) 
 
 /// `_params`: the entry's parameters that are objects with a text address.
 pub fn params(entry: &Json) -> Vec<&Json> {
-    dict(entry)
-        .get("params")
-        .items()
-        .iter()
-        .filter(|param| param.as_obj().is_some() && param.get("address").as_str().is_some())
-        .collect()
+    code_entry::addressed_params_of(entry).collect()
 }
 
 fn param_address(param: &Json) -> String {
@@ -958,19 +953,6 @@ fn canonical(entry: &Json, written: &str) -> String {
 fn is_cycle_run(sets: Sets) -> bool {
     sets.text("cycle")
         .is_some_and(|cycle| CYCLE_RUNS.contains(&cycle))
-}
-
-/// Python's truth of a JSON value.
-pub fn truthy(value: &Json) -> bool {
-    match value {
-        Json::Null => false,
-        Json::Bool(flag) => *flag,
-        Json::Int(number) => *number != 0,
-        Json::Float(number) => *number != 0.0,
-        Json::Str(text) => !text.is_empty(),
-        Json::Arr(items) => !items.is_empty(),
-        Json::Obj(obj) => !obj.is_empty(),
-    }
 }
 
 fn same_json(a: &Json, b: &Json) -> bool {
@@ -1663,8 +1645,8 @@ impl<'s, 'a> Block<'s, 'a> {
             .iter()
             .filter(|e| {
                 e.get("group").as_str() == Some("motion")
-                    && (truthy(sets(tracker, e).get("motion"))
-                        || truthy(sets(tracker, e).get("path")))
+                    && (sets(tracker, e).get("motion").truthy()
+                        || sets(tracker, e).get("path").truthy())
             })
             .copied()
             .collect();
@@ -1737,7 +1719,7 @@ impl<'s, 'a> Block<'s, 'a> {
             .filter(|e| modal::axis_words_of(e) == Some("data"))
             .copied()
             .collect();
-        let words_are_data = entries.iter().any(|e| e.get("wordsAreData").is_true());
+        let words_are_data = entries.iter().any(|e| tracker.entries.of(e).words_are_data);
         let machine_entries = entries
             .iter()
             .filter(|e| modal::axis_words_of(e) == Some("machine"))
@@ -2670,7 +2652,7 @@ fn as_written_everywhere(has_point: bool, cls: &str, presets: &[Json]) -> bool {
     for preset in presets {
         let number_input = dict(preset.get("numberInput"));
         let entry = dict(dict(number_input.get("classes")).get(cls));
-        let mode = if truthy(entry.get("mode")) {
+        let mode = if entry.get("mode").truthy() {
             entry.get("mode")
         } else {
             number_input.get("mode")
@@ -3053,9 +3035,8 @@ fn masked_text(block: &Block) -> String {
 /// The subprogram or macro call the block writes, or `None` (`_line_has_call`).
 pub fn line_has_call(block: &Block) -> Option<String> {
     for entry in &block.entries {
-        if block.tracker.entries.of(entry).call
-            || params(entry).iter().any(|p| truthy(p.get("programNumber")))
-        {
+        let read = block.tracker.entries.of(entry);
+        if read.call || read.program_number_addressed {
             return Some(modal::py_str(entry.get("code")));
         }
     }
@@ -3089,9 +3070,10 @@ pub fn line_has_call(block: &Block) -> Option<String> {
         return Some(lex::py_strip(&found_text).to_string());
     }
     for entry in block.in_force_all() {
-        if entry.get("modal").is_true()
-            && entry.get("wordsAreData").is_true()
-            && params(entry).iter().any(|p| truthy(p.get("programNumber")))
+        let read = block.tracker.entries.of(entry);
+        if read.modal
+            && read.words_are_data
+            && read.program_number_addressed
             && block.tokens.iter().any(|t| {
                 t.kind == Kind::Word
                     && block
@@ -3483,7 +3465,7 @@ fn lathe_reasons(block: &Block, moving: bool) -> Vec<(String, String)> {
         );
     }
     for entry in &considered {
-        if entry.get("pitchFeed").is_true() || entry.get("tapping").is_true() {
+        if block.tracker.entries.of(entry).pitch_feed || block.tracker.entries.of(entry).tapping {
             out.push(("thread".to_string(), modal::py_str(entry.get("code"))));
             break;
         }
@@ -3728,7 +3710,7 @@ fn judge_cycles(
     }
     for entry in &block.entries {
         if entry.get("group").as_str() == Some("cycle")
-            && !truthy(sets(block.tracker, entry).get("cycle"))
+            && !sets(block.tracker, entry).get("cycle").truthy()
         {
             let held: Vec<String> = params(entry)
                 .iter()
@@ -3952,7 +3934,7 @@ fn rapid(block: &Block) -> bool {
     if block
         .entries
         .iter()
-        .any(|e| modal::py_str(e.get("code")).to_uppercase() == *rapid && truthy(e.get("code")))
+        .any(|e| modal::py_str(e.get("code")).to_uppercase() == *rapid && e.get("code").truthy())
     {
         return true;
     }
@@ -4340,7 +4322,7 @@ pub fn refusals_in<'a>(
         if writes_tool_offset(block, entry) {
             continue;
         }
-        let values = writes_values(block, !entry.get("wordsAreData").is_true());
+        let values = writes_values(block, !block.tracker.entries.of(entry).words_are_data);
         if !values.is_empty() && entry.get("shiftZeroIsNone").is_true() && all_zero(block) {
             continue;
         }
@@ -4805,7 +4787,7 @@ fn cycle_r_left(block: &Block, context: &Json) -> Option<String> {
         };
         let all = steps.iter().all(|(cls, step)| {
             let class = dict(classes.get(cls));
-            let mode = if truthy(class.get("mode")) {
+            let mode = if class.get("mode").truthy() {
                 class.get("mode")
             } else {
                 number_input.get("mode")

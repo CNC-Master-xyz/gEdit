@@ -385,7 +385,7 @@ impl<'a> Writer<'a> {
         let profile = tracker.profile;
         let addresses = profile.get("addresses");
         let feed = addresses.get("feed");
-        let feed_address = if geom::truthy(feed) {
+        let feed_address = if feed.truthy() {
             py_str(feed)
         } else {
             "F".to_string()
@@ -591,9 +591,7 @@ impl<'a> Writer<'a> {
             {
                 return true;
             }
-            if (cycle.as_str() == Some("cancel") || geom::truthy(sets.get("cycleReturn")))
-                && in_force
-            {
+            if (cycle.as_str() == Some("cancel") || sets.get("cycleReturn").truthy()) && in_force {
                 return true;
             }
         }
@@ -634,7 +632,8 @@ impl<'a> Writer<'a> {
                 Some(entry) => entry,
                 None => continue,
             };
-            if entry.get("group").as_str() == Some("motion") && entry.get("modal").is_true() {
+            if entry.get("group").as_str() == Some("motion") && self.tracker.entries.of(entry).modal
+            {
                 self.style_motion = Some(lex::py_strip(&token.text).to_string());
                 wrote_motion = true;
             } else if entry.get("group").as_str() == Some("spindle") {
@@ -681,7 +680,7 @@ impl<'a> Writer<'a> {
     fn writes_motion(&self, step: &Step<'a>) -> bool {
         step.entries.iter().any(|(entry, _, _)| {
             entry.get("group").as_str() == Some("motion")
-                && geom::truthy(self.tracker.entries.of(entry).sets.get("motion"))
+                && self.tracker.entries.of(entry).sets.get("motion").truthy()
         })
     }
 
@@ -932,11 +931,11 @@ impl<'a> Writer<'a> {
                 return;
             }
         };
-        if rapid.is_none() && (self.rapid_word.is_none() || feed.get("modal").is_true()) {
+        if rapid.is_none() && (self.rapid_word.is_none() || self.tracker.entries.of(feed).modal) {
             self.refuse_at(li, "no-code", "a rapid move");
             return;
         }
-        let modal = feed.get("modal").is_true();
+        let modal = self.tracker.entries.of(feed).modal;
         if read.call.as_deref() == Some("MCALL") {
             if let Some(active) = self.tracker.interp.active_cycle_at() {
                 self.mcall_used.insert(active.line);
@@ -1457,14 +1456,14 @@ impl<'a> Writer<'a> {
                 .map_or(Json::Null, |p| p.get("unit").clone())
         };
         let unit = unit_of(cycle_entry);
-        let code = if !geom::truthy(form.get("lines")) {
+        let code = if !form.get("lines").truthy() {
             styled(self.style_motion.as_deref(), &py_str(entry.get("code")))
         } else {
             py_str(entry.get("code"))
         };
         for key in ["increments", "seconds", "revolutions"] {
             let value = form.get(key);
-            let text = if geom::truthy(value) {
+            let text = if value.truthy() {
                 py_str(value)
             } else {
                 String::new()
@@ -1486,13 +1485,13 @@ impl<'a> Writer<'a> {
         };
         let zero = Decimal::zero();
         if number > zero {
-            if geom::truthy(form.get("seconds")) {
+            if form.get("seconds").truthy() {
                 return Some(vec![vec![
                     code,
                     format!("{}{}", py_str(form.get("seconds")), value),
                 ]]);
             }
-            if geom::truthy(form.get("lines")) {
+            if form.get("lines").truthy() {
                 return Some(
                     form.get("lines")
                         .items()
@@ -1501,7 +1500,7 @@ impl<'a> Writer<'a> {
                         .collect(),
                 );
             }
-        } else if number < zero && geom::truthy(form.get("revolutions")) {
+        } else if number < zero && form.get("revolutions").truthy() {
             return Some(vec![vec![
                 code,
                 format!(

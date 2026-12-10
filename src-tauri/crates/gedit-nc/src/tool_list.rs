@@ -1396,7 +1396,7 @@ fn lead_elsewhere(flags: &BlockFlags, tracker: &FeedModeTracker, spec: &Spec) ->
     let entry: &Json = match flags
         .written
         .iter()
-        .find(|(written, _)| written.get("pitchFeed").is_true())
+        .find(|(written, _)| tracker.entries().of(written).pitch_feed)
     {
         Some((written, _)) => written,
         None => {

@@ -13,6 +13,7 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 
+use crate::code_entry::CodeEntry;
 use crate::decimal::{Context, Decimal};
 use crate::json::{py_repr, Json};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
@@ -257,7 +258,8 @@ pub fn power_on_state<'a>(
 pub fn plain_owner_of<'a>(address: &str, entries: &[&'a Json]) -> Option<&'a str> {
     let wanted = upper(address);
     for entry in entries {
-        if entry.get("pitchFeed").is_true() || entry.get("pitchFeedAmbiguous").is_true() {
+        let read = CodeEntry::read(entry);
+        if read.pitch_feed || read.pitch_feed_ambiguous {
             continue;
         }
         for param in entry.get("params").items() {

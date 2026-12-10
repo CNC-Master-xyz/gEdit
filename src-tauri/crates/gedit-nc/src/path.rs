@@ -788,21 +788,9 @@ pub fn arc_radii(arc: &Arc) -> (Decimal, Decimal) {
 // Small helpers
 // ---------------------------------------------------------------------------
 
-fn truthy(value: &Json) -> bool {
-    match value {
-        Json::Null => false,
-        Json::Bool(flag) => *flag,
-        Json::Int(number) => *number != 0,
-        Json::Float(number) => *number != 0.0,
-        Json::Str(text) => !text.is_empty(),
-        Json::Arr(items) => !items.is_empty(),
-        Json::Obj(obj) => !obj.is_empty(),
-    }
-}
-
 /// `str(value or "")`.
 fn text_or_empty(value: &Json) -> String {
-    if truthy(value) {
+    if value.truthy() {
         modal::py_str(value)
     } else {
         String::new()
@@ -865,7 +853,7 @@ pub fn declared_radius(entry: Option<&Json>) -> Option<String> {
         };
         if param.get("unit").as_str() == Some("length")
             && param.get("lengthAlong").as_str() == Some("plane")
-            && !truthy(param.get("axis"))
+            && !param.get("axis").truthy()
         {
             return Some(upper(address));
         }
@@ -1911,11 +1899,8 @@ impl<'a> PathTracker<'a> {
         step.units = if has_units { Some(units.clone()) } else { None };
         self.clear_passes(&entries, &moves);
         let call = written.entries.iter().find(|(e, _, _)| {
-            self.entries.of(e).call
-                || e.get("params")
-                    .items()
-                    .iter()
-                    .any(|p| is_dict(p) && truthy(p.get("programNumber")))
+            let read = self.entries.of(e);
+            read.call || read.program_number.is_some()
         });
         if let Some((_, code, _)) = call {
             // A subprogram may write the taper the passes share.
@@ -1993,7 +1978,7 @@ impl<'a> PathTracker<'a> {
                 }
             }
             let forget = data.iter().find(|(e, _)| {
-                e.get("wordsAreData").is_true() && !writes_tool_offset(e, tokens, &written.ids)
+                self.entries.of(e).words_are_data && !writes_tool_offset(e, tokens, &written.ids)
             });
             if let Some((_, code)) = forget {
                 self.forget_all(&format!("{} (line {})", code, line));
@@ -2167,7 +2152,7 @@ impl<'a> PathTracker<'a> {
         let written = entries.iter().rev().find(|e| {
             let sets = self.entries.of(e).sets;
             e.get("group").as_str() == Some("motion")
-                && (truthy(sets.get("motion")) || truthy(sets.get("path")))
+                && (sets.get("motion").truthy() || sets.get("path").truthy())
         });
         if let Some(entry) = written {
             return Some(entry);

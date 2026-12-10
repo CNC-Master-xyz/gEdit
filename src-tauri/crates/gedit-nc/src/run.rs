@@ -25,7 +25,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use crate::channels;
-use crate::code_entry::CodeEntries;
+use crate::code_entry::{self, CodeEntries};
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::geom::{self, Op, Refusal, WordRole, Wrote};
 use crate::json::{float_repr, py_repr, Json, Obj};
@@ -244,15 +244,7 @@ pub fn choice_param<'v>(value: &'v Json, default: &'v str) -> &'v str {
 
 /// The parameter rows of a database entry, the malformed left out.
 pub fn entry_params(entry: Option<&Json>) -> Vec<&Json> {
-    match entry {
-        Some(entry) if entry.as_obj().is_some() => entry
-            .get("params")
-            .items()
-            .iter()
-            .filter(|p| p.as_obj().is_some())
-            .collect(),
-        _ => Vec::new(),
-    }
+    entry.map_or_else(Vec::new, |entry| code_entry::params_of(entry).collect())
 }
 
 /// `text` with every `(start, end, new)` edit written in (character places), in the order of
@@ -690,7 +682,7 @@ pub const REFUSE_WORDS: MachineWords = MachineWords {
 };
 
 fn or_json<'j>(a: &'j Json, b: &'j Json) -> &'j Json {
-    if geom::truthy(a) {
+    if a.truthy() {
         a
     } else {
         b
@@ -1609,7 +1601,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             .filter(|p| p.as_obj().is_some())
             .map(|p| {
                 let address = p.get("address");
-                if geom::truthy(address) {
+                if address.truthy() {
                     modal::py_str(address).to_uppercase()
                 } else {
                     String::new()

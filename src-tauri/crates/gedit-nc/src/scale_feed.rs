@@ -12,7 +12,7 @@ use crate::block::{
     self, apply_edits, assignment_word, block_entries, call_arguments, exact_value_of_text,
     power_on_state, trim, BlockFlags, BlockReader, NumberFormat,
 };
-use crate::code_entry::CodeEntries;
+use crate::code_entry::{params_of, CodeEntries};
 use crate::decimal::{Context, Decimal};
 use crate::json::{py_repr, Json};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
@@ -107,36 +107,14 @@ fn strip(text: &str) -> &str {
     lex::py_strip(text)
 }
 
-/// Python's truth of a JSON value.
-fn truthy(value: &Json) -> bool {
-    match value {
-        Json::Null => false,
-        Json::Bool(flag) => *flag,
-        Json::Int(number) => *number != 0,
-        Json::Float(number) => *number != 0.0,
-        Json::Str(text) => !text.is_empty(),
-        Json::Arr(items) => !items.is_empty(),
-        Json::Obj(obj) => !obj.is_empty(),
-    }
-}
-
 /// `str(param.get("address") or "").upper()`.
 fn address_upper(param: &Json) -> String {
     let address = param.get("address");
-    if truthy(address) {
+    if address.truthy() {
         upper(&py_str(address))
     } else {
         String::new()
     }
-}
-
-/// The parameters of an entry that are objects (`for param in entry.get("params") or []`).
-fn params_of(entry: &Json) -> impl Iterator<Item = &Json> {
-    entry
-        .get("params")
-        .items()
-        .iter()
-        .filter(|param| param.as_obj().is_some())
 }
 
 fn nonempty(text: &Option<String>) -> Option<&str> {
@@ -444,9 +422,13 @@ impl<'p> Reading<'p> {
 }
 
 /// The motion code in force after a block: the last one it writes, else the one before.
-fn last_motion<'a>(entries: &[&'a Json], mut motion: Option<&'a Json>) -> Option<&'a Json> {
+fn last_motion<'a>(
+    codes: &CodeEntries,
+    entries: &[&'a Json],
+    mut motion: Option<&'a Json>,
+) -> Option<&'a Json> {
     for entry in entries {
-        if entry.get("group").as_str() == Some("motion") && entry.get("modal").is_true() {
+        if entry.get("group").as_str() == Some("motion") && codes.of(entry).modal {
             motion = Some(entry);
         }
     }
@@ -573,7 +555,7 @@ fn cycle_definition<'a>(tokens: &[Token], tracker: &FeedModeTracker<'a>) -> Opti
         };
         if code.starts_with(&lex::normalize_code(address)) {
             if let Some(entry) = tracker.entry(code) {
-                if truthy(entry.get("params")) {
+                if entry.get("params").truthy() {
                     return Some(entry);
                 }
             }
@@ -641,7 +623,7 @@ fn list_call_feeds(
         Json::Arr(params) if !params.is_empty() => params,
         _ => return,
     };
-    let code = if truthy(entry.get("code")) {
+    let code = if entry.get("code").truthy() {
         py_str(entry.get("code"))
     } else {
         token.address.clone().unwrap_or_else(|| "None".to_string())
@@ -720,7 +702,7 @@ fn lead_carriers(
     let names: HashSet<String> = codes
         .json()
         .iter()
-        .filter(|entry| entry.get("pitchFeed").is_true())
+        .filter(|entry| codes.of(entry).pitch_feed)
         .filter_map(|entry| entry.get("code").as_str())
         .filter(|code| starts_like_a_name(code))
         .map(upper)
@@ -742,7 +724,7 @@ fn lead_carriers(
         let (tokens, next) = lex::tokenize_line(line, cp, state);
         state = Some(next);
         let entries = block_entries(&tokens, &lookup);
-        if !entries.iter().any(|entry| entry.get("fNotFeed").is_true()) {
+        if !entries.iter().any(|entry| codes.of(entry).f_not_feed) {
             for token in &tokens {
                 if !feed_word(token, params) {
                     continue;
@@ -770,9 +752,9 @@ fn lead_carriers(
             };
             called = true;
             let entry = lookup.entry(address);
-            let pitch = entry.is_some_and(|entry| entry.get("pitchFeed").is_true());
+            let pitch = entry.is_some_and(|entry| codes.of(entry).pitch_feed);
             let code = match entry.map(|entry| entry.get("code")) {
-                Some(code) if truthy(code) => py_str(code),
+                Some(code) if code.truthy() => py_str(code),
                 _ => address.to_string(),
             };
             if let Some(keyword) = keywords.iter().next() {
@@ -1041,7 +1023,7 @@ fn unknown_code(
 /// `tapping` when the code in force taps on the other kind of machine, else `threading`.
 fn ambiguous_kind(ambiguous_code: &Option<String>, tracker: &FeedModeTracker) -> &'static str {
     let entry = nonempty(ambiguous_code).and_then(|code| tracker.entry(code));
-    if entry.is_some_and(|entry| entry.get("tappingElsewhere").is_true()) {
+    if entry.is_some_and(|entry| tracker.entries().of(entry).tapping_elsewhere) {
         "tapping"
     } else {
         "threading"
@@ -1049,9 +1031,9 @@ fn ambiguous_kind(ambiguous_code: &Option<String>, tracker: &FeedModeTracker) ->
 }
 
 /// The code that makes this block's feed a thread lead: the block's own first.
-fn pitch_code_of(entries: &[&Json], flags: &BlockFlags) -> Option<String> {
+fn pitch_code_of(codes: &CodeEntries, entries: &[&Json], flags: &BlockFlags) -> Option<String> {
     for entry in entries {
-        if entry.get("pitchFeed").is_true() {
+        if codes.of(entry).pitch_feed {
             if let Some(code) = entry.get("code").as_str().filter(|code| !code.is_empty()) {
                 return Some(code.to_string());
             }
@@ -1308,7 +1290,7 @@ fn scale_token(
     let address = token.address.as_deref().unwrap_or("");
 
     if flags.pitch_feed {
-        let code = pitch_code_of(entries, flags);
+        let code = pitch_code_of(tracker.entries(), entries, flags);
         let code_entry = nonempty(&code).and_then(|code| tracker.entry(code));
         let elsewhere = lead_addresses(code_entry, address);
         let code = code.unwrap_or_else(|| "None".to_string());
@@ -1768,13 +1750,13 @@ fn walk(
             let above_entries = block_entries(&above_tokens, &tracker);
             reading.sets_units(&above_entries);
             reading.sets_feed_code(&above_entries);
-            motion = last_motion(&above_entries, motion);
+            motion = last_motion(codes, &above_entries, motion);
         }
         // A selection that starts inside the parameter block of a Klartext cycle.
         if state.is_some_and(|state| state.continuation) {
             if let Some(code) = &tracker.active_cycle {
                 if let Some(entry) = tracker.entry(code) {
-                    if truthy(entry.get("params")) {
+                    if entry.get("params").truthy() {
                         cycle = Some(entry);
                     }
                 }
@@ -1845,7 +1827,7 @@ fn walk(
             if params.has_limits {
                 reading.sets_units(&line.entries);
             }
-            motion = last_motion(&line.entries, motion);
+            motion = last_motion(codes, &line.entries, motion);
             // A cycle definition runs from its keyword to the end of its continuation lines.
             if !continued {
                 cycle = cycle_definition(&line.tokens, &tracker);

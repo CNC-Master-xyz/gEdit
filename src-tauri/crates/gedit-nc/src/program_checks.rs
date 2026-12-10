@@ -165,22 +165,9 @@ fn named_group(regex: &Regex, chars: &[char], found: &Match, name: &str) -> Opti
     Some(text_of(chars, start, end))
 }
 
-/// Python's truth of a JSON value.
-fn truthy(value: &Json) -> bool {
-    match value {
-        Json::Null => false,
-        Json::Bool(flag) => *flag,
-        Json::Int(number) => *number != 0,
-        Json::Float(number) => *number != 0.0,
-        Json::Str(text) => !text.is_empty(),
-        Json::Arr(items) => !items.is_empty(),
-        Json::Obj(obj) => !obj.is_empty(),
-    }
-}
-
 /// `a or b` over two JSON values.
 fn either<'j>(a: &'j Json, b: &'j Json) -> &'j Json {
-    if truthy(a) {
+    if a.truthy() {
         a
     } else {
         b
@@ -962,7 +949,7 @@ impl<'a> Run<'a> {
         self.main_needs_end = SUBPROGRAM_EXTENSIONS
             .iter()
             .any(|e| extensions.contains(*e))
-            && truthy(program.get("end"));
+            && program.get("end").truthy();
         let document = self.context.get("document");
         let name = match document.get("name") {
             name @ Json::Str(_) => name,
@@ -1093,23 +1080,23 @@ impl<'a> Run<'a> {
             });
         self.spindle_heads = codes
             .iter()
-            .filter(|e| truthy(sets_of(e).get("spindle")) || truthy(sets_of(e).get("toolSpindle")))
+            .filter(|e| {
+                sets_of(e).get("spindle").truthy() || sets_of(e).get("toolSpindle").truthy()
+            })
             .map(|e| head_of(&code_of(Some(e), "")))
             .collect();
         self.tap_calls = codes
             .iter()
             .filter(|e| {
-                e.get("tapping").is_true()
-                    && !e.get("modal").is_true()
-                    && !truthy(sets_of(e).get("cycle"))
+                entries.of(e).tapping && !entries.of(e).modal && !sets_of(e).get("cycle").truthy()
             })
             .map(|e| upper(&code_of(Some(e), "")))
             .collect();
         self.tap_cycles = codes
             .iter()
             .filter(|e| {
-                e.get("tapping").is_true()
-                    && e.get("modal").is_true()
+                entries.of(e).tapping
+                    && entries.of(e).modal
                     && sets_of(e).get("cycle").as_str() == Some("start")
             })
             .map(|e| upper(&code_of(Some(e), "")))
@@ -1454,7 +1441,7 @@ fn line_checks(
             let written = py_strip(&whole);
             let label = run.interp.entry(written).map(|entry| entry.get("label"));
             let label = match label {
-                Some(label) if truthy(label) => py_str(label),
+                Some(label) if label.truthy() => py_str(label),
                 _ => "a stop".to_string(),
             };
             run.add(STOPS, number, "info", format!("{}: {}", written, label));
@@ -1823,7 +1810,7 @@ impl Facts {
         let calls = matches!(cycle, Some("call" | "call-modal"));
         let upper_code = upper(&code);
         let mut facts = Facts {
-            modal: entry.get("modal").is_true(),
+            modal: read.modal,
             group: group.map(str::to_string),
             motion: match sets.get("motion").as_str() {
                 Some("rapid") => Some("rapid"),
@@ -1845,7 +1832,7 @@ impl Facts {
                 .filter_map(upper_text)
                 .collect(),
             alone: entry.get("alone").is_true(),
-            data: entry.get("wordsAreData").is_true(),
+            data: read.words_are_data,
             spindle,
             radius: on_off(sets.get("radiusComp")),
             length: on_off(sets.get("lengthComp")),
@@ -1857,8 +1844,8 @@ impl Facts {
                 _ => None,
             },
             surface: sets.get("speedUnit").as_str() == Some("surface"),
-            thread: entry.get("pitchFeed").is_true()
-                && !entry.get("tapping").is_true()
+            thread: read.pitch_feed
+                && !read.tapping
                 && (cycle == Some("start") || group == Some("motion")),
             units: match sets.get("units").as_str() {
                 Some("mm") => Some("mm"),
@@ -2393,7 +2380,7 @@ fn pass_entry<'a>(run: &Run<'a>) -> Option<&'a Json> {
     let code = run.motion_code.as_deref().filter(|code| !code.is_empty())?;
     let entry = run.interp.entry(code)?;
     (entry.as_obj().is_some()
-        && entry.get("modal").is_true()
+        && run.interp.entries.of(entry).modal
         && run.interp.entries.of(entry).sets.text("path") == Some("cycle"))
     .then_some(entry)
 }
@@ -2432,7 +2419,7 @@ fn check_pass_repeat(run: &mut Run, block: &Block, moves: bool, emit: bool) {
         .get("params")
         .items()
         .iter()
-        .filter(|p| truthy(p.get("lengthAlong")))
+        .filter(|p| p.get("lengthAlong").truthy())
         .filter_map(|p| p.get("address").as_str().map(upper))
         .collect();
     let tokens = &block.tokens;
@@ -2463,7 +2450,7 @@ fn check_pass_repeat(run: &mut Run, block: &Block, moves: bool, emit: bool) {
         .iter()
         .filter(|w| {
             w.entry.is_some_and(|e| {
-                e.get("modal").is_true() && e.get("group").as_str() != Some("nonmodal")
+                run.interp.entries.of(e).modal && e.get("group").as_str() != Some("nonmodal")
             })
         })
         .map(|w| w.token)
@@ -2676,7 +2663,10 @@ fn check_speeds(run: &mut Run, block: &Block, words: &[usize]) {
             _ => {}
         }
     }
-    let dwell = block.entries().iter().any(|e| e.get("fNotFeed").is_true());
+    let dwell = block
+        .entries()
+        .iter()
+        .any(|e| run.interp.entries.of(e).f_not_feed);
     for i in words {
         let t = &block.tokens[*i];
         let line = block.token_lines[*i];
@@ -3782,7 +3772,7 @@ fn read_numbers<'a>(run: &mut Run<'a>, block: &Block<'a>, words: &[usize]) {
             if let (Some(value), Some(other)) = (value, other) {
                 if value != other {
                     let name = run.machine.get("name");
-                    let name = if truthy(name) {
+                    let name = if name.truthy() {
                         py_str(name)
                     } else {
                         String::new()

@@ -24,7 +24,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use crate::code_entry::{CodeEntries, CodeEntry, Sets};
+use crate::code_entry::{self, CodeEntries, CodeEntry, Sets};
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::json::Json;
 use crate::lex::{self, Kind, Token};
@@ -352,19 +352,6 @@ fn inch() -> Decimal {
     Decimal::parse("25.4").expect("a number")
 }
 
-/// Python's truth value of a JSON value.
-fn truthy(value: &Json) -> bool {
-    match value {
-        Json::Null => false,
-        Json::Bool(flag) => *flag,
-        Json::Int(number) => *number != 0,
-        Json::Float(number) => *number != 0.0,
-        Json::Str(text) => !text.is_empty(),
-        Json::Arr(items) => !items.is_empty(),
-        Json::Obj(obj) => !obj.is_empty(),
-    }
-}
-
 fn is(value: &Json, text: &str) -> bool {
     value.as_str() == Some(text)
 }
@@ -380,12 +367,7 @@ fn sets_in<'a: 'e, 'e>(interp: &ModalInterpreter<'a>, entry: Option<&'e Json>) -
 
 /// `_params`: the parameters that are dicts with a string address.
 fn params_of(entry: &Json) -> Vec<&Json> {
-    entry
-        .get("params")
-        .items()
-        .iter()
-        .filter(|p| p.as_obj().is_some() && p.get("address").as_str().is_some())
-        .collect()
+    code_entry::addressed_params_of(entry).collect()
 }
 
 fn address_of(param: &Json) -> &str {
@@ -539,11 +521,7 @@ fn position<'p>(table: &'p Positions, axis: &str) -> Option<&'p Decimal> {
 
 /// The schema of a loaded entry (`CodeEntry.expand`: one schema, or `{by, cases}`), or `None`.
 pub fn expand_of(entry: Option<&Json>) -> Option<&Json> {
-    let value = entry?.get("expand");
-    match value.as_obj() {
-        Some(obj) if !obj.is_empty() => Some(value),
-        _ => None,
-    }
+    code_entry::expand_of(entry?)
 }
 
 /// `CodeParam.expandRole` of a loaded parameter, or `None` (not understood).
@@ -631,14 +609,10 @@ pub fn needs_peck_values(schema: Option<&Json>) -> (bool, bool) {
 pub fn call_of(step: &Step, interp: &ModalInterpreter) -> Option<String> {
     for (entry, _, _) in &step.entries {
         let read = interp.entries.of(entry);
-        if entry.as_obj().is_none() || truthy(read.sets.get("cycle")) {
+        if entry.as_obj().is_none() || read.sets.get("cycle").truthy() {
             continue;
         }
-        if read.call
-            || params_of(entry)
-                .iter()
-                .any(|p| truthy(p.get("programNumber")))
-        {
+        if read.call || read.program_number_addressed {
             return Some(code_text(entry));
         }
         if one_of(entry.get("flow"), &FLOW_CALLS) {
@@ -825,17 +799,14 @@ fn straight_codes(codes: &[(usize, CodeEntry)], motion: &str) -> Vec<usize> {
             continue;
         }
         let sets = read.sets;
-        if !is(sets.get("motion"), motion) || truthy(sets.get("path")) {
+        if !is(sets.get("motion"), motion) || sets.get("path").truthy() {
             continue;
         }
-        if truthy(entry.get("pitchFeed"))
-            || truthy(entry.get("tapping"))
-            || truthy(entry.get("pitchFeedAmbiguous"))
-        {
+        if read.threads_truthy {
             continue;
         }
-        if truthy(entry.get("axisWords"))
-            || truthy(entry.get("pole"))
+        if read.axis_words_truthy
+            || entry.get("pole").truthy()
             || params_of(entry)
                 .iter()
                 .any(|p| !address_of(p).starts_with(','))
@@ -1242,7 +1213,7 @@ fn runs_under_mcall(
     if step
         .entries
         .iter()
-        .any(|(e, _, _)| truthy(interp.entries.of(e).sets.get("cycle")))
+        .any(|(e, _, _)| interp.entries.of(e).sets.get("cycle").truthy())
     {
         return None;
     }
@@ -1250,7 +1221,7 @@ fn runs_under_mcall(
         let sets = interp.entries.of(e).sets;
         is(e.get("group"), "motion")
             && one_of(sets.get("motion"), &["rapid", "feed"])
-            && !truthy(sets.get("path"))
+            && !sets.get("path").truthy()
     });
     if let Some((e, _, _)) = straight {
         return Some(format!(
@@ -1262,7 +1233,7 @@ fn runs_under_mcall(
         Some(code) => sets_in(interp, interp.entry(code)),
         None => Sets::default(),
     };
-    if !one_of(motion.get("motion"), &["rapid", "feed"]) || truthy(motion.get("path")) {
+    if !one_of(motion.get("motion"), &["rapid", "feed"]) || motion.get("path").truthy() {
         return None;
     }
     let addresses = tracker.profile.get("addresses");
@@ -1445,7 +1416,7 @@ fn observe(memory: &mut Memory, step: &Step, tracker: &PathTracker) {
         }
         if is(entry.get("group"), "motion")
             && one_of(sets.get("motion"), &["rapid", "feed"])
-            && !truthy(sets.get("path"))
+            && !sets.get("path").truthy()
         {
             let code = code_text(entry);
             if !memory.straight.contains(&code) {
@@ -1733,10 +1704,7 @@ impl<'t, 'a> Block<'t, 'a> {
                 return Ok(Vec::new());
             }
         };
-        if truthy(entry.get("tapping"))
-            || truthy(entry.get("pitchFeed"))
-            || truthy(entry.get("pitchFeedAmbiguous"))
-            || self.interp().block_flags().pitch_feed
+        if self.interp().entries.of(entry).threads_truthy || self.interp().block_flags().pitch_feed
         {
             self.refuse("tapping", running);
             return Ok(Vec::new());
@@ -2142,7 +2110,7 @@ impl<'t, 'a> Block<'t, 'a> {
             if let Some(e) = self.codes.get(&at) {
                 let sets = self.interp().entries.of(e).sets;
                 if !is(sets.get("cycle"), "start")
-                    && (is(e.get("group"), "motion") || truthy(sets.get("lengthComp")))
+                    && (is(e.get("group"), "motion") || sets.get("lengthComp").truthy())
                 {
                     for p in params_of(e) {
                         covered.insert(address_of(p).to_uppercase());
@@ -2164,7 +2132,7 @@ impl<'t, 'a> Block<'t, 'a> {
                         "param-unknown",
                         format!("{}, a motion code in the cycle block", text_of(token)),
                     );
-                } else if truthy(sets.get("lengthComp")) {
+                } else if sets.get("lengthComp").truthy() {
                     // Fix batch 1 (NC-16): a tool length offset taken in the cycle block.
                     self.refuse(
                         "param-unknown",
@@ -3150,7 +3118,7 @@ impl<'b, 't, 'a> HoleBuilder<'b, 't, 'a> {
                 };
                 self.add(HoleMove::new(kind, OrdMap::new()).at(index), false);
             }
-            "lift-off" => self.lift_off(index, truthy(item.get("back"))),
+            "lift-off" => self.lift_off(index, item.get("back").truthy()),
             _ => return Err(CycleError::new("no-schema", "a step gEdit does not know")),
         }
         Ok(())
