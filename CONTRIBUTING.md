@@ -44,6 +44,7 @@ npm run tauri dev      # start the app with hot reload
 | `npm run licenses` | Regenerates `src/lib/data/licenses.json` (see [Third-party notices](#third-party-notices)). |
 | `npm run licenses:check` | Fails if `licenses.json` is out of date. |
 | `npm run versions:check` | Fails if the app version differs between `package.json`, `tauri.conf.json`, `Cargo.toml` and the lockfiles. |
+| `npm run changelog:check` | Fails if a `feat` or `fix` commit since v1.2.0 does not change `CHANGELOG.md` (see [Commits and the changelog](#commits-and-the-changelog)). Takes a Git range, for example `origin/main..HEAD`. |
 | `node scripts/check-docs-links.mjs` | Fails if a relative link or an `#anchor` in a Markdown file leads nowhere. Takes files or folders to check only those. |
 
 Rust checks run inside `src-tauri/`. Build the frontend first, because `tauri::generate_context!` embeds the `build/` folder at compile time:
@@ -76,13 +77,35 @@ The full test suite and the Rust and Python suites load every core for minutes, 
 
 Run `npm run hooks:install` once in your clone: it turns on the tracked `.githooks/pre-push`, which runs `npm run check` before every push and refuses the push unless it reports 0 errors and 0 warnings (`GEDIT_SKIP_PREPUSH=1 git push` skips it, for an emergency only).
 
-Run what CI runs: `npm run check`, `npm test`, `npm run build`, `npm run licenses:check`, `npm run versions:check`, `node scripts/check-docs-links.mjs` if you touched a Markdown file, and the three cargo commands above (and the same three in `src-tauri/crates/gedit-nc/` if you touched the crate). `npm run check` must report **0 errors and 0 warnings**. If you touched `src-tauri/crates/gedit-nc/`, `tests/python/` (the oracle) or `src-tauri/demo-scripts/`, run the Python tests too, and `python -m tests.python.rust_scripts_compare --runs 1` for the Rust commands. If your change touches the window, dialogs, file handling or keyboard handling, also run the runtime harness on a Mac (see below), or push to a branch and start the Harness workflow by hand (Actions tab), or ask a maintainer to run it. The runtime suite runs on GitHub on every push to `main`.
+Run what CI runs: `npm run check`, `npm test`, `npm run build`, `npm run licenses:check`, `npm run versions:check`, `node scripts/check-docs-links.mjs` if you touched a Markdown file, `npm run changelog:check`, and the three cargo commands above (and the same three in `src-tauri/crates/gedit-nc/` if you touched the crate). `npm run check` must report **0 errors and 0 warnings**. If you touched `src-tauri/crates/gedit-nc/`, `tests/python/` (the oracle) or `src-tauri/demo-scripts/`, run the Python tests too, and `python -m tests.python.rust_scripts_compare --runs 1` for the Rust commands. If your change touches the window, dialogs, file handling or keyboard handling, also run the runtime harness on a Mac (see below), or push to a branch and start the Harness workflow by hand (Actions tab), or ask a maintainer to run it. The runtime suite runs on GitHub on every push to `main`.
+
+## Commits and the changelog
+
+Write each commit message as a [Conventional Commit](https://www.conventionalcommits.org/), in Simplified Technical English: short sentences, active verbs, one word for one thing. This applies to commits from 2026-12-10. Older history is free prose and stays as it is.
+
+```
+type(scope): subject
+
+Body. Say what changed and why. Keep the sentences short.
+```
+
+- **Types:** `feat` (a new function), `fix` (a repair), `refactor`, `perf`, `test`, `docs`, `build`, `ci`, `chore`, `style`, `revert`.
+- **Scope** is optional: the area of the change, for example `fix(backplot): draw the arc in the right plane`.
+- **Subject:** imperative mood, lower case after the colon, no full stop, about 72 characters at most.
+- **A breaking change** has a `!` before the colon (`feat(config)!: remove the old profile format`) or a footer line `BREAKING CHANGE: <what breaks and what to do>`.
+
+The changelog rule:
+
+- A `feat` or a `fix` commit adds **one line for the user** under `## Unreleased` in `CHANGELOG.md`, **in the same commit**. Put it under `### Added`, `### Changed`, `### Fixed` or `### Removed` (make the group if it is not there). Write what the user sees, not what the code does.
+- A `refactor`, `perf`, `test`, `docs`, `build`, `ci`, `chore`, `style` or `revert` commit gets no line.
+- A `fix` that no user can notice, for example the repair of a test, can say so with the line `Changelog: none` in the message.
+- `npm run changelog:check` and CI fail for a `feat` or `fix` commit that does neither. At a release, the maintainer renames `Unreleased` to the version (see [Releases](#releases)).
 
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on pushes to `main` and on every pull request:
 
-- **checks** (Linux, limit 20 minutes): type check, unit tests, slow tests, frontend build, license notices, versions, the docs link check (`scripts/check-docs-links.mjs`), a scan of the built bundle for `eval`, `Function(…)` and the test hook, the list of licenses, a scan of the sources for NUL and control characters, the type check of the harness scripts, and `rustfmt --check` on the harness source.
+- **checks** (Linux, limit 20 minutes): type check, unit tests, slow tests, frontend build, license notices, versions, the docs link check (`scripts/check-docs-links.mjs`), the changelog check (`scripts/check-changelog.mjs`, which needs the whole history and the tags, so this job checks out with `fetch-depth: 0`), a scan of the built bundle for `eval`, `Function(…)` and the test hook, the list of licenses, a scan of the sources for NUL and control characters, the type check of the harness scripts, and `rustfmt --check` on the harness source.
 - **python** (limit 30 minutes for the full leg, 10 for the others): the **full suite** (`python -m unittest discover -s tests/python -t .`: the oracle of the built-in commands, its tests, the NC-rule tests, the demo scripts, the header guard) runs **once, on Linux with Python 3.12**. Only the demo-script tests and the header guard (`tests.python.test_demo_scripts`, `tests.python.test_builtin_headers`) also run on **Python 3.9 on Linux**, the oldest interpreter gEdit supports, and on **Python 3.12 on Windows**, where `python.rs` has its own branch. No `pip install`: a dependency would keep an NC programmer from running the demo scripts. The names of the legs are kept as they are, because a branch protection rule may name them.
 - **rust** (macOS, Windows, Linux, limit 45 minutes): `cargo fmt`, `clippy` with warnings as errors and `cargo test` for the app, the same three for the `gedit-nc` crate, and the crate against the Python oracle (`python -m tests.python.rust_scripts_compare --runs 1`).
 - **bundle** (macOS, Windows, Linux, limit 60 minutes): an unsigned debug build of the installers, uploaded as workflow artifacts for manual smoke tests.
@@ -95,7 +118,7 @@ The runtime harness has a workflow of its own, `.github/workflows/harness.yml`: 
 
 ## Releases
 
-`.github/workflows/release.yml` builds the release installers and puts them on a **draft** GitHub release; the owner publishes it by hand after the checklist in [docs/releases/checklist.md](docs/releases/checklist.md). To cut a release, set the version everywhere (see Versions below), add a `## vX.Y.Z (date)` entry to `CHANGELOG.md` (the draft takes its notes from it, and GitHub shows every line break of release notes, so write each paragraph and each bullet on one line), merge to `main`, and push the tag `vX.Y.Z`. The workflow then:
+`.github/workflows/release.yml` builds the release installers and puts them on a **draft** GitHub release; the owner publishes it by hand after the checklist in [docs/releases/checklist.md](docs/releases/checklist.md). To cut a release, set the version everywhere (see Versions below), rename `## Unreleased` in `CHANGELOG.md` to `## vX.Y.Z (date)` and add a new empty `## Unreleased` above it (the draft takes its notes from the entry, and GitHub shows every line break of release notes, so write each paragraph and each bullet on one line), merge to `main`, and push the tag `vX.Y.Z`. The workflow then:
 
 - fails unless the tag equals `v` plus the version `npm run versions:check` agrees on, the commit is on `main`, and the CHANGELOG has the entry;
 - runs `ci.yml` on the tagged commit (by `workflow_call`, without the debug bundles), in parallel with the bundles (the runtime harness is not part of it);

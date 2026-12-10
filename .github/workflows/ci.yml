@@ -41,6 +41,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          # the whole history and the tags: the changelog check reads the commits since v1.2.0
+          fetch-depth: 0
 
       - uses: actions/setup-node@v7
         with:
@@ -91,6 +94,11 @@ jobs:
       - name: Links in the documentation resolve
         # Every relative link and #anchor in the tracked Markdown files.
         run: npm run docs:check
+
+      - name: feat and fix commits change the changelog
+        # A commit of type feat or fix since v1.2.0 has to change CHANGELOG.md (or say
+        # "Changelog: none"); scripts/check-changelog.mjs has the rule. Needs the tags.
+        run: npm run changelog:check
 
       - name: Harness scripts type-check
         # tests/runtime/harness/*.mjs are not in `npm run check` (it reads .js and .ts only).

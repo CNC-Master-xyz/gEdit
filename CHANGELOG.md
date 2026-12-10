@@ -1,6 +1,10 @@
 # Changelog
 
-What changed in each release of gEdit, written for the person who edits NC programs. The release workflow publishes the entry of a version as the notes of its draft release, so the top of each entry has to make sense on its own. An entry called `Unreleased`, when there is one, is what has been fixed or added on `main` since the last release; it gets its version and date when that version is tagged. A long release keeps its full list in a section `Details of vX.Y.Z` after its entry; that section is not part of the release notes.
+What changed in each release of gEdit, written for the person who edits NC programs. The release workflow publishes the entry of a version as the notes of its draft release, so the top of each entry has to make sense on its own. The entry at the top, `Unreleased`, is what has been added, changed, fixed or removed on `main` since the last release; it gets its version and date when that version is tagged, and a new empty `Unreleased` is put above it. A long release keeps its full list in a section `Details of vX.Y.Z` after its entry; that section is not part of the release notes.
+
+## Unreleased
+
+<!-- Add one line for the user in the same commit as the change, under ### Added, ### Changed, ### Fixed or ### Removed (make the group when you need it). At a release: rename this heading to the version and date, delete this comment and put a new empty Unreleased above. -->
 
 ## v1.2.0 (2026-12-08)
 

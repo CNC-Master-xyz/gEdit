@@ -11,10 +11,13 @@ person on a real machine can see.
 ## Before the tag
 
 - [ ] The release's milestone is on `main` and CI is green.
-- [ ] `CHANGELOG.md` has the `## vX.Y.Z (date)` entry, and what it says is what the build does.
-- [ ] The date is set in the heading of that entry before the tag (v1.2.0: replace "date to be set
-      at the tag" in `## v1.2.0 (date to be set at the tag)` with the date, e.g. `## v1.2.0 (2026-12-20)`),
-      and the line marked *Owner* under its Known limits is filled in or deleted.
+- [ ] `CHANGELOG.md` is ready for the release: rename `## Unreleased` to `## v<version> (<date>)`
+      (for example `## v1.3.0 (2027-01-15)`), then add a new empty `## Unreleased` above it and move
+      the comment (the note on how to use it) up into the new one. Read the entry once: what it
+      says is what the build does, and it makes sense on its own, because it is the release notes.
+      An entry with no lines cannot be released: the workflow stops on empty notes.
+      The release workflow reads the heading, so its second word has to be the tag (`v<version>`).
+      If the entry has a line marked *Owner* under its Known limits, fill it in or delete it.
 - [ ] The tag ruleset on `refs/tags/v*` (only the owner may create, update or delete) and the
       branch protection on `main` are still in place (see CONTRIBUTING.md, Releases).
 - [ ] `npm run versions:check` agrees with the tag you are about to push (`vX.Y.Z`).

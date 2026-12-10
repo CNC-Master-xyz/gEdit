@@ -17,6 +17,7 @@
     "licenses:check": "node scripts/gen-licenses.mjs --check",
     "versions:check": "node scripts/check-versions.mjs",
     "docs:check": "node scripts/check-docs-links.mjs",
+    "changelog:check": "node scripts/check-changelog.mjs",
     "hooks:install": "git config core.hooksPath .githooks",
     "tauri": "tauri"
   },

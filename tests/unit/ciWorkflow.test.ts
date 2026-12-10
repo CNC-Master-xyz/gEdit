@@ -2,7 +2,7 @@
 // a workflow cannot be run here, so this is what a unit test can say about it: the steps are
 // there, the scripts and commands they name exist, and the old step they replace is gone.
 // What the steps *do* is pinned by the tests of the scripts themselves (checkBundle,
-// controlBytes, licenseList, checkAnonymized) and by running the same commands locally.
+// controlBytes, licenseList, checkAnonymized, checkChangelog) and by running the same commands locally.
 
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -29,6 +29,7 @@ describe('ci.yml: the checks job', () => {
     ['the exact licence list', 'node scripts/check-license-list.mjs'],
     ['the NUL and control byte scan', 'node scripts/check-control-bytes.mjs'],
     ['the type check of the harness scripts', 'npx tsc -p tests/runtime/harness'],
+    ['the changelog check', 'npm run changelog:check'],
   ])('runs %s', (_what, command) => {
     expect(checks).toContain(`run: ${command}`);
   });
@@ -36,6 +37,18 @@ describe('ci.yml: the checks job', () => {
   it('runs the bundle scan after the build, not before', () => {
     expect(checks.indexOf('npm run build')).toBeGreaterThan(0);
     expect(checks.indexOf('check-bundle.mjs')).toBeGreaterThan(checks.indexOf('npm run build'));
+  });
+
+  it('checks out the whole history, which the changelog check reads', () => {
+    // The first step is the checkout; it has to ask for every commit and the tags (v1.2.0).
+    expect(checks).toMatch(/- uses: actions\/checkout@v\d+\n\s+with:\n(?:\s+#[^\n]*\n)*\s+fetch-depth: 0\n/);
+  });
+
+  it('wires changelog:check to the script, which has the default range', () => {
+    const scripts = JSON.parse(read('package.json')).scripts as Record<string, string>;
+    expect(scripts['changelog:check']).toBe('node scripts/check-changelog.mjs');
+    expect(existsSync(ROOT + 'scripts/check-changelog.mjs')).toBe(true);
+    expect(read('scripts/check-changelog.mjs')).toContain('BASE_TAG = "v1.2.0"');
   });
 
   it('no longer greps the bundle for eval and Function', () => {
