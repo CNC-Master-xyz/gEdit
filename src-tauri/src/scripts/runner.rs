@@ -66,7 +66,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 
 use super::builtin;
-use super::context::ContextDir;
+use super::context::{ContextDir, ContextText};
 use super::discovery::{self, Resolved};
 use super::meta::{ScriptInput, ScriptMeta, ScriptOutput};
 use super::settings::{ScriptSettings, MAX_TIMEOUT_SECONDS, MIN_TIMEOUT_SECONDS};
@@ -143,8 +143,10 @@ pub struct RunRequest {
     pub script_id: String,
     /// The text for the script's stdin, LF-joined.
     pub stdin: String,
-    /// `ScriptContextV2` (plan §7.5), written to the `GEDIT_CONTEXT` file as-is.
-    pub context: serde_json::Value,
+    /// `ScriptContextV2` (plan §7.5) as JSON text, exactly as the webview wrote it (see
+    /// [`ContextText`]). A built-in command reads it unchanged; a user script gets it through
+    /// [`ContextDir::from_text`], with its keys sorted as before.
+    pub context: ContextText,
     /// Overrides the header's `timeout` and `scripts.timeoutSeconds`.
     pub timeout_secs: Option<u64>,
     /// The `input` mode the webview assumed from its last scan (a header-less script is
@@ -664,14 +666,15 @@ fn collect(pipe: Option<Drained>, deadline: Instant) -> (String, bool) {
 /// crashed app.
 pub fn execute_built_in(
     name: &'static str,
-    context: &serde_json::Value,
+    context: &str,
     stdin: String,
     timeout: Duration,
     state: &RunState,
 ) -> Result<RunOutcome, String> {
     let started = Instant::now();
-    // The same text a script reads out of its context file.
-    let context = serde_json::to_string(context).map_err(|err| format!("context: {err}"))?;
+    // The webview's text without a change: the crate reads the keys in the webview's order.
+    super::context::check_text(context)?;
+    let context = context.to_string();
     let (sender, receiver) = mpsc::channel();
     std::thread::Builder::new()
         .name(format!("gedit-nc {name}"))
@@ -1044,7 +1047,7 @@ pub fn script_run(
         // A built-in command needs no interpreter and no process.
         Target::BuiltIn(name) => {
             let (state, _registered) = Registered::start(&runs, &req.run_id);
-            let outcome = execute_built_in(name, &req.context, req.stdin, timeout, &state)?;
+            let outcome = execute_built_in(name, &req.context.0, req.stdin, timeout, &state)?;
             return Ok(RunResult {
                 exit_code: outcome.exit_code,
                 success: outcome.success(),
@@ -1069,7 +1072,7 @@ pub fn script_run(
     );
     let path = path_with_login(std::env::var_os("PATH").as_deref(), login.as_deref());
     // Dropped at the end of this function, whichever way it leaves.
-    let context = ContextDir::create(&req.context)?;
+    let context = ContextDir::from_text(&req.context.0)?;
     let plan = plan_run(&script, &interpreter, &context, path, req.stdin, timeout);
 
     let (state, _registered) = Registered::start(&runs, &req.run_id);
@@ -1319,7 +1322,7 @@ mod tests {
             run_id: "r1".to_string(),
             script_id: "user:a.py".to_string(),
             stdin: String::new(),
-            context: serde_json::Value::Null,
+            context: ContextText("null".to_string()),
             timeout_secs: None,
             input,
             output,
@@ -1666,7 +1669,7 @@ mod tests {
     }
 
     /// The context and the input of one tool-list golden, as the webview would send them.
-    fn tool_list_golden(case: &str) -> (serde_json::Value, String) {
+    fn tool_list_golden(case: &str) -> (String, String) {
         let effective = fixture_json("resolved/effective/fanuc-gcode/defaults.json");
         let codes = fixture_json("resolved/codes/fanuc.json");
         let input = std::fs::read_to_string(fixture(&format!("scripts/tool_list/{case}/input.nc")))
@@ -1680,7 +1683,7 @@ mod tests {
             "codes": codes["codes"],
             "machine": effective["machine"],
         });
-        (context, input)
+        (context.to_string(), input)
     }
 
     #[test]
@@ -1708,7 +1711,7 @@ mod tests {
     fn a_built_in_command_refuses_the_way_its_script_does() {
         let outcome = execute_built_in(
             "tool_list",
-            &serde_json::json!({}),
+            "{}",
             "T1 M6\n".to_string(),
             Duration::from_secs(30),
             &RunState::default(),
@@ -1748,7 +1751,7 @@ mod tests {
     fn a_name_the_port_does_not_have_is_a_failed_run_not_a_panic() {
         let outcome = execute_built_in(
             "no_such_command",
-            &serde_json::json!({}),
+            "{}",
             String::new(),
             Duration::from_secs(30),
             &RunState::default(),
@@ -1756,6 +1759,140 @@ mod tests {
         .unwrap();
         assert_eq!(outcome.exit_code, Some(1));
         assert_eq!(outcome.stderr, "gEdit has no command no_such_command\n");
+    }
+
+    #[test]
+    fn a_context_that_is_not_json_is_refused_before_the_crate() {
+        let refused = execute_built_in(
+            "tool_list",
+            "{\"contract\": 2",
+            String::new(),
+            Duration::from_secs(30),
+            &RunState::default(),
+        )
+        .unwrap_err();
+        assert!(refused.starts_with("context: "), "{refused}");
+    }
+
+    // -- the context text: unchanged for the crate, as before for a user script -----
+
+    /// A context as `JSON.stringify` writes it in the webview: keys not in alphabetical order,
+    /// numbers in JavaScript's notation, escapes and text outside ASCII.
+    const WEBVIEW_CONTEXT: &str = r#"{"contract":2,"profile":{"name":"Zeta","addresses":{"feedUnitWords":{"fu":"per-minute","FU":"per-rev"}}},"params":{"percent":90,"scale":1.5,"tiny":1e-7,"big":12345678901234567000,"neg":-0.1,"third":0.3333333333333333,"exp":1.5e+300},"document":{"path":"C:\\Jobs\\Teil ä.nc","text":"N10 G0 X1.\nN20 \"q\" \u0001 \t é 𝄞 \u2028"},"input":{"startLine":1,"scope":"document"},"empty":{},"list":[3,1,2,null,true,false]}"#;
+
+    /// The `GEDIT_CONTEXT` file the code before this change wrote for [`WEBVIEW_CONTEXT`] (the
+    /// context an object argument of `script_run`), captured from that code: keys sorted at
+    /// every depth, numbers in serde_json's notation.
+    const CONTEXT_FILE_BEFORE: &str = concat!(
+        r#"{"contract":2,"document":{"path":"C:\\Jobs\\Teil ä.nc","text":"N10 G0 X1.\nN20 \"q\" \u0001 \t é 𝄞 "#,
+        "\u{2028}",
+        r#""},"empty":{},"input":{"scope":"document","startLine":1},"list":[3,1,2,null,true,false],"params":{"big":12345678901234567000,"exp":1.5e+300,"neg":-0.1,"percent":90,"scale":1.5,"third":0.3333333333333333,"tiny":1e-7},"profile":{"addresses":{"feedUnitWords":{"FU":"per-rev","fu":"per-minute"}},"name":"Zeta"}}"#,
+    );
+
+    /// What Tauri's IPC makes of an `invoke('script_run', { req })` body: it parses the whole
+    /// body into a `serde_json::Value` (`tauri::ipc::protocol`) and reads `req` from it.
+    fn through_the_ipc(context_as_json: &str) -> RunRequest {
+        let body = format!(
+            r#"{{"req":{{"runId":"r","scriptId":"user:a.py","stdin":"","context":{context_as_json},"timeoutSecs":null}}}}"#
+        );
+        let body: serde_json::Value = serde_json::from_slice(body.as_bytes()).unwrap();
+        serde_json::from_value(body["req"].clone()).unwrap()
+    }
+
+    /// The webview sends the context as a string (`platform/commands.ts`), and a string
+    /// comes through the IPC's `Value` without a change: the keys keep their order.
+    #[test]
+    fn the_context_text_comes_through_the_ipc_unchanged() {
+        let as_string = serde_json::to_string(WEBVIEW_CONTEXT).unwrap();
+        assert_eq!(through_the_ipc(&as_string).context.0, WEBVIEW_CONTEXT);
+        // A caller at the IPC level that still sends an object gets the old text: sorted.
+        assert_eq!(
+            through_the_ipc(WEBVIEW_CONTEXT).context.0,
+            CONTEXT_FILE_BEFORE
+        );
+    }
+
+    /// A user script reads the same bytes it read when the context was an object argument,
+    /// whether the context now comes as the webview's string or as an object.
+    #[test]
+    fn a_user_script_gets_the_same_context_file_as_before() {
+        let as_string = serde_json::to_string(WEBVIEW_CONTEXT).unwrap();
+        for sent in [as_string.as_str(), WEBVIEW_CONTEXT] {
+            let req = through_the_ipc(sent);
+            let context = ContextDir::from_text(&req.context.0).unwrap();
+            let written = std::fs::read(context.context_file()).unwrap();
+            assert_eq!(String::from_utf8(written).unwrap(), CONTEXT_FILE_BEFORE);
+        }
+    }
+
+    /// A program-checks context whose spindle limits name the main spindle twice, `s` before
+    /// `S`. The crate upper-cases the keys and the last one wins, so the order of the text
+    /// decides the limit: 500 in the webview's order, 1000 in alphabetical order (`S` < `s`).
+    fn limits_in_webview_order() -> (String, String) {
+        let effective = fixture_json("resolved/effective/fanuc-gcode/defaults.json");
+        let codes = fixture_json("resolved/codes/fanuc.json");
+        let mut machine = effective["machine"].clone();
+        machine.as_object_mut().unwrap().remove("limits");
+        let machine = machine.to_string();
+        let machine = format!(
+            r#"{{"limits":{{"spindle":{{"s":1000,"S":500}}}},{}"#,
+            &machine[1..]
+        );
+        let input = "%\nO1000\nG21 G90\nS800 M3\nM30\n%\n".to_string();
+        let context = format!(
+            r#"{{"contract":2,"input":{{"scope":"document","startLine":1,"endLine":7}},"params":{{}},"profile":{},"codes":{},"machine":{machine}}}"#,
+            effective["profile"], codes["codes"]
+        );
+        (context, input)
+    }
+
+    fn speed_limit_rows(stdout: &str) -> Vec<serde_json::Value> {
+        let report: serde_json::Value = serde_json::from_str(stdout).unwrap();
+        report["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["checkId"] == "speedLimit")
+            .cloned()
+            .collect()
+    }
+
+    /// The shell hands the crate the webview's text: a built-in run answers what the crate
+    /// answers for that text, and the limit the text's order chose (500) is the one applied.
+    #[test]
+    fn a_built_in_command_reads_the_keys_in_the_webviews_order() {
+        let (context, input) = limits_in_webview_order();
+        let outcome = execute_built_in(
+            "program_checks",
+            &context,
+            input.clone(),
+            Duration::from_secs(30),
+            &RunState::default(),
+        )
+        .unwrap();
+        assert!(outcome.success(), "{outcome:?}");
+
+        let direct = |text: &str| {
+            let context = gedit_nc::script::parse_context(text).unwrap();
+            let lines = gedit_nc::script::split_input(&input);
+            gedit_nc::commands::run("program_checks", &context, &lines)
+                .unwrap()
+                .stdout
+        };
+        assert_eq!(outcome.stdout, direct(&context));
+
+        let rows = speed_limit_rows(&outcome.stdout);
+        assert_eq!(rows.len(), 1, "{}", outcome.stdout);
+        assert!(
+            rows[0]["message"].as_str().unwrap().contains("500 rpm"),
+            "{rows:?}"
+        );
+        // The marker: the same context with its keys sorted, as the shell gave it before,
+        // applies the other limit and finds nothing.
+        let sorted = serde_json::from_str::<serde_json::Value>(&context)
+            .unwrap()
+            .to_string();
+        assert!(speed_limit_rows(&direct(&sorted)).is_empty());
     }
 }
 

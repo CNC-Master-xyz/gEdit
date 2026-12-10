@@ -182,17 +182,20 @@ describe('the M4 scripting commands', () => {
     expect(invoke).toHaveBeenCalledWith('python_check');
   });
 
-  it('wraps a run request in the `req` argument', async () => {
+  it('wraps a run request in the `req` argument, with the context as JSON text', async () => {
     const req = {
       runId: 'r1',
       scriptId: 'bundled:tool_list.py',
       stdin: 'G0 X0\n',
-      context: { contract: 2 },
+      // Not in alphabetical order: the text keeps this order for the crate.
+      context: { contract: 2, profile: { name: 'p' }, codes: [] },
       timeoutSecs: null,
     };
     invoke.mockResolvedValue({ success: true });
     await scriptRun(req);
-    expect(invoke).toHaveBeenCalledWith('script_run', { req });
+    expect(invoke).toHaveBeenCalledWith('script_run', {
+      req: { ...req, context: '{"contract":2,"profile":{"name":"p"},"codes":[]}' },
+    });
   });
 
   it('cancels by run id', async () => {
@@ -394,14 +397,17 @@ describe('the M13 user files', () => {
   });
 });
 
-// The backplot (`src-tauri/src/backplot.rs`): the context and the text go as they are, the
-// JSON text comes back as it is, and a refusal is the rejection.
+// The backplot (`src-tauri/src/backplot.rs`): the context goes as JSON text in its own key
+// order, the text as it is, the JSON text comes back as it is, and a refusal is the rejection.
 describe('the backplot command', () => {
-  it('sends the context and the text, and answers the JSON text', async () => {
+  it('sends the context as JSON text and the text, and answers the JSON text', async () => {
     invoke.mockResolvedValue('{"units":"mm"}');
-    const context = { contract: 2, profile: { id: 'demo' } };
+    const context = { profile: { id: 'demo' }, contract: 2 };
     await expect(backplotCompute(context, 'G0 X1\nG1 X2')).resolves.toBe('{"units":"mm"}');
-    expect(invoke).toHaveBeenCalledWith('backplot_compute', { context, text: 'G0 X1\nG1 X2' });
+    expect(invoke).toHaveBeenCalledWith('backplot_compute', {
+      context: '{"profile":{"id":"demo"},"contract":2}',
+      text: 'G0 X1\nG1 X2',
+    });
   });
 
   it('passes a refusal through as the rejection', async () => {

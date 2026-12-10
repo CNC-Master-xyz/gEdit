@@ -8,21 +8,26 @@
 //! runtime and the window stays responsive. A panic in the crate is an `Err` with the
 //! reason, never a crashed app.
 
-/// Computes the backplot of the whole document `text` with the script context `context`.
+/// Computes the backplot of the whole document `text` with the script context `context`, the
+/// context's JSON text as the webview wrote it (a string, so the IPC does not sort its keys;
+/// see `ContextText`).
 /// `Err` is a refusal (no profile, no code database) or an internal error, as text.
 #[tauri::command]
-pub async fn backplot_compute(context: serde_json::Value, text: String) -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(move || compute(&context, &text))
+pub async fn backplot_compute(
+    context: crate::scripts::context::ContextText,
+    text: String,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || compute(&context.0, &text))
         .await
         .map_err(|err| format!("The backplot stopped: {err}"))?
 }
 
 /// The work of [`backplot_compute`], on the calling thread.
-fn compute(context: &serde_json::Value, text: &str) -> Result<String, String> {
-    // The same text a script reads out of its context file.
-    let context = serde_json::to_string(context).map_err(|err| format!("context: {err}"))?;
+fn compute(context: &str, text: &str) -> Result<String, String> {
+    // The webview's text without a change: the crate reads the keys in the webview's order.
+    crate::scripts::context::check_text(context)?;
     let outcome = std::panic::catch_unwind(|| {
-        let context = gedit_nc::script::parse_context(&context)
+        let context = gedit_nc::script::parse_context(context)
             .map_err(|err| format!("The backplot cannot read the context ({err})"))?;
         let lines = gedit_nc::script::split_input(text);
         gedit_nc::backplot::compute(&context, &lines)
@@ -57,8 +62,15 @@ mod tests {
 
     #[test]
     fn a_context_without_a_profile_is_refused() {
-        let refused = compute(&serde_json::json!({}), "G0 X0\n").unwrap_err();
+        let refused = compute("{}", "G0 X0\n").unwrap_err();
         assert!(refused.contains("profile"), "{refused}");
+    }
+
+    /// The text reaches the crate without a change, but only when it is JSON.
+    #[test]
+    fn a_context_that_is_not_json_is_refused_before_the_crate() {
+        let refused = compute("{\"contract\": 2", "G0 X0\n").unwrap_err();
+        assert!(refused.starts_with("context: "), "{refused}");
     }
 
     #[test]
@@ -75,7 +87,8 @@ mod tests {
         });
         let text = "G21 G17 G90\r\nG0 X0. Y0. Z5.\r\nG1 Z-1. F100.\r\nM30\r\n";
         let out: serde_json::Value =
-            serde_json::from_str(&compute(&context, text).expect("a backplot")).unwrap();
+            serde_json::from_str(&compute(&context.to_string(), text).expect("a backplot"))
+                .unwrap();
         assert_eq!(out["units"], "mm");
         assert_eq!(out["lines"], 4);
         assert_eq!(out["seg"]["line"], serde_json::json!([3]));

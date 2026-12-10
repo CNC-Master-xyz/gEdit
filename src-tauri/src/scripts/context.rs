@@ -4,7 +4,9 @@
 //! the document's metadata, the input range, the cursor, the parameters, the resolved
 //! profile and the code database — goes into one JSON file whose path is handed over in
 //! the `GEDIT_CONTEXT` environment variable. The webview builds that JSON
-//! (`ScriptContextV2`, plan §7.5) and Rust only writes it out.
+//! (`ScriptContextV2`, plan §7.5) and Rust only writes it out. The webview sends it as text;
+//! [`ContextDir::from_text`] reads it into a `serde_json::Value` and writes that, so the
+//! file has its keys sorted. A built-in command and the Backplot read the text unchanged.
 //!
 //! What that file holds is why it gets a folder of its own rather than a name in the
 //! shared temp directory: the document's path, its text range and the resolved profile
@@ -44,6 +46,15 @@ pub struct ContextDir {
 }
 
 impl ContextDir {
+    /// [`create`](Self::create) from the JSON text the webview sent. The text is read into a
+    /// `serde_json::Value` and written back, so a user script reads the file it always read:
+    /// keys sorted at every depth, numbers in serde_json's notation.
+    pub fn from_text(context: &str) -> Result<Self, String> {
+        let context: serde_json::Value =
+            serde_json::from_str(context).map_err(|err| format!("context: {err}"))?;
+        Self::create(&context)
+    }
+
     /// Creates the folder and writes `context` into it.
     ///
     /// The returned value always owns a folder that exists; dropping it takes the
@@ -95,6 +106,37 @@ impl Drop for ContextDir {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.dir);
     }
+}
+
+/// The context of a document as JSON text, as the webview sends it to `script_run` and
+/// `backplot_compute`.
+///
+/// The webview sends a **string** (`platform/commands.ts`): Tauri's IPC parses the body of
+/// a call into a `serde_json::Value`, which sorts the keys of an object, but a string comes
+/// through unchanged, so a built-in command and the Backplot read the keys in the webview's
+/// order. Any other value (an object from a caller at the IPC level, such as the runtime
+/// scenarios) is still taken, as the text serde_json writes for it: keys sorted, as before.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContextText(pub String);
+
+impl<'de> serde::Deserialize<'de> for ContextText {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(ContextText(
+            match serde_json::Value::deserialize(deserializer)? {
+                serde_json::Value::String(text) => text,
+                other => other.to_string(),
+            },
+        ))
+    }
+}
+
+/// Refuses a context text that is not one JSON value. A built-in command and the Backplot get
+/// the webview's text without a change, and this keeps the guarantee the IPC gave when the
+/// context was an object argument: no text that is not JSON reaches the crate.
+pub fn check_text(context: &str) -> Result<(), String> {
+    serde_json::from_str::<serde::de::IgnoredAny>(context)
+        .map(|_| ())
+        .map_err(|err| format!("context: {err}"))
 }
 
 /// A name no other run will pick: the process, a counter and the clock.

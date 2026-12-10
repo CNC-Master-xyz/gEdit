@@ -589,7 +589,10 @@ export interface RunRequest {
   scriptId: string;
   /** The text for stdin, LF-joined. */
   stdin: string;
-  /** `ScriptContextV2` (plan §7.5); Rust writes it to the `GEDIT_CONTEXT` file as-is. */
+  /**
+   * `ScriptContextV2` (plan §7.5). `scriptRun` sends it as JSON text: a built-in command reads
+   * that text unchanged, and Rust writes a user script's `GEDIT_CONTEXT` file from it.
+   */
   context: unknown;
   /** Overrides the header's `timeout` and `scripts.timeoutSeconds`. */
   timeoutSecs: number | null;
@@ -656,7 +659,17 @@ export function scriptsList(): Promise<ScriptList> {
  * `RunResult` with `success: false`.
  */
 export function scriptRun(req: RunRequest): Promise<RunResult> {
-  return invoke<RunResult>('script_run', { req });
+  return invoke<RunResult>('script_run', { req: { ...req, context: contextText(req.context) } });
+}
+
+/**
+ * The context as JSON text. Tauri's IPC reads an object argument into a Rust map that sorts
+ * its keys; a string comes through unchanged, so a built-in command and the Backplot read the
+ * keys in this order (`ContextText` in `src-tauri/src/scripts/context.rs`). A user script
+ * still gets its context file with sorted keys.
+ */
+function contextText(context: unknown): string {
+  return JSON.stringify(context ?? null);
 }
 
 /** Asks a run to stop. False when it had already finished. */
@@ -1074,5 +1087,5 @@ export function openRequestsReady(): Promise<OpenRequestsReady> {
  * words (no profile, a profile that does not compile, no code database), which the panel shows.
  */
 export function backplotCompute(context: unknown, text: string): Promise<string> {
-  return invoke<string>('backplot_compute', { context, text });
+  return invoke<string>('backplot_compute', { context: contextText(context), text });
 }
