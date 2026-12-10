@@ -1521,6 +1521,146 @@ fn geom_dump(path: &str) -> Result<(), String> {
     Ok(())
 }
 
+// ---------------------------------------------------------------------------
+// geom-calls: the geometry and cycle functions on values of a test's own
+// (tests/python/record_oracle.py, tests/recorded_inner.rs)
+// ---------------------------------------------------------------------------
+
+/// The operation of a `geom-calls` request: `op_of`'s forms, and a lathe Z mirror that names
+/// whether Y turns (`"yTurns"`) instead of reading it from a context.
+fn call_op(spec: &Json) -> Result<geom::Op, String> {
+    if spec.get("name").as_str() == Some("lathe-z-mirror") {
+        return Ok(geom::Op::LatheZMirror(geom::LatheZMirror {
+            z0: dec_of(spec.get("z0"))?,
+            y_turns: !spec.get("yTurns").is_false(),
+        }));
+    }
+    op_of(spec, &Json::Null)
+}
+
+/// `[[key, "number"], ...]` as an ordered map of decimals.
+fn dec_map(pairs: &Json) -> Result<path::OrdMap<Decimal>, String> {
+    let mut map = path::OrdMap::new();
+    for pair in pairs.items() {
+        match pair.items() {
+            [key, value] => map.insert(key.as_str().unwrap_or(""), dec_of(value)?),
+            _ => return Err(format!("not a pair: {}", pair.dump())),
+        }
+    }
+    Ok(map)
+}
+
+fn cycle_error(error: &cycles::CycleError) -> Json {
+    Json::Arr(vec![
+        Json::from("error"),
+        Json::from(error.reason),
+        Json::from(error.detail.as_str()),
+    ])
+}
+
+/// One request of `geom-calls`: `[op, args…]` in, one JSON value out.
+fn geom_call(args: &[Json]) -> Result<Json, String> {
+    let null = Json::Null;
+    let arg = |i: usize| args.get(i).unwrap_or(&null);
+    let text = |i: usize| arg(i).as_str();
+    let optional_json = |value: Option<&Json>| value.cloned().unwrap_or(Json::Null);
+    Ok(match text(0).unwrap_or("") {
+        "transform" => {
+            let value = match arg(2) {
+                Json::Arr(_) => geom::Value::Vector(dec_map(arg(2))?),
+                other => geom::Value::Scalar(dec_of(other)?),
+            };
+            match geom::transform(text(1).unwrap_or(""), &value, &call_op(arg(3))?) {
+                Ok((moved, exact)) => Json::Arr(vec![value_json(&moved), Json::Bool(exact)]),
+                Err(message) => Json::from(format!("error: {}", message)),
+            }
+        }
+        "exact" => Json::Bool(geom::is_exact(&call_op(arg(1))?)),
+        "opName" => Json::from(geom::op_name(&call_op(arg(1))?)),
+        "latheAxes" => match call_op(arg(1))? {
+            geom::Op::LatheZMirror(op) => texts(geom::lathe_mirror_axes(&op).iter()),
+            _ => return Err("latheAxes of an operation that is not a lathe Z mirror".to_string()),
+        },
+        "chord" => {
+            let pair = |value: &Json| -> Result<(Decimal, Decimal), String> {
+                match value.items() {
+                    [a, b] => Ok((dec_of(a)?, dec_of(b)?)),
+                    _ => Err("two numbers".to_string()),
+                }
+            };
+            let (start, end) = (pair(arg(2))?, pair(arg(3))?);
+            let found = geom::check_chord(
+                arg(1).as_int().unwrap_or(0),
+                (&start.0, &start.1),
+                (&end.0, &end.1),
+                &dec_of(arg(4))?,
+                text(5).unwrap_or(""),
+            );
+            refusals_json(&Ok(found.into_iter().collect()))
+                .items()
+                .first()
+                .cloned()
+                .unwrap_or(Json::Null)
+        }
+        "partner" => Json::from(geom::partner_text(
+            text(1).unwrap_or(""),
+            text(2).unwrap_or(""),
+        )),
+        "swap" => geom::swap_word(text(1).unwrap_or(""), arg(2)).map_or(Json::Null, Json::from),
+        "yTurns" => Json::Bool(geom::counter_spindle_y_turns(arg(1))),
+        "levels" => match cycles::levels_of(
+            arg(1),
+            &dec_map(arg(2))?,
+            &dec_of(arg(3))?,
+            arg(4).is_true(),
+            text(5),
+        ) {
+            Ok(levels) => dec_pairs(&levels),
+            Err(error) => cycle_error(&error),
+        },
+        "pecks" => {
+            match cycles::peck_bottoms(
+                &dec_of(arg(1))?,
+                &dec_of(arg(2))?,
+                &dec_map(arg(3))?,
+                arg(4),
+            ) {
+                Ok(bottoms) => Json::Arr(bottoms.iter().map(dec_json).collect()),
+                Err(error) => cycle_error(&error),
+            }
+        }
+        "atDefault" => Json::Bool(cycles::at_default(text(1), arg(2))),
+        "schema" => optional_json(cycles::schema_for(Some(arg(1)), text(2))),
+        "expand" => optional_json(cycles::expand_of(Some(arg(1)))),
+        "needsPeck" => {
+            let (retract, clearance) = cycles::needs_peck_values(Some(arg(1)));
+            Json::Arr(vec![Json::Bool(retract), Json::Bool(clearance)])
+        }
+        "defaults" => texts(cycles::default_values(arg(1))),
+        other => return Err(format!("no request {}", other)),
+    })
+}
+
+/// `gedit-nc geom-calls`: one JSON request per line in, one JSON answer per line out:
+/// `transform`, `exact`, `opName`, `latheAxes`, `chord`, `partner`, `swap` and `yTurns` of
+/// `geom.rs`, and `levels`, `pecks`, `atDefault`, `schema`, `expand`, `needsPeck` and
+/// `defaults` of `cycles.rs`, on values a test of the Python oracle used.
+fn geom_calls() -> Result<(), String> {
+    let mut input = String::new();
+    std::io::stdin()
+        .read_to_string(&mut input)
+        .map_err(|e| e.to_string())?;
+    let stdout = std::io::stdout();
+    let mut out = std::io::BufWriter::new(stdout.lock());
+    for line in input.lines() {
+        let request = Json::parse(line)?;
+        let answer = geom_call(request.items())
+            .unwrap_or_else(|message| Json::from(format!("error: {}", message)));
+        writeln!(out, "{}", answer.dump()).map_err(|e| e.to_string())?;
+    }
+    out.flush().map_err(|e| e.to_string())
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if let [command, name] = args.as_slice() {
@@ -1540,8 +1680,9 @@ fn main() -> ExitCode {
         ["path-dump", document] => path_dump(document),
         ["cycles-dump", document] => cycles_dump(document),
         ["geom-dump", document] => geom_dump(document),
+        ["geom-calls"] => geom_calls(),
         _ => Err(
-            "usage: gedit-nc lex-dump <profile.json> < lines | gedit-nc misc-dump < requests | gedit-nc modal-dump <document.json> | gedit-nc path-dump <document.json> | gedit-nc cycles-dump <document.json> | gedit-nc geom-dump <document.json> | gedit-nc run <command> < input"
+            "usage: gedit-nc lex-dump <profile.json> < lines | gedit-nc misc-dump < requests | gedit-nc modal-dump <document.json> | gedit-nc path-dump <document.json> | gedit-nc cycles-dump <document.json> | gedit-nc geom-dump <document.json> | gedit-nc geom-calls < requests | gedit-nc run <command> < input"
                 .to_string(),
         ),
     };
