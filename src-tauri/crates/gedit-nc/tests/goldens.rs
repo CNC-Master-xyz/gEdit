@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 
-use gedit_nc::json::Json;
+use gedit_nc::json::{Json, Obj};
 use gedit_nc::lex::{self, Kind, LineState, NumericLiteral, Token};
 
 fn fixtures() -> PathBuf {
@@ -55,7 +55,7 @@ fn field(token: &Token, key: &str) -> Json {
 }
 
 #[test]
-fn every_golden_line_tokenizes_the_way_typescript_and_python_do() {
+fn every_golden_line_tokenizes_the_way_typescript_does() {
     let ids = profile_ids();
     assert!(ids.len() >= 6, "{:?}", ids);
     for id in ids {
@@ -122,7 +122,7 @@ fn parse_original(text: &str) -> Option<NumericLiteral> {
 }
 
 #[test]
-fn every_number_case_formats_the_way_typescript_and_python_do() {
+fn every_number_case_formats_the_way_typescript_does() {
     let cases = load(&fixtures().join("numberformat.cases.json"));
     assert!(cases.items().len() >= 40);
     for (number, case) in cases.items().iter().enumerate() {
@@ -184,4 +184,94 @@ fn a_pattern_that_does_not_compile_names_its_field() {
     }
     let error = lex::compile_profile(&profile).expect_err("an unclosed group");
     assert!(error.starts_with("toolCall.trigger: "), "{}", error);
+}
+
+/// The syntax fields that switch on a token rule of their own (M8, M9). A profile that
+/// declares one must have a golden line that tokenizes differently without it, or the
+/// goldens do not hold the rule.
+const TURNING_FIELDS: [&str; 9] = [
+    "header",
+    "sequenceNames",
+    "labels",
+    "systemVariables",
+    "assignment",
+    "calls",
+    "names",
+    "assignmentIndex",
+    "exponentMarker",
+];
+
+#[test]
+fn every_turning_field_a_profile_declares_changes_one_of_its_golden_lines() {
+    let mut checked = 0;
+    for id in profile_ids() {
+        let profile = load(&fixtures().join(format!("resolved/profiles/{}.json", id)));
+        let cp = lex::compile_profile(&profile).unwrap();
+        let goldens = load(&fixtures().join(format!("tokens/{}.json", id)));
+        let lines: Vec<&str> = goldens
+            .items()
+            .iter()
+            .filter_map(|entry| entry.get("line").as_str())
+            .collect();
+        let full: Vec<Vec<Token>> = lines
+            .iter()
+            .map(|line| lex::tokenize_line(line, &cp, None).0)
+            .collect();
+        for field in TURNING_FIELDS {
+            let Some(syntax) = profile.get("syntax").as_obj() else {
+                continue;
+            };
+            if !syntax.contains_key(field) {
+                continue;
+            }
+            let mut reduced = Obj::new();
+            for (key, value) in syntax.iter().filter(|(key, _)| *key != field) {
+                reduced.insert(key, value.clone());
+            }
+            let mut without = profile.as_obj().unwrap().clone();
+            without.insert("syntax", Json::Obj(reduced));
+            let without = lex::compile_profile(&Json::Obj(without)).unwrap();
+            let changed = lines
+                .iter()
+                .zip(&full)
+                .any(|(line, tokens)| lex::tokenize_line(line, &without, None).0 != *tokens);
+            assert!(
+                changed,
+                "no golden line of {} depends on syntax.{}",
+                id, field
+            );
+            checked += 1;
+        }
+    }
+    assert!(checked >= 10, "only {} fields checked", checked);
+}
+
+#[test]
+fn every_built_in_and_effective_profile_compiles() {
+    fn walk(dir: &std::path::Path, out: &mut Vec<PathBuf>) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                walk(&path, out);
+            } else if path.extension().is_some_and(|e| e == "json") {
+                out.push(path);
+            }
+        }
+    }
+    let mut files = Vec::new();
+    walk(&fixtures().join("resolved/profiles"), &mut files);
+    walk(&fixtures().join("resolved/effective"), &mut files);
+    let mut compiled = 0;
+    for file in files {
+        let value = load(&file);
+        // An effective file holds the profile as a member; an index file holds names only.
+        let profile = match value.get("profile") {
+            Json::Obj(_) => value.get("profile").clone(),
+            _ if value.get("syntax").as_obj().is_some() => value.clone(),
+            _ => continue,
+        };
+        lex::compile_profile(&profile).unwrap_or_else(|e| panic!("{}: {}", file.display(), e));
+        compiled += 1;
+    }
+    assert!(compiled > 50, "only {} profiles compiled", compiled);
 }
