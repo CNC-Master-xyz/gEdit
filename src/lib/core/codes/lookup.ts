@@ -199,8 +199,7 @@ export function completionsFor(db: CodeDb, prefix: string, atBlockStart: boolean
 // ---------------------------------------------------------------------------
 // P9 (roadmap R3, TODO "Ahead"; plan §7.2). How one entry's flags read. Written so
 // that TypeScript and Rust (`axis_words_of`, `speed_limit_bound_of`, `frame_of` in the crate's
-// `modal.rs`; the Python oracle has them too) answer with one rule each; WP9.2 holds them to
-// the same flagged-entry golden.
+// `modal.rs`) answer with one rule each; WP9.2 holds them to the same flagged-entry golden.
 // ---------------------------------------------------------------------------
 
 /**
@@ -233,8 +232,8 @@ export function speedLimitBoundOf(entry: CodeEntry | null | undefined): 'upper' 
 // ---------------------------------------------------------------------------
 // P10 (roadmap R8; the decision of 2026-10-04 on tool centre point control; plan §7.2,
 // §7.16 #106, #107). Two more readers, with their twins `position_of` and `tcp_of` in the
-// Rust crate's `modal.rs` (and in the Python oracle), held to the same cases
-// (`flagsContract.test.ts`, `tests/python/test_code_flags.py`) and to the data goldens
+// Rust crate's `modal.rs`, held to the same cases (`flagsContract.test.ts`, the crate's
+// `tests/code_goldens.rs`) and to the data goldens
 // `tests/fixtures/codes/{positions,flags}.json`.
 // ---------------------------------------------------------------------------
 
@@ -256,9 +255,8 @@ export function tcpOf(entry: CodeEntry | null | undefined): 'on' | 'off' | null 
 
 // ---------------------------------------------------------------------------
 // Phase 4 (P4a prelude; Phase 4 plan §6.2, AD-42). What a mirror swaps, with the
-// twins `arc_direction_of` and `comp_side_of` in the Rust crate's `modal.rs` (and in the Python
-// oracle), held to the same cases
-// (`flagsContract.test.ts`, `tests/python/test_code_flags.py`) and to the data golden
+// twins `arc_direction_of` and `comp_side_of` in the Rust crate's `modal.rs`, held to the same
+// cases (`flagsContract.test.ts`, the crate's `tests/code_goldens.rs`) and to the data golden
 // `tests/fixtures/codes/geometry-flags.json`.
 // ---------------------------------------------------------------------------
 

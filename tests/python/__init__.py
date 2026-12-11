@@ -6,17 +6,14 @@ also holds fixtures and the JavaScript-side test folders.
 
     python3 -m unittest discover -s tests/python -t .
 
-Run it from the repository root. CI runs it on Python 3.9 and on 3.12.
+Run it from the repository root. CI runs it on Python 3.9, on 3.12 and on Windows.
 
-The suite is the oracle of the Rust port (``tests/python/oracle`` holds the Python scripts
-gEdit no longer ships) plus the tests of the demo scripts gEdit offers to place in a user's
-folder (``src-tauri/demo-scripts``).
+The suite tests the demo scripts gEdit offers to place in a user's folder
+(``src-tauri/demo-scripts``). The Python oracle of the built-in commands is retired (AD-60):
+the crate's tests hold the commands (``src-tauri/crates/gedit-nc/tests``).
 """
 
 import sys
 
-# No ``.pyc`` files. The tests import `gedit_nc` straight out of ``tests/python/oracle``,
-# and the Rust comparisons read that folder as it is: a ``__pycache__`` left behind there
-# is noise in the working tree, and ``test_gedit_nc`` fails on one. The runner of the old
-# app set ``PYTHONDONTWRITEBYTECODE`` for a stronger reason (the folder was a bundle resource).
+# No ``.pyc`` files: a ``__pycache__`` left behind is noise in the working tree.
 sys.dont_write_bytecode = True

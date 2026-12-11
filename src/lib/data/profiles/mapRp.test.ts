@@ -1,8 +1,8 @@
 // M12.5 WP-RP3: the program-map rules of Klartext (`TOOL CALL` by name) and Sinumerik turning
 // (the header written as a comment; plan §6 M12.5). The lathe's tool word (decision 1) is pinned in
 // `fanucLathe.test.ts` and `r6Variants.test.ts`, the Siemens mill's tool change (decision 5)
-// in `sinumerikMill.test.ts`; `tool_list.py` reads the same patterns
-// (`tests/python/test_tool_list.py`, `test_r6_variants.py`). Every line here is synthetic.
+// in `sinumerikMill.test.ts`; the `tool_list` command reads the same patterns (its goldens in
+// `tests/fixtures/scripts/tool_list`). Every line here is synthetic.
 
 import { describe, expect, it } from 'vitest';
 import { compileProfile } from '$lib/core/profiles/compile';

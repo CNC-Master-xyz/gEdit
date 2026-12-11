@@ -4,7 +4,7 @@
 // What the steps *do* is pinned by the tests of the scripts themselves (checkBundle,
 // controlBytes, licenseList, checkAnonymized, checkChangelog) and by running the same commands locally.
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -60,25 +60,28 @@ describe('ci.yml: the checks job', () => {
 describe('ci.yml: the python job', () => {
   const python = job(CI, 'python');
 
-  it('runs the whole suite once, on Linux with Python 3.12', () => {
-    expect(python).toContain("- { os: ubuntu-22.04, python: '3.12', full: true }");
-    expect(python.match(/full: true/g)).toHaveLength(1);
+  it('runs the demo scripts on Linux with Python 3.12 and 3.9, and on Windows', () => {
+    expect(python).toContain("- { os: ubuntu-22.04, python: '3.12' }");
+    expect(python).toContain("- { os: ubuntu-22.04, python: '3.9' }");
+    expect(python).toContain("- { os: windows-latest, python: '3.12' }");
     expect(python).toContain('runs-on: ${{ matrix.os }}');
-    expect(python).toMatch(/- name: [^\n]*\n\s+if: matrix\.full\n\s+run: python -m unittest discover -s tests\/python -t \./);
-  });
-
-  it('runs only the demo scripts on Python 3.9 and on Windows', () => {
-    expect(python).toContain("- { os: ubuntu-22.04, python: '3.9', full: false }");
-    expect(python).toContain("- { os: windows-latest, python: '3.12', full: false }");
-    expect(python).toMatch(/if: \$\{\{ !matrix\.full \}\}\n\s+run: python -m unittest tests\.python\.test_demo_scripts\n/);
-    // The module exists, so the short legs cannot silently run nothing.
+    expect(python).toMatch(/- name: Demo scripts\n\s+run: python -m unittest tests\.python\.test_demo_scripts\n/);
+    // The module exists, so no leg can silently run nothing.
     expect(existsSync(ROOT + 'tests/python/test_demo_scripts.py')).toBe(true);
-    // The guard of the command headers is a Rust test now (`src-tauri/src/scripts/builtin.rs`).
-    expect(python).not.toContain('test_builtin_headers');
   });
 
-  it('gives the short legs a shorter time limit than the full suite', () => {
-    expect(python).toContain('timeout-minutes: ${{ matrix.full && 30 || 10 }}');
+  it('no longer runs the Python oracle or its comparisons (AD-60)', () => {
+    expect(existsSync(ROOT + 'tests/python/oracle')).toBe(false);
+    expect(CI).not.toContain('full: true');
+    expect(CI).not.toContain('discover -s tests/python');
+    expect(CI).not.toContain('rust_scripts_compare');
+    expect(CI).not.toContain('test_builtin_headers');
+    // The demo scripts are the only Python tests left.
+    expect(readdirSync(ROOT + 'tests/python').filter((name) => name.startsWith('test_'))).toEqual(['test_demo_scripts.py']);
+  });
+
+  it('gives every leg a short time limit', () => {
+    expect(python).toContain('timeout-minutes: 10\n');
   });
 
   it('turns line-ending conversion off for the Windows checkout, before the checkout', () => {
@@ -87,7 +90,7 @@ describe('ci.yml: the python job', () => {
     expect(python).toContain("if: runner.os == 'Windows'");
   });
 
-  it('keeps the names of the Linux jobs, which may be required checks', () => {
+  it('keeps the names of the jobs, which may be required checks', () => {
     expect(python).toContain("name: Python ${{ matrix.python }}${{ matrix.os == 'windows-latest' && ' (Windows)' || '' }}");
   });
 });

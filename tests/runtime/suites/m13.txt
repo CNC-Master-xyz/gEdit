@@ -82,5 +82,5 @@ exit2-nopython
 #   X7 (inspector)      Phase 3: p3-inspector (tests/runtime/suites/p3a.txt), with the TypeScript modal interpreter
 #   X10 (no regression) this cumulative run: every scenario of m0..m13 PASS, 0 CSP violations, 0 unexpected
 #                       console errors, plus CI (macOS, Windows, Linux)
-#   X13 (real programs) tests/unit/ownerPublic.test.ts, tests/python/test_owner_public.py, m9-detect
+#   X13 (real programs) tests/unit/ownerPublic.test.ts, gedit-nc tests/owner_public.rs, m9-detect
 #                       (suite m9) and G11

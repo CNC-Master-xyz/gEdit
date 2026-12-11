@@ -143,7 +143,7 @@ The Phase 2 exit criteria (plan §2.2) and where each is proven; `suites/m13.txt
 | X10 no regression | the cumulative run `m0`…`m13` |
 | X11 machine configurations and number reading | `exit2-x11-1/2` |
 | X12 channels and wait codes | `exit2-x12` |
-| X13 real programs | `tests/unit/ownerPublic.test.ts`, `tests/python/test_owner_public.py`, `m9-detect` |
+| X13 real programs | `tests/unit/ownerPublic.test.ts`, `src-tauri/crates/gedit-nc/tests/owner_public.rs`, `m9-detect` |
 | X1, X2, X5, X6, X8, X12 without Python | `exit2-nopython` |
 
 The Phase 3 criteria that the running app proves (`suites/p3a.txt` and `suites/p3b.txt`, plan `docs/planning/phase-3-implementation.md` §2):

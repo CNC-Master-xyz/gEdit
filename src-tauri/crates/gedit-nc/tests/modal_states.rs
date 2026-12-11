@@ -105,7 +105,7 @@ fn render(state: &Json) -> Json {
     Json::Obj(out)
 }
 
-/// The rendered state after each line (`modal_dump.walk`).
+/// The rendered state after each line (what `modal_dump.walk` of the retired oracle printed).
 fn walk(profile: &Json, codes: &[Json], lines: &[String]) -> Vec<Json> {
     let cp = lex::compile_profile(profile).expect("the profile compiles");
     let mut interp = ModalInterpreter::new(Some(&cp), codes);

@@ -15,7 +15,7 @@
 //     or the golden says why not; a new arc code nobody flagged fails here instead of being
 //     refused by every mirror without a reason anyone wrote down.
 //
-// `tests/python/test_code_flags.py` holds the Python readers to the same golden.
+// The crate's `tests/code_goldens.rs` holds the Rust readers to the same golden.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

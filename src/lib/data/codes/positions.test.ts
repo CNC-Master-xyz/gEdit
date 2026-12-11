@@ -11,7 +11,7 @@
 //
 //   - `tests/fixtures/codes/positions.json` lists every entry with a role, its parameters
 //     in order and the role each declares (`null`: not reviewed). The shipped files have to
-//     equal it; `tests/python/test_code_positions.py` holds `gedit_nc.position_of` to it.
+//     equal it; the crate's `tests/code_goldens.rs` holds `position_of` to it.
 //   - the decisions that are not obvious from a list are sentences below.
 
 import { readFileSync } from 'node:fs';

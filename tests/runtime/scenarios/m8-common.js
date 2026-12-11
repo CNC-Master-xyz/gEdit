@@ -384,7 +384,7 @@ export async function runReport(h, scriptId, keys, rows) {
 /**
  * A user script that walks the document through `gedit_nc.ModalInterpreter`, line by
  * line, and reports the state after each one in the notation of the modal goldens
- * (`tests/python/test_modal.py` `render`): `G95` set by the program, `=G95` assumed from
+ * (`render` of the crate's `tests/modal.rs`): `G95` set by the program, `=G95` assumed from
  * the profile, `=off@machine` assumed from the machine.
  *
  * The context is the one `app/scripts.ts` builds — the **effective** profile and code

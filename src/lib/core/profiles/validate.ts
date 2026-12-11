@@ -13,8 +13,7 @@
 //     (`outline[2].pattern`), because the fix is in the file, not in the app.
 //   - Every pattern compiles **and** stays inside the AD-11 subset, so the Rust crate
 //     (`re.rs`, with the semantics of Python's `re`) can compile the same profile after the
-//     mechanical rewrite of `to_py_regex` (the Python oracle's `gedit_nc.py` does it with Python's
-//     `re`): `(?<name>` → `(?P<name>`, and `\s`, `\S` and `.` spelled
+//     mechanical rewrite of `to_py_regex`: `(?<name>` → `(?P<name>`, and `\s`, `\S` and `.` spelled
 //     out as the characters ECMAScript means by them (G8 M8).
 //   - A label pattern carries the group `name`, and a variable pattern cannot match the
 //     empty string (G8 M8): the tokenizers read the one and would stand still on the other.

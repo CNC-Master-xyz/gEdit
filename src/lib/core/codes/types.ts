@@ -231,8 +231,7 @@ export interface CodeParam {
 /**
  * Phase 4 (P4b prelude; plan §6.3, AD-45). The roles a cycle parameter can have in an
  * expansion; the list and its order are `EXPAND_ROLES` in `core/codes/load.ts` and
- * `EXPAND_ROLES` in the Rust crate's `cycles.rs` (and in the Python oracle `_nc_cycles.py`; the
- * Python test `tests/python/test_nc_cycles.py` holds the oracle's list equal).
+ * `EXPAND_ROLES` in the Rust crate's `cycles.rs`.
  *
  * Levels are positions on the tool axis (Z under `G17`). The in-feed goes toward the
  * material (−Z); "above" is away from it.
@@ -429,7 +428,7 @@ export interface CodeSets {
    * A cycle that takes effect where it is defined (a datum shift, a working-plane tilt)
    * carries none of the three: it is never called and never replaces the defined cycle.
    * The interpreter reads these values and no dialect name; WP9.5 implements them in
-   * the Rust crate's `modal.rs` (and the Python oracle), the TypeScript interpreter follows the
+   * the Rust crate's `modal.rs`, the TypeScript interpreter follows the
    * same goldens in Phase 3.
    */
   cycle?: 'start' | 'cancel' | 'define' | 'call' | 'call-modal' | 'call-modal-next';

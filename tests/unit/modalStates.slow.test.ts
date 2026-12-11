@@ -1,6 +1,6 @@
 // TS/Rust modal parity (exit criterion X15, held by the crate from candidate 2 of
-// `docs/planning/deepening.md` on). The sibling of `modalParity.slow.test.ts`, which holds
-// TypeScript to the Python oracle and goes with the oracle; this file reads only fixtures.
+// `docs/planning/deepening.md` on). This file reads only fixtures: the JavaScript tests need
+// no Rust build.
 //
 // The crate (`src-tauri/crates/gedit-nc`, test `modal_states`) writes its modal states into
 // `tests/fixtures/modal-states`:

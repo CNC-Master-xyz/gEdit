@@ -2,7 +2,7 @@
 // WP10.2, WP10.3; X8, X11 c: "program_check reports X50 as no decimal point: 0.050 mm").
 //
 // **What a runtime scenario can say about a script it did not write.** The goldens of both
-// scripts are Python's (`tests/python/test_program_checks.py`, `test_extents.py`); what
+// commands are held by the crate's tests (`src-tauri/crates/gedit-nc/tests/scripts.rs`); what
 // only the app can add is the way a user meets them: the button on the Tools tab, the form
 // with one box per check, the table in the Results panel, and the click on a row that takes
 // the cursor to its line. So the programs here are small, written to have one answer that

@@ -1,7 +1,7 @@
 // The TypeScript modal interpreter and its index (Phase 3 plan P3.1, §6.1; AD-19, AD-33).
 //
-// The goldens (`modal.golden.test.ts`) and the per-line parity with Python
-// (`tests/unit/modalParity.slow.test.ts`) are the oracle; this file names the rules one by one on
+// The goldens (`modal.golden.test.ts`) and the per-line parity with the Rust crate
+// (`tests/unit/modalStates.slow.test.ts`) are the reference; this file names the rules one by one on
 // small synthetic programs of the built-in profiles, pins what the interpreter costs (regex
 // calls per line, the G7 budgets of X17), and holds the index to its contract: snapshots,
 // `null` before the build reaches a line, `applyChange` dropping only later snapshots,

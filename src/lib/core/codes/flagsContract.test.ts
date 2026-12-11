@@ -6,8 +6,8 @@
 // What is pinned here is how a flag is **read**, not which entry carries it: the content
 // work packages set the flags (WP9.1, WP9.2, WP9.5), and `flags.test.ts` lists every
 // flagged entry so that none can be dropped silently. The twins in the Rust
-// crate (`modal.rs`: `axis_words_of`, `frame_of`, `speed_limit_bound_of`; the Python oracle has
-// them too) are held to the same cases in `tests/python/test_code_flags.py`.
+// crate (`modal.rs`: `axis_words_of`, `frame_of`, `speed_limit_bound_of`) are held to the same
+// goldens in the crate's `tests/code_goldens.rs`.
 //
 // The Phase 4 prelude (P4a, plan §6.2) adds the two flags a mirror swaps:
 // `CodeSets.arcDirection` and `CodeSets.compSide`, read by `arcDirectionOf` and `compSideOf`

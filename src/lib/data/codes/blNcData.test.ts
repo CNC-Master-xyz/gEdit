@@ -1,6 +1,7 @@
 // Wave Y, batch BL-NC-data: the code-database entries it added or changed, each from a manual
 // (sources by document and page in the batch report and plan §7), each marked for the owner's
-// review. What the scripts do with them is held in `tests/python/test_bl_nc_data.py`.
+// review. What the commands do with them is held in the recorded runs of the crate
+// (`tests/fixtures/recorded/commands`).
 //
 //   - T093: Klartext cycle 20 CONTOUR DATA, DEF-active, with Q5 and Q7 on the tool axis and the
 //     SL cycles 21 to 24 that read it (`usedBy`);

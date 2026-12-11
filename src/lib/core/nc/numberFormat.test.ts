@@ -1,7 +1,7 @@
 // `formatNumber` (plan §7.4, WP3.2).
 //
 // The table lives in `tests/fixtures/numberformat.cases.json` because the Rust crate
-// (`format_number` in `lex.rs`; the Python oracle's `gedit_nc.py` too) has to answer every case the same way; the cases below the table are the ones
+// (`format_number` in `lex.rs`) has to answer every case the same way; the cases below the table are the ones
 // that are about the function's own edges rather than about a rule. Every case was
 // written for gEdit; the values come from the arithmetic, not from anyone's manual.
 

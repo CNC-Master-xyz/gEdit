@@ -116,7 +116,7 @@ export interface TokenizeResult {
 
 // ---------------------------------------------------------------------------
 // The modal state (P6, §7.4, AD-19). The built-in commands fill it in the Rust crate (`modal.rs`;
-// first written in Python as `_nc_modal.py`, M6, WP6.4, now the oracle), TypeScript in M11
+// first written in Python as `_nc_modal.py`, M6, WP6.4, retired with the oracle, AD-60), TypeScript in M11
 // (`core/nc/modal.ts`, WP11.1); all are held to the goldens in `tests/fixtures/modal/<profileId>/<case>.json`.
 //
 // NC is a modal language: `G95`, a tapping cycle or `G96` stays in force until

@@ -302,7 +302,7 @@ export interface ParsedMachinesFile {
 
 // ---------------------------------------------------------------------------
 // The number rules, `src/lib/core/machines/numbers.ts` (WP6.9), with twins in the Rust crate's
-// `machine.rs` (and in the Python oracle's `_nc_machine.py`) and one golden set in
+// `machine.rs` and one golden set in
 // `tests/fixtures/machines/numbers.json`. The declarations live here so the webview and the
 // crate read one contract.
 // ---------------------------------------------------------------------------

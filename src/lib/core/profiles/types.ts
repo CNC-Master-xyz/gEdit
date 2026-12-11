@@ -14,7 +14,7 @@
 //
 // **Pattern rule (AD-11).** Every `Pattern` stays inside the common subset of ECMAScript
 // and Python `re`, because the Rust crate (`src-tauri/crates/gedit-nc/src/re.rs`, which has the
-// semantics of Python's `re`) compiles the same profiles (and so does the Python oracle): no
+// semantics of Python's `re`) compiles the same profiles: no
 // variable-width lookbehind, no `\p{…}`, no `\k<…>`. Code patterns use `(?<![A-Z])`
 // before the address and `(?!\d)` after the number instead of `\b`, because CAM output is
 // packed (`N10T1M6`) and `\b` finds no boundary between a digit and the next letter.

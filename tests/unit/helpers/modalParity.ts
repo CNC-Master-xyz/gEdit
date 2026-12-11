@@ -1,20 +1,15 @@
-// The TS/Python modal parity check's plumbing (Phase 3 plan §6.9; P3.1, the parity judge).
+// The plumbing of the TS/Rust modal parity (Phase 3 plan §6.9, exit criterion X15): the
+// TypeScript side of the check that `tests/unit/modalStates.slow.test.ts` runs against the
+// crate's modal states in `tests/fixtures/modal-states`, and of the modal goldens
+// (`src/lib/core/nc/modal.golden.test.ts`).
 //
-// Both interpreters walk the program of every `tests/fixtures/modal/**` golden with the same
-// effective profile (`tests/fixtures/resolved/effective/index.json` names it) and give the
-// state after **every** line in the goldens' notation (`tests/fixtures/modal/README.md`):
-// `G95`, `=G95`, `=G95@machine`, the tool's station, a feed as its `WordSeen`. Python's side is
-// `tests/python/modal_dump.py` (one process for all goldens); the TypeScript side is
-// `walkTs` below, over `core/nc/modal.ts`.
-//
-// P3.1: programs without a golden (the owner-public set, and G11's local programs on the
-// owner's machine) run through the dump's `--context` mode: TypeScript detects the profile,
-// applies the machine (or none) exactly as the app does (`effectiveFor`), and hands Python
-// the effective profile, the database's entries and the lines on stdin, so Python never
-// merges anything. For long programs both sides compare a digest of each line's rendered
-// state (`digestOf`, the twin of the dump's `digest`) instead of the states themselves.
+// TypeScript walks the program of every `tests/fixtures/modal/**` golden with the effective
+// profile `tests/fixtures/resolved/effective/index.json` names for it, and gives the state
+// after **every** line in the goldens' notation (`tests/fixtures/modal/README.md`): `G95`,
+// `=G95`, `=G95@machine`, the tool's station, a feed as its `WordSeen` (`walkTs`,
+// `goldenView`). For long programs a digest of each line's rendered state stands for it
+// (`digestOf`, the twin of the crate's `render` in `tests/modal_states.rs`).
 
-import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -24,34 +19,17 @@ import { ModalInterpreter } from '$lib/core/nc/modal';
 import { maskComments } from '$lib/core/nc/mask';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import { compileProfile } from '$lib/core/profiles/compile';
-import type { CodeEntry } from '$lib/core/codes/types';
 import type { ModalState, ModalValue, LineState } from '$lib/core/nc/types';
 import type { Profile } from '$lib/core/profiles/types';
-import type { Python } from './realPrograms';
 
 export const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 export const FIXTURES = join(ROOT, 'tests', 'fixtures');
 export const RESOLVED = join(FIXTURES, 'resolved');
 
-/** The state after one line, as a golden writes it (Python `test_modal.render`). */
+/** The state after one line, as a golden writes it. */
 export type GoldenView = Record<string, unknown>;
 
-/** What `modal_dump.py` prints for one golden. */
-export interface DumpedGolden {
-  /** Under `tests/fixtures/resolved`: the effective profile this golden runs with. */
-  effective: string;
-  /** The resolved database, `resolved/codes/<codes>.json`. */
-  codes: string;
-  lines: number;
-  states: GoldenView[];
-}
-
-export interface Dump {
-  $format: 1;
-  goldens: Record<string, DumpedGolden>;
-}
-
-/** Every modal golden, as `modal/<profileId>/<case>.json`, sorted (one folder deep, as Python's `golden_files`). */
+/** Every modal golden, as `modal/<profileId>/<case>.json`, sorted (one folder deep). */
 export function goldenNames(): string[] {
   const dir = join(FIXTURES, 'modal');
   return readdirSync(dir, { withFileTypes: true })
@@ -64,21 +42,7 @@ export function goldenNames(): string[] {
     .sort();
 }
 
-/** Runs `tests/python/modal_dump.py` over `names` (all goldens when empty). */
-export function pythonDump(python: Extract<Python, { ok: true }>, names: readonly string[] = []): Dump {
-  const run = spawnSync(python.command, ['-S', '-m', 'tests.python.modal_dump', ...names], {
-    cwd: ROOT,
-    encoding: 'utf8',
-    timeout: 120_000,
-    maxBuffer: 256 * 1024 * 1024,
-    env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONDONTWRITEBYTECODE: '1' },
-  });
-  if (run.error) throw run.error;
-  if (run.status !== 0) throw new Error(`modal_dump.py failed (${run.status}): ${run.stderr}`);
-  return JSON.parse(run.stdout) as Dump;
-}
-
-/** The program of a golden, split the way Python's `helpers.read_lines` splits it. */
+/** The program of a golden, split into lines (`\r\n` and `\r` read as `\n`). */
 export function goldenLines(name: string): string[] {
   const golden = JSON.parse(readFileSync(join(FIXTURES, name), 'utf8')) as { input: string };
   const program = join(FIXTURES, name, '..', golden.input);
@@ -93,7 +57,7 @@ function marked(value: string | null | undefined, record: { assumed: boolean; fr
   return from !== undefined && from !== '' && from !== 'profile' ? `=${value}@${from}` : `=${value}`;
 }
 
-/** The TS twin of Python's `render`: the whole state in the goldens' notation. */
+/** The whole state in the goldens' notation (the twin of `render` in the crate's `tests/modal_states.rs`). */
 export function goldenView(state: ModalState): GoldenView {
   const groups: Record<string, string | null> = {};
   for (const [name, value] of Object.entries(state.groups) as [string, ModalValue][]) groups[name] = marked(value.code, value);
@@ -122,7 +86,7 @@ export function goldenView(state: ModalState): GoldenView {
 /**
  * Whether one rendered state holds a golden's claim (`states[].after`): only the listed keys,
  * `groups` and `block` member by member, a feed/speed/clamp as its value text or as an object
- * of fields (Python `ModalTestCase.check`). The differences, empty when it holds.
+ * of fields. The differences, empty when it holds.
  */
 export function claimDiffers(view: GoldenView, after: Record<string, unknown>): string[] {
   const out: string[] = [];
@@ -154,8 +118,8 @@ export function claimDiffers(view: GoldenView, after: Record<string, unknown>): 
   return out;
 }
 
-/** The effective profile and database a dumped golden ran with, read from the same files. */
-export function effectiveOf(dumped: Pick<DumpedGolden, 'effective' | 'codes'>): { profile: Profile; codesRaw: unknown } {
+/** The effective profile (a file under `tests/fixtures/resolved`) and the resolved database (`codes/<codes>.json`) a golden runs with. */
+export function effectiveOf(dumped: { effective: string; codes: string }): { profile: Profile; codesRaw: unknown } {
   const entry = JSON.parse(readFileSync(join(RESOLVED, dumped.effective), 'utf8')) as { profile: Profile };
   const codesRaw = JSON.parse(readFileSync(join(RESOLVED, 'codes', `${dumped.codes}.json`), 'utf8')) as unknown;
   return { profile: entry.profile, codesRaw };
@@ -178,34 +142,14 @@ export function walkTs(profile: Profile, codesRaw: unknown, lines: readonly stri
   return out;
 }
 
-// ---------------------------------------------------------------------------
-// Programs without a golden: the dump's `--context` mode (P3.1)
-// ---------------------------------------------------------------------------
-
-/** One program for `--context`: its effective profile and database, and its lines. */
-export interface ContextRun {
-  name: string;
-  profile: Profile;
-  codes: CodeEntry[];
-  lines: string[];
-}
-
-/** What the dump answers for one run: the states, or one digest per line. */
-export interface ContextResult {
-  lines: number;
-  states?: GoldenView[];
-  digests?: string[];
-}
-
-/** A program's text split the way Python's helpers split it (`\r\n` and `\r` read as `\n`). */
+/** A program's text split into lines (`\r\n` and `\r` read as `\n`). */
 export function splitLines(text: string): string[] {
   return text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
 }
 
 /**
- * A rendered state as canonical JSON, the twin of the dump's `canonical` (Python
- * `json.dumps(view, sort_keys=True, separators=(",", ":"), ensure_ascii=True)`): keys sorted
- * by code unit, no blanks, every character outside printable ASCII escaped as `\uXXXX`.
+ * A rendered state as canonical JSON, the twin of the crate's (`tests/modal_states.rs`): keys
+ * sorted by code unit, no blanks, every character from U+007F on escaped as `\uXXXX`.
  */
 export function canonicalJson(value: unknown): string {
   const text = (v: unknown): string => {
@@ -220,73 +164,15 @@ export function canonicalJson(value: unknown): string {
   return text(value).replace(/[\u007f-\uffff]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`);
 }
 
-/** The first 16 hex digits of the MD5 of `canonicalJson(view)`: the dump's `digest`. */
+/** The first 16 hex digits of the MD5 of `canonicalJson(view)`. */
 export function digestOf(view: GoldenView): string {
   return createHash('md5').update(canonicalJson(view), 'latin1').digest('hex').slice(0, 16);
 }
 
-/** One `--context -` process over `runs` (stdin); resolves with its runs. */
-function contextProcess(
-  python: Extract<Python, { ok: true }>,
-  runs: readonly ContextRun[],
-  digest: boolean,
-): Promise<Record<string, ContextResult>> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(python.command, ['-S', '-m', 'tests.python.modal_dump', '--context', '-'], {
-      cwd: ROOT,
-      env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONDONTWRITEBYTECODE: '1' },
-    });
-    const out: Buffer[] = [];
-    const err: Buffer[] = [];
-    child.stdout.on('data', (chunk: Buffer) => out.push(chunk));
-    child.stderr.on('data', (chunk: Buffer) => err.push(chunk));
-    child.on('error', reject);
-    child.on('close', (status) => {
-      if (status !== 0) {
-        reject(new Error(`modal_dump.py --context failed (${String(status)}): ${Buffer.concat(err).toString('utf8')}`));
-        return;
-      }
-      try {
-        resolve((JSON.parse(Buffer.concat(out).toString('utf8')) as { runs: Record<string, ContextResult> }).runs);
-      } catch (e) {
-        reject(e instanceof Error ? e : new Error(String(e)));
-      }
-    });
-    child.stdin.end(JSON.stringify({ $format: 1, runs: runs.map((run) => ({ ...run, digest })) }), 'utf8');
-  });
-}
-
-/**
- * Runs the dump's `--context -` over `runs`, with digests or with the states, in up to
- * `workers` Python processes at once (the runs shared out by line count): Python tokenizes
- * about 25k lines a second, and the owner-public set alone is 300k lines.
- */
-export async function pythonContext(
-  python: Extract<Python, { ok: true }>,
-  runs: readonly ContextRun[],
-  o: { digest: boolean; workers?: number },
-): Promise<Record<string, ContextResult>> {
-  const workers = Math.max(1, Math.min(o.workers ?? 4, runs.length));
-  const shares: ContextRun[][] = Array.from({ length: workers }, () => []);
-  const load = new Array<number>(workers).fill(0);
-  for (const run of [...runs].sort((a, b) => b.lines.length - a.lines.length)) {
-    const least = load.indexOf(Math.min(...load));
-    shares[least].push(run);
-    load[least] += run.lines.length;
-  }
-  const parts = await Promise.all(shares.filter((share) => share.length > 0).map((share) => contextProcess(python, share, o.digest)));
-  return Object.assign({}, ...parts) as Record<string, ContextResult>;
-}
-
-/** The TypeScript states of a context run, rendered (the database read as the app reads it). */
-export function walkRun(run: ContextRun): GoldenView[] {
-  return walkTs(run.profile, { dialect: String(run.profile.codes ?? 'context'), version: 1, addresses: {}, codes: run.codes }, run.lines);
-}
-
-/** Per line, where TypeScript and Python differ: 1-based lines, in order. */
-export function differingLines(ts: readonly string[], python: readonly string[]): number[] {
+/** Per line, where TypeScript and the crate differ: 1-based lines, in order. */
+export function differingLines(ts: readonly string[], crate: readonly string[]): number[] {
   const out: number[] = [];
-  const count = Math.max(ts.length, python.length);
-  for (let i = 0; i < count; i++) if (ts[i] !== python[i]) out.push(i + 1);
+  const count = Math.max(ts.length, crate.length);
+  for (let i = 0; i < count; i++) if (ts[i] !== crate[i]) out.push(i + 1);
   return out;
 }

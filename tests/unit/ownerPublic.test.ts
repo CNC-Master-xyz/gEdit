@@ -1,10 +1,10 @@
 // Exit criterion X13 on the committed owner-public programs (plan §2.2, §6 M9 WP9.6), the
-// TypeScript half. The Python half is `tests/python/test_owner_public.py`.
+// TypeScript half. The Rust half is `src-tauri/crates/gedit-nc/tests/owner_public.rs`.
 //
 // These are the only real programs in the repository (`tests/fixtures/nc/owner-public/**`,
 // published by the owner, §9.2). What they must show, and which half proves it:
 //
-// | X13 check                                   | here | Python |
+// | X13 check                                   | here | Rust   |
 // |---------------------------------------------|------|--------|
 // | detects as its folder says                  | yes  |        |
 // | no unknown token outside comments, or each  | yes  | yes    |
@@ -17,10 +17,9 @@
 //
 // The shared golden is `tests/fixtures/expected/owner-public/known-gaps.json`: both
 // tokenizers must find exactly the unknown tokens it lists, no more and no fewer. The
-// scripts run in the Python half because that is where the CI job with an interpreter is,
-// and because a 99,000-line Klartext program takes the scripts half a minute each.
+// built-in commands run in the Rust half, where they are.
 //
-// The Python half reads the programs with the profile's defaults (the resolved
+// The Rust half reads the programs with the profile's defaults (the resolved
 // `effective/<profile>/defaults.json`), never merging a machine itself; the last test here
 // checks that this is what the app does with them too: no variant detected away from its
 // default.

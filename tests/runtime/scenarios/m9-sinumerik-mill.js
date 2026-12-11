@@ -11,9 +11,9 @@
 // more than tools (the old plan counted nine segments for five tools), a tool list with a
 // call count of 2 for a tool that was used once, and a feed that belongs to the wrong
 // tool. Every expected answer is read out of a fixture: the outline golden for F7 and the
-// map, and, for the tool list, the rows the Python test of WP9.1 pins for the same
-// program (`tests/python/test_sinumerik_mill.py`), which are the claim of the milestone and
-// are written out below.
+// map, and, for the tool list, the rows the Python test of WP9.1 pinned for the same
+// program (`test_sinumerik_mill.py`, retired with the oracle, AD-60), which are the claim of
+// the milestone and are written out below.
 
 import { scenario } from '../lib/index.js'
 import { hoverAt, lineTokens, loadPalette, mapRows, REPO_FILE, revealLine, rgbOf, rolesByColor, roleOf, setTheme } from './m3-common.js'

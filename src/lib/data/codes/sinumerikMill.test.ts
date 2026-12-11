@@ -21,7 +21,6 @@
 //     numbers of the program's unit, so its positions, angles and tolerances carry no class
 //     (as the drilling cycles' do not, `sinumerik.test.ts`) and its mode codes are `count`.
 //
-// The same lists are read in Python by `tests/python/test_sinumerik_mill.py`.
 
 import { describe, expect, it } from 'vitest';
 import sinumerikJson from '$lib/data/codes/sinumerik.json';

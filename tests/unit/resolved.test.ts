@@ -8,9 +8,9 @@
 //     that `extends` another and a database that `extends` another are half-written by
 //     design (AD-16, AD-17); reviewing the halves would miss exactly the mistakes that
 //     only appear in the merge.
-//   - the **Python tests** (`tests/python/helpers.py`) read the resolved profiles and the
-//     effective ones. Python never merges a machine into a profile — if it did, the two
-//     implementations would drift and the goldens would stop proving anything.
+//   - the **Rust tests** of the crate (`src-tauri/crates/gedit-nc/tests`) read the resolved
+//     profiles and the effective ones. Rust never merges a machine into a profile — if it
+//     did, the two implementations would drift and the goldens would stop proving anything.
 //   - a **golden that names a machine** (§7.4) runs against the one merge result recorded
 //     here, so "this program reads like this on that machine" is pinned to a file a
 //     reviewer can read.
@@ -264,8 +264,8 @@ const EXIT2_PROGRAMS = [
  * app gives it to a script: the profile the program is detected as, the machine of the golden's
  * `machine` member (`{ name, profile, params }`, chosen for the document) or no machine, in which
  * case the variants detected in the program apply. `effective/exit2.json` maps `<program>|none`
- * and `<program>|<machine name>` to the file, which is what `tests/python/test_exit2_goldens.py`
- * reads. Python merges nothing: the machines come from the goldens, not from a second table.
+ * and `<program>|<machine name>` to the file, which is what the crate's `tests/exit2.rs` reads.
+ * Rust merges nothing: the machines come from the goldens, not from a second table.
  */
 function emitExit2(): void {
   const dir = join(FIXTURES_DIR, 'exit2');
@@ -340,8 +340,9 @@ interface ChannelGolden {
  * One file per channel golden (`channels/<case>.json`: the effective profile and database
  * the golden is read with, and `channels`, the member of `ScriptContextV2`) and
  * `channels/index.json` from the golden's path under `tests/fixtures/` to that file, which is
- * what `tests/python/helpers.py` `channel_context` reads. A document the machine gives no
- * channels to has no `channels` member (the same as in the app).
+ * what the recorded runs (`tests/fixtures/recorded`), `tests/gen/random_cases.py` and the
+ * crate's backplot tests read. A document the machine
+ * gives no channels to has no `channels` member (the same as in the app).
  */
 function emitChannels(): void {
   const dir = join(FIXTURES_DIR, 'channels', 'resolve');

@@ -16,8 +16,7 @@
 //     pairs neighbouring blocks (`inspect.ts` `isPair`), as it did before.
 //
 // The twin is `cycle_block_of` / `params_of_block` in the Rust crate (`src-tauri/crates/gedit-nc`,
-// `modal.rs`; the Python oracle `tests/python/oracle/_nc_modal.py` has them too); they are held
-// to the same cases.
+// `modal.rs`); they are held to the same cases (`tests/code_goldens.rs` in the crate).
 
 import type { CodeEntry, CodeParam } from './types';
 

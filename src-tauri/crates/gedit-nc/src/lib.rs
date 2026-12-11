@@ -1,8 +1,14 @@
 //! gEdit's NC readers and transforms in Rust.
 //!
 //! The port of the Python scripts the app used to bundle, so that the built-in commands work
-//! on a machine without Python. The Python files are not shipped any more; they stay in the
-//! repository as the oracle (`tests/python/oracle`) the tests compare this crate against.
+//! on a machine without Python. The Python files became the oracle of the port, and the
+//! oracle is retired (AD-60): the crate's own tests and the recorded fixtures
+//! (`tests/fixtures/recorded`) hold the commands now.
+//!
+//! A comment in this crate that names a Python file (`_nc_lex.py`, `scale_feed.py`, …) or a
+//! function of one means that file as it was under `tests/python/oracle` at commit `d769a11`,
+//! the last commit that has the oracle. The rules and their reasons are stated there in full
+//! where this crate only follows them.
 //!
 //! Stage 1 of the port, everything a command reads a program with:
 //!

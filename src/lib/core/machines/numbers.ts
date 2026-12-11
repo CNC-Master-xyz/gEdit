@@ -29,7 +29,7 @@
 // rounding is half away from zero, as everywhere else in gEdit.
 //
 // The golden set `tests/fixtures/machines/numbers.json` is the contract between the
-// implementations (this file, the Rust crate and, while it exists, the Python oracle): a disagreement is a failure, not a rounding detail.
+// implementations (this file and the Rust crate): a disagreement is a failure, not a rounding detail.
 
 import type { Msg } from '$lib/app/types';
 import type { CodeEntry, CodeParam } from '$lib/core/codes/types';
@@ -73,7 +73,7 @@ const DIVISION_SCALE = 24;
 /**
  * Why `writeBack` refused. Exported so a caller can tell the cases apart without matching
  * text, and so the Rust twin (`ERROR_ROUNDED`, `ERROR_NO_READING`, `ERROR_NOT_A_NUMBER` in the
- * crate's `machine.rs`; the Python oracle has `_nc_machine.WRITE_BACK_ERRORS`) can be checked
+ * crate's `machine.rs`) can be checked
  * against the same three codes on the same golden cases.
  *
  * The keys belong to the `machines` i18n namespace, which WP6.10 owns; until it ships

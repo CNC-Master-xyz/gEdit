@@ -1,6 +1,6 @@
 // P3.2a: reading one word on the document's machine (Phase 3 plan §6.3, AD-35). Every state
 // here is built by hand, the way the modal interpreter leaves it after the block (the modal
-// goldens, which the Rust crate and the Python oracle pass too, under `tests/fixtures/modal/**` show the same members); nothing depends on P3.1.
+// goldens, which the Rust crate passes too, under `tests/fixtures/modal/**` show the same members); nothing depends on P3.1.
 
 import { describe, expect, it } from 'vitest';
 import { loadCodeDb } from '$lib/core/codes/load';

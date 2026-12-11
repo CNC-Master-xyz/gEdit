@@ -123,7 +123,7 @@ fn the_table_holds_the_cases_the_plan_asks_for() {
 }
 
 #[test]
-fn every_word_gets_the_class_typescript_and_python_give_it() {
+fn every_word_gets_the_class_typescript_gives_it() {
     let golden = Golden::load();
     for (number, case) in golden.section("class").iter().enumerate() {
         let profile = golden.profile_of(case.get("profile"));
@@ -156,7 +156,7 @@ fn every_word_gets_the_class_typescript_and_python_give_it() {
 }
 
 #[test]
-fn every_literal_has_the_value_typescript_and_python_read_out_of_it() {
+fn every_literal_has_the_value_typescript_reads_out_of_it() {
     let golden = Golden::load();
     for (number, case) in golden.section("value").iter().enumerate() {
         let value = machine::value_of(
@@ -176,7 +176,7 @@ fn every_literal_has_the_value_typescript_and_python_read_out_of_it() {
 }
 
 #[test]
-fn every_value_goes_back_into_the_word_the_way_typescript_and_python_write_it() {
+fn every_value_goes_back_into_the_word_the_way_typescript_writes_it() {
     let golden = Golden::load();
     for (number, case) in golden.section("writeBack").iter().enumerate() {
         let at = format!(
@@ -221,7 +221,7 @@ fn every_value_goes_back_into_the_word_the_way_typescript_and_python_write_it() 
 }
 
 #[test]
-fn every_preset_reads_a_literal_the_way_typescript_and_python_do() {
+fn every_preset_reads_a_literal_the_way_typescript_does() {
     let golden = Golden::load();
     for (number, case) in golden.section("readings").iter().enumerate() {
         let at = format!(
@@ -252,7 +252,7 @@ fn every_preset_reads_a_literal_the_way_typescript_and_python_do() {
 }
 
 #[test]
-fn every_word_resolves_the_way_typescript_and_python_resolve_it() {
+fn every_word_resolves_the_way_typescript_resolves_it() {
     let golden = Golden::load();
     for (number, case) in golden.section("resolve").iter().enumerate() {
         let at = format!(

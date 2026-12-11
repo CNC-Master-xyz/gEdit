@@ -1,4 +1,5 @@
-//! The reader of `tests/fixtures/recorded` (the twin of `tests/python/recorded_store.py`).
+//! The reader of `tests/fixtures/recorded`. The format is in `tests/fixtures/recorded/README.md`;
+//! the generator `tests/gen/random_cases.py` writes it.
 //!
 //! A stored value can stand for another one, so that the large profile, code database and
 //! machine of a context are written once:
@@ -7,7 +8,7 @@
 //!   (`null`: the whole file);
 //! - `{"$shared": name}`: the value in `recorded/shared/<name>.json`;
 //! - `{"$base": value, "$edit": edit}`: a value made from another one (`keys`, `patch` or
-//!   `items`, see `recorded_store.py`);
+//!   `items`, see the README);
 //! - `{"$input": "lines"}`: the input of the case, split at `\n`;
 //! - `{"$join": value}`: an array of strings joined with `\n`;
 //! - `{"$file": path}`: the text of a fixture file, UTF-8, CRLF and CR read as LF;

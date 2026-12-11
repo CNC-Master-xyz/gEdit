@@ -4,7 +4,7 @@
 // 90 %), `original` is the literal that stood in the file, and `fmt` is the profile's
 // `numberFormat`. The result is a string: rounding is done on the digits, half away from
 // zero, so TypeScript and the Rust crate (`format_number` in `src-tauri/crates/gedit-nc/src/lex.rs`,
-// built on `decimal.rs`) agree to the last digit; the Python oracle is held to the same digits.
+// built on `decimal.rs`) agree to the last digit.
 //
 // `decimalPointSignificant` (from `syntax`) decides whether a value may lose its point:
 // on a Fanuc control `X10` and `X10.` are different positions, so the point stays.

@@ -1,8 +1,7 @@
 // How the control reads numbers (plan §7.15, AD-31). Owner: WP6.9.
 //
 // The table lives in `tests/fixtures/machines/numbers.json` because the Rust crate's
-// `machine.rs` has to answer every case the same way (its tests and, for the Python oracle's
-// `_nc_machine.py`, `tests/python/test_machine.py` read the same file).
+// `machine.rs` has to answer every case the same way (its `tests/machine.rs` reads the same file).
 // A disagreement between the implementations is a failure, not a rounding detail, so
 // a case is added here and there or nowhere.
 //

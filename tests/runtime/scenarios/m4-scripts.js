@@ -7,9 +7,8 @@
 //                        runs, a script of the user's own refuses
 //   m4-scripts-quit-1/-2 a script that is still running when the window closes
 //
-// **Why the goldens are re-run here.** `tests/python/test_tool_list.py` runs the same
-// fixtures, but it runs them with the interpreter of the person running the tests, a
-// hand-built context. What this scenario adds is the path nobody else takes: the app
+// **Why the goldens are re-run here.** The crate's `tests/scripts.rs` runs the same
+// fixtures, but it runs them with a hand-built context. What this scenario adds is the path nobody else takes: the app
 // resolving the id, running the built-in command (Rust, no Python) or choosing the
 // interpreter for a script of the user's, writing `GEDIT_CONTEXT` into a temp folder for
 // that script (which gets no `PYTHONPATH`: gEdit ships no library to import), and the

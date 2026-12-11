@@ -2,18 +2,18 @@
 // AD-19). Implemented by P3.1.
 //
 // What it does, in one paragraph: it reads the same state out of a program as the Rust
-// interpreter the built-in commands run on (`src-tauri/crates/gedit-nc/src/modal.rs`), which
-// is held equal to the Python oracle (`tests/python/oracle/_nc_modal.py`, not shipped), rule for
+// interpreter the built-in commands run on (`src-tauri/crates/gedit-nc/src/modal.rs`), rule for
 // rule (AD-19 rules 1-12,
 // the defined cycle of §7.4 and rule 11b, the cycle a word in front of it makes modal
 // (Sinumerik `MCALL`), rules 13-17, the speed-limit bound, indexed assignment words,
 // the main spindle by number), driven by the **effective** compiled profile and code
-// database it is given and by no dialect name. The oracle is `tests/fixtures/modal/**`, every
+// database it is given and by no dialect name. The reference is `tests/fixtures/modal/**`, every
 // golden unchanged (`modal.golden.test.ts`), and the per-line parity check
-// `tests/unit/modalParity.slow.test.ts`, which runs this interpreter and the Python oracle over
-// every golden's program and every owner-public program and compares the state after every line.
+// `tests/unit/modalStates.slow.test.ts`, which runs this interpreter over every golden's program
+// and every owner-public program and compares the state after every line with the crate's
+// states (`tests/fixtures/modal-states`).
 //
-// Where this file departs from a literal transcription of the Python oracle, it does so for speed
+// Where this file departs from a literal transcription of the Rust interpreter, it does so for speed
 // and never for meaning (each is pinned by a test):
 //   - a written code is looked up through a small memo, and only when its first letter can
 //     start a code of the database at all: `X10.123` never reaches `normalizeCode` (three
@@ -24,7 +24,7 @@
 //   - the per-line state lives in one plain record (`Inner`), so `snapshot`/`restore` are a
 //     structured copy of it.
 //
-// What it does **not** follow, on purpose and as in the Rust crate and the Python oracle (P3a prelude, decision 7): the
+// What it does **not** follow, on purpose and as in the Rust crate (P3a prelude, decision 7): the
 // master spindle a program switches with `SETMS(n)`, and the Okuma `G141` spindle selection.
 // A plain `S` is the master spindle's speed, whichever spindle that is. Following them is a
 // later decision for both languages at once, with goldens.

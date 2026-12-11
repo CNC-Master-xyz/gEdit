@@ -3279,7 +3279,7 @@ impl<'b, 't, 'a> HoleBuilder<'b, 't, 'a> {
 }
 
 // ---------------------------------------------------------------------------
-// For the comparison with Python (tests/python/rust_cycles_compare.py)
+// For the dump commands (`cycles-dump` in `main.rs`, read by `tests/recorded_inner.rs`)
 // ---------------------------------------------------------------------------
 
 fn token_view(token: &Token) -> Json {

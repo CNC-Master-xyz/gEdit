@@ -11,8 +11,8 @@
 //   - `tests/fixtures/codes/flags.json` lists every flagged entry of every database file,
 //     with the members the file declares and the answers the readers must give. The shipped
 //     data has to equal it, in both directions: an entry that loses a flag fails, and so
-//     does one that gains a flag nobody reviewed. `tests/python/test_code_flags.py` holds
-//     the Python readers to the same list.
+//     does one that gains a flag nobody reviewed. The crate's `tests/code_goldens.rs` holds
+//     the Rust readers to the same list.
 //   - a child database that overrides an entry of its parent must not drop a flag silently
 //     (the Fanuc lathe replaces `G4`, `G50`, `G92`); the golden lists each drop with its
 //     reason.
