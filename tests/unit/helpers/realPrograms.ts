@@ -5,15 +5,16 @@
 //
 // Every step is the app's own: the file is decoded by `decodeFile`, the profile detected
 // by `detectProfile`, the machine merged by `effectiveMachine`/`applyMachine`, the tokens
-// read by `tokenizeLine`, the map built by `OutlineIndex`, and a script of the Python oracle
-// (`tests/python/oracle`, not shipped) started the way the old runner started it (stdin, `GEDIT_CONTEXT`, `PYTHONPATH`). Nothing here
-// is a second implementation of a rule.
+// read by `tokenizeLine`, the map built by `OutlineIndex`, and a built-in command run by the
+// crate's binary (`gedit-nc run <command>`) the way the app hands it a run: the text on stdin
+// and the context the app builds in a `GEDIT_CONTEXT` file. Nothing here is a second
+// implementation of a rule.
 //
 // Standing rule 12: nothing this module returns carries a file name or a line of a
 // program. A failure is a manifest index and a line number; the report is counts.
 
 import { spawnSync } from 'node:child_process';
-import { closeSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,8 +35,8 @@ import type { EffectiveMachine, MachineConfig } from '$lib/core/machines/types';
 import type { LineState } from '$lib/core/nc/types';
 import type { CompiledProfile, Profile } from '$lib/core/profiles/types';
 
-/** The Python oracle of the built-in commands (not shipped; the commands are Rust, `src-tauri/crates/gedit-nc`). */
-export const SCRIPTS_DIR = fileURLToPath(new URL('../../python/oracle/', import.meta.url));
+/** The crate of the built-in commands. */
+export const CRATE_DIR = fileURLToPath(new URL('../../../src-tauri/crates/gedit-nc/', import.meta.url));
 
 /** The built-ins, through the same gate the registry uses, in registry order. */
 export const BUILTINS: CompiledProfile[] = BUILTIN_PROFILE_JSON.map((raw) => {
@@ -201,44 +202,43 @@ export function rowsOfMap(tools: readonly [number, string][]): { station: string
 }
 
 // ---------------------------------------------------------------------------
-// The oracle scripts (tests/python/oracle)
+// The built-in commands, through the crate's binary
 // ---------------------------------------------------------------------------
 
-/** How the scripts are started: an interpreter, or why there is none. */
-export type Python = { ok: true; command: string } | { ok: false; reason: string };
+/** How the commands are run: the crate's binary, or why there is none. */
+export type Crate = { ok: true; binary: string } | { ok: false; reason: string };
 
 /**
- * The interpreter the script checks run with: `GEDIT_PYTHON` when it is set (the app's own
- * override), else `python3` (`python` on Windows). It has to be Python 3.9 or newer, like
- * the app requires. Without one the script checks are reported as skipped, never as passed.
+ * The `gedit-nc` binary the command checks run with: the one `GEDIT_NC_BIN` names, else the
+ * release build of the crate when there is one (`cargo build --release` in
+ * `src-tauri/crates/gedit-nc`). The tests never build it. Without one the command checks are
+ * reported as skipped, never as passed.
  */
-export function findPython(env: NodeJS.ProcessEnv = process.env): Python {
-  const named = env.GEDIT_PYTHON?.trim();
-  const command = named !== undefined && named !== '' ? named : process.platform === 'win32' ? 'python' : 'python3';
-  const probe = spawnSync(command, ['-c', 'import sys; print(sys.version_info >= (3, 9))'], { encoding: 'utf8', timeout: 20_000 });
-  if (probe.error || probe.status !== 0) return { ok: false, reason: 'no Python interpreter found' };
-  if (probe.stdout.trim() !== 'True') return { ok: false, reason: 'Python is older than 3.9' };
-  return { ok: true, command };
+export function findCrate(env: NodeJS.ProcessEnv = process.env): Crate {
+  const named = env.GEDIT_NC_BIN?.trim();
+  const binary =
+    named !== undefined && named !== '' ? named : join(CRATE_DIR, 'target', 'release', process.platform === 'win32' ? 'gedit-nc.exe' : 'gedit-nc');
+  if (!existsSync(binary)) return { ok: false, reason: 'no gedit-nc binary (build the crate with `cargo build --release`, or set GEDIT_NC_BIN)' };
+  return { ok: true, binary };
 }
 
-/** What one script run gave back. */
-export type ScriptRun = { ok: true; json: Record<string, unknown> } | { ok: false; reason: string };
+/** What one command run gave back. */
+export type CommandRun = { ok: true; json: Record<string, unknown> } | { ok: false; reason: string };
 
-/** How long one script may take on one program before the run counts as hung. */
-export const SCRIPT_TIMEOUT_MS = 120_000;
+/** How long one command may take on one program before the run counts as hung. */
+export const COMMAND_TIMEOUT_MS = 120_000;
 
 /**
- * Runs an oracle script over the whole of `text` the way the app used to: the text on stdin,
- * the context in a temporary `GEDIT_CONTEXT` file, the scripts folder as the working
- * directory and on `PYTHONPATH`, UTF-8 on both pipes.
+ * Runs a built-in command over the whole of `text` the way the app hands it a run: the text
+ * on stdin and the context in a temporary `GEDIT_CONTEXT` file.
  */
-export function runScript(
-  python: Extract<Python, { ok: true }>,
-  script: string,
+export function runCommand(
+  crate: Extract<Crate, { ok: true }>,
+  command: string,
   text: string,
   eff: Effective,
   params: Record<string, unknown>,
-): ScriptRun {
+): CommandRun {
   const doc = {
     path: null,
     title: 'Untitled-1',
@@ -260,26 +260,19 @@ export function runScript(
   try {
     const file = join(dir, 'context.json');
     writeFileSync(file, JSON.stringify(context), 'utf8');
-    const env: NodeJS.ProcessEnv = { ...process.env };
-    env.PYTHONPATH = [SCRIPTS_DIR, env.PYTHONPATH].filter((part) => part !== undefined && part !== '').join(process.platform === 'win32' ? ';' : ':');
-    env.PYTHONUTF8 = '1';
-    env.PYTHONIOENCODING = 'utf-8';
-    env.PYTHONDONTWRITEBYTECODE = '1';
-    env.GEDIT_CONTEXT = file;
+    const env: NodeJS.ProcessEnv = { ...process.env, GEDIT_CONTEXT: file };
     // stdin is a file, not `input`: `spawnSync` piping more than the 64 KiB pipe buffer
-    // intermittently never delivers the end of input on macOS (Node 22), so the script waits
-    // in `read()` until the 120 s timeout (one local program of about 69 KB, about one run
-    // in two of this test, on `main` as on later branches). A file has no such race.
+    // intermittently never delivers the end of input on macOS (Node 22), so the reader waits
+    // until the timeout. A file has no such race.
     const stdinFile = join(dir, 'stdin.txt');
     writeFileSync(stdinFile, text, 'utf8');
     const stdin = openSync(stdinFile, 'r');
     let run: ReturnType<typeof spawnSync>;
     try {
-      run = spawnSync(python.command, [join(SCRIPTS_DIR, script)], {
+      run = spawnSync(crate.binary, ['run', command], {
         stdio: [stdin, 'pipe', 'pipe'],
-        cwd: SCRIPTS_DIR,
         env,
-        timeout: SCRIPT_TIMEOUT_MS,
+        timeout: COMMAND_TIMEOUT_MS,
         maxBuffer: 512 * 1024 * 1024,
       });
     } finally {
@@ -297,9 +290,9 @@ export function runScript(
   }
 }
 
-/** Whether a scaling script at 100 % handed back exactly the text it was given. */
-export function unchangedAt100(python: Extract<Python, { ok: true }>, script: string, text: string, eff: Effective): boolean {
-  const run = runScript(python, script, text, eff, { percent: 100 });
+/** Whether a scaling command at 100 % handed back exactly the text it was given. */
+export function unchangedAt100(crate: Extract<Crate, { ok: true }>, command: string, text: string, eff: Effective): boolean {
+  const run = runCommand(crate, command, text, eff, { percent: 100 });
   return run.ok && run.json.text === text;
 }
 
@@ -308,8 +301,8 @@ export function unchangedAt100(python: Extract<Python, { ok: true }>, script: st
  * The rows by check id (`checkId`), or `null` when the run failed or answered with something
  * that is not a report. A finding is not a failure.
  */
-export function programChecksRun(python: Extract<Python, { ok: true }>, text: string, eff: Effective): Map<string, number> | null {
-  const run = runScript(python, 'program_checks.py', text, eff, {});
+export function programChecksRun(crate: Extract<Crate, { ok: true }>, text: string, eff: Effective): Map<string, number> | null {
+  const run = runCommand(crate, 'program_checks', text, eff, {});
   if (!run.ok || !Array.isArray(run.json.rows)) return null;
   const counts = new Map<string, number>();
   for (const row of run.json.rows as { checkId?: unknown }[]) {
@@ -320,23 +313,23 @@ export function programChecksRun(python: Extract<Python, { ok: true }>, text: st
 }
 
 /** M10: the extents ended with a report whose rows are an array. */
-export function extentsRun(python: Extract<Python, { ok: true }>, text: string, eff: Effective): boolean {
-  const run = runScript(python, 'extents.py', text, eff, {});
+export function extentsRun(crate: Extract<Crate, { ok: true }>, text: string, eff: Effective): boolean {
+  const run = runCommand(crate, 'extents', text, eff, {});
   return run.ok && Array.isArray(run.json.rows);
 }
 
 /** M10: address arithmetic adding 0 to Z hands back every byte of the program. */
-export function addressArithmeticUnchangedAt0(python: Extract<Python, { ok: true }>, text: string, eff: Effective): boolean {
-  const run = runScript(python, 'address_arithmetic.py', text, eff, { operation: 'add', operand: 0, addresses: ['Z'] });
+export function addressArithmeticUnchangedAt0(crate: Extract<Crate, { ok: true }>, text: string, eff: Effective): boolean {
+  const run = runCommand(crate, 'address_arithmetic', text, eff, { operation: 'add', operand: 0, addresses: ['Z'] });
   return run.ok && run.json.text === text;
 }
 
 /**
  * The first line where `tool_list` disagrees with the map, `0` when they agree on every
- * row (station, first call, number of calls), `-1` when the script failed.
+ * row (station, first call, number of calls), `-1` when the command failed.
  */
-export function toolListAgrees(python: Extract<Python, { ok: true }>, text: string, eff: Effective, tools: readonly [number, string][]): number {
-  const run = runScript(python, 'tool_list.py', text, eff, {});
+export function toolListAgrees(crate: Extract<Crate, { ok: true }>, text: string, eff: Effective, tools: readonly [number, string][]): number {
+  const run = runCommand(crate, 'tool_list', text, eff, {});
   if (!run.ok) return -1;
   const rows = Array.isArray(run.json.rows) ? (run.json.rows as { tool?: unknown; line?: unknown; calls?: unknown }[]) : [];
   const expected = rowsOfMap(tools);

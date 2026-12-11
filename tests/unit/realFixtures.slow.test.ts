@@ -5,7 +5,7 @@ import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { formatReport, runG11 } from './helpers/g11';
 import { REPO, mainWorkingTree, readManifest, realFolder, reportPathAllowed, sourceOf, type RealFolder } from './helpers/realFolder';
-import { findPython } from './helpers/realPrograms';
+import { findCrate } from './helpers/realPrograms';
 
 describe('the local programs', () => {
   const folder = realFolder();
@@ -15,10 +15,10 @@ describe('the local programs', () => {
     'runs every check over every program the manifest names (G11)',
     () => {
       const local = folder as Extract<RealFolder, { kind: 'folder' }>;
-      const python = findPython();
-      const report = runG11(local.path, programs ?? [], sourceOf(local), python);
+      const crate = findCrate();
+      const report = runG11(local.path, programs ?? [], sourceOf(local), crate);
       const lines = formatReport(report);
-      if (!python.ok) lines.push(`G11 the script checks skipped: ${python.reason}`);
+      if (!crate.ok) lines.push(`G11 the command checks skipped: ${crate.reason}`);
       for (const line of lines) expect(line).not.toContain(local.path);
       console.log(lines.join('\n'));
 

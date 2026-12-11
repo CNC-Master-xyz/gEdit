@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { parseMachinesFile } from '$lib/core/machines/file';
 import {
   type Effective,
-  type Python,
+  type Crate,
   addressArithmeticUnchangedAt0,
   detectsAs,
   effectiveFor,
@@ -154,7 +154,7 @@ function machineOf(program: RealProgram, folder: string): MachineConfig | null {
 }
 
 /** Every check over one program. A check that throws fails, and so does `noCrash`. */
-function checkProgram(program: RealProgram, folder: string, python: Python, found: Map<string, number>): Record<Check, Outcome> {
+function checkProgram(program: RealProgram, folder: string, crate: Crate, found: Map<string, number>): Record<Check, Outcome> {
   const out = Object.fromEntries(CHECKS.map((check) => [check, SKIP])) as Record<Check, Outcome>;
   let crashed = false;
   const guard = (check: Check, run: () => Outcome): void => {
@@ -226,32 +226,32 @@ function checkProgram(program: RealProgram, folder: string, python: Python, foun
     }
     return PASS;
   });
-  if (python.ok) {
+  if (crate.ok) {
     guard('toolList', () => {
-      const line = toolListAgrees(python, text, effective, tools);
+      const line = toolListAgrees(crate, text, effective, tools);
       return line === 0 ? PASS : fail(line);
     });
-    guard('scaleFeed', () => (unchangedAt100(python, 'scale_feed.py', text, effective) ? PASS : fail()));
-    guard('scaleSpeed', () => (unchangedAt100(python, 'scale_speed.py', text, effective) ? PASS : fail()));
-    // M10: the three scripts that read the program, started the way the app starts them.
+    guard('scaleFeed', () => (unchangedAt100(crate, 'scale_feed', text, effective) ? PASS : fail()));
+    guard('scaleSpeed', () => (unchangedAt100(crate, 'scale_speed', text, effective) ? PASS : fail()));
+    // M10: the three commands that read the program, run the way the app runs them.
     // A finding is no failure; the run must end with a well-formed report.
     guard('programChecks', () => {
-      const rows = programChecksRun(python, text, effective);
+      const rows = programChecksRun(crate, text, effective);
       if (rows === null) return fail();
       for (const [id, count] of rows) found.set(id, (found.get(id) ?? 0) + count);
       return PASS;
     });
-    guard('extents', () => (extentsRun(python, text, effective) ? PASS : fail()));
+    guard('extents', () => (extentsRun(crate, text, effective) ? PASS : fail()));
     // Adding nothing to Z changes nothing: every word is left as written (the byte-for-byte
-    // guard of M9 for a script that rewrites values).
-    guard('addressArithmetic', () => (addressArithmeticUnchangedAt0(python, text, effective) ? PASS : fail()));
+    // guard of M9 for a command that rewrites values).
+    guard('addressArithmetic', () => (addressArithmeticUnchangedAt0(crate, text, effective) ? PASS : fail()));
   }
   out.noCrash = crashed ? fail() : PASS;
   return out;
 }
 
 /** Runs every check over every program and counts, the known gaps applied. */
-export function runG11(folder: string, programs: readonly RealProgram[], source: Source, python: Python): G11Report {
+export function runG11(folder: string, programs: readonly RealProgram[], source: Source, crate: Crate): G11Report {
   const checks = Object.fromEntries(CHECKS.map((check) => [check, { pass: 0, fail: 0, known: 0, skipped: 0 }])) as Record<
     Check,
     CheckCounts
@@ -262,7 +262,7 @@ export function runG11(folder: string, programs: readonly RealProgram[], source:
 
   programs.forEach((program, index) => {
     const found = new Map<string, number>();
-    const outcomes = checkProgram(program, folder, python, found);
+    const outcomes = checkProgram(program, folder, crate, found);
     for (const [id, rows] of found) {
       const entry = (findings[id] ??= { rows: 0, programs: 0 });
       entry.rows += rows;

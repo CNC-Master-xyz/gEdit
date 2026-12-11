@@ -29,11 +29,10 @@ Without either, the tests **skip**. They say "no local folder found" when there 
 folder at all and "no programs" when the folder is there but has no `manifest.json`, so a
 skip never looks like a pass.
 
-Two test files run the checks, one per language:
+One test file runs the checks:
 
 ```sh
 npx vitest run realFixtures                                  # every check below
-python3 -m unittest tests.python.test_real_fixtures       # the Python tokenizer's unknownTokens
 GEDIT_G11=strict npx vitest run realFixtures                 # and fail on every failure
 ```
 
@@ -86,12 +85,12 @@ From M9 (WP9.6) these run for real. Each program goes through every check, under
 machine its entry names (no `machine`: the profile's defaults, and the variant as detected),
 and every step is the app's own: the file is opened by the app's decoder, the dialect
 detected, the machine merged and the program tokenized and mapped by the same code, and
-the Python oracle of the built-in commands (`tests/python/oracle`) is started the way the old app started its scripts:
+the built-in commands run in the crate's binary (`gedit-nc run <command>`) with the context the app builds:
 
 | Check | Passes when |
 |---|---|
 | `detection` | the detected profile is the manifest's `profile` **whichever document was open before** (detection is tried with the default profile and with each built-in as the fallback, so a program that only gets its dialect by luck fails), and with no machine named, each variant of `variant` is the detected one |
-| `unknownTokens` | no `unknown` token outside comments, except the `allowUnknown` entries; a failure names the line of the first one. The Python half checks the same with the Python tokenizer |
+| `unknownTokens` | no `unknown` token outside comments, except the `allowUnknown` entries; a failure names the line of the first one |
 | `map` | the program map's tool stations equal `tools`, in order (skipped without `tools`). A station is compared without `T`, quotes and leading zeros: `T01`, `01` and `1` are one station |
 | `toolList` | `tool_list` gives one row per station of the map, in order of first use, with the line of its first call and the number of tool segments the map has for it |
 | `roundTrip` | reading and writing the file gives back the same bytes: line endings, encoding, a byte-order mark and a NUL leader included (a file that mixes line endings does not: the editor writes one) |
@@ -102,9 +101,11 @@ the Python oracle of the built-in commands (`tests/python/oracle`) is started th
 | `addressArithmetic` | M10: address arithmetic adding 0 to `Z` gives back every byte of the program |
 | `noCrash` | nothing above threw or timed out, the file is there, and the machine the entry names exists |
 
-`toolList`, `scaleFeed`, `scaleSpeed` and the three M10 checks need Python 3.9 or newer:
-`GEDIT_PYTHON` names the interpreter, else `python3` (`python` on Windows) is used. Without one, they are
-counted as skipped, never as passed, and the report says why. A file the app refuses to
+`toolList`, `scaleFeed`, `scaleSpeed` and the three M10 checks need the crate's binary:
+`GEDIT_NC_BIN` names it, else the release build of the crate is used
+(`src-tauri/crates/gedit-nc/target/release/gedit-nc`, made by `cargo build --release` in
+that folder). The tests never build it. Without one, these checks are counted as skipped,
+never as passed, and the report says why. A file the app refuses to
 open (binary) fails `roundTrip` and skips everything else; a missing file fails `noCrash`.
 
 ## What the run reports
@@ -134,9 +135,7 @@ G11 programChecks findings: stops 40 in 6; machineReading 12 in 3; spindleOff 2 
 The last line counts the program checks' rows by check id and the programs they came in. It
 is not a pass or a fail: it is how you see a check that fires on most of your correct programs.
 
-(An example of the shape, not a result.) The Python half prints the same lines for
-`unknownTokens` and `noCrash`, each starting with `G11 (Python)`; the two must name the
-same failures.
+(An example of the shape, not a result.)
 
 The source line says which of the two folders was used (`GEDIT_REAL_FIXTURES` or the main
 working tree), never its path; without a folder the line is `G11 skipped: no local folder
@@ -169,10 +168,9 @@ With `GEDIT_G11_REPORT=<file>` set, the run also writes them as JSON, to that fi
 above has an entry in `checks`.
 
 The committed programs of `tests/fixtures/nc/owner-public/` go through the same checks in
-CI (exit criterion X13: `tests/unit/ownerPublic.test.ts` and
-`tests/python/test_owner_public.py`), with their known gaps in
+CI (exit criterion X13: `tests/unit/ownerPublic.test.ts`), with their known gaps in
 `tests/fixtures/expected/owner-public/known-gaps.json` instead of a manifest: there every
-remaining unknown token is listed with its count, first line and reason, both tokenizers
+remaining unknown token is listed with its count, first line and reason, the tokenizer
 must find exactly those, and the map is compared with the program's outline golden. Goldens derived from a
 program of yours stay in this folder too; nothing under `tests/` is written from them, and
 the tests use no snapshot helper, because a snapshot would write your program's text into

@@ -39,7 +39,7 @@ import { describe, expect, it } from 'vitest';
 import { FIXTURES_DIR } from './helpers/fixtures';
 import { CHECKS, type G11Report, type RealProgram, allowed, formatReport, programsOf, runG11 } from './helpers/g11';
 import { REPO, readManifest, realFolder, reportPathAllowed, summary } from './helpers/realFolder';
-import { findPython } from './helpers/realPrograms';
+import { findCrate } from './helpers/realPrograms';
 
 describe('the local programs', () => {
   const folder = realFolder();
@@ -67,12 +67,12 @@ describe('G11 reads the manifest as it is', () => {
   });
 
   it('fails noCrash at the index of an entry without a file or a profile, and counts it', () => {
-    const python = findPython();
+    const crate = findCrate();
     const dir = mkdtempSync(join(tmpdir(), 'gedit-g11-test-'));
     try {
       copyFileSync(join(FIXTURES_DIR, 'nc/fanuc/f01-mill-3tools.nc'), join(dir, 'ok.nc'));
       const programs = programsOf({ programs: [{ file: 'ok.nc', profile: 'fanuc-gcode' }, { file: 'ok.nc' }, { profile: 'fanuc-gcode' }, null, { file: 'ok.nc', profile: 'fanuc-gcode' }] });
-      const report = runG11(dir, programs, 'GEDIT_REAL_FIXTURES', python);
+      const report = runG11(dir, programs, 'GEDIT_REAL_FIXTURES', crate);
       expect(report.programs).toBe(5);
       expect(report.failures.filter((f) => f.check === 'noCrash')).toEqual([1, 2, 3].map((index) => ({ check: 'noCrash', index })));
       expect(report.checks.noCrash).toEqual({ pass: 2, fail: 3, known: 0, skipped: 0 });
@@ -91,7 +91,7 @@ describe('G11 reads the manifest as it is', () => {
 });
 
 describe('G11 on a synthetic manifest', () => {
-  const python = findPython();
+  const crate = findCrate();
 
   /** A temporary folder with copies of committed synthetic fixtures and a manifest. */
   function folderWith(files: Record<string, string>, extra: Record<string, string> = {}): string {
@@ -148,7 +148,7 @@ describe('G11 on a synthetic manifest', () => {
     writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ $version: 1, programs: PROGRAMS }), 'utf8');
     try {
       const manifest = readManifest(dir) ?? [];
-      const report = runG11(dir, manifest, 'GEDIT_REAL_FIXTURES', python);
+      const report = runG11(dir, manifest, 'GEDIT_REAL_FIXTURES', crate);
       return { report, lines: formatReport(report), dir };
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -190,13 +190,13 @@ describe('G11 on a synthetic manifest', () => {
     expect(report.failures.filter((f) => f.check === 'noCrash')).toEqual([{ check: 'noCrash', index: 5 }]);
   });
 
-  it.runIf(python.ok)('runs the tool list, the scaling scripts at 100 % and the M10 scripts on every program that opens', () => {
+  it.runIf(crate.ok)('runs the tool list, the scaling commands at 100 % and the M10 commands on every program that opens', () => {
     for (const check of ['toolList', 'scaleFeed', 'scaleSpeed', 'programChecks', 'extents', 'addressArithmetic'] as const) {
       expect(report.checks[check], check).toEqual({ pass: 8, fail: 0, known: 0, skipped: 2 });
     }
   });
 
-  it.runIf(!python.ok)('reports the script checks as skipped without Python, never as passed', () => {
+  it.runIf(!crate.ok)('reports the command checks as skipped without the crate\'s binary, never as passed', () => {
     for (const check of ['toolList', 'scaleFeed', 'scaleSpeed', 'programChecks', 'extents', 'addressArithmetic'] as const) {
       expect(report.checks[check], check).toEqual({ pass: 0, fail: 0, known: 0, skipped: 10 });
     }
