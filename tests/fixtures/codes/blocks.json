@@ -2,7 +2,7 @@
   "$format": 1,
   "note": [
     "B1 (plan 'Two-block schema'; CodeEntry.blocks, CodeParam.block). Which block of a two-block lathe cycle a written block is, read from the shipped databases as the app resolves them. 'written' is the addresses the block writes, besides the cycle code; 'block' is 1, 2 or null (unknown: the inspector then pairs neighbouring blocks); 'params' are the addresses of that block's parameters in database order.",
-    "src/lib/core/codes/blocks.test.ts holds cycleBlockOf and paramsOfBlock to these cases; tests/python/test_code_blocks.py holds gedit_nc.cycle_block_of and params_of_block to the same.",
+    "src/lib/core/codes/blocks.test.ts holds cycleBlockOf and paramsOfBlock to these cases; src-tauri/crates/gedit-nc/tests/code_goldens.rs holds the crate's cycle_block_of and params_of_block to the same.",
     "The manuals decide by the words: the second block of G71-G73 is the one with P and Q, of G74/G75 the one with an axis word, of G76 the one with X (U) and Z (W) (FANUC Series 30i lathe user manual B-63944GE-1/02, section 4.2)."
   ],
   "cases": [

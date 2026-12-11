@@ -3,7 +3,7 @@
     "codes: per database (src/lib/data/codes/<id>.json), per code as that file writes it, the members the resolved database must carry. 'sets' members are compared one by one. add: whole new entries (their members must equal the resolved entry's).",
     "profiles: per profile id, the syntax members the resolved profile must carry."
   ],
-  "note": "The database and profile members the program checks read (WP10.2, M10), pinned. WP10.2 handed them to the integration as a patch; the integration (I10) wrote them into the shipped data, and tests/python/test_program_checks.py (TestShippedData) holds the shipped, resolved values to this file, so a change to one of these members is a change to a check.",
+  "note": "The database and profile members the program checks read (WP10.2, M10), pinned. WP10.2 handed them to the integration as a patch; the integration (I10) wrote them into the shipped data, and src-tauri/crates/gedit-nc/tests/code_goldens.rs holds the shipped, resolved values to this file, so a change to one of these members is a change to a check.",
   "codes": {
     "fanuc": {
       "G0": {
