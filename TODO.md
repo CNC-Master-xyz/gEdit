@@ -1,16 +1,12 @@
 # TODO
 
-The open items of gEdit, and only those. Last updated 2026-12-06, the day v1.2.0 was frozen as branch `dev`.
+The open items of gEdit, and only those. Last updated 2026-12-11.
 
-- The order of work up to the release is [the finish plan](docs/planning/v1.2-finish.md): part A is the session, part B the owner's test of the release build, part C what stays marked after the tag, part D what comes after.
+- The release of v1.2.0 followed [the finish plan](docs/planning/v1.2-finish.md): part A was the session, part B the owner's test of the release build. Part C is what stays marked after the tag, part D what comes after.
 - The list as it stood on 2026-10-28, with its history of finished items, is [archived](docs/planning/archive/todo-2026-10.md). Nothing in it is open work unless it is repeated here or in part D of the finish plan.
 - What is built, and why: [architecture](docs/planning/architecture.md). The plans: [the planning index](docs/planning/README.md).
 
 An item marked "(state unknown since 2026-10-28)" was open in the archived list and nobody has checked it since. It stays open until someone does.
-
-## Waiting on the owner, holds the tag
-
-- [ ] **Test the release build** on macOS, Windows and Linux: [part B of the finish plan](docs/planning/v1.2-finish.md#b-the-owners-test-of-v120-holds-the-tag) and [the release checklist](docs/releases/checklist.md). When it is done and no blocker is open: set the date in the changelog heading, tag `v1.2.0`, check the draft release and publish it (T047).
 
 ## Waiting on the owner or a control expert, after the tag
 
@@ -54,9 +50,8 @@ Open in the archived list; the release test in part B covers some of them only i
 
 Left by the move of the built-in commands to Rust, the demo scripts, Backplot and the Insert panel.
 
-- [ ] **Retire the Python oracle**: record its cases as fixtures that the Rust tests replay, then remove `tests/python/oracle/` and `tests/python/rust_*_compare.py`. Until then a fix to a command lands in the crate and in the oracle.
 - [ ] **Time the built-in commands on 300,000 lines.** Nobody has measured them since the port.
-- [ ] **The demo scripts on Python 3.9**: they have not run there until CI does (the 3.9 and Windows jobs run the demo-script and header tests only).
+- [ ] **The demo scripts on Python 3.9**: they have not run there until CI does (every leg of the python job runs the demo-script tests, one of them on 3.9).
 - [ ] **Retake the screenshots** in `docs/` on the release build (Insert panel, Backplot tab, the Dark Mode switch).
 - [ ] **Split the user guide** into more pages; `docs/user/README.md` and `editing.md` have grown long.
 - [ ] **A pressed state for the ribbon's toggle buttons** (Insert Panel, Dark Mode, the Backplot options).

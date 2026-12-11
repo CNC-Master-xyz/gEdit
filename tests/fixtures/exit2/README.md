@@ -39,12 +39,18 @@ goldens are CRLF, and the `checks-*` programs hold an en dash in UTF-8.
     `checkReport`.
 
   The commands were then Python scripts that gEdit bundled (they are built in, in Rust, now;
-  the Python files are the unshipped oracle in `tests/python/oracle`). They were run with
+  the Python files became the oracle of the Rust port, which is retired, AD-60). They were run with
   `python3 -S` and a `GEDIT_CONTEXT` built by `buildContext`, with the form's starting values plus the parameters named in each golden.
   Every golden was then checked by hand against its criterion. Where the output looked wrong,
   the program was changed so the criterion does not depend on the doubtful behaviour, and the
   behaviour was reported (`SP/handoff/m13-h13a.md`, "Findings"). A changed program means the
   goldens that read it have to be made and checked again.
+- **What holds the goldens a command makes.** The crate test
+  `src-tauri/crates/gedit-nc/tests/exit2.rs` runs each built-in command again on its program,
+  with the same machine and parameters, and compares what it makes with the golden on every
+  push. It lists every other file of `expected/` with the reason it does not check it. A
+  wanted change of a command's output changes the golden in the same commit: read the diff
+  against the criterion below first.
 
 ## Conventions of the goldens
 
@@ -110,7 +116,7 @@ X3, X4, X7, X10 and X13 have **no file here**:
 | X3, X4 | `m6-dock-quit-*`, `m7-*` and `m7-session-1/2` |
 | X7 and the templates half of X9 | moved to Phase 3 |
 | X10 | the cumulative suite `m0`–`m13` plus CI |
-| X13 | the committed owner-public programs: `tests/unit/ownerPublic.test.ts`, `tests/python/test_owner_public.py`, `m9-detect` and G11 |
+| X13 | the committed owner-public programs: `tests/unit/ownerPublic.test.ts`, `src-tauri/crates/gedit-nc/tests/owner_public.rs`, `m9-detect` and G11 |
 
 ### X1: Fanuc lathe (no machine)
 

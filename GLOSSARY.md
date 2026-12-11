@@ -119,6 +119,10 @@ _Avoid_: tracker (the path tracker is the part both walks already share)
 One code of the code data (`G81`, `M98`) with its data marks: what it sets, whether it calls, whether its words are data, a feed that is no feed, a program number, an expansion schema. The run frame reads the code data into code entries once, and every built-in command reads the marks there. The same word names the TypeScript type.
 _Avoid_: code record, database row, raw entry
 
+**Recorded run**:
+A run of a built-in command, or a call to one of its inner parts, kept with the answer the crate must give byte for byte. Most answers come from the retired Python oracle, the rest from the case generator. They are in `tests/fixtures/recorded`. A wanted change of output updates them in the same commit.
+_Avoid_: oracle (retired), snapshot
+
 **Demo script**:
 One of six short example scripts for Fanuc and Heidenhain that Add Demo Scripts places in a folder of yours, in a subfolder named demos. After that it is your script like any other.
 _Avoid_: sample script, template (a template is the NC text of the Insert panel)

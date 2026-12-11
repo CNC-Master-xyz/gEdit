@@ -4,7 +4,15 @@ This file records the decisions from the architecture review of 10 December 2026
 The review found six candidates. Each candidate makes a shallow module deep.
 Work on all candidates starts after v1.2.0 is published.
 
-Status: all six candidates are agreed. Done: candidate 6 and the changelog process.
+Status (2026-12-11): all six candidates and the changelog process are done. The Python oracle is retired (AD-60 in `architecture.md`); its last commit is `d769a11`.
+
+Measurement for decision 3 of candidate 2, with `cargo llvm-cov` on the crate's sources: the crate's tests without the recorded fixtures and the ported checks reach 82.80 % of the lines (7,174 lines not reached). With them, they reach 93.94 % (2,530 lines not reached).
+
+Left open:
+
+- The macOS runtime harness has not run since the change (candidate 1, decision 7). Its scenario scripts that import `gedit_nc` now get a small library that asks the crate's binary (`tests/runtime/python/gedit_nc.py`). Run the Harness workflow on GitHub once.
+- The changed CI jobs (the `python` job runs the demo-script tests only, the `rust` job has no comparison step) have not run on GitHub yet.
+- The 300,000-line timings of the built-in commands (candidate 1, decision 7, and [TODO.md](../../TODO.md)) are not measured.
 
 Build order: 6, 1, 4, 3, then 2 together with 5. Candidates 1 and 3 need the comparison with the oracle. Candidate 2 removes the oracle.
 

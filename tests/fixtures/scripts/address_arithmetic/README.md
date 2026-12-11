@@ -1,9 +1,9 @@
 # Address arithmetic goldens
 
-The golden cases of `tests/python/oracle/address_arithmetic.py` (plan §6 M10
-WP10.4; roadmap R3, R6 and R8). Written as a contract by the M10 prelude (P10 item 3), before
-the script existed; WP10.4 owns this folder, the script and `tests/python/test_address_arithmetic.py`
-and wrote the cases (listed at the end). Every program here is synthetic and carries the
+The golden cases of the address arithmetic command (plan §6 M10 WP10.4; roadmap R3, R6 and
+R8; the Rust command is `src-tauri/crates/gedit-nc/src/address_arithmetic.rs`). Written as a
+contract by the M10 prelude (P10 item 3), before the script existed; WP10.4 owned this folder,
+the Python script and its tests, and wrote the cases (listed at the end). Every program here is synthetic and carries the
 `WRITTEN FOR GEDIT` marker (plan §9.1); none is copied from a machine, a CAM system or a
 customer.
 
@@ -32,9 +32,9 @@ tests/fixtures/scripts/address_arithmetic/<case>/
 id; absent: the folder name's dialect prefix as in `scale_feed`), `machine` (a partial
 `MachineParams`, §7.15, applied as the document's machine — the same `machine` member as a
 modal golden, §7.4), `machineName` (the name the run reports, as in
-`tests/python/test_tool_list.py` `context_of`). A case with a `machine` runs against the
+`context_of` in the crate's `tests/scripts.rs`). A case with a `machine` runs against the
 generated `tests/fixtures/resolved/effective/**` entry for exactly those parameters
-(`UPDATE_RESOLVED=1 npx vitest run tests/unit/resolved.test.ts`); **Python never merges a
+(`UPDATE_RESOLVED=1 npx vitest run tests/unit/resolved.test.ts`); **Rust never merges a
 machine**. A case without one is "no machine": the profile's defaults, and every word whose
 reading depends on the machine is left alone (D57).
 

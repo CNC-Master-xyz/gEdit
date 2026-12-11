@@ -1,16 +1,15 @@
 # Statistics and Time goldens (P4.9)
 
-The goldens of `tests/python/oracle/time_estimate.py` ("Statistics and Time"; named
-`statistics.py` in the plan until P4.9: an oracle script must not take the name of a
-standard-library module, `tests/python/test_script_names.py`). The format is `../README.md`, "The
+The goldens of the Statistics and Time command (`time_estimate`, the Rust command
+`src-tauri/crates/gedit-nc/src/time_estimate.rs`; named `statistics.py` in the plan until
+P4.9: a Python script must not take the name of a standard-library module). The format is `../README.md`, "The
 drilling and time goldens": each folder holds `input.nc`, `params.json` (the form of plan §6.4
 rule 6 with `format: "csv"`), `case.json` (the profile; a `limits` member is put into
 `machine.limits` as the app puts a valid limits block there), `expected.csv` (lengths to 0.01 mm,
 times to 0.1 s; the first line is the header) and `envelope.json` (`message`, `findings`: the
 blocks that are not estimated with their lines, the moves timed at the top feed, the form values a
 time needs and does not have). Each case's computation by hand is its `README.md`.
-`tests/python/test_statistics.py` runs every folder, with the newest Python and with the oldest
-gEdit supports (3.9). Every program here is synthetic and carries the `WRITTEN FOR GEDIT` marker.
+The crate's `tests/scripts.rs` runs every folder. Every program here is synthetic and carries the `WRITTEN FOR GEDIT` marker.
 
 No case names a machine: a `case.json` with a top-level `machine` member would need an effective
 profile written by `tests/unit/resolved.test.ts`. The rules that read the machine's number input

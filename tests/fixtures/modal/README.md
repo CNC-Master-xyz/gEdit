@@ -74,11 +74,12 @@ behaviour by naming the machine parameters it runs with rather than by describin
 prose.
 
 Both languages read that golden's effective profile from the generated
-`tests/fixtures/resolved/effective/**` (`effective_context(golden=…)` in
-`tests/python/helpers.py`), so a golden that names a machine or relies on variant
-detection runs against exactly **one** merge result. TypeScript may also apply
-`applyMachine` itself; **Python never merges a machine into a profile**, because two
-implementations of one merge is how the two sides start disagreeing quietly.
+`tests/fixtures/resolved/effective/**` (`effective/index.json` names the file; the crate's
+`tests/modal.rs` and `src/lib/core/nc/modal.golden.test.ts` read it), so a golden that names
+a machine or relies on variant detection runs against exactly **one** merge result.
+TypeScript may also apply `applyMachine` itself; **Rust never merges a machine into a
+profile**, because two implementations of one merge is how the two sides start disagreeing
+quietly.
 
 A golden whose effective profile has not been generated yet is a *spec golden* (plan §5.2
 rule 3): it fails with

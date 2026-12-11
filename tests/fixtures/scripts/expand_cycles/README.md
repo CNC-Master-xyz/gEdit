@@ -3,10 +3,11 @@
 The format is the geometry goldens' (`../README.md`, "The drilling and time goldens"): each folder
 holds `input.nc`, `params.json` (`peckRetract`, `peckClearance`), `case.json` (the profile, and the
 selection where there is one), optional `preceding.nc`, then `expected.nc` with `envelope.json`
-or `refused.json`. `tests/python/test_expand_cycles.py` runs every folder, walks each written
-program with the path tracker (every hole of the input reached in order, the same end point) and
-compares the extents of `expected.nc` with those of `input.nc` (X23) where the input's report
-resolves them. Every program here is synthetic and carries the `WRITTEN FOR GEDIT` marker.
+or `refused.json`. The crate's `tests/scripts.rs` runs every folder. The retired Python tests
+also walked each written program with the path tracker (every hole of the input reached in
+order, the same end point) and compared the extents of `expected.nc` with those of `input.nc`
+(X23) where the input's report resolves them; the recorded runs of those tests
+(`tests/fixtures/recorded`) keep what they answered. Every program here is synthetic and carries the `WRITTEN FOR GEDIT` marker.
 
 **The schemas** are the shipped ones (`src/lib/data/codes/*.json`, written by P4.6), read from
 the resolved databases. Until the Wave A integration the cases ran with test schemas of their

@@ -1,7 +1,8 @@
 # Channel fixtures and goldens (M12)
 
-The resolution and check cases of plan §7.17 and §9.1 (M12 rows), shared by the TypeScript
-tests and, through `tests/python/helpers.py` `channel_context(golden=…)`, by Python.
+The resolution and check cases of plan §7.17 and §9.1 (M12 rows), read by the TypeScript
+tests. The resolved channel contexts (`tests/fixtures/resolved/channels`) carry them to the
+crate's tests and to the case generator `tests/gen/random_cases.py`.
 
 - `nc/<control>/` — the channel programs (WP12.1).
 - `resolve/<case>.json` — what `resolveDocument` answers for one program: layout, sections,

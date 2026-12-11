@@ -1,9 +1,9 @@
 # Extents goldens
 
-The golden cases of `tests/python/oracle/extents.py` (plan §6 M10 WP10.3; roadmap
-R3 and R6). P10 wrote this file as the contract before the script existed; WP10.3 owns this
-folder, the script and `tests/python/test_extents.py` from Wave A on, and the sections below
-are what the script does (the changes to P10's draft are listed at the end). Every program
+The golden cases of the extents command (plan §6 M10 WP10.3; roadmap R3 and R6; the Rust
+command is `src-tauri/crates/gedit-nc/src/extents.rs`). P10 wrote this file as the contract
+before the script existed; WP10.3 owned this folder, the Python script and its tests from Wave
+A on, and the sections below are what the command does (the changes to P10's draft are listed at the end). Every program
 here is synthetic and carries the `WRITTEN FOR GEDIT` marker (plan §9.1).
 
 The script is `output = "report"` with no form: the smallest and largest value per axis, for
@@ -23,7 +23,7 @@ tests/fixtures/scripts/extents/<case>/
 
 A case with a `machine` runs against the generated `tests/fixtures/resolved/effective/**`
 entry for those parameters (`UPDATE_RESOLVED=1 npx vitest run tests/unit/resolved.test.ts`);
-Python never merges a machine.
+Rust never merges a machine.
 
 ## The report
 
@@ -147,10 +147,9 @@ finding per code.
   unknown place.
 - **A drilling cycle the code database describes** (`CodeEntry.expand` and the roles of its
   parameters, plan §6.3; v1.2.0, P4.7b, T108) is read the way Expand Drilling Cycles writes it
-  out (`_nc_cycles.holes_of`): every point its holes reach is in the ranges (the position of
+  out (`holes_of` in the crate's `cycles.rs`): every point its holes reach is in the ranges (the position of
   each hole, the R point or the set-up clearance, the pecks, the bottom, a lift-off, the return
-  level), so the extents of a program and of its expansion are the same (X23,
-  `tests/python/test_expand_extents.py`). The Klartext 200/201 bottom is `Q203 + Q201`, the
+  level), so the extents of a program and of its expansion are the same (X23). The Klartext 200/201 bottom is `Q203 + Q201`, the
   Sinumerik `CYCLE81`–`CYCLE89` bottom `RFP − DPR` (`DP` where `DPR` is 0), a `CYCL CALL POS`
   goes to its point and its `Z` adds to `Q203`, a Fanuc repeat count drills every hole. The
   peck retract and clearance of `G73`/`G83`, which only shape the moves between the R point

@@ -1,8 +1,9 @@
 # Program checks goldens
 
-The golden cases of `tests/python/oracle/program_checks.py` (plan §6 M10 WP10.2;
-roadmap R7). Written as a contract by the M10 prelude (P10), before the script existed;
-WP10.2 owns this folder, the script and `tests/python/test_program_checks.py`. Every program
+The golden cases of the program checks command (plan §6 M10 WP10.2; roadmap R7; the Rust
+command is `src-tauri/crates/gedit-nc/src/program_checks.rs`). Written as a contract by the
+M10 prelude (P10), before the script existed; WP10.2 owned this folder, the Python script and
+its tests. Every program
 here is synthetic and carries the `WRITTEN FOR GEDIT` marker (plan §9.1).
 
 The script is `output = "report"`: it changes nothing and lists what it finds. **A check
@@ -24,8 +25,9 @@ tests/fixtures/scripts/program_checks/<case>/
 
 A case with a `machine` runs against the generated `tests/fixtures/resolved/effective/**`
 entry for those parameters (`UPDATE_RESOLVED=1 npx vitest run tests/unit/resolved.test.ts`);
-Python never merges a machine. The clean exit fixtures (`tests/fixtures/exit/**`) give **no**
-row and no run note (`TestCleanPrograms`), and so do the owner-public programs except for the
+Rust never merges a machine. The clean exit fixtures (`tests/fixtures/exit/**`) give **no**
+row and no run note (the retired `TestCleanPrograms`; its runs are recorded in
+`tests/fixtures/recorded/commands/program_checks.json`), and so do the owner-public programs except for the
 findings `TestCleanPrograms` lists, each read against the manual.
 
 `data-pins.json` pins the database and profile members the checks read (see "The data",

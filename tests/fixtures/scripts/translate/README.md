@@ -4,10 +4,11 @@ The format is the geometry goldens' (`../README.md`, "The geometry goldens"): `i
 `params.json` (`dx`, `dy`, `dz`), an optional `case.json` (profile, machine) and
 `preceding.nc` (the lines above a selection), and either `expected.nc` with `envelope.json`
 (the run writes) or `refused.json` (nothing is written, every refused block is listed).
-`tests/python/test_translate.py` runs them, and also runs each one with a shift of 0, 0, 0
-(the input back byte for byte) and each written one back by the negated shift (every value
-back; a word the run added to a selection's first move, `word-added`, comes back as the unmoved
-value of the lines above and is left out of that comparison). Every program is synthetic, written for gEdit, and says so in its first comment line.
+The crate's `tests/scripts.rs` runs them. The retired Python tests also ran each one with a
+shift of 0, 0, 0 (the input back byte for byte) and each written one back by the negated shift
+(every value back; a word the run added to a selection's first move, `word-added`, comes back
+as the unmoved value of the lines above and is left out of that comparison); the recorded runs
+(`tests/fixtures/recorded/commands/translate.json`) keep what they answered. Every program is synthetic, written for gEdit, and says so in its first comment line.
 A case with a `machine` member has its effective profile in `tests/fixtures/resolved/`
 (`UPDATE_RESOLVED=1 npx vitest run tests/unit/resolved.test.ts` writes the index entry).
 

@@ -1,46 +1,100 @@
-# Recorded answers of the Python oracle
+# Recorded runs of the built-in commands
 
-What the Python oracle (`tests/python/oracle`) answered in its own behaviour tests, kept as
-fixtures that the crate (`src-tauri/crates/gedit-nc`) replays with no Python at all: decision 2
-to 4 of candidate 2 in `docs/planning/deepening.md`. When the oracle goes, these stay, and
-the crate is held to them.
-
-Written by `python -m tests.python.record_oracle` (from the repository root; the unittest
-suite runs with hooks, about 25 minutes; `--part commands|inner|random` writes one part).
-A second run writes the same bytes. Never edit these files by hand: the recorder and its
-docstring are the authority on how a case is made.
+The runs that the crate (`src-tauri/crates/gedit-nc`) is held to, byte for byte. Most of them
+are what the Python oracle answered in its own behaviour tests. The oracle was the Python
+version of the built-in commands. It is retired (AD-60 in `docs/planning/architecture.md`;
+decisions 2 to 4 of candidate 2 in `docs/planning/deepening.md`). Its recorder wrote
+`commands/`, `inner/` and the first `random/` before the deletion. The last commit that has
+the oracle and the recorder is `d769a11`.
 
 | Folder | Read by | Contents |
 |---|---|---|
-| `commands/<command>.json` | `tests/recorded.rs` | Every run of one of the eleven commands in the suite (a test's own context and input, through `helpers.run_script` or the script's `main` in the test's process), with the oracle's exit code, stdout and stderr. A run equal to a golden folder of `scripts/` or to an earlier run is left out. |
-| `random/<command>.json` | `tests/recorded.rs` | 50 runs per command made by the generator of `tests/python/rust_scripts_compare.py` with fixed seeds (`record_oracle.RANDOM_SEED` + the command's place), each over 40 fixture lines and at least 50 changed ones. |
-| `inner/<area>.json` | `tests/recorded_inner.rs` | The calls the tests make themselves to inner parts, as documents of the crate's dump commands, with the oracle's dump: `lex` (`lex-dump`), `misc` (`misc-dump`: numbers, codes, channels, the machine), `geom-calls` (`geom-calls`: geometry and cycle functions), `modal` (`modal-dump`), and the walks of a path tracker as `path`, `cycles` and `geom` (`path-dump`, `cycles-dump`, `geom-dump`). |
+| `commands/<command>.json` | `tests/recorded.rs` | Every run of one of the eleven commands in the oracle's test suite: the test's own context and input, with the exit code, stdout and stderr. A run equal to a golden folder of `scripts/` or to an earlier run was left out. |
+| `random/<command>.json` | `tests/recorded.rs` | 50 runs per command made by the generator `tests/gen/random_cases.py` with a fixed seed (the file's `seed`), each over 40 fixture lines and at least 50 changed ones. |
+| `inner/<area>.json` | `tests/recorded_inner.rs` | The calls the oracle's tests made themselves to inner parts, as documents of the crate's dump commands, with the dump: `lex` (`lex-dump`), `misc` (`misc-dump`: numbers, codes, channels, the machine), `geom-calls` (`geom-calls`: geometry and cycle functions), `modal` (`modal-dump`), and the walks of a path tracker as `path`, `cycles` and `geom` (`path-dump`, `cycles-dump`, `geom-dump`). |
 | `shared/<kind>-<hash>.json` | both | A large value (a context's code database or machine, a request's argument, the first line of a modal dump) that no fixture file holds, stored once. |
 
-Each file is `{"$format": 1, …, "cases": [ … ]}` with one case per line. A stored value can
-stand for another one, so the large, repeated parts of a context are written once: a member
-of a file under `tests/fixtures` (`$fixture`, mostly `resolved/`), a shared value
-(`$shared`), an edit of either (`$base` + `$edit`), the case's input (`$input`, `$join`) or a
-fixture's text (`$file`) or some of its lines (`$lines`); the lines of a dump are a `$chain`
-of edits. The forms are described in `tests/python/recorded_store.py` and read by
-`tests/store/mod.rs` in the crate.
+Never edit these files by hand.
 
-To keep the folder small, the recorder trades some detail for size; each trade is a constant
-of `record_oracle.py`:
+## When the output of a command changes
 
-- An answer longer than `DIGEST_FROM` characters is kept as its MD5 and length (`stdoutMd5`,
-  `dumpMd5`). The replay is still byte for byte, but a failure cannot show the difference: run
-  the oracle on the case to see it.
-- Of the distinct requests one test makes to `misc-dump` or `geom-calls`, at most
-  `REQUESTS_PER_TEST` are kept, an even sample of them in sorted order.
-- Of the lines one test gives the lexer, the first `LEX_LINES_PER_TEST` are kept.
+A case that the crate answers differently is a change of behaviour. If the change is not
+wanted, fix the crate. If it is wanted, update the fixture in the same commit, and read the
+diff before the commit:
 
-`random/` can also be written with the crate's answers instead of the oracle's
-(`--part random --answers crate`): the way to make new random cases when the oracle is gone.
+- `commands/` and `inner/`: `UPDATE_RECORDED=1 cargo test --test recorded` and
+  `UPDATE_RECORDED=1 cargo test --test recorded_inner` (in `src-tauri/crates/gedit-nc`) write
+  the crate's answer into every case that differs. Every other line of the file stays as it
+  is.
+- `random/`: `python tests/gen/random_cases.py` (from the repository root) writes the runs
+  again with the crate's answers and the same seeds. `--only <name>` writes the commands
+  whose name has `<name>` in it. With the crate unchanged, it writes the same bytes.
 
-A case the crate answers differently from the oracle is a real difference: it goes into the
-`EXPECTED_DIFFERENCES` list of the test that reads it, with the reason, and the fixture
-stays as the oracle wrote it.
+To make new random cases, change the seed of a file (its `"seed"`) or the generator, and run
+the generator.
+
+## The format
+
+Each file is `{"$format": 1, …, "cases": [ … ]}`, with one case per line after the first
+line. A case line is compact JSON: no blanks, the keys in their order, non-ASCII characters
+as they are. A test holds that every case line is in that form
+(`every_case_line_is_written_the_way_an_update_writes_it`), so a rewrite changes only the
+cases that differ.
+
+A case of `commands/` or `random/` has `id`, `test` (the test or the generator that made the
+run), `context`, `input` (the text on stdin), `code` and, when it is not empty, `stderr`. The
+answer is one of:
+
+- `payload`: the stdout as a JSON object, when `json.dumps` of the object plus a line end is
+  the stdout exactly. A `text` member may be stored as an edit of the input (see below);
+- `stdout`: the stdout as text;
+- `stdoutMd5` and `stdoutBytes`: an answer longer than 4,000 characters, kept as its MD5 and
+  its length in bytes, with the `message` of the payload where there is one. The replay is
+  still byte for byte, but a failure cannot show the difference: run `gedit-nc run <command>`
+  on the case to see the answer.
+
+A case of `inner/` holds a test's requests and answers (`calls`: `[request, answer]` pairs,
+for `misc-dump` and `geom-calls`) or a document for a dump command with the lines of the dump
+(`head`, the first line where the dump has one, and `dump`, or `dumpMd5` and `dumpLines` for a
+long dump). To keep the folder small, the recorder kept at most 500 distinct requests of one
+test to `misc-dump` or `geom-calls` (an even sample of them in sorted order), and the first
+300 lines of one test to the lexer.
+
+### Values that stand for other values
+
+A recorded context carries the resolved profile, its code database and its machine, which are
+large and repeat in almost every case. So a value can stand for another one. The crate reads
+these forms in `tests/store/mod.rs`; the generator writes them.
+
+- `{"$fixture": "resolved/codes/fanuc.json", "$member": "codes"}`: the member `codes` of a
+  fixture file under `tests/fixtures`. `"$member": null` is the whole file.
+- `{"$shared": "<name>"}`: the value in `shared/<name>.json`, for a large value that is in no
+  fixture file and that more than one case uses.
+- `{"$base": <value>, "$edit": <edit>}`: a value made from another one.
+  - `{"keys": [...]}` for an object. Each entry is `"key"` (the base's value, unchanged),
+    `["key", <value>]` (a new value) or `["key", {"$edit": <edit>}]` (the base's value with
+    an edit), in the order of the result.
+  - `{"patch": [["key", <value>], ["key", {"$edit": <edit>}], ...]}` for an object whose keys
+    stay the same, in the same order: only the keys that change.
+  - `{"items": [...]}` for an array. Each entry is `["=", a, b]` (the base's items `a` to
+    `b - 1`), `["+", v, ...]` (new items) or `["~", i, <edit>]` (the base's item `i` with an
+    edit).
+- `{"$input": "lines"}`: the input of the case, split at `\n`.
+- `{"$join": <value>}`: an array of strings joined with `\n`.
+- `{"$file": "<path under tests/fixtures>"}`: the text of a fixture file: UTF-8, with `\r\n`
+  and `\r` read as `\n`.
+- `{"$lines": ["<path under tests/fixtures>", <from>, <to>]}`: the lines `from` to `to - 1`
+  (from 0) of that text, joined with `\n`.
+- `{"$chain": [<first>, <edit>, ...]}`: an array whose first item is `<first>`, and every
+  other item is the item before it with `<edit>` applied (the lines of a dump, which differ
+  little from one to the next).
+
+The keys of these forms (`$fixture`, `$member`, `$shared`, `$base`, `$edit`, `$input`,
+`$join`, `$file`, `$lines`, `$chain`) are reserved: plain data must not use them. Everything
+else is plain JSON. An object keeps the order of its keys, because the crate reads a context
+in file order.
+
+## Provenance
 
 The programs and contexts in these files come from the fixtures of this folder tree and from
 the tests' own inline text, all written for gEdit (see Provenance in `../README.md`), and

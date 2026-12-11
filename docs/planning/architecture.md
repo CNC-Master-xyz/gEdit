@@ -4,7 +4,7 @@ A summary and an index of the architecture, written on 2026-12-06 for a new cont
 
 > **What this page is, and is not.** It is an **index and a summary**, never a replacement. The four phase plans ([P1](phase-1-implementation.md), [P2](phase-2-implementation.md), [P3](phase-3-implementation.md), [P4](phase-4-implementation.md)) hold the full text of every decision and contract, and the source code, the tests and the data cite them by id: `AD-n` (an architecture decision), `plan §7.x` and `§6.x` (a contract), `#n` (a recorded deviation), `WP` and `P4.n` (a work package). The ids on this page are the original ones, exactly; nothing is renumbered, and the plans are not moved, merged or rewritten. Where this page and a plan differ about **the present**, this page and the code are right (a decision that was later reversed says so below, with its date); where they differ about **what was decided and why**, the plan is right. For what the program does today, read the [user guide](../user/README.md).
 
-The sections: [1. The architecture as it is now](#1-the-architecture-as-it-is-now), [2. Index of the architecture decisions AD-1 to AD-59](#2-index-of-the-architecture-decisions-ad-1-to-ad-59), [3. Index of the contracts](#3-index-of-the-contracts), [4. The other ids the code cites](#4-the-other-ids-the-code-cites), [5. Where to look](#5-where-to-look).
+The sections: [1. The architecture as it is now](#1-the-architecture-as-it-is-now), [2. Index of the architecture decisions AD-1 to AD-60](#2-index-of-the-architecture-decisions-ad-1-to-ad-60), [3. Index of the contracts](#3-index-of-the-contracts), [4. The other ids the code cites](#4-the-other-ids-the-code-cites), [5. Where to look](#5-where-to-look).
 
 ## 1. The architecture as it is now
 
@@ -76,16 +76,16 @@ A crate of its own with no dependencies: the NC readers (`re` with the semantics
 
 gEdit ships no Python, and a script is **the user's own file**. A script gets the program on stdin and a JSON context file named by `GEDIT_CONTEXT` (the resolved profile, code database, machine, channels, selection, parameters); it answers with a table, new text or a new document (the output modes `panel`, `replace`, `new-document`, `report`). The `# /// gedit` TOML header declares name, parameters (a form is generated), input and output modes and a timeout. A script is found in the user folder, the extra folders and the packages; **Add Demo Scripts** puts six small Fanuc and Heidenhain examples (`src-tauri/demo-scripts`) into a folder of the user's. gEdit does not sandbox a script; "only run scripts you trust" is the security model, and the runner's rules (id not path, no shell, a deadline, capped output, killed on exit) are in the module documentation of `src-tauri/src/scripts`. The contract is [scripting.md](scripting.md) and the user guide's [Scripts](../user/scripts.md).
 
-### 1.5 The Python oracle
+### 1.5 The retired Python oracle
 
-The eleven commands were Python scripts until 2026-12-05/06. Those files moved to `tests/python/oracle/` and are **not shipped**; for now they are the **oracle** the Rust crate is held byte for byte equal to: `python -m tests.python.rust_scripts_compare` (and the other `tests/python/rust_*_compare.py`) run both and compare. A Rust test (`src-tauri/src/scripts/builtin.rs`) holds each header against the crate's list of commands, the goldens' parameters and the commands' defaults. A fix to a command therefore lands in the Rust crate and, while the oracle exists, in the oracle too. Retiring it (recording its cases as fixtures that the Rust tests replay, then deleting the Python) is the open follow-up in [TODO.md](../../TODO.md). The Backplot has no oracle.
+The eleven commands were Python scripts until 2026-12-05/06. Those files moved to `tests/python/oracle/` and were **not shipped**; they were the **oracle** the Rust crate was held byte for byte equal to. On 2026-12-11 the oracle was retired (AD-60). Its answers are recorded under `tests/fixtures/recorded/`, and the crate's tests replay them byte for byte (`tests/recorded.rs`, `tests/recorded_inner.rs`). The per-line modal states of the goldens are in `tests/fixtures/modal-states/`, written by the crate and read by the TypeScript tests. The crate's command interface (`gedit-nc run <command>` and its dump commands) is now the test surface. A wanted change of output updates the fixture in the same commit; the generator `tests/gen/random_cases.py` writes new random cases through the crate's binary. A Rust test (`src-tauri/src/scripts/builtin.rs`) holds each header against the crate's list of commands, the goldens' parameters and the commands' defaults. The Backplot never had an oracle. The last commit with the oracle is `d769a11`.
 
 ### 1.6 The tests
 
-- **Unit** (vitest, node): `*.test.ts` next to the module and under `tests/unit`; `core/` and the services (through their `createX(deps)` factories) are tested without Monaco or Tauri. The same golden files hold the TypeScript, Rust and Python sides to one answer (`tests/fixtures/tokens`, `numberformat.cases.json`, `machines/numbers.json`, `modal/`, `motion/`, `resolved/`).
+- **Unit** (vitest, node): `*.test.ts` next to the module and under `tests/unit`; `core/` and the services (through their `createX(deps)` factories) are tested without Monaco or Tauri. The same golden files hold the TypeScript and Rust sides to one answer (`tests/fixtures/tokens`, `numberformat.cases.json`, `machines/numbers.json`, `modal/`, `motion/`, `resolved/`).
 - **Slow** (`*.slow.test.ts`, run alone with two workers): wall-clock budgets over 100,000 lines or more and typing budgets.
-- **Python** (`unittest` under `tests/python`): the oracle, its comparisons with the crate, and the demo scripts; exit goldens in `tests/fixtures/exit2`.
-- **Crate** (`cargo test` in `src-tauri/crates/gedit-nc`): token, number, modal, machine and Backplot goldens against the same fixtures. `cargo test` in `src-tauri` covers the shell (it runs on Windows too).
+- **Python** (`unittest` under `tests/python`): the demo scripts, on Python 3.12 and 3.9 and on Windows.
+- **Crate** (`cargo test` in `src-tauri/crates/gedit-nc`): the command goldens (`tests/fixtures/scripts`, `exit2/expected`), the recorded runs of the retired oracle, the modal states, and the token, number, modal, machine and Backplot goldens against the same fixtures as TypeScript. `cargo test` in `src-tauri` covers the shell (it runs on Windows too).
 - **The macOS runtime harness** (`tests/runtime`): the real app built with a harness patched in, driven by native key and mouse events, 190 scenarios in 26 suites (`m0` to `m13`, `rp`, `b1`, `p3a`, `p3b`, `p4a` to `p4h`), found through `data-testid` and `window.__gedit` (AD-15). It runs on a GitHub macOS runner, not on pull requests.
 - **Repository checks** (`scripts/`): the bundle has no `eval`, an exact licence list, no control characters, versions agree, and the links between the Markdown documents resolve (`node scripts/check-docs-links.mjs`).
 - **Fixtures** are synthetic and byte-exact (`.gitattributes` marks them `-text`); the owner's own programs stay local in `tests/real/` and are reported as counts only.
@@ -104,7 +104,7 @@ They are written in full in [CONTRIBUTING.md](../../CONTRIBUTING.md) and [CODING
 
 1. A new code-data member, mark or tracker state lists **every reader** of the same entries, and each reader has a probe that fails without the change (CODING_STANDARDS).
 2. Refuse rather than guess: a value is written the way the machine reads it or not at all; a command that cannot judge one block writes nothing.
-3. A fix to a built-in command lands in the Rust crate and, while the oracle exists, in the Python oracle; the comparison tests must pass on both.
+3. A change of a built-in command's output is shown by the recorded fixtures and the goldens; a wanted change updates them in the same commit (`UPDATE_RECORDED=1`, the generator), an unwanted one is fixed in the crate.
 4. A change to a golden is made by the script that generates it and read against its criterion, never edited by hand.
 5. Content (descriptions, templates, help) is written in the contributor's own words; evidence from real programs stays in `docs/planning/` and nowhere else (`tests/unit/evidenceGate.test.ts`).
 6. The CSP and the capabilities are not widened; every Rust command that takes a path checks the fs scope or takes an id; no `{@html}` of file content; no dependency that uses `eval` or `Function`.
@@ -116,7 +116,7 @@ These are the places where a plan says one thing and the code does another. The 
 
 | What the plan says | What is true now | Since |
 |---|---|---|
-| Bundled Python scripts and the `gedit_nc` library, a Rust runner with `PYTHONPATH` (AD-13, AD-41–AD-48) | Eleven built-in Rust commands, no shipped Python, no library, demo scripts; the Python files are the test oracle | 2026-12-05/06 (the owner) |
+| Bundled Python scripts and the `gedit_nc` library, a Rust runner with `PYTHONPATH` (AD-13, AD-41–AD-48) | Eleven built-in Rust commands, no shipped Python, no library, demo scripts; the Python files are the test oracle until 2026-12-11, then recorded fixtures (AD-60) | 2026-12-05/06 (the owner) |
 | "No backplot" (the roadmap's Not planned, P4 §0) | The Backplot of lines is built: a right-hand panel and the Backplot tab; simulation, material removal, stock, tools drawn to size and machine coordinates stay out | 2026-12-06 (the owner) |
 | Template buttons on the Insert tab (AD-28, P3b) | The Insert panel in the left region lists the templates; the Insert tab keeps Edit Cycle, the template manager and the panel's toggle | 2026-12-06 |
 | Ribbon of Home, Insert, NC, Tools, View (AD-6) | Seven tabs after bug-fix round 1, eight with Backplot | 2026-10-10, 2026-12-06 |
@@ -136,7 +136,7 @@ These are the places where a plan says one thing and the code does another. The 
 
 Between the phases sit [bug-fix round 1](archive/bugfix-round-1.md) (2026-10-10), the [source review](archive/source-review-2026-09.md) that corrected the control data, and the [v1.2.0 triage](archive/v1.2-triage.md) that sorted every open item. The order of work after v1.2.0 is [v1.2-finish.md](v1.2-finish.md).
 
-## 2. Index of the architecture decisions AD-1 to AD-59
+## 2. Index of the architecture decisions AD-1 to AD-60
 
 One or two sentences each: what was decided and why. The last part names where the full text is: **P1 §2** is the section "Architecture decisions" of [the Phase 1 plan](phase-1-implementation.md#2-architecture-decisions), **P2 §3**, **P3 §3** and **P4 §3** those of the [Phase 2](phase-2-implementation.md#3-architecture-decisions), [Phase 3](phase-3-implementation.md#3-architecture-decisions) and [Phase 4](phase-4-implementation.md#3-architecture-decisions) plans; the contract that goes with a decision is named after it.
 
@@ -213,6 +213,7 @@ One or two sentences each: what was decided and why. The last part names where t
 
 - **AD-58: Every built-in command and the Backplot enter and leave through the run frame.** One frame (`run.rs`) starts every run: it checks the profile, compiles it, builds the form, reads the code database into code entries (AD-59) and works out the scope (the selection and the lines above it) and the walks over the channels. It also holds the end of a run: the findings with the cap each command gives it, the sentence for the findings left out, the machine sentence in the command's own words and the refusal of a selection whose lines above were not sent. A command hands its wording and its cap to the frame as data, so every output stays byte for byte the same. The Backplot starts in it (profile, code database, channels) and writes no envelope. Before, six commands copied the start by hand and the channel grouping existed three times. Extents and the Backplot follow the path through one path walker (`walker.rs`): the path tracker with the subprogram calls (a program of the scope that Extents follows, any other call that leaves every axis not known), the rotary tilt and the holes of drilling cycles. Each keeps only its own part: the ranges of Extents, the segments of the Backplot. Before, the Backplot copied the walk of Extents. ([deepening.md](deepening.md#candidate-1-one-run-frame-and-one-path-walker), steps 1 and 2)
 - **AD-59: A command reads the code data through the code entry.** The run frame reads the code database of a run into typed code entries once (`code_entry.rs`): `sets`, `call` and the program-number parameter, `modal`, `wordsAreData`, `axisWords`, `fNotFeed`, `pitchFeed`, `tapping`, `expand`, each with one reading and its own test, and Python's truth value once (`Json::truthy`). The commands, the path walker and the Backplot get these entries and do not read a mark from the JSON. Where a command read a mark another way (its truth value, the parameters with an address only), the entry keeps that reading as a named variant, so every output stays byte for byte the same. "May this block call" has one home (`code_entry::may_call`) with the reading of the walker and the one of Translate. A test searches the sources for a mark read outside the code entry. Before, each command read the marks where it used them: `sets` in three spellings and seven copies, the truth value in eight. ([deepening.md](deepening.md#candidate-3-a-typed-code-entry-in-the-crate))
+- **AD-60: The crate's command interface is the test surface; the Python oracle is retired.** The tests hold the built-in commands through the crate's own interface: `gedit-nc run <command>` with a context and a program, and the dump commands of the inner parts (`lex-dump`, `misc-dump`, `modal-dump`, `path-dump`, `cycles-dump`, `geom-dump`, `geom-calls`). What the Python oracle answered in its own tests is recorded under `tests/fixtures/recorded/` and replayed byte for byte (`tests/recorded.rs`, `tests/recorded_inner.rs`); 50 generated runs per command join them (`tests/gen/random_cases.py`, which asks the crate's binary). The modal state of every line of the goldens is written by the crate and read by the TypeScript interpreter's test (`tests/fixtures/modal-states/`). The few checks of the Python suite that guarded something of their own (the exit-criteria goldens, the code goldens, the owner's public programs, the turning fields of the profiles) are Rust tests now. A wanted change of output updates the fixture in the same commit (`UPDATE_RECORDED=1`, `UPDATE_MODAL_STATES=1`, the generator); a fix is made in the crate only. The list of the built-in commands is the crate's (`commands::COMMANDS`), with each header next to its command. Only the demo scripts keep Python tests. Before, every fix was made twice, in the crate and in the oracle, and the 13- to 19-minute Python suite and the comparison scripts held the two equal. ([deepening.md](deepening.md#candidate-2-the-command-interface-of-the-crate-is-the-test-surface))
 
 ## 3. Index of the contracts
 
@@ -264,7 +265,7 @@ A contract is a section that **pins a shape** (a type, a file format, a command,
 - **§6.6** Motion colours (`core/nc/motion.ts`, `CodeSets.path`): the five kinds, the rules, the palette and limits.
 - **§6.7** Commands and keys of Phase 3.
 - **§6.8** Test ids and the harness hook of Phase 3.
-- **§6.9** The parity harness: TypeScript against Python on every golden and line.
+- **§6.9** The parity harness: TypeScript against Python on every golden and line. History since 2026-12-11: the crate writes the modal state of every line (`tests/fixtures/modal-states/`), and the TypeScript test reads it (AD-60).
 - **§6.10** Settings and i18n of Phase 3.
 - **§6.11** Templates, formulas, cycle forms and "from selection" (`core/templates/`): the file limits, the formula language, the form, the manager.
 - **§7** Where Phase 3 deviated (`#204`–`#291`).
@@ -301,7 +302,7 @@ A contract is a section that **pins a shape** (a type, a file format, a command,
 | What the program does, in a CNC programmer's words | [docs/user](../user/README.md) |
 | What a word means here (channel, section, wait, demo script, ...) | [GLOSSARY.md](../../GLOSSARY.md) |
 | How the code is laid out, and why | this page; the module header of the file; [src/lib/contrib/README.md](../../src/lib/contrib/README.md) |
-| The full text of a decision `AD-n` | the plan and section named in [§2](#2-index-of-the-architecture-decisions-ad-1-to-ad-59) |
+| The full text of a decision `AD-n` | the plan and section named in [§2](#2-index-of-the-architecture-decisions-ad-1-to-ad-60) |
 | The exact shape of a type, a file, a command, a test id | the contract section in [§3](#3-index-of-the-contracts); `src-tauri/src/*.rs` module headers |
 | Why a contract was changed, and what a `#n` is | the deviations table at the end of each plan |
 | What a control's syntax is, and what is still marked "verify" | [syntax/](syntax/syntax-fanuc.md) (Fanuc, [Heidenhain](syntax/syntax-heidenhain.md), [Sinumerik](syntax/syntax-sinumerik.md), [Okuma](syntax/syntax-okuma.md)); the machine facts page in [reviews/](reviews/README.md) |
@@ -311,5 +312,5 @@ A contract is a section that **pins a shape** (a type, a file format, a command,
 | What waits for the owner's sign-off | the owner review pages in [reviews/](reviews/README.md) |
 | Old records (the bug-fix round, the v1.2.0 triage, the source review, the TODO of 2026-10) | [archive/](archive/README.md) |
 | How to build, test, release and contribute | [CONTRIBUTING.md](../../CONTRIBUTING.md); [CODING_STANDARDS.md](../../CODING_STANDARDS.md); [docs/releases](../releases/checklist.md) |
-| How the tests are made, and what the fixtures are | [tests/fixtures/README.md](../../tests/fixtures/README.md); [tests/runtime/README.md](../../tests/runtime/README.md); [the oracle's README](../../tests/python/oracle/README.md) |
+| How the tests are made, and what the fixtures are | [tests/fixtures/README.md](../../tests/fixtures/README.md); [tests/runtime/README.md](../../tests/runtime/README.md); [the recorded runs](../../tests/fixtures/recorded/README.md) |
 | What changed in which version | [CHANGELOG.md](../../CHANGELOG.md) |

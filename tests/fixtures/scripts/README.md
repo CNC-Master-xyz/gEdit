@@ -1,11 +1,14 @@
 # Script goldens
 
-One folder per built-in command (the goldens of its Python oracle in `tests/python/oracle`,
-which the Rust command is held equal to); each has a README with its format where the
-command needs more than `input.nc`, `params.json` and one `expected.*` file:
+One folder per built-in command; the crate test `src-tauri/crates/gedit-nc/tests/scripts.rs`
+runs every case of every folder. Each folder has a README with its format where the command
+needs more than `input.nc`, `params.json` and one `expected.*` file:
 [address arithmetic](address_arithmetic/README.md), [extents](extents/README.md),
 [program checks](program_checks/README.md). `scale_feed`, `scale_speed` and `tool_list`
-use the plain format of `tests/python/helpers.py` (`script_cases`). Every program in these
+use the plain format: `input.nc`, the optional `params.json` and `case.json`, and
+`expected.json` or `expected.nc` with `envelope.json`. The goldens were first written for the
+Python scripts that gEdit bundled; the Rust commands replaced them, and the Python oracle is
+retired (AD-60). Every program in these
 folders is synthetic, written for gEdit, and carries the `WRITTEN FOR GEDIT` marker; none is
 copied from a machine, a CAM system or a customer.
 
@@ -37,20 +40,20 @@ A case holds **either** `expected.nc` and `envelope.json` (the run writes) **or*
 the test checks the text byte for byte against `input.nc`, so the app makes no edit and no
 undo step — and lists every refused block: one finding per refused block, in line order,
 each `{ "line", "severity": "error", "message", "reason" }` with `reason` one id of
-`_nc_geom.REASONS`, or one of the run's own reasons: the `RUN_REASONS` of rotate and mirror
+`REASONS` of the crate's `geom.rs`, or one of the run's own reasons: the `RUN_REASONS` of rotate and mirror
 (`selection-start`) and the reasons a script gives a whole run (`no-database`,
-`selection-unprimed`). The information rows (`_nc_geom.INFO`: `machine-position`,
+`selection-unprimed`). The information rows (`INFO` of `geom.rs`: `machine-position`,
 `word-left`, `rounded`, `blank`) are findings too, with `severity` `"info"`, in a written
-run and in a refused one alike. The warnings (`_nc_geom.WARNINGS`: `climb-milling`,
+run and in a refused one alike. The warnings (`WARNINGS` of `geom.rs`: `climb-milling`,
 `helix-hand`, `tool-nose`, `severity` `"warning"`) appear **only in a run that writes**: a
-refused run lists no warning. `tests/python/helpers.py` reads a case with `geometry_cases(script)`.
+refused run lists no warning.
 
 **`case.json`, not `machine.json`.** The plan's optional `machine.json` is the `machine`
 member of `case.json`, as in the address arithmetic goldens (plan §7 #293): the generator of
 `tests/fixtures/resolved/` finds a golden with a machine by a top-level `machine` member and
 its profile by a top-level `profile` member of a JSON file under `tests/fixtures/scripts/`,
 and runs it against the effective profile it wrote for exactly those parameters
-(`UPDATE_RESOLVED=1 npx vitest run tests/unit/resolved.test.ts`); Python never merges a
+(`UPDATE_RESOLVED=1 npx vitest run tests/unit/resolved.test.ts`); Rust never merges a
 machine. A case without a machine is "no machine": a word whose reading depends on the
 machine refuses the run (`machine-dependent`). As in address arithmetic, a machine golden
 must not equal the profile's default preset, or it would share the no-machine file.
@@ -77,7 +80,7 @@ One paragraph, in this order: what was done (`Moved by X1.25 Y-2 Z0.5: 13 words 
 blocks.`, `Rotated by 90° about X0 Y0: …`, `Mirrored in Z about Z0 for the counter spindle:
 …`, with the words added and the words rounded counted); what was left as information;
 for a refused run `Nothing was changed: N blocks cannot be …` with the reasons counted in the
-order of `_nc_geom.REASONS`; the machine, always last, as in address arithmetic. The exact
+order of `REASONS` in `geom.rs`; the machine, always last, as in address arithmetic. The exact
 wording is the WP's and its goldens pin it; the example cases carry the prelude's draft.
 
 ### The example cases
@@ -98,7 +101,7 @@ need the hand computation of the work package that writes the script.
 - `expand_cycles/<case>/` is a geometry golden (above): `input.nc`, `params.json` (`peckRetract`,
   `peckClearance`), optional `case.json` and `preceding.nc`, then `expected.nc` with
   `envelope.json`, or `refused.json`; a refused run hands the input back byte for byte and
-  lists one error per refused block, `reason` one id of `_nc_cycles.REASONS` or of the frame
+  lists one error per refused block, `reason` one id of `REASONS` in the crate's `cycles.rs` or of the frame
   (`no-database`, `selection-unprimed`). Every written case also holds X23: the extents of
   `expected.nc` equal the extents of `input.nc` (the cycle's), T108 included.
 - `statistics/<case>/`: `input.nc`, `params.json` (the form of §6.4 rule 6, `format: "csv"`),
