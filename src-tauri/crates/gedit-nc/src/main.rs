@@ -1,13 +1,18 @@
-//! `gedit-nc`: the command-line face of the crate, for the tests that compare it with Python.
+//! `gedit-nc`: the command-line face of the crate.
+//!
+//! `gedit-nc run <command>` runs a built-in command the way the app runs it. The dump
+//! commands show the inner parts of the crate as JSON lines. Three users read them:
+//! `tests/recorded_inner.rs` (the recorded answers in `tests/fixtures/recorded/inner`), the
+//! case generator `tests/gen/random_cases.py` (`run`), and the `gedit_nc` library of the
+//! macOS harness (`tests/runtime/python/gedit_nc.py`: `lex-dump`, `misc-dump`, `modal-dump`).
 //!
 //! `gedit-nc lex-dump <profile.json>` reads lines from stdin (UTF-8, split at `\n`) and
 //! writes one JSON object per line: the tokens, the masked line, the block number and the
-//! continuation state. `tests/python/rust_lex_dump.py` writes the same from `gedit_nc`, and
-//! the two outputs are compared byte for byte.
+//! continuation state.
 //!
 //! `gedit-nc misc-dump` reads one JSON request per line (`["scale", "12.5", "90"]`,
-//! `["search", pattern, ignoreCase, text, pos]`, …) and writes one JSON answer per line, for
-//! `tests/python/rust_misc_compare.py`: numbers, codes and the regular expressions.
+//! `["search", pattern, ignoreCase, text, pos]`, …) and writes one JSON answer per line:
+//! numbers, codes and the regular expressions.
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -97,7 +102,7 @@ fn lex_dump(profile_path: &str) -> Result<(), String> {
 }
 
 /// One request of `misc-dump`: `[op, args…]` in, one JSON value out. An error is `"error"`
-/// whatever its wording, because only Python's side words it the Python way.
+/// whatever its wording, because the recorded answers word it the Python way.
 fn misc(request: &Json, state: &mut State) -> Json {
     let args = request.items();
     if args.first().and_then(Json::as_str) == Some("def") {
@@ -544,7 +549,6 @@ fn entry_json(entry: &Json) -> Json {
 /// `gedit-nc modal-dump <document.json>`: the document is `{"profile", "codes", "lines",
 /// "prime": [k, …]}`. Writes a first line about the profile and the database, one line per
 /// program line (the state, the tracker, the rotary axes, …), and one per `prime` position.
-/// `tests/python/rust_modal_compare.py` writes the same from `gedit_nc`.
 fn modal_dump(path: &str) -> Result<(), String> {
     let source = std::fs::read_to_string(path).map_err(|e| format!("{}: {}", path, e))?;
     let document = Json::parse(&source).map_err(|e| format!("{}: {}", path, e))?;
@@ -556,6 +560,9 @@ fn modal_dump(path: &str) -> Result<(), String> {
         .iter()
         .filter_map(Json::as_str)
         .collect();
+    // `"programStart": false` walks the lines with `update` alone, as a script does that
+    // never asks for a program start (the harness library, `tests/runtime/python`).
+    let program_start = document.get("programStart") != &Json::Bool(false);
     let cp = lex::compile_profile(profile)?;
 
     let stdout = std::io::stdout();
@@ -577,7 +584,7 @@ fn modal_dump(path: &str) -> Result<(), String> {
         let (tokens, next) = lex::tokenize_line(line, &cp, state);
         state = Some(next);
         let start = modal::program_start_of(line, &cp);
-        let restarted = start.is_some() && interp.program_start(number);
+        let restarted = program_start && start.is_some() && interp.program_start(number);
         interp.update(&tokens, number, &lex::mask_comments(line, &cp), None);
         tracker.update(&tokens, lex::continues_block(line, &cp));
 
@@ -715,9 +722,8 @@ fn modal_dump(path: &str) -> Result<(), String> {
     out.flush().map_err(|e| e.to_string())
 }
 
-/// `gedit-nc run <command>`: the command the way the app ran its Python script
-/// (`tests/python/oracle`), with the context out of the file `GEDIT_CONTEXT` names and the
-/// input on stdin.
+/// `gedit-nc run <command>`: the command the way the app runs it, with the context out of the
+/// file `GEDIT_CONTEXT` names and the input on stdin.
 fn run_command(name: &str) -> ExitCode {
     let context = gedit_nc::script::load_context();
     let lines = match gedit_nc::script::read_input() {
@@ -745,7 +751,7 @@ fn run_command(name: &str) -> ExitCode {
 }
 
 // ---------------------------------------------------------------------------
-// path-dump: the path tracker, line by line (tests/python/rust_path_compare.py)
+// path-dump: the path tracker, line by line
 // ---------------------------------------------------------------------------
 
 fn dec_json(value: &Decimal) -> Json {
@@ -1139,7 +1145,7 @@ fn path_dump(path: &str) -> Result<(), String> {
 }
 
 // ---------------------------------------------------------------------------
-// cycles-dump: the drilling cycles, line by line (tests/python/rust_cycles_compare.py)
+// cycles-dump: the drilling cycles, line by line
 // ---------------------------------------------------------------------------
 
 fn dec_pairs(table: &path::OrdMap<Decimal>) -> Json {
@@ -1338,7 +1344,7 @@ fn cycles_dump(path: &str) -> Result<(), String> {
 }
 
 // ---------------------------------------------------------------------------
-// geom-dump: what _nc_geom says of every block (tests/python/rust_geom_compare.py)
+// geom-dump: what the geometry says of every block
 // ---------------------------------------------------------------------------
 
 fn dec_of(value: &Json) -> Result<Decimal, String> {
@@ -1523,7 +1529,7 @@ fn geom_dump(path: &str) -> Result<(), String> {
 
 // ---------------------------------------------------------------------------
 // geom-calls: the geometry and cycle functions on values of a test's own
-// (tests/python/record_oracle.py, tests/recorded_inner.rs)
+// (tests/recorded_inner.rs)
 // ---------------------------------------------------------------------------
 
 /// The operation of a `geom-calls` request: `op_of`'s forms, and a lathe Z mirror that names
@@ -1644,7 +1650,7 @@ fn geom_call(args: &[Json]) -> Result<Json, String> {
 /// `gedit-nc geom-calls`: one JSON request per line in, one JSON answer per line out:
 /// `transform`, `exact`, `opName`, `latheAxes`, `chord`, `partner`, `swap` and `yTurns` of
 /// `geom.rs`, and `levels`, `pecks`, `atDefault`, `schema`, `expand`, `needsPeck` and
-/// `defaults` of `cycles.rs`, on values a test of the Python oracle used.
+/// `defaults` of `cycles.rs`, on the values of the recorded cases.
 fn geom_calls() -> Result<(), String> {
     let mut input = String::new();
     std::io::stdin()

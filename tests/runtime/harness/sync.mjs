@@ -5,7 +5,7 @@
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { REPO, RUNTIME_DIR, binaryPath, rhDir, withLock } from './core.mjs'
+import { REPO, RUNTIME_DIR, binaryPath, ncBinaryPath, rhDir, withLock } from './core.mjs'
 import { patchTauriConf } from './patch.mjs'
 
 const args = process.argv.slice(2)
@@ -155,6 +155,13 @@ await withLock(rh, 'sync', async () => {
     env: { ...process.env, CARGO_TARGET_DIR: path.join(rh, 'target') },
   })
   if (!fs.existsSync(binaryPath(rh))) fail(`no binary at ${binaryPath(rh)}`)
+  // The crate's own binary, for the `gedit_nc` library of the harness scripts
+  // (`tests/runtime/python/gedit_nc.py`): it answers through `gedit-nc`'s dump commands.
+  step('gedit-nc-build', 'cargo', ['build', '--bin', 'gedit-nc'], {
+    cwd: path.join(tauriDir, 'crates', 'gedit-nc'),
+    env: { ...process.env, CARGO_TARGET_DIR: path.join(rh, 'target') },
+  })
+  if (!fs.existsSync(ncBinaryPath(rh))) fail(`no binary at ${ncBinaryPath(rh)}`)
 
   const git = (...a) => spawnSync('git', ['-C', repo, ...a], { encoding: 'utf8' }).stdout?.trim() ?? ''
   fs.writeFileSync(

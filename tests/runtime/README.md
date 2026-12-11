@@ -34,9 +34,10 @@ It is not part of `ci.yml`, which runs on every pull request.
   Rust and need none). Every run passes an explicit `GEDIT_PYTHON` unless the scenario tests
   the lookup itself, so your shell setup does not change the result. gEdit ships no Python
   library and puts nothing on `PYTHONPATH`: a scenario script that says `import gedit_nc` gets
-  the files of `tests/python/oracle` written beside it by `m5-common.writeUserScript` (the
-  script's own folder is on `sys.path`; discovery skips those names), which is the library
-  the old bundled scripts imported.
+  `tests/runtime/python/gedit_nc.py` written beside it by `m5-common.writeUserScript` (the
+  script's own folder is on `sys.path`; discovery skips the name). That library has the
+  functions the scenario scripts call, and the crate answers them: it calls the dump commands
+  of the `gedit-nc` binary, which `sync.sh` builds next to the app.
 
 ## Usage
 

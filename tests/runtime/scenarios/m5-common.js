@@ -127,44 +127,28 @@ export async function waitForScript(h, scriptId, timeout = 15000) {
 }
 
 /**
- * The library the Python oracle of the built-in commands is made of (`tests/python/oracle`).
- * gEdit no longer ships it and puts nothing on `PYTHONPATH`, so a user script that says
+ * Puts the harness's `gedit_nc` library (`tests/runtime/python/gedit_nc.py`) next to a user
+ * script that imports it (once per folder), with the path of the crate's binary it calls.
+ * gEdit ships no Python library and puts nothing on `PYTHONPATH`, so a user script that says
  * `import gedit_nc` finds it only if it sits next to the script (the script's own folder is
- * the working directory and `sys.path[0]`). Discovery skips these names, so they are never
- * listed as scripts.
- */
-export const ORACLE_LIBRARY = [
-  'gedit_nc.py',
-  '_nc_block.py',
-  '_nc_channels.py',
-  '_nc_cycles.py',
-  '_nc_geom.py',
-  '_nc_lex.py',
-  '_nc_machine.py',
-  '_nc_modal.py',
-  '_nc_path.py',
-  '_nc_run.py',
-]
-
-/**
- * Puts the oracle library next to a user script that imports it (once per folder).
+ * the working directory and `sys.path[0]`). Discovery skips the name, so it is never listed
+ * as a script.
  * @param {Harness} h
  * @param {string} folder the user scripts folder
  * @param {string} source the script's text
  */
 async function provideLibrary(h, folder, source) {
   if (!/^\s*(import gedit_nc\b|from gedit_nc import\b)/m.test(source)) return
-  const repo = h.cfg.repo
-  if (!repo) throw new Error('h.cfg.repo is not set: the harness is older than the scenario')
-  for (const file of ORACLE_LIBRARY) {
-    if (await h.disk.stat(`${folder}/${file}`)) continue
-    await h.disk.write(`${folder}/${file}`, await h.disk.read(`${repo}/tests/python/oracle/${file}`))
-  }
+  const { repo, ncBinary } = h.cfg
+  if (!repo || !ncBinary) throw new Error('h.cfg.repo or h.cfg.ncBinary is not set: the harness is older than the scenario')
+  if (await h.disk.stat(`${folder}/gedit_nc.py`)) return
+  const library = await h.disk.read(`${repo}/tests/runtime/python/gedit_nc.py`)
+  await h.disk.write(`${folder}/gedit_nc.py`, library.replace('__GEDIT_NC_BIN__', JSON.stringify(ncBinary)))
 }
 
 /**
  * Writes a script into the user scripts folder and waits until discovery sees it.
- * A script that imports `gedit_nc` gets the oracle library beside it (`ORACLE_LIBRARY`).
+ * A script that imports `gedit_nc` gets the harness's library beside it (`provideLibrary`).
  *
  * The user folder is a script **root**, which is the only reason an id exists for it; a
  * file in the run folder cannot be run at all (AD-13). It is left behind on purpose —

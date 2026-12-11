@@ -35,6 +35,8 @@ export function rhDir() {
 }
 
 export const binaryPath = (rh) => path.join(rh, 'target', 'debug', 'gedit')
+/** The crate's `gedit-nc` binary, which the harness scripts' `gedit_nc` library calls (`tests/runtime/python`). */
+export const ncBinaryPath = (rh) => path.join(rh, 'target', 'debug', 'gedit-nc')
 
 /**
  * Why this checkout must not run scenarios against the build in `rh`, or `null` (T195). The
@@ -412,7 +414,7 @@ export async function runScenario(rh, name, known, opts = {}) {
   // `ci` is for the few wall-clock budgets that need a hosted runner's slowdown (same rule as
   // tests/unit/helpers/budget.ts: `CI` set to anything but empty, 0 or false).
   const ci = !['', '0', 'false'].includes((process.env.CI ?? '').toLowerCase())
-  const cfg = { scenario: name, run, home, python, repo: REPO, appVersion: appVersion(rh), robust: robustEnabled(), ci }
+  const cfg = { scenario: name, run, home, python, repo: REPO, ncBinary: ncBinaryPath(rh), appVersion: appVersion(rh), robust: robustEnabled(), ci }
   result.screenLocked = screenLocked()
   if (result.screenLocked) result.notes.push('the screen was locked when the run started')
   const bundlePath = path.join(run, 'bundle.js')
