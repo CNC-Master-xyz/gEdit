@@ -1,7 +1,6 @@
 //! The number rules against `tests/fixtures/machines/numbers.json`, the golden set
-//! `src/lib/core/machines/numbers.ts` (vitest) and `_nc_machine.py` (unittest,
-//! `tests/python/test_machine.py`) pass as well. A disagreement between the three is a
-//! failure, not a rounding detail.
+//! `src/lib/core/machines/numbers.ts` (vitest) passes as well. A disagreement between the two
+//! is a failure, not a rounding detail.
 
 use std::path::PathBuf;
 
@@ -23,8 +22,7 @@ fn resolved_profile(id: &str) -> Json {
     load(&fixtures().join(format!("resolved/profiles/{}.json", id)))
 }
 
-/// A golden literal as the tokenizer would have produced it (`literal` in
-/// `test_machine.py`).
+/// A golden literal as the tokenizer would have produced it.
 fn literal(raw: &str) -> NumericLiteral {
     lex::lenient_number(raw).unwrap_or_else(|| panic!("{:?} does not parse", raw))
 }

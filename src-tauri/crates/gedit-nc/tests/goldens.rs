@@ -1,9 +1,8 @@
-//! The lexer against the goldens the TypeScript core and `gedit_nc` are held to.
+//! The lexer against the goldens the TypeScript core is held to as well.
 //!
 //! `tests/fixtures/tokens/<profileId>.json` and `tests/fixtures/numberformat.cases.json` are
-//! read by `src/lib/core/nc/tokenizer.test.ts`, `numberFormat.test.ts` and
-//! `tests/python/test_gedit_nc.py` as well. When one of the three has to change, the fixture
-//! changes with it and all three are run again.
+//! read by `src/lib/core/nc/tokenizer.test.ts` and `numberFormat.test.ts` as well. When one
+//! of the two has to change, the fixture changes with it and both are run again.
 
 use std::path::PathBuf;
 
@@ -117,7 +116,7 @@ fn every_golden_line_tokenizes_the_way_typescript_and_python_do() {
     }
 }
 
-/// A fixture's `original`, comma or point (`_parse_original` in `test_gedit_nc.py`).
+/// A fixture's `original`, comma or point.
 fn parse_original(text: &str) -> Option<NumericLiteral> {
     lex::lenient_number(text)
 }

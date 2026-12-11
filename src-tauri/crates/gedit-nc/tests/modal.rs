@@ -1,10 +1,9 @@
 //! The modal interpreter against `tests/fixtures/modal/**`, the goldens the TypeScript
-//! interpreter (`core/nc/modal.ts`) and `_nc_modal.py` (`tests/python/test_modal.py`) pass.
+//! interpreter (`core/nc/modal.ts`) passes as well.
 //!
 //! Each golden runs with the effective profile `tests/fixtures/resolved/effective/index.json`
-//! names for it, and with that entry's code database, as `tests/python/modal_dump.py` runs it.
-//! Only the keys a golden lists are compared (plan §7.4), in the goldens' own notation
-//! (`render` below is `render` of `test_modal.py`).
+//! names for it, and with that entry's code database. Only the keys a golden lists are
+//! compared (plan §7.4), in the goldens' own notation (`render` below).
 
 use std::path::{Path, PathBuf};
 

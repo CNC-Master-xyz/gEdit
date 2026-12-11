@@ -241,3 +241,67 @@ pub fn first_difference(want: &str, got: &str) -> String {
         around(&got)
     )
 }
+
+// ---------------------------------------------------------------------------
+// Rewriting a case (`UPDATE_RECORDED=1`)
+// ---------------------------------------------------------------------------
+
+/// Whether a replay rewrites the answer of a case that differs: `UPDATE_RECORDED=1`. Use it
+/// only for a change of output that is wanted, and read the diff before the commit.
+pub fn updating() -> bool {
+    std::env::var("UPDATE_RECORDED").is_ok_and(|value| value == "1")
+}
+
+/// An answer longer than this many characters is kept as its MD5 and length (the
+/// generator's `DIGEST_FROM`).
+pub const DIGEST_FROM: usize = 4000;
+
+/// JSON with no blanks, the form of one case line.
+pub fn compact(value: &Json) -> String {
+    match value {
+        Json::Arr(items) => {
+            let items: Vec<String> = items.iter().map(compact).collect();
+            format!("[{}]", items.join(","))
+        }
+        Json::Obj(obj) => {
+            let members: Vec<String> = obj
+                .iter()
+                .map(|(key, value)| format!("{}:{}", Json::from(key).dump(), compact(value)))
+                .collect();
+            format!("{{{}}}", members.join(","))
+        }
+        scalar => scalar.dump(),
+    }
+}
+
+/// A case with the members `drop` taken out and `add` put in at the end.
+pub fn with_answer(case: &Json, drop: &[&str], add: Vec<(&str, Json)>) -> Json {
+    let mut out = Obj::new();
+    for (key, value) in case.as_obj().expect("a case is an object").iter() {
+        if !drop.contains(&key) {
+            out.insert(key, value.clone());
+        }
+    }
+    for (key, value) in add {
+        out.insert(key, value);
+    }
+    Json::Obj(out)
+}
+
+/// Writes `new` cases over the cases at those places of the file at `path`. A file holds
+/// one case per line after its first line, so every other byte stays as it is.
+pub fn rewrite(path: &Path, new: &[(usize, Json)]) {
+    if new.is_empty() {
+        return;
+    }
+    let text =
+        std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {}", path.display(), e));
+    let mut lines: Vec<String> = text.split('\n').map(str::to_string).collect();
+    for (at, case) in new {
+        let line = &mut lines[at + 1];
+        let comma = if line.ends_with(',') { "," } else { "" };
+        *line = format!("{}{}", compact(case), comma);
+    }
+    std::fs::write(path, lines.join("\n")).unwrap_or_else(|e| panic!("{}: {}", path.display(), e));
+    println!("{}: {} case(s) rewritten", path.display(), new.len());
+}

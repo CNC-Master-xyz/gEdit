@@ -1,10 +1,10 @@
-//! The inner parts of the crate against what the Python oracle answered to the calls its
-//! behaviour tests make themselves (`tests/fixtures/recorded/inner`, written by
-//! `tests/python/record_oracle.py`).
+//! The inner parts of the crate against the recorded answers in
+//! `tests/fixtures/recorded/inner`. The recorder of the retired Python oracle wrote them
+//! from the calls that the oracle's behaviour tests made themselves (AD-60).
 //!
-//! A test of the oracle that calls the lexer, a number or machine reader, the modal
-//! interpreter, the path tracker, the drilling cycles or the geometry was recorded as a
-//! document for one of the crate's dump commands, with the oracle's dump of it:
+//! A test that called the lexer, a number or machine reader, the modal interpreter, the path
+//! tracker, the drilling cycles or the geometry was recorded as a document for one of the
+//! crate's dump commands, with the oracle's dump of it:
 //!
 //! | file              | dump command  | what a case is                                  |
 //! |-------------------|---------------|-------------------------------------------------|
@@ -17,9 +17,14 @@
 //! | `geom.json`       | `geom-dump`   | the same walks, under five operations           |
 //!
 //! Each runs here through the crate's own binary (`gedit-nc`), and every line it writes must
-//! be the oracle's line, byte for byte (`Json::dump` is the twin of Python's `json.dumps`). A
+//! be the stored line, byte for byte (`Json::dump` is the twin of Python's `json.dumps`). A
 //! long dump is stored as the MD5 of its text (`dumpMd5`): still byte for byte, but a
 //! difference is not shown.
+//!
+//! A case the crate answers differently is a change of behaviour. If the change is not
+//! wanted, fix the crate. If it is wanted, rewrite the case in the same commit:
+//! `UPDATE_RECORDED=1 cargo test --test recorded_inner` writes the crate's answer into every
+//! case that differs. Read the diff before the commit.
 
 mod md5;
 mod store;
@@ -30,10 +35,12 @@ use std::process::{Command, Stdio};
 
 use gedit_nc::json::{Json, Obj};
 use md5::md5_hex;
-use store::{cases, first_difference, recorded, Store};
+use store::{
+    cases, compact, first_difference, recorded, rewrite, updating, with_answer, Store, DIGEST_FROM,
+};
 
 /// `(file, case place, why)` of every recorded case the crate answers differently today.
-/// Empty: the crate answers every recorded case as the oracle did.
+/// Empty: the crate answers every recorded case as it is stored.
 const EXPECTED_DIFFERENCES: &[(&str, usize, &str)] = &[];
 
 fn binary() -> &'static str {
@@ -149,10 +156,35 @@ fn requests(file: &str, dump: &str) -> usize {
         .collect();
     let answers = run(&[dump], &(lines.join("\n") + "\n"));
     assert_eq!(answers.len(), calls.len(), "{}", file);
+    if updating() {
+        // Every case of a call that differs gets the crate's answers to all its calls.
+        let mut new: Vec<(usize, Json)> = Vec::new();
+        for ((at, _, answer), got) in calls.iter().zip(&answers) {
+            if store.decode(answer, None).dump() != *got && !new.iter().any(|(n, _)| n == at) {
+                let answered: Vec<Json> = calls
+                    .iter()
+                    .zip(&answers)
+                    .filter(|((other, _, _), _)| other == at)
+                    .map(|((_, request, _), got)| {
+                        let got = Json::parse(got).expect("an answer is JSON");
+                        Json::Arr(vec![(*request).clone(), got])
+                    })
+                    .collect();
+                let case = with_answer(
+                    &cases[*at],
+                    &["calls"],
+                    vec![("calls", Json::Arr(answered))],
+                );
+                new.push((*at, case));
+            }
+        }
+        new.sort_by_key(|(at, _)| *at);
+        rewrite(&recorded().join("inner").join(file), &new);
+    }
     let mut failed: Vec<(usize, String)> = Vec::new();
     for ((at, request, answer), got) in calls.iter().zip(&answers) {
         let want = store.decode(answer, None).dump();
-        if want != *got && !failed.iter().any(|(f, _)| f == at) {
+        if want != *got && !updating() && !failed.iter().any(|(f, _)| f == at) {
             failed.push((
                 *at,
                 format!(
@@ -172,7 +204,9 @@ fn requests(file: &str, dump: &str) -> usize {
 /// The documents of `file`, each run through `gedit-nc <dump> <document>`, with the work
 /// shared out over a few threads (each document is a process of its own).
 fn documents(file: &str, dump: &str, document: fn(&Store, &Json) -> Json) -> usize {
-    let (_, cases) = cases(&recorded().join("inner").join(file));
+    let path = recorded().join("inner").join(file);
+    let (_, cases) = cases(&path);
+    let new = std::sync::Mutex::new(Vec::new());
     let threads = std::thread::available_parallelism()
         .map_or(4, |n| n.get())
         .min(8);
@@ -181,6 +215,7 @@ fn documents(file: &str, dump: &str, document: fn(&Store, &Json) -> Json) -> usi
         for part in 0..threads {
             let cases = &cases;
             let failed = &failed;
+            let new = &new;
             scope.spawn(move || {
                 let store = Store::new();
                 for (at, case) in cases.iter().enumerate().skip(part).step_by(threads) {
@@ -228,6 +263,10 @@ fn documents(file: &str, dump: &str, document: fn(&Store, &Json) -> Json) -> usi
                         }
                         None => compare(&want, &got),
                     };
+                    if why.is_some() && updating() {
+                        new.lock().expect("lock").push((at, answered(case, &got)));
+                        continue;
+                    }
                     if let Some(why) = why {
                         let test = case.get("test").as_str().unwrap_or("?").to_string();
                         failed
@@ -239,9 +278,33 @@ fn documents(file: &str, dump: &str, document: fn(&Store, &Json) -> Json) -> usi
             });
         }
     });
+    let mut new = new.into_inner().expect("lock");
+    new.sort_by_key(|(at, _)| *at);
+    rewrite(&path, &new);
     let mut failed = failed.into_inner().expect("lock");
     failed.sort();
     verdict(file, cases.len(), failed)
+}
+
+/// A document case with the crate's dump `got` as its answer: the first line as `head` when
+/// the case has one, the rest as `dump`, or as its MD5 and length when it is long.
+fn answered(case: &Json, got: &[String]) -> Json {
+    let parse = |line: &String| Json::parse(line).expect("a dump line is JSON");
+    let has_head = !case.get("head").is_null();
+    let (head, rest) = got.split_at(usize::from(has_head).min(got.len()));
+    let mut answer: Vec<(&str, Json)> = Vec::new();
+    if has_head {
+        answer.push(("head", head.first().map_or(Json::Null, parse)));
+    }
+    let dump = Json::Arr(rest.iter().map(parse).collect());
+    if compact(&dump).len() > DIGEST_FROM {
+        let text: String = rest.iter().map(|line| format!("{}\n", line)).collect();
+        answer.push(("dumpMd5", Json::from(md5_hex(text.as_bytes()))));
+        answer.push(("dumpLines", Json::Int(rest.len() as i64)));
+    } else {
+        answer.push(("dump", dump));
+    }
+    with_answer(case, &["head", "dump", "dumpMd5", "dumpLines"], answer)
 }
 
 /// The document of a case: its `keys`, decoded. Lines stored as the text of a fixture are

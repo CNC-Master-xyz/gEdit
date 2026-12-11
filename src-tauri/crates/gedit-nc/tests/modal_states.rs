@@ -5,7 +5,7 @@
 //!
 //! - `goldens.json`: for the program of every modal golden (`tests/fixtures/modal/**`), with
 //!   the effective profile `resolved/effective/index.json` names for it, the state after
-//!   every line in the goldens' notation (`render` below, `render` of `test_modal.py`). The
+//!   every line in the goldens' notation (`render` below). The
 //!   first state of a golden is whole; each later one holds only the keys whose value
 //!   differs from the state before it.
 //! - `owner-public.json`: for every owner-public program (`tests/fixtures/nc/owner-public`),
@@ -75,8 +75,7 @@ fn marked(value: &Json, record: &Json) -> Json {
     }
 }
 
-/// The state as a golden writes it down (`render` of `test_modal.py`, `goldenView` of
-/// `tests/unit/helpers/modalParity.ts`).
+/// The state as a golden writes it down (`goldenView` of `tests/unit/helpers/modalParity.ts`).
 fn render(state: &Json) -> Json {
     let code_of = |key: &str| state.get(key).get("code").clone();
     let mut groups = Obj::new();

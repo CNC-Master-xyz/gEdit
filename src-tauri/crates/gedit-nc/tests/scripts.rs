@@ -1,5 +1,4 @@
-//! The commands against the golden cases of `tests/fixtures/scripts/<script>/`, the cases
-//! the Python scripts are held to (`tests/python/test_tool_list.py` and its siblings).
+//! The commands against the golden cases of `tests/fixtures/scripts/<script>/`.
 //!
 //! A case is a folder: `input.nc`, the optional `params.json`, the optional `case.json` that
 //! says which dialect and machine it runs with, the optional `preceding.nc` (the lines above
@@ -7,8 +6,8 @@
 //! `expected.nc` with `envelope.json` (the new text, and the message and findings beside
 //! it), `refused.json` alone (a geometry command that changes nothing: the input comes back
 //! and the file is the message and findings), or `expected.csv` with `envelope.json` (the
-//! statistics, whose folder is `statistics` and whose command is `time_estimate`). The context is built the way `helpers.ScriptCase.context` and the tests' `context_of`
-//! build it: the **effective** profile, its code database and its machine come from
+//! statistics, whose folder is `statistics` and whose command is `time_estimate`). The context
+//! has the **effective** profile, its code database and its machine. They come from
 //! `tests/fixtures/resolved/effective`, which TypeScript wrote.
 
 use std::path::{Path, PathBuf};
@@ -47,8 +46,7 @@ fn lines_of(text: &str) -> Vec<String> {
     text.split('\n').map(str::to_string).collect()
 }
 
-/// Two JSON values that are equal the way Python compares them: the order of an object's
-/// keys does not count.
+/// Two JSON values that are equal when the order of an object's keys does not count.
 fn same(a: &Json, b: &Json) -> bool {
     match (a, b) {
         (Json::Obj(a), Json::Obj(b)) => {
@@ -166,7 +164,7 @@ fn context_of(script: &str, folder: &str, case: &Path, input: &[String]) -> Json
     context.insert("machine", Json::Obj(machine));
     if script == "address_arithmetic" || script == "translate" {
         // A selection case runs to the end of its document: the app sends the lines
-        // below a selection, here none (`test_address_arithmetic.context_of`).
+        // below a selection, here none.
         let scope = context.get("input").and_then(Json::as_obj).cloned();
         if let Some(mut scope) = scope {
             if scope.get("scope").and_then(Json::as_str) == Some("selection")
@@ -342,4 +340,49 @@ fn expand_cycles_writes_every_golden_text_and_envelope() {
 #[test]
 fn the_time_estimate_writes_every_golden_table_and_envelope() {
     assert!(check_in("time_estimate", "statistics") >= 7);
+}
+
+#[test]
+fn expand_cycles_has_cases_of_every_dialect() {
+    let root = fixtures().join("scripts").join("expand_cycles");
+    let names: Vec<String> = std::fs::read_dir(&root)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    for prefix in ["fanuc-", "klartext-", "sinumerik-", "lathe-"] {
+        assert!(
+            names.iter().any(|name| name.starts_with(prefix)),
+            "no expand_cycles case starts with {}",
+            prefix
+        );
+    }
+}
+
+#[test]
+fn every_refusal_of_expand_cycles_a_program_can_show_has_a_golden() {
+    let root = fixtures().join("scripts").join("expand_cycles");
+    let mut shown = std::collections::BTreeSet::new();
+    for entry in std::fs::read_dir(&root).unwrap() {
+        let refused = entry.unwrap().path().join("refused.json");
+        if !refused.is_file() {
+            continue;
+        }
+        for finding in load(&refused).get("findings").items() {
+            if finding.get("severity").as_str() == Some("error") {
+                shown.insert(finding.get("reason").as_str().unwrap_or("").to_string());
+            }
+        }
+    }
+    // `no-code` and `resolution` need a database or a number that no built-in profile has.
+    // The recorded runs (`tests/fixtures/recorded/commands/expand_cycles.json`) hold them.
+    let missing: Vec<&str> = gedit_nc::cycles::REASONS
+        .iter()
+        .map(|(id, _)| *id)
+        .filter(|id| !["no-code", "resolution"].contains(id) && !shown.contains(*id))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "refusals with no golden in tests/fixtures/scripts/expand_cycles: {:?}",
+        missing
+    );
 }
