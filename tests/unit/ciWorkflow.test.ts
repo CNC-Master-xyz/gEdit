@@ -67,13 +67,14 @@ describe('ci.yml: the python job', () => {
     expect(python).toMatch(/- name: [^\n]*\n\s+if: matrix\.full\n\s+run: python -m unittest discover -s tests\/python -t \./);
   });
 
-  it('runs only the demo scripts and the header guard on Python 3.9 and on Windows', () => {
+  it('runs only the demo scripts on Python 3.9 and on Windows', () => {
     expect(python).toContain("- { os: ubuntu-22.04, python: '3.9', full: false }");
     expect(python).toContain("- { os: windows-latest, python: '3.12', full: false }");
-    expect(python).toMatch(/if: \$\{\{ !matrix\.full \}\}\n\s+run: python -m unittest tests\.python\.test_demo_scripts tests\.python\.test_builtin_headers\n/);
-    // Both modules exist, so the short legs cannot silently run nothing.
+    expect(python).toMatch(/if: \$\{\{ !matrix\.full \}\}\n\s+run: python -m unittest tests\.python\.test_demo_scripts\n/);
+    // The module exists, so the short legs cannot silently run nothing.
     expect(existsSync(ROOT + 'tests/python/test_demo_scripts.py')).toBe(true);
-    expect(existsSync(ROOT + 'tests/python/test_builtin_headers.py')).toBe(true);
+    // The guard of the command headers is a Rust test now (`src-tauri/src/scripts/builtin.rs`).
+    expect(python).not.toContain('test_builtin_headers');
   });
 
   it('gives the short legs a shorter time limit than the full suite', () => {

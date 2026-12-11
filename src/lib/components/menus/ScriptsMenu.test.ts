@@ -278,8 +278,8 @@ describe('the two lists (B1 A9)', () => {
   });
 
   it('has an icon of its own for every command that is built into gEdit', () => {
-    // The built-in commands are the headers the app embeds: `<name>.header` is the command `<name>.py`.
-    const shipped = readdirSync('src-tauri/src/scripts/builtin')
+    // The built-in commands are the headers of the crate's command list: `<name>.header` is the command `<name>.py`.
+    const shipped = readdirSync('src-tauri/crates/gedit-nc/src')
       .filter((name) => name.endsWith('.header'))
       .map((name) => name.replace(/\.header$/, '.py'))
       .sort();

@@ -151,7 +151,8 @@ pub struct RunRequest {
     pub timeout_secs: Option<u64>,
     /// The `input` mode the webview assumed from its last scan (a header-less script is
     /// `selection-or-document`). When the header on disk now says something else the run
-    /// is refused with [`HEADER_CHANGED`] so the webview can rescan. `None` skips the check.
+    /// is refused with [`HEADER_CHANGED`] so the webview can rescan. `None` skips the check,
+    /// and a built-in command is never checked: its header is part of the app.
     #[serde(default)]
     pub input: Option<ScriptInput>,
     /// The `output` mode the webview assumed, same rule as `input`.
@@ -1012,8 +1013,9 @@ pub fn script_run(
 ) -> Result<RunResult, String> {
     let settings = ScriptSettings::load(&app);
     let (target, header) = match discovery::built_in_of_id(&req.script_id) {
-        // A built-in command has no file: its header is the one embedded in the app, and
-        // nothing on disk is looked at.
+        // A built-in command has no file: its header is the one built into the app, and
+        // nothing on disk is looked at. That header cannot change after a scan, so it is
+        // not compared with what the webview saw.
         Some(name) => {
             let name = name?;
             (Target::BuiltIn(name), builtin::header(name))
@@ -1024,19 +1026,20 @@ pub fn script_run(
             // The header is read again here rather than trusted from the webview's last
             // `scripts_list`: the file on disk is what is about to run.
             let header = discovery::header_of(&script.path);
+            // The webview decides what to send on stdin, whether to ask for a selection and
+            // what to do with the answer from the modes it saw at the last scan. A header
+            // edited since then would run with the new code under the old modes (a
+            // `replace` script that is now `panel`, or the other way round), so the run is
+            // refused and the webview rescans.
+            if header_changed(&req, header.meta.as_ref()) {
+                return Err(format!(
+                    "{HEADER_CHANGED} the header of {} was changed after the scripts were listed",
+                    req.script_id
+                ));
+            }
             (Target::File(script), header)
         }
     };
-    // The webview decides what to send on stdin, whether to ask for a selection and what
-    // to do with the answer from the modes it saw at the last scan. A header edited since
-    // then would run with the new code under the old modes (a `replace` script that is
-    // now `panel`, or the other way round), so the run is refused and the webview rescans.
-    if header_changed(&req, header.meta.as_ref()) {
-        return Err(format!(
-            "{HEADER_CHANGED} the header of {} was changed after the scripts were listed",
-            req.script_id
-        ));
-    }
     if let Some(refusal) = header_conflict(header.meta.as_ref(), &req.script_id) {
         return Err(refusal);
     }

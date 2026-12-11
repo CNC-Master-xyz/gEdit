@@ -25,14 +25,13 @@ import {
 } from '../runtime/scenarios/p4-cycles-common.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const scriptsDir = join(root, 'tests', 'python', 'oracle');
+const headerDir = join(root, 'src-tauri', 'crates', 'gedit-nc', 'src');
 const fixtureDir = join(root, 'tests', 'fixtures', 'p4b', 'harness');
 const lines = (text: string): string[] => text.replace(/\r?\n$/, '').split(/\r?\n/);
 
-/** The `[[params]]` of a script's header: id, prefill and the labels of its choices, in order. */
-function header(script: string): { id: string; prefill?: string; labels: string[] }[] {
-  const source = readFileSync(join(scriptsDir, `${script}.py`), 'utf8');
-  const block = source.slice(0, source.indexOf('# ///', source.indexOf('# /// gedit') + 1));
+/** The `[[params]]` of a built-in command's header: id, prefill and the labels of its choices, in order. */
+function header(command: string): { id: string; prefill?: string; labels: string[] }[] {
+  const block = readFileSync(join(headerDir, `${command}.header`), 'utf8');
   return block
     .split('# [[params]]')
     .slice(1)
@@ -92,8 +91,8 @@ describe('the forms of the two scripts follow their headers', () => {
 });
 
 describe('the lists of built-in commands', () => {
-  it('m5-common.BUNDLED and the list of m4-scripts are the commands built into the app: every embedded header, sorted', () => {
-    const shipped = readdirSync(join(root, 'src-tauri', 'src', 'scripts', 'builtin'))
+  it('m5-common.BUNDLED and the list of m4-scripts are the commands built into the app: every header of the crate, sorted', () => {
+    const shipped = readdirSync(headerDir)
       .filter((f) => f.endsWith('.header'))
       .map((f) => `bundled:${f.replace(/\.header$/, '.py')}`)
       .sort();

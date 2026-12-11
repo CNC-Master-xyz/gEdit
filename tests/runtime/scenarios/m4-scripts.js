@@ -30,7 +30,7 @@ import { scenario } from '../lib/index.js'
 import { configPaths } from './m2-common.js'
 import { context, ready } from './m4-common.js'
 
-/** The commands built into the app (`src-tauri/src/scripts/builtin/*.header`), sorted (M10 added three, P4a added mirror, rotate and translate, P4b expand_cycles and time_estimate). */
+/** The commands built into the app (`src-tauri/crates/gedit-nc/src/*.header`), sorted (M10 added three, P4a added mirror, rotate and translate, P4b expand_cycles and time_estimate). */
 const BUNDLED = [
   'bundled:address_arithmetic.py',
   'bundled:expand_cycles.py',

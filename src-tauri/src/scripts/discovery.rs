@@ -139,16 +139,16 @@ pub fn built_in_of_id(id: &str) -> Option<Result<&'static str, String>> {
     )
 }
 
-/// One entry per built-in command, in [`builtin::HEADERS`] order (by file name), each
-/// described by its embedded header.
+/// One entry per built-in command, in the order of the crate's list
+/// (`gedit_nc::commands::COMMANDS`, by file name), each described by its header.
 ///
 /// The id is `bundled:<name>.py`, the id the command had as a Python script, **on purpose**:
 /// the webview keeps the last run, the per-script settings and the favourites by id, and
 /// they must survive the commands becoming built-in.
 pub fn built_in_entries() -> Vec<ScriptEntry> {
-    builtin::HEADERS
+    gedit_nc::commands::NAMES
         .iter()
-        .map(|(name, _)| {
+        .map(|name| {
             let file_name = format!("{name}.py");
             let header = builtin::header(name);
             ScriptEntry {

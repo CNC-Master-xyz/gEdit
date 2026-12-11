@@ -1,6 +1,6 @@
 # Continuous integration: type check, unit tests, frontend build and notices on Linux;
-# the Python oracle in full on Linux, and the demo scripts and the header guard on the oldest
-# and the newest supported interpreter;
+# the Python oracle in full on Linux, and the demo scripts on the oldest and the newest
+# supported interpreter;
 # Rust checks and debug bundles on macOS, Windows and Linux. The release workflow
 # (release.yml) calls this one on a version tag, without the debug bundles.
 # The runtime harness (tests/runtime) drives native macOS UI; it runs in its own workflow
@@ -117,8 +117,7 @@ jobs:
   #      code of ours, and its answer does not depend on the interpreter or the system.
   #   2. What reaches a user: the demo scripts gEdit offers to place in a user's folder
   #      (`src-tauri/demo-scripts`, `test_demo_scripts`), which the user runs with their own
-  #      interpreter, and the guard that the command headers embedded in the app equal the
-  #      oracle's (`test_builtin_headers`), which must not drift. Both are quick, so they run
+  #      interpreter. They are quick, so they run
   #      at both ends of the range as well: Python 3.9 on Linux (the oldest gEdit supports,
   #      and what macOS still ships) and Python 3.12 on Windows (`python.rs` has a Windows
   #      branch, and a fresh install gives the newest). Nothing in between can drift.
@@ -126,7 +125,7 @@ jobs:
     # The names are kept as they were, and not made to say what each leg runs (the step names
     # do): a branch protection rule on GitHub may name these checks, and a new name would
     # leave the old one pending for ever. The legs are `Python 3.12` (the full suite),
-    # `Python 3.9` and `Python 3.12 (Windows)` (the demo scripts and the header guard).
+    # `Python 3.9` and `Python 3.12 (Windows)` (the demo scripts).
     name: Python ${{ matrix.python }}${{ matrix.os == 'windows-latest' && ' (Windows)' || '' }}
     runs-on: ${{ matrix.os }}
     # The full suite took 13 to 19 minutes on 3.12 (the geometry oracle, the owner-public
@@ -157,13 +156,13 @@ jobs:
 
       # No `pip install`: a dependency here would mean an NC programmer cannot run the
       # demo scripts on a fresh machine.
-      - name: Python oracle, demo scripts and header guard (full suite)
+      - name: Python oracle and demo scripts (full suite)
         if: matrix.full
         run: python -m unittest discover -s tests/python -t .
 
-      - name: Demo scripts and header guard
+      - name: Demo scripts
         if: ${{ !matrix.full }}
-        run: python -m unittest tests.python.test_demo_scripts tests.python.test_builtin_headers
+        run: python -m unittest tests.python.test_demo_scripts
 
   rust:
     name: Rust (${{ matrix.os }})

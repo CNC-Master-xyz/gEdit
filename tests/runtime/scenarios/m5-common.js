@@ -29,7 +29,7 @@ export { context, ready, ribbonTab, setField, setInput }
 /** @typedef {import('../lib/api.js').Harness} Harness */
 
 /**
- * The commands built into the app (`src-tauri/src/scripts/builtin/*.header`, run by
+ * The commands built into the app (`src-tauri/crates/gedit-nc/src/*.header`, run by
  * `src-tauri/crates/gedit-nc`), sorted: the three of Phase 1, since M10 address arithmetic,
  * extents and the program checks, since P4a mirror, rotate and translate, and since P4b
  * expand_cycles and time_estimate. Their ids are still `bundled:<name>.py`.
