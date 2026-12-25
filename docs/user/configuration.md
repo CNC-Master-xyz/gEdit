@@ -24,6 +24,8 @@ The box at the top of the dialog finds a setting by its name, its help text or i
 `settings.json`, and a page by its heading. Type words; every word has to occur, capitals and
 accents do not matter, and the best matches come first (at most 20). Choose a hit with the
 mouse or the keyboard and the dialog opens its page and puts the cursor on that setting.
+The text behind **More** is searched too. A hit on a setting that is not shown now (an option
+of a setting that is switched off) puts the cursor on the setting that brings it up.
 `Esc` first clears the box and, pressed again, closes the dialog. An empty box finds nothing.
 
 The search covers the settings and the page headings. It does not look inside the contents of

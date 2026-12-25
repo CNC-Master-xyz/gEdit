@@ -34,11 +34,14 @@
   import {
     DEFAULTS,
     SETTING_FIELDS,
+    groupKey,
+    isShown,
     type SettingCategory,
     type SettingFieldMeta,
     type Settings,
   } from '$lib/core/settings/schema';
   import type { FieldChoice, FieldSpec } from '$lib/core/forms/types';
+  import { validateFields } from '$lib/core/forms/validate';
   import type { SearchEntry } from '$lib/core/settings/search';
   import type { ProfileColors } from '$lib/core/profiles/types';
   import { resolveLocale, type LocaleInfo } from '$lib/i18n/locale';
@@ -263,6 +266,8 @@
     };
     const help = message(meta.helpKey, deps);
     if (help !== undefined) spec.help = help;
+    const more = message(meta.moreKey, deps);
+    if (more !== undefined) spec.more = more;
     const own = meta.field.choices ?? [];
     if (own.length > 0) {
       spec.choices = own.map((choice) => ({
@@ -273,6 +278,98 @@
       spec.choices = deps.choicesFor?.(meta.key) ?? [];
     }
     return spec;
+  }
+
+  // --- step 2 of the layout: sub-headings, and rows that are an option of another row ---------
+
+  /** A run of rows of a page under one sub-heading (or the whole page, when it has none). */
+  export interface SettingsGroup {
+    /** The group id of the schema; null on a page without sub-headings. */
+    group: string | null;
+    /** The translated heading; null when there is none to show. */
+    heading: string | null;
+    /** The rows that are shown for the pending values, in table order. */
+    fields: FieldSpec[];
+    /** The ids of the rows that are an option of another row (`showWhen`): drawn set in. */
+    indent: string[];
+  }
+
+  /**
+   * The rows of `page` as the dialog draws them for the pending `values`: in table order, parted
+   * where the group changes, without a row whose condition does not hold (`isShown`) and without
+   * the rows `specs` does not hold (a list has a control of its own). A group whose rows are all
+   * hidden is left out, heading and all.
+   */
+  export function groupsOf(
+    page: SettingsPage,
+    specs: readonly FieldSpec[],
+    values: Readonly<Record<string, unknown>>,
+    deps: SpecDeps,
+  ): SettingsGroup[] {
+    const byId = new Map(specs.map((spec) => [spec.id, spec]));
+    const parts: SettingsGroup[] = [];
+    for (const meta of page.metas) {
+      const spec = byId.get(meta.key);
+      if (spec === undefined || !isShown(meta, values)) continue;
+      const group = meta.group ?? null;
+      let part = parts[parts.length - 1];
+      if (part === undefined || part.group !== group) {
+        const heading = group === null ? null : (message(groupKey(page.category, group), deps) ?? null);
+        part = { group, heading, fields: [], indent: [] };
+        parts.push(part);
+      }
+      part.fields.push(spec);
+      if (meta.showWhen !== undefined) part.indent.push(spec.id);
+    }
+    return parts;
+  }
+
+  /** The specs of the rows that are shown for `values` (a row without a meta is shown). */
+  export function shownSpecs(
+    specs: readonly FieldSpec[],
+    values: Readonly<Record<string, unknown>>,
+    metas: readonly SettingFieldMeta[] = SETTING_FIELDS,
+  ): FieldSpec[] {
+    const byKey = new Map<string, SettingFieldMeta>(metas.map((meta) => [meta.key, meta]));
+    return specs.filter((spec) => {
+      const meta = byKey.get(spec.id);
+      return meta === undefined || isShown(meta, values);
+    });
+  }
+
+  /**
+   * A row that is not shown cannot be corrected, so it may not keep a value that fails its check:
+   * Save would be blocked by a field nobody can see, or the value would be written. Such a value
+   * goes back to the saved one (`effective`). A hidden value that is fine is kept, so switching
+   * the other setting back shows what was typed. Returns `values` itself when nothing moves.
+   */
+  export function withoutHiddenErrors(
+    values: Record<string, unknown>,
+    effective: Settings,
+    specs: readonly FieldSpec[],
+    metas: readonly SettingFieldMeta[] = SETTING_FIELDS,
+  ): Record<string, unknown> {
+    const shown = new Set(shownSpecs(specs, values, metas).map((spec) => spec.id));
+    const hidden = specs.filter((spec) => !shown.has(spec.id));
+    if (hidden.length === 0) return values;
+    const bad = Object.keys(validateFields(hidden, values));
+    if (bad.length === 0) return values;
+    const next = { ...values };
+    for (const key of bad) next[key] = detach(effective[key as keyof Settings]);
+    return next;
+  }
+
+  /**
+   * The row to go to for the setting `key` (a search hit): the row itself, or, while its condition
+   * does not hold, the row of the setting it is an option of, where it can be switched on.
+   */
+  export function rowToShow(
+    key: string,
+    values: Readonly<Record<string, unknown>>,
+    metas: readonly SettingFieldMeta[] = SETTING_FIELDS,
+  ): string {
+    const meta = metas.find((entry) => entry.key === key);
+    return meta === undefined || meta.showWhen === undefined || isShown(meta, values) ? key : meta.showWhen.key;
   }
 
   /** Copies the container of a list value, so editing the form cannot touch `DEFAULTS`. */
@@ -401,7 +498,9 @@
       for (const meta of page.metas) {
         if (!meta.dialog) continue;
         const spec = specOf(meta, deps);
-        entries.push({ id: meta.key, kind: 'setting', tab: page.category, label: spec.label, help: spec.help ?? '' });
+        // The folded-away explanation is searched too: a word of it still finds the setting.
+        const help = [spec.help, spec.more].filter((text) => text !== undefined).join(' ');
+        entries.push({ id: meta.key, kind: 'setting', tab: page.category, label: spec.label, help });
       }
     }
     return entries;
@@ -454,7 +553,6 @@
   import { dialogs } from '$lib/app/dialogs';
   import { files } from '$lib/app/fileOps';
   import { status } from '$lib/app/status';
-  import { validateFields } from '$lib/core/forms/validate';
   import { searchSettings, type SearchHit } from '$lib/core/settings/search';
   import { availableLocales } from '$lib/i18n/locale';
   import { settingsOpenFile } from '$lib/platform/commands';
@@ -598,7 +696,8 @@
     }),
   );
 
-  const errors = $derived(validateFields(everySpec, current));
+  // Only the rows that are shown are checked: a hidden row holds a value that is fine (`set`).
+  const errors = $derived(validateFields(shownSpecs(everySpec, current), current));
   const blocked = $derived(Object.keys(errors).length > 0 || !colorsValid);
 
   /** Pages that hold a field the user has to fix before anything can be saved. */
@@ -610,11 +709,16 @@
     ),
   );
 
-  const activeSpecs = $derived(specs.get(active as SettingCategory) ?? []);
   const activeLists = $derived(listSpecs.get(active as SettingCategory) ?? []);
+  /** The rows of the page that is shown, under their sub-headings, for the pending values. */
+  const activeGroups = $derived.by(() => {
+    const page = pages.find((entry) => entry.category === active);
+    return page === undefined ? [] : groupsOf(page, specs.get(page.category) ?? [], current, specDeps);
+  });
 
   function set(id: string, value: unknown): void {
-    current = { ...current, [id]: value };
+    // Changing a setting can hide the rows that are its options (`showWhen`).
+    current = withoutHiddenErrors({ ...current, [id]: value }, synced, everySpec);
   }
 
   function errorsFor(list: FieldSpec[]): Record<string, Msg> {
@@ -698,7 +802,8 @@
     query = '';
     if (hit.entry.kind !== 'setting') return;
     await tick();
-    const control = pageElement === undefined ? null : controlOfRow(pageElement, hit.entry.id);
+    // An option that is not shown now leads to the setting that brings it up.
+    const control = pageElement === undefined ? null : controlOfRow(pageElement, rowToShow(hit.entry.id, current));
     control?.scrollIntoView?.({ block: 'nearest' });
     control?.focus();
   }
@@ -1026,13 +1131,19 @@
         {:else if active === CONFIGURATION_TAB}
           <ConfigurationPage />
         {:else}
-          <FormRenderer
-            layout="rows"
-            fields={activeSpecs}
-            values={current}
-            errors={errorsFor(activeSpecs)}
-            onChange={set}
-          />
+          {#each activeGroups as part (part.group ?? '')}
+            {#if part.heading !== null}
+              <h3 class="group" data-testid="settings-group" data-group={part.group}>{part.heading}</h3>
+            {/if}
+            <FormRenderer
+              layout="rows"
+              fields={part.fields}
+              indent={part.indent}
+              values={current}
+              errors={errorsFor(part.fields)}
+              onChange={set}
+            />
+          {/each}
           {#if active === 'appearance'}
             <div class="block">
               <RoleColorRows
@@ -1272,6 +1383,18 @@
     min-width: 0;
     padding-right: 10px;
     overflow-y: auto;
+  }
+
+  /* A sub-heading of a long page. The line under it is the line above its first row. */
+  .group {
+    margin: 16px 0 4px;
+    color: var(--text-active);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .group:first-child {
+    margin-top: 2px;
   }
 
   /* A part of a page that is not a row (the code colours): set off from the rows above it. */

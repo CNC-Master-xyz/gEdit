@@ -189,21 +189,49 @@ export interface SettingFieldMeta {
   key: keyof Settings;
   category: SettingCategory;
   /** `field.id` is the setting key, so a form's values record *is* a settings patch. */
-  field: Omit<FieldSpec, 'label' | 'help'>;
+  field: Omit<FieldSpec, 'label' | 'help' | 'more'>;
   /** i18n key in the `settings` namespace. */
   labelKey: string;
   /** i18n key in the `settings` namespace. */
   helpKey?: string;
+  /**
+   * i18n key in the `settings` namespace of a longer explanation, shown only when the user asks
+   * for it. A row has one only when its help would otherwise be a paragraph.
+   */
+  moreKey?: string;
   /** False for a key that can only be edited in `settings.json`. */
   dialog: boolean;
+  /**
+   * The sub-heading of its page the row stands under (`settings.groups.<category>.<group>`). A page
+   * either groups every row or none, and the rows of a group follow one another in the table.
+   */
+  group?: string;
+  /**
+   * The row is an option of another setting: it is shown, set in under that one, only while the
+   * other one's pending value is one of `values` (the number of versions, while copies are kept
+   * in gEdit). The other row is on the same page, in the same group, and before this one.
+   */
+  showWhen?: SettingCondition;
+}
+
+/** When a row that depends on another setting is shown (`SettingFieldMeta.showWhen`). */
+export interface SettingCondition {
+  key: keyof Settings;
+  values: readonly unknown[];
+}
+
+/** Whether the row is shown for these pending values. A row without a condition always is. */
+export function isShown(meta: Pick<SettingFieldMeta, 'showWhen'>, values: Readonly<Record<string, unknown>>): boolean {
+  const when = meta.showWhen;
+  return when === undefined || when.values.some((value) => Object.is(value, values[when.key]));
 }
 
 /** Builds one row, keeping `field.id` and `field.default` in step with `Settings`. */
 function meta<K extends keyof Settings>(
   key: K,
   category: SettingCategory,
-  spec: Omit<FieldSpec, 'id' | 'label' | 'help' | 'default'>,
-  o: { dialog?: boolean } = {},
+  spec: Omit<FieldSpec, 'id' | 'label' | 'help' | 'more' | 'default'>,
+  o: { dialog?: boolean; group?: string; showWhen?: SettingCondition } = {},
 ): SettingFieldMeta {
   return {
     key,
@@ -211,9 +239,20 @@ function meta<K extends keyof Settings>(
     field: { id: key, default: DEFAULTS[key], ...spec },
     labelKey: `settings.${key}.label`,
     helpKey: `settings.${key}.help`,
+    moreKey: `settings.${key}.more`,
     dialog: o.dialog ?? true,
+    ...(o.group === undefined ? {} : { group: o.group }),
+    ...(o.showWhen === undefined ? {} : { showWhen: o.showWhen }),
   };
 }
+
+/** The i18n key of a group's heading. */
+export function groupKey(category: SettingCategory, group: string): string {
+  return `settings.groups.${category}.${group}`;
+}
+
+/** While the copy made before a save is kept in gEdit (`files.backup`). */
+const KEPT_IN_GEDIT: SettingCondition = { key: 'files.backup', values: ['history'] };
 
 /** The choice labels are i18n keys, like `labelKey`; WP2.7 translates them. */
 function choice(key: keyof Settings, values: string[]): { label: string; value: unknown }[] {
@@ -247,19 +286,21 @@ export const SETTING_FIELDS: SettingFieldMeta[] = [
   meta('appearance.roleColors', 'appearance', { type: 'text' }, { dialog: false }),
 
   // Editor
-  meta('editor.tabWidth', 'editor', { type: 'integer', min: 1, max: 16 }),
-  meta('editor.insertSpaces', 'editor', { type: 'bool' }),
-  meta('editor.renderWhitespace', 'editor', {
-    type: 'choice',
-    choices: choice('editor.renderWhitespace', ['none', 'boundary', 'all']),
-  }),
-  meta('editor.wordWrap', 'editor', { type: 'bool' }),
-  meta('editor.minimap', 'editor', { type: 'bool' }),
-  meta('editor.lineNumbers', 'editor', { type: 'bool' }),
-  meta('editor.highlightCurrentLine', 'editor', { type: 'bool' }),
-  meta('editor.stickyScroll', 'editor', { type: 'bool' }),
-  meta('editor.dragAndDrop', 'editor', { type: 'bool' }),
-  meta('editor.emptySelectionClipboard', 'editor', { type: 'bool' }),
+  meta('editor.tabWidth', 'editor', { type: 'integer', min: 1, max: 16 }, { group: 'tabs' }),
+  meta('editor.insertSpaces', 'editor', { type: 'bool' }, { group: 'tabs' }),
+  meta(
+    'editor.renderWhitespace',
+    'editor',
+    { type: 'choice', choices: choice('editor.renderWhitespace', ['none', 'boundary', 'all']) },
+    { group: 'tabs' },
+  ),
+  meta('editor.wordWrap', 'editor', { type: 'bool' }, { group: 'display' }),
+  meta('editor.minimap', 'editor', { type: 'bool' }, { group: 'display' }),
+  meta('editor.lineNumbers', 'editor', { type: 'bool' }, { group: 'display' }),
+  meta('editor.highlightCurrentLine', 'editor', { type: 'bool' }, { group: 'display' }),
+  meta('editor.stickyScroll', 'editor', { type: 'bool' }, { group: 'display' }),
+  meta('editor.dragAndDrop', 'editor', { type: 'bool' }, { group: 'editing' }),
+  meta('editor.emptySelectionClipboard', 'editor', { type: 'bool' }, { group: 'editing' }),
   meta('editor.rulers', 'editor', { type: 'text' }, { dialog: false }),
 
   // Assistance
@@ -268,27 +309,48 @@ export const SETTING_FIELDS: SettingFieldMeta[] = [
     type: 'choice',
     choices: choice('assist.completion', ['auto', 'manual', 'off']),
   }),
-  meta('assist.acceptOnEnter', 'assistance', { type: 'bool' }),
+  // Nothing to accept while completion is off.
+  meta(
+    'assist.acceptOnEnter',
+    'assistance',
+    { type: 'bool' },
+    { showWhen: { key: 'assist.completion', values: ['auto', 'manual'] } },
+  ),
   meta('assist.motionColors', 'assistance', { type: 'bool' }),
 
   // Files
-  meta('files.recentLength', 'files', { type: 'integer', min: 0, max: 50 }),
-  meta('files.externalChange', 'files', {
-    type: 'choice',
-    choices: choice('files.externalChange', ['ask', 'reload']),
-  }),
+  meta('files.recentLength', 'files', { type: 'integer', min: 0, max: 50 }, { group: 'opening' }),
+  meta(
+    'files.externalChange',
+    'files',
+    { type: 'choice', choices: choice('files.externalChange', ['ask', 'reload']) },
+    { group: 'opening' },
+  ),
   // The choices come from the profile registry at render time (WP2.7).
-  meta('files.defaultProfile', 'files', { type: 'choice', choices: [], required: true }),
-  meta('files.backup', 'files', {
-    type: 'choice',
-    choices: choice('files.backup', ['history', 'sibling', 'off']),
-  }),
-  meta('files.backupCount', 'files', { type: 'integer', min: 1, max: 50 }),
-  meta('files.backupTotalMb', 'files', { type: 'integer', min: 0, max: 1000000 }),
-  meta('files.backupOrphanDays', 'files', { type: 'integer', min: 0, max: 3650 }),
-  meta('files.recovery', 'files', { type: 'bool' }),
-  meta('files.restoreSession', 'files', { type: 'bool' }),
-  meta('files.rememberPerFile', 'files', { type: 'bool' }),
+  meta('files.defaultProfile', 'files', { type: 'choice', choices: [], required: true }, { group: 'opening' }),
+  meta(
+    'files.backup',
+    'files',
+    { type: 'choice', choices: choice('files.backup', ['history', 'sibling', 'off']) },
+    { group: 'copies' },
+  ),
+  // The three limits are for the copies kept in gEdit only: a `.bak` next to the file is one file.
+  meta('files.backupCount', 'files', { type: 'integer', min: 1, max: 50 }, { group: 'copies', showWhen: KEPT_IN_GEDIT }),
+  meta(
+    'files.backupTotalMb',
+    'files',
+    { type: 'integer', min: 0, max: 1000000 },
+    { group: 'copies', showWhen: KEPT_IN_GEDIT },
+  ),
+  meta(
+    'files.backupOrphanDays',
+    'files',
+    { type: 'integer', min: 0, max: 3650 },
+    { group: 'copies', showWhen: KEPT_IN_GEDIT },
+  ),
+  meta('files.recovery', 'files', { type: 'bool' }, { group: 'restart' }),
+  meta('files.restoreSession', 'files', { type: 'bool' }, { group: 'restart' }),
+  meta('files.rememberPerFile', 'files', { type: 'bool' }, { group: 'restart' }),
 
   // Scripts
   meta('scripts.python', 'scripts', { type: 'file' }),

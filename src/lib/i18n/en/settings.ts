@@ -91,7 +91,23 @@ export default {
   scriptsFolderHelp: 'gEdit always reads this folder. Select the path to copy it.',
   pathUnknown: 'Not available',
 
+  // The sub-headings of the long pages: `groups.<category>.<group>` (`groupKey` in the schema)
+  groups: {
+    editor: {
+      tabs: 'Tabs and blanks',
+      display: 'What the editor shows',
+      editing: 'Mouse and clipboard',
+    },
+    files: {
+      opening: 'Opening files',
+      copies: 'A copy before saving',
+      restart: 'After a restart or a crash',
+    },
+  },
+
   // --- one entry per key of §7.7 -------------------------------------------
+  // `help` is one short line under the name. A longer explanation is `more`: the dialog folds it
+  // away under "More" and the search box looks through both.
 
   appearance: {
     theme: {
@@ -131,7 +147,7 @@ export default {
     },
     dragAndDrop: {
       label: 'Move selected text by dragging it',
-      help: 'Off by default, because dragging inside the editor competes with dropping a file into the window.',
+      help: 'Off by default: it competes with dropping a file into the window.',
     },
     emptySelectionClipboard: {
       label: 'Copy the whole line when nothing is selected',
@@ -152,7 +168,8 @@ export default {
     },
     acceptOnEnter: {
       label: 'Enter accepts a suggestion',
-      help: 'While the suggestion list is open, Enter takes the highlighted entry instead of ending the line. Off (the default), Enter always ends the block; Tab takes a suggestion in both cases.',
+      help: 'Enter then takes the highlighted entry instead of ending the block.',
+      more: 'This holds only while the suggestion list is open. Switched off (the default), Enter always ends the block. Tab takes a suggestion in both cases.',
     },
     motionColors: {
       label: 'Color lines by how they move',
@@ -161,7 +178,11 @@ export default {
   },
 
   files: {
-    recentLength: { label: 'Recent files to remember', help: 'Zero turns the recent list off: nothing new is added and the list is hidden. The list is kept and comes back when you set a number again.' },
+    recentLength: {
+      label: 'Recent files to remember',
+      help: '0 to 50. With 0 the recent list is hidden.',
+      more: 'Zero turns the recent list off: nothing new is added and the list is hidden. The list is kept and comes back when you set a number again.',
+    },
     externalChange: {
       label: 'When a file changes outside gEdit',
       help: 'A document with unsaved changes always asks, whatever is set here.',
@@ -173,7 +194,7 @@ export default {
     },
     backup: {
       label: 'Keep a copy before saving',
-      help: 'The copy is made from what is on disk just before gEdit writes over it, so the previous version of the program is never gone.',
+      help: 'The copy is the version on disk, made just before gEdit writes over it.',
       choices: {
         history: 'In gEdit (keeps several versions)',
         sibling: 'Next to the file (.bak)',
@@ -182,15 +203,17 @@ export default {
     },
     backupCount: {
       label: 'Versions to keep',
-      help: 'How many earlier versions of each file gEdit keeps. Only for copies kept in gEdit.',
+      help: 'How many earlier versions of each file gEdit keeps.',
     },
     backupTotalMb: {
       label: 'Most space for earlier versions (MB)',
-      help: 'When the earlier versions of all files together take more than this, the oldest ones are deleted. The newest version of every file is always kept. Earlier versions of a file on a USB stick, a network share or another disk are never deleted because the file seems to be missing. 0 means no limit. Only for copies kept in gEdit.',
+      help: 'Above this, the oldest versions are deleted. 0 means no limit.',
+      more: 'The limit is for the earlier versions of all files together. The newest version of every file is always kept. Earlier versions of a file on a USB stick, a network share or another disk are never deleted because the file seems to be missing.',
     },
     backupOrphanDays: {
       label: 'Delete earlier versions of deleted files after (days)',
-      help: 'Earlier versions of a file that was deleted (or whose folder was renamed or moved) on this computer\'s own disk are deleted this many days after the last one was made. Files on a USB stick, a network share or another disk are not covered: their earlier versions only go when the space limit above is reached, and the newest one stays. 0 means keep them for ever. Only for copies kept in gEdit.',
+      help: 'Counted from the last version made. 0 means keep them for ever.',
+      more: 'This is for a file that was deleted, or whose folder was renamed or moved, on this computer\'s own disk. Files on a USB stick, a network share or another disk are not covered: their earlier versions only go when the space limit above is reached, and the newest one stays.',
     },
     recovery: {
       label: 'Recover unsaved changes after a crash',
@@ -229,7 +252,8 @@ export default {
   ui: {
     language: {
       label: 'Language',
-      help: 'The language of the menus and messages. The change applies the next time gEdit starts. A text that is missing in the chosen language is shown in English.',
+      help: 'The language of the menus and messages. The change applies the next time gEdit starts.',
+      more: 'A text that is missing in the chosen language is shown in English.',
     },
   },
   packages: {

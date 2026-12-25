@@ -67,6 +67,11 @@ export interface FieldSpec {
   label: string;
   /** Display text, shown under or next to the control. */
   help?: string;
+  /**
+   * Display text: a longer explanation, folded away under the help until the user opens it. For a
+   * field whose help would otherwise be a paragraph (the settings dialog).
+   */
+  more?: string;
   /** Used by `initialValues` when nothing is remembered. */
   default?: unknown;
   /** An empty value is rejected by `validateFields`. */

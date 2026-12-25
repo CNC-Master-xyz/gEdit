@@ -307,7 +307,8 @@ yours alone. On macOS and Linux the `.bak` copy is given the same permissions as
 program it was made from, so a program only you can read does not get a copy beside it
 that everyone can.
 
-**How many, and how much.** `Settings ▸ Files ▸ Versions to keep` (1 to 50, default 5) is how
+**How many, and how much.** The three settings below are on the page only while the copy is
+kept **In gEdit**. `Settings ▸ Files ▸ Versions to keep` (1 to 50, default 5) is how
 many earlier versions gEdit keeps **per file**: save the same program six times and the oldest
 of the six goes. The `.bak` setting keeps exactly one, so the second save overwrites the copy
 the first made. Two more settings on the same page bound the folder as a whole. Both apply
@@ -1106,6 +1107,14 @@ Assistance, Files and Scripts each setting is one line, with its name and a shor
 on the left and the control on the right; a number has a short box, and a path keeps the full
 width under its name. On the Keyboard page the text and the search box stay in place and the
 list of commands scrolls. On a small window the dialog is as large as the window allows.
+
+The long pages have sub-headings: Editor has *Tabs and blanks*, *What the editor shows* and
+*Mouse and clipboard*; Files has *Opening files*, *A copy before saving* and *After a restart
+or a crash*. A setting that is an option of another one stands set in under it and is shown only
+while it applies: the three limits for earlier versions while the copy is kept **In gEdit**, and
+**Enter accepts a suggestion** while code completion is not **Off**. A value you set there is
+kept while the row is hidden. Under each name is one short line; where there is more to say,
+the line ends in **More**, which opens the rest.
 
 **Closing the dialog with something unsaved asks first.** If you typed a new value and leave
 without **Save** — **Cancel**, `Esc`, a click outside the dialog, or **Open settings file** —

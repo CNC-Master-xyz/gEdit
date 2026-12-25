@@ -15,6 +15,8 @@ export default {
   pickFolder: 'Choose a folder for {label}',
   /** Accessible name of that button, which shows only the shared "Browse…" label. */
   browseFor: 'Browse for {label}',
+  /** Opens a field's longer explanation (`FieldSpec.more`), folded away under its help. */
+  more: 'More',
   /** Shown as the selected option while the value matches none of the choices. */
   choosePlaceholder: 'Select…',
   /** A `choice` or `address-list` field whose choices are still empty. */

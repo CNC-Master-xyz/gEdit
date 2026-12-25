@@ -140,7 +140,7 @@
      not jump when the page changes. A height, not a max-height: the dialog fills it and scrolls
      its own parts. On a small window it is as large as the window allows. */
   .modal-panel.large {
-    width: min(960px, 94vw);
+    width: min(1000px, 94vw);
     height: min(680px, 84vh);
     max-height: none;
   }

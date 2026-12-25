@@ -43,12 +43,17 @@ import SettingsDialog, {
   languageChoices,
   savedMessage,
   searchEntriesOf,
+  groupsOf,
+  rowToShow,
+  shownSpecs,
+  withoutHiddenErrors,
   type SpecDeps,
 } from './SettingsDialog.svelte';
 import { validateFields } from '$lib/core/forms/validate';
 import {
   DEFAULTS,
   SETTING_FIELDS,
+  groupKey,
   type SettingFieldMeta,
   type Settings,
 } from '$lib/core/settings/schema';
@@ -639,7 +644,9 @@ describe('the settings search (rule 43)', () => {
 
   it('finds a setting by its label, its help text or its key, and a page by its heading', () => {
     expect(hitIds('tab width')[0]).toBe('editor.tabWidth');
-    expect(hitIds('previous version never gone')).toContain('files.backup');
+    expect(hitIds('version on disk writes over')).toContain('files.backup');
+    // The folded-away explanation is searched as well as the short help.
+    expect(hitIds('usb stick')).toContain('files.backupTotalMb');
     expect(hitIds('assist.motionColors')[0]).toBe('assist.motionColors');
     expect(searchSettings('keyboard', entries)[0]).toMatchObject({ entry: { id: 'keyboard', kind: 'page', tab: 'keyboard' } });
     expect(hitIds('packages')[0]).toBe('packages');
@@ -813,5 +820,112 @@ describe('rebasePalette (the live code colours move while the dialog is open)', 
   it('returns the same palette when the live colours did not move', () => {
     const colors = { dark: { feed: '#ffcc00' } };
     expect(rebasePalette(colors, before, { ...before })).toBe(colors);
+  });
+});
+
+describe('sub-headings, options of another setting, and the longer explanation (layout step 2)', () => {
+  const real: SpecDeps = { translate: t, hasKey };
+  const page = (category: string) => pagesOf().find((entry) => entry.category === category)!;
+  const specsOf = (category: string) => page(category).metas.filter((m) => !isListKey(m.key)).map((m) => specOf(m, real));
+  const values = (over: Record<string, unknown> = {}) => ({ ...snapshotValues(DEFAULTS), ...over });
+
+  it('has a heading text for every group of the table', () => {
+    const missing = SETTING_FIELDS.flatMap((m) =>
+      m.dialog && m.group !== undefined && !hasKey(groupKey(m.category, m.group)) ? [groupKey(m.category, m.group)] : [],
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it('parts the Files page under three headings, in table order', () => {
+    const parts = groupsOf(page('files'), specsOf('files'), values(), real);
+    expect(parts.map((part) => part.group)).toEqual(['opening', 'copies', 'restart']);
+    expect(parts.every((part) => typeof part.heading === 'string' && part.heading !== '')).toBe(true);
+    expect(parts.flatMap((part) => part.fields.map((spec) => spec.id))).toEqual(specsOf('files').map((spec) => spec.id));
+  });
+
+  it('draws a page without groups as one part without a heading', () => {
+    const parts = groupsOf(page('assistance'), specsOf('assistance'), values(), real);
+    expect(parts).toHaveLength(1);
+    expect(parts[0].group).toBeNull();
+    expect(parts[0].heading).toBeNull();
+  });
+
+  it('shows the limits of the copies only while the copies are kept in gEdit, set in under that setting', () => {
+    const limits = ['files.backupCount', 'files.backupTotalMb', 'files.backupOrphanDays'];
+    const copies = (backup: string) =>
+      groupsOf(page('files'), specsOf('files'), values({ 'files.backup': backup }), real).find((part) => part.group === 'copies')!;
+    expect(copies('history').fields.map((spec) => spec.id)).toEqual(['files.backup', ...limits]);
+    expect(copies('history').indent).toEqual(limits);
+    for (const backup of ['sibling', 'off']) {
+      expect(copies(backup).fields.map((spec) => spec.id)).toEqual(['files.backup']);
+      expect(copies(backup).indent).toEqual([]);
+    }
+  });
+
+  it('shows "Enter accepts a suggestion" only while completion is on', () => {
+    const rows = (completion: string) =>
+      groupsOf(page('assistance'), specsOf('assistance'), values({ 'assist.completion': completion }), real)[0].fields.map((s) => s.id);
+    expect(rows('auto')).toContain('assist.acceptOnEnter');
+    expect(rows('manual')).toContain('assist.acceptOnEnter');
+    expect(rows('off')).not.toContain('assist.acceptOnEnter');
+  });
+
+  it('leaves out a group whose rows are all hidden, heading and all', () => {
+    const metas: SettingFieldMeta[] = [
+      meta({ group: 'a' }),
+      meta({ key: 'editor.wordWrap', field: { id: 'editor.wordWrap', type: 'bool' }, group: 'b', showWhen: { key: 'editor.tabWidth', values: [8] } }),
+    ];
+    const specs = metas.map((m) => specOf(m, noMessages));
+    const parts = groupsOf({ category: 'editor', metas }, specs, { 'editor.tabWidth': 4 }, noMessages);
+    expect(parts.map((part) => part.group)).toEqual(['a']);
+    expect(groupsOf({ category: 'editor', metas }, specs, { 'editor.tabWidth': 8 }, noMessages).map((part) => part.group)).toEqual(['a', 'b']);
+  });
+
+  it('checks only the rows that are shown', () => {
+    const specs = specsOf('files');
+    const off = values({ 'files.backup': 'off', 'files.backupCount': 999 });
+    expect(shownSpecs(specs, off).map((spec) => spec.id)).not.toContain('files.backupCount');
+    expect(validateFields(shownSpecs(specs, off), off)).toEqual({});
+    const on = values({ 'files.backup': 'history', 'files.backupCount': 999 });
+    expect(Object.keys(validateFields(shownSpecs(specs, on), on))).toEqual(['files.backupCount']);
+  });
+
+  it('puts a hidden value that fails its check back to the saved one, and keeps a hidden value that is fine', () => {
+    const specs = specsOf('files');
+    const saved = { ...DEFAULTS, 'files.backupCount': 9 };
+    const bad = values({ 'files.backup': 'off', 'files.backupCount': 999, 'files.backupTotalMb': 250 });
+    const settled = withoutHiddenErrors(bad, saved, specs);
+    expect(settled['files.backupCount']).toBe(9);
+    expect(settled['files.backupTotalMb']).toBe(250);
+    expect(settled['files.backup']).toBe('off');
+    // Shown and wrong: left as typed, so the error can be read and corrected.
+    const shownBad = values({ 'files.backup': 'history', 'files.backupCount': 999 });
+    expect(withoutHiddenErrors(shownBad, saved, specs)).toBe(shownBad);
+    const fine = values({ 'files.backup': 'off' });
+    expect(withoutHiddenErrors(fine, saved, specs)).toBe(fine);
+  });
+
+  it('leads a search hit on a hidden option to the setting that brings it up', () => {
+    expect(rowToShow('files.backupCount', values({ 'files.backup': 'off' }))).toBe('files.backup');
+    expect(rowToShow('files.backupCount', values({ 'files.backup': 'history' }))).toBe('files.backupCount');
+    expect(rowToShow('editor.tabWidth', values())).toBe('editor.tabWidth');
+    expect(rowToShow('no.such.key', values())).toBe('no.such.key');
+  });
+
+  it('resolves the longer explanation only where the texts have one', () => {
+    const by = (key: string) => specOf(SETTING_FIELDS.find((m) => m.key === key)!, real);
+    expect(by('files.backupTotalMb').more).toMatch(/USB stick/);
+    expect(by('files.backupTotalMb').help!.length).toBeLessThan(80);
+    expect(by('editor.tabWidth').more).toBeUndefined();
+    expect(specOf(meta({ moreKey: 'settings.editor.tabWidth.more' }), noMessages).more).toBeUndefined();
+  });
+
+  // One short line under the name: a paragraph belongs behind "More".
+  it('keeps the help of every row of the dialog short', () => {
+    const long = SETTING_FIELDS.filter((m) => m.dialog)
+      .map((m) => [m.key, specOf(m, real).help ?? ''] as const)
+      .filter(([, help]) => help.length > 130)
+      .map(([key]) => key);
+    expect(long).toEqual([]);
   });
 });

@@ -20,6 +20,7 @@ The built-in help of every control now covers more: 111 templates instead of 50,
 ### Changed
 
 - **Settings dialog:** larger, and one size on every page, so it no longer grows and shrinks when you change the page. The list of pages stays in place and only the page scrolls. On Appearance, Editor, Assistance, Files and Scripts each setting is one line, with the name and its explanation on the left and the control on the right; a number has a short box. The Keyboard page has one scroll bar instead of two. No setting changed its meaning or its place.
+- **Settings, Editor and Files pages:** sub-headings part the settings. The limits for earlier versions are shown only while the copy is kept in gEdit, and "Enter accepts a suggestion" only while completion is on. The help under each name is one short line; a longer explanation opens with **More**, and the search box still finds its words.
 
 ### Fixed
 

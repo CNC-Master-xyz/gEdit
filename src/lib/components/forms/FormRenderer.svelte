@@ -43,10 +43,24 @@
      * same in both, so nothing changes for a keyboard or a screen reader.
      */
     layout?: 'stacked' | 'rows';
+    /**
+     * Ids of fields that are an option of the field before them (the number of versions under
+     * "keep a copy"): in the `rows` layout they are set in and drawn without the line above.
+     */
+    indent?: readonly string[];
     onChange: (id: string, value: unknown) => void;
   }
 
-  let { fields, values, errors = {}, context, idPrefix = '', layout = 'stacked', onChange }: Props = $props();
+  let {
+    fields,
+    values,
+    errors = {},
+    context,
+    idPrefix = '',
+    layout = 'stacked',
+    indent = [],
+    onChange,
+  }: Props = $props();
 
   /**
    * What the user actually typed into a numeric control, so `1.50` and a lone `-` stay on
@@ -58,6 +72,7 @@
   const controlId = (field: FieldSpec): string => `${idPrefix}field-${field.id}`;
   const helpId = (field: FieldSpec): string => `${idPrefix}field-${field.id}-help`;
   const errorId = (field: FieldSpec): string => `${idPrefix}field-${field.id}-error`;
+  const moreId = (field: FieldSpec): string => `${idPrefix}field-${field.id}-more`;
   const unitId = (field: FieldSpec): string => `${idPrefix}field-${field.id}-unit`;
   /** The unit span is drawn beside every control except a checkbox and the address list. */
   const hasUnit = (field: FieldSpec): boolean =>
@@ -262,6 +277,7 @@
     <div
       class="form-field"
       class:row={layout === 'rows'}
+      class:indent={layout === 'rows' && indent.includes(field.id)}
       data-testid="form-field"
       data-field={field.id}
       data-error={error?.key}
@@ -292,7 +308,22 @@
           {@render control(field, error)}
         {/if}
       {/if}
-      {#if field.help}<p class="form-help" id={helpId(field)}>{field.help}</p>{/if}
+      {#if field.more}
+        <!--
+          The longer explanation is folded away until asked for. A native disclosure, so the keyboard
+          and a screen reader open it; the help is its first line, with the word that opens it at
+          the end, so a field with more to say is no taller than one without.
+        -->
+        <details class="form-more" data-testid="form-more">
+          <summary>
+            <span class="form-help" id={helpId(field)}>{field.help ?? ''}</span>
+            <span class="form-more-word">{t('forms.more')}</span>
+          </summary>
+          <p class="form-help" id={moreId(field)}>{field.more}</p>
+        </details>
+      {:else if field.help}
+        <p class="form-help" id={helpId(field)}>{field.help}</p>
+      {/if}
       {#if error}
         <p class="form-error" id={errorId(field)}>{t(error.key, error.params)}</p>
       {/if}
@@ -410,6 +441,47 @@
     font-size: 12px;
   }
 
+  /* The longer explanation, folded away: the help line ends in a quiet word that opens it. */
+  .form-more {
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+
+  .form-more > summary {
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .form-more > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .form-more-word {
+    color: var(--accent-text);
+    white-space: nowrap;
+  }
+
+  .form-more-word::after {
+    content: ' \25B8';
+  }
+
+  .form-more[open] .form-more-word::after {
+    content: ' \25BE';
+  }
+
+  .form-more > summary:hover .form-more-word {
+    text-decoration: underline;
+  }
+
+  .form-more > summary:focus-visible {
+    outline: 1px solid var(--accent-text);
+    outline-offset: 2px;
+  }
+
+  .form-more[open] > summary {
+    margin-bottom: 2px;
+  }
+
   /* `layout="rows"`: a grid of two columns. The elements keep their order in the document (label,
      control, help, error); the grid only places them. The control is in the right column and
      spans the lines of the left one, so a long help text does not push it down. */
@@ -429,8 +501,16 @@
 
   .form-field.row > .form-label,
   .form-field.row > .form-help,
+  .form-field.row > .form-more,
   .form-field.row > .form-error {
     grid-column: 1;
+  }
+
+  /* An option of the field before it: set in, and without the line that parts two settings. The
+     control column keeps its place, because it is as wide as in the other rows. */
+  .form-field.row.indent {
+    padding: 2px 0 9px 20px;
+    border-top: 0;
   }
 
   .form-field.row > .form-label {
@@ -441,7 +521,7 @@
   .form-field.row > :global(.form-control),
   .form-field.row > .form-unit-row,
   .form-field.row > .form-path {
-    grid-row: 1 / span 3;
+    grid-row: 1 / span 4;
     grid-column: 2;
   }
 
