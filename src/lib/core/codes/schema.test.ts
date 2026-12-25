@@ -488,7 +488,7 @@ describe('schemas/codes.schema.json (P4.39b)', () => {
     ];
     const SETS = [
       'feedUnit', 'speedUnit', 'distance', 'units', 'plane', 'cycle', 'speedLimit', 'speedLimitBound', 'diameter', 'tcp', 'planeFromAxisWord',
-      'spindle', 'toolSpindle', 'motion', 'path', 'arcDirection', 'radiusComp', 'compSide', 'lengthComp', 'exitSpeed', 'language', 'cycleReturn', 'callAfterMoves',
+      'spindle', 'toolSpindle', 'motion', 'path', 'arcDirection', 'radiusComp', 'compSide', 'lengthComp', 'exitSpeed', 'language', 'cycleReturn', 'callAfterMoves', 'spindleWord',
     ];
     const SCHEMA = ['kind', 'steps', 'returnBy', 'relativeDepth', 'leaves', 'defaults', 'feedOutZero'];
     const STEP = ['step', 'to', 'feed', 'mode', 'retract', 'back', 'reentry', 'retractAt', 'at'];

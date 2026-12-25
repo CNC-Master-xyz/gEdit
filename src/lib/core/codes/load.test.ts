@@ -342,6 +342,20 @@ describe('loadCodeDb', () => {
     expect(problems.map((p) => p.path)).toEqual(['codes[1].keepsCycle', 'codes[4].frameUnread', 'codes[6].params[0].machineValue']);
   });
 
+  it('copies spindleWord', () => {
+    const { db, problems } = load({
+      dialect: 'x',
+      version: 1,
+      codes: [
+        { code: 'G297', label: 'S is a position', sets: { spindleWord: 'angle' } },
+        { code: 'G296', label: 'S is a speed', sets: { spindleWord: 'speed' } },
+        { code: 'G298', label: 'Wrong', sets: { spindleWord: 'rpm' } },
+      ],
+    });
+    expect(db.codes.map((e) => e.sets?.spindleWord ?? null)).toEqual(['angle', 'speed', null]);
+    expect(problems.map((p) => p.path)).toEqual(['codes[2].sets.spindleWord']);
+  });
+
   it('copies callAfterMoves', () => {
     const { db, problems } = load({
       dialect: 'x',

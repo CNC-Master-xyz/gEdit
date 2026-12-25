@@ -2612,17 +2612,23 @@
     },
     {
       "code": "G296",
-      "description": "Ends G297. A special function: the programming manual names it but does not describe its words.",
+      "description": "Ends G297. It is active after power-on. A special function: the programming manual names it but does not describe its words.",
       "label": "S is a spindle speed",
       "modal": true,
-      "review": "pending"
+      "review": "pending",
+      "sets": {
+        "spindleWord": "speed"
+      }
     },
     {
       "code": "G297",
-      "description": "S is a spindle position and no speed until G296, so do not scale the speeds of these blocks. A special function: the programming manual names it but does not describe its words.",
+      "description": "S is a spindle position and no speed until G296. Scale Spindle Speeds leaves it as written. A special function: the programming manual names it but does not describe its words.",
       "label": "S is a spindle position (C-axis mode)",
       "modal": true,
-      "review": "pending"
+      "review": "pending",
+      "sets": {
+        "spindleWord": "angle"
+      }
     },
     {
       "code": "G300",

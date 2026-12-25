@@ -247,7 +247,10 @@ describe('blocks the commands would have changed wrongly (second reading; each p
     expect([frames('macro'), frames('subprogram')]).toEqual([{ open: [], close: [] }, { open: [], close: [] }]);
   });
 
-  it('B12: the text of G297 says that S is no speed there (Scale Spindle Speed does not know it yet)', () => {
+  it('B12: S is a position of the spindle from G297 to G296, and no speed', () => {
+    expect(codesWith((e) => e.sets?.spindleWord !== undefined)).toEqual(['G296', 'G297']);
+    expect(['G296', 'G297'].map((c) => entry(c).sets?.spindleWord)).toEqual(['speed', 'angle']);
+    expect(['G296', 'G297'].map((c) => entry(c).modal)).toEqual([true, true]);
     expect(entry('G297').description).toContain('no speed until G296');
   });
 

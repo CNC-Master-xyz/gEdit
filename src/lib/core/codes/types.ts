@@ -551,6 +551,13 @@ export interface CodeSets {
    * crate (`modal.rs`); nothing in the webview reads it.
    */
   callAfterMoves?: 'on' | 'off';
+  /**
+   * What the plain spindle word (`S`) is from this code on: `'angle'` a position of the spindle
+   * and no speed (Okuma machining centre `G297`), `'speed'` a speed again (`G296`). Scale Spindle
+   * Speed leaves the angles as written. Read by the Rust crate (`scale_speed.rs`); nothing in the
+   * webview reads it.
+   */
+  spindleWord?: 'angle' | 'speed';
 }
 
 /** One G/M code, address keyword or cycle. */

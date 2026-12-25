@@ -1193,6 +1193,14 @@
             "limit"
           ]
         },
+        "spindleWord": {
+          "title": "What the spindle word is",
+          "description": "\"angle\": from this code on, the spindle word (S) is a position of the spindle and no speed (Okuma G297). \"speed\": it is a speed again (G296). Scale Spindle Speed leaves the angles as written.",
+          "enum": [
+            "angle",
+            "speed"
+          ]
+        },
         "callAfterMoves": {
           "title": "Runs a program after every move",
           "description": "\"on\": the control runs a program after every following move (Okuma MODIN). \"off\": the code ends that (MODOUT). The commands leave the positions in between as written.",

@@ -67,6 +67,7 @@ const SETS_VALUES = {
   cycleReturn: ['initial', 'r-plane', 'level', 'limit'],
   // Okuma `MODIN` and `MODOUT`: a program the control runs after every following move.
   callAfterMoves: ['on', 'off'],
+  spindleWord: ['angle', 'speed'],
 } as const satisfies Record<string, readonly string[]>;
 
 /** P10: the `sets` members that are flags, `true` or absent (`false` is read as absent). */
