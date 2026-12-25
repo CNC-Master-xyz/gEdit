@@ -1,0 +1,47 @@
+{
+  "title": "Tool list",
+  "columns": [
+    {
+      "key": "tool",
+      "label": "Tool"
+    },
+    {
+      "key": "description",
+      "label": "Description"
+    },
+    {
+      "key": "line",
+      "label": "First call"
+    },
+    {
+      "key": "calls",
+      "label": "Calls"
+    },
+    {
+      "key": "feed",
+      "label": "Feed"
+    },
+    {
+      "key": "speed",
+      "label": "Speed"
+    }
+  ],
+  "rows": [
+    {
+      "tool": "T1",
+      "description": "",
+      "line": 2,
+      "calls": 1,
+      "feed": "100",
+      "speed": "1000"
+    }
+  ],
+  "message": "1 tool, 1 without a description",
+  "findings": [
+    {
+      "line": 5,
+      "severity": "warning",
+      "message": "Tool change with a tool number gEdit cannot read (TOOL CALL Q5): 1 feed (F200) and 2 speeds (S2000, S2500) belong to the tool it loads, which the list cannot name, so they are in no tool's range."
+    }
+  ]
+}

@@ -12,7 +12,7 @@ How to use a page:
 | Page | What it covers | Rows |
 |---|---|---|
 | [templates.md](templates.md) | The built-in templates, by set: read the inserted text against your control | 111 |
-| [code-data.md](code-data.md) | Code entries filled in from the manuals in bug-fix round 1 and the v1.2.0 NC fix round, marked for your review (also P4b and the control help round), with the rows the earlier counts missed | 323 (322 open on 2026-12-25) |
+| [code-data.md](code-data.md) | Code entries filled in from the manuals in bug-fix round 1 and the v1.2.0 NC fix round, marked for your review (also P4b and the control help round), with the rows the earlier counts missed | 326 (325 open on 2026-12-25) |
 | [machine-facts.md](machine-facts.md) | What only your machines can say, per control, and where each fact is set in gEdit | 47 (57 open boxes on 2026-12-06) |
 | [manual-checks.md](manual-checks.md) | Checks on a real machine: macOS, Windows and Linux bundles, then features, including the renumber and review round X checks | 103 |
 | [exit-goldens.md](exit-goldens.md) | The exit-criteria goldens of Phase 1 and 2 and the translate, rotate and mirror goldens (P4a), none of them reviewed yet | 132 |

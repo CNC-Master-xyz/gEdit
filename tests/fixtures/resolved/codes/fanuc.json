@@ -902,6 +902,7 @@
       "description": "A straight feed move like G1, for this block only, that stops as soon as a signal arrives, for example from a probe; the program goes on with the next block. Macro variables hold the position where the signal came. Cutter radius compensation has to be off.",
       "group": "motion",
       "label": "Move until a signal comes",
+      "mayStopShort": true,
       "params": [
         {
           "address": "P",
@@ -1434,6 +1435,7 @@
       "code": "G51.1",
       "description": "Mirrors the following moves about the position the axis words give; the words are the place of the mirror axis, not a move. G50.1 ends it. Positions written after it are not the positions the tool reaches.",
       "frame": "open",
+      "frameByAxis": true,
       "group": "mirror",
       "label": "Programmable mirror image"
     },
@@ -1522,10 +1524,18 @@
     },
     {
       "code": "G54",
-      "description": "Selects the first work coordinate system.",
+      "description": "Selects the first work coordinate system. With P on a machining centre it selects an additional one, as G54.1 does.",
       "group": "offset",
       "label": "Work offset 1",
-      "modal": true
+      "modal": true,
+      "params": [
+        {
+          "address": "P",
+          "label": "Extended work offset number",
+          "min": 1
+        }
+      ],
+      "review": "pending"
     },
     {
       "code": "G55",
@@ -2029,6 +2039,7 @@
         },
         {
           "address": "K",
+          "expandRole": "repeat",
           "label": "Repeat count",
           "min": 0,
           "position": "none",
@@ -2094,6 +2105,7 @@
         },
         {
           "address": "K",
+          "expandRole": "repeat",
           "label": "Repeat count",
           "min": 0,
           "position": "none",
@@ -2420,6 +2432,7 @@
         },
         {
           "address": "K",
+          "expandRole": "repeat",
           "label": "Repeat count",
           "min": 0,
           "position": "none",
@@ -2485,6 +2498,7 @@
         },
         {
           "address": "L",
+          "expandRole": "repeat",
           "label": "Repeat count",
           "min": 0,
           "position": "none",
@@ -2543,6 +2557,7 @@
         },
         {
           "address": "L",
+          "expandRole": "repeat",
           "label": "Repeat count",
           "min": 0,
           "position": "none",
@@ -2774,6 +2789,7 @@
         },
         {
           "address": "K",
+          "expandRole": "repeat",
           "label": "Repeat count",
           "min": 0,
           "position": "none",
@@ -2830,6 +2846,7 @@
         },
         {
           "address": "K",
+          "expandRole": "repeat",
           "label": "Repeat count",
           "min": 0,
           "position": "none",

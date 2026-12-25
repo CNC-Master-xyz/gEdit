@@ -21,7 +21,7 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 | Fanuc lathe, system B | 177 | 4 | 19 (17) | 2 of its own | 6 of its own |
 | Heidenhain Klartext | 159 | 11 | 45 (37) | 10 | 29 |
 | Okuma OSP lathe | 195 | 18 | 32 (23) | 8 | 16 |
-| Sinumerik, turning and milling | 277 | 16 | 41 (37) | 11, and 1 program start for milling | 24, and 1 |
+| Sinumerik, turning and milling | 372 | 16 | 41 (37) | 11, and 1 program start for milling | 24, and 1 |
 | **Together** | | **69** | | **50** | **111** |
 
 "Cycles" are the code entries of the group `cycle` (and Okuma's LAP codes); "with a form" means

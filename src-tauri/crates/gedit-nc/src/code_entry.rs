@@ -136,6 +136,9 @@ pub struct CodeEntry<'c> {
     pub axis_words: Option<&'c str>,
     /// `axisWords` by its truth value, whatever it says.
     pub axis_words_truthy: bool,
+    /// `mayStopShort`: a signal can end the move before the position it writes (a probe move,
+    /// Fanuc `G31`), so where the tool stands after the block is not known.
+    pub may_stop_short: bool,
     /// `fNotFeed`: the feed word of a block with this code is no feed (a dwell time).
     pub f_not_feed: bool,
     /// `pitchFeed`: the feed word of a block with this code is a thread pitch.
@@ -154,6 +157,9 @@ pub struct CodeEntry<'c> {
     /// `expand`: the schema a cycle expands by (one schema, or `{by, cases}`); `None` when
     /// it is absent, empty or not an object.
     pub expand: Option<&'c Json>,
+    /// The address of the first parameter with `expandRole: "repeat"`: how often the cycle
+    /// runs. A cycle without [`CodeEntry::expand`] has it too.
+    pub repeat: Option<&'c str>,
 }
 
 impl<'c> CodeEntry<'c> {
@@ -170,6 +176,7 @@ impl<'c> CodeEntry<'c> {
             words_are_data: false,
             axis_words: None,
             axis_words_truthy: false,
+            may_stop_short: false,
             f_not_feed: false,
             pitch_feed: false,
             pitch_feed_ambiguous: false,
@@ -178,6 +185,7 @@ impl<'c> CodeEntry<'c> {
             tapping_elsewhere: false,
             threads_truthy: false,
             expand: None,
+            repeat: None,
         };
         let obj = match json.as_obj() {
             Some(obj) => obj,
@@ -197,10 +205,12 @@ impl<'c> CodeEntry<'c> {
                 "params" => {
                     read.program_number = program_number_of(json, false);
                     read.program_number_addressed = program_number_of(json, true).is_some();
+                    read.repeat = repeat_of(json);
                 }
                 "modal" => read.modal = value.is_true(),
                 "wordsAreData" => read.words_are_data = value.is_true(),
                 "axisWords" => axis_words = value,
+                "mayStopShort" => read.may_stop_short = value.is_true(),
                 "fNotFeed" => read.f_not_feed = value.is_true(),
                 "pitchFeed" => {
                     read.pitch_feed = value.is_true();
@@ -295,6 +305,13 @@ fn program_number_of(entry: &Json, addressed: bool) -> Option<&Json> {
         param.get("programNumber").truthy()
             && (!addressed || param.get("address").as_str().is_some())
     })
+}
+
+/// The address of the parameter that says how often a cycle runs.
+fn repeat_of(entry: &Json) -> Option<&str> {
+    params_of(entry)
+        .filter(|param| param.get("expandRole").as_str() == Some("repeat"))
+        .find_map(|param| param.get("address").as_str())
 }
 
 /// The value of `member` when it is text and one of `allowed`.

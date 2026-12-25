@@ -1,0 +1,52 @@
+{
+  "title": "Tool list",
+  "columns": [
+    {
+      "key": "tool",
+      "label": "Tool"
+    },
+    {
+      "key": "description",
+      "label": "Description"
+    },
+    {
+      "key": "line",
+      "label": "First call"
+    },
+    {
+      "key": "calls",
+      "label": "Calls"
+    },
+    {
+      "key": "feed",
+      "label": "Feed"
+    },
+    {
+      "key": "speed",
+      "label": "Speed"
+    }
+  ],
+  "rows": [
+    {
+      "tool": "T1",
+      "description": "WRITTEN FOR GEDIT - SYNTHETIC TEST PROGRAM, NOT FOR A MACHINE",
+      "line": 2,
+      "calls": 1,
+      "feed": "",
+      "speed": ""
+    }
+  ],
+  "message": "1 tool",
+  "findings": [
+    {
+      "line": 4,
+      "severity": "warning",
+      "message": "Tool change with a tool number gEdit cannot read (T=R5): 1 speed (S200) belongs to the tool it loads, which the list cannot name, so it is in no tool's range."
+    },
+    {
+      "line": 6,
+      "severity": "warning",
+      "message": "Tool change with a tool number gEdit cannot read (T1=R6): 1 speed (S300) belongs to the tool it loads, which the list cannot name, so it is in no tool's range."
+    }
+  ]
+}

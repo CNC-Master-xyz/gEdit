@@ -31,12 +31,31 @@ The built-in help of every control now covers more: 111 templates instead of 50,
 - **Fanuc parameter programs (`G10 L52` … `G11`):** Renumber and Remove Block Numbers changed parameter numbers before. Between these two blocks `N` is the number of the parameter and not a block number, so a program renumbered this way wrote the wrong parameters, silently. If you ran either command on such a program, compare it with the original before you use it. The lines up to and including the `G11` now stay as they are, and Results says so. The same goes for `G10` with `L3`, `L25`, `L30`, `L50`, `L75`, `L76` and `L77`, for the automatic block number and for the block numbers of templates. Taken from the Fanuc manuals, not tried on a control.
 - **The same Fanuc data in the built-in commands:** Scale feed rates, Scale spindle speeds and Address arithmetic changed the `F`, the `S` and other words of these lines (tool management data has both). They leave them now. Program checks no longer takes a parameter number for a jump target, and Tool list no longer counts a `T` there as a tool call.
 
+These problems were in the built-in commands of v1.2.0:
+
+- **Expand Drilling Cycles, Rotate and Mirror after a subprogram call** (`M98`, `L100`, `EXTCALL`, `CALL LBL`, `CALL PGM`): they worked with the positions from before the call. A cycle after a call could lose its X and Y and return to a wrong level; a turned block could get a wrong second axis. The positions now count as not known until the program writes them again, as after `G65`, and the block is refused until then.
+- **Expand Drilling Cycles after a tool change:** when the first cycle of the new tool wrote the same X and Y as the last hole, they were left out. They are now written, and the cycle is refused when the program writes no level after the change.
+- **Expand Drilling Cycles with `G98` and a start level at or below the bottom of the hole:** no retract was written, and the tool went to the next hole at depth. Such a cycle is now refused.
+- **A Fanuc mirror cancelled for one axis** (`G50.1 X0.` after `G51.1 X0. Y0.`): the program below it was read as not mirrored at all. The mirror now stays in force for the other axis, so Address Arithmetic, Translate, Rotate and Mirror leave or refuse the blocks under it, and Extents does not count them.
+- **The repeat count of Fanuc tapping and boring cycles** (`K` and `L`, for example `G91 G84 X10. K5`): it was read as one hole, so Rotate and Mirror could write a wrong second axis below the cycle and Extents showed too short a range. All repeats now count. After a count of 0 the position is not known.
+- **Address Arithmetic and Translate under a call that runs after every move** (Okuma `MODIN`, Sinumerik `MCALL L100`): the positions were changed although the called program works from them. They are now left as written or refused, as under Fanuc `G66`.
+- **Address Arithmetic and subprogram calls:** each call now gets a warning that the called program is not changed with the rest.
+- **Address Arithmetic, a cycle of one block inside a cycle that stays in force:** the blocks of the outer cycle after it were changed although the rest of that cycle was left. The outer cycle is now left as a whole.
+
 These four problems were in templates that shipped with v1.2.0:
 
 - **Fanuc lathe, system B, drilling on the face:** the `R` point was written under `G90`. The manuals disagree whether it is then a distance or a position; read as a position, the tool could go at rapid into the part. System B now has its own version under `G91`.
 - **Fanuc lathe, drilling on the face:** the sample values put the `R` point on the face itself.
 - **Okuma, driven-tool drilling:** the turning spindle was not stopped and the C axis not released before `M110`; the control refuses that.
 - **Sinumerik thread turning (`CYCLE99`):** the sample cut towards the chuck with `M4`, which is a left-hand thread.
+
+Wrong reports of the built-in commands, fixed:
+
+- **A tool number given as a variable** (`T#5`, `T=R5`, `T=V5`, `TOOL CALL Q5`) is now a tool change to a tool gEdit cannot name, with its own row in the tool list, Extents, Statistics and Time and the program map. Before, the positions, times and speeds after it were booked to the tool before.
+- **Sinumerik `TURN=R1`** (the number of turns as a variable) was read as no extra turn. Extents, Statistics and Time and the Backplot now say that they cannot compute this arc.
+- **Work offsets that differ only in their number** (`G54.1 P1` and `P2`, `G15 H1` and `H2`, Klartext cycle 247) were one row in Extents, and the Backplot did not note that they are laid over each other. Each number is now an offset of its own.
+- **Scale Spindle Speeds changed the angle of `M19 S90`** to `S45`. An `S` that belongs to a code of its block is now left as written and reported; the Sinumerik code database says that of `M19`. On the other dialects no manual writes the angle there, so the `S` is still scaled.
+- **Sinumerik `G505` to `G599`** were not known. Extents counted the positions after them under `G54`; each is now a work offset of its own.
 
 ## v1.2.0 (2026-12-08)
 

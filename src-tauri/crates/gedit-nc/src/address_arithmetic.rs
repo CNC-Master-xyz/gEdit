@@ -18,10 +18,12 @@ use crate::block;
 use crate::code_entry::{params_of, CodeEntries, Sets};
 use crate::data_entry::DataEntry;
 use crate::decimal::{Context, Decimal, Rounding};
+use crate::geom;
 use crate::json::{py_repr, Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, NumericLiteral, Token};
 use crate::machine;
 use crate::modal::{self, py_str, ModalInterpreter, Rotary, RotaryState};
+use crate::re::Regex;
 use crate::run::{self, count_text, decimals_param, thousands, Decimals};
 use crate::script::{self, Outcome};
 
@@ -1597,11 +1599,16 @@ struct Run<'a> {
     mcall: Option<usize>,
     macro_group: Option<usize>,
     macro_modal_group: Option<String>,
+    /// The cycle group of the program that runs after every move (`MODIN`, `MCALL L100`).
+    program_group: Option<usize>,
     pole: Option<usize>,
     rotary: RotaryState,
     /// Codes the database lacks, met in blocks the run had nothing to change in: (code,
     /// first line, blocks).
     unknown_seen: Vec<(String, i64, i64)>,
+    /// The blocks inside the run that call a program or a program part.
+    calls_seen: Vec<(i64, String)>,
+    call_rules: Vec<Regex>,
     pass_entry: Option<&'a Json>,
     /// address -> (literal, as written, line).
     pass_values: HashMap<String, (Option<NumericLiteral>, String, i64)>,
@@ -1640,9 +1647,12 @@ impl<'a> Run<'a> {
             mcall: None,
             macro_group: None,
             macro_modal_group: None,
+            program_group: None,
             pole: None,
             rotary,
             unknown_seen: Vec::new(),
+            calls_seen: Vec::new(),
+            call_rules: geom::call_rules(&cp.patterns),
             pass_entry: None,
             pass_values: HashMap::new(),
             pass_group: None,
@@ -1879,6 +1889,9 @@ impl<'a> Run<'a> {
         block.opens_frame = frame
             .as_ref()
             .is_some_and(|frame| block.lines.iter().any(|line| line.number == frame.line));
+        if block.inside && self.calls_program(&block) {
+            self.calls_seen.push((block.number(), block.as_written()));
+        }
         if !block.inside {
             self.note_level_above(&block);
             self.note_fk_above(&block);
@@ -1907,6 +1920,27 @@ impl<'a> Run<'a> {
         }
         self.blocks.push(block);
         Ok(())
+    }
+
+    /// Whether the block runs another program or a program part.
+    fn calls_program(&self, block: &Block<'a>) -> bool {
+        let interp = &self.interp;
+        // The heading of a program is written like a call (`PROC GROOVE(REAL X)`).
+        if modal::program_start_of(&block.lines[0].text(), self.cp).is_some() {
+            return false;
+        }
+        block
+            .entries
+            .iter()
+            .any(|(entry, _, _)| interp.entries.of(entry).calls_addressed())
+            || block.calls.iter().any(|(entry, _)| entry.is_none())
+            || block.lines.iter().any(|line| {
+                geom::text_calls(
+                    &lex::mask_comments(&line.text(), self.cp),
+                    &self.call_rules,
+                    interp,
+                )
+            })
     }
 
     /// Whether the lines above the selection leave the tool axis at a level they wrote.
@@ -2249,6 +2283,30 @@ impl<'a> Run<'a> {
             return self.macro_group;
         }
 
+        // A program the control runs after every move, until it is ended (Okuma `MODIN`,
+        // Sinumerik `MCALL` with a program behind it).
+        if self.interp.modal_program().is_none() || (block.modal_keyword && !block.calls.is_empty())
+        {
+            self.program_group = None;
+        } else {
+            let opens = entries
+                .iter()
+                .find(|(entry, _)| {
+                    let sets = sets_of(&self.interp.entries, entry);
+                    sets.text("callAfterMoves") == Some("on")
+                        || sets.text("cycle") == Some("call-modal-next")
+                })
+                .map(|(entry, _)| *entry);
+            if opens.is_some() {
+                self.mcall = None;
+                self.program_group = Some(self.new_group(GroupKind::Macro, opens, number));
+                return self.program_group;
+            }
+            if positions && self.program_group.is_some() {
+                return self.program_group;
+            }
+        }
+
         // T093: a DEF-active cycle whose values other cycles read (Klartext cycle 20).
         if let Some((entry, _)) = entries
             .iter()
@@ -2383,7 +2441,10 @@ impl<'a> Run<'a> {
                 self.groups[group].entry = Some(self.entry(active).unwrap_or(modal_start));
                 return Some(group);
             }
-            self.iso_group = None;
+            // A cycle of one block runs inside the modal one, which goes on after it.
+            if active.is_none() {
+                self.iso_group = None;
+            }
             return Some(self.new_group(GroupKind::Single, Some(last_start), number));
         }
         let runs_pass = self.pass_entry.is_some() && {
@@ -3097,6 +3158,25 @@ impl<'a> Run<'a> {
                     if one { "its" } else { "their" }
                 ),
             ));
+        }
+        let drilling = self.interp.active_cycle().and_then(|code| {
+            let entry = self.interp.entry(code)?;
+            (self.interp.entries.of(entry).sets.text("cycle") == Some("start")).then_some(code)
+        });
+        if let Some(cycle) = drilling {
+            if let Some(probe) = codes
+                .iter()
+                .find(|entry| self.interp.entries.of(entry).may_stop_short)
+            {
+                return Some((
+                    "cycle-not-reviewed",
+                    format!(
+                        "{} is a move that a signal can end, and the control's manual does not say what it does while {} is in force",
+                        name_of(probe),
+                        cycle
+                    ),
+                ));
+            }
         }
         for entry in codes {
             if !self.interp.entries.of(entry).call {
@@ -5503,6 +5583,10 @@ fn summary(run: &Run, findings: &Findings) -> String {
 /// One finding per refused block and per word left as written, in line order.
 fn collect_findings(run: &Run, findings: &mut Findings) {
     let mut rows: Vec<(i64, u8, &'static str, String, &'static str)> = Vec::new();
+    let changed = run
+        .blocks
+        .iter()
+        .any(|block| block.inside && block.refusal.is_none() && !block.edits.is_empty());
     for block in &run.blocks {
         if !block.inside {
             // A block that starts above the selection and runs into it: its head cannot be
@@ -5550,6 +5634,28 @@ fn collect_findings(run: &Run, findings: &mut Findings) {
         }
         for (number, text) in &block.notes {
             rows.push((*number, 2, "info", format!("{}.", text), "rounded"));
+        }
+    }
+    if changed {
+        // A call hands the control to lines this run may not have; the refusal of a call that
+        // hands over positions says so itself.
+        for (line, written) in &run.calls_seen {
+            let told = run.blocks.iter().any(|block| {
+                block.number() == *line
+                    && matches!(&block.refusal, Some((reason, _)) if *reason == "cycle-not-reviewed")
+            });
+            if !told {
+                rows.push((
+                    *line,
+                    0,
+                    "warning",
+                    format!(
+                        "{}: the program it calls is not changed, unless its lines are part of this run. Check that it still fits.",
+                        written
+                    ),
+                    "call-note",
+                ));
+            }
         }
     }
     for (code, line, count) in &run.unknown_seen {

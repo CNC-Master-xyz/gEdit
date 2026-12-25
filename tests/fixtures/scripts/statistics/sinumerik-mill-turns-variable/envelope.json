@@ -1,0 +1,17 @@
+{
+  "message": "Estimated time 0:01.3: feed 0:01.3, rapid 0:00.0, dwell 0:00.0, tool changes 0:00.0. 2 blocks are not estimated: 2 moves whose start or end is not known. The estimate is a lower bound: it counts 100 % feed and rapid override, no acceleration, no time to read a block and no look-ahead. No machine chosen: a value whose reading depends on the machine is not estimated.",
+  "findings": [
+    {
+      "line": 3,
+      "severity": "warning",
+      "message": "G0 X0 Y0 Z5: not estimated: where the move starts or ends is not known (the start of X: the program's first move of the axis, or the first after a move to a machine position, a roughing cycle's contour or a block gEdit cannot place).",
+      "reason": "position-unknown"
+    },
+    {
+      "line": 5,
+      "severity": "warning",
+      "message": "G3 X0 Y10 Z-3 I-10 J0 TURN=R1: not estimated: where the move starts or ends is not known (an arc gEdit cannot compute).",
+      "reason": "position-unknown"
+    }
+  ]
+}
