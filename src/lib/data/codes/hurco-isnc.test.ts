@@ -6,6 +6,10 @@
 // What is held here decides what a command does with a Hurco program: a cylinder radius read as
 // an angle, a retract read as "nothing moved", a tool direction read as an arc centre or a
 // register number read as a corner radius would each change the wrong thing without a word.
+//
+// Some marks here make the commands refuse what they cannot work out yet (repeats of a cycle, a
+// position beside a code that moves by itself). They stand in for a rule of the crate; take one
+// out only together with that rule.
 
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -113,7 +117,9 @@ describe('the Hurco ISNC file', () => {
     expect(gone(/^G\d/)).toHaveLength(42);
     expect(gone(/^M\d/)).toEqual(['M96', 'M97', 'M198']);
     // Words of the macro language that stand in no list of W 204 to 206 and 211.
-    expect(gone(/^[A-Z]{2}/)).toEqual(list('THEN ATN SQR RND POW ADP AX AXNUM POPEN PCLOS DPRNT BPRNT'));
+    expect(gone(/^[A-Z]{2}/)).toEqual(list('THEN ATN RND POW ADP AX AXNUM POPEN PCLOS DPRNT BPRNT'));
+    // The control takes the first letters of a keyword (W 204, 211): SQR is SQRT, the others are no first letters of anything.
+    expect(entry('SQR').description).toMatch(/SQRT/);
     for (const code of [...hurcoJson.remove, 'G107', 'G112', 'G113']) expect(lookupCode(DB, code), code).toBeNull();
   });
 
@@ -162,6 +168,22 @@ describe('moves', () => {
     expect(codesWith((e) => e.params?.some((p) => p.arcCount))).toEqual([]);
   });
 
+  it('says what gEdit does with a centre or radius that stays in force, and that A, B and C do not belong in an arc (W 61, 64, 65)', () => {
+    for (const code of ['G2', 'G3']) {
+      expect(entry(code).description, code).toMatch(/an R from an earlier block: that R is not multiplied/);
+      expect(entry(code).description, code).toMatch(/only some of I, J and K.*write all of them/);
+      expect(entry(code).description, code).toMatch(/A, B and C may not stand in an arc block/);
+    }
+  });
+
+  it('G29 goes to a position of the program, so it is moved with it; G28 goes to the machine (W 84-85)', () => {
+    expect(entry('G29').axisWords).toBeUndefined();
+    expect(entry('G29').sets).toEqual({ motion: 'rapid' });
+    expect(entry('G29').description).toMatch(/do not change the work offset between the two/);
+    expect(entry('G28')).toMatchObject({ axisWords: 'machine', sets: { motion: 'rapid' } });
+    expect(entry('G28').description).toMatch(/Always name the axes/);
+  });
+
   it('the arc in space is refused, and so is every move in it: both blocks hold a point on the arc (W 66)', () => {
     for (const code of ['G2.4', 'G3.4']) {
       expect(entry(code), code).toMatchObject({ group: 'motion', modal: true, frame: 'open', frameUnread: true });
@@ -183,6 +205,7 @@ describe('moves', () => {
     expect(words('G31')).toBe('X Y Z F');
     expect(entry('G31').modal).toBeUndefined();
     expect(param('G31', 'F')?.unit).toBe('feed');
+    expect(entry('G31').description).toMatch(/G43 in a G18 or G19 block, with G45 to G48.*only at the radius compensation/);
   });
 
   it('G45 to G48 do not end where the block says, so no word may be changed (W 101)', () => {
@@ -196,25 +219,33 @@ describe('moves', () => {
 });
 
 describe('codes that move although they look like a switch', () => {
-  it('M140 and the pallet changes leave no position known (W 182, 190)', () => {
-    for (const code of ['M140', 'M56', 'M57', 'M58']) {
+  const OWN_MOVES = ['M140', 'M25', 'M56', 'M57', 'M58'];
+
+  it('M140, M25 and the pallet changes leave no position known (W 179, 182, 190)', () => {
+    for (const code of OWN_MOVES) {
       expect(entry(code).wordsAreData, code).toBe(true);
-      expect(entry(code).description, code).toMatch(/without positions/);
+      expect(entry(code).description, code).toMatch(/no position counts as known after it/);
     }
+    for (const code of ['M140', 'M56', 'M57', 'M58']) expect(entry(code).description, code).toMatch(/without positions; the manual shows none/);
     expect(param('M140', 'L')).toMatchObject({ unit: 'length' });
     expect(param('M140', 'L')?.position).toBeUndefined();
   });
 
-  it('M25 is refused like a call, because other words may stand in its block (W 179)', () => {
-    expect(entry('M25').call).toBe(true);
-    expect(entry('M25').wordsAreData).toBeUndefined();
-    expect(entry('M25').description).toMatch(/like the call of another program/);
-    expect(codesWith((e) => e.call)).toEqual(['G165', 'G65', 'M25']);
+  it('a position in their block is refused, the code alone is not', () => {
+    // `wordsAreData` leaves an axis word as it is, so a shift would move everything but that word.
+    // The frame opens only when an axis word stands in the block; the value is one no program writes.
+    for (const code of OWN_MOVES) {
+      expect(entry(code), code).toMatchObject({ frame: 'open', frameUnread: true, frameZeroWords: ['X', 'Y', 'Z', 'A', 'B', 'C'], frameIdentity: '999999' });
+      expect(entry(code).description, code).toMatch(/If an axis word stands in it, gEdit does not move/);
+    }
+    // As a call, M25 refused every whole program it stands in.
+    expect(codesWith((e) => e.call)).toEqual(['G165', 'G65']);
   });
 
   it('G8.1 opens a frame and G8.2 is a motion block that only an upright tool ends (W 70-74)', () => {
     expect(entry('G8.1')).toMatchObject({ group: 'repositioning', frame: 'open', frameUnread: true });
-    expect(entry('G8.2')).toMatchObject({ group: 'repositioning', frame: 'open', positionsRotary: true, frameZeroWords: ['I', 'J', 'A', 'B'] });
+    expect(entry('G8.2')).toMatchObject({ group: 'repositioning', frame: 'open', positionsRotary: true, frameZeroWords: ['I', 'J', 'A', 'B', 'C'] });
+    expect(entry('G8.2').description).toMatch(/takes a G8\.2 without any words.*write I0 J0 K1/);
     for (const p of entry('G8.2').params ?? []) expect(p.position, p.address).toBe('other');
     for (const a of ['I', 'J', 'K']) expect(param('G8.2', a), a).toMatchObject({ unit: 'count', decimals: true });
     expect(param('G8.2', 'L')?.unit).toBe('length');
@@ -226,6 +257,7 @@ describe('coordinates', () => {
     expect(entry('G51.1')).toMatchObject({ group: 'mirror', frame: 'open', frameByAxis: true, axisWords: 'data' });
     expect(entry('G50.1')).toMatchObject({ group: 'mirror', frame: 'close', axisWords: 'data' });
     expect(entry('G50.1').description).toMatch(/not named stays mirrored/);
+    expect(entry('G51.1').description).toMatch(/G50 mode.*Check Program reports G68 only/);
     expect(codesWith((e) => e.group === 'mirror' && frameOf(e) === 'open' && !e.frameByAxis)).toEqual([]);
   });
 
@@ -250,6 +282,7 @@ describe('coordinates', () => {
     expect(entry('G51').description).toMatch(/two forms/);
     expect(entry('G50')).toMatchObject({ group: 'scaling', frame: 'close' });
     expect(codesWith((e) => e.sets?.speedLimit)).toEqual([]);
+    expect(entry('G51').alone).toBe(true);
   });
 
   it('G68.2 takes angles and directions, never the Euler angles or the P and Q of the Fanuc entry (W 120, PP 5)', () => {
@@ -263,9 +296,20 @@ describe('coordinates', () => {
     expect(entry('G69')).toMatchObject({ group: 'frame', frame: 'close' });
   });
 
-  it('only M128 lends I, J and K to the blocks behind it, so an arc elsewhere keeps its centre', () => {
+  it('no mode in force takes I, J and K away from an arc, M128 neither: its centre is multiplied with it (W 185)', () => {
     // A modal code outside the moves and cycles that declares I, J or K has them read in later blocks.
-    expect(codesWith((e) => e.modal && e.group !== 'motion' && e.group !== 'cycle' && e.params?.some((p) => 'IJK'.includes(p.address)))).toEqual(['M128']);
+    expect(codesWith((e) => e.modal && e.group !== 'motion' && e.group !== 'cycle' && e.params?.some((p) => 'IJK'.includes(p.address)))).toEqual([]);
+    expect(entry('M128').params).toBeUndefined();
+    expect(entry('M128').description).toMatch(/choose X, Y and Z together, or the tool direction changes/);
+  });
+
+  it('a tool direction turns the rotary axes and they stay turned, so they count as not known (W 120, 185-186)', () => {
+    expect(codesWith((e) => e.positionsRotary)).toEqual(['G68.2', 'G68.3', 'G8.2', 'M128']);
+    for (const code of ['G68.2', 'G68.3', 'M128']) expect(entry(code).description, code).toMatch(/until the program has written the rotary axes it uses again, for example G0 B0 C0/);
+  });
+
+  it('G17, G18 and G19 beside G43 say that gEdit takes them for a change of the plane (W 98)', () => {
+    for (const code of ['G17', 'G18', 'G19']) expect(entry(code).description, code).toMatch(/length offset.*leaves the plane as it is\. gEdit does not know that yet.*in two blocks/);
   });
 
   it('G52, G53, G54.1 and G92 follow this control', () => {
@@ -273,6 +317,9 @@ describe('coordinates', () => {
     expect(entry('G52').description).toMatch(/any work offset code.*G53/);
     expect(entry('G53')).toMatchObject({ axisWords: 'machine' });
     expect(entry('G53').modal).toBeUndefined();
+    expect(entry('G53').conflicts).toEqual(['tcp', 'code:G68.2']);
+    expect(entry('G53').description).toMatch(/G68\.3 nowhere here.*Check Program does not report it/);
+    expect(entry('G68.2').description).toMatch(/only the form with the two directions/);
     expect(param('G54.1', 'P')).toMatchObject({ required: true, min: 1, max: 93, unit: 'count' });
     expect(entry('G54').params).toBeUndefined();
     expect(entry('G92')).toMatchObject({ shift: true, axisWords: 'data' });
@@ -295,7 +342,7 @@ describe('tool compensation and tool tip control', () => {
     expect(words('G43.4')).toBe('Q');
     expect(param('G43.4', 'Q')).toMatchObject({ min: 0, max: 1, unit: 'count' });
     expect(entry('G43.4').sets).toBeUndefined();
-    for (const a of ['I', 'J', 'K']) expect(param('M128', a), a).toMatchObject({ unit: 'count', decimals: true });
+    expect(entry('G43.4').description).toMatch(/near the centre line of the C axis/);
   });
 
   it('D and R of G41.2 are register numbers, no lengths (W 187-189)', () => {
@@ -318,23 +365,31 @@ describe('tool compensation and tool tip control', () => {
 });
 
 describe('the cycles', () => {
-  it('repeat with K or L, and only K is a count gEdit follows: a block with L is refused, not misplaced (W 163)', () => {
+  it('a repeat is refused, in the cycle block and up to G80: the control steps on, gEdit does not (W 123, 163)', () => {
     for (const code of CYCLES) {
       expect(entry(code), code).toMatchObject({ group: 'cycle', modal: true });
       expect(entry(code).sets?.cycle, code).toBe('start');
-      expect(param(code, 'K'), code).toMatchObject({ unit: 'count', min: 0, max: 6, position: 'none', expandRole: 'repeat' });
-      // The crate reads one repeat word; `mode` makes it refuse a block that writes the other.
-      expect(param(code, 'L'), code).toMatchObject({ unit: 'count', min: 0, max: 6, position: 'mode' });
+      // K or L other than 1 opens the frame, and a cycle without them opens none.
+      expect(entry(code), code).toMatchObject({ frame: 'open', frameUnread: true, frameZeroWords: ['K', 'L'], frameIdentity: '1' });
+      for (const a of ['K', 'L']) {
+        expect(param(code, a), `${code} ${a}`).toMatchObject({ unit: 'count', min: 0, max: 6 });
+        // Without `position` a K or L in a line below the cycle code is refused too, also L0;
+        // `mode` lets a 0 pass and `none` every value.
+        expect(param(code, a)?.position, `${code} ${a}`).toBeUndefined();
+      }
+      // The crate counts the steps of one word only, in G91. L without a role is never written out.
+      expect(param(code, 'K')?.expandRole, code).toBe('repeat');
       expect(param(code, 'L')?.expandRole, code).toBeUndefined();
-      expect(entry(code).description, code).toMatch(/follows K; a block with L it does not move/);
+      expect(entry(code).description, code).toMatch(/does not move, turn or mirror a block with K or L.*follows K in G91 only.*does not count L at all/);
     }
+    expect(entry('G80')).toMatchObject({ group: 'cycle', frame: 'close' });
     expect(codesWith((e) => e.sets?.cycle === 'start')).toEqual([...CYCLES].sort());
   });
 
-  it('every word says what it is, so a shift can judge the block', () => {
+  it('every other word says what it is, so a shift can judge the block', () => {
     for (const code of CYCLES) {
       expect(param(code, 'R'), code).toMatchObject({ required: true, position: 'tool-axis' });
-      for (const p of entry(code).params ?? []) if (!'XYZ'.includes(p.address)) expect(p.position, `${code} ${p.address}`).toBeDefined();
+      for (const p of entry(code).params ?? []) if (!'XYZKL'.includes(p.address)) expect(p.position, `${code} ${p.address}`).toBeDefined();
       if (param(code, 'P')) expect(param(code, 'P')?.unit, code).toBe('dwell');
       if (param(code, 'Q')) expect(param(code, 'Q')?.unit, code).toBe('length');
       expect(param(code, 'F')?.unit, code).toBe('feed');
@@ -358,6 +413,7 @@ describe('the cycles', () => {
     expect(codesWith((e) => e.tapping)).toEqual([...TAPS, 'M29'].sort());
     expect(codesWith((e) => e.pitchFeedAmbiguous)).toEqual([]);
     expect(entry('M29').params).toBeUndefined();
+    for (const code of TAPS) expect(entry(code).description, code).toMatch(/Write F in the cycle block/);
   });
 
   it('names what the manual leaves open or forbids', () => {
@@ -402,6 +458,15 @@ describe('calls and switches', () => {
     expect(entry('M19')).toMatchObject({ ownWords: ['S'], sets: { spindle: 'off' } });
     expect(param('M19', 'S')).toMatchObject({ unit: 'angle', min: 0, max: 359 });
     expect(codesWith((e) => e.ownWords)).toEqual(['M19']);
+    // Also in front of M19: a position from M19 on, a speed again from M3, M4 or M6 on.
+    expect(entry('M19').sets?.spindleWord).toBe('angle');
+    expect(codesWith((e) => e.sets?.spindleWord === 'speed')).toEqual(['M3', 'M4', 'M6']);
+  });
+
+  it('the short forms of the jump and of the loop end do what the long ones do (W 204, 211)', () => {
+    for (const code of ['GO', 'GOT']) expect(entry(code).flow, code).toBe(entry('GOTO').flow);
+    expect(entry('EN').flow).toBe(entry('END').flow);
+    expect(entry('GOTO').description).toMatch(/does not follow a jump with a minus sign/);
   });
 
   it('M0 and M1 do not count as "spindle stopped", because cycle start turns it on again (W 174-175)', () => {
@@ -443,6 +508,7 @@ describe('the templates', () => {
   it('claims nothing the manual leaves open', () => {
     expect(template('five-axis').description).toMatch(/does not say how G43\.4 is switched off/);
     expect(template('boring-dwell').description).toMatch(/at the feed and in another at rapid/);
+    expect(template('five-axis').description).toMatch(/near the centre line of the C axis/);
   });
 
   const DIR = fileURLToPath(new URL('../../../../tests/fixtures/templates/hurco-isnc/', import.meta.url));
