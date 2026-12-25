@@ -320,7 +320,15 @@
       "frame": "close",
       "review": "pending",
       "label": "Fine spline",
-      "description": "Cuts a smooth curve through the programmed points instead of straight lines between them. It needs at least two blocks and stays in force until G0, G1, G2 or G3. Function by option."
+      "description": "Cuts a smooth curve through the programmed points instead of straight lines between them. It needs at least two blocks and stays in force until G0, G1, G2 or G3. Function by option.",
+      "params": [
+        {
+          "address": "F",
+          "label": "Feed",
+          "min": 0,
+          "unit": "feed"
+        }
+      ]
     },
     {
       "code": "G7",

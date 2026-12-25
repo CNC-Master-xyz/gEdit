@@ -104,7 +104,7 @@ describe('the feed marker (T210)', () => {
       // Control help round: the F of G178, G179 and G298, the driven-tool tapping cycles.
       // D7.2: the Haas and Mazak cycle feeds, in their own files.
       haas: 28,
-      mazak: 20,
+      mazak: 21,
       okuma: 12,
       // D7.1: the machining centre's own file (cycles, area machining, coordinate pattern calls).
       'okuma-mill': 27,

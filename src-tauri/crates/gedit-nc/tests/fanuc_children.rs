@@ -949,3 +949,43 @@ fn a_code_that_stands_alone_keeps_its_own_words() {
     assert!(!alone(&mazak, plane));
     assert!(alone(&mazak, &format!("{} M8", plane)));
 }
+
+// ---------------------------------------------------------------------------
+// A spline is no straight move
+// ---------------------------------------------------------------------------
+
+/// Mazak `G06.1` cuts a fine spline through the programmed points (H740PB6043G p. 73-83). Its
+/// entry counted as a second straight feed code, so Expand wrote the cut of a drilling cycle as
+/// `G6.1` where the program wrote no `G1`, and refused where it wrote neither. No Mazak cycle
+/// says how it moves yet: the `G81` of the Fanuc parent stands in for one that does.
+#[test]
+fn a_cycle_is_never_written_out_with_a_spline() {
+    let fanuc = Dialect::new(FANUC);
+    let drill = fanuc
+        .codes
+        .iter()
+        .find(|entry| entry.get("code").as_str() == Some("G81"))
+        .expect("G81");
+    let mut mazak = Dialect::new(MAZAK);
+    for entry in mazak.codes.iter_mut() {
+        if entry.get("code").as_str() == Some("G81") {
+            *entry = drill.clone();
+        }
+    }
+    let cycle = ["G98 G81 X5. Y5. Z-10. R2. F100.", "G80"];
+    for before in [
+        &["G90 G21 G17 G54", "G0 X0. Y0. Z50."][..],
+        &[
+            "G90 G21 G17 G54",
+            "G0 X0. Y0. Z50.",
+            "G6.1 X1. Y1. F200.",
+            "X2. Y3.",
+            "G0 X0. Y0. Z50.",
+        ],
+    ] {
+        let program = [before, &cycle].concat();
+        let expanded = mazak.expand(&program);
+        let lines = ["G98 X5. Y5.", "Z2.", "G1 Z-10. F100.", "G0 Z50.", "G80"];
+        expanded.wrote(&[before, &lines].concat());
+    }
+}
