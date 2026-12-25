@@ -1,7 +1,7 @@
 {
   "$format": 1,
   "codes": "mazak",
-  "profile": "fanuc-gcode",
+  "profile": "mazak",
   "template": "local-shift",
   "values": {},
   "env": {

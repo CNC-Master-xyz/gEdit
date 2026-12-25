@@ -67,6 +67,8 @@ function ownTemplates(db: string): TemplateDef[] {
 /** Which database a profile reads, by machine-type and G-code system. */
 const PROFILE_DBS: { profile: string; db: string }[] = [
   { profile: 'fanuc-gcode', db: 'fanuc' },
+  { profile: 'haas', db: 'haas' },
+  { profile: 'mazak', db: 'mazak' },
   { profile: 'fanuc-lathe', db: 'fanuc-lathe' },
   { profile: 'fanuc-lathe', db: 'fanuc-lathe-b' },
   { profile: 'heidenhain-klartext', db: 'heidenhain' },
@@ -79,8 +81,40 @@ const PROFILE_DBS: { profile: string; db: string }[] = [
 /** Profiles that read a database's own templates through a child database (`extends`): the goldens of these templates may render with them. */
 const THROUGH_CHILD: Record<string, string[]> = { sinumerik: ['sinumerik-mill'] };
 
+/**
+ * D7.2. Templates of a Fanuc child whose lines a Fanuc control writes the same way. A program made of
+ * them holds nothing only the child's control writes, so it rightly opens as Fanuc (the child is picked
+ * on a marker alone). Every other template of the two has a marker line and must open as its own dialect.
+ */
+const READ_AS_PARENT: Record<string, { parent: string; templates: string[] }> = {
+  haas: {
+    parent: 'fanuc-gcode',
+    templates: [
+      'ask-operator', 'back-boring', 'boring', 'boring-dwell', 'boring-spindle-stop', 'chip-break-drill',
+      'chip-break-drill-retract', 'circle-mill', 'drill', 'drill-dwell', 'fine-boring', 'local-shift',
+      'look-ahead-limit', 'mirror', 'peck-drill', 'peck-drill-decreasing', 'program-end', 'program-start',
+      'scaling', 'set-work-offset', 'subprogram-call', 'tapping', 'tapping-angle', 'tapping-left', 'tool-change',
+    ],
+  },
+  mazak: {
+    parent: 'fanuc-gcode',
+    templates: [
+      'back-spot-face', 'boring', 'boring-dwell', 'boring-spindle-stop', 'chip-break-drill', 'drill', 'drill-dwell',
+      'dynamic-offset', 'empty-spindle', 'fine-boring', 'geometry-compensation', 'helix-turns', 'high-speed-mode',
+      'hole-arc', 'hole-chamfer', 'hole-grid', 'hole-line', 'length-offset', 'local-shift', 'machining-quality',
+      'measure-tool-length', 'next-program', 'peck-drill', 'program-start', 'spindle-speed-limits',
+      'subprogram-call', 'subprogram-call-name', 'subprogram-call-part', 'tapping', 'tapping-left',
+      'tapping-synchronous', 'tilted-plane', 'tilted-plane-rpy', 'tool-change', 'tool-tip-rotary',
+      'tool-tip-vector',
+    ],
+  },
+};
+
+/** The detection weight of a marker: a line only that control writes. */
+const MARKER = 8;
+
 /** The parent of a child database, whose templates the child keeps where it writes none of its own. */
-const PARENT: Record<string, string> = { 'fanuc-lathe-b': 'fanuc-lathe', 'sinumerik-mill': 'sinumerik' };
+const PARENT: Record<string, string> = { 'fanuc-lathe-b': 'fanuc-lathe', haas: 'fanuc', mazak: 'fanuc', 'sinumerik-mill': 'sinumerik' };
 
 /** Databases read by profiles of both machine types, and the templates there that serve both. */
 const SHARED: Record<string, string[]> = {
@@ -261,7 +295,8 @@ describe('the goldens', () => {
           const name = t.text.slice(0, t.text.indexOf('(') < 0 ? undefined : t.text.indexOf('('));
           if (lookupCode(codes, name) === null) missing.push(`${line}: ${name}`);
         }
-        if (t.kind === 'keyword' && cp.profile.id !== 'heidenhain-klartext' && lookupCode(codes, t.text) === null) missing.push(`${line}: ${t.text}`);
+        // The keyword's name, as the hover looks it up: `GOTO9010` is the keyword `GOTO` with its target.
+        if (t.kind === 'keyword' && cp.profile.id !== 'heidenhain-klartext' && lookupCode(codes, t.address ?? t.text) === null) missing.push(`${line}: ${t.text}`);
       }
     }
     expect(unknown).toEqual([]);
@@ -273,12 +308,23 @@ describe('the goldens', () => {
     fanuc: 'tool-change',
     'fanuc-lathe': 'tool-start',
     'fanuc-lathe-b': 'tool-start',
+    haas: 'tool-change',
     heidenhain: 'tool-call',
+    mazak: 'tool-change',
     okuma: 'tool-start',
     'okuma-mill': 'tool-change',
     sinumerik: 'tool-start',
     'sinumerik-mill': 'tool-change',
   };
+
+  it.each(Object.keys(READ_AS_PARENT))('%s: the templates read as the parent are exactly those without a marker line', (db) => {
+    const markers = profile(db).re.detectContent.filter((rule) => rule.weight === MARKER);
+    expect(markers.length).toBeGreaterThan(0);
+    const unmarked = ownTemplates(db)
+      .map((t) => t.id)
+      .filter((id) => !golden(db, id).expected.split('\n').some((line) => markers.some((rule) => rule.re.test(line))));
+    expect(unmarked.sort()).toEqual([...READ_AS_PARENT[db].templates].sort());
+  });
 
   it.each(GOLDENS)('$db/$id: in a program made of its database\'s templates, it is detected as its profile', ({ db, id }) => {
     const g = golden(db, id);
@@ -293,7 +339,8 @@ describe('the goldens', () => {
     if (id === FIRST_TOOL[set]) tool = '';
     const body = id === 'program-start' || id === 'program-end' ? '' : g.expected;
     const text = [start, tool, body, from('program-end')].filter((part) => part !== '').join('\n');
-    expect(detectResult(PROFILES, null, text, 'none').id).toBe(g.profile);
+    const asParent = READ_AS_PARENT[set]?.templates.includes(id) === true;
+    expect(detectResult(PROFILES, null, text, 'none').id).toBe(asParent ? READ_AS_PARENT[set].parent : g.profile);
   });
 });
 
