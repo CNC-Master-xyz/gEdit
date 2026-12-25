@@ -4473,6 +4473,11 @@ fn tool_direction_turned(block: &Block, role: &WordRole, op: &Op) -> bool {
     ) {
         return false;
     }
+    // A number the database says is no position (Haas `M101 I1.`, a time in seconds).
+    let written = param_db(&[entry], &address);
+    if written.is_some_and(|(_, param)| modal::position_of(param) == Some("none")) {
+        return false;
+    }
     if !machine::redefines_arc_centre(entry, block.tracker.profile) {
         return false;
     }

@@ -898,3 +898,30 @@ fn a_hole_pattern_is_not_drawn_and_said_so() {
     assert_eq!(left_out.get("reason").as_str(), Some("cycle"));
     assert_eq!(left_out.get("detail").as_str(), Some("G70 (line 4)"));
 }
+
+// ---------------------------------------------------------------------------
+// Words that belong to their code
+// ---------------------------------------------------------------------------
+
+/// Haas VF operator's manual 96-0107, page 174: the I of `M101` and the I and J of `M102` are
+/// times in seconds. Rotate and Mirror took them for a tool direction and refused the program.
+/// The data says so with `position: "none"`; without it they are still refused.
+#[test]
+fn a_time_written_with_i_is_no_direction() {
+    let program = [
+        "G90 G21 G17 G54 G94",
+        "G0 X10. Y10. Z5.",
+        "M101 I1.",
+        "G1 X20. Y10. F100.",
+    ];
+    let haas = Dialect::new(HAAS);
+    haas.rotate(&program, 1).refused(&["3 word-unknown"]);
+    haas.param("M101", "I", "position", Json::from("none"))
+        .rotate(&program, 1)
+        .wrote(&[
+            "G90 G21 G17 G54 G94",
+            "G0 X-10. Y10. Z5.",
+            "M101 I1.",
+            "G1 X-10. Y20. F100.",
+        ]);
+}
