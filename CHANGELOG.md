@@ -31,6 +31,10 @@ These four problems were in templates that shipped with v1.2.0:
 - **Okuma, driven-tool drilling:** the turning spindle was not stopped and the C axis not released before `M110`; the control refuses that.
 - **Sinumerik thread turning (`CYCLE99`):** the sample cut towards the chuck with `M4`, which is a left-hand thread.
 
+Wrong reports of the built-in commands, fixed:
+
+- **A tool number given as a variable** (`T#5`, `T=R5`, `T=V5`, `TOOL CALL Q5`) is now a tool change to a tool gEdit cannot name, with its own row in the tool list, Extents, Statistics and Time and the program map. Before, the positions, times and speeds after it were booked to the tool before.
+
 ## v1.2.0 (2026-12-08)
 
 The first public 1.x release of gEdit, the desktop editor for the NC programs that come out of a CAM post-processor. It includes everything of [v1.0.0](https://github.com/CNC-Master-xyz/gEdit/blob/v1.2.0/CHANGELOG.md#v100-2026-10-10) and [v1.1.0](https://github.com/CNC-Master-xyz/gEdit/blob/v1.2.0/CHANGELOG.md#v110-2026-10-17), which were built but never published, so if you come from v0.5.0 this is everything that changed for you.

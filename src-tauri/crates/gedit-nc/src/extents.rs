@@ -606,7 +606,8 @@ impl<'a> Extents<'a> {
     fn tool_scope(&mut self) -> Option<usize> {
         let tool = self.walker.tracker.interp.tool()?.clone();
         let station = if tool.station.is_empty() {
-            tool.written.clone()
+            // A variable for a number: no two such changes are known to load the same tool.
+            format!("{} (line {})", tool.written, tool.line)
         } else {
             tool.station.clone()
         };

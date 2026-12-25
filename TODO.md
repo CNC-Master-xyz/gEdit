@@ -25,7 +25,7 @@ Blockers (a command changes a program wrongly, silently):
 
 Wrong reports (no program is changed):
 
-- [ ] **A tool number given as a variable** (`T#5 M6`, Sinumerik `T=R5 M6`) is booked to the `T` before it in the tool list, Extents, Statistics and Time and the program map. Fanuc lathe `T#5`, Okuma `T=V5` and Klartext `TOOL CALL Q5` are not seen as a change at all. Cause: `tool_list.rs` about l. 1023, `modal.rs` about l. 2018, `src/lib/core/profiles/outline.ts` about l. 694 fall back to the last tool. Fix: the existing "tool change without a tool number" path.
+- [x] **A tool number given as a variable** (`T#5 M6`, Sinumerik `T=R5 M6`) is booked to the `T` before it in the tool list, Extents, Statistics and Time and the program map. Fanuc lathe `T#5`, Okuma `T=V5` and Klartext `TOOL CALL Q5` are not seen as a change at all. Cause: `tool_list.rs` about l. 1023, `modal.rs` about l. 2018, `src/lib/core/profiles/outline.ts` about l. 694 fall back to the last tool. Fix: the existing "tool change without a tool number" path.
 - [ ] **Address Arithmetic says nothing about a call** (`M98`, `G65`, `MODIN`): the words it changes are right, the called program is not touched and no row says so.
 - [ ] **Extents merges work offsets that differ only in their number** (`G54.1 P1`/`P2`, Okuma `G15 H1`/`H2`, Klartext cycle 247) into one row. Cause: `extents.rs` `change_offset` (about l. 577) compares the code only.
 - [ ] **Sinumerik `TURN=R1`** (turns as a variable) is read as no extra turn by Extents, the time estimate and the backplot.

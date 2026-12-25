@@ -1,0 +1,8 @@
+{
+  "input": "../../scripts/tool_list/sinumerik-tool-variable/input.nc",
+  "states": [
+    {"line": 2, "after": {"tool": "1", "block": {"toolChange": true}}},
+    {"line": 4, "after": {"tool": "", "block": {"toolChange": true}}},
+    {"line": 6, "after": {"tool": "", "block": {"toolChange": true}}}
+  ]
+}
