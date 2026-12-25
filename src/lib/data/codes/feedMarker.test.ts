@@ -34,6 +34,30 @@ const NOT_A_FEED: Record<string, string> = {
   'sinumerik POCKET3 _DMODE': 'a count',
   'sinumerik POCKET4 _DMODE': 'a count',
   'sinumerik CYCLE72 _DMODE': 'a count',
+  // D7.2, the Haas and Mazak cycles: again the R point (on G77 the plane below the part) is where
+  // the feed starts, a position.
+  ...Object.fromEntries(
+    ['G73', 'G74', 'G76', 'G77', 'G81', 'G82', 'G83', 'G84', 'G85', 'G86', 'G87', 'G88', 'G89'].map((code) => [
+      `haas ${code} R`,
+      'a position',
+    ]),
+  ),
+  ...Object.fromEntries(
+    ['G71.1', 'G72.1', 'G73', 'G74', 'G75', 'G76', 'G78', 'G79', 'G81', 'G82', 'G82.2', 'G83', 'G84', 'G84.2', 'G84.3', 'G85', 'G86', 'G88', 'G89'].map(
+      (code) => [`mazak ${code} R`, 'a position'],
+    ),
+  ),
+  // Mazak: the distance from the R point (or before the measuring position) where a feed starts,
+  // and the length of a last stretch: lengths.
+  'mazak G37 R': 'a distance',
+  ...Object.fromEntries(['G71.1', 'G72.1', 'G82'].map((code) => [`mazak ${code} D`, 'a distance'])),
+  ...Object.fromEntries(['G73', 'G74', 'G82.2', 'G83', 'G84'].map((code) => [`mazak ${code} K`, 'a distance'])),
+  ...Object.fromEntries(['G73', 'G82', 'G83'].map((code) => [`mazak ${code} I`, 'a distance'])),
+  // Mazak: the changed feed of that last stretch, as a percentage of F.
+  ...Object.fromEntries(['G73', 'G82', 'G83'].map((code) => [`mazak ${code} J`, 'a percentage, it follows the feed'])),
+  // Every word of a G130 block is a value handed to its macro (wordsAreData): Scale Feed leaves
+  // the block and says so.
+  'mazak G130 F': 'a value of the macro',
 };
 
 const FEED_LABEL = /\bfeed/i;
@@ -78,6 +102,9 @@ describe('the feed marker (T210)', () => {
       heidenhain: 91,
       // Owner 2026-10-30: G181, G182, G183 and G189 moved to feedPerMin (LG33-019-R22 p.210).
       // Control help round: the F of G178, G179 and G298, the driven-tool tapping cycles.
+      // D7.2: the Haas and Mazak cycle feeds, in their own files.
+      haas: 28,
+      mazak: 20,
       okuma: 12,
       // D7.1: the machining centre's own file (cycles, area machining, coordinate pattern calls).
       'okuma-mill': 27,
