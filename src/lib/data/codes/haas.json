@@ -329,6 +329,7 @@
       "sets": {
         "motion": "feed"
       },
+      "mayStopShort": true,
       "review": "pending",
       "label": "Move until a signal comes",
       "description": "A straight feed move, for this block only, that stops as soon as the probe signals; the program goes on with the next block. M78 in the same or a later block raises an alarm if a signal came, M79 if none came. The function is an option.",
@@ -365,6 +366,7 @@
       "code": "G36",
       "group": "nonmodal",
       "axisWords": "machine",
+      "mayStopShort": true,
       "review": "pending",
       "label": "Measure a work offset",
       "description": "Measures a workpiece with the probe and sets the work offset from it. The function is an option. gEdit does not know the words of this block yet, so it leaves the positions in it as they are."
@@ -373,6 +375,7 @@
       "code": "G37",
       "group": "nonmodal",
       "axisWords": "machine",
+      "mayStopShort": true,
       "review": "pending",
       "label": "Measure the tool length",
       "description": "Measures the length of the tool on the probe. The function is an option. gEdit does not know the words of this block yet, so it leaves the positions in it as they are."
@@ -805,7 +808,8 @@
           "label": "Repeat count (L0 stores the cycle without drilling)",
           "min": 0,
           "unit": "count",
-          "position": "none"
+          "position": "none",
+          "expandRole": "repeat"
         }
       ]
     },
@@ -880,7 +884,8 @@
           "label": "Repeat count (L0 stores the cycle without drilling)",
           "min": 0,
           "unit": "count",
-          "position": "none"
+          "position": "none",
+          "expandRole": "repeat"
         }
       ]
     },
@@ -955,7 +960,8 @@
           "label": "Repeat count (L0 stores the cycle without drilling)",
           "min": 0,
           "unit": "count",
-          "position": "none"
+          "position": "none",
+          "expandRole": "repeat"
         }
       ]
     },
@@ -1084,7 +1090,8 @@
           "label": "Repeat count (L0 stores the cycle without drilling)",
           "min": 0,
           "unit": "count",
-          "position": "none"
+          "position": "none",
+          "expandRole": "repeat"
         }
       ]
     },
@@ -1166,7 +1173,8 @@
           "label": "Repeat count (L0 stores the cycle without drilling)",
           "min": 0,
           "unit": "count",
-          "position": "none"
+          "position": "none",
+          "expandRole": "repeat"
         }
       ]
     },
@@ -1223,7 +1231,8 @@
           "label": "Repeat count (L0 stores the cycle without drilling)",
           "min": 0,
           "unit": "count",
-          "position": "none"
+          "position": "none",
+          "expandRole": "repeat"
         }
       ]
     },
@@ -1349,7 +1358,8 @@
           "label": "Repeat count (L0 stores the cycle without drilling)",
           "min": 0,
           "unit": "count",
-          "position": "none"
+          "position": "none",
+          "expandRole": "repeat"
         }
       ]
     },
@@ -1396,7 +1406,8 @@
           "label": "Repeat count (L0 stores the cycle without drilling)",
           "min": 0,
           "unit": "count",
-          "position": "none"
+          "position": "none",
+          "expandRole": "repeat"
         }
       ]
     },
@@ -1450,7 +1461,8 @@
           "label": "Repeat count (L0 stores the cycle without drilling)",
           "min": 0,
           "unit": "count",
-          "position": "none"
+          "position": "none",
+          "expandRole": "repeat"
         }
       ]
     },
@@ -1505,7 +1517,8 @@
           "label": "Repeat count (L0 stores the cycle without drilling)",
           "min": 0,
           "unit": "count",
-          "position": "none"
+          "position": "none",
+          "expandRole": "repeat"
         }
       ]
     },
@@ -1544,18 +1557,20 @@
       "code": "G100",
       "group": "mirror",
       "axisWords": "data",
+      "frame": "close",
       "review": "pending",
       "label": "Mirror image off",
-      "description": "Ends the mirror image of G101 for the axes named in the block; an axis that is not named stays mirrored. The axis words name the axes; nothing moves. gEdit does not follow this axis by axis: its commands stop at G101 and leave the program as it is from there to the end."
+      "description": "Ends the mirror image of G101 for the axes named in the block; an axis that is not named stays mirrored. The axis words name the axes; nothing moves. Name every axis that G101 mirrored: the manual shows no form without an axis."
     },
     {
       "code": "G101",
       "group": "mirror",
       "axisWords": "data",
       "frame": "open",
+      "frameByAxis": true,
       "review": "pending",
       "label": "Mirror image",
-      "description": "Mirrors the following moves in the axes named in the block. It stays in force until G100 names the axis. The axis words are not a move. Positions written after it are not the positions the tool reaches, so gEdit's commands leave them as they are to the end of the program, also behind G100. Settings of the control can mirror an axis too, without any code in the program."
+      "description": "Mirrors the following moves in the axes named in the block. It stays in force until G100 names the axis. The axis words are not a move. Positions written after it are not the positions the tool reaches, so gEdit's commands leave them as they are until G100 has named every mirrored axis. Settings of the control can mirror an axis too, without any code in the program."
     },
     {
       "code": "G102",
@@ -1946,7 +1961,8 @@
           "label": "Repeat count",
           "min": 0,
           "unit": "count",
-          "position": "none"
+          "position": "none",
+          "expandRole": "repeat"
         },
         {
           "address": "X",
@@ -2002,7 +2018,8 @@
           "label": "Repeat count",
           "min": 0,
           "unit": "count",
-          "position": "none"
+          "position": "none",
+          "expandRole": "repeat"
         },
         {
           "address": "X",
@@ -2065,7 +2082,8 @@
           "label": "Repeat count",
           "min": 0,
           "unit": "count",
-          "position": "none"
+          "position": "none",
+          "expandRole": "repeat"
         },
         {
           "address": "X",
@@ -2156,7 +2174,8 @@
           "label": "Repeat count",
           "min": 0,
           "unit": "count",
-          "position": "none"
+          "position": "none",
+          "expandRole": "repeat"
         },
         {
           "address": "X",
@@ -2222,7 +2241,8 @@
           "label": "Repeat count",
           "min": 0,
           "unit": "count",
-          "position": "none"
+          "position": "none",
+          "expandRole": "repeat"
         },
         {
           "address": "X",
@@ -2278,7 +2298,8 @@
           "label": "Repeat count",
           "min": 0,
           "unit": "count",
-          "position": "none"
+          "position": "none",
+          "expandRole": "repeat"
         },
         {
           "address": "X",
@@ -2334,7 +2355,8 @@
           "label": "Repeat count",
           "min": 0,
           "unit": "count",
-          "position": "none"
+          "position": "none",
+          "expandRole": "repeat"
         },
         {
           "address": "X",
@@ -2397,7 +2419,8 @@
           "label": "Repeat count",
           "min": 0,
           "unit": "count",
-          "position": "none"
+          "position": "none",
+          "expandRole": "repeat"
         },
         {
           "address": "X",

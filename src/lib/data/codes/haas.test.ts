@@ -131,11 +131,15 @@ describe('work offsets and coordinates', () => {
     expect(entry('G141')).toMatchObject({ group: 'compensation', sets: { radiusComp: 'on' } });
   });
 
-  it('G100 closes no frame, because it ends the mirror for the axes it names only: translate, rotate and mirror on "G101 X0 Y0 … G100 X0 / G1 X20. Y30." refuse, address arithmetic leaves those blocks', () => {
-    expect(frameOf(entry('G100'))).toBeFalsy();
-    expect(axisWordsOf(entry('G100'))).toBe('data');
+  it('G100 ends the mirror only for the axes it names (runs on "G101 X0 Y0 … G100 X0 / G1 X20. Y30. / G100 Y0 / G1 X40. Y50.": translate refuses the block between the two G100, not the one behind)', () => {
+    expect(entry('G101')).toMatchObject({ group: 'mirror', frame: 'open', frameByAxis: true, axisWords: 'data' });
+    expect(entry('G100')).toMatchObject({ group: 'mirror', frame: 'close', axisWords: 'data' });
     expect(entry('G100').description).toMatch(/not named stays mirrored/);
-    for (const code of ['G100', 'G101']) expect(entry(code).description, code).toMatch(/to the end/);
+    for (const code of ['G100', 'G101']) expect(entry(code).description, code).not.toMatch(/to the end/);
+  });
+
+  it('a probe move leaves the position unknown (run: rotate of the block behind "G31 X50. Y20. F100." is refused, M p. 171)', () => {
+    expect(DBS.haas.codes.filter((e) => e.mayStopShort).map((e) => e.code).sort()).toEqual(['G31', 'G36', 'G37']);
   });
 
   it('G90 and G91 name setting 29 and keep what the commands read', () => {
@@ -250,8 +254,12 @@ describe('the cycles', () => {
   it('repeat with L; K is never a count', () => {
     for (const code of [...DRILLING, ...FIVE_AXIS]) {
       expect(entry(code), code).toMatchObject({ group: 'cycle', modal: true, sets: { cycle: 'start' } });
-      expect(param(code, 'L'), code).toMatchObject({ unit: 'count', min: 0 });
+      // The role says where the tool is after "G91 X10. Y5. L5" (run: rotate of the next block
+      // goes on from the fifth hole), whether or not the cycle has an expansion.
+      expect(param(code, 'L'), code).toMatchObject({ unit: 'count', min: 0, position: 'none', expandRole: 'repeat' });
     }
+    // Here L is no repeat of the hole position: the depth steps of a pocket, the number of holes.
+    for (const code of ['G12', 'G13', 'G70', 'G71', 'G72']) expect(param(code, 'L')?.expandRole, code).toBeUndefined();
     for (const e of DBS.haas.codes.filter((x) => x.sets?.cycle === 'start')) {
       const k = e.params?.find((p) => p.address === 'K');
       expect(k?.unit, e.code).not.toBe('count');
@@ -259,9 +267,8 @@ describe('the cycles', () => {
     }
   });
 
-  it('only the cycles the format says exactly are expanded, with L as the repeat', () => {
+  it('only the cycles the format says exactly are expanded', () => {
     expect(DBS.haas.codes.filter((e) => e.expand).map((e) => e.code).sort()).toEqual(EXPANDED);
-    for (const code of EXPANDED) expect(param(code, 'L')?.expandRole, code).toBe('repeat');
     // A word without a role makes the block refused: the pecks that get smaller, the full retract, the dwell.
     for (const code of ['G73', 'G83']) {
       for (const address of ['I', 'J', 'K', 'P']) {

@@ -14,7 +14,6 @@ import fanucJson from '$lib/data/codes/fanuc.json';
 import mazakJson from '$lib/data/codes/mazak.json';
 import fanucProfile from '$lib/data/profiles/fanuc-gcode.json';
 import { axisWordsOf, frameOf, lookupCode, normalizeCode } from '$lib/core/codes/lookup';
-import { schemaFor } from '$lib/core/codes/expand';
 import { resolveCodeDbFiles, resolveCodeDbs } from '$lib/core/codes/resolve';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import { compileProfile } from '$lib/core/profiles/compile';
@@ -178,35 +177,21 @@ describe('the drilling cycles', () => {
   });
 
   // A cycle block without a position only stores its data here, and the format has no way to say
-  // that: the expansion would drill a hole where the tool stands. But the commands count the
-  // repeats only through the role `repeat`, which the loader keeps only beside a schema. So the
-  // schema hangs on a value that F can never have. Runs: `rotate` after `G91 X10. Y5. L5` goes on
-  // from the fifth hole, and `expand_cycles` still refuses every one of these cycles.
-  it('count their repeats L (run: rotate after G91 ... L5) and are never written out (run: expand_cycles)', () => {
-    for (const code of CYCLES.filter((c) => !TAPPING.includes(c))) {
+  // that: an expansion would drill a hole where the tool stands. So no cycle has one, and Expand
+  // says that it has no description of the cycle. The repeat count needs no expansion.
+  it('count their repeats L, tapping cycles too, and are never written out (runs: rotate after "G91 X10. Y5. L5" goes on from the fifth hole; expand_cycles refuses with no-schema)', () => {
+    for (const code of CYCLES) {
       expect(param(code, 'L'), code).toMatchObject({ expandRole: 'repeat', position: 'none' });
-      const { expand } = entry(code);
-      if (!expand || !('by' in expand)) throw new Error(`${code} has no cases`);
-      expect(expand.by, code).toBe('F');
-      expect(Object.keys(expand.cases), code).toEqual(['never']);
-      for (const f of ['', '0', '100', '100.', '0.15']) expect(schemaFor(expand, f), `${code} F${f}`).toBeNull();
-      expect(schemaFor(expand, null), code).toBeNull();
-    }
-  });
-
-  it('a tapping cycle with repeats is refused, because no schema may stand on it (run: rotate, G84 ... L5)', () => {
-    for (const code of TAPPING) {
+      expect((entry(code).params ?? []).filter((p) => p.expandRole !== undefined).map((p) => p.address), code).toEqual(['L']);
       expect(entry(code).expand, code).toBeUndefined();
-      expect(param(code, 'L')?.position, code).toBe('mode');
-      expect(entry(code).description, code).toMatch(/does not move, turn or mirror a block with repeats/);
+      expect(entry(code).description, code).not.toMatch(/does not move, turn or mirror|does not count them/);
     }
   });
 
   it('give every word a role: R moves with the tool axis, the others do not move', () => {
     for (const code of CYCLES) {
       for (const p of entry(code).params ?? []) {
-        const none = p.address === 'L' && TAPPING.includes(code) ? 'mode' : 'none';
-        expect(p.position, `${code} ${p.address}`).toBe(p.address === 'R' ? 'tool-axis' : ['X', 'Y', 'Z'].includes(p.address) ? undefined : none);
+        expect(p.position, `${code} ${p.address}`).toBe(p.address === 'R' ? 'tool-axis' : ['X', 'Y', 'Z'].includes(p.address) ? undefined : 'none');
         if (p.address === 'R') expect(p.unit, code).toBeUndefined();
       }
     }
@@ -366,6 +351,22 @@ describe('what the second reading found', () => {
 
   it('the measuring feed belongs to the block (run: scale_feed, G37 and G31)', () => {
     for (const code of ['G37', 'G31', 'G31.1', 'G31.2', 'G31.3']) expect(entry(code).ownWords, code).toEqual(['F']);
+  });
+
+  it('a move that a signal ends leaves the position unknown (run: rotate of the block behind G31 and G31.1 is refused, M2 p. 385, 389, 427-430)', () => {
+    expect(DBS.mazak.codes.filter((e) => e.mayStopShort).map((e) => e.code).sort()).toEqual(['G31', 'G31.1', 'G31.2', 'G31.3', 'G37']);
+  });
+
+  it('G50.1 ends the mirror only for the axes it names (run: translate behind "G51.1 X0. Y0. ... G50.1 X0." is refused, M2 p. 268)', () => {
+    expect(entry('G51.1')).toMatchObject({ group: 'mirror', frame: 'open', frameByAxis: true, axisWords: 'data' });
+    expect(entry('G50.1')).toMatchObject({ group: 'mirror', frame: 'close', axisWords: 'data' });
+  });
+
+  it('positions between G130 and G67 run a macro and are not moved, also when the selection starts below G130 (run: translate and rotate of "X20. Y10. / X30.")', () => {
+    expect(entry('G130')).toMatchObject({ call: true, wordsAreData: true, modal: true, sets: { callAfterMoves: 'on' } });
+    expect(entry('G67').sets).toEqual({ callAfterMoves: 'off' });
+    // G66 and G66.1 are known to the commands by their own marks.
+    for (const code of ['G66', 'G66.1']) expect(entry(code), code).toMatchObject({ group: 'macro', modal: true, wordsAreData: true });
   });
 
   it('M98 can turn the figure with I, J and K, and L0 still runs a MAZATROL program', () => {

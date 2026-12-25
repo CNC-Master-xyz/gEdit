@@ -449,6 +449,7 @@
       "ownWords": [
         "F"
       ],
+      "mayStopShort": true,
       "review": "pending",
       "label": "Move until a signal comes",
       "description": "A straight feed move for this block only that stops as soon as a signal arrives, for example from a probe; the program goes on with the next block. F counts for this block only and is the feed of the measuring move, so Scale Feed leaves it as it is; without it the feed in force is used. Cutter radius compensation has to be off."
@@ -465,6 +466,7 @@
       "ownWords": [
         "F"
       ],
+      "mayStopShort": true,
       "review": "pending",
       "label": "Move until a signal comes, step 1",
       "description": "A straight feed move for this block only that stops as soon as a signal arrives, for example from a probe; the program goes on with the next block. Which signals end the move and which feed is used without F are parameters of step 1. An F counts for this block only, so Scale Feed leaves it as it is. Cutter radius compensation has to be off."
@@ -481,6 +483,7 @@
       "ownWords": [
         "F"
       ],
+      "mayStopShort": true,
       "review": "pending",
       "label": "Move until a signal comes, step 2",
       "description": "A straight feed move for this block only that stops as soon as a signal arrives, for example from a probe; the program goes on with the next block. Which signals end the move and which feed is used without F are parameters of step 2. An F counts for this block only, so Scale Feed leaves it as it is. Cutter radius compensation has to be off."
@@ -497,6 +500,7 @@
       "ownWords": [
         "F"
       ],
+      "mayStopShort": true,
       "review": "pending",
       "label": "Move until a signal comes, step 3",
       "description": "A straight feed move for this block only that stops as soon as a signal arrives, for example from a probe; the program goes on with the next block. Which signals end the move and which feed is used without F are parameters of step 3. An F counts for this block only, so Scale Feed leaves it as it is. Cutter radius compensation has to be off."
@@ -699,6 +703,7 @@
       "ownWords": [
         "F"
       ],
+      "mayStopShort": true,
       "review": "pending",
       "label": "Automatic tool length measurement",
       "description": "Moves the tool to the measuring position, works out how far the real contact is from it and corrects the length offset in force. The tool length offset (G43 H) has to be on, and no H may stand in this block. Name one axis only. The way down has to be longer than R, and R longer than D. F is the feed of the measuring move only, so Scale Feed leaves it as it is. Function by option.",
@@ -1675,8 +1680,7 @@
         {
           "address": "Z",
           "label": "Depth of the cutter",
-          "required": true,
-          "expandRole": "depth"
+          "required": true
         },
         {
           "address": "Q",
@@ -1705,8 +1709,7 @@
           "min": 0,
           "unit": "feed",
           "required": true,
-          "position": "none",
-          "expandRole": "variant"
+          "position": "none"
         },
         {
           "address": "L",
@@ -1716,26 +1719,7 @@
           "position": "none",
           "expandRole": "repeat"
         }
-      ],
-      "expand": {
-        "by": "F",
-        "cases": {
-          "never": {
-            "kind": "drill",
-            "steps": [
-              {
-                "step": "feed",
-                "to": "depth"
-              }
-            ],
-            "returnBy": "code",
-            "leaves": {
-              "motion": "before",
-              "feed": "before"
-            }
-          }
-        }
-      }
+      ]
     },
     {
       "code": "G72.1",
@@ -1768,8 +1752,7 @@
         {
           "address": "Z",
           "label": "Depth of the cutter",
-          "required": true,
-          "expandRole": "depth"
+          "required": true
         },
         {
           "address": "Q",
@@ -1798,8 +1781,7 @@
           "min": 0,
           "unit": "feed",
           "required": true,
-          "position": "none",
-          "expandRole": "variant"
+          "position": "none"
         },
         {
           "address": "L",
@@ -1809,26 +1791,7 @@
           "position": "none",
           "expandRole": "repeat"
         }
-      ],
-      "expand": {
-        "by": "F",
-        "cases": {
-          "never": {
-            "kind": "drill",
-            "steps": [
-              {
-                "step": "feed",
-                "to": "depth"
-              }
-            ],
-            "returnBy": "code",
-            "leaves": {
-              "motion": "before",
-              "feed": "before"
-            }
-          }
-        }
-      }
+      ]
     },
     {
       "code": "G73",
@@ -1861,8 +1824,7 @@
         {
           "address": "Z",
           "label": "Hole bottom",
-          "required": true,
-          "expandRole": "depth"
+          "required": true
         },
         {
           "address": "Q",
@@ -1885,8 +1847,7 @@
           "min": 0,
           "unit": "feed",
           "required": true,
-          "position": "none",
-          "expandRole": "variant"
+          "position": "none"
         },
         {
           "address": "D",
@@ -1921,26 +1882,7 @@
           "position": "none",
           "expandRole": "repeat"
         }
-      ],
-      "expand": {
-        "by": "F",
-        "cases": {
-          "never": {
-            "kind": "drill",
-            "steps": [
-              {
-                "step": "feed",
-                "to": "depth"
-              }
-            ],
-            "returnBy": "code",
-            "leaves": {
-              "motion": "before",
-              "feed": "before"
-            }
-          }
-        }
-      }
+      ]
     },
     {
       "code": "G74",
@@ -1956,7 +1898,7 @@
       ],
       "review": "pending",
       "label": "Left-hand tapping cycle",
-      "description": "Cuts a left-hand thread: the spindle turns back at the bottom of the hole. H decides how: with H0 for a floating holder F is an ordinary feed, otherwise the feed is tied to the spindle and F is the pitch itself. Scaling F would change the thread. No M29 is written. Without the option only H0 works, and a missing H stops with an alarm. A block without X and Y only stores the cycle; the next position drills. gEdit does not move, turn or mirror a block with repeats (L) in this cycle; under G91 it does not count them in the positions after it. A parameter (F84 bit 1) says whether J or B is read here; when it is J, a B word turns the table or the head and can collide.",
+      "description": "Cuts a left-hand thread: the spindle turns back at the bottom of the hole. H decides how: with H0 for a floating holder F is an ordinary feed, otherwise the feed is tied to the spindle and F is the pitch itself. Scaling F would change the thread. No M29 is written. Without the option only H0 works, and a missing H stops with an alarm. A block without X and Y only stores the cycle; the next position drills. A parameter (F84 bit 1) says whether J or B is read here; when it is J, a B word turns the table or the head and can collide.",
       "params": [
         {
           "address": "X",
@@ -2038,7 +1980,8 @@
           "label": "Repeats; 1 when left out, 0 only stores the cycle",
           "min": 0,
           "unit": "count",
-          "position": "mode"
+          "position": "none",
+          "expandRole": "repeat"
         }
       ]
     },
@@ -2056,7 +1999,7 @@
       ],
       "review": "pending",
       "label": "Tapping cycle",
-      "description": "Cuts a right-hand thread: the spindle turns back at the bottom of the hole. H decides how: with H0 for a floating holder F is an ordinary feed, otherwise the feed is tied to the spindle and F is the pitch itself. Scaling F would change the thread. No M29 is written. Without the option only H0 works, and a missing H stops with an alarm. A block without X and Y only stores the cycle; the next position drills. gEdit does not move, turn or mirror a block with repeats (L) in this cycle; under G91 it does not count them in the positions after it. A parameter (F84 bit 1) says whether J or B is read here; when it is J, a B word turns the table or the head and can collide.",
+      "description": "Cuts a right-hand thread: the spindle turns back at the bottom of the hole. H decides how: with H0 for a floating holder F is an ordinary feed, otherwise the feed is tied to the spindle and F is the pitch itself. Scaling F would change the thread. No M29 is written. Without the option only H0 works, and a missing H stops with an alarm. A block without X and Y only stores the cycle; the next position drills. A parameter (F84 bit 1) says whether J or B is read here; when it is J, a B word turns the table or the head and can collide.",
       "params": [
         {
           "address": "X",
@@ -2138,7 +2081,8 @@
           "label": "Repeats; 1 when left out, 0 only stores the cycle",
           "min": 0,
           "unit": "count",
-          "position": "mode"
+          "position": "none",
+          "expandRole": "repeat"
         }
       ]
     },
@@ -2156,7 +2100,7 @@
       ],
       "review": "pending",
       "label": "Synchronous tapping cycle",
-      "description": "Taps a right-hand thread with the feed tied to the spindle. F is the pitch, so scaling the feed would change the thread. Function by option: without it the control stops with an alarm. A block without X and Y only stores the cycle; the next position drills. gEdit does not move, turn or mirror a block with repeats (L) in this cycle; under G91 it does not count them in the positions after it.",
+      "description": "Taps a right-hand thread with the feed tied to the spindle. F is the pitch, so scaling the feed would change the thread. Function by option: without it the control stops with an alarm. A block without X and Y only stores the cycle; the next position drills.",
       "params": [
         {
           "address": "X",
@@ -2212,7 +2156,8 @@
           "label": "Repeats; 1 when left out, 0 only stores the cycle",
           "min": 0,
           "unit": "count",
-          "position": "mode"
+          "position": "none",
+          "expandRole": "repeat"
         }
       ]
     },
@@ -2230,7 +2175,7 @@
       ],
       "review": "pending",
       "label": "Left-hand synchronous tapping cycle",
-      "description": "Taps a left-hand thread with the feed tied to the spindle. F is the pitch, so scaling the feed would change the thread. Function by option: without it the control stops with an alarm. A block without X and Y only stores the cycle; the next position drills. gEdit does not move, turn or mirror a block with repeats (L) in this cycle; under G91 it does not count them in the positions after it.",
+      "description": "Taps a left-hand thread with the feed tied to the spindle. F is the pitch, so scaling the feed would change the thread. Function by option: without it the control stops with an alarm. A block without X and Y only stores the cycle; the next position drills.",
       "params": [
         {
           "address": "X",
@@ -2286,7 +2231,8 @@
           "label": "Repeats; 1 when left out, 0 only stores the cycle",
           "min": 0,
           "unit": "count",
-          "position": "mode"
+          "position": "none",
+          "expandRole": "repeat"
         }
       ]
     },
@@ -2321,8 +2267,7 @@
         {
           "address": "Z",
           "label": "Hole bottom",
-          "required": true,
-          "expandRole": "depth"
+          "required": true
         },
         {
           "address": "P",
@@ -2344,8 +2289,7 @@
           "min": 0,
           "unit": "feed",
           "required": true,
-          "position": "none",
-          "expandRole": "variant"
+          "position": "none"
         },
         {
           "address": "D",
@@ -2380,26 +2324,7 @@
           "position": "none",
           "expandRole": "repeat"
         }
-      ],
-      "expand": {
-        "by": "F",
-        "cases": {
-          "never": {
-            "kind": "drill",
-            "steps": [
-              {
-                "step": "feed",
-                "to": "depth"
-              }
-            ],
-            "returnBy": "code",
-            "leaves": {
-              "motion": "before",
-              "feed": "before"
-            }
-          }
-        }
-      }
+      ]
     },
     {
       "code": "G76",
@@ -2432,8 +2357,7 @@
         {
           "address": "Z",
           "label": "Hole bottom",
-          "required": true,
-          "expandRole": "depth"
+          "required": true
         },
         {
           "address": "P",
@@ -2455,8 +2379,7 @@
           "min": 0,
           "unit": "feed",
           "required": true,
-          "position": "none",
-          "expandRole": "variant"
+          "position": "none"
         },
         {
           "address": "D",
@@ -2479,26 +2402,7 @@
           "position": "none",
           "expandRole": "repeat"
         }
-      ],
-      "expand": {
-        "by": "F",
-        "cases": {
-          "never": {
-            "kind": "drill",
-            "steps": [
-              {
-                "step": "feed",
-                "to": "depth"
-              }
-            ],
-            "returnBy": "code",
-            "leaves": {
-              "motion": "before",
-              "feed": "before"
-            }
-          }
-        }
-      }
+      ]
     },
     {
       "code": "G77",
@@ -2531,8 +2435,7 @@
         {
           "address": "Z",
           "label": "Z point of the back spot facing",
-          "required": true,
-          "expandRole": "depth"
+          "required": true
         },
         {
           "address": "P",
@@ -2553,8 +2456,7 @@
           "min": 0,
           "unit": "feed",
           "required": true,
-          "position": "none",
-          "expandRole": "variant"
+          "position": "none"
         },
         {
           "address": "J",
@@ -2578,26 +2480,7 @@
           "position": "none",
           "expandRole": "repeat"
         }
-      ],
-      "expand": {
-        "by": "F",
-        "cases": {
-          "never": {
-            "kind": "drill",
-            "steps": [
-              {
-                "step": "feed",
-                "to": "depth"
-              }
-            ],
-            "returnBy": "code",
-            "leaves": {
-              "motion": "before",
-              "feed": "before"
-            }
-          }
-        }
-      }
+      ]
     },
     {
       "code": "G78",
@@ -2630,8 +2513,7 @@
         {
           "address": "Z",
           "label": "Hole bottom",
-          "required": true,
-          "expandRole": "depth"
+          "required": true
         },
         {
           "address": "P",
@@ -2646,8 +2528,7 @@
           "min": 0,
           "unit": "feed",
           "required": true,
-          "position": "none",
-          "expandRole": "variant"
+          "position": "none"
         },
         {
           "address": "D",
@@ -2675,26 +2556,7 @@
           "position": "none",
           "expandRole": "repeat"
         }
-      ],
-      "expand": {
-        "by": "F",
-        "cases": {
-          "never": {
-            "kind": "drill",
-            "steps": [
-              {
-                "step": "feed",
-                "to": "depth"
-              }
-            ],
-            "returnBy": "code",
-            "leaves": {
-              "motion": "before",
-              "feed": "before"
-            }
-          }
-        }
-      }
+      ]
     },
     {
       "code": "G79",
@@ -2727,8 +2589,7 @@
         {
           "address": "Z",
           "label": "Hole bottom",
-          "required": true,
-          "expandRole": "depth"
+          "required": true
         },
         {
           "address": "P",
@@ -2743,8 +2604,7 @@
           "min": 0,
           "unit": "feed",
           "required": true,
-          "position": "none",
-          "expandRole": "variant"
+          "position": "none"
         },
         {
           "address": "D",
@@ -2772,26 +2632,7 @@
           "position": "none",
           "expandRole": "repeat"
         }
-      ],
-      "expand": {
-        "by": "F",
-        "cases": {
-          "never": {
-            "kind": "drill",
-            "steps": [
-              {
-                "step": "feed",
-                "to": "depth"
-              }
-            ],
-            "returnBy": "code",
-            "leaves": {
-              "motion": "before",
-              "feed": "before"
-            }
-          }
-        }
-      }
+      ]
     },
     {
       "code": "G81",
@@ -2824,8 +2665,7 @@
         {
           "address": "Z",
           "label": "Hole bottom",
-          "required": true,
-          "expandRole": "depth"
+          "required": true
         },
         {
           "address": "F",
@@ -2833,8 +2673,7 @@
           "min": 0,
           "unit": "feed",
           "required": true,
-          "position": "none",
-          "expandRole": "variant"
+          "position": "none"
         },
         {
           "address": "L",
@@ -2844,26 +2683,7 @@
           "position": "none",
           "expandRole": "repeat"
         }
-      ],
-      "expand": {
-        "by": "F",
-        "cases": {
-          "never": {
-            "kind": "drill",
-            "steps": [
-              {
-                "step": "feed",
-                "to": "depth"
-              }
-            ],
-            "returnBy": "code",
-            "leaves": {
-              "motion": "before",
-              "feed": "before"
-            }
-          }
-        }
-      }
+      ]
     },
     {
       "code": "G81.1",
@@ -2933,8 +2753,7 @@
         {
           "address": "Z",
           "label": "Hole bottom",
-          "required": true,
-          "expandRole": "depth"
+          "required": true
         },
         {
           "address": "P",
@@ -2949,8 +2768,7 @@
           "min": 0,
           "unit": "feed",
           "required": true,
-          "position": "none",
-          "expandRole": "variant"
+          "position": "none"
         },
         {
           "address": "D",
@@ -2979,26 +2797,7 @@
           "position": "none",
           "expandRole": "repeat"
         }
-      ],
-      "expand": {
-        "by": "F",
-        "cases": {
-          "never": {
-            "kind": "drill",
-            "steps": [
-              {
-                "step": "feed",
-                "to": "depth"
-              }
-            ],
-            "returnBy": "code",
-            "leaves": {
-              "motion": "before",
-              "feed": "before"
-            }
-          }
-        }
-      }
+      ]
     },
     {
       "code": "G82.2",
@@ -3031,8 +2830,7 @@
         {
           "address": "Z",
           "label": "Hole bottom",
-          "required": true,
-          "expandRole": "depth"
+          "required": true
         },
         {
           "address": "Q",
@@ -3049,8 +2847,7 @@
           "min": 0,
           "unit": "feed",
           "required": true,
-          "position": "none",
-          "expandRole": "variant"
+          "position": "none"
         },
         {
           "address": "D",
@@ -3092,26 +2889,7 @@
           "position": "none",
           "expandRole": "repeat"
         }
-      ],
-      "expand": {
-        "by": "F",
-        "cases": {
-          "never": {
-            "kind": "drill",
-            "steps": [
-              {
-                "step": "feed",
-                "to": "depth"
-              }
-            ],
-            "returnBy": "code",
-            "leaves": {
-              "motion": "before",
-              "feed": "before"
-            }
-          }
-        }
-      }
+      ]
     },
     {
       "code": "G83",
@@ -3144,8 +2922,7 @@
         {
           "address": "Z",
           "label": "Hole bottom",
-          "required": true,
-          "expandRole": "depth"
+          "required": true
         },
         {
           "address": "Q",
@@ -3168,8 +2945,7 @@
           "min": 0,
           "unit": "feed",
           "required": true,
-          "position": "none",
-          "expandRole": "variant"
+          "position": "none"
         },
         {
           "address": "D",
@@ -3204,26 +2980,7 @@
           "position": "none",
           "expandRole": "repeat"
         }
-      ],
-      "expand": {
-        "by": "F",
-        "cases": {
-          "never": {
-            "kind": "drill",
-            "steps": [
-              {
-                "step": "feed",
-                "to": "depth"
-              }
-            ],
-            "returnBy": "code",
-            "leaves": {
-              "motion": "before",
-              "feed": "before"
-            }
-          }
-        }
-      }
+      ]
     },
     {
       "code": "G85",
@@ -3256,8 +3013,7 @@
         {
           "address": "Z",
           "label": "Hole bottom",
-          "required": true,
-          "expandRole": "depth"
+          "required": true
         },
         {
           "address": "P",
@@ -3272,8 +3028,7 @@
           "min": 0,
           "unit": "feed",
           "required": true,
-          "position": "none",
-          "expandRole": "variant"
+          "position": "none"
         },
         {
           "address": "D",
@@ -3289,26 +3044,7 @@
           "position": "none",
           "expandRole": "repeat"
         }
-      ],
-      "expand": {
-        "by": "F",
-        "cases": {
-          "never": {
-            "kind": "drill",
-            "steps": [
-              {
-                "step": "feed",
-                "to": "depth"
-              }
-            ],
-            "returnBy": "code",
-            "leaves": {
-              "motion": "before",
-              "feed": "before"
-            }
-          }
-        }
-      }
+      ]
     },
     {
       "code": "G86",
@@ -3341,8 +3077,7 @@
         {
           "address": "Z",
           "label": "Hole bottom",
-          "required": true,
-          "expandRole": "depth"
+          "required": true
         },
         {
           "address": "P",
@@ -3356,8 +3091,7 @@
           "label": "Boring feed",
           "min": 0,
           "unit": "feed",
-          "position": "none",
-          "expandRole": "variant"
+          "position": "none"
         },
         {
           "address": "L",
@@ -3367,26 +3101,7 @@
           "position": "none",
           "expandRole": "repeat"
         }
-      ],
-      "expand": {
-        "by": "F",
-        "cases": {
-          "never": {
-            "kind": "drill",
-            "steps": [
-              {
-                "step": "feed",
-                "to": "depth"
-              }
-            ],
-            "returnBy": "code",
-            "leaves": {
-              "motion": "before",
-              "feed": "before"
-            }
-          }
-        }
-      }
+      ]
     },
     {
       "code": "G87",
@@ -3419,8 +3134,7 @@
         {
           "address": "Z",
           "label": "Z point of the back boring",
-          "required": true,
-          "expandRole": "depth"
+          "required": true
         },
         {
           "address": "P",
@@ -3442,8 +3156,7 @@
           "min": 0,
           "unit": "feed",
           "required": true,
-          "position": "none",
-          "expandRole": "variant"
+          "position": "none"
         },
         {
           "address": "D",
@@ -3466,26 +3179,7 @@
           "position": "none",
           "expandRole": "repeat"
         }
-      ],
-      "expand": {
-        "by": "F",
-        "cases": {
-          "never": {
-            "kind": "drill",
-            "steps": [
-              {
-                "step": "feed",
-                "to": "depth"
-              }
-            ],
-            "returnBy": "code",
-            "leaves": {
-              "motion": "before",
-              "feed": "before"
-            }
-          }
-        }
-      }
+      ]
     },
     {
       "code": "G88",
@@ -3518,8 +3212,7 @@
         {
           "address": "Z",
           "label": "Hole bottom",
-          "required": true,
-          "expandRole": "depth"
+          "required": true
         },
         {
           "address": "P",
@@ -3533,8 +3226,7 @@
           "label": "Boring feed",
           "min": 0,
           "unit": "feed",
-          "position": "none",
-          "expandRole": "variant"
+          "position": "none"
         },
         {
           "address": "L",
@@ -3544,26 +3236,7 @@
           "position": "none",
           "expandRole": "repeat"
         }
-      ],
-      "expand": {
-        "by": "F",
-        "cases": {
-          "never": {
-            "kind": "drill",
-            "steps": [
-              {
-                "step": "feed",
-                "to": "depth"
-              }
-            ],
-            "returnBy": "code",
-            "leaves": {
-              "motion": "before",
-              "feed": "before"
-            }
-          }
-        }
-      }
+      ]
     },
     {
       "code": "G89",
@@ -3596,8 +3269,7 @@
         {
           "address": "Z",
           "label": "Hole bottom",
-          "required": true,
-          "expandRole": "depth"
+          "required": true
         },
         {
           "address": "P",
@@ -3611,8 +3283,7 @@
           "label": "Boring feed",
           "min": 0,
           "unit": "feed",
-          "position": "none",
-          "expandRole": "variant"
+          "position": "none"
         },
         {
           "address": "L",
@@ -3622,31 +3293,15 @@
           "position": "none",
           "expandRole": "repeat"
         }
-      ],
-      "expand": {
-        "by": "F",
-        "cases": {
-          "never": {
-            "kind": "drill",
-            "steps": [
-              {
-                "step": "feed",
-                "to": "depth"
-              }
-            ],
-            "returnBy": "code",
-            "leaves": {
-              "motion": "before",
-              "feed": "before"
-            }
-          }
-        }
-      }
+      ]
     },
     {
       "code": "G130",
       "group": "macro",
       "modal": true,
+      "sets": {
+        "callAfterMoves": "on"
+      },
       "wordsAreData": true,
       "call": true,
       "review": "pending",
@@ -3706,6 +3361,17 @@
           "label": "Axis of the hole: 0 X, 1 Z or tilted"
         }
       ]
+    },
+    {
+      "code": "G67",
+      "group": "macro",
+      "modal": true,
+      "label": "Modal macro call off",
+      "description": "Ends the modal macro call of G66 and G66.1, and the tornado cycle G130.",
+      "sets": {
+        "callAfterMoves": "off"
+      },
+      "review": "pending"
     },
     {
       "code": "G136",
