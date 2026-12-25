@@ -97,12 +97,28 @@ Left by the move of the built-in commands to Rust, the demo scripts, Backplot an
 - [ ] **Gaps per control:** [the control help coverage page](docs/planning/control-help-coverage.md).
 - [ ] **Manuals that have arrived:** programming manuals for Citizen, Traub and WFL presets are in the knowledge base now; see the last section of [the coverage page](docs/planning/control-help-coverage.md#controls-in-the-knowledge-base-that-gedit-has-no-profile-for). (The OSP-P200M manual is used: the Okuma machining-centre dialect, roadmap R9, is done.)
 
+## Okuma machining centre, still open
+
+Dialect `okuma-osp-mill` ([D7.1](docs/planning/more-dialects.md#d71-okuma-osp-machining-centre)); nothing was tried on a machine.
+
+- [ ] **`G301`–`G349` have no code entries** (builder macros): `G15 H1` / `G0 X0 Y0` / `G301` / `X10`, Address Arithmetic X +5 changes the `X10`, with only the unknown-code row.
+- [ ] **`G15 H=VC1`** is read as a work coordinate system: `VC1=0` / `G15 H=VC1` / `G0 Z300`, a shift in Z moves a machine position.
+- [ ] **A program without `G15`** is read as work coordinates, although the control restores the last choice: `G0 X0 Y0 Z300` on a machine left in `H0`.
+- [ ] **A length offset in machine coordinates:** `G15 H0` / `G56 H1 Z100`; the travel check compares the `Z` as written. The manual does not say how the offset acts there.
+- [ ] **Cycles under `G18` or `G19` are refused:** `G18` / `G81 X10 Z10 Y-10 R2 F100`.
+- [ ] **A `G71` with `X` or `Y` is refused:** `G71 X50` / `X5 Y5`.
+- [ ] **The summary of Translate, Rotate and Mirror** counts a block under `G15 H0` among the returns to the reference point: `G15 H0` / `G0 X100`. The row of the block is right.
+- [ ] **Statistics and Time does not time feed per revolution:** `S1000 M3` / `G95 G1 X10 F0.1`; the unit of the spindle speed is not set.
+- [ ] **Address Arithmetic on `F`** knows no stored feed: `G1 X10 F12`, F −7 can write `F5` (read in the code, not run). Editing a feed to one digit in the inspector was not checked either.
+- [ ] **`T1 M6 T2`** gets no report, although the control takes `T2` and ignores `T1`.
+- [ ] **Being fixed in this step:** Extents wording for `G15 H0` / `G16 H0` positions (`G16 H0 X0`); hover and inspector read `F5` as 5 mm/min (`G1 X10 F5`); the inspector shows `S90` as the speed (`G297` / `S90`).
+
 ## After v1.2.0
 
 One milestone at a time, each when the owner says so: [part D of the finish plan](docs/planning/v1.2-finish.md#d-after-v120).
 
 - D1 NC correctness, D2 speed, D3 code leftovers, then the rest of part D.
-- D7 more dialects: [the plan](docs/planning/more-dialects.md) is started on the owner's word (2026-12-25). D7.1 (Okuma machining centre) is built and documented; its open command cases are listed [there](docs/planning/more-dialects.md#d71-okuma-osp-machining-centre). D7.2 (Haas and Mazak) is next.
+- D7 more dialects: [the plan](docs/planning/more-dialects.md) is started on the owner's word (2026-12-25). D7.1 (Okuma machining centre) is built and documented, with its command changes; before it lands it needs the full gate on a pull request and your review of its 436 code entries and 31 templates ([D7.1](docs/planning/more-dialects.md#d71-okuma-osp-machining-centre)). D7.2 (Haas and Mazak) is next.
 - Not planned: [the roadmap](docs/planning/roadmap.md#not-planned). Native menus on Windows and Linux are in it.
 
 ## Wave Y — later (left over from Wave X)

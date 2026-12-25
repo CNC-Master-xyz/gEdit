@@ -629,9 +629,11 @@ File `sinumerik.json`, 192 entries (96 in [the section above](#changed-with-the-
 
 File `okuma-mill.json`: 436 entries, every one `"review": "pending"` (counted in the file on
 2026-12-25). One row per code would be longer than it is useful, so the rows below take a group
-each. The manual and page of each code are in [the syntax note](../syntax/syntax-okuma-mc.md), in
-the sections the source column names; the code file itself names no page. Tick a row when the
-whole group is read; write the codes that are wrong beside it.
+each. **No entry names its manual page:** the code file holds none, and this page does not add
+them. The manual pages are in [the syntax note](../syntax/syntax-okuma-mc.md), by section, in the
+sections the source column names, so checking one code means looking it up there. This is less
+than [the plan asks](../more-dialects.md#done-means) and is an open point for the owner. Tick a
+row when the whole group is read; write the codes that are wrong beside it.
 
 | Done | Entries | Count | Source | What to check |
 |---|---|---|---|---|

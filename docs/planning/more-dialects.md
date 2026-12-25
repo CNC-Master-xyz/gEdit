@@ -3,8 +3,8 @@
 Status: **started on the owner's word on 2026-12-25.** The owner confirmed the order (D7.1,
 then D7.2) and said to go on without waiting for answers, so the three decisions of the
 prelude stand as proposed until the owner changes them. D7.0 is done. D7.1 is
-built and documented on its branch; fixes to the commands on the new dialect are still in work
-there ([what is open](#d71-okuma-osp-machining-centre)). Each
+built and documented on its branch, with the changes to the commands on the new dialect; it
+has not landed yet ([what is open](#d71-okuma-osp-machining-centre)). Each
 finished part is committed to `dev`. This plan is step **D7** of
 [part D of the finish plan](v1.2-finish.md#d-after-v120).
 
@@ -102,20 +102,31 @@ data first, with four small code gaps and several inherited lists to restate. Se
 
 **Done:** the syntax note; the profile `okuma-osp-mill` with detection; the code file
 `okuma-mill` (436 entries, 31 templates, all review pending); the fixtures and goldens; the
-command fixes for one-digit feeds, the travel check, two `T` words and `T=VC1`; the user guide,
+command changes (the machine system `G15 H0`, the return level `G71`/`M53`, the position after
+hole patterns, areas and calls, nested `MODIN`, `G60`, `U`/`V`/`W` in a cycle, stored feeds,
+spindle positions after `G297`, the travel check, two `T` words and `T=VC1`); the user guide,
 the coverage page, the review pages and the changelog entry. Roadmap R9 is closed. Nothing was
 tried on a machine.
 
-**Still open** (the command changes are in work on a sister branch and not claimed here):
+**Before the dialect lands:**
 
-- Cases the commands do not catch: moves under `G15 H0` are shifted like work positions; an `S`
-  after `G297` is scaled (the code file has no mark for it yet); the tool list and Statistics and
-  Time read a stored feed or a spindle position as a feed or a speed; a selection below a hole
-  pattern or an area milling block can start from the wrong point; nested `MODIN`; a `U`, `V` or
-  `W` first written in a later block of a cycle.
-- Refusals that are stricter than needed: `M53`/`M54`, `G60`, a hole pattern, `G16 Hn`.
-- [The user guide](../user/dialects.md#what-the-commands-do-not-do-on-this-dialect) carries the
-  list for users. Update it and this list together.
+- The full gate on a pull request.
+- The owner's review of the 436 code entries and 31 templates.
+
+**Open point for the owner: no manual page on the code entries.** The rules below ask for a
+manual page behind every entry and the list in [Done means](#done-means) asks for every entry to
+name it. The code file `okuma-mill` names none, and the
+[review page](reviews/code-data.md#okuma-machining-centre-added-with-d71) lists the 436 entries
+as group rows. The pages are in [the syntax note](syntax/syntax-okuma-mc.md), by section, not on
+the entries. The owner decides whether that is enough or the pages are added per entry.
+
+**Still open in the commands** (what a user sees is in
+[the user guide](../user/dialects.md#what-the-commands-do-not-do-on-this-dialect); update both
+together; the cases with their programs are in [TODO.md](../../TODO.md)):
+
+- `G301`–`G349` have no entries; `G15 H=VC1` is read as a work coordinate system.
+- Refused although a program could be moved: cycles under `G18`/`G19`, `G71` with `X` or `Y`,
+  a hole pattern until `G80`, a `NOEX` cycle block.
 
 ### D7.2 Haas milling and Mazak EIA/ISO
 
