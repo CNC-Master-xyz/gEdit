@@ -144,17 +144,17 @@ interface Waiver {
 
 const WAIVERS: Waiver[] = [
   {
-    profiles: ['okuma-osp'],
+    profiles: ['okuma-osp', 'okuma-osp-mill'],
     reason: 'a function name in front of its bracket is a keyword to the grammar (FUNCTION_NAME), a name to the tokenizer',
     applies: (token, role, line) => token.kind === 'unknown' && role === 'keyword' && line.slice(token.end).trimStart().startsWith('['),
   },
   {
-    profiles: ['okuma-osp'],
+    profiles: ['okuma-osp', 'okuma-osp-mill'],
     reason: 'a local variable of up to four characters is painted as a variable (syntax-okuma §3.6), the tokenizer calls it a name',
     applies: (token, role) => token.kind === 'unknown' && role === 'variable' && /^[A-Za-z]{2}[A-Za-z0-9]{0,2}$/.test(token.text),
   },
   {
-    profiles: ['okuma-osp'],
+    profiles: ['okuma-osp', 'okuma-osp-mill'],
     reason: 'a T word of the wrong length is a word to the tokenizer and left uncoloured by the grammar, for the linter to report',
     applies: (token, role) => token.kind === 'word' && token.address === 'T' && role === '',
   },

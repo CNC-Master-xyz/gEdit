@@ -31,6 +31,7 @@ const EXPECTED: Record<string, string[][]> = {
   'fanuc-lathe-b': FANUC,
   heidenhain: [],
   okuma: [],
+  'okuma-mill': [],
   sinumerik: [],
   'sinumerik-mill': [],
 };

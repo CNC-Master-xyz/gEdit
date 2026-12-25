@@ -46,6 +46,7 @@ describe('built-in code databases', () => {
       'fanuc-lathe-b',
       'heidenhain',
       'okuma',
+      'okuma-mill',
       'sinumerik',
       'sinumerik-mill',
     ]);

@@ -1,0 +1,20 @@
+{
+  "$format": 1,
+  "codes": "okuma-mill",
+  "profile": "okuma-osp-mill",
+  "template": "subprogram-call",
+  "values": {
+    "q": "3"
+  },
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 CALL O2000 Q3"
+}

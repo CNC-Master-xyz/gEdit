@@ -361,6 +361,7 @@ describe('Add', () => {
       'fanuc-gcode',
       'fanuc-lathe',
       'okuma-osp',
+      'okuma-osp-mill',
       'sinumerik',
       'sinumerik-mill',
     ]);

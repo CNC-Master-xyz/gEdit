@@ -440,6 +440,7 @@ describe('sampleProgram', () => {
 /** Roles that a grammar can give but the short sample of that dialect has no word for. */
 const HIDDEN_BY_DIALECT: Record<string, string[]> = {
   'okuma-osp': ['section'],
+  'okuma-osp-mill': ['section'],
   sinumerik: ['section'],
   'sinumerik-mill': ['section'],
 };

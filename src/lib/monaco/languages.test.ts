@@ -114,10 +114,11 @@ describe('registerAll', () => {
       'fanuc-lathe',
       'heidenhain-klartext',
       'okuma-osp',
+      'okuma-osp-mill',
       'sinumerik',
       'sinumerik-mill',
     ]);
-    expect(log.grammars).toHaveLength(6);
+    expect(log.grammars).toHaveLength(7);
     expect(log.themes).toHaveLength(2);
   });
 });

@@ -36,6 +36,8 @@ const WITH_SCHEMA: Record<string, string[]> = {
   'fanuc-lathe-b': [],
   heidenhain: ['CYCL DEF 200', 'CYCL DEF 201'],
   okuma: [],
+  // D7.1: the return level is G71 with M52, M53 or M54, which no reader follows, so no cycle has a schema.
+  'okuma-mill': [],
   sinumerik: ['CYCLE81', 'CYCLE82', 'CYCLE83', 'CYCLE85', 'CYCLE86', 'CYCLE89'],
   // Wave Y (T156): the milling set writes no code of its own; it has the turning set's.
   'sinumerik-mill': ['CYCLE81', 'CYCLE82', 'CYCLE83', 'CYCLE85', 'CYCLE86', 'CYCLE89'],
@@ -300,6 +302,7 @@ describe('P4.6: what the manuals give each cycle', () => {
     expect(dwell('heidenhain')).toEqual(['CYCL DEF 9']);
     expect(dwell('sinumerik')).toEqual(['G4']);
     expect(dwell('okuma')).toEqual([]);
+    expect(dwell('okuma-mill')).toEqual([]);
     const returns = LOADED.fanuc.codes.filter((e) => e.sets?.cycleReturn !== undefined).map((e) => `${e.code} ${e.group}`);
     expect(returns).toEqual(['G98 cyclereturn', 'G99 cyclereturn']);
   });

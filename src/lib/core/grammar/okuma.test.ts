@@ -535,6 +535,43 @@ describe('over a whole okuma program', () => {
   });
 });
 
+describe('the tool word of a machining centre (D7.1)', () => {
+  /** The grammar of a built-in profile, built the way the app builds it. */
+  function grammarOf(id: string): typeof grammar {
+    const checked = validateProfile(BUILTIN_PROFILE_JSON.find((entry) => (entry as { id?: string }).id === id));
+    if (!checked.ok) throw new Error(`${id} does not validate: ${checked.errors.join('; ')}`);
+    const resolved = resolveCodeDbs(BUILTIN_CODE_DB_JSON);
+    const codes = unionCodeDb(variantDialects(checked.profile).map((d) => resolved[d] ?? emptyCodeDb(d)));
+    return generateGrammar(checked.profile, codes) as unknown as typeof grammar;
+  }
+  const milling = grammarOf('okuma-osp-mill');
+
+  it('colours a tool number of one to four digits, where M06 changes the tool', () => {
+    for (const tool of ['T1', 'T01', 'T12', 'T123', 'T1234', 'T0']) {
+      expect(at(tool, milling), tool).toContain(`tool:${tool}`);
+      expect(at(`N30 ${tool} M06`, milling), tool).toContain(`tool:${tool}`);
+      expect(at(`N30${tool}M06`, milling), tool).toContain(`tool:${tool}`);
+    }
+    // The control has no tool number of five digits: left uncoloured, as on the lathe.
+    for (const tool of ['T12345', 'T010101']) {
+      expect(at(tool, milling).filter((token) => token.startsWith('tool:')), tool).toEqual([]);
+    }
+  });
+
+  it('leaves the turret word of the lathe as it was: four or six digits', () => {
+    for (const tool of ['T0101', 'T010101']) expect(at(tool), tool).toContain(`tool:${tool}`);
+    for (const tool of ['T1', 'T01', 'T123', 'T12345']) {
+      expect(at(tool).filter((token) => token.startsWith('tool:')), tool).toEqual([]);
+    }
+  });
+
+  it('compiles every rule the way Monarch compiles it', () => {
+    for (const rule of allRules(milling as unknown as MonarchLike) as GrammarRule[]) {
+      expect(() => compileRule(rule, milling.ignoreCase)).not.toThrow();
+    }
+  });
+});
+
 describe('the okuma rule builder', () => {
   it('leaves out what the profile does not define', () => {
     const bare = {

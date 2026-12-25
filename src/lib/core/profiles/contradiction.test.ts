@@ -63,6 +63,7 @@ const FANUC = compiled('fanuc-gcode');
 const LATHE = compiled('fanuc-lathe');
 const KLARTEXT = compiled('heidenhain-klartext');
 const OKUMA = compiled('okuma-osp');
+const OKUMA_MILL = compiled('okuma-osp-mill');
 const SINUMERIK = compiled('sinumerik');
 const SINUMERIK_MILL = compiled('sinumerik-mill');
 
@@ -198,7 +199,7 @@ describe('the evidence', () => {
     for (const cp of [FANUC, LATHE]) {
       expect(guard(cp, 'N10 G15 H2\n'), cp.profile.id).toMatchObject({ likely: 'okuma-osp', kind: 'marker', line: 1 });
       expect(guard(cp, 'N10 G0 X0 Y0\nN20 G16 H3\n'), cp.profile.id).toMatchObject({ likely: 'okuma-osp', line: 2 });
-      expect(guard(cp, 'N10 G56 H1 Z50.\n'), cp.profile.id).toMatchObject({ likely: 'okuma-osp' });
+      expect(guard(cp, 'N10 G56 H1 Z50.\n'), cp.profile.id).toMatchObject({ likely: 'okuma-osp-mill' }); // D7.1
       expect(guard(cp, 'N10 M110\nN20 SB=1200 M13\n'), cp.profile.id).toMatchObject({ likely: 'okuma-osp', line: 2 });
     }
     // A Fanuc work offset with its length offset in the same block, polar coordinates
@@ -207,6 +208,56 @@ describe('the evidence', () => {
     // A Siemens program may name a variable SB; the Okuma program itself is never refused.
     expect(guard(SINUMERIK, 'N10 SB=5\n')).toBeNull();
     expect(guard(OKUMA, 'N10 G15 H2\nN20 G56 H1\nN30 SB=1200 M13\n')).toBeNull();
+  });
+
+  it('names the Okuma machining centre on the words only that control writes, and the lathe otherwise (D7.1)', () => {
+    const milling = [
+      'N10 G15 H1\nN20 G56 H1\n',
+      'N10 G15 H1\nN20 G16 H0 Z1000.\n',
+      'N10 G15 H1\nN20 G81 X1. Y1. Z-5. R3. F200 M54\n',
+      'N10 G15 H1\nN20 BHC X0 Y0 I25. J0 K6\n',
+    ];
+    for (const cp of [FANUC, LATHE, KLARTEXT]) {
+      for (const text of milling) expect(guard(cp, text), `${cp.profile.id}: ${text}`).toMatchObject({ grammar: 'okuma', likely: 'okuma-osp-mill' });
+      // No milling word: the lathe, as before. `G15 H` is an option of the lathe control too.
+      expect(guard(cp, '$A.MIN%\nN10 G15 H1\nN20 T1 M6\n'), cp.profile.id).toMatchObject({ likely: 'okuma-osp' });
+      // One lathe word anywhere in the lines read: the lathe.
+      expect(guard(cp, 'N10 G15 H1\nN20 G56 H1\nN30 T010101\n'), cp.profile.id).toMatchObject({ likely: 'okuma-osp' });
+      // The words in a comment say nothing.
+      expect(guard(cp, 'N10 G15 H1 (THEN G56 H1)\n'), cp.profile.id).toMatchObject({ likely: 'okuma-osp' });
+    }
+    // The guard is about the grammar: neither Okuma profile refuses the other's program.
+    for (const rel of ['2.5D_MILLING.min', '5X_MILLING.min', 'DRILLING.min']) {
+      const text = textOf(`nc/owner-public/okuma-osp-mill/${rel}`);
+      expect(guard(OKUMA, text), rel).toBeNull();
+      expect(guard(OKUMA_MILL, text), rel).toBeNull();
+      expect(guard(FANUC, text), rel).toMatchObject({ likely: 'okuma-osp-mill' });
+    }
+    expect(guard(OKUMA_MILL, textOf('nc/owner-public/okuma-osp/TURN.min'))).toBeNull();
+    expect(guard(FANUC, textOf('nc/owner-public/okuma-osp/TURN.min'))).toMatchObject({ likely: 'okuma-osp' });
+  });
+
+  it('takes an Okuma program for milling and for turning on the lines the profile does (D7.1)', () => {
+    // The guard keeps its own copy of the patterns; these probes hold the two together.
+    const re = (source: string) => new RegExp(source, 'i');
+    const vetoes = (OKUMA_MILL.profile.detect.vetoes ?? []).map(re);
+    const decisive = (OKUMA_MILL.profile.detect.content ?? [])
+      .filter((rule) => rule.weight === 500 || /LAA|M0\*5\[2-4\]/.test(rule.pattern))
+      .map((rule) => re(rule.pattern));
+    expect(decisive).toHaveLength(4);
+    const probes = [
+      'G54 H1', 'G59 Z10. H12', 'G56', 'G56 G43 H1', 'G56 H=1', 'G16 H0 X0', 'G16 H0', 'G16 H2 X0', 'G15 H1',
+      'G81 R3. M54', 'G73 R3. M52', 'G86 R3. M53', 'G81 R3.', 'G81 M54', 'G88 R3. M54', 'LAA X1 Y1 I5 K3 J0',
+      'GRDX X0 Y0', 'DGRDY X0', 'SQRX I1.', 'FMILR X0', 'PMIL X0', 'RMILO X0', 'OMIT R3', 'RSTRT R2', 'ARC X0', 'COPY Q2',
+      'T010101', 'T0101', 'T1', 'G50 S2000', 'G96 S180', 'G97 S100', 'SB=1200', 'G85 NLAP1 D2', 'G85 X1. R3.', 'G2 X1. Z1. L5.',
+      'G2 X1. Y1. R5.', 'G71 X1 Z-5 H2 D1 F2', 'G71 Z50.', 'G77 Z-20 K5 F1', 'G84 Z-5 R3. K3. F1',
+    ];
+    for (const line of probes) {
+      const turning = vetoes.some((v) => v.test(line));
+      const word = decisive.some((d) => d.test(line));
+      expect(guard(FANUC, `$A.MIN%\n${line}\n`)?.likely, line).toBe(word && !turning ? 'okuma-osp-mill' : 'okuma-osp');
+      expect(guard(FANUC, `$A.MIN%\nG56 H1\n${line}\n`)?.likely, `G56 H1, ${line}`).toBe(turning ? 'okuma-osp' : 'okuma-osp-mill');
+    }
   });
 
   it('still cannot tell a Fanuc mill program read as Okuma from an Okuma one, except by # variables', () => {

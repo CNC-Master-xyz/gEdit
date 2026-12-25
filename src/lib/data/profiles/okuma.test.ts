@@ -148,13 +148,13 @@ const CONTENT_ONLY = FIXTURES.filter((rel) => !['min', 'sub', 'ssb'].includes(ex
 
 /**
  * Every line of the other dialects' fixtures as detection reads it: the negative set. The
- * owner's own Okuma programs (`nc/owner-public/okuma-osp/`) are this dialect, not another.
+ * Okuma folders, the machining centre's among them (D7.1), are this control's language, not
+ * another.
  */
 function otherDialectLines(): string[] {
   return listFixtures('nc')
     .filter(
-      (rel) =>
-        !rel.startsWith('nc/okuma/') && !rel.startsWith('nc/owner-public/okuma-osp/') && !rel.startsWith('nc/encoding/'),
+      (rel) => !/^nc\/(?:okuma|okuma-osp-mill|owner-public\/okuma-osp(?:-mill)?|encoding)\//.test(rel),
     )
     .flatMap((rel) => {
       const opened = openFixture(rel);
@@ -294,7 +294,7 @@ describe('an Okuma program is recognised as one', () => {
     for (const line of strong) {
       const table = scores(null, line);
       expect(table.get(OKUMA), line).toBeGreaterThanOrEqual(100);
-      for (const [id, score] of table) if (id !== OKUMA) expect(score, `${line}: ${id}`).toBeLessThanOrEqual(6);
+      for (const [id, score] of table) if (familyOf(id) !== OKUMA) expect(score, `${line}: ${id}`).toBeLessThanOrEqual(6);
     }
     // M12.5: with a blank after the `$` the line is still a continuation of NC words,
     // but another ISO dialect writes `$ <text>` comment lines, so that form is a marker below
@@ -334,31 +334,39 @@ describe('an Okuma program is recognised as one', () => {
     // moves that scores for the Fanuc mill line by line, with `G15 H1`, `G16 H0` and
     // `G56 H1` among them. No Fanuc post writes those (G15/G16 are polar coordinates there,
     // G56 a work offset without H, and a length offset is G43 H), so each one outweighs a
-    // page of mill moves: two of them open the program as Okuma under any extension.
+    // page of mill moves: two of them open the program as Okuma under any extension. Since
+    // D7.1 it opens with the machining-centre profile (`okumaMill.test.ts`); this profile
+    // still scores the lines, which is what keeps a lathe with the `G15 H` option Okuma.
     for (const line of ['N20 G15 H1', 'N2130 G16 H0 X0 Y0', 'N60 G56 H1', 'G56H12']) {
       const table = scores(null, line);
       expect(table.get(OKUMA), line).toBe(400);
-      for (const [id, score] of table) if (id !== OKUMA) expect(score, `${line}: ${id}`).toBeLessThanOrEqual(6);
+      for (const [id, score] of table) if (familyOf(id) !== OKUMA) expect(score, `${line}: ${id}`).toBeLessThanOrEqual(6);
     }
     for (const line of ['G56 G43 Z50. H1', 'G90 G56 G0 X0. Y0.', 'N10 G15', 'G16 X50. Y30.', 'G43 H1 Z50. G56']) {
       expect(scores(null, line).get(OKUMA), line).toBeLessThanOrEqual(1);
     }
-    for (const rel of listFixtures('nc/owner-public/okuma-osp').filter((r) => !r.endsWith('TURN.min'))) {
+    for (const rel of listFixtures('nc/owner-public/okuma-osp-mill')) {
       const text = readFixture(rel);
       for (const path of [`/work/${rel}`, '/work/prog.nc', null]) {
         const { winner, margin, runnerUp } = ranked(path, text);
-        expect(winner, `${rel} ${String(path)}`).toBe(OKUMA);
+        expect(winner, `${rel} ${String(path)}`).toBe('okuma-osp-mill');
         expect(margin, `${rel} ${String(path)}: ${margin} over ${runnerUp}`).toBeGreaterThanOrEqual(MIN_MARGIN);
+        // Without the child this profile would win, as it did before D7.1.
+        const lathe = scores(path, text).get(OKUMA) ?? 0;
+        for (const [id, value] of scores(path, text)) if (familyOf(id) !== OKUMA) expect(lathe - value, `${rel}: ${id}`).toBeGreaterThanOrEqual(MIN_MARGIN);
       }
     }
   });
 
-  it('claims .min, .sub and .ssb and nothing else', () => {
+  it('claims .min, .sub and .ssb, as its machining-centre child does, and nothing else', () => {
     // `.sdf` schedule programs open only through "open anyway" (§8.4).
     expect(Object.keys(okuma.profile.detect.extensions).sort()).toEqual(['min', 'ssb', 'sub']);
     expect(okuma.profile.files.extensions).toEqual(['min', 'sub', 'ssb']);
     expect(okuma.profile.files.defaultExtension).toBe('min');
-    for (const cp of BUILTINS.filter((other) => other.profile.id !== OKUMA)) {
+    // The child (D7.1) claims them with the same weight, so an extension never decides between
+    // the two; no other control claims them.
+    expect(compiled('okuma-osp-mill').profile.detect.extensions).toEqual(okuma.profile.detect.extensions);
+    for (const cp of BUILTINS.filter((other) => familyOf(other.profile.id) !== OKUMA)) {
       for (const ext of ['min', 'sub', 'ssb']) expect(cp.profile.detect.extensions?.[ext], cp.profile.id).toBeUndefined();
     }
     expect(detectProfile(BUILTINS, '/work/a.sdf', '', LATHE)).toBe(LATHE);
@@ -397,7 +405,9 @@ describe('an Okuma program is recognised as one', () => {
   it('gives every content rule a line of its own in the fixtures', () => {
     // G10 §8.7 item 4: a pattern nothing ever matches describes nothing. The owner's
     // machining-centre programs are this dialect too, and the only ones with `G15 H`.
-    const lines = [...FIXTURES, ...listFixtures('nc/owner-public/okuma-osp')].flatMap((rel) => sniffLines(readFixture(rel)));
+    const lines = [...FIXTURES, ...listFixtures('nc/owner-public/okuma-osp'), ...listFixtures('nc/owner-public/okuma-osp-mill')].flatMap((rel) =>
+      sniffLines(readFixture(rel)),
+    );
     const silent = okuma.re.detectContent
       .filter((rule) => !lines.some((line) => rule.re.test(line)))
       .map((rule) => rule.re.source);

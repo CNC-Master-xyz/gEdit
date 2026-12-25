@@ -207,7 +207,9 @@ describe('sequence numbers that are names (G10 M8)', () => {
 
   it('knows which dialects compare by text', () => {
     expect(comparesByText(okuma)).toBe(true);
-    for (const cp of BUILTINS.filter((other) => other.profile.id !== 'okuma-osp')) {
+    // The machining centre reads its sequence names as the lathe does (D7.1, inherited).
+    expect(comparesByText(BUILTINS.find((cp) => cp.profile.id === 'okuma-osp-mill')!)).toBe(true);
+    for (const cp of BUILTINS.filter((other) => !['okuma-osp', 'okuma-osp-mill'].includes(other.profile.id))) {
       expect(comparesByText(cp), cp.profile.id).toBe(false);
     }
   });

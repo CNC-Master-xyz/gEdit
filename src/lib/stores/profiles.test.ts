@@ -47,6 +47,7 @@ describe('the profile list', () => {
       'fanuc-lathe',
       'heidenhain-klartext',
       'okuma-osp',
+      'okuma-osp-mill',
       'sinumerik',
       'sinumerik-mill',
     ]);
@@ -211,6 +212,7 @@ describe('dialog filters', () => {
       { name: 'Fanuc G-Code', extensions: FANUC_EXTENSIONS },
       { name: 'Fanuc lathe G-Code', extensions: FANUC_EXTENSIONS },
       { name: 'Okuma OSP', extensions: OKUMA_EXTENSIONS },
+      { name: 'Okuma OSP milling', extensions: OKUMA_EXTENSIONS },
       { name: 'Sinumerik', extensions: SINUMERIK_EXTENSIONS },
       { name: 'Sinumerik milling', extensions: SINUMERIK_EXTENSIONS },
       { name: t('profiles.filterAll'), extensions: ['*'] },
@@ -223,6 +225,7 @@ describe('dialog filters', () => {
       'Fanuc lathe G-Code',
       'Heidenhain Klartext',
       'Okuma OSP',
+      'Okuma OSP milling',
       'Sinumerik',
       'Sinumerik milling',
       t('profiles.filterAll'),
