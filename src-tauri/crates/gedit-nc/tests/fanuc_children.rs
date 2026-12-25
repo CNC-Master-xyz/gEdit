@@ -797,3 +797,32 @@ fn the_note_under_tool_centre_point_control_names_the_setting_of_the_dialect() {
     assert_eq!(note(&set(HAAS, "")), "");
     assert_eq!(note(&set(MAZAK, "F85 bit 2 = 0")), " (F85 bit 2 = 0)");
 }
+
+// ---------------------------------------------------------------------------
+// Pockets and hole patterns in Extents
+// ---------------------------------------------------------------------------
+
+/// Extents of `cycle` after a move to X10 Y10 Z5 and to Z-1: its ranges and findings.
+fn extents_of(dialect: &'static str, cycle: &[&str]) -> (Vec<String>, Vec<String>) {
+    let mut program = vec!["G90 G21 G17 G54 G94", "G0 X10. Y10. Z5.", "G1 Z-1. F100."];
+    program.extend(cycle);
+    let answer = Dialect::new(dialect).run("extents", &[], &program, None);
+    (answer.ranges(), answer.findings())
+}
+
+/// Fanuc `K0` stores the cycle and drills nothing, or drills once where parameter K0D is 1 (0i-D
+/// parameter manual B-64310EN-01, page 219); the next block drills to its depth. As long as the
+/// position is not known, that hole is not placed, and its depth was left out of the range
+/// without a word. A `K0` without a position keeps the depth.
+#[test]
+fn the_depth_of_a_stored_cycle_is_open_as_long_as_its_holes_are() {
+    let stored = ["G81 G98 X0. Y0. Z-15. R1. F100. K0", "X20.", "G80"];
+    let (ranges, findings) = extents_of(FANUC, &stored);
+    assert_eq!(ranges, ["X 10 20 1", "Y 10 10 1", "Z -1 5 1"]);
+    assert_eq!(findings, ["4 cycle"]);
+
+    let stored = ["G81 G98 Z-15. R1. F100. K0", "X20.", "G80"];
+    let (ranges, findings) = extents_of(FANUC, &stored);
+    assert_eq!(ranges, ["X 10 20 0", "Y 10 10 0", "Z -15 5 0"]);
+    assert_eq!(findings, Vec::<String>::new());
+}

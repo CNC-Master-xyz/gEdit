@@ -3601,9 +3601,6 @@ impl<'a> PathTracker<'a> {
         if count == Some(0) {
             // Drills nothing. Whether the tool goes to the position the block writes, the manuals
             // do not say.
-            if let Some(normal) = normal {
-                targets.remove(normal);
-            }
             let mut blind: Vec<String> = Vec::new();
             for axis in pair {
                 if position(targets, axis).is_some() {
@@ -3611,9 +3608,23 @@ impl<'a> PathTracker<'a> {
                     blind.push(axis.to_string());
                 }
             }
-            if !blind.is_empty() {
-                let names: Vec<String> = blind.iter().map(|a| self.axes.label(a)).collect();
-                let names = Extra::Names(names.join(" and "));
+            if let Some(normal) = normal {
+                // The holes of the blocks that follow go to this depth, and they cannot be placed
+                // as long as the position is not known.
+                if position(targets, normal).is_some() && !blind.is_empty() {
+                    blind.push(normal.to_string());
+                }
+                targets.remove(normal);
+            }
+            if let Some((last, others)) = blind.split_last() {
+                let others: Vec<String> = others.iter().map(|a| self.axes.label(a)).collect();
+                let names = format!("{} and {}", others.join(", "), self.axes.label(last));
+                let names = if others.is_empty() {
+                    self.axes.label(last)
+                } else {
+                    names
+                };
+                let names = Extra::Names(names);
                 self.miss(step, &blind, "cycle", &label, &running, Some(names));
             }
             return;
