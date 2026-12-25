@@ -300,7 +300,9 @@ stays the feed of the path.
 
 **A stored feed number is not a feed.** On an Okuma machining centre one digit without a
 decimal point, `F1` to `F9`, picks a feed stored on the machine. It is left as written and
-reported, and no result is written as one.
+reported, and no result is written as one. The Tool list shows such a number apart from the
+feed range (`stored F5`), and Statistics and Time does not time a move at one: it counts it
+under *Not estimated*.
 
 **A dwell is not a feed.** In a dwell block the `F` word is a time — Okuma `G04 F2`,
 Sinumerik `G4 F2` — so it is never scaled and not counted as a feed rate; the summary says
@@ -415,6 +417,9 @@ The `S` of a dwell is never a speed (`G4 S2` waits two spindle revolutions), and
 a word the dialect lists as an angle (the start angle `SF=` of a thread). An `S` that belongs
 to a code of its block is left as written too, and said: the `S90` of `M19 S90` is the angle
 the spindle stops at on some controls, not a speed. Only an `S` written behind the code counts.
+On an Okuma machining centre an `S` from `G297` to `G296` is a position of the spindle: it is
+left as written and reported, the Tool list keeps it out of the speed range, and Program checks
+does not compare it with the top speed.
 
 **Cycles written as calls** carry their speeds as arguments (the tapping speed of
 `CYCLE84(…)`); they are listed and left as they are.

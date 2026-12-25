@@ -1177,8 +1177,8 @@ Being clear about this saves disappointment on the shop floor.
   [What translate, rotate and mirror do not cover](scripts.md#what-translate-rotate-and-mirror-do-not-cover).
 - **Seven dialects: Fanuc mill, Fanuc lathe, Heidenhain Klartext, Okuma OSP for turning and for
   the machining centre, and Sinumerik 840D for turning and for milling.** The Okuma
-  machining-centre dialect was written from the control manual and not tried on a machine; some
-  blocks are refused or not caught yet — see
+  machining-centre dialect was written from the control manual and not tried on a machine; the
+  commands refuse or leave some blocks and do not read a few things correctly — see
   [Dialects](dialects.md#what-the-commands-do-not-do-on-this-dialect). A program for any other
   control opens with the profile that fits best.
 - **Channels are read, not run.** For a control with several channels (two turrets, two

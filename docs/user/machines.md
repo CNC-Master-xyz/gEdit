@@ -837,7 +837,7 @@ assuming. The page never changes a program; it only decides what the scripts may
 | **Tool change time** (seconds) | How long one tool change takes |
 | **Retract of a high-speed peck, G73** and **Clearance of a deep peck, G83** | The two settings of the control that a peck cycle needs. They only **fill in** the forms of Expand Drilling Cycles and Statistics and Time; you can change them there for a run (with their units, in Expand Drilling Cycles) |
 | **Top spindle speed**: main spindle (rpm), other spindles | The most the spindle turns. The main spindle is the one the plain `S` word drives. Other spindles are written one per entry as the speed address, `=`, the top speed: `S2=4000`, `SB=3000` |
-| **Travel** in machine coordinates, lowest and highest of each axis | How far the axis can go. Enter **both ends or neither**, and the lowest has to be below the highest. Program checks compares a position in machine coordinates (`G53`, `SUPA`, `M91`) with it (an error), and the span of the positions in work coordinates (a warning when the program spans more than the travel) |
+| **Travel** in machine coordinates, lowest and highest of each axis | How far the axis can go. Enter **both ends or neither**, and the lowest has to be below the highest. Program checks compares a position in machine coordinates (`G53`, `SUPA`, `M91`; `G15 H0` and `G16 H0` on an Okuma machining centre) with it (an error), and the span of the positions in work coordinates (a warning when the program spans more than the travel) |
 
 **A lathe's X travel is a diameter.** The X travel is entered the way the program writes X on
 that lathe, as a diameter, not as the radius the slide moves. A travel of 0 to 200 on a lathe

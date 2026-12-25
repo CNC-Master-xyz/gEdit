@@ -356,7 +356,7 @@ columns as the turning one, with the differences in
 | Program start / end | `O` plus up to four letters or digits, on a line of its own / `M02`, `M30`, and `RTS` for a subprogram | `O` plus up to four letters or digits, on a line of its own / `M02`, `M30`, and `RTS` for a subprogram | the `%_N_NAME_MPF` or `%NAME_MPF` header or `PROC name` / `M30`, `M2`, and `M17` or `RET` for a subprogram |
 | Renumber defaults | start 10, step 10, no padding, at most 9999 and then it stops, restart at each `O` program, skip `$`, `%`, `O` and comment lines; a name such as `NLAP1` is never renumbered | start 10, step 10, no padding, at most 99999 and then it stops, restart at each `O` program, skip `$`, `&`, `%`, `O` and comment lines | start 10, step 10, no padding, at most 2147483647 (the control's limit) and then it stops (the control wants every number once), restart at each program start, skip `%`, `;`, `PROC`, `DEF` and `EXTERN` lines; a label is never renumbered |
 | Jumps that point at a block number | `GOTO N…`, `IF […] N…`, and a LAP call (`G85`–`G88`) whose shape starts at a numbered block; always a block of the program they stand in (`CALL O…` names a program, no block) | `GOTO N…` and `IF […] N…` | `GOTOF`, `GOTOB`, `GOTO` and `GOTOC` followed by `N…` or by a main block `:20`; a jump to a label goes by its name |
-| Code help entries | 195 codes (6 not verified yet) and 28 addresses | 436 codes (10 not verified yet) and 29 addresses | 277 codes (3 not verified yet) and 20 addresses, for turning and milling alike |
+| Code help entries | 196 codes (6 not verified yet) and 28 addresses | 436 codes (10 not verified yet) and 29 addresses | 372 codes (3 not verified yet) and 20 addresses, for turning and milling alike |
 
 The extensions row is what the Open and Save As dialogs list for each dialect on Windows
 and Linux; which of them count in detection is under
@@ -906,49 +906,62 @@ machine setting, gEdit assumes plane `G17`, feed per minute `G94` and absolute p
 ### What the commands do not do on this dialect
 
 The tool list, Check Program, Extents, the Backplot and the scripts run on these programs. Some
-blocks are refused or left as written, and a few cases are not caught yet. This list is the
+blocks are refused or left as written, and a few things are not read correctly. This list is the
 current state.
+
+**What the commands take into account.**
+
+| In the program | What happens |
+|---|---|
+| Positions under `G15 H0` (machine coordinates) | Translate, rotate, mirror and Address arithmetic leave them as written and list the blocks. The blocks after the next `G15 H…` with another number are changed again |
+| `G16 H…` with another number than 0 | Its one block is refused: it is in another work coordinate system |
+| `G71 Z…` with `M53` (return to that level) | The level moves with the drilling cycles that return to it |
+| `G60`, or `G0`–`G3` in the block that starts a drilling cycle | The cycle stays in force |
+| One-digit feeds, `F1`–`F9` without a point | Scale Feed leaves them as written and writes no result that would read as one. The tool list shows them apart from the feed range (`stored F5`). Statistics and Time does not time a move at one: it counts it as not estimated |
+| An `S` after `G297` (a position of the spindle, until `G296`) | Scale Spindle Speed leaves it as written. The tool list keeps it out of the speed range and Check Program does not compare it with the top speed |
+| Nested `MODIN`; `G101`–`G110`, `CALIN` | The blocks count as under a call until the last `MODOUT` (`G100`, `CALOUT`) |
 
 **Refused or left.** Translate, rotate and mirror change nothing and list the blocks. Address
 arithmetic changes the rest and lists the blocks it left. The text you see is in the second column.
 
-| Blocks | What you are told |
+| Blocks | Why |
 |---|---|
-| Expand Drilling Cycles: every drilling cycle | gEdit has no description of how this cycle moves. The cycles are not written out |
-| From `G11`, `G51`, `G62`, `G69` or `COPY` until it is cancelled (`G10`, `G50`, mirror off, `G68`, `COPYE`) | a coordinate rotation, mirror, scaling, polar command or tilted plane is in force (Address arithmetic: *inside the coordinate frame of …*) |
-| `G147`, the arcs `G172`/`G173`, `G175`–`G174` and the turning mode `G431`–`G430` | the same |
-| From `G101`–`G110` to `G100`, and from `CALIN` to `CALOUT` | the same |
-| `CALL`, `G111`–`G120` and `M201`–`M210` blocks, and from `MODIN` to `MODOUT` | a subprogram or macro call: the called program's positions are not in this document |
-| The area milling words `FMILR` … `RMILI`, the thread cycles `G33`, `G178`, `G179` | a cycle whose parameters gEdit has not been told about |
-| `G92` | it sets or shifts the coordinate system |
-| `G22` with limits | a cycle with positions of its own (Address arithmetic moves the program and names the block) |
-| `G16 Hn` with `n` not 0 | Address arithmetic and Extents call it a machine position |
+| Expand Drilling Cycles: every drilling cycle | gEdit has no description of how this cycle moves. None of the cycles of this dialect is written out |
+| From `G11`, `G51`, `G62`, `G69` or `COPY` until it is cancelled (`G10`, `G50`, mirror off, `G68`, `COPYE`) | A coordinate rotation, mirror, scaling, polar command or tilted plane is in force |
+| From a hole pattern (`LAA`, `BHC`, …) until `G80`, also when `G0` ended the pattern | gEdit does not work out the positions of the pattern (*BHC (line 4) is in force here, …*) |
+| A block with `NOEX` and a position or `R`, and what follows it until `G80` | The control reads the block and moves nothing |
+| `G147`, the arcs `G172`/`G173`, `G175`–`G174` and the turning mode `G431`–`G430` | gEdit cannot read these positions as positions of the program |
+| From `G101`–`G110` to `G100`, and from `CALIN` to `CALOUT`; `CALL`, `G111`–`G120`, `M201`–`M210` and from `MODIN` to `MODOUT` | A subprogram or macro call: the called program's positions are not in this document |
+| The area milling words `FMILR` … `RMILI`, the thread cycles `G33`, `G178`, `G179` | A cycle whose parameters gEdit has not been told about |
+| `G92`, and `G22` with limits | It sets or shifts the coordinate system, or has positions of its own |
+| A drilling cycle that writes `U`, `V` or `W`, when the change concerns the axis it runs along | These words can stand for `X`, `Y` and `Z` in a cycle |
+| A drilling cycle under `G18` or `G19`, and a `G71` with `X` or `Y` | The tool axis is not certain, or the return level is not on it |
+| A selection that holds a drilling cycle or its `G71` but not both | The level and the cycle would be split |
+| A selection that starts below `G15 H0`, a hole pattern, an area or a call, before the position is written again | Where the tool stands is not known |
+| Mirror, where an arc direction or compensation side it must swap stands in a machine-coordinate block | Write the direction or side again in the block that needs it |
 
-**Stricter than needed, may be lifted later.** These are refused although a program could be
-moved. The message is the one about a coordinate rotation or frame, although none is in force.
+**Read wrongly or not noticed. Check these by hand.**
 
-| Refused | |
-|---|---|
-| From `M53` to `M54` | because `G71 Z…` is not moved yet |
-| From `G60` until the next `G0`–`G3` | every `G60`, outside a cycle too |
-| From a hole pattern until `G80` | also when `G0` ended the pattern |
-| From `G16 Hn` (`n` not 0) until `G16 H0` | although `G16` holds for one block on the control |
-| A drilling cycle that writes `U`, `V` or `W`, even `W0` | |
-| A cycle block with `NOEX` and a position or `R` | |
+- The machine builder's macros `G301`–`G349` have no code entries (`G336` and `G337` are other
+  functions and have one). Translate, rotate and mirror refuse the run as for any unknown code,
+  but Address arithmetic changes the positions below such a block, with only a row about the
+  unknown code.
+- `G15 H=VC1` is read as a work coordinate system, although the variable could be 0, the machine
+  coordinates.
+- A program that writes no `G15` is read as written in work coordinates. The control keeps the
+  choice made last, so a machine left in `H0` reads it differently.
+- Address arithmetic run on `F` calculates with a stored feed number like any other number.
+- Statistics and Time does not time a move at feed per revolution (`G95`) on this dialect: the
+  unit of the spindle speed is not set.
 
-**Not caught yet. Check these by hand.**
+<!-- being-fixed: start -->
+**Being fixed in this step.**
 
-- Under `G15 H0` the positions are machine positions, but translate, rotate, mirror and Address
-  arithmetic move them like work positions.
-- After `G297` an `S` is a spindle position, but Scale Spindle Speed scales it.
-- The tool list shows a spindle position after `G297` as a speed, and a one-digit `F` as a feed.
-  Statistics and Time counts a one-digit `F` as that many mm per minute.
-- A selection that starts below a hole pattern or an area milling block can be rotated, mirrored
-  or moved from the wrong start point. Select from an absolute move further up, or run on the
-  whole program.
-- With nested `MODIN`, the first `MODOUT` ends both for gEdit; the control ends only the last.
-- A `U`, `V` or `W` that first appears in a later block of a running cycle is not noticed.
-- A cycle code and `G0` in the same block: gEdit takes the `G0` as ending the cycle.
+- Extents calls the positions under `G15 H0` a coordinate frame of `G15`, and lists those of
+  `G16 H0` as a work offset named `G16`.
+- The hover text and the inspector read a stored feed (`F5`) as 5 mm per minute.
+- The inspector shows a spindle position after `G297` as the speed in force.
+<!-- being-fixed: end -->
 
 ## Milling on Sinumerik
 
@@ -1119,7 +1132,7 @@ the dialects give them:
 | **Fanuc lathe** | The same, except that it has no `G43.4` or `G43.5`; address arithmetic moves the drilling cycles `G83` to `G89` with the shift (their `Z`, and `X` for `G87` to `G89`), and the multiple repetitive cycles by their contour blocks; the `R` of a drilling cycle is a distance from the start level in system A, where it is left as written, and in system B it follows `G90`/`G91` or a machine parameter, so a block with `R` is refused there. The other lathe cycles are refused and listed |
 | **Heidenhain Klartext** | Cycles 200 to 209, 240, 241, 251 to 253, 256 to 258, 262 to 265 and 267 hold `Q203`, the surface, which a Z shift moves; **202** (boring), **208** (bore milling) and **262** (thread milling) are described. The pole `CC` is shifted with an `X` or `Y` shift. `PLANE` needs `MOVE`, `TURN` or `STAY`, and `TOOL CALL` and `M91`/`M92` are refused while `M128` is on. A modal call (`M89`) runs on polar moves (`LP`, `CP`, `CTP`) as well as on `L` moves. The tool axis comes from `TOOL CALL`, which decides the plane. Address arithmetic leaves the absolute points of an FK contour as written and warns. `END PGM` is the closing record and takes no skip mark. Cycle 19 and `PLANE SPATIAL` with all angles zero end the tilted plane for the scripts (a zero tilt turns no axis) |
 | **Okuma OSP lathe** | A limit of eight M codes in a block; `G96` and `G97` need `S`; `M110` stands alone; `G140`, `G141`, `G15` and `G16` are refused under constant surface speed or nose-radius compensation, and `G17`, `G18` and `G119` under radius compensation; the LAP shape between `G81` and `G80` is not a cut. No cycle is shifted by address arithmetic |
-| **Okuma OSP machining centre** | Two `T` words with a tool change are accepted and there is no limit on the number of `M` codes; the travel check does not compare `G16 Hn` positions with the machine travel and does compare those under `G15 H0`; no cycle is written out. What is refused is listed [above](#what-the-commands-do-not-do-on-this-dialect) |
+| **Okuma OSP machining centre** | Two `T` words with a tool change are accepted and there is no limit on the number of `M` codes; the travel check compares the positions under `G15 H0` and in a `G16 H0` block, which are machine coordinates, and not those of another `G16 Hn`; no cycle is written out. What is refused is listed [above](#what-the-commands-do-not-do-on-this-dialect) |
 | **Sinumerik 840D** | `CYCLE81` to `CYCLE89` and `CYCLE840` carry `RTP`, `RFP`, `DP` (and `FDEP` of `CYCLE83`) for a Z shift, with the trailing mode arguments described; `CYCLE61`, `POCKET3`, `POCKET4` and `SLOT1` are described but refused by address arithmetic, because their points in the plane are positions of their own; `G290` and `G291` switch the control between its own language and ISO mode; `G75` is refused under radius compensation. The profile assumes absolute positions (`G90`) at the start of a program until a machine says otherwise (see [Machines](machines.md#the-power-on-distance-mode)) |
 
 Where the data is missing the scripts say so, once, and do not flag every line: a code the
