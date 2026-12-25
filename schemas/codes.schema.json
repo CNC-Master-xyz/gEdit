@@ -842,6 +842,14 @@
             "side"
           ]
         },
+        "arcCount": {
+          "title": "Turns of an arc",
+          "description": "What a count on an arc code does: \"repeat\" when the whole block is run that many times, \"turns\" when it is the number of turns to the end point.",
+          "enum": [
+            "repeat",
+            "turns"
+          ]
+        },
         "keepsRotary": {
           "$ref": "#/$defs/flag",
           "title": "0 keeps the rotary axes",

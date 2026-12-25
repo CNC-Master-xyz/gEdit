@@ -1058,6 +1058,9 @@ describe('P4a fix B1: the members the geometry scripts read (plan §7 #314, #319
   it('review round (D6-4, NC-9): takes the two notes of Translate as a flag and a list of choices', () => {
     expect(pathsOf((p) => (syntaxOf(p).tcpTableCoordinates = true))).toEqual([]);
     expect(pathsOf((p) => (syntaxOf(p).tcpTableCoordinates = 'yes'))).toEqual(['syntax.tcpTableCoordinates']);
+    expect(pathsOf((p) => (syntaxOf(p).tcpTableSetting = 'F85 bit 2 = 0'))).toEqual([]);
+    expect(pathsOf((p) => (syntaxOf(p).tcpTableSetting = ''))).toEqual([]);
+    expect(pathsOf((p) => (syntaxOf(p).tcpTableSetting = 19696))).toEqual(['syntax.tcpTableSetting']);
     expect(pathsOf((p) => (syntaxOf(p).cycleRAbsoluteWith = ['series-15', 'both']))).toEqual([]);
     expect(pathsOf((p) => (syntaxOf(p).cycleRAbsoluteWith = []))).toEqual(['syntax.cycleRAbsoluteWith']);
     expect(pathsOf((p) => (syntaxOf(p).cycleRAbsoluteWith = 'series-15'))).toEqual(['syntax.cycleRAbsoluteWith']);

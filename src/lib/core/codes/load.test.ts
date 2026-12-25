@@ -1039,6 +1039,20 @@ describe('P4a fix B1: the members the geometry fixes read (plan §7 #311-#318)',
     ]);
   });
 
+  it('carries what the count word of an arc counts, and drops a value it does not know', () => {
+    const { db, problems } = load({
+      dialect: 'x',
+      version: 1,
+      codes: [
+        { code: 'G2', label: 'Arc', params: [{ address: 'L', label: 'Runs', unit: 'count', arcCount: 'repeat' }] },
+        { code: 'G3', label: 'Arc', params: [{ address: 'P', label: 'Turns', unit: 'count', arcCount: 'turns' }] },
+        { code: 'G12', label: 'Arc', params: [{ address: 'L', label: 'Runs', unit: 'count', arcCount: 'times' }] },
+      ],
+    });
+    expect(db.codes.map((e) => e.params?.[0].arcCount)).toEqual(['repeat', 'turns', undefined]);
+    expect(problems.map((p) => p.path)).toEqual(['codes[2].params[0].arcCount']);
+  });
+
   it('D6-3: accepts a condition that names one code (code:G68), negated or not', () => {
     const { db, problems } = load({
       dialect: 'x',

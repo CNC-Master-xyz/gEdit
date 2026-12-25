@@ -669,7 +669,7 @@ const MEMBER_LISTS: [string, readonly string[]][] = [
     'caseSensitive', 'strings', 'comments', 'sectionHeading', 'continuation', 'continuationMark', 'continuationStart', 'blockSkip', 'blockNumber',
     'decimalSeparator', 'decimalPointSignificant', 'wordSeparatorRequired', 'incrementalPrefix', 'variables', 'keywords', 'maxLineLength',
     'maxWordDigits', 'maxMCodes', 'sequenceNames', 'sequenceNameLength', 'assignment', 'labels', 'calls', 'systemVariables', 'systemVariableNumbers',
-    'incrementTravelsShift', 'tcpTableCoordinates', 'cycleRAbsoluteWith', 'header', 'names', 'decimalSeparatorAlt', 'programNames',
+    'incrementTravelsShift', 'tcpTableCoordinates', 'tcpTableSetting', 'cycleRAbsoluteWith', 'header', 'names', 'decimalSeparatorAlt', 'programNames',
     'assignmentIndex', 'extendedAddresses', 'exponentMarker', 'symbolAddresses', 'removeSpaces', 'freeText', 'colonWords', 'callTargets',
     'labelAfter', 'declareAfter', 'plainTextRun', 'tapeMarker', 'extraAxisNames',
   ])],

@@ -497,6 +497,13 @@ export interface Profile {
      */
     tcpTableCoordinates?: boolean;
     /**
+     * The machine setting behind `tcpTableCoordinates` as the control's manual names it (Fanuc
+     * parameter 19696 bit 5, Mazak bit 2 of `F85`), in the words Translate puts after "the table
+     * coordinate system". Empty: no manual names one, and Translate names none. Absent: the
+     * Fanuc parameter. Read by Translate only; it changes no token.
+     */
+    tcpTableSetting?: string;
+    /**
      * v1.2.0 review round (NC-9). The point-less-feeds choices
      * (`machineParams.numberInput.pointlessFeeds`) that stand for a tape format in which a
      * drilling cycle's `R` can be an absolute position (Fanuc lathe: the Series 15 format, with
