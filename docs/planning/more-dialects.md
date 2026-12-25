@@ -106,6 +106,11 @@ data first, with four small code gaps and several inherited lists to restate. Se
   the entries that differ and removes the Fanuc entries the control does not have.
 - **Haas limit:** the manual is the control of 2006 and milling only. Codes of the newer
   control generation are not covered and are not added from memory.
+- **Haas source gap** (found 2026-12-25): the knowledge base holds only pages 161 to 192 and
+  206 to 211 of the operating manual as text. Every G code below `G154` rests on the training
+  booklet alone, so those entries get the group, the words and a short meaning, and the
+  `remove` list stays empty until the manual is read in again. See
+  [the syntax note](syntax/syntax-haas.md).
 - **Mazak scope:** milling first. Whether turning on an Integrex is part of this step is a
   question below.
 - **Real programs:** the Haas programs of the owner's public examples become fixtures. The
