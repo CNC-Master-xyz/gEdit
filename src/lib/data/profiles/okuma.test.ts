@@ -311,6 +311,34 @@ describe('an Okuma program is recognised as one', () => {
     expect(scores(null, 'N70 G72 W2.0 R0.5').get(OKUMA)).toBeLessThan(10);
   });
 
+  it('keeps a Fanuc-format milling program with G72 hole lines off the lathe (no Y in its thread cycles)', () => {
+    // A bolt-hole line of another mill writes `G72 X.. Y.. I.. J.. L..`; the lathe's thread
+    // cycles G71/G72 take no Y, so the line says nothing about this control.
+    const row = (n: number): string => `G72 X${n}.0 Y0. I20. J0. L4`;
+    for (const rows of [1, 2, 3]) {
+      const program = [
+        '%',
+        'O1000 (BOLT HOLES)',
+        'G21 G90 G17 G40 G80',
+        'T1 M06',
+        'G54 S1200 M03',
+        'G43 H01 Z25.',
+        'G00 X0. Y0.',
+        'G81 G98 Z-5. R2. F100. L0',
+        ...Array.from({ length: rows }, (_, i) => row((i + 1) * 10)),
+        'G80',
+        'G00 Z100. M05',
+        'M30',
+        '%',
+      ].join('\n');
+      expect(ranked(null, program).winner, `${rows} rows`).toBe(MILL);
+      expect(detectProfile(BUILTINS, '/work/holes.nc', program, LATHE), `${rows} rows`).toBe(MILL);
+    }
+    for (const line of [row(10), 'G71 X10. Y=VC1 I5.', 'G72 X10. Y#101 I5.']) expect(scores(null, line).get(OKUMA), line).toBeLessThan(10);
+    // Without a Y the line is still read as the lathe's thread cycle.
+    expect(scores(null, 'G72 X10. Z-5. I20.').get(OKUMA)).toBeGreaterThanOrEqual(20);
+  });
+
   it('weighs a G180-G189 code as a hint only, because Fanuc lathes call builder macros by them', () => {
     // M8 re-review F2: at 100, one `G183` macro call (a Fanuc 18i twin-turret lathe's deep
     // drilling on the B axis, in a builder manual) turned a Fanuc lathe program into Okuma,
