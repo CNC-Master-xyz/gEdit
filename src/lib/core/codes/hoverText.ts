@@ -806,6 +806,7 @@ function paramIn(x: LineInputs, entry: CodeEntry | null, address: string): CodeP
 function feedPart(x: LineInputs, address: string, t: Translate): string | null {
   const { reading, after, view, blockCodes } = x;
   const inForce = inForceEntries(after, blockCodes, view.db, view.profile);
+  if (reading.storedFeed !== undefined) return say(t, 'storedFeed');
   if (reading.lead) {
     const code = [...blockCodes, ...inForce].find((e) => e.pitchFeed === true && paramOf(e, address)?.unit === 'feedPerRev')?.code ?? '';
     return say(t, 'lead', { code });
@@ -832,6 +833,7 @@ function speedParts(x: LineInputs, t: Translate): string[] {
     const code = blockCodes.find((e) => e.sets?.speedLimit === true)?.code;
     return [code ? say(t, 'speedLimitBy', { code }) : say(t, 'speedLimit')];
   }
+  if (after.spindleAngle) return [say(t, 'spindlePosition', { code: after.spindleAngle.code })];
   if (after.speedUnit !== 'surface' && after.speedUnit !== 'rpm') return [];
   const parts = [withCode(t, say(t, after.speedUnit === 'surface' ? 'surfaceSpeed' : 'rpm'), settingCode(after, view.db, 'speedUnit'))];
   if (after.speedUnit === 'surface' && after.speedLimit) {

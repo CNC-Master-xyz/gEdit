@@ -29,11 +29,12 @@
 //
 // Everything else comes from the profile and the code database. The literals here are the
 // ones that define the dialect rather than a machine: `G` and `M` as the code letters and
-// the 4- and 6-digit lengths of the `T` word (§5.1). The statements that take a program
+// the lengths of the `T` word (§5.1; `toolDigits`). The statements that take a program
 // name and the shape of the name are the profile's `syntax.callTargets`.
 
 import type { CodeDb } from '$lib/core/codes/types';
 import type { Profile } from '$lib/core/profiles/types';
+import { SEQUENCE_NAME_LENGTH } from '$lib/core/nc/tokenizer';
 import type { Role } from './roles';
 import {
   FUNCTION_NAME,
@@ -71,8 +72,25 @@ const CODE_LETTERS: readonly { letter: string; role: Role; digits: number }[] = 
   { letter: 'M', role: 'mcode', digits: 4 },
 ];
 
-/** The digit counts of a `T` word: `T ttoo` and `T rrttoo` (§5.1). Longest first. */
+/** The digit counts of a lathe's `T` word: `T ttoo` and `T rrttoo` (§5.1). Longest first. */
 const TOOL_DIGITS: readonly number[] = [6, 4];
+
+/**
+ * The digit counts of a `T` word that is a plain tool number: 1 to 9999
+ * (syntax-okuma-mc.md §4.1). Longest first.
+ */
+const TOOL_NUMBER_DIGITS: readonly number[] = [4, 3, 2, 1];
+
+/**
+ * How many digits a `T` word may have, by the tool rule of the profile. Where the line that
+ * names the tool changes it (`toolCall.toolFrom: 'same-line'`, a turret), the word carries the
+ * offset number too and has a lathe's length. Where another code makes the change and the `T`
+ * may stand in front of it (`M06` on a machining centre), the word is the tool number alone.
+ */
+function toolDigits(p: Profile): readonly number[] {
+  const from = p.toolCall?.toolFrom;
+  return from === 'same-line-or-last' || from === 'last-before' ? TOOL_NUMBER_DIGITS : TOOL_DIGITS;
+}
 
 /** The comment rules of one marker, closed form first (§3.4: match non-greedily). */
 function commentRules(p: Profile): GrammarRule[] {
@@ -136,16 +154,18 @@ export function okumaRules(p: Profile, db: CodeDb): GrammarRule[] {
   );
   const prefix = namesPattern(prefixes);
   // `N` + digits is a sequence *number* and is what renumbering rewrites, however many digits
-  // it has and whatever follows it (`N100G0`); `N` + a letter and up to three more
-  // characters is a sequence *name*, which is this dialect's label and must keep its own
+  // it has and whatever follows it (`N100G0`); `N` + a letter and more
+  // characters, up to the profile's `sequenceNameLength`, is a sequence *name*, which is this dialect's label and must keep its own
   // role (§3.1, AD-24) — when a blank or the end of the block stands behind it, and when it
   // is not a command of the dialect that has the shape of a name (`NOEX`, `NOT`), which the
   // tokenizer reads as the keyword (M12.5; `scanSequenceName`).
   const named = p.syntax?.sequenceNames === true;
+  const name = `[A-Za-z][A-Za-z0-9]{0,${(p.syntax?.sequenceNameLength ?? SEQUENCE_NAME_LENGTH) - 1}}`;
+  const nameOnly = new RegExp(`^${name}$`);
   const nameShaped = (word: string): boolean =>
     prefixes.some((lead) => {
       const rest = word.toUpperCase().startsWith(lead.toUpperCase()) ? word.slice(lead.length) : '';
-      return /^[A-Za-z][A-Za-z0-9]{0,3}$/.test(rest);
+      return nameOnly.test(rest);
     });
   const commands = alternation(orderedKeywords(p).filter(nameShaped).map(escapeLiteral));
   const notCommand = commands === null ? '' : `(?!${commands}(?=\\s|$))`;
@@ -155,7 +175,7 @@ export function okumaRules(p: Profile, db: CodeDb): GrammarRule[] {
       : [
           { pattern: `${prefix}\\s*\\d+`, role: 'blockNumber' },
           ...(named
-            ? [{ pattern: `${notCommand}${prefix}[A-Za-z][A-Za-z0-9]{0,3}(?=\\s|$)`, role: 'section' as Role }]
+            ? [{ pattern: `${notCommand}${prefix}${name}(?=\\s|$)`, role: 'section' as Role }]
             : []),
         ];
   const skip = blockSkipPattern(p);
@@ -241,11 +261,11 @@ export function okumaRules(p: Profile, db: CodeDb): GrammarRule[] {
     rules.push([`${escapeLiteral(letter)}${gap}\\d{1,${digits}}(?![\\d.])`, role]);
   }
 
-  // 14 the `T` word in its two lengths (§5.1). Any other length is not a tool word: it is
-  // left uncoloured, in one piece, for the linter to report.
+  // 14 the `T` word in the lengths the control has (`toolDigits`). Any other length is not a
+  // tool word: it is left uncoloured, in one piece, for the linter to report.
   if (own.tool !== null) {
     const tool = escapeLiteral(own.tool);
-    const lengths = alternation(TOOL_DIGITS.map((digits) => `\\d{${digits}}`));
+    const lengths = alternation(toolDigits(p).map((digits) => `\\d{${digits}}`));
     if (lengths !== null) rules.push([`${tool}${gap}${lengths}(?!\\d)`, 'tool']);
     rules.push([`${tool}${gap}\\d+`, '']);
   }

@@ -27,6 +27,12 @@
       { "code": "G41", "compSide": "left" },
       { "code": "G42", "compSide": "right" }
     ],
+    "okuma-mill": [
+      { "code": "G2", "arcDirection": "cw" },
+      { "code": "G3", "arcDirection": "ccw" },
+      { "code": "G41", "compSide": "left" },
+      { "code": "G42", "compSide": "right" }
+    ],
     "sinumerik": [
       { "code": "G2", "arcDirection": "cw" },
       { "code": "G3", "arcDirection": "ccw" },
@@ -104,6 +110,18 @@
       },
       "comp": {}
     },
+    "okuma-mill": {
+      "arc": {
+        "G172": "an arc in space that the manual only names; its words are not described",
+        "G173": "as G172"
+      },
+      "comp": {
+        "G44": "3D compensation: I, J and K give the direction, there is no side",
+        "G45": "tool-side compensation for 5 axes that the manual only names; refused by the transforms",
+        "G46": "as G45",
+        "G47": "leading-edge compensation for 5 axes; it has no side"
+      }
+    },
     "sinumerik": {
       "arc": {
         "CIP": "through an intermediate point: the points decide the direction",
@@ -124,6 +142,7 @@
     "fanuc-lathe": {},
     "heidenhain-klartext": { "DR+": "ccw", "DR-": "cw" },
     "okuma-osp": {},
+    "okuma-osp-mill": {},
     "sinumerik": {},
     "sinumerik-mill": {}
   }

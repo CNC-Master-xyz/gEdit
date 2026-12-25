@@ -68,6 +68,11 @@ describe('channel presets (§8.9)', () => {
     expect(declared).toEqual(GOLDEN);
   });
 
+  it('leave the two-turret preset out of the Okuma machining centre, which inherits the lathe (D7.1)', () => {
+    expect(profileOf('okuma-osp-mill').extends).toBe('okuma-osp');
+    expect(profileOf('okuma-osp-mill').machineParams?.channels).toEqual({ waitLetters: [], presets: [] });
+  });
+
   it('are all documented defaults: a source, verify, and no layout none', () => {
     for (const [profile, list] of Object.entries(GOLDEN)) {
       for (const p of profileOf(profile).machineParams?.channels?.presets ?? []) {

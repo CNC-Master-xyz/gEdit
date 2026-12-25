@@ -1185,6 +1185,7 @@
     "continuationMark": "~",
     "continuationStart": "^\\$ ",
     "sequenceNames": false,
+    "sequenceNameLength": 5,
     "assignment": "[A-Z]{2}[A-Z0-9]*(?==)",
     "labels": "^(?<name>[A-Z_][A-Z0-9_]*):",
     "calls": false,

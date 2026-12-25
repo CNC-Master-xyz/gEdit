@@ -1,6 +1,6 @@
 # Okuma OSP (machining centre): syntax notes
 
-The note for step D7.1 of the [plan for more dialects](../more-dialects.md): a milling profile as a child of `okuma-osp`, with a code file of its own. The lathe note is [syntax-okuma.md](syntax-okuma.md); "lathe note §x" below means that file. Nothing here is built yet.
+The note for step D7.1 of the [plan for more dialects](../more-dialects.md): a milling profile as a child of `okuma-osp`, with a code file of its own. The lathe note is [syntax-okuma.md](syntax-okuma.md); "lathe note §x" below means that file. The profile and the code file built from it are in the repository ([the plan](../more-dialects.md#d71-okuma-osp-machining-centre) says what is open).
 
 **How to read the page numbers.** `[11:133 05:116]` means PDF page 133 of the 2011 edition and PDF page 116 of the 2005 edition. The printed page is the PDF page minus 11 (2011) or minus 12 (2005). One edition alone means that only that edition was found to state it, or that only its page was noted.
 
@@ -15,7 +15,7 @@ The note for step D7.1 of the [plan for more dialects](../more-dialects.md): a m
 | OSP-P200M programming manual MG33-018-R11 (German, October 2011, 297 PDF pages). The title also covers OSP-P200MA and OSP-P20M and their "-R" variants | The main source. All chapters and the appendix tables were read |
 | OSP-P200M programming manual MG33-018-R1 (German, October 2005, 265 PDF pages) | The same book six years older; used to confirm and to find differences (§13.2) |
 | OSP-P200M measuring manual MG61-012-R7 (German, 2011) | Only for the shape of measuring calls (§3.3) |
-| Three public programs in `tests/fixtures/nc/owner-public/okuma-osp/`: `2.5D_MILLING.min`, `5X_MILLING.min`, `DRILLING.min` | What a post writes. "Fixture" below means these three |
+| Three public programs in `tests/fixtures/nc/owner-public/okuma-osp-mill/`: `2.5D_MILLING.min`, `5X_MILLING.min`, `DRILLING.min` | What a post writes. "Fixture" below means these three |
 | `src/lib/data/samples/okuma-mill.nc` | The shipped sample; one word in it is wrong for this control (§2.6) |
 
 **Covered:** the OSP-P200M family.
@@ -213,7 +213,7 @@ The control reads programs in method A, B or S. Method S allows no subprograms a
 
 `DRILLING.min` shows the usual order: `N30 T1 M6`, `N40 T2`, …, `N640 T2 M6`, `N650 T3`.
 
-`M06` is the vertical spindle. Machines with a second (horizontal) spindle or an angle head use other codes for the change: `M66`, `M67`, `M70`, `M71`, `M77`, `M172`, `M177` (§7.2). They need the same reading; a tool list can start with `M06` alone and add them later.
+`M06` is the vertical spindle. Machines with a second (horizontal) spindle or an angle head use other codes for the change: `M66`, `M67`, `M70`, `M71`, `M77`, `M172`, `M177` (§7.2). They need the same reading [11:282–286], except `M66`, which keeps the tool. The profile takes `M06`, `M67`, `M70`, `M71`, `M77`, `M172` and `M177` as a change.
 
 `M06` is not allowed while a drilling cycle is active [11:131 05:114].
 
@@ -960,11 +960,12 @@ Counts are lines in the public programs, comments left out. "Other lathe files" 
 
 | Marker | 2.5D | 5X | DRILL | TURN | Other lathe files | Manual | Weight |
 |---|---|---|---|---|---|---|---|
-| `G56 H…` (or `G54`–`G59` with `H`) and no `G43`/`G44` before | 4 | 2 | 5 | 0 | 0 | 11:72; the lathe has no `G54`–`G59` | **decisive alone** |
-| `G16 H0` with an axis word | 8 | 2 | 10 | 0 | 0 | 11:60 | **decisive alone** (`G16 H` is an option on a lathe, `H0` as a retract is the milling habit) |
+| `G56 H…` (or `G54`–`G59` with `H`) and no `G43`/`G44` before | 4 | 2 | 5 | 0 | 0 | 11:72. The P200 lathe has no `G54`–`G59` (LG33-013-R4 p. 350); the P300 lathe lists `G54`, `G55` and `G56` as an optional tool length offset for X, Y and Z (LG33-019-R6 p. 433), no format found, so whether it takes `H` is open **(verify)** | **enough against the lathe**, with a small weight: `G54 H1` is rare on a Fanuc mill, not impossible. `H` may stand anywhere in the block (`G81 G56 X… Y… R… Z… F… H…` [11:150]) or take an expression (`H=VC1` [11:204]) |
+| `G16 H0` with an axis word | 8 | 2 | 10 | 0 | 0 | 11:60 | **enough against the lathe** (`G16 H` is an option on a lathe and starts at 1 there; `H0` is the machine system here) |
 | `G15 H…` | 1 | 1 | 1 | 0 | 0 | 11:60 | Okuma for sure; **against the lathe only strong**, because lathes have it as an option (lathe note §4.1) |
 | Cycle `G73 G74 G76 G81`–`G87 G89` with `R` **and** `M52`, `M53` or `M54` in the block | 0 | 0 | 8 | 0 | 0 | 11:123 | **decisive alone**: Fanuc has no such M code, and `G81`–`G87` are LAP on the lathe |
-| Hole-pattern and area words: `BHC`, `GRDX`, `GRDY`, `DGRDX`, `DGRDY`, `SQRX`, `SQRY`, `LAA`, `OMIT R`, `RSTRT R`, `FMILR`, `FMILF`, `PMIL`, `PMILR`, `RMILO`, `RMILI` followed by a word | 0 | 0 | 0 | 0 | 0 | 11:149–182 | **decisive alone** by the manual; no fixture has one. Leave out `ARC` and `COPY`: too common as words |
+| Area words `FMILR`, `FMILF`, `PMIL`, `PMILR`, `RMILO`, `RMILI` followed by a word, and `OMIT R` | 0 | 0 | 0 | 0 | 0 | 11:149, 159–182 | **decisive alone** by the manual; no public program has one. The lathe manual's table and format write `LOMIT` for `OMIT` |
+| Hole-pattern words `BHC`, `GRDX`, `GRDY`, `DGRDX`, `DGRDY`, `SQRX`, `SQRY`, `LAA`, `ARC`, `RSTRT R` followed by a word | 0 | 0 | 0 | 0 | 0 | 11:150–158 | Okuma for sure, **nothing against the lathe**: the P300 lathe and multitasking manual has the same words in the same form (LG32-164-R30 ch. 41, p. 333–347). Same weight in both profiles. Leave out `COPY`: too common as a word |
 | `G11 X… Y… P…` | 0 | 0 | 0 | 0 | 0 | 11:62 | strong; not alone (other controls use `G11` too) |
 | `T` of 1–4 digits and `M06` in one block | 4 | 1 | 5 | 0 | 0 | 11:68 | **only together** with an Okuma marker: every Fanuc mill writes it, also `tests/fixtures/nc/fanuc/f08-tapping.MIN` |
 | Cycle with `R`, without `M52`–`M54` | 0 | 0 | 0 | 0 | 0 | 11:121 | only together: Fanuc form |
@@ -981,11 +982,11 @@ Counts are lines in the public programs, comments left out. "Other lathe files" 
 | Marker | TURN | Mills | Why |
 |---|---|---|---|
 | `T` with 6 digits | 6 | 0 | the mill takes at most 4 [11:68] |
-| `G50 S…` | 1 | 0 | `G50` takes no words here [11:66] |
-| `G96 S…` | 3 | 0 | `G96` is something else here [11:274] |
-| `G85`–`G88 N…` (LAP call) | 0 (in `o05-lap-tap`) | 0 | those are cycles here |
+| `G50 S…` with no other G code and no `M3`/`M4` | 1 | 0 | `G50` takes no words here [11:66]. In a block with other G codes or a spindle start it is "scaling off" (`G17 G40 G80 G50 S5000`); no rule says it has to stand alone, as there is for `G10`/`G11` [11:62] |
+| `G96 S…` | 3 | 0 | `G96` sets the local coordinate system here [11:274]; its words are not described **(verify)** |
+| `G85`–`G88 N…` (LAP call), not `NCYL`, `NOEX`, `NMSG` | 0 (in `o05-lap-tap`) | 0 | those are cycles here, and `NCYL` and `NOEX` are words of a cycle block [11:124] |
 | Arc with `L` | 12 | 0 | no such word here [11:53] |
-| `SB=` | 6 | 0 | speed of the driven tool |
+| `SB=` beside `M12`–`M14`, a G code or an axis word, not in a `CALL`, `MODIN` or macro block | 6 | 0 | speed of the driven tool. `SB=5` alone is a legal local variable here [11:208, 291] |
 | `G181`–`G189` with positions | 6 | 0 | angle head and switches here [11:276] |
 | `M109`, `M110` | 3 | 0 | pallets here [11:284] |
 | `V1 =` | – | 0 (but the sample `okuma-mill.nc`) | `VC1` here |
@@ -994,8 +995,8 @@ Counts are lines in the public programs, comments left out. "Other lathe files" 
 ### 11.3 Advice for the rule
 
 1. Move the two patterns that exist in the lathe profile (`G15`/`G16 H`, `G56 H`, weight 400 each) to the new profile, and let the lathe keep `G15 H` with a **low** weight: a lathe with the option writes it too.
-2. `G56 H` and `G16 H0` + axis: high weight. Both are near the head of every public milling program (`N20`, `N60`), so a scan of the first blocks sees `G15 H1` and `G56 H1`.
-3. Cycle + `M52`/`M53`/`M54`, and the pattern and area words: high weight.
+2. `G56 H` and `G16 H0` + axis: a little more than the lathe profile gives the same line (420 against its 400 where the `H` follows the code, 4 against 1 where other words stand between). A weight of 20 for the long form was tried: one line `G54 H1` then took a short Fanuc program (35 against 23). Both are near the head of every public milling program (`N20`, `N60`), so a scan of the first blocks sees `G15 H1` and `G56 H1`.
+3. Cycle + `M52`/`M53`/`M54`, and the area words: above the lathe. The pattern words: the same weight in both profiles.
 4. The lathe profile's low-weight pattern for `G71`/`G72` with `X` or `Z` and no `G`/`P` also matches `G71 Z93.`; the new profile needs a counterweight for `G71 Z` alone.
 5. The lathe profile's patterns `G18x` and `V1 =` stay with the lathe.
 6. `okuma-mill.nc` has none of the strong markers. After its correction (§2.6) it should have `G15 H1` and `G56 H1`.
@@ -1051,7 +1052,7 @@ Not as templates until a source is found: `G169`, `G274`, `G284`, `CHFC`, `CHFR`
 1. **`G169` / `G170` / `G171`**: words and limits, and whether `H` may stand in the block. Needs the special-functions manual or an owner.
 2. **`G274` / `G284`**: are the words those of `G74` / `G84`? Is `F` the pitch or speed times pitch?
 3. **Tapping under `G95`**: is `F` the pitch?
-4. **`T0`**: does it really mean "no next tool"?
+4. **`T0`**: does it really mean "no next tool", and what does `T0 M06` do?
 5. **Continuation sign**: `&`, `$`, or both.
 6. **Contradictions inside the manual** (table against chapter): `M138`/`M139`, `M140`/`M141`, `M238`/`M239`, `M326`/`M327`. Entries should name the function ("slide hold ignored or active") without saying which is which, until checked.
 7. **Unreadable rows** `G442`–`G445`, `G450`, `G452`, `G453`, `G467`–`G469`, and groups marked `?` in §6.2: a look at the printed page 277 (2011) settles them.

@@ -167,6 +167,19 @@ extension, and three short synthetic programs written during the NC review (no h
 | `detect-okuma.txt` | A complete program in a `.txt` file, with the header and the modal call `MODIN O3000` … `MODOUT`, so only the content decides the dialect. |
 | `o07-no-header.MIN` | (M12.5) A lathe program **without the `$…%` header** whose blocks are mostly modal `N… X… Z…` lines, the way some posts write Okuma code: a numbered line scores on both lathes, so only the markers near the top decide — `G140` (turning mode), a lone `G13` (turret select), `T010101`, `SB=`, `NOEX VTLL[1]=50 VTLD[1]=8` and `G20 HP=1`. The lines the M12.5 detection rules for those markers need. |
 
+## `nc/okuma-osp-mill/`: Okuma OSP machining-centre programs
+
+Written from `docs/planning/syntax/syntax-okuma-mc.md` (D7.1). The machining centre shares the
+extensions, the `$NAME.MIN%` header and most words with the lathe of the same make, so detection
+decides between the two by the words only a machining centre writes; the expected profile per
+file is in `expected/detect/okuma-osp-mill.json`.
+
+| File | Contents |
+|---|---|
+| `k01-bracket.MIN` | A five-tool milling program with every word that decides for the machining centre: `G15 H1`, `G56 H1` (tool length offset), `G16 H0 Z1000.` (machine coordinates), the cycles `G81`, `G83`, `G84` and `G85` with `R` and the return level `M54` or `M53`, `G71 Z50.` alone in its block and a bolt circle `BHC`. Also `T1 M6` with the next tool prepared in a block of its own, `T0`, arcs with `R` and with `I`/`J`, a `VC1` loop to the sequence name `NLOOP`, `NCYL`, the numbered block skip `/2`, a continuation line `&`, and a subprogram `O2100` with local variables and `NEND RTS`. |
+| `k02-no-marker.MIN` | A milling program with none of those words and no header: `G15 H1` (which a lathe can have as an option), `T1 M6`, `G81` with `R` and no `M52`-`M54`. Both Okuma profiles score it the same and it opens with the lathe, on purpose: gEdit does not guess. |
+| `detect-okuma-osp-mill.txt` | A complete program in a `.txt` file without the header: the area cycle `FMILR` and the modal call `MODIN O3000` … `MODOUT`, so only the content decides the dialect. |
+
 ## `nc/ambiguous/`: content that barely decides, or does not decide at all
 
 | File | Contents |
@@ -238,15 +251,21 @@ show). Speed tests use `gen-large.mjs`, not these files.
 | `DRILLING.H` | Drilling, tapping, reaming and boring with five tools: cycles 200–203, 206 and 209 as `~` continuation blocks with `;` parameter comments, `CYCL CALL`, `M99` repeats; decimal comma in the Q values (`Q239=1,5`, a pitch). |
 | `Demo_1.H` | A 3+2 program with decimal points: `;` comment blocks, `CALL LBL` to datum and swivel labels after `M30`, `PLANE SPATIAL … TURN MB MAX FMAX SEQ-`, `F AUTO`, a speed-only `TOOL CALL`. |
 
-**`okuma-osp/`** — Okuma OSP. The three milling programs are for a machining-centre control;
-gEdit has only the turning profile, and they open with it.
+**`okuma-osp/`** — Okuma OSP, the turning program.
+
+| File | Contents |
+|---|---|
+| `TURN.min` | The turning part for the OSP lathe: `G140`, six-digit `T010101`, `G50 S`, `G96`/`G97`, `G95`, the one-block thread cycle `G71 … F2`, and driven tools with `SB=`, `M13`, `G101` and the tapping cycle `G184`. |
+
+**`okuma-osp-mill/`** — Okuma OSP, the three milling programs for a machining-centre control.
+They were in `okuma-osp/` until D7.1 and were moved byte for byte (`git mv`) when the
+machining-centre profile arrived; they open with it.
 
 | File | Contents |
 |---|---|
 | `2.5D_MILLING.min` | The 2.5D part for the machining-centre control: `G15 H1` work offsets, `G56 H1` length offsets, `T1 M6`, no header and no program number. |
 | `5X_MILLING.min` | 5-axis at constant Z between `G169` and `G170`. |
 | `DRILLING.min` | Drilling, tapping (`G84`), reaming and boring cycles over modal hole positions, and a tapping pass with chip breaking written out as single `G1` moves between `M3`/`M4`/`M5` reversals, 5,044 lines. |
-| `TURN.min` | The turning part for the OSP lathe: `G140`, six-digit `T010101`, `G50 S`, `G96`/`G97`, `G95`, the one-block thread cycle `G71 … F2`, and driven tools with `SB=`, `M13`, `G101` and the tapping cycle `G184`. |
 
 **`sinumerik/`** — Siemens Sinumerik 840D, the turning program. It is a mill-turn program
 (driven tools under `TRANSMIT`, many lines that move `Y`) and opens with the turning profile,
@@ -275,23 +294,23 @@ answer):
   programs open as Sinumerik by their header or their Siemens-only words, and since M9
   (WP9.1) with the milling profile, by their `M6` blocks, `G17`/`G94` and `CYCLE800`;
   `TURN_1.mpf` keeps the turning profile.
-- **Program map.** The three Okuma milling programs show no tool change (the turning tool
-  rule wants a four- or six-digit `T` word). The Siemens milling programs are right since
-  M9: one segment per `M6`, and the preselected next tool is no change of its own
-  (`DRILLING.mpf` gave nine segments for five tools under the turning rule).
+- **Program map.** None. The Siemens milling programs are right since M9: one segment per
+  `M6`, and the preselected next tool is no change of its own (`DRILLING.mpf` gave nine
+  segments for five tools under the turning rule). The three Okuma milling programs are
+  right since D7.1 the same way; before it they opened as a lathe and showed no tool change.
 - **Tokens.** The `;` that ends every block of `TURN.NC` is `unknown`; `CYCLE800` without
   arguments is `unknown` on Sinumerik; the free cycle name after `CYCL DEF 247` (`INIT.`,
   `REF.PKT`) is `unknown`. (A Klartext decimal comma is read correctly now, `dec/klartext`.)
 - **Code help.** No entry for `G69`, `G43.4` and `G64` (mill), `G12.1`/`G13.1` (lathe);
-  the builder codes of `TURN.NC`; the Okuma lathe's `G101`–`G103` and `G136`–`G138`; and
-  every machining-centre code of the Okuma milling programs (`G15`, `G16`, `G56`, `G169`,
-  `G170`), which the turning database cannot have. `load.test.ts` leaves this folder out
-  of its every-code check for that reason.
+  the builder codes of `TURN.NC`; and the Okuma lathe's `G101`–`G103` and
+  `G136`–`G138`. (The machining-centre codes of the Okuma milling programs, `G15`, `G16`,
+  `G56`, `G169` and `G170` among them, have entries since D7.1.) `load.test.ts` leaves this
+  folder out of its every-code check for that reason.
 - **Scripts.** Scale feed reports (does not scale) the `F` of `TURN.NC`'s radial tapping
   cycle, a code the database does not know (`dec/scaling`, TODO Next up 8), and still
   scales the `F` of `M128` as a path feed (open, R10). Scale speed now scales `TURN_1.mpf`'s
   `SETMS(1)` speeds correctly (the Sinumerik main-spindle decision, `dec/scaling`); its
-  `okuma-osp/DRILLING.min` tap (`G84`) now leaves its speed too, like its feed
+  `okuma-osp-mill/DRILLING.min` tap (`G84`) now leaves its speed too, like its feed
   (`CodeEntry.tappingElsewhere`, the NC review's fix).
 
 ## `nc/encoding/`: byte-level cases, generated by `tests/gen/gen-encoding.mjs`
@@ -387,6 +406,7 @@ walks `nc/` only, so these files are checked by the tests that read them.
 | `tokens/fanuc-lathe.json` | the same | 81 golden lines, 224 tokens, same format, written for turning: every `T` spelling, `U`/`W` words, the two-block cycles, `G4U2`, `C90000` and `E1.5`. |
 | `tokens/heidenhain-klartext.json` | the same | 88 golden lines, 433 tokens, same format. |
 | `tokens/okuma-osp.json` | the same | 118 golden lines, 279 tokens, same format: comments, block skips, sequence numbers and names (`NLAP1`), four- and six-digit `T` words, the cycles and macro keywords, `SB=`, the `$…%` header, `X=V1+V2`, and a no-break space before `=`. |
+| `tokens/okuma-osp-mill.json` | the same | 82 golden lines, 291 tokens, same format, written for gEdit (D7.1): tool numbers of one to four digits with `M6`, `G56 H1`, `G16 H0`, the drilling cycles with `R` and `M54`, `VC1` variables, the system variables, the numbered block skip `/2`, the `$` and `&` continuation lines, hole patterns and the local variables of a call. |
 | `tokens/sinumerik.json` | the same | 145 golden lines, 302 tokens, same format, written for turning: `;` comments, the skip levels, packed words, `T`/`D` pairs, the bare command keywords, strings, calls (also `CYCLE840 (…)` with a blank before the bracket), labels, `R1=R2*2`, `$AA_IM[X]`, and a no-break space before `=`. |
 | `tokens/sinumerik-mill.json` | the same | 73 golden lines, 237 tokens, same format, written for gEdit by the M9 prelude (P9): milling lines under the syntax `sinumerik-mill` inherits — `T="…"` preselects and `M6`, `CYCLE800(…)`, `TRAORI`/`TRAFOOF`, `ORIWKS`, `MCALL CYCLE81(…)`, frames (`ATRANS`, `AROT`), `G75 FP=1`, labels and jumps — read the way the tokenizers read them at P9. |
 | `tokens/sinumerik-call-rules.json` | `src/lib/core/nc/tokenizer.test.ts` (through `OutlineIndex`) | 30 lines `{ line, call }`, 12 calls and 18 not, under `sinumerik` and `sinumerik-mill`: pins the call-rule exclusions of the Sinumerik profile (`CUT3DCC`, `ORIVIRT1`, `ORIRESET(…)`, `WAITS(…)` are no call; `L10`, `CYCLE81(…)`, `POCKET3(…)` are). Written at WP9.3, the data is P9's. |

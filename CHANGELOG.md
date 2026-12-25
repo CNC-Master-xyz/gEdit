@@ -16,6 +16,7 @@ The built-in help of every control now covers more: 111 templates instead of 50,
 - **Okuma:** turning-spindle tapping, threading on the face, grooving, driven-tool deep-hole drilling and tapping, and subprograms. New codes include left-hand driven tapping (`G298`) and the M codes for waits, barriers and overrides.
 - **Sinumerik:** grooving, parting off, thread turning with `CYCLE97`, reaming, boring, tapping with a compensating chuck, hole patterns, pockets, face milling, swivelling (`CYCLE800`) and offset with rotation. New entries for the hole patterns, spigots, thread milling, `G450`/`G451` and `OFFN`.
 - **Templates of v1.2.0** had small corrections: Okuma fields now refuse 0 where the control needs more, Sinumerik safety distances must be above 0, and the Fanuc roughing template asks for a finishing feed.
+- **Okuma OSP machining centre**, a seventh dialect (`Okuma M` in the status bar), written from the control manuals. A milling program with a mark such as `G56 H…` opens with it; without one, choose it by hand. It has code help for 436 codes, 31 templates, the tool list (`T` prepares, `M06` changes) and the program map for these programs, and presets for the machine's unit system. Its drilling cycles are not written out by Expand Drilling Cycles. The commands leave machine coordinates, feeds stored on the machine and spindle positions as written, and refuse or leave some other blocks ([the limits](docs/user/dialects.md#what-the-commands-do-not-do-on-this-dialect)). Tried on three public programs, not on a machine.
 
 ### Changed
 
@@ -39,7 +40,10 @@ These problems were in the built-in commands of v1.2.0:
 - **A Fanuc mirror cancelled for one axis** (`G50.1 X0.` after `G51.1 X0. Y0.`): the program below it was read as not mirrored at all. The mirror now stays in force for the other axis, so Address Arithmetic, Translate, Rotate and Mirror leave or refuse the blocks under it, and Extents does not count them.
 - **The repeat count of Fanuc tapping and boring cycles** (`K` and `L`, for example `G91 G84 X10. K5`): it was read as one hole, so Rotate and Mirror could write a wrong second axis below the cycle and Extents showed too short a range. All repeats now count. After a count of 0 the position is not known.
 - **Address Arithmetic and Translate under a call that runs after every move** (Okuma `MODIN`, Sinumerik `MCALL L100`): the positions were changed although the called program works from them. They are now left as written or refused, as under Fanuc `G66`.
+- **Translate, Rotate, Mirror and Address Arithmetic on a drilling cycle that writes `U`, `V` or `W`** (Fanuc mill, for example `G81 X10. W-10. R2.`): `W` can be the drilling axis in place of `Z`, and `U` and `V` can be the hole position, so a shift in Z moved the R level and left the depth. Such a cycle is now refused or left as written when the change concerns the axis `U`, `V` or `W` runs along.
+- **Okuma lathe, the macros `G161` to `G170`:** each runs a program after every move, like `MODIN`, but the positions below it were changed by Address Arithmetic, and by Translate and the counter-spindle mirror on a selection. They are now left as written or refused until `G224` or `MODOUT`.
 - **Address Arithmetic and subprogram calls:** each call now gets a warning that the called program is not changed with the rest.
+- **A Fanuc-format milling program with `G72` hole-pattern rows** (`G72 X… Y… I… J… L…`, as some milling controls write a bolt-hole line) opened as an Okuma lathe program, even with one such row. The Okuma lathe cycles `G71` and `G72` take no `Y`, so a block with a `Y` no longer counts for that dialect.
 - **Address Arithmetic, a cycle of one block inside a cycle that stays in force:** the blocks of the outer cycle after it were changed although the rest of that cycle was left. The outer cycle is now left as a whole.
 
 These four problems were in templates that shipped with v1.2.0:
@@ -56,6 +60,7 @@ Wrong reports of the built-in commands, fixed:
 - **Work offsets that differ only in their number** (`G54.1 P1` and `P2`, `G15 H1` and `H2`, Klartext cycle 247) were one row in Extents, and the Backplot did not note that they are laid over each other. Each number is now an offset of its own.
 - **Scale Spindle Speeds changed the angle of `M19 S90`** to `S45`. An `S` that belongs to a code of its block is now left as written and reported; the Sinumerik code database says that of `M19`. On the other dialects no manual writes the angle there, so the `S` is still scaled.
 - **Sinumerik `G505` to `G599`** were not known. Extents counted the positions after them under `G54`; each is now a work offset of its own.
+- **Program checks after a tool change that does not name its tool** (Fanuc and Sinumerik: `T2` on one line and `M6` on the next, or `T#5 M6`): a later change back to the tool from before was taken for no change, so a missing spindle start after it was not reported.
 
 ## v1.2.0 (2026-12-08)
 

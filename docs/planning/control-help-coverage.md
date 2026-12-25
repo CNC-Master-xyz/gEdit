@@ -3,7 +3,9 @@
 What the built-in help of each control covers, measured against the control manuals: which
 functions have a **code entry** (the hover text, the inspector and Edit Cycle read it) and which
 have a **template** (a form that writes the lines). Written 2026-12-25, after the control help
-round that took the built-in templates from 50 to 111 and added 69 code entries.
+round that took the built-in templates from 50 to 111 and added 69 code entries. The Okuma
+machining-centre dialect ([step D7.1](more-dialects.md#d71-okuma-osp-machining-centre)) was added
+later, with a code database of 436 entries and 31 templates.
 
 The source is the manuals knowledge base: about 1,300 control and machine manuals, German and
 English, searched and read page by page. Nothing in gEdit is copied from a manual: code numbers,
@@ -20,9 +22,10 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 | Fanuc lathe, system A | 175 | 6 | 19 (17) | 8 | 15 |
 | Fanuc lathe, system B | 177 | 4 | 19 (17) | 2 of its own | 6 of its own |
 | Heidenhain Klartext | 159 | 11 | 45 (37) | 10 | 29 |
-| Okuma OSP lathe | 195 | 18 | 32 (23) | 8 | 16 |
+| Okuma OSP lathe | 196 | 18 | 32 (23) | 8 | 16 |
+| Okuma OSP machining centre | 436 | 436 | 39 (26) | 0 | 31 |
 | Sinumerik, turning and milling | 372 | 16 | 41 (37) | 11, and 1 program start for milling | 24, and 1 |
-| **Together** | | **69** | | **50** | **111** |
+| **Together** | | **505** | | **50** | **142** |
 
 "Cycles" are the code entries of the group `cycle` (and Okuma's LAP codes); "with a form" means
 the entry lists its words, so Edit Cycle and the hover can explain each one. The lathe sets
@@ -150,6 +153,35 @@ Gaps: LAP on the face as a template (the contour direction is only in the manual
 keyway cycle `G190` with its words, the synchronized tapping of the turning spindle
 `G107`/`G108`, driven-tool holes on the side of the part, the frame codes `G10`, `G11`, `G62`.
 
+## Okuma OSP machining centre
+
+Manuals read: OSP-P200M programming manual MG33-018-R11 (German, 2011) and MG33-018-R1 (2005),
+and the measuring manual MG61-012-R7 for the shape of measuring calls
+([the syntax note](syntax/syntax-okuma-mc.md)). No OSP-P300M programming manual and no
+special-functions manual is there. Everything is review pending and nothing was tried on a
+control.
+
+| Family | Code entry | Template |
+|---|---|---|
+| Drilling `G81`, `G82`, peck `G73`, deep hole `G83` | yes | `G81`, `G73`, `G83` (two forms) |
+| Tapping `G84`, left-hand `G74` | yes | yes |
+| Boring `G85`, `G89`, fine boring `G76` | yes | `G85`, `G76` |
+| Boring `G86`, back boring `G87` | yes | no |
+| Return level `G71`, `M52`–`M54` | yes | `G71` |
+| Synchronized, deep-hole and several-step cycles `G79`, `G88`, `G272`–`G284` | names only | no |
+| Hole patterns `LAA`, `GRDX`/`GRDY`, `DGRDX`/`DGRDY`, `SQRX`/`SQRY`, `BHC`, `ARC`, `OMIT`, `RSTRT` | yes | `LAA`, `GRDX`, `BHC` |
+| Area milling `FMILR`, `FMILF`, `PMIL`, `PMILR`, `RMILO`, `RMILI` | yes | face (`FMILR`/`FMILF`) |
+| Work coordinates `G15`, `G16`, `G92`, shift `G11`, scaling `G51`, mirror `G62`, copy `COPY` | yes | `G15`, `G16 H0`, `G11` |
+| Length, radius and 3D compensation `G53`–`G59`, `G40`–`G42`, `G43`/`G44` | yes | `G56`, `G53`, radius |
+| Moves, arcs, helix, dwell, fixed positions `G30` | yes | yes |
+| Subprograms `CALL`, `RTS`, `MODIN`, `MODOUT`, macro calls, jumps | yes | call, frame, `IF` |
+| Five-axis, high-speed control, turning on the mill | names only | no |
+| M codes | 207 | not applicable |
+
+Gaps: templates for chamfer and rounding (`CHFC`, `CHFR`), the pocket and rim milling words, a
+two-step grid, and `MODIN`; words for the special functions (they are in a manual we do not have);
+ten codes of the manual's last table rows that cannot be read safely.
+
 ## Sinumerik (turning and milling)
 
 Manuals read: 840D sl NC Programming (SW 4.94, 2020, and SW 4.92, 2019), the 840D sl/828D
@@ -225,7 +257,6 @@ Haas it is an operating manual of which the knowledge base holds only the last p
 
 | Control | Manuals there | What it would give |
 |---|---|---|
-| Okuma OSP machining centre | OSP-P200M programming manual (2005, 265 p.; 2011, 297 p.) | The machining-centre profile parked as R9, with a code database of its own: `G53`–`G59` are tool length compensation there (2011, p. 72), and a `T` word of up to four digits only prepares the next tool (2005, p. 63). Covers coordinates, compensation, fixed cycles, area machining and subprograms. No OSP-P300M programming manual, so newer controls would stay unproven |
 | Heidenhain DIN/ISO (`.i` files) | DIN/ISO programming manuals for TNC 426/430, TNC 620, TNC 640 and iTNC 530 (nine manuals) | The ISO form of the Klartext controls, as a profile of its own: the program opens with `%NAME G71 *`, every block ends in `*`, and it closes with `N99999999 %NAME G71 *` (TNC 640, p. 93). No shipped profile reads that structure (the open question on `.I` files in [syntax-heidenhain](syntax/syntax-heidenhain.md)) |
 | Mazak EIA/ISO | Programming manuals for Fusion 640M (502 p.), Matrix (530 p.), Matrix 2 (548 p.) and SmoothG (684 p.) | A child of the Fanuc profiles with its own codes, such as the tool word `T01T00M06` and `G270`/`G273` (SmoothG, p. 317). The owner's private examples hold Mazak programs to try it on |
 | Brother CNC-A00, B00, C00 | About ten NC programming manuals for the TC series and Speedio, German and English | A child of the Fanuc mill profile with its own cycles and M codes; `G100` is a tool-change cycle beside `M06` (CNC-B00 ISO manual, p. 235) |

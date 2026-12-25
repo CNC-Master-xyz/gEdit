@@ -508,6 +508,13 @@
           "type": "boolean",
           "x-gedit-advanced": true
         },
+        "sequenceNameLength": {
+          "title": "Longest block name",
+          "description": "The most characters a block name has after its letter, for example 5 for NSTART on an Okuma machining centre. 4 when it is left out.",
+          "type": "integer",
+          "minimum": 1,
+          "x-gedit-advanced": true
+        },
         "assignment": {
           "title": "Assignment words",
           "description": "Matches a word written with \"=\" and a value, for example \"SB=1200\" on Okuma or \"CR=15\" on Siemens.",
@@ -1374,6 +1381,14 @@
           "description": "Words that select an offset by its number and are never a position, for example D on Siemens. The geometry scripts leave them as written.",
           "$ref": "#/$defs/addressList",
           "x-gedit-kind": "text-list",
+          "x-gedit-advanced": true
+        },
+        "storedFeedMax": {
+          "title": "Stored feed numbers",
+          "description": "For a control where a feed written as one digit without a decimal point picks a feed stored on the machine, the largest such digit, for example 9 on an Okuma machining centre (F1 to F9; F1. is 1 mm per minute). Scale Feed leaves these words as written and writes no result that would read as one. Left out: every feed word is a feed rate.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9,
           "x-gedit-advanced": true
         },
         "mainSpindle": {

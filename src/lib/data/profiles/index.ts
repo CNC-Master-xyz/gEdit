@@ -21,6 +21,7 @@ import fanucGcode from './fanuc-gcode.json';
 import fanucLathe from './fanuc-lathe.json';
 import heidenhainKlartext from './heidenhain-klartext.json';
 import okumaOsp from './okuma-osp.json';
+import okumaOspMill from './okuma-osp-mill.json';
 import sinumerik from './sinumerik.json';
 import sinumerikMill from './sinumerik-mill.json';
 
@@ -30,6 +31,9 @@ export const BUILTIN_PROFILE_SOURCES: readonly ProfileSource[] = [
   { raw: fanucLathe, origin: 'builtin' },
   { raw: heidenhainKlartext, origin: 'builtin' },
   { raw: okumaOsp, origin: 'builtin' },
+  // D7.1: the machining-centre child of the lathe profile, with a code database of its own
+  // (`okuma-mill`): the same numbers mean other things on the two controls.
+  { raw: okumaOspMill, origin: 'builtin' },
   { raw: sinumerik, origin: 'builtin' },
   // M9 (P9 skeleton, WP9.1 fills it in): the milling child of the turning profile. Its code
   // database is the shared `sinumerik` one (plan §6 M9 P9 item 2).

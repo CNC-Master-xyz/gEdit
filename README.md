@@ -33,7 +33,7 @@ Then follow the [quick start](docs/user/start.md).
 
 ## What it does
 
-- **Dialects and machines.** Six dialects, detected from the extension and the content. You
+- **Dialects and machines.** Seven dialects, the Okuma machining centre among them, detected from the extension and the content. You
   tell gEdit once what your control does with a number without a decimal point; without that
   it refuses to guess. [Dialects](docs/user/dialects.md), [machines](docs/user/machines.md).
 - **Work you cannot lose.** A file you open and save unchanged is byte for byte the same. A
@@ -77,8 +77,7 @@ jumps to the line.*
 ## What gEdit is not
 
 No simulation: the Backplot draws the programmed path and nothing more. No DNC or machine
-communication. No program management. Milling on an Okuma control is not covered, and every
-text in the program is English. The [limits](docs/user/README.md#what-gedit-does-not-do) are
+communication. No program management. Every text in the program is English. The [limits](docs/user/README.md#what-gedit-does-not-do) are
 listed in the guide.
 
 **Only run scripts you trust.** A script is an ordinary program with your rights, and gEdit

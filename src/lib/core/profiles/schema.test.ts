@@ -327,6 +327,7 @@ const BROKEN: BrokenCase[] = [
   { name: 'a longest block of 0', base: mill, patch: (p) => (syntaxOf(p).maxLineLength = 0) },
   { name: 'most digits 1.5', base: mill, patch: (p) => (syntaxOf(p).maxWordDigits = 1.5) },
   { name: 'most M codes -1', base: mill, patch: (p) => (syntaxOf(p).maxMCodes = -1) },
+  { name: 'a longest block name of 0', base: mill, patch: (p) => (syntaxOf(p).sequenceNameLength = 0) },
   { name: 'an empty kept-text list', base: mill, patch: (p) => (syntaxOf(p).freeText = []) },
   { name: 'kept text without the group text', base: mill, patch: (p) => (syntaxOf(p).freeText = ['CALL PGM (?<name>\\S+)']) },
   { name: 'kept text that matches nothing', base: mill, patch: (p) => (syntaxOf(p).freeText = ['(?<text>\\S*)']), vo: 'pattern-empty-match' },
@@ -350,6 +351,8 @@ const BROKEN: BrokenCase[] = [
   { name: 'two arc direction words for one direction', base: mill, patch: (p) => (obj(p, 'addresses').arcDirectionWords = { 'DR+': 'cw', 'DR-': 'cw' }) },
   { name: 'an arc direction word twice apart from case', base: mill, patch: (p) => (obj(p, 'addresses').arcDirectionWords = { 'DR+': 'ccw', 'dr+': 'cw' }), vo: 'unique-ignoring-case' },
   { name: 'a main spindle "S-1"', base: mill, patch: (p) => (obj(p, 'addresses').mainSpindle = 'S-1') },
+  { name: 'a stored feed number of 0', base: mill, patch: (p) => (obj(p, 'addresses').storedFeedMax = 0) },
+  { name: 'a stored feed number of 2.5', base: mill, patch: (p) => (obj(p, 'addresses').storedFeedMax = 2.5) },
   // toolCall, program, outline
   { name: 'no tool change', base: mill, patch: (p) => delete p.toolCall },
   { name: 'a tool pattern without the group tool', base: mill, patch: (p) => (obj(p, 'toolCall').tool = 'T(\\d+)') },
@@ -665,7 +668,7 @@ const MEMBER_LISTS: [string, readonly string[]][] = [
   ['syntax', members<Profile['syntax']>()([
     'caseSensitive', 'strings', 'comments', 'sectionHeading', 'continuation', 'continuationMark', 'continuationStart', 'blockSkip', 'blockNumber',
     'decimalSeparator', 'decimalPointSignificant', 'wordSeparatorRequired', 'incrementalPrefix', 'variables', 'keywords', 'maxLineLength',
-    'maxWordDigits', 'maxMCodes', 'sequenceNames', 'assignment', 'labels', 'calls', 'systemVariables', 'systemVariableNumbers',
+    'maxWordDigits', 'maxMCodes', 'sequenceNames', 'sequenceNameLength', 'assignment', 'labels', 'calls', 'systemVariables', 'systemVariableNumbers',
     'incrementTravelsShift', 'tcpTableCoordinates', 'cycleRAbsoluteWith', 'header', 'names', 'decimalSeparatorAlt', 'programNames',
     'assignmentIndex', 'extendedAddresses', 'exponentMarker', 'symbolAddresses', 'removeSpaces', 'freeText', 'colonWords', 'callTargets',
     'labelAfter', 'declareAfter', 'plainTextRun', 'tapeMarker', 'extraAxisNames',
@@ -677,7 +680,7 @@ const MEMBER_LISTS: [string, readonly string[]][] = [
   ['syntax.comments[]', members<Profile['syntax']['comments'][number]>()(['start', 'end'])],
   ['addresses', members<Profile['addresses']>()([
     'tool', 'feed', 'rapid', 'spindle', 'axes', 'arcCenter', 'arcCenterMode', 'incremental', 'diameter', 'angular', 'feedUnitWords',
-    'speedLimitWords', 'offsetWords', 'mainSpindle', 'arcDirectionWords',
+    'speedLimitWords', 'offsetWords', 'mainSpindle', 'arcDirectionWords', 'storedFeedMax',
   ])],
   ['toolCall', members<Profile['toolCall']>()(['trigger', 'tool', 'toolFrom', 'ignore'])],
   ['program', members<Profile['program']>()(['start', 'end', 'endRecord'])],

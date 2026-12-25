@@ -208,6 +208,24 @@
           "description": "A signal can end the move before the position the block writes, for example a probe move (Fanuc G31). The commands then do not know where the tool stands after it.",
           "type": "boolean"
         },
+        "keepsCycle": {
+          "title": "Does not end a drilling cycle",
+          "description": "On a motion code: \"always\" when it never ends the drilling cycle in force (Okuma G60), \"start-block\" when it does not in the block that starts the cycle, wherever it stands there (Okuma G0 to G3). Left out: a motion code ends the cycle.",
+          "enum": [
+            "always",
+            "start-block"
+          ]
+        },
+        "returnLevel": {
+          "title": "Writes the return level",
+          "description": "true when the axis word of the code is the level drilling cycles return to under a code that sets \"cycleReturn\" to \"level\" (Okuma G71). The level is absolute in every distance mode, the code moves nothing, and the commands change the level together with the cycles that use it.",
+          "type": "boolean"
+        },
+        "frameUnread": {
+          "title": "Frame that cannot be read",
+          "description": "With \"frame\": \"open\": the code is no rotation, mirror or scaling, but gEdit cannot read the positions under it (a hole pattern). The commands leave them as written and say so in those words.",
+          "type": "boolean"
+        },
         "frameByAxis": {
           "title": "Frame opened axis by axis",
           "description": "With \"frame\": \"open\" and \"axisWords\": \"data\": the frame is open for the axes the block writes, and the closing code of the group ends it only for the axes it names (Fanuc G51.1 and G50.1).",
@@ -452,6 +470,28 @@
               },
               "axisWords": {
                 "const": "data"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "frameUnread": {
+                "const": true
+              }
+            },
+            "required": [
+              "frameUnread"
+            ]
+          },
+          "then": {
+            "required": [
+              "frame"
+            ],
+            "properties": {
+              "frame": {
+                "const": "open"
               }
             }
           }
@@ -820,6 +860,12 @@
             "onesDigit"
           ]
         },
+        "machineValue": {
+          "title": "Value that selects the machine system",
+          "description": "The number at which this word selects the coordinate system of the machine, for example \"0\" for Okuma G15 H0: until the code is written with another number (or for its block, on a code that is not modal), the positions are positions of the machine.",
+          "type": "string",
+          "pattern": "^\\s*[+-]?\\d+(?:\\.\\d+)?\\s*$"
+        },
         "frameCloses": {
           "title": "Value that closes the frames",
           "description": "On a call that opens a frame: written exactly as this text, the word closes the frames of the code's group, for example \"\\\"0\\\"\".",
@@ -1139,10 +1185,20 @@
         },
         "cycleReturn": {
           "title": "Cycle return level",
-          "description": "The level a drilling cycle returns to after each hole: \"initial\" (G98) or \"r-plane\" (G99).",
+          "description": "The level a drilling cycle returns to after each hole: \"initial\" (G98), \"r-plane\" (G99, Okuma M54), \"level\" for the level a code with \"returnLevel\" wrote (Okuma M53) or \"limit\" for the travel limit of the machine (Okuma M52).",
           "enum": [
             "initial",
-            "r-plane"
+            "r-plane",
+            "level",
+            "limit"
+          ]
+        },
+        "spindleWord": {
+          "title": "What the spindle word is",
+          "description": "\"angle\": from this code on, the spindle word (S) is a position of the spindle and no speed (Okuma G297). \"speed\": it is a speed again (G296). Scale Spindle Speed leaves the angles as written.",
+          "enum": [
+            "angle",
+            "speed"
           ]
         },
         "callAfterMoves": {

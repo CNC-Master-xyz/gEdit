@@ -497,6 +497,60 @@
    "why": "after a called program name"
   },
   {
+   "profile": "okuma-osp-mill",
+   "before": "G1",
+   "ch": "X",
+   "after": "",
+   "previousLine": null,
+   "space": true,
+   "why": "a letter after a word with a literal value"
+  },
+  {
+   "profile": "okuma-osp-mill",
+   "before": "N10",
+   "ch": "G",
+   "after": "",
+   "previousLine": null,
+   "space": true,
+   "why": "a letter after the block number"
+  },
+  {
+   "profile": "okuma-osp-mill",
+   "before": "T1",
+   "ch": "M",
+   "after": "",
+   "previousLine": null,
+   "space": true,
+   "why": "a letter after a tool number of one digit"
+  },
+  {
+   "profile": "okuma-osp-mill",
+   "before": "& X60.",
+   "ch": "D",
+   "after": "",
+   "previousLine": null,
+   "space": true,
+   "why": "on a line that continues a block"
+  },
+  {
+   "profile": "okuma-osp-mill",
+   "before": "V",
+   "ch": "C",
+   "after": "",
+   "previousLine": null,
+   "space": false,
+   "why": "inside VC1"
+  },
+  {
+   "profile": "okuma-osp-mill",
+   "before": "G5",
+   "ch": "H",
+   "after": "",
+   "previousLine": null,
+   "space": true,
+   "why": "a letter after a word with a literal value"
+  },
+  {
    "profile": "sinumerik",
    "before": "G1",
    "ch": "X",

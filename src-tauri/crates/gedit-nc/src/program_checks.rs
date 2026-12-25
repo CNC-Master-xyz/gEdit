@@ -654,6 +654,9 @@ struct Run<'a> {
     tool_ignore: Option<&'a Regex>,
     tool_pattern: Option<&'a Regex>,
     tool_from_before: bool,
+    /// `toolCall.toolFrom` is `same-line-or-last`: a change without a tool word loads the
+    /// one written before it.
+    tool_from_last: bool,
     program_start: Vec<&'a Regex>,
     program_end: Vec<&'a Regex>,
     stop_patterns: Vec<&'a Regex>,
@@ -842,6 +845,8 @@ impl<'a> Run<'a> {
             tool_pattern: patterns.tool.as_ref(),
             tool_from_before: profile.get("toolCall").get("toolFrom").as_str()
                 == Some("last-before"),
+            tool_from_last: profile.get("toolCall").get("toolFrom").as_str()
+                == Some("same-line-or-last"),
             program_start: patterns.program_start.iter().collect(),
             program_end: patterns.program_end.iter().collect(),
             stop_patterns: pattern_kind(cp, "stop"),
@@ -2071,6 +2076,10 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
                 tool_change = false;
             }
             run.last_tool = Some(tool);
+        } else if run.tool_from_last || names_unread_tool(run, block) {
+            // The change loads a tool written on an earlier line, or one gEdit cannot read:
+            // the tool before it is not in the spindle any more.
+            run.last_tool = None;
         }
     }
 
@@ -2729,6 +2738,9 @@ fn check_speeds(run: &mut Run, block: &Block, words: &[usize]) {
             if plain && dwell {
                 continue; // a dwell's revolutions (`G4 S2`)
             }
+            if plain && run.interp.spindle_position().is_some() {
+                continue; // a position of the spindle (`G297`, `S90`)
+            }
             if upper_bound || lower_bound {
                 if !upper_bound {
                     continue; // a lower limit alone is neither a speed nor a clamp
@@ -2857,6 +2869,16 @@ fn word_text(
 
 /// `travelLimit`: an absolute axis position outside the machine's travel.
 fn check_travel<'a>(run: &mut Run<'a>, block: &Block<'a>, words: &[usize]) {
+    if run.interp.other_system().is_some() {
+        // Another work coordinate system for this block, or one gEdit cannot tell: neither
+        // the program's positions nor the machine's.
+        return;
+    }
+    // The code with its number (`G15 H0`) while every position is a machine position.
+    let system = run
+        .interp
+        .machine_system()
+        .map(|at| run.interp.machine_system_name(at));
     let mut machine_code: Option<String> = None;
     let mut declared: HashSet<String> = HashSet::new();
     for w in &block.written {
@@ -2894,7 +2916,8 @@ fn check_travel<'a>(run: &mut Run<'a>, block: &Block<'a>, words: &[usize]) {
             Some(found) => found,
             None => continue,
         };
-        let in_machine = machine_code.is_some() && !declared.contains(&address);
+        let in_machine =
+            system.is_some() || (machine_code.is_some() && !declared.contains(&address));
         if !in_machine && (run.interp.frame().is_some() || run.interp.tcp().is_some()) {
             continue; // a rotated or tilted frame, or the tool tip under TCP: no axis position
         }
@@ -2968,7 +2991,7 @@ fn check_travel<'a>(run: &mut Run<'a>, block: &Block<'a>, words: &[usize]) {
             "{} is outside the travel of this machine, {} (in machine coordinates, {})",
             word_text(t, &literal, &value, run, &address),
             travel_text(run, &address, &low, &high),
-            machine_code.as_deref().unwrap_or("")
+            machine_code.as_deref().or(system.as_deref()).unwrap_or("")
         );
         run.add(TRAVEL_LIMIT, line, "error", message);
     }
@@ -3241,13 +3264,15 @@ fn check_block_words(run: &mut Run, block: &Block, words: &[usize]) {
 }
 
 /// `blockWords` (M12.5 decision 8): a block with two tool words is legal when it also
-/// writes the tool-change code and the tool rule takes the first of the two words.
+/// writes the tool-change code and the tool rule takes the first of the two words, or the
+/// last one, where the control executes the rightmost word (Okuma machining centre).
 fn two_tools_with_change(run: &Run, block: &Block) -> bool {
     let (trigger, tool_address) = match (run.tool_trigger, &run.tool_address) {
         (Some(trigger), Some(address)) => (trigger, address),
         _ => return false,
     };
     let mut first: Option<&Token> = None;
+    let mut last: Option<&Token> = None;
     let mut change = false;
     for line in &block.lines {
         let mut blanked = line.masked.clone();
@@ -3263,6 +3288,7 @@ fn two_tools_with_change(run: &Run, block: &Block) -> bool {
                 if first.is_none() {
                     first = Some(t);
                 }
+                last = Some(t);
                 for slot in blanked.iter_mut().take(t.end).skip(t.start) {
                     *slot = ' ';
                 }
@@ -3272,22 +3298,23 @@ fn two_tools_with_change(run: &Run, block: &Block) -> bool {
             change = true;
         }
     }
-    let first = match first {
-        Some(first) if change => first,
+    let (first, last) = match (first, last) {
+        (Some(first), Some(last)) if change => (first, last),
         _ => return false,
     };
     let pattern = match run.tool_pattern {
         Some(pattern) => pattern,
         None => return true,
     };
-    let tool = tool_of(run, block);
-    let chars = chars_of(&first.text);
-    let found = match pattern.search(&chars) {
-        Some(found) => found,
-        None => return false,
+    let Some(tool) = tool_of(run, block) else {
+        return false;
     };
-    let station = station_in(pattern, &chars, &found);
-    tool.is_some_and(|tool| tool == station_text(&station))
+    [first, last].iter().any(|word| {
+        let chars = chars_of(&word.text);
+        pattern
+            .search(&chars)
+            .is_some_and(|found| station_text(&station_in(pattern, &chars, &found)) == tool)
+    })
 }
 
 /// `match.groupdict().get("tool") or match.group(0)`.
@@ -3320,6 +3347,14 @@ fn tool_of(run: &Run, block: &Block) -> Option<String> {
         let found = pattern.search(&line.masked)?;
         Some(station_text(&station_in(pattern, &line.masked, &found)))
     })
+}
+
+/// Whether a line of the block writes a tool number gEdit cannot read (`T=VC1`, `T#5`).
+fn names_unread_tool(run: &Run, block: &Block) -> bool {
+    block
+        .lines
+        .iter()
+        .any(|line| modal::unread_tool(block.line_tokens(line), &line.masked, run.cp).is_some())
 }
 
 /// The station a lone tool word names (`toolCall.tool`'s group), as its number, or `None`.

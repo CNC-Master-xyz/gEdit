@@ -27,8 +27,8 @@ import { KINDS, clickMotionColors, context, markCount, marksOnScreen, parseMotio
 
 /**
  * The goldens, `tests/fixtures/motion/<profileId>/<case>.json`. The harness cannot list a folder, so the
- * list is here; the README of that folder lists the same ten (one per built-in profile at least, the lathe in
- * both G-code systems).
+ * list is here; one per built-in profile at least, the lathe in both G-code systems (see the README of that
+ * folder).
  */
 const GOLDENS = [
   ['fanuc-gcode', 'mill-moves', 'nc'],
@@ -37,6 +37,7 @@ const GOLDENS = [
   ['fanuc-lathe', 'turning-a', 'nc'],
   ['fanuc-lathe', 'system-b', 'nc'],
   ['okuma-osp', 'lathe', 'MIN'],
+  ['okuma-osp-mill', 'basics', 'MIN'],
   ['sinumerik', 'turning', 'MPF'],
   ['sinumerik-mill', 'five-axis', 'MPF'],
   ['heidenhain-klartext', 'cycles', 'H'],

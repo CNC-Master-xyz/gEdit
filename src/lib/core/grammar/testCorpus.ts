@@ -94,6 +94,11 @@ export const DIALECTS: Dialect[] = (
       ],
     ],
     [
+      'okuma-osp-mill',
+      ['nc/okuma-osp-mill', 'nc/owner-public/okuma-osp-mill'],
+      ['T1', 'T01 M06', 'T1234', 'T12345', 'BHC X0 Y0 I25. J0 K6', 'VC1=VC2+1', '& X10.', '/2 G0 X1.', 'NCYL G81 X1.', 'OMIT R3', 'GOTO NLOOP'],
+    ],
+    [
       'sinumerik',
       ['nc/sinumerik', 'nc/owner-public/sinumerik'],
       [

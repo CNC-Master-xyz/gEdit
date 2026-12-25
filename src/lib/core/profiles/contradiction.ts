@@ -26,7 +26,11 @@
 //   `SETMS`, `TRANSMIT`/`TRACYL`, a spindle addressed as `S1=`/`M1=`; owner decision of
 //   2026-10-08), and the turning one otherwise — a mill-turn program is a
 //   turning program (R2), and so is one with no evidence either way, as in detection.
-//   It is a presence test, not a score.
+//   It is a presence test, not a score. Okuma has a lathe and a machining-centre profile on
+//   one grammar too (D7.1): an Okuma contradiction names the machining centre only when a
+//   line carries a decisive marker of it (a tool length offset such as `G56 Z100. H1`, a
+//   `G16 H0` move in machine coordinates, a drilling cycle with its return level `M52`-`M54`,
+//   an area machining word) and no line a lathe word, and the lathe otherwise.
 //
 // "Only another dialect writes" is decided by the profile's `grammar`, the syntax family
 // the comment, string and block-number rules come from (plan §7.4): a user profile that
@@ -36,8 +40,8 @@
 //
 // Cost: the header lines plus at most `GUARD_LINES` non-empty lines, each tried against a
 // fixed list of anchored patterns — the same bound as detection, and it stops at the
-// first hit; a Siemens contradiction adds one pass over the same lines for the milling or
-// turning choice. Deterministic: the answer depends on the text and the grammar only.
+// first hit; a Siemens or Okuma contradiction adds one pass over the same lines for the milling
+// or turning choice. Deterministic: the answer depends on the text and the grammar only.
 
 import type { Msg } from '$lib/app/types';
 import type { CompiledProfile, Profile } from './types';
@@ -62,8 +66,8 @@ export interface Contradiction {
   /** The syntax family the evidence belongs to. */
   grammar: Grammar;
   /**
-   * The built-in profile a user most likely wants instead. For a Siemens program it is the
-   * milling or the turning profile, by the evidence of the scanned lines (M9).
+   * The built-in profile a user most likely wants instead. For a Siemens or an Okuma program
+   * it is the milling or the turning profile, by the evidence of the scanned lines (M9, D7.1).
    */
   likely: string;
   /** Its short name, as the dialect picker shows it (data, untranslated). */
@@ -94,6 +98,8 @@ const SINUMERIK = { grammar: 'sinumerik', likely: 'sinumerik', dialect: 'Sinumer
 /** The milling profile of the Sinumerik grammar (M9, R2); see `siemensProfileOf`. */
 const SINUMERIK_MILL = 'sinumerik-mill';
 const OKUMA = { grammar: 'okuma', likely: 'okuma-osp', dialect: 'Okuma' } as const;
+/** The machining-centre profile of the Okuma grammar (D7.1); see `okumaProfileOf`. */
+const OKUMA_MILL = 'okuma-osp-mill';
 const FANUC = { grammar: 'iso', likely: 'fanuc-gcode', dialect: 'Fanuc' } as const;
 const FANUC_LATHE = { grammar: 'iso', likely: 'fanuc-lathe', dialect: 'Fanuc' } as const;
 
@@ -137,7 +143,7 @@ const EVIDENCE: readonly Evidence[] = [
   // Okuma: sequence names (a Sinumerik line may start with a command such as `NORM`), LAP
   // calls by name, subprogram calls (Sinumerik has `CALL` too) and returns, the `$`
   // continuation line (a Sinumerik line may start with a `$` system variable)…
-  { ...OKUMA, kind: 'marker', re: /^[ \t]*(?:\/[ \t]*)?N[A-Z][A-Z0-9]{0,3}(?=[ \t]|$)/i, spares: ['sinumerik'] },
+  { ...OKUMA, kind: 'marker', re: /^[ \t]*(?:\/[ \t]*)?N[A-Z][A-Z0-9]{0,4}(?=[ \t]|$)/i, spares: ['sinumerik'] },
   { ...OKUMA, kind: 'marker', re: /^[^(;]*(?<![A-Z])G0*8[5-8][ \t]*N[A-Z][A-Z0-9]{0,3}(?![A-Z0-9])/i },
   { ...OKUMA, kind: 'marker', re: /^[^(;]*(?<![A-Z])(?:CALL|MODIN)[ \t]+O[A-Z0-9]{1,4}(?![A-Z0-9_])/i, spares: ['sinumerik'] },
   { ...OKUMA, kind: 'marker', re: /^[ \t]*(?:N\w+[ \t]+)?(?:RTS|MODOUT)(?![A-Z0-9])/i },
@@ -237,6 +243,70 @@ function siemensProfileOf(lines: readonly string[]): string {
   return milling ? SINUMERIK_MILL : SINUMERIK.likely;
 }
 
+/**
+ * Okuma lathe evidence (any of it makes a program a lathe one): exactly the `detect.vetoes`
+ * of `okuma-osp-mill.json` that name a lathe word, `(` comments left out: a six-digit `T`,
+ * `G96 S` (verify: on the machining centre `G96` sets a local coordinate system and its words
+ * are not described), a LAP call, the speed limit `G50 S`, the driven-tool speed `SB=`, an arc
+ * with the radius `L` and the lathe's thread and tapping cycles (syntax-okuma-mc.md §11.2).
+ *
+ * Three of them have a legal milling look-alike that must not count. `G85 NCYL` and `NOEX` are
+ * commands in a drilling cycle, not a contour name. `G50` with another G code or a spindle
+ * start is "scaling off" (`G17 G40 G80 G50 S5000`). `SB` is a free name for a local variable,
+ * so `SB=5` counts only beside `M12`-`M14`, a G code or an axis word, and never in a `CALL`, a
+ * `MODIN` or a macro G code, which hand variables over.
+ * `contradiction.test.ts` holds the two to the same answers.
+ */
+const OKUMA_LATHE: readonly RegExp[] = [
+  /^[^(]*(?<![A-Z])(?:T\d{6}(?!\d)|G0*96[ \t]*S\d|G0*8[5-8][ \t]*N(?!(?:CYL|OEX|MSG)(?![A-Z0-9]))[A-Z0-9]{1,4}(?![A-Z0-9]))/i,
+  /^(?![^(]*(?<![A-Z])(?:G(?!0*50(?![\d.]))\d|M0*[34](?![\d.])))[^(]*(?<![A-Z])G0*50[ \t]*S\d/i,
+  /^(?![^(]*(?<![A-Z])(?:CALL|MODIN)(?![A-Z]))(?=[^(]*(?<![A-Z])SB[ \t]*=)(?:(?=[^(]*(?<![A-Z])M0*1[234](?![\d.]))|(?![^(]*(?<![A-Z])G0*(?:10[1-9]|11\d|120|3\d\d)(?![\d.]))[^(]*(?<![A-Z])(?:G\d|[XYZC][-+]?[.\d]))/i,
+  /^(?=[^(]*(?<![A-Z])L[-+]?[.\d])[^(]*(?<![A-Z])G0*[23](?![\d.])/i,
+  /^(?=[^(]*(?<![A-Z])H[-+]?[.\d])(?=[^(]*(?<![A-Z])D[-+]?[.\d])(?![^(]*(?<![A-Z])P[-+]?[.\d])[^(]*(?<![A-Z])G0*7[12](?![\d.])/i,
+  /^(?=[^(]*(?<![A-Z])K[-+]?[.\d])[^(]*(?<![A-Z])G0*7[78](?![\d.])/i,
+];
+
+/**
+ * Okuma machining-centre evidence against the lathe (syntax-okuma-mc.md §11.1), and exactly
+ * the kinds of line `okuma-osp-mill.json` scores above `okuma-osp.json`: a tool length offset
+ * `G54`-`G59` with `H` anywhere in the block and no `G43`/`G44`, `G16` with `H0` and an axis,
+ * a drilling cycle with `R` and its return level, an area machining word or `OMIT R`. The hole
+ * patterns (`BHC`, `GRDX`, `LAA`, …) are none: the P300 lathe has them too (LG32-164 ch. 41).
+ * Detection also counts a block name of five characters, which a lathe does not take; it is no
+ * marker here.
+ */
+const OKUMA_MILLING: readonly RegExp[] = [
+  /^(?![^(]*(?<![A-Z])G0*4[34](?![\d.]))(?=[^(]*(?<![A-Z])G0*5[4-9](?![\d.]))[^(]*(?<![A-Z])H(?:\d{1,3}(?![\d.]|[ \t]*=)|[ \t]*=)/i,
+  /^(?![^(]*(?<![A-Z])G0*4[34](?![\d.]))(?=[^(]*(?<![A-Z])[XYZUVWABC](?:[-+]?[.\d]|[ \t]*=))(?=[^(]*(?<![A-Z])G0*16(?![\d.]))[^(]*(?<![A-Z])H0+(?![\d.])/i,
+  /^(?=[^(]*(?<![A-Z])M0*5[2-4](?!\d))(?=[^(]*(?<![A-Z])R[-+]?[.\d])[^(]*(?<![A-Z])G0*(?:7[346]|8[1-79])(?![\d.])/i,
+  /^[^(;"]*(?<![A-Z0-9_$])(?:(?:FMIL[RF]|PMILR?|RMIL[OI])[ \t]+[XYZIJKPQRDF][ \t]*(?:[-+]?[.\d]|=)|OMIT[ \t]+R\d)/i,
+];
+
+/**
+ * The Okuma profile an Okuma program wants: `okuma-osp-mill` when a scanned line carries a
+ * decisive machining-centre marker and none a lathe word, `okuma-osp` otherwise. `G15 H`,
+ * `T1 M6` and `G17` decide nothing: lathes write them too.
+ */
+function okumaProfileOf(lines: readonly string[]): string {
+  let milling = false;
+  let nonEmpty = 0;
+  for (let i = 0; i < lines.length && nonEmpty < GUARD_LINES; i++) {
+    const line = lines[i].trim();
+    if (line === '') continue;
+    nonEmpty++;
+    if (OKUMA_LATHE.some((re) => re.test(line))) return OKUMA.likely;
+    if (!milling && OKUMA_MILLING.some((re) => re.test(line))) milling = true;
+  }
+  return milling ? OKUMA_MILL : OKUMA.likely;
+}
+
+/** The built-in profile to name for `evidence`: two dialects have a milling and a turning one. */
+function likelyProfileOf(evidence: Evidence, lines: readonly string[]): string {
+  if (evidence.grammar === SINUMERIK.grammar) return siemensProfileOf(lines);
+  if (evidence.grammar === OKUMA.grammar) return okumaProfileOf(lines);
+  return evidence.likely;
+}
+
 /** Whether `evidence` says the text is not written in `grammar`. */
 function contradicts(evidence: Evidence, grammar: Grammar): boolean {
   return evidence.grammar !== grammar && !(evidence.spares ?? []).includes(grammar);
@@ -274,7 +344,7 @@ export function findContradiction(cp: CompiledProfile, lines: readonly string[])
       }
       return {
         grammar: evidence.grammar,
-        likely: evidence.grammar === SINUMERIK.grammar ? siemensProfileOf(lines) : evidence.likely,
+        likely: likelyProfileOf(evidence, lines),
         dialect: evidence.dialect,
         line: i + 1,
         text: quote(line),

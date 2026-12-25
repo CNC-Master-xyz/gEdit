@@ -698,11 +698,14 @@ as a tool change. So an Okuma `T010101` in a program for such a machine is no to
 the program map or the tool list, and [Check Program](scripts.md#program-checks) warns about
 it in its *Tool word* check ("not a tool word this machine's tool-word format describes").
 
-**Known limits of the Okuma tool word.** The multitask forms `TL=`, `TG=` and `TD=` with
-`M323` or `M423` are not read as tool changes. An Okuma **milling** program opens with this
-turning profile, and its tool list is not reliable: on those controls `T` only prepares the
-next tool and `M06` changes it, so the list shows preparations as changes and misses words
-this profile does not read ([Dialects](dialects.md#milling-on-okuma-and-sinumerik)).
+**Known limits of the lathe's Okuma tool word.** The multitask forms `TL=`, `TG=` and `TD=`
+with `M323` or `M423` are not read as tool changes. A milling program uses the
+[machining-centre dialect](dialects.md#the-okuma-osp-machining-centre-profile), where `T`
+prepares the next tool and `M06` changes it; it has no tool-word setting.
+
+**The machining centre** has the same three unit systems and a fourth preset, **The point
+decides**: `X50.` is 50 mm and `X50` is 0.05 mm. Its angle unit at 10 µm is 0.001°, not the
+lathe's 0.01°. Feed and dwell units are set separately on the machine, so check them.
 
 The other Okuma parameters are simpler: **X is a diameter**, in incremental mode too, and
 the profile assumes the state after a reset that the manual describes — feed per revolution
@@ -834,7 +837,7 @@ assuming. The page never changes a program; it only decides what the scripts may
 | **Tool change time** (seconds) | How long one tool change takes |
 | **Retract of a high-speed peck, G73** and **Clearance of a deep peck, G83** | The two settings of the control that a peck cycle needs. They only **fill in** the forms of Expand Drilling Cycles and Statistics and Time; you can change them there for a run (with their units, in Expand Drilling Cycles) |
 | **Top spindle speed**: main spindle (rpm), other spindles | The most the spindle turns. The main spindle is the one the plain `S` word drives. Other spindles are written one per entry as the speed address, `=`, the top speed: `S2=4000`, `SB=3000` |
-| **Travel** in machine coordinates, lowest and highest of each axis | How far the axis can go. Enter **both ends or neither**, and the lowest has to be below the highest. Program checks compares a position in machine coordinates (`G53`, `SUPA`, `M91`) with it (an error), and the span of the positions in work coordinates (a warning when the program spans more than the travel) |
+| **Travel** in machine coordinates, lowest and highest of each axis | How far the axis can go. Enter **both ends or neither**, and the lowest has to be below the highest. Program checks compares a position in machine coordinates (`G53`, `SUPA`, `M91`; `G15 H0` and `G16 H0` on an Okuma machining centre) with it (an error), and the span of the positions in work coordinates (a warning when the program spans more than the travel) |
 
 **A lathe's X travel is a diameter.** The X travel is entered the way the program writes X on
 that lathe, as a diameter, not as the radius the slide moves. A travel of 0 to 200 on a lathe

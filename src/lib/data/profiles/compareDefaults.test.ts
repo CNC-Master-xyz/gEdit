@@ -38,6 +38,7 @@ const GOLDEN: Record<string, [boolean, boolean, boolean, boolean, boolean, boole
   'fanuc-lathe': [ON, ON, ON, OFF, ON, OFF], // inherited from fanuc-gcode
   'heidenhain-klartext': [ON, ON, ON, OFF, ON, OFF],
   'okuma-osp': [ON, ON, ON, OFF, ON, OFF],
+  'okuma-osp-mill': [ON, ON, ON, OFF, ON, OFF], // inherited from okuma-osp
   sinumerik: [ON, ON, ON, ON, ON, OFF],
   'sinumerik-mill': [ON, ON, ON, ON, ON, OFF], // inherited from sinumerik
 };
@@ -48,6 +49,7 @@ const CYCLE_NAMES: Record<string, boolean> = {
   'fanuc-lathe': false,
   'heidenhain-klartext': true,
   'okuma-osp': false,
+  'okuma-osp-mill': false,
   sinumerik: false,
   'sinumerik-mill': false,
 };
@@ -59,6 +61,8 @@ const KEEP: Record<string, string[] | undefined> = {
   'heidenhain-klartext': undefined,
   // Review NC-7: `MSG (…)` and `G215 (…)` show their text to the operator.
   'okuma-osp': ['\\([^)]*%', '(?<![A-Z])(?:MSG|G0*215)(?![A-Z0-9])'],
+  // D7.1: `G215` shows no text on a machining centre, `MSG (…)` does (syntax-okuma-mc.md §2.1).
+  'okuma-osp-mill': ['\\([^)]*%', '(?<![A-Z])MSG(?![A-Z0-9])'],
   sinumerik: ['^\\s*;\\s*\\$PATH\\s*=', ';.*\\*(?:RO|HD)\\*'],
   'sinumerik-mill': ['^\\s*;\\s*\\$PATH\\s*=', ';.*\\*(?:RO|HD)\\*'],
 };
@@ -76,6 +80,10 @@ const KEEP_CASES: Record<string, { kept: string[]; dropped: string[] }> = {
   'okuma-osp': {
     kept: ['G00 X100 (100% RAPID)', 'MSG (CHECK INSERT)', 'N10 MSG(TOOL 5)', 'G215 (CHANGE INSERT)', 'G0215 (A)'],
     dropped: ['N2 (CENTER DRILL)', '(OP10)', 'O1234', 'NMSG (A)', 'G1 X1 (A)', 'G2150 (A)', 'MSGX (A)'],
+  },
+  'okuma-osp-mill': {
+    kept: ['G00 X100 (100% RAPID)', 'MSG (CHECK INSERT)', 'N10 MSG(TOOL 5)'],
+    dropped: ['N2 (CENTER DRILL)', 'NMSG (A)', 'G215 (CHANGE INSERT)', 'MSGX (A)'],
   },
   sinumerik: {
     kept: [';$PATH=/_N_WKS_DIR/_N_PART_WPD', '  ; $PATH = /_N_MPF_DIR', ';*RO*', 'CYCLE81(10,0,2,-12) ;*HD*'],

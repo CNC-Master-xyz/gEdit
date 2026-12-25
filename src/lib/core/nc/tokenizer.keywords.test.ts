@@ -120,8 +120,8 @@ const FIXTURE_LINES = (() => {
 })();
 
 describe('matchKeyword', () => {
-  it('has all six built-in profiles to check', () => {
-    expect(PROFILES.map((p) => p.id).sort()).toEqual(['fanuc-gcode', 'fanuc-lathe', 'heidenhain-klartext', 'okuma-osp', 'sinumerik', 'sinumerik-mill']);
+  it('has all seven built-in profiles to check', () => {
+    expect(PROFILES.map((p) => p.id).sort()).toEqual(['fanuc-gcode', 'fanuc-lathe', 'heidenhain-klartext', 'okuma-osp', 'okuma-osp-mill', 'sinumerik', 'sinumerik-mill']);
     expect(FIXTURE_LINES.length).toBeGreaterThan(1000);
   });
 

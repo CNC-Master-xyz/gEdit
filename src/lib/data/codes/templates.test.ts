@@ -71,6 +71,7 @@ const PROFILE_DBS: { profile: string; db: string }[] = [
   { profile: 'fanuc-lathe', db: 'fanuc-lathe-b' },
   { profile: 'heidenhain-klartext', db: 'heidenhain' },
   { profile: 'okuma-osp', db: 'okuma' },
+  { profile: 'okuma-osp-mill', db: 'okuma-mill' },
   { profile: 'sinumerik', db: 'sinumerik' },
   { profile: 'sinumerik-mill', db: 'sinumerik-mill' },
 ];
@@ -274,6 +275,7 @@ describe('the goldens', () => {
     'fanuc-lathe-b': 'tool-start',
     heidenhain: 'tool-call',
     okuma: 'tool-start',
+    'okuma-mill': 'tool-change',
     sinumerik: 'tool-start',
     'sinumerik-mill': 'tool-change',
   };
@@ -513,6 +515,11 @@ describe('P3b fix NC: the content', () => {
 
   it('NC-09: every Okuma template says its sample values are for the 1 mm unit setting', () => {
     for (const t of ownTemplates('okuma')) expect(t.description ?? '', t.id).toContain('unit setting 1 mm');
+    // D7.1: on the machining centre, every template that writes a length, a feed or a time.
+    for (const t of ownTemplates('okuma-mill')) {
+      const measures = (t.params ?? []).some((p) => p.type === 'number' && p.decimals === 'min1');
+      if (measures) expect(t.description ?? '', t.id).toContain('unit setting 1 mm');
+    }
   });
 
   it('NC-12: no dwell is labelled in milliseconds without saying that holds on IS-B', () => {

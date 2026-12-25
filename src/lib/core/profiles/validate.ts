@@ -729,6 +729,7 @@ function checkSyntax(value: unknown, p: Problems): void {
   // P8. The four patterns and the two flags the turning dialects add (§7.1). They are
   // optional everywhere: a profile that leaves them out tokenizes exactly as it did in P1.
   optBool(syntax.sequenceNames, 'syntax.sequenceNames', p);
+  optNum(syntax.sequenceNameLength, 'syntax.sequenceNameLength', p, { int: true, min: 1 });
   optPattern(syntax.assignment, 'syntax.assignment', p);
   optPattern(syntax.labels, 'syntax.labels', p);
   // Both tokenizers read the label's name out of this group (§7.1), and without it they
@@ -931,6 +932,8 @@ function checkAddresses(value: unknown, p: Problems, at = 'addresses', complete 
   optStrArr(addresses.offsetWords, `${at}.offsetWords`, p, { allow: ADDRESS });
   // 2026-09: the main spindle's number, as a spindle word writes it (`S1=` is spindle 1).
   optStr(addresses.mainSpindle, `${at}.mainSpindle`, p, /^[A-Za-z0-9]+$/);
+  // Okuma machining centre: `F1` to `F9` without a point pick a stored feed (one digit).
+  optNum(addresses.storedFeedMax, `${at}.storedFeedMax`, p, { int: true, min: 1, max: 9 });
 
   const feedUnitWords = optObj(addresses.feedUnitWords, `${at}.feedUnitWords`, p);
   if (feedUnitWords) {

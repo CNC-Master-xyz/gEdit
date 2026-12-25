@@ -1,0 +1,12 @@
+{
+  "about": "Okuma machining centre: from G297 to G296 an S is a position of the spindle and no speed, so the speed in force stays; a G297 or G296 written on the block of the S counts for it.",
+  "input": "spindle-position.MIN",
+  "states": [
+    { "line": 3, "after": { "speed": "1000" } },
+    { "line": 4, "after": { "speed": "1000", "spindleAngle": { "code": "G297", "line": 4, "position": null } } },
+    { "line": 7, "after": { "speed": "1000", "spindleAngle": { "code": "G297", "line": 4, "position": "180" } } },
+    { "line": 8, "after": { "speed": "1000", "spindleAngle": null } },
+    { "line": 10, "after": { "speed": "1000", "spindleAngle": { "code": "G297", "line": 10, "position": "1200" } } },
+    { "line": 11, "after": { "speed": "45", "spindleAngle": null } }
+  ]
+}

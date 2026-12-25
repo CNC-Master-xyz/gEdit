@@ -17,6 +17,7 @@ use crate::modal::{self, py_str, FeedModeTracker};
 use crate::re::{Match, Regex};
 use crate::run::{self, Finding, Group};
 use crate::script::{self, Outcome};
+use crate::word_marks::{set_spindle_word, stored_feed, stored_feed_max, Angle};
 
 /// Between the tool and its description in the summary counts.
 const LOOK_ABOVE: i64 = 3;
@@ -125,6 +126,8 @@ pub struct Spec {
     /// `(start, end)` of every comment marker of the profile.
     comments: Vec<(String, Option<String>)>,
     feed_address: String,
+    /// The highest number of a feed stored on the machine (Okuma `F1` to `F9`); 0: none.
+    stored_feed_max: i64,
     /// The first letter of the tool address; none where the tool follows a keyword.
     tool_address: Option<char>,
     spindle_address: String,
@@ -233,6 +236,7 @@ impl Spec {
                 .is_some_and(|pattern| pattern.contains("(?<axis>")),
             comments,
             feed_address: text_or(addresses.get("feed"), "F"),
+            stored_feed_max: stored_feed_max(profile),
             tool_address: addresses
                 .get("tool")
                 .as_str()
@@ -293,6 +297,8 @@ struct Row {
     surface: Vec<Note>,
     /// The speeds written for another spindle, by the word as the column names it.
     by_spindle: Vec<(String, Vec<Value>)>,
+    /// The numbers of the stored feeds this tool cuts with: no feed rates.
+    stored: Vec<Value>,
 }
 
 fn push_under(found: &mut Vec<(String, Vec<Value>)>, key: &str, value: Value) {
@@ -321,6 +327,7 @@ impl Row {
             skipped: BTreeMap::new(),
             surface: Vec::new(),
             by_spindle: Vec::new(),
+            stored: Vec::new(),
         }
     }
 
@@ -336,6 +343,10 @@ impl Row {
     fn add(&mut self, kind: &str, key: &str, value: Value, line: i64, note: Option<Note>) {
         if kind == "spindle" {
             push_under(&mut self.by_spindle, key, value);
+            return;
+        }
+        if kind == "stored" {
+            self.stored.push(value);
             return;
         }
         let found = if kind == "feed" {
@@ -935,6 +946,8 @@ fn build(
     spec.speed_unit = if tracker.css { "surface" } else { "rpm" }.to_string();
     let mut surface = Surface::new(&spec.units);
     surface.read(codes, &tracker.written_entries());
+    // While an `S` is a position of the spindle (`G297`), it is no speed of any tool.
+    let mut angle: Angle = None;
     let mut state: Option<LineState> = None;
     // The program starts seen so far, and the rows that stand for the programs after the
     // first one and for the tool changes without a number.
@@ -950,7 +963,14 @@ fn build(
             let (above_tokens, next) = lex::tokenize_line(text, cp, above_state);
             above_state = Some(next);
             above.update(&above_tokens, lex::continues_block(text, cp));
-            surface.read(codes, &above.written_entries());
+            let written = above.written_entries();
+            surface.read(codes, &written);
+            set_spindle_word(
+                &mut angle,
+                codes,
+                written.iter().map(|(entry, _)| *entry),
+                0,
+            );
             if modal::program_start_of(text, cp).is_some() {
                 programs += 1;
             }
@@ -993,6 +1013,12 @@ fn build(
             flags.add(&tracker, block_line);
             surface.read(codes, &block_line.written);
             let number_line = number_of(i);
+            set_spindle_word(
+                &mut angle,
+                codes,
+                block_line.written.iter().map(|(entry, _)| *entry),
+                number_line,
+            );
             if let Some(start) = modal::program_start_of(line, cp) {
                 programs += 1;
                 if programs > 1 {
@@ -1136,6 +1162,7 @@ fn build(
                     number_line,
                     &note,
                     &all,
+                    &angle,
                 );
                 if moves_an_axis(&block_line.tokens, spec) {
                     pending.hand_to(row_of(&mut rows, &mut others, owner_of(current, called)));
@@ -1171,7 +1198,7 @@ fn build(
             }
         }
         choose_ranges(row, spec);
-        findings.extend(findings_of(row));
+        findings.extend(findings_of(row, spec));
     }
 
     // A program with tool words and no tool change at all, on a milling profile.
@@ -1215,6 +1242,7 @@ fn values_text(row: &Row, spec: &Spec) -> (String, i64) {
         .by_mode
         .iter()
         .map(|(key, values)| (key.clone(), values))
+        .chain((!row.stored.is_empty()).then_some(("stored".to_string(), &row.stored)))
         .collect();
     let speeds: Vec<(String, &Vec<Value>)> = row
         .by_speed
@@ -1318,6 +1346,7 @@ fn collect(
     line: i64,
     note: &Note,
     block_tokens: &[Token],
+    angle: &Angle,
 ) {
     // A dwell block holds a time, not a feed and not a speed.
     if flags.f_not_feed {
@@ -1384,7 +1413,9 @@ fn collect(
         let is_feed = address == spec.feed_address || PER_TOOTH_ADDRESSES.contains(&address);
         if main || (!is_feed && address == spec.spindle_address) {
             // P10: `S1=900` where spindle 1 is the main spindle is read like a plain `S`.
-            if limit_code.is_some() {
+            if let Some((code, _)) = angle {
+                row.skip(&format!("angle:{code}"), line);
+            } else if limit_code.is_some() {
                 row.skip("limit", line);
             } else {
                 row.add("speed", speed_unit, (value, text()), line, speed_note());
@@ -1392,6 +1423,12 @@ fn collect(
         } else if is_feed {
             match &pitch_reason {
                 Some(reason) => row.skip(reason, line),
+                None if address == spec.feed_address
+                    && stored_feed(&text(), spec.stored_feed_max).is_some() =>
+                {
+                    row.add("stored", "", (value, text()), line, None);
+                    row.skip("stored", line);
+                }
                 None => {
                     let mode = block::feed_mode_of(token, &flags.feed_mode, &PER_TOOTH_ADDRESSES);
                     row.add("feed", mode, (value, text()), line, None);
@@ -1532,8 +1569,20 @@ fn blocks_text(count: i64) -> String {
     }
 }
 
+/// `F5`, `F9`: the stored feeds of a tool as written, each once.
+fn stored_words(row: &Row, address: &str) -> Vec<String> {
+    let mut words: Vec<String> = Vec::new();
+    for (_, text) in &row.stored {
+        let word = format!("{}{}", address, text);
+        if !words.contains(&word) {
+            words.push(word);
+        }
+    }
+    words
+}
+
 /// One finding per tool and reason, anchored at the first block it happened on.
-fn findings_of(row: &Row) -> Vec<Finding> {
+fn findings_of(row: &Row, spec: &Spec) -> Vec<Finding> {
     let mut out = Vec::new();
     for (reason, (line, count)) in &row.skipped {
         let count = *count;
@@ -1571,6 +1620,19 @@ fn findings_of(row: &Row) -> Vec<Finding> {
                  code is a threading cycle on another kind of machine or in another \
                  G-code system",
                 blocks_text(count)
+            )
+        } else if reason == "stored" {
+            format!(
+                "the F of {} is the number of a feed stored on the machine ({}), not a feed \
+                 rate",
+                blocks_text(count),
+                stored_words(row, &spec.feed_address).join(", ")
+            )
+        } else if let Some(code) = reason.strip_prefix("angle:") {
+            format!(
+                "the S of {} is a spindle position ({} is in force), not a spindle speed",
+                blocks_text(count),
+                code
             )
         } else if reason == "css" {
             format!(
@@ -1768,10 +1830,14 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
                 } else {
                     None
                 };
-                entry.insert(
-                    "feed",
-                    Json::from(range_text(&row.feeds, feed_unit, feed_tag)),
-                );
+                // A stored feed has no rate in the program: listed apart from the range.
+                let mut parts = vec![range_text(&row.feeds, feed_unit, feed_tag)];
+                if !row.stored.is_empty() {
+                    let words = stored_words(row, &spec.feed_address);
+                    parts.push(format!("stored {}", words.join(", ")));
+                }
+                parts.retain(|part| !part.is_empty());
+                entry.insert("feed", Json::from(parts.join("; ")));
                 let speed_unit = row.speed_unit.as_deref();
                 let surface_tag;
                 let speed_tag: Option<&str> = if speed_unit == Some("surface") {

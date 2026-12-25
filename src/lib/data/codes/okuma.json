@@ -933,6 +933,7 @@
     {
       "code": "G161",
       "group": "subprogram",
+      "sets": { "callAfterMoves": "on" },
       "wordsAreData": true,
       "label": "G-code macro, after every move",
       "description": "A code the machine's setup ties to a macro program. Like MODIN it runs that program after every following axis move, until G224 ends it. Write it in a block of its own; the words after it set the macro's variables, and Q says how often each call repeats. What the macro does depends on the machine.",
@@ -943,6 +944,7 @@
     {
       "code": "G162",
       "group": "subprogram",
+      "sets": { "callAfterMoves": "on" },
       "wordsAreData": true,
       "label": "G-code macro, after every move",
       "description": "A code the machine's setup ties to a macro program. Like MODIN it runs that program after every following axis move, until G224 ends it. Write it in a block of its own; the words after it set the macro's variables, and Q says how often each call repeats. What the macro does depends on the machine.",
@@ -953,6 +955,7 @@
     {
       "code": "G163",
       "group": "subprogram",
+      "sets": { "callAfterMoves": "on" },
       "wordsAreData": true,
       "label": "G-code macro, after every move",
       "description": "A code the machine's setup ties to a macro program. Like MODIN it runs that program after every following axis move, until G224 ends it. Write it in a block of its own; the words after it set the macro's variables, and Q says how often each call repeats. What the macro does depends on the machine.",
@@ -963,6 +966,7 @@
     {
       "code": "G164",
       "group": "subprogram",
+      "sets": { "callAfterMoves": "on" },
       "wordsAreData": true,
       "label": "G-code macro, after every move",
       "description": "A code the machine's setup ties to a macro program. Like MODIN it runs that program after every following axis move, until G224 ends it. Write it in a block of its own; the words after it set the macro's variables, and Q says how often each call repeats. What the macro does depends on the machine.",
@@ -973,6 +977,7 @@
     {
       "code": "G165",
       "group": "subprogram",
+      "sets": { "callAfterMoves": "on" },
       "wordsAreData": true,
       "label": "G-code macro, after every move",
       "description": "A code the machine's setup ties to a macro program. Like MODIN it runs that program after every following axis move, until G224 ends it. Write it in a block of its own; the words after it set the macro's variables, and Q says how often each call repeats. What the macro does depends on the machine.",
@@ -983,6 +988,7 @@
     {
       "code": "G166",
       "group": "subprogram",
+      "sets": { "callAfterMoves": "on" },
       "wordsAreData": true,
       "label": "G-code macro, after every move",
       "description": "A code the machine's setup ties to a macro program. Like MODIN it runs that program after every following axis move, until G224 ends it. Write it in a block of its own; the words after it set the macro's variables, and Q says how often each call repeats. What the macro does depends on the machine.",
@@ -993,6 +999,7 @@
     {
       "code": "G167",
       "group": "subprogram",
+      "sets": { "callAfterMoves": "on" },
       "wordsAreData": true,
       "label": "G-code macro, after every move",
       "description": "A code the machine's setup ties to a macro program. Like MODIN it runs that program after every following axis move, until G224 ends it. Write it in a block of its own; the words after it set the macro's variables, and Q says how often each call repeats. What the macro does depends on the machine.",
@@ -1003,6 +1010,7 @@
     {
       "code": "G168",
       "group": "subprogram",
+      "sets": { "callAfterMoves": "on" },
       "wordsAreData": true,
       "label": "G-code macro, after every move",
       "description": "A code the machine's setup ties to a macro program. Like MODIN it runs that program after every following axis move, until G224 ends it. Write it in a block of its own; the words after it set the macro's variables, and Q says how often each call repeats. What the macro does depends on the machine.",
@@ -1013,6 +1021,7 @@
     {
       "code": "G169",
       "group": "subprogram",
+      "sets": { "callAfterMoves": "on" },
       "wordsAreData": true,
       "label": "G-code macro, after every move",
       "description": "A code the machine's setup ties to a macro program. Like MODIN it runs that program after every following axis move, until G224 ends it. Write it in a block of its own; the words after it set the macro's variables, and Q says how often each call repeats. What the macro does depends on the machine.",
@@ -1023,6 +1032,7 @@
     {
       "code": "G170",
       "group": "subprogram",
+      "sets": { "callAfterMoves": "on" },
       "wordsAreData": true,
       "label": "G-code macro, after every move",
       "description": "A code the machine's setup ties to a macro program. Like MODIN it runs that program after every following axis move, until G224 ends it. Write it in a block of its own; the words after it set the macro's variables, and Q says how often each call repeats. What the macro does depends on the machine.",
@@ -1339,6 +1349,7 @@
       "code": "G224",
       "group": "subprogram",
       "sets": { "callAfterMoves": "off" },
+      "review": "pending",
       "label": "End the macro after every move",
       "description": "Ends a MODIN call or a G-code macro that runs after every move (G161 to G170), the same way as MODOUT."
     },

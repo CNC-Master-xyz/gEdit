@@ -10,21 +10,5 @@
     "'ownerReviewed' stays false until the owner has read these answers (plan §9.2)."
   ],
   "ownerReviewed": false,
-  "gaps": {
-    "nc/owner-public/okuma-osp/2.5D_MILLING.min": {
-      "why": "An Okuma milling program read with the turning profile, whose tool rule wants a four- or six-digit T word: T1 M6 is no tool change there.",
-      "profile": "okuma-osp",
-      "tools": [[6, "1"], [222, "2"], [638, "3"], [747, "4"]]
-    },
-    "nc/owner-public/okuma-osp/5X_MILLING.min": {
-      "why": "As 2.5D_MILLING.min.",
-      "profile": "okuma-osp",
-      "tools": [[6, "1"]]
-    },
-    "nc/owner-public/okuma-osp/DRILLING.min": {
-      "why": "As 2.5D_MILLING.min.",
-      "profile": "okuma-osp",
-      "tools": [[6, "1"], [73, "2"], [4982, "3"], [5008, "5"], [5027, "4"]]
-    }
-  }
+  "gaps": {}
 }

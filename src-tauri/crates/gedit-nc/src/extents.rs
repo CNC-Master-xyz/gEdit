@@ -17,7 +17,7 @@ use crate::decimal::{Context, Decimal};
 use crate::json::{py_repr, Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::machine::Reading;
-use crate::modal::{self, Setting};
+use crate::modal::{self, CodeAt, Setting};
 use crate::path::{self, Event, Extra, Step};
 use crate::run;
 use crate::script::{self, Outcome};
@@ -950,17 +950,32 @@ impl<'a> Extents<'a> {
         if !self.walker.rotary.rotary.is_empty() {
             self.track_rotary(step, line);
         }
-        if step.kind == "machine" {
+        // Positions under `G15 H0` are the machine's, like those of a code that says so
+        // (`G16 H0`, `G53`): the tracker calls them a frame.
+        let system = if matches!(step.kind, "machine" | "frame") {
+            self.walker.tracker.interp.machine_system().cloned()
+        } else {
+            None
+        };
+        if step.kind == "machine" || system.is_some() {
             let entries: Vec<&'a Json> = step.entries.iter().map(|(e, _, _)| *e).collect();
-            self.machine_block(step, &entries, line);
+            self.machine_block(step, &entries, system.as_ref(), line);
         }
+        let shown = |event: &&Event| {
+            !(system.is_some() && matches!(event, Event::Unknown(u) if u.kind == "frame"))
+        };
         if !holes.is_empty() {
-            let events: Vec<&Event> = step.events.iter().filter(|e| !hole_event(e)).collect();
+            let events: Vec<&Event> = step
+                .events
+                .iter()
+                .filter(|e| !hole_event(e))
+                .filter(shown)
+                .collect();
             self.replay(&events);
             self.note_holes(step, holes);
             return;
         }
-        let events: Vec<&Event> = step.events.iter().collect();
+        let events: Vec<&Event> = step.events.iter().filter(shown).collect();
         self.replay(&events);
     }
 
@@ -1019,13 +1034,23 @@ impl<'a> Extents<'a> {
     }
 
     /// A machine position: rows of its own (the tracker has forgotten the axes it moved).
-    fn machine_block(&mut self, step: &Step<'a>, entries: &[&'a Json], line: i64) {
-        let code = step
-            .entries
-            .iter()
-            .find(|(e, _, _)| modal::axis_words_of(e) == Some("machine"))
-            .map(|(_, code, _)| code.clone())
-            .unwrap_or_default();
+    fn machine_block(
+        &mut self,
+        step: &Step<'a>,
+        entries: &[&'a Json],
+        system: Option<&CodeAt>,
+        line: i64,
+    ) {
+        let code = match system {
+            // With the number that makes it the machine's (`G15 H0`, `G16 H0`).
+            Some(at) => self.walker.tracker.interp.machine_system_name(at),
+            None => step
+                .entries
+                .iter()
+                .find(|(e, _, _)| modal::axis_words_of(e) == Some("machine"))
+                .map(|(_, code, _)| code.clone())
+                .unwrap_or_default(),
+        };
         let place = format!("{} (line {})", code, line);
         let units = step.units.clone().unwrap_or_default();
         for (axis, at) in &step.moves {

@@ -1,0 +1,506 @@
+{
+  "codes": "okuma-mill",
+  "machine": {
+    "choice": "document",
+    "id": "review",
+    "name": "review",
+    "params": {
+      "diameter": "off",
+      "modalInitial": {},
+      "numberInput": {
+        "classes": {
+          "feedPerMin": {
+            "increment": "1",
+            "incrementInch": "0.1"
+          },
+          "feedPerRev": {
+            "increment": "0.001",
+            "incrementInch": "0.0001"
+          }
+        },
+        "incrementDeg": "0.001",
+        "incrementInch": "0.0001",
+        "incrementMm": "0.001",
+        "incrementSec": "0.01",
+        "mode": "increment"
+      },
+      "units": "mm",
+      "variants": {}
+    },
+    "source": {
+      "diameter": "profile",
+      "modalInitial": {
+        "distance": "profile",
+        "feedmode": "profile",
+        "plane": "profile"
+      },
+      "numberInput": "machine",
+      "units": "profile",
+      "variants": {}
+    }
+  },
+  "profile": {
+    "addresses": {
+      "angular": [
+        "A",
+        "B",
+        "C"
+      ],
+      "arcCenter": [
+        "I",
+        "J",
+        "K"
+      ],
+      "arcCenterMode": "incremental",
+      "axes": [
+        "X",
+        "Y",
+        "Z",
+        "A",
+        "B",
+        "C",
+        "U",
+        "V",
+        "W"
+      ],
+      "diameter": [],
+      "feed": "F",
+      "spindle": "S",
+      "storedFeedMax": 9,
+      "tool": "T"
+    },
+    "codes": "okuma-mill",
+    "compare": {
+      "ignoreBlockNumbers": true,
+      "ignoreCase": false,
+      "ignoreComments": true,
+      "ignoreNumberFormat": true,
+      "ignoreWhitespace": true,
+      "keepComments": [
+        "\\([^)]*%",
+        "(?<![A-Z])MSG(?![A-Z0-9])"
+      ]
+    },
+    "detect": {
+      "content": [
+        {
+          "pattern": "^\\$[\\w-]+\\.(?:MIN|SUB|SSB|SDF)%",
+          "weight": 5000
+        },
+        {
+          "pattern": "^(?![^(]*(?<![A-Z])G0*4[34](?![\\d.]))[^(]*(?<![A-Z])G0*56[ \\t]*H\\d",
+          "weight": 420
+        },
+        {
+          "pattern": "^(?![^(]*(?<![A-Z])G0*4[34](?![\\d.]))(?=[^(]*(?<![A-Z])G0*5[4-9](?![\\d.]))[^(]*(?<![A-Z])H(?:\\d{1,3}(?![\\d.]|[ \\t]*=)|[ \\t]*=)",
+          "weight": 4
+        },
+        {
+          "pattern": "^(?=[^(]*(?<![A-Z])[XYZUVWABC](?:[-+]?[.\\d]|[ \\t]*=))[^(]*(?<![A-Z])G0*16[ \\t]*H0+(?![\\d.])",
+          "weight": 420
+        },
+        {
+          "pattern": "^(?![^(]*(?<![A-Z])G0*4[34](?![\\d.]))(?=[^(]*(?<![A-Z])[XYZUVWABC](?:[-+]?[.\\d]|[ \\t]*=))(?=[^(]*(?<![A-Z])G0*16(?![\\d.]))[^(]*(?<![A-Z])H0+(?![\\d.])",
+          "weight": 4
+        },
+        {
+          "pattern": "^[^(]*(?<![A-Z])G0*1[56][ \\t]*H\\d",
+          "weight": 400
+        },
+        {
+          "pattern": "^[^(;\"]*(?<![A-Z0-9_$])(?:(?:FMIL[RF]|PMILR?|RMIL[OI])[ \\t]+[XYZIJKPQRDF][ \\t]*(?:[-+]?[.\\d]|=)|OMIT[ \\t]+R\\d)",
+          "weight": 100
+        },
+        {
+          "pattern": "^[^(;\"]*(?<![A-Z0-9_$])(?:(?:LAA|D?GRD[XY]|SQR[XY]|BHC|ARC)[ \\t]+[XYZIJKPQRD][ \\t]*(?:[-+]?[.\\d]|=)|RSTRT[ \\t]+R\\d)",
+          "weight": 100
+        },
+        {
+          "pattern": "^[^(]*(?<![A-Z])SB\\s*=",
+          "weight": 20
+        },
+        {
+          "pattern": "^[^(]*(?<![A-Z])(?:CALL|MODIN)\\s+O[A-Z0-9]{1,4}(?![A-Z0-9_])",
+          "weight": 100
+        },
+        {
+          "pattern": "^\\s*(?:N\\w+\\s+)?(?:RTS|MODOUT)(?![A-Z0-9])",
+          "weight": 100
+        },
+        {
+          "pattern": "^\\$(?:[A-Z]{1,2}[ \\t]*=?[ \\t]*[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)[ \\t]*)+(?:\\(.*)?$",
+          "weight": 100
+        },
+        {
+          "pattern": "^(?=[^(]*(?<![A-Z])M0*5[2-4](?!\\d))(?=[^(]*(?<![A-Z])R[-+]?[.\\d])[^(]*(?<![A-Z])G0*(?:7[346]|8[1-79])(?![\\d.])",
+          "weight": 20
+        },
+        {
+          "pattern": "^[^(]*(?<![A-Z])IF\\s*\\[[^\\]\\[]*\\]\\s*(?:GOTO\\s*)?N[A-Z0-9]{1,5}(?![A-Z0-9])",
+          "weight": 20
+        },
+        {
+          "pattern": "^(?:N\\d+[ \\t]*)?G0*71[ \\t]*Z[-+]?[.\\d]+[ \\t]*(?:\\(.*)?$",
+          "weight": 20
+        },
+        {
+          "pattern": "^\\s*(?:/\\s*)?N[A-Z][A-Z0-9]{0,4}(?=[ \\t]|$)",
+          "weight": 8
+        },
+        {
+          "pattern": "^\\$[ \\t]+(?:[A-Z]{1,2}[ \\t]*=?[ \\t]*[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)[ \\t]*)+(?:\\(.*)?$",
+          "weight": 8
+        },
+        {
+          "pattern": "^\\s*%\\s*$",
+          "weight": 5
+        },
+        {
+          "pattern": "^\\s*O[A-Z0-9]{1,4}\\s*$",
+          "weight": 5
+        },
+        {
+          "pattern": "(?<![A-Z])G0*50\\s*S\\d",
+          "weight": 4
+        },
+        {
+          "pattern": "^\\s*N\\d+",
+          "weight": 1
+        },
+        {
+          "pattern": "^\\s*(N\\d+\\s*)?[GM]\\d{1,3}(\\.\\d)?(?![\\d.])",
+          "weight": 1
+        }
+      ],
+      "extensions": {
+        "min": 20,
+        "ssb": 20,
+        "sub": 20
+      },
+      "priority": -2,
+      "vetoes": [
+        "^[^(]*(?<![A-Z])G0*28[ \\t]*[XZUWYCB][-+]?[.\\d]",
+        "^(?:N\\d+[ \\t]*)?G0*15(?![\\d.])[ \\t]*(?:\\(.*)?$",
+        "^[^(]*(?<![A-Z])(?:T\\d{6}(?!\\d)|G0*96[ \\t]*S\\d|G0*8[5-8][ \\t]*N(?!(?:CYL|OEX|MSG)(?![A-Z0-9]))[A-Z0-9]{1,4}(?![A-Z0-9]))",
+        "^(?![^(]*(?<![A-Z])(?:G(?!0*50(?![\\d.]))\\d|M0*[34](?![\\d.])))[^(]*(?<![A-Z])G0*50[ \\t]*S\\d",
+        "^(?![^(]*(?<![A-Z])(?:CALL|MODIN)(?![A-Z]))(?=[^(]*(?<![A-Z])SB[ \\t]*=)(?:(?=[^(]*(?<![A-Z])M0*1[234](?![\\d.]))|(?![^(]*(?<![A-Z])G0*(?:10[1-9]|11\\d|120|3\\d\\d)(?![\\d.]))[^(]*(?<![A-Z])(?:G\\d|[XYZC][-+]?[.\\d]))",
+        "^(?=[^(]*(?<![A-Z])L[-+]?[.\\d])[^(]*(?<![A-Z])G0*[23](?![\\d.])",
+        "^(?=[^(]*(?<![A-Z])H[-+]?[.\\d])(?=[^(]*(?<![A-Z])D[-+]?[.\\d])(?![^(]*(?<![A-Z])P[-+]?[.\\d])[^(]*(?<![A-Z])G0*7[12](?![\\d.])",
+        "^(?=[^(]*(?<![A-Z])K[-+]?[.\\d])[^(]*(?<![A-Z])G0*7[78](?![\\d.])"
+      ]
+    },
+    "editing": {
+      "forceUppercase": true,
+      "preventLineJoin": true
+    },
+    "extends": "okuma-osp",
+    "files": {
+      "defaultExtension": "min",
+      "encoding": "keep",
+      "extensions": [
+        "min",
+        "sub",
+        "ssb"
+      ],
+      "filterName": "Okuma OSP milling",
+      "lineEnding": "keep",
+      "newFileLineEnding": "crlf"
+    },
+    "grammar": "okuma",
+    "id": "okuma-osp-mill",
+    "machineParams": {
+      "channels": {
+        "presets": [],
+        "waitLetters": []
+      },
+      "diameter": "off",
+      "modalGroups": [
+        "feedmode",
+        "distance",
+        "plane"
+      ],
+      "numberInput": {
+        "default": "okuma-1mm",
+        "presets": [
+          {
+            "id": "okuma-1mm",
+            "label": "Unit 1 mm: every number as written, point or not: X50 and X50. are both 50 mm, F800 is 800 mm/min, G04 F2 waits 2 s",
+            "source": "syntax-okuma-mc.md §5.5",
+            "value": {
+              "incrementDeg": "1",
+              "incrementInch": "1",
+              "incrementMm": "1",
+              "incrementSec": "1",
+              "mode": "calculator"
+            },
+            "verify": true
+          },
+          {
+            "id": "okuma-1um",
+            "label": "Unit 1 µm: every number scaled, point or not: X50 and X50. are both 0.05 mm, X50000 is 50 mm, F8000 is 800 mm/min, G04 F200 waits 2 s; feed and dwell units are set separately on the machine",
+            "source": "syntax-okuma-mc.md §5.5",
+            "value": {
+              "classes": {
+                "feedPerMin": {
+                  "increment": "0.1",
+                  "incrementInch": "0.01"
+                },
+                "feedPerRev": {
+                  "increment": "0.001",
+                  "incrementInch": "0.0001"
+                }
+              },
+              "incrementDeg": "0.001",
+              "incrementInch": "0.0001",
+              "incrementMm": "0.001",
+              "incrementSec": "0.01",
+              "mode": "scale"
+            },
+            "verify": true
+          },
+          {
+            "id": "okuma-10um",
+            "label": "Unit 10 µm, metric only: every number scaled, point or not: X50 and X50. are both 0.5 mm, X5000 is 50 mm, F800 is 800 mm/min, G04 F20 waits 2 s; feed and dwell units are set separately on the machine",
+            "source": "syntax-okuma-mc.md §5.5",
+            "value": {
+              "classes": {
+                "feedPerMin": {
+                  "increment": "1"
+                },
+                "feedPerRev": {
+                  "increment": "0.01"
+                }
+              },
+              "incrementDeg": "0.001",
+              "incrementMm": "0.01",
+              "incrementSec": "0.1",
+              "mode": "scale"
+            },
+            "verify": true
+          },
+          {
+            "id": "okuma-real",
+            "label": "The point decides (real numbers): X50. is 50 mm, X50 is 0.05 mm, F800. and F800 are both 800 mm/min, G04 F2. waits 2 s; feed and dwell units are set separately on the machine",
+            "source": "syntax-okuma-mc.md §5.5",
+            "value": {
+              "classes": {
+                "feedPerMin": {
+                  "increment": "1",
+                  "incrementInch": "0.1"
+                },
+                "feedPerRev": {
+                  "increment": "0.001",
+                  "incrementInch": "0.0001"
+                }
+              },
+              "incrementDeg": "0.001",
+              "incrementInch": "0.0001",
+              "incrementMm": "0.001",
+              "incrementSec": "0.01",
+              "mode": "increment"
+            },
+            "verify": true
+          }
+        ]
+      },
+      "units": "mm",
+      "variants": []
+    },
+    "machineType": "mill",
+    "modal": {
+      "diameter": "off",
+      "initial": {
+        "distance": "G90",
+        "feedmode": "G94",
+        "plane": "G17"
+      },
+      "sources": {
+        "diameter": "profile",
+        "distance": "profile",
+        "feedmode": "profile",
+        "plane": "profile",
+        "units": "profile"
+      },
+      "units": "mm"
+    },
+    "name": "Okuma OSP machining centre",
+    "numbering": {
+      "digits": 0,
+      "max": 99999,
+      "mode": "free",
+      "onOverflow": "stop",
+      "references": [
+        {
+          "addresses": [
+            "N"
+          ],
+          "trigger": "(?<![A-Z])GOTO(?![A-Z0-9])"
+        },
+        {
+          "addresses": [
+            "N"
+          ],
+          "trigger": "(?<![A-Z])IF(?![A-Z0-9])"
+        }
+      ],
+      "restartAtProgramStart": true,
+      "skipEmpty": true,
+      "skipStartingWith": [
+        "$",
+        "&",
+        "%",
+        "O",
+        "("
+      ],
+      "spacesAfter": 1,
+      "start": 10,
+      "step": 10
+    },
+    "outline": [
+      {
+        "kind": "program",
+        "pattern": "^\\s*O(?<name>[A-Z][A-Z0-9]{0,15}|\\d{1,16})\\s*$"
+      },
+      {
+        "kind": "comment",
+        "pattern": "^\\s*(?:N[A-Z0-9]{1,5}[ \\t]+)?\\((?<text>[^)]*)\\)\\s*$"
+      },
+      {
+        "kind": "end",
+        "pattern": "^\\s*(?:/\\s*)?(?<text>N(?!(?:OEX|CYL|MSG)(?![A-Z0-9]))[A-Z][A-Z0-9]{0,4}[ \\t].*?(?<![A-Z])(?:M0*(?:2|30)(?!\\d)|RTS(?![A-Z0-9])))"
+      },
+      {
+        "kind": "label",
+        "pattern": "^\\s*(?:/\\s*)?(?<text>N(?!(?:OEX|CYL|MSG)(?![A-Z0-9]))(?<name>[A-Z][A-Z0-9]{0,4}))(?=[ \\t]|$)"
+      },
+      {
+        "kind": "subprogram-call",
+        "pattern": "(?<![A-Z])(?<text>(?:CALL|MODIN)[ \\t]+O(?:[A-Z][A-Z0-9]{0,15}|\\d{1,16})(?![A-Z0-9])|G0*(?:10[1-9]|11\\d|120|30[1-9]|3[1-9]\\d)(?![\\d.])|M0*2(?:0[1-9]|10)(?!\\d))"
+      },
+      {
+        "kind": "stop",
+        "pattern": "(?<![A-Z])M0*[01](?!\\d)"
+      },
+      {
+        "kind": "end",
+        "pattern": "(?<![A-Z])(?:M0*(?:2|30)(?!\\d)|RTS(?![A-Z0-9]))"
+      }
+    ],
+    "program": {
+      "end": [
+        "(?<![A-Z])M0*(?:2|30)(?!\\d)",
+        "(?<![A-Z])RTS(?![A-Z0-9])"
+      ],
+      "start": [
+        "^\\s*O(?<name>[A-Z][A-Z0-9]{0,15}|\\d{1,16})\\s*$"
+      ]
+    },
+    "shortName": "Okuma M",
+    "syntax": {
+      "assignment": "[A-Z][A-Z0-9]{0,3}(?=\\s*=(?!=))",
+      "blockNumber": {
+        "altPrefixes": [],
+        "mandatory": false,
+        "mode": "prefix",
+        "prefix": "N"
+      },
+      "blockSkip": {
+        "chars": "/",
+        "levels": true,
+        "plainLevel": "1",
+        "position": "before-number"
+      },
+      "callTargets": {
+        "after": [
+          "CALL",
+          "MODIN"
+        ],
+        "pattern": "O(?:[A-Z][A-Z0-9]{0,15}|\\d{1,16})(?![A-Z0-9])"
+      },
+      "comments": [
+        {
+          "end": ")",
+          "start": "("
+        }
+      ],
+      "continuationStart": "^[ \\t]*(?:&|\\$(?![^\\r\\n]*%))",
+      "decimalPointSignificant": true,
+      "decimalSeparator": ".",
+      "extendedAddresses": "FA|FB|RS|AG|PN|[DH][ABC]",
+      "header": "^\\$[^%]*%",
+      "keywords": [
+        "GOTO",
+        "IF",
+        "CALL",
+        "RTS",
+        "MODIN",
+        "MODOUT",
+        "CALIN",
+        "CALOUT",
+        "PREG",
+        "PSELECT",
+        "VSET",
+        "END",
+        "READ",
+        "WRITE",
+        "EQ",
+        "NE",
+        "GT",
+        "GE",
+        "LT",
+        "LE",
+        "AND",
+        "OR",
+        "EOR",
+        "NOT",
+        "NOEX",
+        "NCYL",
+        "MITCAN",
+        "COPY",
+        "COPYE",
+        "CHFC",
+        "CHFR",
+        "OMIT",
+        "RSTRT",
+        "LAA",
+        "ARC",
+        "GRDX",
+        "GRDY",
+        "DGRDX",
+        "DGRDY",
+        "SQRX",
+        "SQRY",
+        "BHC",
+        "FMILR",
+        "FMILF",
+        "PMIL",
+        "PMILR",
+        "RMILO",
+        "RMILI",
+        "DRAW",
+        "CLEAR"
+      ],
+      "maxLineLength": 158,
+      "maxMCodes": 158,
+      "names": "[A-Z]{2}[A-Z0-9]*",
+      "removeSpaces": "keepAroundLongAddresses",
+      "sequenceNameLength": 5,
+      "sequenceNames": true,
+      "systemVariables": "V[ABD-Z][A-Z0-9]{2,3}",
+      "variables": "VC\\d+",
+      "wordSeparatorRequired": false
+    },
+    "toolCall": {
+      "ignore": "(?<![A-Z])T0+(?!\\d)(?!.{0,158}(?<![A-Z])T\\d)",
+      "tool": "(?<![A-Z])T(?<tool>\\d{1,4})(?!\\d)(?!.{0,158}(?<![A-Z])T\\d)",
+      "toolFrom": "same-line-or-last",
+      "trigger": "(?<![A-Z])M0*(?:6|67|70|71|77|172|177)(?![\\d.])"
+    },
+    "toolList": {
+      "commentFilter": "^[-*=_\\s]*$",
+      "description": "auto",
+      "dropLeadingZeros": true
+    },
+    "version": 1
+  }
+}

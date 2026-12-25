@@ -92,7 +92,7 @@ import { blockRange, checkEdit, checkValue, inspectBlock, type InspectInput, typ
 import { lookupCode } from '$lib/core/codes/lookup';
 import type { CodeDb, CodeEntry, CodeParam } from '$lib/core/codes/types';
 import { declaresBlocks, paramOfBlock, paramsOfBlock, type CycleBlock } from '$lib/core/codes/blocks';
-import { blockEntries, isAxisWord, paramOf } from '$lib/core/codes/wordValue';
+import { blockEntries, isAxisWord, isFeedWord, paramOf, storedFeedNumber } from '$lib/core/codes/wordValue';
 import type { FieldSpec } from '$lib/core/forms/types';
 import { valueOf, WRITE_BACK_ERRORS } from '$lib/core/machines/numbers';
 import type { RewriteHow } from '$lib/core/nc/rewriteWord';
@@ -557,11 +557,26 @@ function rewriteRow(line: string, row: InspectedWord, typed: string, view: Inspe
   return { ok: true, text: result.text };
 }
 
-/** A new word's value as written: as typed, with a point where the profile's point is significant and the word is a length, an angle or a feed (rule 4). */
-function newValueText(typed: string, cls: ResolvedClass | undefined, profile: Profile): string {
+/** Whether a new word can need a point added (`newValueText`). */
+function writesPoints(profile: Profile): boolean {
+  return profile.syntax?.decimalPointSignificant === true || profile.addresses?.storedFeedMax !== undefined;
+}
+
+/**
+ * A new word's value as written: as typed, with a point where the profile's point is significant
+ * and the word is a length, an angle or a feed (rule 4), and where the number would otherwise
+ * pick a feed stored on the machine (`addresses.storedFeedMax`).
+ */
+function newValueText(typed: string, address: string, cls: ResolvedClass | undefined, profile: Profile): string {
   const lit = plainNumber(typed);
-  if (!lit || lit.hasPoint || profile.syntax?.decimalPointSignificant !== true) return typed;
-  const pointed: readonly ResolvedClass[] = ['length', 'angle', 'feedPerMin', 'feedPerRev', 'feedPerTooth', 'inverseTime'];
+  if (!lit || lit.hasPoint) return typed;
+  const feeds: readonly ResolvedClass[] = ['feedPerMin', 'feedPerRev', 'feedPerTooth', 'inverseTime'];
+  // Read without the point it is a stored feed, which has no class.
+  if (isFeedWord(profile, address) && (cls === null || cls === undefined || feeds.includes(cls)) && storedFeedNumber(profile, typed) !== null) {
+    return `${typed}.`;
+  }
+  if (profile.syntax?.decimalPointSignificant !== true) return typed;
+  const pointed: readonly ResolvedClass[] = ['length', 'angle', ...feeds];
   return pointed.includes(cls ?? null) ? `${typed}.` : typed;
 }
 
@@ -855,7 +870,7 @@ function canonical(text: string): string {
 
 /** The class each new word reads as, from a first composition of the block, so the point can be added (rule 4). */
 function withPoints(r: Reading, changes: readonly Change[], view: InspectView, after: ModalState | null, input: InspectInput, compose: (cs: readonly Change[]) => string[]): Change[] {
-  if (r.layout === 'call' || view.profile.syntax?.decimalPointSignificant !== true) return [...changes];
+  if (r.layout === 'call' || !writesPoints(view.profile)) return [...changes];
   const added = changes.filter((c) => c.current === '' && c.typed !== '');
   if (added.length === 0) return [...changes];
   const probe = compose(changes);
@@ -866,7 +881,7 @@ function withPoints(r: Reading, changes: readonly Change[], view: InspectView, a
     if (!added.includes(c)) return c;
     const row = again.reading.rows.get(upper(c.param.address));
     const cls = row?.how?.cls ?? row?.value?.cls ?? null;
-    return { ...c, typed: newValueText(c.typed, cls, view.profile) };
+    return { ...c, typed: newValueText(c.typed, c.param.address, cls, view.profile) };
   });
 }
 
@@ -940,12 +955,12 @@ function insertCycle(form: CycleForm, values: Record<string, unknown>, input: In
 
   // A point where the word reads as a length, an angle or a feed (rule 4), from a first reading.
   let items = typed;
-  if (layout !== 'call' && view.profile.syntax?.decimalPointSignificant === true) {
+  if (layout !== 'call' && writesPoints(view.profile)) {
     const first = readCycle(place(compose(items)), view, after);
     if (first && first.ok) {
       items = items.map((t) => {
         const row = first.reading.rows.get(upper(t.param.address));
-        return { ...t, text: newValueText(t.text, row?.how?.cls ?? row?.value?.cls ?? null, view.profile) };
+        return { ...t, text: newValueText(t.text, t.param.address, row?.how?.cls ?? row?.value?.cls ?? null, view.profile) };
       });
     }
   }

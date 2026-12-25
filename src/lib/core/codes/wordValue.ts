@@ -68,6 +68,11 @@ export interface WordReading {
   incremental: boolean;
   /** Rule 5. */
   lead: boolean;
+  /**
+   * The number of the feed stored on the machine this feed word picks (Okuma `F1` to `F9`
+   * without a point, `addresses.storedFeedMax`). Such a word has no class, value or unit.
+   */
+  storedFeed?: number;
 }
 
 /** The document's effective view (AD-31). */
@@ -298,6 +303,18 @@ export function isFeedWord(profile: Profile, address: string): boolean {
   return Object.keys(a?.feedUnitWords ?? {}).some((key) => upper(key) === word);
 }
 
+/**
+ * The number of the stored feed that a number written without a point picks, on a profile
+ * with `addresses.storedFeedMax` (Okuma machining centre: `F1` to `F9`); null for every
+ * other number. The twin of `word_marks::stored_feed` in the Rust crate.
+ */
+export function storedFeedNumber(profile: Profile, literal: string): number | null {
+  const max = profile.addresses?.storedFeedMax;
+  if (typeof max !== 'number' || !/^\+?\d+$/.test(literal)) return null;
+  const number = Number(literal);
+  return number >= 1 && number <= max ? number : null;
+}
+
 /** An axis word: `addresses.axes` or an incremental twin (`addresses.incremental`). */
 export function isAxisWord(profile: Profile, address: string): boolean {
   const word = upper(address);
@@ -336,6 +353,9 @@ export function unitOfClass(cls: ResolvedClass, units: 'mm' | 'inch'): string | 
       return null;
   }
 }
+
+/** The classes a feed rate has. */
+const CLASSES_OF_FEED: ReadonlySet<ResolvedClass> = new Set<ResolvedClass>(['feedPerMin', 'feedPerRev', 'feedPerTooth', 'inverseTime']);
 
 /** The units a word is read in: those after its block, else the machine's (rule 1). */
 export function unitsAfter(after: ModalState | null, machine: EffectiveMachine): 'mm' | 'inch' {
@@ -376,6 +396,17 @@ export function readWord(
 
   const units = unitsAfter(after, machine);
   const literal = token.value ?? null;
+
+  // A one-digit feed without a point is the number of a feed stored on the machine, not a
+  // rate (unless the block reads the word as a time or a thread lead).
+  const stored =
+    feedWord && !pitchFeed && (cls === null || CLASSES_OF_FEED.has(cls)) && literal !== null && !literal.hasPoint
+      ? storedFeedNumber(profile, token.valueText)
+      : null;
+  if (stored !== null) {
+    return { cls: null, value: null, unit: null, source: null, readings: [], diameter: null, incremental: false, lead: false, storedFeed: stored };
+  }
+
   const resolved =
     literal === null ? { value: null, readings: [] as Reading[] } : resolveValue(literal, cls, machine, profile.machineParams, units);
   const hasReading = resolved.value !== null || resolved.readings.length > 0;

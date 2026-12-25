@@ -226,7 +226,7 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     // The lathe has no G49 to end it (no length offset on a turret lathe), so it has neither
     // of the codes that would start it: tool centre point control can never read as on there.
     for (const code of ['G43.4', 'G43.5', 'G49']) expect(lookupCode(LOADED['fanuc-lathe'], code), code).toBeNull();
-    for (const dialect of ['okuma', 'fanuc-lathe', 'fanuc-lathe-b']) {
+    for (const dialect of ['okuma', 'okuma-mill', 'fanuc-lathe', 'fanuc-lathe-b']) {
       expect([switching(dialect, 'on'), switching(dialect, 'off')], dialect).toEqual([[], []]);
     }
   });
@@ -237,18 +237,19 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     expect(loadedEntry('fanuc', 'G67').wordsAreData).toBeUndefined();
   });
 
-  it('only the Fanuc probe move can stop before the position it writes', () => {
+  it('only the probe move of Fanuc and of the Okuma machining centre can stop before the position it writes', () => {
     for (const dialect of DIALECTS) {
       const marked = LOADED[dialect].codes.filter((e) => e.mayStopShort === true).map((e) => e.code);
       // The lathes take the entry from the mill.
-      expect(marked, dialect).toEqual(dialect.startsWith('fanuc') ? ['G31'] : []);
+      expect(marked, dialect).toEqual(dialect.startsWith('fanuc') || dialect === 'okuma-mill' ? ['G31'] : []);
     }
   });
 
-  it('Okuma: MODIN runs a program after every move, until MODOUT or G224', () => {
-    // Not G161 to G170: macros of this kind on a lathe, but on a machining centre G169 and G170
-    // switch the tool-tip compensation, and its programs are opened with this profile too.
-    expect(codesWith('okuma', (e) => e.sets?.callAfterMoves === 'on')).toEqual(['MODIN']);
+  it('Okuma lathe: MODIN and the macros G161 to G170 run a program after every move, until MODOUT or G224', () => {
+    // On the machining centre G169 and G170 switch the tool-tip compensation; it has a file of its own.
+    const macros = Array.from({ length: 10 }, (_, i) => `G${161 + i}`);
+    expect(codesWith('okuma', (e) => e.sets?.callAfterMoves === 'on')).toEqual([...macros, 'MODIN']);
+    expect(['G169', 'G170'].map((code) => loadedEntry('okuma-mill', code).sets)).toEqual([undefined, undefined]);
     expect(codesWith('okuma', (e) => e.sets?.callAfterMoves === 'off').sort()).toEqual(['G224', 'MODOUT']);
   });
 
@@ -362,6 +363,35 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     expect(lookupCode(LOADED.okuma, 'CALRG')).not.toBeNull();
   });
 
+  it('Okuma machining centre (D7.1): machine moves, values, and one group for each frame and its end', () => {
+    // G16 H0 is the machine's own system for one block; G147 is a machine position. G30 may name only
+    // the number of the position, so it reads as values and the tool position is unknown after it.
+    expect(codesWith('okuma-mill', (e) => e.axisWords === 'machine')).toEqual(['G16', 'G147']);
+    const opens = codesWith('okuma-mill', (e) => e.frame === 'open');
+    const closes = codesWith('okuma-mill', (e) => e.frame === 'close');
+    const groupOf = (code: string) => loadedEntry('okuma-mill', code).group;
+    // The frames of the control. The reverse of Fanuc: G68 ends the tilted system, G69 starts it.
+    const PAIRS = [['G11', 'G10'], ['G51', 'G50'], ['G69', 'G68'], ['COPY', 'COPYE']];
+    for (const [open, close] of PAIRS) {
+      expect(groupOf(open), open).toBe(groupOf(close));
+      expect([opens.includes(open), closes.includes(close)], open).toEqual([true, true]);
+    }
+    expect(opens).toContain('G62');
+    expect(new Set(['G11', 'G51', 'G62', 'G69', 'COPY'].map(groupOf)).size).toBe(5);
+    // The other marks only keep the commands off blocks they cannot read yet (okumaMill.test.ts, B2 to
+    // B13); none of them is in the group of a frame of the control, where it would end that frame.
+    const own = new Set(['G11', 'G51', 'G62', 'G69', 'COPY'].map(groupOf));
+    const rest = [...opens, ...closes].filter((c) => !['G62', ...PAIRS.flat()].includes(c));
+    expect(rest.length).toBeGreaterThan(0);
+    expect(rest.filter((c) => own.has(groupOf(c)))).toEqual([]);
+    // Every one of them has an end, and says that it is no rotation, mirror or scaling.
+    expect(rest.filter((c) => opens.includes(c) && !closes.some((x) => groupOf(x) === groupOf(c)))).toEqual([]);
+    expect(codesWith('okuma-mill', (e) => e.frameUnread === true)).toEqual(rest.filter((c) => opens.includes(c)));
+    expect(codesWith('okuma-mill', (e) => e.shift === true)).toEqual(['G92', 'G96']);
+    // The macros and MODIN give every word to a program.
+    expect(codesWith('okuma-mill', (e) => e.wordsAreData === true)).toEqual(['G30', ...Array.from({ length: 20 }, (_, i) => `G${101 + i}`), 'MODIN']);
+  });
+
   it('Sinumerik (WP9.1): machine positions, shifts as data, the transformations and rotations as frames', () => {
     expect(codesWith('sinumerik', (e) => e.axisWords === 'machine')).toEqual(['G53', 'G153', 'G74', 'G75', 'SUPA']);
     // M9 review F10: G25/G26 with axis words limit the working area; the words are limits.
@@ -396,8 +426,9 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     for (const code of ['TRANS', 'ROT', 'SCALE', 'MIRROR', 'AROT', 'ASCALE', 'AMIRROR', 'ROTS', 'AROTS', 'CROTS']) {
       expect(loadedEntry('sinumerik', code).group, code).toBe('frame');
     }
+    // D7.1: G62 names every axis it mirrors; an axis not named is normal.
     for (const dialect of DIALECTS.filter((d) => d !== 'sinumerik')) {
-      expect(codesWith(dialect, (e) => e.frameWithoutValues !== undefined), dialect).toEqual([]);
+      expect(codesWith(dialect, (e) => e.frameWithoutValues !== undefined), dialect).toEqual(dialect === 'okuma-mill' ? ['G62'] : []);
     }
   });
 
@@ -425,7 +456,12 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     }
     // PLANE AXIAL is left out on purpose: the manual says a zero axis angle does not end it.
     expect(loadedEntry('heidenhain', 'PLANE AXIAL').frameZeroWords).toBeUndefined();
-    for (const dialect of DIALECTS.filter((d) => d !== 'heidenhain')) {
+    // D7.1: the Okuma machining centre's G62 mirrors the axes written with 1; all 0 is no mirror.
+    // NOEX opens one only where a position is written (held in okumaMill.test.ts).
+    expect(codesWith('okuma-mill', (e) => e.frameZeroWords !== undefined)).toEqual([
+      'G62', 'NOEX',
+    ]);
+    for (const dialect of DIALECTS.filter((d) => d !== 'heidenhain' && d !== 'okuma-mill')) {
       expect(codesWith(dialect, (e) => e.frameZeroWords !== undefined), dialect).toEqual([]);
     }
   });
@@ -455,7 +491,7 @@ describe('X13: the 5-axis programs of the owner-public set name no unknown code'
   const PROFILE_OF: Record<string, string> = {
     'fanuc-gcode': 'fanuc-gcode',
     'heidenhain-klartext': 'heidenhain-klartext',
-    'okuma-osp': 'okuma-osp',
+    'okuma-osp-mill': 'okuma-osp-mill',
   };
   const publicDir = join(FIXTURES_DIR, 'nc', 'owner-public');
 
@@ -505,10 +541,8 @@ describe('X13: the 5-axis programs of the owner-public set name no unknown code'
     expect(unknownCodes('heidenhain-klartext', ['DRILLING.H'])).toEqual([]);
   });
 
-  it('Okuma milling: only G56 and M54 are left, and they are R9', () => {
-    // `G56 H` and `M54` in the machining-centre programs are the Okuma milling control, which
-    // the manuals at hand do not describe (the lathe manuals give both other meanings): R9,
-    // not M9.
-    expect(unknownCodes('okuma-osp', ['2.5D_MILLING.min', '5X_MILLING.min', 'DRILLING.min'])).toEqual(['G56', 'M54']);
+  it('Okuma milling: G56, M54 and the rest are there (D7.1)', () => {
+    // Before D7.1 the lathe database read these programs, and G56 and M54 were unknown (R9).
+    expect(unknownCodes('okuma-osp-mill', ['2.5D_MILLING.min', '5X_MILLING.min', 'DRILLING.min'])).toEqual([]);
   });
 });

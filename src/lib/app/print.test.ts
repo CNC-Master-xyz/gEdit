@@ -320,7 +320,7 @@ describe('colours', () => {
   });
 });
 
-describe('the colours of the page model are the editor grammar’s (Monarch simulation, six dialects)', () => {
+describe('the colours of the page model are the editor grammar’s (Monarch simulation, seven dialects)', () => {
   // The print reads the tokenizer's tokens and maps them to the roles the generated grammar gives; the corpus of the
   // grammar tests (token goldens, the NC fixtures of each dialect, the lines written for the M12.5 shapes) is held to
   // the Monarch simulation character by character. Where the grammar knowingly paints differently, WAIVERS says so
@@ -343,7 +343,7 @@ describe('the colours of the page model are the editor grammar’s (Monarch simu
       applies: (line, grammar) => grammar === 'number' && /\bSP[ABC]\+\d+,\d/.test(line),
     },
     {
-      dialects: ['okuma-osp'],
+      dialects: ['okuma-osp', 'okuma-osp-mill'],
       reason: 'a T word of the wrong length is left uncoloured by the grammar, for the linter to report',
       applies: (_line, grammar, mine) => grammar === '' && mine === 'tool',
     },

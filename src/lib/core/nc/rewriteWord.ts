@@ -29,7 +29,7 @@
 // against the code database first (`core/codes/inspect.ts` `checkValue`).
 
 import type { Msg } from '$lib/app/types';
-import { WRITE_BACK_ERRORS, writeBack } from '$lib/core/machines/numbers';
+import { valueOf, WRITE_BACK_ERRORS, writeBack } from '$lib/core/machines/numbers';
 import type { MachineParams, Reading, ResolvedClass } from '$lib/core/machines/types';
 import type { NumberFormatOptions } from '$lib/core/profiles/types';
 import { formatNumber } from './numberFormat';
@@ -51,6 +51,11 @@ export interface RewriteHow {
   fmt: NumberFormatOptions;
   /** P3.2a: the readings `readWord` answered; non-empty means "needs a machine" (rule 4). */
   readings?: readonly Reading[];
+  /**
+   * For a feed word, the profile's `addresses.storedFeedMax`: a whole number from 1 to this
+   * without a point picks a feed stored on the machine, so a feed is never written so.
+   */
+  storedFeedMax?: number;
 }
 
 export type RewriteResult =
@@ -93,8 +98,26 @@ function padForm(text: string, decimals: number, width: number): string {
   return `${sign}${integer}${sep}${fraction}`;
 }
 
-function needsLiteral(cls: ResolvedClass): boolean {
+function needsLiteral(cls: ResolvedClass): cls is null | 'count' {
   return cls === null || cls === 'count';
+}
+
+function picksStoredFeed(text: string, max: number): boolean {
+  return /^\+?\d+$/.test(text) && Number(text) >= 1 && Number(text) <= max;
+}
+
+/**
+ * A feed that would be written as the number of a stored feed, written with a point: the same
+ * digits where they then still read as the typed value (every number is scaled, or none is),
+ * else the typed value itself (the point decides, and with one the number is read as written).
+ */
+function pointedForm(text: string, wanted: NumericLiteral, how: RewriteHow): string {
+  const typed = canonical(wanted);
+  const literal = parseNumber(`${text}.`);
+  const value = literal && !needsLiteral(how.cls) ? valueOf(literal, how.cls, how.params, how.units) : text;
+  const read = value === null ? null : parseNumber(value);
+  if (read && canonical(read) === typed) return `${text}.`;
+  return typed.includes('.') ? typed : `${typed}.`;
 }
 
 /** The line with `token`'s value replaced by `typed`, or why not (rules 1–5 above). */
@@ -140,6 +163,7 @@ export function rewriteWord(line: string, token: NcToken, typed: string, how: Re
   // Zero padding of the integer part, as written (`T0101`, `P020060`).
   const width = /^0\d/.test(original.intPart) ? original.intPart.length : 0;
   text = padForm(text, 0, width);
+  if (how.storedFeedMax !== undefined && picksStoredFeed(text, how.storedFeedMax)) text = pointedForm(text, wanted, how);
 
   const word = line.slice(token.start, valueStart) + text;
   return {

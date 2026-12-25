@@ -46,6 +46,7 @@ describe('built-in code databases', () => {
       'fanuc-lathe-b',
       'heidenhain',
       'okuma',
+      'okuma-mill',
       'sinumerik',
       'sinumerik-mill',
     ]);
@@ -315,6 +316,44 @@ describe('loadCodeDb', () => {
     });
     expect(db.codes.map((e) => e.mayStopShort ?? null)).toEqual([true, null]);
     expect(problems.map((p) => p.path)).toEqual(['codes[1].mayStopShort']);
+  });
+
+  it('copies keepsCycle, returnLevel, frameUnread and machineValue', () => {
+    const { db, problems } = load({
+      dialect: 'x',
+      version: 1,
+      codes: [
+        { code: 'G60', label: 'Rapid', group: 'motion', keepsCycle: 'always' },
+        { code: 'G0', label: 'Rapid', group: 'motion', keepsCycle: 'never' },
+        { code: 'G71', label: 'Level', returnLevel: true },
+        { code: 'BHC', label: 'Pattern', frame: 'open', frameUnread: true },
+        { code: 'G9', label: 'No frame', frameUnread: true },
+        { code: 'G15', label: 'System', params: [{ address: 'H', label: 'Number', machineValue: '0' }] },
+        { code: 'G16', label: 'System', params: [{ address: 'H', label: 'Number', machineValue: 0 }] },
+        { code: 'M53', label: 'Return', sets: { cycleReturn: 'level' } },
+        { code: 'M52', label: 'Return', sets: { cycleReturn: 'limit' } },
+      ],
+    });
+    expect(db.codes.map((e) => e.keepsCycle ?? null).slice(0, 2)).toEqual(['always', null]);
+    expect(db.codes[2].returnLevel).toBe(true);
+    expect(db.codes.slice(3, 5).map((e) => e.frameUnread ?? null)).toEqual([true, null]);
+    expect(db.codes.slice(5, 7).map((e) => e.params?.[0].machineValue ?? null)).toEqual(['0', null]);
+    expect(db.codes.slice(7).map((e) => e.sets?.cycleReturn)).toEqual(['level', 'limit']);
+    expect(problems.map((p) => p.path)).toEqual(['codes[1].keepsCycle', 'codes[4].frameUnread', 'codes[6].params[0].machineValue']);
+  });
+
+  it('copies spindleWord', () => {
+    const { db, problems } = load({
+      dialect: 'x',
+      version: 1,
+      codes: [
+        { code: 'G297', label: 'S is a position', sets: { spindleWord: 'angle' } },
+        { code: 'G296', label: 'S is a speed', sets: { spindleWord: 'speed' } },
+        { code: 'G298', label: 'Wrong', sets: { spindleWord: 'rpm' } },
+      ],
+    });
+    expect(db.codes.map((e) => e.sets?.spindleWord ?? null)).toEqual(['angle', 'speed', null]);
+    expect(problems.map((p) => p.path)).toEqual(['codes[2].sets.spindleWord']);
   });
 
   it('copies callAfterMoves', () => {
@@ -826,7 +865,7 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
     // Wave Y data batch: G17, G18 and G19 held in force (modal), G18 at power-on.
     // Control help round: the driven-tool tapping and deep-hole descriptions, the keyway label
     // G190, the left-hand tapping G298, and the M codes for waits, overrides, barriers and cycle options.
-    expect(marked('okuma')).toEqual(['G2', 'G3', 'G17', 'G18', 'G19', 'G20', 'G21', 'G24', 'G25', 'G31', 'G32', 'G33', 'G41', 'G42', 'G75', 'G76', 'G84', 'G85', 'G86', 'G93', 'G102', 'G103', 'G119', 'G132', 'G133', 'G178', 'G179', 'G183', 'G190', 'G298', 'G313', 'G314', 'M20', 'M21', 'M57', 'M58', 'M59', 'M63', 'M85', 'M86', 'M87', 'M100', 'M136', 'M140', 'M141', 'M160', 'M161', 'M162', 'M163', 'M164', 'M165', 'GOTO', 'IF']);
+    expect(marked('okuma')).toEqual(['G2', 'G3', 'G17', 'G18', 'G19', 'G20', 'G21', 'G24', 'G25', 'G31', 'G32', 'G33', 'G41', 'G42', 'G75', 'G76', 'G84', 'G85', 'G86', 'G93', 'G102', 'G103', 'G119', 'G132', 'G133', 'G178', 'G179', 'G183', 'G190', 'G224', 'G298', 'G313', 'G314', 'M20', 'M21', 'M57', 'M58', 'M59', 'M63', 'M85', 'M86', 'M87', 'M100', 'M136', 'M140', 'M141', 'M160', 'M161', 'M162', 'M163', 'M164', 'M165', 'GOTO', 'IF']);
     // The Sinumerik and Klartext codes (package A7-S); SLOT2, CYCLE72, ADIS and ADISPOS were
     // added from the manuals afterwards (owner decision 2026-10-12) and carry the same mark,
     // as does CYCLE62, whose description now names CYCLE72 next to the turning cycles.

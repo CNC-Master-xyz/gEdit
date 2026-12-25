@@ -142,6 +142,16 @@ export interface CodeParam {
    */
   keepsRotary?: boolean;
   /**
+   * The number, written as text, at which this parameter selects the **coordinate system of the
+   * machine** (`"0"`: Okuma `G15 H0`, `G16 H0`). On a modal code it is in force from this block
+   * until the code is written with another number; on any other code for its block alone, and
+   * another number then names another work coordinate system for that block. The commands leave
+   * positions of the machine as written. A word that is not a plain number is read as a work
+   * coordinate system. Read by the Rust crate (`machine_system` in `modal.rs`); nothing in the
+   * webview reads it.
+   */
+  machineValue?: string;
+  /**
    * v1.2.0 manual-check fix round (D6-6). On a code with `positionsRotary`: the code turns the
    * rotary axes only in a block that writes this parameter (Klartext cycle 19: the feed `F` or
    * the set-up clearance `ABST` of its 19.1 make the machine position them itself). Read by the
@@ -527,17 +537,27 @@ export interface CodeSets {
    * while this code is in force: `'initial'` the level the tool stood at when the cycle
    * started (Fanuc `G98`), `'r-plane'` the level where the feed starts (Fanuc `G99`). Read by
    * the expansion and the statistics for a schema with `returnBy: 'code'`; nothing in the app
-   * reads it.
+   * reads it. `'level'`: the level the last `returnLevel` code wrote (Okuma `M53` with `G71`);
+   * `'limit'`: the travel limit of the machine (Okuma `M52`, for its block). The expansion and
+   * the statistics do not work out these two; the transforms and Address Arithmetic read them.
    */
-  cycleReturn?: 'initial' | 'r-plane';
+  cycleReturn?: 'initial' | 'r-plane' | 'level' | 'limit';
   /**
    * `'on'`: from the next block on, the control runs a program after every move (Okuma `MODIN`),
-   * until a code with `'off'` (`MODOUT`, `G224`). The commands do not change the positions in
+   * until a code with `'off'` (`MODOUT`, `G224`). The calls nest: `'off'` ends the last one that
+   * a code of the same `group` began, and none when there is no such code. The commands do not change the positions in
    * between: the called program is not known. Sinumerik `MCALL` with a program behind it needs
    * no mark, and Fanuc `G66` has its own (`wordsAreData` on a modal code). Read by the Rust
    * crate (`modal.rs`); nothing in the webview reads it.
    */
   callAfterMoves?: 'on' | 'off';
+  /**
+   * What the plain spindle word (`S`) is from this code on: `'angle'` a position of the spindle
+   * and no speed (Okuma machining centre `G297`), `'speed'` a speed again (`G296`). Scale Spindle
+   * Speed leaves the angles as written. Read by the Rust crate (`scale_speed.rs`); nothing in the
+   * webview reads it.
+   */
+  spindleWord?: 'angle' | 'speed';
 }
 
 /** One G/M code, address keyword or cycle. */
@@ -687,6 +707,28 @@ export interface CodeEntry {
    * reads it.
    */
   mayStopShort?: boolean;
+  /**
+   * On a modal code of the group `motion`, which ends the drilling cycle in force: `'always'`
+   * when it does not on this control (Okuma `G60`), `'start-block'` when it does not in the
+   * block that starts the cycle, also written behind it (Okuma `G81 X1. … G0`). Absent: it ends
+   * the cycle. Read by both modal interpreters (`modal.ts`, the Rust crate's `modal.rs`).
+   */
+  keepsCycle?: 'always' | 'start-block';
+  /**
+   * The axis word of the code is the **level drilling cycles return to** while a code with
+   * `sets.cycleReturn: 'level'` is in force (Okuma `G71 Z…` with `M53`): a position on the tool
+   * axis, absolute in every distance mode, in a block that moves nothing. The transforms and
+   * Address Arithmetic change it together with the cycles that use it, or refuse. Read by the
+   * Rust crate; nothing in the webview reads it.
+   */
+  returnLevel?: boolean;
+  /**
+   * Only with `frame: 'open'`: the code is no rotation, mirror or scaling; gEdit cannot read the
+   * positions under it (a hole pattern, a cylindrical path). The commands treat it like every
+   * frame and only word their rows differently. Read by the Rust crate; nothing in the webview
+   * reads it.
+   */
+  frameUnread?: boolean;
   /**
    * Only with `frame: 'open'` and `axisWords: 'data'`: the code opens its frame **for the axes
    * the block writes** (Fanuc `G51.1 X0. Y0.` mirrors X and Y; a second `G51.1` adds its

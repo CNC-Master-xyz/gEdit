@@ -70,6 +70,8 @@ export default {
     dwell: 'a time in seconds, not a feed ({code})',
     ambiguousFeed: 'feed or thread lead: {code} is a threading cycle on another control or G-code system',
     feedUnknown: 'feed unit not known yet',
+    storedFeed: 'a feed stored on the machine',
+    spindlePosition: 'a spindle position, not a speed ({code})',
     feedPerMinute: 'feed per minute',
     feedPerRev: 'feed per revolution',
     feedPerTooth: 'feed per tooth',
@@ -173,6 +175,10 @@ export default {
     compensation: 'Tool compensation',
     /** M6/F25: the tool **length** offset is its own modal group, not radius compensation. */
     lengthComp: 'Tool length offset',
+    /** D7.1: Okuma machining centre, radius compensation with a direction, and its relatives for 5 axes. */
+    comp3d: '3D compensation',
+    /** D7.1: Okuma machining centre, the blocks between two codes, run again. */
+    copy: 'Repeated blocks',
     /** M10 (WP10.2): Sinumerik G290/G291, the language the control reads the program in. */
     language: 'Programming language',
     cycle: 'Cycle',

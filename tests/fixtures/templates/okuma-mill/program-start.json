@@ -1,0 +1,20 @@
+{
+  "$format": 1,
+  "codes": "okuma-mill",
+  "profile": "okuma-osp-mill",
+  "template": "program-start",
+  "values": {
+    "file": "PART1"
+  },
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "$PART1.MIN%\nO1001\n(NEW PROGRAM)\nN110 G0 G17 G40 G90 G94\nN120 G15 H1"
+}

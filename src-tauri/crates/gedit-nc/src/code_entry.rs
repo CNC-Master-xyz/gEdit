@@ -139,6 +139,19 @@ pub struct CodeEntry<'c> {
     /// `mayStopShort`: a signal can end the move before the position it writes (a probe move,
     /// Fanuc `G31`), so where the tool stands after the block is not known.
     pub may_stop_short: bool,
+    /// `keepsCycle`: a motion code that does not end the drilling cycle in force: `always`
+    /// (Okuma `G60`), or `start-block`, in the block that starts the cycle (Okuma `G0`).
+    pub keeps_cycle: Option<&'c str>,
+    /// `returnLevel`: the axis word of the code is the level drilling cycles return to while
+    /// a code with `cycleReturn: "level"` is in force (Okuma `G71`). It is absolute in every
+    /// distance mode and moves nothing.
+    pub return_level: bool,
+    /// `frameUnread`: the frame the code opens is no rotation, mirror or scaling, but words
+    /// or moves gEdit cannot read as positions of the program.
+    pub frame_unread: bool,
+    /// `machineValue` of a parameter: the address and the value at which the code selects the
+    /// coordinate system of the machine (Okuma `G15 H0`, `G16 H0`).
+    pub machine_value: Option<(&'c str, &'c str)>,
     /// `fNotFeed`: the feed word of a block with this code is no feed (a dwell time).
     pub f_not_feed: bool,
     /// `pitchFeed`: the feed word of a block with this code is a thread pitch.
@@ -177,6 +190,10 @@ impl<'c> CodeEntry<'c> {
             axis_words: None,
             axis_words_truthy: false,
             may_stop_short: false,
+            keeps_cycle: None,
+            return_level: false,
+            frame_unread: false,
+            machine_value: None,
             f_not_feed: false,
             pitch_feed: false,
             pitch_feed_ambiguous: false,
@@ -206,11 +223,15 @@ impl<'c> CodeEntry<'c> {
                     read.program_number = program_number_of(json, false);
                     read.program_number_addressed = program_number_of(json, true).is_some();
                     read.repeat = repeat_of(json);
+                    read.machine_value = machine_value_of(json);
                 }
                 "modal" => read.modal = value.is_true(),
                 "wordsAreData" => read.words_are_data = value.is_true(),
                 "axisWords" => axis_words = value,
                 "mayStopShort" => read.may_stop_short = value.is_true(),
+                "keepsCycle" => read.keeps_cycle = one_of(value, &["always", "start-block"]),
+                "returnLevel" => read.return_level = value.is_true(),
+                "frameUnread" => read.frame_unread = value.is_true(),
                 "fNotFeed" => read.f_not_feed = value.is_true(),
                 "pitchFeed" => {
                     read.pitch_feed = value.is_true();
@@ -312,6 +333,16 @@ fn repeat_of(entry: &Json) -> Option<&str> {
     params_of(entry)
         .filter(|param| param.get("expandRole").as_str() == Some("repeat"))
         .find_map(|param| param.get("address").as_str())
+}
+
+/// The address and the value of the first parameter with a `machineValue`.
+fn machine_value_of(entry: &Json) -> Option<(&str, &str)> {
+    addressed_params_of(entry).find_map(|param| {
+        Some((
+            param.get("address").as_str()?,
+            param.get("machineValue").as_str()?,
+        ))
+    })
 }
 
 /// The value of `member` when it is text and one of `allowed`.

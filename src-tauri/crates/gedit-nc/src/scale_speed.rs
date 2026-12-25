@@ -17,6 +17,7 @@ use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::modal::{self, py_str, FeedModeTracker};
 use crate::run::{self, count_text, lower_first, thousands, Decimals, Finding, Findings};
 use crate::script::{self, Outcome};
+use crate::word_marks::{set_spindle_word, Angle};
 
 /// The command's name in its errors.
 const SCRIPT: &str = "Scale spindle speeds";
@@ -226,6 +227,8 @@ struct Counts {
     other_addresses: Vec<String>,
     cycle: i64,
     dwell: i64,
+    /// Words that are a position of the spindle and no speed (`sets.spindleWord`).
+    angle: i64,
     tap: i64,
     tap_elsewhere: i64,
     data: i64,
@@ -547,6 +550,11 @@ fn spindle_choice(tokens: &[Token], tracker: &FeedModeTracker) -> Option<(Option
     None
 }
 
+/// Whether `spindleWord` speaks of this word: the plain speed word of the main spindle.
+fn may_be_angle(word: &SpeedWord) -> bool {
+    matches!(word.kind, WordKind::Speed | WordKind::Main)
+}
+
 /// `(spindle, line, as written)` while the program has made another spindle the master.
 type Master = (String, i64, String);
 
@@ -858,6 +866,7 @@ fn tap_speeds(
     let mut armed: Option<(String, i64)> = None;
     // `(code, line)` while a modal call of a tapping call repeats.
     let mut repeat: Option<(String, i64)> = None;
+    let mut angle: Angle = None;
 
     let mut reader = BlockReader::new(cp, None);
     let mut walk = reader.blocks(&all, 0);
@@ -873,6 +882,7 @@ fn tap_speeds(
             block::read_line(&mut tracker, line, true, true);
             flags.add(&tracker, line);
             let number = base_line + line.index as i64 - first;
+            set_spindle_word(&mut angle, codes, line.entries.iter().copied(), number);
             for (entry, kind) in &line.written {
                 let code = entry.get("code").as_str().unwrap_or("");
                 let cycle = codes.of(entry).sets.text("cycle");
@@ -956,6 +966,7 @@ fn tap_speeds(
                         .filter(|word| {
                             word.kind != WordKind::Limit
                                 && flags.own_word_of(line.index, word.value).is_none()
+                                && !(angle.is_some() && may_be_angle(word))
                         })
                         .map(|word| (index, line.tokens[word.value].start)),
                 );
@@ -1473,6 +1484,7 @@ fn walk(
     let mut out: Vec<String> = Vec::new();
     let mut state: Option<LineState> = None;
     let mut master: Option<Master> = None;
+    let mut angle: Angle = None;
 
     let primed = fragment && !preceding.is_empty();
     if primed {
@@ -1488,6 +1500,12 @@ fn walk(
         for (offset, above) in preceding.iter().enumerate() {
             let (above_tokens, next) = lex::tokenize_line(above, cp, above_state);
             above_state = Some(next);
+            set_spindle_word(
+                &mut angle,
+                codes,
+                block_entries(&above_tokens, &tracker),
+                offset as i64 + 1,
+            );
             if let Some(code) = code_with(&block_entries(&above_tokens, &tracker), |entry| {
                 sets_surface(codes, entry)
             }) {
@@ -1563,6 +1581,12 @@ fn walk(
             if let Some(code) = code_with(&line.entries, |entry| sets_surface(codes, entry)) {
                 css_code = code.to_string();
             }
+            set_spindle_word(
+                &mut angle,
+                codes,
+                line.entries.iter().copied(),
+                base_line + line.index as i64,
+            );
         }
         let number = base_line + block[0].index as i64;
         let pitch_code = code_with(&flags.entries, |entry| codes.of(entry).pitch_feed)
@@ -1642,6 +1666,20 @@ fn walk(
                         format!(
                             "{} is a value of {}, not a spindle speed, so it is left as written.",
                             word.name, owner
+                        ),
+                    );
+                    continue;
+                }
+                // From `G297` to `G296` the word is a position of the spindle, no speed.
+                if let Some((code, since)) = angle.as_ref().filter(|_| may_be_angle(&word)) {
+                    counts.angle += 1;
+                    findings.add(
+                        number,
+                        "info",
+                        format!(
+                            "{} is a spindle position and not a speed, because {} (line {}) is \
+                             in force, so it is left as written.",
+                            word.name, code, since
                         ),
                     );
                     continue;
@@ -1890,6 +1928,7 @@ fn summary(counts: &Counts, findings: &Findings, params: &Params) -> String {
             parts.push(format!("{} {}", thousands(count), text));
         }
     };
+    plain(counts.angle, "left as a spindle position");
     plain(counts.zero, "not scaled (would become zero)");
     plain(counts.nonpositive, "left as written (zero or negative)");
     plain(counts.filtered, "left by the value filter");
