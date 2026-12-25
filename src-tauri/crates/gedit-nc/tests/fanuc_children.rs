@@ -199,6 +199,12 @@ impl Dialect {
         }
     }
 
+    /// Rotates the lines `from` to the last of `program` by 90 degrees.
+    fn rotate(&self, program: &[&str], from: usize) -> Answer {
+        let angle = [("angle", Json::Int(90))];
+        self.run("rotate", &angle, program, Some((from, program.len())))
+    }
+
     fn expand(&self, program: &[&str]) -> Answer {
         let params = [
             ("peckRetract", Json::from("0.25")),
@@ -494,4 +500,69 @@ fn the_arc_after_the_whole_turns_is_part_of_the_length() {
     ];
     let time = time(&Dialect::new(SINUMERIK), &program);
     assert_eq!(time.feed_length(), "141.46");
+}
+
+// ---------------------------------------------------------------------------
+// A block the program jumps to by its number alone
+// ---------------------------------------------------------------------------
+
+/// The control comes to `N500` from `reached`, where the tool stands at X30 Y5; the block above
+/// in the text left it at X0 Y0.
+fn jump_to_500(reached: &str) -> [&str; 10] {
+    [
+        "O1000",
+        "G90 G21 G17 G54 G94",
+        "G0 X30. Y5. Z10.",
+        "G1 Z0. F100.",
+        reached,
+        "G0 X0. Y0.",
+        "M30",
+        "N500 G1 Y40.",
+        "X10.",
+        "M99",
+    ]
+}
+
+/// Haas: `M97 P500` runs the blocks from `N500` to `M99` of the same program (manual p. 173),
+/// `M96 P500 Q8` goes on at `N500` while input 8 is not on. Fanuc: `M98 Q500` and
+/// `M98 P1000 Q500` start at a block, `P` names the program (30i-B p. 332-333), `M99 P500` in a
+/// main program goes on at `N500` (p. 331). Mazak: `M98 H500` (p. 269-273).
+#[test]
+fn the_position_at_a_block_reached_by_its_number_is_not_known() {
+    for (dialect, reached) in [
+        (HAAS, "M96 P500 Q8"),
+        (HAAS, "M97 P500"),
+        (HAAS, "M97 P500 L3"),
+        (FANUC, "M98 Q500"),
+        (FANUC, "M98 P1000 Q500"),
+        (FANUC, "/M99 P500"),
+        (MAZAK, "M98 H500"),
+        (MAZAK, "M98 P1000 H500 L2"),
+    ] {
+        let program = jump_to_500(reached);
+        let answer = Dialect::new(dialect).rotate(&program[..9], 8);
+        assert_eq!(answer.text(), answer.before, "{} {}", dialect, reached);
+        assert_eq!(answer.findings(), ["8 position-unknown"], "{}", reached);
+    }
+}
+
+/// The blocks after one that writes both axes of the plane can be turned.
+#[test]
+fn the_position_is_known_again_once_it_is_written() {
+    let program = jump_to_500("M98 Q500");
+    Dialect::new(FANUC)
+        .rotate(
+            &[&program[..7], &["N500 G0 X1. Y2.", "G1 Y40."]].concat(),
+            9,
+        )
+        .wrote(&["G1 X-40. Y1."]);
+}
+
+/// A block of another program with the same number is no block of this one.
+#[test]
+fn a_block_of_a_called_program_is_none_of_this_one() {
+    let program = jump_to_500("M98 P2000 Q500");
+    Dialect::new(FANUC)
+        .rotate(&program[..9], 8)
+        .wrote(&["N500 G1 X-40. Y0.", "X-40. Y10."]);
 }

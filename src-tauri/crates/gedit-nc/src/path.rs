@@ -35,6 +35,7 @@ use crate::json::{float_repr, Json};
 use crate::lex::{self, CompiledProfile, Kind, LineState, NumericLiteral, Token};
 use crate::machine::{self, Reading};
 use crate::modal::{self, ModalInterpreter};
+use crate::re::Regex;
 
 // ---------------------------------------------------------------------------
 // The geometry vocabulary
@@ -1292,6 +1293,11 @@ pub struct Flow<'a> {
     pub jumps: bool,
     pub rotary_codes: bool,
     pub rotary: Vec<String>,
+    /// The words that name a block of the program by its number without `N` or a jump word
+    /// (`numbering.references`): Fanuc `M98 Q500`, `M99 P500`, Haas `M96 P500`, `M97 P500`.
+    locals: Vec<LocalJump<'a>>,
+    /// The number of the program the walk is in, as far as a line has written it.
+    program: Option<String>,
     pending: HashMap<String, Vec<Rc<Snap>>>,
     labels: HashMap<String, Rc<Snap>>,
     stack: Vec<(&'static str, Rc<Snap>)>,
@@ -1307,6 +1313,38 @@ pub struct Flow<'a> {
     carry: Vec<(&'a Json, String, Kind)>,
 }
 
+/// A rule of [`Flow::locals`].
+struct LocalJump<'a> {
+    trigger: &'a Regex,
+    /// The word that holds the number of the block.
+    address: String,
+    /// The block is one of the program a `P` of the line names (`program: "called"`).
+    called: bool,
+}
+
+/// The digits of a program name (`O1000`, `:1000`) or number, without leading zeros.
+fn program_number(name: &str) -> Option<String> {
+    let digits = name.trim_start_matches(|c: char| !c.is_ascii_digit());
+    all_digits(digits).then(|| plain_digits(digits).to_string())
+}
+
+/// The rules of the profile for words that name a block by its number alone. A block named
+/// with `N` or behind a jump word (`GOTO 500`) is one the flow codes read.
+fn local_jumps<'a>(cp: &'a CompiledProfile, profile: &Json) -> Vec<LocalJump<'a>> {
+    let raw = profile.get("numbering").get("references").items();
+    let rules = cp.patterns.references.iter().zip(raw);
+    rules
+        .filter_map(|((trigger, addresses), raw)| match addresses.as_slice() {
+            [address] if address.chars().count() == 1 && upper(address) != "N" => Some(LocalJump {
+                trigger,
+                address: upper(address),
+                called: raw.get("program").as_str() == Some("called"),
+            }),
+            _ => None,
+        })
+        .collect()
+}
+
 fn significant(tokens: &[Token]) -> Vec<&Token> {
     tokens
         .iter()
@@ -1320,7 +1358,7 @@ fn significant(tokens: &[Token]) -> Vec<&Token> {
 }
 
 impl<'a> Flow<'a> {
-    fn new(codes: &'a [Json], axes: &PathAxes) -> Flow<'a> {
+    fn new(codes: &'a [Json], axes: &PathAxes, locals: Vec<LocalJump<'a>>) -> Flow<'a> {
         let mut heads = BTreeSet::new();
         let mut label_heads = BTreeSet::new();
         let mut jumps = false;
@@ -1358,6 +1396,8 @@ impl<'a> Flow<'a> {
                 .filter(|axis| axes.angular.contains(*axis))
                 .cloned()
                 .collect(),
+            locals,
+            program: None,
             pending: HashMap::new(),
             labels: HashMap::new(),
             stack: Vec::new(),
@@ -1495,6 +1535,41 @@ impl<'a> Flow<'a> {
                 }
             }
             i += 1;
+        }
+        out
+    }
+
+    /// The blocks of this program a line names by their number alone ([`Flow::locals`]).
+    fn local_targets(&self, tokens: &[Token], masked: &str) -> Vec<String> {
+        if self.locals.is_empty() {
+            return Vec::new();
+        }
+        let text: Vec<char> = masked.chars().collect();
+        let number = |address: &str| {
+            let token = tokens.iter().find(|t| {
+                t.kind == Kind::Word && t.index.is_none() && upper_opt(&t.address) == address
+            })?;
+            let text = lex::py_strip(token.value_text.as_deref()?);
+            all_digits(text).then(|| plain_digits(text).to_string())
+        };
+        let mut out: Vec<String> = Vec::new();
+        for rule in &self.locals {
+            if rule.trigger.search(&text).is_none() {
+                continue;
+            }
+            if rule.called {
+                // A block of another program, unless the line may name this one.
+                if let (Some(here), Some(called)) = (&self.program, number("P")) {
+                    if *here != called {
+                        continue;
+                    }
+                }
+            }
+            if let Some(name) = number(&rule.address).and_then(|n| number_name(Some(&n))) {
+                if !out.contains(&name) {
+                    out.push(name);
+                }
+            }
         }
         out
     }
@@ -1654,7 +1729,7 @@ impl<'a> PathTracker<'a> {
         for axis in &axes.order {
             pos.insert(axis, None);
         }
-        let flow_state = Flow::new(codes, &axes);
+        let flow_state = Flow::new(codes, &axes, local_jumps(cp, profile));
         PathTracker {
             reach_on: reach,
             flow_on: flow,
@@ -1729,6 +1804,7 @@ impl<'a> PathTracker<'a> {
         let (tokens, state) = lex::tokenize_line(text, cp, state);
         let masked = lex::mask_comments(text, cp);
         if let Some(start) = modal::program_start_of(text, cp) {
+            self.flow.program = program_number(&start);
             if self.interp.program_start(number) {
                 // A program after the first runs with the tool and from the position its
                 // caller left: no axis is known until it states it.
@@ -4186,12 +4262,19 @@ impl<'a> PathTracker<'a> {
             .filter_map(|(e, _, _)| e.get("flow").as_str())
             .filter(|flow| FLOWS.contains(flow))
             .collect();
-        if !flows.is_empty() {
+        let locals = self.flow.local_targets(&step.tokens, &step.masked);
+        if !flows.is_empty() || !locals.is_empty() {
             self.flow.recording = true;
+            let calls = step
+                .entries
+                .iter()
+                .any(|(e, _, _)| self.entries.of(e).calls());
             self.flow_codes(
                 &step.tokens,
                 line,
                 &flows,
+                &locals,
+                calls,
                 &mut events,
                 &mut unsure,
                 &mut unwritten,
@@ -4242,11 +4325,14 @@ impl<'a> PathTracker<'a> {
         self.merge_levels(to);
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn flow_codes(
         &mut self,
         tokens: &[Token],
         line: i64,
         flows: &[&str],
+        locals: &[String],
+        calls: bool,
         events: &mut Vec<FlowEvent>,
         unsure: &mut BTreeSet<String>,
         unwritten: &mut BTreeSet<String>,
@@ -4266,13 +4352,32 @@ impl<'a> PathTracker<'a> {
             axes: Vec::new(),
             detail: detail.to_string(),
         };
-        if flows.contains(&"jump") {
-            let targets = self.flow.targets(tokens);
+        if flows.contains(&"jump") || !locals.is_empty() {
+            let mut targets = self.flow.targets(tokens);
+            targets.extend(locals.iter().cloned());
             if targets.is_empty() {
                 events.push(target(&written));
                 return;
             }
-            let here = Rc::new(self.snap(line, &fp, unsure, unwritten));
+            let mut here = self.snap(line, &fp, unsure, unwritten);
+            if calls {
+                // A call runs the blocks from there as often as it says, and each run but the
+                // first starts where the last one ended. A rotary axis the program has not
+                // written is taken for one this machine does not have.
+                let absent = |axis: &String| {
+                    self.flow.rotary.contains(axis) && here.unwritten.contains(axis)
+                };
+                let known: Vec<String> = self
+                    .axes
+                    .order
+                    .iter()
+                    .filter(|a| !absent(a))
+                    .cloned()
+                    .collect();
+                here.unsure.extend(known);
+                here.unsure.insert("pole".to_string());
+            }
+            let here = Rc::new(here);
             for name in &targets {
                 self.flow
                     .pending
