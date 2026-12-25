@@ -524,6 +524,14 @@ The proof from our own data: the 88 fixture files under `tests/fixtures/nc/`, no
 
 ### 9.1 Decisive alone
 
+**Corrected when the profile was written (2026-12-25).** Three rows of this table did not hold, and the profile does not use them:
+
+- **Two `T` words and `M06` in one block** is not Mazak's alone. Fanuc mill-turn machines write it too (`T1205 T1310 M6`, see [dialects.md](../../user/dialects.md)), and one of the shipped Fanuc fixtures has it.
+- **`G06.1`** is a Fanuc code as well: spline interpolation on the 15i and the 16i/18i-MB.
+- **`G61.1` and `G61.2`** are doubtful: another control family that follows Fanuc's format is reported to have them, and its manual is not in the knowledge base.
+
+The profile's markers are `G92.5` with `R`, `I`, `J` or `K`, `G34.1` with `I` and `K`, and `G71.1` with `Q`. A Mazak program without one of them opens as Fanuc, which is what plan decision 1 wants.
+
 | Marker | Example | Why | Fixture lines |
 |---|---|---|---|
 | Two `T` words and `M06` in one block, `M06` behind or in front | `T01T00M06`, `T1T2M6`, `T10.01 T11 M6`, `M6T7T8` | see above; normal in the Mazak samples and in the control's own output | 0 (against 48 lines with one `T` and `M06`) |
