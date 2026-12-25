@@ -1,0 +1,24 @@
+{
+  "about": "Okuma machining centre: G17, G94 and G90 in force without a program line and no diameter programming; T only prepares and M6 puts the tool in (T0 changes nothing); G56 and G53 switch the length offset on and off; G71 Z stores the return level and drills nothing; G81, G83, G84 (feed tied to the pitch) and the boring cycle G85 stay active until G80.",
+  "input": "../../nc/okuma-osp-mill/k01-bracket.MIN",
+  "states": [
+    { "line": 1, "after": { "groups": { "plane": "=G17", "feedmode": "=G94", "distance": "=G90" }, "feedUnit": "per-minute", "diameter": "=off", "tool": null } },
+    { "line": 8, "after": { "tool": "1", "block": { "toolChange": true } } },
+    { "line": 9, "after": { "tool": "1", "block": { "toolChange": false } } },
+    { "line": 11, "after": { "groups": { "lengthComp": "G56" } } },
+    { "line": 21, "after": { "tool": "2", "block": { "toolChange": true } } },
+    { "line": 30, "after": { "groups": { "compensation": "G41" }, "feed": "600" } },
+    { "line": 32, "after": { "groups": { "motion": "G2", "plane": "G17" } } },
+    { "line": 40, "after": { "groups": { "compensation": "G40" } } },
+    { "line": 54, "after": { "activeCycle": null, "block": { "cycle": null } } },
+    { "line": 55, "after": { "groups": { "cyclereturn": "M54" }, "activeCycle": "G81", "block": { "cycle": "G81", "pitchFeed": false } } },
+    { "line": 58, "after": { "activeCycle": "G81" } },
+    { "line": 59, "after": { "groups": { "cyclereturn": "M53" }, "activeCycle": "G83" } },
+    { "line": 61, "after": { "activeCycle": null, "block": { "cycle": null } } },
+    { "line": 70, "after": { "activeCycle": "G84", "block": { "cycle": "G84", "pitchFeed": true } } },
+    { "line": 74, "after": { "activeCycle": null } },
+    { "line": 79, "after": { "tool": "5" } },
+    { "line": 83, "after": { "activeCycle": "G85", "block": { "cycle": "G85" }, "feed": "60" } },
+    { "line": 86, "after": { "groups": { "lengthComp": "G53" } } }
+  ]
+}

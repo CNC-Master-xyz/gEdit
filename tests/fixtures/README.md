@@ -294,10 +294,10 @@ answer):
   programs open as Sinumerik by their header or their Siemens-only words, and since M9
   (WP9.1) with the milling profile, by their `M6` blocks, `G17`/`G94` and `CYCLE800`;
   `TURN_1.mpf` keeps the turning profile.
-- **Program map.** The three Okuma milling programs show no tool change (the turning tool
-  rule wants a four- or six-digit `T` word). The Siemens milling programs are right since
-  M9: one segment per `M6`, and the preselected next tool is no change of its own
-  (`DRILLING.mpf` gave nine segments for five tools under the turning rule).
+- **Program map.** None. The Siemens milling programs are right since M9: one segment per
+  `M6`, and the preselected next tool is no change of its own (`DRILLING.mpf` gave nine
+  segments for five tools under the turning rule). The three Okuma milling programs are
+  right since D7.1 the same way; before it they opened as a lathe and showed no tool change.
 - **Tokens.** The `;` that ends every block of `TURN.NC` is `unknown`; `CYCLE800` without
   arguments is `unknown` on Sinumerik; the free cycle name after `CYCL DEF 247` (`INIT.`,
   `REF.PKT`) is `unknown`. (A Klartext decimal comma is read correctly now, `dec/klartext`.)

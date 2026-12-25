@@ -1,0 +1,15 @@
+{
+  "profile": "okuma-osp-mill",
+  "items": [
+    {"kind":"comment","line":1,"text":"WRITTEN FOR GEDIT - SYNTHETIC TEST PROGRAM, NOT FOR A MACHINE"},
+    {"kind":"comment","line":2,"text":"COVER 90X90 - A COMPLETE PROGRAM IN A TXT FILE, NO HEADER"},
+    {"kind":"comment","line":5,"text":"FACE MILL D63"},
+    {"kind":"tool","line":6,"text":"T1 — FACE MILL D63","tool":"1","endLine":16},
+      {"kind":"comment","line":16,"text":"DRILL D8"},
+    {"kind":"tool","line":17,"text":"T2 — DRILL D8","tool":"2","endLine":30},
+      {"kind":"subprogram-call","line":21,"text":"MODIN O3000"},
+      {"kind":"end","line":30,"text":"M2"},
+    {"kind":"program","line":31,"text":"O3000","endLine":37},
+    {"kind":"end","line":36,"text":"RTS"}
+  ]
+}

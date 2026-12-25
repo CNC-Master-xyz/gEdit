@@ -1,0 +1,24 @@
+{
+  "profile": "okuma-osp-mill",
+  "items": [
+    {"kind":"comment","line":2,"text":"WRITTEN FOR GEDIT - SYNTHETIC TEST PROGRAM, NOT FOR A MACHINE"},
+    {"kind":"program","line":3,"text":"O2001","endLine":90},
+    {"kind":"comment","line":4,"text":"BRACKET 120X80 - FACE, CONTOUR, DRILL, BOLT CIRCLE, TAP, BORE"},
+    {"kind":"comment","line":7,"text":"FACE MILL D50"},
+    {"kind":"tool","line":8,"text":"T1 — FACE MILL D50","tool":"1","endLine":20},
+      {"kind":"comment","line":20,"text":"END MILL D16"},
+    {"kind":"tool","line":21,"text":"T2 — END MILL D16","tool":"2","endLine":47},
+      {"kind":"label","line":28,"text":"NLOOP"},
+      {"kind":"subprogram-call","line":43,"text":"CALL O2100"},
+      {"kind":"comment","line":47,"text":"DRILL D6.8"},
+    {"kind":"tool","line":48,"text":"T3 — DRILL D6.8","tool":"3","endLine":64},
+      {"kind":"comment","line":64,"text":"TAP M8"},
+    {"kind":"tool","line":65,"text":"T4 — TAP M8","tool":"4","endLine":77},
+      {"kind":"comment","line":77,"text":"BORING HEAD D20"},
+    {"kind":"tool","line":78,"text":"T5 — BORING HEAD D20","tool":"5","endLine":90},
+      {"kind":"end","line":90,"text":"M2"},
+    {"kind":"program","line":91,"text":"O2100","endLine":100},
+    {"kind":"comment","line":92,"text":"SLOT, DEEP, WIDE AND LONG FROM THE CALL"},
+    {"kind":"end","line":98,"text":"NEND RTS"}
+  ]
+}

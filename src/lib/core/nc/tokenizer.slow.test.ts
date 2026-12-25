@@ -20,6 +20,9 @@ const sinumerik = compileProfile(sinumerikJson as unknown as Profile);
 const sinumerikMill = compileProfile(
   (BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'sinumerik-mill') ?? {}) as Profile,
 );
+const okumaMill = compileProfile(
+  (BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'okuma-osp-mill') ?? {}) as Profile,
+);
 
 describe('performance', () => {
   function program(lines: number, source: string[]): string[] {
@@ -73,6 +76,19 @@ describe('performance', () => {
     'N%N% G04 F2',
     '',
   ];
+  const OKUMA_MILL_SOURCE = [
+    'N%N% G0 G17 G90 X0. Y0.',
+    'N%N% T1 M6 (FACE MILL D50)',
+    'N%N% G15 H1',
+    'N%N% G56 Z100. H1',
+    'N%N% G1 X56.123 Y-40.5 F600',
+    'N%N% NCYL G83 X60. Y40. Z-22. R3. Q4. F240 M53',
+    'N%N% BHC X60. Y40. I25. J0 K6',
+    'NLOOP VC1=VC1+1',
+    '/N%N% IF [VC1 LT 3] GOTO NLOOP',
+    'N%N% CALL O2100 Q1 DEEP=3 WIDE=20',
+    '',
+  ];
   const SINUMERIK_SOURCE = [
     'N%N% G18 G95 G90',
     'N%N% T="DRILL_D8" D1',
@@ -93,6 +109,7 @@ describe('performance', () => {
     ['fanuc-gcode', fanuc, FANUC_SOURCE],
     ['heidenhain-klartext', klartext, KLARTEXT_SOURCE],
     ['okuma-osp', okuma, OKUMA_SOURCE],
+    ['okuma-osp-mill', okumaMill, OKUMA_MILL_SOURCE],
     ['sinumerik', sinumerik, SINUMERIK_SOURCE],
     ['sinumerik-mill', sinumerikMill, SINUMERIK_SOURCE],
   ])('tokenizes 300k lines of %s in well under a second', (_id, cp: CompiledProfile, source: string[]) => {
