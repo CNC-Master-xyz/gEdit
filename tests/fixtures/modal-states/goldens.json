@@ -809,7 +809,7 @@
 {}
 ]},
 "modal/okuma-osp-mill/bracket.json":{"effective": "effective/okuma-osp-mill/k-5235c854.json", "codes": "okuma-mill", "lines": 100, "states": [
-{"groups": {"distance": "=G90", "feedmode": "=G94", "plane": "=G17"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "absolute", "plane": "XY", "units": "=mm", "diameter": "=off", "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
+{"groups": {"distance": "=G90", "feedmode": "=G94", "plane": "=G17"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "absolute", "plane": "XY", "units": "=mm", "diameter": "=off", "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null, "spindleAngle": null},
 {},
 {},
 {},
@@ -907,6 +907,21 @@
 {"feed": {"valueText": "500", "line": 96, "variable": false}},
 {"groups": {"distance": "G90", "feedmode": "G94", "plane": "G17", "motion": "G0", "compensation": "G40", "cycle": "G80", "offset": "G15", "spindle": "M5", "lengthComp": "G53", "coolant": "M9", "cyclereturn": "M54"}},
 {},
+{},
+{}
+]},
+"modal/okuma-osp-mill/spindle-position.json":{"effective": "effective/okuma-osp-mill/k-5235c854.json", "codes": "okuma-mill", "lines": 13, "states": [
+{"groups": {"distance": "=G90", "feedmode": "=G94", "plane": "=G17"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "absolute", "plane": "XY", "units": "=mm", "diameter": "=off", "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null, "spindleAngle": null},
+{"groups": {"distance": "=G90", "feedmode": "=G94", "plane": "=G17", "offset": "G15"}},
+{"groups": {"distance": "=G90", "feedmode": "=G94", "plane": "=G17", "offset": "G15", "motion": "G0", "spindle": "M3"}, "speed": {"valueText": "1000", "line": 3, "variable": false}},
+{"spindleAngle": {"code": "G297", "line": 4, "position": null}},
+{"spindleAngle": {"code": "G297", "line": 4, "position": "90"}},
+{},
+{"spindleAngle": {"code": "G297", "line": 4, "position": "180"}},
+{"spindleAngle": null},
+{"groups": {"distance": "=G90", "feedmode": "=G94", "plane": "=G17", "offset": "G15", "motion": "G1", "spindle": "M3"}, "feed": {"valueText": "100", "line": 9, "variable": false}},
+{"spindleAngle": {"code": "G297", "line": 10, "position": "1200"}},
+{"speed": {"valueText": "45", "line": 11, "variable": false}, "spindleAngle": null},
 {},
 {}
 ]},

@@ -1126,6 +1126,10 @@ pub struct ModalInterpreter<'a> {
     /// A code of the block with a `machineValue` whose word is not read yet.
     system_waits: Option<(usize, i64)>,
     has_machine_values: bool,
+    /// The database has a code that makes the spindle word a position (`sets.spindleWord`).
+    has_spindle_words: bool,
+    /// While such a code is in force (Okuma `G297`): the code, and the last position written.
+    spindle_angle: Option<(CodeAt, Option<String>)>,
     has_level_returns: bool,
     /// The line of the last `returnLevel` code (Okuma `G71`). Not in the state.
     return_level: Option<i64>,
@@ -1294,6 +1298,8 @@ impl<'a> ModalInterpreter<'a> {
             block_system: None,
             system_waits: None,
             has_machine_values: false,
+            has_spindle_words: false,
+            spindle_angle: None,
             has_level_returns: false,
             return_level: None,
             block_modal_next: false,
@@ -1329,6 +1335,10 @@ impl<'a> ModalInterpreter<'a> {
             .entries
             .iter()
             .any(|entry| entry.machine_value.is_some());
+        interp.has_spindle_words = interp
+            .entries
+            .iter()
+            .any(|entry| entry.sets.text("spindleWord").is_some());
         interp.has_level_returns = interp
             .entries
             .iter()
@@ -1390,6 +1400,7 @@ impl<'a> ModalInterpreter<'a> {
         self.unknown_system = None;
         self.unknown_spans.clear();
         self.return_level = None;
+        self.spindle_angle = None;
         self.owned.clear();
         self.clear_block();
         self.continued = false;
@@ -1772,6 +1783,17 @@ impl<'a> ModalInterpreter<'a> {
         }
 
         self.apply_sets(sets, line, false);
+        match sets.text("spindleWord") {
+            Some("angle") => {
+                let at = CodeAt {
+                    code: canonical.clone(),
+                    line,
+                };
+                self.spindle_angle = Some((at, None));
+            }
+            Some("speed") => self.spindle_angle = None,
+            _ => {}
+        }
         if facts.framed {
             self.apply_frame(entry, &canonical, facts.group.as_deref(), line);
         }
@@ -2339,6 +2361,9 @@ impl<'a> ModalInterpreter<'a> {
                     if self.block_upper_limit || !self.block_lower_limit {
                         self.speed_limit = Some(word_seen(token, line));
                     }
+                } else if let Some((_, position)) = &mut self.spindle_angle {
+                    // Okuma `G297`: the word is a position of the spindle, the speed stays.
+                    *position = Some(word_seen(token, line).value_text);
                 } else {
                     self.speed = Some(word_seen(token, line));
                 }
@@ -2553,6 +2578,12 @@ impl<'a> ModalInterpreter<'a> {
 
     // -- what is in force ---------------------------------------------------
 
+    /// The code that makes the plain spindle word a position of the spindle (Okuma `G297`),
+    /// while it is in force.
+    pub fn spindle_position(&self) -> Option<&CodeAt> {
+        self.spindle_angle.as_ref().map(|(at, _)| at)
+    }
+
     /// The `ModalState` of §7.4, in the same camelCase keys TypeScript and Python use.
     pub fn state(&self) -> Json {
         let mut groups = Obj::new();
@@ -2599,6 +2630,16 @@ impl<'a> ModalInterpreter<'a> {
         state.insert("feed", seen_json(&self.feed));
         state.insert("speed", seen_json(&self.speed));
         state.insert("speedLimit", seen_json(&self.speed_limit));
+        if self.has_spindle_words {
+            let angle = self.spindle_angle.as_ref().map(|(at, position)| {
+                let mut obj = Obj::new();
+                obj.insert("code", Json::from(at.code.as_str()));
+                obj.insert("line", Json::Int(at.line));
+                obj.insert("position", text_or_null(position));
+                Json::Obj(obj)
+            });
+            state.insert("spindleAngle", angle.unwrap_or(Json::Null));
+        }
         state.insert("activeCycle", cycle_json(self.active_cycle_state()));
         state.insert("definedCycle", cycle_json(self.defined_cycle.as_ref()));
         state.insert(
@@ -2670,7 +2711,10 @@ impl<'a> ModalInterpreter<'a> {
     /// The code `at` as it selects the machine coordinate system, with the number that does it
     /// (`G15 H0`).
     pub fn machine_system_name(&self, at: &CodeAt) -> String {
-        match self.code_entry(&at.code).and_then(|read| read.machine_value) {
+        match self
+            .code_entry(&at.code)
+            .and_then(|read| read.machine_value)
+        {
             Some((address, value)) => format!("{} {}{}", at.code, address, value),
             None => at.code.clone(),
         }

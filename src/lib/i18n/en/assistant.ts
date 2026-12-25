@@ -70,6 +70,8 @@ export default {
     dwell: 'a time in seconds, not a feed ({code})',
     ambiguousFeed: 'feed or thread lead: {code} is a threading cycle on another control or G-code system',
     feedUnknown: 'feed unit not known yet',
+    storedFeed: 'a feed stored on the machine',
+    spindlePosition: 'a spindle position, not a speed ({code})',
     feedPerMinute: 'feed per minute',
     feedPerRev: 'feed per revolution',
     feedPerTooth: 'feed per tooth',

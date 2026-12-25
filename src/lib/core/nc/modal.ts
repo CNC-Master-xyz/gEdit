@@ -263,6 +263,8 @@ interface Inner {
   lastToolUnload: boolean;
   feed: WordSeen | null;
   speed: WordSeen | null;
+  /** `sets.spindleWord: 'angle'` in force: the plain spindle word is a position, not a speed. */
+  spindleAngle: { code: string; line: number; position: string | null } | null;
   speedLimit: WordSeen | null;
   activeCycle: Cycle | null;
   definedCycle: Cycle | null;
@@ -313,6 +315,7 @@ function cloneInner(s: Inner): Inner {
     lastTool: copyOf(s.lastTool),
     feed: copyOf(s.feed),
     speed: copyOf(s.speed),
+    spindleAngle: copyOf(s.spindleAngle),
     speedLimit: copyOf(s.speedLimit),
     activeCycle: copyOf(s.activeCycle),
     definedCycle: copyOf(s.definedCycle),
@@ -352,6 +355,8 @@ export class ModalInterpreter {
   /** How the program map and the tool list compare two stations (`toolList.collapseOffsetDigits`). */
   private readonly collapseOffsets: boolean;
   private readonly hasDistance: boolean;
+  /** The database has a code that makes the spindle word a position (`sets.spindleWord`). */
+  private readonly hasSpindleWords: boolean;
   private readonly hasBareFrames: boolean;
   /** D6-5: a call that reads as no frame at its zero arguments (`frameZero`, `frameCloses`). */
   private readonly hasZeroCalls: boolean;
@@ -415,6 +420,7 @@ export class ModalInterpreter {
 
     const codes = Array.isArray(db.codes) ? db.codes : [];
     this.hasDistance = codes.some((e) => e.sets?.distance === 'absolute' || e.sets?.distance === 'incremental');
+    this.hasSpindleWords = codes.some((e) => e.sets?.spindleWord !== undefined);
     this.hasBareFrames = codes.some((e) => e.frameWithoutValues === 'close');
     this.hasZeroCalls = codes.some((e) => zeroArgsOf(e).length > 0 || closeArgsOf(e).length > 0);
     this.hasZeroFrames = codes.some((e) => zeroWordsOf(e).length > 0);
@@ -475,6 +481,7 @@ export class ModalInterpreter {
       lastToolUnload: false,
       feed: null,
       speed: null,
+      spindleAngle: null,
       speedLimit: null,
       activeCycle: null,
       definedCycle: null,
@@ -721,6 +728,8 @@ export class ModalInterpreter {
     if (modal && group !== null) s.groups[group] = { code: canonical, line, assumed: false };
 
     this.applySets(sets, line, false);
+    if (sets?.spindleWord === 'angle') s.spindleAngle = { code: canonical, line, position: null };
+    else if (sets?.spindleWord === 'speed') s.spindleAngle = null;
     this.applyFrame(entry, canonical, group, line);
     this.applyTcp(sets, canonical, modal ? group : null, line);
     if (sets?.planeFromAxisWord === true) this.axisPlane = true;
@@ -1044,6 +1053,9 @@ export class ModalInterpreter {
         if (s.block.speedLimit) {
           // Rule 12: a lower limit alone is neither the speed nor the clamp.
           if (s.blockUpper || !s.blockLower) s.speedLimit = seen(token, line);
+        } else if (s.spindleAngle !== null) {
+          // Okuma `G297`: the word is a position of the spindle, the speed in force stays.
+          s.spindleAngle = { ...s.spindleAngle, position: seen(token, line).valueText };
         } else {
           s.speed = seen(token, line);
         }
@@ -1161,6 +1173,7 @@ export class ModalInterpreter {
       tool: freeze(s.tool),
       feed: freeze(s.feed),
       speed: freeze(s.speed),
+      ...(this.hasSpindleWords ? { spindleAngle: freeze(s.spindleAngle) } : {}),
       speedLimit: freeze(s.speedLimit),
       activeCycle: freeze(activeCycle),
       definedCycle: freeze(s.definedCycle),
