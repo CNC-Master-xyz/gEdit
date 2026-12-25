@@ -698,3 +698,34 @@ fn a_stored_feed_is_listed_apart_from_the_feed_range_of_a_tool() {
     let answer = Run::new(&program).command("tool_list");
     answer.says(2, "1 feed (F5)");
 }
+
+#[test]
+fn a_move_at_a_stored_feed_is_not_timed() {
+    let program = [
+        "G15 H1",
+        "T1 M6",
+        "S1000 M3",
+        "G0 X0 Y0 Z0",
+        "G1 X0 F100",
+        "X10 F5",
+        "X100",
+        "X110 F5.",
+    ];
+    let answer = Run::new(&program).command("time_estimate");
+    // Only `X110 F5.` is timed: 10 mm at 5 mm/min.
+    assert!(
+        answer.message().contains("feed 2:00.0"),
+        "{}",
+        answer.message()
+    );
+    assert!(
+        answer
+            .message()
+            .contains("2 moves whose feed cannot be read"),
+        "{}",
+        answer.message()
+    );
+    for line in [6, 7] {
+        answer.says(line, "(F5, a feed that is stored on the machine)");
+    }
+}

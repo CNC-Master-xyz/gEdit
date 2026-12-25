@@ -32,6 +32,7 @@ use crate::path::{self, position, Arc, Event, OrdMap, PathTracker, Positions, St
 use crate::re::{Flags, Regex};
 use crate::run::{self, as_dict, Findings, Group, OUTSIDE_NAME};
 use crate::script::{self, Outcome};
+use crate::word_marks::{stored_feed, stored_feed_max};
 
 /// The script's name in an error on stderr.
 const SCRIPT: &str = "Statistics and Time";
@@ -667,6 +668,8 @@ struct Walk<'a, 'p> {
     tracker: PathTracker<'a>,
     profile: &'a Json,
     feed_address: String,
+    /// The highest number of a feed stored on the machine (Okuma `F1` to `F9`); 0: none.
+    stored_feed_max: i64,
     rapid_word: Option<String>,
     lathe: bool,
     /// The axis whose distance from the turning centre sets the speed under constant surface
@@ -748,6 +751,7 @@ impl<'a, 'p> Walk<'a, 'p> {
             channel,
             profile,
             feed_address,
+            stored_feed_max: stored_feed_max(profile),
             rapid_word,
             lathe,
             radial,
@@ -1828,7 +1832,8 @@ impl<'a, 'p> Walk<'a, 'p> {
     fn feed_of(&mut self, step: &Step, written: Option<&str>) -> R<Feed> {
         let unit = self.tracker.interp.feed_unit().to_string();
         let units = self.block_units(step);
-        let (literal, shown) = match written {
+        // `number` is the value as written, behind the address.
+        let (literal, shown, number) = match written {
             Some(written) => {
                 let mut text = lex::py_strip(written).to_string();
                 if text.to_uppercase().starts_with(&self.feed_address) {
@@ -1837,9 +1842,11 @@ impl<'a, 'p> Walk<'a, 'p> {
                         .skip(self.feed_address.chars().count())
                         .collect();
                 }
+                let number = lex::py_strip(&text).to_string();
                 (
-                    lex::parse_number(lex::py_strip(&text)),
+                    lex::parse_number(&number),
                     lex::py_strip(written).to_string(),
+                    number,
                 )
             }
             None => {
@@ -1850,9 +1857,11 @@ impl<'a, 'p> Walk<'a, 'p> {
                 if feed.variable {
                     return skip("feed-unknown", "the feed is a variable");
                 }
+                let number = lex::py_strip(&feed.value_text).to_string();
                 (
-                    lex::parse_number(lex::py_strip(&feed.value_text)),
+                    lex::parse_number(&number),
                     format!("{}{}", self.feed_address, feed.value_text),
+                    number,
                 )
             }
         };
@@ -1860,6 +1869,13 @@ impl<'a, 'p> Walk<'a, 'p> {
             Some(literal) => literal,
             None => return skip("feed-unknown", format!("{} is not a number", shown)),
         };
+        // A stored feed: its rate is on the machine, not in the program.
+        if stored_feed(&number, self.stored_feed_max).is_some() {
+            return skip(
+                "feed-unknown",
+                format!("{}, a feed that is stored on the machine", shown),
+            );
+        }
         match unit.as_str() {
             "per-tooth" => return skip("per-tooth", shown),
             "travel-time" => {
