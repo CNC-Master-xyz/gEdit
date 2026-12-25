@@ -680,6 +680,21 @@ fn positions_under_a_modal_program_call_are_left() {
                 "G0 X80. Z-10.",
             ],
         ),
+        // The macros of the machine: G161 to G170 are MODIN with a program of their own.
+        (
+            OKUMA,
+            [
+                "G90 G0",
+                "G161 VA=5",
+                "G0 X80. Z-10.",
+                "G224",
+                "G0 X80. Z-10.",
+            ],
+        ),
+        (
+            OKUMA,
+            ["G90 G0", "G170 Q2", "G0 X80. Z-10.", "MODOUT", "G0 X80. Z-10."],
+        ),
         (
             SINUMERIK,
             ["G90 G54", "MCALL L100", "G0 X10 Z20", "MCALL", "G0 X10 Z20"],
@@ -710,11 +725,6 @@ fn positions_under_a_modal_program_call_are_left() {
             added.findings()
         );
     }
-    // On a machining centre `G169` and `G170` switch the tool-tip compensation; they open no call.
-    let program = ["G90 G0", "G169", "G0 X80. Z-10.", "G170", "G0 X80. Z-10."];
-    let shift = [("dz", Json::Int(5))];
-    let moved = translate(OKUMA, &shift, &program, Some((3, 3)));
-    assert_eq!(moved.text(), "G0 X80. Z-5.");
 }
 
 #[test]

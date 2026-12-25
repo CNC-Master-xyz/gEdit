@@ -22,7 +22,7 @@ Blockers (a command changes a program wrongly, silently):
 - [x] **A tool change is treated as no move.** After `T2 M6`, Expand drops the X/Y of a cycle that drills the hole of the tool before, and Rotate takes its companion axis across `M6`. Right only where the change leaves X/Y alone. Decided: only Expand forgets the positions at a tool change; Rotate and Mirror read the other axis from before it, as the program itself does.
 - [x] **Expand with `G98` and an initial level at or below the hole bottom** writes no retract; the next hole is approached at depth. Rare program.
 - [x] **Sinumerik `MCALL` and Okuma `MODIN`:** positions below a modal call are changed by Address Arithmetic (and by Translate on a selection under `MCALL`), where the same case under Fanuc `G66` is refused.
-- [ ] **Okuma `G161` to `G170`:** on a lathe each runs a macro after every move, like `MODIN`, but positions below it are still changed. On a machining centre `G169` and `G170` switch the tool-tip compensation, and those programs open with the lathe profile today. When the machining centres have their own dialect, add `sets.callAfterMoves: "on"` to these codes in the lathe data.
+- [x] **Okuma `G161` to `G170`:** on a lathe each runs a macro after every move, like `MODIN`, but positions below it were changed. On a machining centre `G169` and `G170` switch the tool-tip compensation; those programs now open with their own profile, so the lathe data marks these codes with `sets.callAfterMoves: "on"`.
 
 Wrong reports (no program is changed):
 

@@ -245,10 +245,11 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     }
   });
 
-  it('Okuma: MODIN runs a program after every move, until MODOUT or G224', () => {
-    // Not G161 to G170: macros of this kind on a lathe, but on a machining centre G169 and G170
-    // switch the tool-tip compensation, and its programs are opened with this profile too.
-    expect(codesWith('okuma', (e) => e.sets?.callAfterMoves === 'on')).toEqual(['MODIN']);
+  it('Okuma lathe: MODIN and the macros G161 to G170 run a program after every move, until MODOUT or G224', () => {
+    // On the machining centre G169 and G170 switch the tool-tip compensation; it has a file of its own.
+    const macros = Array.from({ length: 10 }, (_, i) => `G${161 + i}`);
+    expect(codesWith('okuma', (e) => e.sets?.callAfterMoves === 'on')).toEqual([...macros, 'MODIN']);
+    expect(['G169', 'G170'].map((code) => loadedEntry('okuma-mill', code).sets)).toEqual([undefined, undefined]);
     expect(codesWith('okuma', (e) => e.sets?.callAfterMoves === 'off').sort()).toEqual(['G224', 'MODOUT']);
   });
 
