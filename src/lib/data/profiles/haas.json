@@ -1,0 +1,109 @@
+{
+  "id": "haas",
+  "extends": "fanuc-gcode",
+  "name": "Haas milling",
+  "shortName": "Haas",
+  "version": 1,
+  "machineType": "mill",
+  "codes": "haas",
+  "files": { "filterName": "Haas G-Code" },
+  "detect": {
+    "content": [
+      { "pattern": "^(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])G154(?![\\d.])(?=[^(]{0,200}(?<![A-Z])P0*[1-9]\\d?(?![\\d.]))", "weight": 8 },
+      { "pattern": "^(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])M97(?!\\d)(?=[^(]{0,200}(?<![A-Z])P\\d)", "weight": 8 },
+      { "pattern": "^(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])G187(?![\\d.])[ \\t]*(?:P0*[1-3](?!\\d)|E[.\\d])", "weight": 8 },
+      { "pattern": "^(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])G1(?:55|6[1-69])(?![\\d.])(?=[^(]{0,200}(?<![A-Z])E[-+]?[.\\d])(?=[^(]{0,200}(?<![A-Z])F[.\\d])", "weight": 8 },
+      { "pattern": "^(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])G0*1[23](?![\\d.])(?=[^(]{0,200}(?<![A-Z])I[-+]?[.\\d])(?=[^(]{0,200}(?<![A-Z])K[-+]?[.\\d])(?=[^(]{0,200}(?<![A-Z])Q[-+]?[.\\d])(?=[^(]{0,200}(?<![A-Z])D\\d)", "weight": 8 },
+      { "pattern": "^(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])G150(?![\\d.])(?=[^(]{0,200}(?<![A-Z])P\\d)(?=[^(]{0,200}(?<![A-Z])Q[-+]?[.\\d])(?=[^(]{0,200}(?<![A-Z])D\\d)", "weight": 8 },
+      { "pattern": "^(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])G0*47(?![\\d.])(?=[^(]{0,200}(?<![A-Z])P0*[01](?![\\d.]))(?=[^(]{0,200}(?<![A-Z])X[-+]?[.\\d])(?=[^(]{0,200}(?<![A-Z])Y[-+]?[.\\d])(?=[^(]{0,200}(?<![A-Z])J[-+]?[.\\d])[^(]{0,200}\\(", "weight": 8 },
+      { "pattern": "^(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])G0*7[0-2](?![\\d.])(?=[^(]{0,200}(?<![A-Z])I[-+]?[.\\d])(?=[^(]{0,200}(?<![A-Z])J[-+]?[.\\d])(?=[^(]{0,200}(?<![A-Z])L\\d)(?![^(]{0,200}(?<![A-Z])[ABDEFHPQRUWZ][-+]?[.\\d])", "weight": 8 },
+      { "pattern": "^\\s*%\\s*$", "weight": 5 },
+      { "pattern": "^\\s*[O:]\\d{1,8}(?!\\d)", "weight": 5 },
+      { "pattern": "^\\s*N\\d+", "weight": 1 },
+      { "pattern": "^\\s*(N\\d+\\s*)?[GM]\\d{1,3}(\\.\\d)?(?![\\d.])", "weight": 1 },
+      { "pattern": "^\\s*\\([^)]*\\)\\s*$", "weight": 1 },
+      { "pattern": "(?<![A-Z])M0*6(?!\\d)", "weight": 3 },
+      { "pattern": "(?<![A-Z])G0*4[34](?:\\.4)?(?![\\d.])(?=[^(]*H\\d)", "weight": 3 },
+      { "pattern": "(?<![A-Z])G0*17(?![\\d.])", "weight": 1 },
+      { "pattern": "(?<![A-Z])Y[-+]?\\.?\\d", "weight": 1 }
+    ],
+    "priority": -1
+  },
+  "syntax": { "maxMCodes": 1 },
+  "toolCall": { "trigger": "(?<![A-Z])M0*(?:6|16)(?!\\d)" },
+  "outline": [
+    { "kind": "program", "pattern": "^\\s*[O:](?<name>\\d+)" },
+    { "kind": "program", "pattern": "^\\s*<(?<name>[A-Za-z0-9+\\-_.]+)>" },
+    { "kind": "comment", "pattern": "^\\s*\\((?<text>[^)]*)\\)\\s*$" },
+    { "kind": "stop", "pattern": "(?<![A-Z])M0*[01](?!\\d)" },
+    { "kind": "subprogram-call", "pattern": "(?<![A-Z])(?<text>M0*9[78]\\s*P\\d+(?:\\s*L\\d+)?|G0*65\\s*P\\d+)" },
+    { "kind": "subprogram-call", "pattern": "(?<![A-Z])(?<text>G150)(?![\\d.])(?=[^(]*(?<![A-Z])P\\d)" },
+    { "kind": "end", "pattern": "(?<![A-Z])M0*(?:30|2|99)(?!\\d)" }
+  ],
+  "numbering": {
+    "references": [
+      { "trigger": "(?<![A-Z])M\\s*0*99(?!\\d)", "addresses": ["P"], "program": "caller" },
+      { "trigger": "(?<![A-Z])M\\s*0*9[67](?!\\d)", "addresses": ["P"] },
+      { "trigger": "(?<![A-Z])GOTO", "addresses": ["GOTO"] }
+    ],
+    "calls": [
+      { "trigger": "(?<![A-Z])M\\s*0*98(?!\\d)", "address": "P", "repeatAddress": "L" },
+      { "trigger": "(?<![A-Z])M\\s*0*97(?!\\d)", "address": "O", "repeatAddress": "L", "localAddress": "P" },
+      { "trigger": "(?<![A-Z])G\\s*0*(?:65|66(?:\\.1)?)(?![\\d.])", "address": "P" },
+      { "trigger": "(?<![A-Z])G\\s*150(?![\\d.])", "address": "P" }
+    ]
+  },
+  "machineParams": {
+    "numberInput": {
+      "default": "setting-162-off",
+      "presets": [
+        {
+          "id": "setting-162-off",
+          "label": "Setting 162 off: X50 is 0.050 mm or 0.0050 inch, X50. is 50 mm; G4 P500 waits 0.5 s",
+          "source": "syntax-haas.md §2.1",
+          "verify": true,
+          "value": {
+            "mode": "increment",
+            "incrementMm": "0.001",
+            "incrementInch": "0.0001",
+            "incrementDeg": "0.001",
+            "incrementSec": "0.001",
+            "classes": { "feedPerMin": {"mode": "increment", "increment": "0.0001", "incrementInch": "0.0001"} }
+          }
+        },
+        {
+          "id": "setting-162-on",
+          "label": "Setting 162 on: X50 and X50. are both 50 mm; G4 P500 waits 0.5 s",
+          "source": "syntax-haas.md §2.1",
+          "verify": true,
+          "value": {
+            "mode": "calculator",
+            "incrementMm": "0.001",
+            "incrementInch": "0.0001",
+            "incrementDeg": "0.001",
+            "incrementSec": "0.001",
+            "classes": {
+              "feedPerMin": { "mode": "increment", "increment": "0.0001", "incrementInch": "0.0001" },
+              "dwell": { "mode": "increment", "increment": "0.001" }
+            }
+          }
+        }
+      ],
+      "pointlessFeeds": {
+        "default": "setting-77-off",
+        "source": "syntax-haas.md §2.1",
+        "verify": true,
+        "choices": [
+          { "value": "setting-77-off", "label": "Setting 77 off: F12 is 0.0012 per minute, F12. is 12" },
+          {
+            "value": "setting-77-on",
+            "label": "Setting 77 on: F12 and F12. are both 12 per minute",
+            "classes": { "feedPerMin": {"increment": "1", "incrementInch": "1"} }
+          }
+        ]
+      }
+    },
+    "variants": []
+  },
+  "compare": { "keepComments": ["^\\s*(?:[O:]\\d+|<[^>]*>)", "#\\s*30(?:00|06)\\s*=", "\\([^)]*%", "(?<![A-Z])(?:G0*47(?![\\d.])|M0*(?:95|109)(?!\\d))"] }
+}
