@@ -453,3 +453,56 @@ fn the_travel_check_compares_machine_coordinates_only() {
         [outside(3, "X901", "G15 H0")]
     );
 }
+
+// ---------------------------------------------------------------------------
+// Work coordinate systems of `G15`
+// ---------------------------------------------------------------------------
+
+const TWO_SYSTEMS: [&str; 8] = [
+    "G90 G17 G94 G40",
+    "G15 H1",
+    "G0 X0 Y0 Z100",
+    "G1 X10 F100",
+    "G15 H2",
+    "G0 X0 Y0 Z100",
+    "G1 X50 F100",
+    "G0 Z200",
+];
+
+#[test]
+fn extents_and_backplot_keep_the_systems_of_g15_apart() {
+    let answer = Run::new(&TWO_SYSTEMS).command("extents");
+    let mut places = answer.column("where");
+    places.dedup();
+    assert_eq!(places, ["Program", "G15 H1 (line 2)", "G15 H2 (line 5)"]);
+
+    let resolved =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/resolved");
+    let effective = load(&resolved.join(format!("effective/{}/{}.json", MILL, PRESET)));
+    let codes = load(&resolved.join("codes/okuma-mill.json"));
+    let lines: Vec<String> = TWO_SYSTEMS.iter().map(|line| line.to_string()).collect();
+    let context = object(&[
+        ("contract", Json::Int(2)),
+        (
+            "input",
+            object(&[
+                ("scope", Json::from("document")),
+                ("startLine", Json::Int(1)),
+                ("endLine", Json::Int(lines.len() as i64)),
+            ]),
+        ),
+        ("profile", effective.get("profile").clone()),
+        ("codes", Json::Arr(codes.get("codes").items().to_vec())),
+        ("machine", effective.get("machine").clone()),
+    ]);
+    let out = gedit_nc::backplot::compute(&context, &lines).expect("a backplot");
+    let out = Json::parse(&out).expect("JSON");
+    assert!(
+        out.get("notes")
+            .items()
+            .iter()
+            .any(|note| note.as_str() == Some("offsets-overlaid")),
+        "{}",
+        out.dump()
+    );
+}
