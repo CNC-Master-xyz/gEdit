@@ -3960,6 +3960,31 @@ impl<'a> Run<'a> {
                 ),
             ));
         }
+        if !tool_axis.is_empty() && matches!(group.kind, GroupKind::Modal | GroupKind::Single) {
+            // W can be the tool axis in place of Z, U and V the hole position: a change of
+            // one of the two axes would change a part of the cycle.
+            let second = block
+                .word_tokens()
+                .find(|(_, t)| {
+                    let address = addr(t);
+                    has(&setup.linear, &address)
+                        && !setup.is_twin(&address)
+                        && !vt(t).is_empty()
+                        && crate::path::parallel_axis(&address).is_some_and(|basic| {
+                            has(&setup.chosen, basic) || has(&setup.chosen, &address)
+                        })
+                })
+                .map(|(_, t)| quote(&t.text));
+            if let Some(second) = second {
+                return Some((
+                    "cycle-plane",
+                    format!(
+                        "writes {} while {} is in force: U, V and W can stand for X, Y and Z there, so the tool axis is not certain",
+                        second, name
+                    ),
+                ));
+            }
+        }
         // What moves with a shift of the tool axis.
         for arg in &args {
             if position(self.param_of(entry, arg, cycle_block)) != Some("tool-axis")

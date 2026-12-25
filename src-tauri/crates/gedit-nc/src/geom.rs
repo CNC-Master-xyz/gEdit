@@ -334,6 +334,24 @@ pub const WARNINGS: &[(&str, &[&str], &str)] = &[
     ("tool-nose", &["lathe-z-mirror"], "mirrored for the counter spindle: the tool nose direction (the cutting edge position in each tool's offset) is not in the program. Set it for the counter spindle before this program runs"),
 ];
 
+/// The details of a refusal whose text is not the one of its reason ([`detail_text`]).
+const SECOND_AXIS: &str = "second-axis:";
+
+/// The text of a refusal that names what it found, or `None` for the text of its reason.
+fn detail_text(item: &Refusal) -> Option<String> {
+    let detail = item.detail.as_str();
+    match item.reason.as_str() {
+        "cycle-plane" => {
+            let word = detail.strip_prefix(SECOND_AXIS)?;
+            Some(format!(
+                "{} is written while a drilling cycle is in force: U, V and W can stand for X, Y and Z there, so the tool axis is not certain",
+                word
+            ))
+        }
+        _ => None,
+    }
+}
+
 fn table_text(
     table: &'static [(&'static str, &'static [&'static str], &'static str)],
     id: &str,
@@ -3911,7 +3929,50 @@ fn judge_cycles(
     if roles.iter().any(|r| r.role == "tool-axis") && block.plane.as_deref() != Some("XY") {
         add("cycle-plane", block.plane.as_deref().unwrap_or(""));
     }
+    if let Some(axis) = second_axis(block, op) {
+        add("cycle-plane", &format!("{}{}", SECOND_AXIS, axis));
+    }
     sections
+}
+
+/// The word of an axis beside X, Y and Z (U, V, W) that a block running a drilling cycle
+/// writes, when the transform moves the axis it runs along. A drilling cycle with a level on
+/// the tool axis can drill along W in place of Z (Okuma and Fanuc alike) and take its hole
+/// position from U and V, so only a part of the cycle would be moved.
+fn second_axis(block: &Block, op: Option<&Op>) -> Option<String> {
+    let drills = block.judged.iter().any(|entry| {
+        sets(block.tracker, entry).get("cycle").as_str() == Some("start")
+            && params(entry)
+                .iter()
+                .any(|p| modal::position_of(p) == Some("tool-axis"))
+    });
+    if !drills {
+        return None;
+    }
+    let data = block.data;
+    let (_, place) = block.step.moves.iter().find(|(axis, _)| {
+        !["X", "Y", "Z"].contains(&axis.as_str())
+            && !data.rotary.contains(axis)
+            && !data.angular.contains(axis)
+            && !data.is_twin(axis)
+            && op.is_none_or(|op| moves_along(op, path::parallel_axis(axis)))
+    })?;
+    Some(lex::py_strip(&block.tokens[*place].text).to_string())
+}
+
+/// Whether `op` moves positions along `axis` (`None`: not known, so it may).
+fn moves_along(op: &Op, axis: Option<&str>) -> bool {
+    let Some(axis) = axis else {
+        return true;
+    };
+    match op {
+        Op::Translate(translate) => translate
+            .shift
+            .get(axis)
+            .is_some_and(|shift| !shift.is_zero()),
+        Op::Rotate(_) | Op::Mirror(_) => axis != "Z",
+        Op::LatheZMirror(_) => true,
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -5009,6 +5070,8 @@ pub fn finding_of(item: &Refusal) -> Result<Json, String> {
             crate::json::py_repr(&Json::Str(item.reason.clone()))
         ));
     };
+    let own = detail_text(item);
+    let text = own.as_deref().unwrap_or(text);
     let message = if item.written.is_empty() {
         format!("{}.", capitalised(text))
     } else {

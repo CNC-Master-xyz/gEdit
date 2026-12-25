@@ -120,6 +120,16 @@ pub fn centre_axis(word: &str) -> Option<&'static str> {
         .map(|(_, axis)| *axis)
 }
 
+/// The basic axis an axis runs along beside it (U, V and W), or `None`.
+pub fn parallel_axis(axis: &str) -> Option<&'static str> {
+    match axis {
+        "U" => Some("X"),
+        "V" => Some("Y"),
+        "W" => Some("Z"),
+        _ => None,
+    }
+}
+
 /// The two axes of a plane (`PLANE_AXES.get`).
 pub fn plane_axes(plane: &str) -> Option<(&'static str, &'static str)> {
     PLANE_AXES
@@ -3583,6 +3593,16 @@ impl<'a> PathTracker<'a> {
             if let Some(normal) = normal {
                 forget.insert(normal.to_string());
             }
+        }
+        if cycle == Some("start") {
+            // A drilling axis beside Z (`W`) goes back up with the tool.
+            forget.extend(
+                moves
+                    .iter()
+                    .map(|(axis, _)| axis)
+                    .filter(|axis| parallel_axis(axis).is_some())
+                    .cloned(),
+            );
         }
         for axis in &forget {
             if self.pos.contains_key(axis) {

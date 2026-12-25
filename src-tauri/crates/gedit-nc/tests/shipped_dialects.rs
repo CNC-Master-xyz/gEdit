@@ -790,3 +790,42 @@ fn a_one_shot_cycle_inside_a_modal_one_does_not_end_it() {
         answer.findings()
     );
 }
+
+#[test]
+fn a_fanuc_cycle_that_drills_along_w_is_not_moved_in_z_by_half() {
+    // With G17 the drilling axis is Z or W, whichever the block writes (B-63534EN, page 214):
+    // a shift in Z would change the R level and leave the W.
+    for block in ["G98 G81 X10. Y10. W-10. R2. F100", "G98 G81 X10. Y10. Z-10. W5. R2. F100"] {
+        let program = [
+            "G17 G21 G90 G54",
+            "G0 X0. Y0. Z100. W50.",
+            block,
+            "X20.",
+            "G80",
+        ];
+        translate(FANUC, &[("dz", Json::Int(5))], &program, None).refused(&["3 cycle-plane"]);
+        for axis in ["Z", "W"] {
+            let answer = add(FANUC, &[axis], &program, None);
+            assert_eq!(answer.text().split('\n').nth(2), Some(block));
+            assert_eq!(answer.findings(), ["3 cycle-plane", "4 cycle-plane"]);
+        }
+        // A turn in XY and a shift in X move no W: the cycle is changed as before.
+        let turned = rotate(FANUC, &program, None);
+        assert_eq!(turned.findings(), Vec::<String>::new());
+        assert_eq!(
+            turned.text().split('\n').nth(3),
+            Some("X-10. Y20."),
+            "{}",
+            turned.text()
+        );
+    }
+    // U and V are positions along X and Y.
+    let program = [
+        "G17 G21 G90 G54",
+        "G0 X0. Y0. Z100.",
+        "G98 G81 X10. Y10. Z-10. R2. F100",
+        "U20.",
+        "G80",
+    ];
+    rotate(FANUC, &program, None).refused(&["4 cycle-plane"]);
+}
