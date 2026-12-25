@@ -334,6 +334,66 @@ pub const WARNINGS: &[(&str, &[&str], &str)] = &[
     ("tool-nose", &["lathe-z-mirror"], "mirrored for the counter spindle: the tool nose direction (the cutting edge position in each tool's offset) is not in the program. Set it for the counter spindle before this program runs"),
 ];
 
+/// The details of a refusal whose text is not the one of its reason ([`detail_text`]).
+const UNREAD_FRAME: &str = "unread:";
+const OTHER_SYSTEM: &str = "system:";
+const UNKNOWN_SYSTEM: &str = "unknown-system:";
+const SECOND_AXIS: &str = "second-axis:";
+const SET_IN_MACHINE: &str = "machine:";
+const SET_IN_UNKNOWN: &str = "unknown-machine:";
+
+/// The text of a refusal that names what it found, or `None` for the text of its reason.
+fn detail_text(item: &Refusal) -> Option<String> {
+    let detail = item.detail.as_str();
+    match item.reason.as_str() {
+        "frame" => {
+            if let Some(at) = detail.strip_prefix(UNREAD_FRAME) {
+                let place = if at.contains(" (line ") {
+                    "is in force here"
+                } else {
+                    "is written here"
+                };
+                return Some(format!(
+                    "{} {}, and gEdit cannot read the positions under it as positions of the program. Move the path without it, or cancel it first",
+                    at, place
+                ));
+            }
+            if let Some(at) = detail.strip_prefix(UNKNOWN_SYSTEM) {
+                return Some(format!(
+                    "gEdit cannot tell which work coordinate system {} selects, because its number is not written as a plain number; it may be the machine's own. Write the number, or change the positions by hand",
+                    at
+                ));
+            }
+            let code = detail.strip_prefix(OTHER_SYSTEM)?;
+            Some(format!(
+                "{} puts the positions of this block in another work coordinate system, so they would not move with the program. Write them in the coordinate system in force, or change them by hand",
+                code
+            ))
+        }
+        "cycle-plane" => {
+            let word = detail.strip_prefix(SECOND_AXIS)?;
+            Some(format!(
+                "{} is written while a drilling cycle is in force: U, V and W can stand for X, Y and Z there, so the tool axis is not certain",
+                word
+            ))
+        }
+        "selection-mode" => {
+            let (code, place) = match detail.strip_prefix(SET_IN_UNKNOWN) {
+                Some(code) => (code, "where gEdit cannot tell the work coordinate system"),
+                None => (
+                    detail.strip_prefix(SET_IN_MACHINE)?,
+                    "in machine coordinates",
+                ),
+            };
+            Some(format!(
+                "this block runs under {}, which was written {} and is left as written there; the mirror would have to swap it. Write the arc direction or the compensation side again in this block",
+                code, place
+            ))
+        }
+        _ => None,
+    }
+}
+
 fn table_text(
     table: &'static [(&'static str, &'static [&'static str], &'static str)],
     id: &str,
@@ -1605,7 +1665,13 @@ pub struct Block<'s, 'a> {
     pub in_force: Vec<Ent<'a>>,
     pub data_entries: Vec<&'a Json>,
     pub words_are_data: bool,
+    /// The codes whose axis words are positions of the machine: written in the block, and the
+    /// code that selected the machine coordinate system (Okuma `G15 H0`).
     pub machine_entries: Vec<&'a Json>,
+    /// Every position of the block is in the machine coordinate system.
+    pub in_machine: bool,
+    /// The block writes the level the drilling cycles return to (Okuma `G71`).
+    pub return_level: bool,
     pub pole_set: bool,
     pub blank: bool,
     pub pole_use: bool,
@@ -1717,11 +1783,19 @@ impl<'s, 'a> Block<'s, 'a> {
             .copied()
             .collect();
         let words_are_data = entries.iter().any(|e| tracker.entries.of(e).words_are_data);
-        let machine_entries = entries
+        let system = interp
+            .machine_system()
+            .and_then(|system| interp.entry(&system.code));
+        let mut machine_entries: Vec<&'a Json> = entries
             .iter()
             .filter(|e| modal::axis_words_of(e) == Some("machine"))
             .copied()
             .collect();
+        if let Some(system) = system.filter(|e| !contains_json(&machine_entries, e)) {
+            machine_entries.push(system);
+        }
+        let in_machine = system.is_some();
+        let return_level = entries.iter().any(|e| tracker.entries.of(e).return_level);
         let pole_set = entries
             .iter()
             .any(|e| e.get("pole").as_str() == Some("set"));
@@ -1775,6 +1849,8 @@ impl<'s, 'a> Block<'s, 'a> {
             data_entries,
             words_are_data,
             machine_entries,
+            in_machine,
+            return_level,
             pole_set,
             blank,
             pole_use,
@@ -2053,6 +2129,15 @@ fn classify<'a>(
             "pole"
         };
         return (role, axis, None);
+    }
+    if block.return_level && axis.is_some() {
+        // The level the drilling cycles return to: absolute in every distance mode. A level on
+        // another axis belongs to cycles outside the XY plane, which no transform changes.
+        return if axis.as_deref() == Some("Z") {
+            ("tool-axis", axis, None)
+        } else {
+            ("cycle-position", None, None)
+        };
     }
     if !block.data_entries.is_empty() {
         let found = param_db(&block.data_entries, &address);
@@ -2458,6 +2543,19 @@ pub fn roles_in<'a>(block: &Block<'_, 'a>) -> Vec<WordRole<'a>> {
             }
         }
         i += 1;
+    }
+    if block.in_machine {
+        // Positions of the machine do not move with the program, and their arcs do not turn.
+        out.retain(|role| !matches!(role.role, "code-arc" | "code-comp"));
+        for role in &mut out {
+            if VECTOR_ROLES.contains(&role.role)
+                || role.role.starts_with("polar")
+                || role.role == "direction"
+            {
+                role.role = "data";
+                role.axis = None;
+            }
+        }
     }
     out
 }
@@ -3908,10 +4006,56 @@ fn judge_cycles(
             },
         }
     }
-    if roles.iter().any(|r| r.role == "tool-axis") && block.plane.as_deref() != Some("XY") {
+    if roles.iter().any(|r| r.role == "tool-axis")
+        && !block.return_level
+        && block.plane.as_deref() != Some("XY")
+    {
         add("cycle-plane", block.plane.as_deref().unwrap_or(""));
     }
+    if let Some(axis) = second_axis(block, op) {
+        add("cycle-plane", &format!("{}{}", SECOND_AXIS, axis));
+    }
     sections
+}
+
+/// The word of an axis beside X, Y and Z (U, V, W) that a block running a drilling cycle
+/// writes, when the transform moves the axis it runs along. A drilling cycle with a level on
+/// the tool axis can drill along W in place of Z (Okuma and Fanuc alike) and take its hole
+/// position from U and V, so only a part of the cycle would be moved.
+fn second_axis(block: &Block, op: Option<&Op>) -> Option<String> {
+    let drills = block.judged.iter().any(|entry| {
+        sets(block.tracker, entry).get("cycle").as_str() == Some("start")
+            && params(entry)
+                .iter()
+                .any(|p| modal::position_of(p) == Some("tool-axis"))
+    });
+    if !drills {
+        return None;
+    }
+    let data = block.data;
+    let (_, place) = block.step.moves.iter().find(|(axis, _)| {
+        !["X", "Y", "Z"].contains(&axis.as_str())
+            && !data.rotary.contains(axis)
+            && !data.angular.contains(axis)
+            && !data.is_twin(axis)
+            && op.is_none_or(|op| moves_along(op, path::parallel_axis(axis)))
+    })?;
+    Some(lex::py_strip(&block.tokens[*place].text).to_string())
+}
+
+/// Whether `op` moves positions along `axis` (`None`: not known, so it may).
+fn moves_along(op: &Op, axis: Option<&str>) -> bool {
+    let Some(axis) = axis else {
+        return true;
+    };
+    match op {
+        Op::Translate(translate) => translate
+            .shift
+            .get(axis)
+            .is_some_and(|shift| !shift.is_zero()),
+        Op::Rotate(_) | Op::Mirror(_) => axis != "Z",
+        Op::LatheZMirror(_) => true,
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -4428,11 +4572,37 @@ pub fn refusals_in<'a>(
             .iter()
             .any(|e| modal::frame_of(e) == Some("open"))
     {
-        add("frame", &opened[opened.len() - 1].code);
+        add(
+            "frame",
+            &frame_detail(interp, &opened[opened.len() - 1], false),
+        );
     }
     if let Some(frame) = interp.frame() {
         if moving {
-            add("frame", &format!("{} (line {})", frame.code, frame.line));
+            add("frame", &frame_detail(interp, &frame, true));
+        }
+    }
+    if let Some(system) = interp.other_system() {
+        if moving {
+            match interp.unknown_system() {
+                Some(at) => add(
+                    "frame",
+                    &format!("{}{} (line {})", UNKNOWN_SYSTEM, at.code, at.line),
+                ),
+                None => add("frame", &format!("{}{}", OTHER_SYSTEM, system.code)),
+            }
+        }
+    }
+    if block.in_machine && TURNING.contains(&name) {
+        for (axis, place) in &step.moves {
+            let token = &block.tokens[*place];
+            let zero = token
+                .value
+                .as_ref()
+                .is_some_and(|value| lex::decimal_of(value).is_zero());
+            if data.rotary.contains(axis) && !zero {
+                add("rotary-word", lex::py_strip(&token.text));
+            }
         }
     }
     for entry in &block.entries {
@@ -4507,7 +4677,10 @@ pub fn refusals_in<'a>(
             "point" | "point-inc" | "cycle-position" | "tool-axis" | "pole" | "pole-inc"
         ) {
             let address = role.token.address.as_deref().unwrap_or("").to_uppercase();
-            if block.mode_from_distance(&role.token, &address) && block.distance_assumed() {
+            if !block.return_level
+                && block.mode_from_distance(&role.token, &address)
+                && block.distance_assumed()
+            {
                 add("distance-assumed", lex::py_strip(&role.token.text));
             }
         }
@@ -4771,6 +4944,9 @@ pub fn refusals_in<'a>(
                 add("swap-unknown", stripped);
             }
         }
+        if let Some((place, code)) = set_in_machine(block, moving) {
+            add("selection-mode", &format!("{}{}", place, code));
+        }
         for entry in &block.entries {
             if sets(block.tracker, entry).get("radiusComp").as_str() == Some("on")
                 && modal::comp_side_of(entry).is_none()
@@ -4801,6 +4977,50 @@ pub fn refusals_in<'a>(
     Ok(out)
 }
 
+/// The detail of a `frame` refusal, for [`detail_text`]: the code that opened the frame and
+/// (with `line`) where, marked when the frame is one gEdit cannot read (`frameUnread`).
+fn frame_detail(interp: &modal::ModalInterpreter, frame: &modal::CodeAt, line: bool) -> String {
+    let at = if line {
+        format!("{} (line {})", frame.code, frame.line)
+    } else {
+        frame.code.clone()
+    };
+    let unread = interp
+        .code_entry(&frame.code)
+        .is_some_and(|entry| entry.frame_unread);
+    if unread {
+        format!("{}{}", UNREAD_FRAME, at)
+    } else {
+        at
+    }
+}
+
+/// For a mirror: the arc direction or the compensation side this block takes over from a
+/// block in the machine coordinate system, or under a work system gEdit cannot tell, where it
+/// was left as written; with the prefix of the text that says which.
+fn set_in_machine(block: &Block, moving: bool) -> Option<(&'static str, String)> {
+    let interp = &block.tracker.interp;
+    if !moving || block.in_machine {
+        return None;
+    }
+    interp.groups().iter().find_map(|(_, value)| {
+        let entry = interp.entry(&value.code)?;
+        let sided = modal::comp_side_of(entry).is_some()
+            || (modal::arc_direction_of(entry).is_some()
+                && block.arc.is_some_and(|arc| same_json(arc, entry)));
+        if !sided {
+            return None;
+        }
+        if interp.in_machine_span(value.line) {
+            Some((SET_IN_MACHINE, value.code.clone()))
+        } else if interp.in_unknown_span(value.line) {
+            Some((SET_IN_UNKNOWN, value.code.clone()))
+        } else {
+            None
+        }
+    })
+}
+
 /// The information rows of [`INFO`] for `step` (`notes_of`).
 pub fn notes_of<'a>(
     step: &Step<'a>,
@@ -4827,6 +5047,7 @@ pub fn notes_in<'a>(
     let data = block.data;
     let mut out = Vec::new();
     if !block.machine_entries.is_empty()
+        && block.tracker.interp.other_system().is_none()
         && !writes_values(block, true).is_empty()
         && machine_change(block, roles, op, context)? == Some(false)
     {
@@ -5009,6 +5230,8 @@ pub fn finding_of(item: &Refusal) -> Result<Json, String> {
             crate::json::py_repr(&Json::Str(item.reason.clone()))
         ));
     };
+    let own = detail_text(item);
+    let text = own.as_deref().unwrap_or(text);
     let message = if item.written.is_empty() {
         format!("{}.", capitalised(text))
     } else {

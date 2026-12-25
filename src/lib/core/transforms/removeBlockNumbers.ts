@@ -20,6 +20,13 @@
 // numbers means, but such a line is usually a jump target, so each one is reported to the
 // results panel with a warning.
 //
+// ## Numbers that are data
+//
+// Between Fanuc's `G10 L52` and `G11` the `N` is a parameter number and not a block number
+// (`syntax.blockNumber.dataEntry`, `core/nc/dataEntry.ts`): without it the control has no
+// parameter to write `P1 R20000` into. Every line in there, the one with the `G11` included,
+// stays as written, and one row per data entry says so.
+//
 // ## The jump targets
 //
 // This transform is strictly more destructive than `renumber`: a renumber leaves *a*
@@ -46,9 +53,11 @@
 // delete exactly the block that must stay. Keeping a number twice over costs nothing; a
 // missing jump target costs a crashed program.
 
+import { DataEntryRegions, dataEntryOf, dataEntryStep } from '$lib/core/nc/dataEntry';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import { t } from '$lib/i18n';
-import { continuationRisk, documentOf, stateBefore } from './fragment';
+import { contextBefore, continuationRisk, documentOf, stateBefore } from './fragment';
+import { dataEntryRows } from './dataEntryRows';
 import { labelsOf, mainReferencesOn, referenceAddresses, referencePreflight, referencesOn, scanProgram } from './references';
 import { mainKeyOf, mainPrefixOf, withMainBlocks } from './renumber';
 import type { BlockKey } from './references';
@@ -107,10 +116,18 @@ function keepReferencedOf(cp: CompiledProfile, options: Record<string, unknown>)
  * learn to click through.
  */
 function hasBlockNumber(lines: string[], ctx: TransformContext): boolean {
-  let state: LineState | undefined = stateBefore(ctx);
+  const before = contextBefore(ctx, lines);
+  let state: LineState | undefined = before.state;
+  const rule = dataEntryOf(ctx.cp);
+  let inData = before.dataEntry;
   for (const line of lines) {
     const { tokens, state: next } = tokenizeLine(line, ctx.cp, state);
     state = next;
+    if (rule !== null) {
+      const step = dataEntryStep(inData, line, tokens, ctx.cp, rule);
+      inData = step.after;
+      if (step.inside) continue;
+    }
     if (tokens.some((token) => token.kind === 'blockNumber')) return true;
   }
   return false;
@@ -201,7 +218,12 @@ function runRemove(lines: string[], ctx: TransformContext): TransformResult {
   let kept = 0;
   // The state `lines[0]` begins in, so a Klartext selection that starts inside a `~`
   // block does not read the tail of that block as a numbered head (`fragment.ts`).
-  let state: LineState | undefined = stateBefore(ctx);
+  const before = contextBefore(ctx, lines);
+  let state: LineState | undefined = before.state;
+  // The data entries (Fanuc `G10 L52` … `G11`), whose `N` is no block number.
+  const rule = dataEntryOf(cp);
+  const data = new DataEntryRegions();
+  let inData = before.dataEntry;
 
   const note = (index: number, message: string, severity: Located['severity'] = 'warning'): void => {
     if (skipped.length < ROW_LIMIT) skipped.push({ line: ctx.firstLine + index, message, severity });
@@ -230,6 +252,14 @@ function runRemove(lines: string[], ctx: TransformContext): TransformResult {
     } else if (keep && words.some((word) => word.target === null)) {
       computed++;
       note(i, computedRow);
+    }
+
+    if (rule !== null) {
+      const step = dataEntryStep(inData, line, tokens, cp, rule);
+      inData = step.after;
+      // The empty element of a final newline is no line of it.
+      if (i < lines.length - 1 || line !== '') data.add(i, step);
+      if (step.inside) continue;
     }
 
     // At most one, and only ever at the head of a block (`tokenizeLine`).
@@ -265,6 +295,10 @@ function runRemove(lines: string[], ctx: TransformContext): TransformResult {
   // removed, which it did not.
   if (removed === 0 && kept === 0) skipped.length = 0;
 
+  // One row for each data entry, whatever was removed: it says why those numbers still stand.
+  const dataRows = dataEntryRows(data, lines, ctx);
+  const rows = dataRows.length === 0 ? skipped : [...dataRows, ...skipped].sort((a, b) => a.line - b.line).slice(0, ROW_LIMIT);
+
   if (emptied > 0) warnings.push({ key: 'ncNumbering.removeBlockNumbers.emptied', params: { count: emptied } });
   if (kept > 0) warnings.push({ key: 'ncNumbering.removeBlockNumbers.keptReferenced', params: { count: kept } });
   if (removed > 0 && references > 0) {
@@ -273,9 +307,9 @@ function runRemove(lines: string[], ctx: TransformContext): TransformResult {
   if (removed > 0 && computed > 0) {
     warnings.push({ key: 'ncNumbering.removeBlockNumbers.referencesComputed', params: { count: computed } });
   }
-  const listed = removed === 0 && kept === 0 ? 0 : emptied + references + computed + kept;
-  if (listed > skipped.length) {
-    warnings.push({ key: 'ncNumbering.removeBlockNumbers.skippedTruncated', params: { shown: skipped.length, total: listed } });
+  const listed = dataRows.length + (removed === 0 && kept === 0 ? 0 : emptied + references + computed + kept);
+  if (listed > rows.length) {
+    warnings.push({ key: 'ncNumbering.removeBlockNumbers.skippedTruncated', params: { shown: rows.length, total: listed } });
   }
 
   const summary: Msg =
@@ -285,7 +319,7 @@ function runRemove(lines: string[], ctx: TransformContext): TransformResult {
         ? { key: 'ncNumbering.removeBlockNumbers.allKept', params: { count: kept } }
         : { key: 'ncNumbering.removeBlockNumbers.nothing' };
 
-  return { lines: out, lineMap, summary, skipped, warnings };
+  return { lines: out, lineMap, summary, skipped: rows, warnings };
 }
 
 export const removeBlockNumbers: TransformDef = {

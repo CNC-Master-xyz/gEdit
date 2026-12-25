@@ -295,6 +295,8 @@ interface LexSpec {
   colonProgram: boolean;
   /** P8 `syntax.sequenceNames`: the block-number prefix also names blocks (`NLAP1`). */
   sequenceNames: boolean;
+  /** D7.1 `syntax.sequenceNameLength`: the most characters a name has behind the prefix. */
+  sequenceNameLength: number;
   /** P8 `syntax.labels`, with `d` so the `name` group's position is known. */
   labels: RegExp | null;
   /** P8 `syntax.header`, anchored by the profile at the start of the line. */
@@ -583,6 +585,7 @@ function buildSpec(cp: CompiledProfile): LexSpec {
     // is asked, and `:1234` is that block number there, not the punched-tape marker.
     colonProgram: syntax.blockNumber?.mode !== 'leading-integer' && !commentLeads.has(COLON) && mainStart !== ':',
     sequenceNames: syntax.sequenceNames === true,
+    sequenceNameLength: syntax.sequenceNameLength ?? SEQUENCE_NAME_LENGTH,
     // `d` gives the offsets of the `name` group, so the label token can start where the
     // name starts although the pattern carries the block skip and the block number in
     // front of it (`/1 N10 LOOP_A:`).
@@ -1106,12 +1109,15 @@ function scanBlockNumber(line: string, p: number, limit: number, spec: LexSpec):
   return null;
 }
 
+/** How long a sequence name is behind the prefix when the profile does not say (`syntax.sequenceNameLength`). */
+export const SEQUENCE_NAME_LENGTH = 4;
+
 /**
  * The sequence *name* at `p` (`NLAP1`), on a profile whose block-number prefix names
  * blocks as well as numbering them (`syntax.sequenceNames`).
  *
- * A name is the prefix, a letter, up to three more letters or digits, and a separator or
- * the end of the block behind it. The separator is what the control insists on, and it is
+ * A name is the prefix, a letter, more letters or digits up to the length the profile gives
+ * (`syntax.sequenceNameLength`, four on an Okuma lathe), and a separator or the end of the block behind it. The separator is what the control insists on, and it is
  * what keeps this rule off ordinary code: `N100G0` stays a numbered block and `NLAP1G85`
  * is not a name at all. A name is never a block number, so renumbering never rewrites one.
  */
@@ -1122,7 +1128,7 @@ function scanSequenceName(line: string, p: number, limit: number, spec: LexSpec)
     const nameStart = p + prefix.length;
     if (nameStart >= limit || !isLetter(line.charCodeAt(nameStart))) continue;
     let i = nameStart + 1;
-    while (i < limit && i - nameStart < 4) {
+    while (i < limit && i - nameStart < spec.sequenceNameLength) {
       const code = line.charCodeAt(i);
       if (!isLetter(code) && !isDigit(code)) break;
       i++;

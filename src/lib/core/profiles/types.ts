@@ -395,6 +395,17 @@ export interface Profile {
        * (renumber).
        */
       mainPrefix?: string;
+      /**
+       * Where the block-number address carries data instead of a block number (Fanuc
+       * parameter entry: `G10 L52`, then `N1420 P1 R20000` for parameter 1420, then `G11`).
+       * `code` together with the address `word` and one of its `values` opens the data entry
+       * and `end` closes it. Every line behind the opening block, up to and including the one
+       * with `end`, is left as written by whatever writes or counts block numbers (Renumber,
+       * Remove Block Numbers, the automatic block number); a program start ends it too. The
+       * tokens do not change: the `N1420` stays a `blockNumber`. Absent: the address is a
+       * block number everywhere. Read by `core/nc/dataEntry.ts` and the crate's `data_entry.rs`.
+       */
+      dataEntry?: { code: string; word: string; values: number[]; end: string };
     };
     decimalSeparator: '.' | ',';
     /** True when `X10` and `X10.` mean different values (Fanuc increment system). */
@@ -414,7 +425,7 @@ export interface Profile {
      * has converted it to increments (Fanuc: 8). The program checks report a longer one.
      */
     maxWordDigits?: number;
-    /** M10 (WP10.2). The most M codes the control takes in one block (Okuma: 8). */
+    /** M10 (WP10.2). The most M codes the control takes in one block (Okuma lathe: 8). */
     maxMCodes?: number;
     /**
      * P8. The block-number prefix also carries **names**: `N` followed by a letter-led
@@ -424,6 +435,11 @@ export interface Profile {
      * never joins a block number to its block on such a profile (syntax-okuma §3.1).
      */
     sequenceNames?: boolean;
+    /**
+     * D7.1. The most characters a sequence name has behind the prefix, 4 when absent (an
+     * Okuma lathe: `NLAP1`); the OSP machining centre takes 5 (`NSTART`).
+     */
+    sequenceNameLength?: number;
     /**
      * P8. An address that matches this at the start of a word takes `=` and an expression
      * (Okuma `SB=1200`, Sinumerik `CR=15`, `S3=2500`, `R1=R2*2`).
@@ -688,6 +704,13 @@ export interface Profile {
      * names no main spindle, and every numbered spindle is another one.
      */
     mainSpindle?: string;
+    /**
+     * For a control where a feed written as a whole number from 1 to this, without a decimal
+     * point, picks a feed stored on the machine and is no feed rate (Okuma machining centre:
+     * 9, for `F1` to `F9`; `F1.` is a rate). Scale Feed leaves such a word and writes no
+     * result that reads as one.
+     */
+    storedFeedMax?: number;
     /**
      * Phase 4 (P4a prelude; Phase 4 plan §6.2, AD-42). The words that give an arc its
      * direction in a dialect that writes no `G2`/`G3` (Klartext `{ "DR+": "ccw", "DR-": "cw" }`):

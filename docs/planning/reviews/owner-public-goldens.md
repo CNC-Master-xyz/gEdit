@@ -41,13 +41,15 @@ Both programs open with G-code system A (`detected` in the golden).
 
 ## Okuma (4)
 
-The three milling programs are for a machining-centre control and gEdit has only the Okuma turning profile, so they open with it. Their map shows no tool changes today (the turning tool rule wants a four- or six-digit `T` word); the golden is the map the program means. Check that `T1 M6` and the tool numbers listed are right.
+The three milling programs are for a machining-centre control and open with the Okuma
+machining-centre profile. Their tool rows are the `T… M6` lines. The fourth is a turning program
+and opens with the lathe profile.
 
 | Done | Program | Opens as | Program map to check | Source and goldens |
 |---|---|---|---|---|
-| [ ] | `2.5D_MILLING.min`: The 2.5D part for the machining-centre control: `G15 H1` work offsets, `G56 H1` length offsets, `T1 M6`, no header and no program number. | Okuma (`okuma-osp`) | **Known gap, the golden holds the right answer:** 4 tool changes, T1 (line 6), T2 (line 222), T3 (line 638), T4 (line 747). gEdit shows none today. | [program](../../../tests/fixtures/nc/owner-public/okuma-osp/2.5D_MILLING.min); [_known-gaps.json](../../../tests/fixtures/expected/outline/owner-public/_known-gaps.json) |
-| [ ] | `5X_MILLING.min`: 5-axis at constant Z between `G169` and `G170`. | Okuma (`okuma-osp`) | **Known gap, the golden holds the right answer:** 1 tool changes, T1 (line 6). gEdit shows none today. | [program](../../../tests/fixtures/nc/owner-public/okuma-osp/5X_MILLING.min); [_known-gaps.json](../../../tests/fixtures/expected/outline/owner-public/_known-gaps.json) |
-| [ ] | `DRILLING.min`: Drilling, tapping (`G84`), reaming and boring cycles over modal hole positions, and a tapping pass with chip breaking written out as single `G1` moves between `M3`/`M4`/`M5` reversals, 5,044 lines. | Okuma (`okuma-osp`) | **Known gap, the golden holds the right answer:** 5 tool changes, T1 (line 6), T2 (line 73), T3 (line 4982), T5 (line 5008), T4 (line 5027). gEdit shows none today. | [program](../../../tests/fixtures/nc/owner-public/okuma-osp/DRILLING.min); [_known-gaps.json](../../../tests/fixtures/expected/outline/owner-public/_known-gaps.json) |
+| [ ] | `2.5D_MILLING.min`: The 2.5D part for the machining-centre control: `G15 H1` work offsets, `G56 H1` length offsets, `T1 M6`, no header and no program number. | Okuma M (`okuma-osp-mill`) | 18 map rows; 4 tool rows: T1 (line 6), T2 (line 222), T3 (line 638), T4 (line 747) | [program](../../../tests/fixtures/nc/owner-public/okuma-osp-mill/2.5D_MILLING.min); [outline golden](../../../tests/fixtures/expected/outline/owner-public/okuma-osp-mill/2.5D_MILLING.min.json) |
+| [ ] | `5X_MILLING.min`: 5-axis at constant Z between `G169` and `G170`. | Okuma M (`okuma-osp-mill`) | 6 map rows; 1 tool row: T1 (line 6) | [program](../../../tests/fixtures/nc/owner-public/okuma-osp-mill/5X_MILLING.min); [outline golden](../../../tests/fixtures/expected/outline/owner-public/okuma-osp-mill/5X_MILLING.min.json) |
+| [ ] | `DRILLING.min`: Drilling, tapping (`G84`), reaming and boring cycles over modal hole positions, and a tapping pass with chip breaking written out as single `G1` moves between `M3`/`M4`/`M5` reversals, 5,044 lines. | Okuma M (`okuma-osp-mill`) | 23 map rows; 5 tool rows: T1 (line 6), T2 (line 73), T3 (line 4982), T5 (line 5008), T4 (line 5027) | [program](../../../tests/fixtures/nc/owner-public/okuma-osp-mill/DRILLING.min); [outline golden](../../../tests/fixtures/expected/outline/owner-public/okuma-osp-mill/DRILLING.min.json) |
 | [ ] | `TURN.min`: The turning part for the OSP lathe: `G140`, six-digit `T010101`, `G50 S`, `G96`/`G97`, `G95`, the one-block thread cycle `G71 … F2`, and driven tools with `SB=`, `M13`, `G101` and the tapping cycle `G184`. | Okuma (`okuma-osp`) | 44 map rows; 8 tool rows: T01 (line 6), T02 (line 163), T03 (line 192), T04 (line 209), T05 (line 268), T06 (line 290), T07 (line 313), T08 (line 617) | [program](../../../tests/fixtures/nc/owner-public/okuma-osp/TURN.min); [outline golden](../../../tests/fixtures/expected/outline/owner-public/okuma-osp/TURN.min.json) |
 
 ## Sinumerik turning (1)
@@ -72,8 +74,8 @@ The files that hold the goldens carry the mark themselves. Read each once.
 | Done | File | What to look at |
 |---|---|---|
 | [ ] | [expected/detect/owner-public.json](../../../tests/fixtures/expected/detect/owner-public.json) | The 20 profile names against the programs above, the two `gcodeSystem: A` entries for the Fanuc lathe programs, and `knownGaps` being empty. |
-| [ ] | [expected/outline/owner-public/_known-gaps.json](../../../tests/fixtures/expected/outline/owner-public/_known-gaps.json) | The three Okuma milling programs: the tool changes listed as line and tool are the ones you expect (`2.5D_MILLING.min` four tools, `5X_MILLING.min` one, `DRILLING.min` five). The reason says gEdit's turning tool rule is why the map is empty. |
-| [ ] | [expected/owner-public/known-gaps.json](../../../tests/fixtures/expected/owner-public/known-gaps.json) | The notes and the three Okuma milling entries (fix: the machining-centre profile). No unknown token is listed for any of the 20 programs. |
+| [ ] | [expected/outline/owner-public/_known-gaps.json](../../../tests/fixtures/expected/outline/owner-public/_known-gaps.json) | That `gaps` is empty: no published program has a wrong program map today. |
+| [ ] | [expected/owner-public/known-gaps.json](../../../tests/fixtures/expected/owner-public/known-gaps.json) | The notes. `files` is empty: no unknown token is listed for any of the 20 programs. |
 
 ## Counts
 

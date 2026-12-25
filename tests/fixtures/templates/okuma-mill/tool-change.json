@@ -1,0 +1,20 @@
+{
+  "$format": 1,
+  "codes": "okuma-mill",
+  "profile": "okuma-osp-mill",
+  "template": "tool-change",
+  "values": {
+    "next": "2"
+  },
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 T1 M6 (D10 END MILL)\nN120 T2\nN130 G0 X0. Y0. S3200 M3\nN140 G56 Z30. H1 M8"
+}

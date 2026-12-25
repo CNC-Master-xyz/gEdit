@@ -432,6 +432,7 @@ describe('the resolved fixtures', () => {
       'fanuc-lathe',
       'heidenhain-klartext',
       'okuma-osp',
+      'okuma-osp-mill',
       'sinumerik',
       'sinumerik-mill',
     ]);

@@ -79,6 +79,8 @@ describe('the feed marker (T210)', () => {
       // Owner 2026-10-30: G181, G182, G183 and G189 moved to feedPerMin (LG33-019-R22 p.210).
       // Control help round: the F of G178, G179 and G298, the driven-tool tapping cycles.
       okuma: 12,
+      // D7.1: the machining centre's own file (cycles, area machining, coordinate pattern calls).
+      'okuma-mill': 27,
       sinumerik: 45,
     });
   });

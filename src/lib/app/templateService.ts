@@ -13,7 +13,9 @@
 //   2. **`render(id, templateId, values, line)`** builds the `TemplateEnv` from the document: the
 //      compiled profile; the number of the nearest numbered block at or above `line` (at most
 //      `SCAN_UP` lines up); whether the program is numbered (a `consecutive` profile always,
-//      else a block number found above or in the `SCAN_DOWN` lines below); the date and time
+//      else a block number found above or in the `SCAN_DOWN` lines below; a parameter number
+//      of a data entry, Fanuc `G10 L52` … `G11`, is no block number, and text inserted into
+//      one gets none: `core/nc/dataEntry.ts`); the date and time
 //      of the user's clock (`sys.date` `YYYY-MM-DD`, `sys.time` `HH:MM`); the file name and
 //      stem. It then calls `renderTemplate`.
 //   3. **`insert(templateId, values?)`** on the active document. A locked document is refused
@@ -57,6 +59,7 @@ import { blockRange, type InspectInput } from '$lib/core/codes/inspect';
 import { initialValues } from '$lib/core/forms/values';
 import { numberClassOf, valueOf } from '$lib/core/machines/numbers';
 import { parseNumber } from '$lib/core/nc/numbers';
+import { dataEntryAfter, dataEntryOf, dataEntryStepOf } from '$lib/core/nc/dataEntry';
 import { blockNumberOf } from '$lib/core/nc/tokenizer';
 import { isNcDocumentPath } from '$lib/core/profiles/ncDocument';
 import {
@@ -277,15 +280,39 @@ export function templateEnv(io: DocumentLines, id: DocId, cp: CompiledProfile, l
     return found !== null && Number.isFinite(found.value) ? found.value : null;
   };
 
-  let prev: number | null = null;
+  const consecutive = cp.profile.numbering.mode === 'consecutive';
   const from = Math.max(1, at - SCAN_UP + 1);
   const above = io.editor.getLines(id, from, at);
-  for (let i = above.length - 1; i >= 0 && prev === null; i--) prev = numberValue(above[i]);
+  const nearest = (isBlock: (index: number) => boolean): number | null => {
+    for (let i = above.length - 1; i >= 0; i--) {
+      const value = numberValue(above[i]);
+      if (value !== null && isBlock(i)) return value;
+    }
+    return null;
+  };
+  let prev = nearest(() => true);
 
-  let numbered = cp.profile.numbering.mode === 'consecutive' || prev !== null;
-  if (!numbered && at < count) {
+  // The `N` words of a data entry are data (Fanuc `G10 L52` … `G11`): none of them is the block
+  // number above, and text that goes into one gets no number, which would be data as well. Asked
+  // only once an `N` was found above: a program without one needs no look further up.
+  const rule = dataEntryOf(cp);
+  let inData = false;
+  const isData = (text: string): boolean => {
+    if (rule === null) return false;
+    const step = dataEntryStepOf(inData, text, cp, rule);
+    inData = step.after;
+    return step.inside;
+  };
+  if (rule !== null && prev !== null) {
+    if (from > 1) inData = dataEntryAfter((n) => io.editor.getLines(id, n, n)[0] ?? '', from - 1, cp);
+    const data = above.map(isData);
+    prev = inData ? null : nearest((i) => !data[i]);
+  }
+
+  let numbered = consecutive || prev !== null;
+  if (!numbered && !inData && at < count) {
     for (const text of io.editor.getLines(id, at + 1, Math.min(count, at + SCAN_DOWN))) {
-      if (numberValue(text) !== null) {
+      if (!isData(text) && numberValue(text) !== null) {
         numbered = true;
         break;
       }

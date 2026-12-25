@@ -1,0 +1,22 @@
+{
+  "note": "The selection starts inside the data entry; the G10 stands above it and is read from the document.",
+  "profile": "fanuc-gcode",
+  "scope": {
+    "startLine": 4,
+    "endLine": 7
+  },
+  "options": {
+    "start": 100
+  },
+  "expect": {
+    "summary": "ncNumbering.renumber.summary",
+    "skipped": [
+      {
+        "line": 4,
+        "severity": "info"
+      }
+    ],
+    "warnings": [],
+    "preflight": null
+  }
+}

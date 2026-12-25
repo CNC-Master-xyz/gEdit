@@ -235,6 +235,8 @@ describe('the arc flag in the code databases', () => {
     'fanuc-lathe': ['G2', 'G3'],
     'fanuc-lathe-b': ['G2', 'G3'],
     okuma: ['G102', 'G103', 'G132', 'G133', 'G2', 'G3'],
+    // D7.1: the arcs in space G172 and G173 are arcs without a direction (`arcDirection`): nobody read their words.
+    'okuma-mill': ['G172', 'G173', 'G2', 'G3'],
     sinumerik: ['CIP', 'CT', 'G2', 'G3'],
     // BL-templates-data (T155): the milling database extends `sinumerik` and inherits its arcs.
     'sinumerik-mill': ['CIP', 'CT', 'G2', 'G3'],

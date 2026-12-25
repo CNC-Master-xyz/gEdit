@@ -396,6 +396,44 @@
                 ]
               },
               "x-gedit-advanced": true
+            },
+            "dataEntry": {
+              "title": "Data entry",
+              "description": "Where the letter of a block number carries data instead, for example a parameter number between G10 L52 and G11 on Fanuc. Renumbering, removing block numbers and the automatic block number leave these lines as they are.",
+              "type": "object",
+              "properties": {
+                "code": {
+                  "title": "Starts with",
+                  "description": "The code that starts the data entry, for example \"G10\".",
+                  "type": "string",
+                  "pattern": "^[A-Za-z]{1,8}[0-9]{1,6}$"
+                },
+                "word": {
+                  "title": "Beside it",
+                  "description": "The address that has to stand beside the code, for example \"L\".",
+                  "$ref": "#/$defs/address"
+                },
+                "values": {
+                  "title": "Its values",
+                  "description": "The values of that address that start a data entry, for example [50, 52]. With any other value the code is an ordinary block.",
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 999999
+                  },
+                  "x-gedit-kind": "text-list"
+                },
+                "end": {
+                  "title": "Ends with",
+                  "description": "The code that ends the data entry, for example \"G11\". Its line still belongs to the data.",
+                  "type": "string",
+                  "pattern": "^[A-Za-z]{1,8}[0-9]{1,6}$"
+                }
+              },
+              "x-gedit-advanced": true
             }
           }
         },
@@ -468,6 +506,13 @@
           "title": "Block names",
           "description": "True when a block number letter may also carry a name, for example NLAP1 on Okuma. Such a name is never renumbered.",
           "type": "boolean",
+          "x-gedit-advanced": true
+        },
+        "sequenceNameLength": {
+          "title": "Longest block name",
+          "description": "The most characters a block name has after its letter, for example 5 for NSTART on an Okuma machining centre. 4 when it is left out.",
+          "type": "integer",
+          "minimum": 1,
           "x-gedit-advanced": true
         },
         "assignment": {
@@ -1338,6 +1383,14 @@
           "x-gedit-kind": "text-list",
           "x-gedit-advanced": true
         },
+        "storedFeedMax": {
+          "title": "Stored feed numbers",
+          "description": "For a control where a feed written as one digit without a decimal point picks a feed stored on the machine, the largest such digit, for example 9 on an Okuma machining centre (F1 to F9; F1. is 1 mm per minute). Scale Feed leaves these words as written and writes no result that would read as one. Left out: every feed word is a feed rate.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9,
+          "x-gedit-advanced": true
+        },
         "mainSpindle": {
           "title": "Main spindle number",
           "description": "The number of the main spindle where spindles are numbered, for example \"1\" on Siemens (S1= is then the main spindle).",
@@ -2127,6 +2180,16 @@
                 "required": [
                   "prefix"
                 ]
+              },
+              "properties": {
+                "dataEntry": {
+                  "required": [
+                    "code",
+                    "word",
+                    "values",
+                    "end"
+                  ]
+                }
               }
             },
             "callTargets": {

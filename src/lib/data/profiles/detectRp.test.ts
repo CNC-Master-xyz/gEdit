@@ -131,7 +131,9 @@ describe('an Okuma program without the $NAME.MIN% header', () => {
     for (const line of certain) {
       const scores = lineScores(line);
       expect(scores.get(OKUMA), line).toBe(CERTAIN_WEIGHT);
-      for (const id of IDS.filter((other) => other !== OKUMA)) expect(scores.get(id)!, `${line}: ${id}`).toBeLessThanOrEqual(1);
+      for (const id of IDS.filter((other) => !other.startsWith(OKUMA))) expect(scores.get(id)!, `${line}: ${id}`).toBeLessThanOrEqual(1);
+      // The machining-centre child (D7.1) never outscores the lathe on a lathe's marker.
+      expect(scores.get('okuma-osp-mill')!, line).toBeLessThan(CERTAIN_WEIGHT);
     }
     // `G140`/`G141` (turning and milling mode) is a marker, not a certain one: another ISO
     // control writes a lone `G141` for its own purpose. Nor is a lone `G13`/`G14` (turret

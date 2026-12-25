@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "okuma-mill",
+  "profile": "okuma-osp-mill",
+  "template": "conditional-jump",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 IF [VC1 EQ 1] N100"
+}

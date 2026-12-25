@@ -1,0 +1,8 @@
+{
+  "operation": "multiply",
+  "operand": 2,
+  "addresses": [
+    "F",
+    "C"
+  ]
+}

@@ -26,7 +26,7 @@ saving it in a few steps.
 |---|---|
 | [Quick start](start.md) | Open a program, find your way, run a command, see the path, compare, save, and get help |
 | This page | The window, files, never losing work, navigation, searching, code help, comparing, settings, and the limits |
-| [Dialects](dialects.md) | Dialect profiles: what they decide, which six ship, how the dialect is picked |
+| [Dialects](dialects.md) | Dialect profiles: what they decide, which seven ship, how the dialect is picked |
 | [Machines](machines.md) | Machine configurations: what `X50` is worth on **your** control, how to tell gEdit, and how to move your machines to another computer |
 | [Your own profiles and code files](profiles.md) | Profiles for one shop, machine or folder, and your own G and M codes in the help; the Profiles page; when a profile of yours is used |
 | [Understanding a block](inspector.md) | The code inspector (what each word means on your machine and what is in force at the cursor, and changing a value from it), the hover with a cycle's parameters, and the motion colours |
@@ -68,7 +68,7 @@ Across the top is the **ribbon**, with eight tabs:
 | **File** | New, Open, Save, Save As, Save All, Close, **Reload** (read the file again from disk, [below](#reload-from-disk)) · the recent-files list · **Insert File** and **Append File**, **Print** and **Export as HTML** — see [Editing comfort](editing.md) |
 | **Edit** | Undo, redo, find, replace, comment, duplicate, move, delete line, select all, upper and lower case (plain text commands; on a program use **Convert Case…** on the NC tab) · **Find All…**, **Find in Folder…**, **Replace All…**, **Find Whole Address…** ([Searching](#searching)) · **Go to Line or Block…** · **Typing**: **Upper-Case Typing** switches [upper case while you type](#typing-forced-upper-case-and-no-accidental-joins) off or on for this session, **Auto Space** and **Automatic Block Number** do the same for the [two helps of Editing comfort](editing.md#auto-space) · **Bookmarks** ([Bookmarks](editing.md#bookmarks)) · **Block Range** ([Block Range](editing.md#select-and-delete-block-range)) |
 | **Insert** | The [Insert panel](templates.md#the-insert-tab), **Edit Cycle…**, and the template manager — see [Writing with templates](templates.md) |
-| **NC** | Renumbering, removing block numbers, the cleanups, block skip and selecting a tool segment — see [Transformations](transformations.md) · group **Channels** — see [Channels](channels.md) |
+| **NC** | Renumbering, removing block numbers (both leave the lines between a Fanuc `G10 L52` and its `G11` alone, where `N` is a parameter number), the cleanups, block skip and selecting a tool segment — see [Transformations](transformations.md) · group **Channels** — see [Channels](channels.md) |
 | **Backplot** | The controls of the [Backplot](backplot.md) panel, listed in [The Backplot tab](backplot.md#the-backplot-tab) |
 | **Tools** | Compare ([Comparing two programs](#comparing-two-programs)) · the **Built-in Commands** group, a button with an icon for each of the eleven built-in commands — **Program checks**, **Scale feed rates**, **Scale spindle speeds**, **Tool list**, **Extents**, **Address arithmetic**, **Translate**, **Rotate**, **Mirror**, **Expand Drilling Cycles**, **Statistics and Time** (see [Scripts](scripts.md#the-built-in-commands)) · **Check Wait Codes** for [channels](channels.md#check-wait-codes) · **Test Profile on Document** for [profiles of your own](profiles.md#testing-a-profile-on-a-program) |
 | **Scripts** | Run a script, stop it, your own scripts (**My Scripts**), **New Script**, **Edit Script**, **Rescan**, **Add Folder**, **Add Demo Scripts** — see [Scripts](scripts.md) |
@@ -1175,11 +1175,12 @@ Being clear about this saves disappointment on the shop floor.
   lathe program, and do not turn conventional milling back into climb milling: you do. Check
   the result on the machine's own simulation. What they do not cover is under
   [What translate, rotate and mirror do not cover](scripts.md#what-translate-rotate-and-mirror-do-not-cover).
-- **Six dialects: Fanuc mill, Fanuc lathe, Heidenhain Klartext, Okuma OSP for turning, and
-  Sinumerik 840D for turning and for milling.** Milling on an Okuma control is not covered:
-  an Okuma milling program opens with the turning profile, which reads some of its codes
-  wrongly — see [Dialects](dialects.md#milling-on-okuma-and-sinumerik). A program for any
-  other control opens with the profile that fits best.
+- **Seven dialects: Fanuc mill, Fanuc lathe, Heidenhain Klartext, Okuma OSP for turning and for
+  the machining centre, and Sinumerik 840D for turning and for milling.** The Okuma
+  machining-centre dialect was written from the control manual and not tried on a machine; the
+  commands refuse or leave some blocks and do not read a few things correctly — see
+  [Dialects](dialects.md#what-the-commands-do-not-do-on-this-dialect). A program for any other
+  control opens with the profile that fits best.
 - **Channels are read, not run.** For a control with several channels (two turrets, two
   paths) gEdit can show the channels apart and check that the wait codes fit each other. It
   does not know what a wait does at the machine, it reorders and synchronizes nothing, shows

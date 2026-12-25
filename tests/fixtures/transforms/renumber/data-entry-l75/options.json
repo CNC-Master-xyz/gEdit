@@ -1,0 +1,22 @@
+{
+  "note": "Tool management data (G10 L75): a data line may hold nothing but its N number, and the T and C lines below it have none. No line gets a number, a blank line in the data included.",
+  "profile": "fanuc-gcode",
+  "options": {
+    "skipEmpty": false
+  },
+  "expect": {
+    "summary": "ncNumbering.renumber.summarySkipped",
+    "skipped": [
+      {
+        "line": 1,
+        "severity": "info"
+      },
+      {
+        "line": 3,
+        "severity": "info"
+      }
+    ],
+    "warnings": [],
+    "preflight": null
+  }
+}

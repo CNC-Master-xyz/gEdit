@@ -6,35 +6,11 @@
     "unknown: one entry per distinct token text, with how often it occurs and its first line. 'fix' names the work package expected to remove it, or 'allow' for a token that is legitimately not code, or not read as code by a decision, and stays listed with its reason.",
     "map: the program map differs from what the program means; the expected tools are in expected/outline/owner-public/_known-gaps.json, which outline.test.ts runs as expected failures. 'fix' as above.",
     "Re-measured by WP9.6 on the M9 Wave A integration (m9/int), with both tokenizers. Relabelled since P9: the Fanuc lathe ';' end of block is read as an operator (WP9.3) and no longer listed; the Klartext program names are one token each now (WP9.3) and listed as 'allow'; the four Siemens milling programs moved to owner-public/sinumerik-mill/ (WP9.1), where their maps are right, so their map entries are gone; CYCLE800 alone and HOME stay unknown by the integrator's decision (I9) and are listed as 'allow'. Since the owner's answer of 2026-10-08 (M9-3) a name alone in its block is a call, so CYCLE800 alone and HOME are no longer unknown and their entries are gone.",
+    "D7.1: the three Okuma machining-centre programs moved to owner-public/okuma-osp-mill/, where their maps are right and no token is unknown, so their entries are gone.",
     "An entry that no longer happens is removed, and a new one needs a reason: the tests fail on both.",
     "M12.5 (WP-RP2): the Klartext program names of BEGIN PGM and END PGM and the cycle names after CYCL DEF are text tokens now (syntax.freeText, plan section 7.16 #179), so the five Klartext programs have no unknown token left and their entries are gone.",
     "ownerReviewed stays false until the owner has read these reasons (plan section 9.2)."
   ],
   "ownerReviewed": false,
-  "files": {
-    "nc/owner-public/okuma-osp/2.5D_MILLING.min": {
-      "profile": "okuma-osp",
-      "unknown": [],
-      "map": {
-        "why": "An Okuma machining-centre program read with the turning profile (R9 is not part of M9): T1 M6 is no tool change for the lathe's four- or six-digit tool rule, so the map shows no tool.",
-        "fix": "R9 (Phase 4, or when a programming manual of the machining-centre control arrives)"
-      }
-    },
-    "nc/owner-public/okuma-osp/5X_MILLING.min": {
-      "profile": "okuma-osp",
-      "unknown": [],
-      "map": {
-        "why": "An Okuma machining-centre program read with the turning profile (R9 is not part of M9): T1 M6 is no tool change for the lathe's four- or six-digit tool rule, so the map shows no tool.",
-        "fix": "R9 (Phase 4, or when a programming manual of the machining-centre control arrives)"
-      }
-    },
-    "nc/owner-public/okuma-osp/DRILLING.min": {
-      "profile": "okuma-osp",
-      "unknown": [],
-      "map": {
-        "why": "An Okuma machining-centre program read with the turning profile (R9 is not part of M9): T1 M6 is no tool change for the lathe's four- or six-digit tool rule, so the map shows no tool.",
-        "fix": "R9 (Phase 4, or when a programming manual of the machining-centre control arrives)"
-      }
-    }
-  }
+  "files": {}
 }

@@ -1172,7 +1172,8 @@ fn hidden_cycle(step: &Step, tracker: &PathTracker) -> Option<String> {
         return None;
     }
     if step.kind == "frame" {
-        return Some(match interp.frame() {
+        let system = interp.machine_system().cloned();
+        return Some(match system.or_else(|| interp.frame()) {
             Some(frame) => format!("{} (line {})", frame.code, frame.line),
             None => "None (line None)".to_string(),
         });
@@ -2435,7 +2436,7 @@ impl<'t, 'a> Block<'t, 'a> {
             }
         }
         let plane = interp.plane().to_string();
-        let frame = interp.frame();
+        let frame = interp.machine_system().cloned().or_else(|| interp.frame());
         if comp {
             self.refuse("radius-comp", "");
         }

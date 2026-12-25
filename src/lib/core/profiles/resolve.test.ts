@@ -153,6 +153,7 @@ describe('resolveProfiles', () => {
       ['fanuc-lathe', 'fanuc-gcode'],
       ['heidenhain-klartext'],
       ['okuma-osp'],
+      ['okuma-osp-mill', 'okuma-osp'],
       ['sinumerik'],
       ['sinumerik-mill', 'sinumerik'],
     ]);

@@ -669,7 +669,7 @@ describe('B1: the lathe codes added from the manuals', () => {
       // Wave Y data batch: G17, G18 and G19 held in force (modal), G18 at power-on.
       // Control help round: the M codes are new, G178/G179 say how F is worked out, and
       // G183 has the meaning of its L; G190 cuts on the side too, and G298 is new.
-      'G2', 'G3', 'G17', 'G18', 'G19', 'G20', 'G21', 'G24', 'G25', 'G31', 'G32', 'G33', 'G41', 'G42', 'G75', 'G76', 'G84', 'G85', 'G86', 'G93', 'G102', 'G103', 'G119', 'G132', 'G133', 'G178', 'G179', 'G183', 'G190', 'G298', 'G313', 'G314', 'GOTO', 'IF',
+      'G2', 'G3', 'G17', 'G18', 'G19', 'G20', 'G21', 'G24', 'G25', 'G31', 'G32', 'G33', 'G41', 'G42', 'G75', 'G76', 'G84', 'G85', 'G86', 'G93', 'G102', 'G103', 'G119', 'G132', 'G133', 'G178', 'G179', 'G183', 'G190', 'G224', 'G298', 'G313', 'G314', 'GOTO', 'IF',
       'M20', 'M21', 'M57', 'M58', 'M59', 'M63', 'M85', 'M86', 'M87', 'M100', 'M136', 'M140', 'M141', ...range(160, 165, 'M'),
     ]);
     for (const e of ENTRIES.filter((row) => reviewOf(row) !== undefined)) expect(reviewOf(e), e.code).toBe('pending');

@@ -173,6 +173,13 @@ export interface ModalState {
   tool: { station: string; written: string; line: number } | null;
   feed: WordSeen | null;
   speed: WordSeen | null;
+  /**
+   * While a code with `sets.spindleWord: 'angle'` is in force (Okuma `G297`, until `G296`):
+   * the code, its line and the last spindle position written. The plain spindle word is then a
+   * position of the spindle and no speed, so `speed` stays. Null while none is in force, and
+   * absent on a database without such a code.
+   */
+  spindleAngle?: { code: string; line: number; position: string | null } | null;
   /** The last clamp value: an `S` in a `sets.speedLimit` block, or a `speedLimitWords` assignment. */
   speedLimit: WordSeen | null;
   /**

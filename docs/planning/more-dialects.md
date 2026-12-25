@@ -2,11 +2,13 @@
 
 Status: **started on the owner's word on 2026-12-25.** The owner confirmed the order (D7.1,
 then D7.2) and said to go on without waiting for answers, so the three decisions of the
-prelude stand as proposed until the owner changes them. D7.0 is done; D7.1 is in work. Each
+prelude stand as proposed until the owner changes them. D7.0 is done. D7.1 is
+built and documented on its branch, with the changes to the commands on the new dialect; it
+has not landed yet ([what is open](#d71-okuma-osp-machining-centre)). Each
 finished part is committed to `dev`. This plan is step **D7** of
 [part D of the finish plan](v1.2-finish.md#d-after-v120).
 
-gEdit reads six dialects. The manuals knowledge base holds enough to add nine more controls
+gEdit reads seven dialects, the Okuma machining centre of D7.1 included. The manuals knowledge base holds enough to add nine more controls
 and a set of machine presets. Which manuals are there, with pages, is on
 [the control help coverage page](control-help-coverage.md#controls-in-the-knowledge-base-that-gedit-has-no-profile-for);
 this page says in what order to build them, what each one costs and what has to be decided
@@ -95,8 +97,37 @@ data first, with four small code gaps and several inherited lists to restate. Se
   marker that picks the new profile. `G15 H` and `G16 H` are not: the lathe writes them too
   (found by the prelude; the first version of this plan had it wrong). The syntax note names
   the other markers. The three public milling programs move to the new profile.
-- **Closes:** roadmap R9 with T089 and T100, and the two warnings in the user guide.
+- **Closes:** roadmap R9 with T089 and T100, and the warnings in the user guide.
 - **Stays open:** OSP-P300 machining centres, which have no manual in the knowledge base.
+
+**Done:** the syntax note; the profile `okuma-osp-mill` with detection; the code file
+`okuma-mill` (436 entries, 31 templates, all review pending); the fixtures and goldens; the
+command changes (the machine system `G15 H0`, the return level `G71`/`M53`, the position after
+hole patterns, areas and calls, nested `MODIN`, `G60`, `U`/`V`/`W` in a cycle, stored feeds,
+spindle positions after `G297`, the travel check, two `T` words and `T=VC1`); the user guide,
+the coverage page, the review pages and the changelog entry. Roadmap R9 is closed. Nothing was
+tried on a machine.
+
+**Before the dialect lands:**
+
+- The full gate on a pull request.
+- The owner's review of the 436 code entries and 31 templates.
+
+**Open point for the owner: no manual page on the code entries.** The rules below ask for a
+manual page behind every entry and the list in [Done means](#done-means) asks for every entry to
+name it. The code file `okuma-mill` names none, and the
+[review page](reviews/code-data.md#okuma-machining-centre-added-with-d71) lists the 436 entries
+as group rows. The pages are in [the syntax note](syntax/syntax-okuma-mc.md), by section, not on
+the entries. The owner decides whether that is enough or the pages are added per entry.
+
+**Still open in the commands** (what a user sees is in
+[the user guide](../user/dialects.md#what-the-commands-do-not-do-on-this-dialect); update both
+together; the cases with their programs are in [TODO.md](../../TODO.md)):
+
+- `G301`–`G349` have no entries. A `G15 H=…` with a variable is left as an unknown system; Extents
+  words its positions as a coordinate frame.
+- Refused although a program could be moved: cycles under `G18`/`G19`, `G71` with `X` or `Y`,
+  a hole pattern until `G80`, a `NOEX` cycle block.
 
 ### D7.2 Haas milling and Mazak EIA/ISO
 

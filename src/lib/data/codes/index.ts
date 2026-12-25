@@ -16,12 +16,16 @@
 //
 // Wave Y (T156, P4h §6.10 rule 15): `sinumerik-mill` is `sinumerik` with the milling
 // Program start in place of the turning one; the milling profile names it in `codes`.
+//
+// D7.1: `okuma-mill` stands on its own and does not extend `okuma`: on the machining centre the
+// same numbers mean other things (G54 to G59 are tool lengths, G81 to G89 are drilling cycles).
 
 import fanuc from './fanuc.json';
 import fanucLathe from './fanuc-lathe.json';
 import fanucLatheB from './fanuc-lathe-b.json';
 import heidenhain from './heidenhain.json';
 import okuma from './okuma.json';
+import okumaMill from './okuma-mill.json';
 import sinumerik from './sinumerik.json';
 import sinumerikMill from './sinumerik-mill.json';
 
@@ -32,6 +36,7 @@ export const BUILTIN_CODE_DB_JSON: Readonly<Record<string, unknown>> = {
   'fanuc-lathe-b': fanucLatheB,
   heidenhain,
   okuma,
+  'okuma-mill': okumaMill,
   sinumerik,
   'sinumerik-mill': sinumerikMill,
 };

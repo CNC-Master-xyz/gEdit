@@ -16,6 +16,7 @@
 //! * [`json`]: JSON that keeps the order of keys and writes what Python's `json` writes;
 //! * [`code_entry`]: the code database, its data marks read once per run;
 //! * [`lex`]: the lexer (`_nc_lex.py`): profiles, tokens, comment masking and numbers;
+//! * [`data_entry`]: the lines whose words are data for the control (Fanuc `G10 L52` … `G11`);
 //! * [`decimal`]: exact decimal numbers with the arithmetic of Python's `decimal`;
 //! * [`machine`]: how the control reads numbers (`_nc_machine.py`);
 //! * [`modal`]: the modal interpreter, the feed mode tracker and the rotary axes
@@ -50,6 +51,7 @@ pub mod channels;
 pub mod code_entry;
 pub mod commands;
 pub mod cycles;
+pub mod data_entry;
 pub mod decimal;
 pub mod expand_cycles;
 pub mod extents;
@@ -72,3 +74,4 @@ pub mod tool_list;
 pub mod translate;
 mod unicode_names;
 pub mod walker;
+mod word_marks;

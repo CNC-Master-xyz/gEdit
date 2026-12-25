@@ -93,10 +93,15 @@ describe('the preview samples', () => {
   });
 
   it('writes the Okuma branch with its condition in brackets and a sequence name as the target', () => {
-    for (const name of ['okuma-mill', 'okuma-lathe']) {
+    // A machining centre's common variables are `VC1` on, a lathe's `V1` on (syntax-okuma-mc.md §2.6).
+    for (const [name, variable] of [
+      ['okuma-mill', 'VC1'],
+      ['okuma-lathe', 'V1'],
+    ]) {
       const text = SAMPLE_TEMPLATES[name];
       const branch = text.split('\n').find((line) => /(?<![A-Z])IF(?![A-Z])/.test(line));
-      expect(branch, name).toMatch(/(?<![A-Z])IF \[V1 GT 10\] N(\d+)\s*$/);
+      expect(branch, name).toMatch(new RegExp(`(?<![A-Z])IF \\[${variable} GT 10\\] N(\\d+)\\s*$`));
+      expect(text, name).toMatch(new RegExp(`^\\{n\\d+\\} ${variable} = `, 'm'));
       const target = /N(\d+)\s*$/.exec(branch ?? '')?.[1];
       expect(text, `${name}: the block N${target} is there`).toMatch(new RegExp(`^\\{n${target}\\}`, 'm'));
       expect(text, name).not.toMatch(/GOTO/);
@@ -107,6 +112,16 @@ describe('the preview samples', () => {
     const text = SAMPLE_TEMPLATES['okuma-mill'];
     expect(text).not.toMatch(/(?<![A-Z0-9.])G50(?![0-9.])/);
     expect(text).toMatch(/(?<![A-Z])S1800 M03\b/);
+    // The two offsets every program of this control sets: work zero and tool length.
+    expect(text).toMatch(/(?<![A-Z])G15 H1\b/);
+    expect(text).toMatch(/(?<![A-Z])G56 Z50\. H1\b/);
+    // In the safe order: the tool is in the spindle and its length is on before Z moves, and
+    // the retract stands behind the branch, so no path ends the program in the part.
+    const at = (word: string): number => text.indexOf(word);
+    const order = ['G17 G90 G40 G80', 'G15 H1', 'T01 M06', 'S1800 M03', 'G00 X0. Y0.', 'G56 Z50. H1', 'G01 Z-3.', 'IF [', 'G00 Z100.', 'M02'];
+    for (const word of order) expect(at(word), word).toBeGreaterThan(-1);
+    expect(order.map(at)).toEqual(order.map(at).sort((a, b) => a - b));
+    expect(text).toMatch(/^\{n130\} G00 Z100\.$/m);
   });
 });
 

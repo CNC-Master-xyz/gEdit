@@ -80,6 +80,8 @@ export function goldenView(state: ModalState): GoldenView {
     feed: state.feed === null ? null : { ...state.feed },
     speed: state.speed === null ? null : { ...state.speed },
     speedLimit: state.speedLimit === null ? null : { ...state.speedLimit },
+    // Only on a database with a code that makes the spindle word a position (Okuma `G297`).
+    ...(state.spindleAngle !== undefined ? { spindleAngle: state.spindleAngle && { ...state.spindleAngle } } : {}),
   };
 }
 

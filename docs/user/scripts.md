@@ -280,6 +280,14 @@ lead before this rule existed.
 **The words of a `G65`/`G66` macro call and a `G10` offset block are arguments or data, not
 feeds.** They are reported and left, whatever letter they are written under.
 
+**Fanuc data lines (`G10 L52` … `G11`).** The lines behind such a `G10`, up to and including the
+`G11`, write parameters or the tool table: an `F`, `S`, `T` or `R` there is a value to store
+and no feed, speed, tool call or radius. Scale feed rates, Scale spindle speeds and Address
+arithmetic leave these lines as they are and list the words, Program checks does not take
+their `N` for a jump target and does not check their words, and the Tool list counts nothing
+in them. [Transformations](transformations.md#lines-where-n-is-a-parameter-number-g10-l52--g11)
+says which `G10` this holds for.
+
 **A function's own `F` is not a path feed.** In Klartext the `F` behind `M128` (the feed of the
 compensating moves), behind `M140` (the retract), in a `PLANE … MOVE` or `TURN` line (the
 tilting move) and in cycle 19 (positioning the rotary axes) belongs to that function. It is
@@ -289,6 +297,13 @@ function left as written*). An `F` in front of the code in the same block (`L X+
 F900`) is the path feed and is scaled; the `F900` is not. The tool list leaves such a word out
 of its feed range too, and so do the inspector's *Feed* row and the hover: the feed in force
 stays the feed of the path.
+
+**A stored feed number is not a feed.** On an Okuma machining centre one digit without a
+decimal point, `F1` to `F9`, picks a feed stored on the machine. It is left as written and
+reported, and no result is written as one. The Tool list shows such a number apart from the
+feed range (`stored F5`), and Statistics and Time does not time a move at one: it counts it
+under *Not estimated*. Address arithmetic on `F` leaves such a number too, and writes a result
+that would land on one digit with a point (`F5.`), which the control reads as a feed.
 
 **A dwell is not a feed.** In a dwell block the `F` word is a time — Okuma `G04 F2`,
 Sinumerik `G4 F2` — so it is never scaled and not counted as a feed rate; the summary says
@@ -403,6 +418,9 @@ The `S` of a dwell is never a speed (`G4 S2` waits two spindle revolutions), and
 a word the dialect lists as an angle (the start angle `SF=` of a thread). An `S` that belongs
 to a code of its block is left as written too, and said: the `S90` of `M19 S90` is the angle
 the spindle stops at on some controls, not a speed. Only an `S` written behind the code counts.
+On an Okuma machining centre an `S` from `G297` to `G296` is a position of the spindle: it is
+left as written and reported, the Tool list keeps it out of the speed range, and Program checks
+does not compare it with the top speed.
 
 **Cycles written as calls** carry their speeds as arguments (the tapping speed of
 `CYCLE84(…)`); they are listed and left as they are.
@@ -435,6 +453,9 @@ no tool. A six-digit Okuma `T010203` is nose-radius set 01, station 02 and offse
 `T` inside a cycle block only switches the offset. A Sinumerik `T` carries no offset, so its
 list has no such column. On a Fanuc mill, `T0` followed by `M6` is an unload — no tool T0 —
 even when the two are on separate lines.
+
+On an Okuma machining centre the tool is the `T` in the `M06` block, or the last one before it;
+a `T` alone only prepares the next tool.
 
 On a Sinumerik milling program the tool is the `T` before `M6`, or, on a machine set to
 change the tool by `T` alone, every `T`
@@ -1391,8 +1412,9 @@ home position the control turns them to (that depends on `M138` and the settings
 machine).
 
 A rotation by **360** degrees gives the program back byte for byte. A turning program
-is refused: you can translate it, or mirror it in Z, but not rotate it. This includes an
-Okuma milling program, which opens with the turning profile ([Dialects](dialects.md#milling-on-okuma-and-sinumerik)).
+is refused: you can translate it, or mirror it in Z, but not rotate it. An Okuma
+machining-centre program that opened with the lathe dialect is refused too: set its dialect
+([Dialects](dialects.md#which-dialect-a-file-gets)).
 
 ### Mirror
 
@@ -1974,7 +1996,7 @@ never has to.
 | `[[params]]` | One block for each question the form asks ([Parameters](#parameters)) |
 
 `profiles` lists dialect ids — `fanuc-gcode`, `fanuc-lathe`, `heidenhain-klartext`,
-`okuma-osp`, `sinumerik`, `sinumerik-mill` — compared exactly: a script for `fanuc-gcode` is
+`okuma-osp`, `okuma-osp-mill`, `sinumerik`, `sinumerik-mill` — compared exactly: a script for `fanuc-gcode` is
 not offered on `fanuc-lathe`, and one for `sinumerik` is not offered on `sinumerik-mill`. An
 empty list means every dialect, and an id gEdit does not know is not reported.
 

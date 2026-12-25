@@ -125,6 +125,8 @@ export interface InspectedValue {
   source: ParamSource | null;
   /** With no machine and a reading that depends on one: every preset's reading, the default first. */
   readings: Reading[];
+  /** The number of a feed stored on the machine that the word picks (`WordReading.storedFeed`). */
+  storedFeed?: number;
 }
 
 /** One row of the current block. */
@@ -213,6 +215,7 @@ export const INSPECTOR_STATE_KEYS = [
   'tool',
   'spindle',
   'speed',
+  'spindlePosition',
   'speedLimit',
   'feed',
   'coolant',
@@ -699,7 +702,9 @@ function notesOf(
 
   // 1. What kind of number it is.
   if (isFeedWord(profile, address)) {
-    if (reading.lead) {
+    if (reading.storedFeed !== undefined) {
+      notes.push({ key: 'inspector.note.storedFeed' });
+    } else if (reading.lead) {
       const code = [...blockCodes, ...inForceEntries(after, blockCodes, db, profile)].find(
         (entry) => entry.pitchFeed === true && paramOf(entry, address)?.unit === 'feedPerRev',
       )?.code;
@@ -726,6 +731,8 @@ function notesOf(
   } else if (base !== '' && upper(profile.addresses?.spindle) === base && (address === base || isAssignmentWord(token))) {
     if (after.block.speedLimit) {
       notes.push({ key: 'inspector.note.speedLimit' });
+    } else if (after.spindleAngle) {
+      notes.push({ key: 'inspector.note.spindlePosition', params: { code: after.spindleAngle.code } });
     } else if (after.speedUnit === 'surface' || after.speedUnit === 'rpm') {
       notes.push({ key: after.speedUnit === 'surface' ? 'inspector.note.surfaceSpeed' : 'inspector.note.rpm' });
       const group = groupSetting(after, db, 'speedUnit');
@@ -844,6 +851,7 @@ function valueOfReading(reading: WordReading | null): InspectedValue | null {
     unit: reading.unit as ValueUnit | null,
     source: reading.source,
     readings: reading.readings,
+    ...(reading.storedFeed !== undefined ? { storedFeed: reading.storedFeed } : {}),
   };
 }
 
@@ -895,6 +903,9 @@ export function inspectBlock(
     if (word.edit.ok && reading) {
       word.how = {
         cls: reading.cls,
+        ...(isFeedWord(profile, upper(token.address)) && profile.addresses?.storedFeedMax !== undefined
+          ? { storedFeedMax: profile.addresses.storedFeedMax }
+          : {}),
         params: view.machine.params,
         units,
         fmt: profile.numberFormat ?? FORMAT_AS_WRITTEN,
@@ -1100,6 +1111,12 @@ function plainRows(s: ModalState, view: InspectView): Row[] {
     base.value = [base.value, speedWord].filter((part) => part !== null && part !== '').join(' ');
     if (base.value !== '') add(base);
   }
+  // Okuma `G297`: the spindle word is a position until `G296`.
+  const angle = s.spindleAngle;
+  if (angle) {
+    const value = angle.position === null ? angle.code : `${angle.code} ${spindle}${angle.position}`;
+    add({ key: 'spindlePosition', value, line: angle.line, assumed: false });
+  }
   add(s.speedLimit ? { key: 'speedLimit', value: s.speedLimit.valueText, line: s.speedLimit.line, assumed: false } : null);
 
   // The feed: the code that sets its unit, and the last feed word.
@@ -1175,6 +1192,8 @@ export function checkEdit(word: InspectedWord): { ok: true } | { ok: false; reas
   }
   if (!word.token.value || word.token.valueText === undefined) return no('noValue');
   if (word.value === null) return no('waiting');
+  // Writing another number there would pick another stored feed, or turn it into a rate.
+  if (word.value.storedFeed !== undefined) return no('storedFeed');
   if (word.value.readings.length > 0) return no('needsMachine');
   return { ok: true };
 }

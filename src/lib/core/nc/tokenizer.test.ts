@@ -34,6 +34,10 @@ const sinumerik = compileProfile(sinumerikJson as unknown as Profile);
 const lathe = compileProfile(
   (BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'fanuc-lathe') ?? {}) as Profile,
 );
+// D7.1: the Okuma machining-centre child has variables, skip levels and keywords of its own.
+const okumaMill = compileProfile(
+  (BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'okuma-osp-mill') ?? {}) as Profile,
+);
 // M9 (P9): the Sinumerik milling child inherits the whole `syntax` of the turning profile;
 // its golden holds milling lines (`M6` changes, `CYCLE800`, `TRAORI`), read as P9 reads them.
 const sinumerikMill = compileProfile(
@@ -75,6 +79,7 @@ describe.each([
   // AD-24: every one of those is off on the Fanuc and Klartext profiles, so their lines
   // have to come back exactly as they did in M3.
   ['okuma-osp', okuma],
+  ['okuma-osp-mill', okumaMill],
   ['sinumerik', sinumerik],
   ['sinumerik-mill', sinumerikMill],
 ])('%s goldens', (profileId, cp) => {

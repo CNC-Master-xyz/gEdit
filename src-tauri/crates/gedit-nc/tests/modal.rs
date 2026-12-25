@@ -100,6 +100,10 @@ fn render(state: &Json) -> Json {
     for key in ["pitchFeedAmbiguous", "block", "feed", "speed", "speedLimit"] {
         out.insert(key, state.get(key).clone());
     }
+    // Only on a database with a code that makes the spindle word a position (Okuma `G297`).
+    if let Some(angle) = state.as_obj().and_then(|obj| obj.get("spindleAngle")) {
+        out.insert("spindleAngle", angle.clone());
+    }
     Json::Obj(out)
 }
 

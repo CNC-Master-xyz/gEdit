@@ -1098,7 +1098,16 @@
       "mandatory": false,
       "mode": "prefix",
       "prefix": "N",
-      "mainPrefix": ":"
+      "mainPrefix": ":",
+      "dataEntry": {
+        "code": "G10",
+        "word": "L",
+        "values": [
+          50,
+          52
+        ],
+        "end": "G11"
+      }
     },
     "blockSkip": {
       "chars": "/",
@@ -1176,6 +1185,7 @@
     "continuationMark": "~",
     "continuationStart": "^\\$ ",
     "sequenceNames": false,
+    "sequenceNameLength": 5,
     "assignment": "[A-Z]{2}[A-Z0-9]*(?==)",
     "labels": "^(?<name>[A-Z_][A-Z0-9_]*):",
     "calls": false,

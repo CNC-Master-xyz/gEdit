@@ -22,7 +22,7 @@ Blockers (a command changes a program wrongly, silently):
 - [x] **A tool change is treated as no move.** After `T2 M6`, Expand drops the X/Y of a cycle that drills the hole of the tool before, and Rotate takes its companion axis across `M6`. Right only where the change leaves X/Y alone. Decided: only Expand forgets the positions at a tool change; Rotate and Mirror read the other axis from before it, as the program itself does.
 - [x] **Expand with `G98` and an initial level at or below the hole bottom** writes no retract; the next hole is approached at depth. Rare program.
 - [x] **Sinumerik `MCALL` and Okuma `MODIN`:** positions below a modal call are changed by Address Arithmetic (and by Translate on a selection under `MCALL`), where the same case under Fanuc `G66` is refused.
-- [ ] **Okuma `G161` to `G170`:** on a lathe each runs a macro after every move, like `MODIN`, but positions below it are still changed. On a machining centre `G169` and `G170` switch the tool-tip compensation, and those programs open with the lathe profile today. When the machining centres have their own dialect, add `sets.callAfterMoves: "on"` to these codes in the lathe data.
+- [x] **Okuma `G161` to `G170`:** on a lathe each runs a macro after every move, like `MODIN`, but positions below it were changed. On a machining centre `G169` and `G170` switch the tool-tip compensation; those programs now open with their own profile, so the lathe data marks these codes with `sets.callAfterMoves: "on"`.
 
 Wrong reports (no program is changed):
 
@@ -88,21 +88,39 @@ Left by the move of the built-in commands to Rust, the demo scripts, Backplot an
 
 ## Left by the control help round (2026-12-25)
 
-- [ ] **Renumber and `G10 L50`/`L52` … `G11`** (Fanuc): between those blocks `N` is a parameter number, and Renumber has no handling for it (read in the code, not tried). Write a test that shows it, then the fix.
+- [ ] **Fanuc data lines (`G10 L52` … `G11`), what is left** (Renumber, Remove Block Numbers and the commands that change text are fixed): **Compare** with *Block numbers* on ignores the `N`, so two programs that differ only in a parameter number come out equal (`dropsBlockNumber` in `src/lib/core/compare/index.ts`; this one is silent). Go to Block and Block Range take a parameter number for a block number. The Program Map and the tool segments take a `T101` on a tool management line for a tool call, and the modal state behind the hover and the inspector keeps its `F`, `S` and `T` after the `G11` (both shown by a run on the lathe). Extents and Statistics count such lines as positions gEdit cannot read (shown by a run); Backplot uses the same reader (read in the code, not run). Translate, run on a selection that starts inside the data, would shift an `X`, `Y` or `Z` there (no Fanuc format has one). The rule to use is `src/lib/core/nc/dataEntry.ts`, in the crate `data_entry.rs`.
 - [ ] **Okuma feed per revolution without `G95`:** the shipped `face-drill` (`G74`), `threading` (`G71`) and `lap-rough-finish` write none of their own.
 - [ ] **Okuma `G178`/`G179`:** the words `LD` and `LK` are not in the entry, because the reader does not take `LD5` as the address `LD`.
 - [ ] **Okuma cycle entries of before:** their hover parameters still allow 0 for `D`, `F`, `H` and `L`.
 - [ ] **Fanuc `G8` and `G54.4`** cannot carry the "alone" flag yet: the check would report the code's own `P` word.
 - [ ] **Fanuc lathe `rough-finish`:** the depth of cut still accepts 0.
 - [ ] **Gaps per control:** [the control help coverage page](docs/planning/control-help-coverage.md).
-- [ ] **Manuals that have arrived:** the OSP-P200M manual for an Okuma machining-centre profile (roadmap R9) and programming manuals for Citizen, Traub and WFL presets are in the knowledge base now; see the last section of [the coverage page](docs/planning/control-help-coverage.md#controls-in-the-knowledge-base-that-gedit-has-no-profile-for).
+- [ ] **Manuals that have arrived:** programming manuals for Citizen, Traub and WFL presets are in the knowledge base now; see the last section of [the coverage page](docs/planning/control-help-coverage.md#controls-in-the-knowledge-base-that-gedit-has-no-profile-for). (The OSP-P200M manual is used: the Okuma machining-centre dialect, roadmap R9, is done.)
+
+## Okuma machining centre, still open
+
+Dialect `okuma-osp-mill` ([D7.1](docs/planning/more-dialects.md#d71-okuma-osp-machining-centre)); nothing was tried on a machine.
+
+- [ ] **`G301`–`G349` have no code entries** (builder macros): `G15 H1` / `G0 X0 Y0` / `G301` / `X10`, Address Arithmetic X +5 changes the `X10`, with only the unknown-code row.
+- [x] **`G15 H=VC1`** was read as a work coordinate system: `VC1=0` / `G15 H=VC1` / `G0 Z300`, a shift in Z moved a machine position. The system is now unknown until the next `G15` with a plain number, and the positions are left.
+- [ ] **A program without `G15`** is read as work coordinates, although the control restores the last choice: `G0 X0 Y0 Z300` on a machine left in `H0`.
+- [ ] **A length offset in machine coordinates:** `G15 H0` / `G56 H1 Z100`; the travel check compares the `Z` as written. The manual does not say how the offset acts there.
+- [ ] **Cycles under `G18` or `G19` are refused:** `G18` / `G81 X10 Z10 Y-10 R2 F100`.
+- [ ] **A `G71` with `X` or `Y` is refused:** `G71 X50` / `X5 Y5`.
+- [x] **The summary of Translate, Rotate and Mirror** counted a block under `G15 H0` among the returns to the reference point: `G15 H0` / `G0 X100`. It now says "1 position in machine coordinates".
+- [ ] **Statistics and Time does not time feed per revolution:** `S1000 M3` / `G95 G1 X10 F0.1`; the unit of the spindle speed is not set.
+- [x] **Address Arithmetic on `F`** knew no stored feed: `G1 X10 F100`, F ×0.05 wrote `F5`. It now writes `F5.` and leaves a stored `F5` with a row. The inspector and the cycle form write a one-digit result with a point too.
+- [ ] **`T1 M6 T2`** gets no report, although the control takes `T2` and ignores `T1`.
+- [x] **Extents, hover and inspector:** Extents lists `G15 H0` / `G16 H0` positions as machine positions (`G16 H0 X0`); hover and inspector show a stored feed without a rate (`G1 X10 F5`); the inspector keeps the speed and shows `S90` after `G297` as a spindle position.
+- [ ] **Extents under an unknown system:** `G15 H=VC1` / `G0 X10`; the row says "coordinate frame of G15".
+- [ ] **Three places track the spindle position themselves** (Scale Spindle Speed twice, Tool list, through `word_marks::set_spindle_word`) beside the modal interpreter. One reading would be enough.
 
 ## After v1.2.0
 
 One milestone at a time, each when the owner says so: [part D of the finish plan](docs/planning/v1.2-finish.md#d-after-v120).
 
 - D1 NC correctness, D2 speed, D3 code leftovers, then the rest of part D.
-- D7 more dialects: [the plan](docs/planning/more-dialects.md) is proposed; the owner confirmed the order (Okuma machining centre, then Haas and Mazak) on 2026-12-25. Not started: it waits for the owner's go and the answers to questions 2 to 8.
+- D7 more dialects: [the plan](docs/planning/more-dialects.md) is started on the owner's word (2026-12-25). D7.1 (Okuma machining centre) is built and documented, with its command changes; before it lands it needs the full gate on a pull request and your review of its 436 code entries and 31 templates ([D7.1](docs/planning/more-dialects.md#d71-okuma-osp-machining-centre)). D7.2 (Haas and Mazak) is next.
 - Not planned: [the roadmap](docs/planning/roadmap.md#not-planned). Native menus on Windows and Linux are in it.
 
 ## Wave Y — later (left over from Wave X)

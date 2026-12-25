@@ -1,0 +1,212 @@
+// Data entry blocks: the part of a program where the block-number address carries data
+// (`syntax.blockNumber.dataEntry`). Pure, no Monaco and no stores.
+//
+// On a Fanuc control `G10 L52` starts parameter entry and `G11` ends it. In between
+// `N1420 P1 R20000` means parameter 1420, not block 1420, so a renumber that rewrites the
+// `N` writes the program into the wrong parameters. Other `L` values enter other data the
+// same way (pitch error compensation, tool management). The profile says which code, which
+// word and which values open the mode, and which code ends it; nothing here knows a dialect.
+//
+// The tokenizer is not changed by this: `N1420` at the head of such a line stays a
+// `blockNumber` token. Whoever **writes or counts** block numbers asks this module first.
+//
+// The rules:
+//
+//  - The opening block (`G10` with `L52`, plain numbers only: a variable proves nothing and
+//    opens nothing) is an ordinary block. The mode is on behind it. A code in a comment is
+//    a comment token, so `(G10 L52)` opens nothing.
+//  - Every line behind it is **inside**, up to and including the line with the end code: the
+//    control still reads that line in the mode. A line inside is left as it is written.
+//  - A program marker or program start (`%`, `O1234`) is outside and ends a data entry that
+//    has no end code. Without one it runs to the end of the text: a line left without a
+//    number is seen, a changed parameter number is not.
+//
+// What a line does to the mode does not depend on the lines above it (it opens, it ends, or
+// it does nothing), so a caller that stands in the middle of a program may also look
+// **upwards** for the nearest line that does something (`dataEntryAfter`) and gets the
+// answer a walk from the top gives.
+//
+// Cost: a profile without the declaration costs one lookup per run. With it, a line costs
+// one pass over its tokens and no object of its own.
+
+import type { CompiledProfile } from '$lib/core/profiles/types';
+import { isLoneTapeMark, isProgramStartLine, type LineReader } from './blockNumbering';
+import { tokenizeLine } from './tokenizer';
+import type { NcToken } from './types';
+
+/** `syntax.blockNumber.dataEntry`, taken apart once per compiled profile. */
+export interface DataEntryRule {
+  /** The address and the number of the opening code (`G`, 10) and of the end code (`G`, 11). */
+  open: { address: string; value: number };
+  end: { address: string; value: number };
+  /** The word beside the opening code, and the values of it that open the mode. */
+  word: string;
+  values: ReadonlySet<number>;
+  /** The codes as the profile writes them, for a message. */
+  openText: string;
+  endText: string;
+  /** Finds every line that may hold one of the two codes: a cheap test in front of the tokenizer. */
+  candidate: RegExp;
+}
+
+/** What one line is, and what holds behind it. */
+export interface DataEntryStep {
+  /** The line stands in a data entry (the end line included): its `N` is no block number. */
+  inside: boolean;
+  /** The mode is on for the line below. */
+  after: boolean;
+}
+
+const OUTSIDE: DataEntryStep = Object.freeze({ inside: false, after: false });
+const OPENING: DataEntryStep = Object.freeze({ inside: false, after: true });
+const INSIDE: DataEntryStep = Object.freeze({ inside: true, after: true });
+const LAST: DataEntryStep = Object.freeze({ inside: true, after: false });
+
+const RULES = new WeakMap<CompiledProfile, DataEntryRule | null>();
+
+const CODE = /^([A-Za-z]+)(\d+)$/;
+/** A plain number: digits, a point with nothing but zeros behind it allowed (`52`, `052`, `52.`). */
+const PLAIN = /^\d+(?:\.0*)?$/;
+
+/** The data entry rule of a profile, or null where `N` is always a block number. */
+export function dataEntryOf(cp: CompiledProfile): DataEntryRule | null {
+  const known = RULES.get(cp);
+  if (known !== undefined) return known;
+  const rule = readRule(cp);
+  RULES.set(cp, rule);
+  return rule;
+}
+
+function readRule(cp: CompiledProfile): DataEntryRule | null {
+  const blockNumber = cp.profile.syntax?.blockNumber;
+  const decl = blockNumber?.dataEntry;
+  // A block number without an address (a leading integer) is nothing a data line could carry.
+  if (decl === undefined || decl === null || blockNumber?.mode === 'leading-integer') return null;
+  const upper = (text: string): string => (cp.flags === '' ? text : text.toUpperCase());
+  const open = CODE.exec(String(decl.code));
+  const end = CODE.exec(String(decl.end));
+  if (open === null || end === null || !Array.isArray(decl.values)) return null;
+  const digits = (text: string): string => String(Number(text));
+  return {
+    open: { address: upper(open[1]), value: Number(open[2]) },
+    end: { address: upper(end[1]), value: Number(end[2]) },
+    word: upper(String(decl.word)),
+    values: new Set(decl.values),
+    openText: decl.code,
+    endText: decl.end,
+    // The address and the number, blanks and leading zeros between them, no digit behind.
+    candidate: new RegExp(`(?:${open[1]}\\s*0*${digits(open[2])}|${end[1]}\\s*0*${digits(end[2])})(?!\\d)`, cp.flags),
+  };
+}
+
+/** The value of `token` when it is a word of `address` with a plain number, else null. */
+function plainValueOf(token: NcToken, address: string): number | null {
+  if (token.kind !== 'word' || token.address !== address || token.valueText === undefined) return null;
+  return PLAIN.test(token.valueText) ? Number(token.valueText) : null;
+}
+
+/** True when the line carries the end code. */
+function endsEntry(tokens: readonly NcToken[], rule: DataEntryRule): boolean {
+  for (const token of tokens) if (plainValueOf(token, rule.end.address) === rule.end.value) return true;
+  return false;
+}
+
+/** True when the line opens a data entry and does not end it again. */
+function opensEntry(tokens: readonly NcToken[], rule: DataEntryRule): boolean {
+  let code = false;
+  let word = false;
+  for (const token of tokens) {
+    if (plainValueOf(token, rule.open.address) === rule.open.value) code = true;
+    const value = plainValueOf(token, rule.word);
+    if (value !== null && rule.values.has(value)) word = true;
+  }
+  return code && word && !endsEntry(tokens, rule);
+}
+
+/** True for a program marker (`%`, `O1000`) and for any line the profile starts a program with. */
+function leavesEntry(line: string, tokens: readonly NcToken[], cp: CompiledProfile): boolean {
+  for (const token of tokens) {
+    if (token.kind === 'whitespace') continue;
+    if (token.kind === 'programMarker') return true;
+    break;
+  }
+  return isProgramStartLine(line, cp);
+}
+
+/**
+ * One line of a walk from the top: `on` is whether the mode was on before it (`after` of the
+ * line above), `tokens` are the line's own. The answer is one of four shared objects.
+ */
+export function dataEntryStep(on: boolean, line: string, tokens: readonly NcToken[], cp: CompiledProfile, rule: DataEntryRule): DataEntryStep {
+  if (!on || leavesEntry(line, tokens, cp)) return opensEntry(tokens, rule) ? OPENING : OUTSIDE;
+  return endsEntry(tokens, rule) ? LAST : INSIDE;
+}
+
+/** `dataEntryStep` for a caller that has the text only: most lines are answered without the tokenizer. */
+export function dataEntryStepOf(on: boolean, line: string, cp: CompiledProfile, rule: DataEntryRule): DataEntryStep {
+  if (!on && !rule.candidate.test(line)) return OUTSIDE;
+  return dataEntryStep(on, line, tokenizeLine(line, cp).tokens, cp, rule);
+}
+
+/** How far up `dataEntryAfter` looks: far more lines than a parameter entry has, and still cheap enough for a key press. */
+export const DATA_ENTRY_LOOKBACK = 5000;
+
+/**
+ * Whether the mode is on behind 1-based `line`: from there upwards, the nearest line that
+ * opens or ends it answers, and a program start below an opening block ends it too. False when no such line is found within
+ * `DATA_ENTRY_LOOKBACK` lines.
+ */
+export function dataEntryAfter(read: LineReader, line: number, cp: CompiledProfile): boolean {
+  const rule = dataEntryOf(cp);
+  if (rule === null) return false;
+  const last = Math.max(1, line - DATA_ENTRY_LOOKBACK + 1);
+  for (let n = line; n >= last; n--) {
+    const text = read(n);
+    if (!rule.candidate.test(text)) continue;
+    const { tokens } = tokenizeLine(text, cp);
+    if (endsEntry(tokens, rule)) return false;
+    if (!opensEntry(tokens, rule)) continue;
+    // Open since line `n`, unless a program starts below it. Asked only here, so that a key
+    // press in a program without data entries costs one cheap test for each line.
+    for (let m = n + 1; m <= line; m++) {
+      const below = read(m);
+      if (isLoneTapeMark(below, cp) || isProgramStartLine(below, cp)) return false;
+    }
+    return true;
+  }
+  return false;
+}
+
+/** The first and the last row of a data entry, and whether its end code was missing. */
+export interface DataEntryRegion {
+  first: number;
+  last: number;
+  /** The last row carries the end code. */
+  closed: boolean;
+}
+
+/**
+ * The data entries of a run, collected row by row for the results table: one entry for each,
+ * however many lines it has.
+ */
+export class DataEntryRegions {
+  readonly list: DataEntryRegion[] = [];
+  private open: DataEntryRegion | null = null;
+
+  /** Takes the step of `row`; rows come in ascending order. */
+  add(row: number, step: DataEntryStep): void {
+    if (!step.inside) {
+      this.open = null;
+      return;
+    }
+    if (this.open === null) {
+      this.open = { first: row, last: row, closed: false };
+      this.list.push(this.open);
+    }
+    this.open.last = row;
+    if (!step.after) {
+      this.open.closed = true;
+      this.open = null;
+    }
+  }
+}

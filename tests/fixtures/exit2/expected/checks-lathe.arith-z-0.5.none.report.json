@@ -23,6 +23,12 @@
       "reason": "data"
     },
     {
+      "line": 17,
+      "severity": "warning",
+      "message": "N120 M98 P6202: the program it calls is not changed, unless its lines are part of this run. Check that it still fits.",
+      "reason": "call-note"
+    },
+    {
       "line": 27,
       "severity": "info",
       "message": "Z2000: the reading depends on the machine (2000 mm under \"As written\", 20 mm under \"Increments of 0.01 mm (IS-A)\", 2 mm under \"Increments of 0.001 mm (IS-B)\" or 0.2 mm under \"Increments of 0.0001 mm (IS-C)\"); choose a machine.",
@@ -39,6 +45,12 @@
       "severity": "info",
       "message": "W-2.: W moves Z by a distance, so a shift does not apply to it.",
       "reason": "incremental"
+    },
+    {
+      "line": 62,
+      "severity": "warning",
+      "message": "G00 G65 P9010 A1.: the program it calls is not changed, unless its lines are part of this run. Check that it still fits.",
+      "reason": "call-note"
     },
     {
       "line": 76,

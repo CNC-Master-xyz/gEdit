@@ -400,9 +400,10 @@ describe('decisive headers', () => {
       }
     }
     expect([...headers.values()].every((weight) => weight === DECISIVE_WEIGHT)).toBe(true);
-    // M9 (WP9.1): the Sinumerik milling profile carries the same two headers as the turning one.
+    // M9 (WP9.1): the Sinumerik milling profile carries the same two headers as the turning one, and
+    // D7.1: the Okuma machining-centre profile the lathe's.
     expect([...headers.keys()].map((key) => key.split(' ')[0]).sort()).toEqual([
-      KLARTEXT, OKUMA, SINUMERIK, SINUMERIK, 'sinumerik-mill', 'sinumerik-mill',
+      KLARTEXT, OKUMA, 'okuma-osp-mill', SINUMERIK, SINUMERIK, 'sinumerik-mill', 'sinumerik-mill',
     ]);
   });
 

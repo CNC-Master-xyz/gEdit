@@ -1,0 +1,10 @@
+{
+  "profile": "okuma-osp",
+  "items": [
+    {"kind":"comment","line":1,"text":"WRITTEN FOR GEDIT - SYNTHETIC TEST PROGRAM, NOT FOR A MACHINE"},
+    {"kind":"comment","line":2,"text":"PLATE 100X60 - NO WORD ONLY A MACHINING CENTRE WRITES"},
+    {"kind":"comment","line":5,"text":"DRILL D8"},
+    {"kind":"comment","line":17,"text":"END MILL D12"},
+    {"kind":"end","line":28,"text":"M2"}
+  ]
+}

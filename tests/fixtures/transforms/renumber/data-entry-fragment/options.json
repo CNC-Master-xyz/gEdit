@@ -1,0 +1,19 @@
+{
+  "note": "A fragment without its document: the G11 with no G10 in front of it says that the lines above it are data.",
+  "profile": "fanuc-gcode",
+  "firstLine": 40,
+  "options": {
+    "start": 100
+  },
+  "expect": {
+    "summary": "ncNumbering.renumber.summary",
+    "skipped": [
+      {
+        "line": 40,
+        "severity": "info"
+      }
+    ],
+    "warnings": [],
+    "preflight": "ncNumbering.renumber.referencesUnchecked"
+  }
+}

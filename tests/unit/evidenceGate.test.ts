@@ -71,7 +71,9 @@ function trackedTextFiles(): string[] {
   }).toString('utf8');
   return listed
     .split('\0')
-    .filter((path) => path !== '' && !BINARY_EXTENSIONS.test(path))
+    // A nested checkout (a linked worktree under `.claude/worktrees/`) is listed as one entry
+    // with a slash at its end. It is a folder, and its files are tracked on their own branch.
+    .filter((path) => path !== '' && !path.endsWith('/') && !BINARY_EXTENSIONS.test(path))
     .filter((path) => !EXEMPT_PREFIXES.some((prefix) => path.startsWith(prefix)))
     .filter((path) => !(path in ALLOWED));
 }

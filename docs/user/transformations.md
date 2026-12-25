@@ -109,7 +109,8 @@ On Klartext there is no dialog: the control needs its blocks numbered from 0 in 
 so that is what the command writes, and the continuation lines of a `~` block get no number.
 
 **Which option wins on a line.** A line is looked at in this order, and the first reason
-that applies decides: it continues the block above, it is empty, it is a program marker,
+that applies decides: it continues the block above, it is data between `G10 L52` and `G11`
+([below](#lines-where-n-is-a-parameter-number-g10-l52--g11)), it is empty, it is a program marker,
 it is among the first or last lines to skip, it is above the start line, it starts with a
 skipped prefix, it contains a skipped text, it has a name instead of a number, it has no
 number and only numbered blocks are renumbered, numbering has stopped at the maximum,
@@ -357,6 +358,26 @@ blocks, skipped prefixes, unnumbered blocks when only numbered ones are renumber
 line from the one where the numbering stopped at the maximum; the block where the numbering
 starts over is listed too.
 
+#### Lines where N is a parameter number (`G10 L52` … `G11`)
+
+A Fanuc program can write data into the control: `G10 L52` starts it and `G11` ends it. In
+between, `N` is no block number: `N1420 P1 R20000` sets parameter 1420, and with another `N`
+it would set another parameter. **Renumber Blocks and Remove Block Numbers leave every line
+behind the `G10` as it is written, up to and including the line with the `G11`**, and Results
+says so in one row. The `G10` block itself is an ordinary block and gets a number. A `GOTO`
+is never bound to a parameter number, and a parameter that stands there twice (once per axis)
+is not reported as a double block number.
+
+- This holds for `G10` with `L3`, `L25`, `L30`, `L50`, `L52`, `L75`, `L76` and `L77`. A `G10`
+  that writes one value in its own block (`G10 L2 P1 X0`, `G10 L10 P1 R5.`) needs no `G11` and
+  changes nothing here.
+- **The `G11` is missing:** the lines stay as they are down to the next program (`O2000`, `%`)
+  or to the end, and the row in Results is a warning.
+- A selection may start inside such data; gEdit looks at the lines above it.
+- The list comes from the Fanuc manuals and was not tried on a control. If yours has another
+  code of this kind, add it to a [profile](profiles.md) of your own
+  ([the setting](profiles.md#data-entry-where-n-is-not-a-block-number)).
+
 ### Remove Block Numbers
 
 Takes the numbers off. Available only where the dialect does not insist on them, so it is
@@ -384,6 +405,9 @@ loses its number like any other. That case is asked about and listed whichever w
 option stands.
 
 Lines that held nothing but their block number end up empty; they are counted and listed.
+
+Between `G10 L52` and `G11` the `N` is a parameter number and stays: see
+[above](#lines-where-n-is-a-parameter-number-g10-l52--g11).
 
 ---
 
@@ -484,9 +508,9 @@ says so; change such a name by hand if you want it in capitals.
 | **Convert to** | **UPPER CASE** (the default) or **lower case** |
 | **Leave comments as they are** | On by default. Tool names and other text in quotes in the code are always left alone |
 
-It runs on all six shipped dialects; a profile that declares upper and lower case to be
+It runs on all seven shipped dialects; a profile that declares upper and lower case to be
 different code refuses it. **Lower case asks first** on every profile that asks for upper
-case while you type, which is all six shipped ones and every profile of yours that starts
+case while you type, which is all seven shipped ones and every profile of yours that starts
 from one of them and keeps that option: a control that expects upper case may refuse a
 program written any other way when it is loaded, so the question is *"… expects programs in
 upper case … Convert to lower case anyway?"*. Say yes and the program is converted; say no

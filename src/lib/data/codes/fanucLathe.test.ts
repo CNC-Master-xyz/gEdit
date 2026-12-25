@@ -154,6 +154,7 @@ describe('the shipped Fanuc databases', () => {
       'fanuc-lathe-b',
       'heidenhain',
       'okuma',
+      'okuma-mill',
       'sinumerik',
       'sinumerik-mill',
     ]);
@@ -257,6 +258,8 @@ describe('the shipped Fanuc databases', () => {
       cycleReturn: ['initial', 'r-plane'],
       // A program after every move (Okuma MODIN). Fanuc G66 is marked with wordsAreData.
       callAfterMoves: [],
+      // Whether S is a speed or a position of the spindle (Okuma machining centre G296, G297).
+      spindleWord: [],
     };
     for (const e of entriesOf(dialect)) {
       for (const [member, value] of Object.entries(e.sets ?? {})) {

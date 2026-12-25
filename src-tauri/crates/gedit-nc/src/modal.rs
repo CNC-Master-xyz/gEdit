@@ -15,6 +15,7 @@ use std::rc::Rc;
 
 use crate::code_entry::{self, CodeEntries, CodeEntry, Sets};
 
+use crate::data_entry::DataEntry;
 use crate::decimal::Decimal;
 use crate::json::{float_repr, Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
@@ -900,6 +901,22 @@ pub struct CodeAt {
     pub line: i64,
 }
 
+/// Which coordinate system a code with a `machineValue` selects.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum System {
+    /// The machine's own.
+    Machine,
+    /// A work coordinate system by a plain number.
+    Work,
+    /// Its number is not written as a number.
+    Unknown,
+}
+
+/// Whether `line` stands in one of the spans (from, up to).
+fn within(spans: &[(i64, i64)], line: i64) -> bool {
+    spans.iter().any(|(from, to)| (*from..*to).contains(&line))
+}
+
 /// The per-block flags of §7.4.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BlockFlags {
@@ -1092,6 +1109,30 @@ pub struct ModalInterpreter<'a> {
     /// The programs the control runs after every move, the last one called last: Okuma `MODIN`
     /// (`sets.callAfterMoves`), Sinumerik `MCALL` with a program behind it. Not in the state.
     modal_programs: Vec<String>,
+    /// `machineValue` (Okuma `G15 H0`): the code that selected the machine coordinate system,
+    /// while it is in force. Not in the state.
+    machine_system: Option<CodeAt>,
+    /// The lines from and to which it was in force before.
+    machine_spans: Vec<(i64, i64)>,
+    /// The code that selected a coordinate system by a number gEdit cannot read (`G15
+    /// H=VC1`), while it is in force: the system may be any, the machine's too. Not in the
+    /// state.
+    unknown_system: Option<CodeAt>,
+    /// The lines from and to which it was in force before.
+    unknown_spans: Vec<(i64, i64)>,
+    /// The code that selects a coordinate system for this block alone (Okuma `G16`), and
+    /// which one.
+    block_system: Option<(CodeAt, System)>,
+    /// A code of the block with a `machineValue` whose word is not read yet.
+    system_waits: Option<(usize, i64)>,
+    has_machine_values: bool,
+    /// The database has a code that makes the spindle word a position (`sets.spindleWord`).
+    has_spindle_words: bool,
+    /// While such a code is in force (Okuma `G297`): the code, and the last position written.
+    spindle_angle: Option<(CodeAt, Option<String>)>,
+    has_level_returns: bool,
+    /// The line of the last `returnLevel` code (Okuma `G71`). Not in the state.
+    return_level: Option<i64>,
     frames: Vec<Frame>,
     tcp: Option<Tcp>,
     axis_plane: bool,
@@ -1116,6 +1157,8 @@ pub struct ModalInterpreter<'a> {
     block_upper_limit: bool,
     block_lower_limit: bool,
     block_owner: Option<usize>,
+    /// The block started the modal cycle in force.
+    block_started: bool,
 }
 
 impl<'a> ModalInterpreter<'a> {
@@ -1248,6 +1291,17 @@ impl<'a> ModalInterpreter<'a> {
             modal_call: None,
             mcall: None,
             modal_programs: Vec::new(),
+            machine_system: None,
+            machine_spans: Vec::new(),
+            unknown_system: None,
+            unknown_spans: Vec::new(),
+            block_system: None,
+            system_waits: None,
+            has_machine_values: false,
+            has_spindle_words: false,
+            spindle_angle: None,
+            has_level_returns: false,
+            return_level: None,
             block_modal_next: false,
             frames: Vec::new(),
             tcp: None,
@@ -1275,7 +1329,20 @@ impl<'a> ModalInterpreter<'a> {
             block_upper_limit: false,
             block_lower_limit: false,
             block_owner: None,
+            block_started: false,
         };
+        interp.has_machine_values = interp
+            .entries
+            .iter()
+            .any(|entry| entry.machine_value.is_some());
+        interp.has_spindle_words = interp
+            .entries
+            .iter()
+            .any(|entry| entry.sets.text("spindleWord").is_some());
+        interp.has_level_returns = interp
+            .entries
+            .iter()
+            .any(|entry| entry.sets.text("cycleReturn") == Some("level"));
         interp.reset();
         interp
     }
@@ -1328,6 +1395,12 @@ impl<'a> ModalInterpreter<'a> {
         self.block_words.clear();
         self.block_subs.clear();
         self.modal_ambiguous = None;
+        self.machine_system = None;
+        self.machine_spans.clear();
+        self.unknown_system = None;
+        self.unknown_spans.clear();
+        self.return_level = None;
+        self.spindle_angle = None;
         self.owned.clear();
         self.clear_block();
         self.continued = false;
@@ -1457,6 +1530,9 @@ impl<'a> ModalInterpreter<'a> {
         for (code, place) in &codes {
             self.apply_code(code, line, *place);
         }
+        if self.has_machine_values {
+            self.apply_system(tokens, &codes, line);
+        }
         if self.block_modal_next {
             // `MCALL` alone ends the call; a cycle behind it is `mcall`; anything else is a
             // program, which runs after every following move.
@@ -1506,6 +1582,79 @@ impl<'a> ModalInterpreter<'a> {
         self.block_upper_limit = false;
         self.block_lower_limit = false;
         self.block_owner = None;
+        self.block_system = None;
+        self.system_waits = None;
+        self.block_started = false;
+    }
+
+    /// `machineValue`: a code that selects a coordinate system by a number, one value of which
+    /// is the machine's own (Okuma `G15 H0`). A modal code selects it until it is written with
+    /// another value, a code of one block (`G16 H0`) for its block. A number that is not
+    /// written as a number (`H=VC1`) can be any system: it is not known which one.
+    fn apply_system(&mut self, tokens: &[Token], codes: &[(String, usize)], line: i64) {
+        for (_, place) in codes {
+            if self.entries[*place].machine_value.is_some() {
+                self.system_waits = Some((*place, line));
+                if !self.entries[*place].modal {
+                    // Until its number is read.
+                    let at = CodeAt {
+                        code: py_str(self.codes[*place].get("code")),
+                        line,
+                    };
+                    self.block_system = Some((at, System::Unknown));
+                }
+            }
+        }
+        let Some((place, line)) = self.system_waits else {
+            return;
+        };
+        let Some((address, machine)) = self.entries[place].machine_value else {
+            return;
+        };
+        let Some(token) = tokens.iter().find(|token| {
+            token.kind == Kind::Word
+                && token
+                    .address
+                    .as_deref()
+                    .is_some_and(|written| written.eq_ignore_ascii_case(address))
+        }) else {
+            return; // the word may stand on the next line of the block
+        };
+        self.system_waits = None;
+        let system = match token.value.as_ref() {
+            Some(value) if Some(lex::decimal_of(value)) == Decimal::parse(machine) => {
+                System::Machine
+            }
+            Some(_) => System::Work,
+            None => System::Unknown,
+        };
+        let at = CodeAt {
+            code: py_str(self.codes[place].get("code")),
+            line,
+        };
+        if !self.entries[place].modal {
+            self.block_system = Some((at, system));
+            return;
+        }
+        if system != System::Machine {
+            if let Some(left) = self.machine_system.take() {
+                self.machine_spans.push((left.line, line));
+            }
+        }
+        if system != System::Unknown {
+            if let Some(left) = self.unknown_system.take() {
+                self.unknown_spans.push((left.line, line));
+            }
+        }
+        match system {
+            System::Machine => {
+                self.machine_system.get_or_insert(at);
+            }
+            System::Unknown => {
+                self.unknown_system.get_or_insert(at);
+            }
+            System::Work => {}
+        }
     }
 
     /// Rule 16: marks the words of the line that a code of its block owns. A word under an
@@ -1634,6 +1783,17 @@ impl<'a> ModalInterpreter<'a> {
         }
 
         self.apply_sets(sets, line, false);
+        match sets.text("spindleWord") {
+            Some("angle") => {
+                let at = CodeAt {
+                    code: canonical.clone(),
+                    line,
+                };
+                self.spindle_angle = Some((at, None));
+            }
+            Some("speed") => self.spindle_angle = None,
+            _ => {}
+        }
         if facts.framed {
             self.apply_frame(entry, &canonical, facts.group.as_deref(), line);
         }
@@ -1661,11 +1821,12 @@ impl<'a> ModalInterpreter<'a> {
             pitch_feed: facts.pitch,
         };
         let ambiguous = facts.ambiguous.then(|| canonical.clone());
+        if self.entries[place].return_level {
+            self.return_level = Some(line);
+        }
         match sets.text("callAfterMoves") {
             Some("on") => self.modal_programs.push(canonical.clone()),
-            Some("off") => {
-                self.modal_programs.pop();
-            }
+            Some("off") => self.end_modal_program(facts.group.as_deref()),
             _ => {}
         }
         match facts.cycle.as_deref() {
@@ -1694,6 +1855,7 @@ impl<'a> ModalInterpreter<'a> {
                     self.block.pitch_feed = true;
                 }
                 if facts.modal {
+                    self.block_started = true;
                     self.active_cycle = Some(cycle);
                     self.modal_ambiguous = ambiguous;
                 } else if ambiguous.is_some() {
@@ -1713,7 +1875,7 @@ impl<'a> ModalInterpreter<'a> {
                 }
                 self.active_cycle = Some(cycle);
                 self.modal_ambiguous = ambiguous;
-            } else if facts.modal {
+            } else if facts.modal && !self.keeps_cycle(place) {
                 // A one-shot move (Fanuc `G31`) is no code of the motion group: it cancels nothing.
                 self.active_cycle = None;
                 self.modal_ambiguous = None;
@@ -1723,6 +1885,28 @@ impl<'a> ModalInterpreter<'a> {
         if ambiguous.is_some() {
             // A code that is neither a cycle nor a move (Fanuc `G92` on a mill).
             self.block_ambiguous = ambiguous;
+        }
+    }
+
+    /// `keepsCycle`: the motion code does not end the drilling cycle in force.
+    fn keeps_cycle(&self, place: usize) -> bool {
+        match self.entries[place].keeps_cycle {
+            Some("always") => true,
+            Some(_) => self.block_started,
+            None => false,
+        }
+    }
+
+    /// The end of the last call after every move that a code of the same group began: the
+    /// calls nest (Okuma `MODIN` in `MODIN`). A code that ends calls gEdit does not know
+    /// (`G300`) ends no other.
+    fn end_modal_program(&mut self, group: Option<&str>) {
+        let last = self.modal_programs.iter().rposition(|code| {
+            self.entry_at(code)
+                .is_some_and(|place| self.facts[place].group.as_deref() == group)
+        });
+        if let Some(last) = last {
+            self.modal_programs.remove(last);
         }
     }
 
@@ -2177,6 +2361,9 @@ impl<'a> ModalInterpreter<'a> {
                     if self.block_upper_limit || !self.block_lower_limit {
                         self.speed_limit = Some(word_seen(token, line));
                     }
+                } else if let Some((_, position)) = &mut self.spindle_angle {
+                    // Okuma `G297`: the word is a position of the spindle, the speed stays.
+                    *position = Some(word_seen(token, line).value_text);
                 } else {
                     self.speed = Some(word_seen(token, line));
                 }
@@ -2355,7 +2542,7 @@ impl<'a> ModalInterpreter<'a> {
         } else {
             self.mcall.as_ref().map(|cycle| cycle.code.clone())
         };
-        Json::Arr(vec![
+        let mut out = vec![
             Json::from(self.distance.as_str()),
             Json::from(self.units.value.as_str()),
             Json::from(self.plane.as_str()),
@@ -2376,10 +2563,26 @@ impl<'a> ModalInterpreter<'a> {
             text_or_null(&active),
             text_or_null(&defined),
             text_or_null(&modal),
-        ])
+        ];
+        if let Some(system) = &self.machine_system {
+            out.push(Json::Str(format!("machine {}", system.code)));
+        }
+        if let Some(system) = &self.unknown_system {
+            out.push(Json::Str(format!("unknown system {}", system.code)));
+        }
+        if let Some(code) = self.returns_to_level() {
+            out.push(Json::Str(format!("level {}", code)));
+        }
+        Json::Arr(out)
     }
 
     // -- what is in force ---------------------------------------------------
+
+    /// The code that makes the plain spindle word a position of the spindle (Okuma `G297`),
+    /// while it is in force.
+    pub fn spindle_position(&self) -> Option<&CodeAt> {
+        self.spindle_angle.as_ref().map(|(at, _)| at)
+    }
 
     /// The `ModalState` of §7.4, in the same camelCase keys TypeScript and Python use.
     pub fn state(&self) -> Json {
@@ -2427,6 +2630,16 @@ impl<'a> ModalInterpreter<'a> {
         state.insert("feed", seen_json(&self.feed));
         state.insert("speed", seen_json(&self.speed));
         state.insert("speedLimit", seen_json(&self.speed_limit));
+        if self.has_spindle_words {
+            let angle = self.spindle_angle.as_ref().map(|(at, position)| {
+                let mut obj = Obj::new();
+                obj.insert("code", Json::from(at.code.as_str()));
+                obj.insert("line", Json::Int(at.line));
+                obj.insert("position", text_or_null(position));
+                Json::Obj(obj)
+            });
+            state.insert("spindleAngle", angle.unwrap_or(Json::Null));
+        }
         state.insert("activeCycle", cycle_json(self.active_cycle_state()));
         state.insert("definedCycle", cycle_json(self.defined_cycle.as_ref()));
         state.insert(
@@ -2462,6 +2675,76 @@ impl<'a> ModalInterpreter<'a> {
             return self.defined_cycle.as_ref();
         }
         self.mcall.as_ref()
+    }
+
+    /// The code that selected the machine coordinate system the positions of the block are in
+    /// (`machineValue`: Okuma `G15 H0`, or `G16 H0` for its block), or `None`.
+    pub fn machine_system(&self) -> Option<&CodeAt> {
+        match &self.block_system {
+            Some((at, System::Machine)) => Some(at),
+            Some(_) => None,
+            None => self.machine_system.as_ref(),
+        }
+    }
+
+    /// The code that puts the positions of the block in a coordinate system that is neither
+    /// the one in force for the program nor known to be the machine's: another work system
+    /// for this block alone (`G16 H5`), or one gEdit cannot tell ([`Self::unknown_system`]).
+    pub fn other_system(&self) -> Option<&CodeAt> {
+        match &self.block_system {
+            Some((at, System::Work | System::Unknown)) => Some(at),
+            Some((_, System::Machine)) => None,
+            None => self.unknown_system.as_ref(),
+        }
+    }
+
+    /// The code whose number gEdit cannot read (`G15 H=VC1`, `G16 H=VC2`) while the system it
+    /// selects is in force.
+    pub fn unknown_system(&self) -> Option<&CodeAt> {
+        match &self.block_system {
+            Some((at, System::Unknown)) => Some(at),
+            Some(_) => None,
+            None => self.unknown_system.as_ref(),
+        }
+    }
+
+    /// The code `at` as it selects the machine coordinate system, with the number that does it
+    /// (`G15 H0`).
+    pub fn machine_system_name(&self, at: &CodeAt) -> String {
+        match self
+            .code_entry(&at.code)
+            .and_then(|read| read.machine_value)
+        {
+            Some((address, value)) => format!("{} {}{}", at.code, address, value),
+            None => at.code.clone(),
+        }
+    }
+
+    /// Whether `line` stands where the machine coordinate system was in force before.
+    pub fn in_machine_span(&self, line: i64) -> bool {
+        within(&self.machine_spans, line)
+    }
+
+    /// Whether `line` stands where a system gEdit cannot tell was in force before.
+    pub fn in_unknown_span(&self, line: i64) -> bool {
+        within(&self.unknown_spans, line)
+    }
+
+    /// The line of the level the cycles return to (`returnLevel`: Okuma `G71`), or `None`.
+    pub fn return_level(&self) -> Option<i64> {
+        self.return_level
+    }
+
+    /// The code in force under which a drilling cycle returns to that level
+    /// (`cycleReturn: "level"`: Okuma `M53`), or `None`.
+    pub fn returns_to_level(&self) -> Option<&str> {
+        if !self.has_level_returns {
+            return None;
+        }
+        self.groups.iter().find_map(|(_, value)| {
+            let read = self.code_entry(&value.code)?;
+            (read.sets.text("cycleReturn") == Some("level")).then_some(value.code.as_str())
+        })
     }
 
     /// The program the control runs after every move (`MODIN`, `MCALL L100`), as called.
@@ -2665,6 +2948,8 @@ pub struct FeedModeTracker<'a> {
     old_ambiguous: Option<String>,
     block_tapping: Option<String>,
     block_data: Option<String>,
+    /// The data entry mode ([`FeedModeTracker::watch_data_entry`]), `None` without one.
+    data_entry: Option<DataEntry>,
 
     /// `G94`, `G95`, `G93`, `G931`, or the feed word in force (`FU`, `FZ`).
     pub feed_mode: String,
@@ -2688,6 +2973,9 @@ pub struct FeedModeTracker<'a> {
     pub pitch_mode: Option<String>,
     /// The code of this block whose words are its arguments or its data.
     pub data_code: Option<String>,
+    /// True while the line just applied stands in a data entry (Fanuc `G10 L52` … `G11`, the
+    /// end line included); `data_code` names the code that opened it.
+    pub in_data_entry: bool,
     /// The place in the code database and the token kind of every code the line just applied
     /// wrote, in written order.
     pub written: Vec<(usize, Kind)>,
@@ -2747,6 +3035,7 @@ impl<'a> FeedModeTracker<'a> {
             old_ambiguous: None,
             block_tapping: None,
             block_data: None,
+            data_entry: None,
             feed_mode: "G94".to_string(),
             css: false,
             active_cycle: None,
@@ -2759,6 +3048,7 @@ impl<'a> FeedModeTracker<'a> {
             tapping_code: None,
             pitch_mode: None,
             data_code: None,
+            in_data_entry: false,
             written: Vec::new(),
         };
         tracker.reset();
@@ -2774,7 +3064,17 @@ impl<'a> FeedModeTracker<'a> {
         self.clear_old_cycle();
         self.clear_block_flags();
         self.written.clear();
+        if let Some(entry) = &mut self.data_entry {
+            entry.reset();
+        }
+        self.in_data_entry = false;
         self.publish();
+    }
+
+    /// Reads the data entries `profile` declares from here on: the words of their lines are
+    /// data of the code that opened them, as the words of that code's own block are.
+    pub fn watch_data_entry(&mut self, profile: &Json) {
+        self.data_entry = DataEntry::of(profile);
     }
 
     fn clear_block_flags(&mut self) {
@@ -2880,6 +3180,13 @@ impl<'a> FeedModeTracker<'a> {
         }
         self.interp.update(tokens, self.line, "", Some(continued));
         self.written = self.written_of(tokens);
+        self.in_data_entry = false;
+        if let Some(entry) = &mut self.data_entry {
+            self.in_data_entry = entry.step(tokens).inside();
+            if self.in_data_entry && self.block_data.is_none() {
+                self.block_data = Some(entry.code.clone());
+            }
+        }
         for (place, _) in &self.written {
             let read = self.interp.entries[*place];
             let canonical = read.json.get("code").as_str().map(str::to_string);

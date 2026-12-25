@@ -1,0 +1,20 @@
+{
+  "note": "Between G10 L52 and G11 the word N is a parameter number (Fanuc parameter entry), so these lines and the G11 line stay as written. The G10 block itself is numbered like any other. Before this rule N3404 and N1420 became N20 and N30: other parameters.",
+  "profile": "fanuc-gcode",
+  "options": {},
+  "expect": {
+    "summary": "ncNumbering.renumber.summarySkipped",
+    "skipped": [
+      {
+        "line": 1,
+        "severity": "info"
+      },
+      {
+        "line": 3,
+        "severity": "info"
+      }
+    ],
+    "warnings": [],
+    "preflight": null
+  }
+}

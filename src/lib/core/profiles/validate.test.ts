@@ -246,6 +246,24 @@ describe('the turning syntax fields', () => {
     expect(pathsOf((p) => (blockNumber(p).mainPrefix = '!'))).toEqual([]);
   });
 
+  it('takes a data entry with two codes, a word and whole numbers, and names what is wrong with another', () => {
+    const at = 'syntax.blockNumber.dataEntry';
+    const withEntry = (entry: unknown): string[] =>
+      errorsOf((p) => ((syntaxOf(p).blockNumber as Record<string, unknown>).dataEntry = entry));
+    const good = { code: 'G10', word: 'L', values: [50, 52], end: 'G11' };
+    expect(withEntry(good)).toEqual([]);
+    expect(withEntry(undefined)).toEqual([]);
+    expect(withEntry('G10')).toEqual([`${at}: has to be an object`]);
+    expect(withEntry({ ...good, end: 'G10' })).toEqual([`${at}.end: is the same as ${at}.code`]);
+    const paths = (entry: unknown): string[] => withEntry(entry).map((error) => error.slice(0, error.indexOf(': ')));
+    expect(paths({ ...good, code: 'G10.6' })).toEqual([`${at}.code`]);
+    expect(paths({ ...good, word: '' })).toEqual([`${at}.word`]);
+    expect(paths({ ...good, values: [] })).toEqual([`${at}.values`]);
+    expect(paths({ ...good, values: [50, -1, 1.5, 1_000_000] })).toEqual([`${at}.values[1]`, `${at}.values[2]`, `${at}.values[3]`]);
+    expect(withEntry({ ...good, values: Array.from({ length: 51 }, (_, i) => i) })).toEqual([`${at}.values: has more than 50 entries`]);
+    expect(paths({})).toEqual([`${at}.code`, `${at}.word`, `${at}.end`, `${at}.values`]);
+  });
+
   it('refuse a one-letter exponent marker, which is an address of its own', () => {
     for (const marker of ['X', 'G', 'N', 'e']) {
       expect(errorsOf((p) => (syntaxOf(p).exponentMarker = marker)), marker).toEqual([

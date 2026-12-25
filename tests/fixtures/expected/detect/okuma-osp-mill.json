@@ -1,0 +1,22 @@
+{
+  "note": [
+    "Expected profile detection for tests/fixtures/nc/okuma-osp-mill (plan D7.1). One file per folder under",
+    "tests/fixtures/nc, read by src/lib/core/profiles/detect.test.ts; the margin over the best profile of",
+    "another dialect is asserted and printed by src/lib/data/profiles/fanucLathe.test.ts, and the margin over",
+    "the lathe profile okuma-osp, its parent, by src/lib/data/profiles/okumaMill.test.ts.",
+    "A value is a profile id, or 'fallback' when the content is inconclusive and the current profile stays, or",
+    "'refused' when decodeFile does not open the file at all.",
+    "The two Okuma profiles share the extensions, the header and every Okuma marker, G15 H among them, so what",
+    "decides is what only a machining centre writes: G54-G59 with H, G16 H0 with an axis, a drilling cycle with",
+    "R and M52/M53/M54, an area machining word. One lathe word (a six-digit T, G50 S, G96 S, SB= with M13,",
+    "a LAP call, an arc with L, a thread cycle) takes the machining centre out. k02-no-marker.MIN is a milling",
+    "program with none of the decisive words: both profiles score the same and the tie goes to the lathe",
+    "(detect.priority -1 there, -2 here), on purpose.",
+    "detect-okuma-osp-mill.txt has no Okuma extension and no header: the content rules alone carry it."
+  ],
+  "fixtures": {
+    "nc/okuma-osp-mill/detect-okuma-osp-mill.txt": "okuma-osp-mill",
+    "nc/okuma-osp-mill/k01-bracket.MIN": "okuma-osp-mill",
+    "nc/okuma-osp-mill/k02-no-marker.MIN": "okuma-osp"
+  }
+}

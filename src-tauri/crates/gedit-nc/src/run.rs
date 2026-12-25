@@ -2963,7 +2963,9 @@ pub fn plane_message<P: PlaneParams>(
     sentences.join(" ")
 }
 
-/// A machine block whose code takes its axis words as an intermediate point (`G28`).
+/// A machine block whose code takes its axis words as an intermediate point (`G28`). A code
+/// whose parameter selects a coordinate system (`machineValue`: Okuma `G15 H0`, `G16 H0`) is
+/// none: its block is a position in machine coordinates.
 pub fn has_point_params<P: PlaneParams>(run: &PlaneRun<'_, P>, block: &RunBlock) -> bool {
     let detail = &block.notes[0].detail;
     if detail.is_empty() {
@@ -2971,7 +2973,8 @@ pub fn has_point_params<P: PlaneParams>(run: &PlaneRun<'_, P>, block: &RunBlock)
     }
     match run.tracker.interp.entry(detail) {
         Some(entry) => {
-            !as_dict(entry).get("params").items().is_empty()
+            run.tracker.entries.of(entry).machine_value.is_none()
+                && !as_dict(entry).get("params").items().is_empty()
                 && matches!(as_dict(entry).get("params"), Json::Arr(_))
         }
         None => false,

@@ -29,6 +29,7 @@ import {
   planInsertion,
   renumberFollowing,
   sysClock,
+  templateEnv,
   templateGroups,
   FAVORITES_KEY,
   type TemplateServiceDeps,
@@ -425,6 +426,34 @@ describe('inserting a template: the edit', () => {
     expect(planInsertion(io as never, 'd1', cp, { last: 5, text: ['9 X'], blocks: 1, prevBlockNumber: 3 })).toEqual({ start: 5, end: 5, lines: ['3 D', '9 X'], lastInserted: 6 });
   });
 })
+
+describe('the block number of new text near a data entry (Fanuc G10 L52 … G11)', () => {
+  const cp = effectiveOf('fanuc-gcode').cp;
+  const doc = ['N10 G0 X0', 'N20 G10 L52', 'N3404 R1', 'N1420 P1 R20000', 'G11', 'G0 X5.', 'N30 M30'];
+  const envAt = (line: number, lines = doc): [number | null, boolean] => {
+    const io = {
+      editor: { getLineCount: () => lines.length, getLines: (_id: string, s: number, e: number) => lines.slice(s - 1, e) },
+      docs: { get: () => undefined },
+      now: () => new Date(2026, 0, 1),
+    };
+    const env = templateEnv(io as never, 'd1', cp, line);
+    return [env.prevBlockNumber, env.numbered];
+  };
+
+  it('goes on from the block above the data, not from a parameter number', () => {
+    expect(envAt(6)).toEqual([20, true]);
+    expect(envAt(5)).toEqual([20, true]);
+  });
+
+  it('is none inside the data, where it would be data too', () => {
+    for (const line of [2, 3, 4]) expect(envAt(line), `line ${line}`).toEqual([null, false]);
+  });
+
+  it('is none in a program whose only N words are parameter numbers', () => {
+    expect(envAt(5, ['O1', 'G10 L52', 'N3404 R1', 'G11', 'G0 X0', 'M30'])).toEqual([null, false]);
+    expect(envAt(1, ['O1', 'G10 L52', 'N3404 R1', 'G11', 'G0 X0', 'M30'])).toEqual([null, false]);
+  });
+});
 
 describe('renumbering what follows', () => {
   const cp = effectiveOf('heidenhain-klartext').cp;
