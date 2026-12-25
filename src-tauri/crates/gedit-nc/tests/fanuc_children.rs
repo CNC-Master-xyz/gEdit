@@ -145,13 +145,12 @@ impl Dialect {
     }
 
     /// Runs `command` on the lines `from` to `to` of `program` (`None`: the whole document).
-    fn run(
+    fn context(
         &self,
-        command: &str,
         params: &[(&str, Json)],
         program: &[&str],
         selection: Option<(usize, usize)>,
-    ) -> Answer {
+    ) -> Json {
         let (from, to) = selection.unwrap_or((1, program.len()));
         let mut scope = vec![
             ("scope", Json::from("document")),
@@ -163,7 +162,7 @@ impl Dialect {
             scope.push(("precedingLines", texts(&program[..from - 1])));
             scope.push(("followingLines", texts(&program[to..])));
         }
-        let context = object(&[
+        object(&[
             ("contract", Json::Int(2)),
             (
                 "document",
@@ -186,7 +185,18 @@ impl Dialect {
             ("profile", self.profile.clone()),
             ("codes", Json::Arr(self.codes.clone())),
             ("machine", self.machine.clone()),
-        ]);
+        ])
+    }
+
+    fn run(
+        &self,
+        command: &str,
+        params: &[(&str, Json)],
+        program: &[&str],
+        selection: Option<(usize, usize)>,
+    ) -> Answer {
+        let (from, to) = selection.unwrap_or((1, program.len()));
+        let context = self.context(params, program, selection);
         let input: Vec<String> = program[from - 1..to]
             .iter()
             .map(|line| line.to_string())
@@ -741,4 +751,49 @@ fn blocks_behind_the_end_that_nothing_calls_are_still_reported() {
     // `/M30` does not end the program while the switch for skipped blocks is off.
     let rows = Dialect::new(FANUC).checked(&with_local_subprogram("M98 Q1000", "/M30"));
     assert_eq!(rows, ["9 spindleOff"]);
+}
+
+// ---------------------------------------------------------------------------
+// Tool centre point control: the setting is the dialect's own
+// ---------------------------------------------------------------------------
+
+/// Which machine setting chooses the coordinate system of `G43.4` differs: parameter 19696 on a
+/// Fanuc, bit 2 of `F85` on a Mazak (p. 445: 1 is the workpiece's). No Haas manual names one.
+#[test]
+fn the_note_under_tool_centre_point_control_names_the_setting_of_the_dialect() {
+    let program = [
+        "G90 G21 G17 G54",
+        "G0 X0. Y0. Z50. A0. B0. C0.",
+        "G43.4 H1 Z50.",
+        "G1 X10. B10. F100.",
+    ];
+    let shift = [
+        ("dx", Json::Int(5)),
+        ("dy", Json::Int(0)),
+        ("dz", Json::Int(0)),
+    ];
+    let note = |dialect: &Dialect| {
+        let answer = dialect.run("translate", &shift, &program, None);
+        let message = answer.payload.get("message").as_str().unwrap_or("");
+        let row = answer.said(4);
+        let table = |text: &str| {
+            let (_, rest) = text.split_once("the table coordinate system").expect(text);
+            rest.split([',', '.']).next().unwrap_or("").to_string()
+        };
+        assert_eq!(table(message), table(&row));
+        table(&row)
+    };
+    let set = |dialect: &'static str, setting: &str| {
+        let mut dialect = Dialect::new(dialect);
+        let syntax = with(
+            dialect.profile.get("syntax"),
+            "tcpTableSetting",
+            Json::from(setting),
+        );
+        dialect.profile = with(&dialect.profile, "syntax", syntax);
+        dialect
+    };
+    assert_eq!(note(&Dialect::new(FANUC)), " (parameter 19696 bit 5 = 0)");
+    assert_eq!(note(&set(HAAS, "")), "");
+    assert_eq!(note(&set(MAZAK, "F85 bit 2 = 0")), " (F85 bit 2 = 0)");
 }

@@ -245,7 +245,12 @@ pub const INFO_TEXT: &[(&str, &str, &str)] = &[
 /// At most this many words of one extra axis are named in its row; the rest are counted.
 pub const EXTRA_AXIS_NAMED: usize = 5;
 /// The run's sentence when a block it moved stands under tool centre point control.
-pub const TCP_SENTENCE: &str = "Tool centre point control: the shift assumes the table coordinate system (parameter 19696 bit 5 = 0). Check your machine.";
+fn tcp_sentence(profile: &Json) -> String {
+    format!(
+        "Tool centre point control: the shift assumes {}. Check your machine.",
+        geom::tcp_table_system(geom::tcp_setting(profile))
+    )
+}
 
 /// NC-3: the details of the refusals of a cycle called at a position.
 pub const CALL_POSITION: &str = "call-position";
@@ -2472,7 +2477,7 @@ fn summary(run: &Run, findings: &Findings, counts: &Counts) -> String {
             sentences.push(left);
         }
         if counts.info.get("tcp-table").copied().unwrap_or(0) != 0 {
-            sentences.push(TCP_SENTENCE.to_string());
+            sentences.push(tcp_sentence(run.tracker.profile));
         }
     }
     if let Some(left_out) = findings.left_out("findings") {

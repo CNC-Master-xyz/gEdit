@@ -323,7 +323,7 @@ pub const INFO: &[(&str, &[&str], &str)] = &[
     ("word-left", &["translate"], "a word gEdit cannot place; left as written (a shift does not change angles or lengths)"),
     ("rounded", &["rotate", "mirror"], "rounded to the word's decimals or to whole increments"),
     ("blank", &["rotate", "mirror"], "the workpiece blank is left as written: it only sets the blank the control's graphics show. Check it there"),
-    ("tcp-table", &["translate"], "tool centre point control is on here, and the shift assumes the table coordinate system (parameter 19696 bit 5 = 0), in which the coordinates turn with the table. Check your machine"),
+    ("tcp-table", &["translate"], "tool centre point control is on here, and the shift assumes the table coordinate system, in which the coordinates turn with the table. Check your machine"),
     ("cycle-r-left", &["translate"], "R left as written: this machine is set to the Series 15 format, where R can be an absolute position (parameter 5102 bit 6). If your machine reads R as absolute, shift it too"),
 ];
 
@@ -342,10 +342,29 @@ const SECOND_AXIS: &str = "second-axis:";
 const SET_IN_MACHINE: &str = "machine:";
 const SET_IN_UNKNOWN: &str = "unknown-machine:";
 
+/// The machine setting that chooses the coordinate system of tool centre point control, as the
+/// profile names it (`syntax.tcpTableSetting`; empty: no manual names one). A profile without
+/// the key is one of the Fanuc family.
+pub fn tcp_setting(profile: &Json) -> &str {
+    let setting = profile.get("syntax").get("tcpTableSetting");
+    setting.as_str().unwrap_or("parameter 19696 bit 5 = 0")
+}
+
+/// `the table coordinate system`, with the setting behind it that chooses it.
+pub fn tcp_table_system(setting: &str) -> String {
+    let setting = lex::py_strip(setting);
+    if setting.is_empty() {
+        return "the table coordinate system".to_string();
+    }
+    format!("the table coordinate system ({})", setting)
+}
+
 /// The text of a refusal that names what it found, or `None` for the text of its reason.
 fn detail_text(item: &Refusal) -> Option<String> {
     let detail = item.detail.as_str();
     match item.reason.as_str() {
+        "tcp-table" => info_text("tcp-table")
+            .map(|text| text.replace("the table coordinate system", &tcp_table_system(detail))),
         "frame" => {
             if let Some(at) = detail.strip_prefix(UNREAD_FRAME) {
                 let place = if at.contains(" (line ") {
@@ -5082,7 +5101,8 @@ pub fn notes_in<'a>(
             && affected
         {
             data.tcp_noted.set(true);
-            out.push(Refusal::new(line, "tcp-table", &block.written(), ""));
+            let setting = tcp_setting(block.tracker.profile);
+            out.push(Refusal::new(line, "tcp-table", &block.written(), setting));
         }
         if !data.cycle_r_with.is_empty() && affected {
             if let Some(left) = cycle_r_left(block, context) {
