@@ -115,12 +115,35 @@ Dialect `okuma-osp-mill` ([D7.1](docs/planning/more-dialects.md#d71-okuma-osp-ma
 - [ ] **Extents under an unknown system:** `G15 H=VC1` / `G0 X10`; the row says "coordinate frame of G15".
 - [ ] **Three places track the spindle position themselves** (Scale Spindle Speed twice, Tool list, through `word_marks::set_spindle_word`) beside the modal interpreter. One reading would be enough.
 
+## Haas and Mazak, still open
+
+Dialects `haas` and `mazak` ([D7.2](docs/planning/more-dialects.md#d72-haas-milling-and-mazak-eiaiso)); nothing was tried on a machine or on real output. A `/` separates blocks.
+
+- [ ] **Arcs with a turn count count one turn** (Haas): `G1 Z-20. F500.` / `G91 G3 I-10. Z2. L6` / `G90 G98 G81 X5. Y5. Z-22. R-19. F100.` / `G80`. Expand returns to `Z-18.` (should be `-8`); Extents and Time count one turn.
+- [ ] **`G91` is read as modal** (Haas): `G0 X0. Y0. Z50.` / `G91 X10.` / `X20.`; with setting 29 on it holds for one block.
+- [ ] **A `G31` entry without words before a drilling cycle** (both, only with a user's code file; the shipped data lists the words): `G31 …` / `G98 G81 …`; Expand writes `G31 Z-10.` for the cut.
+- [ ] **`M96` jump** (Haas): `M96 P500 Q8` / `G1 X30. Y5. F100.` / `N500 G1 Y40.`, selection `N500`: rotated from the path that did not jump. `IF [..] GOTO500` is refused.
+- [ ] **Local part called by `M97`** (Haas; plain Fanuc `M98 Q500` does the same): `M97 P500` / `G0 X5. Y5.` / `M30` / `N500 G1 X30. F100.` / `M99`, selection `N500`: rotated as if from `X5 Y5`.
+- [ ] **False reports on a part behind `M30`** (Haas; the spindle warning on both marker fixtures): `O1000` / `N50 M97 P1000 L2` / `N60 M30` / `N1000 G1 X5. F100.` / `N1010 M99`: "never runs", and "spindle is stopped".
+- [ ] **`M101 I1.`** (Haas): Rotate refuses, `word-unknown`.
+- [ ] **Second feed `E`** (Mazak): `G98 G77 X5. Y5. R-22. Z-20. Q40. F100. E500. J1`, feeds 50 %: `E` left as written, with a note.
+- [ ] **The alone check does not know a code's own words** (Mazak): `G68.2 X10. Y0. Z0. I0. J30. K0.`; the `wordsAreData` stand-in stays.
+- [ ] **Address Arithmetic multiplies counts and numbers** (both): ×2 on `G34.1 X50. Y50. I20. J0. K6`, `G81 .. L3`, `G84 .. H100`, `G61.1 P3`, `G2 .. P2` (Mazak); `G12 .. D1 L3`, `G187 P2`, `G103 P5` (Haas).
+- [ ] **Spiral follow-up is refused only through the frame mark** (Mazak, optional): `X30. Y0. I-20. J0. P1` under `G2.1`.
+- [ ] **The tool tip note names a Fanuc parameter** (both): `G43.4 H1 Z20.` / `G1 X50. Y20. A5. F100.`, Translate: names 19696; on Mazak it is F85 bit 2.
+
+Found while the guide was written (not in the list above):
+
+- [ ] **Remove Comments removes Haas data:** the text of `G47 …`, `M95 (hh:mm)` and `M109 (…)`.
+- [ ] **Extents counts the centre or start position only** (Haas): `G12 Z-5. I50. K60. Q2. D1 F100.` or `G70 I20. J0. L6`; nothing is "not resolved".
+- [ ] **Statistics and Time counts one turn of a helix with `P`** (Mazak): `G2 X0. Y0. Z-12. I10. J0. P6 F100.` gives the same feed length as `P1`.
+
 ## After v1.2.0
 
 One milestone at a time, each when the owner says so: [part D of the finish plan](docs/planning/v1.2-finish.md#d-after-v120).
 
 - D1 NC correctness, D2 speed, D3 code leftovers, then the rest of part D.
-- D7 more dialects: [the plan](docs/planning/more-dialects.md) is started on the owner's word (2026-12-25). D7.1 (Okuma machining centre) is built and documented, with its command changes; before it lands it needs the full gate on a pull request and your review of its 436 code entries and 31 templates ([D7.1](docs/planning/more-dialects.md#d71-okuma-osp-machining-centre)). D7.2 (Haas and Mazak) is next.
+- D7 more dialects: [the plan](docs/planning/more-dialects.md) is started on the owner's word (2026-12-25). D7.1 (Okuma machining centre) is built and documented, with its command changes; before it lands it needs the full gate on a pull request and your review of its 436 code entries and 31 templates ([D7.1](docs/planning/more-dialects.md#d71-okuma-osp-machining-centre)). D7.2 (Haas and Mazak milling) is built and documented on its branch; before it lands it needs the registration, the gaps under *Haas and Mazak, still open*, the full gate on a pull request and your review of its 274 code entries and 73 templates ([D7.2](docs/planning/more-dialects.md#d72-haas-milling-and-mazak-eiaiso)).
 - Not planned: [the roadmap](docs/planning/roadmap.md#not-planned). Native menus on Windows and Linux are in it.
 
 ## Wave Y — later (left over from Wave X)

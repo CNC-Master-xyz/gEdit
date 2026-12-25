@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-396 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 436 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71). Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+396 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 436 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file and the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 
@@ -20,9 +20,11 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Okuma | `okuma.json` | 45 |
 | Sinumerik (turning and milling) | `sinumerik.json` | 192 |
 | Okuma machining centre | `okuma-mill.json` | 436 |
-| **Total** | | **832** |
+| Haas milling | `haas.json` | 148 |
+| Mazak EIA/ISO milling | `mazak.json` | 126 |
+| **Total** | | **1106** |
 
-The 142 templates have their own page: [templates.md](templates.md).
+The 215 templates have their own page: [templates.md](templates.md).
 
 ## Added in the v1.2.0 NC fix round
 
@@ -643,3 +645,33 @@ row when the whole group is read; write the codes that are wrong beside it.
 | [ ] | Entries marked not verified | 10 (of the above) | syntax note §6 | `G14`, `G31`, `G33`, `G72`, `G96`, `G147`, `G172`, `G173`, `G178`, `G179`. |
 | [ ] | Marks that make the commands refuse or leave blocks | (of the above) | [dialect limits](../../user/dialects.md#what-the-commands-do-not-do-on-this-dialect) | That none refuses or moves a block your programs need. |
 
+## Haas milling: added with D7.2
+
+File `haas.json`: 148 entries (115 new, 33 replacing a Fanuc entry), every one
+`"review": "pending"` (counted in the file). The rows take a group each, like the Okuma ones.
+The manual pages are in [the syntax note](../syntax/syntax-haas.md), by section; the code file
+names none. Every code below `G154` rests on the training booklet alone. Tick a row when the
+whole group is read; write the codes that are wrong beside it.
+
+| Done | Entries | Count | Source | What to check |
+|---|---|---|---|---|
+| [ ] | G codes | 79 | syntax note §5, §7 | Label, description, group and words. `G89`: the booklet contradicts itself on the way out. |
+| [ ] | M codes | 69 | syntax note §6 | Label and description. |
+| [ ] | Address texts | 11 | syntax note §2 | The meaning of each letter; `E` is new. |
+| [ ] | Removed Fanuc codes: `G7.1`, `G12.1`, `G13.1` | 3 | syntax note §4, §5.2 | That your control writes these functions as `G107`, `G112`, `G113`. |
+| [ ] | Marks that make the commands refuse or leave blocks | (of the above) | [dialect limits](../../user/dialects.md#what-the-commands-do-on-haas) | That none refuses or moves a block your programs need. |
+
+## Mazak EIA/ISO milling: added with D7.2
+
+File `mazak.json`: 126 entries (67 new, 59 replacing a Fanuc entry), every one
+`"review": "pending"` (counted in the file). The manual pages are in
+[the syntax note](../syntax/syntax-mazak.md), by section; the code file names none. The manuals
+differ between control generations; where they do, the description says so.
+
+| Done | Entries | Count | Source | What to check |
+|---|---|---|---|---|
+| [ ] | G codes | 101 | syntax note §5, §7 | Label, description, group and words, and the generation it is said to hold for. |
+| [ ] | M codes | 25 | syntax note §6 | Label and description. |
+| [ ] | Address texts | 11 | syntax note §2, §3 | The meaning of each letter; `E` is new. |
+| [ ] | Removed Fanuc codes (15) | 15 | syntax note §5.3 | That your control answers each with an alarm: `G4.1`, `G5.1`, `G5.4`, `G8`, `G25`, `G26`, `G28.2`, `G30.2`, `G41.3`, `G41.6`, `G42.6`, `G53.2`, `G53.6`, `G69.1`, `G92.1`. |
+| [ ] | Marks that make the commands refuse or leave blocks | (of the above) | [dialect limits](../../user/dialects.md#what-the-commands-do-on-mazak) | That none refuses or moves a block your programs need. |
