@@ -29,7 +29,7 @@
     ],
     "priority": -1
   },
-  "syntax": { "maxMCodes": 1 },
+  "syntax": { "maxMCodes": 1, "tcpTableSetting": "" },
   "toolCall": { "trigger": "(?<![A-Z])M0*(?:6|16)(?!\\d)" },
   "outline": [
     { "kind": "program", "pattern": "^\\s*[O:](?<name>\\d+)" },

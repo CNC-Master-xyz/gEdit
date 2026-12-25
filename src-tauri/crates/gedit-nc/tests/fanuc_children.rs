@@ -3,8 +3,8 @@
 //! silently wrong, reported falsely or refused without a reason.
 //!
 //! The two dialects are put together here from their own files and the resolved Fanuc files, by
-//! the rules the app resolves them with. Where a rule of the crate reads a mark the shipped data
-//! does not carry yet, the mark is put into a copy of the context.
+//! the rules the app resolves them with. Where a test is about a mark of the data, it also takes
+//! the mark out of a copy of the context, to show that the result rests on it.
 //!
 //! Page numbers: `Haas` is the training book of the VF series, V1.3 (German); `Fanuc 30i-B` is
 //! the operator's manual B-64484EN, `Fanuc 16i/18i-M` is B-63534EN; `Mazak` is the EIA/ISO
@@ -389,24 +389,18 @@ const THREAD_BY_L: [&str; 9] = [
     "M30",
 ];
 
-/// Haas, with the mark that says what `L` counts on an arc.
-fn haas_with_repeats() -> Dialect {
-    ["G2", "G3"].iter().fold(Dialect::new(HAAS), |haas, code| {
-        haas.param(code, "L", "arcCount", Json::from("repeat"))
-    })
-}
-
-fn mazak_with_turns() -> Dialect {
+/// `dialect` without the mark that says what the count word `address` of its arcs counts.
+fn without_arc_count(dialect: &'static str, address: &str) -> Dialect {
     ["G2", "G3"]
         .iter()
-        .fold(Dialect::new(MAZAK), |mazak, code| {
-            mazak.param(code, "P", "arcCount", Json::from("turns"))
+        .fold(Dialect::new(dialect), |dialect, code| {
+            dialect.param(code, address, "arcCount", Json::Null)
         })
 }
 
 #[test]
 fn a_repeated_helix_ends_as_many_pitches_further() {
-    let haas = haas_with_repeats();
+    let haas = Dialect::new(HAAS);
     let expanded = haas.expand(&THREAD_BY_L);
     assert_eq!(expanded.findings(), [""; 0]);
     // The tool stands at Z-8 after the thread, not at Z-18.
@@ -431,9 +425,7 @@ fn a_repeated_helix_ends_as_many_pitches_further() {
 /// an axis written as an increment.
 #[test]
 fn a_count_the_data_does_not_explain_leaves_the_position_open() {
-    let haas = ["G2", "G3"].iter().fold(Dialect::new(HAAS), |haas, code| {
-        haas.param(code, "L", "arcCount", Json::Null)
-    });
+    let haas = without_arc_count(HAAS, "L");
     haas.expand(&THREAD_BY_L).refused(&["7 start-unknown"]);
     let extents = haas.run("extents", &[], &THREAD_BY_L[..5], None);
     assert_eq!(extents.findings(), ["5 arc"]);
@@ -443,12 +435,17 @@ fn a_count_the_data_does_not_explain_leaves_the_position_open() {
         time.findings(),
         ["2 position-unknown", "5 position-unknown"]
     );
+
+    let program = ["G90 G21 G17 G54", "G0 X10. Y0. Z0.", "G1 Z-30. F300."];
+    let helix = [&program[..], &["G3 X10. Y0. I-10. Z-18. P6 F300."]].concat();
+    let extents = without_arc_count(MAZAK, "P").run("extents", &[], &helix, None);
+    assert_eq!(extents.findings(), ["4 arc"]);
 }
 
 /// A count of 1 is one arc, and a count that is no whole number is not read.
 #[test]
 fn only_a_whole_count_is_read() {
-    let haas = haas_with_repeats();
+    let haas = Dialect::new(HAAS);
     let thread = |count: &str| {
         let arc = format!("G91 G3 I-10. Z2. {}", count);
         let mut program = THREAD_BY_L[..4].to_vec();
@@ -470,7 +467,7 @@ fn only_a_whole_count_is_read() {
 fn the_turns_of_a_helix_are_counted_in_its_length() {
     let length = |arc: &str| {
         let program = ["G90 G21 G17 G54", "G0 X10. Y0. Z0.", "G1 Z-30. F300.", arc];
-        let answer = time(&mazak_with_turns(), &program);
+        let answer = time(&Dialect::new(MAZAK), &program);
         (answer.feed_length().to_string(), answer.findings().len())
     };
     assert_eq!(length("G3 X10. Y0. I-10. Z-18. F300.").0, "93.97");
@@ -785,19 +782,16 @@ fn the_note_under_tool_centre_point_control_names_the_setting_of_the_dialect() {
         assert_eq!(table(message), table(&row));
         table(&row)
     };
-    let set = |dialect: &'static str, setting: &str| {
-        let mut dialect = Dialect::new(dialect);
-        let syntax = with(
-            dialect.profile.get("syntax"),
-            "tcpTableSetting",
-            Json::from(setting),
-        );
-        dialect.profile = with(&dialect.profile, "syntax", syntax);
-        dialect
-    };
     assert_eq!(note(&Dialect::new(FANUC)), " (parameter 19696 bit 5 = 0)");
-    assert_eq!(note(&set(HAAS, "")), "");
-    assert_eq!(note(&set(MAZAK, "F85 bit 2 = 0")), " (F85 bit 2 = 0)");
+    assert_eq!(note(&Dialect::new(HAAS)), "");
+    assert_eq!(note(&Dialect::new(MAZAK)), " (F85 bit 2 = 0)");
+    // Without its own key a child says what its parent says.
+    for child in [HAAS, MAZAK] {
+        let mut dialect = Dialect::new(child);
+        let syntax = with(dialect.profile.get("syntax"), "tcpTableSetting", Json::Null);
+        dialect.profile = with(&dialect.profile, "syntax", syntax);
+        assert_eq!(note(&dialect), " (parameter 19696 bit 5 = 0)", "{}", child);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -909,22 +903,29 @@ fn a_hole_pattern_is_not_drawn_and_said_so() {
 /// The data says so with `position: "none"`; without it they are still refused.
 #[test]
 fn a_time_written_with_i_is_no_direction() {
-    let program = [
-        "G90 G21 G17 G54 G94",
-        "G0 X10. Y10. Z5.",
-        "M101 I1.",
-        "G1 X20. Y10. F100.",
-    ];
-    let haas = Dialect::new(HAAS);
-    haas.rotate(&program, 1).refused(&["3 word-unknown"]);
-    haas.param("M101", "I", "position", Json::from("none"))
-        .rotate(&program, 1)
-        .wrote(&[
+    for (code, block, addresses) in [
+        ("M101", "M101 I1.", &["I"][..]),
+        ("M102", "M102 I1. J2.", &["I", "J"]),
+    ] {
+        let program = [
+            "G90 G21 G17 G54 G94",
+            "G0 X10. Y10. Z5.",
+            block,
+            "G1 X20. Y10. F100.",
+        ];
+        Dialect::new(HAAS).rotate(&program, 1).wrote(&[
             "G90 G21 G17 G54 G94",
             "G0 X-10. Y10. Z5.",
-            "M101 I1.",
+            block,
             "G1 X-10. Y20. F100.",
         ]);
+        for address in addresses {
+            Dialect::new(HAAS)
+                .param(code, address, "position", Json::Null)
+                .rotate(&program, 1)
+                .refused(&["3 word-unknown"]);
+        }
+    }
 }
 
 /// Okuma OSP-P200M programming manual MG33-018-R1, page 53: `G62` stands in a block of its own

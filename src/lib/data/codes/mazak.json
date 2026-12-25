@@ -127,7 +127,8 @@
           "label": "Helix: number of turns; 1 when left out",
           "min": 0,
           "unit": "count",
-          "position": "none"
+          "position": "none",
+          "arcCount": "turns"
         }
       ],
       "frame": "close"
@@ -155,7 +156,8 @@
           "label": "Helix: number of turns; 1 when left out",
           "min": 0,
           "unit": "count",
-          "position": "none"
+          "position": "none",
+          "arcCount": "turns"
         }
       ],
       "frame": "close"

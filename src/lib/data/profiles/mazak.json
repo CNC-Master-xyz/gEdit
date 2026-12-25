@@ -24,7 +24,7 @@
     ],
     "priority": -1
   },
-  "syntax": { "maxMCodes": 4, "maxWordDigits": 9 },
+  "syntax": { "maxMCodes": 4, "maxWordDigits": 9, "tcpTableSetting": "F85 bit 2 = 0" },
   "toolCall": { "tool": "(?<![A-Z])T(?<tool>\\d+(?:\\.\\d+)?)" },
   "program": { "end": ["(?<![A-Z])M0*(?:30|2|99[89])(?!\\d)"] },
   "outline": [

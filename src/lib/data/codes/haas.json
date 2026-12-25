@@ -65,7 +65,7 @@
       },
       "review": "pending",
       "label": "Circular move, clockwise",
-      "description": "Arc to the target in the active plane, turning clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R. L runs the arc several times, for example the full turns of a milled thread: with G91 the tool travels the written Z again with every turn. gEdit's commands count one turn only, so after a block with L check the start level of an expanded drilling cycle, the extents and the time yourself.",
+      "description": "Arc to the target in the active plane, turning clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R. L runs the arc several times, for example the full turns of a milled thread: with G91 the tool travels the written Z again with every turn. gEdit counts every run of a full circle given with I, J and K, also the rise written in G91. With L on an arc that is no full circle, that uses R, or that goes to a new level written in G90, gEdit marks the arc as not resolved.",
       "params": [
         {
           "address": "R",
@@ -89,7 +89,8 @@
           "label": "How many times the arc is run: the number of full turns",
           "min": 1,
           "unit": "count",
-          "position": "none"
+          "position": "none",
+          "arcCount": "repeat"
         }
       ]
     },
@@ -104,7 +105,7 @@
       },
       "review": "pending",
       "label": "Circular move, counter-clockwise",
-      "description": "Arc to the target in the active plane, turning counter-clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R. L runs the arc several times, for example the full turns of a milled thread: with G91 the tool travels the written Z again with every turn. gEdit's commands count one turn only, so after a block with L check the start level of an expanded drilling cycle, the extents and the time yourself.",
+      "description": "Arc to the target in the active plane, turning counter-clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R. L runs the arc several times, for example the full turns of a milled thread: with G91 the tool travels the written Z again with every turn. gEdit counts every run of a full circle given with I, J and K, also the rise written in G91. With L on an arc that is no full circle, that uses R, or that goes to a new level written in G90, gEdit marks the arc as not resolved.",
       "params": [
         {
           "address": "R",
@@ -128,7 +129,8 @@
           "label": "How many times the arc is run: the number of full turns",
           "min": 1,
           "unit": "count",
-          "position": "none"
+          "position": "none",
+          "arcCount": "repeat"
         }
       ]
     },
@@ -3094,7 +3096,8 @@
           "label": "How long it sprays, in seconds",
           "min": 0,
           "unit": "count",
-          "decimals": true
+          "decimals": true,
+          "position": "none"
         }
       ]
     },
@@ -3109,14 +3112,16 @@
           "label": "How long it sprays, in seconds",
           "min": 0,
           "unit": "count",
-          "decimals": true
+          "decimals": true,
+          "position": "none"
         },
         {
           "address": "J",
           "label": "Time between two sprays, in seconds",
           "min": 0,
           "unit": "count",
-          "decimals": true
+          "decimals": true,
+          "position": "none"
         }
       ]
     },
