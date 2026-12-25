@@ -1349,6 +1349,7 @@
       "code": "G224",
       "group": "subprogram",
       "sets": { "callAfterMoves": "off" },
+      "review": "pending",
       "label": "End the macro after every move",
       "description": "Ends a MODIN call or a G-code macro that runs after every move (G161 to G170), the same way as MODOUT."
     },
