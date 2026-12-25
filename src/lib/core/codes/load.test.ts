@@ -317,6 +317,19 @@ describe('loadCodeDb', () => {
     expect(problems.map((p) => p.path)).toEqual(['codes[1].mayStopShort']);
   });
 
+  it('copies callAfterMoves', () => {
+    const { db, problems } = load({
+      dialect: 'x',
+      version: 1,
+      codes: [
+        { code: 'MODIN', label: 'Call after every move', sets: { callAfterMoves: 'on' } },
+        { code: 'MODOUT', label: 'Off', sets: { callAfterMoves: 'no' } },
+      ],
+    });
+    expect(db.codes.map((e) => e.sets?.callAfterMoves ?? null)).toEqual(['on', null]);
+    expect(problems.map((p) => p.path)).toEqual(['codes[1].sets.callAfterMoves']);
+  });
+
   it('copies frameByAxis of a code that opens a frame with its axis words as data', () => {
     const { db, problems } = load({
       dialect: 'x',

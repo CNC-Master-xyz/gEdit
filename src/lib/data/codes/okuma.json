@@ -1336,6 +1336,13 @@
       "label": "Driven-tool keyway cutting on the side"
     },
     {
+      "code": "G224",
+      "group": "subprogram",
+      "sets": { "callAfterMoves": "off" },
+      "label": "End the macro after every move",
+      "description": "Ends a MODIN call or a G-code macro that runs after every move (G161 to G170), the same way as MODOUT."
+    },
+    {
       "code": "G298",
       "group": "cycle",
       "modal": true,
@@ -1797,6 +1804,7 @@
     {
       "code": "MODIN",
       "group": "subprogram",
+      "sets": { "callAfterMoves": "on" },
       "call": true,
       "label": "Modal subprogram call",
       "description": "Runs the named program after every following move block, until MODOUT ends it.",
@@ -1805,6 +1813,7 @@
     {
       "code": "MODOUT",
       "group": "subprogram",
+      "sets": { "callAfterMoves": "off" },
       "label": "End the modal subprogram call",
       "description": "Ends a MODIN call. It has to stand in the same program as the MODIN."
     },

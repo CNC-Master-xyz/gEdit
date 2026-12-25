@@ -65,6 +65,8 @@ const SETS_VALUES = {
   // Phase 4 (P4b prelude, plan §6.3): the level a drilling cycle returns to while the code is
   // in force (Fanuc `G98` initial, `G99` the R point).
   cycleReturn: ['initial', 'r-plane'],
+  // Okuma `MODIN` and `MODOUT`: a program the control runs after every following move.
+  callAfterMoves: ['on', 'off'],
 } as const satisfies Record<string, readonly string[]>;
 
 /** P10: the `sets` members that are flags, `true` or absent (`false` is read as absent). */

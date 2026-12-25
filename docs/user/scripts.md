@@ -1142,7 +1142,11 @@ per refused block, with the block as written and the reason in plain words.
   **a call it does not know that has a number among its arguments** (`CYCLE60(…)`, a
   subprogram `MYSUB(10)`), since its depth could be an absolute position nobody described.
   A call with no number (`MYSUB`, `CYCLE832()`) is not a cycle with positions and is not
-  touched. The Sinumerik milling cycles `CYCLE61`, `POCKET3`, `POCKET4` and `SLOT1`, the turning cycle `CYCLE95` (its contour is
+  touched. **Every call of a program** (`M98`, `L100`, `CALL LBL`) gets a warning when the run
+  changed something: the called program is changed only where its lines are part of the run.
+  Positions under a call that runs after every move (`G66`, Okuma `MODIN`,
+  Sinumerik `MCALL L100`) are left as written, and so is a drilling cycle with a probe move
+  `G31` inside it. The Sinumerik milling cycles `CYCLE61`, `POCKET3`, `POCKET4` and `SLOT1`, the turning cycle `CYCLE95` (its contour is
   elsewhere) and the
   Klartext cycle 254 are known, but their points in the plane are positions of their own that a
   shift cannot judge, so such a call is refused with *has positions of its own*.
@@ -1558,7 +1562,8 @@ the same, the program is moved as written. `G53`, `M91`, `SUPA` and an increment
 
 | Applies to | Id | A row says |
 |---|---|---|
-| All three | `call` | A subprogram or macro call: the called program's positions are not in this document, so it cannot be moved with the rest. |
+| All three | `call` | A subprogram or macro call: the called program's positions are not in this document, so it cannot be moved with the rest. A position under a call that runs after every move (`G66`, `MODIN`, `MCALL L100`) gets it too. |
+| All three | `cycle-probe` | A move that a signal can end (a probe move, Fanuc `G31`) while a drilling cycle is in force; the control's manual does not say what the block does there. Cancel the cycle before it. |
 | All three | `jump` | A jump, a loop or a block that may be skipped reaches this block with another distance mode, plane, unit, frame or cycle than the program written above it has, or jumps to a block gEdit cannot find; gEdit cannot tell which one is in force. |
 | All three | `expression` | A variable or a calculation in a word the transform has to change; gEdit only changes written numbers. |
 | All three | `machine-dependent` | This number is read differently on the machines of this control; choose the machine of this document. |

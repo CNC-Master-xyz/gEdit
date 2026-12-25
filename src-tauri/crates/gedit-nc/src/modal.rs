@@ -788,6 +788,21 @@ fn facts_of(read: &CodeEntry) -> Facts {
     }
 }
 
+/// The first keyword of the line and what stands behind it, up to a comment (`MCALL L100`);
+/// `None` when nothing does.
+fn called_behind(tokens: &[Token]) -> Option<String> {
+    let word = tokens
+        .iter()
+        .position(|token| token.kind == Kind::Keyword)?;
+    let behind: String = tokens[word + 1..]
+        .iter()
+        .filter(|token| token.kind != Kind::Comment)
+        .map(|token| token.text.as_str())
+        .collect();
+    let behind = behind.trim();
+    (!behind.is_empty()).then(|| format!("{} {}", tokens[word].text.trim(), behind))
+}
+
 fn word_seen(token: &Token, line: i64) -> WordSeen {
     WordSeen {
         value_text: token.value_text.clone().unwrap_or_default(),
@@ -904,6 +919,9 @@ pub struct ModalInterpreter<'a> {
     modal_call: Option<CodeAt>,
     mcall: Option<Cycle>,
     block_modal_next: bool,
+    /// The programs the control runs after every move, the last one called last: Okuma `MODIN`
+    /// (`sets.callAfterMoves`), Sinumerik `MCALL` with a program behind it. Not in the state.
+    modal_programs: Vec<String>,
     frames: Vec<Frame>,
     tcp: Option<Tcp>,
     axis_plane: bool,
@@ -1059,6 +1077,7 @@ impl<'a> ModalInterpreter<'a> {
             defined_cycle: None,
             modal_call: None,
             mcall: None,
+            modal_programs: Vec::new(),
             block_modal_next: false,
             frames: Vec::new(),
             tcp: None,
@@ -1128,6 +1147,7 @@ impl<'a> ModalInterpreter<'a> {
         self.defined_cycle = None;
         self.modal_call = None;
         self.mcall = None;
+        self.modal_programs.clear();
         self.block_modal_next = false;
         self.frames.clear();
         self.tcp = None;
@@ -1266,6 +1286,14 @@ impl<'a> ModalInterpreter<'a> {
         }
         for (code, place) in &codes {
             self.apply_code(code, line, *place);
+        }
+        if self.block_modal_next {
+            // `MCALL` alone ends the call; a cycle behind it is `mcall`; anything else is a
+            // program, which runs after every following move.
+            self.modal_programs.clear();
+            if self.mcall.is_none() {
+                self.modal_programs.extend(called_behind(tokens));
+            }
         }
         if self.has_block_feed
             && self.feed_back.is_none()
@@ -1463,6 +1491,13 @@ impl<'a> ModalInterpreter<'a> {
             pitch_feed: facts.pitch,
         };
         let ambiguous = facts.ambiguous.then(|| canonical.clone());
+        match sets.text("callAfterMoves") {
+            Some("on") => self.modal_programs.push(canonical.clone()),
+            Some("off") => {
+                self.modal_programs.pop();
+            }
+            _ => {}
+        }
         match facts.cycle.as_deref() {
             Some(kind @ ("define" | "call" | "call-modal")) => {
                 self.apply_defined(kind, &canonical, line, facts.pitch);
@@ -2242,6 +2277,11 @@ impl<'a> ModalInterpreter<'a> {
             return self.defined_cycle.as_ref();
         }
         self.mcall.as_ref()
+    }
+
+    /// The program the control runs after every move (`MODIN`, `MCALL L100`), as called.
+    pub fn modal_program(&self) -> Option<&str> {
+        self.modal_programs.last().map(String::as_str)
     }
 
     /// §7.4 `block`: `cycle` is the cycle that runs here, the defined one included.

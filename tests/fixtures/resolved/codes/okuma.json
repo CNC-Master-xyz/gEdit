@@ -2426,6 +2426,15 @@
       }
     },
     {
+      "code": "G224",
+      "description": "Ends a MODIN call or a G-code macro that runs after every move (G161 to G170), the same way as MODOUT.",
+      "group": "subprogram",
+      "label": "End the macro after every move",
+      "sets": {
+        "callAfterMoves": "off"
+      }
+    },
+    {
       "code": "G298",
       "description": "Taps a left-hand thread with the driven tool at every following position until G180, on newer controls. The feed is the pitch times the driven-tool speed, so it may never be scaled on its own. The feed is per minute (G94). A machine setting can switch it to synchronized tapping, like G184.",
       "group": "cycle",
@@ -2922,13 +2931,19 @@
           "min": 1,
           "unit": "count"
         }
-      ]
+      ],
+      "sets": {
+        "callAfterMoves": "on"
+      }
     },
     {
       "code": "MODOUT",
       "description": "Ends a MODIN call. It has to stand in the same program as the MODIN.",
       "group": "subprogram",
-      "label": "End the modal subprogram call"
+      "label": "End the modal subprogram call",
+      "sets": {
+        "callAfterMoves": "off"
+      }
     },
     {
       "code": "GOTO",

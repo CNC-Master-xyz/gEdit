@@ -530,6 +530,14 @@ export interface CodeSets {
    * reads it.
    */
   cycleReturn?: 'initial' | 'r-plane';
+  /**
+   * `'on'`: from the next block on, the control runs a program after every move (Okuma `MODIN`),
+   * until a code with `'off'` (`MODOUT`, `G224`). The commands do not change the positions in
+   * between: the called program is not known. Sinumerik `MCALL` with a program behind it needs
+   * no mark, and Fanuc `G66` has its own (`wordsAreData` on a modal code). Read by the Rust
+   * crate (`modal.rs`); nothing in the webview reads it.
+   */
+  callAfterMoves?: 'on' | 'off';
 }
 
 /** One G/M code, address keyword or cycle. */

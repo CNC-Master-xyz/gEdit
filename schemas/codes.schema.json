@@ -1144,6 +1144,14 @@
             "initial",
             "r-plane"
           ]
+        },
+        "callAfterMoves": {
+          "title": "Runs a program after every move",
+          "description": "\"on\": the control runs a program after every following move (Okuma MODIN). \"off\": the code ends that (MODOUT). The commands leave the positions in between as written.",
+          "enum": [
+            "on",
+            "off"
+          ]
         }
       },
       "allOf": [

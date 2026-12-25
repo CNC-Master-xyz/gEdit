@@ -245,6 +245,13 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     }
   });
 
+  it('Okuma: MODIN runs a program after every move, until MODOUT or G224', () => {
+    // Not G161 to G170: macros of this kind on a lathe, but on a machining centre G169 and G170
+    // switch the tool-tip compensation, and its programs are opened with this profile too.
+    expect(codesWith('okuma', (e) => e.sets?.callAfterMoves === 'on')).toEqual(['MODIN']);
+    expect(codesWith('okuma', (e) => e.sets?.callAfterMoves === 'off').sort()).toEqual(['G224', 'MODOUT']);
+  });
+
   it('Fanuc mill: the 5-axis entries are there, with the readings of their parameters', () => {
     for (const code of ['G43.4', 'G43.5', 'G53.1', 'G68', 'G68.2', 'G68.3', 'G68.4', 'G69', 'G69.1', 'G5', 'G5.1', 'G7.1', 'G12.1', 'G13.1']) {
       expect(lookupCode(LOADED.fanuc, code), code).not.toBeNull();
