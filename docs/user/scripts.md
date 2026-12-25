@@ -400,7 +400,9 @@ another spindle the master (`SETMS(2)` on a Sinumerik, `G141` on an Okuma — th
 question there still needs the project's answer), because the command cannot tell which
 spindle is your main one otherwise. **Also scale other spindles** scales them with the rest.
 The `S` of a dwell is never a speed (`G4 S2` waits two spindle revolutions), and neither is
-a word the dialect lists as an angle (the start angle `SF=` of a thread).
+a word the dialect lists as an angle (the start angle `SF=` of a thread). An `S` that belongs
+to a code of its block is left as written too, and said: the `S90` of `M19 S90` is the angle
+the spindle stops at on some controls, not a speed. Only an `S` written behind the code counts.
 
 **Cycles written as calls** carry their speeds as arguments (the tapping speed of
 `CYCLE84(…)`); they are listed and left as they are.

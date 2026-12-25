@@ -29,7 +29,7 @@ Wrong reports (no program is changed):
 - [ ] **Address Arithmetic says nothing about a call** (`M98`, `G65`, `MODIN`): the words it changes are right, the called program is not touched and no row says so.
 - [x] **Extents merges work offsets that differ only in their number** (`G54.1 P1`/`P2`, Okuma `G15 H1`/`H2`, Klartext cycle 247) into one row. Cause: `extents.rs` `change_offset` (about l. 577) compares the code only.
 - [x] **Sinumerik `TURN=R1`** (turns as a variable) is read as no extra turn by Extents, the time estimate and the backplot.
-- [ ] **`M19 S90`** (spindle orientation, an angle) is scaled by Scale Spindle Speed on every dialect; the data declares no `S` for `M19`. Scale Spindle Speed also never asks for words an entry owns (`ownWords`), unlike Scale Feed.
+- [x] **`M19 S90`** (spindle orientation, an angle) was scaled by Scale Spindle Speed. It now honours the words an entry owns (`ownWords`), and the Sinumerik `M19` declares `S` (older Siemens manuals). Fanuc, Okuma and Klartext are left as they were: none of their manuals writes the angle as `M19 S…`, so an `S` there is still scaled.
 - [ ] **Sinumerik `G505`–`G599`** are not in the database; Extents counts their positions under `G54`.
 - [ ] **Address Arithmetic after a one-shot cycle inside a modal one** (constructed: an Okuma lathe `G74` inside `G181`) changes a block of the outer cycle without a row (`address_arithmetic.rs` about l. 2329).
 
@@ -41,7 +41,7 @@ These stay marked in the app ("verify" on a machine fact, "review pending" on a 
 
 - [ ] **The review pages** in [`docs/planning/reviews/`](docs/planning/reviews/README.md), the open boxes in each:
   - [templates](docs/planning/reviews/templates.md): 111
-  - [code data](docs/planning/reviews/code-data.md): 323
+  - [code data](docs/planning/reviews/code-data.md): 324
   - [machine facts](docs/planning/reviews/machine-facts.md): 57
   - [manual checks](docs/planning/reviews/manual-checks.md): 103
   - [exit goldens](docs/planning/reviews/exit-goldens.md): 132

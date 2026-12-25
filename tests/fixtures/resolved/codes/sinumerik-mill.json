@@ -5460,9 +5460,13 @@
     },
     {
       "code": "M19",
-      "description": "Turns the spindle to the angle kept in the control's setting data and holds it there until the next M3, M4 or M5. M2=19 does the same for spindle 2.",
+      "description": "Turns the spindle to the angle kept in the control's setting data and holds it there until the next M3, M4 or M5. M2=19 does the same for spindle 2. Older controls take the angle in degrees from an S behind M19, which is then no spindle speed.",
       "group": "spindle",
       "label": "Spindle orientation",
+      "ownWords": [
+        "S"
+      ],
+      "review": "pending",
       "verify": true
     },
     {

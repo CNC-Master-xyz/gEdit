@@ -870,7 +870,7 @@ fn tap_speeds(
         // Whether the block writes a tapping code or moves an axis.
         let mut acts = false;
         for line in block.iter_mut() {
-            block::read_line(&mut tracker, line, false, true);
+            block::read_line(&mut tracker, line, true, true);
             flags.add(&tracker, line);
             let number = base_line + line.index as i64 - first;
             for (entry, kind) in &line.written {
@@ -953,7 +953,10 @@ fn tap_speeds(
                 words.extend(
                     speed_words(&line.tokens, params)
                         .iter()
-                        .filter(|word| word.kind != WordKind::Limit)
+                        .filter(|word| {
+                            word.kind != WordKind::Limit
+                                && flags.own_word_of(line.index, word.value).is_none()
+                        })
                         .map(|word| (index, line.tokens[word.value].start)),
                 );
             }
@@ -1555,7 +1558,7 @@ fn walk(
     while let Some(mut block) = blocks.next_block() {
         let mut flags = BlockFlags::new(&tracker);
         for line in block.iter_mut() {
-            block::read_line(&mut tracker, line, false, true);
+            block::read_line(&mut tracker, line, true, true);
             flags.add(&tracker, line);
             if let Some(code) = code_with(&line.entries, |entry| sets_surface(codes, entry)) {
                 css_code = code.to_string();
@@ -1630,6 +1633,19 @@ fn walk(
             let number = base_line + index;
             let mut edits: Vec<(usize, usize, String)> = Vec::new();
             for word in speed_words(tokens, params) {
+                // A word a code of the block owns (`ownWords`, `M19 S90`) is that code's
+                // value, not a speed: it is left as written and said.
+                if let Some(owner) = flags.own_word_of(line.index, word.value) {
+                    findings.add(
+                        number,
+                        "info",
+                        format!(
+                            "{} is a value of {}, not a spindle speed, so it is left as written.",
+                            word.name, owner
+                        ),
+                    );
+                    continue;
+                }
                 // A plain S while another spindle is the master drives that spindle; a word
                 // that names the main spindle drives the main spindle whoever the master is.
                 let elsewhere = word.kind == WordKind::Other
