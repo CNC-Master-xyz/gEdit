@@ -31,6 +31,9 @@ These problems were in the built-in commands of v1.2.0:
 - **Expand Drilling Cycles with `G98` and a start level at or below the bottom of the hole:** no retract was written, and the tool went to the next hole at depth. Such a cycle is now refused.
 - **A Fanuc mirror cancelled for one axis** (`G50.1 X0.` after `G51.1 X0. Y0.`): the program below it was read as not mirrored at all. The mirror now stays in force for the other axis, so Address Arithmetic, Translate, Rotate and Mirror leave or refuse the blocks under it, and Extents does not count them.
 - **The repeat count of Fanuc tapping and boring cycles** (`K` and `L`, for example `G91 G84 X10. K5`): it was read as one hole, so Rotate and Mirror could write a wrong second axis below the cycle and Extents showed too short a range. All repeats now count. After a count of 0 the position is not known.
+- **Address Arithmetic and Translate under a call that runs after every move** (Okuma `MODIN`, Sinumerik `MCALL L100`): the positions were changed although the called program works from them. They are now left as written or refused, as under Fanuc `G66`.
+- **Address Arithmetic and subprogram calls:** each call now gets a warning that the called program is not changed with the rest.
+- **Address Arithmetic, a cycle of one block inside a cycle that stays in force:** the blocks of the outer cycle after it were changed although the rest of that cycle was left. The outer cycle is now left as a whole.
 
 These four problems were in templates that shipped with v1.2.0:
 

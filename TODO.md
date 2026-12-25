@@ -21,17 +21,18 @@ Blockers (a command changes a program wrongly, silently):
 - [x] **`G31` (probing): the target is taken as reached. On `dev` only, not in v1.2.0** (opened when the entry was added to the Fanuc data). Rotate writes the unreached target as a position; Expand uses it as the initial level; inside an active cycle `G31` ends the cycle for gEdit, so a later `Z… R…` block has Z changed and R left. Fix: a mark "end point not known" on the entry; a non-modal motion code must not clear a cycle (`modal.rs` about l. 1497). **Close before the next release.**
 - [x] **A tool change is treated as no move.** After `T2 M6`, Expand drops the X/Y of a cycle that drills the hole of the tool before, and Rotate takes its companion axis across `M6`. Right only where the change leaves X/Y alone. Decided: only Expand forgets the positions at a tool change; Rotate and Mirror read the other axis from before it, as the program itself does.
 - [x] **Expand with `G98` and an initial level at or below the hole bottom** writes no retract; the next hole is approached at depth. Rare program.
-- [ ] **Sinumerik `MCALL` and Okuma `MODIN`:** positions below a modal call are changed by Address Arithmetic (and by Translate on a selection under `MCALL`), where the same case under Fanuc `G66` is refused.
+- [x] **Sinumerik `MCALL` and Okuma `MODIN`:** positions below a modal call are changed by Address Arithmetic (and by Translate on a selection under `MCALL`), where the same case under Fanuc `G66` is refused.
+- [ ] **Okuma `G161` to `G170`:** on a lathe each runs a macro after every move, like `MODIN`, but positions below it are still changed. On a machining centre `G169` and `G170` switch the tool-tip compensation, and those programs open with the lathe profile today. When the machining centres have their own dialect, add `sets.callAfterMoves: "on"` to these codes in the lathe data.
 
 Wrong reports (no program is changed):
 
 - [ ] **A tool number given as a variable** (`T#5 M6`, Sinumerik `T=R5 M6`) is booked to the `T` before it in the tool list, Extents, Statistics and Time and the program map. Fanuc lathe `T#5`, Okuma `T=V5` and Klartext `TOOL CALL Q5` are not seen as a change at all. Cause: `tool_list.rs` about l. 1023, `modal.rs` about l. 2018, `src/lib/core/profiles/outline.ts` about l. 694 fall back to the last tool. Fix: the existing "tool change without a tool number" path.
-- [ ] **Address Arithmetic says nothing about a call** (`M98`, `G65`, `MODIN`): the words it changes are right, the called program is not touched and no row says so.
+- [x] **Address Arithmetic says nothing about a call** (`M98`, `G65`, `MODIN`): the words it changes are right, the called program is not touched and no row says so.
 - [ ] **Extents merges work offsets that differ only in their number** (`G54.1 P1`/`P2`, Okuma `G15 H1`/`H2`, Klartext cycle 247) into one row. Cause: `extents.rs` `change_offset` (about l. 577) compares the code only.
 - [ ] **Sinumerik `TURN=R1`** (turns as a variable) is read as no extra turn by Extents, the time estimate and the backplot.
 - [ ] **`M19 S90`** (spindle orientation, an angle) is scaled by Scale Spindle Speed on every dialect; the data declares no `S` for `M19`. Scale Spindle Speed also never asks for words an entry owns (`ownWords`), unlike Scale Feed.
 - [ ] **Sinumerik `G505`–`G599`** are not in the database; Extents counts their positions under `G54`.
-- [ ] **Address Arithmetic after a one-shot cycle inside a modal one** (constructed: an Okuma lathe `G74` inside `G181`) changes a block of the outer cycle without a row (`address_arithmetic.rs` about l. 2329).
+- [x] **Address Arithmetic after a one-shot cycle inside a modal one** (constructed: an Okuma lathe `G74` inside `G181`) changes a block of the outer cycle without a row (`address_arithmetic.rs` about l. 2329).
 
 Checked and found right: `G65` and `G66` (refused), a motion code after a cycle code in one block, Sinumerik `TURN=3`, Klartext cycle 8 and Sinumerik `MIRROR` cancelled per axis.
 

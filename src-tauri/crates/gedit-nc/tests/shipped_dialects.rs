@@ -11,6 +11,7 @@ use gedit_nc::json::{Json, Obj};
 
 const FANUC: &str = "fanuc-gcode";
 const FANUC_LATHE: &str = "fanuc-lathe";
+const OKUMA: &str = "okuma-osp";
 const SINUMERIK: &str = "sinumerik-mill";
 const KLARTEXT: &str = "heidenhain-klartext";
 
@@ -84,7 +85,13 @@ fn run(
 ) -> Answer {
     let resolved =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/resolved");
-    let effective = load(&resolved.join(format!("effective/{}/defaults.json", dialect)));
+    // An Okuma number is not read without the unit system of its machine.
+    let machine = if dialect == OKUMA {
+        "preset-okuma-1mm"
+    } else {
+        "defaults"
+    };
+    let effective = load(&resolved.join(format!("effective/{}/{}.json", dialect, machine)));
     let codes = effective.get("codes").as_str().expect("codes");
     let codes = load(&resolved.join(format!("codes/{}.json", codes)));
     let texts = |lines: &[&str]| Json::Arr(lines.iter().map(|line| Json::from(*line)).collect());
@@ -633,5 +640,153 @@ fn a_probe_move_under_a_cycle_refuses_the_cycle() {
         written.findings().iter().any(|row| row.starts_with("5 ")),
         "{:?}",
         written.findings()
+    );
+}
+
+// ---------------------------------------------------------------------------
+// A program the control runs after every move, and the calls Address Arithmetic meets
+// ---------------------------------------------------------------------------
+
+#[test]
+fn positions_under_a_modal_program_call_are_left() {
+    for (dialect, program) in [
+        (
+            FANUC,
+            [
+                "G90 G54",
+                "G66 P9100 Z-10.",
+                "G0 X10. Z20.",
+                "G67",
+                "G0 X10. Z20.",
+            ],
+        ),
+        (
+            OKUMA,
+            [
+                "G90 G0",
+                "MODIN O100",
+                "G0 X80. Z-10.",
+                "MODOUT",
+                "G0 X80. Z-10.",
+            ],
+        ),
+        (
+            OKUMA,
+            [
+                "G90 G0",
+                "MODIN O100 Q2",
+                "G0 X80. Z-10.",
+                "G224",
+                "G0 X80. Z-10.",
+            ],
+        ),
+        (
+            SINUMERIK,
+            ["G90 G54", "MCALL L100", "G0 X10 Z20", "MCALL", "G0 X10 Z20"],
+        ),
+        (
+            SINUMERIK,
+            [
+                "G90 G54",
+                "MCALL PART(3)",
+                "G0 X10 Z20",
+                "MCALL",
+                "G0 X10 Z20",
+            ],
+        ),
+    ] {
+        let shift = [("dz", Json::Int(5))];
+        let moved = translate(dialect, &shift, &program, Some((3, 3)));
+        moved.refused(&["3 call"]);
+        let added = add(dialect, &["X", "Z"], &program, None);
+        let lines: Vec<&str> = added.text().split('\n').collect();
+        assert_eq!(lines[..4], program[..4], "{} {}", dialect, program[1]);
+        assert_ne!(lines[4], program[4], "{} {}", dialect, program[1]);
+        assert!(
+            added
+                .findings()
+                .contains(&"3 cycle-not-reviewed".to_string()),
+            "{:?}",
+            added.findings()
+        );
+    }
+    // On a machining centre `G169` and `G170` switch the tool-tip compensation; they open no call.
+    let program = ["G90 G0", "G169", "G0 X80. Z-10.", "G170", "G0 X80. Z-10."];
+    let shift = [("dz", Json::Int(5))];
+    let moved = translate(OKUMA, &shift, &program, Some((3, 3)));
+    assert_eq!(moved.text(), "G0 X80. Z-5.");
+}
+
+#[test]
+fn address_arithmetic_names_every_call_line() {
+    let rows = |dialect, program: &[&str]| add(dialect, &["Z"], program, None).findings();
+    assert_eq!(
+        rows(
+            FANUC,
+            &[
+                "G90 G54",
+                "G0 Z50.",
+                "M98 P100",
+                "G1 Z-5. F100.",
+                "M98 P200"
+            ]
+        ),
+        ["3 call-note", "5 call-note"]
+    );
+    // A macro that is handed a position says so itself, once.
+    assert_eq!(
+        rows(FANUC, &["G90 G54", "G0 Z50.", "G65 P9000 Z1."]),
+        ["3 cycle-not-reviewed"]
+    );
+    assert_eq!(
+        rows(FANUC, &["G90 G54", "G0 Z50.", "G65 P9000 A1."]),
+        ["3 call-note"]
+    );
+    assert_eq!(
+        rows(
+            SINUMERIK,
+            &["G90 G54", "G0 Z50", "L100", "CYCLE832(0.05,1,1)"]
+        ),
+        ["3 call-note"]
+    );
+    assert_eq!(
+        rows(
+            KLARTEXT,
+            &["1 L Z+50 R0 FMAX", "2 CALL LBL 1", "3 CALL PGM B.H"]
+        ),
+        ["2 call-note", "3 call-note"]
+    );
+    assert_eq!(
+        rows(OKUMA, &["G90", "G0 Z50.", "CALL O100"]),
+        ["3 call-note"]
+    );
+    // The heading of a program is written like a call, but calls nothing.
+    assert_eq!(
+        rows(SINUMERIK, &["PROC GROOVE(REAL XBOT)", "G90 G54", "G0 Z50"]),
+        Vec::<String>::new()
+    );
+    // Nothing changed: nothing to check in the called program.
+    assert_eq!(
+        rows(FANUC, &["G90 G54", "G0 X50.", "M98 P100"]),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn a_one_shot_cycle_inside_a_modal_one_does_not_end_it() {
+    // The cycle is left as a whole, so its last block is too.
+    let program = [
+        "G90 G0 X100 Z5",
+        "G181 X80. Z-20. C0 K3 F100",
+        "G74 X0. Z-12. D3 F0.12",
+        "Z-25. C90",
+        "G180",
+    ];
+    let answer = add(OKUMA, &["Z"], &program, None);
+    assert_eq!(answer.text().split('\n').nth(3), Some("Z-25. C90"));
+    assert!(
+        answer.findings().iter().any(|row| row.starts_with("4 ")),
+        "{:?}",
+        answer.findings()
     );
 }

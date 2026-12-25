@@ -1001,9 +1001,9 @@ impl<'a> Run<'a> {
             }
         }
         let called = after || {
-            self.may_call(step) && {
+            (self.tracker.interp.modal_program().is_some() || self.may_call(step)) && {
                 let block = geom::block_of(step, &self.tracker);
-                geom::line_has_call(&block).is_some()
+                geom::call_at(&block).is_some()
             }
         };
         if called {

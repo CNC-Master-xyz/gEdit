@@ -1224,12 +1224,7 @@ impl GeomData {
             }
         }
         let patterns = &tracker.cp.patterns;
-        let calls = patterns
-            .outline
-            .iter()
-            .filter(|(kind, _)| kind.as_str() == Some("subprogram-call"))
-            .map(|(_, regex)| regex.clone())
-            .collect();
+        let calls = call_rules(patterns);
         let ranges = patterns
             .references
             .iter()
@@ -3079,6 +3074,16 @@ pub fn line_has_call(block: &Block) -> Option<String> {
     None
 }
 
+/// [`line_has_call`], and a move while the control runs a program after every move (Okuma
+/// `MODIN`, Sinumerik `MCALL` with a program). For the commands that change positions; the
+/// [`crate::walker`] follows the calls a line writes.
+pub fn call_at(block: &Block) -> Option<String> {
+    line_has_call(block).or_else(|| {
+        let program = block.tracker.interp.modal_program()?;
+        writes_axis(block).then(|| program.to_string())
+    })
+}
+
 fn writes_axis(block: &Block) -> bool {
     block.tokens.iter().any(|t| {
         t.kind == Kind::Word
@@ -3149,8 +3154,9 @@ pub fn may_call(step: &Step, tracker: &mut PathTracker) -> bool {
 ///
 /// Extents and the Backplot follow calls and do this in [`crate::walker::PathWalker::call`].
 pub fn forget_after_call(step: &Step, tracker: &mut PathTracker) -> bool {
-    if may_call(step, tracker) {
-        if let Some(call) = line_has_call_of(step, tracker) {
+    if tracker.interp.modal_program().is_some() || may_call(step, tracker) {
+        ensure_data(tracker);
+        if let Some(call) = call_at(&block_of(step, tracker)) {
             if !sets_only(&call, tracker) {
                 forget_linear(tracker, &format!("{} (line {})", call, step.line));
                 return true;
@@ -3192,6 +3198,38 @@ fn sets_only(call: &str, tracker: &PathTracker) -> bool {
     call_name(call)
         .and_then(|name| tracker.interp.code_entry(&name))
         .is_some_and(|read| !read.calls() && !read.modal_data() && !read.words_are_data)
+}
+
+/// The rules of the profile that find a program call in the text of a line.
+pub fn call_rules(patterns: &lex::Patterns) -> Vec<Regex> {
+    patterns
+        .outline
+        .iter()
+        .filter(|(kind, _)| kind.as_str() == Some("subprogram-call"))
+        .map(|(_, regex)| regex.clone())
+        .collect()
+}
+
+/// Whether a call rule of the profile (`outline` of kind `subprogram-call`) finds a program
+/// call in the text of a line. A name the database knows as a cycle or a setting is none.
+pub fn text_calls(text: &str, calls: &[Regex], interp: &modal::ModalInterpreter) -> bool {
+    let text: Vec<char> = text.chars().collect();
+    calls.iter().any(|regex| {
+        let Some(found) = regex.search(&text) else {
+            return false;
+        };
+        let part =
+            |span: Option<(usize, usize)>| span.map(|(a, b)| text[a..b].iter().collect::<String>());
+        let written = regex
+            .group_index("text")
+            .and_then(|index| part(found.group(index)))
+            .filter(|t| !t.is_empty())
+            .or_else(|| part(found.group(0)))
+            .unwrap_or_default();
+        call_name(&written)
+            .and_then(|name| interp.code_entry(&name))
+            .is_none_or(|read| read.calls())
+    })
 }
 
 fn writes_values(block: &Block, axes_only: bool) -> Vec<String> {
@@ -4432,7 +4470,7 @@ pub fn refusals_in<'a>(
         add("coordinate-shift", &system);
     }
 
-    if let Some(call) = line_has_call(block) {
+    if let Some(call) = call_at(block) {
         add("call", &call);
     }
     if let Some(probe) = cycles::probe_under_cycle(step, &tracker.interp) {
