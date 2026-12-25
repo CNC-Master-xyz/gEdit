@@ -237,11 +237,18 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     expect(loadedEntry('fanuc', 'G67').wordsAreData).toBeUndefined();
   });
 
-  it('only the probe move of Fanuc and of the Okuma machining centre can stop before the position it writes', () => {
+  it('only the probe moves of Fanuc, Haas, Mazak and the Okuma machining centre can stop before the position they write', () => {
+    // D7.2: the skip functions of the two Fanuc-like mills beside G31. Haas G36 and G37 measure the
+    // work offset and the tool length by touching a probe, Mazak G31.1 to G31.3 are the skip moves
+    // with several signals and G37 measures the tool length; none is sure to reach the written point.
+    const OWN_SKIPS: Record<string, string[]> = {
+      haas: ['G31', 'G36', 'G37'],
+      mazak: ['G31', 'G31.1', 'G31.2', 'G31.3', 'G37'],
+    };
     for (const dialect of DIALECTS) {
       const marked = LOADED[dialect].codes.filter((e) => e.mayStopShort === true).map((e) => e.code);
       // The lathes take the entry from the mill.
-      expect(marked, dialect).toEqual(dialect.startsWith('fanuc') || dialect === 'okuma-mill' ? ['G31'] : []);
+      expect(marked, dialect).toEqual(OWN_SKIPS[dialect] ?? (dialect.startsWith('fanuc') || dialect === 'okuma-mill' ? ['G31'] : []));
     }
   });
 
@@ -461,7 +468,11 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     expect(codesWith('okuma-mill', (e) => e.frameZeroWords !== undefined)).toEqual([
       'G62', 'NOEX',
     ]);
-    for (const dialect of DIALECTS.filter((d) => d !== 'heidenhain' && d !== 'okuma-mill')) {
+    // D7.2, Mazak: G5 P0 ends the high-speed mode, G7 ends with a 1 behind every axis it names (its
+    // identity) and G92.5 with R0 or no direction at all.
+    expect(codesWith('mazak', (e) => e.frameZeroWords !== undefined)).toEqual(['G5', 'G7', 'G92.5']);
+    expect(loadedEntry('mazak', 'G7').frameIdentity).toBe('1');
+    for (const dialect of DIALECTS.filter((d) => !['heidenhain', 'okuma-mill', 'mazak'].includes(d))) {
       expect(codesWith(dialect, (e) => e.frameZeroWords !== undefined), dialect).toEqual([]);
     }
   });
