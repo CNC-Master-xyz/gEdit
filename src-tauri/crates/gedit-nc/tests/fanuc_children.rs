@@ -12,6 +12,7 @@
 
 use std::path::{Path, PathBuf};
 
+use gedit_nc::backplot;
 use gedit_nc::commands;
 use gedit_nc::json::{Json, Obj};
 
@@ -810,6 +811,57 @@ fn extents_of(dialect: &'static str, cycle: &[&str]) -> (Vec<String>, Vec<String
     (answer.ranges(), answer.findings())
 }
 
+/// Haas VF training manual V1.3, pages 36 to 38: a circular pocket (`G12`, `G13`) goes out to
+/// its radius, a hole pattern (`G70` to `G72`) places its holes around the position of the
+/// block, at the depth of the cycle before it. Extents took the position of the block for all
+/// of it and said that nothing was left out.
+#[test]
+fn a_pocket_and_a_hole_pattern_reach_further_than_their_block() {
+    for pocket in ["G12 Z-2. I20. D1 F100.", "G13 Z-2. I5. K20. Q2. D1 F100."] {
+        let (ranges, findings) = extents_of(HAAS, &[pocket]);
+        assert_eq!(ranges, ["X 10 10 1", "Y 10 10 1", "Z -2 5 0"], "{}", pocket);
+        assert_eq!(findings, ["4 cycle"], "{}", pocket);
+    }
+    for pattern in ["G70 I20. J0. L4", "G71 I20. J0. K30. L4", "G72 I20. J0. L4"] {
+        let drilled = ["G81 G98 Z-15. R1. F100. L0", pattern, "G80"];
+        let (ranges, findings) = extents_of(HAAS, &drilled);
+        assert_eq!(
+            ranges,
+            ["X 10 10 1", "Y 10 10 1", "Z -1 5 1"],
+            "{}",
+            pattern
+        );
+        assert_eq!(findings, ["5 cycle"], "{}", pattern);
+    }
+}
+
+/// Mazak SmoothG EIA/ISO, hole patterns: `G34.1` to `G37.1` drill with the cycle in force. The
+/// positions were reported as not resolved, the depth of the holes was not.
+#[test]
+fn the_depth_of_a_pattern_with_its_own_positions_is_open_too() {
+    let pattern = "G34.1 X50. Y50. I20. J0. K6";
+    let drilled = ["G81 G98 Z-15. R1. F100. L0", pattern, "G80"];
+    let (ranges, findings) = extents_of(MAZAK, &drilled);
+    assert_eq!(ranges, ["X 10 10 1", "Y 10 10 1", "Z -1 5 1"]);
+    assert_eq!(findings, ["5 cycle", "5 cycle-position"]);
+}
+
+/// After such a block the tool is not where the block began: the next move has no known start.
+#[test]
+fn the_position_after_a_hole_pattern_is_not_known() {
+    let program = [
+        "G90 G21 G17 G54 G94",
+        "G0 X10. Y10. Z5.",
+        "G81 G98 Z-15. R1. F100. L0",
+        "G70 I20. J0. L4",
+        "G80",
+        "G1 X40. F200.",
+    ];
+    Dialect::new(HAAS)
+        .rotate(&program, 6)
+        .refused(&["6 position-unknown"]);
+}
+
 /// Fanuc `K0` stores the cycle and drills nothing, or drills once where parameter K0D is 1 (0i-D
 /// parameter manual B-64310EN-01, page 219); the next block drills to its depth. As long as the
 /// position is not known, that hole is not placed, and its depth was left out of the range
@@ -825,4 +877,24 @@ fn the_depth_of_a_stored_cycle_is_open_as_long_as_its_holes_are() {
     let (ranges, findings) = extents_of(FANUC, &stored);
     assert_eq!(ranges, ["X 10 20 0", "Y 10 10 0", "Z -15 5 0"]);
     assert_eq!(findings, Vec::<String>::new());
+}
+
+/// The Backplot leaves such a block out and says so.
+#[test]
+fn a_hole_pattern_is_not_drawn_and_said_so() {
+    let program = [
+        "G90 G21 G17 G54 G94",
+        "G0 X10. Y10. Z5.",
+        "G81 G98 Z-15. R1. F100. L0",
+        "G70 I20. J0. L4",
+        "G80",
+    ];
+    let lines: Vec<String> = program.iter().map(|line| line.to_string()).collect();
+    let context = Dialect::new(HAAS).context(&[], &program, None);
+    let plot = Json::parse(&backplot::compute(&context, &lines).expect("a backplot")).unwrap();
+    let mut left_out = plot.get("notDrawn").items().iter();
+    let left_out = left_out.find(|row| row.get("line").as_int() == Some(4));
+    let left_out = left_out.expect("a row for the pattern");
+    assert_eq!(left_out.get("reason").as_str(), Some("cycle"));
+    assert_eq!(left_out.get("detail").as_str(), Some("G70 (line 4)"));
 }

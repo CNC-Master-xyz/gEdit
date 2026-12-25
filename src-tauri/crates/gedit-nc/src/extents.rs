@@ -362,6 +362,13 @@ fn message_of(slot: &Slot) -> String {
             detail,
             times(count, "block", "blocks")
         ),
+        "cycle" if slot.key.starts_with(path::LEAVES_POSITION) => format!(
+            "{}, run in {}: the tool leaves the position of this block in the working plane (a \
+             radius, a row or a circle of holes, a text), which the extents do not compute; the \
+             positions it reaches are not resolved.",
+            detail,
+            times(count, "block", "blocks")
+        ),
         "cycle" => format!(
             "{}, run in {}: the positions this cycle works to are in its parameters, which \
              the extents do not compute; they are not resolved (its depth is not in the {} \

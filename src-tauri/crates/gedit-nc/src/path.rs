@@ -57,6 +57,9 @@ pub const TURNS_UNREAD: &str = "turns";
 /// The `key` of an unknown `arc` whose number of turns or repeats ([`CodeEntry::arc_count`],
 /// or a word the arc code does not describe) gEdit cannot follow.
 pub const COUNT_UNREAD: &str = "count";
+/// The beginning of the `key` of an unknown `cycle` whose tool leaves the position of its block
+/// in the working plane: a circular pocket, a row or a circle of holes, a text.
+pub const LEAVES_POSITION: &str = "reach:";
 /// The words that count the turns of an arc or its repeats on the controls of the Fanuc
 /// family, where the arc code does not describe them (Fanuc spiral and conical
 /// interpolation: `L` revolutions, `Q` change of the radius per revolution).
@@ -2259,6 +2262,7 @@ impl<'a> PathTracker<'a> {
                 self.pos.insert(axis, start.get(axis).cloned().flatten());
             }
         }
+        self.beside_position(step, tokens, &written, line, &plane);
         self.after_cycle(step, &written, !moves.is_empty(), &moves, line, &plane);
         if entries.iter().any(|e| self.entries.of(e).may_stop_short) {
             // The tool may stand anywhere between the start and the position the block writes.
@@ -3819,6 +3823,77 @@ impl<'a> PathTracker<'a> {
     }
 
     // -- cycles ---------------------------------------------------------------
+
+    /// A cycle whose tool leaves the position of its block in the working plane: one written as a
+    /// word with a length along the plane (`lengthAlong`: the radius of a circular pocket, Haas
+    /// `G12`; the circle or the row of a hole pattern, `G70`, `G72`), or a hole pattern with
+    /// positions of its own (Mazak `G34.1`) while a cycle is in force. A pattern leaves the tool
+    /// at its last hole, and drills to the depth of the cycle before it.
+    fn beside_position(
+        &mut self,
+        step: &mut Step<'a>,
+        tokens: &[Token],
+        written: &Written<'a>,
+        line: i64,
+        plane: &str,
+    ) {
+        let word = |address: &str| {
+            tokens.iter().any(|t| {
+                t.kind == Kind::Word
+                    && upper_opt(&t.address) == address
+                    && !t.value_text.as_deref().unwrap_or("").is_empty()
+            })
+        };
+        let Some((a, b)) = plane_axes(plane) else {
+            return;
+        };
+        let in_cycle = self.interp.active_cycle().is_some_and(|c| !c.is_empty());
+        let mut found: Option<(&str, bool)> = None;
+        for (entry, code, kind) in &written.entries {
+            if *kind != Kind::Word || found.is_some() {
+                continue;
+            }
+            let starts = self.entries.of(entry).sets.text("cycle") == Some("start");
+            let params: Vec<(String, &'a Json)> = crate::code_entry::addressed_params_of(entry)
+                .filter_map(|param| Some((upper(param.get("address").as_str()?), param)))
+                .collect();
+            let own = |(_, param): &(String, &Json)| modal::position_of(param) == Some("other");
+            if starts
+                && params.iter().any(|(address, param)| {
+                    param.get("lengthAlong").as_str() == Some("plane") && word(address)
+                })
+            {
+                found = Some((code, false));
+            } else if !starts
+                && in_cycle
+                && [a, b]
+                    .iter()
+                    .all(|axis| params.iter().any(|p| p.0 == *axis && own(p)))
+                && params.iter().any(|p| own(p) && word(&p.0))
+            {
+                found = Some((code, true));
+            }
+        }
+        let Some((code, pattern)) = found else {
+            return;
+        };
+        // The positions a pattern with its own ones writes are reported already.
+        let mut axes: Vec<&str> = [a, b]
+            .into_iter()
+            .filter(|axis| !(pattern && word(axis)))
+            .collect();
+        if let Some(normal) = plane_normal(plane).filter(|normal| !word(normal)) {
+            axes.push(normal);
+        }
+        let key = format!("{}{}", LEAVES_POSITION, code);
+        let detail = format!("{} (line {})", code, line);
+        self.miss(step, &axes, "cycle", &detail, &key, None);
+        for axis in [a, b] {
+            if self.pos.contains_key(axis) {
+                self.pos.insert(axis, None);
+            }
+        }
+    }
 
     /// What a block that runs a cycle leaves behind, and what of it is not resolved.
     fn after_cycle(
