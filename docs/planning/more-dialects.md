@@ -3,10 +3,10 @@
 Status: **started on the owner's word on 2026-12-25.** The owner confirmed the order (D7.1,
 then D7.2) and said to go on without waiting for answers, so the three decisions of the
 prelude stand as proposed until the owner changes them. D7.0 is done. D7.1 is
-built and documented on its branch, with the changes to the commands on the new dialect; it
-has not landed yet ([what is open](#d71-okuma-osp-machining-centre)). D7.2 (Haas and Mazak) is
-built and documented on its own branch and has not landed either
-([what is open](#d72-haas-milling-and-mazak-eiaiso)). Each
+on `dev` since 2026-12-26 (pull request #4); the owner's review is open
+([what is open](#d71-okuma-osp-machining-centre)). D7.2 (Haas and Mazak) is built on its own
+branch, registration and command changes included, and has not landed: the full gate on a pull
+request and the owner's review remain ([what is open](#d72-haas-milling-and-mazak-eiaiso)). Each
 finished part is committed to `dev`. This plan is step **D7** of
 [part D of the finish plan](v1.2-finish.md#d-after-v120).
 
@@ -110,10 +110,8 @@ spindle positions after `G297`, the travel check, two `T` words and `T=VC1`); th
 the coverage page, the review pages and the changelog entry. Roadmap R9 is closed. Nothing was
 tried on a machine.
 
-**Before the dialect lands:**
-
-- The full gate on a pull request.
-- The owner's review of the 436 code entries and 31 templates.
+**Landed** on `dev` through pull request #4 on 2026-12-26. **Still open:** the owner's review of
+the 436 code entries and 31 templates.
 
 **Open point for the owner: no manual page on the code entries.** The rules below ask for a
 manual page behind every entry and the list in [Done means](#done-means) asks for every entry to
@@ -165,24 +163,35 @@ Haas removes `G7.1`, `G12.1` and `G13.1` because of the clash with its `G107`, `
 `G113`, not because an alarm is documented. Mazak removes its 15 codes because the manuals say
 a code outside their list raises an alarm.
 
+**Done since:** the registration of the two profiles and code files (test lists, goldens and
+the dialect picker included), Remove Comments keeping the comments the control reads (also on the
+shipped dialects), and the command changes: arcs with a repeat or turn count, pockets and hole
+patterns in Extents, jump targets reached by number, counts in Address Arithmetic, Check Program
+at a local subprogram, the times of `M101` and `M102`, the words of a code that stands alone, and
+the setting named under tool centre point control.
+
 **Before the dialects land:**
 
-- The registration of the two profiles and code files, with the test lists and goldens of
-  [the checklist](#the-checklist) (in work on the branch).
-- The command gaps still open: the list is in [TODO.md](../../TODO.md) under *Haas and Mazak,
-  still open*; what a user sees is in the user guide
-  ([Haas](../user/dialects.md#haas-check-these-by-hand),
-  [Mazak](../user/dialects.md#mazak-check-these-by-hand)). Update both together.
 - The full gate on a pull request.
 - The owner's review of the 274 code entries and 73 templates.
+
+**Still open in the commands** (what a user sees is in the user guide,
+[Haas](../user/dialects.md#what-the-commands-do-on-haas) and
+[Mazak](../user/dialects.md#what-the-commands-do-on-mazak); the cases with their programs are in
+[TODO.md](../../TODO.md) under *Haas and Mazak, still open*; update them together):
+
+- Haas setting 29 (`G91` for one block) and an `L` on a straight move are not read.
+- The Mazak second feed `E` is left as written; scaling it needs a data mark of its own and the
+  owner's decision.
+- A partial arc with a count is "not resolved"; the manual text does not say how its runs go.
 
 **Open points for the owner:**
 
 - **No manual page on the entries.** As for `okuma-mill`, the code files `haas` and `mazak` name
   no page per entry or template, although the rules below ask for one. The pages are in the
   syntax notes, by section.
-- **Remove Comments removes data on Haas:** the text of `G47`, `M95` and `M109` stands in
-  parentheses. The syntax note asked for a rule before the profile ships; only compare has one.
+- **A count chosen on its own** in Address Arithmetic is still calculated, as the guide says;
+  leaving counts always would change that rule.
 - **Settings the commands cannot read:** Haas setting 29 (`G91` for one block) and 33 (meaning
   of `G52`/`G92`), Mazak parameter F84 bit 5 (increments in high-speed mode).
 - **Number defaults:** the Haas sources do not name the factory state of settings 162 and 77;

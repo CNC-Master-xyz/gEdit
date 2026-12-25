@@ -34,6 +34,18 @@ Wrong reports (no program is changed):
 - [x] **Sinumerik `G505`–`G599`** are not in the database; Extents counts their positions under `G54`.
 - [x] **Address Arithmetic after a one-shot cycle inside a modal one** (constructed: an Okuma lathe `G74` inside `G181`) changes a block of the outer cycle without a row (`address_arithmetic.rs` about l. 2329).
 
+Fixed with [step D7.2](docs/planning/more-dialects.md#d72-haas-milling-and-mazak-eiaiso) (in the shipped dialects):
+
+- [x] **A selection starting at a block reached by `M98 Q…`, `M98 P… Q…` or `M99 P`** was changed from the position of the line above. The position is now unknown there.
+- [x] **Address Arithmetic calculated counts beside an axis** (`K3` of a cycle, `P` and `L` of `M98`). They are now left and listed.
+- [x] **"Spindle is stopped" at a local subprogram behind the program end** (Fanuc `M98 Q`, Klartext `CALL LBL`), a false report.
+- [x] **Statistics and Time left out the part arc of a Sinumerik helix with `TURN=`.**
+- [x] **A Fanuc spiral or cone** (`G2`/`G3` with `L` or `Q`) was read as a plain arc. It is now "cannot compute".
+- [x] **A Fanuc drilling cycle stored with `K0`** lost its depth in Extents without a row. It is now "not resolved".
+- [x] **Remove Comments removed comments the control reads** (`#3000`, `#3006`, `MSG`, `G215`, `*RO*`, `*HD*`).
+- [ ] **Sinumerik full circle with `TURN=`** (start = end): `G3 X10 Y0 I-10 J0 TURN=2`: Time counts 2 turns, the Backplot draws 3.
+- [ ] **A stored Fanuc cycle without a position** (`G81 Z-15. R1. F100. K0`) on a machine with parameter K0D = 1: the hole at the present position is not reported.
+
 Checked and found right: `G65` and `G66` (refused), a motion code after a cycle code in one block, Sinumerik `TURN=3`, Klartext cycle 8 and Sinumerik `MIRROR` cancelled per axis.
 
 ## Waiting on the owner or a control expert, after the tag
@@ -117,33 +129,32 @@ Dialect `okuma-osp-mill` ([D7.1](docs/planning/more-dialects.md#d71-okuma-osp-ma
 
 ## Haas and Mazak, still open
 
-Dialects `haas` and `mazak` ([D7.2](docs/planning/more-dialects.md#d72-haas-milling-and-mazak-eiaiso)); nothing was tried on a machine or on real output. A `/` separates blocks.
+Dialects `haas` and `mazak` ([D7.2](docs/planning/more-dialects.md#d72-haas-milling-and-mazak-eiaiso)); nothing was tried on a machine, and no program written by a CAM system for these controls was available. A `/` separates blocks.
 
-- [ ] **Arcs with a turn count count one turn** (Haas): `G1 Z-20. F500.` / `G91 G3 I-10. Z2. L6` / `G90 G98 G81 X5. Y5. Z-22. R-19. F100.` / `G80`. Expand returns to `Z-18.` (should be `-8`); Extents and Time count one turn.
-- [ ] **`G91` is read as modal** (Haas): `G0 X0. Y0. Z50.` / `G91 X10.` / `X20.`; with setting 29 on it holds for one block.
-- [ ] **A `G31` entry without words before a drilling cycle** (both, only with a user's code file; the shipped data lists the words): `G31 …` / `G98 G81 …`; Expand writes `G31 Z-10.` for the cut.
-- [ ] **`M96` jump** (Haas): `M96 P500 Q8` / `G1 X30. Y5. F100.` / `N500 G1 Y40.`, selection `N500`: rotated from the path that did not jump. `IF [..] GOTO500` is refused.
-- [ ] **Local part called by `M97`** (Haas; plain Fanuc `M98 Q500` does the same): `M97 P500` / `G0 X5. Y5.` / `M30` / `N500 G1 X30. F100.` / `M99`, selection `N500`: rotated as if from `X5 Y5`.
-- [ ] **False reports on a part behind `M30`** (Haas; the spindle warning on both marker fixtures): `O1000` / `N50 M97 P1000 L2` / `N60 M30` / `N1000 G1 X5. F100.` / `N1010 M99`: "never runs", and "spindle is stopped".
-- [ ] **`M101 I1.`** (Haas): Rotate refuses, `word-unknown`.
-- [ ] **Second feed `E`** (Mazak): `G98 G77 X5. Y5. R-22. Z-20. Q40. F100. E500. J1`, feeds 50 %: `E` left as written, with a note.
-- [ ] **The alone check does not know a code's own words** (Mazak): `G68.2 X10. Y0. Z0. I0. J30. K0.`; the `wordsAreData` stand-in stays.
-- [ ] **Address Arithmetic multiplies counts and numbers** (both): ×2 on `G34.1 X50. Y50. I20. J0. K6`, `G81 .. L3`, `G84 .. H100`, `G61.1 P3`, `G2 .. P2` (Mazak); `G12 .. D1 L3`, `G187 P2`, `G103 P5` (Haas).
-- [ ] **Spiral follow-up is refused only through the frame mark** (Mazak, optional): `X30. Y0. I-20. J0. P1` under `G2.1`.
-- [ ] **The tool tip note names a Fanuc parameter** (both): `G43.4 H1 Z20.` / `G1 X50. Y20. A5. F100.`, Translate: names 19696; on Mazak it is F85 bit 2.
-
-Found while the guide was written (not in the list above):
-
-- [ ] **Remove Comments removes Haas data:** the text of `G47 …`, `M95 (hh:mm)` and `M109 (…)`.
-- [ ] **Extents counts the centre or start position only** (Haas): `G12 Z-5. I50. K60. Q2. D1 F100.` or `G70 I20. J0. L6`; nothing is "not resolved".
-- [ ] **Statistics and Time counts one turn of a helix with `P`** (Mazak): `G2 X0. Y0. Z-12. I10. J0. P6 F100.` gives the same feed length as `P1`.
+- [x] **Arcs with a turn count** (Haas `L`, Mazak `P`): a full circle written with `I`, `J`, `K` is counted in positions, Extents, Time and Expand; any other arc with a count is "not resolved" or refused.
+- [x] **A `G31` entry without words before a drilling cycle:** the cut is written with `G1`.
+- [x] **A selection at a block reached by its number** (`M96`, `M97`, `M98 Q`, `M98 H`, `M99 P`): the position there is not known until written; Rotate, Mirror and the others refuse.
+- [x] **False reports on a part behind `M30`:** Check Program runs a local subprogram with the spindle of its call.
+- [x] **`M101 I1.`** (Haas): the times of `M101` and `M102` are left by Rotate and Mirror.
+- [x] **The alone check knows a code's own words:** `G68.2 X10. …` alone in its block passes.
+- [x] **Address Arithmetic on counts and numbers:** left as written and listed beside an axis or an arc centre; a count chosen on its own is still calculated (owner may change this). Mazak hole patterns are left whole.
+- [x] **The note under `G43.4`** names the dialect's setting: F85 bit 2 = 0 on Mazak, none on Haas.
+- [x] **Remove Comments** keeps the text of `G47`, `M95 (hh:mm)` and `M109 (…)`.
+- [x] **Pockets and hole patterns in Extents:** X, Y and depth are "not resolved" (`G12`, `G13`, `G70`–`G72`, `G47`, `G150`; Mazak `G34.1`–`G37.1`), and the Backplot says it left the block out. gEdit does not compute the positions.
+- [ ] **`G91` is read as modal** (Haas): `G0 X0. Y0. Z50.` / `G91 X10.` / `X20.`; with setting 29 on it holds for one block. Needs a variant of the machine settings and a "for one block" distance mode in both modal readers.
+- [ ] **`L` on a straight move is not read** (Haas): `G91 G1 X10. L3` / `M30` counts one move.
+- [ ] **Second feed `E`** (Mazak): `G98 G77 X5. Y5. R-22. Z-20. Q40. F100. E500. J1`, feeds 50 %: `E` left as written, with a note. `E` left out or 0 means 0.5 mm per turn, so scaling it needs its own data mark and the owner's decision.
+- [ ] **Partial and `R` arcs with a count** (Mazak `P`, Haas `L`): "not resolved"; how the runs go is not readable in the manual text.
+- [ ] **Spiral follow-up is refused only through the frame mark** (Mazak, optional): `X30. Y0. I-20. J0. P1` under `G2.1`; a pattern or cycle behind it with no `G0` or `G1` is left out too.
+- [ ] **Mazak spirals are coloured as a straight feed move:** `G2.1 X30. Y0. I-20. J0. P1`.
+- [ ] **A rotary position after a local call is unknown** (all Fanuc-family mills): `M98 H500` / `N500 G1 X10.` with a rotary axis; Rotate and Mirror refuse behind it until `A`, `B` or `C` is written.
 
 ## After v1.2.0
 
 One milestone at a time, each when the owner says so: [part D of the finish plan](docs/planning/v1.2-finish.md#d-after-v120).
 
 - D1 NC correctness, D2 speed, D3 code leftovers, then the rest of part D.
-- D7 more dialects: [the plan](docs/planning/more-dialects.md) is started on the owner's word (2026-12-25). D7.1 (Okuma machining centre) is built and documented, with its command changes; before it lands it needs the full gate on a pull request and your review of its 436 code entries and 31 templates ([D7.1](docs/planning/more-dialects.md#d71-okuma-osp-machining-centre)). D7.2 (Haas and Mazak milling) is built and documented on its branch; before it lands it needs the registration, the gaps under *Haas and Mazak, still open*, the full gate on a pull request and your review of its 274 code entries and 73 templates ([D7.2](docs/planning/more-dialects.md#d72-haas-milling-and-mazak-eiaiso)).
+- D7 more dialects: [the plan](docs/planning/more-dialects.md) is started on the owner's word (2026-12-25). D7.1 (Okuma machining centre) is on `dev` (pull request #4, 2026-12-26); your review of its 436 code entries and 31 templates is open ([D7.1](docs/planning/more-dialects.md#d71-okuma-osp-machining-centre)). D7.2 (Haas and Mazak milling): registration and command changes are done on its branch; what remains is the full gate on a pull request and your review of its 274 code entries and 73 templates ([D7.2](docs/planning/more-dialects.md#d72-haas-milling-and-mazak-eiaiso)). Its open points are under *Haas and Mazak, still open*.
 - Not planned: [the roadmap](docs/planning/roadmap.md#not-planned). Native menus on Windows and Linux are in it.
 
 ## Wave Y — later (left over from Wave X)
