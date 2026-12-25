@@ -1130,6 +1130,8 @@ enum GroupKind {
     Active,
     Pole,
     Pass,
+    /// The level the drilling cycles return to (Okuma `G71`), with the cycles that use it.
+    Level,
 }
 
 /// A cycle and the blocks that run it: moved together or not at all.
@@ -1598,6 +1600,8 @@ struct Run<'a> {
     /// The cycle group of the program that runs after every move (`MODIN`, `MCALL L100`).
     program_group: Option<usize>,
     pole: Option<usize>,
+    /// The group of the return level in force (`returnLevel`: Okuma `G71`).
+    level_group: Option<usize>,
     rotary: RotaryState,
     /// Codes the database lacks, met in blocks the run had nothing to change in: (code,
     /// first line, blocks).
@@ -1643,6 +1647,7 @@ impl<'a> Run<'a> {
             macro_modal_group: None,
             program_group: None,
             pole: None,
+            level_group: None,
             rotary,
             unknown_seen: Vec::new(),
             calls_seen: Vec::new(),
@@ -1758,11 +1763,21 @@ impl<'a> Run<'a> {
         }
     }
 
-    /// The lines below a selection, read for the rotary axes only.
+    /// The lines below a selection, read for the rotary axes and for the return level of
+    /// drilling cycles.
     fn walk_below(&mut self, first_number: i64) {
+        let level = self.level_changed();
         let following = match &self.following {
-            Some(following) if !self.rotary.rotary.is_empty() => following.clone(),
-            _ => return,
+            Some(following) if level.is_some() || !self.rotary.rotary.is_empty() => {
+                following.clone()
+            }
+            Some(_) => return,
+            None => {
+                if let Some(block) = level {
+                    self.refuse_level(block, None);
+                }
+                return;
+            }
         };
         let mut waiting: BTreeSet<String> = BTreeSet::new();
         for block in &self.blocks {
@@ -1775,9 +1790,10 @@ impl<'a> Run<'a> {
             }
         }
         waiting.retain(|axis| !self.rotary.first_written.contains_key(axis));
-        if waiting.is_empty() {
+        if waiting.is_empty() && level.is_none() {
             return;
         }
+        let mut level = level;
         let cp = self.cp;
         let mut state = self.end_state;
         let mut pending: Vec<Line> = Vec::new();
@@ -1785,10 +1801,11 @@ impl<'a> Run<'a> {
             let head = lex::continues_block(text, cp);
             let continued = state.is_some_and(|state| state.continuation) || head;
             if !pending.is_empty() && !continued {
-                self.note_below(std::mem::take(&mut pending));
-                if waiting
-                    .iter()
-                    .all(|axis| self.rotary.first_written.contains_key(axis))
+                self.note_below(std::mem::take(&mut pending), &mut level);
+                if level.is_none()
+                    && waiting
+                        .iter()
+                        .all(|axis| self.rotary.first_written.contains_key(axis))
                 {
                     return;
                 }
@@ -1807,15 +1824,65 @@ impl<'a> Run<'a> {
             });
         }
         if !pending.is_empty() {
-            self.note_below(pending);
+            self.note_below(pending, &mut level);
         }
     }
 
-    /// One block below the selection: its rotary words only.
-    fn note_below(&mut self, lines: Vec<Line>) {
+    /// One block below the selection: its rotary words, and whether it is the first cycle
+    /// that returns to the `level` the run changed.
+    fn note_below(&mut self, lines: Vec<Line>, level: &mut Option<usize>) {
         let mut block = Block::new(lines);
         self.read(&mut block);
         self.note_rotary(&block);
+        if let Some(at) = *level {
+            if self.writes_level(&block) {
+                *level = None;
+            } else if self.returns_below(&block) {
+                self.refuse_level(at, Some(block.number()));
+                *level = None;
+            }
+        }
+    }
+
+    /// The block with the return level in force at the end of the selection, when the run
+    /// changes that level (Okuma `G71`).
+    fn level_changed(&self) -> Option<usize> {
+        let group = self.level_group?;
+        self.blocks.iter().rposition(|block| {
+            block.inside
+                && block.group == Some(group)
+                && block.refusal.is_none()
+                && !block.edits.is_empty()
+        })
+    }
+
+    /// Whether a block below the selection runs a drilling cycle that returns to that level.
+    fn returns_below(&self, block: &Block<'a>) -> bool {
+        let running = self.interp.block_flags().cycle.clone();
+        let running = match running.filter(|code| !code.is_empty()) {
+            Some(code) => Some(code),
+            None if self.positions(block) => self.interp.active_cycle().map(str::to_string),
+            None => None,
+        };
+        running
+            .and_then(|code| self.interp.entry(&code))
+            .is_some_and(|entry| self.returns_to_level(block, entry))
+    }
+
+    /// The level stays as written: a cycle below the selection returns to it.
+    fn refuse_level(&mut self, at: usize, below: Option<i64>) {
+        let block = &mut self.blocks[at];
+        block.refusal = Some((
+            "cycle-outside",
+            match below {
+                Some(line) => format!(
+                    "the drilling cycle in line {} below the selection returns to this level, and this run does not change that cycle",
+                    line
+                ),
+                None => "the lines below the selection were not available, and a drilling cycle there may return to this level. Run Address arithmetic on the whole program".to_string(),
+            },
+        ));
+        block.clear();
     }
 
     /// One whole block has been read: judge it in the state it leaves behind.
@@ -1826,6 +1893,7 @@ impl<'a> Run<'a> {
         self.track_pass();
         self.track_modal(&mut block);
         let group = self.place(&mut block);
+        self.link_level(&block, group);
         block.word_cycle = self.word_cycle_runs(&block, group);
         self.record_pass(&block);
         let frame = self.interp.frame();
@@ -1891,13 +1959,15 @@ impl<'a> Run<'a> {
         if !block
             .word_tokens()
             .any(|(_, t)| addr(t) == TOOL_AXIS && !vt(t).is_empty())
+            || self.writes_level(block)
         {
             return;
         }
-        self.level_above = !block
-            .codes()
-            .iter()
-            .any(|entry| modal::axis_words_of(entry) == Some("machine"));
+        self.level_above = self.interp.machine_system().is_none()
+            && !block
+                .codes()
+                .iter()
+                .any(|entry| modal::axis_words_of(entry) == Some("machine"));
     }
 
     /// Whether this block of the selection moves the tool axis to a level the run changed.
@@ -2052,8 +2122,9 @@ impl<'a> Run<'a> {
                     (address.as_str(), value.as_ref(), *incremental)
                 })
                 .collect();
-            self.rotary
-                .update(&given, block.number(), flags.contains(&Some("machine")));
+            let machine =
+                flags.contains(&Some("machine")) || self.interp.machine_system().is_some();
+            self.rotary.update(&given, block.number(), machine);
         }
         (before, writes)
     }
@@ -2176,6 +2247,42 @@ impl<'a> Run<'a> {
         }
     }
 
+    /// Whether the block writes the level the drilling cycles return to (Okuma `G71`).
+    fn writes_level(&self, block: &Block<'a>) -> bool {
+        block
+            .entries
+            .iter()
+            .any(|(entry, _, _)| self.interp.entries.of(entry).return_level)
+    }
+
+    /// Whether the block runs a drilling cycle of `group` that returns to that level (Okuma
+    /// `M53`), while the run changes the tool axis.
+    fn uses_level(&self, block: &Block<'a>, group: &Group<'a>) -> bool {
+        self.setup.moves_tool_axis
+            && matches!(group.kind, GroupKind::Modal | GroupKind::Single)
+            && group
+                .entry
+                .is_some_and(|entry| self.returns_to_level(block, entry))
+    }
+
+    /// Whether the cycle `entry` that `block` runs returns to the level of a `returnLevel` code.
+    fn returns_to_level(&self, block: &Block<'a>, entry: &Json) -> bool {
+        params_of(entry).any(|p| modal::position_of(p) == Some("tool-axis"))
+            && self.interp.returns_to_level().is_some()
+            && !block.entries.iter().any(|(entry, _, _)| {
+                sets_of(&self.interp.entries, entry).text("cycleReturn") == Some("limit")
+            })
+    }
+
+    /// A cycle and the return level it uses are changed together or not at all.
+    fn link_level(&mut self, block: &Block<'a>, group: Option<usize>) {
+        if let (Some(group), Some(level)) = (group, self.level_group) {
+            if self.uses_level(block, &self.groups[group]) {
+                self.link(group, level);
+            }
+        }
+    }
+
     /// The cycle group this block belongs to, or `None`. Driven by the database's
     /// `sets.cycle` values and flags and by no dialect name.
     fn place(&mut self, block: &mut Block<'a>) -> Option<usize> {
@@ -2205,12 +2312,21 @@ impl<'a> Run<'a> {
             return self.pole;
         }
 
+        // The level the drilling cycles return to, when the run changes the tool axis.
+        if self.setup.moves_tool_axis && self.writes_level(block) {
+            self.level_group = Some(self.new_group(GroupKind::Level, None, number));
+            return self.level_group;
+        }
+
         // A modal macro call (`G66`), until another modal code of its group (`G67`).
         for (entry, _) in &entries {
             let group = match entry.get("group").as_str() {
                 Some(group) if self.interp.entries.of(entry).modal => group,
                 _ => continue,
             };
+            if sets_of(&self.interp.entries, entry).text("callAfterMoves").is_some() {
+                continue; // below: these calls nest
+            }
             if self.interp.entries.of(entry).words_are_data {
                 let made = self.new_group(GroupKind::Macro, Some(entry), number);
                 self.macro_group = Some(made);
@@ -2633,7 +2749,7 @@ impl<'a> Run<'a> {
         if let Some(group) = group {
             let refusal = match self.groups[group].kind {
                 GroupKind::Pole => self.judge_pole(block, &mut pole_words),
-                GroupKind::Pass => None,
+                GroupKind::Pass | GroupKind::Level => None,
                 _ => self.judge_cycle(
                     block,
                     &self.groups[group],
@@ -2732,6 +2848,7 @@ impl<'a> Run<'a> {
         // The codes (no arc) whose own positions on a chosen axis this block writes.
         let mut points: BTreeSet<String> = BTreeSet::new();
         let additive = setup.params.additive;
+        let writes_level = self.writes_level(block);
         let word_ids: Vec<TokId> = block.words.clone();
         let writes_fpol = block.addresses().contains(FK_POLE);
         for id in word_ids {
@@ -2766,7 +2883,12 @@ impl<'a> Run<'a> {
             let is_cycle = cycle_words.contains(&id);
             // NC-3: an absolute arc centre or a `CIP` intermediate point is a position of its
             // axis, moved with the end point or the arc is not left whole.
-            let geo = self.geometry_of(token, &address, &plain);
+            let geo = if writes_level && address == TOOL_AXIS {
+                // Absolute in every distance mode.
+                Some(("absolute", address.clone()))
+            } else {
+                self.geometry_of(token, &address, &plain)
+            };
             if let Some(geo) = geo.as_ref().filter(|geo| has(&setup.chosen, &geo.1)) {
                 let owner = point_owner(&self.interp.entries, &plain, &address);
                 if geo.0 == "expression" {
@@ -2949,6 +3071,18 @@ impl<'a> Run<'a> {
                             written, why
                         ),
                     )
+                } else if self.groups[group].kind == GroupKind::Level {
+                    (
+                        if matches!(reason, "expression" | "unreadable") {
+                            "cycle-expression"
+                        } else {
+                            "cycle-unresolved"
+                        },
+                        format!(
+                            "{} cannot be changed ({}), so the cycles that return to this level are left as written with it",
+                            written, why
+                        ),
+                    )
                 } else {
                     (
                         if matches!(reason, "expression" | "unreadable") {
@@ -3048,18 +3182,56 @@ impl<'a> Run<'a> {
                 ),
             ));
         }
-        for entry in codes {
-            if modal::axis_words_of(entry) == Some("machine") {
+        if let Some(system) = interp.other_system() {
+            return Some((
+                "frame",
+                format!(
+                    "written in another work coordinate system for this block ({}): what a shift of the program's coordinates does there cannot be judged",
+                    system.code
+                ),
+            ));
+        }
+        let machine = interp
+            .machine_system()
+            .filter(|system| !codes.iter().any(|entry| name_of(entry) == system.code))
+            .map(|system| format!("{} (line {})", system.code, system.line))
+            .or_else(|| {
+                let system = interp
+                    .machine_system()
+                    .map(|system| format!("{}, line {}", system.code, system.line));
+                codes
+                    .iter()
+                    .find(|entry| modal::axis_words_of(entry) == Some("machine"))
+                    .map(|entry| name_of(entry))
+                    .or(system)
+            });
+        if let Some(code) = machine {
+            return Some((
+                "machine-position",
+                format!(
+                    "a machine position ({}): its positions are not in the program's coordinates, so a shift of the program does not apply to them",
+                    code
+                ),
+            ));
+        }
+        if let Some(frame) = interp.frame() {
+            let unread = interp
+                .code_entry(&frame.code)
+                .is_some_and(|entry| entry.frame_unread);
+            if unread {
+                let place = if block.opens_frame {
+                    format!("{} is written here", frame.code)
+                } else {
+                    format!("{} (line {}) is in force here", frame.code, frame.line)
+                };
                 return Some((
-                    "machine-position",
+                    "frame",
                     format!(
-                        "a machine position ({}): its positions are not in the program's coordinates, so a shift of the program does not apply to them",
-                        name_of(entry)
+                        "{}, and gEdit cannot read the positions under it as positions of the program",
+                        place
                     ),
                 ));
             }
-        }
-        if let Some(frame) = interp.frame() {
             let place = if block.opens_frame {
                 format!("opens a coordinate frame ({})", frame.code)
             } else {
@@ -3984,6 +4156,15 @@ impl<'a> Run<'a> {
                     ),
                 ));
             }
+        }
+        if self.level_group.is_none() && self.uses_level(block, group) {
+            return Some((
+                "cycle-unresolved",
+                format!(
+                    "{} returns to a level that no block above it writes, so whether that level moves with it is not known",
+                    name
+                ),
+            ));
         }
         // What moves with a shift of the tool axis.
         for arg in &args {
@@ -5309,7 +5490,12 @@ impl<'a> Run<'a> {
             if first.is_none() && outside.is_none() {
                 continue;
             }
-            let what = if piece.len() > 1 {
+            let level = piece
+                .iter()
+                .any(|group| self.groups[*group].kind == GroupKind::Level);
+            let what = if level {
+                "the same drilling cycles and the level they return to"
+            } else if piece.len() > 1 {
                 "the same cycle and the contour data it uses"
             } else {
                 match kind {

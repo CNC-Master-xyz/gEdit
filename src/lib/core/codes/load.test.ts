@@ -318,6 +318,30 @@ describe('loadCodeDb', () => {
     expect(problems.map((p) => p.path)).toEqual(['codes[1].mayStopShort']);
   });
 
+  it('copies keepsCycle, returnLevel, frameUnread and machineValue', () => {
+    const { db, problems } = load({
+      dialect: 'x',
+      version: 1,
+      codes: [
+        { code: 'G60', label: 'Rapid', group: 'motion', keepsCycle: 'always' },
+        { code: 'G0', label: 'Rapid', group: 'motion', keepsCycle: 'never' },
+        { code: 'G71', label: 'Level', returnLevel: true },
+        { code: 'BHC', label: 'Pattern', frame: 'open', frameUnread: true },
+        { code: 'G9', label: 'No frame', frameUnread: true },
+        { code: 'G15', label: 'System', params: [{ address: 'H', label: 'Number', machineValue: '0' }] },
+        { code: 'G16', label: 'System', params: [{ address: 'H', label: 'Number', machineValue: 0 }] },
+        { code: 'M53', label: 'Return', sets: { cycleReturn: 'level' } },
+        { code: 'M52', label: 'Return', sets: { cycleReturn: 'limit' } },
+      ],
+    });
+    expect(db.codes.map((e) => e.keepsCycle ?? null).slice(0, 2)).toEqual(['always', null]);
+    expect(db.codes[2].returnLevel).toBe(true);
+    expect(db.codes.slice(3, 5).map((e) => e.frameUnread ?? null)).toEqual([true, null]);
+    expect(db.codes.slice(5, 7).map((e) => e.params?.[0].machineValue ?? null)).toEqual(['0', null]);
+    expect(db.codes.slice(7).map((e) => e.sets?.cycleReturn)).toEqual(['level', 'limit']);
+    expect(problems.map((p) => p.path)).toEqual(['codes[1].keepsCycle', 'codes[4].frameUnread', 'codes[6].params[0].machineValue']);
+  });
+
   it('copies callAfterMoves', () => {
     const { db, problems } = load({
       dialect: 'x',

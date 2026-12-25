@@ -1955,7 +1955,7 @@ impl<'a> PathTracker<'a> {
         }
         let distance = self.interp.distance().to_string();
 
-        if machine.is_some() {
+        if machine.is_some() && self.interp.other_system().is_none() {
             step.kind = "machine";
             step.reads = self.plain_reads(tokens, &moves, &units, &entries, &distance);
             for (axis, _) in &moves {
@@ -1969,6 +1969,11 @@ impl<'a> PathTracker<'a> {
             step.reads = self.plain_reads(tokens, &moves, &units, &entries, &distance);
             let axes = self.plane_axes(&plane);
             self.miss(step, &axes, "multi-pass", code, code, None);
+            if modal::machine_type_of(self.profile) != "lathe" {
+                // A hole pattern or an area on a milling machine ends at its last hole or
+                // pass, which the block does not write. A turning cycle goes back to its start.
+                self.forget_path();
+            }
             return true;
         }
         if !data.is_empty() {
@@ -1982,6 +1987,10 @@ impl<'a> PathTracker<'a> {
                 return true;
             }
             step.kind = "data";
+            if data.iter().any(|(e, _)| self.entries.of(e).return_level) {
+                // The level the drilling cycles return to: no axis moves here.
+                return true;
+            }
             if !moves.is_empty() {
                 let none: [&str; 0] = [];
                 self.miss(step, &none, "data", data[0].1, data[0].1, None);
@@ -2004,6 +2013,37 @@ impl<'a> PathTracker<'a> {
             return true;
         }
 
+        let writes_path = !moves.is_empty()
+            || [POLAR_ANGLE, POLAR_RADIUS]
+                .iter()
+                .any(|word| words.contains_key(word))
+            || self
+                .axes
+                .centre_words
+                .iter()
+                .any(|word| words.contains_key(word));
+        let system = self
+            .interp
+            .machine_system()
+            .or(self.interp.other_system())
+            .cloned();
+        if let (Some(system), true) = (system, writes_path) {
+            // The words are positions of the machine (Okuma `G15 H0`) or of another work
+            // coordinate system (`G16 H5`), not of the one the program is in.
+            step.kind = "frame";
+            let detail = format!("{} (line {})", system.code, system.line);
+            for (axis, place) in &moves {
+                self.miss(step, &[axis], "frame", &detail, &system.code, None);
+                let read = self.unknown_read(axis, *place, tokens, &distance, "frame");
+                step.reads.push(read);
+                self.pos.insert(axis, None);
+            }
+            if self.interp.active_cycle().is_some() {
+                self.forget_path();
+            }
+            self.last_polar = None;
+            return true;
+        }
         if let (Some(frame), false) = (self.interp.frame(), moves.is_empty()) {
             step.kind = "frame";
             let detail = format!("{} (line {})", frame.code, frame.line);
@@ -2566,6 +2606,20 @@ impl<'a> PathTracker<'a> {
         for value in self.pos.values_mut() {
             *value = None;
         }
+        self.last_polar = None;
+    }
+
+    /// The three linear axes and the last polar point become not known; the rotary axes stay
+    /// where the program put them.
+    fn forget_path(&mut self) {
+        let mut levels = (*self.levels).clone();
+        for axis in ["X", "Y", "Z"] {
+            if self.pos.contains_key(axis) {
+                self.pos.insert(axis, None);
+            }
+            levels.remove(axis);
+        }
+        self.levels = Rc::new(levels);
         self.last_polar = None;
     }
 
@@ -3901,7 +3955,10 @@ impl<'a> PathTracker<'a> {
                 }
             }
         }
-        if step.kind == "machine" {
+        if step.kind == "machine"
+            || (step.kind == "frame"
+                && (self.interp.machine_system().is_some() || self.interp.other_system().is_some()))
+        {
             for (axis, _) in &step.moves {
                 unwritten.insert(axis.clone());
             }

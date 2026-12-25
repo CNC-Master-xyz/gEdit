@@ -123,6 +123,7 @@
       "description": "Moves to the position at rapid speed. Depending on a setting of the machine, every axis goes at its own rapid rate instead of in step with the others, and the tool can then leave the straight line between start and end.",
       "frame": "close",
       "group": "motion",
+      "keepsCycle": "start-block",
       "label": "Rapid move",
       "modal": true,
       "review": "pending",
@@ -135,6 +136,7 @@
       "description": "Moves to the position on a straight line at the feed in F.",
       "frame": "close",
       "group": "motion",
+      "keepsCycle": "start-block",
       "label": "Linear feed move",
       "modal": true,
       "review": "pending",
@@ -147,6 +149,7 @@
       "description": "Cuts an arc clockwise in the selected plane. Give the centre by I, J and K or the radius by R, never both in one block. With I, J and K and no end point it is a full circle; with R and no end point the tool does not move. A position on the third axis makes a helix of less than one turn, an option of the control.",
       "frame": "close",
       "group": "motion",
+      "keepsCycle": "start-block",
       "label": "Arc, clockwise",
       "modal": true,
       "params": [
@@ -199,6 +202,7 @@
       "description": "Cuts an arc counter-clockwise in the selected plane. Give the centre by I, J and K or the radius by R, never both in one block. With I, J and K and no end point it is a full circle; with R and no end point the tool does not move. A position on the third axis makes a helix of less than one turn, an option of the control.",
       "frame": "close",
       "group": "motion",
+      "keepsCycle": "start-block",
       "label": "Arc, counter-clockwise",
       "modal": true,
       "params": [
@@ -338,6 +342,7 @@
         {
           "address": "H",
           "label": "Number of the work coordinate system; 0 is the machine's own",
+          "machineValue": "0",
           "max": 200,
           "min": 0,
           "required": true
@@ -354,16 +359,13 @@
         "frame:scaling"
       ],
       "description": "Reads the positions of this block in work coordinate system Hn; the next block is back in the system G15 chose. G16 H0 with Z is the usual retract: a move in machine coordinates. After it, the next move of every axis has to be absolute. With any other H the block lies in another work coordinate system, and the commands that change positions do not touch it, nor the blocks after it up to the next G16 H0. Not allowed during cutter radius or 3D compensation, scaling or a local shift (G11).",
-      "frame": "open",
-      "frameZeroWords": [
-        "H"
-      ],
       "group": "nonmodal",
       "label": "Work coordinate system for one block",
       "params": [
         {
           "address": "H",
           "label": "Number of the work coordinate system for this block; 0 is the machine's own",
+          "machineValue": "0",
           "max": 200,
           "min": 0,
           "required": true
@@ -544,6 +546,7 @@
       "description": "A move for this block only that ends when a signal arrives, for example from a probe. A special function: the programming manual names it but does not describe its words.",
       "group": "motion",
       "label": "Move until a signal comes",
+      "mayStopShort": true,
       "review": "pending",
       "sets": {
         "motion": "feed"
@@ -930,9 +933,9 @@
     },
     {
       "code": "G60",
-      "description": "Moves to the position at rapid speed and always reaches it from the same side, which takes out the play of the axes. It does not end a drilling cycle on this control. gEdit cannot tell whether the blocks after it drill, so it does not change positions from here to the next G0, G1, G2 or G3.",
-      "frame": "open",
+      "description": "Moves to the position at rapid speed and always reaches it from the same side, which takes out the play of the axes. It does not end a drilling cycle on this control.",
       "group": "motion",
+      "keepsCycle": "always",
       "label": "Rapid move, always from the same side",
       "modal": true,
       "review": "pending",
@@ -1021,17 +1024,27 @@
     {
       "axisWords": "data",
       "code": "G71",
-      "description": "Stores the height the tool goes back to between holes when M53 is on. It moves nothing. Z is always absolute, also in G91, and has to stand before the M53. A reset clears the height, every axis has one of its own, and it stays as it is when the coordinate system changes. When you move a program in Z, move this height by the same amount.",
+      "description": "Stores the height the tool goes back to between holes when M53 is on. It moves nothing. Z is always absolute, also in G91, and has to stand before the M53. A reset clears the height, every axis has one of its own, and it stays as it is when the coordinate system changes.",
       "group": "cyclereturn",
       "label": "Return level for M53",
       "params": [
         {
           "address": "Z",
           "label": "Return level, always absolute",
-          "position": "other",
-          "required": true
+          "position": "tool-axis"
+        },
+        {
+          "address": "X",
+          "label": "Return level when X is the tool axis, always absolute",
+          "position": "other"
+        },
+        {
+          "address": "Y",
+          "label": "Return level when Y is the tool axis, always absolute",
+          "position": "other"
         }
       ],
+      "returnLevel": true,
       "review": "pending"
     },
     {
@@ -1046,13 +1059,6 @@
     {
       "code": "G73",
       "description": "Drills in steps of Q and pulls back only a short way after each step to break the chip, then leaves at rapid. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit. F may stand in an earlier block, and so may Z and R when a cycle since the last G80 has written them.",
-      "frame": "open",
-      "frameIdentity": "999999",
-      "frameZeroWords": [
-        "U",
-        "V",
-        "W"
-      ],
       "group": "cycle",
       "label": "Peck drilling with chip break",
       "modal": true,
@@ -1107,13 +1113,6 @@
     {
       "code": "G74",
       "description": "Cuts a left-hand thread: the spindle runs counter-clockwise, reverses at the bottom, feeds out to the R level and reverses again. The feed and the spindle belong together: the tap has to move one pitch in each revolution, and with G94 the feed per minute is the feed per revolution times the speed, so change F and S only together. Both overrides are fixed at 100 % while the thread is cut. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit. F may stand in an earlier block, and so may Z and R when a cycle since the last G80 has written them.",
-      "frame": "open",
-      "frameIdentity": "999999",
-      "frameZeroWords": [
-        "U",
-        "V",
-        "W"
-      ],
       "group": "cycle",
       "label": "Tapping, left-hand thread",
       "modal": true,
@@ -1169,13 +1168,6 @@
     {
       "code": "G76",
       "description": "Feeds to the bottom, waits, turns the spindle to a fixed angle, moves the tool aside by Q (or I, J, K) and leaves at rapid without touching the wall. The shift is required. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit. F may stand in an earlier block, and so may Z and R when a cycle since the last G80 has written them.",
-      "frame": "open",
-      "frameIdentity": "999999",
-      "frameZeroWords": [
-        "U",
-        "V",
-        "W"
-      ],
       "group": "cycle",
       "label": "Fine boring",
       "modal": true,
@@ -1274,13 +1266,6 @@
     {
       "code": "G81",
       "description": "Feeds to the bottom, waits for the time in P and leaves at rapid. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit. F may stand in an earlier block, and so may Z and R when a cycle since the last G80 has written them.",
-      "frame": "open",
-      "frameIdentity": "999999",
-      "frameZeroWords": [
-        "U",
-        "V",
-        "W"
-      ],
       "group": "cycle",
       "label": "Drilling",
       "modal": true,
@@ -1327,13 +1312,6 @@
     {
       "code": "G82",
       "description": "Works exactly like G81: feeds to the bottom, waits for the time in P and leaves at rapid. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit. F may stand in an earlier block, and so may Z and R when a cycle since the last G80 has written them.",
-      "frame": "open",
-      "frameIdentity": "999999",
-      "frameZeroWords": [
-        "U",
-        "V",
-        "W"
-      ],
       "group": "cycle",
       "label": "Drilling with dwell",
       "modal": true,
@@ -1380,13 +1358,6 @@
     {
       "code": "G83",
       "description": "Drills in steps. With Q the tool goes back to the R level after every step. With I and J instead it pulls back a short way after every I and goes to the R level after every depth J. One of Q or I is required. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit. F may stand in an earlier block, and so may Z and R when a cycle since the last G80 has written them.",
-      "frame": "open",
-      "frameIdentity": "999999",
-      "frameZeroWords": [
-        "U",
-        "V",
-        "W"
-      ],
       "group": "cycle",
       "label": "Deep-hole drilling",
       "modal": true,
@@ -1454,13 +1425,6 @@
     {
       "code": "G84",
       "description": "Cuts a right-hand thread: the spindle runs clockwise, reverses at the bottom, feeds out to the R level and reverses again. The feed and the spindle belong together: the tap has to move one pitch in each revolution, and with G94 the feed per minute is the feed per revolution times the speed, so change F and S only together. Both overrides are fixed at 100 % while the thread is cut. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit. F may stand in an earlier block, and so may Z and R when a cycle since the last G80 has written them.",
-      "frame": "open",
-      "frameIdentity": "999999",
-      "frameZeroWords": [
-        "U",
-        "V",
-        "W"
-      ],
       "group": "cycle",
       "label": "Tapping, right-hand thread",
       "modal": true,
@@ -1516,13 +1480,6 @@
     {
       "code": "G85",
       "description": "Feeds to the bottom, waits for the time in P and feeds back out to the R level. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit. F may stand in an earlier block, and so may Z and R when a cycle since the last G80 has written them.",
-      "frame": "open",
-      "frameIdentity": "999999",
-      "frameZeroWords": [
-        "U",
-        "V",
-        "W"
-      ],
       "group": "cycle",
       "label": "Boring, feed out",
       "modal": true,
@@ -1576,13 +1533,6 @@
     {
       "code": "G86",
       "description": "Feeds to the bottom, waits, stops the spindle, leaves at rapid and starts the spindle again. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit. F may stand in an earlier block, and so may Z and R when a cycle since the last G80 has written them.",
-      "frame": "open",
-      "frameIdentity": "999999",
-      "frameZeroWords": [
-        "U",
-        "V",
-        "W"
-      ],
       "group": "cycle",
       "label": "Boring, spindle stop and rapid out",
       "modal": true,
@@ -1629,13 +1579,6 @@
     {
       "code": "G87",
       "description": "Goes down beside the wall to the R level below the bore, moves in and feeds up to Z. It is the only cycle whose R lies below Z. The shift is required. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. With M54 the tool goes back to the start point, not to the R level; M53 goes to the level of G71, M52 to the upper travel limit. F may stand in an earlier block, and so may Z and R when a cycle since the last G80 has written them.",
-      "frame": "open",
-      "frameIdentity": "999999",
-      "frameZeroWords": [
-        "U",
-        "V",
-        "W"
-      ],
       "group": "cycle",
       "label": "Back boring",
       "modal": true,
@@ -1721,13 +1664,6 @@
     {
       "code": "G89",
       "description": "Works exactly like G85: feeds to the bottom, waits for the time in P and feeds back out to the R level. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit. F may stand in an earlier block, and so may Z and R when a cycle since the last G80 has written them.",
-      "frame": "open",
-      "frameIdentity": "999999",
-      "frameZeroWords": [
-        "U",
-        "V",
-        "W"
-      ],
       "group": "cycle",
       "label": "Boring, feed out with dwell",
       "modal": true,
@@ -1881,120 +1817,142 @@
     {
       "code": "G100",
       "description": "Ends the user macro of G101 to G110.",
-      "frame": "close",
       "group": "macro",
       "label": "User macro off",
       "modal": true,
-      "review": "pending"
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "off"
+      }
     },
     {
       "call": true,
       "code": "G101",
       "description": "Runs the program that the machine's settings give this code after every following move, until G100. The other words of the block are values for that program, not moves.",
-      "frame": "open",
       "group": "macro",
       "label": "User macro 1 after every move",
       "modal": true,
       "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
       "wordsAreData": true
     },
     {
       "call": true,
       "code": "G102",
       "description": "Runs the program that the machine's settings give this code after every following move, until G100. The other words of the block are values for that program, not moves.",
-      "frame": "open",
       "group": "macro",
       "label": "User macro 2 after every move",
       "modal": true,
       "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
       "wordsAreData": true
     },
     {
       "call": true,
       "code": "G103",
       "description": "Runs the program that the machine's settings give this code after every following move, until G100. The other words of the block are values for that program, not moves.",
-      "frame": "open",
       "group": "macro",
       "label": "User macro 3 after every move",
       "modal": true,
       "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
       "wordsAreData": true
     },
     {
       "call": true,
       "code": "G104",
       "description": "Runs the program that the machine's settings give this code after every following move, until G100. The other words of the block are values for that program, not moves.",
-      "frame": "open",
       "group": "macro",
       "label": "User macro 4 after every move",
       "modal": true,
       "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
       "wordsAreData": true
     },
     {
       "call": true,
       "code": "G105",
       "description": "Runs the program that the machine's settings give this code after every following move, until G100. The other words of the block are values for that program, not moves.",
-      "frame": "open",
       "group": "macro",
       "label": "User macro 5 after every move",
       "modal": true,
       "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
       "wordsAreData": true
     },
     {
       "call": true,
       "code": "G106",
       "description": "Runs the program that the machine's settings give this code after every following move, until G100. The other words of the block are values for that program, not moves.",
-      "frame": "open",
       "group": "macro",
       "label": "User macro 6 after every move",
       "modal": true,
       "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
       "wordsAreData": true
     },
     {
       "call": true,
       "code": "G107",
       "description": "Runs the program that the machine's settings give this code after every following move, until G100. The other words of the block are values for that program, not moves.",
-      "frame": "open",
       "group": "macro",
       "label": "User macro 7 after every move",
       "modal": true,
       "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
       "wordsAreData": true
     },
     {
       "call": true,
       "code": "G108",
       "description": "Runs the program that the machine's settings give this code after every following move, until G100. The other words of the block are values for that program, not moves.",
-      "frame": "open",
       "group": "macro",
       "label": "User macro 8 after every move",
       "modal": true,
       "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
       "wordsAreData": true
     },
     {
       "call": true,
       "code": "G109",
       "description": "Runs the program that the machine's settings give this code after every following move, until G100. The other words of the block are values for that program, not moves.",
-      "frame": "open",
       "group": "macro",
       "label": "User macro 9 after every move",
       "modal": true,
       "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
       "wordsAreData": true
     },
     {
       "call": true,
       "code": "G110",
       "description": "Runs the program that the machine's settings give this code after every following move, until G100. The other words of the block are values for that program, not moves.",
-      "frame": "open",
       "group": "macro",
       "label": "User macro 10 after every move",
       "modal": true,
       "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
       "wordsAreData": true
     },
     {
@@ -2184,6 +2142,7 @@
       "code": "G147",
       "description": "It stays on like G0 and G1. gEdit does not change the positions from here to the next G0, G1, G2 or G3. A special function: the programming manual names it but does not describe its words.",
       "frame": "open",
+      "frameUnread": true,
       "group": "motion",
       "label": "Position in machine coordinates",
       "modal": true,
@@ -2316,6 +2275,7 @@
       "code": "G172",
       "description": "gEdit does not work out this arc. A special function: the programming manual names it but does not describe its words.",
       "frame": "open",
+      "frameUnread": true,
       "group": "motion",
       "label": "Arc in space, single",
       "modal": true,
@@ -2330,6 +2290,7 @@
       "code": "G173",
       "description": "gEdit does not work out this arc. A special function: the programming manual names it but does not describe its words.",
       "frame": "open",
+      "frameUnread": true,
       "group": "motion",
       "label": "Arc in space, consecutive",
       "modal": true,
@@ -2353,6 +2314,7 @@
       "code": "G175",
       "description": "gEdit cannot place the positions up to G174. A special function: the programming manual names it but does not describe its words.",
       "frame": "open",
+      "frameUnread": true,
       "group": "cylindrical",
       "label": "Side cutting on a cylinder on",
       "modal": true,
@@ -2667,7 +2629,10 @@
       "description": "Ends a macro of the machine builder that was started with a code from G301 to G349, the way G100 ends G101 to G110.",
       "label": "Builder macro off",
       "modal": true,
-      "review": "pending"
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "off"
+      }
     },
     {
       "axisWords": "data",
@@ -2731,6 +2696,7 @@
       "code": "G431",
       "description": "gEdit cannot place the positions up to G430. A special function: the programming manual names it but does not describe its words.",
       "frame": "open",
+      "frameUnread": true,
       "label": "Turning mode on",
       "modal": true,
       "review": "pending"
@@ -3059,25 +3025,32 @@
       "description": "In this block the tool goes back to just below the upper travel limit of Z after the hole. It wins over M53 and M54 and works only with Z as the drilling axis and a hole that goes towards minus Z. With a hole pattern the tool goes up only after the last point.",
       "group": "cyclereturn",
       "label": "Cycle return to the upper travel limit",
-      "review": "pending"
+      "review": "pending",
+      "sets": {
+        "cycleReturn": "limit"
+      }
     },
     {
       "code": "M53",
-      "description": "After each hole the tool goes back to the height that G71 Z stored. It stays on until M54. That height does not follow a change of the program, so gEdit does not change positions while M53 is on.",
-      "frame": "open",
+      "description": "After each hole the tool goes back to the height that G71 Z stored. It stays on until M54.",
       "group": "cyclereturn",
       "label": "Cycle return to the G71 level",
       "modal": true,
-      "review": "pending"
+      "review": "pending",
+      "sets": {
+        "cycleReturn": "level"
+      }
     },
     {
       "code": "M54",
       "description": "After each hole the tool goes back to the R level of the cycle. It is on after power-on and after a reset.",
-      "frame": "close",
       "group": "cyclereturn",
       "label": "Cycle return to the R level",
       "modal": true,
-      "review": "pending"
+      "review": "pending",
+      "sets": {
+        "cycleReturn": "r-plane"
+      }
     },
     {
       "code": "M57",
@@ -4162,6 +4135,7 @@
       ],
       "description": "Points on a line at an angle, counter-clockwise from the first axis of the plane. The reference point itself gets no hole. Up to ten pairs of I and K follow one another. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out and does not change positions from here to the G80. Not with G2, G3 or cutter radius compensation.",
       "frame": "open",
+      "frameUnread": true,
       "group": "cycle",
       "label": "Points on a line",
       "params": [
@@ -4204,6 +4178,7 @@
       ],
       "description": "Points on a grid, one row after the other along X. The reference point itself gets no hole, so K spacings by P spacings make (K + 1) x (P + 1) - 1 holes. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out and does not change positions from here to the G80. Not with G2, G3 or cutter radius compensation.",
       "frame": "open",
+      "frameUnread": true,
       "group": "cycle",
       "label": "Grid of points, along X first",
       "params": [
@@ -4253,6 +4228,7 @@
       ],
       "description": "Two grids of the same size, the second one shifted by Q and R, one row after the other along X. The reference point itself gets no hole. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out and does not change positions from here to the G80. Not with G2, G3 or cutter radius compensation.",
       "frame": "open",
+      "frameUnread": true,
       "group": "cycle",
       "label": "Double grid of points, along X first",
       "params": [
@@ -4312,6 +4288,7 @@
       ],
       "description": "Points on the four sides of a rectangle, starting along X. The reference point itself gets no hole, so there are 2 x (K + P) - 1 holes. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out and does not change positions from here to the G80. Not with G2, G3 or cutter radius compensation.",
       "frame": "open",
+      "frameUnread": true,
       "group": "cycle",
       "label": "Points along a rectangle, along X first",
       "params": [
@@ -4361,6 +4338,7 @@
       ],
       "description": "Points on a grid, one row after the other along Y. The reference point itself gets no hole, so K spacings by P spacings make (K + 1) x (P + 1) - 1 holes. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out and does not change positions from here to the G80. Not with G2, G3 or cutter radius compensation.",
       "frame": "open",
+      "frameUnread": true,
       "group": "cycle",
       "label": "Grid of points, along Y first",
       "params": [
@@ -4410,6 +4388,7 @@
       ],
       "description": "Two grids of the same size, the second one shifted by Q and R, one row after the other along Y. The reference point itself gets no hole. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out and does not change positions from here to the G80. Not with G2, G3 or cutter radius compensation.",
       "frame": "open",
+      "frameUnread": true,
       "group": "cycle",
       "label": "Double grid of points, along Y first",
       "params": [
@@ -4469,6 +4448,7 @@
       ],
       "description": "Points on the four sides of a rectangle, starting along Y. The reference point itself gets no hole, so there are 2 x (K + P) - 1 holes. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out and does not change positions from here to the G80. Not with G2, G3 or cutter radius compensation.",
       "frame": "open",
+      "frameUnread": true,
       "group": "cycle",
       "label": "Points along a rectangle, along Y first",
       "params": [
@@ -4518,6 +4498,7 @@
       ],
       "description": "Evenly spaced points on a circle. X and Y are its centre. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out and does not change positions from here to the G80. Not with G2, G3 or cutter radius compensation.",
       "frame": "open",
+      "frameUnread": true,
       "group": "cycle",
       "label": "Bolt circle",
       "params": [
@@ -4562,6 +4543,7 @@
       ],
       "description": "Points on an arc with angle steps of your choice. X and Y are its centre. Up to ten pairs of Q and K follow one another. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out and does not change positions from here to the G80. Not with G2, G3 or cutter radius compensation.",
       "frame": "open",
+      "frameUnread": true,
       "group": "cycle",
       "label": "Points on an arc",
       "params": [
@@ -5206,6 +5188,9 @@
         }
       ],
       "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      },
       "wordsAreData": true
     },
     {
@@ -5214,24 +5199,31 @@
       "group": "subprogram",
       "label": "End the modal subprogram call",
       "modal": true,
-      "review": "pending"
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "off"
+      }
     },
     {
       "call": true,
       "code": "CALIN",
       "description": "A special function: the programming manual names it but does not describe its words.",
-      "frame": "open",
       "group": "subprogram",
       "label": "Subprogram call for every block on",
-      "review": "pending"
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "on"
+      }
     },
     {
       "code": "CALOUT",
       "description": "A special function: the programming manual names it but does not describe its words.",
-      "frame": "close",
       "group": "subprogram",
       "label": "Subprogram call for every block off",
-      "review": "pending"
+      "review": "pending",
+      "sets": {
+        "callAfterMoves": "off"
+      }
     },
     {
       "code": "PREG",
@@ -5282,6 +5274,7 @@
       "description": "The control reads the block but moves no axis. It is the usual way to set variables. In the block of a drilling cycle the values of the hole are kept and nothing is drilled; gEdit does not change positions from there to the G80.",
       "frame": "open",
       "frameIdentity": "999999",
+      "frameUnread": true,
       "frameZeroWords": [
         "X",
         "Y",

@@ -118,7 +118,11 @@ describe('the cycles', () => {
   it('start a cycle, and none has a schema to write it out as plain moves', () => {
     expect(codesWith((e) => e.sets?.cycle === 'start').sort()).toEqual([...DRILLING, ...NAMED_CYCLES, ...PATTERNS, ...AREAS, ...THREADS].sort());
     expect(codesWith((e) => e.expand !== undefined)).toEqual([]);
-    expect(codesWith((e) => e.sets?.cycleReturn !== undefined)).toEqual([]);
+    // Where the tool goes after a hole (11-123): no schema reads it, so only the commands do.
+    expect(['M52', 'M53', 'M54'].map((c) => entry(c).sets)).toEqual([{ cycleReturn: 'limit' }, { cycleReturn: 'level' }, { cycleReturn: 'r-plane' }]);
+    // M52 is for its block alone.
+    expect(['M52', 'M53', 'M54'].map((c) => entry(c).modal)).toEqual([undefined, true, true]);
+    expect(codesWith((e) => e.sets?.cycleReturn !== undefined)).toEqual(['M52', 'M53', 'M54']);
     expect(entry('G80').sets).toEqual({ cycle: 'cancel' });
     // One modal cycle after another, but a pattern only runs the cycle that is on.
     for (const code of DRILLING) expect(entry(code).modal, code).toBe(true);
@@ -140,11 +144,14 @@ describe('the cycles', () => {
     expect(codesWith((e) => e.pitchFeedAmbiguous === true)).toEqual(['G79']);
   });
 
-  it('G71 is a height to look after, not a position the tool goes to and not a cycle', () => {
+  it('G71 is the height M53 goes back to, not a position the tool goes to and not a cycle', () => {
     expect(entry('G71').sets).toBeUndefined();
     expect(entry('G71').group).not.toBe('cycle');
     expect(axisWordsOf(entry('G71'))).toBe('data');
-    expect(param('G71', 'Z')?.position).toBe('other');
+    expect(codesWith((e) => e.returnLevel === true)).toEqual(['G71']);
+    expect(param('G71', 'Z')?.position).toBe('tool-axis');
+    // The level of a cycle in another plane, which no command moves.
+    for (const axis of ['X', 'Y']) expect(param('G71', axis)?.position, axis).toBe('other');
   });
 
   it('patterns and areas keep their words out of the path, and no word claims a position', () => {
@@ -177,9 +184,18 @@ const frames = (group: string | undefined) => ({
 /** A value no block writes, so a 0 is not read as "nothing changes". */
 const NEVER = '999999';
 
+/** The runs are the tests of the Rust crate (`tests/okuma_mill.rs`). */
 describe('blocks the commands would have changed wrongly (second reading; each proven by a run)', () => {
-  it('B2: M53 to M54 is refused, run: G71 Z50, then translate Z60 of the selection from G0 Z60 to G80', () => {
-    expect(frames('cyclereturn')).toEqual({ open: ['M53'], close: ['M54'] });
+  it('B1, B10: G15 H0 and G16 H0 select the machine system, and no other word does', () => {
+    expect(codesWith((e) => e.params?.some((p) => p.machineValue !== undefined) === true)).toEqual(['G15', 'G16']);
+    expect(['G15', 'G16'].map((c) => param(c, 'H')?.machineValue)).toEqual(['0', '0']);
+    // G16 is for its block alone, and opens no frame that would stay open.
+    expect([entry('G15').modal, entry('G16').modal, frameOf(entry('G16'))]).toEqual([true, undefined, null]);
+    expect(entry('G143').group).not.toBe('nonmodal');
+  });
+
+  it('B2: M53 opens no frame, the level of G71 moves with the cycles', () => {
+    expect(frames('cyclereturn')).toEqual({ open: [], close: [] });
   });
 
   it('B3: a cycle block with NOEX is refused up to G80, run: translate Z20 of G81 Z-10 R5 F100 NOEX', () => {
@@ -190,16 +206,18 @@ describe('blocks the commands would have changed wrongly (second reading; each p
     expect(axisWordsOf(noex)).toBe('data');
   });
 
-  it('B4: a cycle that drills along U, V or W is refused up to G80, run: translate Z20 of G81 X10 Y10 W-10 R2', () => {
-    for (const code of DRILLING) {
-      const e = entry(code);
-      expect([frameOf(e), e.frameZeroWords, e.frameIdentity], code).toEqual(['open', ['U', 'V', 'W'], NEVER]);
-    }
+  it('B4: a drilling cycle opens no frame; the commands refuse a U, V or W in it', () => {
+    for (const code of DRILLING) expect(frameOf(entry(code)), code).toBeNull();
     expect(frames('cycle').close).toEqual(['G80']);
   });
 
-  it('B5, B13: G60, G147, G172 and G173 are refused up to the next motion code, run: translate Z20 with G60 X20 in a G81', () => {
-    expect(frames('motion')).toEqual({ open: ['G60', 'G147', 'G172', 'G173'], close: ['G0', 'G1', 'G2', 'G3', 'G33', 'G178', 'G179'] });
+  it('B5: G60 never ends a drilling cycle, G0 to G3 not in the block that starts it', () => {
+    expect(codesWith((e) => e.keepsCycle === 'always')).toEqual(['G60']);
+    expect(codesWith((e) => e.keepsCycle === 'start-block')).toEqual(['G0', 'G1', 'G2', 'G3']);
+  });
+
+  it('B13: G147, G172 and G173 are refused up to the next motion code', () => {
+    expect(frames('motion')).toEqual({ open: ['G147', 'G172', 'G173'], close: ['G0', 'G1', 'G2', 'G3', 'G33', 'G178', 'G179'] });
     expect([entry('G147').modal, axisWordsOf(entry('G147'))]).toEqual([true, 'machine']);
   });
 
@@ -218,14 +236,15 @@ describe('blocks the commands would have changed wrongly (second reading; each p
     expect([modin.modal, modin.wordsAreData, modin.call]).toEqual([true, true, true]);
     expect(param('MODIN', 'O')?.programNumber).toBe('plain');
     expect([entry('MODOUT').modal, entry('MODOUT').group]).toEqual([true, modin.group]);
-    expect(frames('macro')).toEqual({ open: ['G101', 'G102', 'G103', 'G104', 'G105', 'G106', 'G107', 'G108', 'G109', 'G110'], close: ['G100'] });
-    expect(frames('subprogram')).toEqual({ open: ['CALIN'], close: ['CALOUT'] });
-  });
-
-  it('B10: G16 with an H other than 0 is refused and G16 H0 is not, run: translate X5 of G16 H5 X100 and of G16 H0 Z400', () => {
-    expect([frameOf(entry('G16')), entry('G16').frameZeroWords, entry('G16').frameIdentity]).toEqual(['open', ['H'], undefined]);
-    // Its frame would read as the end of a tilt for a rotary position in the same group.
-    expect(entry('G143').group).not.toBe('nonmodal');
+    const macros = Array.from({ length: 10 }, (_, i) => `G${101 + i}`);
+    expect(codesWith((e) => e.sets?.callAfterMoves === 'on')).toEqual([...macros, 'MODIN', 'CALIN']);
+    expect(codesWith((e) => e.sets?.callAfterMoves === 'off')).toEqual(['G100', 'G300', 'MODOUT', 'CALOUT']);
+    // A code ends the last call of its own group: G300 ends none, its G301 to G349 are not known.
+    const groups = (codes: string[]) => [...new Set(codes.map((c) => entry(c).group))];
+    expect(groups([...macros, 'G100'])).toEqual(['macro']);
+    expect(groups(['MODIN', 'MODOUT', 'CALIN', 'CALOUT'])).toEqual(['subprogram']);
+    expect(entry('G300').group).toBeUndefined();
+    expect([frames('macro'), frames('subprogram')]).toEqual([{ open: [], close: [] }, { open: [], close: [] }]);
   });
 
   it('B12: the text of G297 says that S is no speed there (Scale Spindle Speed does not know it yet)', () => {

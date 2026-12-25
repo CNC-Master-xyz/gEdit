@@ -143,6 +143,8 @@ const CASES: Case[] = [
   { name: 'a frame with a blank in front', rule: 'schema', patch: (f) => void (entry(f, 'M302').frame = ' close') },
   { name: 'a frame by axis that does not open one', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { frame: 'close', axisWords: 'data', frameByAxis: true }) },
   { name: 'a frame by axis whose axis words are positions', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { frame: 'open', axisWords: undefined, frameByAxis: true }) },
+  { name: 'an unread frame that does not open one', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { frame: 'close', frameUnread: true }) },
+  { name: 'a motion code that keeps the cycle "never"', rule: 'schema', patch: (f) => void (entry(f, 'M302').keepsCycle = 'never') },
   { name: 'a frame without values that opens', rule: 'schema', patch: (f) => void (entry(f, 'M302').frameWithoutValues = 'open') },
   { name: 'zero words as text', rule: 'schema', patch: (f) => void (entry(f, 'G901').frameZeroWords = 'A') },
   { name: 'a zero word that is a number', rule: 'schema', patch: (f) => void (entry(f, 'G901').frameZeroWords = [5]) },
@@ -475,14 +477,14 @@ describe('schemas/codes.schema.json (P4.39b)', () => {
   it('describes every member of the types, also those no file writes (rule 5b)', () => {
     const ENTRY = [
       'code', 'blocks', 'aliases', 'group', 'modal', 'pitchFeed', 'pitchFeedAmbiguous', 'tappingElsewhere', 'label', 'description',
-      'params', 'verify', 'review', 'sets', 'fNotFeed', 'tapping', 'wordsAreData', 'axisWords', 'mayStopShort', 'frame', 'frameByAxis', 'frameWithoutValues',
+      'params', 'verify', 'review', 'sets', 'fNotFeed', 'tapping', 'wordsAreData', 'axisWords', 'mayStopShort', 'keepsCycle', 'returnLevel', 'frame', 'frameUnread', 'frameByAxis', 'frameWithoutValues',
       'frameZeroWords', 'frameEmptyCloses', 'conflicts', 'alone', 'requires', 'ownWords', 'contour', 'pole', 'call', 'blockFeed',
       'shift', 'shiftZeroIsNone', 'frameIdentity', 'flow', 'blank', 'positionsRotary', 'expand', 'dwell', 'orient', 'machineType', 'replace',
       'usedBy',
     ];
     const PARAM = [
       'address', 'label', 'required', 'min', 'max', 'unit', 'decimals', 'position', 'axis', 'programNumber', 'block', 'inPlane',
-      'keepsRotary', 'turnsRotary', 'frameZero', 'frameCloses', 'signOf', 'lengthAlong', 'lengthInForce', 'toolOffsetValues', 'twin', 'expandRole',
+      'keepsRotary', 'turnsRotary', 'frameZero', 'machineValue', 'frameCloses', 'signOf', 'lengthAlong', 'lengthInForce', 'toolOffsetValues', 'twin', 'expandRole',
     ];
     const SETS = [
       'feedUnit', 'speedUnit', 'distance', 'units', 'plane', 'cycle', 'speedLimit', 'speedLimitBound', 'diameter', 'tcp', 'planeFromAxisWord',

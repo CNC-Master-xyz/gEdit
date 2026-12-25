@@ -64,7 +64,7 @@ const SETS_VALUES = {
   compSide: ['left', 'right'],
   // Phase 4 (P4b prelude, plan §6.3): the level a drilling cycle returns to while the code is
   // in force (Fanuc `G98` initial, `G99` the R point).
-  cycleReturn: ['initial', 'r-plane'],
+  cycleReturn: ['initial', 'r-plane', 'level', 'limit'],
   // Okuma `MODIN` and `MODOUT`: a program the control runs after every following move.
   callAfterMoves: ['on', 'off'],
 } as const satisfies Record<string, readonly string[]>;
@@ -93,6 +93,8 @@ const IN_PLANE = ['angle', 'side'] as const;
 const SIGN_OF = ['next-move'] as const;
 /** D6-5: how an argument reads as no frame (`CodeParam.frameZero`). */
 const FRAME_ZERO = ['zero', 'onesDigit'] as const;
+/** `CodeEntry.keepsCycle`. */
+const KEEPS_CYCLE = ['always', 'start-block'] as const;
 /** P4a fix B1 (NC-5, §7 #312): what a code does to the order the blocks run in (`CodeEntry.flow`). */
 const FLOWS = ['jump', 'label', 'branch', 'else', 'branch-end', 'loop', 'loop-end', 'repeat'] as const;
 
@@ -357,6 +359,11 @@ function readParams(
       if (closes === undefined || closes === '') report({ path: `${at}.frameCloses`, message: 'has to be the argument as written, such as "\"0\""' });
       else param.frameCloses = closes;
     }
+    if (item.machineValue !== undefined) {
+      const value = typeof item.machineValue === 'string' ? item.machineValue.trim() : '';
+      if (/^[+-]?\d+(\.\d+)?$/.test(value)) param.machineValue = value;
+      else report({ path: `${at}.machineValue`, message: 'has to be a number written as text, such as "0"' });
+    }
     const signOf = oneOf(item.signOf, SIGN_OF, `${at}.signOf`, report);
     if (signOf !== undefined) param.signOf = signOf;
     // v1.2 NC fix round (T009, T012): the axis a length lies along, or the working plane. A
@@ -542,6 +549,9 @@ function readEntry(
   if (flag(raw.tapping, `${path}.tapping`, report)) entry.tapping = true;
   if (flag(raw.wordsAreData, `${path}.wordsAreData`, report)) entry.wordsAreData = true;
   if (flag(raw.mayStopShort, `${path}.mayStopShort`, report)) entry.mayStopShort = true;
+  const keeps = oneOf(raw.keepsCycle, KEEPS_CYCLE, `${path}.keepsCycle`, report);
+  if (keeps !== undefined) entry.keepsCycle = keeps;
+  if (flag(raw.returnLevel, `${path}.returnLevel`, report)) entry.returnLevel = true;
   // P9 (R3): the two flags extents and address arithmetic read instead of code lists.
   const axisWords = oneOf(raw.axisWords, AXIS_WORDS, `${path}.axisWords`, report);
   if (axisWords !== undefined) {
@@ -555,6 +565,10 @@ function readEntry(
   }
   const frame = oneOf(raw.frame, FRAMES, `${path}.frame`, report);
   if (frame !== undefined) entry.frame = frame;
+  if (flag(raw.frameUnread, `${path}.frameUnread`, report)) {
+    if (entry.frame === 'open') entry.frameUnread = true;
+    else report({ path: `${path}.frameUnread`, message: `frameUnread of ${entry.code} needs frame "open"` });
+  }
   // The frame opened axis by axis (Fanuc `G51.1 X0. Y0.`): the closing code ends it only for the
   // axes it names, so the axis words of the block have to be data.
   if (flag(raw.frameByAxis, `${path}.frameByAxis`, report)) {

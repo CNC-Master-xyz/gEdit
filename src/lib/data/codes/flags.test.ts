@@ -237,11 +237,11 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     expect(loadedEntry('fanuc', 'G67').wordsAreData).toBeUndefined();
   });
 
-  it('only the Fanuc probe move can stop before the position it writes', () => {
+  it('only the probe move of Fanuc and of the Okuma machining centre can stop before the position it writes', () => {
     for (const dialect of DIALECTS) {
       const marked = LOADED[dialect].codes.filter((e) => e.mayStopShort === true).map((e) => e.code);
       // The lathes take the entry from the mill.
-      expect(marked, dialect).toEqual(dialect.startsWith('fanuc') ? ['G31'] : []);
+      expect(marked, dialect).toEqual(dialect.startsWith('fanuc') || dialect === 'okuma-mill' ? ['G31'] : []);
     }
   });
 
@@ -383,8 +383,9 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     const rest = [...opens, ...closes].filter((c) => !['G62', ...PAIRS.flat()].includes(c));
     expect(rest.length).toBeGreaterThan(0);
     expect(rest.filter((c) => own.has(groupOf(c)))).toEqual([]);
-    // Every one of them has an end, but G16, whose own H0 ends it.
-    expect(rest.filter((c) => opens.includes(c) && !closes.some((x) => groupOf(x) === groupOf(c)))).toEqual(['G16']);
+    // Every one of them has an end, and says that it is no rotation, mirror or scaling.
+    expect(rest.filter((c) => opens.includes(c) && !closes.some((x) => groupOf(x) === groupOf(c)))).toEqual([]);
+    expect(codesWith('okuma-mill', (e) => e.frameUnread === true)).toEqual(rest.filter((c) => opens.includes(c)));
     expect(codesWith('okuma-mill', (e) => e.shift === true)).toEqual(['G92', 'G96']);
     // The macros and MODIN give every word to a program.
     expect(codesWith('okuma-mill', (e) => e.wordsAreData === true)).toEqual(['G30', ...Array.from({ length: 20 }, (_, i) => `G${101 + i}`), 'MODIN']);
@@ -455,10 +456,9 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     // PLANE AXIAL is left out on purpose: the manual says a zero axis angle does not end it.
     expect(loadedEntry('heidenhain', 'PLANE AXIAL').frameZeroWords).toBeUndefined();
     // D7.1: the Okuma machining centre's G62 mirrors the axes written with 1; all 0 is no mirror.
-    // G16 with an H other than 0 is another work coordinate system; the drilling cycles open one only
-    // where U, V or W is written, and NOEX where a position is (held in okumaMill.test.ts).
+    // NOEX opens one only where a position is written (held in okumaMill.test.ts).
     expect(codesWith('okuma-mill', (e) => e.frameZeroWords !== undefined)).toEqual([
-      'G16', 'G62', 'G73', 'G74', 'G76', 'G81', 'G82', 'G83', 'G84', 'G85', 'G86', 'G87', 'G89', 'NOEX',
+      'G62', 'NOEX',
     ]);
     for (const dialect of DIALECTS.filter((d) => d !== 'heidenhain' && d !== 'okuma-mill')) {
       expect(codesWith(dialect, (e) => e.frameZeroWords !== undefined), dialect).toEqual([]);

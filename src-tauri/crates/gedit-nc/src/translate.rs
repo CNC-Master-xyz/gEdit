@@ -166,10 +166,15 @@ pub const REASON_TEXT: &[(&str, &str, &str)] = &[
         "roughing or finishing cycle split from its contour",
         "roughing or finishing cycles split from their contour",
     ),
+    (
+        "return-level",
+        "drilling cycle split from its return level",
+        "drilling cycles split from their return level",
+    ),
 ];
 
 /// The refusals of the run itself, beside [`geom::REASONS`], in their order (`RUN_REASONS`).
-pub const RUN_REASONS: [(&str, &str); 3] = [
+pub const RUN_REASONS: [(&str, &str); 4] = [
     (
         "selection-below",
         "this move waits on a rotary axis the program has not written above it, and the lines below the selection were not available, so whether the program turns that axis later (which would make this move unsafe to shift) is not known. Run Translate on the whole program",
@@ -181,6 +186,10 @@ pub const RUN_REASONS: [(&str, &str); 3] = [
     (
         "contour-split",
         "a roughing or finishing cycle and the contour it names (G70 to G73 with P and Q, an Okuma LAP shape) only move together, and this selection holds the cycle without the whole contour, or part of the contour without every cycle that names it. Select the cycles and the whole contour together, or run Translate on the whole program",
+    ),
+    (
+        "return-level",
+        "a drilling cycle returns to the level that another block sets for it (Okuma M53 and G71), and here only one of the two would be moved: the block with the level and the cycles that use it have to lie in the selection together, with the level first. Select both, or run Translate on the whole program. In a whole program, write the level before the cycle",
     ),
 ];
 
@@ -920,6 +929,9 @@ impl<'a> Run<'a> {
             self.note_rotary(&step, true, Some(li));
             self.note_extra_axes(li, &step);
             self.selection_start(li, &step);
+            if self.level_elsewhere(&step) {
+                self.refuse_level(li);
+            }
             if self.is_selection {
                 self.check_outside(li, &step)?;
                 if self.outside.as_ref().is_some_and(|o| !o.is_empty()) {
@@ -944,9 +956,78 @@ impl<'a> Run<'a> {
         Ok(())
     }
 
-    /// v1.2.0 (FZ-5): the lines below a selection, read for the rotary axes only.
+    /// Whether the block runs a drilling cycle that returns to a level set in another block
+    /// (Okuma `M53` and `G71`) which this run does not move with it: the level is written above
+    /// the selection, in machine coordinates, or not at all.
+    fn level_elsewhere(&self, step: &Step<'a>) -> bool {
+        self.uses_level(step)
+            && self
+                .tracker
+                .interp
+                .return_level()
+                .is_none_or(|line| line < self.base_line || !self.level_moved(line))
+    }
+
+    /// Whether the block runs a drilling cycle that returns to the level a `returnLevel` code
+    /// sets, while the shift moves the tool axis.
+    fn uses_level(&self, step: &Step<'a>) -> bool {
+        let interp = &self.tracker.interp;
+        !self.shift_of("Z").is_zero()
+            && step.cycle.as_deref().is_some_and(|cycle| !cycle.is_empty())
+            && interp.returns_to_level().is_some()
+            && !step.entries.iter().any(|(entry, _, _)| {
+                self.tracker.entries.of(entry).sets.text("cycleReturn") == Some("limit")
+            })
+    }
+
+    /// Whether the run changed the level written on `line`.
+    fn level_moved(&self, line: i64) -> bool {
+        self.index_of(line)
+            .is_some_and(|at| !self.lines[at].tool_edits.is_empty())
+    }
+
+    fn refuse_level(&mut self, li: usize) {
+        let line = &mut self.lines[li];
+        let written = quote(&line.text);
+        line.refusals
+            .push(Refusal::new(line.number, "return-level", &written, ""));
+    }
+
+    /// The other edge: a level the selection moves while a cycle below the selection uses it.
+    fn level_below(
+        &mut self,
+        mut state: Option<LineState>,
+        following: Option<&[String]>,
+        first: i64,
+    ) -> bool {
+        let Some(line) = self.tracker.interp.return_level() else {
+            return false;
+        };
+        if line < self.base_line || !self.level_moved(line) {
+            return false;
+        }
+        let used = match following {
+            None => true,
+            Some(following) => following.iter().enumerate().any(|(offset, text)| {
+                let (next, step) = self.tracker.line(text, first + offset as i64, state, false);
+                state = Some(next);
+                self.note_rotary(&step, false, None);
+                self.tracker.interp.return_level() == Some(line) && self.uses_level(&step)
+            }),
+        };
+        if used {
+            if let Some(li) = self.index_of(line) {
+                self.refuse_level(li);
+            }
+        }
+        // The lines below are read once: a run that refuses here refuses as a whole.
+        following.is_some()
+    }
+
+    /// v1.2.0 (FZ-5): the lines below a selection, read for the rotary axes and for the
+    /// return level of drilling cycles.
     fn walk_below(&mut self, state: Option<LineState>, following: Option<&[String]>, first: i64) {
-        if self.pending_rotary.is_empty() {
+        if self.level_below(state, following, first) || self.pending_rotary.is_empty() {
             return;
         }
         let following = match following {
@@ -1510,7 +1591,7 @@ impl<'a> Run<'a> {
                 }
                 Some(_) => {}
                 None => {
-                    if turned_blind(step, axis) {
+                    if turned_blind(step, axis) || self.turned_in_machine(step, axis) {
                         self.turned_at.insert(axis.clone(), step.line);
                     }
                 }
@@ -1541,6 +1622,19 @@ impl<'a> Run<'a> {
         if !waiting.is_empty() {
             self.pending_rotary.push((li, waiting));
         }
+    }
+
+    /// Whether the block turns the rotary `axis` to an angle in machine coordinates (Okuma
+    /// `G15 H0`), which is not one of the program's.
+    fn turned_in_machine(&self, step: &Step<'a>, axis: &str) -> bool {
+        self.tracker.interp.machine_system().is_some()
+            && step.moves.iter().any(|(moved, place)| {
+                moved == axis
+                    && step.tokens[*place]
+                        .value
+                        .as_ref()
+                        .is_none_or(|value| !lex::decimal_of(value).is_zero())
+            })
     }
 
     /// A rotary axis not written yet when a block moved, and that the program writes to

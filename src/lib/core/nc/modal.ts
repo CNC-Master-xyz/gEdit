@@ -278,6 +278,8 @@ interface Inner {
   continued: boolean;
   block: Block;
   blockAmbiguous: string | null;
+  /** The block started the drilling cycle in force (`keepsCycle: 'start-block'`). */
+  blockStarted: boolean;
   blockDwell: string | null;
   blockRun: Cycle | null;
   blockDefined: Cycle | null;
@@ -486,6 +488,7 @@ export class ModalInterpreter {
       continued: false,
       block: emptyBlock(),
       blockAmbiguous: null,
+      blockStarted: false,
       blockDwell: null,
       blockRun: null,
       blockDefined: null,
@@ -589,6 +592,7 @@ export class ModalInterpreter {
     block.fNotFeed = false;
     block.toolChange = false;
     s.blockAmbiguous = null;
+    s.blockStarted = false;
     s.blockDwell = null;
     s.blockRun = null;
     s.blockDefined = null;
@@ -751,6 +755,7 @@ export class ModalInterpreter {
       if (pitch) s.block.pitchFeed = true;
       if (modal) {
         s.activeCycle = { code: canonical, line, pitchFeed: pitch };
+        s.blockStarted = true;
         s.modalAmbiguous = ambiguous ? canonical : null;
       } else if (ambiguous) {
         s.blockAmbiguous = canonical;
@@ -764,7 +769,7 @@ export class ModalInterpreter {
         if (pitch) s.block.pitchFeed = true;
         s.activeCycle = { code: canonical, line, pitchFeed: pitch };
         s.modalAmbiguous = ambiguous ? canonical : null;
-      } else if (modal) {
+      } else if (modal && entry.keepsCycle !== 'always' && !(entry.keepsCycle === 'start-block' && s.blockStarted)) {
         // A one-shot move (Fanuc `G31`) is no code of the motion group: it cancels nothing.
         s.activeCycle = null;
         s.modalAmbiguous = null;

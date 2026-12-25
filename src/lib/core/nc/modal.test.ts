@@ -339,6 +339,17 @@ describe('frames, tool centre point and the plane (rules 13-15)', () => {
     expect(last('G1 X20. F50.')).toBeNull();
   });
 
+  it('rule 3: keepsCycle (Okuma machining centre): G60 never ends the cycle, G0 to G3 not in the block that starts it', () => {
+    const cycles = (lines: string[]) => walk(ctx('okuma-osp-mill'), lines).map((x) => x.activeCycle?.code ?? null);
+    expect(cycles(['G81 X1 Y1 Z-5 R2 F100', 'G60 X20', 'X30', 'G0 X40'])).toEqual(['G81', 'G81', 'G81', null]);
+    for (const code of ['G0', 'G1', 'G2', 'G3']) {
+      expect(cycles([`G81 X1 Y1 Z-5 R2 F100 ${code}`, 'X30', `${code} X40`]), code).toEqual(['G81', 'G81', null]);
+      expect(cycles([`${code} G81 X1 Y1 Z-5 R2 F100`]), code).toEqual(['G81']);
+    }
+    // A Fanuc control ends the cycle there: "G81 ... G0" in one block.
+    expect(walk(ctx('fanuc-gcode'), ['G81 X1. Y1. Z-5. R2. F100. G0'])[0].activeCycle).toBeNull();
+  });
+
   it('rule 13: a mirror ends for the axes G50.1 names, and with it the frame once none is left', () => {
     const open = (profile: string, lines: string[]) => walk(ctx(profile), lines).map((x) => x.frame?.code ?? null);
     const M = 'G51.1';
