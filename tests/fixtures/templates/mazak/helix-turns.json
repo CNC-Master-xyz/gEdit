@@ -14,5 +14,5 @@
       "stem": "PART1"
     }
   },
-  "expected": "N110 G3 X50. Y50. Z-50. R50. P2 F1000."
+  "expected": "N110 G3 X35. Y20. Z-12. I-15. J0. P3 F800."
 }

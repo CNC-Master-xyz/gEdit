@@ -14,6 +14,7 @@ import fanucJson from '$lib/data/codes/fanuc.json';
 import mazakJson from '$lib/data/codes/mazak.json';
 import fanucProfile from '$lib/data/profiles/fanuc-gcode.json';
 import { axisWordsOf, frameOf, lookupCode, normalizeCode } from '$lib/core/codes/lookup';
+import { schemaFor } from '$lib/core/codes/expand';
 import { resolveCodeDbFiles, resolveCodeDbs } from '$lib/core/codes/resolve';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import { compileProfile } from '$lib/core/profiles/compile';
@@ -71,9 +72,18 @@ describe('the Mazak code file', () => {
     }
   });
 
-  it('removes nothing: a code that is only absent from the manuals is no proof (note §5.3)', () => {
-    expect('remove' in mazakJson).toBe(false);
-    for (const code of ['G5.1', 'G8', 'G53.6', 'G92.1', 'M29', 'M198']) expect(lookupCode(DBS.mazak, code), code).not.toBeNull();
+  // Two manuals say that a G code outside their list stops with an alarm (Matrix 2 p. 40,
+  // SmoothG p. 42); there is no such sentence about M codes, so M29 and M198 stay.
+  it('removes the 15 Fanuc G codes that neither G list holds, and nothing else', () => {
+    const gone = ['G4.1', 'G5.1', 'G5.4', 'G8', 'G25', 'G26', 'G28.2', 'G30.2', 'G41.3', 'G41.6', 'G42.6', 'G53.2', 'G53.6', 'G69.1', 'G92.1'];
+    expect((mazakJson as { remove?: string[] }).remove).toEqual(gone);
+    for (const code of gone) {
+      expect(lookupCode(DBS.fanuc, code), code).not.toBeNull();
+      expect(lookupCode(DBS.mazak, code), code).toBeNull();
+      const named = new RegExp(`${code.replace('.', '\\.')}(?![\\d.])`);
+      expect(DBS.mazak.codes.filter((e) => named.test(e.description ?? '')).map((e) => e.code), code).toEqual([]);
+    }
+    for (const code of ['M29', 'M198']) expect(lookupCode(DBS.mazak, code), code).not.toBeNull();
   });
 
   it('knows the codes only this control writes', () => {
@@ -105,7 +115,7 @@ describe('what differs from the Fanuc entry', () => {
     expect(param('M98', 'P')?.programNumber).toBe('plain');
     expect(param('M98', 'P')?.max).toBe(99999999);
     expect(param('M98', 'P')?.required).toBeUndefined();
-    expect(addresses('M98')).toEqual(['P', 'H', 'L']);
+    expect(addresses('M98')).toEqual(['P', 'H', 'L', 'I', 'J', 'K']);
     // No entry reads a packed number, inherited ones included.
     const packed = DBS.mazak.codes.flatMap((e) => (e.params ?? []).filter((p) => p.programNumber === 'packed').map((p) => `${e.code} ${p.address}`));
     expect(packed).toEqual([]);
@@ -159,7 +169,7 @@ describe('the drilling cycles', () => {
 
   it('repeat with L; K is a distance wherever it stands', () => {
     for (const code of CYCLES) {
-      expect(param(code, 'L'), code).toMatchObject({ unit: 'count', position: 'none', min: 0 });
+      expect(param(code, 'L'), code).toMatchObject({ unit: 'count', min: 0 });
       const k = param(code, 'K');
       if (k) expect(k, code).toMatchObject({ unit: 'length', position: 'none' });
       expect((entry(code).params ?? []).filter((p) => /^Repeat/.test(p.label)).map((p) => p.address), code).toEqual(['L']);
@@ -168,15 +178,35 @@ describe('the drilling cycles', () => {
   });
 
   // A cycle block without a position only stores its data here, and the format has no way to say
-  // that: the expansion would drill a hole where the tool stands.
-  it('carry no expansion, so the commands refuse them', () => {
-    for (const code of CYCLES) expect(entry(code).expand, code).toBeUndefined();
+  // that: the expansion would drill a hole where the tool stands. But the commands count the
+  // repeats only through the role `repeat`, which the loader keeps only beside a schema. So the
+  // schema hangs on a value that F can never have. Runs: `rotate` after `G91 X10. Y5. L5` goes on
+  // from the fifth hole, and `expand_cycles` still refuses every one of these cycles.
+  it('count their repeats L (run: rotate after G91 ... L5) and are never written out (run: expand_cycles)', () => {
+    for (const code of CYCLES.filter((c) => !TAPPING.includes(c))) {
+      expect(param(code, 'L'), code).toMatchObject({ expandRole: 'repeat', position: 'none' });
+      const { expand } = entry(code);
+      if (!expand || !('by' in expand)) throw new Error(`${code} has no cases`);
+      expect(expand.by, code).toBe('F');
+      expect(Object.keys(expand.cases), code).toEqual(['never']);
+      for (const f of ['', '0', '100', '100.', '0.15']) expect(schemaFor(expand, f), `${code} F${f}`).toBeNull();
+      expect(schemaFor(expand, null), code).toBeNull();
+    }
+  });
+
+  it('a tapping cycle with repeats is refused, because no schema may stand on it (run: rotate, G84 ... L5)', () => {
+    for (const code of TAPPING) {
+      expect(entry(code).expand, code).toBeUndefined();
+      expect(param(code, 'L')?.position, code).toBe('mode');
+      expect(entry(code).description, code).toMatch(/does not move, turn or mirror a block with repeats/);
+    }
   });
 
   it('give every word a role: R moves with the tool axis, the others do not move', () => {
     for (const code of CYCLES) {
       for (const p of entry(code).params ?? []) {
-        expect(p.position, `${code} ${p.address}`).toBe(p.address === 'R' ? 'tool-axis' : ['X', 'Y', 'Z'].includes(p.address) ? undefined : 'none');
+        const none = p.address === 'L' && TAPPING.includes(code) ? 'mode' : 'none';
+        expect(p.position, `${code} ${p.address}`).toBe(p.address === 'R' ? 'tool-axis' : ['X', 'Y', 'Z'].includes(p.address) ? undefined : none);
         if (p.address === 'R') expect(p.unit, code).toBeUndefined();
       }
     }
@@ -213,12 +243,262 @@ describe('words that are not what they look like', () => {
   });
 
   it('G92.5 and G7 open a frame, and the value that ends them closes it', () => {
-    expect(entry('G92.5')).toMatchObject({ frame: 'open', frameZeroWords: ['R', 'I', 'J'] });
+    expect(entry('G92.5')).toMatchObject({ frame: 'open', frameZeroWords: ['R', 'I', 'J', 'K'] });
     expect(entry('G7')).toMatchObject({ frame: 'open', frameIdentity: '1' });
   });
 
   it('G37 and G27 go to positions outside the frame of the program', () => {
     for (const code of ['G27', 'G37', 'G17.9']) expect(axisWordsOf(entry(code)), code).toBe('machine');
+  });
+});
+
+const own = (code: string): CodeEntry => {
+  const e = (mazakJson.codes as unknown as CodeEntry[]).find((x) => x.code === code);
+  if (!e) throw new Error(`mazak.json does not write ${code}`);
+  return e;
+};
+const text = (code: string): string => own(code).description ?? '';
+
+// The second reading of the file against the manuals. The title names the command where the
+// proof was a run of it: before the fix it changed the program wrongly or reported a false fault.
+describe('what the second reading found', () => {
+  it('G130 is a call: its R, Z and E would stay behind when the program is moved (run: translate Z10)', () => {
+    expect(entry('G130')).toMatchObject({ call: true, wordsAreData: true, modal: true });
+  });
+
+  it('M998 and M999: S is a program number and is not scaled (run: scale_speed 50 %)', () => {
+    for (const code of ['M998', 'M999']) expect(entry(code).wordsAreData, code).toBe(true);
+    expect(text('M998')).toMatch(/With Q1 it acts like M999/);
+  });
+
+  it('G92.5 turns by J and K or K and I too (run: translate under G19 G92.5 Y0. Z0. J0. K1.)', () => {
+    expect(addresses('G92.5')).toEqual(['X', 'Y', 'Z', 'R', 'I', 'J', 'K']);
+    expect(text('G92.5')).toMatch(/R counts when both are written/);
+  });
+
+  it('a spiral holds until the next code of its group, also above a selection (run: rotate and mirror of the block behind G2.1)', () => {
+    for (const code of ['G2.1', 'G3.1']) expect(entry(code), code).toMatchObject({ frame: 'open', group: 'motion', modal: true });
+    for (const code of ['G0', 'G1', 'G2', 'G3', 'G6.1', 'G33']) expect(entry(code), code).toMatchObject({ frame: 'close', group: 'motion' });
+  });
+
+  it('G5 P2 opens a frame that P0 closes, because positions are increments there (run: translate X10)', () => {
+    expect(entry('G5')).toMatchObject({ frame: 'open', frameZeroWords: ['P'], group: 'highSpeedMode' });
+    // Not modal: its words are data, and that would make data of every F and S up to P0.
+    expect(entry('G5').modal).toBeUndefined();
+    expect(text('G5')).toMatch(/increments, also under G90/);
+    expect(text('G5')).toMatch(/INTEGREX e/);
+  });
+
+  it('the second feed E is not declared, so Scale Feed says that it leaves it (run: scale_feed, G85 ... E500.)', () => {
+    for (const code of ['G77', 'G79', 'G85']) {
+      expect(addresses(code), code).not.toContain('E');
+      expect(text(code), code).toMatch(/always per minute/);
+      expect(text(code), code).toMatch(/Scale Feed does not change E/);
+    }
+  });
+
+  it('a code that stands alone may have its own words (run: program_checks, G5 P2, G53.1 P0, G68.2 X...)', () => {
+    // On an entry without `wordsAreData` the check calls the P of the block itself a stranger.
+    for (const code of ['G5', 'G53.1', 'G68.2', 'G68.4']) expect(entry(code), code).toMatchObject({ alone: true, wordsAreData: true });
+    for (const e of DBS.mazak.codes.filter((x) => x.alone && (x.params?.length ?? 0) > 0)) expect(e.wordsAreData, e.code).toBe(true);
+  });
+
+  it('a tilted plane may be set under a length offset, and G68.4 needs one in force (run: program_checks)', () => {
+    for (const code of ['G68.2', 'G68.4']) expect(entry(code).conflicts, code).not.toContain('lengthComp');
+    expect(entry('G68.4').conflicts).toContain('!frame:frame');
+    expect(text('G68.4')).toMatch(/without one the control stops with an alarm/);
+    expect(text('G68.4')).not.toMatch(/depends on the machine/);
+  });
+
+  it('tool tip control and inverse time go together, feed per turn does not (run: program_checks, G93 with G43.4)', () => {
+    for (const code of ['G43.4', 'G43.5']) {
+      expect(entry(code).conflicts, code).toContain('code:G95');
+      expect(entry(code).conflicts, code).not.toContain('feedNotPerMinute');
+      expect(param(code, 'H')?.required, code).toBeUndefined();
+      expect(text(code), code).toMatch(/already on for the move of this block/);
+    }
+    expect(entry('G93').conflicts ?? []).not.toContain('tcp');
+    expect(param('G43.4', 'P')).toMatchObject({ min: 0, max: 2 });
+    expect(param('G43.5', 'P')).toBeUndefined();
+    expect(text('G43.5')).toMatch(/coordinates of the table/);
+  });
+
+  it(',C and ,R go between two straight moves, not on an arc', () => {
+    for (const code of ['G2', 'G3']) expect(addresses(code).filter((a) => a.startsWith(',')), code).toEqual([]);
+    expect(addresses('G1')).toEqual([',C', ',R']);
+    expect(text('G1')).toMatch(/both have to be straight moves/);
+  });
+
+  it('G43 and G44 act without a move too, and H0 is no full end with lengths from the tool data', () => {
+    for (const code of ['G43', 'G44']) expect(text(code), code).toMatch(/also one without a move/);
+    expect(text('G43')).toMatch(/H0 drops only the offset H/);
+  });
+
+  it('G49 warns of the move by the tool length, and so does the program start that writes it', () => {
+    expect(text('G49')).toMatch(/can collide/);
+    expect(template('program-start').body).toMatch(/G49/);
+    expect(template('program-start').description).toMatch(/G49 moves the tool by its length/);
+  });
+
+  it('M91 to M93 say what each manual says about them', () => {
+    for (const code of ['M91', 'M92', 'M93']) {
+      expect(text(code), code).toMatch(/shows M91 in an example/);
+      expect(text(code), code).toMatch(/only for the automatic tool path of MAZATROL/);
+      expect(text(code), code).not.toMatch(/fourth axis/);
+    }
+  });
+
+  it('G61.1 and G61.2 have the same words, and R stands alone and is kept by G64', () => {
+    for (const code of ['G61.1', 'G61.2']) {
+      expect(addresses(code), code).toEqual(['R', 'P']);
+      expect(text(code), code).toMatch(/block with R alone/);
+      expect(text(code), code).toMatch(/G64 does not clear it/);
+      expect(text(code), code).toMatch(/F157 bit 1/);
+    }
+    for (const code of ['G61', 'G62', 'G63', 'G64']) expect(text(code), code).toMatch(/G61\.1, G61\.2/);
+  });
+
+  it('G10 without L writes a tool offset or the work offset, and G11 ends only L50', () => {
+    expect(text('G10')).toMatch(/Without L, a block with P and R writes a tool offset, and a block with axis words writes the work offset in force/);
+    expect(text('G11')).toMatch(/G10 L50/);
+    expect(text('G11')).not.toMatch(/L3|L52|L7/);
+  });
+
+  it('the measuring feed belongs to the block (run: scale_feed, G37 and G31)', () => {
+    for (const code of ['G37', 'G31', 'G31.1', 'G31.2', 'G31.3']) expect(entry(code).ownWords, code).toEqual(['F']);
+  });
+
+  it('M98 can turn the figure with I, J and K, and L0 still runs a MAZATROL program', () => {
+    for (const a of ['I', 'J', 'K']) expect(param('M98', a)?.position, a).toBe('other');
+    expect(param('M98', 'L')?.label).toMatch(/MAZATROL program still runs once/);
+    expect(DBS.mazak.addresses.L.description).toMatch(/MAZATROL program still runs once/);
+  });
+
+  it('counts and angles of the hole patterns are no lengths (run: program_checks, K6 read as 0.006 mm)', () => {
+    const units = (code: string, addrs: string[]) => addrs.map((a) => param(code, a)?.unit);
+    expect(units('G34.1', ['J', 'K'])).toEqual(['angle', 'count']);
+    expect(units('G35', ['J', 'K'])).toEqual(['angle', 'count']);
+    expect(units('G36', ['J', 'P', 'K'])).toEqual(['angle', 'angle', 'count']);
+    expect(units('G37.1', ['P', 'K'])).toEqual(['count', 'count']);
+    for (const code of ['G2.1', 'G3.1']) expect(param(code, 'P')?.unit, code).toBe('count');
+  });
+
+  it('G52 shifts only the work offset in force and not G54.1 (run: program_checks)', () => {
+    expect(entry('G52')).toMatchObject({ shift: true, axisWords: 'data', conflicts: ['code:G54.1'] });
+    expect(text('G52')).toMatch(/belongs to that work offset only/);
+    expect(template('local-shift').description).toMatch(/the other work offsets are not touched/);
+  });
+
+  it('G53, G54.4 and G22 say what holds on this control', () => {
+    expect(text('G53')).toMatch(/under G91 the axes move by these values/);
+    expect(text('G53')).not.toMatch(/needs absolute/);
+    expect(text('G54.4')).toMatch(/#5801 to #5878/);
+    expect(text('G54.4')).not.toMatch(/L23/);
+    expect(text('G22')).toMatch(/always the inside/);
+    expect(text('G22')).toMatch(/two equal values switch the check of that axis off/);
+    expect(param('G22', 'X')?.label).not.toMatch(/plus side/);
+  });
+
+  it('nothing unsourced: no place for M821, no block of its own for G65', () => {
+    for (let n = 821; n <= 830; n++) expect(text(`M${n}`)).not.toMatch(/after the length offset/i);
+    expect(template('machining-quality').description).not.toMatch(/after the tool length offset/i);
+    expect(entry('G65').alone).toBeUndefined();
+    expect(entry('G65')).toMatchObject({ call: true, wordsAreData: true });
+    expect(text('G65')).toMatch(/No cycle, hole pattern or subprogram call/);
+  });
+
+  it('the cycles name the traps of their pages', () => {
+    expect(text('G83')).toMatch(/do not agree with themselves on the dwell P/);
+    expect(text('G77')).toMatch(/0\.5 mm per spindle turn whatever F is/);
+    for (const code of ['G77', 'G87']) expect(text(code), code).toMatch(/Under G91 the sign of Z gives the direction/);
+    for (const code of CYCLES) expect(/a B word turns the table or the head/.test(text(code)), code).toBe(addresses(code).includes('J'));
+  });
+
+  it('G92 wants R3 on both controls, M6 may have one T, G51 may leave P out, G68 and G69 are no mirror image', () => {
+    expect(text('G92')).toMatch(/on SmoothG a block without R limits the turning spindle/);
+    expect(text('M6')).toMatch(/may be left out/);
+    expect(text('M6')).not.toMatch(/Two T words stand/);
+    expect(text('G51')).toMatch(/a parameter gives it when P is left out/);
+    for (const code of ['G68', 'G69']) expect(text(code), code).not.toMatch(/lathe|turret/);
+  });
+});
+
+describe('what the second reading found in the templates', () => {
+  const field = (id: string, name: string) => template(id).params?.find((p) => p.id === name);
+
+  it('high-speed-mode asks for increments first', () => {
+    expect(template('high-speed-mode').description).toMatch(/^Put the moves in place of the comment as INCREMENTS/);
+    expect(golden('high-speed-mode').expected).toContain('(SHORT MOVES AS INCREMENTS)');
+  });
+
+  it('tool-change takes no tool number that allows only one T', () => {
+    expect([field('tool-change', 't')?.max, field('tool-change', 'next')?.max]).toEqual([999.99, 999.99]);
+  });
+
+  it('spindle-speed-limits always writes R3', () => {
+    expect(field('spindle-speed-limits', 'r')).toBeUndefined();
+    expect(golden('spindle-speed-limits').expected).toBe('N110 G92 S8000 Q100 R3');
+  });
+
+  it('helix-turns gives the centre by I and J, so whole turns are possible', () => {
+    expect(template('helix-turns').body).toMatch(/ I\{\{i\}\} J\{\{j\}\} P/);
+    expect(template('helix-turns').body).not.toMatch(/ R\{/);
+    // Values of our own, not those of the example in the manual.
+    expect(golden('helix-turns').expected).toBe('N110 G3 X35. Y20. Z-12. I-15. J0. P3 F800.');
+  });
+
+  it('a peck of 0 and a circle without holes cannot be written', () => {
+    for (const id of ['peck-drill', 'chip-break-drill']) expect(field(id, 'q')?.min, id).toBe(0.001);
+    expect(field('hole-circle', 'k')?.min).toBe(1);
+    expect(golden('hole-circle').expected).toContain('J0. K-6');
+  });
+
+  it('next-program: only Q1 stops at the part counter', () => {
+    expect(template('next-program').description).toMatch(/With Q1 the run ends here/);
+  });
+
+  it('geometry-compensation says what an empty R means', () => {
+    expect(field('geometry-compensation', 'r')?.help).toMatch(/Matrix 2 takes the last R of this program again/);
+    expect(template('geometry-compensation').description).toMatch(/F157 bit 1/);
+  });
+
+  it('tool tip templates: H may be left out, no G95, and G43.5 needs the table coordinates', () => {
+    for (const id of ['tool-tip-rotary', 'tool-tip-vector']) {
+      expect(field(id, 'h')?.required, id).toBeUndefined();
+      expect(template(id).description, id).toMatch(/Not under feed per turn \(G95\)/);
+    }
+    expect(template('tool-tip-vector').description).toMatch(/F85 bit 2/);
+  });
+
+  it('tilted-plane names no alarm for three angles of 0', () => {
+    expect(JSON.stringify(template('tilted-plane'))).not.toMatch(/alarm/);
+  });
+
+  it('tapping sets no upper limit for the retract speed that no page gives', () => {
+    for (const id of ['tapping', 'tapping-left']) {
+      expect(field(id, 'h')?.min, id).toBe(1);
+      expect(field(id, 'h')?.max, id).toBeUndefined();
+    }
+  });
+
+  it('back-spot-face warns of the pass without E', () => {
+    expect(template('back-spot-face').description).toMatch(/0\.5 mm per spindle turn whatever F is/);
+  });
+
+  it('measure-tool-length has no positions or distances of its own, and names the order of the distances', () => {
+    for (const name of ['z0', 'z', 'r', 'd', 'f']) expect(field('measure-tool-length', name)?.default, name).toBeUndefined();
+    for (const name of ['z0', 'z']) expect(field('measure-tool-length', name)?.required, name).toBe(true);
+    expect(template('measure-tool-length').description).toMatch(/longer than the distance R, and R longer than the deviation D/);
+  });
+
+  it('a dwell says what it counts: time or spindle turns, in tapping always time', () => {
+    for (const id of ['drill-dwell', 'fine-boring', 'boring-dwell', 'back-spot-face']) {
+      expect(field(id, 'p')?.label, id).toMatch(/thousandths of a second, or spindle turns/);
+    }
+    for (const id of ['tapping', 'tapping-left', 'tapping-synchronous']) {
+      expect(field(id, 'p')?.label, id).toMatch(/\(thousandths of a second\)/);
+    }
+    for (const code of ['G84.2', 'G84.3']) expect(param(code, 'P')?.label, code).toMatch(/thousandths of a second/);
   });
 });
 

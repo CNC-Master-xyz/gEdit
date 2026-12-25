@@ -14,5 +14,5 @@
       "stem": "PART1"
     }
   },
-  "expected": "N110 G5 P2\nN120 (SHORT MOVES)\nN130 G5 P0"
+  "expected": "N110 G5 P2\nN120 (SHORT MOVES AS INCREMENTS)\nN130 G5 P0"
 }

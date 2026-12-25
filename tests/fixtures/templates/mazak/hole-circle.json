@@ -3,7 +3,9 @@
   "codes": "mazak",
   "profile": "fanuc-gcode",
   "template": "hole-circle",
-  "values": {},
+  "values": {
+    "way": "K-"
+  },
   "env": {
     "prevBlockNumber": 100,
     "numbered": true,
@@ -14,5 +16,5 @@
       "stem": "PART1"
     }
   },
-  "expected": "N110 G98 G81 Z-18. R2. F150. L0\nN120 G34.1 X50. Y50. I40. J0. K6\nN130 G80"
+  "expected": "N110 G98 G81 Z-18. R2. F150. L0\nN120 G34.1 X50. Y50. I40. J0. K-6\nN130 G80"
 }
