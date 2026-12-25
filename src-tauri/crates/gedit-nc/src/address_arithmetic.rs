@@ -3041,6 +3041,25 @@ impl<'a> Run<'a> {
                 ),
             ));
         }
+        let drilling = self.interp.active_cycle().and_then(|code| {
+            let entry = self.interp.entry(code)?;
+            (self.interp.entries.of(entry).sets.text("cycle") == Some("start")).then_some(code)
+        });
+        if let Some(cycle) = drilling {
+            if let Some(probe) = codes
+                .iter()
+                .find(|entry| self.interp.entries.of(entry).may_stop_short)
+            {
+                return Some((
+                    "cycle-not-reviewed",
+                    format!(
+                        "{} is a move that a signal can end, and the control's manual does not say what it does while {} is in force",
+                        name_of(probe),
+                        cycle
+                    ),
+                ));
+            }
+        }
         for entry in codes {
             if !self.interp.entries.of(entry).call {
                 continue;

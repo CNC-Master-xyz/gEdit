@@ -65,6 +65,7 @@ function declaredOf(entry: CodeEntry): Record<string, unknown> {
   if (entry.wordsAreData !== undefined) out.wordsAreData = entry.wordsAreData;
   if (entry.axisWords !== undefined) out.axisWords = entry.axisWords;
   if (entry.frame !== undefined) out.frame = entry.frame;
+  if (entry.frameByAxis !== undefined) out.frameByAxis = entry.frameByAxis;
   if (entry.frameWithoutValues !== undefined) out.frameWithoutValues = entry.frameWithoutValues;
   // Owner decision of 2026-10-08 (M10-2): the tilt that reads as none at all-zero angles.
   if (entry.frameZeroWords !== undefined) out.frameZeroWords = entry.frameZeroWords;
@@ -196,6 +197,8 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     // scaling and the mirror; G13.1 ends the polar interpolation and G15 the polar coordinate
     // command of G16 (M10 review, NC-5). G7.1 ends itself (a zero radius), which is why it is
     // only ever `open`.
+    // The mirror is the one frame that opens and closes axis by axis.
+    expect(codesWith('fanuc', (e) => e.frameByAxis === true)).toEqual(['G51.1']);
     expect(codesWith('fanuc', (e) => e.frame === 'close')).toEqual(['G13.1', 'G15', 'G50', 'G50.1', 'G69', 'G69.1']);
   });
 
@@ -232,6 +235,14 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     expect(codesWith('fanuc', (e) => e.wordsAreData === true)).toEqual(['G10', 'G22', 'G26', 'G65', 'G66', 'G66.1']);
     // G67 ends the modal call; its block has no arguments.
     expect(loadedEntry('fanuc', 'G67').wordsAreData).toBeUndefined();
+  });
+
+  it('only the Fanuc probe move can stop before the position it writes', () => {
+    for (const dialect of DIALECTS) {
+      const marked = LOADED[dialect].codes.filter((e) => e.mayStopShort === true).map((e) => e.code);
+      // The lathes take the entry from the mill.
+      expect(marked, dialect).toEqual(dialect.startsWith('fanuc') ? ['G31'] : []);
+    }
   });
 
   it('Fanuc mill: the 5-axis entries are there, with the readings of their parameters', () => {

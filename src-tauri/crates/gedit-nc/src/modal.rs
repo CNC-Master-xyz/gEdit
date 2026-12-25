@@ -745,6 +745,8 @@ struct Frame {
     code: String,
     line: i64,
     group: Option<String>,
+    /// What holds it open: the words away from zero (`frameZeroWords`) or the axes it was
+    /// opened for (`frameByAxis`).
     nonzero: BTreeSet<String>,
 }
 
@@ -874,6 +876,7 @@ pub struct ModalInterpreter<'a> {
     has_zero_calls: bool,
     has_zero_frames: bool,
     zero_prefix: String,
+    has_axis_frames: bool,
     has_empty_closes: bool,
     has_block_feed: bool,
     has_modal_next: bool,
@@ -1027,6 +1030,7 @@ impl<'a> ModalInterpreter<'a> {
             zero_prefix: prefix
                 .filter(|prefix| prefix.chars().count() == 1)
                 .map_or(String::new(), upper),
+            has_axis_frames: codes.iter().any(|entry| entry.get("frameByAxis").is_true()),
             has_empty_closes: codes.iter().any(|entry| empty_closes_of(entry).is_some()),
             has_block_feed: codes.iter().any(|entry| entry.get("blockFeed").is_true()),
             has_modal_next: entries
@@ -1504,7 +1508,8 @@ impl<'a> ModalInterpreter<'a> {
                 }
                 self.active_cycle = Some(cycle);
                 self.modal_ambiguous = ambiguous;
-            } else {
+            } else if facts.modal {
+                // A one-shot move (Fanuc `G31`) is no code of the motion group: it cancels nothing.
                 self.active_cycle = None;
                 self.modal_ambiguous = None;
             }
@@ -1523,7 +1528,7 @@ impl<'a> ModalInterpreter<'a> {
         self.block_values = false;
         self.block_words.clear();
         self.block_subs.clear();
-        if self.has_zero_frames {
+        if self.has_zero_frames || self.has_axis_frames {
             for token in tokens {
                 if token.kind != Kind::Word {
                     continue;
@@ -1638,10 +1643,49 @@ impl<'a> ModalInterpreter<'a> {
             frame = Some("close");
         }
         match frame {
+            Some("open") if entry.get("frameByAxis").is_true() => {
+                // A second `G51.1` adds its axes to the ones already mirrored.
+                let mut axes = self.block_axes();
+                if let Some(open) = self.frames.iter().find(|frame| frame.code == code) {
+                    axes.extend(open.nonzero.iter().cloned());
+                }
+                self.open_frame(code, line, group, axes);
+            }
             Some("open") => self.open_frame(code, line, group, BTreeSet::new()),
-            Some("close") => self.close_group(group),
+            Some("close") => self.close_axes(group),
             _ => {}
         }
+    }
+
+    /// The axes the block writes.
+    fn block_axes(&self) -> BTreeSet<String> {
+        self.block_words
+            .keys()
+            .filter(|address| self.axes.contains(*address))
+            .cloned()
+            .collect()
+    }
+
+    /// A closing code ends the frames of its group. One that was opened axis by axis
+    /// (`frameByAxis`) it ends only for the axes the block names: `G50.1 X0.` after
+    /// `G51.1 X0. Y0.` leaves the mirror in Y. A block that names no axis ends all of it.
+    fn close_axes(&mut self, group: Option<&str>) {
+        let named = self.block_axes();
+        let mut frames = std::mem::take(&mut self.frames);
+        frames.retain_mut(|frame| {
+            if frame.group.as_deref() != group {
+                return true;
+            }
+            let by_axis = self
+                .entry_at(&frame.code)
+                .is_some_and(|place| self.codes[place].get("frameByAxis").is_true());
+            if named.is_empty() || !by_axis {
+                return false;
+            }
+            frame.nonzero.retain(|axis| !named.contains(axis));
+            !frame.nonzero.is_empty()
+        });
+        self.frames = frames;
     }
 
     /// Rule 13, `frameZeroWords` (M10-2): the tilt is in force while any of its angle words

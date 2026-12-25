@@ -820,6 +820,13 @@ Left empty, the values are read in the units of the program.
   cycle such as `HOLES1(…)` in a block that runs a cycle, or in a block under a cycle that
   stays in force (a Fanuc cycle, a Sinumerik `MCALL`, a Klartext `M89`): the control would run
   the cycle at the places the subprogram or the pattern gives, which gEdit does not follow.
+- **A cycle after a subprogram call or a tool change, before the program writes its positions
+  again.** The called program can leave the tool anywhere, and a tool change moves it, so gEdit
+  does not use the positions from before. The same holds after a Fanuc probe move `G31` (the
+  probe can stop it early) and after a Klartext label. Write the position and the level first
+  (`G0 X10. Y10. Z50.`). The X and Y of the first hole after a tool change are always written.
+- **`G98` with a start level at or below the bottom of the hole.** The cycle returns to that
+  level, so there would be no move out of the hole before the next one.
 - **Blocks under `MCALL` that run the cycle without a position.** A block that writes only a
   feed or a spindle speed while `G0` or `G1` is in force, or only `G0`/`G1`, runs the cycle
   again on the control; written out, the hole would be missing.
@@ -1119,6 +1126,8 @@ per refused block, with the block as written and the reason in plain words.
   `TRANS` ends the first group, `TOROTOF` the second and `PAROTOF` the third. The numbers there are not the part's coordinates. A frame
   that is closed again (`G69`, `G15`, `PLANE RESET`, `CYCLE800()`) ends it, and so does a
   Klartext cycle 19 or `PLANE SPATIAL`, `PROJECTED` or `EULER` with every angle at zero, and a `CYCL DEF 19.1` that names no angle.
+  A Fanuc mirror ends axis by axis: `G50.1 X0.` after `G51.1 X0. Y0.` leaves the mirror in `Y`,
+  so the frame ends only when each mirrored axis is named, or with `G50.1` alone.
 - **A rotary axis without tool centre point control**, see the next section.
 - **A cycle it has no role for**: every Okuma cycle (but the change points `XA=`, `XB=`, `ZA=`, `ZB=` of the LAP code `G84`: they move with their axis, `X` as a diameter, while the mode is known to be absolute) and every lathe cycle but the Fanuc
   drilling cycles `G83` to `G89` (their `Z`, and `X` for `G87` to `G89`, move with a shift; the
@@ -1555,7 +1564,7 @@ the same, the program is moved as written. `G53`, `M91`, `SUPA` and an increment
 | All three | `machine-dependent` | This number is read differently on the machines of this control; choose the machine of this document. |
 | All three | `distance-assumed` | The program does not say whether its positions are absolute or incremental before this block, and the machine sets no power-on mode; add G90 or G91 (or the control's form) at the top. |
 | Translate | `axis-unwritten` | The shift moves an axis the program has not written before this block, so where a cut starts is not known. |
-| Rotate and mirror | `position-unknown` | gEdit does not know where the tool stands at the start of this block (an axis not written yet, a machine position, a calculation, a jump, a tilted plane) and the transform needs that point. A cut that starts from an axis the program has not written yet is the same case. |
+| Rotate and mirror | `position-unknown` | gEdit does not know where the tool stands at the start of this block (an axis not written yet, a machine position, a calculation, a subprogram call, a probe move, a repeat count of 0, a jump, a tilted plane) and the transform needs that point. A cut that starts from an axis the program has not written yet is the same case. |
 | All three | `unknown-code` | A code the database for this control does not know; it may change how the positions after it are read. |
 | All three | `word-unknown` | A word gEdit cannot place: it may be a position, an angle or a direction, and it would be left as written. Rotate and mirror also give it for the **tool direction** `I`, `J`, `K` under Fanuc `G43.5`, `G41.6` or `G42.6` (until `G49` or `G40`), in the block that writes the code and in the blocks it governs, when the component lies along an axis the operation moves and is not 0: the path would turn and the direction would not. Translate leaves the direction as written, as a shift does not change it. |
 

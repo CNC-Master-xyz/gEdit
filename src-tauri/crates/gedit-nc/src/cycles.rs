@@ -1185,6 +1185,20 @@ fn hidden_cycle(step: &Step, tracker: &PathTracker) -> Option<String> {
     Some(format!("{} with {}", running, first))
 }
 
+/// A move that a signal can end (`mayStopShort`: Fanuc `G31`) written while a cycle is in force.
+/// The manuals name the codes that cancel a cycle, and this is none of them; what the block does
+/// under one they do not say.
+pub fn probe_under_cycle(step: &Step, interp: &ModalInterpreter) -> Option<String> {
+    let active = interp.active_cycle().and_then(|code| interp.entry(code))?;
+    if !is(interp.entries.of(active).sets.get("cycle"), "start") {
+        return None;
+    }
+    step.entries
+        .iter()
+        .find(|(entry, _, _)| interp.entries.of(entry).may_stop_short)
+        .map(|(entry, _, _)| code_text(entry))
+}
+
 /// `_called_under_cycle`: a call, a jump, a loop or a pattern cycle while a cycle runs.
 fn called_under_cycle(step: &Step, tracker: &PathTracker, ran: bool) -> Option<String> {
     let interp = &tracker.interp;
@@ -1193,7 +1207,10 @@ fn called_under_cycle(step: &Step, tracker: &PathTracker, ran: bool) -> Option<S
         None if ran => step.cycle.clone().filter(|c| !c.is_empty())?,
         None => return None,
     };
-    let called = call_of(step, interp)?;
+    let called = match probe_under_cycle(step, interp) {
+        Some(probe) => probe,
+        None => call_of(step, interp)?,
+    };
     Some(format!("{} while {} is in force", called, running))
 }
 
@@ -2065,7 +2082,9 @@ impl<'t, 'a> Block<'t, 'a> {
             },
             first_line,
             returns_low: return_mode == Some("initial")
-                && levels.get("depth").is_some_and(|depth| start_level <= *depth),
+                && levels
+                    .get("depth")
+                    .is_some_and(|depth| start_level <= *depth),
         };
         self.memory.last = Some(read);
         Ok(holes)

@@ -659,6 +659,7 @@
     {
       "code": "G31",
       "group": "motion",
+      "mayStopShort": true,
       "sets": { "motion": "feed" },
       "conflicts": ["radiusComp"],
       "review": "pending",
@@ -995,6 +996,7 @@
       "group": "mirror",
       "axisWords": "data",
       "frame": "open",
+      "frameByAxis": true,
       "label": "Programmable mirror image",
       "description": "Mirrors the following moves about the position the axis words give; the words are the place of the mirror axis, not a move. G50.1 ends it. Positions written after it are not the positions the tool reaches."
     },
@@ -1397,6 +1399,7 @@
         {
           "address": "K",
           "label": "Repeat count",
+          "expandRole": "repeat",
           "min": 0,
           "unit": "count",
           "position": "none"
@@ -1457,6 +1460,7 @@
         {
           "address": "K",
           "label": "Repeat count",
+          "expandRole": "repeat",
           "min": 0,
           "unit": "count",
           "position": "none"
@@ -1723,6 +1727,7 @@
         {
           "address": "K",
           "label": "Repeat count",
+          "expandRole": "repeat",
           "min": 0,
           "unit": "count",
           "position": "none"
@@ -1753,7 +1758,7 @@
         { "address": "R", "label": "R point: where the feed starts (G99 returns here)", "required": true, "position": "tool-axis" },
         { "address": "F", "label": "Feed from the thread pitch", "required": true, "min": 0, "unit": "feed", "position": "none" },
         { "address": "P", "label": "Dwell at the bottom (least time increments: 1 ms on IS-B)", "min": 0, "unit": "count", "position": "none" },
-        { "address": "L", "label": "Repeat count", "min": 0, "unit": "count", "position": "none" }
+        { "address": "L", "label": "Repeat count", "min": 0, "unit": "count", "position": "none", "expandRole": "repeat" }
       ]
     },
     {
@@ -1773,7 +1778,7 @@
         { "address": "R", "label": "R point: where the feed starts (G99 returns here)", "required": true, "position": "tool-axis" },
         { "address": "F", "label": "Feed from the thread pitch", "required": true, "min": 0, "unit": "feed", "position": "none" },
         { "address": "P", "label": "Dwell at the bottom (least time increments: 1 ms on IS-B)", "min": 0, "unit": "count", "position": "none" },
-        { "address": "L", "label": "Repeat count", "min": 0, "unit": "count", "position": "none" }
+        { "address": "L", "label": "Repeat count", "min": 0, "unit": "count", "position": "none", "expandRole": "repeat" }
       ]
     },
     {
@@ -1956,6 +1961,7 @@
         {
           "address": "K",
           "label": "Repeat count",
+          "expandRole": "repeat",
           "min": 0,
           "unit": "count",
           "position": "none"
@@ -2008,6 +2014,7 @@
         {
           "address": "K",
           "label": "Repeat count",
+          "expandRole": "repeat",
           "min": 0,
           "unit": "count",
           "position": "none"

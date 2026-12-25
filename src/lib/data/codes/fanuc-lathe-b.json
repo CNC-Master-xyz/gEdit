@@ -250,6 +250,7 @@
           "address": "K",
           "position": "none",
           "label": "Repeat count",
+          "expandRole": "repeat",
           "min": 0,
           "unit": "count"
         }
@@ -301,6 +302,7 @@
           "address": "K",
           "position": "none",
           "label": "Repeat count",
+          "expandRole": "repeat",
           "min": 0,
           "unit": "count"
         }
@@ -352,6 +354,7 @@
           "address": "K",
           "position": "none",
           "label": "Repeat count",
+          "expandRole": "repeat",
           "min": 0,
           "unit": "count"
         }
@@ -396,6 +399,7 @@
           "address": "K",
           "position": "none",
           "label": "Repeat count",
+          "expandRole": "repeat",
           "min": 0,
           "unit": "count"
         }
@@ -440,6 +444,7 @@
           "address": "K",
           "position": "none",
           "label": "Repeat count",
+          "expandRole": "repeat",
           "min": 0,
           "unit": "count"
         }
@@ -491,6 +496,7 @@
           "address": "K",
           "position": "none",
           "label": "Repeat count",
+          "expandRole": "repeat",
           "min": 0,
           "unit": "count"
         }
@@ -542,6 +548,7 @@
           "address": "K",
           "position": "none",
           "label": "Repeat count",
+          "expandRole": "repeat",
           "min": 0,
           "unit": "count"
         }
@@ -593,6 +600,7 @@
           "address": "K",
           "position": "none",
           "label": "Repeat count",
+          "expandRole": "repeat",
           "min": 0,
           "unit": "count"
         }
@@ -637,6 +645,7 @@
           "address": "K",
           "position": "none",
           "label": "Repeat count",
+          "expandRole": "repeat",
           "min": 0,
           "unit": "count"
         }
@@ -681,6 +690,7 @@
           "address": "K",
           "position": "none",
           "label": "Repeat count",
+          "expandRole": "repeat",
           "min": 0,
           "unit": "count"
         }

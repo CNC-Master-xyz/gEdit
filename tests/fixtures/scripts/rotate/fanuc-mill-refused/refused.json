@@ -10,7 +10,7 @@
     {
       "line": 6,
       "severity": "error",
-      "message": "G0 X10.: where the tool is at the start of this block is not known (an axis not written yet, a machine position or a calculation before it, a jump or a loop that brings the tool here from another place or runs this block again from another position), and the transform needs it.",
+      "message": "G0 X10.: where the tool is at the start of this block is not known (an axis not written yet, a machine position, a calculation or a subprogram call before it, a jump or a loop that brings the tool here from another place or runs this block again from another position), and the transform needs it.",
       "reason": "position-unknown"
     },
     {

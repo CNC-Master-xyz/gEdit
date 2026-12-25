@@ -141,6 +141,8 @@ const CASES: Case[] = [
   { name: 'data words with machine axis words', rule: 'schema', patch: (f) => void (entry(f, 'G902').axisWords = 'machine') },
   { name: 'a frame "opened"', rule: 'schema', patch: (f) => void (entry(f, 'M302').frame = 'opened') },
   { name: 'a frame with a blank in front', rule: 'schema', patch: (f) => void (entry(f, 'M302').frame = ' close') },
+  { name: 'a frame by axis that does not open one', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { frame: 'close', axisWords: 'data', frameByAxis: true }) },
+  { name: 'a frame by axis whose axis words are positions', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { frame: 'open', axisWords: undefined, frameByAxis: true }) },
   { name: 'a frame without values that opens', rule: 'schema', patch: (f) => void (entry(f, 'M302').frameWithoutValues = 'open') },
   { name: 'zero words as text', rule: 'schema', patch: (f) => void (entry(f, 'G901').frameZeroWords = 'A') },
   { name: 'a zero word that is a number', rule: 'schema', patch: (f) => void (entry(f, 'G901').frameZeroWords = [5]) },
@@ -473,7 +475,7 @@ describe('schemas/codes.schema.json (P4.39b)', () => {
   it('describes every member of the types, also those no file writes (rule 5b)', () => {
     const ENTRY = [
       'code', 'blocks', 'aliases', 'group', 'modal', 'pitchFeed', 'pitchFeedAmbiguous', 'tappingElsewhere', 'label', 'description',
-      'params', 'verify', 'review', 'sets', 'fNotFeed', 'tapping', 'wordsAreData', 'axisWords', 'frame', 'frameWithoutValues',
+      'params', 'verify', 'review', 'sets', 'fNotFeed', 'tapping', 'wordsAreData', 'axisWords', 'mayStopShort', 'frame', 'frameByAxis', 'frameWithoutValues',
       'frameZeroWords', 'frameEmptyCloses', 'conflicts', 'alone', 'requires', 'ownWords', 'contour', 'pole', 'call', 'blockFeed',
       'shift', 'shiftZeroIsNone', 'frameIdentity', 'flow', 'blank', 'positionsRotary', 'expand', 'dwell', 'orient', 'machineType', 'replace',
       'usedBy',

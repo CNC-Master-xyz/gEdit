@@ -116,6 +116,11 @@ pub const REASON_TEXT: &[(&str, &str, &str)] = &[
         "cycles not reviewed",
     ),
     (
+        "cycle-probe",
+        "probe move while a drilling cycle is in force",
+        "probe moves while a drilling cycle is in force",
+    ),
+    (
         "cycle-position",
         "cycle with positions of its own",
         "cycles with positions of their own",

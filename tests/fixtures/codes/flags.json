@@ -31,7 +31,7 @@
       { "code": "G50", "declared": {"axisWords": "data", "frame": "close", "sets": {"speedLimit": true}}, "reads": {"axisWords": "data", "frame": "close", "speedLimitBound": "upper", "tcp": null} },
       { "code": "G50.1", "declared": {"axisWords": "data", "frame": "close"}, "reads": {"axisWords": "data", "frame": "close", "speedLimitBound": null, "tcp": null} },
       { "code": "G51", "declared": {"axisWords": "data", "frame": "open"}, "reads": {"axisWords": "data", "frame": "open", "speedLimitBound": null, "tcp": null} },
-      { "code": "G51.1", "declared": {"axisWords": "data", "frame": "open"}, "reads": {"axisWords": "data", "frame": "open", "speedLimitBound": null, "tcp": null} },
+      { "code": "G51.1", "declared": {"axisWords": "data", "frame": "open", "frameByAxis": true}, "reads": {"axisWords": "data", "frame": "open", "speedLimitBound": null, "tcp": null} },
       { "code": "G52", "declared": {"axisWords": "data", "shift": true, "shiftZeroIsNone": true}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
       { "code": "G53", "declared": {"axisWords": "machine"}, "reads": {"axisWords": "machine", "frame": null, "speedLimitBound": null, "tcp": null} },
       { "code": "G53.1", "declared": {"positionsRotary": true}, "reads": {"axisWords": null, "frame": null, "speedLimitBound": null, "tcp": null} },

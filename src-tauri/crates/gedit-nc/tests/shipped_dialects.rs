@@ -10,6 +10,7 @@ use gedit_nc::commands;
 use gedit_nc::json::{Json, Obj};
 
 const FANUC: &str = "fanuc-gcode";
+const FANUC_LATHE: &str = "fanuc-lathe";
 const SINUMERIK: &str = "sinumerik-mill";
 const KLARTEXT: &str = "heidenhain-klartext";
 
@@ -249,7 +250,10 @@ fn a_klartext_cycle_after_a_call_or_in_a_labelled_section_needs_its_positions() 
         "6 LBL 1",
         "7 END PGM A MM",
     ]);
-    assert_eq!(expand(KLARTEXT, &jump, None).findings(), ["4 definition-kept"]);
+    assert_eq!(
+        expand(KLARTEXT, &jump, None).findings(),
+        ["4 definition-kept"]
+    );
 }
 
 #[test]
@@ -413,7 +417,11 @@ fn the_first_hole_after_a_tool_change_keeps_its_position() {
         &["G90 G17 G54 G94", "G0 X10. Y20. Z50.", "T2 M6", "G0 X30."],
         None,
     );
-    assert!(turned.text().ends_with("G0 X-20. Y30."), "{}", turned.text());
+    assert!(
+        turned.text().ends_with("G0 X-20. Y30."),
+        "{}",
+        turned.text()
+    );
 }
 
 #[test]
@@ -438,4 +446,192 @@ fn a_cycle_that_returns_to_a_level_at_or_below_the_hole_bottom_is_not_expanded()
         assert_eq!(run(level, "G99").findings(), Vec::<String>::new());
     }
     assert_eq!(run("-9.", "G98").findings(), Vec::<String>::new());
+}
+
+// ---------------------------------------------------------------------------
+// A mirror cancelled for one axis
+// ---------------------------------------------------------------------------
+
+fn translate(
+    dialect: &str,
+    shift: &[(&str, Json)],
+    program: &[&str],
+    selection: Option<(usize, usize)>,
+) -> Answer {
+    run("translate", dialect, shift, program, selection)
+}
+
+fn add(
+    dialect: &str,
+    axes: &[&str],
+    program: &[&str],
+    selection: Option<(usize, usize)>,
+) -> Answer {
+    let addresses = Json::Arr(axes.iter().map(|axis| Json::from(*axis)).collect());
+    let params = [
+        ("operation", Json::from("add")),
+        ("operand", Json::Int(5)),
+        ("addresses", addresses),
+    ];
+    run("address_arithmetic", dialect, &params, program, selection)
+}
+
+#[test]
+fn a_mirror_cancelled_for_one_axis_stays_open_for_the_other() {
+    // `G90` is a turning cycle in system A of the lathe.
+    for (dialect, head) in [(FANUC, "G90 G54"), (FANUC_LATHE, "G21 G54")] {
+        let program = |open: &[&'static str], close: &'static str| -> Vec<&'static str> {
+            let mut lines = vec![head];
+            lines.extend(open);
+            lines.extend([close, "G0 X10. Z5."]);
+            lines
+        };
+        let changed = |lines: &[&str]| {
+            let last = lines.len();
+            let answer = add(dialect, &["X"], lines, Some((last, last)));
+            answer.text() != answer.before
+        };
+        for open in [&["G51.1 X0. Z0."][..], &["G51.1 X0.", "G51.1 Z0."][..]] {
+            for close in ["G50.1 X0.", "G50.1 Z0."] {
+                let lines = program(open, close);
+                assert!(!changed(&lines), "{} {:?}", dialect, lines);
+                let last = lines.len();
+                translate(dialect, &[("dz", Json::Int(5))], &lines, Some((last, last)))
+                    .refused(&[&format!("{} frame", last)]);
+            }
+            for close in ["G50.1 X0. Z0.", "G50.1"] {
+                assert!(changed(&program(open, close)), "{} {:?}", dialect, close);
+            }
+        }
+        assert!(changed(&[
+            head,
+            "G51.1 X0. Z0.",
+            "G50.1 X0.",
+            "G50.1 Z0.",
+            "G0 X10."
+        ]));
+    }
+    // A Siemens and a Klartext mirror name every axis again, so their close is one block.
+    assert_ne!(
+        add(
+            SINUMERIK,
+            &["X"],
+            &["G90 G54", "MIRROR X0 Y0", "MIRROR", "G0 X10"],
+            Some((4, 4))
+        )
+        .text(),
+        "G0 X10"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// The repeat count of a cycle, and a probe move
+// ---------------------------------------------------------------------------
+
+/// Rotates the incremental block below `cycle` and answers the refusal reasons, or the text.
+fn after_cycle(dialect: &str, cycle: &str) -> Vec<String> {
+    let program = [
+        "G21 G17 G54 G94 G98 G90",
+        "G0 X10. Y0. Z50.",
+        "G91",
+        cycle,
+        "G80",
+        "G90 G1 Y30. F100.",
+    ];
+    let answer = rotate(dialect, &program, Some((6, 6)));
+    match answer.findings() {
+        rows if rows.is_empty() => vec![answer.text().to_string()],
+        rows => rows,
+    }
+}
+
+#[test]
+fn the_position_after_a_repeated_cycle_counts_every_repeat() {
+    // X10 and three steps of 5: the turned block writes the companion axis, X25 as Y25.
+    for code in ["G81", "G74", "G76", "G84", "G87", "G88", "G89"] {
+        let cycle = format!("{} X5. Z-10. R-48. F100. K3", code);
+        assert_eq!(
+            after_cycle(FANUC, &cycle),
+            ["G90 G1 X-30. Y25. F100."],
+            "{}",
+            code
+        );
+        // The manual does not say whether the tool goes to the position with a count of 0.
+        let none = format!("{} X5. Z-10. R-48. F100. K0", code);
+        assert_eq!(
+            after_cycle(FANUC, &none),
+            ["6 position-unknown"],
+            "{}",
+            code
+        );
+    }
+    for code in ["G84.2", "G84.3"] {
+        let cycle = format!("{} X5. Z-10. R-48. F100. L3", code);
+        assert_eq!(
+            after_cycle(FANUC, &cycle),
+            ["G90 G1 X-30. Y25. F100."],
+            "{}",
+            code
+        );
+    }
+}
+
+#[test]
+fn a_probe_move_leaves_the_axes_it_writes_unknown() {
+    let program = [
+        "G90 G21 G17 G54 G94",
+        "G0 X0. Y0. Z50.",
+        "G31 Z-10. F100.",
+        "G98 G81 X10. Y10. Z-20. R2. F100.",
+        "G80",
+    ];
+    expand(FANUC, &program, None).refused(&["4 start-unknown"]);
+    let turned = [
+        "G90 G21 G17 G54 G94",
+        "G0 X0. Y0. Z50.",
+        "G31 X20. F100.",
+        "G1 Y30.",
+    ];
+    rotate(FANUC, &turned, Some((4, 4))).refused(&["4 position-unknown"]);
+}
+
+#[test]
+fn a_probe_move_under_a_cycle_refuses_the_cycle() {
+    let program = [
+        "G90 G21 G17 G54 G94",
+        "G0 X0. Y0. Z50.",
+        "G99 G81 X10. Y10. Z-12. R2. F100.",
+        "G31 X15. Y15.",
+        "X20. Y20. Z-15. R3.",
+        "G80",
+    ];
+    let shift = [("dz", Json::Int(5))];
+    let moved = translate(FANUC, &shift, &program, None);
+    assert_eq!(moved.text(), moved.before);
+    assert!(moved.findings().contains(&"4 cycle-probe".to_string()));
+    // The cycle goes in one piece: no block of it changes.
+    let added = add(FANUC, &["Z"], &program, None);
+    assert_eq!(
+        added.text().split('\n').skip(1).collect::<Vec<_>>(),
+        [&["G0 X0. Y0. Z55."], &program[2..]].concat()
+    );
+    assert_eq!(
+        added.findings(),
+        [
+            "3 cycle-not-reviewed",
+            "4 cycle-not-reviewed",
+            "5 cycle-not-reviewed"
+        ]
+    );
+    let written = expand(FANUC, &program, None);
+    assert!(
+        written.text().ends_with(&program[3..].join("\n")),
+        "{}",
+        written.text()
+    );
+    assert!(
+        written.findings().iter().any(|row| row.starts_with("5 ")),
+        "{:?}",
+        written.findings()
+    );
 }

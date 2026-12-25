@@ -29,6 +29,8 @@ These problems were in the built-in commands of v1.2.0:
 - **Expand Drilling Cycles, Rotate and Mirror after a subprogram call** (`M98`, `L100`, `EXTCALL`, `CALL LBL`, `CALL PGM`): they worked with the positions from before the call. A cycle after a call could lose its X and Y and return to a wrong level; a turned block could get a wrong second axis. The positions now count as not known until the program writes them again, as after `G65`, and the block is refused until then.
 - **Expand Drilling Cycles after a tool change:** when the first cycle of the new tool wrote the same X and Y as the last hole, they were left out. They are now written, and the cycle is refused when the program writes no level after the change.
 - **Expand Drilling Cycles with `G98` and a start level at or below the bottom of the hole:** no retract was written, and the tool went to the next hole at depth. Such a cycle is now refused.
+- **A Fanuc mirror cancelled for one axis** (`G50.1 X0.` after `G51.1 X0. Y0.`): the program below it was read as not mirrored at all. The mirror now stays in force for the other axis, so Address Arithmetic, Translate, Rotate and Mirror leave or refuse the blocks under it, and Extents does not count them.
+- **The repeat count of Fanuc tapping and boring cycles** (`K` and `L`, for example `G91 G84 X10. K5`): it was read as one hole, so Rotate and Mirror could write a wrong second axis below the cycle and Extents showed too short a range. All repeats now count. After a count of 0 the position is not known.
 
 These four problems were in templates that shipped with v1.2.0:
 

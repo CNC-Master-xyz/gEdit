@@ -353,6 +353,7 @@ export class ModalInterpreter {
   /** D6-5: a call that reads as no frame at its zero arguments (`frameZero`, `frameCloses`). */
   private readonly hasZeroCalls: boolean;
   private readonly hasZeroFrames: boolean;
+  private readonly hasAxisFrames: boolean;
   private readonly hasEmptyCloses: boolean;
   /** Rule 11b: the database has a `'call-modal-next'` word at all (only then is a block searched for one). */
   private readonly hasModalNext: boolean;
@@ -414,6 +415,7 @@ export class ModalInterpreter {
     this.hasBareFrames = codes.some((e) => e.frameWithoutValues === 'close');
     this.hasZeroCalls = codes.some((e) => zeroArgsOf(e).length > 0 || closeArgsOf(e).length > 0);
     this.hasZeroFrames = codes.some((e) => zeroWordsOf(e).length > 0);
+    this.hasAxisFrames = codes.some((e) => e.frameByAxis === true);
     const prefix = record(profile.syntax).incrementalPrefix;
     this.zeroPrefix = typeof prefix === 'string' && prefix.length === 1 ? prefix.toUpperCase() : '';
     this.hasEmptyCloses = codes.some((e) => emptyClosesOf(e) !== null);
@@ -761,7 +763,8 @@ export class ModalInterpreter {
         if (pitch) s.block.pitchFeed = true;
         s.activeCycle = { code: canonical, line, pitchFeed: pitch };
         s.modalAmbiguous = ambiguous ? canonical : null;
-      } else {
+      } else if (modal) {
+        // A one-shot move (Fanuc `G31`) is no code of the motion group: it cancels nothing.
         s.activeCycle = null;
         s.modalAmbiguous = null;
       }
@@ -775,7 +778,7 @@ export class ModalInterpreter {
   /** `_read_values` (rule 13): the block's bare calls, whether it writes a value, its angle words and sub-blocks. */
   private readValues(tokens: readonly NcToken[]): void {
     this.blockValues = false;
-    if (this.hasZeroFrames) {
+    if (this.hasZeroFrames || this.hasAxisFrames) {
       this.blockWords.clear();
       for (const token of tokens) {
         if (token.kind === 'word' && token.address) {
@@ -834,12 +837,35 @@ export class ModalInterpreter {
     if (entry.frameWithoutValues === 'close' && this.writtenBare(code)) frame = 'close';
     else if (frame === 'open' && this.hasZeroCalls && zeroCallCloses(entry, this.callArgs.get(normalizeCode(code)))) frame = 'close';
     const s = this.s;
-    if (frame === 'open') {
+    if (frame === 'open' && entry.frameByAxis === true) {
+      // A second `G51.1` adds its axes to the ones already mirrored.
+      const nonzero = new Set([...(s.frames.find((f) => f.code === code)?.nonzero ?? []), ...this.blockAxes()]);
+      s.frames = s.frames.filter((f) => f.code !== code);
+      s.frames.push({ code, line, group, nonzero: [...nonzero] });
+    } else if (frame === 'open') {
       s.frames = s.frames.filter((f) => f.code !== code);
       s.frames.push({ code, line, group });
     } else if (frame === 'close') {
-      s.frames = s.frames.filter((f) => f.group !== group);
+      s.frames = s.frames.filter((f) => f.group !== group || this.keepsAxes(f));
     }
+  }
+
+  /** The axes the block writes. */
+  private blockAxes(): string[] {
+    return [...this.blockWords.keys()].filter((address) => this.axes.has(address));
+  }
+
+  /**
+   * `frameByAxis`: a closing block ends the frame for the axes it names (`G50.1 X0.` after
+   * `G51.1 X0. Y0.` leaves the mirror in Y), and for all of them when it names none. Whether
+   * the frame stays open.
+   */
+  private keepsAxes(frame: Frame): boolean {
+    if (this.entryOf(frame.code)?.frameByAxis !== true) return false;
+    const named = this.blockAxes();
+    if (named.length === 0) return false;
+    frame.nonzero = (frame.nonzero ?? []).filter((axis) => !named.includes(axis));
+    return frame.nonzero.length > 0;
   }
 
   /** Rule 13, `frameZeroWords` (owner decision of 2026-10-08) and `frameEmptyCloses` (M12.5). */

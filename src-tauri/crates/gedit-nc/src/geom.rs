@@ -16,6 +16,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 
 use crate::code_entry::{self, CallReading, CallSigns, Sets};
+use crate::cycles;
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::json::{float_repr, Json};
 use crate::lex::{self, Kind, Token};
@@ -284,7 +285,7 @@ pub const REASONS: &[(&str, &[&str], &str)] = &[
     ("machine-dependent", ALL_OPS, "this number is read differently on the machines of this control; choose the machine of this document"),
     ("distance-assumed", ALL_OPS, "the program does not say whether its positions are absolute or incremental before this block, and the machine sets no power-on mode; add G90 or G91 (or the control's form) at the top"),
     ("axis-unwritten", &["translate"], "the shift moves an axis the program has not written before this block, so where it starts is not known"),
-    ("position-unknown", TURNING, "where the tool is at the start of this block is not known (an axis not written yet, a machine position or a calculation before it, a jump or a loop that brings the tool here from another place or runs this block again from another position), and the transform needs it"),
+    ("position-unknown", TURNING, "where the tool is at the start of this block is not known (an axis not written yet, a machine position, a calculation or a subprogram call before it, a jump or a loop that brings the tool here from another place or runs this block again from another position), and the transform needs it"),
     ("unknown-code", ALL_OPS, "a code the database for this control does not know; it may change how the positions after it are read"),
     ("word-unknown", ALL_OPS, "a word gEdit cannot place: it may be a position, an angle or a direction, and it would be left as written"),
     ("rotary-word", TURNING, "a rotary axis moves to an angle other than 0 here, or stands at one; turning or mirroring the path would need its angle changed too, which gEdit does not do"),
@@ -293,6 +294,7 @@ pub const REASONS: &[(&str, &[&str], &str)] = &[
     ("selection-inside", ALL_OPS, "the selection starts or ends inside a cycle or a block that runs over several lines; select the whole of it"),
     ("selection-mode", &["mirror", "lathe-z-mirror"], "this block runs under an arc direction or a compensation side (G2/G3, G41/G42) set above the selection; the mirror would have to swap that code outside the selection. Start the selection at the block that sets it"),
     ("cycle-not-reviewed", ALL_OPS, "a cycle whose parameters gEdit has not been told about (or one the database does not know); its positions could not be moved with the path"),
+    ("cycle-probe", ALL_OPS, "a move that a signal can end (a probe move) while a drilling cycle is in force; the control's manual does not say what the block does there. Cancel the cycle before it"),
     ("cycle-position", ALL_OPS, "a cycle with positions of its own (a pattern, a pocket, a contour elsewhere) that gEdit does not move"),
     ("cycle-angle", TURNING, "a cycle that turns or places what it cuts by an angle or a corner of its own (a pocket's angle, the corner the tool stands at); gEdit does not turn or mirror those values, so the cycle would cut in the old direction"),
     ("cycle-level-empty", &["translate"], "a level of this cycle on the tool axis (its retract plane, reference plane or depth) is left empty, which the control reads as 0; a shift cannot move a value that is not written. Write the level as a number"),
@@ -4432,6 +4434,9 @@ pub fn refusals_in<'a>(
 
     if let Some(call) = line_has_call(block) {
         add("call", &call);
+    }
+    if let Some(probe) = cycles::probe_under_cycle(step, &tracker.interp) {
+        add("cycle-probe", &probe);
     }
     if let Some(first) = step.unknown_codes.first() {
         add("unknown-code", first);
