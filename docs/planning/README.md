@@ -19,7 +19,7 @@ These documents say how gEdit is built and why, what was planned and what became
 | [more-dialects.md](more-dialects.md) | The plan for the controls gEdit does not read yet (step D7): the order, what each costs, the open decisions. Proposed, not started |
 | [control-help-coverage.md](control-help-coverage.md) | What the built-in help of each control covers (code entries and templates), measured against the manuals, with the gaps |
 | [reviews/](reviews/README.md) | The owner's review pages (templates, code data, machine facts, manual checks, goldens) with the open sign-offs |
-| [syntax/](syntax/syntax-fanuc.md) | The syntax notes of the four controls, which the dialect data was written from, with what is still marked "verify": [Fanuc](syntax/syntax-fanuc.md), [Heidenhain](syntax/syntax-heidenhain.md), [Sinumerik](syntax/syntax-sinumerik.md), [Okuma](syntax/syntax-okuma.md) |
+| [syntax/](syntax/syntax-fanuc.md) | The syntax notes of the four controls, which the dialect data was written from, with what is still marked "verify": [Fanuc](syntax/syntax-fanuc.md), [Heidenhain](syntax/syntax-heidenhain.md), [Sinumerik](syntax/syntax-sinumerik.md), [Okuma](syntax/syntax-okuma.md). For step D7, not built yet: [Okuma machining centre](syntax/syntax-okuma-mc.md), [Haas](syntax/syntax-haas.md), [Mazak EIA/ISO](syntax/syntax-mazak.md) |
 | [GLOSSARY.md](../../GLOSSARY.md) | The words gEdit uses for its own things (channel, section, wait, channel view, change, aligned view, ...) and the words it avoids; the interface text and the docs use these terms |
 | [CODING_STANDARDS.md](../../CODING_STANDARDS.md) | The judgement rules that review agents read (every reader of a changed code-data member, refuse rather than guess) |
 
