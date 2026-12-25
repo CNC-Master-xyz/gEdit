@@ -290,6 +290,61 @@ describe('built-in code databases', () => {
 });
 
 describe('loadCodeDb', () => {
+  it('keeps the repeat role of a cycle without an expansion, and no other role', () => {
+    const count = { address: 'K', label: 'Repeat count', expandRole: 'repeat' };
+    const { db, problems } = load({
+      dialect: 'x',
+      version: 1,
+      codes: [
+        { code: 'G84', label: 'Tapping', sets: { cycle: 'start' }, params: [{ address: 'Z', label: 'Depth', expandRole: 'depth' }, count] },
+        { code: 'G87', label: 'Boring', sets: { cycle: 'start' }, params: [count, { ...count, address: 'L' }] },
+      ],
+    });
+    expect(db.codes.map((e) => e.params?.map((p) => p.expandRole ?? null))).toEqual([[null, 'repeat'], ['repeat', null]]);
+    expect(problems.map((p) => p.path)).toEqual(['codes[0].params[0].expandRole', 'codes[1].params[1].expandRole']);
+  });
+
+  it('copies mayStopShort', () => {
+    const { db, problems } = load({
+      dialect: 'x',
+      version: 1,
+      codes: [
+        { code: 'G31', label: 'Probe', group: 'motion', mayStopShort: true, sets: { motion: 'feed' } },
+        { code: 'G32', label: 'Thread', mayStopShort: 1 },
+      ],
+    });
+    expect(db.codes.map((e) => e.mayStopShort ?? null)).toEqual([true, null]);
+    expect(problems.map((p) => p.path)).toEqual(['codes[1].mayStopShort']);
+  });
+
+  it('copies callAfterMoves', () => {
+    const { db, problems } = load({
+      dialect: 'x',
+      version: 1,
+      codes: [
+        { code: 'MODIN', label: 'Call after every move', sets: { callAfterMoves: 'on' } },
+        { code: 'MODOUT', label: 'Off', sets: { callAfterMoves: 'no' } },
+      ],
+    });
+    expect(db.codes.map((e) => e.sets?.callAfterMoves ?? null)).toEqual(['on', null]);
+    expect(problems.map((p) => p.path)).toEqual(['codes[1].sets.callAfterMoves']);
+  });
+
+  it('copies frameByAxis of a code that opens a frame with its axis words as data', () => {
+    const { db, problems } = load({
+      dialect: 'x',
+      version: 1,
+      codes: [
+        { code: 'G51.1', label: 'Mirror', group: 'mirror', frame: 'open', axisWords: 'data', frameByAxis: true },
+        { code: 'G50.1', label: 'Mirror off', group: 'mirror', frame: 'close', axisWords: 'data', frameByAxis: true },
+        { code: 'G68', label: 'Rotation', group: 'frame', frame: 'open', frameByAxis: true },
+        { code: 'G51', label: 'Scaling', group: 'scaling', frame: 'open', axisWords: 'data', frameByAxis: 'yes' },
+      ],
+    });
+    expect(db.codes.map((e) => e.frameByAxis ?? null)).toEqual([true, null, null, null]);
+    expect(problems.map((p) => p.path)).toEqual(['codes[1].frameByAxis', 'codes[2].frameByAxis', 'codes[3].frameByAxis']);
+  });
+
   it('copies frameEmptyCloses beside frameZeroWords and drops a malformed one (M12.5, §7.16 #180)', () => {
     const { db, problems } = load({
       dialect: 'x',

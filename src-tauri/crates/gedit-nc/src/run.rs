@@ -877,6 +877,11 @@ pub const REASON_LABEL: &[(&str, &str, &str)] = &[
         "cycles not reviewed",
     ),
     (
+        "cycle-probe",
+        "probe move while a drilling cycle is in force",
+        "probe moves while a drilling cycle is in force",
+    ),
+    (
         "cycle-position",
         "cycle with positions of its own",
         "cycles with positions of their own",
@@ -1247,6 +1252,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             let (next, step) = self.tracker.line(text, start + i as i64, state, false);
             state = Some(next);
             geom::observe(&step, &mut self.tracker);
+            geom::forget_after_call(&step, &mut self.tracker);
         }
         self.first = first;
         if self.selection {
@@ -1258,6 +1264,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             state = Some(next);
             let block = self.judge(&step, index, text)?;
             self.blocks.push(block);
+            geom::forget_after_call(&step, &mut self.tracker);
         }
         self.end_first_blocks();
         if let Some(numbers) = named_outside {
@@ -2542,12 +2549,14 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         let mut state: Option<LineState> = None;
         let start = self.first - preceding.len() as i64;
         for (i, text) in preceding.iter().enumerate() {
-            let (next, _) = tracker.line(text, start + i as i64, state, false);
+            let (next, step) = tracker.line(text, start + i as i64, state, false);
             state = Some(next);
+            geom::forget_after_call(&step, &mut tracker);
         }
         for (index, text) in written.iter().enumerate() {
             let (next, step) = tracker.line(text, self.first + index as i64, state, true);
             state = Some(next);
+            geom::forget_after_call(&step, &mut tracker);
             // The walk pushes one block per line in order, so the block of line `index` is
             // `blocks[index]`; a search from the top for every line made the check quadratic.
             let at = if self.blocks.get(index).is_some_and(|b| b.index == index) {

@@ -915,6 +915,8 @@ struct Frame {
     code: String,
     line: i64,
     group: Option<String>,
+    /// What holds it open: the words away from zero (`frameZeroWords`) or the axes it was
+    /// opened for (`frameByAxis`).
     nonzero: BTreeSet<String>,
 }
 
@@ -954,6 +956,21 @@ fn facts_of(read: &CodeEntry) -> Facts {
         f_not_feed: read.f_not_feed,
         cycle: sets.get("cycle").as_str().map(str::to_string),
     }
+}
+
+/// The first keyword of the line and what stands behind it, up to a comment (`MCALL L100`);
+/// `None` when nothing does.
+fn called_behind(tokens: &[Token]) -> Option<String> {
+    let word = tokens
+        .iter()
+        .position(|token| token.kind == Kind::Keyword)?;
+    let behind: String = tokens[word + 1..]
+        .iter()
+        .filter(|token| token.kind != Kind::Comment)
+        .map(|token| token.text.as_str())
+        .collect();
+    let behind = behind.trim();
+    (!behind.is_empty()).then(|| format!("{} {}", tokens[word].text.trim(), behind))
 }
 
 fn word_seen(token: &Token, line: i64) -> WordSeen {
@@ -1044,6 +1061,7 @@ pub struct ModalInterpreter<'a> {
     has_zero_calls: bool,
     has_zero_frames: bool,
     zero_prefix: String,
+    has_axis_frames: bool,
     has_empty_closes: bool,
     has_block_feed: bool,
     has_modal_next: bool,
@@ -1071,6 +1089,9 @@ pub struct ModalInterpreter<'a> {
     modal_call: Option<CodeAt>,
     mcall: Option<Cycle>,
     block_modal_next: bool,
+    /// The programs the control runs after every move, the last one called last: Okuma `MODIN`
+    /// (`sets.callAfterMoves`), Sinumerik `MCALL` with a program behind it. Not in the state.
+    modal_programs: Vec<String>,
     frames: Vec<Frame>,
     tcp: Option<Tcp>,
     axis_plane: bool,
@@ -1197,6 +1218,7 @@ impl<'a> ModalInterpreter<'a> {
             zero_prefix: prefix
                 .filter(|prefix| prefix.chars().count() == 1)
                 .map_or(String::new(), upper),
+            has_axis_frames: codes.iter().any(|entry| entry.get("frameByAxis").is_true()),
             has_empty_closes: codes.iter().any(|entry| empty_closes_of(entry).is_some()),
             has_block_feed: codes.iter().any(|entry| entry.get("blockFeed").is_true()),
             has_modal_next: entries
@@ -1225,6 +1247,7 @@ impl<'a> ModalInterpreter<'a> {
             defined_cycle: None,
             modal_call: None,
             mcall: None,
+            modal_programs: Vec::new(),
             block_modal_next: false,
             frames: Vec::new(),
             tcp: None,
@@ -1294,6 +1317,7 @@ impl<'a> ModalInterpreter<'a> {
         self.defined_cycle = None;
         self.modal_call = None;
         self.mcall = None;
+        self.modal_programs.clear();
         self.block_modal_next = false;
         self.frames.clear();
         self.tcp = None;
@@ -1432,6 +1456,14 @@ impl<'a> ModalInterpreter<'a> {
         }
         for (code, place) in &codes {
             self.apply_code(code, line, *place);
+        }
+        if self.block_modal_next {
+            // `MCALL` alone ends the call; a cycle behind it is `mcall`; anything else is a
+            // program, which runs after every following move.
+            self.modal_programs.clear();
+            if self.mcall.is_none() {
+                self.modal_programs.extend(called_behind(tokens));
+            }
         }
         if self.has_block_feed
             && self.feed_back.is_none()
@@ -1629,6 +1661,13 @@ impl<'a> ModalInterpreter<'a> {
             pitch_feed: facts.pitch,
         };
         let ambiguous = facts.ambiguous.then(|| canonical.clone());
+        match sets.text("callAfterMoves") {
+            Some("on") => self.modal_programs.push(canonical.clone()),
+            Some("off") => {
+                self.modal_programs.pop();
+            }
+            _ => {}
+        }
         match facts.cycle.as_deref() {
             Some(kind @ ("define" | "call" | "call-modal")) => {
                 self.apply_defined(kind, &canonical, line, facts.pitch);
@@ -1674,7 +1713,8 @@ impl<'a> ModalInterpreter<'a> {
                 }
                 self.active_cycle = Some(cycle);
                 self.modal_ambiguous = ambiguous;
-            } else {
+            } else if facts.modal {
+                // A one-shot move (Fanuc `G31`) is no code of the motion group: it cancels nothing.
                 self.active_cycle = None;
                 self.modal_ambiguous = None;
             }
@@ -1693,7 +1733,7 @@ impl<'a> ModalInterpreter<'a> {
         self.block_values = false;
         self.block_words.clear();
         self.block_subs.clear();
-        if self.has_zero_frames {
+        if self.has_zero_frames || self.has_axis_frames {
             for token in tokens {
                 if token.kind != Kind::Word {
                     continue;
@@ -1808,10 +1848,49 @@ impl<'a> ModalInterpreter<'a> {
             frame = Some("close");
         }
         match frame {
+            Some("open") if entry.get("frameByAxis").is_true() => {
+                // A second `G51.1` adds its axes to the ones already mirrored.
+                let mut axes = self.block_axes();
+                if let Some(open) = self.frames.iter().find(|frame| frame.code == code) {
+                    axes.extend(open.nonzero.iter().cloned());
+                }
+                self.open_frame(code, line, group, axes);
+            }
             Some("open") => self.open_frame(code, line, group, BTreeSet::new()),
-            Some("close") => self.close_group(group),
+            Some("close") => self.close_axes(group),
             _ => {}
         }
+    }
+
+    /// The axes the block writes.
+    fn block_axes(&self) -> BTreeSet<String> {
+        self.block_words
+            .keys()
+            .filter(|address| self.axes.contains(*address))
+            .cloned()
+            .collect()
+    }
+
+    /// A closing code ends the frames of its group. One that was opened axis by axis
+    /// (`frameByAxis`) it ends only for the axes the block names: `G50.1 X0.` after
+    /// `G51.1 X0. Y0.` leaves the mirror in Y. A block that names no axis ends all of it.
+    fn close_axes(&mut self, group: Option<&str>) {
+        let named = self.block_axes();
+        let mut frames = std::mem::take(&mut self.frames);
+        frames.retain_mut(|frame| {
+            if frame.group.as_deref() != group {
+                return true;
+            }
+            let by_axis = self
+                .entry_at(&frame.code)
+                .is_some_and(|place| self.codes[place].get("frameByAxis").is_true());
+            if named.is_empty() || !by_axis {
+                return false;
+            }
+            frame.nonzero.retain(|axis| !named.contains(axis));
+            !frame.nonzero.is_empty()
+        });
+        self.frames = frames;
     }
 
     /// Rule 13, `frameZeroWords` (M10-2): the tilt is in force while any of its angle words
@@ -2383,6 +2462,11 @@ impl<'a> ModalInterpreter<'a> {
             return self.defined_cycle.as_ref();
         }
         self.mcall.as_ref()
+    }
+
+    /// The program the control runs after every move (`MODIN`, `MCALL L100`), as called.
+    pub fn modal_program(&self) -> Option<&str> {
+        self.modal_programs.last().map(String::as_str)
     }
 
     /// §7.4 `block`: `cycle` is the cycle that runs here, the defined one included.

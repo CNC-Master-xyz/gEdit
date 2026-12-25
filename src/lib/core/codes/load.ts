@@ -65,6 +65,8 @@ const SETS_VALUES = {
   // Phase 4 (P4b prelude, plan §6.3): the level a drilling cycle returns to while the code is
   // in force (Fanuc `G98` initial, `G99` the R point).
   cycleReturn: ['initial', 'r-plane'],
+  // Okuma `MODIN` and `MODOUT`: a program the control runs after every following move.
+  callAfterMoves: ['on', 'off'],
 } as const satisfies Record<string, readonly string[]>;
 
 /** P10: the `sets` members that are flags, `true` or absent (`false` is read as absent). */
@@ -539,6 +541,7 @@ function readEntry(
   // 2026-09: the scripts read these two from the loaded database as well.
   if (flag(raw.tapping, `${path}.tapping`, report)) entry.tapping = true;
   if (flag(raw.wordsAreData, `${path}.wordsAreData`, report)) entry.wordsAreData = true;
+  if (flag(raw.mayStopShort, `${path}.mayStopShort`, report)) entry.mayStopShort = true;
   // P9 (R3): the two flags extents and address arithmetic read instead of code lists.
   const axisWords = oneOf(raw.axisWords, AXIS_WORDS, `${path}.axisWords`, report);
   if (axisWords !== undefined) {
@@ -552,6 +555,15 @@ function readEntry(
   }
   const frame = oneOf(raw.frame, FRAMES, `${path}.frame`, report);
   if (frame !== undefined) entry.frame = frame;
+  // The frame opened axis by axis (Fanuc `G51.1 X0. Y0.`): the closing code ends it only for the
+  // axes it names, so the axis words of the block have to be data.
+  if (flag(raw.frameByAxis, `${path}.frameByAxis`, report)) {
+    if (entry.frame !== 'open' || entry.axisWords !== 'data') {
+      report({ path: `${path}.frameByAxis`, message: `frameByAxis of ${entry.code} needs frame "open" and axisWords "data"` });
+    } else {
+      entry.frameByAxis = true;
+    }
+  }
   // P10: the close a code makes when it is written without values (`CYCLE800()`, `TRANS`).
   const bare = oneOf(raw.frameWithoutValues, ['close'] as const, `${path}.frameWithoutValues`, report);
   if (bare !== undefined) entry.frameWithoutValues = bare;
@@ -660,12 +672,18 @@ function readEntry(
   const sets = readSets(raw.sets, `${path}.sets`, report);
   if (sets) entry.sets = sets;
   // Phase 4 (P4b prelude, plan §6.3): the expansion schema (after the parameters and `sets` it
-  // refers to) and the dwell form. A role without a schema means nothing and is dropped.
+  // refers to) and the dwell form. A role without a schema means nothing and is dropped, except
+  // the repeat count: it says where the tool stands after the block, expanded or not.
   const expand = readExpand(raw.expand, entry, `${path}.expand`, report);
   if (expand !== undefined) entry.expand = expand;
-  else if (entry.params?.some((p) => p.expandRole !== undefined)) {
-    entry.params.forEach((param, i) => {
+  else {
+    let repeats = false;
+    entry.params?.forEach((param, i) => {
       if (param.expandRole === undefined) return;
+      if (param.expandRole === 'repeat' && !repeats) {
+        repeats = true;
+        return;
+      }
       report({ path: `${path}.params[${i}].expandRole`, message: `expandRole needs a schema (expand) on ${entry.code}` });
       delete param.expandRole;
     });

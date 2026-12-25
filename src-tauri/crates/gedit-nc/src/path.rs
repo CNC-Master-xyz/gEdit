@@ -2112,6 +2112,16 @@ impl<'a> PathTracker<'a> {
             }
         }
         self.after_cycle(step, &written, !moves.is_empty(), &moves, line, &plane);
+        if entries.iter().any(|e| self.entries.of(e).may_stop_short) {
+            // The tool may stand anywhere between the start and the position the block writes.
+            let mut levels = (*self.levels).clone();
+            for (axis, _) in &moves {
+                self.pos.insert(axis, None);
+                levels.remove(axis);
+            }
+            self.levels = Rc::new(levels);
+            self.last_polar = None;
+        }
         true
     }
 
@@ -3273,14 +3283,9 @@ impl<'a> PathTracker<'a> {
         let entry = self.interp.entry(&running);
         let normal = plane_normal(plane);
         let label = format!("{} (line {})", running, line);
-        let repeat = entry.and_then(|entry| {
-            entry
-                .get("params")
-                .items()
-                .iter()
-                .filter(|p| is_dict(p) && p.get("expandRole").as_str() == Some("repeat"))
-                .find_map(|p| p.get("address").as_str().map(upper))
-        });
+        let repeat = entry
+            .and_then(|entry| self.entries.of(entry).repeat)
+            .map(upper);
         let token = repeat
             .as_deref()
             .and_then(|address| words.get(address))
@@ -3302,9 +3307,22 @@ impl<'a> PathTracker<'a> {
             None => Vec::new(),
         };
         if count == Some(0) {
-            // Drills nothing and moves nothing.
-            for axis in pair.iter().copied().chain(normal) {
-                targets.remove(axis);
+            // Drills nothing. Whether the tool goes to the position the block writes, the manuals
+            // do not say.
+            if let Some(normal) = normal {
+                targets.remove(normal);
+            }
+            let mut blind: Vec<String> = Vec::new();
+            for axis in pair {
+                if position(targets, axis).is_some() {
+                    targets.insert(axis, None);
+                    blind.push(axis.to_string());
+                }
+            }
+            if !blind.is_empty() {
+                let names: Vec<String> = blind.iter().map(|a| self.axes.label(a)).collect();
+                let names = Extra::Names(names.join(" and "));
+                self.miss(step, &blind, "cycle", &label, &running, Some(names));
             }
             return;
         }
