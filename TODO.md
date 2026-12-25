@@ -95,14 +95,14 @@ Left by the move of the built-in commands to Rust, the demo scripts, Backplot an
 - [ ] **Fanuc `G8` and `G54.4`** cannot carry the "alone" flag yet: the check would report the code's own `P` word.
 - [ ] **Fanuc lathe `rough-finish`:** the depth of cut still accepts 0.
 - [ ] **Gaps per control:** [the control help coverage page](docs/planning/control-help-coverage.md).
-- [ ] **Manuals that have arrived:** the OSP-P200M manual for an Okuma machining-centre profile (roadmap R9) and programming manuals for Citizen, Traub and WFL presets are in the knowledge base now; see the last section of [the coverage page](docs/planning/control-help-coverage.md#controls-in-the-knowledge-base-that-gedit-has-no-profile-for).
+- [ ] **Manuals that have arrived:** programming manuals for Citizen, Traub and WFL presets are in the knowledge base now; see the last section of [the coverage page](docs/planning/control-help-coverage.md#controls-in-the-knowledge-base-that-gedit-has-no-profile-for). (The OSP-P200M manual is used: the Okuma machining-centre dialect, roadmap R9, is done.)
 
 ## After v1.2.0
 
 One milestone at a time, each when the owner says so: [part D of the finish plan](docs/planning/v1.2-finish.md#d-after-v120).
 
 - D1 NC correctness, D2 speed, D3 code leftovers, then the rest of part D.
-- D7 more dialects: [the plan](docs/planning/more-dialects.md) is proposed; the owner confirmed the order (Okuma machining centre, then Haas and Mazak) on 2026-12-25. Not started: it waits for the owner's go and the answers to questions 2 to 8.
+- D7 more dialects: [the plan](docs/planning/more-dialects.md) is started on the owner's word (2026-12-25). D7.1 (Okuma machining centre) is built and documented; its open command cases are listed [there](docs/planning/more-dialects.md#d71-okuma-osp-machining-centre). D7.2 (Haas and Mazak) is next.
 - Not planned: [the roadmap](docs/planning/roadmap.md#not-planned). Native menus on Windows and Linux are in it.
 
 ## Wave Y — later (left over from Wave X)

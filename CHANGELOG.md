@@ -16,6 +16,7 @@ The built-in help of every control now covers more: 111 templates instead of 50,
 - **Okuma:** turning-spindle tapping, threading on the face, grooving, driven-tool deep-hole drilling and tapping, and subprograms. New codes include left-hand driven tapping (`G298`) and the M codes for waits, barriers and overrides.
 - **Sinumerik:** grooving, parting off, thread turning with `CYCLE97`, reaming, boring, tapping with a compensating chuck, hole patterns, pockets, face milling, swivelling (`CYCLE800`) and offset with rotation. New entries for the hole patterns, spigots, thread milling, `G450`/`G451` and `OFFN`.
 - **Templates of v1.2.0** had small corrections: Okuma fields now refuse 0 where the control needs more, Sinumerik safety distances must be above 0, and the Fanuc roughing template asks for a finishing feed.
+- **Okuma OSP machining centre**, a seventh dialect (`Okuma M` in the status bar), written from the control manuals. A milling program with a mark such as `G56 H…` opens with it; without one, choose it by hand. It has code help for 436 codes, 31 templates, the tool list (`T` prepares, `M06` changes) and the program map for these programs, and presets for the machine's unit system. Its drilling cycles are not written out by Expand Drilling Cycles, and some blocks are refused by the commands ([the limits](docs/user/dialects.md#what-the-commands-do-not-do-on-this-dialect)). Tried on three public programs, not on a machine.
 
 ### Changed
 
@@ -55,6 +56,7 @@ Wrong reports of the built-in commands, fixed:
 - **Work offsets that differ only in their number** (`G54.1 P1` and `P2`, `G15 H1` and `H2`, Klartext cycle 247) were one row in Extents, and the Backplot did not note that they are laid over each other. Each number is now an offset of its own.
 - **Scale Spindle Speeds changed the angle of `M19 S90`** to `S45`. An `S` that belongs to a code of its block is now left as written and reported; the Sinumerik code database says that of `M19`. On the other dialects no manual writes the angle there, so the `S` is still scaled.
 - **Sinumerik `G505` to `G599`** were not known. Extents counted the positions after them under `G54`; each is now a work offset of its own.
+- **Program checks after a tool change that does not name its tool** (Fanuc and Sinumerik: `T2` on one line and `M6` on the next, or `T#5 M6`): a later change back to the tool from before was taken for no change, so a missing spindle start after it was not reported.
 
 ## v1.2.0 (2026-12-08)
 

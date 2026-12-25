@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-396 entries of the code databases have a row here and carry `"review": "pending"`. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+396 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 436 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71). Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 
@@ -19,9 +19,10 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Heidenhain Klartext | `heidenhain.json` | 71 |
 | Okuma | `okuma.json` | 45 |
 | Sinumerik (turning and milling) | `sinumerik.json` | 192 |
-| **Total** | | **396** |
+| Okuma machining centre | `okuma-mill.json` | 436 |
+| **Total** | | **832** |
 
-The 111 templates have their own page: [templates.md](templates.md).
+The 142 templates have their own page: [templates.md](templates.md).
 
 ## Added in the v1.2.0 NC fix round
 
@@ -623,4 +624,20 @@ File `sinumerik.json`, 192 entries (96 in [the section above](#changed-with-the-
 | [ ] | `UNTIL` | Repeat until the condition holds | Sinumerik 840D sl NC programming manual 06/2019 (section for this entry not recorded; the record lists 3.7.4, 3.13.5.3, 3.14.10 and 3.25.1) | Read the jump or branch behaviour, the label and hover text against your control. |
 | [ ] | `LOOP` | Endless loop | Sinumerik 840D sl NC programming manual 06/2019 (section for this entry not recorded; the record lists 3.7.4, 3.13.5.3, 3.14.10 and 3.25.1) | Read the jump or branch behaviour, the label and hover text against your control. |
 | [ ] | `ENDLOOP` | End of the endless loop | Sinumerik 840D sl NC programming manual 06/2019 (section for this entry not recorded; the record lists 3.7.4, 3.13.5.3, 3.14.10 and 3.25.1) | Read the jump or branch behaviour, the label and hover text against your control. |
+
+## Okuma machining centre: added with D7.1
+
+File `okuma-mill.json`: 436 entries, every one `"review": "pending"` (counted in the file on
+2026-12-25). One row per code would be longer than it is useful, so the rows below take a group
+each. The manual and page of each code are in [the syntax note](../syntax/syntax-okuma-mc.md), in
+the sections the source column names; the code file itself names no page. Tick a row when the
+whole group is read; write the codes that are wrong beside it.
+
+| Done | Entries | Count | Source | What to check |
+|---|---|---|---|---|
+| [ ] | G codes | 177 | syntax note §6 | Label, description, group and words. Many special functions are named in the manual's tables only and have no words. |
+| [ ] | M codes | 207 | syntax note §7 | Label and description. `M138` to `M141`, `M238`, `M239`, `M326`, `M327`: the manual's table and chapter say opposite things. |
+| [ ] | Words: subprograms, jumps, hole patterns, area milling and others | 52 | syntax note §3.2, §6.5, §9 | Words in order, and what each one does. |
+| [ ] | Entries marked not verified | 10 (of the above) | syntax note §6 | `G14`, `G31`, `G33`, `G72`, `G96`, `G147`, `G172`, `G173`, `G178`, `G179`. |
+| [ ] | Marks that make the commands refuse or leave blocks | (of the above) | [dialect limits](../../user/dialects.md#what-the-commands-do-not-do-on-this-dialect) | That none refuses or moves a block your programs need. |
 

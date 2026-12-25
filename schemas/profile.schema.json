@@ -1345,6 +1345,14 @@
           "x-gedit-kind": "text-list",
           "x-gedit-advanced": true
         },
+        "storedFeedMax": {
+          "title": "Stored feed numbers",
+          "description": "For a control where a feed written as one digit without a decimal point picks a feed stored on the machine, the largest such digit, for example 9 on an Okuma machining centre (F1 to F9; F1. is 1 mm per minute). Scale Feed leaves these words as written and writes no result that would read as one. Left out: every feed word is a feed rate.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9,
+          "x-gedit-advanced": true
+        },
         "mainSpindle": {
           "title": "Main spindle number",
           "description": "The number of the main spindle where spindles are numbered, for example \"1\" on Siemens (S1= is then the main spindle).",

@@ -20,6 +20,7 @@ use crate::modal::{self, py_str, ModalInterpreter};
 use crate::re::{Match, Regex};
 use crate::run::{self, Scope};
 use crate::script::{self, Outcome};
+use crate::word_marks::{set_spindle_word, Angle};
 
 const TITLE: &str = "Program checks";
 
@@ -614,6 +615,8 @@ struct Run<'a> {
     every_number: Option<(i64, String)>,
     readings_dropped: usize,
     last_tool: Option<String>,
+    /// The code with its number (`G15 H0`) while every position is a machine position.
+    machine_system: Option<String>,
     tool_lengths: HashMap<usize, (i64, usize)>,
     tool_mix_reported: bool,
     notes: Vec<Json>,
@@ -650,6 +653,9 @@ struct Run<'a> {
     tool_ignore: Option<&'a Regex>,
     tool_pattern: Option<&'a Regex>,
     tool_from_before: bool,
+    /// `toolCall.toolFrom` is `same-line-or-last`: a change without a tool word loads the
+    /// one written before it.
+    tool_from_last: bool,
     program_start: Vec<&'a Regex>,
     program_end: Vec<&'a Regex>,
     stop_patterns: Vec<&'a Regex>,
@@ -689,6 +695,8 @@ struct Run<'a> {
     check_travel: bool,
     has_surface: bool,
     has_rpm: bool,
+    /// While an `S` is a position of the spindle (Okuma `G297`), it is no speed to check.
+    angle: Angle,
     twins: HashSet<String>,
     diameter_words: HashSet<String>,
     angular: HashSet<String>,
@@ -779,6 +787,7 @@ impl<'a> Run<'a> {
             every_number: None,
             readings_dropped: 0,
             last_tool: None,
+            machine_system: None,
             tool_lengths: HashMap::new(),
             tool_mix_reported: false,
             notes: Vec::new(),
@@ -838,6 +847,8 @@ impl<'a> Run<'a> {
             tool_pattern: patterns.tool.as_ref(),
             tool_from_before: profile.get("toolCall").get("toolFrom").as_str()
                 == Some("last-before"),
+            tool_from_last: profile.get("toolCall").get("toolFrom").as_str()
+                == Some("same-line-or-last"),
             program_start: patterns.program_start.iter().collect(),
             program_end: patterns.program_end.iter().collect(),
             stop_patterns: pattern_kind(cp, "stop"),
@@ -875,6 +886,7 @@ impl<'a> Run<'a> {
             check_travel: false,
             has_surface: false,
             has_rpm: false,
+            angle: None,
             twins: HashSet::new(),
             diameter_words: HashSet::new(),
             angular: HashSet::new(),
@@ -1887,6 +1899,27 @@ fn facts<'w>(w: &'w Written<'_>) -> &'w Facts {
     w.facts.as_deref().expect("a busy code has facts")
 }
 
+/// Whether the code picks a work coordinate system by its number `H`, of which 0 is the
+/// machine's own: its `H` starts at 0 (Okuma machining centre `G15` and `G16`; the lathe's
+/// start at 1).
+fn zero_is_machine(entry: Option<&Json>) -> bool {
+    entry.is_some_and(|entry| {
+        entry.get("params").items().iter().any(|param| {
+            param.get("address").as_str() == Some("H") && param.get("min").as_int() == Some(0)
+        })
+    })
+}
+
+/// Whether the `H` of the block is 0: `None` where the block writes none that can be read.
+fn system_is_zero(block: &Block) -> Option<bool> {
+    block
+        .tokens
+        .iter()
+        .find(|t| t.kind == Kind::Word && upper(address_of(t)) == "H")
+        .and_then(|t| t.value.as_ref())
+        .map(|value| lex::decimal_of(value).is_zero())
+}
+
 /// Every check that reads a whole block and the state it runs in.
 fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
     let emit = block.line >= run.first;
@@ -1895,6 +1928,8 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
     let words: Vec<usize> = (0..tokens.len())
         .filter(|i| tokens[*i].kind == Kind::Word)
         .collect();
+
+    set_spindle_word(&mut run.angle, &run.interp.entries, block.entries(), line);
 
     // -- the facts every check shares ---------------------------------------
     let moves = words.iter().any(|i| {
@@ -2034,6 +2069,15 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
             }
         }
     }
+    for w in &block.written {
+        let offset = w.entry.is_some_and(|entry| {
+            entry.get("group").as_str() == Some("offset") && entry.get("modal").is_true()
+        });
+        if offset && zero_is_machine(w.entry) {
+            run.machine_system = (system_is_zero(block) == Some(true))
+                .then(|| format!("{} H0", code_of(w.entry, &w.code)));
+        }
+    }
     let motion = own_motion.or(run.motion_modal);
     let mut tool_change = is_tool_change(run, block);
     let tool_called = tool_change;
@@ -2049,6 +2093,10 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
                 tool_change = false;
             }
             run.last_tool = Some(tool);
+        } else if run.tool_from_last || names_unread_tool(run, block) {
+            // The change loads a tool written on an earlier line, or one gEdit cannot read:
+            // the tool before it is not in the spindle any more.
+            run.last_tool = None;
         }
     }
 
@@ -2707,6 +2755,9 @@ fn check_speeds(run: &mut Run, block: &Block, words: &[usize]) {
             if plain && dwell {
                 continue; // a dwell's revolutions (`G4 S2`)
             }
+            if plain && run.angle.is_some() {
+                continue; // a position of the spindle (`G297`, `S90`)
+            }
             if upper_bound || lower_bound {
                 if !upper_bound {
                     continue; // a lower limit alone is neither a speed nor a clamp
@@ -2845,6 +2896,9 @@ fn check_travel<'a>(run: &mut Run<'a>, block: &Block<'a>, words: &[usize]) {
         if f.axis_words.as_deref() == Some("data") {
             return; // values, not positions (a coordinate set, a shift, a blank form)
         }
+        if zero_is_machine(w.entry) && system_is_zero(block) != Some(true) {
+            return; // another work coordinate system for this block, not the machine's
+        }
         if machine_code.is_none() {
             machine_code = Some(code_of(w.entry, &w.code));
         }
@@ -2872,7 +2926,8 @@ fn check_travel<'a>(run: &mut Run<'a>, block: &Block<'a>, words: &[usize]) {
             Some(found) => found,
             None => continue,
         };
-        let in_machine = machine_code.is_some() && !declared.contains(&address);
+        let in_machine = run.machine_system.is_some()
+            || (machine_code.is_some() && !declared.contains(&address));
         if !in_machine && (run.interp.frame().is_some() || run.interp.tcp().is_some()) {
             continue; // a rotated or tilted frame, or the tool tip under TCP: no axis position
         }
@@ -2946,7 +3001,10 @@ fn check_travel<'a>(run: &mut Run<'a>, block: &Block<'a>, words: &[usize]) {
             "{} is outside the travel of this machine, {} (in machine coordinates, {})",
             word_text(t, &literal, &value, run, &address),
             travel_text(run, &address, &low, &high),
-            machine_code.as_deref().unwrap_or("")
+            machine_code
+                .as_deref()
+                .or(run.machine_system.as_deref())
+                .unwrap_or("")
         );
         run.add(TRAVEL_LIMIT, line, "error", message);
     }
@@ -3219,13 +3277,15 @@ fn check_block_words(run: &mut Run, block: &Block, words: &[usize]) {
 }
 
 /// `blockWords` (M12.5 decision 8): a block with two tool words is legal when it also
-/// writes the tool-change code and the tool rule takes the first of the two words.
+/// writes the tool-change code and the tool rule takes the first of the two words, or the
+/// last one, where the control executes the rightmost word (Okuma machining centre).
 fn two_tools_with_change(run: &Run, block: &Block) -> bool {
     let (trigger, tool_address) = match (run.tool_trigger, &run.tool_address) {
         (Some(trigger), Some(address)) => (trigger, address),
         _ => return false,
     };
     let mut first: Option<&Token> = None;
+    let mut last: Option<&Token> = None;
     let mut change = false;
     for line in &block.lines {
         let mut blanked = line.masked.clone();
@@ -3241,6 +3301,7 @@ fn two_tools_with_change(run: &Run, block: &Block) -> bool {
                 if first.is_none() {
                     first = Some(t);
                 }
+                last = Some(t);
                 for slot in blanked.iter_mut().take(t.end).skip(t.start) {
                     *slot = ' ';
                 }
@@ -3250,22 +3311,23 @@ fn two_tools_with_change(run: &Run, block: &Block) -> bool {
             change = true;
         }
     }
-    let first = match first {
-        Some(first) if change => first,
+    let (first, last) = match (first, last) {
+        (Some(first), Some(last)) if change => (first, last),
         _ => return false,
     };
     let pattern = match run.tool_pattern {
         Some(pattern) => pattern,
         None => return true,
     };
-    let tool = tool_of(run, block);
-    let chars = chars_of(&first.text);
-    let found = match pattern.search(&chars) {
-        Some(found) => found,
-        None => return false,
+    let Some(tool) = tool_of(run, block) else {
+        return false;
     };
-    let station = station_in(pattern, &chars, &found);
-    tool.is_some_and(|tool| tool == station_text(&station))
+    [first, last].iter().any(|word| {
+        let chars = chars_of(&word.text);
+        pattern
+            .search(&chars)
+            .is_some_and(|found| station_text(&station_in(pattern, &chars, &found)) == tool)
+    })
 }
 
 /// `match.groupdict().get("tool") or match.group(0)`.
@@ -3298,6 +3360,14 @@ fn tool_of(run: &Run, block: &Block) -> Option<String> {
         let found = pattern.search(&line.masked)?;
         Some(station_text(&station_in(pattern, &line.masked, &found)))
     })
+}
+
+/// Whether a line of the block writes a tool number gEdit cannot read (`T=VC1`, `T#5`).
+fn names_unread_tool(run: &Run, block: &Block) -> bool {
+    block
+        .lines
+        .iter()
+        .any(|line| modal::unread_tool(block.line_tokens(line), &line.masked, run.cp).is_some())
 }
 
 /// The station a lone tool word names (`toolCall.tool`'s group), as its number, or `None`.

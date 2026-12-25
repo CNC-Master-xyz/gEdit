@@ -694,6 +694,13 @@ export interface Profile {
      */
     mainSpindle?: string;
     /**
+     * For a control where a feed written as a whole number from 1 to this, without a decimal
+     * point, picks a feed stored on the machine and is no feed rate (Okuma machining centre:
+     * 9, for `F1` to `F9`; `F1.` is a rate). Scale Feed leaves such a word and writes no
+     * result that reads as one.
+     */
+    storedFeedMax?: number;
+    /**
      * Phase 4 (P4a prelude; Phase 4 plan §6.2, AD-42). The words that give an arc its
      * direction in a dialect that writes no `G2`/`G3` (Klartext `{ "DR+": "ccw", "DR-": "cw" }`):
      * the word as written, an address followed by its sign alone, mapped to the direction as

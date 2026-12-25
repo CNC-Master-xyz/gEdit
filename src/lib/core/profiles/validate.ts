@@ -905,6 +905,8 @@ function checkAddresses(value: unknown, p: Problems, at = 'addresses', complete 
   optStrArr(addresses.offsetWords, `${at}.offsetWords`, p, { allow: ADDRESS });
   // 2026-09: the main spindle's number, as a spindle word writes it (`S1=` is spindle 1).
   optStr(addresses.mainSpindle, `${at}.mainSpindle`, p, /^[A-Za-z0-9]+$/);
+  // Okuma machining centre: `F1` to `F9` without a point pick a stored feed (one digit).
+  optNum(addresses.storedFeedMax, `${at}.storedFeedMax`, p, { int: true, min: 1, max: 9 });
 
   const feedUnitWords = optObj(addresses.feedUnitWords, `${at}.feedUnitWords`, p);
   if (feedUnitWords) {
