@@ -119,9 +119,38 @@
     CONFIGURATION_TAB,
   ];
 
-  /** The tabs, in order: the schema pages, then Machines, Profiles, Keyboard, Packages and Configuration. */
+  /** A group of the page list: its id (the heading is `settings.tabGroups.<id>`) and its pages. */
+  export interface TabGroup {
+    id: string;
+    tabs: DialogTab[];
+  }
+
+  /**
+   * The page list in groups, so ten pages read as four short lists: what the editor does,
+   * what describes the machine and its dialect, what extends gEdit, and gEdit itself.
+   */
+  const TAB_GROUPS: readonly { id: string; tabs: readonly DialogTab[] }[] = [
+    { id: 'general', tabs: ['appearance', 'editor', 'assistance', 'files'] },
+    { id: 'machines', tabs: [MACHINES_TAB, PROFILES_TAB] },
+    { id: 'extensions', tabs: ['scripts', PACKAGES_TAB] },
+    { id: 'program', tabs: [KEYBOARD_TAB, CONFIGURATION_TAB] },
+  ];
+
+  /**
+   * The groups that have a page, in order. A schema page no group names (a new category) goes
+   * to the end of the first group, so it cannot be left out of the dialog.
+   */
+  export function tabGroupsOf(pages: readonly SettingsPage[]): TabGroup[] {
+    const have: DialogTab[] = [...pages.map((page) => page.category), ...PAGE_TABS];
+    const groups = TAB_GROUPS.map((group) => ({ id: group.id, tabs: group.tabs.filter((tab) => have.includes(tab)) }));
+    const placed = new Set(groups.flatMap((group) => group.tabs));
+    groups[0].tabs.push(...have.filter((tab) => !placed.has(tab)));
+    return groups.filter((group) => group.tabs.length > 0);
+  }
+
+  /** The tabs in the order of the page list: group by group. */
   export function tabsOf(pages: readonly SettingsPage[]): DialogTab[] {
-    return [...pages.map((page) => page.category), ...PAGE_TABS];
+    return tabGroupsOf(pages).flatMap((group) => group.tabs);
   }
 
   /**
@@ -582,7 +611,8 @@
   const paths = settings.paths;
 
   const pages = pagesOf();
-  const tabs = tabsOf(pages);
+  const tabGroups = tabGroupsOf(pages);
+  const tabs = tabGroups.flatMap((group) => group.tabs);
   const readOnly = settings.isReadOnly();
   const report = settings.report();
 
@@ -1090,24 +1120,29 @@
         aria-label={t('settings.categoriesLabel')}
         bind:this={tablist}
       >
-        {#each tabs as tab (tab)}
-          <button
-            type="button"
-            role="tab"
-            id="settings-tab-{tab}"
-            class="tab"
-            class:selected={tab === active}
-            data-testid="settings-category"
-            data-category={tab}
-            data-invalid={invalid.has(tab) ? '1' : '0'}
-            aria-selected={tab === active}
-            aria-controls="settings-page-{tab}"
-            tabindex={tab === active ? 0 : -1}
-            onclick={() => void selectCategory(tab)}
-            onkeydown={onTabKey}
-          >
-            {categoryLabel(tab)}
-          </button>
+        {#each tabGroups as group (group.id)}
+          <div class="tab-heading" role="presentation" data-testid="settings-tab-group" data-group={group.id}>
+            {t(`settings.tabGroups.${group.id}`)}
+          </div>
+          {#each group.tabs as tab (tab)}
+            <button
+              type="button"
+              role="tab"
+              id="settings-tab-{tab}"
+              class="tab"
+              class:selected={tab === active}
+              data-testid="settings-category"
+              data-category={tab}
+              data-invalid={invalid.has(tab) ? '1' : '0'}
+              aria-selected={tab === active}
+              aria-controls="settings-page-{tab}"
+              tabindex={tab === active ? 0 : -1}
+              onclick={() => void selectCategory(tab)}
+              onkeydown={onTabKey}
+            >
+              {categoryLabel(tab)}
+            </button>
+          {/each}
         {/each}
       </div>
 
@@ -1342,6 +1377,19 @@
     gap: 2px;
     width: 160px;
     overflow-y: auto;
+  }
+
+  /* The heading of a group of pages: small and quiet, it is not a page. */
+  .tab-heading {
+    margin-top: 10px;
+    padding: 2px 8px;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .tab-heading:first-child {
+    margin-top: 0;
   }
 
   .tab {

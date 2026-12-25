@@ -131,6 +131,8 @@ const {
   submitDraft,
   toggleDefault,
   usersOf,
+  formSectionsOf,
+  shownSectionOf,
 } = await import('./MachinesPage.svelte');
 const { machines } = await import('$lib/stores/machines');
 const { codes } = await import('$lib/stores/codes');
@@ -907,5 +909,40 @@ describe('extra axes and builder codes (P4.43b)', () => {
     expect(await submitDraft(siemens({ [FIELD_EXTRA_AXES]: 'A1' }), deps)).toBe(false);
     expect(fake.add.mock.calls.length).toBe(calls);
     expect(fake.shown.at(-1)).toEqual({ text: t('machines.extra.notAxis', { item: 'A1' }), error: true });
+  });
+});
+
+// Settings layout step 3: the machine form is shown a part at a time.
+describe('the parts of the machine form', () => {
+  it('always has General, and the other parts a draft has, in the order of their tabs', () => {
+    expect(formSectionsOf({ channels: false, numbers: false, motion: false })).toEqual(['general']);
+    expect(formSectionsOf({ channels: true, numbers: true, motion: true })).toEqual(['general', 'channels', 'numbers', 'motion']);
+    expect(formSectionsOf({ channels: false, numbers: true, motion: true })).toEqual(['general', 'numbers', 'motion']);
+  });
+
+  it('shows the part asked for while the draft has it, else General', () => {
+    expect(shownSectionOf('motion', ['general', 'numbers', 'motion'])).toBe('motion');
+    expect(shownSectionOf('channels', ['general', 'numbers', 'motion'])).toBe('general');
+    expect(shownSectionOf('numbers', ['general'])).toBe('general');
+  });
+
+  it('keeps every part on the page, hidden, so its values and its errors are not lost', async () => {
+    const { readFileSync } = await import('node:fs');
+    const source = readFileSync(new URL('./MachinesPage.svelte', import.meta.url), 'utf8');
+    for (const part of ['general', 'channels', 'numbers', 'motion']) {
+      expect(source, part).toContain(`data-testid="machine-${part}-step" hidden={shown !== '${part}'}`);
+    }
+    // `display` on a part would undo `hidden`.
+    expect(source).toMatch(/\.channels-step\[hidden\],[\s\S]*display: none;/);
+    // A part with an error says so on its tab: it may be the reason Save is disabled.
+    expect(source).toContain("data-invalid={sectionInvalid[part] ? '1' : '0'}");
+    // A new form starts on its first part.
+    expect(source.match(/section = 'general';\n\s+draft = /g)).toHaveLength(3);
+  });
+
+  it('names its own button apart from the Save of the dialog, which stands right under it', async () => {
+    const { t, hasKey } = await import('$lib/i18n');
+    expect(hasKey('common.save')).toBe(true);
+    expect(t('machines.page.save')).not.toBe(t('common.save'));
   });
 });

@@ -1102,7 +1102,9 @@ in lower case, on every shipped dialect.
 | **Configuration** | Export everything you set up to one zip file, and import such a file with a preview and a backup — see [Export and import](configuration.md#export-and-import) |
 
 **How the dialog is laid out.** The dialog has one size, whatever page is shown: the list of
-pages stays on the left, and only the page on the right scrolls. On Appearance, Editor,
+pages stays on the left, and only the page on the right scrolls. The list is in four groups:
+*General* (Appearance, Editor, Assistance, Files), *Machines and dialects* (Machines,
+Profiles), *Extensions* (Scripts, Packages) and *gEdit* (Keyboard, Configuration). On Appearance, Editor,
 Assistance, Files and Scripts each setting is one line, with its name and a short explanation
 on the left and the control on the right; a number has a short box, and a path keeps the full
 width under its name. On the Keyboard page the text and the search box stay in place and the
@@ -1132,8 +1134,10 @@ you made in Settings named too, when there are both). With nothing typed, nothin
 Under the choice of theme, **Appearance** has a block **Code colours**: one row for each kind
 of word (block numbers, G codes, M codes, axis words, arc centres, feed, spindle speed, tool,
 variables, keywords and functions, comments, section headings, program start, end and name,
-other numbers, text in quotes, operators, unknown or invalid words), with the dark and the
-light theme side by side and the theme in use first. A row has a colour picker, the colour as
+other numbers, text in quotes, operators, unknown or invalid words). The table shows the
+colours of one theme, at first the theme in use; the switch above it changes to the other
+theme or to **Both** side by side. A theme with a colour that cannot be saved is shown
+whatever the switch says, so its message is never out of sight. A row has a colour picker, the colour as
 `#rrggbb`, the **contrast** against the editor background (for example *7.2 to 1*), and **Reset**,
 which goes back to the colour from the level below. The **open editor shows each change at
 once**; **Save** keeps the colours, and **Cancel** puts the old ones back. A colour that is too

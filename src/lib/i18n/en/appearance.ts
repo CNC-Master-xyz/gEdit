@@ -12,6 +12,9 @@ export default {
     dark: 'Dark theme',
     light: 'Light theme',
     inForce: 'in use now',
+    /** The switch above the table (settings layout step 3): one theme's colours, or both. */
+    both: 'Both',
+    viewLabel: 'Which theme the table shows',
     reset: 'Reset',
     resetLabel: 'Reset {role} on the {theme} background',
     resetHelp: 'Back to the colour from the level below',

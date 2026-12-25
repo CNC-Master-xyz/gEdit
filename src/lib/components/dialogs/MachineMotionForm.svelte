@@ -159,7 +159,7 @@
   {/if}
 
   <div class="group" data-testid="motion-units">
-    <FormRenderer fields={groups.units} {values} {errors} onChange={change} idPrefix="motion-" />
+    <FormRenderer layout="rows" fields={groups.units} {values} {errors} onChange={change} idPrefix="motion-" />
   </div>
 
   <section class="group" data-testid="motion-section" data-section="motion">
@@ -168,13 +168,13 @@
     <div class="grid" data-testid="motion-rapid">
       <FormRenderer fields={groups.rapid} {values} {errors} onChange={change} idPrefix="motion-" />
     </div>
-    <FormRenderer fields={groups.motion} {values} {errors} onChange={change} idPrefix="motion-" />
+    <FormRenderer layout="rows" fields={groups.motion} {values} {errors} onChange={change} idPrefix="motion-" />
   </section>
 
   <section class="group" data-testid="motion-section" data-section="limits">
     <h4 class="section">{t('machines.motion.limitsTitle')}</h4>
     <h5 class="sub">{t('machines.motion.spindleTitle')}</h5>
-    <FormRenderer fields={groups.spindle} {values} {errors} onChange={change} idPrefix="motion-" />
+    <FormRenderer layout="rows" fields={groups.spindle} {values} {errors} onChange={change} idPrefix="motion-" />
     <h5 class="sub">{t('machines.motion.travelTitle')}</h5>
     <div class="grid" data-testid="motion-travel">
       <FormRenderer fields={groups.travel} {values} {errors} onChange={change} idPrefix="motion-" />

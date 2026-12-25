@@ -23,6 +23,7 @@ import SettingsDialog, {
   PAGE_TABS,
   PROFILES_TAB,
   tabsOf,
+  tabGroupsOf,
   LIST_KEYS,
   changedValues,
   defaultValues,
@@ -130,11 +131,38 @@ describe('i18n of SETTING_FIELDS', () => {
 });
 
 describe('the tabs (M13, P4g)', () => {
-  it('ends with the five pages that are not settings: Machines, Profiles, Keyboard, Packages, Configuration', () => {
+  it('has every settings page and the five pages that are not settings, each once', () => {
     const tabs = tabsOf(pagesOf());
-    expect(tabs.slice(-5)).toEqual([MACHINES_TAB, PROFILES_TAB, KEYBOARD_TAB, PACKAGES_TAB, CONFIGURATION_TAB]);
-    expect(tabs.slice(0, -5)).toEqual(pagesOf().map((page) => page.category));
-    expect([...PAGE_TABS]).toEqual(tabs.slice(-5));
+    const expected = [...pagesOf().map((page) => page.category), ...PAGE_TABS];
+    expect([...tabs].sort()).toEqual([...expected].sort());
+    expect([...PAGE_TABS]).toEqual([MACHINES_TAB, PROFILES_TAB, KEYBOARD_TAB, PACKAGES_TAB, CONFIGURATION_TAB]);
+  });
+
+  // Layout step 3: ten pages read as four short lists.
+  it('lists the pages in four groups, each with a heading', () => {
+    const groups = tabGroupsOf(pagesOf());
+    expect(groups).toEqual([
+      { id: 'general', tabs: ['appearance', 'editor', 'assistance', 'files'] },
+      { id: 'machines', tabs: [MACHINES_TAB, PROFILES_TAB] },
+      { id: 'extensions', tabs: ['scripts', PACKAGES_TAB] },
+      { id: 'program', tabs: [KEYBOARD_TAB, CONFIGURATION_TAB] },
+    ]);
+    for (const group of groups) expect(hasKey(`settings.tabGroups.${group.id}`)).toBe(true);
+    expect(tabsOf(pagesOf())).toEqual(groups.flatMap((group) => group.tabs));
+  });
+
+  it('puts a settings page no group names into the first group, and leaves out a group without pages', () => {
+    const extra = { category: 'brandNew' as never, metas: [] };
+    const groups = tabGroupsOf([extra]);
+    expect(groups[0]).toEqual({ id: 'general', tabs: ['brandNew'] });
+    expect(groups.map((group) => group.id)).toEqual(['general', 'machines', 'extensions', 'program']);
+    expect(groups[2].tabs).toEqual([PACKAGES_TAB]);
+  });
+
+  it('draws the group headings in the page list, outside the tabs', () => {
+    const html = render(SettingsDialog, { props: { close: () => {} } }).body;
+    expect(html.match(/data-testid="settings-tab-group"/g)).toHaveLength(4);
+    expect(html).toMatch(/data-group="machines"[^>]*>\s*(<!--[^>]*-->)*\s*Machines and dialects/);
   });
 
   it('has a heading for each of the P4g tabs, and a placeholder page the work packages fill', () => {

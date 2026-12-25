@@ -342,6 +342,7 @@ export function machineFields(
         type: 'choice',
         label: t('machines.param.pointlessFeeds'),
         help: t('machines.param.pointlessFeedsHelp'),
+        more: t('machines.param.pointlessFeedsMore'),
         choices: feedChoicesOf(feeds).map((choice) => ({
           label: unconfirmed ? `${choice.label} (${t('machines.value.unconfirmed')})` : choice.label,
           value: choice.value,

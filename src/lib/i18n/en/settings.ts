@@ -23,6 +23,13 @@ export default {
   // The dialog frame
   title: 'Settings',
   categoriesLabel: 'Settings categories',
+  /** The headings of the page list (layout step 3): four short lists instead of one of ten. */
+  tabGroups: {
+    general: 'General',
+    machines: 'Machines and dialects',
+    extensions: 'Extensions',
+    program: 'gEdit',
+  },
   categories: {
     appearance: 'Appearance',
     editor: 'Editor',

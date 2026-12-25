@@ -157,6 +157,23 @@
   }
 
   /** The field of the first Add step: which dialect this machine runs. */
+  /** A part of the machine form. One is shown at a time; the others stay on the page, hidden. */
+  export type MachineFormSection = 'general' | 'channels' | 'numbers' | 'motion';
+
+  /** The parts a draft has, in the order of their tabs. `general` is always there. */
+  export function formSectionsOf(has: { channels: boolean; numbers: boolean; motion: boolean }): MachineFormSection[] {
+    const parts: MachineFormSection[] = ['general'];
+    if (has.channels) parts.push('channels');
+    if (has.numbers) parts.push('numbers');
+    if (has.motion) parts.push('motion');
+    return parts;
+  }
+
+  /** The part to show: the one asked for while the draft has it, else the first. */
+  export function shownSectionOf(wanted: MachineFormSection, parts: readonly MachineFormSection[]): MachineFormSection {
+    return parts.includes(wanted) ? wanted : 'general';
+  }
+
   export const FIELD_PROFILE = 'profile';
 
   const problemText = (deps: MachinesDeps, problem: MachineProblem): string =>
@@ -722,6 +739,7 @@
   });
   let form = $state<HTMLElement | undefined>(undefined);
 
+
   const profileFields = $derived(profileField(deps));
   const fields = $derived(draft ? fieldsFor(draft, deps) : []);
   const errors = $derived(draft ? { ...draftErrors(fields, draft, $list), ...extraErrorsOf(draft, deps) } : {});
@@ -736,6 +754,38 @@
   const blockedSave = $derived(
     Object.keys(errors).length > 0 || channelIssues.length > 0 || motionIssues.length > 0 || numberIssues.length > 0 || busy,
   );
+
+  // --- the parts of the form (settings layout step 3) ------------------------
+  // The form is several screens long, so one part is shown at a time. The others stay on the
+  // page, hidden, with their values and their errors; a part with an error is marked on its tab.
+  let section = $state<MachineFormSection>('general');
+  const sections = $derived(
+    draft
+      ? formSectionsOf({
+          channels: channelsDecl !== undefined && channelsDecl !== null,
+          numbers: numberRowsNow !== null && draft.kind !== 'duplicate',
+          motion: draft.motion !== undefined && draft.motion !== null && draft.kind !== 'duplicate',
+        })
+      : [],
+  );
+  const shown = $derived(shownSectionOf(section, sections));
+  const sectionLabel: Record<MachineFormSection, () => string> = {
+    general: () => t('machines.page.sectionGeneral'),
+    channels: () => t('machines.channels.title'),
+    numbers: () => t('machineNumbers.title'),
+    motion: () => t('machines.motion.title'),
+  };
+  /** Shows a part from its top: the page may be scrolled far down in the part that is left. */
+  function showSection(part: MachineFormSection): void {
+    section = part;
+    form?.scrollIntoView?.({ block: 'start' });
+  }
+  const sectionInvalid = $derived<Record<MachineFormSection, boolean>>({
+    general: Object.keys(errors).length > 0,
+    channels: channelIssues.length > 0,
+    numbers: numberIssues.length > 0,
+    motion: motionIssues.length > 0,
+  });
   /** The stored blocks' problems, shown until the user changes a field of the page (plan §6.4 rule 4). */
   const storedMotionProblems = $derived.by(() => {
     if (!draft || draft.kind !== 'edit' || draft.motion?.touched !== false) return [];
@@ -768,18 +818,21 @@
     const profileId = String(profileStep?.[FIELD_PROFILE] ?? '');
     if (profileId === '') return;
     profileStep = null;
+    section = 'general';
     draft = addDraft(profileId, deps);
   }
 
   function startEdit(row: MachineRow): void {
     const machine = machines.get(row.id);
     if (!machine || view.blocked) return;
+    section = 'general';
     draft = editDraft(machine, deps);
   }
 
   function startDuplicate(row: MachineRow): void {
     const machine = machines.get(row.id);
     if (!machine || view.blocked) return;
+    section = 'general';
     draft = duplicateDraft(machine, deps);
   }
 
@@ -938,10 +991,35 @@
       data-step="params"
       data-kind={draft.kind}
     >
-      <h3 class="form-title">{title}</h3>
-      <FormRenderer {fields} values={draft.values} {errors} onChange={set} />
+      <!--
+        The form is several screens long, so it is shown a part at a time. Its name and the tabs of
+        its parts stay at the top of the page while it scrolls, and its buttons at the bottom
+        (`.actions.kept`). A part that is not shown stays on the page, hidden, values and all.
+      -->
+      <div class="form-head">
+        <h3 class="form-title">{title}</h3>
+        {#if sections.length > 1}
+          <nav class="sections" data-testid="machine-sections" aria-label={t('machines.page.sectionsLabel')}>
+            {#each sections as part (part)}
+              <button
+                type="button"
+                class="section-link"
+                class:selected={part === shown}
+                data-testid="machine-section-link"
+                data-section={part}
+                data-invalid={sectionInvalid[part] ? '1' : '0'}
+                aria-current={part === shown ? 'true' : undefined}
+                onclick={() => showSection(part)}>{sectionLabel[part]()}</button
+              >
+            {/each}
+          </nav>
+        {/if}
+      </div>
+      <div class="general-step" data-testid="machine-general-step" hidden={shown !== 'general'}>
+        <FormRenderer {fields} values={draft.values} {errors} onChange={set} />
+      </div>
       {#if channelsDecl}
-        <div class="channels-step" data-testid="machine-channels-step">
+        <div class="channels-step" data-testid="machine-channels-step" hidden={shown !== 'channels'}>
           {#if draft.channels !== undefined && !formReadable(draft.channels)}
             <h3 class="form-title">{t('machines.channels.title')}</h3>
             <p class="notice" data-testid="channels-unreadable">{t('machines.channels.unreadable')}</p>
@@ -976,7 +1054,7 @@
         </div>
       {/if}
       {#if numberRowsNow !== null && draft.kind !== 'duplicate'}
-        <div class="numbers-step" data-testid="machine-numbers-step">
+        <div class="numbers-step" data-testid="machine-numbers-step" hidden={shown !== 'numbers'}>
           <MachineNumberForm
             rows={numberRowsNow}
             onChange={setNumbers}
@@ -989,7 +1067,7 @@
         </div>
       {/if}
       {#if draft.motion && draft.kind !== 'duplicate'}
-        <div class="motion-step" data-testid="machine-motion-step">
+        <div class="motion-step" data-testid="machine-motion-step" hidden={shown !== 'motion'}>
           <MachineMotionForm
             values={draft.motion.values}
             onChange={setMotion}
@@ -1002,7 +1080,7 @@
           />
         </div>
       {/if}
-      <div class="actions">
+      <div class="actions kept">
         <button
           type="button"
           class="action"
@@ -1165,16 +1243,14 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    margin-top: 12px;
-    padding-top: 10px;
-    border-top: 1px solid var(--border-color);
   }
 
-  .numbers-step,
-  .motion-step {
-    margin-top: 12px;
-    padding-top: 10px;
-    border-top: 1px solid var(--border-color);
+  /* One part of the form is shown at a time; `display` above would otherwise undo `hidden`. */
+  .general-step[hidden],
+  .channels-step[hidden],
+  .numbers-step[hidden],
+  .motion-step[hidden] {
+    display: none;
   }
 
   .form-help {
@@ -1187,6 +1263,71 @@
     margin: 0 0 8px;
     font-size: 13px;
     font-weight: 600;
+  }
+
+  /* The name of the form and the links to its parts stay at the top of the scrolling page. */
+  .form-head {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    align-items: center;
+    margin-bottom: 8px;
+    padding: 0 0 6px;
+    border-bottom: 1px solid var(--border-color);
+    background: var(--bg-panel);
+  }
+
+  .form-head .form-title {
+    flex: 1 1 auto;
+    margin: 0;
+  }
+
+  .sections {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+
+  .section-link {
+    padding: 3px 10px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--text-main);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .section-link:hover {
+    background: var(--surface-hover);
+  }
+
+  /* The part that is shown: the same tint and bar as the selected page of the dialog. */
+  .section-link.selected {
+    background: var(--accent-soft);
+    box-shadow: inset 0 -2px 0 var(--accent);
+    color: var(--text-active);
+  }
+
+  .section-link[data-invalid='1']::after {
+    content: ' !';
+    color: var(--danger-text);
+    font-weight: 700;
+  }
+
+  /* The buttons of the form stay at the bottom of the scrolling page. */
+  .actions.kept {
+    position: sticky;
+    z-index: 1;
+    bottom: 0;
+    margin-top: 8px;
+    padding: 8px 0 2px;
+    border-top: 1px solid var(--border-color);
+    background: var(--bg-panel);
   }
 
   .list {
