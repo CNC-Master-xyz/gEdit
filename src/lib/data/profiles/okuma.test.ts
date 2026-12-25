@@ -331,8 +331,16 @@ describe('an Okuma program is recognised as one', () => {
         'M30',
         '%',
       ].join('\n');
-      expect(ranked(null, program).winner, `${rows} rows`).toBe(MILL);
-      expect(detectProfile(BUILTINS, '/work/holes.nc', program, LATHE), `${rows} rows`).toBe(MILL);
+      // D7.2: with Haas in the list such a row is Haas's marker (`G72` with I, J and L and no lathe
+      // word), so the program opens as Haas. It never opens as the lathe.
+      expect(ranked(null, program).winner, `${rows} rows`).toBe('haas');
+      expect(detectProfile(BUILTINS, '/work/holes.nc', program, LATHE), `${rows} rows`).toBe('haas');
+      const table = scores(null, program);
+      expect(table.get('haas')! - table.get(OKUMA)!, `${rows} rows`).toBeGreaterThanOrEqual(MIN_MARGIN);
+      expect(table.get(MILL)! - table.get(OKUMA)!, `${rows} rows`).toBeGreaterThanOrEqual(MIN_MARGIN);
+      // Without the Haas profile the Fanuc mill reads it, as before.
+      const without = BUILTINS.filter((cp) => cp.profile.id !== 'haas');
+      expect(detectProfile(without, '/work/holes.nc', program, LATHE), `${rows} rows`).toBe(MILL);
     }
     for (const line of [row(10), 'G71 X10. Y=VC1 I5.', 'G72 X10. Y#101 I5.']) expect(scores(null, line).get(OKUMA), line).toBeLessThan(10);
     // Without a Y the line is still read as the lathe's thread cycle.
@@ -460,7 +468,13 @@ describe('an Okuma program is recognised as one', () => {
       for (const rule of cp.re.detectContent) if (rule.re.test(line) && rule.weight > best) best = rule.weight;
       return best;
     };
-    const offenders = otherDialectLines().filter((line) => strongest(okuma, line) > strongest(lathe, line));
+    // D7.2: Haas `G187` (its smoothness code) is a `G18x` number, which the lathe's rules take as a
+    // weak hint (3) because Fanuc lathes call builder macros by them. In a Haas program the lines
+    // that set it carry the Haas marker, which weighs more; only the bare cancel gets the hint.
+    const G187 = /^N\d+ G187( P[1-3]( E[.\d]+)?)?$/;
+    const offenders = otherDialectLines().filter(
+      (line) => strongest(okuma, line) > strongest(lathe, line) && !(G187.test(line) && strongest(okuma, line) === 3),
+    );
     expect(offenders).toEqual([]);
   });
 
