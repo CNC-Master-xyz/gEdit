@@ -290,6 +290,10 @@ F900`) is the path feed and is scaled; the `F900` is not. The tool list leaves s
 of its feed range too, and so do the inspector's *Feed* row and the hover: the feed in force
 stays the feed of the path.
 
+**A stored feed number is not a feed.** On an Okuma machining centre one digit without a
+decimal point, `F1` to `F9`, picks a feed stored on the machine. It is left as written and
+reported, and no result is written as one.
+
 **A dwell is not a feed.** In a dwell block the `F` word is a time — Okuma `G04 F2`,
 Sinumerik `G4 F2` — so it is never scaled and not counted as a feed rate; the summary says
 how many dwells it left as written.
@@ -435,6 +439,9 @@ no tool. A six-digit Okuma `T010203` is nose-radius set 01, station 02 and offse
 `T` inside a cycle block only switches the offset. A Sinumerik `T` carries no offset, so its
 list has no such column. On a Fanuc mill, `T0` followed by `M6` is an unload — no tool T0 —
 even when the two are on separate lines.
+
+On an Okuma machining centre the tool is the `T` in the `M06` block, or the last one before it;
+a `T` alone only prepares the next tool.
 
 On a Sinumerik milling program the tool is the `T` before `M6`, or, on a machine set to
 change the tool by `T` alone, every `T`
@@ -1391,8 +1398,9 @@ home position the control turns them to (that depends on `M138` and the settings
 machine).
 
 A rotation by **360** degrees gives the program back byte for byte. A turning program
-is refused: you can translate it, or mirror it in Z, but not rotate it. This includes an
-Okuma milling program, which opens with the turning profile ([Dialects](dialects.md#milling-on-okuma-and-sinumerik)).
+is refused: you can translate it, or mirror it in Z, but not rotate it. An Okuma
+machining-centre program that opened with the lathe dialect is refused too: set its dialect
+([Dialects](dialects.md#which-dialect-a-file-gets)).
 
 ### Mirror
 
@@ -1974,7 +1982,7 @@ never has to.
 | `[[params]]` | One block for each question the form asks ([Parameters](#parameters)) |
 
 `profiles` lists dialect ids — `fanuc-gcode`, `fanuc-lathe`, `heidenhain-klartext`,
-`okuma-osp`, `sinumerik`, `sinumerik-mill` — compared exactly: a script for `fanuc-gcode` is
+`okuma-osp`, `okuma-osp-mill`, `sinumerik`, `sinumerik-mill` — compared exactly: a script for `fanuc-gcode` is
 not offered on `fanuc-lathe`, and one for `sinumerik` is not offered on `sinumerik-mill`. An
 empty list means every dialect, and an id gEdit does not know is not reported.
 

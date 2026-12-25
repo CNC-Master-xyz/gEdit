@@ -26,7 +26,7 @@ saving it in a few steps.
 |---|---|
 | [Quick start](start.md) | Open a program, find your way, run a command, see the path, compare, save, and get help |
 | This page | The window, files, never losing work, navigation, searching, code help, comparing, settings, and the limits |
-| [Dialects](dialects.md) | Dialect profiles: what they decide, which six ship, how the dialect is picked |
+| [Dialects](dialects.md) | Dialect profiles: what they decide, which seven ship, how the dialect is picked |
 | [Machines](machines.md) | Machine configurations: what `X50` is worth on **your** control, how to tell gEdit, and how to move your machines to another computer |
 | [Your own profiles and code files](profiles.md) | Profiles for one shop, machine or folder, and your own G and M codes in the help; the Profiles page; when a profile of yours is used |
 | [Understanding a block](inspector.md) | The code inspector (what each word means on your machine and what is in force at the cursor, and changing a value from it), the hover with a cycle's parameters, and the motion colours |
@@ -1175,11 +1175,12 @@ Being clear about this saves disappointment on the shop floor.
   lathe program, and do not turn conventional milling back into climb milling: you do. Check
   the result on the machine's own simulation. What they do not cover is under
   [What translate, rotate and mirror do not cover](scripts.md#what-translate-rotate-and-mirror-do-not-cover).
-- **Six dialects: Fanuc mill, Fanuc lathe, Heidenhain Klartext, Okuma OSP for turning, and
-  Sinumerik 840D for turning and for milling.** Milling on an Okuma control is not covered:
-  an Okuma milling program opens with the turning profile, which reads some of its codes
-  wrongly — see [Dialects](dialects.md#milling-on-okuma-and-sinumerik). A program for any
-  other control opens with the profile that fits best.
+- **Seven dialects: Fanuc mill, Fanuc lathe, Heidenhain Klartext, Okuma OSP for turning and for
+  the machining centre, and Sinumerik 840D for turning and for milling.** The Okuma
+  machining-centre dialect was written from the control manual and not tried on a machine; some
+  blocks are refused or not caught yet — see
+  [Dialects](dialects.md#what-the-commands-do-not-do-on-this-dialect). A program for any other
+  control opens with the profile that fits best.
 - **Channels are read, not run.** For a control with several channels (two turrets, two
   paths) gEdit can show the channels apart and check that the wait codes fit each other. It
   does not know what a wait does at the machine, it reorders and synchronizes nothing, shows

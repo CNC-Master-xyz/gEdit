@@ -17,17 +17,17 @@ change only what differs.
 
 ## In brief
 
-- Six dialects ship: Fanuc mill, Fanuc lathe, Heidenhain Klartext, Okuma OSP lathe, Sinumerik 840D turning and milling. The status bar shows which one a program has.
+- Seven dialects ship: Fanuc mill, Fanuc lathe, Heidenhain Klartext, Okuma OSP lathe, Okuma OSP machining centre, Sinumerik 840D turning and milling. The status bar shows which one a program has.
 - gEdit picks the dialect from the file extension and the content (the first 400 non-empty lines). Content beats extension. A dialect you pick by hand is remembered for that file.
-- Milling on an Okuma control is not covered: the program opens with the turning profile and its code help cannot be trusted. A control with no profile is read by the closest dialect.
+- An Okuma machining-centre program opens with its own dialect, **Okuma M**, when it shows a milling mark such as `G56 H…`. Without one it opens as the lathe: set the dialect by hand. A control with no profile is read by the closest dialect.
 - Changing the dialect changes nothing in the text. If the status bar shows the wrong one, click it and choose.
 - The code help is written for the subset CAM systems emit. Your control's manual is the authority.
 
 | On this page | |
 |---|---|
-| [What ships](#what-ships), [Which dialect a file gets](#which-dialect-a-file-gets), [When gEdit is not sure](#when-gedit-is-not-sure) | The six profiles and how one is chosen |
+| [What ships](#what-ships), [Which dialect a file gets](#which-dialect-a-file-gets), [When gEdit is not sure](#when-gedit-is-not-sure) | The seven profiles and how one is chosen |
 | [What a profile decides](#what-a-profile-decides) | Comments, block numbers, tool changes, program start and end |
-| [The Fanuc lathe](#the-fanuc-iso-lathe-profile), [Okuma](#the-okuma-osp-lathe-profile), [Sinumerik turning](#the-sinumerik-840d-turning-profile), [Milling on Okuma and Sinumerik](#milling-on-okuma-and-sinumerik) | What is special to each |
+| [The Fanuc lathe](#the-fanuc-iso-lathe-profile), [Okuma lathe](#the-okuma-osp-lathe-profile), [Okuma machining centre](#the-okuma-osp-machining-centre-profile), [Sinumerik turning](#the-sinumerik-840d-turning-profile), [Sinumerik milling](#milling-on-sinumerik) | What is special to each |
 | [Names, texts and keywords](#names-texts-and-keywords-that-are-read-as-such), [Codes added from the control manuals](#codes-added-from-the-control-manuals) | What the code help covers |
 | [What the checks and the arithmetic read](#what-the-checks-and-the-arithmetic-read-from-a-dialect), [Other controls](#other-controls), [Writing your own profile](#writing-your-own-profile) | The rest |
 
@@ -39,15 +39,16 @@ change only what differs.
 | **Fanuc (ISO) lathe** | `Fanuc T` | Turning programs for Fanuc-style lathe controls, in G-code system A or B |
 | **Heidenhain Klartext** | `Heidenhain` | Klartext conversational programs (`BEGIN PGM` … `END PGM`) |
 | **Okuma OSP lathe** | `Okuma` | Turning programs for Okuma OSP lathe controls of the OSP-P200L kind: one or two turrets, the C axis and driven tools |
+| **Okuma OSP machining centre** | `Okuma M` | Milling programs for Okuma OSP machining-centre controls of the OSP-P200M kind |
 | **Sinumerik 840D (turning)** | `Sinumerik` | Turning programs for Siemens Sinumerik 840D controls, written in the control's own language |
 | **Sinumerik 840D (milling)** | `Sinumerik M` | Milling programs for Siemens Sinumerik 840D controls, in the same language: a tool change is `M6`, and a `T` alone only preselects the next tool |
 
-The Okuma profile is a **turning profile**: it was written for turning programs first, on
-purpose. A program for an Okuma machining centre is not covered yet — [Milling on Okuma and
-Sinumerik](#milling-on-okuma-and-sinumerik) says what happens to one today. Siemens has two
-profiles that share one language, one for turning and one for milling; the same section says
-what the milling one decides, and [Which dialect a file gets](#which-dialect-a-file-gets)
-how a Siemens program is sent to the right one.
+Okuma has two profiles that share the language, one for turning and one for the machining
+centre. The same numbers mean different things on the two, so the code help is separate:
+[The Okuma OSP machining centre profile](#the-okuma-osp-machining-centre-profile) says what the
+milling one decides, and [Which dialect a file gets](#which-dialect-a-file-gets) how a program
+is sent to the right one. Siemens has two profiles that share one language too, one for turning
+and one for milling; see [Milling on Sinumerik](#milling-on-sinumerik).
 
 A Siemens control can also be switched to read Fanuc-style ISO code. A program written for
 that mode is Fanuc code: read it with a Fanuc profile. Its content usually takes it there by
@@ -174,9 +175,25 @@ program moves `Y` on many lines too, and stays with turning because of its one t
 `M2=`), outside a comment or string, sends the whole file to the turning profile, however many
 milling operations it has. `G96`/`G97` alone and `DIAMOF` do not decide; a milling post that
 writes `G97 S…` stays milling. A folder rule of a profile of your own still wins. A file with neither kind of evidence — a subprogram that
-only moves — goes to the turning profile. Okuma has no milling profile: an Okuma
-milling program opens with the turning profile, from its `G15 H`/`G56 H` offsets as much as
-from its extension.
+only moves — goes to the turning profile.
+
+**Okuma milling or turning.** The two Okuma profiles share the extensions, the `$…MIN%` header,
+`G15 H…`/`G16 H…` and every other Okuma mark, so only what a machining centre writes picks it:
+
+- `G56 H…` on a line without `G43`/`G44` (the tool length compensation), and `G16 H0` with an
+  axis word (a move in machine coordinates). `G54`–`G59` with `H` count too, much less.
+- A line of area milling: `FMILR`, `FMILF`, `PMIL`, `PMILR`, `RMILO`, `RMILI` with their words,
+  or `OMIT R…`.
+- A little more: a drilling cycle with `R` and `M52`, `M53` or `M54`, and a `G71 Z…` alone.
+
+What only a lathe writes takes the machining centre out: a six-digit `T` word, `G96 S…`, a
+`G50 S…` speed limit, `SB=` beside a driven-tool code or an axis word, a LAP call, an arc with `L`,
+the lathe thread cycles and taps, and a `G15` alone in its block. A program with **none of the
+milling marks opens as the Okuma lathe**. That includes one whose only milling signs are hole
+patterns (they count the same for both), `M06`, `G17` or moves in `Y`. Set the dialect by hand
+for such a program: click the dialect in the status bar and choose **Okuma OSP machining
+centre**, or pick a [machine](machines.md#choosing-the-machine-for-a-document) of this dialect
+under **Other machines…**. gEdit remembers the choice for the file.
 
 **Programs with no header.** A CAM post often leaves the header out, and the content then has to
 decide. These shapes are read as they should be:
@@ -322,24 +339,24 @@ question mark or lose it.
 
 And the profiles of the other two controls (the Sinumerik milling profile has the same
 columns as the turning one, with the differences in
-[Milling on Okuma and Sinumerik](#milling-on-okuma-and-sinumerik)):
+[Milling on Sinumerik](#milling-on-sinumerik)):
 
-| | Okuma OSP lathe | Sinumerik 840D (turning) |
-|---|---|---|
-| File extensions | `.min` `.sub` `.ssb` — they decide the dialect on their own | `.mpf` `.spf` |
-| Comments | `( ... )` | `;` to the end of the line. Text in `"` quotes is a string, not a comment, and a `;` inside it is just a character |
-| Block numbers | `N` in front, optional: up to four digits, or a **name** that starts with a letter (`NLAP1`). A space has to follow it | `N` in front, optional, or a **main block** number `:20`. A label `NAME:` at the start of a block is a jump target of its own |
-| Block skip | `/` at the very start of the block or directly after the sequence number, no levels | `/`, or `/0` to `/9` with a level, in front of the block |
-| Decimal point | **never** significant: the machine's unit system scales every number, with a point or without — see [machines.md](machines.md#okuma-the-unit-system-scales-every-number) | not significant: `X10` and `X10.` are both 10 mm. The control's own language has no reading in increments, so no machine changes that |
-| Words | separated by spaces in the manual's own examples; gEdit also reads them packed | separated by spaces; packed single-letter words (`G1X10`) are read too |
-| Variables | `V1`…, system variables such as `VZOFZ`, and names of the program's own (`DIA1`) | `R1`…, `$` system variables (`$AA_IM[X]`), `DEF` variables and other names |
-| Continuation | a line that starts with `$` continues the block above it | — |
-| Tool call | the `T` word alone: three or four digits (station, offset; `T100` is station 1), or six (nose-radius set, station, offset), with three-digit offsets as a machine choice; not a `T` inside a cycle block, not station `00` | every `T` word except `T0`: `T3`, `T="NAME"`, `T1=5` for spindle 1; never a `T` inside a string. With tool management on, `T=5` is a magazine location, which gEdit shows as tool 5 |
-| Axes | `X` `Z` `C` `Y`; `X` is a diameter, in incremental mode too. `U` and `W` are finish allowances, not incremental moves | `X` `Z` `C` `Y`; `X` is a diameter while diameter programming is on, which is how a program is assumed to start |
-| Program start / end | `O` plus up to four letters or digits, on a line of its own / `M02`, `M30`, and `RTS` for a subprogram | the `%_N_NAME_MPF` or `%NAME_MPF` header or `PROC name` / `M30`, `M2`, and `M17` or `RET` for a subprogram |
-| Renumber defaults | start 10, step 10, no padding, at most 9999 and then it stops, restart at each `O` program, skip `$`, `%`, `O` and comment lines; a name such as `NLAP1` is never renumbered | start 10, step 10, no padding, at most 2147483647 (the control's limit) and then it stops (the control wants every number once), restart at each program start, skip `%`, `;`, `PROC`, `DEF` and `EXTERN` lines; a label is never renumbered |
-| Jumps that point at a block number | `GOTO N…`, `IF […] N…`, and a LAP call (`G85`–`G88`) whose shape starts at a numbered block; always a block of the program they stand in (`CALL O…` names a program, no block) | `GOTOF`, `GOTOB`, `GOTO` and `GOTOC` followed by `N…` or by a main block `:20`; a jump to a label goes by its name |
-| Code help entries | 195 codes (6 not verified yet) and 28 addresses | 277 codes (3 not verified yet) and 20 addresses, for turning and milling alike |
+| | Okuma OSP lathe | Okuma OSP machining centre | Sinumerik 840D (turning) |
+|---|---|---|---|
+| File extensions | `.min` `.sub` `.ssb` — they decide the dialect on their own | `.min` `.sub` `.ssb`, the same as the lathe: the content tells them apart | `.mpf` `.spf` |
+| Comments | `( ... )` | `( ... )` | `;` to the end of the line. Text in `"` quotes is a string, not a comment, and a `;` inside it is just a character |
+| Block numbers | `N` in front, optional: up to four digits, or a **name** that starts with a letter (`NLAP1`). A space has to follow it | `N` in front, optional: up to **five** digits, or a name that starts with a letter. A space has to follow a name | `N` in front, optional, or a **main block** number `:20`. A label `NAME:` at the start of a block is a jump target of its own |
+| Block skip | `/` at the very start of the block or directly after the sequence number, no levels | `/` at the very start of the block, or `/1` to `/9` | `/`, or `/0` to `/9` with a level, in front of the block |
+| Decimal point | **never** significant: the machine's unit system scales every number, with a point or without — see [machines.md](machines.md#okuma-the-unit-system-scales-every-number) | a machine choice: see [the presets](#presets-the-unit-system-of-the-machine) | not significant: `X10` and `X10.` are both 10 mm. The control's own language has no reading in increments, so no machine changes that |
+| Words | separated by spaces in the manual's own examples; gEdit also reads them packed | separated by spaces; gEdit also reads them packed | separated by spaces; packed single-letter words (`G1X10`) are read too |
+| Variables | `V1`…, system variables such as `VZOFZ`, and names of the program's own (`DIA1`) | `VC1`…, system variables such as `VZOFZ[1]`, and names of the program's own | `R1`…, `$` system variables (`$AA_IM[X]`), `DEF` variables and other names |
+| Continuation | a line that starts with `$` continues the block above it | a line that starts with `&` or `$` continues the block above it | — |
+| Tool call | the `T` word alone: three or four digits (station, offset; `T100` is station 1), or six (nose-radius set, station, offset), with three-digit offsets as a machine choice; not a `T` inside a cycle block, not station `00` | `T` (up to four digits) prepares the next tool, `M06` changes it | every `T` word except `T0`: `T3`, `T="NAME"`, `T1=5` for spindle 1; never a `T` inside a string. With tool management on, `T=5` is a magazine location, which gEdit shows as tool 5 |
+| Axes | `X` `Z` `C` `Y`; `X` is a diameter, in incremental mode too. `U` and `W` are finish allowances, not incremental moves | `X` `Y` `Z` `A` `B` `C` `U` `V` `W`; no diameter axis | `X` `Z` `C` `Y`; `X` is a diameter while diameter programming is on, which is how a program is assumed to start |
+| Program start / end | `O` plus up to four letters or digits, on a line of its own / `M02`, `M30`, and `RTS` for a subprogram | `O` plus up to four letters or digits, on a line of its own / `M02`, `M30`, and `RTS` for a subprogram | the `%_N_NAME_MPF` or `%NAME_MPF` header or `PROC name` / `M30`, `M2`, and `M17` or `RET` for a subprogram |
+| Renumber defaults | start 10, step 10, no padding, at most 9999 and then it stops, restart at each `O` program, skip `$`, `%`, `O` and comment lines; a name such as `NLAP1` is never renumbered | start 10, step 10, no padding, at most 99999 and then it stops, restart at each `O` program, skip `$`, `&`, `%`, `O` and comment lines | start 10, step 10, no padding, at most 2147483647 (the control's limit) and then it stops (the control wants every number once), restart at each program start, skip `%`, `;`, `PROC`, `DEF` and `EXTERN` lines; a label is never renumbered |
+| Jumps that point at a block number | `GOTO N…`, `IF […] N…`, and a LAP call (`G85`–`G88`) whose shape starts at a numbered block; always a block of the program they stand in (`CALL O…` names a program, no block) | `GOTO N…` and `IF […] N…` | `GOTOF`, `GOTOB`, `GOTO` and `GOTOC` followed by `N…` or by a main block `:20`; a jump to a label goes by its name |
+| Code help entries | 195 codes (6 not verified yet) and 28 addresses | 436 codes (10 not verified yet) and 29 addresses | 277 codes (3 not verified yet) and 20 addresses, for turning and milling alike |
 
 The extensions row is what the Open and Save As dialogs list for each dialect on Windows
 and Linux; which of them count in detection is under
@@ -349,7 +366,7 @@ whatever the dialect — see [transformations.md](transformations.md#renumber-bl
 
 "Not verified yet" means the project wrote the entry but has not been able to check it
 against the control's own documentation: the hover leaves it out and the completion list
-marks it (see [Code help](README.md#code-help)). On Okuma that is six entries: `G36`/`G37`,
+marks it (see [Code help](README.md#code-help)). On the Okuma lathe that is six entries: `G36`/`G37`,
 whose format no manual gives, `G107`/`G108`, and `G142`/`G143`, which only an older code
 table names; on Sinumerik it is three: `G942`, `G952` and `M19`; on Klartext there is none: `M89`
 is the modal cycle call, which calls the cycle defined last after every positioning block
@@ -365,7 +382,7 @@ mostly does — and gEdit reads either one; a value keeps whichever mark it was 
 when a script rewrites it.
 
 **Typing.** Every shipped profile also decides two things about how the editor behaves while
-you type, and they are the same on all six: letters typed in code are made upper case (a
+you type, and they are the same on all seven: letters typed in code are made upper case (a
 comment, a string and free text are left as typed), and a key press that would run two
 blocks together is refused. See [Typing](README.md#typing-forced-upper-case-and-no-accidental-joins);
 a profile of your own can change either one.
@@ -381,7 +398,8 @@ The program map lists what each profile calls worth listing:
   sequences such as `NLAP1`, `CALL O…` and `MODIN O…`, the G-code macro calls (`G161`–`G176`,
   `G205`–`G214`), `M00`/`M01` stops and the ends (`M02`, `M30`, `RTS`). A line lists one
   item, and a named block that ends the program (`NEND M02`) is listed as the end, with
-  the name in its text;
+  the name in its text. On the **Okuma machining centre** the calls are `CALL O…`, `MODIN O…`,
+  the macro codes `G101`–`G120` and `G301`–`G399` and `M201`–`M210`;
 - for **Sinumerik**, the `%_N_…` header and `PROC`, labels, whole-line `;` comments (lines of
   `-`, `*`, `=` or `_` left out), the text of every `MSG("…")`, subprogram and cycle calls,
   `M0`/`M1` stops and the ends (`M30`, `M2`, `M17`, `RET`).
@@ -702,8 +720,8 @@ control manages its tools, not by gEdit: it reads both. A name is compared exact
 written, capitals included, and a name made of digits is still a name: the tool list keeps
 `T="007"` apart from tool number 7. Whether `T` alone changes the tool or a machine needs
 `M6` as well is set up by the machine builder, and this profile takes the turret answer;
-the milling profile takes the other one, see [Milling on Okuma and
-Sinumerik](#milling-on-okuma-and-sinumerik).
+the milling profile takes the other one, see [Milling on
+Sinumerik](#milling-on-sinumerik).
 
 **Numbers are read as written.** In the control's own language `X50` and `X50.` are both
 50 mm; there is no reading in increments, so the profile has one number reading and a
@@ -826,7 +844,113 @@ to the dialect, while hover, the inspector, the extents and the number reading f
 machine. Without the entry, `AA=90` is an assignment, `AA90` an unknown word and a lone `QQ0` a
 call, which is what the control's manual says they are.
 
-## Milling on Okuma and Sinumerik
+## The Okuma OSP machining centre profile
+
+For milling programs of the kind CAM posts write for Okuma OSP machining-centre controls. It is
+a child of the Okuma lathe profile: the comments, the names, the block numbers and the colouring
+are the same. The codes have a database of their own, because many numbers mean something else.
+It was written from the OSP-P200M programming manual (2005 and 2011) and tried on three public
+programs. It was **not tried on a machine**, and OSP-P300 and newer controls are not covered.
+
+**What the program writes.**
+
+- **Block numbers.** A sequence number or name has up to five characters after the `N`
+  (`N46260`, `NSTART`).
+- **Tools.** `T` prepares the next tool and takes up to four digits, a tool number only. `M06`
+  changes it. The tool of a change is the `T` in the `M06` block, or the last `T` before it; with
+  two `T` words the last one counts. `M67`, `M70`, `M71`, `M77`, `M172` and `M177` change the
+  tool too (for other spindles, attachments and changes by hand). A `T` without a change gets no
+  entry in the program map or the tool list.
+- **Work coordinate systems.** `G15 H…` selects one and stays; `G16 H…` uses one for its own
+  block only. `H0` is the machine coordinate system, so `G0 G16 H0 Z…` is the usual retract.
+- **Variables** are `VC1`…`VC200` (more as an option). The lathe writes `V1`.
+- **Hole patterns** (`LAA`, `GRDX`, `GRDY`, `DGRDX`, `DGRDY`, `SQRX`, `SQRY`, `BHC`, `ARC`, with
+  `OMIT` and `RSTRT`) and **area milling** (`FMILR`, `FMILF`, `PMIL`, `PMILR`, `RMILO`, `RMILI`)
+  are words, and the code help explains them.
+- **One-digit feeds.** `F1`–`F9` without a decimal point picks a feed stored on the machine (an
+  option of the control), not 1–9 mm/min. `F1.` is 1 mm per minute. Scale Feed leaves these
+  words as written and writes no result that would read as one.
+
+**The same numbers mean something else than on a Fanuc mill.**
+
+| | Fanuc mill | Okuma machining centre |
+|---|---|---|
+| `G53`–`G59` | machine coordinates and work offsets | tool length compensation with `H` (`G56` is Z, `G53` is off) |
+| Work offsets | `G54`–`G59`, `G54.1` | `G15 H…`, `G16 H…` |
+| `G15`, `G16` | polar coordinates | work coordinate systems (above) |
+| `G43`, `G44` | tool length offset | 3D compensation off and on (option) |
+| `G68`, `G69` | rotation on and off | tilted plane **off** and **on** |
+| `G71` | – | the return height for `M53` |
+| Return level after a hole | `G98`, `G99` | `M53` (to the `G71` level), `M54` (to `R`), `M52` |
+| `G20`, `G21` | switch inch and metric | only check which unit the machine is set to |
+| `G28`, `G49`, `G65` | reference return, offset off, macro call | do not exist; `G30 P…` moves to a fixed position |
+| Subprograms | `M98` / `M99` | `CALL O…` / `RTS`, `MODIN O…` / `MODOUT` |
+| Variables | `#100` | `VC1` |
+
+`G80` ends a drilling cycle and stops the spindle, unless `G0` or `G1` ended the cycle first.
+
+**Code help.** 436 codes (177 G codes, 207 M codes and 52 words) and 31 templates, all marked
+*Review pending*. Many special functions (five-axis, high-speed, turning on the mill) are named
+in the manual's tables only; their entries give the name and no words. Ten are marked not
+verified: `G14`, `G31`, `G33`, `G72`, `G96`, `G147`, `G172`, `G173`, `G178`, `G179`.
+
+### Presets: the unit system of the machine
+
+As on the lathe, the unit system of the machine decides what every number is worth
+([machines.md](machines.md#okuma-the-unit-system-scales-every-number)), so no value is computed
+until you choose a machine. Four presets ship: **Unit 1 mm** (the assumed default), **Unit
+1 µm**, **Unit 10 µm** (metric only) and **The point decides**, where `X50.` is 50 mm and `X50`
+is 0.05 mm. Feed and dwell units are set separately on the machine; check them. Without a
+machine setting, gEdit assumes plane `G17`, feed per minute `G94` and absolute positions `G90`.
+
+### What the commands do not do on this dialect
+
+The tool list, Check Program, Extents, the Backplot and the scripts run on these programs. Some
+blocks are refused or left as written, and a few cases are not caught yet. This list is the
+current state.
+
+**Refused or left.** Translate, rotate and mirror change nothing and list the blocks. Address
+arithmetic changes the rest and lists the blocks it left. The text you see is in the second column.
+
+| Blocks | What you are told |
+|---|---|
+| Expand Drilling Cycles: every drilling cycle | gEdit has no description of how this cycle moves. The cycles are not written out |
+| From `G11`, `G51`, `G62`, `G69` or `COPY` until it is cancelled (`G10`, `G50`, mirror off, `G68`, `COPYE`) | a coordinate rotation, mirror, scaling, polar command or tilted plane is in force (Address arithmetic: *inside the coordinate frame of …*) |
+| `G147`, the arcs `G172`/`G173`, `G175`–`G174` and the turning mode `G431`–`G430` | the same |
+| From `G101`–`G110` to `G100`, and from `CALIN` to `CALOUT` | the same |
+| `CALL`, `G111`–`G120` and `M201`–`M210` blocks, and from `MODIN` to `MODOUT` | a subprogram or macro call: the called program's positions are not in this document |
+| The area milling words `FMILR` … `RMILI`, the thread cycles `G33`, `G178`, `G179` | a cycle whose parameters gEdit has not been told about |
+| `G92` | it sets or shifts the coordinate system |
+| `G22` with limits | a cycle with positions of its own (Address arithmetic moves the program and names the block) |
+| `G16 Hn` with `n` not 0 | Address arithmetic and Extents call it a machine position |
+
+**Stricter than needed, may be lifted later.** These are refused although a program could be
+moved. The message is the one about a coordinate rotation or frame, although none is in force.
+
+| Refused | |
+|---|---|
+| From `M53` to `M54` | because `G71 Z…` is not moved yet |
+| From `G60` until the next `G0`–`G3` | every `G60`, outside a cycle too |
+| From a hole pattern until `G80` | also when `G0` ended the pattern |
+| From `G16 Hn` (`n` not 0) until `G16 H0` | although `G16` holds for one block on the control |
+| A drilling cycle that writes `U`, `V` or `W`, even `W0` | |
+| A cycle block with `NOEX` and a position or `R` | |
+
+**Not caught yet. Check these by hand.**
+
+- Under `G15 H0` the positions are machine positions, but translate, rotate, mirror and Address
+  arithmetic move them like work positions.
+- After `G297` an `S` is a spindle position, but Scale Spindle Speed scales it.
+- The tool list shows a spindle position after `G297` as a speed, and a one-digit `F` as a feed.
+  Statistics and Time counts a one-digit `F` as that many mm per minute.
+- A selection that starts below a hole pattern or an area milling block can be rotated, mirrored
+  or moved from the wrong start point. Select from an absolute move further up, or run on the
+  whole program.
+- With nested `MODIN`, the first `MODOUT` ends both for gEdit; the control ends only the last.
+- A `U`, `V` or `W` that first appears in a later block of a running cycle is not noticed.
+- A cycle code and `G0` in the same block: gEdit takes the `G0` as ending the cycle.
+
+## Milling on Sinumerik
 
 **Sinumerik has a milling profile**, *Sinumerik 840D (milling)*, `Sinumerik M` in the status
 bar. It is a small child of the turning one: the same comments, strings, block numbers,
@@ -871,20 +995,6 @@ and `TRANSMIT`, `TRACYL` and `TRAANG` too; `CYCLE800` is a tilted plane, which i
 `Y` axis writes `TRANSMIT`, `TRACYL`, `LIMS=` or `G96`, and a Siemens file is sent to turning
 on those words, its `M6` tool changes and `Y` moves included. If you want the milling rules for one
 such program, set the dialect by hand.
-
-**Okuma has no milling profile.** An Okuma milling program opens with the turning profile —
-from its `G15 H`/`G16 H`/`G56 H` offsets as much as from its extension, so at least it is read
-as Okuma rather than as a Fanuc lathe program. Okuma's machining-centre controls share the
-look of the lathe language but not the meaning of its codes: a milling program opened with
-the lathe profile gets lathe meanings for its G-codes — **do not trust the code help on
-it**. The **tool list of an Okuma milling program is not reliable**: on those controls a `T`
-word only prepares the next tool and `M06` changes it, but this profile takes a `T` word of
-three, four or six digits for a change and reads no `M06`, so a preparation is listed as a
-change, a tool number of one or two digits is missed, and a station-and-offset reading is shown
-that a machining centre does not have. An Okuma milling profile needs a code database of its
-own, because on those controls the same numbers mean different things, and its tool reading
-(a `T` of up to four digits prepares, `M06` changes) with it. That waits for real milling
-programs and the control's programming manual to write it from.
 
 ## Names, texts and keywords that are read as such
 
@@ -1009,6 +1119,7 @@ the dialects give them:
 | **Fanuc lathe** | The same, except that it has no `G43.4` or `G43.5`; address arithmetic moves the drilling cycles `G83` to `G89` with the shift (their `Z`, and `X` for `G87` to `G89`), and the multiple repetitive cycles by their contour blocks; the `R` of a drilling cycle is a distance from the start level in system A, where it is left as written, and in system B it follows `G90`/`G91` or a machine parameter, so a block with `R` is refused there. The other lathe cycles are refused and listed |
 | **Heidenhain Klartext** | Cycles 200 to 209, 240, 241, 251 to 253, 256 to 258, 262 to 265 and 267 hold `Q203`, the surface, which a Z shift moves; **202** (boring), **208** (bore milling) and **262** (thread milling) are described. The pole `CC` is shifted with an `X` or `Y` shift. `PLANE` needs `MOVE`, `TURN` or `STAY`, and `TOOL CALL` and `M91`/`M92` are refused while `M128` is on. A modal call (`M89`) runs on polar moves (`LP`, `CP`, `CTP`) as well as on `L` moves. The tool axis comes from `TOOL CALL`, which decides the plane. Address arithmetic leaves the absolute points of an FK contour as written and warns. `END PGM` is the closing record and takes no skip mark. Cycle 19 and `PLANE SPATIAL` with all angles zero end the tilted plane for the scripts (a zero tilt turns no axis) |
 | **Okuma OSP lathe** | A limit of eight M codes in a block; `G96` and `G97` need `S`; `M110` stands alone; `G140`, `G141`, `G15` and `G16` are refused under constant surface speed or nose-radius compensation, and `G17`, `G18` and `G119` under radius compensation; the LAP shape between `G81` and `G80` is not a cut. No cycle is shifted by address arithmetic |
+| **Okuma OSP machining centre** | Two `T` words with a tool change are accepted and there is no limit on the number of `M` codes; the travel check does not compare `G16 Hn` positions with the machine travel and does compare those under `G15 H0`; no cycle is written out. What is refused is listed [above](#what-the-commands-do-not-do-on-this-dialect) |
 | **Sinumerik 840D** | `CYCLE81` to `CYCLE89` and `CYCLE840` carry `RTP`, `RFP`, `DP` (and `FDEP` of `CYCLE83`) for a Z shift, with the trailing mode arguments described; `CYCLE61`, `POCKET3`, `POCKET4` and `SLOT1` are described but refused by address arithmetic, because their points in the plane are positions of their own; `G290` and `G291` switch the control between its own language and ISO mode; `G75` is refused under radius compensation. The profile assumes absolute positions (`G90`) at the start of a program until a machine says otherwise (see [Machines](machines.md#the-power-on-distance-mode)) |
 
 Where the data is missing the scripts say so, once, and do not flag every line: a code the

@@ -698,11 +698,14 @@ as a tool change. So an Okuma `T010101` in a program for such a machine is no to
 the program map or the tool list, and [Check Program](scripts.md#program-checks) warns about
 it in its *Tool word* check ("not a tool word this machine's tool-word format describes").
 
-**Known limits of the Okuma tool word.** The multitask forms `TL=`, `TG=` and `TD=` with
-`M323` or `M423` are not read as tool changes. An Okuma **milling** program opens with this
-turning profile, and its tool list is not reliable: on those controls `T` only prepares the
-next tool and `M06` changes it, so the list shows preparations as changes and misses words
-this profile does not read ([Dialects](dialects.md#milling-on-okuma-and-sinumerik)).
+**Known limits of the lathe's Okuma tool word.** The multitask forms `TL=`, `TG=` and `TD=`
+with `M323` or `M423` are not read as tool changes. A milling program uses the
+[machining-centre dialect](dialects.md#the-okuma-osp-machining-centre-profile), where `T`
+prepares the next tool and `M06` changes it; it has no tool-word setting.
+
+**The machining centre** has the same three unit systems and a fourth preset, **The point
+decides**: `X50.` is 50 mm and `X50` is 0.05 mm. Its angle unit at 10 µm is 0.001°, not the
+lathe's 0.01°. Feed and dwell units are set separately on the machine, so check them.
 
 The other Okuma parameters are simpler: **X is a diameter**, in incremental mode too, and
 the profile assumes the state after a reset that the manual describes — feed per revolution
