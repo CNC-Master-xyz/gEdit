@@ -2204,7 +2204,10 @@ fn is_return(run: &Run, note: &Refusal) -> bool {
     if note.detail.is_empty() {
         return false;
     }
-    !entry_params(run.tracker.interp.entry(&note.detail)).is_empty()
+    let entry = run.tracker.interp.entry(&note.detail);
+    // A parameter that selects a coordinate system (`G15 H0`) is no intermediate point.
+    entry.is_some_and(|entry| run.tracker.entries.of(entry).machine_value.is_none())
+        && !entry_params(entry).is_empty()
 }
 
 /// What [`collect`] counts: the refused blocks by first reason, the information rows, and the

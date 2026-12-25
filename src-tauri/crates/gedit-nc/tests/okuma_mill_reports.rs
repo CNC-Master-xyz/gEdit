@@ -131,8 +131,9 @@ struct Run<'a> {
     units: Option<&'a str>,
     /// The machine's limits block (`travel`, `spindle`).
     limits: Option<Json>,
-    /// `(code, key, value)`: a member put into the code database, inside `sets`.
-    marks: Vec<(&'a str, &'a str, &'a str)>,
+    /// `(code, key)`: a member of `sets` taken out of a copy of the code database, to show
+    /// that a behaviour rests on the shipped mark.
+    unmarked: Vec<(&'a str, &'a str)>,
 }
 
 impl<'a> Run<'a> {
@@ -145,7 +146,7 @@ impl<'a> Run<'a> {
             preset: PRESET,
             units: None,
             limits: None,
-            marks: Vec::new(),
+            unmarked: Vec::new(),
         }
     }
 
@@ -172,16 +173,18 @@ impl<'a> Run<'a> {
         let codes = effective.get("codes").as_str().expect("codes");
         let codes = load(&resolved.join(format!("codes/{}.json", codes)));
         let mut entries = codes.get("codes").items().to_vec();
-        for (code, key, value) in &self.marks {
+        for (code, key) in &self.unmarked {
             let entry = entries
                 .iter_mut()
                 .find(|entry| entry.get("code").as_str() == Some(*code))
                 .unwrap_or_else(|| panic!("no code {}", code));
-            let sets = match entry.get("sets") {
-                Json::Obj(sets) => Json::Obj(sets.clone()),
-                _ => object(&[]),
-            };
-            *entry = with(entry, "sets", with(&sets, key, Json::from(*value)));
+            let sets = entry.get("sets").as_obj().expect("a sets object");
+            assert!(sets.get(key).is_some(), "{} has no {}", code, key);
+            let mut kept = Obj::new();
+            for (name, value) in sets.iter().filter(|(name, _)| name != key) {
+                kept.insert(name, value.clone());
+            }
+            *entry = with(entry, "sets", Json::Obj(kept));
         }
         let mut machine = effective.get("machine").clone();
         if let Some(units) = self.units {
@@ -310,15 +313,26 @@ fn a_point_that_would_change_the_value_is_not_written() {
 // table, page 277)
 // ---------------------------------------------------------------------------
 
-/// `G297` and `G296` with the mark the command reads. The code database does not carry it
-/// yet, so the tests put it in.
-fn angle_marks(run: Run<'_>) -> Run<'_> {
-    let mut run = run;
-    run.marks = vec![
-        ("G297", "spindleWord", "angle"),
-        ("G296", "spindleWord", "speed"),
-    ];
-    run
+/// What the three commands that care do with an `S` under `G297` when the shipped data does
+/// not mark the code (`sets.spindleWord`): they read it as a speed, which the tests above
+/// forbid.
+#[test]
+fn the_spindle_position_rests_on_the_mark_of_the_shipped_data() {
+    let program = ["G15 H1", "G0 X0 S1000 M3", "G297", "S90", "G296"];
+    let unmarked = |command: &str, run: Run| {
+        let mut run = run;
+        run.unmarked = vec![("G297", "spindleWord")];
+        run.command(command)
+    };
+    let answer = unmarked("scale_speed", Run::new(&program).percent(120));
+    answer.wrote(&["G15 H1", "G0 X0 S1200 M3", "G297", "S108", "G296"]);
+    let listed = ["G15 H1", "T1 M6", "G0 X0 S1000 M3", "G297", "S90"];
+    let answer = unmarked("tool_list", Run::new(&listed));
+    assert_eq!(answer.column("speed"), ["90-1000"]);
+    let mut run = Run::new(&program);
+    run.limits = Some(Json::parse(r#"{"units":"mm","spindle":{"main":80}}"#).expect("limits"));
+    let answer = unmarked("program_checks", run);
+    assert_eq!(check_lines(&answer, "speedLimit"), ["2", "4"]);
 }
 
 #[test]
@@ -333,7 +347,7 @@ fn a_spindle_position_is_not_scaled_as_a_speed() {
         "G296",
         "S1200",
     ];
-    let answer = angle_marks(Run::new(&program).percent(120)).command("scale_speed");
+    let answer = Run::new(&program).percent(120).command("scale_speed");
     answer.wrote(&[
         "G15 H1",
         "G0 X0 Y0 S1200 M3",
@@ -356,7 +370,7 @@ fn a_spindle_position_is_not_scaled_as_a_speed() {
         answer.message()
     );
     // The `G297` above a selection counts.
-    let answer = angle_marks(Run::new(&program).percent(120).selected(4, 6)).command("scale_speed");
+    let answer = Run::new(&program).percent(120).selected(4, 6).command("scale_speed");
     answer.unchanged();
     answer.says(4, "a spindle position");
     answer.says(6, "a spindle position");
@@ -374,7 +388,7 @@ fn a_spindle_position_is_not_the_speed_of_a_tap() {
         "G84 X1 Y1 Z-5 R3 F500",
         "G80",
     ];
-    let answer = angle_marks(Run::new(&program).percent(50)).command("scale_speed");
+    let answer = Run::new(&program).percent(50).command("scale_speed");
     // The tap runs at the speed of line 2: it stays with its feed.
     answer.unchanged();
     answer.says(2, "tapping block");
@@ -452,6 +466,171 @@ fn the_travel_check_compares_machine_coordinates_only() {
         travel_rows(&run.command("program_checks")),
         [outside(3, "X901", "G15 H0")]
     );
+}
+
+// ---------------------------------------------------------------------------
+// Machine positions of `G15 H0` and `G16 H0` in the listings and summaries, and a system a
+// variable selects (programming manual, page 60)
+// ---------------------------------------------------------------------------
+
+/// `where axis min max` of the rows of the machine scope.
+fn machine_rows(answer: &Answer) -> Vec<String> {
+    answer
+        .rows()
+        .iter()
+        .filter(|row| row.get("scope").as_str() == Some("machine"))
+        .map(|row| {
+            ["where", "axis", "min", "max"]
+                .iter()
+                .map(|key| row.get(key).as_str().unwrap_or("").to_string())
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .collect()
+}
+
+#[test]
+fn extents_lists_the_positions_of_h0_as_machine_positions() {
+    let program = [
+        "G90 G17 G94 G40",
+        "G15 H1",
+        "G0 X10 Y10 Z100",
+        "G16 H0 Z400",
+        "G15 H0",
+        "G0 X30 Z50",
+        "G15 H1",
+        "G0 X40 Y40",
+    ];
+    let answer = Run::new(&program).command("extents");
+    assert_eq!(
+        machine_rows(&answer),
+        [
+            "G16 H0 (line 4) Z 400 400",
+            "G15 H0 (line 6) X 30 30",
+            "G15 H0 (line 6) Z 50 50",
+        ],
+        "{}",
+        answer.payload.dump()
+    );
+    assert!(answer.findings().is_empty(), "{}", answer.payload.dump());
+    assert!(
+        !answer.message().contains("not resolved"),
+        "{}",
+        answer.message()
+    );
+    // The `G15 H0` above a selection counts.
+    let answer = Run::new(&program).selected(6, 6).command("extents");
+    assert_eq!(
+        machine_rows(&answer),
+        ["G15 H0 (line 6) X 30 30", "G15 H0 (line 6) Z 50 50"],
+        "{}",
+        answer.payload.dump()
+    );
+}
+
+#[test]
+fn a_block_in_machine_coordinates_is_counted_as_one() {
+    let program = [
+        "G90 G17 G94 G40",
+        "G15 H0",
+        "G0 X30 Y30 Z50",
+        "G15 H1",
+        "G0 X40 Y40",
+    ];
+    for command in ["translate", "rotate", "mirror"] {
+        let answer = Run::new(&program)
+            .param("x", Json::from("5"))
+            .param("angle", Json::from("90"))
+            .param("axis", Json::from("x"))
+            .command(command);
+        assert!(
+            answer
+                .message()
+                .contains("Left 1 block as written: 1 position in machine coordinates."),
+            "{}: {}",
+            command,
+            answer.message()
+        );
+    }
+}
+
+#[test]
+fn a_work_system_a_variable_selects_is_not_known() {
+    let program = [
+        "G90 G17 G94 G40",
+        "G15 H1",
+        "G0 X10 Y10",
+        "G15 H=VC1",
+        "G0 X20 Y20",
+        "G0 G16 H0 X901",
+        "G0 X25",
+        "G15 H2",
+        "G0 X30 Y30",
+    ];
+    let unknown = "gEdit cannot tell which work coordinate system G15 (line 4) selects";
+    let answer = Run::new(&program)
+        .param("x", Json::from("5"))
+        .command("translate");
+    for line in [5, 7] {
+        answer.says(line, unknown);
+    }
+    assert!(
+        !answer.findings().iter().any(|row| row.starts_with("9: ")),
+        "{}",
+        answer.payload.dump()
+    );
+    // Address Arithmetic leaves them too, and changes what is behind the next plain number.
+    let answer = Run::new(&program)
+        .param("addresses", Json::Arr(vec![Json::from("X")]))
+        .param("operation", Json::from("add"))
+        .param("operand", Json::Int(5))
+        .command("address_arithmetic");
+    answer.wrote(&[
+        "G90 G17 G94 G40",
+        "G15 H1",
+        "G0 X15 Y10",
+        "G15 H=VC1",
+        "G0 X20 Y20",
+        "G0 G16 H0 X901",
+        "G0 X25",
+        "G15 H2",
+        "G0 X35 Y30",
+    ]);
+    answer.says(5, unknown);
+    // A block's own system from a variable is not known either.
+    let program = ["G15 H1", "G0 G16 H=VC2 X10"];
+    let answer = Run::new(&program)
+        .param("x", Json::from("5"))
+        .command("translate");
+    answer.says(
+        2,
+        "gEdit cannot tell which work coordinate system G16 (line 2) selects",
+    );
+    // A compensation side written there is left, so a mirror cannot take it over below.
+    let program = [
+        "G15 H1",
+        "G17 G90 G94",
+        "G15 H=VC1",
+        "G1 G41 D1 X0 Y0 F100",
+        "G15 H1",
+        "G0 X1 Y1",
+        "G1 X10 Y10",
+    ];
+    let answer = Run::new(&program)
+        .param("axis", Json::from("x"))
+        .command("mirror");
+    answer.says(
+        7,
+        "written where gEdit cannot tell the work coordinate system",
+    );
+    // A selection below the variable knows it from the lines above.
+    let program = ["G15 H=VC1", "G0 X10"];
+    let answer = Run::new(&program)
+        .selected(2, 2)
+        .param("x", Json::from("5"))
+        .command("translate");
+    answer.unchanged();
+    answer.says(2, "cannot tell which work coordinate system G15 (line 1)");
 }
 
 // ---------------------------------------------------------------------------
@@ -653,7 +832,7 @@ fn a_spindle_position_is_not_in_the_speed_range_of_a_tool() {
         "S1200",
         "G1 X1 F100",
     ];
-    let answer = angle_marks(Run::new(&program)).command("tool_list");
+    let answer = Run::new(&program).command("tool_list");
     assert_eq!(
         answer.column("speed"),
         ["1000-1200"],
@@ -666,7 +845,7 @@ fn a_spindle_position_is_not_in_the_speed_range_of_a_tool() {
     );
     // The `G297` above a selection counts.
     let program = ["G15 H1", "G297", "T1 M6", "S90", "G1 X1 F100"];
-    let answer = angle_marks(Run::new(&program).selected(3, 5)).command("tool_list");
+    let answer = Run::new(&program).selected(3, 5).command("tool_list");
     assert_eq!(answer.column("speed"), [""], "{}", answer.payload.dump());
     answer.says(4, "a spindle position");
 }
@@ -738,7 +917,7 @@ fn a_move_at_a_stored_feed_is_not_timed() {
 #[test]
 fn check_program_does_not_compare_a_spindle_position_with_the_top_speed() {
     let program = ["G15 H1", "S1000 M3", "G297", "S90", "G296", "S95", "M30"];
-    let mut run = angle_marks(Run::new(&program));
+    let mut run = Run::new(&program);
     run.limits = Some(Json::parse(r#"{"units":"mm","spindle":{"main":80}}"#).expect("limits"));
     let answer = run.command("program_checks");
     assert_eq!(
@@ -748,7 +927,7 @@ fn check_program_does_not_compare_a_spindle_position_with_the_top_speed() {
         answer.payload.dump()
     );
     // The `G297` above a selection counts.
-    let mut run = angle_marks(Run::new(&program).selected(4, 4));
+    let mut run = Run::new(&program).selected(4, 4);
     run.limits = Some(Json::parse(r#"{"units":"mm","spindle":{"main":80}}"#).expect("limits"));
     let answer = run.command("program_checks");
     assert!(

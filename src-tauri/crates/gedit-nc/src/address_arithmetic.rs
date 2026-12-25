@@ -3242,6 +3242,15 @@ impl<'a> Run<'a> {
                 ),
             ));
         }
+        if let Some(system) = interp.unknown_system() {
+            return Some((
+                "frame",
+                format!(
+                    "gEdit cannot tell which work coordinate system {} (line {}) selects, because its number is not written as a plain number; it may be the machine's own, so a shift of the program cannot be judged",
+                    system.code, system.line
+                ),
+            ));
+        }
         if let Some(system) = interp.other_system() {
             return Some((
                 "frame",

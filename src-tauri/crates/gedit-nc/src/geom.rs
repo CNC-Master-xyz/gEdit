@@ -337,8 +337,10 @@ pub const WARNINGS: &[(&str, &[&str], &str)] = &[
 /// The details of a refusal whose text is not the one of its reason ([`detail_text`]).
 const UNREAD_FRAME: &str = "unread:";
 const OTHER_SYSTEM: &str = "system:";
+const UNKNOWN_SYSTEM: &str = "unknown-system:";
 const SECOND_AXIS: &str = "second-axis:";
 const SET_IN_MACHINE: &str = "machine:";
+const SET_IN_UNKNOWN: &str = "unknown-machine:";
 
 /// The text of a refusal that names what it found, or `None` for the text of its reason.
 fn detail_text(item: &Refusal) -> Option<String> {
@@ -356,6 +358,12 @@ fn detail_text(item: &Refusal) -> Option<String> {
                     at, place
                 ));
             }
+            if let Some(at) = detail.strip_prefix(UNKNOWN_SYSTEM) {
+                return Some(format!(
+                    "gEdit cannot tell which work coordinate system {} selects, because its number is not written as a plain number; it may be the machine's own. Write the number, or change the positions by hand",
+                    at
+                ));
+            }
             let code = detail.strip_prefix(OTHER_SYSTEM)?;
             Some(format!(
                 "{} puts the positions of this block in another work coordinate system, so they would not move with the program. Write them in the coordinate system in force, or change them by hand",
@@ -370,10 +378,16 @@ fn detail_text(item: &Refusal) -> Option<String> {
             ))
         }
         "selection-mode" => {
-            let code = detail.strip_prefix(SET_IN_MACHINE)?;
+            let (code, place) = match detail.strip_prefix(SET_IN_UNKNOWN) {
+                Some(code) => (
+                    code,
+                    "where gEdit cannot tell the work coordinate system",
+                ),
+                None => (detail.strip_prefix(SET_IN_MACHINE)?, "in machine coordinates"),
+            };
             Some(format!(
-                "this block runs under {}, which was written in machine coordinates and is left as written there; the mirror would have to swap it. Write the arc direction or the compensation side again in this block",
-                code
+                "this block runs under {}, which was written {} and is left as written there; the mirror would have to swap it. Write the arc direction or the compensation side again in this block",
+                code, place
             ))
         }
         _ => None,
@@ -4570,7 +4584,13 @@ pub fn refusals_in<'a>(
     }
     if let Some(system) = interp.other_system() {
         if moving {
-            add("frame", &format!("{}{}", OTHER_SYSTEM, system.code));
+            match interp.unknown_system() {
+                Some(at) => add(
+                    "frame",
+                    &format!("{}{} (line {})", UNKNOWN_SYSTEM, at.code, at.line),
+                ),
+                None => add("frame", &format!("{}{}", OTHER_SYSTEM, system.code)),
+            }
         }
     }
     if block.in_machine && TURNING.contains(&name) {
@@ -4924,8 +4944,8 @@ pub fn refusals_in<'a>(
                 add("swap-unknown", stripped);
             }
         }
-        if let Some(code) = set_in_machine(block, moving) {
-            add("selection-mode", &format!("{}{}", SET_IN_MACHINE, code));
+        if let Some((place, code)) = set_in_machine(block, moving) {
+            add("selection-mode", &format!("{}{}", place, code));
         }
         for entry in &block.entries {
             if sets(block.tracker, entry).get("radiusComp").as_str() == Some("on")
@@ -4976,8 +4996,9 @@ fn frame_detail(interp: &modal::ModalInterpreter, frame: &modal::CodeAt, line: b
 }
 
 /// For a mirror: the arc direction or the compensation side this block takes over from a
-/// block in the machine coordinate system, where it was left as written.
-fn set_in_machine(block: &Block, moving: bool) -> Option<String> {
+/// block in the machine coordinate system, or under a work system gEdit cannot tell, where it
+/// was left as written; with the prefix of the text that says which.
+fn set_in_machine(block: &Block, moving: bool) -> Option<(&'static str, String)> {
     let interp = &block.tracker.interp;
     if !moving || block.in_machine {
         return None;
@@ -4987,7 +5008,16 @@ fn set_in_machine(block: &Block, moving: bool) -> Option<String> {
         let sided = modal::comp_side_of(entry).is_some()
             || (modal::arc_direction_of(entry).is_some()
                 && block.arc.is_some_and(|arc| same_json(arc, entry)));
-        (sided && interp.in_machine_span(value.line)).then(|| value.code.clone())
+        if !sided {
+            return None;
+        }
+        if interp.in_machine_span(value.line) {
+            Some((SET_IN_MACHINE, value.code.clone()))
+        } else if interp.in_unknown_span(value.line) {
+            Some((SET_IN_UNKNOWN, value.code.clone()))
+        } else {
+            None
+        }
     })
 }
 

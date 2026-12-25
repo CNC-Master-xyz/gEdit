@@ -242,7 +242,7 @@
       "conflicts": ["radiusComp", "frame:frame", "frame:scaling"],
       "review": "pending",
       "label": "Work coordinate system",
-      "description": "Selects work coordinate system Hn for this block and every block after it; H0 is the machine's own coordinate system. There are 20 systems, or 50, 100 or 200 as an option. After power-on or a reset the last system chosen with G15 is back. Not allowed during cutter radius or 3D compensation, scaling or a local shift (G11). The next move after it has to be absolute.",
+      "description": "Selects work coordinate system Hn for this block and every block after it; H0 is the machine's own coordinate system. There are 20 systems, or 50, 100 or 200 as an option. After power-on or a reset the last system chosen with G15 is back. Not allowed during cutter radius or 3D compensation, scaling or a local shift (G11). The next move after it has to be absolute. With a variable for the number (H=VC1) gEdit cannot tell which system it is, and the commands that change positions leave the blocks below as written, up to the next G15 with a plain number.",
       "params": [
         { "address": "H", "label": "Number of the work coordinate system; 0 is the machine's own", "required": true, "min": 0, "max": 200, "machineValue": "0" }
       ]
@@ -254,7 +254,7 @@
       "conflicts": ["radiusComp", "frame:frame", "frame:scaling"],
       "review": "pending",
       "label": "Work coordinate system for one block",
-      "description": "Reads the positions of this block in work coordinate system Hn; the next block is back in the system G15 chose. G16 H0 with Z is the usual retract: a move in machine coordinates. After it, the next move of every axis has to be absolute. With any other H the block lies in another work coordinate system, and the commands that change positions do not touch it, nor the blocks after it up to the next G16 H0. Not allowed during cutter radius or 3D compensation, scaling or a local shift (G11).",
+      "description": "Reads the positions of this block in work coordinate system Hn; the next block is back in the system G15 chose. G16 H0 with Z is the usual retract: a move in machine coordinates. After it, the next move of every axis has to be absolute. With any other H the block lies in another work coordinate system, and the commands that change positions do not touch it. Not allowed during cutter radius or 3D compensation, scaling or a local shift (G11).",
       "params": [
         { "address": "H", "label": "Number of the work coordinate system for this block; 0 is the machine's own", "required": true, "min": 0, "max": 200, "machineValue": "0" }
       ]

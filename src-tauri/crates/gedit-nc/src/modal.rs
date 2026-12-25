@@ -901,6 +901,22 @@ pub struct CodeAt {
     pub line: i64,
 }
 
+/// Which coordinate system a code with a `machineValue` selects.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum System {
+    /// The machine's own.
+    Machine,
+    /// A work coordinate system by a plain number.
+    Work,
+    /// Its number is not written as a number.
+    Unknown,
+}
+
+/// Whether `line` stands in one of the spans (from, up to).
+fn within(spans: &[(i64, i64)], line: i64) -> bool {
+    spans.iter().any(|(from, to)| (*from..*to).contains(&line))
+}
+
 /// The per-block flags of §7.4.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BlockFlags {
@@ -1098,9 +1114,15 @@ pub struct ModalInterpreter<'a> {
     machine_system: Option<CodeAt>,
     /// The lines from and to which it was in force before.
     machine_spans: Vec<(i64, i64)>,
+    /// The code that selected a coordinate system by a number gEdit cannot read (`G15
+    /// H=VC1`), while it is in force: the system may be any, the machine's too. Not in the
+    /// state.
+    unknown_system: Option<CodeAt>,
+    /// The lines from and to which it was in force before.
+    unknown_spans: Vec<(i64, i64)>,
     /// The code that selects a coordinate system for this block alone (Okuma `G16`), and
-    /// whether that is the machine's.
-    block_system: Option<(CodeAt, bool)>,
+    /// which one.
+    block_system: Option<(CodeAt, System)>,
     /// A code of the block with a `machineValue` whose word is not read yet.
     system_waits: Option<(usize, i64)>,
     has_machine_values: bool,
@@ -1267,6 +1289,8 @@ impl<'a> ModalInterpreter<'a> {
             modal_programs: Vec::new(),
             machine_system: None,
             machine_spans: Vec::new(),
+            unknown_system: None,
+            unknown_spans: Vec::new(),
             block_system: None,
             system_waits: None,
             has_machine_values: false,
@@ -1363,6 +1387,8 @@ impl<'a> ModalInterpreter<'a> {
         self.modal_ambiguous = None;
         self.machine_system = None;
         self.machine_spans.clear();
+        self.unknown_system = None;
+        self.unknown_spans.clear();
         self.return_level = None;
         self.owned.clear();
         self.clear_block();
@@ -1553,11 +1579,19 @@ impl<'a> ModalInterpreter<'a> {
     /// `machineValue`: a code that selects a coordinate system by a number, one value of which
     /// is the machine's own (Okuma `G15 H0`). A modal code selects it until it is written with
     /// another value, a code of one block (`G16 H0`) for its block. A number that is not
-    /// written as a number (`H=VC1`) is read as a work coordinate system.
+    /// written as a number (`H=VC1`) can be any system: it is not known which one.
     fn apply_system(&mut self, tokens: &[Token], codes: &[(String, usize)], line: i64) {
         for (_, place) in codes {
             if self.entries[*place].machine_value.is_some() {
                 self.system_waits = Some((*place, line));
+                if !self.entries[*place].modal {
+                    // Until its number is read.
+                    let at = CodeAt {
+                        code: py_str(self.codes[*place].get("code")),
+                        line,
+                    };
+                    self.block_system = Some((at, System::Unknown));
+                }
             }
         }
         let Some((place, line)) = self.system_waits else {
@@ -1576,22 +1610,39 @@ impl<'a> ModalInterpreter<'a> {
             return; // the word may stand on the next line of the block
         };
         self.system_waits = None;
-        let is_machine = token
-            .value
-            .as_ref()
-            .is_some_and(|value| Some(lex::decimal_of(value)) == Decimal::parse(machine));
+        let system = match token.value.as_ref() {
+            Some(value) if Some(lex::decimal_of(value)) == Decimal::parse(machine) => {
+                System::Machine
+            }
+            Some(_) => System::Work,
+            None => System::Unknown,
+        };
         let at = CodeAt {
             code: py_str(self.codes[place].get("code")),
             line,
         };
         if !self.entries[place].modal {
-            self.block_system = Some((at, is_machine));
-        } else if is_machine {
-            if self.machine_system.is_none() {
-                self.machine_system = Some(at);
+            self.block_system = Some((at, system));
+            return;
+        }
+        if system != System::Machine {
+            if let Some(left) = self.machine_system.take() {
+                self.machine_spans.push((left.line, line));
             }
-        } else if let Some(left) = self.machine_system.take() {
-            self.machine_spans.push((left.line, line));
+        }
+        if system != System::Unknown {
+            if let Some(left) = self.unknown_system.take() {
+                self.unknown_spans.push((left.line, line));
+            }
+        }
+        match system {
+            System::Machine => {
+                self.machine_system.get_or_insert(at);
+            }
+            System::Unknown => {
+                self.unknown_system.get_or_insert(at);
+            }
+            System::Work => {}
         }
     }
 
@@ -2491,6 +2542,9 @@ impl<'a> ModalInterpreter<'a> {
         if let Some(system) = &self.machine_system {
             out.push(Json::Str(format!("machine {}", system.code)));
         }
+        if let Some(system) = &self.unknown_system {
+            out.push(Json::Str(format!("unknown system {}", system.code)));
+        }
         if let Some(code) = self.returns_to_level() {
             out.push(Json::Str(format!("level {}", code)));
         }
@@ -2586,25 +2640,50 @@ impl<'a> ModalInterpreter<'a> {
     /// (`machineValue`: Okuma `G15 H0`, or `G16 H0` for its block), or `None`.
     pub fn machine_system(&self) -> Option<&CodeAt> {
         match &self.block_system {
-            Some((at, true)) => Some(at),
-            Some((_, false)) => None,
+            Some((at, System::Machine)) => Some(at),
+            Some(_) => None,
             None => self.machine_system.as_ref(),
         }
     }
 
-    /// The code that selects another work coordinate system for this block alone (`G16 H5`).
+    /// The code that puts the positions of the block in a coordinate system that is neither
+    /// the one in force for the program nor known to be the machine's: another work system
+    /// for this block alone (`G16 H5`), or one gEdit cannot tell ([`Self::unknown_system`]).
     pub fn other_system(&self) -> Option<&CodeAt> {
         match &self.block_system {
-            Some((at, false)) => Some(at),
-            _ => None,
+            Some((at, System::Work | System::Unknown)) => Some(at),
+            Some((_, System::Machine)) => None,
+            None => self.unknown_system.as_ref(),
+        }
+    }
+
+    /// The code whose number gEdit cannot read (`G15 H=VC1`, `G16 H=VC2`) while the system it
+    /// selects is in force.
+    pub fn unknown_system(&self) -> Option<&CodeAt> {
+        match &self.block_system {
+            Some((at, System::Unknown)) => Some(at),
+            Some(_) => None,
+            None => self.unknown_system.as_ref(),
+        }
+    }
+
+    /// The code `at` as it selects the machine coordinate system, with the number that does it
+    /// (`G15 H0`).
+    pub fn machine_system_name(&self, at: &CodeAt) -> String {
+        match self.code_entry(&at.code).and_then(|read| read.machine_value) {
+            Some((address, value)) => format!("{} {}{}", at.code, address, value),
+            None => at.code.clone(),
         }
     }
 
     /// Whether `line` stands where the machine coordinate system was in force before.
     pub fn in_machine_span(&self, line: i64) -> bool {
-        self.machine_spans
-            .iter()
-            .any(|(from, to)| (*from..*to).contains(&line))
+        within(&self.machine_spans, line)
+    }
+
+    /// Whether `line` stands where a system gEdit cannot tell was in force before.
+    pub fn in_unknown_span(&self, line: i64) -> bool {
+        within(&self.unknown_spans, line)
     }
 
     /// The line of the level the cycles return to (`returnLevel`: Okuma `G71`), or `None`.
