@@ -7,12 +7,15 @@
 //   1. **Which of the two Okuma profiles?** The two share every Okuma marker, `G15 H1` among
 //      them (a lathe can have it as an option), so only a word that a machining centre alone
 //      writes decides: `G54`-`G59` with `H` (a tool length offset), `G16 H0` with an axis, a
-//      drilling cycle with `R` and `M52`-`M54`, a hole pattern or area word. On every other
-//      line the child scores what its parent scores, or less, so a program without such a word
-//      ties at best and the tie goes to the lathe (`detect.priority` -2 here, -1 there). A
-//      lathe word (a six-digit `T`, `G50 S`, `G96 S`, `SB=`, a LAP call, an arc with `L`, a
-//      thread or turret tapping cycle) is a veto and takes the machining centre out.
-//   2. **When does the tool change?** At `M06`, with the `T` of that block or the last one
+//      drilling cycle with `R` and `M52`-`M54`, an area word. Such a word weighs little more
+//      than the lathe profile gives the line: it separates the two Okuma profiles and does not
+//      pull a Fanuc program over (`G54 H1`). On every other line the child scores what its
+//      parent scores, or less (but for a block name of five characters), so a program without such a word ties at best and the tie goes
+//      to the lathe (`detect.priority` -2 here, -1 there). A lathe word (a six-digit `T`,
+//      `G50 S`, `G96 S`, `SB=` with a driven-tool code or a move, a LAP call, an arc with `L`,
+//      a thread or turret tapping cycle) is a veto and takes the machining centre out.
+//   2. **When does the tool change?** At `M06`, or at another tool-change code of the control
+//      (`M67`, `M70`, `M71`, `M77`, `M172`, `M177`), with the `T` of that block or the last one
 //      before it. A `T` alone prepares the next tool; on the lathe `T0202` is the change.
 //   3. **What is a contour call?** Nothing: `G85`-`G88` are boring cycles here. As on the
 //      lathe they would make renumbering follow an `N` that is not a reference.
@@ -105,7 +108,7 @@ describe('machining centre against lathe', () => {
       }
       const margin = score(want, path, text) - score(other, path, text);
       if (NEUTRAL.includes(rel)) expect(margin, `${rel}: a tie`).toBe(0);
-      else expect(margin, `${rel} ${String(path)}`).toBeGreaterThanOrEqual(100);
+      else expect(margin, `${rel} ${String(path)}`).toBeGreaterThanOrEqual(20);
     }
   });
 
@@ -130,24 +133,28 @@ describe('machining centre against lathe', () => {
   it('scores the words only a machining centre writes above the lathe profile', () => {
     for (const line of [
       'N60 G56 H1', 'G56H12', 'N60 G56 Z100. H1', 'G54 X-10.5 H3', 'G059 H1',
-      'G16 H0 Z1000.', 'N2130 G16 H0 X0 Y0',
+      // The control's block form: any words between the code and `H`, and an expression behind it.
+      'G0 G90 G56 X0 Y0 Z100. H1', 'G81 G56 X0 Y0 R3. Z-5. F100 H1', 'G56 X10. Y10. Z50. H1', 'G56 Z50. S3000 H1',
+      'G56 H=VC1', 'G56 Z=VC2 H1',
+      'G16 H0 Z1000.', 'N2130 G16 H0 X0 Y0', 'G16 X0 Y0 H0', 'G16 H0 Z=VC1',
       'N110 G81 Z-4.887 R52. P0 F637 M54', 'G73 Z-5. R3. Q2. M52', 'N10 G85 X1. Y1. Z-5. R3. F50 M53', 'G76 R3. Q.2 M54',
-      'BHC X0 Y0 I25. J0 K6', 'GRDX X0 Y0 I10. J10. K3 P2', 'LAA X0 Y0 I10. K3 J45.', 'SQRY X0 Y0', 'OMIT R3', 'RSTRT R4',
-      'FMILR X0 Y0 Z0', 'PMIL X0 Y0', 'RMILO X0 Y0',
+      'OMIT R3', 'FMILR X0 Y0 Z0', 'PMIL X0 Y0', 'RMILO X0 Y0',
     ]) {
       expect(lineScore(MILLING, line), line).toBeGreaterThan(lineScore(TURNING, line));
     }
   });
 
   it('never scores any other line above the lathe profile, so a program without such a word stays there', () => {
-    const decisive = mill.re.detectContent.filter((rule) => rule.weight === 500 || /LAA|M0\*5\[2-4\]/.test(rule.re.source));
-    expect(decisive).toHaveLength(4);
+    // The two offset rules and the two `G16` rules, the return level and the area words.
+    const decisive = mill.re.detectContent.filter((rule) => /G0\*5(?:6|\[4-9\])|G0\*16|M0\*5\[2-4\]|FMIL/.test(rule.re.source));
+    expect(decisive).toHaveLength(6);
     // One line per shape: a program repeats its blocks with other numbers.
     const lines = new Map(OKUMA.flatMap((rel) => readFixture(rel).split(/\r?\n/)).map((line) => [line.trim().replace(/\d/g, '0'), line.trim()]));
     for (const line of [
       ...lines.values(),
       'N20 G15 H1', 'G16 H2', 'G56', 'G56 X10.', 'G56 G43 Z50. H1', 'T1 M6', 'G81 X1. R3. F100', 'G81 X1. M54', 'G71 Z50.',
       '(G56 H1)', 'G0 X1. (G81 R3. M54)', 'ARC X0 Y0', 'G16 H0', 'VC1=5', '& LONG=60', '$ X10.', 'NCYL G81 X1.',
+      'G56 HA=1', 'SB=5', 'HP=5', 'G0 G50 S3000 M3',
     ]) {
       if (decisive.some((rule) => rule.re.test(line))) continue;
       expect(lineScore(MILLING, line), line).toBeLessThanOrEqual(lineScore(TURNING, line));
@@ -171,8 +178,68 @@ describe('machining centre against lathe', () => {
     expect(detectProfile(BUILTINS, '/work/a.min', inComment, TURNING)).toBe(MILLING);
   });
 
+  // Each line is legal on the machining centre (OSP-P200M, MG33-018-R11) and has the letters of
+  // a lathe word (NC review, blocker 1).
+  it.each([
+    ['a local variable SB (p. 208, 291)', 'SB=5'],
+    ['SB handed to a subprogram', 'N50 CALL O2 SB=5'],
+    ['SB handed to a subprogram, with a move', 'MODIN O2 SB=5 X1.'],
+    ['SB in a macro call', 'G111 X1. SB=5'],
+    ['NCYL in a cycle block (p. 124)', 'G85 NCYL X10. Y10. Z-5. R3. F50'],
+    ['NCYL in a cycle block without a hole position', 'G86 NCYL X1.'],
+    ['NOEX in a cycle block (p. 124)', 'G85 NOEX X10.'],
+    ['scaling off among other G codes (p. 66)', 'N10 G17 G40 G80 G50 S5000'],
+    ['scaling off in a rapid move', 'G0 G50 S3000 M3'],
+    ['scaling off with the spindle start', 'G50 S3000 M3'],
+    ['the return level', 'G71 Z50.'],
+  ])('is not vetoed by %s', (_what, line) => {
+    const program = ['O1', 'N10 G15 H1', 'N20 T1 M6', 'N30 G56 H1', 'N40 G16 H0 Z1000.', line].join('\n');
+    expect(detectProfile(BUILTINS, '/work/a.min', program, TURNING)).toBe(MILLING);
+    // And the line is no point for the lathe: one marker in the control's long form is enough.
+    const short = ['O1', 'N10 G15 H1', 'G0 G90 G56 X0 Y0 Z100. H1', line].join('\n');
+    expect(detectProfile(BUILTINS, '/work/a.min', short, TURNING)).toBe(MILLING);
+  });
+
+  it('still takes the driven-tool speed of a lathe for one, with its M code, a G code or an axis word', () => {
+    for (const line of ['SB=1200 M13', 'M14 SB=600', 'N10 G94 X50 SB=1200', 'G0 X0 SB=900', 'G101 X20 C90 SB=800 M13', 'SB=1200 Z-5']) {
+      expect(score(MILLING, '/work/a.min', `G56 H1\n${line}\n`), line).toBe(0);
+    }
+  });
+
+  it.each([
+    'G0 G90 G56 X0 Y0 Z100. H1', 'G81 G56 X0 Y0 R3. Z-5. F100 H1', 'G56 Z50. S3000 H1', 'G56 H=VC1', 'G56 Z=VC2 H1', 'G16 X0 Y0 H0',
+  ])('opens a program whose only marker is %s as a milling one', (line) => {
+    expect(detectProfile(BUILTINS, '/work/a.min', `O1\nN10 G15 H1\nN20 T1 M6\n${line}\n`, TURNING)).toBe(MILLING);
+  });
+
+  it.each(['G54 H1', 'G55 H2 D1', 'G54 X0 H90', 'G56 X0 H1'])('leaves a Fanuc program with the one line %s to Fanuc', (line) => {
+    // `H` without `G43` in its block is rare on a Fanuc mill and legal while `G43` is active.
+    const program = ['%', 'O0001', 'N10 G21 G17 G40 G49 G80', 'N20 T1 M6', line, 'N30 G43 Z50. H1', 'N40 G1 X10. F200', 'M30'].join('\n');
+    expect(detectProfile(BUILTINS, '/work/a.nc', program, FANUC)).toBe(FANUC);
+    expect(score(FANUC, '/work/a.nc', program) - score(MILLING, '/work/a.nc', program)).toBeGreaterThanOrEqual(MIN_MARGIN);
+    // The same line for every tool changes nothing: each tool brings its own Fanuc words.
+    const tool = (n: number): string => [`N${n}0 T${n} M6`, `N${n}1 G54 X0 Y0 H${n}`, `N${n}2 G43 Z50. H${n}`, `N${n}3 G1 Z-5. F200`].join('\n');
+    expect(detectProfile(BUILTINS, null, ['%', 'O0001', ...[1, 2, 3, 4, 5, 6].map(tool), 'M30'].join('\n'), MILLING)).toBe(FANUC);
+  });
+
+  it('gives a hole pattern the same weight in both profiles: the P300 lathe has them too', () => {
+    // OSP-P300 special machine functions LG32-164-R30, chapter 41 (p. 333-337).
+    for (const line of [
+      'BHC X0 Y0 I25 J0 K6', 'GRDX X0 Y0 I10. J10. K3 P2', 'GRDY X0 Y0', 'DGRDX X0', 'DGRDY X0', 'LAA X0 Y0 I10. K3 J45.', 'SQRX I1.',
+      'SQRY X0 Y0', 'ARC X0 Y0 I10 Q10 K5 J0', 'RSTRT R4',
+    ]) {
+      expect(lineScore(MILLING, line), line).toBe(100);
+      expect(lineScore(TURNING, line), line).toBe(100);
+    }
+    const lathe = 'O1\nG15 H1\nT0101\nG0 X100 Z100\nG137 C0\nG101 X10\nBHC X0 Y0 I25 J0 K6\nM2\n';
+    expect(detectProfile(BUILTINS, '/work/a.min', lathe, MILLING)).toBe(TURNING);
+    expect(detectProfile(BUILTINS, '/work/a.sub', 'O1\nBHC X0 Y0 I25 J0 K6\nRTS\n', MILLING)).toBe(TURNING);
+  });
+
   it('matches every content rule on some Okuma fixture line', () => {
     const own = OKUMA.flatMap((rel) => readFixture(rel).split(/\r?\n/)).map((line) => line.trim());
+    // No program of ours writes these; the tests above hold them.
+    own.push('G16 X0 Y0 H0', 'PMIL X0 Y0');
     for (const rule of mill.re.detectContent) {
       expect(own.some((line) => rule.re.test(line)), `${rule.re.source} matches no fixture line`).toBe(true);
     }
@@ -194,7 +261,7 @@ describe('machining centre against lathe', () => {
     }
     // Fanuc's own spellings are no Okuma marker: a work offset with its length offset, and
     // polar coordinates.
-    for (const line of ['G56 G43 Z50. H1', 'G43 H1 Z50. G56', 'G16 X50. Y30.', 'N10 G15', 'G54 X0 Y0']) {
+    for (const line of ['G56 G43 Z50. H1', 'G43 H1 Z50. G56', 'G54 X0 Y0 G43 Z50. H1', 'G16 X50. Y30.', 'N10 G15', 'G54 X0 Y0']) {
       expect(lineScore(MILLING, line), line).toBeLessThanOrEqual(1);
     }
   });
@@ -218,7 +285,7 @@ describe('machining centre against lathe', () => {
       ...(mill.re.toolIgnore ? [mill.re.toolIgnore] : []),
     ];
     for (const re of rules) {
-      for (const unit of [' ', 'A', 'NA ', 'IF [', 'G56 ', 'G16 H0 ', 'G81 R3 ', 'T1 ', 'T0', 'M54 ', 'VC1', '$ ', 'M06 ']) {
+      for (const unit of [' ', 'A', 'NA ', 'IF [', 'G56 ', 'G16 H0 ', 'G81 R3 ', 'T1 ', 'T0', 'M54 ', 'VC1', '$ ', 'M06 ', 'G50 ', 'G50 S1 ', 'SB=', 'SB=1 G111 ', 'H0 ', 'BHC ', 'NCYL ']) {
         const short = cost(re, unit.repeat(4000 / unit.length));
         const long = cost(re, unit.repeat(32000 / unit.length));
         expect(long, `${re.source} on "${unit}"`).toBeLessThan(Math.max(50, 24 * short));
@@ -256,7 +323,17 @@ describe('the tool change', () => {
     ]);
   });
 
-  it('is no change on a T alone, on M60 or in a comment, and T0 empties the spindle', () => {
+  it('is every tool-change code of the control, but M66, which keeps the tool', () => {
+    // OSP-P200M p. 282-286: M67 the other spindle takes another tool, M70/M71 by hand, M77 the
+    // horizontal spindle, M172 a long tool, M177 in the angle attachment.
+    expect(toolRows(mill, ['T1 M6', 'T2', 'M77', 'T3', 'M6'])).toEqual([[1, '1'], [3, '2'], [5, '3']]);
+    expect(toolRows(mill, ['T1 M6', 'T2 M177'])).toEqual([[1, '1'], [2, '2']]);
+    expect(toolRows(mill, ['T4 M172', 'T5 M70', 'T6 M71', 'T7 M67', 'T8 M06'])).toEqual([[1, '4'], [2, '5'], [3, '6'], [4, '7'], [5, '8']]);
+    expect(toolRows(mill, ['T1 M66', 'T2 M670', 'T3 M7', 'T4 M170', 'T5 M171', 'T6 M173', 'T7 M72'])).toEqual([]);
+  });
+
+  // T0 (verify): the manual gives the range 0 to 9999 and does not say what 0 does (p. 68).
+  it('is no change on a T alone, on M60 or in a comment, and T0 with M06 gives no row (verify)', () => {
     expect(toolRows(mill, ['T1', 'N20 T2 S500 M3', 'N30 M60', 'N40 M61', '(T5 M6)', 'N50 G0 X1. M8 (M6)'])).toEqual([]);
     expect(toolRows(mill, ['N10 T0 M6', 'N20 T00 M06'])).toEqual([]);
     expect(toolRows(mill, ['N10 T1 M6', 'N20 T0', 'N30 M6'])).toEqual([[1, '1']]);
@@ -332,6 +409,34 @@ describe('what a word means on a machining centre', () => {
     expect(kinds('VC1=VZOFX')).toEqual(['variable:VC1', 'operator:=', 'variable:VZOFX']);
   });
 
+  it('takes a name of five characters behind N, the lathe four', () => {
+    // OSP-P200M p. 14: "bis zu fünf Zeichen".
+    expect(mill.profile.syntax.sequenceNameLength).toBe(5);
+    expect(turn.profile.syntax.sequenceNameLength).toBeUndefined();
+    const labels = (line: string, cp = mill) => tokenizeLine(line, cp).tokens.filter((token) => token.kind === 'label').map((token) => token.address);
+    for (const line of ['NSTART G0 X1.', 'GOTO NSTART', 'IF [VC1 LT 3] NSTART', '/NSTART']) {
+      expect(labels(line), line).toEqual(['START']);
+      expect(labels(line, turn), line).toEqual([]);
+    }
+    expect(labels('NLOOP G0 X1.')).toEqual(['LOOP']);
+    expect(labels('NSTARTS G0 X1.')).toEqual([]);
+    // Detection knows them as well: a name and a jump the lathe does not have.
+    for (const line of ['NSTART G0 X1.', 'IF [VC1 LT 3] NSTART', 'IF [VC1 LT 3] N10000']) {
+      expect(lineScore(MILLING, line), line).toBeGreaterThan(lineScore(TURNING, line));
+    }
+  });
+
+  it('lists no command as a named block: NOEX, NCYL and NMSG', () => {
+    const names = (cp: CompiledProfile, lines: string[]) => {
+      const index = new OutlineIndex(cp);
+      index.reset(lines);
+      return index.items().flatMap((item) => [item, ...(item.children ?? [])]).map((item) => `${item.line} ${item.kind}`);
+    };
+    expect(names(mill, ['NOEX VC1=5', 'NCYL X10. Y10.', 'NMSG', 'NCYL X1. M2', 'NCYL1 X1.', 'NSTART X1.'])).toEqual(['4 end', '5 label', '6 label']);
+    // The lathe has NOEX; the other two are names there.
+    expect(names(turn, ['NOEX V1=5', 'NOEX1 X1', 'NCYL X1'])).toEqual(['2 label', '3 label']);
+  });
+
   it('lists the program, a named block, calls and the end in the map, and no lathe macro as a call', () => {
     const index = new OutlineIndex(mill);
     index.reset(['O1000', 'N10 CALL O2000 Q1', 'NLOOP G0 X1.', 'N20 MODIN O3000', 'N30 G116', 'N40 M203', 'N50 G171 X1.', 'N60 M2', 'O2000', 'NEND RTS']);
@@ -375,6 +480,29 @@ describe('what the profile assumes about the machine', () => {
       const checked = validateProfile(applied.profile, { applied: true });
       expect(checked.ok, checked.ok ? '' : checked.errors.join('; ')).toBe(true);
     }
+  });
+
+  it('reads an angle in 0.001 degree on the 10 µm unit too, and says that feed and dwell are set apart', () => {
+    // OSP-P200M p. 27 and 29: the angle is 0.001 or 0.0001 degree, whatever the length unit is;
+    // the feed (bits 3.3, 3.4) and the dwell (3.5, 3.7) have parameters of their own.
+    const presets = decl?.numberInput?.presets ?? [];
+    expect(presets.map((entry) => [entry.id, entry.value.incrementDeg])).toEqual([
+      ['okuma-1mm', '1'],
+      ['okuma-1um', '0.001'],
+      ['okuma-10um', '0.001'],
+      ['okuma-real', '0.001'],
+    ]);
+    for (const entry of presets.filter((preset) => preset.id !== 'okuma-1mm')) {
+      expect(entry.label, entry.id).toContain('feed and dwell units are set separately on the machine');
+    }
+  });
+
+  it('knows no limit of M codes in a block', () => {
+    // The manual names none for this control. The field takes a number, so it holds one no block
+    // can reach: as many as a block has characters.
+    expect(mill.profile.syntax.maxMCodes).toBe(158);
+    expect(mill.profile.syntax.maxMCodes).toBe(mill.profile.syntax.maxLineLength);
+    expect(turn.profile.syntax.maxMCodes).toBe(8);
   });
 
   it('inherits none of the lathe\'s machine choices', () => {

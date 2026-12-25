@@ -470,6 +470,13 @@
           "type": "boolean",
           "x-gedit-advanced": true
         },
+        "sequenceNameLength": {
+          "title": "Longest block name",
+          "description": "The most characters a block name has after its letter, for example 5 for NSTART on an Okuma machining centre. 4 when it is left out.",
+          "type": "integer",
+          "minimum": 1,
+          "x-gedit-advanced": true
+        },
         "assignment": {
           "title": "Assignment words",
           "description": "Matches a word written with \"=\" and a value, for example \"SB=1200\" on Okuma or \"CR=15\" on Siemens.",

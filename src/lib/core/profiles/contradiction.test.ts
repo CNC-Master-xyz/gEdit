@@ -215,7 +215,9 @@ describe('the evidence', () => {
       'N10 G15 H1\nN20 G56 H1\n',
       'N10 G15 H1\nN20 G16 H0 Z1000.\n',
       'N10 G15 H1\nN20 G81 X1. Y1. Z-5. R3. F200 M54\n',
-      'N10 G15 H1\nN20 BHC X0 Y0 I25. J0 K6\n',
+      'N10 G15 H1\nN20 PMIL X0 Y0 Z-5.\n',
+      'N10 G15 H1\nN20 G0 G90 G56 X0 Y0 Z100. H1\n',
+      'N10 G15 H1\nN20 G56 Z100. H1\nN30 SB=5\nN40 CALL O2 SB=5\nN50 G85 NCYL X1. R3.\nN60 G17 G40 G50 S5000\n',
     ];
     for (const cp of [FANUC, LATHE, KLARTEXT]) {
       for (const text of milling) expect(guard(cp, text), `${cp.profile.id}: ${text}`).toMatchObject({ grammar: 'okuma', likely: 'okuma-osp-mill' });
@@ -223,6 +225,8 @@ describe('the evidence', () => {
       expect(guard(cp, '$A.MIN%\nN10 G15 H1\nN20 T1 M6\n'), cp.profile.id).toMatchObject({ likely: 'okuma-osp' });
       // One lathe word anywhere in the lines read: the lathe.
       expect(guard(cp, 'N10 G15 H1\nN20 G56 H1\nN30 T010101\n'), cp.profile.id).toMatchObject({ likely: 'okuma-osp' });
+      // A hole pattern decides nothing: the P300 lathe has them too.
+      expect(guard(cp, 'N10 G15 H1\nN20 BHC X0 Y0 I25. J0 K6\n'), cp.profile.id).toMatchObject({ likely: 'okuma-osp' });
       // The words in a comment say nothing.
       expect(guard(cp, 'N10 G15 H1 (THEN G56 H1)\n'), cp.profile.id).toMatchObject({ likely: 'okuma-osp' });
     }
@@ -242,14 +246,17 @@ describe('the evidence', () => {
     const re = (source: string) => new RegExp(source, 'i');
     const vetoes = (OKUMA_MILL.profile.detect.vetoes ?? []).map(re);
     const decisive = (OKUMA_MILL.profile.detect.content ?? [])
-      .filter((rule) => rule.weight === 500 || /LAA|M0\*5\[2-4\]/.test(rule.pattern))
+      .filter((rule) => /G0\*5(?:6|\[4-9\])|G0\*16|M0\*5\[2-4\]|FMIL/.test(rule.pattern))
       .map((rule) => re(rule.pattern));
-    expect(decisive).toHaveLength(4);
+    expect(decisive).toHaveLength(6);
     const probes = [
       'G54 H1', 'G59 Z10. H12', 'G56', 'G56 G43 H1', 'G56 H=1', 'G16 H0 X0', 'G16 H0', 'G16 H2 X0', 'G15 H1',
       'G81 R3. M54', 'G73 R3. M52', 'G86 R3. M53', 'G81 R3.', 'G81 M54', 'G88 R3. M54', 'LAA X1 Y1 I5 K3 J0',
       'GRDX X0 Y0', 'DGRDY X0', 'SQRX I1.', 'FMILR X0', 'PMIL X0', 'RMILO X0', 'OMIT R3', 'RSTRT R2', 'ARC X0', 'COPY Q2',
-      'T010101', 'T0101', 'T1', 'G50 S2000', 'G96 S180', 'G97 S100', 'SB=1200', 'G85 NLAP1 D2', 'G85 X1. R3.', 'G2 X1. Z1. L5.',
+      'T010101', 'T0101', 'T1', 'G50 S2000', 'G96 S180', 'G97 S100', 'SB=1200', 'SB=1200 M13', 'G94 X50 SB=1200', 'G0 X0 SB=900', 'SB=5 Z1.', 'CALL O2 SB=5', 'MODIN O2 SB=5 X1.', 'G111 X1. SB=5', 'M13',
+      'G50 S2000 M42', 'G50 S3000 M3', 'G0 G50 S3000 M3', 'N10 G17 G40 G80 G50 S5000', 'G85 NCYL X10. R3.', 'G85 NOEX X10.', 'G86 NCYL1 D2',
+      'G0 G90 G56 X0 Y0 Z100. H1', 'G81 G56 X0 R3. Z-5. H1', 'G56 Z50. S3000 H1', 'G56 H=VC1', 'G56 Z=VC2 H1', 'G56 HA=1', 'G16 X0 Y0 H0',
+      'G16 X0 Y0', 'G54 X0 G43 H1', 'G85 NLAP1 D2', 'G85 X1. R3.', 'G2 X1. Z1. L5.',
       'G2 X1. Y1. R5.', 'G71 X1 Z-5 H2 D1 F2', 'G71 Z50.', 'G77 Z-20 K5 F1', 'G84 Z-5 R3. K3. F1',
     ];
     for (const line of probes) {

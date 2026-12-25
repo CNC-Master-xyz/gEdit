@@ -28,9 +28,9 @@
 //   turning program (R2), and so is one with no evidence either way, as in detection.
 //   It is a presence test, not a score. Okuma has a lathe and a machining-centre profile on
 //   one grammar too (D7.1): an Okuma contradiction names the machining centre only when a
-//   line carries a decisive marker of it (a tool length offset such as `G56 H1`, a `G16 H0`
-//   move in machine coordinates, a drilling cycle with its return level `M52`-`M54`, a hole
-//   pattern or area machining word) and no line a lathe word, and the lathe otherwise.
+//   line carries a decisive marker of it (a tool length offset such as `G56 Z100. H1`, a
+//   `G16 H0` move in machine coordinates, a drilling cycle with its return level `M52`-`M54`,
+//   an area machining word) and no line a lathe word, and the lathe otherwise.
 //
 // "Only another dialect writes" is decided by the profile's `grammar`, the syntax family
 // the comment, string and block-number rules come from (plan §7.4): a user profile that
@@ -143,7 +143,7 @@ const EVIDENCE: readonly Evidence[] = [
   // Okuma: sequence names (a Sinumerik line may start with a command such as `NORM`), LAP
   // calls by name, subprogram calls (Sinumerik has `CALL` too) and returns, the `$`
   // continuation line (a Sinumerik line may start with a `$` system variable)…
-  { ...OKUMA, kind: 'marker', re: /^[ \t]*(?:\/[ \t]*)?N[A-Z][A-Z0-9]{0,3}(?=[ \t]|$)/i, spares: ['sinumerik'] },
+  { ...OKUMA, kind: 'marker', re: /^[ \t]*(?:\/[ \t]*)?N[A-Z][A-Z0-9]{0,4}(?=[ \t]|$)/i, spares: ['sinumerik'] },
   { ...OKUMA, kind: 'marker', re: /^[^(;]*(?<![A-Z])G0*8[5-8][ \t]*N[A-Z][A-Z0-9]{0,3}(?![A-Z0-9])/i },
   { ...OKUMA, kind: 'marker', re: /^[^(;]*(?<![A-Z])(?:CALL|MODIN)[ \t]+O[A-Z0-9]{1,4}(?![A-Z0-9_])/i, spares: ['sinumerik'] },
   { ...OKUMA, kind: 'marker', re: /^[ \t]*(?:N\w+[ \t]+)?(?:RTS|MODOUT)(?![A-Z0-9])/i },
@@ -245,29 +245,41 @@ function siemensProfileOf(lines: readonly string[]): string {
 
 /**
  * Okuma lathe evidence (any of it makes a program a lathe one): exactly the `detect.vetoes`
- * of `okuma-osp-mill.json` that name a lathe word, `(` comments left out. A six-digit `T`,
- * `G50 S` and `G96 S`, the driven-tool speed `SB=`, a LAP call, an arc with the radius `L` and
- * the lathe's thread and tapping cycles (syntax-okuma-mc.md §11.2).
+ * of `okuma-osp-mill.json` that name a lathe word, `(` comments left out: a six-digit `T`,
+ * `G96 S` (verify: on the machining centre `G96` sets a local coordinate system and its words
+ * are not described), a LAP call, the speed limit `G50 S`, the driven-tool speed `SB=`, an arc
+ * with the radius `L` and the lathe's thread and tapping cycles (syntax-okuma-mc.md §11.2).
+ *
+ * Three of them have a legal milling look-alike that must not count. `G85 NCYL` and `NOEX` are
+ * commands in a drilling cycle, not a contour name. `G50` with another G code or a spindle
+ * start is "scaling off" (`G17 G40 G80 G50 S5000`). `SB` is a free name for a local variable,
+ * so `SB=5` counts only beside `M12`-`M14`, a G code or an axis word, and never in a `CALL`, a
+ * `MODIN` or a macro G code, which hand variables over.
  * `contradiction.test.ts` holds the two to the same answers.
  */
 const OKUMA_LATHE: readonly RegExp[] = [
-  /^[^(]*(?<![A-Z])(?:T\d{6}(?!\d)|G0*(?:50|96)[ \t]*S\d|SB[ \t]*=|G0*8[5-8][ \t]*N[A-Z0-9]{1,4}(?![A-Z0-9]))/i,
+  /^[^(]*(?<![A-Z])(?:T\d{6}(?!\d)|G0*96[ \t]*S\d|G0*8[5-8][ \t]*N(?!(?:CYL|OEX|MSG)(?![A-Z0-9]))[A-Z0-9]{1,4}(?![A-Z0-9]))/i,
+  /^(?![^(]*(?<![A-Z])(?:G(?!0*50(?![\d.]))\d|M0*[34](?![\d.])))[^(]*(?<![A-Z])G0*50[ \t]*S\d/i,
+  /^(?![^(]*(?<![A-Z])(?:CALL|MODIN)(?![A-Z]))(?=[^(]*(?<![A-Z])SB[ \t]*=)(?:(?=[^(]*(?<![A-Z])M0*1[234](?![\d.]))|(?![^(]*(?<![A-Z])G0*(?:10[1-9]|11\d|120|3\d\d)(?![\d.]))[^(]*(?<![A-Z])(?:G\d|[XYZC][-+]?[.\d]))/i,
   /^(?=[^(]*(?<![A-Z])L[-+]?[.\d])[^(]*(?<![A-Z])G0*[23](?![\d.])/i,
   /^(?=[^(]*(?<![A-Z])H[-+]?[.\d])(?=[^(]*(?<![A-Z])D[-+]?[.\d])(?![^(]*(?<![A-Z])P[-+]?[.\d])[^(]*(?<![A-Z])G0*7[12](?![\d.])/i,
   /^(?=[^(]*(?<![A-Z])K[-+]?[.\d])[^(]*(?<![A-Z])G0*7[78](?![\d.])/i,
 ];
 
 /**
- * Okuma machining-centre evidence, each decisive against the lathe (syntax-okuma-mc.md §11.1)
- * and exactly the four rules `okuma-osp-mill.json` scores above `okuma-osp.json`:
- * a tool length offset `G54`-`G59` with `H` and no `G43`/`G44`, `G16 H0` with an axis, a
- * drilling cycle with `R` and its return level, a hole pattern or area machining word.
+ * Okuma machining-centre evidence against the lathe (syntax-okuma-mc.md §11.1), and exactly
+ * the kinds of line `okuma-osp-mill.json` scores above `okuma-osp.json`: a tool length offset
+ * `G54`-`G59` with `H` anywhere in the block and no `G43`/`G44`, `G16` with `H0` and an axis,
+ * a drilling cycle with `R` and its return level, an area machining word or `OMIT R`. The hole
+ * patterns (`BHC`, `GRDX`, `LAA`, …) are none: the P300 lathe has them too (LG32-164 ch. 41).
+ * Detection also counts a block name of five characters, which a lathe does not take; it is no
+ * marker here.
  */
 const OKUMA_MILLING: readonly RegExp[] = [
-  /^(?=[^(]*(?<![A-Z])G0*5[4-9][ \t]*(?:[XYZUVWABC][ \t]*[-+]?(?:\d+(?:\.\d*)?|\.\d+)[ \t]*)?H\d{1,3}(?![\d.]|[ \t]*=))(?![^(]*(?<![A-Z])G0*4[34](?![\d.]))/i,
-  /^(?=[^(]*(?<![A-Z])G0*16[ \t]*H0+(?![\d.]))[^(]*(?<![A-Z])[XYZUVWABC](?:[-+]?[.\d]|[ \t]*=)/i,
+  /^(?![^(]*(?<![A-Z])G0*4[34](?![\d.]))(?=[^(]*(?<![A-Z])G0*5[4-9](?![\d.]))[^(]*(?<![A-Z])H(?:\d{1,3}(?![\d.]|[ \t]*=)|[ \t]*=)/i,
+  /^(?![^(]*(?<![A-Z])G0*4[34](?![\d.]))(?=[^(]*(?<![A-Z])[XYZUVWABC](?:[-+]?[.\d]|[ \t]*=))(?=[^(]*(?<![A-Z])G0*16(?![\d.]))[^(]*(?<![A-Z])H0+(?![\d.])/i,
   /^(?=[^(]*(?<![A-Z])M0*5[2-4](?!\d))(?=[^(]*(?<![A-Z])R[-+]?[.\d])[^(]*(?<![A-Z])G0*(?:7[346]|8[1-79])(?![\d.])/i,
-  /^[^(;"]*(?<![A-Z0-9_$])(?:(?:LAA|D?GRD[XY]|SQR[XY]|BHC|FMIL[RF]|PMILR?|RMIL[OI])[ \t]+[XYZIJKPQRDF][ \t]*(?:[-+]?[.\d]|=)|(?:OMIT|RSTRT)[ \t]+R\d)/i,
+  /^[^(;"]*(?<![A-Z0-9_$])(?:(?:FMIL[RF]|PMILR?|RMIL[OI])[ \t]+[XYZIJKPQRDF][ \t]*(?:[-+]?[.\d]|=)|OMIT[ \t]+R\d)/i,
 ];
 
 /**

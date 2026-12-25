@@ -79,6 +79,10 @@
   {"line":"& LONG=60","tokens":[{"kind":"operator","text":"&"},{"kind":"word","text":"LONG=60","address":"LONG","valueText":"60"}]},
   {"line":"MSG (CHECK INSERT)","tokens":[{"kind":"unknown","text":"MSG"},{"kind":"comment","text":"(CHECK INSERT)"}]},
   {"line":"N730 G0 Z100. (RETRACT) M9","tokens":[{"kind":"blockNumber","text":"N730","address":"N","valueText":"730"},{"kind":"word","text":"G0","address":"G","valueText":"0"},{"kind":"word","text":"Z100.","address":"Z","valueText":"100."},{"kind":"comment","text":"(RETRACT)"},{"kind":"word","text":"M9","address":"M","valueText":"9"}]},
+  {"line":"NSTART G0 X1.","tokens":[{"kind":"label","text":"NSTART","address":"START"},{"kind":"word","text":"G0","address":"G","valueText":"0"},{"kind":"word","text":"X1.","address":"X","valueText":"1."}]},
+  {"line":"GOTO NSTART","tokens":[{"kind":"keyword","text":"GOTO","address":"GOTO"},{"kind":"label","text":"NSTART","address":"START"}]},
+  {"line":"IF [VC1 LT 3] NSTART","tokens":[{"kind":"keyword","text":"IF","address":"IF"},{"kind":"expression","text":"[VC1 LT 3]"},{"kind":"label","text":"NSTART","address":"START"}]},
+  {"line":"NSTARTS G0","tokens":[{"kind":"unknown","text":"NSTARTS"},{"kind":"word","text":"G0","address":"G","valueText":"0"}]},
   {"line":"%","tokens":[{"kind":"programMarker","text":"%","address":"%"}]},
   {"line":"","tokens":[]}
 ]

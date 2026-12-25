@@ -107,6 +107,9 @@ pub struct LineState {
 // Characters
 // ---------------------------------------------------------------------------
 
+/// How long a sequence name is behind the prefix when the profile does not say.
+const SEQUENCE_NAME_LENGTH: usize = 4;
+
 /// The longest identifier an indexed assignment (`LIMS[2]=`) may have.
 const MAX_INDEXED_NAME: usize = 64;
 
@@ -206,6 +209,8 @@ struct LexSpec {
     tape_marker: bool,
     colon_program: bool,
     sequence_names: bool,
+    /// `syntax.sequenceNameLength`: the most characters a name has behind the prefix.
+    sequence_name_length: usize,
     labels: Option<Regex>,
     header: Option<Regex>,
     system_variables: Option<Regex>,
@@ -695,6 +700,10 @@ fn build_spec(profile: &Json, patterns: &Patterns, compiled_keywords: &[String])
         // marker is asked, and `:1234` is that block number there, not the punched-tape marker.
         colon_program: !leading_integer && !comment_leads.contains(&':') && !colon_main,
         sequence_names: syntax.get("sequenceNames").is_true(),
+        sequence_name_length: match syntax.get("sequenceNameLength") {
+            Json::Int(length) if *length > 0 => *length as usize,
+            _ => SEQUENCE_NAME_LENGTH,
+        },
         labels: patterns.labels.clone(),
         header: patterns.header.clone(),
         system_variables: patterns.system_variables.clone(),
@@ -1428,7 +1437,7 @@ fn scan_sequence_name(
             continue;
         }
         let mut i = name_start + 1;
-        while i < limit && i - name_start < 4 {
+        while i < limit && i - name_start < spec.sequence_name_length {
             let c = line[i];
             if !is_letter(c) && !is_digit(c) {
                 break;

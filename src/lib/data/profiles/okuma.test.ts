@@ -404,14 +404,22 @@ describe('an Okuma program is recognised as one', () => {
 
   it('gives every content rule a line of its own in the fixtures', () => {
     // G10 §8.7 item 4: a pattern nothing ever matches describes nothing. The owner's
-    // machining-centre programs are this dialect too, and the only ones with `G15 H`.
-    const lines = [...FIXTURES, ...listFixtures('nc/owner-public/okuma-osp'), ...listFixtures('nc/owner-public/okuma-osp-mill')].flatMap((rel) =>
+    // machining-centre programs are this dialect too, and the only ones with `G15 H`; the
+    // milling bracket has the hole pattern (`BHC`), which the P300 lathe writes too.
+    const lines = [...FIXTURES, ...['nc/owner-public/okuma-osp', 'nc/owner-public/okuma-osp-mill', 'nc/okuma-osp-mill'].flatMap((dir) => listFixtures(dir))].flatMap((rel) =>
       sniffLines(readFixture(rel)),
     );
     const silent = okuma.re.detectContent
       .filter((rule) => !lines.some((line) => rule.re.test(line)))
       .map((rule) => rule.re.source);
     expect(silent, 'content rules no fixture line matches').toEqual([]);
+  });
+
+  it('reads NCYL, NOEX and NMSG behind G85-G88 as commands, not as the name of a contour', () => {
+    // On the machining centre they are words of a cycle block (`G85 NCYL X10. Y10.`, D7.1).
+    const lap = okuma.re.detectContent.find((rule) => rule.re.source.includes('8[5-8]'));
+    for (const line of ['G85 NCYL X10. Y10.', 'G86 NOEX X1.', 'G87 NMSG']) expect(lap?.re.test(line), line).toBe(false);
+    for (const line of ['G85 NLAP1 D2', 'G87 N100', 'G85 NCYL1', 'G86 NO1']) expect(lap?.re.test(line), line).toBe(true);
   });
 
   it('claims a line of another dialect only where the Fanuc lathe claims it just as much', () => {

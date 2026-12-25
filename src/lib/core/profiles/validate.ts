@@ -702,6 +702,7 @@ function checkSyntax(value: unknown, p: Problems): void {
   // P8. The four patterns and the two flags the turning dialects add (§7.1). They are
   // optional everywhere: a profile that leaves them out tokenizes exactly as it did in P1.
   optBool(syntax.sequenceNames, 'syntax.sequenceNames', p);
+  optNum(syntax.sequenceNameLength, 'syntax.sequenceNameLength', p, { int: true, min: 1 });
   optPattern(syntax.assignment, 'syntax.assignment', p);
   optPattern(syntax.labels, 'syntax.labels', p);
   // Both tokenizers read the label's name out of this group (§7.1), and without it they

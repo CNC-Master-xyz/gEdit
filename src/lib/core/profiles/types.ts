@@ -414,7 +414,7 @@ export interface Profile {
      * has converted it to increments (Fanuc: 8). The program checks report a longer one.
      */
     maxWordDigits?: number;
-    /** M10 (WP10.2). The most M codes the control takes in one block (Okuma: 8). */
+    /** M10 (WP10.2). The most M codes the control takes in one block (Okuma lathe: 8). */
     maxMCodes?: number;
     /**
      * P8. The block-number prefix also carries **names**: `N` followed by a letter-led
@@ -424,6 +424,11 @@ export interface Profile {
      * never joins a block number to its block on such a profile (syntax-okuma §3.1).
      */
     sequenceNames?: boolean;
+    /**
+     * D7.1. The most characters a sequence name has behind the prefix, 4 when absent (an
+     * Okuma lathe: `NLAP1`); the OSP machining centre takes 5 (`NSTART`).
+     */
+    sequenceNameLength?: number;
     /**
      * P8. An address that matches this at the start of a word takes `=` and an expression
      * (Okuma `SB=1200`, Sinumerik `CR=15`, `S3=2500`, `R1=R2*2`).

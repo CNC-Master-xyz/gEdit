@@ -34,6 +34,7 @@
 
 import type { CodeDb } from '$lib/core/codes/types';
 import type { Profile } from '$lib/core/profiles/types';
+import { SEQUENCE_NAME_LENGTH } from '$lib/core/nc/tokenizer';
 import type { Role } from './roles';
 import {
   FUNCTION_NAME,
@@ -153,16 +154,18 @@ export function okumaRules(p: Profile, db: CodeDb): GrammarRule[] {
   );
   const prefix = namesPattern(prefixes);
   // `N` + digits is a sequence *number* and is what renumbering rewrites, however many digits
-  // it has and whatever follows it (`N100G0`); `N` + a letter and up to three more
-  // characters is a sequence *name*, which is this dialect's label and must keep its own
+  // it has and whatever follows it (`N100G0`); `N` + a letter and more
+  // characters, up to the profile's `sequenceNameLength`, is a sequence *name*, which is this dialect's label and must keep its own
   // role (§3.1, AD-24) — when a blank or the end of the block stands behind it, and when it
   // is not a command of the dialect that has the shape of a name (`NOEX`, `NOT`), which the
   // tokenizer reads as the keyword (M12.5; `scanSequenceName`).
   const named = p.syntax?.sequenceNames === true;
+  const name = `[A-Za-z][A-Za-z0-9]{0,${(p.syntax?.sequenceNameLength ?? SEQUENCE_NAME_LENGTH) - 1}}`;
+  const nameOnly = new RegExp(`^${name}$`);
   const nameShaped = (word: string): boolean =>
     prefixes.some((lead) => {
       const rest = word.toUpperCase().startsWith(lead.toUpperCase()) ? word.slice(lead.length) : '';
-      return /^[A-Za-z][A-Za-z0-9]{0,3}$/.test(rest);
+      return nameOnly.test(rest);
     });
   const commands = alternation(orderedKeywords(p).filter(nameShaped).map(escapeLiteral));
   const notCommand = commands === null ? '' : `(?!${commands}(?=\\s|$))`;
@@ -172,7 +175,7 @@ export function okumaRules(p: Profile, db: CodeDb): GrammarRule[] {
       : [
           { pattern: `${prefix}\\s*\\d+`, role: 'blockNumber' },
           ...(named
-            ? [{ pattern: `${notCommand}${prefix}[A-Za-z][A-Za-z0-9]{0,3}(?=\\s|$)`, role: 'section' as Role }]
+            ? [{ pattern: `${notCommand}${prefix}${name}(?=\\s|$)`, role: 'section' as Role }]
             : []),
         ];
   const skip = blockSkipPattern(p);

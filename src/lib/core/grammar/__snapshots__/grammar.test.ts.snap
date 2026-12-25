@@ -719,7 +719,7 @@ exports[`generateGrammar > okuma-osp-mill: is stable 1`] = `
         "blockNumber",
       ],
       [
-        "(?!(?:NCYL|NOEX|NOT|NE)(?=\\s|$))N[A-Za-z][A-Za-z0-9]{0,3}(?=\\s|$)",
+        "(?!(?:NCYL|NOEX|NOT|NE)(?=\\s|$))N[A-Za-z][A-Za-z0-9]{0,4}(?=\\s|$)",
         "section",
       ],
       [
