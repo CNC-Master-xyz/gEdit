@@ -299,7 +299,7 @@ describe('control help: the findings of the NC review', () => {
 
   it('give the code entries the meanings of the manual', () => {
     expect(word('CYCL DEF 262', 'Q355')?.label).toBe(word('CYCL DEF 267', 'Q355')?.label);
-    expect(word('CYCL DEF 262', 'Q355')?.label).toMatch(/1 one continuous helix/);
+    expect(word('CYCL DEF 262', 'Q355')?.label).toMatch(/1 an unbroken helix from one end of the thread to the other/);
     expect(word('CYCL DEF 262', 'Q512')?.label).toBe('Feed for approaching the thread');
     expect(entry('CYCL DEF 232')?.description).toMatch(/Q227 must be higher than Q386/);
     // Neither label may say "feed": Scale Feed would then scale a strategy and a percentage.

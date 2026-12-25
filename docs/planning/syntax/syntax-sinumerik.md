@@ -500,7 +500,7 @@ A subprogram call, cycles included, has to stand in a block of its own [P §3.2.
 | `CALL <name>` | Indirect call, the name in a `STRING` constant (`CALL "/_N_WKS_DIR/…/_N_TEIL1_SPF"`) or variable; no parameters | [P §3.2.3.5, p.541–542] |
 | `CALL <name> BLOCK <start> TO <end>` / `CALL BLOCK <start> TO <end>` | Run the part of a program between two labels, of another program or of this one | [P §3.2.3.6, p.542–543] |
 | `ISOCALL <name>` | Call a program written in the ISO dialect; the control switches to ISO mode for it | [P §3.2.3.7, p.544] |
-| `PCALL <path/name>(args)` | Call with an absolute path and parameters, written `PCALL/_N_WKS_DIR/_N_WELLE_WPD/WELLE(…)`; without a path it is an ordinary call | [P §3.2.3.8, p.544–545] |
+| `PCALL <path/name>(args)` | Call with an absolute path and parameters, written `PCALL/_N_WKS_DIR/_N_FLANSCH_WPD/FLANSCH(…)`; without a path it is an ordinary call | [P §3.2.3.8, p.544–545] |
 | `CALLPATH("<path>")` | Extend the search path for calls; not a call itself | [P §3.2.3.9, p.545–546] |
 | `EXTCALL("<path/name>")` | Run a program from a local, network or USB drive; the name in quotes inside brackets, with an optional `_SPF`/`.SPF` ending; no parameters. Posts use it to keep a small main program and stream a large surface program **[GK: verify]**. | [P §3.2.3.10, p.546–548] |
 | `MCALL <name>(…)` / `MCALL` | Modal call after each block that moves / cancel; only the last modal call is in force | [P §3.2.3.4, p.539–541] |

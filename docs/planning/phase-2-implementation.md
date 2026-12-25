@@ -2955,8 +2955,8 @@ export type SyncSemantics =
    *  the partner (a Fanuc builder `M1xx` wait, a Siemens `WAITM(<id>,…)`). Default. */
   | 'rendezvous'
   /** A rendezvous with NO id: only the number and the order of the marks matter, and both sides
-   *  must carry the same count (the documented Okuma `M100` rule: "the same number of M100 codes
-   *  must be used at both the G13 and the G14 sides"). `mark` is optional for this kind. */
+   *  must carry the same count (the documented Okuma `M100` rule: the same number of them on
+   *  the `G13` and the `G14` side). `mark` is optional for this kind. */
   | 'count'
   /** An ORDERING mechanism, not a rendezvous: the ids order the two channels against each other
    *  and need not appear in both (the documented Okuma `P` codes: execution proceeds from the
@@ -3001,8 +3001,8 @@ export interface SyncHit {
 
 /** One channel's lines inside a `single-file` document: a channel may have SEVERAL ranges, because
  *  the turret sections of a real 2S program alternate (`G13 … G14 … G13 … G14 …`) and the control
- *  itself "separates the portions governed by the turret selection G codes" into one program per
- *  turret. Ranges are in document order, never overlapping. */
+ *  itself sorts those sections into one program for each turret. Ranges are in document order,
+ *  never overlapping. */
 export interface ChannelSection { channel: ChannelRef; ranges: { startLine: number; endLine: number }[] }
 
 export type ChannelMember =

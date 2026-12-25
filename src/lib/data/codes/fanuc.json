@@ -772,7 +772,7 @@
       "sets": { "radiusComp": "on" },
       "review": "pending",
       "label": "Five-axis cutter compensation on the leading edge",
-      "description": "On a machine whose head tilts the tool, offsets the tool by its radius so that it cuts with the edge that leads in the direction of travel. The block holds only D (and a block number) and is allowed under G00 or G01 only; the block after it has to move, and not along the tool axis. A tool direction written as I, J and K cannot be used with it. G40 ends it.",
+      "description": "On a machine whose head tilts the tool, offsets the tool by its radius so that it cuts with the edge that leads in the direction of travel. G41.3 stands in a block by itself with its D word (a block number is fine), while G00 or G01 is in force. The next block must be a move that does not run along the tool axis. It does not work together with a tool direction given as I, J and K. G40 ends it.",
       "params": [
         { "address": "D", "label": "Radius offset register" }
       ]

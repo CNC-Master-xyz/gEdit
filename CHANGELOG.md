@@ -24,6 +24,7 @@ The built-in help of every control now covers more: 111 templates instead of 50,
 - **Settings, machine form:** the form is shown a part at a time (General, Channels, Numbers, Motion and limits) with tabs that stay at its top and its buttons at its bottom; a part with a wrong entry is marked on its tab. Its button reads **Save machine**, to tell it from the dialog's **Save**.
 - **Settings, code colours:** the table shows one theme's colours, the theme in use first; a switch changes to the other theme or to both.
 - **Settings, Editor and Files pages:** sub-headings part the settings. The limits for earlier versions are shown only while the copy is kept in gEdit, and "Enter accepts a suggestion" only while completion is on. The help under each name is one short line; a longer explanation opens with **More**, and the search box still finds its words.
+- **Help texts, wording:** the hover texts of 17 codes and two templates are written anew and say the same as before: Sinumerik `CUT3DCC` and `CUT3DCCD`; Klartext `SEQ+`, `SEQ-`, `SYM+`, `SYM-`, `PLANE POINTS`, `PLANE PROJECTED` and the cycles 19, 220, 221, 262 and 267; Fanuc `G41.3` and, on the lathe, `G73` and `G76`; Okuma `M100`; the templates for Klartext thread milling and Sinumerik thread turning with `CYCLE97`.
 
 ### Fixed
 

@@ -6027,13 +6027,13 @@
     },
     {
       "code": "CUT3DCC",
-      "description": "3D cutter radius compensation for circumference milling with a cylindrical tool that keeps to a limit surface; the program describes the contour on the machined surface. It is chosen in the block with G41 or G42, and the normal of the limit surface is written with A4=, B4=, C4= at the start and A5=, B5=, C5= at the end of the block.",
+      "description": "3D cutter radius compensation for milling with the side of a cylindrical tool up against a limit surface. What the program writes is the part contour itself. G41 or G42 in the block chooses it; the normal of the limit surface is given by A4=, B4=, C4= for the start of the block and by A5=, B5=, C5= for its end.",
       "label": "3D radius compensation, circumference milling with a limit surface",
       "review": "pending"
     },
     {
       "code": "CUT3DCCD",
-      "description": "3D cutter radius compensation for circumference milling that keeps to the limit surface the programmed standard tool would have reached; the program describes the centre path of that standard tool, and the real tool may differ from it a little. It is chosen in the block with G41 or G42.",
+      "description": "3D cutter radius compensation for milling with the side of the tool up against a limit surface, written for a standard tool of a known size: the program gives the path of that tool's centre, and a real tool that is a little larger or smaller is corrected so that it stops at the same limit surface. G41 or G42 in the block chooses it.",
       "label": "3D radius compensation, circumference milling with a limit surface and a differential tool",
       "review": "pending"
     },
@@ -7378,7 +7378,7 @@
     },
     {
       "body": "{{N}}G97 S{{s}} {{dir}}\n{{N}}CYCLE97({{pit}},,{{spl}},{{fpl}},{{dm1}},{{dm2}},{{app}},{{rop}},{{tdep}},{{fal}},{{iang}},0,{{nrc}},{{nid}},{{vari}},{{numt}},{{vrt}})",
-      "description": "Cuts a straight thread in several passes with the older 840D cycle CYCLE97. Current controls still run it; for a new program there use CYCLE99, see the template Thread turning (CYCLE99). The pitch is an argument, not the feed in force, and the spindle direction decides between a right-hand and a left-hand thread. The spindle needs an encoder. The sample is an M30×2 outside thread.",
+      "description": "Cuts a straight thread in several passes with the older 840D cycle CYCLE97. Current controls still run it; for a new program there use CYCLE99, see the template Thread turning (CYCLE99). The pitch is an argument, not the feed in force; whether the thread comes out right-hand or left-hand follows from the way the spindle turns. The cycle works only on a spindle with position feedback (an encoder). The sample is an M30×2 outside thread.",
       "group": "Threading",
       "id": "thread-cutting",
       "label": "Thread turning, older controls (CYCLE97)",
@@ -7386,7 +7386,7 @@
       "params": [
         {
           "default": 600,
-          "help": "Do not change the spindle override while the thread is cut.",
+          "help": "Keep the spindle override where it is for the whole thread.",
           "id": "s",
           "label": "Spindle speed (rpm)",
           "max": 99999,

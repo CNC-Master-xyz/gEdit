@@ -913,7 +913,7 @@
     {
       "axisWords": "data",
       "code": "CYCL DEF 19",
-      "description": "Tilts the working plane: sub-block 19.1 gives the angles of the swivel axes A, B and C, and with them the feed and the safety distance for the control's own positioning. Whether the angles are axis positions or solid angles depends on the machine. Define it again with all angles at 0 and then once more without an angle to end it; PLANE RESET ends it as well. gEdit reads the plane as untilted from the sub-block that sets every angle to 0, and from a 19.1 sub-block that writes no angle at all; an angle that is not written keeps its value. A 19.1 sub-block with a feed or a set-up clearance makes the machine turn the rotary axes itself, so gEdit no longer knows where they stand until the program writes them again. It acts from its definition on and is never called.",
+      "description": "Tilts the working plane: sub-block 19.1 gives the angles of the swivel axes A, B and C, and with them the feed and the safety distance for the control's own positioning. Whether the angles are axis positions or solid angles depends on the machine. Ending it takes two definitions: one that sets every angle to 0 and a second one that writes no angle; PLANE RESET ends it too. gEdit reads the plane as untilted from the sub-block that sets every angle to 0, and from a 19.1 sub-block that writes no angle at all; an angle that is not written keeps its value. A 19.1 sub-block with a feed or a set-up clearance makes the machine turn the rotary axes itself, so gEdit no longer knows where they stand until the program writes them again. It acts from its definition on and is never called.",
       "frame": "open",
       "frameEmptyCloses": "1",
       "frameZeroWords": [
@@ -2161,7 +2161,7 @@
         },
         {
           "address": "Q355",
-          "label": "Threads per offset step: 0 one helix over the thread depth, 1 one continuous helix over the whole thread length, more several passes offset by that many threads",
+          "label": "Threads per offset step: 0 a single helix at the thread depth, 1 an unbroken helix from one end of the thread to the other, more several passes shifted by that many pitches",
           "position": "none",
           "required": true,
           "unit": "count"
@@ -2588,7 +2588,7 @@
         },
         {
           "address": "Q355",
-          "label": "Threads per offset step: 0 one helix over the thread depth, 1 one continuous helix over the whole thread length, more several passes offset by that many threads",
+          "label": "Threads per offset step: 0 a single helix at the thread depth, 1 an unbroken helix from one end of the thread to the other, more several passes shifted by that many pitches",
           "position": "none",
           "required": true,
           "unit": "count"
@@ -3663,7 +3663,7 @@
     },
     {
       "code": "CYCL DEF 220",
-      "description": "Runs the cycle defined last at points spaced on a full or partial circle. It acts where it is defined and calls that cycle by itself, so no CYCL CALL follows it. Its safety clearance, surface and second clearance replace those of the machining cycle, also for the calls after it, until a cycle writes them again. The centre is a position of its own, so gEdit does not shift or turn such a pattern.",
+      "description": "Runs the cycle defined last at points spaced on a full or partial circle. No CYCL CALL is written for it: the pattern runs at the block that defines it and starts the machining cycle at each point on its own. The pattern's safety clearance, surface and second clearance win over the ones written in the machining cycle, and they go on applying to later calls until a cycle sets them anew. The centre is a position of its own, so gEdit does not shift or turn such a pattern.",
       "group": "cycle",
       "label": "Point pattern on a circle",
       "params": [
@@ -3758,7 +3758,7 @@
     },
     {
       "code": "CYCL DEF 221",
-      "description": "Runs the cycle defined last at the points of a grid of rows and columns, row by row back and forth. It acts where it is defined and calls that cycle by itself, so no CYCL CALL follows it. Its safety clearance, surface, second clearance and turn replace those of the machining cycle, also for the calls after it, until a cycle writes them again. The start point is a position of its own, so gEdit does not shift or turn such a pattern.",
+      "description": "Runs the cycle defined last at the points of a grid of rows and columns, row by row back and forth. No CYCL CALL is written for it: the pattern runs at the block that defines it and starts the machining cycle at each point on its own. The pattern's safety clearance, surface, second clearance and turn win over the ones written in the machining cycle, and they go on applying to later calls until a cycle sets them anew. The start point is a position of its own, so gEdit does not shift or turn such a pattern.",
       "group": "cycle",
       "label": "Point pattern on lines",
       "params": [
@@ -4666,7 +4666,7 @@
     },
     {
       "code": "PLANE PROJECTED",
-      "description": "Defines the plane by two angles found by projecting it onto the first and the second coordinate plane (PROPR, PROMIN) and a turn about the tilted tool axis (ROT). Only right for a plane that belongs to a rectangular block. A following word says whether the machine swivels with a compensating move, turns the rotary axes only, or stays put.",
+      "description": "Defines the plane by two projection angles, each read in one of the coordinate planes (PROPR in the first, PROMIN in the second), plus a turn about the tilted tool axis (ROT). The angles describe the plane correctly only when it is a face of a rectangular block. A following word says whether the machine swivels with a compensating move, turns the rotary axes only, or stays put.",
       "frame": "open",
       "frameZeroWords": [
         "PROPR",
@@ -4748,7 +4748,7 @@
     },
     {
       "code": "PLANE POINTS",
-      "description": "Defines the plane by three of its points P1, P2 and P3, each with X, Y and Z. The line from point 1 to point 2 gives the main axis, and point 3 lies on the side the Y axis points to. The datum stays where it is. A following word says whether the machine swivels with a compensating move, turns the rotary axes only, or stays put.",
+      "description": "Defines the plane by three of its points P1, P2 and P3, each with X, Y and Z. The tilted main axis runs along the line from P1 to P2, and the tilted Y axis points to the side of that line on which P3 lies. Tilting does not move the datum. A following word says whether the machine swivels with a compensating move, turns the rotary axes only, or stays put.",
       "frame": "open",
       "group": "tilt",
       "label": "Tilt the working plane through three points",
@@ -5161,28 +5161,28 @@
     },
     {
       "code": "SEQ+",
-      "description": "A word of the PLANE functions. Of the two rotary axis positions that give the same plane, takes the one where the master axis (the first rotary axis counted from the tool, or the last counted from the table) has a positive angle, counted from its home position (0). No effect on PLANE AXIAL. gEdit reads it as written and does not work out the axis positions.",
+      "description": "A word of the PLANE functions. A tilted plane can usually be reached with two different settings of the rotary axes; SEQ+ picks the one in which the master axis stands at a positive angle, measured from its 0 position. The master axis is the rotary axis closest to the tool: the first one counting from the tool, which on a table machine is the last one counting from the table. PLANE AXIAL ignores it. gEdit reads it as written and does not work out the axis positions.",
       "group": "tilt",
       "label": "Solution with a positive master axis angle",
       "review": "pending"
     },
     {
       "code": "SEQ-",
-      "description": "A word of the PLANE functions. Of the two rotary axis positions that give the same plane, takes the one where the master axis has a negative angle, counted from its home position (0). If it is outside the travel range the control reports an error. No effect on PLANE AXIAL. gEdit reads it as written and does not work out the axis positions.",
+      "description": "A word of the PLANE functions. A tilted plane can usually be reached with two different settings of the rotary axes; SEQ- picks the one in which the master axis stands at a negative angle, measured from its 0 position (SEQ+ says which axis that is). A setting chosen this way that the axes cannot reach ends in an error message. PLANE AXIAL ignores it. gEdit reads it as written and does not work out the axis positions.",
       "group": "tilt",
       "label": "Solution with a negative master axis angle",
       "review": "pending"
     },
     {
       "code": "SYM+",
-      "description": "A word of the PLANE functions. Of the two rotary axis positions that give the same plane, takes the one where the master axis lies on the positive side of its symmetry point. Without SYM or SEQ the control takes the solution with the shorter way from where the rotary axes stand. If it is outside the travel range the control reports an error. No effect on PLANE AXIAL. gEdit reads it as written and does not work out the axis positions.",
+      "description": "A word of the PLANE functions. A tilted plane can usually be reached with two different settings of the rotary axes; SYM+ picks the one in which the master axis lies on the positive side of its symmetry point. Without SYM or SEQ the control takes the setting with the shorter way from where the rotary axes stand. A setting chosen this way that the axes cannot reach ends in an error message. PLANE AXIAL ignores it. gEdit reads it as written and does not work out the axis positions.",
       "group": "tilt",
       "label": "Solution on the positive side of the symmetry point",
       "review": "pending"
     },
     {
       "code": "SYM-",
-      "description": "A word of the PLANE functions. Of the two rotary axis positions that give the same plane, takes the one where the master axis lies on the negative side of its symmetry point. If it is outside the travel range the control reports an error. No effect on PLANE AXIAL. gEdit reads it as written and does not work out the axis positions.",
+      "description": "A word of the PLANE functions. A tilted plane can usually be reached with two different settings of the rotary axes; SYM- picks the one in which the master axis lies on the negative side of its symmetry point. A setting chosen this way that the axes cannot reach ends in an error message. PLANE AXIAL ignores it. gEdit reads it as written and does not work out the axis positions.",
       "group": "tilt",
       "label": "Solution on the negative side of the symmetry point",
       "review": "pending"
@@ -6737,7 +6737,7 @@
         },
         {
           "default": "0",
-          "help": "0: one turn of the helix at the thread depth. 1: one continuous helix over the whole thread length. More: several passes, each set off by that many threads. 0 suits a cutter whose teeth cover the whole thread length; a single-row cutter needs 1.",
+          "help": "0: a single helical turn, made at the thread depth. 1: the helix runs unbroken from one end of the thread to the other. More: several passes, each shifted along the thread by that many pitches. 0 suits a cutter whose teeth cover the whole thread length; a single-row cutter needs 1.",
           "id": "q355",
           "label": "Q355 Threads per step",
           "max": 99999,
