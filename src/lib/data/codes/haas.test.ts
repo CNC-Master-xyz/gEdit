@@ -63,7 +63,7 @@ const DRILLING = ['G73', 'G74', 'G76', 'G77', 'G81', 'G82', 'G83', 'G84', 'G85',
 const FIVE_AXIS = ['G155', 'G161', 'G162', 'G163', 'G164', 'G165', 'G166', 'G169'];
 const TAPS = ['G155', 'G164', 'G174', 'G184', 'G74', 'G84'];
 /** The cycles gEdit may write out as single moves; every other one is refused. */
-const EXPANDED = ['G73', 'G81', 'G83', 'G85'];
+const EXPANDED = ['G73', 'G81', 'G85'];
 
 describe('the Haas file', () => {
   it('extends fanuc and resolves without a problem', () => {
@@ -126,15 +126,80 @@ describe('work offsets and coordinates', () => {
 
   it('mirroring, scaling and rotation are frames; length compensation has its group', () => {
     expect(['G101', 'G51', 'G68'].map((c) => frameOf(entry(c)))).toEqual(['open', 'open', 'open']);
-    expect(['G100', 'G50', 'G69'].map((c) => frameOf(entry(c)))).toEqual(['close', 'close', 'close']);
+    expect(['G50', 'G69'].map((c) => frameOf(entry(c)))).toEqual(['close', 'close']);
     expect(entry('G143')).toMatchObject({ group: 'lengthComp', sets: { lengthComp: 'on' } });
     expect(entry('G141')).toMatchObject({ group: 'compensation', sets: { radiusComp: 'on' } });
+  });
+
+  it('G100 closes no frame, because it ends the mirror for the axes it names only: translate, rotate and mirror on "G101 X0 Y0 … G100 X0 / G1 X20. Y30." refuse, address arithmetic leaves those blocks', () => {
+    expect(frameOf(entry('G100'))).toBeFalsy();
+    expect(axisWordsOf(entry('G100'))).toBe('data');
+    expect(entry('G100').description).toMatch(/not named stays mirrored/);
+    for (const code of ['G100', 'G101']) expect(entry(code).description, code).toMatch(/to the end/);
+  });
+
+  it('G90 and G91 name setting 29 and keep what the commands read', () => {
+    for (const code of ['G90', 'G91']) {
+      const { sets, group, modal } = lookupCode(DBS.fanuc, code)!;
+      expect(entry(code), code).toMatchObject({ sets, group, modal });
+      expect(entry(code).description, code).toMatch(/setting 29/);
+      expect(entry(code).description, code).not.toMatch(/lathe|system A/);
+    }
+  });
+
+  it('G50 only ends the scaling: no speed clamp of a lathe', () => {
+    expect(entry('G50')).toMatchObject({ group: 'scaling', frame: 'close', axisWords: 'data' });
+    expect(entry('G50').sets?.speedLimit).toBeUndefined();
+    expect(entry('G50').description).not.toMatch(/lathe|clamp/);
+  });
+
+  it('G11 and G52 say no more than the sources: no L numbers, absolute values only', () => {
+    expect(entry('G11').description).not.toMatch(/\bL\d/);
+    expect(entry('G52').description).toMatch(/absolute only/);
   });
 
   it('G10 promises no table number, as the L numbers are not known', () => {
     expect(entry('G10')).toMatchObject({ shift: true, wordsAreData: true });
     expect(param('G10', 'L')?.toolOffsetValues).toBeUndefined();
     for (const t of TEMPLATES) expect(t.body, t.id).not.toMatch(/G10\b/);
+  });
+});
+
+describe('moves', () => {
+  it('exactly one code is a plain straight feed move, so Expand Drilling Cycles writes G1: a program with G31 and no G1 gets "G1 Z-10.", never "G31 Z-10."', () => {
+    // The question `straight_codes` of the crate's cycles.rs asks.
+    const straight = DBS.haas.codes.filter(
+      (e) =>
+        e.group === 'motion' &&
+        e.sets?.motion === 'feed' &&
+        !e.sets.path &&
+        !e.pitchFeed &&
+        !e.pitchFeedAmbiguous &&
+        !axisWordsOf(e) &&
+        !e.pole &&
+        !(e.params ?? []).some((p) => !p.address.startsWith(',')),
+    );
+    expect(straight.map((e) => e.code)).toEqual(['G1']);
+    expect(entry('G31').params?.map((p) => p.address)).toEqual(['X', 'Y', 'Z', 'F']);
+  });
+
+  it('G2 and G3 know L as a number of turns, which a rotation keeps, and warn that the commands count one turn', () => {
+    for (const code of ['G2', 'G3']) {
+      const { params, sets, group, modal } = lookupCode(DBS.fanuc, code)!;
+      expect(entry(code), code).toMatchObject({ sets, group, modal });
+      expect(entry(code).params?.filter((p) => p.address !== 'L'), code).toEqual(params);
+      // Not a length and not the arc radius (`declared_radius` in path.rs): L6 would read as 0.006 mm.
+      expect(param(code, 'L'), code).toMatchObject({ min: 1, unit: 'count', position: 'none' });
+      expect(param(code, 'L')?.lengthAlong, code).toBeUndefined();
+      expect(entry(code).description, code).toMatch(/count one turn only.*start level.*extents.*time/);
+    }
+  });
+
+  it('G60, G103 and G153 give no reason the sources do not give', () => {
+    expect(entry('G60').description).toMatch(/plus direction.*[Ss]etting 35/);
+    expect(entry('G60').description).not.toMatch(/play/);
+    expect(entry('G103').description).not.toMatch(/macro|variable/);
+    expect(entry('G153').description).toMatch(/only the number of this cycle and its group/);
   });
 });
 
@@ -157,6 +222,22 @@ describe('jumps and calls', () => {
   it('M98 and G150 name a program, without a count packed into P', () => {
     expect(param('M98', 'P')?.programNumber).toBe('plain');
     expect(param('G150', 'P')?.programNumber).toBe('plain');
+  });
+
+  it('G150 cannot be moved alone, as its contour stands in program P: adding 5 to X and Y leaves "G150 X0. Y10. … P401" as written', () => {
+    expect(param('G150', 'P')?.position).toBe('other');
+  });
+
+  it('M0, M6 and M30 say what stops, without the turret lathe, and keep what the commands read', () => {
+    for (const code of ['M0', 'M6', 'M30']) {
+      expect(OWN.map((e) => e.code), code).toContain(code);
+      expect(entry(code).group, code).toBe(lookupCode(DBS.fanuc, code)?.group);
+      expect(entry(code).description, code).toMatch(/spindle.*coolant through the spindle/);
+      expect(entry(code).description, code).not.toMatch(/[Tt]urret|[Ll]athe/);
+    }
+    expect(entry('M30').description).toMatch(/tool length offsets/);
+    // "M0 / G1 X5." without a new M3 is reported as a cut with the spindle stopped.
+    expect(entry('M0').sets?.spindle).toBe('off');
   });
 
   it('M16 is a tool change like M6', () => {
@@ -188,6 +269,33 @@ describe('the cycles', () => {
         expect(param(code, address)?.expandRole, `${code} ${address}`).toBeUndefined();
       }
     }
+  });
+
+  it('G83 is refused, not expanded, because setting 52 changes where the drill comes back to', () => {
+    expect(entry('G83').expand).toBeUndefined();
+    for (const code of ['G73', 'G83', 'G163']) expect(entry(code).description, code).toMatch(/[Ss]etting 52/);
+  });
+
+  it('a cycle block without X and Y needs setting 28', () => {
+    for (const code of ['G73', 'G81', 'G82', 'G83', 'G85']) expect(entry(code).description, code).toMatch(/setting 28/);
+  });
+
+  it('the tapping cycles start the spindle: "S900 / G84 …" and "G74 …" without M3 give no finding in Check Program', () => {
+    for (const code of TAPS) expect(entry(code).sets, code).toEqual({ cycle: 'start', spindle: 'on' });
+    expect(DBS.haas.codes.filter((e) => e.sets?.cycle === 'start' && e.sets.spindle).map((e) => e.code).sort()).toEqual([...TAPS].sort());
+  });
+
+  it('G89 is not confirmed: the booklet says feed out and rapid out', () => {
+    expect(entry('G89').verify).toBe(true);
+    expect(entry('G89').description).toMatch(/at the feed and in another at rapid/);
+  });
+
+  it('the five-axis cycles say where E is measured and G163 asks for the decimal point', () => {
+    for (const code of FIVE_AXIS) {
+      expect(entry(code).description, code).toMatch(/from the start position to the hole bottom/);
+      expect(entry(code).description, code).not.toMatch(/whichever/);
+    }
+    expect(param('G163', 'P')?.label).toMatch(/seconds.*decimal point/);
   });
 
   it('a dwell is read in milliseconds without a point and in seconds with one, never as a count', () => {
@@ -258,6 +366,27 @@ describe('the templates', () => {
     expect(render(template('engrave-text'))).toMatch(/^N110 G47 P0 .*\(PART 25\)$/);
     // With G99 the back boring bar would travel below the workpiece to the next hole.
     expect(template('back-boring').body).toContain('G98 G77');
+  });
+
+  it('every field that may stay empty to drill in place names setting 28', () => {
+    const inPlace = TEMPLATES.flatMap((t) => (t.params ?? []).filter((p) => /empty to \w+ where the tool stands/.test(p.help ?? '')).map((p) => ({ id: t.id, help: p.help })));
+    expect(inPlace.length).toBeGreaterThan(10);
+    for (const { id, help } of inPlace) expect(help, id).toMatch(/setting 28/);
+    for (const id of ['drill', 'peck-drill', 'chip-break-drill', 'boring']) expect(OWN_TEMPLATES.map((t) => t.id)).toContain(id);
+    for (const id of ['hole-circle', 'hole-arc', 'hole-row']) expect(template(id).description, id).toMatch(/setting 28/);
+  });
+
+  it('claims nothing the sources do not say', () => {
+    const text = (id: string) => `${template(id).label} ${template(id).description} ${template(id).body}`;
+    expect(text('tilted-plane')).not.toMatch(/Fanuc|tilted/);
+    expect(template('tilted-plane').label).toMatch(/[Ff]ive-axis drilling along the tool/);
+    expect(text('look-ahead-limit')).not.toMatch(/macro|variable/i);
+    expect(text('engrave-text')).not.toMatch(/pointed/);
+    for (const id of ['tapping', 'tapping-left']) {
+      // Setting 130, which J stands in for, goes up to 4.
+      expect(template(id).params?.find((p) => p.id === 'j'), id).toMatchObject({ min: 1, max: 4 });
+    }
+    for (const id of ['circle-mill', 'circular-pocket']) expect(template(id).description, id).toMatch(/just above the surface before/);
   });
 
   it('a hole pattern stores the cycle with L0, drills, and ends with G80', () => {

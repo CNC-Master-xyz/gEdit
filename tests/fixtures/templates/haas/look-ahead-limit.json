@@ -14,5 +14,5 @@
       "stem": "PART1"
     }
   },
-  "expected": "N110 G103 P1\nN120 (BLOCKS THAT READ VARIABLES)\nN130 G103"
+  "expected": "N110 G103 P1\nN120 (BLOCKS WITH LIMITED LOOK-AHEAD)\nN130 G103"
 }
