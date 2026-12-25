@@ -1,0 +1,5 @@
+Tool,Feed length (mm),Rapid length (mm),Tool changes,Feed time (s),Rapid time (s),Dwell time (s),Tool-change time (s),Total time (s),Not estimated,"Not estimated, by kind and line"
+T1,105.00,53.94,2,60.1,0.3,0.0,10.0,70.4,2,position-unknown 5-6
+T#5 (line 9),52.00,61.00,1,15.6,0.4,0.0,5.0,21.0,0,
+T#6 (line 14),53.00,52.95,1,12.7,0.3,0.0,5.0,18.0,0,
+Total,210.00,167.89,4,88.4,1.0,0.0,20.0,109.4,2,position-unknown 5-6

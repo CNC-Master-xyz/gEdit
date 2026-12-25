@@ -45,6 +45,8 @@
 //     before the next program; a section ends before the next section, tool or program.
 
 import { maskComments } from '$lib/core/nc/mask';
+import { tokenizeLine } from '$lib/core/nc/tokenizer';
+import { unreadTool } from '$lib/core/nc/unreadTool';
 import type { CompiledProfile, OutlineKind } from './types';
 
 /** One row of the program map. Lines are 1-based, like Monaco's. */
@@ -88,6 +90,8 @@ interface LineMark {
   isTool: boolean;
   /** The tool written on this line, trigger or not (`T2` on its own preselects a tool). */
   tool: string | null;
+  /** The tool word as written when its number cannot be read (`T#5`); `tool` is then null. */
+  unread: string | null;
   /**
    * The `tool` match's `axis` group took part (Klartext's tool axis, `spec.axisAware`
    * only). False on every other profile, and false here too when `tool` is null.
@@ -306,15 +310,18 @@ function classify(line: string, cp: CompiledProfile, spec: OutlineSpec): LineMar
   // times slower than V8: asked on all 300k lines of a 10 MB program it stretched the
   // first build of the map past two seconds, and the chunk that was still running made
   // the first tab switch away from that program miss its 100 ms (`m1-perf-open`).
-  const triggered = cp.re.toolTrigger.test(masked);
-  const ignoredTrigger = triggered && (cp.re.toolIgnore?.test(masked) ?? false);
+  // A tool number that is a variable: the tool rules read the line as they read a number.
+  const unreadFound = unreadTool(masked, cp, () => tokenizeLine(line, cp).tokens);
+  const subject = unreadFound?.probe ?? masked;
+  const triggered = cp.re.toolTrigger.test(subject);
+  const ignoredTrigger = triggered && (cp.re.toolIgnore?.test(subject) ?? false);
   // D3-4c `last-before`: the ignore rule only marks the line's `T` as an unload (`M6 T0`
   // loads the tool selected before it and preselects the unload).
   const isTool = triggered && (!ignoredTrigger || spec.toolFromBefore);
   let tool: string | null = null;
   let axis = false;
   if (isTool || spec.toolFromLast) {
-    const match = cp.re.tool.exec(masked);
+    const match = cp.re.tool.exec(subject);
     if (match !== null) {
       const group = match.groups?.tool;
       // A group that took no part in the match is a group the pattern made optional
@@ -326,6 +333,9 @@ function classify(line: string, cp: CompiledProfile, spec: OutlineSpec): LineMar
     }
   }
 
+  const unread = unreadFound !== null && (isTool || spec.toolFromLast) ? unreadFound.written : null;
+  if (unread !== null) tool = null;
+
   let description: string | null = null;
   if (kind === 'comment' || kind === 'section') description = text;
   else {
@@ -336,11 +346,11 @@ function classify(line: string, cp: CompiledProfile, spec: OutlineSpec): LineMar
     description = null;
   }
 
-  if (kind === null && !isTool && tool === null && description === null) return null;
+  if (kind === null && !isTool && tool === null && unread === null && description === null) return null;
   // A tool change with neither a tool number nor a comment still needs a label, so the
   // line itself is kept as the last fallback (`M6` on its own after no `T` at all).
   if (isTool && kind === null && text === '') text = line.trim();
-  return { kind, text, isTool, tool, axis, unload: tool !== null && (triggered ? ignoredTrigger : (cp.re.toolIgnore?.test(masked) ?? false)), description };
+  return { kind, text, isTool, tool, unread, axis, unload: tool !== null && (triggered ? ignoredTrigger : (cp.re.toolIgnore?.test(masked) ?? false)), description };
 }
 
 /**
@@ -350,7 +360,8 @@ function classify(line: string, cp: CompiledProfile, spec: OutlineSpec): LineMar
  */
 function isSpeedOnlyCall(mark: LineMark, previousTool: string | null, spec: OutlineSpec): boolean {
   if (!spec.axisAware) return false;
-  if (mark.tool === null) return true;
+  // A variable may be another tool than the one before.
+  if (mark.tool === null) return mark.unread === null;
   return !mark.axis && previousTool !== null && sameTool(mark.tool, previousTool, spec);
 }
 
@@ -645,6 +656,7 @@ export class OutlineIndex {
     let program = walk.program;
     let section = walk.section;
     let lastTool = walk.lastTool;
+    let lastUnread = walk.lastUnread;
     let lastUnload = walk.lastUnload;
 
     const closeSection = (before: number): void => {
@@ -670,9 +682,11 @@ export class OutlineIndex {
       // The tool in the spindle before this line, for `isSpeedOnlyCall` — a Klartext
       // `TOOL CALL` that repeats it without an axis is a speed change, not a new call.
       const previousTool = lastTool;
+      const previousUnread = lastUnread;
       const previousUnload = lastUnload;
-      if (mark.tool !== null) {
+      if (mark.tool !== null || mark.unread !== null) {
         lastTool = mark.tool;
+        lastUnread = mark.unread;
         lastUnload = mark.unload;
       }
 
@@ -688,11 +702,14 @@ export class OutlineIndex {
       // unloads the spindle and is no tool change, as `M6 T0` on one line is not.
       // D3-4c `last-before`: the change loads the `T` written before its line, whatever the
       // line writes itself (that one is the next tool).
-      const unloads = spec.toolFromBefore ? previousTool !== null && previousUnload : mark.tool === null && spec.toolFromLast && lastUnload;
+      const named = mark.tool !== null || mark.unread !== null;
+      const unloads = spec.toolFromBefore ? previousTool !== null && previousUnload : !named && spec.toolFromLast && lastUnload;
       if (mark.isTool && !unloads && !isSpeedOnlyCall(mark, previousTool, spec)) {
         closeSegment(line);
-        const tool = spec.toolFromBefore ? previousTool : (mark.tool ?? (spec.toolFromLast ? lastTool : null));
-        const label = tool === null ? '' : toolLabel(tool, spec);
+        const tool = spec.toolFromBefore ? previousTool : named ? mark.tool : spec.toolFromLast ? lastTool : null;
+        // A tool whose number is a variable: the row shows the word, and names no tool.
+        const unread = spec.toolFromBefore ? previousUnread : named ? mark.unread : spec.toolFromLast ? lastUnread : null;
+        const label = tool === null ? (unread ?? '') : toolLabel(tool, spec);
         const description = this.describeTool(line, tool, fromList);
         const text = [label, description].filter((part) => part !== null && part !== '').join(LABEL_SEPARATOR);
         const item: OutlineItem = { kind: 'tool', line, text: text !== '' ? text : mark.text };
@@ -732,6 +749,7 @@ export class OutlineIndex {
     walk.program = program;
     walk.section = section;
     walk.lastTool = lastTool;
+    walk.lastUnread = lastUnread;
     walk.lastUnload = lastUnload;
     if (i < marks.length) return;
 
@@ -759,6 +777,8 @@ interface Aggregation {
   section: OutlineItem | null;
   /** The last `T` word seen, for `toolFrom: 'same-line-or-last'` and `'last-before'`. */
   lastTool: string | null;
+  /** That `T` word when its number cannot be read; `lastTool` is then null. */
+  lastUnread: string | null;
   /** That `T` word unloads the spindle (`T0`, `LineMark.unload`). */
   lastUnload: boolean;
   /** Tool number → text of the header tool list, filled as the walk passes it. */
@@ -766,7 +786,7 @@ interface Aggregation {
 }
 
 function newAggregation(): Aggregation {
-  return { at: 0, items: [], tools: [], segment: null, program: null, section: null, lastTool: null, lastUnload: false, fromList: new Map() };
+  return { at: 0, items: [], tools: [], segment: null, program: null, section: null, lastTool: null, lastUnread: null, lastUnload: false, fromList: new Map() };
 }
 
 /**
@@ -781,7 +801,7 @@ function readingOf(cp: CompiledProfile): string {
   let found = READINGS.get(cp);
   if (found === undefined) {
     const p = cp.profile;
-    found = JSON.stringify([cp.flags, cp.keywords, p.syntax, p.toolCall, p.toolList, p.outline]);
+    found = JSON.stringify([cp.flags, cp.keywords, p.syntax, p.toolCall, p.toolList, p.outline, p.addresses?.tool]);
     READINGS.set(cp, found);
   }
   return found;

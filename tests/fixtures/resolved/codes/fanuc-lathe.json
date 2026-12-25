@@ -1372,10 +1372,18 @@
     },
     {
       "code": "G54",
-      "description": "Selects the first work coordinate system.",
+      "description": "Selects the first work coordinate system. With P on a machining centre it selects an additional one, as G54.1 does.",
       "group": "offset",
       "label": "Work offset 1",
-      "modal": true
+      "modal": true,
+      "params": [
+        {
+          "address": "P",
+          "label": "Extended work offset number",
+          "min": 1
+        }
+      ],
+      "review": "pending"
     },
     {
       "code": "G55",

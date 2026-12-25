@@ -484,6 +484,671 @@
       "label": "Settable work offset 4"
     },
     {
+      "code": "G505",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 5"
+    },
+    {
+      "code": "G506",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 6"
+    },
+    {
+      "code": "G507",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 7"
+    },
+    {
+      "code": "G508",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 8"
+    },
+    {
+      "code": "G509",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 9"
+    },
+    {
+      "code": "G510",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 10"
+    },
+    {
+      "code": "G511",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 11"
+    },
+    {
+      "code": "G512",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 12"
+    },
+    {
+      "code": "G513",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 13"
+    },
+    {
+      "code": "G514",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 14"
+    },
+    {
+      "code": "G515",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 15"
+    },
+    {
+      "code": "G516",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 16"
+    },
+    {
+      "code": "G517",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 17"
+    },
+    {
+      "code": "G518",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 18"
+    },
+    {
+      "code": "G519",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 19"
+    },
+    {
+      "code": "G520",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 20"
+    },
+    {
+      "code": "G521",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 21"
+    },
+    {
+      "code": "G522",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 22"
+    },
+    {
+      "code": "G523",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 23"
+    },
+    {
+      "code": "G524",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 24"
+    },
+    {
+      "code": "G525",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 25"
+    },
+    {
+      "code": "G526",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 26"
+    },
+    {
+      "code": "G527",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 27"
+    },
+    {
+      "code": "G528",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 28"
+    },
+    {
+      "code": "G529",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 29"
+    },
+    {
+      "code": "G530",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 30"
+    },
+    {
+      "code": "G531",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 31"
+    },
+    {
+      "code": "G532",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 32"
+    },
+    {
+      "code": "G533",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 33"
+    },
+    {
+      "code": "G534",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 34"
+    },
+    {
+      "code": "G535",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 35"
+    },
+    {
+      "code": "G536",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 36"
+    },
+    {
+      "code": "G537",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 37"
+    },
+    {
+      "code": "G538",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 38"
+    },
+    {
+      "code": "G539",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 39"
+    },
+    {
+      "code": "G540",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 40"
+    },
+    {
+      "code": "G541",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 41"
+    },
+    {
+      "code": "G542",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 42"
+    },
+    {
+      "code": "G543",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 43"
+    },
+    {
+      "code": "G544",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 44"
+    },
+    {
+      "code": "G545",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 45"
+    },
+    {
+      "code": "G546",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 46"
+    },
+    {
+      "code": "G547",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 47"
+    },
+    {
+      "code": "G548",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 48"
+    },
+    {
+      "code": "G549",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 49"
+    },
+    {
+      "code": "G550",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 50"
+    },
+    {
+      "code": "G551",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 51"
+    },
+    {
+      "code": "G552",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 52"
+    },
+    {
+      "code": "G553",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 53"
+    },
+    {
+      "code": "G554",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 54"
+    },
+    {
+      "code": "G555",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 55"
+    },
+    {
+      "code": "G556",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 56"
+    },
+    {
+      "code": "G557",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 57"
+    },
+    {
+      "code": "G558",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 58"
+    },
+    {
+      "code": "G559",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 59"
+    },
+    {
+      "code": "G560",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 60"
+    },
+    {
+      "code": "G561",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 61"
+    },
+    {
+      "code": "G562",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 62"
+    },
+    {
+      "code": "G563",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 63"
+    },
+    {
+      "code": "G564",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 64"
+    },
+    {
+      "code": "G565",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 65"
+    },
+    {
+      "code": "G566",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 66"
+    },
+    {
+      "code": "G567",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 67"
+    },
+    {
+      "code": "G568",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 68"
+    },
+    {
+      "code": "G569",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 69"
+    },
+    {
+      "code": "G570",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 70"
+    },
+    {
+      "code": "G571",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 71"
+    },
+    {
+      "code": "G572",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 72"
+    },
+    {
+      "code": "G573",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 73"
+    },
+    {
+      "code": "G574",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 74"
+    },
+    {
+      "code": "G575",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 75"
+    },
+    {
+      "code": "G576",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 76"
+    },
+    {
+      "code": "G577",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 77"
+    },
+    {
+      "code": "G578",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 78"
+    },
+    {
+      "code": "G579",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 79"
+    },
+    {
+      "code": "G580",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 80"
+    },
+    {
+      "code": "G581",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 81"
+    },
+    {
+      "code": "G582",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 82"
+    },
+    {
+      "code": "G583",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 83"
+    },
+    {
+      "code": "G584",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 84"
+    },
+    {
+      "code": "G585",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 85"
+    },
+    {
+      "code": "G586",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 86"
+    },
+    {
+      "code": "G587",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 87"
+    },
+    {
+      "code": "G588",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 88"
+    },
+    {
+      "code": "G589",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 89"
+    },
+    {
+      "code": "G590",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 90"
+    },
+    {
+      "code": "G591",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 91"
+    },
+    {
+      "code": "G592",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 92"
+    },
+    {
+      "code": "G593",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 93"
+    },
+    {
+      "code": "G594",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 94"
+    },
+    {
+      "code": "G595",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 95"
+    },
+    {
+      "code": "G596",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 96"
+    },
+    {
+      "code": "G597",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 97"
+    },
+    {
+      "code": "G598",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 98"
+    },
+    {
+      "code": "G599",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Settable work offset 99"
+    },
+    {
       "code": "G70",
       "group": "units",
       "modal": true,
@@ -4902,9 +5567,11 @@
     {
       "code": "M19",
       "group": "spindle",
+      "ownWords": ["S"],
       "verify": true,
+      "review": "pending",
       "label": "Spindle orientation",
-      "description": "Turns the spindle to the angle kept in the control's setting data and holds it there until the next M3, M4 or M5. M2=19 does the same for spindle 2."
+      "description": "Turns the spindle to the angle kept in the control's setting data and holds it there until the next M3, M4 or M5. M2=19 does the same for spindle 2. Older controls take the angle in degrees from an S behind M19, which is then no spindle speed."
     },
     {
       "code": "SPOS",

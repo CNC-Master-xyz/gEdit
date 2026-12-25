@@ -1,0 +1,7 @@
+{
+  "input": "../../scripts/tool_list/lathe-tool-variable/input.nc",
+  "states": [
+    {"line": 4, "after": {"tool": "01", "block": {"toolChange": true}}},
+    {"line": 7, "after": {"tool": "", "block": {"toolChange": true}}}
+  ]
+}

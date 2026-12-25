@@ -707,6 +707,176 @@ pub struct Tool {
     pub line: i64,
 }
 
+/// A tool number gEdit cannot read: a variable or an expression (`T#5`, `T=R5`,
+/// `TOOL CALL Q5`), or a `T` word the profile's `tool` pattern does not read. The tool of such
+/// a line is not known, so nothing may be booked to the tool before it.
+pub struct UnreadTool {
+    /// The tool word as written, which is what a report calls the tool.
+    pub written: String,
+    /// The masked line with a numbered tool word in place of the unread one, so that the
+    /// trigger and ignore rules read it as they read a numbered tool. The line itself where a
+    /// number is written.
+    pub probe: Vec<char>,
+}
+
+/// The number [`UnreadTool::probe`] writes: long enough for every tool word a profile reads,
+/// and with no zero that an ignore rule could take for an offset or an unload.
+const PROBE_NUMBER: &str = "1111";
+
+/// The tool number of this line that gEdit cannot read, or `None`: the first tool word
+/// decides. A profile without a tool address (Klartext) writes the number behind its keyword.
+/// Mirrored by `core/nc/unreadTool.ts`.
+pub fn unread_tool(tokens: &[Token], masked: &[char], cp: &CompiledProfile) -> Option<UnreadTool> {
+    let address = cp.profile.get("addresses").get("tool").as_str().map(upper);
+    match address.filter(|address| !address.is_empty()) {
+        Some(address) => unread_word(tokens, masked, cp, &address),
+        None => unread_argument(masked, cp),
+    }
+}
+
+/// `T#5`, `T=R5`, `T="ROUGH_"<<R1`, or a `T` with a number the `tool` pattern does not read.
+fn unread_word(
+    tokens: &[Token],
+    masked: &[char],
+    cp: &CompiledProfile,
+    address: &str,
+) -> Option<UnreadTool> {
+    let written = |token: &Token| {
+        token.kind == Kind::Word
+            && upper(token.address.as_deref().unwrap_or("")).starts_with(address)
+    };
+    if !tokens.iter().any(written) {
+        return None;
+    }
+    let words: Vec<&Token> = tokens
+        .iter()
+        .filter(|token| token.kind != Kind::Whitespace)
+        .collect();
+    let is_operator = |at: usize, text: &str| {
+        words
+            .get(at)
+            .is_some_and(|token| token.kind == Kind::Operator && token.text == text)
+    };
+    let is_value = |at: usize| {
+        words
+            .get(at)
+            .is_some_and(|token| matches!(token.kind, Kind::Variable | Kind::Expression))
+    };
+    let part = |from: usize, to: usize| -> String {
+        masked[from.min(masked.len())..to.min(masked.len())]
+            .iter()
+            .collect()
+    };
+    for (at, token) in words.iter().enumerate() {
+        if token.kind != Kind::Word {
+            continue;
+        }
+        let found = upper(token.address.as_deref().unwrap_or(""));
+        // Sinumerik `T1=…`: the tool of spindle 1.
+        let numbered = found
+            .strip_prefix(address)
+            .is_some_and(|rest| all_digits(rest) && token.text.contains('='));
+        if found != address && !numbered {
+            continue;
+        }
+        // Where the value ends, and where the whole word ends.
+        let (to, end) = match (&token.value, &token.value_text) {
+            (Some(_), _) => {
+                // A number. Only a profile that keeps the `T` for a later line has to know
+                // that its pattern cannot read it: else it would keep the tool before.
+                let tool_from = cp.profile.get("toolCall").get("toolFrom").as_str();
+                if !matches!(tool_from, Some("same-line-or-last" | "last-before")) {
+                    return None;
+                }
+                let read = cp.patterns.tool.as_ref().is_some_and(|pattern| {
+                    pattern.search(masked).is_some_and(|found| {
+                        pattern
+                            .group_index("tool")
+                            .and_then(|group| found.group(group))
+                            .is_some_and(|(start, end)| end > start)
+                    })
+                });
+                return (!read).then(|| UnreadTool {
+                    written: strip(&part(token.start, token.end)).to_string(),
+                    probe: masked.to_vec(),
+                });
+            }
+            (None, Some(value)) => {
+                let quoted = value.len() >= 2 && value.starts_with('"') && value.ends_with('"');
+                if quoted && !is_operator(at + 1, "<") {
+                    return None;
+                }
+                let mut last = at;
+                while is_operator(last + 1, "<") {
+                    while is_operator(last + 1, "<") {
+                        last += 1;
+                    }
+                    if last + 1 < words.len() {
+                        last += 1;
+                    }
+                }
+                (token.end, words[last].end)
+            }
+            (None, None) => {
+                // `T#[#1]`, `T=#5`: the value is a token of its own.
+                let adjacent =
+                    is_value(at + 1) && words.get(at + 1).is_some_and(|w| w.start == token.end);
+                let mut last = if adjacent {
+                    at
+                } else if is_operator(at + 1, "=") && at + 2 < words.len() {
+                    at + 1
+                } else {
+                    continue;
+                };
+                last += 1;
+                while is_value(last + 1) && words[last + 1].start == words[last].end {
+                    last += 1;
+                }
+                (words[last].end, words[last].end)
+            }
+        };
+        // `T1111`, however the word was written (`T=V5`, `T1=R5`).
+        let mut probe = masked[..token.start.min(masked.len())].to_vec();
+        probe.extend(address.chars().chain(PROBE_NUMBER.chars()));
+        probe.extend_from_slice(&masked[to.min(masked.len())..]);
+        return Some(UnreadTool {
+            written: strip(&part(token.start, end)).to_string(),
+            probe,
+        });
+    }
+    None
+}
+
+/// Klartext `TOOL CALL Q5`: a variable where the tool call's trigger wants the number.
+fn unread_argument(masked: &[char], cp: &CompiledProfile) -> Option<UnreadTool> {
+    let trigger = cp.patterns.tool_trigger.as_ref()?;
+    let variables = cp.patterns.variables.as_ref()?;
+    if trigger.is_match(masked) {
+        return None;
+    }
+    let mut from = 0;
+    while let Some(variable) = variables.search_from(masked, from) {
+        let (start, end) = (variable.start(), variable.end());
+        if end <= start {
+            break;
+        }
+        let mut probe = masked[..start].to_vec();
+        probe.extend(PROBE_NUMBER.chars());
+        probe.extend_from_slice(&masked[end..]);
+        if let Some(call) = trigger.search(&probe) {
+            if call.start() <= start && call.end() > start {
+                let written: String = masked[call.start()..end].iter().collect();
+                return Some(UnreadTool {
+                    written: strip(&written).to_string(),
+                    probe,
+                });
+            }
+        }
+        from = end;
+    }
+    None
+}
+
 /// A `WordSeen` (§7.4): the value as written, its line, and whether it is a variable.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WordSeen {
@@ -1290,7 +1460,7 @@ impl<'a> ModalInterpreter<'a> {
         }
         self.apply_words(tokens, line);
         if !masked.is_empty() {
-            self.apply_tool(masked, line);
+            self.apply_tool(tokens, masked, line);
         }
     }
 
@@ -1936,16 +2106,22 @@ impl<'a> ModalInterpreter<'a> {
     }
 
     /// Rule 7: the tool of a tool line, as the profile's patterns read it.
-    fn apply_tool(&mut self, masked: &str, line: i64) {
-        let patterns = match self.cp {
-            Some(cp) => &cp.patterns,
+    fn apply_tool(&mut self, tokens: &[Token], masked: &str, line: i64) {
+        let cp = match self.cp {
+            Some(cp) => cp,
             None => return,
         };
+        let patterns = &cp.patterns;
         let trigger = match &patterns.tool_trigger {
             Some(trigger) => trigger,
             None => return,
         };
-        let chars: Vec<char> = masked.chars().collect();
+        let mut chars: Vec<char> = masked.chars().collect();
+        // A tool number that is a variable: the rules read the line as they read a number.
+        let unread = unread_tool(tokens, &chars, cp).map(|unread| {
+            chars = unread.probe;
+            unread.written
+        });
         let ignored = patterns
             .tool_ignore
             .as_ref()
@@ -1980,6 +2156,14 @@ impl<'a> ModalInterpreter<'a> {
                 }
             }
         }
+        if let Some(written) = unread.filter(|_| is_tool || self.tool_from_last) {
+            // The tool is not known: no station, and nothing falls back to the tool before.
+            found = Some(Tool {
+                station: String::new(),
+                written,
+                line,
+            });
+        }
         let before = self.last_tool.clone();
         let before_unload = self.last_tool_unload;
         if let Some(found) = &found {
@@ -2003,6 +2187,7 @@ impl<'a> ModalInterpreter<'a> {
         if self.axis_aware {
             let repeats = |found: &Tool| {
                 !axis_named
+                    && !found.station.is_empty()
                     && before
                         .as_ref()
                         .is_some_and(|before| self.same_station(&found.station, &before.station))

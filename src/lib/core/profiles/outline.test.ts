@@ -968,6 +968,46 @@ describe('aggregating in steps (T136)', () => {
   });
 });
 
+// A tool number gEdit cannot read is a tool change to an unknown tool: the row shows the word
+// as written and names no tool, and nothing falls back to the tool before it.
+describe('a tool number that is a variable', () => {
+  const rows = (id: string, program: string[], cp = compiled(id)) =>
+    index(program.join('\n'), cp)
+      .items()
+      .filter((item) => item.kind === 'tool')
+      .map((item) => [item.line, item.text, item.tool]);
+
+  it.each([
+    ['Fanuc mill, on the change line', 'fanuc-gcode', ['T1 M6', 'T2', 'T#5 M6'], [[1, 'T1', '1'], [3, 'T#5', undefined]]],
+    ['Fanuc mill, preselected', 'fanuc-gcode', ['T1 M6', 'T#5', 'M6', 'M6 T[#1+1]'], [[1, 'T1', '1'], [3, 'T#5', undefined], [4, 'T[#1+1]', undefined]]],
+    ['Fanuc lathe', 'fanuc-lathe', ['T0101', 'T#5'], [[1, 'T1', '01'], [2, 'T#5', undefined]]],
+    ['Okuma', 'okuma-osp', ['T010101', 'T=V5'], [[1, 'T1', '01'], [2, 'T=V5', undefined]]],
+    ['Sinumerik mill', 'sinumerik-mill', ['T1 M6', 'T2', 'T=R5 M6', 'T="ROUGH_"<<R1 M6'], [[1, 'T1', '1'], [3, 'T=R5', undefined], [4, 'T="ROUGH_"<<R1', undefined]]],
+    ['Sinumerik turning', 'sinumerik', ['T1', 'T=R5', 'T1=R6'], [[1, 'T1', '1'], [2, 'T=R5', undefined], [3, 'T1=R6', undefined]]],
+    ['Klartext', 'heidenhain-klartext', ['1 TOOL CALL 1 Z S1000', '2 TOOL CALL Q5 Z S2000', '3 TOOL CALL S500', '4 TOOL CALL QL2'], [[1, 'T1', '1'], [2, 'TOOL CALL Q5', undefined], [4, 'TOOL CALL QL2', undefined]]],
+  ])('%s', (_what, id, program, want) => {
+    expect(rows(id, program)).toEqual(want);
+  });
+
+  it('does not name the tool before when the tool pattern cannot read the number', () => {
+    const narrow = variant(FANUC, (p) => {
+      p.toolCall.tool = '(?<![A-Z])T(?<tool>\\d{1,4})(?!\\d)';
+    });
+    expect(rows(FANUC, ['T1 M6', 'T12345', 'M6'], narrow)).toEqual([
+      [1, 'T1', '1'],
+      [3, 'T12345', undefined],
+    ]);
+  });
+
+  it('leaves a T that is only a comment, and a preselected number, as they were', () => {
+    expect(rows(FANUC, ['T1 M6', 'M6 (WAS T#5)', 'T#5', 'T3', 'M6'])).toEqual([
+      [1, 'T1', '1'],
+      [2, 'T1 — WAS T#5', '1'],
+      [5, 'T3', '3'],
+    ]);
+  });
+});
+
 // T136: a machine switch (or a reload) only rebuilds the map when the profile it reads is
 // another one. Which parts of a profile those are is what this pins.
 describe('sameOutlineReading (T136)', () => {
@@ -993,6 +1033,7 @@ describe('sameOutlineReading (T136)', () => {
     ['an outline rule', (p: Profile) => { p.outline = p.outline.filter((rule) => rule.kind !== 'comment'); }],
     ['the tool-call trigger', (p: Profile) => { p.toolCall.trigger = 'M0*6(?!\\d)|M0*60'; }],
     ['the tool word', (p: Profile) => { p.toolCall.tool = 'T(?<tool>\\d{1,4})'; }],
+    ['the tool address', (p: Profile) => { p.addresses = { ...p.addresses, tool: 'Q' }; }],
     ['where the tool is taken from', (p: Profile) => { p.toolCall.toolFrom = p.toolCall.toolFrom === 'same-line' ? 'same-line-or-last' : 'same-line'; }],
     ['the tool list settings', (p: Profile) => { p.toolList = { ...p.toolList, dropLeadingZeros: !(p.toolList?.dropLeadingZeros === true) } as Profile['toolList']; }],
     ['the comment markers', (p: Profile) => { p.syntax.comments = [...p.syntax.comments, { start: ';', end: null }]; }],

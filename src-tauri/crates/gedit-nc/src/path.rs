@@ -51,6 +51,8 @@ pub const POLAR_ANGLE: &str = "PA";
 pub const UNRESOLVED_ARCS: [&str; 3] = ["CT", "CTP", "CIP"];
 /// Sinumerik's number of extra full turns of a helix.
 pub const TURNS_WORD: &str = "TURN";
+/// The key of an arc that is not computed because its number of turns is a variable.
+pub const TURNS_UNREAD: &str = "turns";
 /// Sinumerik's opening angle of an arc.
 pub const ANGLE_WORD: &str = "AR";
 /// Sinumerik's value functions.
@@ -468,6 +470,12 @@ impl<'a> Step<'a> {
 // ---------------------------------------------------------------------------
 // Number helpers
 // ---------------------------------------------------------------------------
+
+/// `TURN=R1`: the number of turns is a variable or a calculation, so the arc's path and
+/// length are not known.
+fn turns_unread(turns: Option<&Token>) -> bool {
+    turns.is_some_and(|turns| turns.value.is_none() && turns.value_text.is_some())
+}
 
 /// The number a word is written with, and `absolute` / `incremental` when a value function
 /// says so; `(None, None)` for an expression.
@@ -3190,6 +3198,10 @@ impl<'a> PathTracker<'a> {
                 }
             };
             full = sa == ea && sb == eb;
+        }
+        if turns_unread(word_of(TURNS_WORD)) {
+            self.miss(step, &[a, b], "arc", &word, TURNS_UNREAD, None);
+            return true;
         }
         if let Some(turns) = word_of(TURNS_WORD) {
             if let Some(value) = &turns.value {

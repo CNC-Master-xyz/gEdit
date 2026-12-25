@@ -33,6 +33,27 @@ pub struct Walked<'a> {
     pub step: Step<'a>,
     pub holes: Vec<Hole>,
     pub refusals: Vec<CycleRefusal>,
+    /// The work offsets the line selects, each with its number.
+    pub offsets: Vec<Offset>,
+}
+
+/// A work offset a block selects.
+pub struct Offset {
+    /// The code with its number word (`G54.1 P1`, `G15 H2`, `CYCL DEF 247 Q339=1`), so that
+    /// two offsets that differ only in the number are not one.
+    pub name: String,
+    /// The line of the code.
+    pub line: i64,
+    /// The number is a variable: two such blocks are not known to select the same offset.
+    pub variable: bool,
+    /// The block writes values of its own beside the code (`G54 X10.` of a data code).
+    pub values: bool,
+}
+
+/// An offset code whose number is on a line below it (Klartext `CYCL DEF 247 ~`).
+struct Unnumbered {
+    offset: Offset,
+    address: String,
 }
 
 /// What a block did to the rotary axes.
@@ -68,6 +89,8 @@ pub struct PathWalker<'a> {
     /// The lines of the scope and the programs in it, for the calls the walk follows.
     document: HashMap<i64, String>,
     programs: HashMap<String, Option<(i64, i64)>>,
+    /// The offset code that waits for its number on a continuation line.
+    unnumbered: Option<Unnumbered>,
 }
 
 impl<'a> PathWalker<'a> {
@@ -96,6 +119,7 @@ impl<'a> PathWalker<'a> {
             cp,
             document: HashMap::new(),
             programs: HashMap::new(),
+            unnumbered: None,
             tracker,
         }
     }
@@ -116,12 +140,66 @@ impl<'a> PathWalker<'a> {
         } else {
             (Vec::new(), Vec::new())
         };
+        let offsets = self.offsets(&step, number, state.continuation);
         Walked {
             state,
             step,
             holes,
             refusals,
+            offsets,
         }
+    }
+
+    /// The work offsets of one line, each named with its number: the word under the first
+    /// parameter of the code's database entry. A number written on a later line of the same
+    /// block gives the offset there.
+    fn offsets(&mut self, step: &Step<'a>, line: i64, continues: bool) -> Vec<Offset> {
+        let mut found = Vec::new();
+        if let Some(mut waiting) = self.unnumbered.take() {
+            match number_word(&step.tokens, &waiting.address) {
+                Some((word, variable)) => {
+                    waiting.offset.name = format!("{} {}", waiting.offset.name, word);
+                    waiting.offset.variable = variable;
+                    found.push(waiting.offset);
+                }
+                None if continues => self.unnumbered = Some(waiting),
+                None => found.push(waiting.offset),
+            }
+        }
+        for (entry, code, _) in &step.entries {
+            if entry.get("group").as_str() != Some("offset") {
+                continue;
+            }
+            let mut offset = Offset {
+                name: code.clone(),
+                line,
+                variable: false,
+                values: !step.moves.is_empty() && modal::axis_words_of(entry) == Some("data"),
+            };
+            let address = entry
+                .get("params")
+                .items()
+                .first()
+                .and_then(|param| param.get("address").as_str());
+            if let Some(address) = address {
+                match number_word(&step.tokens, address) {
+                    Some((word, variable)) => {
+                        offset.name = format!("{} {}", code, word);
+                        offset.variable = variable;
+                    }
+                    None if continues => {
+                        self.unnumbered = Some(Unnumbered {
+                            offset,
+                            address: address.to_string(),
+                        });
+                        continue;
+                    }
+                    None => {}
+                }
+            }
+            found.push(offset);
+        }
+        found
     }
 
     /// Whether a drilling cycle is walked as its holes: on a milling program with a code
@@ -498,6 +576,35 @@ fn tool_word(tokens: &[Token], masked: &str, tool: &Tool) -> String {
         }
     }
     written
+}
+
+/// The number word under `address` on a line, as a report names it (`P1`, `Q339=2`), and
+/// whether its value is a variable or a calculation. `+01` and `1` are one number.
+fn number_word(tokens: &[Token], address: &str) -> Option<(String, bool)> {
+    let words: Vec<&Token> = tokens
+        .iter()
+        .filter(|token| token.kind != Kind::Whitespace)
+        .collect();
+    let number = |token: &Token| match &token.value {
+        Some(value) => (run::trim(&lex::decimal_of(value)), false),
+        None => (token.value_text.clone().unwrap_or(token.text.clone()), true),
+    };
+    words.iter().enumerate().find_map(|(at, token)| {
+        let is = |text: Option<&str>| text.is_some_and(|text| text.eq_ignore_ascii_case(address));
+        if token.kind == Kind::Word && is(token.address.as_deref()) && token.value_text.is_some() {
+            let (value, variable) = number(token);
+            Some((format!("{}{}", address, value), variable))
+        } else if token.kind == Kind::Variable
+            && is(Some(&token.text))
+            && words.get(at + 1).is_some_and(|next| next.text == "=")
+        {
+            // Klartext `Q339=+1`: the parameter is a variable the block assigns.
+            let (value, variable) = number(words.get(at + 2)?);
+            Some((format!("{}={}", address, value), variable))
+        } else {
+            None
+        }
+    })
 }
 
 /// A profile pattern the Python script compiles without `re.ASCII`: `\s` there is every

@@ -396,6 +396,9 @@ impl<'a, 'o> Walk<'a, 'o> {
         let walked = self.walker.line(text, number, self.state.take(), true);
         self.state = Some(walked.state);
         let (step, holes, refusals) = (walked.step, walked.holes, walked.refusals);
+        for offset in walked.offsets {
+            self.out.offsets.insert(offset.name);
+        }
         // The tool in the spindle (as the time estimate counts a change).
         let changed = if self.walker.tracker.interp.block_flags().tool_change {
             self.walker.tool_named(&step, number)
@@ -418,12 +421,6 @@ impl<'a, 'o> Walk<'a, 'o> {
             self.tool = self.out.tool_id(&word);
             self.last_vector = None;
         }
-        for (entry, code, _) in &step.entries {
-            if entry.get("group").as_str() == Some("offset") {
-                self.out.offsets.insert(code.clone());
-            }
-        }
-
         // The contour of a multi-pass cycle.
         let mut flags = 0u8;
         if self.contour_line(text) {
@@ -834,7 +831,10 @@ impl<'a, 'o> Walk<'a, 'o> {
                 if !linear {
                     continue;
                 }
-                let detail = if unknown.detail.is_empty() {
+                let detail = if unknown.key == path::TURNS_UNREAD {
+                    "an arc gEdit cannot compute (its number of turns, TURN, is a variable)"
+                        .to_string()
+                } else if unknown.detail.is_empty() {
                     unknown.kind.to_string()
                 } else {
                     unknown.detail.clone()

@@ -400,7 +400,9 @@ another spindle the master (`SETMS(2)` on a Sinumerik, `G141` on an Okuma — th
 question there still needs the project's answer), because the command cannot tell which
 spindle is your main one otherwise. **Also scale other spindles** scales them with the rest.
 The `S` of a dwell is never a speed (`G4 S2` waits two spindle revolutions), and neither is
-a word the dialect lists as an angle (the start angle `SF=` of a thread).
+a word the dialect lists as an angle (the start angle `SF=` of a thread). An `S` that belongs
+to a code of its block is left as written too, and said: the `S90` of `M19 S90` is the angle
+the spindle stops at on some controls, not a speed. Only an `S` written behind the code counts.
 
 **Cycles written as calls** carry their speeds as arguments (the tapping speed of
 `CYCLE84(…)`); they are listed and left as they are.
@@ -665,7 +667,10 @@ the `X`, `Y` and `Z` are the tool tip in the workpiece, and they are in the rang
 **Work offsets and shifts.** A change of work offset starts a new group. So does a shift
 written over it (a local shift `G52`, `G92`, Sinumerik `TRANS`), and the group is named for
 both (`G54 + G52 (line 8)`), because the positions after it are in another system than
-those before. A speed clamp such as `G50 S2000` is not a shift.
+those before. A speed clamp such as `G50 S2000` is not a shift. Offsets that differ only in
+their number are different offsets (`G54.1 P1` and `G54.1 P2`, `G15 H1` and `G15 H2`, the
+`Q339` of Klartext cycle 247); a number written as a variable starts a group of its own each
+time.
 
 **"Not resolved"** means gEdit would have had to guess, so it counted instead. The
 findings under the table say which and why, once per kind:

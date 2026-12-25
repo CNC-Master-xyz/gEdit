@@ -35,6 +35,14 @@ These four problems were in templates that shipped with v1.2.0:
 - **Okuma, driven-tool drilling:** the turning spindle was not stopped and the C axis not released before `M110`; the control refuses that.
 - **Sinumerik thread turning (`CYCLE99`):** the sample cut towards the chuck with `M4`, which is a left-hand thread.
 
+Wrong reports of the built-in commands, fixed:
+
+- **A tool number given as a variable** (`T#5`, `T=R5`, `T=V5`, `TOOL CALL Q5`) is now a tool change to a tool gEdit cannot name, with its own row in the tool list, Extents, Statistics and Time and the program map. Before, the positions, times and speeds after it were booked to the tool before.
+- **Sinumerik `TURN=R1`** (the number of turns as a variable) was read as no extra turn. Extents, Statistics and Time and the Backplot now say that they cannot compute this arc.
+- **Work offsets that differ only in their number** (`G54.1 P1` and `P2`, `G15 H1` and `H2`, Klartext cycle 247) were one row in Extents, and the Backplot did not note that they are laid over each other. Each number is now an offset of its own.
+- **Scale Spindle Speeds changed the angle of `M19 S90`** to `S45`. An `S` that belongs to a code of its block is now left as written and reported; the Sinumerik code database says that of `M19`. On the other dialects no manual writes the angle there, so the `S` is still scaled.
+- **Sinumerik `G505` to `G599`** were not known. Extents counted the positions after them under `G54`; each is now a work offset of its own.
+
 ## v1.2.0 (2026-12-08)
 
 The first public 1.x release of gEdit, the desktop editor for the NC programs that come out of a CAM post-processor. It includes everything of [v1.0.0](https://github.com/CNC-Master-xyz/gEdit/blob/v1.2.0/CHANGELOG.md#v100-2026-10-10) and [v1.1.0](https://github.com/CNC-Master-xyz/gEdit/blob/v1.2.0/CHANGELOG.md#v110-2026-10-17), which were built but never published, so if you come from v0.5.0 this is everything that changed for you.

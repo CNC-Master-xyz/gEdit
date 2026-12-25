@@ -125,6 +125,8 @@ pub struct Spec {
     /// `(start, end)` of every comment marker of the profile.
     comments: Vec<(String, Option<String>)>,
     feed_address: String,
+    /// The first letter of the tool address; none where the tool follows a keyword.
+    tool_address: Option<char>,
     spindle_address: String,
     main_spindle: Option<String>,
     feed_speed: bool,
@@ -231,6 +233,10 @@ impl Spec {
                 .is_some_and(|pattern| pattern.contains("(?<axis>")),
             comments,
             feed_address: text_or(addresses.get("feed"), "F"),
+            tool_address: addresses
+                .get("tool")
+                .as_str()
+                .and_then(|address| address.chars().next()),
             spindle_address: text_or(addresses.get("spindle"), "S"),
             main_spindle,
             feed_speed: !params.get("feedSpeed").is_false(),
@@ -249,6 +255,8 @@ struct Mark {
     kind: Option<String>,
     is_tool: bool,
     tool: Option<String>,
+    /// The tool word as written when its number cannot be read (`T#5`); `tool` is then `None`.
+    unread: Option<String>,
     /// The digits the tool word carries after the station: `T0101` -> `01`.
     offset: Option<String>,
     /// The `tool` match's `axis` group took part (Klartext's tool axis).
@@ -536,35 +544,51 @@ fn classify(line: &str, cp: &CompiledProfile, spec: &Spec) -> Option<Mark> {
         }
     }
 
+    // A tool number that is a variable: the tool rules read the line as they read a number.
+    // Only a line that holds the tool address can hold such a word: the rest is not tokenized.
+    let may_hold = spec
+        .tool_address
+        .is_some_and(|address| masked.iter().any(|c| c.eq_ignore_ascii_case(&address)));
+    let tokens = may_hold.then(|| lex::tokenize_line(line, cp, None).0);
+    let unread = modal::unread_tool(tokens.as_deref().unwrap_or_default(), &masked, cp);
+    let subject: &[char] = unread.as_ref().map_or(&masked, |unread| &unread.probe);
+
     // A trigger line that also matches `toolCall.ignore` is not a tool change.
     let ignored = cp
         .patterns
         .tool_ignore
         .as_ref()
-        .is_some_and(|ignore| ignore.search(&masked).is_some());
+        .is_some_and(|ignore| ignore.search(subject).is_some());
     let triggered = cp
         .patterns
         .tool_trigger
         .as_ref()
-        .is_some_and(|trigger| trigger.search(&masked).is_some());
+        .is_some_and(|trigger| trigger.search(subject).is_some());
     let is_tool = triggered && (!ignored || spec.tool_from_before);
     let mut tool: Option<String> = None;
     let mut offset: Option<String> = None;
     let mut axis = false;
     if is_tool || spec.tool_from_last {
         if let Some(regex) = &cp.patterns.tool {
-            if let Some(found) = regex.search(&masked) {
+            if let Some(found) = regex.search(subject) {
                 // A group that took no part in the match is one the pattern made optional:
                 // no fallback to the whole match.
-                tool = group_of(regex, &found, &masked, "tool")
+                tool = group_of(regex, &found, subject, "tool")
                     .filter(|group| !group.is_empty())
                     .map(|group| strip(&group).to_string());
                 if tool.is_some() {
-                    offset = offset_of(regex, &found, &masked);
+                    offset = offset_of(regex, &found, subject);
                 }
-                axis = group_of(regex, &found, &masked, "axis").is_some_and(|g| !g.is_empty());
+                axis = group_of(regex, &found, subject, "axis").is_some_and(|g| !g.is_empty());
             }
         }
+    }
+    let unread = unread
+        .filter(|_| is_tool || spec.tool_from_last)
+        .map(|unread| unread.written);
+    if unread.is_some() {
+        tool = None;
+        offset = None;
     }
 
     let mut description: Option<String> = None;
@@ -583,7 +607,7 @@ fn classify(line: &str, cp: &CompiledProfile, spec: &Spec) -> Option<Mark> {
         }
     }
 
-    if kind.is_none() && !is_tool && tool.is_none() && description.is_none() {
+    if kind.is_none() && !is_tool && tool.is_none() && unread.is_none() && description.is_none() {
         return None;
     }
     let unload = tool.is_some() && ignored;
@@ -591,6 +615,7 @@ fn classify(line: &str, cp: &CompiledProfile, spec: &Spec) -> Option<Mark> {
         kind,
         is_tool,
         tool,
+        unread,
         offset,
         axis,
         description,
@@ -652,7 +677,8 @@ fn is_speed_only(mark: &Mark, previous_tool: Option<&str>, spec: &Spec) -> bool 
         return false;
     }
     match &mark.tool {
-        None => true,
+        // A variable may be another tool than the one before.
+        None => mark.unread.is_none(),
         Some(tool) => {
             !mark.axis && previous_tool.is_some_and(|previous| same_tool(tool, previous, spec))
         }
@@ -891,6 +917,8 @@ fn build(
         }
     }
     let mut last_tool: Option<String> = None;
+    // That `T` word when its number cannot be read; `last_tool` is then `None`.
+    let mut last_unread: Option<String> = None;
     // That `T` word unloads the spindle (`T0`).
     let mut last_unload = false;
     // The offset digits of that `T` word, for `last-before` (D3-4c).
@@ -931,8 +959,9 @@ fn build(
     }
     // Values written since the last move; they go to the tool that moves next.
     let mut pending = Pending::default();
-    // T115: the tool changes that name no tool, each with the finding it opened.
-    let mut unnamed_rows: Vec<(usize, usize)> = Vec::new();
+    // T115: the tool changes that name no tool, each with the finding it opened and how that
+    // finding starts.
+    let mut unnamed_rows: Vec<(usize, usize, String)> = Vec::new();
 
     fn row_of<'r>(
         rows: &'r mut [Row],
@@ -973,6 +1002,7 @@ fn build(
                     pending.hand_to(None);
                     current = None;
                     last_tool = None;
+                    last_unread = None;
                     last_unload = false;
                     last_offset = None;
                     others.push(Row::new(&start, None, number_line));
@@ -987,10 +1017,12 @@ fn build(
             };
             // The tool in the spindle before this line, for `is_speed_only`.
             let previous_tool = last_tool.clone();
+            let previous_unread = last_unread.clone();
             let previous_unload = last_unload;
             let previous_offset = last_offset.clone();
-            if let Some(tool) = &mark.tool {
-                last_tool = Some(tool.clone());
+            if mark.tool.is_some() || mark.unread.is_some() {
+                last_tool = mark.tool.clone();
+                last_unread = mark.unread.clone();
                 last_unload = mark.unload;
                 last_offset = mark.offset.clone();
                 tool_words += 1;
@@ -1011,34 +1043,36 @@ fn build(
             let unloads = if spec.tool_from_before {
                 previous_tool.is_some() && previous_unload
             } else {
-                mark.tool.is_none() && spec.tool_from_last && last_unload
+                mark.tool.is_none() && mark.unread.is_none() && spec.tool_from_last && last_unload
             };
             if !mark.is_tool || unloads || is_speed_only(mark, previous_tool.as_deref(), spec) {
                 continue;
             }
-            let tool: Option<String> = if spec.tool_from_before {
-                previous_tool
-            } else if mark.tool.is_some() {
-                mark.tool.clone()
+            let (tool, unread) = if spec.tool_from_before {
+                (previous_tool, previous_unread)
+            } else if mark.tool.is_some() || mark.unread.is_some() {
+                (mark.tool.clone(), mark.unread.clone())
             } else if spec.tool_from_last {
-                last_tool.clone()
+                (last_tool.clone(), last_unread.clone())
             } else {
-                None
+                (None, None)
             };
             match tool {
                 None => {
-                    findings.push(Finding::new(
-                        number_line,
-                        "warning",
-                        "Tool change without a tool number.",
-                    ));
+                    let head = match &unread {
+                        Some(word) => {
+                            format!("Tool change with a tool number gEdit cannot read ({word})")
+                        }
+                        None => "Tool change without a tool number".to_string(),
+                    };
+                    findings.push(Finding::new(number_line, "warning", format!("{head}.")));
                     unnamed += 1;
                     current = None;
                     // T115: what this tool cuts with belongs to no tool of the list; it is
                     // kept here and named in the finding instead of being dropped.
                     others.push(Row::new("", None, number_line));
                     called = Some(others.len() - 1);
-                    unnamed_rows.push((others.len() - 1, findings.len() - 1));
+                    unnamed_rows.push((others.len() - 1, findings.len() - 1, head));
                     pending.hand_to(others.last_mut());
                 }
                 Some(tool) => {
@@ -1111,12 +1145,13 @@ fn build(
             findings.push(finding);
         }
     }
-    for (at, finding) in &unnamed_rows {
+    for (at, finding, head) in &unnamed_rows {
         let (written, count) = values_text(&others[*at], spec);
         if count > 0 {
             findings[*finding].message = format!(
-                "Tool change without a tool number: {} {} to the tool it loads, which the \
-                 list cannot name, so {} in no tool's range.",
+                "{}: {} {} to the tool it loads, which the list cannot name, so {} in no \
+                 tool's range.",
+                head,
                 written,
                 if count == 1 { "belongs" } else { "belong" },
                 if count == 1 { "it is" } else { "they are" },

@@ -879,7 +879,12 @@ impl<'a, 'p> Walk<'a, 'p> {
         let tool = self.tracker.interp.tool().cloned();
         if let Some(tool) = tool {
             if tool.line == number && self.tracker.interp.block_flags().tool_change {
-                self.current = script::tool_label(&tool.station, self.drop_zeros, self.collapse);
+                self.current = if tool.station.is_empty() {
+                    // A variable for a number: a row of its own, apart from any other.
+                    format!("{} (line {})", tool.written, tool.line)
+                } else {
+                    script::tool_label(&tool.station, self.drop_zeros, self.collapse)
+                };
                 if count {
                     let unset = self.params.tool_change.is_none();
                     let row = self.row();

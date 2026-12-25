@@ -1,0 +1,116 @@
+{
+  "title": "Extents",
+  "columns": [
+    {
+      "key": "where",
+      "label": "Where"
+    },
+    {
+      "key": "axis",
+      "label": "Axis"
+    },
+    {
+      "key": "min",
+      "label": "Min"
+    },
+    {
+      "key": "minLine",
+      "label": "At line"
+    },
+    {
+      "key": "max",
+      "label": "Max"
+    },
+    {
+      "key": "maxLine",
+      "label": "At line"
+    },
+    {
+      "key": "unresolved",
+      "label": "Not resolved"
+    }
+  ],
+  "rows": [
+    {
+      "where": "Program",
+      "scope": "program",
+      "axis": "X",
+      "axisId": "X",
+      "min": "-10",
+      "minLine": 6,
+      "max": "10",
+      "maxLine": 4,
+      "unresolved": 1,
+      "line": 4
+    },
+    {
+      "where": "Program",
+      "scope": "program",
+      "axis": "Y",
+      "axisId": "Y",
+      "min": "0",
+      "minLine": 3,
+      "max": "10",
+      "maxLine": 5,
+      "unresolved": 1,
+      "line": 5
+    },
+    {
+      "where": "Program",
+      "scope": "program",
+      "axis": "Z",
+      "axisId": "Z",
+      "min": "-3",
+      "minLine": 5,
+      "max": "5",
+      "maxLine": 3,
+      "unresolved": 0,
+      "line": 3
+    },
+    {
+      "where": "G54 (line 2)",
+      "scope": "offset",
+      "axis": "X",
+      "axisId": "X",
+      "min": "-10",
+      "minLine": 6,
+      "max": "10",
+      "maxLine": 4,
+      "unresolved": 1,
+      "line": 4
+    },
+    {
+      "where": "G54 (line 2)",
+      "scope": "offset",
+      "axis": "Y",
+      "axisId": "Y",
+      "min": "0",
+      "minLine": 3,
+      "max": "10",
+      "maxLine": 5,
+      "unresolved": 1,
+      "line": 5
+    },
+    {
+      "where": "G54 (line 2)",
+      "scope": "offset",
+      "axis": "Z",
+      "axisId": "Z",
+      "min": "-3",
+      "minLine": 5,
+      "max": "5",
+      "maxLine": 3,
+      "unresolved": 0,
+      "line": 3
+    }
+  ],
+  "message": "No machine: readings assumed from the profile defaults, and a word whose reading depends on the machine is not resolved. 2 positions not resolved; the findings say why.",
+  "findings": [
+    {
+      "line": 5,
+      "severity": "warning",
+      "message": "1 arc, first G3 (line 5), whose number of turns (TURN) is a variable: the end points are in the ranges, the arc between them is not resolved.",
+      "reason": "arc"
+    }
+  ]
+}

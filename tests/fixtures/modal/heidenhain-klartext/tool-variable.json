@@ -1,0 +1,8 @@
+{
+  "input": "../../scripts/tool_list/klartext-tool-variable/input.nc",
+  "states": [
+    {"line": 2, "after": {"tool": "1", "block": {"toolChange": true}}},
+    {"line": 5, "after": {"tool": "", "block": {"toolChange": true}}},
+    {"line": 7, "after": {"tool": "", "block": {"toolChange": false}}}
+  ]
+}
