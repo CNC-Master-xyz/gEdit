@@ -9,6 +9,10 @@
 //   - no cycle has an `expand` schema: the tool returns to the level of G71, M52, M53 or M54,
 //     which no reader follows, so a command that would write the cycle out refuses it;
 //   - tapping and thread cycles keep S and F together.
+//
+// The second reading ran the commands on this file (B1 to B15 below). Where a command would have changed
+// half of a block, a mark makes it refuse the block or leave it with a row. Such a mark is stricter than
+// the control: it can go once the command reads the case.
 
 import { describe, expect, it } from 'vitest';
 import raw from '$lib/data/codes/okuma-mill.json';
@@ -33,6 +37,8 @@ const DRILLING = ['G73', 'G74', 'G76', 'G81', 'G82', 'G83', 'G84', 'G85', 'G86',
 /** The table names them; the manual does not give their words. */
 const NAMED_CYCLES = ['G79', 'G88', 'G272', 'G273', 'G274', 'G281', 'G282', 'G283', 'G284', 'G336', 'G337'];
 const PATTERNS = ['LAA', 'GRDX', 'GRDY', 'DGRDX', 'DGRDY', 'SQRX', 'SQRY', 'BHC', 'ARC'];
+/** Undescribed too: a cycle without described words, so its blocks are refused. */
+const THREADS = ['G33', 'G178', 'G179'];
 const AREAS = ['FMILR', 'FMILF', 'PMIL', 'PMILR', 'RMILO', 'RMILI'];
 
 describe('the file', () => {
@@ -72,9 +78,11 @@ describe('codes that mean something else on the lathe or on a Fanuc control', ()
       expect(param(code, 'H'), code).toBeDefined();
     }
     expect(axisWordsOf(entry('G53'))).toBeNull();
-    expect(codesWith((e) => e.group === 'offset')).toEqual(['G15', 'G16']);
+    expect(codesWith((e) => e.group === 'offset')).toEqual(['G15']);
     expect(entry('G15').modal).toBe(true);
-    // One block only, and H0 is the machine's own system.
+    // One block only, so it is in the group of G53 on a Fanuc control: in `offset`, Extents listed every
+    // position after the first retract under G16.
+    expect(entry('G16').group).toBe('nonmodal');
     expect(entry('G16').modal).toBeUndefined();
     expect(axisWordsOf(entry('G16'))).toBe('machine');
   });
@@ -108,7 +116,7 @@ describe('codes that mean something else on the lathe or on a Fanuc control', ()
 
 describe('the cycles', () => {
   it('start a cycle, and none has a schema to write it out as plain moves', () => {
-    expect(codesWith((e) => e.sets?.cycle === 'start').sort()).toEqual([...DRILLING, ...NAMED_CYCLES, ...PATTERNS, ...AREAS].sort());
+    expect(codesWith((e) => e.sets?.cycle === 'start').sort()).toEqual([...DRILLING, ...NAMED_CYCLES, ...PATTERNS, ...AREAS, ...THREADS].sort());
     expect(codesWith((e) => e.expand !== undefined)).toEqual([]);
     expect(codesWith((e) => e.sets?.cycleReturn !== undefined)).toEqual([]);
     expect(entry('G80').sets).toEqual({ cycle: 'cancel' });
@@ -158,5 +166,191 @@ describe('the modal groups the profile lists', () => {
   it('F and P of G4 are a time', () => {
     expect(entry('G4').fNotFeed).toBe(true);
     expect(['F', 'P'].map((a) => param('G4', a)?.unit)).toEqual(['dwell', 'dwell']);
+  });
+});
+
+/** The entries that open and close the frame of a group. */
+const frames = (group: string | undefined) => ({
+  open: codesWith((e) => e.group === group && frameOf(e) === 'open'),
+  close: codesWith((e) => e.group === group && frameOf(e) === 'close'),
+});
+/** A value no block writes, so a 0 is not read as "nothing changes". */
+const NEVER = '999999';
+
+describe('blocks the commands would have changed wrongly (second reading; each proven by a run)', () => {
+  it('B2: M53 to M54 is refused, run: G71 Z50, then translate Z60 of the selection from G0 Z60 to G80', () => {
+    expect(frames('cyclereturn')).toEqual({ open: ['M53'], close: ['M54'] });
+  });
+
+  it('B3: a cycle block with NOEX is refused up to G80, run: translate Z20 of G81 Z-10 R5 F100 NOEX', () => {
+    const noex = entry('NOEX');
+    expect([noex.group, frameOf(noex), noex.frameIdentity]).toEqual(['cycle', 'open', NEVER]);
+    // Without one of these words (NOEX VC1=5) nothing opens.
+    expect(noex.frameZeroWords).toEqual(['X', 'Y', 'Z', 'U', 'V', 'W', 'A', 'B', 'C', 'R']);
+    expect(axisWordsOf(noex)).toBe('data');
+  });
+
+  it('B4: a cycle that drills along U, V or W is refused up to G80, run: translate Z20 of G81 X10 Y10 W-10 R2', () => {
+    for (const code of DRILLING) {
+      const e = entry(code);
+      expect([frameOf(e), e.frameZeroWords, e.frameIdentity], code).toEqual(['open', ['U', 'V', 'W'], NEVER]);
+    }
+    expect(frames('cycle').close).toEqual(['G80']);
+  });
+
+  it('B5, B13: G60, G147, G172 and G173 are refused up to the next motion code, run: translate Z20 with G60 X20 in a G81', () => {
+    expect(frames('motion')).toEqual({ open: ['G60', 'G147', 'G172', 'G173'], close: ['G0', 'G1', 'G2', 'G3', 'G33', 'G178', 'G179'] });
+    expect([entry('G147').modal, axisWordsOf(entry('G147'))]).toEqual([true, 'machine']);
+  });
+
+  it('B6: the blocks after a hole pattern are left up to G80, run: address arithmetic Z+20 after BHC', () => {
+    for (const code of PATTERNS) expect([entry(code).group, frameOf(entry(code)), entry(code).frameZeroWords], code).toEqual(['cycle', 'open', undefined]);
+    // An area word starts nothing that G80 ends.
+    for (const code of AREAS) expect(frameOf(entry(code)), code).toBeNull();
+  });
+
+  it('B8: after G30 the tool position is unknown on every axis, run: translate Z20 of a selection after G30 P1', () => {
+    expect([entry('G30').wordsAreData, entry('G30').axisWords]).toEqual([true, undefined]);
+  });
+
+  it('B9: moves between a modal call and its end are refused, run: translate X5 of the selection under MODIN O100, G101 and CALIN', () => {
+    const modin = entry('MODIN');
+    expect([modin.modal, modin.wordsAreData, modin.call]).toEqual([true, true, true]);
+    expect(param('MODIN', 'O')?.programNumber).toBe('plain');
+    expect([entry('MODOUT').modal, entry('MODOUT').group]).toEqual([true, modin.group]);
+    expect(frames('macro')).toEqual({ open: ['G101', 'G102', 'G103', 'G104', 'G105', 'G106', 'G107', 'G108', 'G109', 'G110'], close: ['G100'] });
+    expect(frames('subprogram')).toEqual({ open: ['CALIN'], close: ['CALOUT'] });
+  });
+
+  it('B10: G16 with an H other than 0 is refused and G16 H0 is not, run: translate X5 of G16 H5 X100 and of G16 H0 Z400', () => {
+    expect([frameOf(entry('G16')), entry('G16').frameZeroWords, entry('G16').frameIdentity]).toEqual(['open', ['H'], undefined]);
+    // Its frame would read as the end of a tilt for a rotary position in the same group.
+    expect(entry('G143').group).not.toBe('nonmodal');
+  });
+
+  it('B12: the text of G297 says that S is no speed there (Scale Spindle Speed does not know it yet)', () => {
+    expect(entry('G297').description).toContain('no speed until G296');
+  });
+
+  it('B13: threads nobody described are cycles without positions, run: translate X5 of G33, G178 and G179', () => {
+    for (const code of THREADS) {
+      expect(entry(code).sets, code).toEqual({ motion: 'feed', path: 'cycle', cycle: 'start' });
+      expect(entry(code).params, code).toBeUndefined();
+    }
+  });
+
+  it('B13: G175 to G174 and G431 to G430 are refused, run: translate X5 of X20 between them', () => {
+    expect(frames('cylindrical')).toEqual({ open: ['G175'], close: ['G174'] });
+    expect(frames(undefined)).toEqual({ open: ['G431'], close: ['G430'] });
+  });
+
+  it('B14: a G22 refuses a transform and is no macro call, run: translate and address arithmetic X5 with G22 X500 I-500', () => {
+    expect([axisWordsOf(entry('G22')), entry('G22').wordsAreData]).toEqual(['data', undefined]);
+    // Every word has to say it: one without it, and the block is left without a message.
+    expect(entry('G22').params?.map((p) => p.address)).toEqual(['X', 'Y', 'Z', 'A', 'B', 'C', 'U', 'V', 'W', 'I', 'J', 'K', 'P', 'Q', 'R']);
+    for (const p of entry('G22').params ?? []) expect(p.position, p.address).toBe('other');
+  });
+
+  it('B15: R of OMIT and RSTRT is a point number, run: address arithmetic R+2', () => {
+    for (const code of ['OMIT', 'RSTRT']) expect(axisWordsOf(entry(code)), code).toBe('data');
+  });
+});
+
+describe('what the pages say (second reading, sections B to E)', () => {
+  const text = (code: string): string => entry(code).description ?? '';
+
+  it('4: G87 goes back to the start point, the other cycles to the R level', () => {
+    expect(text('G87')).toContain('goes back to the start point, not to the R level');
+    for (const code of DRILLING.filter((c) => c !== 'G87')) expect(text(code), code).toContain('M54 returns to the R level');
+  });
+
+  it('5: Q around a rectangle is the stock at the sides, and FA and FB say which feed they are', () => {
+    for (const code of ['RMILO', 'RMILI']) {
+      expect(param(code, 'Q')?.label, code).toContain('Stock at the sides');
+      expect(param(code, 'FA')?.label, code).toContain('down to the depth');
+    }
+    expect(text('RMILI')).toContain('5 mm');
+    for (const code of ['PMIL', 'PMILR']) {
+      expect(param(code, 'Q')?.label, code).toContain('Depth of each pass');
+      expect(param(code, 'FA')?.label, code).toContain('1 mm above the last depth');
+      expect(param(code, 'FB')?.label, code).toContain('going down into the material');
+      expect(param(code, 'R')?.label, code).toContain('depth passes are counted from it');
+    }
+  });
+
+  it('6: a second G11 keeps the axis words, not the turn', () => {
+    expect(text('G11')).toContain('without P it turns nothing');
+  });
+
+  it('7, 8: G300, G143 and G256 stay on, each apart from the groups the hover names', () => {
+    const groups = ['G143', 'G256', 'G300'].map((code) => entry(code).group);
+    expect(['G143', 'G256', 'G300'].map((code) => entry(code).modal)).toEqual([true, true, true]);
+    for (const group of groups) expect(['nonmodal', 'macro']).not.toContain(group);
+  });
+
+  it('9: the spindle, gear, tool and coolant M codes that stay on say so, and none replaces M3, M6 or M8', () => {
+    for (const code of ['M19', 'M118', 'M119']) expect(entry(code).modal, code).toBe(true);
+    for (const code of ['M40', 'M41', 'M42', 'M43', 'M62', 'M72', 'M150', 'M151', 'M152', 'M153']) {
+      expect([entry(code).modal, entry(code).group], code).toEqual([true, undefined]);
+    }
+  });
+
+  it('10: M152 and M153 are the third and the fourth axis', () => {
+    expect([entry('M152').label, entry('M153').label]).toEqual(['Coolant group: third axis', 'Coolant group: fourth axis']);
+  });
+
+  it('11: how G0 moves depends on a setting', () => {
+    expect(text('G0')).toContain('Depending on a setting');
+  });
+
+  it('12, 13: conflicts are the ones the pages name', () => {
+    for (const code of AREAS) expect(entry(code).conflicts, code).toEqual(['cycle', 'radiusComp', 'code:G2', 'code:G3', 'code:MODIN']);
+    expect(entry('G92').conflicts).toEqual(['radiusComp', 'frame:frame', 'frame:scaling']);
+    expect(text('G92')).toContain('always absolute');
+    expect(entry('G11').conflicts).toEqual(['frame:scaling', 'frame:copy']);
+    expect(entry('G97').alone).toBeUndefined();
+  });
+
+  it('14: F of a drilling cycle may stand in an earlier block', () => {
+    for (const code of DRILLING) {
+      expect(param(code, 'F')?.required, code).toBeUndefined();
+      expect([param(code, 'Z')?.required, param(code, 'R')?.required], code).toEqual([true, true]);
+      expect(text(code), code).toContain('F may stand in an earlier block');
+    }
+  });
+
+  it('C: sentences no page holds are gone', () => {
+    for (const code of ['G74', 'G84']) {
+      expect(text(code), code).not.toContain('F is the speed times the pitch');
+      expect(text(code), code).toContain('feed per revolution times the speed');
+    }
+    expect(text('G196')).not.toContain('turning');
+    for (const code of ['G169', 'G171']) expect(text(code), code).not.toMatch(/5-axis|mirror/);
+  });
+
+  it('D: the limits the pages set stand in the text', () => {
+    expect(text('G71')).toMatch(/reset clears.*coordinate system changes/);
+    expect(text('M52')).toMatch(/minus Z.*last point/);
+    for (const code of ['G76', 'G87']) expect(param(code, 'Q')?.label, code).toContain('only when the machine is set to Z');
+    expect(text('G16')).toContain('next move of every axis has to be absolute');
+    for (const code of ['G57', 'G58', 'G59']) expect(text(code), code).toContain('Not possible on a rotary axis');
+    expect(text('G22')).toContain('limits stored last');
+    expect(text('G39')).toContain('has to allow G39');
+    for (const code of ['COPY', 'COPYE']) {
+      expect(text(code), code).toContain('must not be an arc');
+      expect(param(code, 'Z'), code).toBeDefined();
+    }
+  });
+
+  it('E: no template default stops the control with an alarm', () => {
+    const variable = (template: string, id: string) => {
+      const found = db.templates?.find((x) => x.id === template)?.params?.find((v) => v.id === id);
+      if (!found) throw new Error(`no ${template} ${id}`);
+      return found as { default?: string | number; min?: number };
+    };
+    // The allowance has to be smaller than the finished height without its sign.
+    expect(Math.abs(Number(variable('face-rectangle', 'k').default))).toBeLessThan(Math.abs(Number(variable('face-rectangle', 'z').default)));
+    expect(variable('arc-radius', 'r').min).toBeGreaterThan(0);
+    expect(variable('bolt-circle', 'k').min).toBe(1);
   });
 });

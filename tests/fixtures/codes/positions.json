@@ -109,6 +109,7 @@
       { "code": "G33", "params": [["X", null], ["Z", null], ["F", null], ["I", null], ["A", null], ["E", null], ["K", null], ["L", null], ["J", null], ["C", "none"]] }
     ],
     "okuma-mill": [
+      { "code": "G22", "params": [["X", "other"], ["Y", "other"], ["Z", "other"], ["A", "other"], ["B", "other"], ["C", "other"], ["U", "other"], ["V", "other"], ["W", "other"], ["I", "other"], ["J", "other"], ["K", "other"], ["P", "other"], ["Q", "other"], ["R", "other"]] },
       { "code": "G71", "params": [["Z", "other"]] },
       { "code": "G73", "params": [["X", null], ["Y", null], ["Z", null], ["R", "tool-axis"], ["P", "none"], ["Q", "none"], ["F", "none"]] },
       { "code": "G74", "params": [["X", null], ["Y", null], ["Z", null], ["R", "tool-axis"], ["P", "none"], ["Q", "none"], ["F", "none"]] },

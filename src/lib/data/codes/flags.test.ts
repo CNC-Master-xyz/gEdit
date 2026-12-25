@@ -345,17 +345,31 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
   });
 
   it('Okuma machining centre (D7.1): machine moves, values, and one group for each frame and its end', () => {
-    // G16 H is another coordinate system for one block (H0 is the machine's own); G30 and G147 are machine positions.
-    expect(codesWith('okuma-mill', (e) => e.axisWords === 'machine')).toEqual(['G16', 'G30', 'G147']);
-    expect(codesWith('okuma-mill', (e) => e.frame === 'open')).toEqual(['G11', 'G51', 'G62', 'G69', 'COPY']);
-    // The reverse of Fanuc: G68 ends the tilted system, G69 starts it.
-    expect(codesWith('okuma-mill', (e) => e.frame === 'close')).toEqual(['G10', 'G50', 'G68', 'COPYE']);
+    // G16 H0 is the machine's own system for one block; G147 is a machine position. G30 may name only
+    // the number of the position, so it reads as values and the tool position is unknown after it.
+    expect(codesWith('okuma-mill', (e) => e.axisWords === 'machine')).toEqual(['G16', 'G147']);
+    const opens = codesWith('okuma-mill', (e) => e.frame === 'open');
+    const closes = codesWith('okuma-mill', (e) => e.frame === 'close');
     const groupOf = (code: string) => loadedEntry('okuma-mill', code).group;
-    for (const [open, close] of [['G11', 'G10'], ['G51', 'G50'], ['G69', 'G68'], ['COPY', 'COPYE']]) expect(groupOf(open), open).toBe(groupOf(close));
+    // The frames of the control. The reverse of Fanuc: G68 ends the tilted system, G69 starts it.
+    const PAIRS = [['G11', 'G10'], ['G51', 'G50'], ['G69', 'G68'], ['COPY', 'COPYE']];
+    for (const [open, close] of PAIRS) {
+      expect(groupOf(open), open).toBe(groupOf(close));
+      expect([opens.includes(open), closes.includes(close)], open).toEqual([true, true]);
+    }
+    expect(opens).toContain('G62');
     expect(new Set(['G11', 'G51', 'G62', 'G69', 'COPY'].map(groupOf)).size).toBe(5);
+    // The other marks only keep the commands off blocks they cannot read yet (okumaMill.test.ts, B2 to
+    // B13); none of them is in the group of a frame of the control, where it would end that frame.
+    const own = new Set(['G11', 'G51', 'G62', 'G69', 'COPY'].map(groupOf));
+    const rest = [...opens, ...closes].filter((c) => !['G62', ...PAIRS.flat()].includes(c));
+    expect(rest.length).toBeGreaterThan(0);
+    expect(rest.filter((c) => own.has(groupOf(c)))).toEqual([]);
+    // Every one of them has an end, but G16, whose own H0 ends it.
+    expect(rest.filter((c) => opens.includes(c) && !closes.some((x) => groupOf(x) === groupOf(c)))).toEqual(['G16']);
     expect(codesWith('okuma-mill', (e) => e.shift === true)).toEqual(['G92', 'G96']);
-    // The macros give every word to a program; G22 keeps limits of the travel.
-    expect(codesWith('okuma-mill', (e) => e.wordsAreData === true)).toEqual(['G22', ...Array.from({ length: 20 }, (_, i) => `G${101 + i}`)]);
+    // The macros and MODIN give every word to a program.
+    expect(codesWith('okuma-mill', (e) => e.wordsAreData === true)).toEqual(['G30', ...Array.from({ length: 20 }, (_, i) => `G${101 + i}`), 'MODIN']);
   });
 
   it('Sinumerik (WP9.1): machine positions, shifts as data, the transformations and rotations as frames', () => {
@@ -423,7 +437,11 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     // PLANE AXIAL is left out on purpose: the manual says a zero axis angle does not end it.
     expect(loadedEntry('heidenhain', 'PLANE AXIAL').frameZeroWords).toBeUndefined();
     // D7.1: the Okuma machining centre's G62 mirrors the axes written with 1; all 0 is no mirror.
-    expect(codesWith('okuma-mill', (e) => e.frameZeroWords !== undefined)).toEqual(['G62']);
+    // G16 with an H other than 0 is another work coordinate system; the drilling cycles open one only
+    // where U, V or W is written, and NOEX where a position is (held in okumaMill.test.ts).
+    expect(codesWith('okuma-mill', (e) => e.frameZeroWords !== undefined)).toEqual([
+      'G16', 'G62', 'G73', 'G74', 'G76', 'G81', 'G82', 'G83', 'G84', 'G85', 'G86', 'G87', 'G89', 'NOEX',
+    ]);
     for (const dialect of DIALECTS.filter((d) => d !== 'heidenhain' && d !== 'okuma-mill')) {
       expect(codesWith(dialect, (e) => e.frameZeroWords !== undefined), dialect).toEqual([]);
     }

@@ -14,5 +14,5 @@
       "stem": "PART1"
     }
   },
-  "expected": "N110 FMILR X0. Y0. Z0. I120. J80. K0.2 P65 Q2. R10. D1 F800."
+  "expected": "N110 FMILR X15. Y10. Z-3. I95. J60. K0.3 P65 Q1.5 R4. D1 F800."
 }

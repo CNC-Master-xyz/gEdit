@@ -75,12 +75,12 @@
       "description": "Feed rate: distance per minute with G94, per spindle revolution with G95. With G04 it is the dwell time. As an option of the control, a single digit without a point (F1 to F9) picks a stored feed."
     },
     "FA": {
-      "label": "Second feed",
-      "description": "Feed on the way out in G85 and G89, and a second feed of the pocket and rim functions. It is always written with an equals sign."
+      "label": "Feed out, or feed down to the part",
+      "description": "In G85 and G89 the feed on the way out. In PMIL, PMILR, RMILO and RMILI the feed on the way down from the R level, for that block only. It is always written with an equals sign."
     },
     "FB": {
-      "label": "Third feed",
-      "description": "Third feed of the pocket functions. It is always written with an equals sign."
+      "label": "Feed for going down into the material",
+      "description": "In PMIL and PMILR the feed for the infeed in Z, for that block only. It is always written with an equals sign."
     },
     "RS": {
       "label": "Orientation angle",
@@ -125,15 +125,17 @@
       "group": "motion",
       "modal": true,
       "sets": { "motion": "rapid" },
+      "frame": "close",
       "review": "pending",
       "label": "Rapid move",
-      "description": "Moves to the position at rapid speed. Every axis goes at its own rapid rate instead of in step with the others, so the tool can leave the straight line between start and end."
+      "description": "Moves to the position at rapid speed. Depending on a setting of the machine, every axis goes at its own rapid rate instead of in step with the others, and the tool can then leave the straight line between start and end."
     },
     {
       "code": "G1",
       "group": "motion",
       "modal": true,
       "sets": { "motion": "feed" },
+      "frame": "close",
       "review": "pending",
       "label": "Linear feed move",
       "description": "Moves to the position on a straight line at the feed in F."
@@ -143,6 +145,7 @@
       "group": "motion",
       "modal": true,
       "sets": { "motion": "feed", "path": "arc", "arcDirection": "cw" },
+      "frame": "close",
       "review": "pending",
       "label": "Arc, clockwise",
       "description": "Cuts an arc clockwise in the selected plane. Give the centre by I, J and K or the radius by R, never both in one block. With I, J and K and no end point it is a full circle; with R and no end point the tool does not move. A position on the third axis makes a helix of less than one turn, an option of the control.",
@@ -162,6 +165,7 @@
       "group": "motion",
       "modal": true,
       "sets": { "motion": "feed", "path": "arc", "arcDirection": "ccw" },
+      "frame": "close",
       "review": "pending",
       "label": "Arc, counter-clockwise",
       "description": "Cuts an arc counter-clockwise in the selected plane. Give the centre by I, J and K or the radius by R, never both in one block. With I, J and K and no end point it is a full circle; with R and no end point the tool does not move. A position on the third axis makes a helix of less than one turn, an option of the control.",
@@ -208,10 +212,10 @@
       "group": "frame",
       "axisWords": "data",
       "frame": "open",
-      "conflicts": ["frame:scaling"],
+      "conflicts": ["frame:scaling", "frame:copy"],
       "review": "pending",
       "label": "Local shift and rotation on",
-      "description": "Moves the zero point to the position in X, Y and Z, always absolute in the work coordinate system, and turns the active plane by P degrees counter-clockwise. A second G11 keeps every word it does not name. G10 ends it. No other G code may stand in the block. gEdit cannot place the positions under a G11.",
+      "description": "Moves the zero point to the position in X, Y and Z, always absolute in the work coordinate system, and turns the active plane by P degrees counter-clockwise. A second G11 keeps the zero point of every axis it does not name, but without P it turns nothing. G10 ends it. No other G code may stand in the block. Not allowed during scaling, in the machine's own coordinate system or between COPY and COPYE. gEdit cannot place the positions under a G11.",
       "params": [
         { "address": "X", "label": "Local zero point in X, always absolute" },
         { "address": "Y", "label": "Local zero point in Y, always absolute" },
@@ -241,12 +245,14 @@
     },
     {
       "code": "G16",
-      "group": "offset",
+      "group": "nonmodal",
       "axisWords": "machine",
+      "frame": "open",
+      "frameZeroWords": ["H"],
       "conflicts": ["radiusComp", "frame:frame", "frame:scaling"],
       "review": "pending",
       "label": "Work coordinate system for one block",
-      "description": "Reads the positions of this block in work coordinate system Hn; the next block is back in the system G15 chose. G16 H0 with Z is the usual retract: a move in machine coordinates. gEdit does not mix these positions with the ones of the program. Not allowed during cutter radius or 3D compensation, scaling or a local shift (G11).",
+      "description": "Reads the positions of this block in work coordinate system Hn; the next block is back in the system G15 chose. G16 H0 with Z is the usual retract: a move in machine coordinates. After it, the next move of every axis has to be absolute. With any other H the block lies in another work coordinate system, and the commands that change positions do not touch it, nor the blocks after it up to the next G16 H0. Not allowed during cutter radius or 3D compensation, scaling or a local shift (G11).",
       "params": [
         { "address": "H", "label": "Number of the work coordinate system for this block; 0 is the machine's own", "required": true, "min": 0, "max": 200 }
       ]
@@ -298,20 +304,26 @@
       "code": "G22",
       "group": "strokeCheck",
       "modal": true,
-      "wordsAreData": true,
+      "axisWords": "data",
       "review": "pending",
       "label": "Programmed travel limits on",
-      "description": "Limits the travel to the values in this block, in the work coordinate system. They stay stored even after power-off. Without values the limits from the machine's settings apply. G23 ends it. An option of the control.",
+      "description": "Limits the travel to the values in this block, in the work coordinate system. They stay stored even after power-off. Without values the limits stored last apply, from an earlier G22 or from the user parameters. G23 ends it. An option of the control. When you move a program, change these limits by hand.",
       "params": [
-        { "address": "X", "label": "Limit in X, plus side" },
-        { "address": "Y", "label": "Limit in Y, plus side" },
-        { "address": "Z", "label": "Limit in Z, plus side" },
-        { "address": "I", "label": "Limit in X, minus side" },
-        { "address": "J", "label": "Limit in Y, minus side" },
-        { "address": "K", "label": "Limit in Z, minus side" },
-        { "address": "P", "label": "Limit of the fourth axis, minus side" },
-        { "address": "Q", "label": "Limit of the fifth axis, minus side" },
-        { "address": "R", "label": "Limit of the sixth axis, minus side" }
+        { "address": "X", "label": "Limit in X, plus side", "position": "other" },
+        { "address": "Y", "label": "Limit in Y, plus side", "position": "other" },
+        { "address": "Z", "label": "Limit in Z, plus side", "position": "other" },
+        { "address": "A", "label": "Limit in A, plus side, where A is the fourth, fifth or sixth axis", "position": "other" },
+        { "address": "B", "label": "Limit in B, plus side, where B is the fourth, fifth or sixth axis", "position": "other" },
+        { "address": "C", "label": "Limit in C, plus side, where C is the fourth, fifth or sixth axis", "position": "other" },
+        { "address": "U", "label": "Limit in U, plus side, where U is the fourth, fifth or sixth axis", "position": "other" },
+        { "address": "V", "label": "Limit in V, plus side, where V is the fourth, fifth or sixth axis", "position": "other" },
+        { "address": "W", "label": "Limit in W, plus side, where W is the fourth, fifth or sixth axis", "position": "other" },
+        { "address": "I", "label": "Limit in X, minus side", "position": "other" },
+        { "address": "J", "label": "Limit in Y, minus side", "position": "other" },
+        { "address": "K", "label": "Limit in Z, minus side", "position": "other" },
+        { "address": "P", "label": "Limit of the fourth axis, minus side", "position": "other" },
+        { "address": "Q", "label": "Limit of the fifth axis, minus side", "position": "other" },
+        { "address": "R", "label": "Limit of the sixth axis, minus side", "position": "other" }
       ]
     },
     {
@@ -325,7 +337,7 @@
     {
       "code": "G30",
       "group": "nonmodal",
-      "axisWords": "machine",
+      "wordsAreData": true,
       "conflicts": ["cycle"],
       "review": "pending",
       "label": "Move to a fixed machine position",
@@ -347,8 +359,9 @@
       "code": "G33",
       "group": "motion",
       "modal": true,
-      "sets": { "motion": "feed", "path": "cycle" },
+      "sets": { "motion": "feed", "path": "cycle", "cycle": "start" },
       "pitchFeed": true,
+      "frame": "close",
       "verify": true,
       "review": "pending",
       "label": "Thread cutting cycle",
@@ -373,7 +386,7 @@
       "group": "nonmodal",
       "review": "pending",
       "label": "Corner arc in radius compensation",
-      "description": "Runs the tool round a corner on an arc during cutter radius compensation, for this block only. I and J (K and I in the ZX plane, J and K in YZ) give the direction at the end of the arc; without them the control takes it from the next block. No move may stand in the block.",
+      "description": "Runs the tool round a corner on an arc during cutter radius compensation, for this block only. I and J (K and I in the ZX plane, J and K in YZ) give the direction at the end of the arc; without them the control takes it from the next block. No move may stand in the block. A setting of the machine has to allow G39; without it the control stops with an alarm.",
       "params": [
         { "address": "I", "label": "Direction at the end of the arc, X part", "unit": "count", "decimals": true },
         { "address": "J", "label": "Direction at the end of the arc, Y part", "unit": "count", "decimals": true },
@@ -548,7 +561,7 @@
       "sets": { "lengthComp": "on" },
       "review": "pending",
       "label": "Tool length compensation, fourth axis",
-      "description": "Applies the tool length offset in H along the fourth axis. Only one axis at a time can have it; another code from G54 to G59 takes its place without a G53 between them. It is not a work offset on this control: work coordinate systems are G15 H and G16 H.",
+      "description": "Applies the tool length offset in H along the fourth axis. Only one axis at a time can have it; another code from G54 to G59 takes its place without a G53 between them. It is not a work offset on this control: work coordinate systems are G15 H and G16 H. Not possible on a rotary axis.",
       "params": [
         { "address": "H", "label": "Number of the tool length offset; 0 is no offset", "min": 0 }
       ]
@@ -560,7 +573,7 @@
       "sets": { "lengthComp": "on" },
       "review": "pending",
       "label": "Tool length compensation, fifth axis",
-      "description": "Applies the tool length offset in H along the fifth axis. Only one axis at a time can have it; another code from G54 to G59 takes its place without a G53 between them. It is not a work offset on this control: work coordinate systems are G15 H and G16 H.",
+      "description": "Applies the tool length offset in H along the fifth axis. Only one axis at a time can have it; another code from G54 to G59 takes its place without a G53 between them. It is not a work offset on this control: work coordinate systems are G15 H and G16 H. Not possible on a rotary axis.",
       "params": [
         { "address": "H", "label": "Number of the tool length offset; 0 is no offset", "min": 0 }
       ]
@@ -572,7 +585,7 @@
       "sets": { "lengthComp": "on" },
       "review": "pending",
       "label": "Tool length compensation, sixth axis",
-      "description": "Applies the tool length offset in H along the sixth axis. Only one axis at a time can have it; another code from G54 to G59 takes its place without a G53 between them. It is not a work offset on this control: work coordinate systems are G15 H and G16 H.",
+      "description": "Applies the tool length offset in H along the sixth axis. Only one axis at a time can have it; another code from G54 to G59 takes its place without a G53 between them. It is not a work offset on this control: work coordinate systems are G15 H and G16 H. Not possible on a rotary axis.",
       "params": [
         { "address": "H", "label": "Number of the tool length offset; 0 is no offset", "min": 0 }
       ]
@@ -582,9 +595,10 @@
       "group": "motion",
       "modal": true,
       "sets": { "motion": "rapid" },
+      "frame": "open",
       "review": "pending",
       "label": "Rapid move, always from the same side",
-      "description": "Moves to the position at rapid speed and always reaches it from the same side, which takes out the play of the axes. It does not end a drilling cycle on this control, although gEdit reads the blocks after it as rapid moves; write G80 first."
+      "description": "Moves to the position at rapid speed and always reaches it from the same side, which takes out the play of the axes. It does not end a drilling cycle on this control. gEdit cannot tell whether the blocks after it drill, so it does not change positions from here to the next G0, G1, G2 or G3."
     },
     {
       "code": "G61",
@@ -642,7 +656,7 @@
       "axisWords": "data",
       "review": "pending",
       "label": "Return level for M53",
-      "description": "Stores the height the tool goes back to between holes when M53 is on. It moves nothing. Z is always absolute and has to stand before the M53. When you move a program in Z, move this height by the same amount.",
+      "description": "Stores the height the tool goes back to between holes when M53 is on. It moves nothing. Z is always absolute, also in G91, and has to stand before the M53. A reset clears the height, every axis has one of its own, and it stays as it is when the coordinate system changes. When you move a program in Z, move this height by the same amount.",
       "params": [
         { "address": "Z", "label": "Return level, always absolute", "required": true, "position": "other" }
       ]
@@ -661,9 +675,12 @@
       "group": "cycle",
       "modal": true,
       "sets": { "cycle": "start" },
+      "frame": "open",
+      "frameZeroWords": ["U", "V", "W"],
+      "frameIdentity": "999999",
       "review": "pending",
       "label": "Peck drilling with chip break",
-      "description": "Drills in steps of Q and pulls back only a short way after each step to break the chip, then leaves at rapid. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit.",
+      "description": "Drills in steps of Q and pulls back only a short way after each step to break the chip, then leaves at rapid. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit. F may stand in an earlier block, and so may Z and R when a cycle since the last G80 has written them.",
       "params": [
         { "address": "X", "label": "Hole position X" },
         { "address": "Y", "label": "Hole position Y" },
@@ -671,7 +688,7 @@
         { "address": "R", "label": "Start level: rapid ends and cutting begins here (a height, not a clearance)", "required": true, "position": "tool-axis" },
         { "address": "P", "label": "Dwell at the bottom, a time like in G4", "min": 0, "unit": "dwell", "position": "none" },
         { "address": "Q", "label": "Depth of each peck", "required": true, "min": 0, "unit": "length", "position": "none" },
-        { "address": "F", "label": "Drilling feed", "required": true, "min": 0, "unit": "feed", "position": "none" }
+        { "address": "F", "label": "Drilling feed", "min": 0, "unit": "feed", "position": "none" }
       ]
     },
     {
@@ -681,9 +698,12 @@
       "sets": { "cycle": "start" },
       "pitchFeed": true,
       "tapping": true,
+      "frame": "open",
+      "frameZeroWords": ["U", "V", "W"],
+      "frameIdentity": "999999",
       "review": "pending",
       "label": "Tapping, left-hand thread",
-      "description": "Cuts a left-hand thread: the spindle runs counter-clockwise, reverses at the bottom, feeds out to the R level and reverses again. The feed and the spindle belong together: with G94, F is the speed times the pitch, so change F and S only together. Both overrides are fixed at 100 % while the thread is cut. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit.",
+      "description": "Cuts a left-hand thread: the spindle runs counter-clockwise, reverses at the bottom, feeds out to the R level and reverses again. The feed and the spindle belong together: the tap has to move one pitch in each revolution, and with G94 the feed per minute is the feed per revolution times the speed, so change F and S only together. Both overrides are fixed at 100 % while the thread is cut. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit. F may stand in an earlier block, and so may Z and R when a cycle since the last G80 has written them.",
       "params": [
         { "address": "X", "label": "Hole position X" },
         { "address": "Y", "label": "Hole position Y" },
@@ -691,7 +711,7 @@
         { "address": "R", "label": "Start level: rapid ends and cutting begins here (a height, not a clearance)", "required": true, "position": "tool-axis" },
         { "address": "P", "label": "Dwell at the bottom, a time like in G4", "min": 0, "unit": "dwell", "position": "none" },
         { "address": "Q", "label": "Dwell at the R level, a time like in G4", "min": 0, "unit": "dwell", "position": "none" },
-        { "address": "F", "label": "Feed that fits the pitch and the speed", "required": true, "min": 0, "unit": "feed", "position": "none" }
+        { "address": "F", "label": "Feed that fits the pitch and the speed", "min": 0, "unit": "feed", "position": "none" }
       ]
     },
     {
@@ -699,20 +719,23 @@
       "group": "cycle",
       "modal": true,
       "sets": { "cycle": "start" },
+      "frame": "open",
+      "frameZeroWords": ["U", "V", "W"],
+      "frameIdentity": "999999",
       "review": "pending",
       "label": "Fine boring",
-      "description": "Feeds to the bottom, waits, turns the spindle to a fixed angle, moves the tool aside by Q (or I, J, K) and leaves at rapid without touching the wall. The shift is required. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit.",
+      "description": "Feeds to the bottom, waits, turns the spindle to a fixed angle, moves the tool aside by Q (or I, J, K) and leaves at rapid without touching the wall. The shift is required. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit. F may stand in an earlier block, and so may Z and R when a cycle since the last G80 has written them.",
       "params": [
         { "address": "X", "label": "Hole position X" },
         { "address": "Y", "label": "Hole position Y" },
         { "address": "Z", "label": "Hole bottom", "required": true },
         { "address": "R", "label": "Start level: rapid ends and cutting begins here (a height, not a clearance)", "required": true, "position": "tool-axis" },
-        { "address": "Q", "label": "Shift away from the wall; it wins over I, J and K", "min": 0, "unit": "length", "position": "none" },
+        { "address": "Q", "label": "Shift away from the wall, only when the machine is set to Z as the fixed cycle axis; it wins over I, J and K", "min": 0, "unit": "length", "position": "none" },
         { "address": "I", "label": "Shift in X, instead of Q (planes XY and ZX)", "unit": "length", "position": "none", "inPlane": "side" },
         { "address": "J", "label": "Shift in Y, instead of Q (planes XY and YZ)", "unit": "length", "position": "none", "inPlane": "side" },
         { "address": "K", "label": "Shift in Z, instead of Q (planes ZX and YZ)", "unit": "length", "position": "none", "inPlane": "side" },
         { "address": "P", "label": "Dwell at the bottom, a time like in G4", "min": 0, "unit": "dwell", "position": "none" },
-        { "address": "F", "label": "Boring feed", "required": true, "min": 0, "unit": "feed", "position": "none" }
+        { "address": "F", "label": "Boring feed", "min": 0, "unit": "feed", "position": "none" }
       ]
     },
     {
@@ -730,6 +753,7 @@
       "group": "cycle",
       "modal": true,
       "sets": { "cycle": "cancel" },
+      "frame": "close",
       "review": "pending",
       "label": "Drilling cycle off",
       "description": "Ends the active cycle and brings back the move code that was on before it. A position in the G80 block is moved to after the cancel. G80 also stops the spindle, so a cutting move after it needs M3 or M4 again; ending the cycle with G0 or G1 first avoids that."
@@ -739,16 +763,19 @@
       "group": "cycle",
       "modal": true,
       "sets": { "cycle": "start" },
+      "frame": "open",
+      "frameZeroWords": ["U", "V", "W"],
+      "frameIdentity": "999999",
       "review": "pending",
       "label": "Drilling",
-      "description": "Feeds to the bottom, waits for the time in P and leaves at rapid. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit.",
+      "description": "Feeds to the bottom, waits for the time in P and leaves at rapid. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit. F may stand in an earlier block, and so may Z and R when a cycle since the last G80 has written them.",
       "params": [
         { "address": "X", "label": "Hole position X" },
         { "address": "Y", "label": "Hole position Y" },
         { "address": "Z", "label": "Hole bottom", "required": true },
         { "address": "R", "label": "Start level: rapid ends and cutting begins here (a height, not a clearance)", "required": true, "position": "tool-axis" },
         { "address": "P", "label": "Dwell at the bottom, a time like in G4", "min": 0, "unit": "dwell", "position": "none" },
-        { "address": "F", "label": "Drilling feed", "required": true, "min": 0, "unit": "feed", "position": "none" }
+        { "address": "F", "label": "Drilling feed", "min": 0, "unit": "feed", "position": "none" }
       ]
     },
     {
@@ -756,16 +783,19 @@
       "group": "cycle",
       "modal": true,
       "sets": { "cycle": "start" },
+      "frame": "open",
+      "frameZeroWords": ["U", "V", "W"],
+      "frameIdentity": "999999",
       "review": "pending",
       "label": "Drilling with dwell",
-      "description": "Works exactly like G81: feeds to the bottom, waits for the time in P and leaves at rapid. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit.",
+      "description": "Works exactly like G81: feeds to the bottom, waits for the time in P and leaves at rapid. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit. F may stand in an earlier block, and so may Z and R when a cycle since the last G80 has written them.",
       "params": [
         { "address": "X", "label": "Hole position X" },
         { "address": "Y", "label": "Hole position Y" },
         { "address": "Z", "label": "Hole bottom", "required": true },
         { "address": "R", "label": "Start level: rapid ends and cutting begins here (a height, not a clearance)", "required": true, "position": "tool-axis" },
         { "address": "P", "label": "Dwell at the bottom, a time like in G4", "min": 0, "unit": "dwell", "position": "none" },
-        { "address": "F", "label": "Drilling feed", "required": true, "min": 0, "unit": "feed", "position": "none" }
+        { "address": "F", "label": "Drilling feed", "min": 0, "unit": "feed", "position": "none" }
       ]
     },
     {
@@ -773,9 +803,12 @@
       "group": "cycle",
       "modal": true,
       "sets": { "cycle": "start" },
+      "frame": "open",
+      "frameZeroWords": ["U", "V", "W"],
+      "frameIdentity": "999999",
       "review": "pending",
       "label": "Deep-hole drilling",
-      "description": "Drills in steps. With Q the tool goes back to the R level after every step. With I and J instead it pulls back a short way after every I and goes to the R level after every depth J. One of Q or I is required. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit.",
+      "description": "Drills in steps. With Q the tool goes back to the R level after every step. With I and J instead it pulls back a short way after every I and goes to the R level after every depth J. One of Q or I is required. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit. F may stand in an earlier block, and so may Z and R when a cycle since the last G80 has written them.",
       "params": [
         { "address": "X", "label": "Hole position X" },
         { "address": "Y", "label": "Hole position Y" },
@@ -785,7 +818,7 @@
         { "address": "I", "label": "Depth of each peck with a short retract, instead of Q; not 0", "min": 0, "unit": "length", "position": "none" },
         { "address": "J", "label": "Depth after which the tool goes back to the R level, with I", "min": 0, "unit": "length", "position": "none" },
         { "address": "P", "label": "Dwell at the bottom, a time like in G4", "min": 0, "unit": "dwell", "position": "none" },
-        { "address": "F", "label": "Drilling feed", "required": true, "min": 0, "unit": "feed", "position": "none" }
+        { "address": "F", "label": "Drilling feed", "min": 0, "unit": "feed", "position": "none" }
       ]
     },
     {
@@ -795,9 +828,12 @@
       "sets": { "cycle": "start" },
       "pitchFeed": true,
       "tapping": true,
+      "frame": "open",
+      "frameZeroWords": ["U", "V", "W"],
+      "frameIdentity": "999999",
       "review": "pending",
       "label": "Tapping, right-hand thread",
-      "description": "Cuts a right-hand thread: the spindle runs clockwise, reverses at the bottom, feeds out to the R level and reverses again. The feed and the spindle belong together: with G94, F is the speed times the pitch, so change F and S only together. Both overrides are fixed at 100 % while the thread is cut. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit.",
+      "description": "Cuts a right-hand thread: the spindle runs clockwise, reverses at the bottom, feeds out to the R level and reverses again. The feed and the spindle belong together: the tap has to move one pitch in each revolution, and with G94 the feed per minute is the feed per revolution times the speed, so change F and S only together. Both overrides are fixed at 100 % while the thread is cut. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit. F may stand in an earlier block, and so may Z and R when a cycle since the last G80 has written them.",
       "params": [
         { "address": "X", "label": "Hole position X" },
         { "address": "Y", "label": "Hole position Y" },
@@ -805,7 +841,7 @@
         { "address": "R", "label": "Start level: rapid ends and cutting begins here (a height, not a clearance)", "required": true, "position": "tool-axis" },
         { "address": "P", "label": "Dwell at the bottom, a time like in G4", "min": 0, "unit": "dwell", "position": "none" },
         { "address": "Q", "label": "Dwell at the R level, a time like in G4", "min": 0, "unit": "dwell", "position": "none" },
-        { "address": "F", "label": "Feed that fits the pitch and the speed", "required": true, "min": 0, "unit": "feed", "position": "none" }
+        { "address": "F", "label": "Feed that fits the pitch and the speed", "min": 0, "unit": "feed", "position": "none" }
       ]
     },
     {
@@ -813,16 +849,19 @@
       "group": "cycle",
       "modal": true,
       "sets": { "cycle": "start" },
+      "frame": "open",
+      "frameZeroWords": ["U", "V", "W"],
+      "frameIdentity": "999999",
       "review": "pending",
       "label": "Boring, feed out",
-      "description": "Feeds to the bottom, waits for the time in P and feeds back out to the R level. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit.",
+      "description": "Feeds to the bottom, waits for the time in P and feeds back out to the R level. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit. F may stand in an earlier block, and so may Z and R when a cycle since the last G80 has written them.",
       "params": [
         { "address": "X", "label": "Hole position X" },
         { "address": "Y", "label": "Hole position Y" },
         { "address": "Z", "label": "Hole bottom", "required": true },
         { "address": "R", "label": "Start level: rapid ends and cutting begins here (a height, not a clearance)", "required": true, "position": "tool-axis" },
         { "address": "P", "label": "Dwell at the bottom, a time like in G4", "min": 0, "unit": "dwell", "position": "none" },
-        { "address": "F", "label": "Boring feed", "required": true, "min": 0, "unit": "feed", "position": "none" },
+        { "address": "F", "label": "Boring feed", "min": 0, "unit": "feed", "position": "none" },
         { "address": "FA", "label": "Feed on the way out; without it F is used", "min": 0, "unit": "feed", "position": "none" }
       ]
     },
@@ -831,16 +870,19 @@
       "group": "cycle",
       "modal": true,
       "sets": { "cycle": "start" },
+      "frame": "open",
+      "frameZeroWords": ["U", "V", "W"],
+      "frameIdentity": "999999",
       "review": "pending",
       "label": "Boring, spindle stop and rapid out",
-      "description": "Feeds to the bottom, waits, stops the spindle, leaves at rapid and starts the spindle again. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit.",
+      "description": "Feeds to the bottom, waits, stops the spindle, leaves at rapid and starts the spindle again. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit. F may stand in an earlier block, and so may Z and R when a cycle since the last G80 has written them.",
       "params": [
         { "address": "X", "label": "Hole position X" },
         { "address": "Y", "label": "Hole position Y" },
         { "address": "Z", "label": "Hole bottom", "required": true },
         { "address": "R", "label": "Start level: rapid ends and cutting begins here (a height, not a clearance)", "required": true, "position": "tool-axis" },
         { "address": "P", "label": "Dwell at the bottom, a time like in G4", "min": 0, "unit": "dwell", "position": "none" },
-        { "address": "F", "label": "Boring feed", "required": true, "min": 0, "unit": "feed", "position": "none" }
+        { "address": "F", "label": "Boring feed", "min": 0, "unit": "feed", "position": "none" }
       ]
     },
     {
@@ -848,20 +890,23 @@
       "group": "cycle",
       "modal": true,
       "sets": { "cycle": "start" },
+      "frame": "open",
+      "frameZeroWords": ["U", "V", "W"],
+      "frameIdentity": "999999",
       "review": "pending",
       "label": "Back boring",
-      "description": "Goes down beside the wall to the R level below the bore, moves in and feeds up to Z. It is the only cycle whose R lies below Z. The shift is required. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit.",
+      "description": "Goes down beside the wall to the R level below the bore, moves in and feeds up to Z. It is the only cycle whose R lies below Z. The shift is required. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. With M54 the tool goes back to the start point, not to the R level; M53 goes to the level of G71, M52 to the upper travel limit. F may stand in an earlier block, and so may Z and R when a cycle since the last G80 has written them.",
       "params": [
         { "address": "X", "label": "Hole position X" },
         { "address": "Y", "label": "Hole position Y" },
         { "address": "Z", "label": "End of the bore, above R", "required": true },
         { "address": "R", "label": "Start level below the bore, where the cut upwards begins", "required": true, "position": "tool-axis" },
-        { "address": "Q", "label": "Shift away from the wall; it wins over I, J and K", "min": 0, "unit": "length", "position": "none" },
+        { "address": "Q", "label": "Shift away from the wall, only when the machine is set to Z as the fixed cycle axis; it wins over I, J and K", "min": 0, "unit": "length", "position": "none" },
         { "address": "I", "label": "Shift in X, instead of Q (planes XY and ZX)", "unit": "length", "position": "none", "inPlane": "side" },
         { "address": "J", "label": "Shift in Y, instead of Q (planes XY and YZ)", "unit": "length", "position": "none", "inPlane": "side" },
         { "address": "K", "label": "Shift in Z, instead of Q (planes ZX and YZ)", "unit": "length", "position": "none", "inPlane": "side" },
         { "address": "P", "label": "Dwell at the bottom, a time like in G4", "min": 0, "unit": "dwell", "position": "none" },
-        { "address": "F", "label": "Boring feed", "required": true, "min": 0, "unit": "feed", "position": "none" }
+        { "address": "F", "label": "Boring feed", "min": 0, "unit": "feed", "position": "none" }
       ]
     },
     {
@@ -878,16 +923,19 @@
       "group": "cycle",
       "modal": true,
       "sets": { "cycle": "start" },
+      "frame": "open",
+      "frameZeroWords": ["U", "V", "W"],
+      "frameIdentity": "999999",
       "review": "pending",
       "label": "Boring, feed out with dwell",
-      "description": "Works exactly like G85: feeds to the bottom, waits for the time in P and feeds back out to the R level. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit.",
+      "description": "Works exactly like G85: feeds to the bottom, waits for the time in P and feeds back out to the R level. Every following block with a position makes another hole until G80, or until G0, G1, G2 or G3. M54 returns to the R level, M53 to the level of G71, M52 to the upper travel limit. F may stand in an earlier block, and so may Z and R when a cycle since the last G80 has written them.",
       "params": [
         { "address": "X", "label": "Hole position X" },
         { "address": "Y", "label": "Hole position Y" },
         { "address": "Z", "label": "Hole bottom", "required": true },
         { "address": "R", "label": "Start level: rapid ends and cutting begins here (a height, not a clearance)", "required": true, "position": "tool-axis" },
         { "address": "P", "label": "Dwell at the bottom, a time like in G4", "min": 0, "unit": "dwell", "position": "none" },
-        { "address": "F", "label": "Boring feed", "required": true, "min": 0, "unit": "feed", "position": "none" },
+        { "address": "F", "label": "Boring feed", "min": 0, "unit": "feed", "position": "none" },
         { "address": "FA", "label": "Feed on the way out; without it F is used", "min": 0, "unit": "feed", "position": "none" }
       ]
     },
@@ -914,9 +962,10 @@
       "group": "nonmodal",
       "axisWords": "data",
       "shift": true,
+      "conflicts": ["radiusComp", "frame:frame", "frame:scaling"],
       "review": "pending",
       "label": "Set the work coordinate system from the present position",
-      "description": "The position where the tool stands gets the coordinates in this block, which shifts the work coordinate system. It moves nothing.",
+      "description": "The position where the tool stands gets the coordinates in this block, which shifts the work coordinate system. It moves nothing. The values are always absolute, also in G91. Not allowed during cutter radius or 3D compensation, scaling or a local shift (G11), nor in the machine's own coordinate system.",
       "params": [
         { "address": "X", "label": "New X coordinate of the present position" },
         { "address": "Y", "label": "New Y coordinate of the present position" },
@@ -963,7 +1012,6 @@
     {
       "code": "G97",
       "group": "nonmodal",
-      "alone": true,
       "review": "pending",
       "label": "Calculate the coordinates again",
       "description": "After G15, G16, G30 or G92 the next move of every axis normally has to be absolute; G97 takes that need away. No axis move may stand in its block. It is not the fixed spindle speed it is on a lathe; that is G197 here."
@@ -972,6 +1020,7 @@
       "code": "G100",
       "group": "macro",
       "modal": true,
+      "frame": "close",
       "review": "pending",
       "label": "User macro off",
       "description": "Ends the user macro of G101 to G110."
@@ -981,6 +1030,7 @@
       "group": "macro",
       "modal": true,
       "wordsAreData": true,
+      "frame": "open",
       "call": true,
       "review": "pending",
       "label": "User macro 1 after every move",
@@ -991,6 +1041,7 @@
       "group": "macro",
       "modal": true,
       "wordsAreData": true,
+      "frame": "open",
       "call": true,
       "review": "pending",
       "label": "User macro 2 after every move",
@@ -1001,6 +1052,7 @@
       "group": "macro",
       "modal": true,
       "wordsAreData": true,
+      "frame": "open",
       "call": true,
       "review": "pending",
       "label": "User macro 3 after every move",
@@ -1011,6 +1063,7 @@
       "group": "macro",
       "modal": true,
       "wordsAreData": true,
+      "frame": "open",
       "call": true,
       "review": "pending",
       "label": "User macro 4 after every move",
@@ -1021,6 +1074,7 @@
       "group": "macro",
       "modal": true,
       "wordsAreData": true,
+      "frame": "open",
       "call": true,
       "review": "pending",
       "label": "User macro 5 after every move",
@@ -1031,6 +1085,7 @@
       "group": "macro",
       "modal": true,
       "wordsAreData": true,
+      "frame": "open",
       "call": true,
       "review": "pending",
       "label": "User macro 6 after every move",
@@ -1041,6 +1096,7 @@
       "group": "macro",
       "modal": true,
       "wordsAreData": true,
+      "frame": "open",
       "call": true,
       "review": "pending",
       "label": "User macro 7 after every move",
@@ -1051,6 +1107,7 @@
       "group": "macro",
       "modal": true,
       "wordsAreData": true,
+      "frame": "open",
       "call": true,
       "review": "pending",
       "label": "User macro 8 after every move",
@@ -1061,6 +1118,7 @@
       "group": "macro",
       "modal": true,
       "wordsAreData": true,
+      "frame": "open",
       "call": true,
       "review": "pending",
       "label": "User macro 9 after every move",
@@ -1071,6 +1129,7 @@
       "group": "macro",
       "modal": true,
       "wordsAreData": true,
+      "frame": "open",
       "call": true,
       "review": "pending",
       "label": "User macro 10 after every move",
@@ -1238,7 +1297,7 @@
     },
     {
       "code": "G143",
-      "group": "nonmodal",
+      "modal": true,
       "positionsRotary": true,
       "review": "pending",
       "label": "Rotary-axis move under the high-speed control",
@@ -1260,12 +1319,14 @@
     },
     {
       "code": "G147",
-      "group": "nonmodal",
+      "group": "motion",
+      "modal": true,
       "axisWords": "machine",
+      "frame": "open",
       "verify": true,
       "review": "pending",
       "label": "Position in machine coordinates",
-      "description": "A special function: the programming manual names it but does not describe its words."
+      "description": "It stays on like G0 and G1. gEdit does not change the positions from here to the next G0, G1, G2 or G3. A special function: the programming manual names it but does not describe its words."
     },
     {
       "code": "G148",
@@ -1371,14 +1432,14 @@
       "modal": true,
       "review": "pending",
       "label": "Tool length compensation at the cutting edge on",
-      "description": "For 5-axis work, until G170. In this mode the straight axes and the rotary axes belong together, so do not shift or mirror single axes. A special function: the programming manual names it but does not describe its words."
+      "description": "On until G170. A special function: the programming manual names it but does not describe its words."
     },
     {
       "code": "G170",
       "group": "tcpm",
       "modal": true,
       "review": "pending",
-      "label": "Tool length compensation for 5 axes off",
+      "label": "Tool length compensation of G169 and G171 off",
       "description": "Ends G169 and G171. It is active after power-on. A special function: the programming manual names it but does not describe its words."
     },
     {
@@ -1387,13 +1448,14 @@
       "modal": true,
       "review": "pending",
       "label": "Tool length compensation along the tool axis on",
-      "description": "For 5-axis work, until G170. In this mode the straight axes and the rotary axes belong together, so do not shift or mirror single axes. A special function: the programming manual names it but does not describe its words."
+      "description": "On until G170. A special function: the programming manual names it but does not describe its words."
     },
     {
       "code": "G172",
       "group": "motion",
       "modal": true,
       "sets": { "motion": "feed", "path": "arc" },
+      "frame": "open",
       "verify": true,
       "review": "pending",
       "label": "Arc in space, single",
@@ -1404,6 +1466,7 @@
       "group": "motion",
       "modal": true,
       "sets": { "motion": "feed", "path": "arc" },
+      "frame": "open",
       "verify": true,
       "review": "pending",
       "label": "Arc in space, consecutive",
@@ -1411,17 +1474,21 @@
     },
     {
       "code": "G174",
+      "group": "cylindrical",
       "modal": true,
       "review": "pending",
       "label": "Side cutting on a cylinder off",
-      "description": "A special function: the programming manual names it but does not describe its words."
+      "description": "A special function: the programming manual names it but does not describe its words.",
+      "frame": "close"
     },
     {
       "code": "G175",
+      "group": "cylindrical",
       "modal": true,
       "review": "pending",
       "label": "Side cutting on a cylinder on",
-      "description": "A special function: the programming manual names it but does not describe its words."
+      "description": "gEdit cannot place the positions up to G174. A special function: the programming manual names it but does not describe its words.",
+      "frame": "open"
     },
     {
       "code": "G176",
@@ -1441,8 +1508,9 @@
       "code": "G178",
       "group": "motion",
       "modal": true,
-      "sets": { "motion": "feed", "path": "cycle" },
+      "sets": { "motion": "feed", "path": "cycle", "cycle": "start" },
       "pitchFeed": true,
+      "frame": "close",
       "verify": true,
       "review": "pending",
       "label": "Thread cutting cycle along the first axis of the plane",
@@ -1452,8 +1520,9 @@
       "code": "G179",
       "group": "motion",
       "modal": true,
-      "sets": { "motion": "feed", "path": "cycle" },
+      "sets": { "motion": "feed", "path": "cycle", "cycle": "start" },
       "pitchFeed": true,
+      "frame": "close",
       "verify": true,
       "review": "pending",
       "label": "Thread cutting cycle along the second axis of the plane",
@@ -1564,7 +1633,7 @@
       "sets": { "speedUnit": "surface" },
       "review": "pending",
       "label": "Constant cutting speed on",
-      "description": "Keeps the cutting speed constant while turning on a machining centre. It is a special function: the programming manual names it but does not describe its words."
+      "description": "Keeps the cutting speed constant until G197. It is a special function: the programming manual names it but does not describe its words."
     },
     {
       "code": "G197",
@@ -1577,7 +1646,7 @@
     },
     {
       "code": "G256",
-      "group": "nonmodal",
+      "modal": true,
       "review": "pending",
       "label": "Projection plane for the arc in space",
       "description": "A special function: the programming manual names it but does not describe its words."
@@ -1697,14 +1766,14 @@
       "modal": true,
       "review": "pending",
       "label": "S is a spindle position (C-axis mode)",
-      "description": "A special function: the programming manual names it but does not describe its words."
+      "description": "S is a spindle position and no speed until G296, so do not scale the speeds of these blocks. A special function: the programming manual names it but does not describe its words."
     },
     {
       "code": "G300",
-      "group": "nonmodal",
+      "modal": true,
       "review": "pending",
       "label": "Builder macro off",
-      "description": "Ends a macro of the machine builder that was started with a code from G301 to G349."
+      "description": "Ends a macro of the machine builder that was started with a code from G301 to G349, the way G100 ends G101 to G110."
     },
     {
       "code": "G336",
@@ -1757,14 +1826,16 @@
       "modal": true,
       "review": "pending",
       "label": "Turning mode off",
-      "description": "A special function: the programming manual names it but does not describe its words."
+      "description": "A special function: the programming manual names it but does not describe its words.",
+      "frame": "close"
     },
     {
       "code": "G431",
       "modal": true,
       "review": "pending",
       "label": "Turning mode on",
-      "description": "A special function: the programming manual names it but does not describe its words."
+      "description": "gEdit cannot place the positions up to G430. A special function: the programming manual names it but does not describe its words.",
+      "frame": "open"
     },
     {
       "code": "G432",
@@ -1934,6 +2005,7 @@
     {
       "code": "M19",
       "group": "spindle",
+      "modal": true,
       "review": "pending",
       "label": "Spindle orientation",
       "description": "Stops the spindle at a fixed angle, or at the angle in RS= of the same block.",
@@ -2010,28 +2082,28 @@
     },
     {
       "code": "M40",
-      "group": "spindle",
+      "modal": true,
       "review": "pending",
       "label": "Spindle range: all four gears",
       "description": "The control picks the gear within the range from the S word."
     },
     {
       "code": "M41",
-      "group": "spindle",
+      "modal": true,
       "review": "pending",
       "label": "Spindle range: the three upper gears",
       "description": "The control picks the gear within the range from the S word."
     },
     {
       "code": "M42",
-      "group": "spindle",
+      "modal": true,
       "review": "pending",
       "label": "Spindle range: the two upper gears",
       "description": "The control picks the gear within the range from the S word."
     },
     {
       "code": "M43",
-      "group": "spindle",
+      "modal": true,
       "review": "pending",
       "label": "Spindle range: the top gear",
       "description": "The control picks the gear within the range from the S word."
@@ -2075,20 +2147,22 @@
       "group": "cyclereturn",
       "review": "pending",
       "label": "Cycle return to the upper travel limit",
-      "description": "In this block the tool goes back to just below the upper travel limit of Z after the hole. It wins over M53 and M54 and works only with Z as the drilling axis."
+      "description": "In this block the tool goes back to just below the upper travel limit of Z after the hole. It wins over M53 and M54 and works only with Z as the drilling axis and a hole that goes towards minus Z. With a hole pattern the tool goes up only after the last point."
     },
     {
       "code": "M53",
       "group": "cyclereturn",
       "modal": true,
+      "frame": "open",
       "review": "pending",
       "label": "Cycle return to the G71 level",
-      "description": "After each hole the tool goes back to the height that G71 Z stored. It stays on until M54."
+      "description": "After each hole the tool goes back to the height that G71 Z stored. It stays on until M54. That height does not follow a change of the program, so gEdit does not change positions while M53 is on."
     },
     {
       "code": "M54",
       "group": "cyclereturn",
       "modal": true,
+      "frame": "close",
       "review": "pending",
       "label": "Cycle return to the R level",
       "description": "After each hole the tool goes back to the R level of the cycle. It is on after power-on and after a reset."
@@ -2119,7 +2193,7 @@
     },
     {
       "code": "M62",
-      "group": "tool",
+      "modal": true,
       "review": "pending",
       "label": "Prepare a tool change in the vertical spindle"
     },
@@ -2179,7 +2253,7 @@
     },
     {
       "code": "M72",
-      "group": "tool",
+      "modal": true,
       "review": "pending",
       "label": "Prepare a tool change in the horizontal spindle"
     },
@@ -2376,6 +2450,7 @@
     {
       "code": "M118",
       "group": "spindle",
+      "modal": true,
       "review": "pending",
       "label": "Spindle orientation, turning the other way",
       "description": "Like M19, but the spindle turns the other way to the angle.",
@@ -2386,6 +2461,7 @@
     {
       "code": "M119",
       "group": "spindle",
+      "modal": true,
       "review": "pending",
       "label": "Spindle orientation, the shorter way",
       "description": "Like M19, but the spindle takes the shorter way to the angle.",
@@ -2517,27 +2593,27 @@
     },
     {
       "code": "M150",
-      "group": "coolant",
+      "modal": true,
       "review": "pending",
       "label": "Coolant group: vertical spindle"
     },
     {
       "code": "M151",
-      "group": "coolant",
+      "modal": true,
       "review": "pending",
       "label": "Coolant group: horizontal spindle"
     },
     {
       "code": "M152",
-      "group": "coolant",
+      "modal": true,
       "review": "pending",
-      "label": "Coolant group: third spindle"
+      "label": "Coolant group: third axis"
     },
     {
       "code": "M153",
-      "group": "coolant",
+      "modal": true,
       "review": "pending",
-      "label": "Coolant group: fourth spindle"
+      "label": "Coolant group: fourth axis"
     },
     {
       "code": "M154",
@@ -3091,10 +3167,11 @@
       "frame": "open",
       "review": "pending",
       "label": "Repeat the blocks up to COPYE, start",
-      "description": "Repeats the blocks down to COPYE, Q times. X, Y and P say where the first copy starts and how it is turned; the words of COPYE move and turn every further copy. gEdit cannot place the positions between the two.",
+      "description": "Repeats the blocks down to COPYE, Q times. The axis words and P say where the first copy starts and how it is turned; the words of COPYE move and turn every further copy. The first block after COPY must not be an arc. gEdit cannot place the positions between the two.",
       "params": [
         { "address": "X", "label": "Zero point of the first copy in X" },
         { "address": "Y", "label": "Zero point of the first copy in Y" },
+        { "address": "Z", "label": "Zero point of the first copy in Z" },
         { "address": "P", "label": "Rotation of the first copy", "unit": "angle" },
         { "address": "Q", "label": "Number of copies; without it 1", "min": 1, "max": 9999, "unit": "count" }
       ]
@@ -3106,10 +3183,11 @@
       "frame": "close",
       "review": "pending",
       "label": "Repeat the blocks from COPY, end",
-      "description": "Ends the blocks that COPY repeats and says how far each further copy is moved and turned.",
+      "description": "Ends the blocks that COPY repeats and says how far each further copy is moved and turned. The block before COPYE must not be an arc.",
       "params": [
         { "address": "X", "label": "Step in X from copy to copy" },
         { "address": "Y", "label": "Step in Y from copy to copy" },
+        { "address": "Z", "label": "Step in Z from copy to copy" },
         { "address": "P", "label": "Rotation from copy to copy", "unit": "angle" }
       ]
     },
@@ -3125,10 +3203,11 @@
       "group": "cycle",
       "sets": { "cycle": "start" },
       "axisWords": "data",
+      "frame": "open",
       "conflicts": ["radiusComp"],
       "review": "pending",
       "label": "Points on a line",
-      "description": "Points on a line at an angle, counter-clockwise from the first axis of the plane. The reference point itself gets no hole. Up to ten pairs of I and K follow one another. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out. Not with G2, G3 or cutter radius compensation.",
+      "description": "Points on a line at an angle, counter-clockwise from the first axis of the plane. The reference point itself gets no hole. Up to ten pairs of I and K follow one another. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out and does not change positions from here to the G80. Not with G2, G3 or cutter radius compensation.",
       "params": [
         { "address": "X", "label": "Reference point in X; without it the present position" },
         { "address": "Y", "label": "Reference point in Y; without it the present position" },
@@ -3142,10 +3221,11 @@
       "group": "cycle",
       "sets": { "cycle": "start" },
       "axisWords": "data",
+      "frame": "open",
       "conflicts": ["radiusComp"],
       "review": "pending",
       "label": "Grid of points, along X first",
-      "description": "Points on a grid, one row after the other along X. The reference point itself gets no hole, so K spacings by P spacings make (K + 1) x (P + 1) - 1 holes. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out. Not with G2, G3 or cutter radius compensation.",
+      "description": "Points on a grid, one row after the other along X. The reference point itself gets no hole, so K spacings by P spacings make (K + 1) x (P + 1) - 1 holes. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out and does not change positions from here to the G80. Not with G2, G3 or cutter radius compensation.",
       "params": [
         { "address": "X", "label": "Reference point in X; without it the present position" },
         { "address": "Y", "label": "Reference point in Y; without it the present position" },
@@ -3160,10 +3240,11 @@
       "group": "cycle",
       "sets": { "cycle": "start" },
       "axisWords": "data",
+      "frame": "open",
       "conflicts": ["radiusComp"],
       "review": "pending",
       "label": "Double grid of points, along X first",
-      "description": "Two grids of the same size, the second one shifted by Q and R, one row after the other along X. The reference point itself gets no hole. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out. Not with G2, G3 or cutter radius compensation.",
+      "description": "Two grids of the same size, the second one shifted by Q and R, one row after the other along X. The reference point itself gets no hole. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out and does not change positions from here to the G80. Not with G2, G3 or cutter radius compensation.",
       "params": [
         { "address": "X", "label": "Reference point in X; without it the present position" },
         { "address": "Y", "label": "Reference point in Y; without it the present position" },
@@ -3180,10 +3261,11 @@
       "group": "cycle",
       "sets": { "cycle": "start" },
       "axisWords": "data",
+      "frame": "open",
       "conflicts": ["radiusComp"],
       "review": "pending",
       "label": "Points along a rectangle, along X first",
-      "description": "Points on the four sides of a rectangle, starting along X. The reference point itself gets no hole, so there are 2 x (K + P) - 1 holes. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out. Not with G2, G3 or cutter radius compensation.",
+      "description": "Points on the four sides of a rectangle, starting along X. The reference point itself gets no hole, so there are 2 x (K + P) - 1 holes. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out and does not change positions from here to the G80. Not with G2, G3 or cutter radius compensation.",
       "params": [
         { "address": "X", "label": "Reference point in X; without it the present position" },
         { "address": "Y", "label": "Reference point in Y; without it the present position" },
@@ -3198,10 +3280,11 @@
       "group": "cycle",
       "sets": { "cycle": "start" },
       "axisWords": "data",
+      "frame": "open",
       "conflicts": ["radiusComp"],
       "review": "pending",
       "label": "Grid of points, along Y first",
-      "description": "Points on a grid, one row after the other along Y. The reference point itself gets no hole, so K spacings by P spacings make (K + 1) x (P + 1) - 1 holes. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out. Not with G2, G3 or cutter radius compensation.",
+      "description": "Points on a grid, one row after the other along Y. The reference point itself gets no hole, so K spacings by P spacings make (K + 1) x (P + 1) - 1 holes. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out and does not change positions from here to the G80. Not with G2, G3 or cutter radius compensation.",
       "params": [
         { "address": "X", "label": "Reference point in X; without it the present position" },
         { "address": "Y", "label": "Reference point in Y; without it the present position" },
@@ -3216,10 +3299,11 @@
       "group": "cycle",
       "sets": { "cycle": "start" },
       "axisWords": "data",
+      "frame": "open",
       "conflicts": ["radiusComp"],
       "review": "pending",
       "label": "Double grid of points, along Y first",
-      "description": "Two grids of the same size, the second one shifted by Q and R, one row after the other along Y. The reference point itself gets no hole. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out. Not with G2, G3 or cutter radius compensation.",
+      "description": "Two grids of the same size, the second one shifted by Q and R, one row after the other along Y. The reference point itself gets no hole. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out and does not change positions from here to the G80. Not with G2, G3 or cutter radius compensation.",
       "params": [
         { "address": "X", "label": "Reference point in X; without it the present position" },
         { "address": "Y", "label": "Reference point in Y; without it the present position" },
@@ -3236,10 +3320,11 @@
       "group": "cycle",
       "sets": { "cycle": "start" },
       "axisWords": "data",
+      "frame": "open",
       "conflicts": ["radiusComp"],
       "review": "pending",
       "label": "Points along a rectangle, along Y first",
-      "description": "Points on the four sides of a rectangle, starting along Y. The reference point itself gets no hole, so there are 2 x (K + P) - 1 holes. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out. Not with G2, G3 or cutter radius compensation.",
+      "description": "Points on the four sides of a rectangle, starting along Y. The reference point itself gets no hole, so there are 2 x (K + P) - 1 holes. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out and does not change positions from here to the G80. Not with G2, G3 or cutter radius compensation.",
       "params": [
         { "address": "X", "label": "Reference point in X; without it the present position" },
         { "address": "Y", "label": "Reference point in Y; without it the present position" },
@@ -3254,10 +3339,11 @@
       "group": "cycle",
       "sets": { "cycle": "start" },
       "axisWords": "data",
+      "frame": "open",
       "conflicts": ["radiusComp"],
       "review": "pending",
       "label": "Bolt circle",
-      "description": "Evenly spaced points on a circle. X and Y are its centre. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out. Not with G2, G3 or cutter radius compensation.",
+      "description": "Evenly spaced points on a circle. X and Y are its centre. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out and does not change positions from here to the G80. Not with G2, G3 or cutter radius compensation.",
       "params": [
         { "address": "X", "label": "Centre of the circle in X; without it the present position" },
         { "address": "Y", "label": "Centre of the circle in Y; without it the present position" },
@@ -3271,10 +3357,11 @@
       "group": "cycle",
       "sets": { "cycle": "start" },
       "axisWords": "data",
+      "frame": "open",
       "conflicts": ["radiusComp"],
       "review": "pending",
       "label": "Points on an arc",
-      "description": "Points on an arc with angle steps of your choice. X and Y are its centre. Up to ten pairs of Q and K follow one another. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out. Not with G2, G3 or cutter radius compensation.",
+      "description": "Points on an arc with angle steps of your choice. X and Y are its centre. Up to ten pairs of Q and K follow one another. The points are drilled by the active cycle, or reached with G0, G1 or G60. gEdit does not work them out and does not change positions from here to the G80. Not with G2, G3 or cutter radius compensation.",
       "params": [
         { "address": "X", "label": "Centre of the arc in X; without it the present position" },
         { "address": "Y", "label": "Centre of the arc in Y; without it the present position" },
@@ -3287,6 +3374,7 @@
     {
       "code": "OMIT",
       "group": "nonmodal",
+      "axisWords": "data",
       "review": "pending",
       "label": "Leave out points of the next pattern",
       "description": "The points with the numbers in R get no hole in the next pattern only. At most 30 numbers.",
@@ -3297,6 +3385,7 @@
     {
       "code": "RSTRT",
       "group": "nonmodal",
+      "axisWords": "data",
       "review": "pending",
       "label": "Start the next pattern at a point",
       "description": "The next pattern starts at the point with the number in R. Meant for starting again by hand in the middle of a pattern.",
@@ -3309,10 +3398,10 @@
       "group": "cycle",
       "sets": { "cycle": "start" },
       "axisWords": "data",
-      "conflicts": ["cycle"],
+      "conflicts": ["cycle", "radiusComp", "code:G2", "code:G3", "code:MODIN"],
       "review": "pending",
       "label": "Face a rectangle, roughing",
-      "description": "Faces the rectangle between the corner and I, J; the tool stays on the workpiece between the paths. The control works out the passes; gEdit does not. The spindle always runs clockwise and stays on (M3) afterwards. Not allowed while a drilling cycle is active.",
+      "description": "Faces the rectangle between the corner and I, J; the tool stays on the workpiece between the paths. The control works out the passes; gEdit does not. The spindle always runs clockwise and stays on (M3) afterwards. Not allowed while a drilling cycle, an arc (G2, G3), cutter radius or 3D compensation or a MODIN is active.",
       "params": [
         { "address": "X", "label": "Reference corner in X; without it the present position" },
         { "address": "Y", "label": "Reference corner in Y; without it the present position" },
@@ -3322,7 +3411,7 @@
         { "address": "K", "label": "Allowance that stays; without it 0", "unit": "length" },
         { "address": "P", "label": "Width of cut in per cent of the cutter; without it 70", "min": 1, "max": 100, "unit": "count" },
         { "address": "Q", "label": "Depth of each pass; without it all in one pass", "min": 0, "unit": "length" },
-        { "address": "R", "label": "Rapid level", "required": true },
+        { "address": "R", "label": "Rapid level; the depth passes are counted from it", "required": true },
         { "address": "D", "label": "Number of the cutter radius offset, not 0", "required": true, "min": 1, "unit": "count" },
         { "address": "F", "label": "Feed", "min": 0, "unit": "feed" }
       ]
@@ -3332,10 +3421,10 @@
       "group": "cycle",
       "sets": { "cycle": "start" },
       "axisWords": "data",
-      "conflicts": ["cycle"],
+      "conflicts": ["cycle", "radiusComp", "code:G2", "code:G3", "code:MODIN"],
       "review": "pending",
       "label": "Face a rectangle, finishing",
-      "description": "Finishes the face of the rectangle between the corner and I, J; the tool moves off the workpiece before each new path. The control works out the passes; gEdit does not. The spindle always runs clockwise and stays on (M3) afterwards. Not allowed while a drilling cycle is active.",
+      "description": "Finishes the face of the rectangle between the corner and I, J; the tool moves off the workpiece before each new path. The control works out the passes; gEdit does not. The spindle always runs clockwise and stays on (M3) afterwards. Not allowed while a drilling cycle, an arc (G2, G3), cutter radius or 3D compensation or a MODIN is active.",
       "params": [
         { "address": "X", "label": "Reference corner in X; without it the present position" },
         { "address": "Y", "label": "Reference corner in Y; without it the present position" },
@@ -3345,7 +3434,7 @@
         { "address": "K", "label": "Allowance that stays; without it 0", "unit": "length" },
         { "address": "P", "label": "Width of cut in per cent of the cutter; without it 70", "min": 1, "max": 100, "unit": "count" },
         { "address": "Q", "label": "Depth of each pass; without it all in one pass", "min": 0, "unit": "length" },
-        { "address": "R", "label": "Rapid level", "required": true },
+        { "address": "R", "label": "Rapid level; the depth passes are counted from it", "required": true },
         { "address": "D", "label": "Number of the cutter radius offset, not 0", "required": true, "min": 1, "unit": "count" },
         { "address": "F", "label": "Feed", "min": 0, "unit": "feed" }
       ]
@@ -3355,10 +3444,10 @@
       "group": "cycle",
       "sets": { "cycle": "start" },
       "axisWords": "data",
-      "conflicts": ["cycle"],
+      "conflicts": ["cycle", "radiusComp", "code:G2", "code:G3", "code:MODIN"],
       "review": "pending",
       "label": "Pocket, back and forth",
-      "description": "Clears a rectangular pocket in passes back and forth. The control works out the passes; gEdit does not. The spindle always runs clockwise and stays on (M3) afterwards. Not allowed while a drilling cycle is active.",
+      "description": "Clears a rectangular pocket in passes back and forth. FA and FB count in this block only. The control works out the passes; gEdit does not. The spindle always runs clockwise and stays on (M3) afterwards. Not allowed while a drilling cycle, an arc (G2, G3), cutter radius or 3D compensation or a MODIN is active.",
       "params": [
         { "address": "X", "label": "Reference corner in X; without it the present position" },
         { "address": "Y", "label": "Reference corner in Y; without it the present position" },
@@ -3368,11 +3457,11 @@
         { "address": "K", "label": "Allowance that stays; without it 0", "unit": "length" },
         { "address": "P", "label": "Width of cut in per cent of the cutter; without it 70", "min": 1, "max": 100, "unit": "count" },
         { "address": "Q", "label": "Depth of each pass; without it all in one pass", "min": 0, "unit": "length" },
-        { "address": "R", "label": "Rapid level", "required": true },
+        { "address": "R", "label": "Rapid level; the depth passes are counted from it", "required": true },
         { "address": "D", "label": "Number of the cutter radius offset, not 0", "required": true, "min": 1, "unit": "count" },
         { "address": "F", "label": "Feed", "min": 0, "unit": "feed" },
-        { "address": "FA", "label": "Second feed; without it four times F", "min": 0, "unit": "feed" },
-        { "address": "FB", "label": "Third feed; without it a quarter of F", "min": 0, "unit": "feed" }
+        { "address": "FA", "label": "Feed from the R level down to 1 mm above the last depth; without it four times F", "min": 0, "unit": "feed" },
+        { "address": "FB", "label": "Feed for going down into the material; without it a quarter of F", "min": 0, "unit": "feed" }
       ]
     },
     {
@@ -3380,10 +3469,10 @@
       "group": "cycle",
       "sets": { "cycle": "start" },
       "axisWords": "data",
-      "conflicts": ["cycle"],
+      "conflicts": ["cycle", "radiusComp", "code:G2", "code:G3", "code:MODIN"],
       "review": "pending",
       "label": "Pocket, spiral",
-      "description": "Clears a rectangular pocket in a spiral. The control works out the passes; gEdit does not. The spindle always runs clockwise and stays on (M3) afterwards. Not allowed while a drilling cycle is active.",
+      "description": "Clears a rectangular pocket in a spiral. FA and FB count in this block only. The control works out the passes; gEdit does not. The spindle always runs clockwise and stays on (M3) afterwards. Not allowed while a drilling cycle, an arc (G2, G3), cutter radius or 3D compensation or a MODIN is active.",
       "params": [
         { "address": "X", "label": "Reference corner in X; without it the present position" },
         { "address": "Y", "label": "Reference corner in Y; without it the present position" },
@@ -3393,11 +3482,11 @@
         { "address": "K", "label": "Allowance that stays; without it 0", "unit": "length" },
         { "address": "P", "label": "Width of cut in per cent of the cutter; without it 70", "min": 1, "max": 100, "unit": "count" },
         { "address": "Q", "label": "Depth of each pass; without it all in one pass", "min": 0, "unit": "length" },
-        { "address": "R", "label": "Rapid level", "required": true },
+        { "address": "R", "label": "Rapid level; the depth passes are counted from it", "required": true },
         { "address": "D", "label": "Number of the cutter radius offset, not 0", "required": true, "min": 1, "unit": "count" },
         { "address": "F", "label": "Feed", "min": 0, "unit": "feed" },
-        { "address": "FA", "label": "Second feed; without it four times F", "min": 0, "unit": "feed" },
-        { "address": "FB", "label": "Third feed; without it a quarter of F", "min": 0, "unit": "feed" }
+        { "address": "FA", "label": "Feed from the R level down to 1 mm above the last depth; without it four times F", "min": 0, "unit": "feed" },
+        { "address": "FB", "label": "Feed for going down into the material; without it a quarter of F", "min": 0, "unit": "feed" }
       ]
     },
     {
@@ -3405,10 +3494,10 @@
       "group": "cycle",
       "sets": { "cycle": "start" },
       "axisWords": "data",
-      "conflicts": ["cycle"],
+      "conflicts": ["cycle", "radiusComp", "code:G2", "code:G3", "code:MODIN"],
       "review": "pending",
       "label": "Mill around the outside",
-      "description": "Mills around the outside of a rectangle. The control works out the passes; gEdit does not. The spindle always runs clockwise and stays on (M3) afterwards. Not allowed while a drilling cycle is active.",
+      "description": "Mills around the outside of a rectangle. The full depth is reached in one infeed. FA counts in this block only. The control works out the passes; gEdit does not. The spindle always runs clockwise and stays on (M3) afterwards. Not allowed while a drilling cycle, an arc (G2, G3), cutter radius or 3D compensation or a MODIN is active.",
       "params": [
         { "address": "X", "label": "Reference corner in X; without it the present position" },
         { "address": "Y", "label": "Reference corner in Y; without it the present position" },
@@ -3417,11 +3506,11 @@
         { "address": "J", "label": "Length in Y from the corner, with its sign", "required": true, "unit": "length" },
         { "address": "K", "label": "Allowance that stays; without it 0", "unit": "length" },
         { "address": "P", "label": "Width of cut in per cent of the cutter; without it 70", "min": 1, "max": 100, "unit": "count" },
-        { "address": "Q", "label": "Depth of each pass; without it all in one pass", "min": 0, "unit": "length" },
-        { "address": "R", "label": "Rapid level", "required": true },
+        { "address": "Q", "label": "Stock at the sides; at least as much as K", "min": 0, "unit": "length" },
+        { "address": "R", "label": "Rapid level; from here the tool goes to the depth in one go", "required": true },
         { "address": "D", "label": "Number of the cutter radius offset, not 0", "required": true, "min": 1, "unit": "count" },
         { "address": "F", "label": "Feed", "min": 0, "unit": "feed" },
-        { "address": "FA", "label": "Second feed; without it four times F", "min": 0, "unit": "feed" }
+        { "address": "FA", "label": "Feed from the R level down to the depth; without it four times F", "min": 0, "unit": "feed" }
       ]
     },
     {
@@ -3429,10 +3518,10 @@
       "group": "cycle",
       "sets": { "cycle": "start" },
       "axisWords": "data",
-      "conflicts": ["cycle"],
+      "conflicts": ["cycle", "radiusComp", "code:G2", "code:G3", "code:MODIN"],
       "review": "pending",
       "label": "Mill around the inside",
-      "description": "Mills around the inside of a rectangle. The control works out the passes; gEdit does not. The spindle always runs clockwise and stays on (M3) afterwards. Not allowed while a drilling cycle is active.",
+      "description": "Mills around the inside of a rectangle. The full depth is reached in one infeed. FA counts in this block only. Twice the sum of the radius offset, Q and 5 mm has to be smaller than the shorter side. The control works out the passes; gEdit does not. The spindle always runs clockwise and stays on (M3) afterwards. Not allowed while a drilling cycle, an arc (G2, G3), cutter radius or 3D compensation or a MODIN is active.",
       "params": [
         { "address": "X", "label": "Reference corner in X; without it the present position" },
         { "address": "Y", "label": "Reference corner in Y; without it the present position" },
@@ -3441,11 +3530,11 @@
         { "address": "J", "label": "Length in Y from the corner, with its sign", "required": true, "unit": "length" },
         { "address": "K", "label": "Allowance that stays; without it 0", "unit": "length" },
         { "address": "P", "label": "Width of cut in per cent of the cutter; without it 70", "min": 1, "max": 100, "unit": "count" },
-        { "address": "Q", "label": "Depth of each pass; without it all in one pass", "min": 0, "unit": "length" },
-        { "address": "R", "label": "Rapid level", "required": true },
+        { "address": "Q", "label": "Stock at the sides; at least as much as K", "min": 0, "unit": "length" },
+        { "address": "R", "label": "Rapid level; from here the tool goes to the depth in one go", "required": true },
         { "address": "D", "label": "Number of the cutter radius offset, not 0", "required": true, "min": 1, "unit": "count" },
         { "address": "F", "label": "Feed", "min": 0, "unit": "feed" },
-        { "address": "FA", "label": "Second feed; without it four times F", "min": 0, "unit": "feed" }
+        { "address": "FA", "label": "Feed from the R level down to the depth; without it four times F", "min": 0, "unit": "feed" }
       ]
     },
     {
@@ -3469,17 +3558,21 @@
     {
       "code": "MODIN",
       "group": "subprogram",
+      "modal": true,
+      "wordsAreData": true,
       "call": true,
       "review": "pending",
       "label": "Modal subprogram call",
-      "description": "Runs the named program after every following move, until MODOUT ends it. Calls can be nested eight deep.",
+      "description": "Runs the named program after every following move, until MODOUT ends it. Calls can be nested eight deep. A move in the MODIN block itself is not made.",
       "params": [
+        { "address": "O", "label": "Program name", "required": true, "programNumber": "plain" },
         { "address": "Q", "label": "How often each call repeats", "min": 1, "max": 9999, "unit": "count" }
       ]
     },
     {
       "code": "MODOUT",
       "group": "subprogram",
+      "modal": true,
       "review": "pending",
       "label": "End the modal subprogram call",
       "description": "Ends the last MODIN call."
@@ -3487,6 +3580,7 @@
     {
       "code": "CALIN",
       "group": "subprogram",
+      "frame": "open",
       "call": true,
       "review": "pending",
       "label": "Subprogram call for every block on",
@@ -3495,6 +3589,7 @@
     {
       "code": "CALOUT",
       "group": "subprogram",
+      "frame": "close",
       "review": "pending",
       "label": "Subprogram call for every block off",
       "description": "A special function: the programming manual names it but does not describe its words."
@@ -3544,11 +3639,14 @@
     },
     {
       "code": "NOEX",
-      "group": "nonmodal",
+      "group": "cycle",
       "axisWords": "data",
+      "frame": "open",
+      "frameZeroWords": ["X", "Y", "Z", "U", "V", "W", "A", "B", "C", "R"],
+      "frameIdentity": "999999",
       "review": "pending",
       "label": "Read the block without a move",
-      "description": "The control reads the block but moves no axis. It is the usual way to set variables."
+      "description": "The control reads the block but moves no axis. It is the usual way to set variables. In the block of a drilling cycle the values of the hole are kept and nothing is drilled; gEdit does not change positions from there to the G80."
     },
     {
       "code": "MITCAN",
@@ -4155,7 +4253,7 @@
       "group": "Milling",
       "description": "An arc by its end point and its radius. In the XY plane (G17). Sample values are for the unit setting 1 mm, or for a machine where the decimal point counts.",
       "review": "pending",
-      "body": "{{N}}G17 {{way}} X{{x}} Y{{y}} R{{r}} F{{f}}",
+      "body": "{{N}}G17 {{way}} X{{x}} Y{{y}} R{{size}}{{r}} F{{f}}",
       "params": [
         {
           "id": "way",
@@ -4192,12 +4290,22 @@
           "id": "r",
           "label": "Radius",
           "type": "number",
-          "help": "Negative for an arc of more than 180 degrees.",
+          "help": "Without a sign.",
           "required": true,
-          "min": -99999.999,
+          "min": 0.001,
           "max": 99999.999,
-          "default": "20",
+          "default": "25",
           "decimals": "min1"
+        },
+        {
+          "id": "size",
+          "label": "Size of the arc",
+          "type": "choice",
+          "choices": [
+            { "label": "Up to 180 degrees", "value": "" },
+            { "label": "More than 180 degrees (R with a minus sign)", "value": "-" }
+          ],
+          "default": ""
         },
         {
           "id": "f",
@@ -4701,7 +4809,7 @@
       "id": "tapping",
       "label": "Tapping (G84)",
       "group": "Tapping",
-      "description": "Starts the spindle and taps a right-hand thread. F has to be the pitch times the speed, so the template computes it. Feed per minute: G94 has to be in force (Program start writes it). Change the speed and the feed only together. Add more hole positions between the cycle block and G80; each one makes another hole. G80 also stops the spindle. Sample values are for the unit setting 1 mm, or for a machine where the decimal point counts.",
+      "description": "Starts the spindle and taps a right-hand thread. The tap has to move one pitch in each revolution, so the template computes F from the pitch and the speed. Feed per minute: G94 has to be in force (Program start writes it). Change the speed and the feed only together. Add more hole positions between the cycle block and G80; each one makes another hole. G80 also stops the spindle. Sample values are for the unit setting 1 mm, or for a machine where the decimal point counts.",
       "review": "pending",
       "body": "{{N}}S{{s}} M3\n{{N}}G84 {{x}} {{y}} Z{{z}} R{{r}} {{p}} {{q}} F{{f}} {{ret}}\n{{N}}G80",
       "params": [
@@ -4814,7 +4922,7 @@
       "id": "tapping-left",
       "label": "Tapping, left-hand (G74)",
       "group": "Tapping",
-      "description": "Starts the spindle and taps a left-hand thread. F has to be the pitch times the speed, so the template computes it. Feed per minute: G94 has to be in force (Program start writes it). Change the speed and the feed only together. Add more hole positions between the cycle block and G80; each one makes another hole. G80 also stops the spindle. Sample values are for the unit setting 1 mm, or for a machine where the decimal point counts.",
+      "description": "Starts the spindle and taps a left-hand thread. The tap has to move one pitch in each revolution, so the template computes F from the pitch and the speed. Feed per minute: G94 has to be in force (Program start writes it). Change the speed and the feed only together. Add more hole positions between the cycle block and G80; each one makes another hole. G80 also stops the spindle. Sample values are for the unit setting 1 mm, or for a machine where the decimal point counts.",
       "review": "pending",
       "body": "{{N}}S{{s}} M4\n{{N}}G74 {{x}} {{y}} Z{{z}} R{{r}} {{p}} {{q}} F{{f}} {{ret}}\n{{N}}G80",
       "params": [
@@ -5143,7 +5251,7 @@
       "group": "Hole patterns",
       "description": "Evenly spaced holes on a circle. Write it after the block of a drilling cycle, before G80. The cycle block drills a hole of its own at its position; put NCYL in it to keep the centre free. Sample values are for the unit setting 1 mm, or for a machine where the decimal point counts.",
       "review": "pending",
-      "body": "{{N}}BHC {{x}} {{y}} I{{i}} J{{j}} K{{k}}",
+      "body": "{{N}}BHC {{x}} {{y}} I{{i}} J{{j}} K{{dir}}{{k}}",
       "params": [
         {
           "id": "x",
@@ -5192,11 +5300,20 @@
           "id": "k",
           "label": "Number of holes (K)",
           "type": "integer",
-          "help": "A negative number goes clockwise.",
           "required": true,
-          "min": -9999,
+          "min": 1,
           "max": 9999,
           "default": 6
+        },
+        {
+          "id": "dir",
+          "label": "Direction from the first hole",
+          "type": "choice",
+          "choices": [
+            { "label": "Counter-clockwise", "value": "" },
+            { "label": "Clockwise (K with a minus sign)", "value": "-" }
+          ],
+          "default": ""
         }
       ]
     },
@@ -5334,7 +5451,7 @@
       "id": "face-rectangle",
       "label": "Face a rectangle (FMILR, FMILF)",
       "group": "Milling",
-      "description": "Faces a rectangle; the control works out the paths from the radius offset D. The spindle has to turn clockwise and stays on afterwards. End a drilling cycle and radius compensation first. Sample values are for the unit setting 1 mm, or for a machine where the decimal point counts.",
+      "description": "Faces a rectangle; the control works out the paths from the radius offset D. The spindle has to turn clockwise and stays on afterwards. End a drilling cycle and radius compensation first. The allowance K has to be smaller than Z without its sign, so Z0 works only without an allowance. Sample values are for the unit setting 1 mm, or for a machine where the decimal point counts.",
       "review": "pending",
       "body": "{{N}}{{kind}} {{x}} {{y}} Z{{z}} I{{i}} J{{j}} {{k}} {{p}} {{q}} R{{r}} D{{d}} F{{f}}",
       "params": [
@@ -5356,7 +5473,7 @@
           "help": "Leave empty for the position where the tool stands.",
           "min": -99999.999,
           "max": 99999.999,
-          "default": "0",
+          "default": "15",
           "prefix": "X",
           "decimals": "min1"
         },
@@ -5366,7 +5483,7 @@
           "type": "number",
           "min": -99999.999,
           "max": 99999.999,
-          "default": "0",
+          "default": "10",
           "prefix": "Y",
           "decimals": "min1"
         },
@@ -5377,7 +5494,7 @@
           "required": true,
           "min": -99999.999,
           "max": 99999.999,
-          "default": "0",
+          "default": "-3",
           "decimals": "min1"
         },
         {
@@ -5388,7 +5505,7 @@
           "required": true,
           "min": -99999.999,
           "max": 99999.999,
-          "default": "120",
+          "default": "95",
           "decimals": "min1"
         },
         {
@@ -5399,17 +5516,17 @@
           "required": true,
           "min": -99999.999,
           "max": 99999.999,
-          "default": "80",
+          "default": "60",
           "decimals": "min1"
         },
         {
           "id": "k",
           "label": "Allowance that stays (K)",
           "type": "number",
-          "help": "Leave empty for none.",
+          "help": "Smaller than Z without its sign, or the control stops with an alarm. Leave empty for none.",
           "min": 0,
           "max": 99999.999,
-          "default": "0.2",
+          "default": "0.3",
           "prefix": "K",
           "decimals": "min1"
         },
@@ -5430,7 +5547,7 @@
           "help": "Leave empty for one pass.",
           "min": 0.001,
           "max": 99999.999,
-          "default": "2",
+          "default": "1.5",
           "prefix": "Q",
           "decimals": "min1"
         },
@@ -5438,11 +5555,11 @@
           "id": "r",
           "label": "Rapid level (R)",
           "type": "number",
-          "help": "Absolute height above the raw surface.",
+          "help": "Absolute height above the raw surface; the depth passes are counted from it.",
           "required": true,
           "min": -99999.999,
           "max": 99999.999,
-          "default": "10",
+          "default": "4",
           "decimals": "min1"
         },
         {

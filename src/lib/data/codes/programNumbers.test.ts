@@ -5,7 +5,9 @@
 // database is listed here, and nothing else carries the flag.
 //
 // Only the Fanuc family numbers its programs: Okuma calls a program by its `O` name after
-// `CALL` (compared as text), Sinumerik and Klartext call programs by name.
+// `CALL` (compared as text), Sinumerik and Klartext call programs by name. The `O` of `MODIN` on the
+// Okuma machining centre is marked all the same: the transforms know a modal call by this mark, and
+// without it they moved the positions between MODIN and MODOUT (D7.1, second reading B9).
 
 import { describe, expect, it } from 'vitest';
 import { BUILTIN_CODE_DB_JSON } from '$lib/data/codes';
@@ -31,7 +33,7 @@ const EXPECTED: Record<string, string[][]> = {
   'fanuc-lathe-b': FANUC,
   heidenhain: [],
   okuma: [],
-  'okuma-mill': [],
+  'okuma-mill': [['MODIN', 'O', 'plain']],
   sinumerik: [],
   'sinumerik-mill': [],
 };

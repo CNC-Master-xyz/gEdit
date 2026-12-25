@@ -14,5 +14,5 @@
       "stem": "PART1"
     }
   },
-  "expected": "N110 G17 G2 X40. Y20. R20. F500."
+  "expected": "N110 G17 G2 X40. Y20. R25. F500."
 }
