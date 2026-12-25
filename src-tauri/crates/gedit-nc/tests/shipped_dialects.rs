@@ -12,6 +12,7 @@ use gedit_nc::json::{Json, Obj};
 const FANUC: &str = "fanuc-gcode";
 const FANUC_LATHE: &str = "fanuc-lathe";
 const OKUMA: &str = "okuma-osp";
+const HAAS: &str = "haas";
 const SINUMERIK: &str = "sinumerik-mill";
 const KLARTEXT: &str = "heidenhain-klartext";
 
@@ -847,4 +848,28 @@ fn a_fanuc_cycle_that_drills_along_w_is_not_moved_in_z_by_half() {
         "G80",
     ];
     rotate(FANUC, &program, None).refused(&["4 cycle-plane"]);
+}
+
+// ---------------------------------------------------------------------------
+// Haas: words of the chip-break cycle the expansion cannot express
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_haas_peck_cycle_with_words_of_its_own_is_refused() {
+    let head = ["G90 G21 G17 G54", "G0 X0. Y0. Z50."];
+    for words in ["I3. J1. K1.", "Q3. K6.", "Q3. P500"] {
+        let cycle = format!("G98 G73 X10. Y10. Z-10. R2. {words} F100.");
+        let program = [head[0], head[1], cycle.as_str(), "G80"];
+        expand(HAAS, &program, None).refused(&["3 param-unknown"]);
+    }
+    // With Q alone the same block is expanded.
+    let program = [
+        head[0],
+        head[1],
+        "G98 G73 X10. Y10. Z-10. R2. Q3. F100.",
+        "G80",
+    ];
+    let answer = expand(HAAS, &program, None);
+    assert!(answer.findings().is_empty(), "{}", answer.payload.dump());
+    assert_ne!(answer.text(), answer.before, "nothing was expanded");
 }
