@@ -74,6 +74,7 @@ Left by the move of the built-in commands to Rust, the demo scripts, Backplot an
 One milestone at a time, each when the owner says so: [part D of the finish plan](docs/planning/v1.2-finish.md#d-after-v120).
 
 - D1 NC correctness, D2 speed, D3 code leftovers, then the rest of part D.
+- D7 more dialects: [the plan](docs/planning/more-dialects.md) is proposed; the owner confirmed the order (Okuma machining centre, then Haas and Mazak) on 2026-12-25. Not started: it waits for the owner's go and the answers to questions 2 to 8.
 - Not planned: [the roadmap](docs/planning/roadmap.md#not-planned). Native menus on Windows and Linux are in it.
 
 ## Wave Y — later (left over from Wave X)
