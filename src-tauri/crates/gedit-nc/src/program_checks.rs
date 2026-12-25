@@ -3268,13 +3268,15 @@ fn check_block_words(run: &mut Run, block: &Block, words: &[usize]) {
 }
 
 /// `blockWords` (M12.5 decision 8): a block with two tool words is legal when it also
-/// writes the tool-change code and the tool rule takes the first of the two words.
+/// writes the tool-change code and the tool rule takes the first of the two words, or the
+/// last one, where the control executes the rightmost word (Okuma machining centre).
 fn two_tools_with_change(run: &Run, block: &Block) -> bool {
     let (trigger, tool_address) = match (run.tool_trigger, &run.tool_address) {
         (Some(trigger), Some(address)) => (trigger, address),
         _ => return false,
     };
     let mut first: Option<&Token> = None;
+    let mut last: Option<&Token> = None;
     let mut change = false;
     for line in &block.lines {
         let mut blanked = line.masked.clone();
@@ -3290,6 +3292,7 @@ fn two_tools_with_change(run: &Run, block: &Block) -> bool {
                 if first.is_none() {
                     first = Some(t);
                 }
+                last = Some(t);
                 for slot in blanked.iter_mut().take(t.end).skip(t.start) {
                     *slot = ' ';
                 }
@@ -3299,22 +3302,23 @@ fn two_tools_with_change(run: &Run, block: &Block) -> bool {
             change = true;
         }
     }
-    let first = match first {
-        Some(first) if change => first,
+    let (first, last) = match (first, last) {
+        (Some(first), Some(last)) if change => (first, last),
         _ => return false,
     };
     let pattern = match run.tool_pattern {
         Some(pattern) => pattern,
         None => return true,
     };
-    let tool = tool_of(run, block);
-    let chars = chars_of(&first.text);
-    let found = match pattern.search(&chars) {
-        Some(found) => found,
-        None => return false,
+    let Some(tool) = tool_of(run, block) else {
+        return false;
     };
-    let station = station_in(pattern, &chars, &found);
-    tool.is_some_and(|tool| tool == station_text(&station))
+    [first, last].iter().any(|word| {
+        let chars = chars_of(&word.text);
+        pattern
+            .search(&chars)
+            .is_some_and(|found| station_text(&station_in(pattern, &chars, &found)) == tool)
+    })
 }
 
 /// `match.groupdict().get("tool") or match.group(0)`.

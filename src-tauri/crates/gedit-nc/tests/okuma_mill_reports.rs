@@ -593,3 +593,46 @@ fn check_program_forgets_the_tool_after_such_a_change_on_fanuc_too() {
         );
     }
 }
+
+// ---------------------------------------------------------------------------
+// Two `T` words in a block: the rightmost one counts (programming manual, chapter 5)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn two_tool_words_in_a_tool_change_block_are_no_fault() {
+    for block in ["T1 T2 M6", "M6 T1 T2", "T1 T2 M177"] {
+        let program = ["G15 H1", block, "M30"];
+        let answer = Run::new(&program).command("program_checks");
+        assert!(
+            check_lines(&answer, "blockWords").is_empty(),
+            "{}",
+            answer.payload.dump()
+        );
+        let list = Run::new(&program).command("tool_list");
+        assert_eq!(list.column("tool"), ["T2"], "{}", block);
+    }
+    // Without a change there is nothing that makes two tool words legal.
+    let program = ["G15 H1", "T1 T2", "M30"];
+    let answer = Run::new(&program).command("program_checks");
+    assert_eq!(check_lines(&answer, "blockWords"), ["2"]);
+}
+
+#[test]
+fn every_tool_change_code_of_the_profile_is_a_change() {
+    for code in ["M6", "M67", "M70", "M71", "M77", "M172", "M177"] {
+        let change = format!("T2 {}", code);
+        let program = [
+            "G15 H1",
+            "T1 M6",
+            "S1000 M3",
+            "G1 X1 F100",
+            change.as_str(),
+            "G1 X2",
+            "M30",
+        ];
+        let list = Run::new(&program).command("tool_list");
+        assert_eq!(list.column("tool"), ["T1", "T2"], "{}", code);
+        let answer = Run::new(&program).command("program_checks");
+        assert_eq!(check_lines(&answer, "toolChangeSpindle"), ["6"], "{}", code);
+    }
+}
