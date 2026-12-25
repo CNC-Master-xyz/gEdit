@@ -112,6 +112,28 @@ describe('the picker entries', () => {
     ]);
   });
 
+  // D7.2: Haas and Mazak build on the Fanuc mill and are other makes. Their names share nothing with
+  // Fanuc's, and that must not take the family apart or come between its members.
+  it('keep a family together when a child of it is a control of another name', () => {
+    const names: Record<string, string> = {
+      'fanuc-gcode': 'Fanuc (ISO) mill',
+      haas: 'Haas milling',
+      mazak: 'Mazak EIA/ISO milling',
+      'fanuc-lathe': 'Fanuc (ISO) lathe',
+    };
+    const entries = pickerEntries(
+      [info('fanuc-gcode'), info('haas', 'fanuc-gcode'), info('mazak', 'fanuc-gcode'), info('fanuc-lathe', 'fanuc-gcode'), info('heidenhain-klartext')],
+      (id) => names[id] ?? NAMES[id],
+    );
+    expect(entries).toEqual([
+      { id: 'fanuc-gcode', label: 'Fanuc (ISO) · mill' },
+      { id: 'fanuc-lathe', label: 'Fanuc (ISO) · lathe' },
+      { id: 'haas', label: 'Haas milling' },
+      { id: 'mazak', label: 'Mazak EIA/ISO milling' },
+      { id: 'heidenhain-klartext', label: 'Heidenhain Klartext' },
+    ]);
+  });
+
   it('write both names out when they share nothing, or one is inside the other', () => {
     const names: Record<string, string> = { a: 'Fanuc', b: 'Fanuc lathe', c: 'Something else' };
     // "Fanuc" and "Fanuc lathe": there is no part left to call the parent by.

@@ -41,6 +41,10 @@ function familyHead(names: readonly string[]): string {
  * The picker's entries: every child right after the profile it extends (M6), and a family
  * that shares the start of its name offered under that shared part.
  *
+ * A child that is a control of another make (Haas and Mazak build on the Fanuc mill, D7.2)
+ * is listed under its own name, behind the members that share the parent's: it neither takes
+ * the family's shared part away nor comes between them.
+ *
  * The names are **data**, not UI strings (contrib README rule 3) — what this builds is the
  * grouping around them, so that a lathe profile that inherits from a mill one is visibly
  * the same control and not a second, unrelated dialect.
@@ -63,25 +67,29 @@ export function pickerEntries(
 
   const out: PickerEntry[] = [];
   const seen = new Set<string>();
-  const push = (info: ProfileInfo, head: string): void => {
+  /** The maker a name starts with. */
+  const make = (info: ProfileInfo): string => nameOf(info.id).split(' ')[0];
+  const push = (info: ProfileInfo, head: string, rootMake: string): void => {
     if (seen.has(info.id)) return;
     seen.add(info.id);
     const name = nameOf(info.id);
-    const tail = head === '' ? name : name.slice(head.length).trim();
-    const label = head === '' || tail === '' ? name : t('profiles.grouped', { group: head, name: tail });
+    const tail = head !== '' && name.startsWith(`${head} `) ? name.slice(head.length).trim() : '';
+    const label = tail === '' ? name : t('profiles.grouped', { group: head, name: tail });
     out.push({ id: info.id, label });
-    for (const child of childrenOf.get(info.id) ?? []) push(child, head);
+    const children = [...(childrenOf.get(info.id) ?? [])].sort((a, b) => Number(make(a) !== rootMake) - Number(make(b) !== rootMake));
+    for (const child of children) push(child, head, rootMake);
   };
 
   for (const root of roots) {
     // One head for the whole family, the parent's own children and theirs included: the
-    // part every name in it starts with.
+    // part every name of the parent's make starts with.
     const family: ProfileInfo[] = [root];
     for (let i = 0; i < family.length; i++) family.push(...(childrenOf.get(family[i].id) ?? []));
-    push(root, familyHead(family.map((info) => nameOf(info.id))));
+    const namesakes = family.filter((info) => make(info) === make(root));
+    push(root, familyHead(namesakes.map((info) => nameOf(info.id))), make(root));
   }
   // A cycle among user profiles (M12) would leave someone out; the picker still lists it.
-  for (const info of all) push(info, '');
+  for (const info of all) push(info, '', '');
   return out;
 }
 
