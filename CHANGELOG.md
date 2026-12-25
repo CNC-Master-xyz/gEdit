@@ -53,6 +53,7 @@ Wrong reports of the built-in commands, fixed:
 - **Work offsets that differ only in their number** (`G54.1 P1` and `P2`, `G15 H1` and `H2`, Klartext cycle 247) were one row in Extents, and the Backplot did not note that they are laid over each other. Each number is now an offset of its own.
 - **Scale Spindle Speeds changed the angle of `M19 S90`** to `S45`. An `S` that belongs to a code of its block is now left as written and reported; the Sinumerik code database says that of `M19`. On the other dialects no manual writes the angle there, so the `S` is still scaled.
 - **Sinumerik `G505` to `G599`** were not known. Extents counted the positions after them under `G54`; each is now a work offset of its own.
+- **Program checks after a tool change that does not name its tool** (Fanuc and Sinumerik: `T2` on one line and `M6` on the next, or `T#5 M6`): a later change back to the tool from before was taken for no change, so a missing spindle start after it was not reported.
 
 ## v1.2.0 (2026-12-08)
 

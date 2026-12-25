@@ -506,3 +506,90 @@ fn extents_and_backplot_keep_the_systems_of_g15_apart() {
         out.dump()
     );
 }
+
+// ---------------------------------------------------------------------------
+// A tool number that is a variable, and a tool change that names no tool
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_tool_number_that_is_a_variable_names_no_tool() {
+    for change in [
+        &["T=VC1 M6"][..],
+        &["T VC1 M6"],
+        &["T=VC1", "M6"],
+        &["M6 T=VC1"],
+    ] {
+        let mut program = vec!["G15 H1", "T1 M6", "T2"];
+        program.extend(change);
+        program.extend(["S1000 M3", "G0 X0 Y0", "G56 Z10 H1", "G1 X10 F100", "M30"]);
+        let list = Run::new(&program).command("tool_list");
+        assert_eq!(list.column("tool"), ["T1"], "{}", list.payload.dump());
+        assert!(
+            list.findings()
+                .iter()
+                .any(|finding| finding.contains("tool number gEdit cannot read")),
+            "{}",
+            list.payload.dump()
+        );
+        let time = Run::new(&program).command("time_estimate");
+        assert!(!time.text().contains("\nT2 "), "{}", time.text());
+        let extents = Run::new(&program).command("extents");
+        assert!(
+            extents
+                .column("where")
+                .iter()
+                .all(|place| !place.ends_with("T2 (line 2)")),
+            "{}",
+            extents.payload.dump()
+        );
+    }
+}
+
+/// `line` of the rows of one check.
+fn check_lines(answer: &Answer, check: &str) -> Vec<String> {
+    answer
+        .rows()
+        .iter()
+        .filter(|row| row.get("checkId").as_str() == Some(check))
+        .map(|row| row.get("line").dump())
+        .collect()
+}
+
+#[test]
+fn check_program_forgets_the_tool_after_a_change_that_names_none() {
+    // The last `T1 M6` changes the tool, so the cut after it wants a spindle start.
+    for change in [&["T2", "M6"][..], &["T=VC1 M6"]] {
+        let mut program = vec!["G15 H1", "T1 M6", "S1000 M3", "G1 X1 F100"];
+        program.extend(change);
+        program.extend(["S900 M3", "G1 X2", "T1 M6", "G1 X3", "M30"]);
+        let answer = Run::new(&program).command("program_checks");
+        let last = (program.len() - 1).to_string();
+        assert_eq!(
+            check_lines(&answer, "toolChangeSpindle"),
+            [last],
+            "{}",
+            answer.payload.dump()
+        );
+    }
+}
+
+#[test]
+fn check_program_forgets_the_tool_after_such_a_change_on_fanuc_too() {
+    // A general fault: Fanuc and Sinumerik also keep the `T` for a later `M6`.
+    for change in [&["T2", "M6"][..], &["T#5 M6"]] {
+        let mut program = vec!["G90 G21 G17", "T1 M6", "S1000 M3", "G1 X1. F100."];
+        program.extend(change);
+        program.extend(["S900 M3", "G1 X2.", "T1 M6", "G1 X3.", "M30"]);
+        let mut run = Run::new(&program);
+        run.dialect = "fanuc-gcode";
+        run.preset = "defaults";
+        let answer = run.command("program_checks");
+        let last = (program.len() - 1).to_string();
+        assert_eq!(
+            check_lines(&answer, "toolChangeSpindle"),
+            [last],
+            "{}",
+            answer.payload.dump()
+        );
+    }
+}

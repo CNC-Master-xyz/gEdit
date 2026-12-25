@@ -652,6 +652,9 @@ struct Run<'a> {
     tool_ignore: Option<&'a Regex>,
     tool_pattern: Option<&'a Regex>,
     tool_from_before: bool,
+    /// `toolCall.toolFrom` is `same-line-or-last`: a change without a tool word loads the
+    /// one written before it.
+    tool_from_last: bool,
     program_start: Vec<&'a Regex>,
     program_end: Vec<&'a Regex>,
     stop_patterns: Vec<&'a Regex>,
@@ -841,6 +844,8 @@ impl<'a> Run<'a> {
             tool_pattern: patterns.tool.as_ref(),
             tool_from_before: profile.get("toolCall").get("toolFrom").as_str()
                 == Some("last-before"),
+            tool_from_last: profile.get("toolCall").get("toolFrom").as_str()
+                == Some("same-line-or-last"),
             program_start: patterns.program_start.iter().collect(),
             program_end: patterns.program_end.iter().collect(),
             stop_patterns: pattern_kind(cp, "stop"),
@@ -2082,6 +2087,10 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
                 tool_change = false;
             }
             run.last_tool = Some(tool);
+        } else if run.tool_from_last || names_unread_tool(run, block) {
+            // The change loads a tool written on an earlier line, or one gEdit cannot read:
+            // the tool before it is not in the spindle any more.
+            run.last_tool = None;
         }
     }
 
@@ -3338,6 +3347,14 @@ fn tool_of(run: &Run, block: &Block) -> Option<String> {
         let found = pattern.search(&line.masked)?;
         Some(station_text(&station_in(pattern, &line.masked, &found)))
     })
+}
+
+/// Whether a line of the block writes a tool number gEdit cannot read (`T=VC1`, `T#5`).
+fn names_unread_tool(run: &Run, block: &Block) -> bool {
+    block
+        .lines
+        .iter()
+        .any(|line| modal::unread_tool(block.line_tokens(line), &line.masked, run.cp).is_some())
 }
 
 /// The station a lone tool word names (`toolCall.tool`'s group), as its number, or `None`.
