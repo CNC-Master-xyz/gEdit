@@ -173,6 +173,21 @@ pub struct CodeEntry<'c> {
     /// The address of the first parameter with `expandRole: "repeat"`: how often the cycle
     /// runs. A cycle without [`CodeEntry::expand`] has it too.
     pub repeat: Option<&'c str>,
+    /// `arcCount` of a parameter of an arc code: the address of the word that counts, and what
+    /// it counts. A parameter with `unit: "count"` and no such mark counts something gEdit
+    /// does not know.
+    pub arc_count: Option<(&'c str, ArcCountKind)>,
+}
+
+/// What the count word of an arc code counts (`arcCount`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ArcCountKind {
+    /// `repeat`: how often the block runs, each run from where the last one ended (Haas `L`).
+    Repeat,
+    /// `turns`: the turns of a helix on its way to the end point (Mazak `P`).
+    Turns,
+    /// A count the entry does not explain.
+    Unknown,
 }
 
 impl<'c> CodeEntry<'c> {
@@ -203,6 +218,7 @@ impl<'c> CodeEntry<'c> {
             threads_truthy: false,
             expand: None,
             repeat: None,
+            arc_count: None,
         };
         let obj = match json.as_obj() {
             Some(obj) => obj,
@@ -223,6 +239,7 @@ impl<'c> CodeEntry<'c> {
                     read.program_number = program_number_of(json, false);
                     read.program_number_addressed = program_number_of(json, true).is_some();
                     read.repeat = repeat_of(json);
+                    read.arc_count = arc_count_of(json);
                     read.machine_value = machine_value_of(json);
                 }
                 "modal" => read.modal = value.is_true(),
@@ -333,6 +350,27 @@ fn repeat_of(entry: &Json) -> Option<&str> {
     params_of(entry)
         .filter(|param| param.get("expandRole").as_str() == Some("repeat"))
         .find_map(|param| param.get("address").as_str())
+}
+
+/// The count word of an arc code: the parameter with `arcCount`, else the first one with
+/// `unit: "count"`.
+fn arc_count_of(entry: &Json) -> Option<(&str, ArcCountKind)> {
+    if entry.get("sets").get("path").as_str() != Some("arc") {
+        return None;
+    }
+    let mut unmarked = None;
+    for param in addressed_params_of(entry) {
+        let address = param.get("address").as_str()?;
+        match param.get("arcCount").as_str() {
+            Some("repeat") => return Some((address, ArcCountKind::Repeat)),
+            Some("turns") => return Some((address, ArcCountKind::Turns)),
+            _ if param.get("unit").as_str() == Some("count") && unmarked.is_none() => {
+                unmarked = Some((address, ArcCountKind::Unknown));
+            }
+            _ => {}
+        }
+    }
+    unmarked
 }
 
 /// The address and the value of the first parameter with a `machineValue`.

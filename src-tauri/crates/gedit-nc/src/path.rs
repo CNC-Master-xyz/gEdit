@@ -29,7 +29,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 
-use crate::code_entry::CodeEntries;
+use crate::code_entry::{ArcCountKind, CodeEntries};
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::json::{float_repr, Json};
 use crate::lex::{self, CompiledProfile, Kind, LineState, NumericLiteral, Token};
@@ -53,6 +53,13 @@ pub const UNRESOLVED_ARCS: [&str; 3] = ["CT", "CTP", "CIP"];
 pub const TURNS_WORD: &str = "TURN";
 /// The key of an arc that is not computed because its number of turns is a variable.
 pub const TURNS_UNREAD: &str = "turns";
+/// The `key` of an unknown `arc` whose number of turns or repeats ([`CodeEntry::arc_count`],
+/// or a word the arc code does not describe) gEdit cannot follow.
+pub const COUNT_UNREAD: &str = "count";
+/// The words that count the turns of an arc or its repeats on the controls of the Fanuc
+/// family, where the arc code does not describe them (Fanuc spiral and conical
+/// interpolation: `L` revolutions, `Q` change of the radius per revolution).
+const COUNT_WORDS: [&str; 3] = ["L", "P", "Q"];
 /// Sinumerik's opening angle of an arc.
 pub const ANGLE_WORD: &str = "AR";
 /// Sinumerik's value functions.
@@ -384,10 +391,25 @@ pub struct Arc {
     pub start: (Decimal, Decimal),
     pub end: (Decimal, Decimal),
     pub full: bool,
+    /// How many whole turns a full circle makes, where a word of the block counts them
+    /// (Haas `L`, Mazak `P`).
+    pub turns: Option<i64>,
     /// Degrees, signed (ccw positive), when the block gives it.
     pub sweep: Option<f64>,
     /// The axes outside the plane that move with the arc: axis -> (start, end).
     pub helix: Helix,
+}
+
+/// What the count word of an arc block says ([`PathTracker::arc_count`]).
+enum ArcCount {
+    /// No count word, or a count of 1.
+    Once,
+    /// The arc makes this many turns on its way to the end point.
+    Turns(i64),
+    /// The block runs this often; whether every axis is written as an increment, or stays.
+    Repeats(i64, bool),
+    /// The count is not read, or the word is one the arc code does not describe.
+    Unread,
 }
 
 /// A polar move about the pole, in coordinates of its plane.
@@ -3025,9 +3047,24 @@ impl<'a> PathTracker<'a> {
         }
     }
 
-    fn arc_miss(&self, step: &mut Step<'a>, pair: Option<(&str, &str)>, word: &str) {
+    /// The arc of a block is not resolved. `lost`: the axes outside its plane whose end point
+    /// is not known either.
+    fn arc_miss(
+        &self,
+        step: &mut Step<'a>,
+        pair: Option<(&str, &str)>,
+        word: &str,
+        key: &str,
+        lost: &[String],
+    ) {
         let (a, b) = pair.unwrap_or(("X", "Y"));
-        self.miss(step, &[a, b], "arc", word, "", None);
+        let mut axes = vec![a, b];
+        axes.extend(
+            lost.iter()
+                .map(String::as_str)
+                .filter(|x| *x != a && *x != b),
+        );
+        self.miss(step, &axes, "arc", word, key, None);
     }
 
     // -- arcs -----------------------------------------------------------------
@@ -3104,6 +3141,17 @@ impl<'a> PathTracker<'a> {
         {
             return false; // a modal G2 block that moves no axis of the plane: no arc
         }
+        let mut lost: Vec<String> = Vec::new();
+        let count = self.arc_count(
+            &step.reads,
+            &mut lost,
+            tokens,
+            words,
+            written,
+            start,
+            targets,
+            motion.as_deref(),
+        );
         let name = tangent
             .or(codes.first().copied().filter(|code| !code.is_empty()))
             .or(motion.as_deref().filter(|code| !code.is_empty()))
@@ -3112,14 +3160,14 @@ impl<'a> PathTracker<'a> {
         let (a, b) = match (pair, tangent) {
             (Some(pair), None) => pair,
             _ => {
-                self.arc_miss(step, pair, &word);
+                self.arc_miss(step, pair, &word, "", &lost);
                 return true;
             }
         };
         let direction = direction.unwrap_or_default();
         if words.contains_key(ANGLE_WORD) && !targets.contains_key(a) && !targets.contains_key(b) {
             // An arc by its centre (or radius) and its opening angle, with no end point.
-            self.arc_miss(step, pair, &word);
+            self.arc_miss(step, pair, &word, "", &lost);
             for axis in [a, b] {
                 if self.pos.contains_key(axis) {
                     targets.insert(axis, None);
@@ -3142,7 +3190,7 @@ impl<'a> PathTracker<'a> {
         let (sa, sb, ea, eb) = match (sa, sb, ea, eb) {
             (Some(sa), Some(sb), Some(ea), Some(eb)) => (sa, sb, ea, eb),
             _ => {
-                self.arc_miss(step, pair, &word);
+                self.arc_miss(step, pair, &word, "", &lost);
                 return true;
             }
         };
@@ -3171,14 +3219,14 @@ impl<'a> PathTracker<'a> {
                     r
                 }
                 _ => {
-                    self.arc_miss(step, pair, &word);
+                    self.arc_miss(step, pair, &word, "", &lost);
                     return true;
                 }
             };
             centre = match centre_from_radius(&sa, &sb, &ea, &eb, &r, &direction) {
                 Some(centre) => centre,
                 None => {
-                    self.arc_miss(step, pair, &word);
+                    self.arc_miss(step, pair, &word, "", &lost);
                     return true;
                 }
             };
@@ -3189,7 +3237,7 @@ impl<'a> PathTracker<'a> {
             centre = match found {
                 Some(centre) => centre,
                 None => {
-                    self.arc_miss(step, pair, &word);
+                    self.arc_miss(step, pair, &word, "", &lost);
                     return true;
                 }
             };
@@ -3198,7 +3246,7 @@ impl<'a> PathTracker<'a> {
             centre = match (self.pole.get(a), self.pole.get(b)) {
                 (Some(ca), Some(cb)) => (ca.clone(), cb.clone()),
                 _ => {
-                    self.arc_miss(step, pair, &word);
+                    self.arc_miss(step, pair, &word, "", &lost);
                     return true;
                 }
             };
@@ -3221,7 +3269,7 @@ impl<'a> PathTracker<'a> {
                 let mut value = match value {
                     Some(value) => value,
                     None => {
-                        self.arc_miss(step, pair, &word);
+                        self.arc_miss(step, pair, &word, "", &lost);
                         return true;
                     }
                 };
@@ -3234,7 +3282,7 @@ impl<'a> PathTracker<'a> {
                     let mode = self.interp.diameter().map(|setting| setting.value.as_str());
                     match centre_reading(&self.interp, axis, mode) {
                         None => {
-                            self.arc_miss(step, pair, &word);
+                            self.arc_miss(step, pair, &word, "", &lost);
                             return true;
                         }
                         Some("diameter") => value = div(&value, &int(2)),
@@ -3252,13 +3300,13 @@ impl<'a> PathTracker<'a> {
                 );
             }
             if found.is_empty() {
-                self.arc_miss(step, pair, &word);
+                self.arc_miss(step, pair, &word, "", &lost);
                 return true;
             }
             for axis in [a, b] {
                 if !found.contains_key(axis) {
                     if !self.axes.centre_incremental {
-                        self.arc_miss(step, pair, &word);
+                        self.arc_miss(step, pair, &word, "", &lost);
                         return true;
                     }
                     found.insert(axis, if axis == a { sa.clone() } else { sb.clone() });
@@ -3267,14 +3315,14 @@ impl<'a> PathTracker<'a> {
             centre = match (found.get(a), found.get(b)) {
                 (Some(ca), Some(cb)) => (ca.clone(), cb.clone()),
                 _ => {
-                    self.arc_miss(step, pair, &word);
+                    self.arc_miss(step, pair, &word, "", &lost);
                     return true;
                 }
             };
             full = sa == ea && sb == eb;
         }
         if turns_unread(word_of(TURNS_WORD)) {
-            self.miss(step, &[a, b], "arc", &word, TURNS_UNREAD, None);
+            self.arc_miss(step, pair, &word, TURNS_UNREAD, &lost);
             return true;
         }
         if let Some(turns) = word_of(TURNS_WORD) {
@@ -3284,6 +3332,19 @@ impl<'a> PathTracker<'a> {
                 }
             }
         }
+        let helix = PathTracker::helix((a, b), start, targets);
+        let turns = match count {
+            ArcCount::Once => None,
+            ArcCount::Turns(turns) if sa == ea && sb == eb && form == "centre" => Some(turns),
+            // Every run after the first starts where an axis written as a position already is.
+            ArcCount::Repeats(turns, true) if sa == ea && sb == eb && form == "centre" => {
+                Some(turns)
+            }
+            _ => {
+                self.arc_miss(step, pair, &word, COUNT_UNREAD, &lost);
+                return true;
+            }
+        };
         let arc = Arc {
             line,
             plane: (a.to_string(), b.to_string()),
@@ -3293,12 +3354,103 @@ impl<'a> PathTracker<'a> {
             start: (sa, sb),
             end: (ea, eb),
             full,
+            turns,
             sweep: None,
-            helix: PathTracker::helix((a, b), start, targets),
+            helix,
         };
         self.note_arc(step, &arc);
         step.arc = Some(arc);
         true
+    }
+
+    /// How often the arc of a block runs or how many turns it makes, by the count word of its
+    /// code ([`crate::code_entry::CodeEntry::arc_count`]). A block that runs again goes on from
+    /// where it ended: an axis written as an increment ends that many increments further.
+    #[allow(clippy::too_many_arguments)]
+    fn arc_count(
+        &self,
+        reads: &[WordRead],
+        lost: &mut Vec<String>,
+        tokens: &[Token],
+        words: &OrdMap<usize>,
+        written: &Written<'a>,
+        start: &Positions,
+        targets: &mut Positions,
+        motion: Option<&str>,
+    ) -> ArcCount {
+        let entry = match motion.and_then(|motion| self.interp.entry(motion)) {
+            Some(entry) => self.entries.of(entry),
+            None => return ArcCount::Once,
+        };
+        let described = |entry: &Json, word: &str| {
+            crate::code_entry::addressed_params_of(entry)
+                .any(|param| param.get("address").as_str().map(upper).as_deref() == Some(word))
+        };
+        let (address, kind) = match entry.arc_count {
+            Some((address, kind)) => (upper(address), kind),
+            None => {
+                let foreign = |word: &str| {
+                    let mut others = written.entries.iter().filter(|(e, _, _)| *e != entry.json);
+                    others.any(|(e, _, _)| described(e, word) || self.entries.of(e).calls())
+                };
+                let strange = entry.sets.text("path") == Some("arc")
+                    && COUNT_WORDS.iter().any(|word| {
+                        words.contains_key(word) && !described(entry.json, word) && !foreign(word)
+                    });
+                return if strange {
+                    ArcCount::Unread
+                } else {
+                    ArcCount::Once
+                };
+            }
+        };
+        let token = match words.get(&address) {
+            Some(place) => &tokens[*place],
+            None => return ArcCount::Once,
+        };
+        let count = token
+            .value
+            .as_ref()
+            .map(lex::decimal_of)
+            .filter(|number| number.is_integral())
+            .and_then(|number| number.to_i64())
+            .filter(|count| (1..=MAX_REPEAT).contains(count));
+        if kind == ArcCountKind::Turns {
+            return match count {
+                Some(1) => ArcCount::Once,
+                Some(count) => ArcCount::Turns(count),
+                None => ArcCount::Unread,
+            };
+        }
+        if count == Some(1) {
+            return ArcCount::Once;
+        }
+        let count = count.filter(|_| kind == ArcCountKind::Repeat);
+        let mut increments = true;
+        let axes: Vec<String> = targets.keys().map(str::to_string).collect();
+        for axis in axes {
+            let read = reads.iter().rev().find(|read| read.axis == axis);
+            let incremental = read.is_some_and(|read| read.incremental == Some(true));
+            let (from, to) = (position(start, &axis), position(targets, &axis));
+            if !incremental {
+                increments &= from.is_some() && from == to;
+                continue;
+            }
+            let end = match (from, to, count) {
+                (Some(from), Some(to), Some(count)) => {
+                    Some(add(from, &mul(&sub(to, from), &int(count))))
+                }
+                _ => None,
+            };
+            if end.is_none() && to.is_some() {
+                lost.push(axis.clone());
+            }
+            targets.insert(&axis, end);
+        }
+        match count {
+            Some(count) => ArcCount::Repeats(count, increments),
+            None => ArcCount::Unread,
+        }
     }
 
     /// A cycle written as a word (`sets.cycle: 'start'`: the ISO drilling cycles) runs in the
@@ -3525,6 +3677,7 @@ impl<'a> PathTracker<'a> {
                 start: (sa, sb),
                 end: (ea.clone(), eb.clone()),
                 full: false,
+                turns: None,
                 sweep,
                 helix: Vec::new(),
             };

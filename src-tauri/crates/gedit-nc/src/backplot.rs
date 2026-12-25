@@ -834,6 +834,10 @@ impl<'a, 'o> Walk<'a, 'o> {
                 let detail = if unknown.key == path::TURNS_UNREAD {
                     "an arc gEdit cannot compute (its number of turns, TURN, is a variable)"
                         .to_string()
+                } else if unknown.key == path::COUNT_UNREAD {
+                    "an arc gEdit cannot compute (a word of the block counts its turns or \
+                     repeats it)"
+                        .to_string()
                 } else if unknown.detail.is_empty() {
                     unknown.kind.to_string()
                 } else {
@@ -1243,6 +1247,9 @@ impl<'a, 'o> Walk<'a, 'o> {
                 .and_then(|value| lex::decimal_of(value).to_i64())
                 .unwrap_or(0)
                 .max(0);
+            if let Some(whole) = arc.turns {
+                turns = whole - 1;
+            }
             if let Some(sweep) = arc.sweep {
                 let whole = (sweep.abs() / 360.0 + 1e-9).floor();
                 let rest = sweep.abs() - whole * 360.0;

@@ -387,6 +387,8 @@ fn message_of(slot: &Slot) -> String {
             detail,
             if slot.key == path::TURNS_UNREAD {
                 "number of turns (TURN) is a variable"
+            } else if slot.key == path::COUNT_UNREAD {
+                "number of turns or repeats gEdit cannot follow"
             } else {
                 "centre or plane is not known"
             }

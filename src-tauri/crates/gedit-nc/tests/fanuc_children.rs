@@ -1,0 +1,497 @@
+//! Haas milling and Mazak EIA/ISO, the two dialects that are children of the Fanuc mill, and
+//! the faults they showed in the shipped Fanuc mill: short programs a built-in command got
+//! silently wrong, reported falsely or refused without a reason.
+//!
+//! The two dialects are put together here from their own files and the resolved Fanuc files, by
+//! the rules the app resolves them with. Where a rule of the crate reads a mark the shipped data
+//! does not carry yet, the mark is put into a copy of the context.
+//!
+//! Page numbers: `Haas` is the training book of the VF series, V1.3 (German); `Fanuc 30i-B` is
+//! the operator's manual B-64484EN, `Fanuc 16i/18i-M` is B-63534EN; `Mazak` is the EIA/ISO
+//! programming manual of the Matrix 2, H740PB6043G.
+
+use std::path::{Path, PathBuf};
+
+use gedit_nc::commands;
+use gedit_nc::json::{Json, Obj};
+
+const FANUC: &str = "fanuc-gcode";
+const HAAS: &str = "haas";
+const MAZAK: &str = "mazak";
+const SINUMERIK: &str = "sinumerik-mill";
+
+fn load(path: &Path) -> Json {
+    let text =
+        std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {}", path.display(), e));
+    Json::parse(&text).unwrap_or_else(|e| panic!("{}: {}", path.display(), e))
+}
+
+fn object(pairs: &[(&str, Json)]) -> Json {
+    let mut out = Obj::new();
+    for (key, value) in pairs {
+        out.insert(*key, value.clone());
+    }
+    Json::Obj(out)
+}
+
+fn texts(lines: &[&str]) -> Json {
+    Json::Arr(lines.iter().map(|line| Json::from(*line)).collect())
+}
+
+/// `json` with `value` at `key`; [`Json::Null`] takes the key away.
+fn with(json: &Json, key: &str, value: Json) -> Json {
+    let mut out = Obj::new();
+    for (name, old) in json.as_obj().expect("an object").iter() {
+        if name != key {
+            out.insert(name, old.clone());
+        }
+    }
+    if !value.is_null() {
+        out.insert(key, value);
+    }
+    Json::Obj(out)
+}
+
+/// The child's objects key by key over the parent's, its lists and values whole.
+fn merged(parent: &Json, child: &Json) -> Json {
+    let (Some(old), Some(new)) = (parent.as_obj(), child.as_obj()) else {
+        return child.clone();
+    };
+    let mut out = old.clone();
+    for (key, value) in new.iter() {
+        if key == "extends" {
+            continue;
+        }
+        let value = old
+            .get(key)
+            .map_or_else(|| value.clone(), |old| merged(old, value));
+        out.insert(key, value);
+    }
+    Json::Obj(out)
+}
+
+/// The profile, the codes and the machine of `dialect`.
+struct Dialect {
+    id: &'static str,
+    profile: Json,
+    codes: Vec<Json>,
+    machine: Json,
+}
+
+impl Dialect {
+    fn new(dialect: &'static str) -> Dialect {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        let resolved = root.join("tests/fixtures/resolved");
+        let child = dialect == HAAS || dialect == MAZAK;
+        let base = if child { FANUC } else { dialect };
+        let effective = load(&resolved.join(format!("effective/{}/defaults.json", base)));
+        let mut profile = effective.get("profile").clone();
+        let codes = effective.get("codes").as_str().expect("codes");
+        let codes = load(&resolved.join(format!("codes/{}.json", codes)));
+        let mut codes = codes.get("codes").items().to_vec();
+        if child {
+            let data = root.join("src/lib/data");
+            let own = load(&data.join(format!("profiles/{}.json", dialect)));
+            profile = merged(&profile, &own);
+            let own = load(&data.join(format!("codes/{}.json", dialect)));
+            let gone = own.get("remove").items();
+            codes.retain(|entry| !gone.contains(entry.get("code")));
+            for entry in own.get("codes").items() {
+                match codes
+                    .iter_mut()
+                    .find(|old| old.get("code") == entry.get("code"))
+                {
+                    Some(old) => *old = entry.clone(),
+                    None => codes.push(entry.clone()),
+                }
+            }
+        }
+        Dialect {
+            id: dialect,
+            profile,
+            codes,
+            machine: effective.get("machine").clone(),
+        }
+    }
+
+    /// The entry `code` with `value` at `key`; [`Json::Null`] takes the key away.
+    fn entry(mut self, code: &str, key: &str, value: Json) -> Dialect {
+        let entry = self
+            .codes
+            .iter_mut()
+            .find(|entry| entry.get("code").as_str() == Some(code))
+            .unwrap_or_else(|| panic!("no entry {}", code));
+        *entry = with(entry, key, value);
+        self
+    }
+
+    /// The entry `code` with `value` at `key` of its parameter `address`.
+    fn param(self, code: &str, address: &str, key: &str, value: Json) -> Dialect {
+        let of = |json: &Json, key: &str, text: &str| json.get(key).as_str() == Some(text);
+        let entry = self.codes.iter().find(|entry| of(entry, "code", code));
+        let params = entry.expect("an entry").get("params").items();
+        assert!(params.iter().any(|param| of(param, "address", address)));
+        let params = params
+            .iter()
+            .map(|param| {
+                if of(param, "address", address) {
+                    with(param, key, value.clone())
+                } else {
+                    param.clone()
+                }
+            })
+            .collect();
+        self.entry(code, "params", Json::Arr(params))
+    }
+
+    /// Runs `command` on the lines `from` to `to` of `program` (`None`: the whole document).
+    fn run(
+        &self,
+        command: &str,
+        params: &[(&str, Json)],
+        program: &[&str],
+        selection: Option<(usize, usize)>,
+    ) -> Answer {
+        let (from, to) = selection.unwrap_or((1, program.len()));
+        let mut scope = vec![
+            ("scope", Json::from("document")),
+            ("startLine", Json::Int(from as i64)),
+            ("endLine", Json::Int(to as i64)),
+        ];
+        if selection.is_some() {
+            scope[0].1 = Json::from("selection");
+            scope.push(("precedingLines", texts(&program[..from - 1])));
+            scope.push(("followingLines", texts(&program[to..])));
+        }
+        let context = object(&[
+            ("contract", Json::Int(2)),
+            (
+                "document",
+                object(&[
+                    ("path", Json::Null),
+                    ("name", Json::from("input.nc")),
+                    ("profile", Json::from(self.id)),
+                    ("encoding", Json::from("utf-8")),
+                    ("hasBom", Json::Bool(false)),
+                    ("lineEnding", Json::from("lf")),
+                    ("modified", Json::Bool(false)),
+                ]),
+            ),
+            ("input", object(&scope)),
+            (
+                "cursor",
+                object(&[("line", Json::Int(1)), ("column", Json::Int(1))]),
+            ),
+            ("params", object(params)),
+            ("profile", self.profile.clone()),
+            ("codes", Json::Arr(self.codes.clone())),
+            ("machine", self.machine.clone()),
+        ]);
+        let input: Vec<String> = program[from - 1..to]
+            .iter()
+            .map(|line| line.to_string())
+            .collect();
+        let outcome = commands::run(command, &context, &input).expect("a command");
+        assert_eq!((outcome.code, outcome.stderr.as_str()), (0, ""));
+        Answer {
+            before: input.join("\n"),
+            payload: Json::parse(&outcome.stdout).expect("a JSON answer"),
+        }
+    }
+
+    fn expand(&self, program: &[&str]) -> Answer {
+        let params = [
+            ("peckRetract", Json::from("0.25")),
+            ("peckClearance", Json::from("0.25")),
+            ("motionUnits", Json::from("mm")),
+        ];
+        self.run("expand_cycles", &params, program, None)
+    }
+}
+
+/// Statistics and Time: what it answers for the whole of `program`.
+fn time(dialect: &Dialect, program: &[&str]) -> Answer {
+    let params = [
+        ("motionUnits", Json::from("mm")),
+        ("rapidX", Json::Int(30000)),
+        ("rapidY", Json::Int(30000)),
+        ("rapidZ", Json::Int(20000)),
+        ("rapidKind", Json::from("straight")),
+        ("toolChange", Json::Int(4)),
+    ];
+    dialect.run("time_estimate", &params, program, None)
+}
+
+/// What a command answered: the text, the message, the findings and the rows.
+struct Answer {
+    before: String,
+    payload: Json,
+}
+
+impl Answer {
+    fn text(&self) -> &str {
+        self.payload.get("text").as_str().unwrap_or("")
+    }
+
+    /// The feed length of the whole program (Statistics and Time).
+    fn feed_length(&self) -> &str {
+        let total = self
+            .text()
+            .lines()
+            .find_map(|line| line.trim_start().strip_prefix("Total"))
+            .expect("a total");
+        total.split_whitespace().next().expect("a feed length")
+    }
+
+    /// `where axis min max unresolved` of the rows of the whole program (Extents).
+    fn ranges(&self) -> Vec<String> {
+        self.payload
+            .get("rows")
+            .items()
+            .iter()
+            .filter(|row| row.get("scope").as_str() == Some("program"))
+            .map(|row| {
+                format!(
+                    "{} {} {} {}",
+                    row.get("axisId").as_str().unwrap_or(""),
+                    row.get("min").as_str().unwrap_or(""),
+                    row.get("max").as_str().unwrap_or(""),
+                    row.get("unresolved").dump()
+                )
+            })
+            .collect()
+    }
+
+    /// `line reason` of every finding, in their order.
+    fn findings(&self) -> Vec<String> {
+        self.payload
+            .get("findings")
+            .items()
+            .iter()
+            .map(|finding| {
+                format!(
+                    "{} {}",
+                    finding.get("line").dump(),
+                    finding.get("reason").as_str().unwrap_or("")
+                )
+            })
+            .collect()
+    }
+
+    /// The messages of the findings on `line`, joined.
+    fn said(&self, line: i64) -> String {
+        let findings = self.payload.get("findings");
+        let texts: Vec<&str> = findings
+            .items()
+            .iter()
+            .filter(|finding| finding.get("line").as_int() == Some(line))
+            .filter_map(|finding| finding.get("message").as_str())
+            .collect();
+        texts.join(" ")
+    }
+
+    /// The command changed nothing, for the reasons `findings` (`line reason` each).
+    #[track_caller]
+    fn refused(&self, findings: &[&str]) {
+        assert_eq!(self.text(), self.before, "the text was changed");
+        assert_eq!(self.findings(), findings, "{}", self.payload.dump());
+    }
+
+    /// The command wrote `lines`.
+    #[track_caller]
+    fn wrote(&self, lines: &[&str]) {
+        assert_eq!(
+            self.text().split('\n').collect::<Vec<_>>(),
+            lines,
+            "{}",
+            self.payload.dump()
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// A move for one block is no motion code in force
+// ---------------------------------------------------------------------------
+
+/// `G31` moves for its own block only. The cut of a cycle after it is written with `G1`, also
+/// where the entry of `G31` names no words of its own.
+#[test]
+fn a_cycle_is_never_written_out_with_a_move_for_one_block() {
+    for dialect in [FANUC, HAAS] {
+        let dialect = Dialect::new(dialect).entry("G31", "params", Json::Null);
+        let answer = dialect.expand(&[
+            "G90 G21 G17 G54",
+            "G0 X0. Y0. Z50.",
+            "G31 X5. F50.",
+            "G0 X0. Y0. Z50.",
+            "G98 G81 X5. Y5. Z-10. R2. F100.",
+            "G80",
+        ]);
+        answer.wrote(&[
+            "G90 G21 G17 G54",
+            "G0 X0. Y0. Z50.",
+            "G31 X5. F50.",
+            "G0 X0. Y0. Z50.",
+            "G98 X5. Y5.",
+            "Z2.",
+            "G1 Z-10. F100.",
+            "G0 Z50.",
+            "G80",
+        ]);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// An arc that runs more than once, or makes more than one turn
+// ---------------------------------------------------------------------------
+
+/// Thread milling from the bottom up. On a Haas `L6` runs the block six times (p. 56: `L` is
+/// the number of whole threads, the rise of the block is one pitch).
+const THREAD_BY_L: [&str; 9] = [
+    "G90 G21 G17 G54",
+    "G0 X0. Y0. Z3.",
+    "G1 Z-20. F300.",
+    "X10.",
+    "G91 G3 I-10. Z2. L6",
+    "G90 G0 X0.",
+    "G98 G81 X5. Y5. Z-22. R-6. F100.",
+    "G80",
+    "M30",
+];
+
+/// Haas, with the mark that says what `L` counts on an arc.
+fn haas_with_repeats() -> Dialect {
+    ["G2", "G3"].iter().fold(Dialect::new(HAAS), |haas, code| {
+        haas.param(code, "L", "arcCount", Json::from("repeat"))
+    })
+}
+
+fn mazak_with_turns() -> Dialect {
+    ["G2", "G3"]
+        .iter()
+        .fold(Dialect::new(MAZAK), |mazak, code| {
+            mazak.param(code, "P", "arcCount", Json::from("turns"))
+        })
+}
+
+#[test]
+fn a_repeated_helix_ends_as_many_pitches_further() {
+    let haas = haas_with_repeats();
+    let expanded = haas.expand(&THREAD_BY_L);
+    assert_eq!(expanded.findings(), [""; 0]);
+    // The tool stands at Z-8 after the thread, not at Z-18.
+    let lines: Vec<&str> = expanded.text().split('\n').collect();
+    assert_eq!(
+        lines[6..10],
+        ["G98 X5. Y5.", "Z-6.", "G1 Z-22. F100.", "G0 Z-8.000"]
+    );
+
+    let mut to_z = THREAD_BY_L[..5].to_vec();
+    to_z.push("G1 X-1. Z20.");
+    // Z2 after the thread and 20 further, still in increments.
+    let extents = haas.run("extents", &[], &to_z, None);
+    assert_eq!(extents.ranges(), ["X -10 10 0", "Y -10 10 0", "Z -20 12 0"]);
+
+    // 23 + 10 to the start, then six turns of 62.864 mm.
+    let time = time(&haas, &THREAD_BY_L[..5]);
+    assert_eq!(time.feed_length(), "410.18");
+}
+
+/// Without a mark that says what a count on an arc means, nothing is known of the arc, nor of
+/// an axis written as an increment.
+#[test]
+fn a_count_the_data_does_not_explain_leaves_the_position_open() {
+    let haas = ["G2", "G3"].iter().fold(Dialect::new(HAAS), |haas, code| {
+        haas.param(code, "L", "arcCount", Json::Null)
+    });
+    haas.expand(&THREAD_BY_L).refused(&["7 start-unknown"]);
+    let extents = haas.run("extents", &[], &THREAD_BY_L[..5], None);
+    assert_eq!(extents.findings(), ["5 arc"]);
+    assert_eq!(extents.ranges(), ["X 0 10 1", "Y 0 0 1", "Z -20 3 1"]);
+    let time = time(&haas, &THREAD_BY_L[..5]);
+    assert_eq!(
+        time.findings(),
+        ["2 position-unknown", "5 position-unknown"]
+    );
+}
+
+/// A count of 1 is one arc, and a count that is no whole number is not read.
+#[test]
+fn only_a_whole_count_is_read() {
+    let haas = haas_with_repeats();
+    let thread = |count: &str| {
+        let arc = format!("G91 G3 I-10. Z2. {}", count);
+        let mut program = THREAD_BY_L[..4].to_vec();
+        program.push(&arc);
+        let answer = haas.run("extents", &[], &program, None);
+        answer.ranges()[2].clone()
+    };
+    assert_eq!(thread("L1"), "Z -20 3 0");
+    assert_eq!(thread("L15"), "Z -20 10 0");
+    for count in ["L#1", "L1.5", "L0"] {
+        assert_eq!(thread(count), "Z -20 3 1", "{}", count);
+    }
+}
+
+/// `P` is the number of pitches of a helix whose end point is written, 1 when it is left out
+/// (Mazak p. 101-102; the threading example of the SmoothG manual H749PB0026E, p. 73, writes
+/// the whole depth in `Z` and the turns in `P`).
+#[test]
+fn the_turns_of_a_helix_are_counted_in_its_length() {
+    let length = |arc: &str| {
+        let program = ["G90 G21 G17 G54", "G0 X10. Y0. Z0.", "G1 Z-30. F300.", arc];
+        let answer = time(&mazak_with_turns(), &program);
+        (answer.feed_length().to_string(), answer.findings().len())
+    };
+    assert_eq!(length("G3 X10. Y0. I-10. Z-18. F300.").0, "93.97");
+    assert_eq!(length("G3 X10. Y0. I-10. Z-18. P1 F300.").0, "93.97");
+    assert_eq!(length("G3 X10. Y0. I-10. Z-18. P6 F300.").0, "407.18");
+    // How the turns of an arc that is no full circle are counted, the manual text does not say.
+    assert_eq!(
+        length("G3 X0. Y10. I-10. Z-18. P2 F300."),
+        ("30.00".to_string(), 2)
+    );
+}
+
+/// `L` on a Fanuc arc is the number of turns of a spiral or a cone, `Q` the change of its
+/// radius per turn (30i-B p. 84-87, 16i/18i-M p. 80). The end point is written, the path
+/// between is no plain arc.
+#[test]
+fn a_fanuc_spiral_is_no_plain_arc() {
+    let fanuc = Dialect::new(FANUC);
+    for spiral in [
+        "G3 X0. Y20. I-10. J0. L3 F100.",
+        "G3 X0. Y20. I-10. J0. Q5. F100.",
+    ] {
+        let program = ["G90 G21 G17 G54", "G0 X10. Y0. Z0.", spiral];
+        let extents = fanuc.run("extents", &[], &program, None);
+        assert_eq!(extents.findings(), ["3 arc"]);
+        assert_eq!(extents.ranges()[..2], ["X 0 10 1", "Y 0 20 1"]);
+        let time = time(&fanuc, &program);
+        assert_eq!(
+            time.findings(),
+            ["2 position-unknown", "3 position-unknown"]
+        );
+    }
+    // The words of another code of the block count nothing on the arc.
+    let program = [
+        "G90 G21 G17 G54",
+        "G0 X10. Y0. Z0.",
+        "G3 X0. Y10. I-10. J0. F100. M98 P1000 L3",
+    ];
+    let extents = fanuc.run("extents", &[], &program, None);
+    assert!(!extents.findings().contains(&"3 arc".to_string()));
+}
+
+/// `TURN=` on a Sinumerik counts whole circles before the arc to the end point (840D sl, NC
+/// programming, 2020, p. 204-205): two turns and a quarter are 141.46 mm, not 125.76 mm.
+#[test]
+fn the_arc_after_the_whole_turns_is_part_of_the_length() {
+    let program = [
+        "G90 G17 G54 G94",
+        "G0 X10 Y0 Z0",
+        "G3 X0 Y10 Z-5 I-10 J0 F100 TURN=2",
+    ];
+    let time = time(&Dialect::new(SINUMERIK), &program);
+    assert_eq!(time.feed_length(), "141.46");
+}
