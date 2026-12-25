@@ -778,7 +778,7 @@ that stopped it is listed with its line and its reason.
 | Dialect | Cycles it writes out |
 |---|---|
 | **Fanuc mill** | `G73`, `G81`, `G82`, `G83`, `G85`, `G86`, `G89` |
-| **Haas** | `G73` (with `Q`), `G81`, `G85` |
+| **Haas** | `G73` (with `Q`; a block with `I`, `J`, `K` or `P` is refused), `G81`, `G85` |
 | **Mazak EIA/ISO** | none |
 | **Heidenhain Klartext** | cycles `200` (drilling) and `201` (reaming), called with `M99`, `CYCL CALL` or `CYCL CALL POS` |
 | **Sinumerik** | `CYCLE81`, `CYCLE82`, `CYCLE83` (with `VARI=1`), `CYCLE85`, `CYCLE86`, `CYCLE89`, also under `MCALL` |
@@ -1009,8 +1009,10 @@ small for the form of its word rounds back to the value the word had: the word s
 *rounded* row says so, and the message begins *Changed nothing: 1 word rounded back to the
 value it is written with* (`F200` plus 0.01 on an IS-B lathe stays `F200`). With **no
 machine chosen**, a word whose value depends on the machine is left as written and listed,
-unless every preset of the dialect would write the same result. A count (a repeat count
-`K`, a dwell, a block number) changes only when you choose its address.
+unless every preset of the dialect would write the same result. A count or a number that
+belongs to a code (the repeat count `K` or `L`, the `P` of a subprogram call) changes only
+when its address is chosen without an axis or an arc centre; beside them it is left as
+written and listed. A dwell or a block number changes only when you choose its address.
 
 **The tool direction is not an arc centre.** On a Fanuc mill, `I`, `J` and `K` under `G43.5`,
 `G41.6` or `G42.6` are the direction of the tool, not the centre of an arc, and they stay so
@@ -1214,8 +1216,8 @@ Words it leaves inside a block it does change are listed too, at information lev
 expression (Okuma `X=V1+2`, Sinumerik `X=R1`); a **code whose words are values** (`G92`,
 `G52`, `G10`, `CYCL DEF 7`, `TRANS`); a **count** reached through the arc centres; and a
 word whose reading **depends on the machine**; and a **value of a cycle** of a chosen address
-(the depths, allowances and taper of a Fanuc lathe cycle, which are not positions). A count you
-choose on purpose still changes (`K` of `G83`). A Sinumerik `Z=AC(3.25)` is an absolute
+(the depths, allowances and taper of a Fanuc lathe cycle, which are not positions). A count
+still changes when its address is chosen without an axis or an arc centre (`K` of `G83`). A Sinumerik `Z=AC(3.25)` is an absolute
 position and is moved; `Z=IC(2)` is an incremental distance and is left.
 
 A word that is no position of the chosen axis is never changed, whatever its letter. With the
@@ -1367,12 +1369,14 @@ many programs start with) ends the tilt and leaves the axes as gEdit knew them. 
 `CYCL DEF 19` turns the rotary axes only when its `19.1` writes a feed `F` or a clearance
 `ABST`; with angles alone gEdit takes the axes as they were. On a 5-axis machine with tool
 centre point control, where the program coordinates turn with the table, a shift stays
-allowed with the table turned. On a Fanuc mill that holds for the table coordinate system
-(parameter 19696 bit 5 = 0), which gEdit assumes; check your machine. Translate says so once per
+allowed with the table turned. That holds for the table coordinate system, which gEdit
+assumes; check your machine. The message names the machine setting that chooses it where the
+dialect has one: parameter 19696 bit 5 = 0 on a Fanuc mill, F85 bit 2 = 0 on a Mazak, and none
+on a Haas. Translate says so once per
 run, at the first block it moves under tool centre point control: an information row (*Block
 under tool centre point control*) and a sentence at the end of the message, *Tool centre point
 control: the shift assumes the table coordinate system (parameter 19696 bit 5 = 0). Check your
-machine.* Nothing is refused for it.
+machine.* (the text of a Fanuc mill). Nothing is refused for it.
 
 ### Rotate
 
@@ -1665,7 +1669,7 @@ the same, the program is moved as written. `G53`, `M91`, `SUPA` and an increment
 |---|---|
 | Machine position | A position in machine coordinates or an incremental return to the reference point; left as written |
 | Word left | Translate only: a word gEdit cannot place; left as written (a shift does not change angles or lengths) |
-| Block under tool centre point control | Translate on a Fanuc mill: the shift assumes the table coordinate system (parameter 19696 bit 5 = 0). One row per run, at the first block the shift moves under tool centre point control |
+| Block under tool centre point control | Translate on a mill: the shift assumes the table coordinate system; the row names the setting of the dialect (parameter 19696 bit 5 = 0 on a Fanuc mill, F85 bit 2 = 0 on a Mazak, none on a Haas). One row per run, at the first block the shift moves under tool centre point control |
 | Drilling R point (Series 15 format) | Translate on a Fanuc lathe set to the *Series 15 format*: the `R` of a drilling cycle is left as written, but on such a machine it can be an absolute position (parameter 5102 bit 6). If yours reads it as absolute, shift it too. Also when only X is shifted |
 | Rounded | Rotate and mirror: **one row per run**, at the first block with a rounded word, with the count of rounded blocks |
 | Blank | Rotate and mirror, Klartext: the workpiece blank (`BLK FORM`) is left as written. It only sets the blank that the control's graphics show. Check it there. One row per run |

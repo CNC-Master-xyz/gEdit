@@ -464,11 +464,13 @@ newer control generation are **not covered**.
 
 It was written from the Haas operating manual and training booklet of that generation. Only
 part of the operating manual could be read, so many codes below `G154` rest on the training
-booklet alone. **Nothing was tried on a machine, and no real CAM output of this control was
-available**: the code help and the commands rest on the manuals only. Check against your own
-control.
+booklet alone. **Nothing was tried on a machine, and no program written by a CAM system for this
+control was available**: the code help and the commands rest on the manuals only. Check against
+your own control.
 
-**How it is chosen:** see [Which dialect a file gets](#which-dialect-a-file-gets).
+**How it is chosen:** see [Which dialect a file gets](#which-dialect-a-file-gets). In the dialect
+list it stands under its own name, **Haas milling**, after *Fanuc (ISO) · mill* and
+*Fanuc (ISO) · lathe*.
 
 **What the program writes.**
 
@@ -479,8 +481,8 @@ control.
   names the program that holds a pocket contour.
 - **Block numbers that are pointed at.** Renumber rewrites the `P` of `M97` and `M96`, and
   `GOTO`; an `M99 P…` in a main program is reported and not renumbered.
-- **Compare** keeps the parenthesised text of `G47`, `M95` and `M109`, which is data and no
-  comment.
+- **Compare** and **Remove Comments** keep the parenthesised text of `G47`, `M95` and `M109`,
+  which is data and no comment.
 
 **Codes.** gEdit knows 285 codes (8 not verified yet) and 26 addresses for this dialect. The
 Haas file adds 115 entries, replaces 33 Fanuc ones and removes three: `G7.1`, `G12.1` and
@@ -515,19 +517,27 @@ Where a command cannot read a block safely it refuses or leaves it and says so.
 | In the program | What happens |
 |---|---|
 | A repeat `L` on a drilling or five-axis cycle | Counted: the positions after `G91 … L5` are those of the fifth hole. `L` is not a repeat on `G12`, `G13` or `G70`–`G72`, and `K` is never one |
+| A repeat `L` on a full circle written with `I`, `J`, `K`, with its rise as an increment (`G91 G3 I-10. Z2. L6`) or no rise | Counted: positions, Extents, Statistics and Time and Expand Drilling Cycles use all six turns |
 | A probing move `G31`, `G36`, `G37` | The position after it is not known, so a change that needs it is refused |
 | Mirror by axis, `G101` / `G100` | The blocks are refused until every mirrored axis is switched off |
 | `G154 P1`, `P2`, … | Extents gives each work offset its own rows |
-| A position after `M97`, `M98`, `G150` or `G188` | Not taken for known |
+| A position after `M97`, `M98`, `G150` or `G188`, or at a block that `M96`, `M97`, `M98 Q` or `M99 P` jumps to by its number | Not taken for known until the program writes it |
+| A part behind `M30` that `M97` calls | Check Program reads it with the spindle of its call |
+| `M101 I…`, `M102 I… J…` | The words are times in seconds: Rotate and Mirror leave them |
+| Address Arithmetic | A count (`L`, `K`, the `P` of `M97` or `G187`, …) chosen together with an axis or an arc centre is left as written and listed. Chosen on its own, it is calculated |
+| `G43.4` under Translate | The note speaks of the table coordinate system; no Haas manual names the setting, so none is named |
 
 **Refused or left.**
 
 | Blocks | Why |
 |---|---|
-| Expand Drilling Cycles writes out `G73` (with `Q`), `G81` and `G85`. The other cycles, `G83` among them, are refused | The control's settings change how they move (setting 52 for `G83`), or gEdit has no description of them |
+| Expand Drilling Cycles writes out `G73` (with `Q`), `G81` and `G85`. The other cycles, `G83` among them, and a `G73` with `I`, `J`, `K` or `P`, are refused | The control's settings change how they move (setting 52 for `G83`), or gEdit has no description of them |
+| An arc with `L` that is not such a full circle (a partial arc, an arc with `R`, or a rise written as a position that changes) | How the runs go is not known: the arc is "not resolved" in Extents, Statistics and Time and the Backplot, and a change that needs its end is refused |
+| Pockets, circles, hole patterns and engraving (`G12`, `G13`, `G70`–`G72`, `G47`, `G150`) | gEdit does not work out their size. Extents counts X, Y and the depth as not resolved, the position after the block is unknown, and the Backplot leaves the block out and says so |
 | From `G51`, `G68`, `G101` or `G107` until it ends | Scaling, rotation, mirror or cylindrical interpolation is in force |
 | A tapping cycle or a thread | Scale Feed and Scale Spindle Speed leave its feed and speed |
 | `G150 P` under Address arithmetic | The contour program is not moved, so the block is left and listed |
+| Blocks behind a local call, on a program with a rotary axis | The `A`, `B` or `C` position is unknown until written, so Rotate or Mirror can refuse them |
 
 **Settings that change the meaning.** gEdit cannot tell how your control is set. With
 **setting 29** on, `G91` holds for its own block only, and gEdit reads it as staying in force.
@@ -535,33 +545,13 @@ With **setting 33** set to another reading, `G52` and `G92` mean something else.
 
 ### Haas: check these by hand
 
-Nothing here was corrected yet. Check the result of a command where your program does one of
-these.
+gEdit does not handle these. Check the result of a command where your program does one of
+them.
 
-- **Remove Comments** removes the text in parentheses of `G47` (engraving), `M95` and `M109`,
-  although the control needs it. Keep these blocks, or undo.
-- **Arcs with a turn count** (`G91 G3 I-10. Z2. L6`): gEdit counts one turn. Expand Drilling
-  Cycles can write a wrong return height for the next cycle (in that example, `Z-18.` where
-  `Z-8.` is right), and Extents and Statistics and Time count one turn.
 - **`G91` under setting 29:** in `G91 X10.` / `X20.` the second block is read as a distance,
   although your control may read it as a position.
-- **A `G31` of your own:** if a code file of yours replaces `G31` and names no words for it,
-  Expand Drilling Cycles can write `G31` for the drilling feed.
-- **`M96 P… Q…`** (jump when an input is off): a selection at the jump target is rotated as if
-  no jump had happened.
-- **A part called by `M97`** (also `M98 Q…` on Fanuc): a selection that starts in it is rotated
-  as if it were reached from the block in front of it.
-- **The same part behind `M30`:** Check Program may report that it never runs, and may warn
-  that the spindle is stopped in it.
-- **`M101 I1.`:** Rotate refuses the run over the word `I`.
-- **Address arithmetic** multiplies counts and numbers as if they were lengths, for instance in
-  `G12 … D1 L3`, `G187 P2`, `G103 P5`, `G81 … L3` and `G2 … P2`. Leave those words out of the
-  selection.
-- **`G43.4`** with a tool length offset: the note of Translate names a Fanuc parameter (19696).
-  The note is about a Fanuc control, not yours.
-- **Pockets, circles and hole patterns** (`G12`, `G13`, `G70`–`G72`): Extents counts the centre
-  or start position only, not the size of the pocket or the holes of the pattern, and says
-  nothing about it.
+- **`L` on a straight move** (`G91 G1 X10. L3`): the repeat is not read. gEdit counts one move,
+  so positions, Extents and Statistics and Time can be short.
 
 ## The Mazak EIA/ISO milling profile
 
@@ -572,10 +562,12 @@ unless this section says otherwise.
 
 It was written from the Mazak programming manuals (Fusion 640M, Matrix, Matrix 2 and SmoothG),
 which differ in places; the code help says so where it matters. **Nothing was tried on a
-machine, and no real CAM output of this control was available**: the code help and the commands
-rest on the manuals only. Check against your own control.
+machine, and no program written by a CAM system for this control was available**: the code help
+and the commands rest on the manuals only. Check against your own control.
 
-**How it is chosen:** see [Which dialect a file gets](#which-dialect-a-file-gets).
+**How it is chosen:** see [Which dialect a file gets](#which-dialect-a-file-gets). In the dialect
+list it stands under its own name, **Mazak EIA/ISO milling**, after *Fanuc (ISO) · mill*,
+*Fanuc (ISO) · lathe* and *Haas milling*.
 
 **What the program writes.**
 
@@ -621,44 +613,39 @@ Where a command cannot read a block safely it refuses or leaves it and says so.
 | In the program | What happens |
 |---|---|
 | A repeat `L` on a drilling cycle | Counted: the positions after `G91 … L5` are those of the fifth hole. A tapping cycle is counted too |
+| Turns `P` of a full circle helix (`G2 X0. Y0. Z-12. I10. J0. P6`) | Counted: Statistics and Time gives the length of all six turns |
 | A probing or skip move `G31`, `G31.1`–`G31.3`, `G37` | The position after it is not known, so a change that needs it is refused |
+| A position at a block that `M98 H` or `M99 P` jumps to by its number | Not taken for known until the program writes it |
+| A part behind `M30` that `M98 H` calls | Check Program reads it with the spindle of its call |
 | Mirror by axis, `G51.1` / `G50.1` | The blocks are refused until every mirrored axis is switched off |
 | `G66`, `G66.1` and `G130` (a macro at every following position, until `G67`) | The blocks behind them are refused |
 | `M998 S…` | The `S` is a program number: Scale Spindle Speed leaves it as written |
+| Address Arithmetic | A count (`L`, the `P` of `M98` or `G61.1`, `H` of `G84`, …) chosen together with an axis or an arc centre is left as written and listed. Chosen on its own, it is calculated. A hole pattern (`G34.1`, `G35`, `G36`, `G37.1`) is left whole |
+| `G43.4` under Translate | The note names the Mazak setting, F85 bit 2 = 0 |
 
 **Refused or left.**
 
 | Blocks | Why |
 |---|---|
 | Expand Drilling Cycles: every drilling and boring cycle | A cycle block without a position only stores its data on this control, which gEdit cannot write out. Nothing is changed |
-| Hole patterns (`G34.1`, `G35`, `G36`, `G37.1`) and the block behind them | gEdit does not work out the positions of the pattern |
-| Spirals `G2.1`, `G3.1` and the blocks behind them until `G0`–`G3`, `G6.1` or `G33` | A selection behind a spiral would turn the wrong centre |
+| Hole patterns (`G34.1`, `G35`, `G36`, `G37.1`) and the block behind them | gEdit does not work out the positions of the pattern. Extents counts X, Y and the depth of the holes as not resolved |
+| An arc with `P` other than 1 that is not a full circle written with `I`, `J`, `K` | How the turns are counted is not known: the arc is "not resolved" in Extents, Statistics and Time and the Backplot |
+| Spirals `G2.1`, `G3.1` and the blocks behind them until `G0`–`G3`, `G6.1` or `G33` | A selection behind a spiral would turn the wrong centre. Their colour in the editor is that of a straight feed move, not of an arc |
 | `G5 P2` to `P0` (high-speed mode) | The control reads positions there as increments, even under `G90` |
 | Tilted planes, `G92.5` turns, the faces `G17.1`–`G17.5` | A coordinate frame is in force. After `G17.1`–`G17.5` gEdit refuses to the end of the program |
 | Tapping cycles | Scale Feed and Scale Spindle Speed leave the pitch and the speed |
 | `E` of `G77`, `G79` and `G85`, a second feed | Scale Feed leaves it as written and reports it |
+| Blocks behind a local call, on a program with a rotary axis | The `A`, `B` or `C` position is unknown until written, so Rotate or Mirror can refuse them |
 
 ### Mazak: check these by hand
 
-Nothing here was corrected yet. Check the result of a command where your program does one of
-these.
+gEdit does not handle these. Check the result of a command where your program does one of
+them.
 
-- **A second feed `E`** (`G77 … F100. E500.`): at 50 % `F` is halved and `E` is not.
-- **A `G31` of your own:** if a code file of yours replaces `G31` and names no words for it,
-  Expand Drilling Cycles can write `G31` for a feed.
-- **A part called by `M98 H…` behind `M30`:** Check Program may report that it never runs, and
-  may warn that the spindle is stopped in it.
-- **`G68.2`** and the other blocks whose words belong to the code (`G68.4`, `G53.1`, `G5`):
-  gEdit uses a workaround for the check that such a code stands alone in its block. No wrong
-  result is known.
-- **Address arithmetic** multiplies counts and numbers as if they were lengths, for instance the
-  `K6` of `G34.1`, `G81 … L3`, `G84 … H100`, `G61.1 P3` and `G2 … P2`. Leave those words out of
-  the selection.
-- **Turns of a helix** (`G2 … P…`): Statistics and Time counts one turn.
+- **A second feed `E`** (`G77 … F100. E500.`): at 50 % `F` is halved and `E` is not. gEdit
+  says so in a note.
 - **Behind a spiral,** a hole pattern or cycle with no `G0` or `G1` in front of it is left out
   too, more than is needed.
-- **`G43.4`** with a tool length offset: the note of Translate names a Fanuc parameter (19696).
-  On a Mazak the setting is parameter F85 bit 2.
 
 ## The Fanuc (ISO) lathe profile
 

@@ -485,11 +485,15 @@ header"). The same text behind code is an ordinary comment. The rule is general:
 comment that the dialect's detection treats as a decisive mark of the dialect stays, because
 removing it would also remove what identifies the file.
 
-Every comment that was kept is listed in Results with the reason.
+**Comments the control reads stay**, the same ones review mode keeps
+([the list](README.md#comparing-two-programs)): alarm and stop messages (`#3000`, `#3006`), the
+text of an Okuma `MSG (…)` or `G215 (…)`, the Sinumerik cycle markers `*RO*` and `*HD*`, and on
+Haas the engraving text of `G47`, the time of `M95` and the prompt of `M109`. A line that stays
+for this reason keeps all its comments. Two comments on that list still go: the program name
+follows its own option, and a comment kept in review mode only because it holds a `%` is
+removed, which is the cure.
 
-**On Haas, keep three kinds of block out of it.** The text in parentheses of `G47`, `M95` and
-`M109` is data the control reads, and Remove Comments removes it
-([Haas](dialects.md#haas-check-these-by-hand)).
+Every comment that was kept is listed in Results with the reason.
 
 ### Convert Case…
 

@@ -839,9 +839,10 @@ case is on only for Sinumerik; cycle names are off.
 
 | Dialect | Case | Comments the control reads, which stay |
 |---|---|---|
-| Fanuc mill and lathe | off: the control has no lower case and drops it on input | The program title in the first block (`O1001 (BRACKET)`, `:1001`, `<NAME>`); an alarm or stop message (`#3000=`, `#3006=`); a `%` inside a comment, which ends the program on input |
+| Fanuc mill and lathe, Mazak | off: the control has no lower case and drops it on input | The program title in the first block (`O1001 (BRACKET)`, `:1001`, `<NAME>`); an alarm or stop message (`#3000=`, `#3006=`); a `%` inside a comment, which ends the program on input |
+| Haas | off: as on Fanuc | As on Fanuc, and the engraving text of `G47`, the time of `M95` and the prompt of `M109` |
 | Heidenhain Klartext | off (switch it on if your control takes lower case; modern controls convert it to upper case when they load a program) | None. The `;` labels of the cycle parameters and the `*` structure blocks go with comments |
-| Okuma OSP | off | A `%` inside a comment (kept to be safe) |
+| Okuma OSP | off | The text of `MSG (…)` and, on the lathe, of `G215 (…)`; a `%` inside a comment (kept to be safe) |
 | Sinumerik (turning and milling) | on: the control does not tell case apart, except in tool names, which are strings | The `;$PATH=` header, which files the program on import; the cycle-screen markers `*RO*` and `*HD*` |
 
 On Okuma, a block number that stays is compared as text: `N0123` is not `N123`.
