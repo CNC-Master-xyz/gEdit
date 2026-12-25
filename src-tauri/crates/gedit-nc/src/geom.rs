@@ -379,11 +379,11 @@ fn detail_text(item: &Refusal) -> Option<String> {
         }
         "selection-mode" => {
             let (code, place) = match detail.strip_prefix(SET_IN_UNKNOWN) {
-                Some(code) => (
-                    code,
-                    "where gEdit cannot tell the work coordinate system",
+                Some(code) => (code, "where gEdit cannot tell the work coordinate system"),
+                None => (
+                    detail.strip_prefix(SET_IN_MACHINE)?,
+                    "in machine coordinates",
                 ),
-                None => (detail.strip_prefix(SET_IN_MACHINE)?, "in machine coordinates"),
             };
             Some(format!(
                 "this block runs under {}, which was written {} and is left as written there; the mirror would have to swap it. Write the arc direction or the compensation side again in this block",

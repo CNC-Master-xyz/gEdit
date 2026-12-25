@@ -26,6 +26,7 @@ use crate::modal::{self, py_str, ModalInterpreter, Rotary, RotaryState};
 use crate::re::Regex;
 use crate::run::{self, count_text, decimals_param, thousands, Decimals};
 use crate::script::{self, Outcome};
+use crate::word_marks::{stored_feed, stored_feed_max};
 
 /// The tool axis a drilling cycle drills along while the plane in force is `XY` (R8).
 const TOOL_AXIS: &str = "Z";
@@ -181,6 +182,7 @@ fn reason_text(reason: &str) -> (&'static str, Option<&'static str>) {
             "word that cannot be read",
             Some("words that cannot be read"),
         ),
+        "stored-feed" => ("stored feed number", Some("stored feed numbers")),
         "data" => ("data word", Some("data words")),
         "incremental" => ("incremental word", Some("incremental words")),
         "expression" => ("variable or expression", Some("variables or expressions")),
@@ -212,6 +214,7 @@ fn short_text(reason: &str) -> &'static str {
         "cycle-plane" => "outside the XY plane",
         "cycle-expression" => "a variable position",
         "cycle-unresolved" => "a position whose reading depends on the machine",
+        "stored-feed" => "a stored feed number",
         "cycle-empty" => "an empty position on the tool axis",
         "cycle-level-outside" => "it starts at the level of the lines above the selection",
         "pole" => "a pole that cannot be moved",
@@ -594,6 +597,10 @@ struct Setup<'a> {
     scaled_axes: BTreeSet<String>,
     letters: BTreeSet<String>,
     machine: Json,
+    /// `addresses.storedFeedMax`: a feed written as a whole number from 1 to this, without a
+    /// point, picks a feed stored on the machine (Okuma `F1` to `F9`); 0 where there is no
+    /// such thing.
+    stored_feed_max: i64,
     power_on_units: String,
     /// The presets a no-machine result has to agree with.
     presets: Vec<Json>,
@@ -707,6 +714,7 @@ impl<'a> Setup<'a> {
             touches_positions,
             scaled_axes,
             machine,
+            stored_feed_max: stored_feed_max(profile),
             power_on_units,
             presets,
             resolved: RefCell::new(HashMap::new()),
@@ -5217,6 +5225,20 @@ impl<'a> Run<'a> {
         };
         let number = lex::decimal_of(literal);
         let one = Decimal::from_int(1);
+        // A one-digit feed without a point is the number of a stored feed, not a rate.
+        let feed = setup.stored_feed_max > 0 && class.starts_with("feed");
+        if feed && !literal.has_point && stored_feed(&literal.raw, setup.stored_feed_max).is_some()
+        {
+            return Ok(Out::skip(
+                line,
+                "stored-feed",
+                format!(
+                    "{}: without a decimal point, one digit from 1 to {} picks a feed that is stored on the machine, not a feed rate",
+                    written, setup.stored_feed_max
+                ),
+                written,
+            ));
+        }
 
         if class == "count"
             || (!params.additive && (literal.has_point || is_whole(&params.apply(&number, &one))))
@@ -5225,6 +5247,17 @@ impl<'a> Run<'a> {
             // same in every reading (multiplying is unit-free).
             let exact = params.apply(&number, &one);
             let (text, rounded) = self.write_literal(&exact, literal)?;
+            let text = match self.feed_result(feed, text, class, units) {
+                Ok(text) => text,
+                Err(why) => {
+                    return Ok(Out::skip(
+                        line,
+                        "stored-feed",
+                        format!("{}: {}", written, why),
+                        written,
+                    ))
+                }
+            };
             return Ok(self.edit_or_same(block, line, span, text, rounded, written, is_cycle));
         }
 
@@ -5312,7 +5345,43 @@ impl<'a> Run<'a> {
                 }
             }
         }
+        let text = match self.feed_result(feed, text, class, units) {
+            Ok(text) => text,
+            Err(why) => {
+                return Ok(Out::skip(
+                    line,
+                    "stored-feed",
+                    format!("{}: {}", written, why),
+                    written,
+                ))
+            }
+        };
         Ok(self.edit_or_same(block, line, span, text, done.rounded, written, is_cycle))
+    }
+
+    /// A new feed that would read as the number of a stored feed is written with a point,
+    /// where the point does not change what the number is worth; else why it is not written.
+    fn feed_result(
+        &self,
+        feed: bool,
+        text: String,
+        class: &str,
+        units: &str,
+    ) -> Result<String, String> {
+        if !feed || stored_feed(&text, self.setup.stored_feed_max).is_none() {
+            return Ok(text);
+        }
+        let pointed = format!("{}.", text);
+        let value = |text: &str| {
+            lex::parse_number(text).and_then(|literal| self.setup.resolve(&literal, class, units).0)
+        };
+        if value(&text).is_some_and(|found| value(&pointed) == Some(found)) {
+            return Ok(pointed);
+        }
+        Err(format!(
+            "the result {} would pick a stored feed, and with a decimal point it would be another value on this machine",
+            text
+        ))
     }
 
     /// Whether every preset reads this word as written (§7.15): then all of them write the

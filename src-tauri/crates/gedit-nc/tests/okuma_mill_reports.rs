@@ -370,7 +370,10 @@ fn a_spindle_position_is_not_scaled_as_a_speed() {
         answer.message()
     );
     // The `G297` above a selection counts.
-    let answer = Run::new(&program).percent(120).selected(4, 6).command("scale_speed");
+    let answer = Run::new(&program)
+        .percent(120)
+        .selected(4, 6)
+        .command("scale_speed");
     answer.unchanged();
     answer.says(4, "a spindle position");
     answer.says(6, "a spindle position");
@@ -935,4 +938,17 @@ fn check_program_does_not_compare_a_spindle_position_with_the_top_speed() {
         "{}",
         answer.payload.dump()
     );
+}
+
+#[test]
+fn address_arithmetic_leaves_a_stored_feed_and_writes_none() {
+    let program = ["G90 G17 G94", "G15 H1", "G1 X10 F100", "X20 F5", "X30 F40."];
+    let answer = Run::new(&program)
+        .param("addresses", Json::Arr(vec![Json::from("F")]))
+        .param("operation", Json::from("multiply"))
+        .param("operand", Json::from("0.05"))
+        .command("address_arithmetic");
+    // 100 x 0.05 is 5, which without a point would pick stored feed 5.
+    answer.wrote(&["G90 G17 G94", "G15 H1", "G1 X10 F5.", "X20 F5", "X30 F2."]);
+    answer.says(4, "picks a feed that is stored on the machine");
 }
