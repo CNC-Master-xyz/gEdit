@@ -187,15 +187,15 @@ describe('moves', () => {
     expect(entry('G31').params?.map((p) => p.address)).toEqual(['X', 'Y', 'Z', 'F']);
   });
 
-  it('G2 and G3 know L as a number of turns, which a rotation keeps, and warn that the commands count one turn', () => {
+  it('G2 and G3 know L as a number of runs, which a rotation keeps and the commands count', () => {
     for (const code of ['G2', 'G3']) {
       const { params, sets, group, modal } = lookupCode(DBS.fanuc, code)!;
       expect(entry(code), code).toMatchObject({ sets, group, modal });
       expect(entry(code).params?.filter((p) => p.address !== 'L'), code).toEqual(params);
       // Not a length and not the arc radius (`declared_radius` in path.rs): L6 would read as 0.006 mm.
-      expect(param(code, 'L'), code).toMatchObject({ min: 1, unit: 'count', position: 'none' });
+      expect(param(code, 'L'), code).toMatchObject({ min: 1, unit: 'count', position: 'none', arcCount: 'repeat' });
       expect(param(code, 'L')?.lengthAlong, code).toBeUndefined();
-      expect(entry(code).description, code).toMatch(/count one turn only.*start level.*extents.*time/);
+      expect(entry(code).description, code).toMatch(/counts every run of a full circle.*marks the arc as not resolved/);
     }
   });
 
