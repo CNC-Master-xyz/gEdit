@@ -17,6 +17,7 @@ use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::modal::{self, py_str, FeedModeTracker};
 use crate::run::{self, count_text, lower_first, thousands, Decimals, Finding, Findings};
 use crate::script::{self, Outcome};
+use crate::word_marks::{set_spindle_word, Angle};
 
 /// The command's name in its errors.
 const SCRIPT: &str = "Scale spindle speeds";
@@ -549,23 +550,6 @@ fn spindle_choice(tokens: &[Token], tracker: &FeedModeTracker) -> Option<(Option
     None
 }
 
-/// `(code, line)` while the plain spindle word is a position of the spindle and no speed.
-type Angle = Option<(String, i64)>;
-
-/// Applies the `sets.spindleWord` of the codes of one line: `angle` (Okuma `G297`) makes the
-/// plain spindle word a position of the spindle from here on, `speed` (`G296`) ends that.
-fn set_spindle_word(angle: &mut Angle, codes: &CodeEntries, entries: &[&Json], line: i64) {
-    for entry in entries {
-        match codes.of(entry).sets.text("spindleWord") {
-            Some("angle") => {
-                *angle = Some((py_str(entry.get("code")), line));
-            }
-            Some("speed") => *angle = None,
-            _ => {}
-        }
-    }
-}
-
 /// Whether `spindleWord` speaks of this word: the plain speed word of the main spindle.
 fn may_be_angle(word: &SpeedWord) -> bool {
     matches!(word.kind, WordKind::Speed | WordKind::Main)
@@ -898,7 +882,7 @@ fn tap_speeds(
             block::read_line(&mut tracker, line, true, true);
             flags.add(&tracker, line);
             let number = base_line + line.index as i64 - first;
-            set_spindle_word(&mut angle, codes, &line.entries, number);
+            set_spindle_word(&mut angle, codes, line.entries.iter().copied(), number);
             for (entry, kind) in &line.written {
                 let code = entry.get("code").as_str().unwrap_or("");
                 let cycle = codes.of(entry).sets.text("cycle");
@@ -1519,7 +1503,7 @@ fn walk(
             set_spindle_word(
                 &mut angle,
                 codes,
-                &block_entries(&above_tokens, &tracker),
+                block_entries(&above_tokens, &tracker),
                 offset as i64 + 1,
             );
             if let Some(code) = code_with(&block_entries(&above_tokens, &tracker), |entry| {
@@ -1600,7 +1584,7 @@ fn walk(
             set_spindle_word(
                 &mut angle,
                 codes,
-                &line.entries,
+                line.entries.iter().copied(),
                 base_line + line.index as i64,
             );
         }

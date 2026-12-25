@@ -17,6 +17,7 @@ use crate::modal::{self, py_str, FeedModeTracker};
 use crate::re::{Match, Regex};
 use crate::run::{self, Finding, Group};
 use crate::script::{self, Outcome};
+use crate::word_marks::{set_spindle_word, Angle};
 
 /// Between the tool and its description in the summary counts.
 const LOOK_ABOVE: i64 = 3;
@@ -935,6 +936,8 @@ fn build(
     spec.speed_unit = if tracker.css { "surface" } else { "rpm" }.to_string();
     let mut surface = Surface::new(&spec.units);
     surface.read(codes, &tracker.written_entries());
+    // While an `S` is a position of the spindle (`G297`), it is no speed of any tool.
+    let mut angle: Angle = None;
     let mut state: Option<LineState> = None;
     // The program starts seen so far, and the rows that stand for the programs after the
     // first one and for the tool changes without a number.
@@ -950,7 +953,9 @@ fn build(
             let (above_tokens, next) = lex::tokenize_line(text, cp, above_state);
             above_state = Some(next);
             above.update(&above_tokens, lex::continues_block(text, cp));
-            surface.read(codes, &above.written_entries());
+            let written = above.written_entries();
+            surface.read(codes, &written);
+            set_spindle_word(&mut angle, codes, written.iter().map(|(entry, _)| *entry), 0);
             if modal::program_start_of(text, cp).is_some() {
                 programs += 1;
             }
@@ -993,6 +998,12 @@ fn build(
             flags.add(&tracker, block_line);
             surface.read(codes, &block_line.written);
             let number_line = number_of(i);
+            set_spindle_word(
+                &mut angle,
+                codes,
+                block_line.written.iter().map(|(entry, _)| *entry),
+                number_line,
+            );
             if let Some(start) = modal::program_start_of(line, cp) {
                 programs += 1;
                 if programs > 1 {
@@ -1132,6 +1143,7 @@ fn build(
                     number_line,
                     &note,
                     &all,
+                    &angle,
                 );
                 if moves_an_axis(&block_line.tokens, spec) {
                     pending.hand_to(row_of(&mut rows, &mut others, owner_of(current, called)));
@@ -1314,6 +1326,7 @@ fn collect(
     line: i64,
     note: &Note,
     block_tokens: &[Token],
+    angle: &Angle,
 ) {
     // A dwell block holds a time, not a feed and not a speed.
     if flags.f_not_feed {
@@ -1380,7 +1393,9 @@ fn collect(
         let is_feed = address == spec.feed_address || PER_TOOTH_ADDRESSES.contains(&address);
         if main || (!is_feed && address == spec.spindle_address) {
             // P10: `S1=900` where spindle 1 is the main spindle is read like a plain `S`.
-            if limit_code.is_some() {
+            if let Some((code, _)) = angle {
+                row.skip(&format!("angle:{code}"), line);
+            } else if limit_code.is_some() {
                 row.skip("limit", line);
             } else {
                 row.add("speed", speed_unit, (value, text()), line, speed_note());
@@ -1567,6 +1582,12 @@ fn findings_of(row: &Row) -> Vec<Finding> {
                  code is a threading cycle on another kind of machine or in another \
                  G-code system",
                 blocks_text(count)
+            )
+        } else if let Some(code) = reason.strip_prefix("angle:") {
+            format!(
+                "the S of {} is a spindle position ({} is in force), not a spindle speed",
+                blocks_text(count),
+                code
             )
         } else if reason == "css" {
             format!(

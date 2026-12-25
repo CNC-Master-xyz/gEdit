@@ -23,6 +23,7 @@ use crate::run::{
     Decimals, Finding, Findings,
 };
 use crate::script::{self, Outcome};
+use crate::word_marks::{stored_feed, stored_feed_max};
 
 /// The command's name in its errors.
 const SCRIPT: &str = "Scale feed rates";
@@ -227,11 +228,7 @@ impl Params {
             decimals,
             numbers,
             feed_address,
-            stored_feed_max: profile
-                .get("addresses")
-                .get("storedFeedMax")
-                .as_int()
-                .unwrap_or(0),
+            stored_feed_max: stored_feed_max(profile),
             per_revolution,
             inverse_time: values.get("inverseTime").is_true(),
             limit_class,
@@ -440,13 +437,6 @@ impl<'p> Reading<'p> {
         self.cache.insert(key, found.clone());
         found
     }
-}
-
-/// The number of the stored feed that the value `text`, written without a point, picks on a
-/// control whose profile has `addresses.storedFeedMax`; `None` for every other value.
-fn stored_feed(text: &str, max: i64) -> Option<i64> {
-    let number: i64 = text.parse().ok()?;
-    (1..=max).contains(&number).then_some(number)
 }
 
 /// The motion code in force after a block: the last one it writes, else the one before.

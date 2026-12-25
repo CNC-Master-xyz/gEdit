@@ -636,3 +636,32 @@ fn every_tool_change_code_of_the_profile_is_a_change() {
         assert_eq!(check_lines(&answer, "toolChangeSpindle"), ["6"], "{}", code);
     }
 }
+
+// ---------------------------------------------------------------------------
+// The reports: a spindle position is no speed of a tool, a stored feed is no feed rate
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_spindle_position_is_not_in_the_speed_range_of_a_tool() {
+    let program = [
+        "G15 H1",
+        "T1 M6",
+        "G0 X0 S1000 M3",
+        "G297",
+        "S90",
+        "G296",
+        "S1200",
+        "G1 X1 F100",
+    ];
+    let answer = angle_marks(Run::new(&program)).command("tool_list");
+    assert_eq!(answer.column("speed"), ["1000-1200"], "{}", answer.payload.dump());
+    answer.says(
+        5,
+        "T1: the S of 1 block is a spindle position (G297 is in force), not a spindle speed",
+    );
+    // The `G297` above a selection counts.
+    let program = ["G15 H1", "G297", "T1 M6", "S90", "G1 X1 F100"];
+    let answer = angle_marks(Run::new(&program).selected(3, 5)).command("tool_list");
+    assert_eq!(answer.column("speed"), [""], "{}", answer.payload.dump());
+    answer.says(4, "a spindle position");
+}
