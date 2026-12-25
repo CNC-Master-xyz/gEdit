@@ -35,6 +35,7 @@ Wrong reports of the built-in commands, fixed:
 
 - **A tool number given as a variable** (`T#5`, `T=R5`, `T=V5`, `TOOL CALL Q5`) is now a tool change to a tool gEdit cannot name, with its own row in the tool list, Extents, Statistics and Time and the program map. Before, the positions, times and speeds after it were booked to the tool before.
 - **Sinumerik `TURN=R1`** (the number of turns as a variable) was read as no extra turn. Extents, Statistics and Time and the Backplot now say that they cannot compute this arc.
+- **Work offsets that differ only in their number** (`G54.1 P1` and `P2`, `G15 H1` and `H2`, Klartext cycle 247) were one row in Extents, and the Backplot did not note that they are laid over each other. Each number is now an offset of its own.
 
 ## v1.2.0 (2026-12-08)
 

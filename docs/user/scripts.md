@@ -665,7 +665,10 @@ the `X`, `Y` and `Z` are the tool tip in the workpiece, and they are in the rang
 **Work offsets and shifts.** A change of work offset starts a new group. So does a shift
 written over it (a local shift `G52`, `G92`, Sinumerik `TRANS`), and the group is named for
 both (`G54 + G52 (line 8)`), because the positions after it are in another system than
-those before. A speed clamp such as `G50 S2000` is not a shift.
+those before. A speed clamp such as `G50 S2000` is not a shift. Offsets that differ only in
+their number are different offsets (`G54.1 P1` and `G54.1 P2`, `G15 H1` and `G15 H2`, the
+`Q339` of Klartext cycle 247); a number written as a variable starts a group of its own each
+time.
 
 **"Not resolved"** means gEdit would have had to guess, so it counted instead. The
 findings under the table say which and why, once per kind:

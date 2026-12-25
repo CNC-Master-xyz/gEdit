@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-299 entries of the code databases have a row here and carry `"review": "pending"`. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+300 entries of the code databases have a row here and carry `"review": "pending"`. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 
@@ -9,17 +9,17 @@ How to work through it:
 3. The source column is what the round recorded. The record names the manual and the pages by topic, not per entry; where the page of one entry is not recorded, the row says so.
 4. When a dialect is fully ticked, a later batch removes the marks.
 
-The record in bugfix-round-1.md section 7 counts the entries differently (10 Okuma, 24 Sinumerik, 24 Klartext, "the Fanuc entries"); these are the counts in the data today, from the `review: pending` marks of the files (151 before the v1.2.0 NC fix round, 33 added there, 23 added by P4b, 79 added by the [control help round](#added-in-the-control-help-round), and 13 that no earlier count had a row for: the three system B turning passes that the system A file also carries, and ten Sinumerik drilling and tapping cycles; their rows are below):
+The record in bugfix-round-1.md section 7 counts the entries differently (10 Okuma, 24 Sinumerik, 24 Klartext, "the Fanuc entries"); these are the counts in the data today, from the `review: pending` marks of the files (151 before the v1.2.0 NC fix round, 33 added there, 23 added by P4b, 79 added by the [control help round](#added-in-the-control-help-round), and 13 that no earlier count had a row for: the three system B turning passes that the system A file also carries, and ten Sinumerik drilling and tapping cycles; their rows are below; and one added with the [fixes of the built-in reports](#changed-with-the-fixes-of-the-built-in-reports)):
 
 | Dialect | File | Entries |
 |---|---|---|
-| Fanuc mill | `fanuc.json` | 49 |
+| Fanuc mill | `fanuc.json` | 50 |
 | Fanuc lathe (system A) | `fanuc-lathe.json` | 24 |
 | Fanuc lathe, system B | `fanuc-lathe-b.json` | 14 |
 | Heidenhain Klartext | `heidenhain.json` | 71 |
 | Okuma | `okuma.json` | 45 |
 | Sinumerik (turning and milling) | `sinumerik.json` | 96 |
-| **Total** | | **299** |
+| **Total** | | **300** |
 
 The 111 templates have their own page: [templates.md](templates.md).
 
@@ -324,9 +324,17 @@ These rows are on the page already (under their section above). Read the change;
 | [ ] | `CYCLE92` | Parting-off cycle | 840D sl NC programming, SW 4.94 (2020) p.1080-1082 | **Changed in the control help round:** `_DMODE` and `_AMODE` added (17 arguments). |
 | [ ] | `CYCLE930` | Grooving cycle | 840D sl NC programming, SW 4.94 (2020) p.1121-1123 | **Changed in the control help round:** `_NR`, `_FALX`, `_FALZ`, `_DMODE` and `_AMODE` added (26 arguments). |
 
+## Changed with the fixes of the built-in reports
+
+Entries the fixes of 2026-12-25 added or changed, each from a manual. All of it is review pending: nothing was tried on a control.
+
+| Done | Code | Label | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `G54` (Fanuc) | Work offset 1 | B-64694EN p.160; B-64604EN p.140-141 | `P` added: that `G54 P3` selects the additional offset 3, as `G54.1 P3` does. The manuals give it for the machining centre only. |
+
 ## Fanuc mill
 
-File `fanuc.json`, 49 entries (24 below, 14 in [the control help section](#added-in-the-control-help-round), 1 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 10 in [the P4b section](#added-in-p4b-drilling-cycles-time-and-limits)).
+File `fanuc.json`, 50 entries (1 in [the section above](#changed-with-the-fixes-of-the-built-in-reports), 24 below, 14 in [the control help section](#added-in-the-control-help-round), 1 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 10 in [the P4b section](#added-in-p4b-drilling-cycles-time-and-limits)).
 
 ### Fanuc mill: Motion, reference positions and coordinate system (9)
 

@@ -27,7 +27,7 @@ Wrong reports (no program is changed):
 
 - [x] **A tool number given as a variable** (`T#5 M6`, Sinumerik `T=R5 M6`) is booked to the `T` before it in the tool list, Extents, Statistics and Time and the program map. Fanuc lathe `T#5`, Okuma `T=V5` and Klartext `TOOL CALL Q5` are not seen as a change at all. Cause: `tool_list.rs` about l. 1023, `modal.rs` about l. 2018, `src/lib/core/profiles/outline.ts` about l. 694 fall back to the last tool. Fix: the existing "tool change without a tool number" path.
 - [ ] **Address Arithmetic says nothing about a call** (`M98`, `G65`, `MODIN`): the words it changes are right, the called program is not touched and no row says so.
-- [ ] **Extents merges work offsets that differ only in their number** (`G54.1 P1`/`P2`, Okuma `G15 H1`/`H2`, Klartext cycle 247) into one row. Cause: `extents.rs` `change_offset` (about l. 577) compares the code only.
+- [x] **Extents merges work offsets that differ only in their number** (`G54.1 P1`/`P2`, Okuma `G15 H1`/`H2`, Klartext cycle 247) into one row. Cause: `extents.rs` `change_offset` (about l. 577) compares the code only.
 - [x] **Sinumerik `TURN=R1`** (turns as a variable) is read as no extra turn by Extents, the time estimate and the backplot.
 - [ ] **`M19 S90`** (spindle orientation, an angle) is scaled by Scale Spindle Speed on every dialect; the data declares no `S` for `M19`. Scale Spindle Speed also never asks for words an entry owns (`ownWords`), unlike Scale Feed.
 - [ ] **Sinumerik `G505`–`G599`** are not in the database; Extents counts their positions under `G54`.
@@ -41,7 +41,7 @@ These stay marked in the app ("verify" on a machine fact, "review pending" on a 
 
 - [ ] **The review pages** in [`docs/planning/reviews/`](docs/planning/reviews/README.md), the open boxes in each:
   - [templates](docs/planning/reviews/templates.md): 111
-  - [code data](docs/planning/reviews/code-data.md): 322
+  - [code data](docs/planning/reviews/code-data.md): 323
   - [machine facts](docs/planning/reviews/machine-facts.md): 57
   - [manual checks](docs/planning/reviews/manual-checks.md): 103
   - [exit goldens](docs/planning/reviews/exit-goldens.md): 132

@@ -628,6 +628,25 @@ fn offsets_are_overlaid_and_noted() {
         .contains(&Json::from("offsets-overlaid")));
 }
 
+// Two offsets that differ only in their number are two offsets.
+#[test]
+fn offsets_that_differ_only_in_their_number_are_noted() {
+    let noted = |profile: &str, text: &str| {
+        run(profile, text)
+            .get("notes")
+            .items()
+            .contains(&Json::from("offsets-overlaid"))
+    };
+    assert!(noted(
+        "okuma-osp",
+        "G15 H1\nG0 X50. Z5.\nG15 H2\nG0 X60. Z5.\nM30"
+    ));
+    assert!(!noted(
+        "okuma-osp",
+        "G15 H1\nG0 X50. Z5.\nG15 H01\nG0 X60. Z5.\nM30"
+    ));
+}
+
 #[test]
 fn a_profile_is_needed() {
     let lines = lines_of("G0 X0\n");
