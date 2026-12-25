@@ -27,11 +27,35 @@ const FANUC = [
   ['M198', 'P', 'plain'],
 ];
 
+/** D7.2. Haas: `M98 P` is the program number alone (the count is in `L`), and `G150 P` is the contour program. */
+const HAAS = [
+  ['G65', 'P', 'plain'],
+  ['G66', 'P', 'plain'],
+  ['G66.1', 'P', 'plain'],
+  ['M98', 'P', 'plain'],
+  ['M198', 'P', 'plain'],
+  ['G150', 'P', 'plain'],
+];
+
+/** D7.2. Mazak: `M998` and `M999` end a program and name the next one in `S`. */
+const MAZAK = [
+  ['G65', 'P', 'plain'],
+  ['G66', 'P', 'plain'],
+  ['G66.1', 'P', 'plain'],
+  ['M96', 'P', 'plain'],
+  ['M98', 'P', 'plain'],
+  ['M198', 'P', 'plain'],
+  ['M998', 'S', 'plain'],
+  ['M999', 'S', 'plain'],
+];
+
 const EXPECTED: Record<string, string[][]> = {
   fanuc: FANUC,
   'fanuc-lathe': FANUC,
   'fanuc-lathe-b': FANUC,
+  haas: HAAS,
   heidenhain: [],
+  mazak: MAZAK,
   okuma: [],
   'okuma-mill': [['MODIN', 'O', 'plain']],
   sinumerik: [],

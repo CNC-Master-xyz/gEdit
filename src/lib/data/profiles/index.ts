@@ -19,7 +19,9 @@ import { resolveProfiles } from '$lib/core/profiles/resolve';
 import type { ProfileSource } from '$lib/core/profiles/types';
 import fanucGcode from './fanuc-gcode.json';
 import fanucLathe from './fanuc-lathe.json';
+import haas from './haas.json';
 import heidenhainKlartext from './heidenhain-klartext.json';
+import mazak from './mazak.json';
 import okumaOsp from './okuma-osp.json';
 import okumaOspMill from './okuma-osp-mill.json';
 import sinumerik from './sinumerik.json';
@@ -28,6 +30,10 @@ import sinumerikMill from './sinumerik-mill.json';
 /** The shipped profiles as they are written, parents unmerged. Resolve before use. */
 export const BUILTIN_PROFILE_SOURCES: readonly ProfileSource[] = [
   { raw: fanucGcode, origin: 'builtin' },
+  // D7.2: two milling children of the Fanuc mill profile, each picked only on a marker that its
+  // control writes and Fanuc does not.
+  { raw: haas, origin: 'builtin' },
+  { raw: mazak, origin: 'builtin' },
   { raw: fanucLathe, origin: 'builtin' },
   { raw: heidenhainKlartext, origin: 'builtin' },
   { raw: okumaOsp, origin: 'builtin' },

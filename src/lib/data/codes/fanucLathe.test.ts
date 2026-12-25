@@ -146,13 +146,15 @@ function tableUnit(dialect: string, code: string, address: string, block?: numbe
 }
 
 describe('the shipped Fanuc databases', () => {
-  it('resolve without a problem, and hold the three Fanuc dialects', () => {
+  it('resolve without a problem, and hold the Fanuc dialects', () => {
     expect(problems).toEqual([]);
     expect(Object.keys(FILES).sort()).toEqual([
       'fanuc',
       'fanuc-lathe',
       'fanuc-lathe-b',
+      'haas',
       'heidenhain',
+      'mazak',
       'okuma',
       'okuma-mill',
       'sinumerik',

@@ -44,6 +44,8 @@ describe('the profile list', () => {
   it('holds every built-in dialect with the default one first', () => {
     expect(withFilters.list().map((p) => p.id)).toEqual([
       'fanuc-gcode',
+      'haas',
+      'mazak',
       'fanuc-lathe',
       'heidenhain-klartext',
       'okuma-osp',
@@ -210,6 +212,8 @@ describe('dialog filters', () => {
     expect(withFilters.saveFilters('heidenhain-klartext')).toEqual([
       { name: 'Heidenhain Klartext', extensions: ['h'] },
       { name: 'Fanuc G-Code', extensions: FANUC_EXTENSIONS },
+      { name: 'Haas G-Code', extensions: FANUC_EXTENSIONS },
+      { name: 'Mazak EIA/ISO', extensions: FANUC_EXTENSIONS },
       { name: 'Fanuc lathe G-Code', extensions: FANUC_EXTENSIONS },
       { name: 'Okuma OSP', extensions: OKUMA_EXTENSIONS },
       { name: 'Okuma OSP milling', extensions: OKUMA_EXTENSIONS },

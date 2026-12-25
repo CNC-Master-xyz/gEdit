@@ -429,6 +429,8 @@ describe('the resolved fixtures', () => {
     expect(problems).toEqual([]);
     expect([...PROFILES.keys()]).toEqual([
       'fanuc-gcode',
+      'haas',
+      'mazak',
       'fanuc-lathe',
       'heidenhain-klartext',
       'okuma-osp',

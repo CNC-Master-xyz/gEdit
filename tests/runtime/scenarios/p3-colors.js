@@ -36,6 +36,8 @@ const GOLDENS = [
   ['fanuc-gcode', 'mill-data-words', 'nc'],
   ['fanuc-lathe', 'turning-a', 'nc'],
   ['fanuc-lathe', 'system-b', 'nc'],
+  ['haas', 'basics', 'nc'],
+  ['mazak', 'basics', 'eia'],
   ['okuma-osp', 'lathe', 'MIN'],
   ['okuma-osp-mill', 'basics', 'MIN'],
   ['sinumerik', 'turning', 'MPF'],

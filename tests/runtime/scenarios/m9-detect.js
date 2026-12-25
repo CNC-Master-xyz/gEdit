@@ -29,7 +29,7 @@ import { KLARTEXT, FANUC_LATHE, FANUC_MILL, context, detectGolden, detectionPair
  * under test; some of them raise a notice or refuse) are the business of `m3-profiles` and
  * `m1-encoding2`.
  */
-const GOLDENS = ['fanuc', 'fanuc-lathe', 'heidenhain', 'okuma', 'okuma-osp-mill', 'sinumerik', 'sinumerik-mill', 'owner-public']
+const GOLDENS = ['fanuc', 'fanuc-lathe', 'haas', 'heidenhain', 'mazak', 'okuma', 'okuma-osp-mill', 'sinumerik', 'sinumerik-mill', 'owner-public']
 
 /** A program with nothing in it that one dialect writes. */
 const NOTHING_SAID = ['(PROBE)', 'G0 X0 Y0', 'G1 X10. F200.', 'M30', ''].join('\n')
@@ -59,7 +59,7 @@ scenario('m9-detect', { timeout: 540 }, async (h) => {
 
   // =============================================================== B. the owner-public programs say what their folder says
   const published = [...answers].filter(([rel]) => rel.startsWith('nc/owner-public/'))
-  h.check('there are the owner’s published programs among them, for all seven dialects', published.length >= 20 && new Set(published.map(([, profile]) => profile)).size === 7, [...new Set(published.map(([, profile]) => profile))])
+  h.check('there are the owner’s published programs among them, for seven dialects', published.length >= 20 && new Set(published.map(([, profile]) => profile)).size === 7, [...new Set(published.map(([, profile]) => profile))])
   h.check(
     'and each is detected as its folder says: the folder is the profile id',
     published.every(([rel, profile]) => rel.split('/')[2] === profile),

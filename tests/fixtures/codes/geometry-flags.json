@@ -17,9 +17,19 @@
       { "code": "G42", "compSide": "right" }
     ],
     "fanuc-lathe-b": [],
+    "haas": [
+      { "code": "G2", "arcDirection": "cw" },
+      { "code": "G3", "arcDirection": "ccw" }
+    ],
     "heidenhain": [
       { "code": "RL", "compSide": "left" },
       { "code": "RR", "compSide": "right" }
+    ],
+    "mazak": [
+      { "code": "G2", "arcDirection": "cw" },
+      { "code": "G3", "arcDirection": "ccw" },
+      { "code": "G41", "compSide": "left" },
+      { "code": "G42", "compSide": "right" }
     ],
     "okuma": [
       { "code": "G2", "arcDirection": "cw" },
@@ -84,6 +94,21 @@
         "G42.6": "five-axis compensation by I, J, K; as G41.2"
       }
     },
+    "haas": {
+      "arc": {},
+      "comp": {
+        "G41.2": "five-axis compensation: the side is also a matter of the tool direction; refused under a mirror (and a second 'left' would make the partner of G42 ambiguous)",
+        "G41.3": "compensation on the leading edge: no side",
+        "G41.4": "five-axis compensation, older form; as G41.2",
+        "G41.5": "five-axis compensation, older form; as G41.2",
+        "G41.6": "five-axis compensation by I, J, K; as G41.2",
+        "G42.2": "five-axis compensation; as G41.2",
+        "G42.4": "five-axis compensation, older form; as G41.2",
+        "G42.5": "five-axis compensation, older form; as G41.2",
+        "G42.6": "five-axis compensation by I, J, K; as G41.2",
+        "G141": "3D compensation: gEdit does not know the words of the block, so it cannot read a side"
+      }
+    },
     "heidenhain": {
       "arc": {
         "C": "the direction is the word DR+ or DR- in the block (profile addresses.arcDirectionWords)",
@@ -100,6 +125,17 @@
         "DEP PLCT": "as DEP LCT, its end point in polar coordinates"
       },
       "comp": {}
+    },
+    "mazak": {
+      "arc": {},
+      "comp": {
+        "G41.2": "five-axis compensation: the side is also a matter of the tool direction; refused under a mirror (and a second 'left' would make the partner of G42 ambiguous)",
+        "G41.4": "five-axis compensation, older form; as G41.2",
+        "G41.5": "five-axis compensation, older form; as G41.2",
+        "G42.2": "five-axis compensation; as G41.2",
+        "G42.4": "five-axis compensation, older form; as G41.2",
+        "G42.5": "five-axis compensation, older form; as G41.2"
+      }
     },
     "okuma": {
       "arc": {
@@ -140,6 +176,8 @@
   "profiles": {
     "fanuc-gcode": {},
     "fanuc-lathe": {},
+    "haas": {},
+    "mazak": {},
     "heidenhain-klartext": { "DR+": "ccw", "DR-": "cw" },
     "okuma-osp": {},
     "okuma-osp-mill": {},

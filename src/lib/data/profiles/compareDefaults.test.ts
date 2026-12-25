@@ -36,6 +36,8 @@ const OFF = false;
 const GOLDEN: Record<string, [boolean, boolean, boolean, boolean, boolean, boolean]> = {
   'fanuc-gcode': [ON, ON, ON, OFF, ON, OFF],
   'fanuc-lathe': [ON, ON, ON, OFF, ON, OFF], // inherited from fanuc-gcode
+  haas: [ON, ON, ON, OFF, ON, OFF], // inherited from fanuc-gcode
+  mazak: [ON, ON, ON, OFF, ON, OFF], // inherited from fanuc-gcode
   'heidenhain-klartext': [ON, ON, ON, OFF, ON, OFF],
   'okuma-osp': [ON, ON, ON, OFF, ON, OFF],
   'okuma-osp-mill': [ON, ON, ON, OFF, ON, OFF], // inherited from okuma-osp
@@ -47,6 +49,8 @@ const GOLDEN: Record<string, [boolean, boolean, boolean, boolean, boolean, boole
 const CYCLE_NAMES: Record<string, boolean> = {
   'fanuc-gcode': false,
   'fanuc-lathe': false,
+  haas: false,
+  mazak: false,
   'heidenhain-klartext': true,
   'okuma-osp': false,
   'okuma-osp-mill': false,
@@ -58,6 +62,9 @@ const CYCLE_NAMES: Record<string, boolean> = {
 const KEEP: Record<string, string[] | undefined> = {
   'fanuc-gcode': ['^\\s*(?:[O:]\\d+|<[^>]*>)', '#\\s*30(?:00|06)\\s*=', '\\([^)]*%'],
   'fanuc-lathe': ['^\\s*(?:[O:]\\d+|<[^>]*>)', '#\\s*30(?:00|06)\\s*=', '\\([^)]*%'],
+  // D7.2: Fanuc's, and the comments that Haas G47, M95 and M109 read as their text (haas.json).
+  haas: ['^\\s*(?:[O:]\\d+|<[^>]*>)', '#\\s*30(?:00|06)\\s*=', '\\([^)]*%', '(?<![A-Z])(?:G0*47(?![\\d.])|M0*(?:95|109)(?!\\d))'],
+  mazak: ['^\\s*(?:[O:]\\d+|<[^>]*>)', '#\\s*30(?:00|06)\\s*=', '\\([^)]*%'],
   'heidenhain-klartext': undefined,
   // Review NC-7: `MSG (…)` and `G215 (…)` show their text to the operator.
   'okuma-osp': ['\\([^)]*%', '(?<![A-Z])(?:MSG|G0*215)(?![A-Z0-9])'],
@@ -76,6 +83,10 @@ const KEEP_CASES: Record<string, { kept: string[]; dropped: string[] }> = {
   'fanuc-lathe': {
     kept: ['O2001 (PIN D30)', '#3006=1 (TURN PART)'],
     dropped: ['T0101 (OD ROUGH)', 'G00 X100. Z100. T0100 (RETRACT)'],
+  },
+  haas: {
+    kept: ['O2001 (GEAR COVER)', 'G47 P0 X10. Y64. Z-0.2 R1.5 I0. J4. F180. (COVER 17)', 'M109 P501 (ENTER DEPTH)'],
+    dropped: ['(T1 D12 END MILL)', 'G1 X10. F500 (ROUGH)', 'G470 (A)', 'M97 P900 (HOLES)'],
   },
   'okuma-osp': {
     kept: ['G00 X100 (100% RAPID)', 'MSG (CHECK INSERT)', 'N10 MSG(TOOL 5)', 'G215 (CHANGE INSERT)', 'G0215 (A)'],

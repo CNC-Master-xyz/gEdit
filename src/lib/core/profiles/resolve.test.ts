@@ -150,6 +150,8 @@ describe('resolveProfiles', () => {
     expect(problems).toEqual([]);
     expect(resolved.map((entry) => entry.chain)).toEqual([
       ['fanuc-gcode'],
+      ['haas', 'fanuc-gcode'],
+      ['mazak', 'fanuc-gcode'],
       ['fanuc-lathe', 'fanuc-gcode'],
       ['heidenhain-klartext'],
       ['okuma-osp'],
