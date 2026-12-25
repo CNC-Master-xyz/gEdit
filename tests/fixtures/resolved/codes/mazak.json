@@ -159,6 +159,7 @@
         },
         {
           "address": "P",
+          "arcCount": "turns",
           "label": "Helix: number of turns; 1 when left out",
           "min": 0,
           "position": "none",
@@ -187,6 +188,7 @@
         },
         {
           "address": "P",
+          "arcCount": "turns",
           "label": "Helix: number of turns; 1 when left out",
           "min": 0,
           "position": "none",
@@ -3340,6 +3342,14 @@
       "group": "motion",
       "label": "Fine spline",
       "modal": true,
+      "params": [
+        {
+          "address": "F",
+          "label": "Feed",
+          "min": 0,
+          "unit": "feed"
+        }
+      ],
       "review": "pending",
       "sets": {
         "motion": "feed"

@@ -93,7 +93,9 @@
       { "code": "G166", "params": [["E", "none"], ["F", "none"], ["L", "none"], ["X", null], ["Y", null], ["Z", null], ["A", null], ["B", null]] },
       { "code": "G169", "params": [["E", "none"], ["P", "none"], ["F", "none"], ["L", "none"], ["X", null], ["Y", null], ["Z", null], ["A", null], ["B", null]] },
       { "code": "G174", "params": [["X", null], ["Y", null], ["Z", null], ["F", "none"], ["S", "none"]] },
-      { "code": "G184", "params": [["X", null], ["Y", null], ["Z", null], ["F", "none"], ["S", "none"]] }
+      { "code": "G184", "params": [["X", null], ["Y", null], ["Z", null], ["F", "none"], ["S", "none"]] },
+      { "code": "M101", "params": [["I", "none"]] },
+      { "code": "M102", "params": [["I", "none"], ["J", "none"]] }
     ],
     "heidenhain": [
       { "code": "CYCL DEF 19", "params": [["F", "none"], ["ABST", "none"]] },
