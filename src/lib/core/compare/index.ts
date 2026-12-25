@@ -50,6 +50,7 @@ import type { LineState, NcToken, NumericLiteral } from '$lib/core/nc/types';
 import type { NumberInput } from '$lib/core/machines/types';
 import type { CompiledProfile, Profile } from '$lib/core/profiles/types';
 import type { Msg } from '$lib/app/types';
+import { keepCommentPatterns } from '$lib/core/transforms/controlComments';
 import { diffLines, type LineEdit } from '$lib/core/transforms/lineDiff';
 import {
   blockKeyOf,
@@ -249,11 +250,6 @@ function compiledList(patterns: unknown, cp: CompiledProfile, extra = ''): RegEx
     }
   }
   return out;
-}
-
-/** `profile.compare.keepComments`, compiled with the profile's flags. */
-function keepCommentPatterns(cp: CompiledProfile): RegExp[] {
-  return compiledList(cp.profile.compare?.keepComments, cp);
 }
 
 /** `profile.compare.cycleNames` with `d`, so the span of `(?<name>…)` is known (§7.16 #148). */

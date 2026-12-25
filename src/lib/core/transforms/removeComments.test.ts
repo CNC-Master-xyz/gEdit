@@ -24,6 +24,8 @@ import fanucJson from '$lib/data/profiles/fanuc-gcode.json';
 import heidenhainJson from '$lib/data/profiles/heidenhain-klartext.json';
 import sinumerikJson from '$lib/data/profiles/sinumerik.json';
 import { compileProfile } from '$lib/core/profiles/compile';
+import { resolveProfiles } from '$lib/core/profiles/resolve';
+import { BUILTIN_PROFILE_SOURCES } from '$lib/data/profiles';
 import type { CompiledProfile, Profile } from '$lib/core/profiles/types';
 import { removeComments } from './removeComments';
 import type { TransformContext } from './types';
@@ -201,5 +203,55 @@ describe('removeComments rules', () => {
     const result = removeComments.run(['N10 G0', 'N20 G1'], context(fanuc));
     expect(result.summary).toEqual({ key: 'ncCleanup.removeComments.summaryNone' });
     expect(result.warnings).toEqual([]);
+  });
+});
+
+// A comment the control reads is data: an alarm or message text, an engraving text, a time.
+// The list is the profile's `compare.keepComments`, shared with review mode.
+describe('removeComments leaves the comments the control reads', () => {
+  const builtins = resolveProfiles(BUILTIN_PROFILE_SOURCES).resolved;
+
+  function run(id: string, lines: string[], options: Record<string, unknown> = {}) {
+    const cp = compileProfile(builtins.find((r) => r.profile.id === id)!.profile as unknown as Profile);
+    return removeComments.run(lines, context(cp, options));
+  }
+
+  it.each([
+    ['fanuc-gcode', '#3000=1 (BROKEN TOOL)'],
+    ['fanuc-gcode', 'N20 #3006 = 1 (TURN THE PART)'],
+    ['fanuc-lathe', '#3000=1 (BROKEN TOOL)'],
+    ['mazak', '#3000=1 (BROKEN TOOL)'],
+    ['haas', '#3000=1 (BROKEN TOOL)'],
+    ['haas', 'G47 P0 (PART 7) X1. Y2. I0. J0.25 Z-0.01 R0.1 F10.'],
+    ['haas', 'N40 M95 (01:30)'],
+    ['haas', 'M109 P501 (ENTER VALUE)'],
+    ['okuma-osp', 'MSG (CHECK CHUCK)'],
+    ['okuma-osp', 'G215 (LOAD BAR)'],
+    ['okuma-osp-mill', 'MSG (CHECK CLAMP)'],
+    ['sinumerik', 'CYCLE81(5,0,2,-10) ;*RO*'],
+    ['sinumerik', ';*HD*'],
+    ['sinumerik-mill', ';*RO*'],
+  ])('%s: %s', (id, line) => {
+    const result = run(id, [line, 'M30']);
+    expect(result.lines).toEqual([line, 'M30']);
+    expect(result.skipped).toEqual([{ line: 1, message: 'Comment kept: the control reads it.', severity: 'info' }]);
+  });
+
+  it('still removes the ordinary comments around them', () => {
+    const result = run('haas', ['(ENGRAVE THE PLATE)', 'G0 X0 Y0 (START)', 'M97 P100 (LOCAL CALL)', 'M109 P501 (ENTER VALUE)']);
+    expect(result.lines).toEqual(['G0 X0 Y0', 'M97 P100', 'M109 P501 (ENTER VALUE)']);
+  });
+
+  it('does not keep a comment only for its %, which would end the program on input', () => {
+    expect(run('fanuc-gcode', ['N110 (50% FEED) G1', 'M30']).lines).toEqual(['N110 G1', 'M30']);
+    expect(run('okuma-osp', ['G0 X0 (100%)', 'M02']).lines).toEqual(['G0 X0', 'M02']);
+    expect(run('fanuc-gcode', ['#3000=1 (LOAD OVER 90%)']).lines).toEqual(['#3000=1 (LOAD OVER 90%)']);
+  });
+
+  it.each(['fanuc-gcode', 'haas', 'mazak'])('%s: leaves the program name to its own option', (id) => {
+    for (const line of ['O1001 (PLATE)', '<PLATE> (FIRST SIDE)']) {
+      expect(run(id, [line, 'M30']).lines[0]).toBe(line);
+      expect(run(id, [line, 'M30'], { keepProgramName: false }).lines[0]).toBe(line.slice(0, line.indexOf(' (')));
+    }
   });
 });

@@ -34,8 +34,16 @@
 // matches one of the profile's **decisive** detection patterns (`DECISIVE_WEIGHT`, the
 // lines only that dialect's file header has) is a header line of the file. Deleting it
 // would also take away the evidence the dialect is detected by the next time the file is
-// opened. No other built-in has a decisive pattern that matches a comment, so nothing else
-// changes.
+// opened. No other built-in has a decisive pattern that matches a comment.
+//
+// The other such comments are the profile's `compare.keepComments` list, the one review mode
+// does not ignore (`controlComments.ts`): the text of a Fanuc alarm `#3000=1 (BROKEN TOOL)`,
+// an Okuma `MSG (…)`, the Sinumerik cycle markers `*RO*`, the engraving text of a Haas `G47`.
+// A line that matches keeps its comments whatever the options say. Two things on that list are
+// not text the control needs, so they do not hold a comment here: the program name (the option
+// "keep the program name" decides on the line that starts a program), and a `%` in a comment,
+// which review mode shows because the control ends the program there on input. Removing that
+// comment is the cure, so the patterns are tried on the line without its `%` signs.
 
 import type { Located, Msg } from '$lib/app/types';
 import type { FieldSpec } from '$lib/core/forms/types';
@@ -44,6 +52,7 @@ import { DECISIVE_WEIGHT } from '$lib/core/profiles/detect';
 import type { LineState, NcToken } from '$lib/core/nc/types';
 import type { CompiledProfile } from '$lib/core/profiles/types';
 import { t } from '$lib/i18n';
+import { keepCommentPatterns } from './controlComments';
 import { stateBefore } from './fragment';
 import type { TransformContext, TransformDef, TransformResult } from './types';
 
@@ -65,12 +74,13 @@ function cut(line: string, cuts: Cut[]): string {
 }
 
 /** Why a comment was left in place, or null when it goes. */
-type KeepReason = 'header' | 'programName' | 'section' | null;
+type KeepReason = 'header' | 'programName' | 'section' | 'control' | null;
 
 const KEEP_MESSAGE: Readonly<Record<Exclude<KeepReason, null>, string>> = {
   header: 'ncCleanup.removeComments.keptHeader',
   programName: 'ncCleanup.removeComments.keptProgramName',
   section: 'ncCleanup.removeComments.keptSection',
+  control: 'ncCleanup.removeComments.keptForControl',
 };
 
 /** True when the profile describes a section heading and this comment token is one. */
@@ -155,6 +165,7 @@ export const removeComments: TransformDef = {
     // Where the numbers are positional (Klartext), a line left with nothing but its block
     // number is not a block; where they are jump targets (Fanuc), it has to stay.
     const numbersArePositional = ctx.cp.profile.numbering?.mode === 'consecutive';
+    const controlReads = keepCommentPatterns(ctx.cp);
 
     const last = lines.length - 1;
     const out: string[] = [];
@@ -174,6 +185,8 @@ export const removeComments: TransformDef = {
       const tokens = result.tokens;
       const docLine = ctx.firstLine + i;
       const head = firstCode(tokens);
+      const withoutPercent = line.replaceAll('%', ' ');
+      const holdsControlText = head?.kind !== 'programMarker' && controlReads.some((re) => re.test(withoutPercent));
       let seenComment = false;
       /** Whether anything in front of this token is still going to be on the line. */
       let codeInFront = false;
@@ -193,6 +206,7 @@ export const removeComments: TransformDef = {
         if (docLine <= keepFirstLines || isHeaderComment(line, token, head, ctx.cp)) keep = 'header';
         else if (keepSections && isSectionHeading(line, token, ctx.cp)) keep = 'section';
         else if (keepProgramName && isFirstComment && head?.kind === 'programMarker') keep = 'programName';
+        else if (holdsControlText) keep = 'control';
         if (keep !== null) {
           skipped.push({ line: docLine, message: t(KEEP_MESSAGE[keep]), severity: 'info' });
           codeInFront = true;

@@ -1026,7 +1026,7 @@
         },
         "keepComments": {
           "title": "Comments the control reads",
-          "description": "A line that matches one of these patterns keeps its comments when comments are ignored.",
+          "description": "A line that matches one of these patterns holds text in a comment that the control reads: Compare does not ignore it, and Remove Comments leaves it (the program name and a % sign do not count there).",
           "$ref": "#/$defs/patternList",
           "x-gedit-kind": "pattern-list"
         },
