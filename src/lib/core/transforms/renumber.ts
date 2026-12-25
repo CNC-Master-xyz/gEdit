@@ -36,6 +36,11 @@
 //    new value the run itself made ambiguous: a control takes the first block that
 //    matches, so a value that names several blocks is not an answer (G8 M6). The
 //    preflight bounds that question before the run and asks about it (`mayWrap`).
+//  - renumber **data**. Between Fanuc's `G10 L52` and `G11` the `N` is a parameter number
+//    (`syntax.blockNumber.dataEntry`, `core/nc/dataEntry.ts`): `N1420 P1 R20000` written as
+//    `N30 P1 R20000` sets parameter 30. Such a line, the one with the `G11` included, keeps its
+//    text, and its number counts nowhere in the run: it is no jump target, no duplicate, no
+//    block of `everyNth` and none of the count `fitToMax` and the overflow question work with
 //
 // Nor does it read a selection as if it were the start of the document: the state going
 // into `lines[0]` comes from `fragment.ts`, so a Klartext selection that begins inside a
@@ -75,7 +80,7 @@
 // empty and `skipEmpty` is set, when it starts with one of `skipStartingWith`, when it
 // continues the block above by its leading mark (`syntax.continuationStart`, Okuma `$`), when it
 // carries a block *name* instead of a number, when `onlyNumbered` is set and it has no
-// number, and once numbering has stopped at `max`. P4d adds the lines of `skipFirst` and
+// number, when it stands in a data entry, and once numbering has stopped at `max`. P4d adds the lines of `skipFirst` and
 // `skipLast`, the lines above the start trigger and the lines that contain one of
 // `skipContaining`; the order in which these questions are asked is fixed (§6.6 rule 7,
 // [`walkLines`]). "Left as it was" is about the block number: a reference on such a line
@@ -93,10 +98,12 @@
 // Skipped lines are reported to the results panel, capped at `SKIP_LIMIT` entries: a
 // 300k-line program must not allocate one object per line just to say "not numbered".
 
+import { DataEntryRegions, dataEntryOf, dataEntryStep } from '$lib/core/nc/dataEntry';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import { compileProfile } from '$lib/core/profiles/compile';
 import { t } from '$lib/i18n';
-import { continuationRisk, stateBefore } from './fragment';
+import { contextBefore, continuationRisk, stateBefore } from './fragment';
+import { dataEntryRows } from './dataEntryRows';
 import { mainKeyOf, mainPrefixOf, mainReferencesOn, maskedOf, referencePreflight, scanProgram } from './references';
 import { indexPrograms, possibleProgramsOf, targetProgramOf } from './programs';
 
@@ -1067,22 +1074,24 @@ function scanFor(lines: string[], ctx: TransformContext, cp: CompiledProfile): P
  *
  * Every line is at most one block, so the scope's line count is the bound — except where
  * the counter starts over at each program start, and then it is the longest program
- * inside the scope. It is deliberately an over-estimate: skipped and unnumbered lines
- * bring the real count down, and the only thing this answers is whether the run *could*
- * run past the maximum.
+ * inside the scope. The lines of a data entry are no blocks and are not counted. It is
+ * deliberately an over-estimate: skipped and unnumbered lines bring the real count down, and
+ * the only thing this answers is whether the run *could* run past the maximum.
  */
 function mostBlocks(scan: ProgramScan, restart: boolean, firstLine: number, lineCount: number): number {
-  if (!restart) return lineCount;
+  const data = scan.data;
+  if (!restart && data === null) return lineCount;
   const base = Math.max(0, Math.trunc(firstLine) - scan.firstLine);
   const end = Math.min(scan.segmentOf.length, base + lineCount);
   let best = 0;
   let run = 0;
   let segment = -1;
   for (let row = base; row < end; row++) {
-    if (scan.segmentOf[row] !== segment) {
+    if (restart && scan.segmentOf[row] !== segment) {
       segment = scan.segmentOf[row];
       run = 0;
     }
+    if (data !== null && data[row] === 1) continue;
     run++;
     if (run > best) best = run;
   }
@@ -1112,7 +1121,7 @@ function mayWrap(settings: Settings, scan: ProgramScan, firstLine: number, lineC
 // The run is three walks over the scope since P4d, and only the first one tokenizes:
 //
 //  1. [`walkLines`] decides for every line what it is, in the fixed order of rule 7:
-//     continuation tail → blank line → program marker → `skipFirst`/`skipLast` → before the
+//     continuation tail → data entry → blank line → program marker → `skipFirst`/`skipLast` → before the
 //     start trigger → `skipStartingWith` → `skipContaining` → `continuationStart` → block
 //     name → `onlyNumbered` → a block the run numbers. Nothing in it depends on the numbers.
 //  2. [`selectBlocks`] picks, among those blocks, the ones `everyNth` numbers, and counts
@@ -1139,6 +1148,8 @@ const WRAPPED = 8;
 const BLOCK = 9;
 /** Kept by `skipFirst`/`skipLast` or above the start trigger: one row per region, not one per line. */
 const QUIET = 10;
+/** Inside a data entry (Fanuc `G10 L52` … `G11`), where `N` is no block number: one row per data entry. */
+const DATA = 11;
 
 /** What [`selectBlocks`] picked for a block. */
 const NUMBER = 1;
@@ -1150,12 +1161,14 @@ const DROP = 3;
 type Refusal = 'noMax' | 'doesNotFit' | 'noTrigger';
 
 interface Walk {
-  /** Per line, one of the codes above (`LEFT` … `QUIET`). */
+  /** Per line, one of the codes above (`LEFT` … `DATA`). */
   codes: Uint8Array;
   /** The head of each `BLOCK` line, read once. */
   heads: (Head | undefined)[];
   /** 1 where the counter starts over (a program start, with `restartAtProgramStart`). */
   restarts: Uint8Array;
+  /** The data entries of the scope, for the results table. */
+  data: DataEntryRegions;
 }
 
 /**
@@ -1238,16 +1251,20 @@ function walkLines(lines: readonly string[], ctx: TransformContext, cp: Compiled
   const marks = settings.skipStartingWith;
   const containing = containsAny(settings.skipContaining, caseSensitive);
   const continuedLine = cp.re.continuationStart;
-  // Lines at or behind this index belong to `skipLast`.
-  const lastKept = scopeLength(lines) - settings.skipLast;
-
   const codes = new Uint8Array(lines.length);
   const heads = new Array<Head | undefined>(lines.length);
   const restarts = new Uint8Array(lines.length);
   // The state `lines[0]` begins in. `undefined` — a caller that handed over a fragment
   // without its document — is what `tokenizeLine` reads as the start of the document,
   // and the preflight has already warned about that on a dialect with continuations.
-  let state: LineState | undefined = stateBefore(ctx);
+  const before = contextBefore(ctx, lines);
+  let state: LineState | undefined = before.state;
+  const rule = dataEntryOf(cp);
+  const data = new DataEntryRegions();
+  let inData = before.dataEntry;
+  const length = scopeLength(lines);
+  // Lines at or behind this index belong to `skipLast`.
+  const lastKept = length - settings.skipLast;
   const lastIndex = lines.length - 1;
 
   for (let i = 0; i < lines.length; i++) {
@@ -1259,6 +1276,18 @@ function walkLines(lines: readonly string[], ctx: TransformContext, cp: Compiled
     // The tail of a `~` block is part of the block above; it is not a block and gets no
     // number, and it is not something the user "skipped" either.
     if (continuation) continue;
+
+    // The `N` of a data entry is data: the line keeps its text, a blank one included.
+    if (rule !== null) {
+      const step = dataEntryStep(inData, line, tokens, cp, rule);
+      inData = step.after;
+      // The empty element of a final newline is no line of it.
+      if (i < length) data.add(i, step);
+      if (step.inside) {
+        codes[i] = DATA;
+        continue;
+      }
+    }
 
     if (settings.restartAtProgramStart && isProgramStart(maskedOf(line, tokens), cp)) restarts[i] = 1;
 
@@ -1314,7 +1343,7 @@ function walkLines(lines: readonly string[], ctx: TransformContext, cp: Compiled
     codes[i] = BLOCK;
     heads[i] = head;
   }
-  return { codes, heads, restarts };
+  return { codes, heads, restarts, data };
 }
 
 /**
@@ -1970,14 +1999,15 @@ function runRenumber(lines: string[], ctx: TransformContext): TransformResult {
   let skippedCount = 0;
   for (let i = 0; i < codes.length; i++) {
     const code = codes[i];
-    if (code === LEFT || code === BLOCK || code === QUIET) continue;
+    if (code === LEFT || code === BLOCK || code === QUIET || code === DATA) continue;
     if (code !== WRAPPED) skippedCount++;
     if (skipped.length < SKIP_LIMIT) {
       skipped.push({ line: ctx.firstLine + i, message: reason[code], severity: code === WRAPPED ? 'warning' : 'info' });
     }
   }
 
-  // P4d (§6.6 rules 5 and 6): the regions an option leaves alone, one row each.
+  // P4d (§6.6 rules 5 and 6): the regions an option leaves alone, one row each, and the data
+  // entries (Fanuc `G10 L52` … `G11`).
   const regions: Located[] = [];
   const length = scopeLength(lines);
   if (settings.skipFirst > 0) {
@@ -1994,6 +2024,7 @@ function runRenumber(lines: string[], ctx: TransformContext): TransformResult {
       severity: 'info',
     });
   }
+  regions.push(...dataEntryRows(walk.data, lines, ctx));
   regions.sort((a, b) => a.line - b.line);
 
   const rows = mergeRows(mergeRows(mergeRows(regions, skipped, SKIP_LIMIT), referenceRows, SKIP_LIMIT), duplicateRows, SKIP_LIMIT);

@@ -280,6 +280,14 @@ lead before this rule existed.
 **The words of a `G65`/`G66` macro call and a `G10` offset block are arguments or data, not
 feeds.** They are reported and left, whatever letter they are written under.
 
+**Fanuc data lines (`G10 L52` … `G11`).** The lines behind such a `G10`, up to and including the
+`G11`, write parameters or the tool table: an `F`, `S`, `T` or `R` there is a value to store
+and no feed, speed, tool call or radius. Scale feed rates, Scale spindle speeds and Address
+arithmetic leave these lines as they are and list the words, Program checks does not take
+their `N` for a jump target and does not check their words, and the Tool list counts nothing
+in them. [Transformations](transformations.md#lines-where-n-is-a-parameter-number-g10-l52--g11)
+says which `G10` this holds for.
+
 **A function's own `F` is not a path feed.** In Klartext the `F` behind `M128` (the feed of the
 compensating moves), behind `M140` (the retract), in a `PLANE … MOVE` or `TURN` line (the
 tilting move) and in cycle 19 (positioning the rotary axes) belongs to that function. It is

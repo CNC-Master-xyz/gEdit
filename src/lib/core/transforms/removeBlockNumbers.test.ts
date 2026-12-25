@@ -108,8 +108,11 @@ describe('remove-block-numbers goldens', () => {
 
   it('is idempotent: there is nothing left to remove', () => {
     for (const golden of CASES) {
-      const cp = compiled(golden.meta.profile ?? FANUC);
-      const again = removeBlockNumbers.run(golden.expected, context(cp, 1, undefined, golden.meta.options ?? {}));
+      // At its own place in its document: a selection may start inside a data entry.
+      const again = removeBlockNumbers.run(golden.expected, {
+        ...contextOf(golden),
+        document: golden.document ? golden.expectedDocument : undefined,
+      });
       expect(again.lines, golden.name).toEqual(golden.expected);
       // Either there was nothing left at all, or what is left is the numbers a jump
       // points at, which is the answer this run gives every time.
@@ -117,7 +120,9 @@ describe('remove-block-numbers goldens', () => {
         // And it says nothing else either: a run that removed no number must not report
         // that the jumps point at numbers it removed.
         expect(again.warnings, golden.name).toEqual([]);
-        expect(again.skipped, golden.name).toEqual([]);
+        // Except for a data entry (`G10 L52` … `G11`), which says each time why its numbers stand.
+        expect(again.skipped.filter((s) => !s.message.includes('G11')), golden.name).toEqual([]);
+        if (!golden.name.startsWith('data-entry')) expect(again.skipped, golden.name).toEqual([]);
       } else {
         expect(again.summary.key, golden.name).toBe('ncNumbering.removeBlockNumbers.allKept');
         expect(again.warnings.map((w) => w.key), golden.name).toEqual(['ncNumbering.removeBlockNumbers.keptReferenced']);

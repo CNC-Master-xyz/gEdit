@@ -1094,6 +1094,21 @@
     "syntax": {
       "blockNumber": {
         "altPrefixes": [],
+        "dataEntry": {
+          "code": "G10",
+          "end": "G11",
+          "values": [
+            3,
+            25,
+            30,
+            50,
+            52,
+            75,
+            76,
+            77
+          ],
+          "word": "L"
+        },
         "mandatory": false,
         "mode": "prefix",
         "prefix": "N"

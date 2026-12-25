@@ -1,0 +1,20 @@
+{
+  "note": "The lathe profile inherits the rule; L50 opens the mode too. The opening block is renumbered, N40 on the G11 line is kept (the control still reads that line in the mode), a parameter number that stands there twice (one line per axis) is no duplicate block number.",
+  "profile": "fanuc-lathe",
+  "options": {},
+  "expect": {
+    "summary": "ncNumbering.renumber.summarySkipped",
+    "skipped": [
+      {
+        "line": 1,
+        "severity": "info"
+      },
+      {
+        "line": 4,
+        "severity": "info"
+      }
+    ],
+    "warnings": [],
+    "preflight": null
+  }
+}

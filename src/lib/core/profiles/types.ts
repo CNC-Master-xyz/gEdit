@@ -395,6 +395,17 @@ export interface Profile {
        * (renumber).
        */
       mainPrefix?: string;
+      /**
+       * Where the block-number address carries data instead of a block number (Fanuc
+       * parameter entry: `G10 L52`, then `N1420 P1 R20000` for parameter 1420, then `G11`).
+       * `code` together with the address `word` and one of its `values` opens the data entry
+       * and `end` closes it. Every line behind the opening block, up to and including the one
+       * with `end`, is left as written by whatever writes or counts block numbers (Renumber,
+       * Remove Block Numbers, the automatic block number); a program start ends it too. The
+       * tokens do not change: the `N1420` stays a `blockNumber`. Absent: the address is a
+       * block number everywhere. Read by `core/nc/dataEntry.ts` and the crate's `data_entry.rs`.
+       */
+      dataEntry?: { code: string; word: string; values: number[]; end: string };
     };
     decimalSeparator: '.' | ',';
     /** True when `X10` and `X10.` mean different values (Fanuc increment system). */

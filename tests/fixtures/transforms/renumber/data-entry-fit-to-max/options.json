@@ -1,0 +1,25 @@
+{
+  "note": "The data lines are no blocks: with 4 blocks and a maximum of 40 the increment is 10. Counted as blocks (9 lines) they would have made it 3.",
+  "profile": "fanuc-gcode",
+  "options": {
+    "fitToMax": true,
+    "max": 40
+  },
+  "expect": {
+    "summary": "ncNumbering.renumber.summarySkipped",
+    "skipped": [
+      {
+        "line": 1,
+        "severity": "info"
+      },
+      {
+        "line": 4,
+        "severity": "info"
+      }
+    ],
+    "warnings": [
+      "ncNumbering.renumber.fitted"
+    ],
+    "preflight": null
+  }
+}

@@ -25,6 +25,7 @@
 // whole-document run pays nothing (the first branch), and a selection at the end of a
 // 100k-line program pays what the whole-document run of the same transform pays anyway.
 
+import { dataEntryOf, dataEntryStep, dataEntryStepOf } from '$lib/core/nc/dataEntry';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import type { LineState } from '$lib/core/nc/types';
 import type { CompiledProfile } from '$lib/core/profiles/types';
@@ -42,19 +43,59 @@ export const DOCUMENT_START: LineState = { continuation: false };
  * that cares checks [`continuationRisk`] as well.
  */
 export function stateBefore(ctx: TransformContext): LineState | undefined {
+  return contextBefore(ctx).state;
+}
+
+/** What `lines[0]` begins in: the tokenizer's state, and whether it stands in a data entry. */
+export interface ContextBefore {
+  /** [`stateBefore`]. */
+  state: LineState | undefined;
+  /** The block numbers of `lines[0]` are data (`core/nc/dataEntry.ts`: Fanuc `G10 L52` … `G11`). */
+  dataEntry: boolean;
+}
+
+/**
+ * [`stateBefore`] and the data entry mode, from the same one walk over the lines above.
+ *
+ * A fragment without its document cannot be told what stands above it. Given its `lines`, it
+ * is read as starting inside a data entry when the first line that says anything about the
+ * mode **ends** it: an end code with no opening block in front of it closes something that was
+ * opened further up. Otherwise the mode is taken to be off, as everything modal is there.
+ */
+export function contextBefore(ctx: TransformContext, lines?: readonly string[]): ContextBefore {
   const firstLine = Math.trunc(ctx.firstLine);
-  if (!Number.isFinite(firstLine) || firstLine <= 1) return DOCUMENT_START;
+  if (!Number.isFinite(firstLine) || firstLine <= 1) return { state: DOCUMENT_START, dataEntry: false };
 
   const document = ctx.document;
   // A document that does not reach the scope cannot be the scope's document; refusing to
   // use it is the same answer as not having one.
-  if (document === undefined || document.length < firstLine - 1) return undefined;
-
-  let state: LineState | undefined;
-  for (let i = 0; i < firstLine - 1; i++) {
-    state = tokenizeLine(document[i], ctx.cp, state).state;
+  if (document === undefined || document.length < firstLine - 1) {
+    return { state: undefined, dataEntry: lines !== undefined && endsWhatItDidNotOpen(lines, ctx.cp) };
   }
-  return state ?? DOCUMENT_START;
+
+  const rule = dataEntryOf(ctx.cp);
+  let state: LineState | undefined;
+  let dataEntry = false;
+  for (let i = 0; i < firstLine - 1; i++) {
+    const read = tokenizeLine(document[i], ctx.cp, state);
+    state = read.state;
+    if (rule !== null) dataEntry = dataEntryStep(dataEntry, document[i], read.tokens, ctx.cp, rule).after;
+  }
+  return { state: state ?? DOCUMENT_START, dataEntry };
+}
+
+/** True when `lines` end a data entry before they open one or start a program. */
+function endsWhatItDidNotOpen(lines: readonly string[], cp: CompiledProfile): boolean {
+  const rule = dataEntryOf(cp);
+  if (rule === null) return false;
+  for (const line of lines) {
+    // Read as if the mode were on: a line that ends it is the last one inside.
+    const step = dataEntryStepOf(true, line, cp, rule);
+    if (!step.inside) return false;
+    if (!step.after) return true;
+    if (dataEntryStepOf(false, line, cp, rule).after) return false;
+  }
+  return false;
 }
 
 /**

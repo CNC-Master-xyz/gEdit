@@ -1,0 +1,26 @@
+{
+  "note": "The selection starts inside the data entry; the G10 stands above it. Parameter 3404 is named by no jump, and N40 is.",
+  "profile": "fanuc-gcode",
+  "scope": {
+    "startLine": 3,
+    "endLine": 7
+  },
+  "options": {},
+  "expect": {
+    "summary": "ncNumbering.removeBlockNumbers.summary",
+    "skipped": [
+      {
+        "line": 3,
+        "severity": "info"
+      },
+      {
+        "line": 7,
+        "severity": "info"
+      }
+    ],
+    "warnings": [
+      "ncNumbering.removeBlockNumbers.keptReferenced"
+    ],
+    "preflight": null
+  }
+}

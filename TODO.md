@@ -87,7 +87,7 @@ Left by the move of the built-in commands to Rust, the demo scripts, Backplot an
 
 ## Left by the control help round (2026-12-25)
 
-- [ ] **Renumber and `G10 L50`/`L52` … `G11`** (Fanuc): between those blocks `N` is a parameter number, and Renumber has no handling for it (read in the code, not tried). Write a test that shows it, then the fix.
+- [ ] **Fanuc data lines (`G10 L52` … `G11`), what is left** (Renumber, Remove Block Numbers and the commands that change text are fixed): **Compare** with *Block numbers* on ignores the `N`, so two programs that differ only in a parameter number come out equal (`dropsBlockNumber` in `src/lib/core/compare/index.ts`; this one is silent). Go to Block and Block Range take a parameter number for a block number. The Program Map and the tool segments take a `T101` on a tool management line for a tool call, and the modal state behind the hover and the inspector keeps its `F`, `S` and `T` after the `G11` (both shown by a run on the lathe). Extents and Statistics count such lines as positions gEdit cannot read (shown by a run); Backplot uses the same reader (read in the code, not run). Translate, run on a selection that starts inside the data, would shift an `X`, `Y` or `Z` there (no Fanuc format has one). The rule to use is `src/lib/core/nc/dataEntry.ts`, in the crate `data_entry.rs`.
 - [ ] **Okuma feed per revolution without `G95`:** the shipped `face-drill` (`G74`), `threading` (`G71`) and `lap-rough-finish` write none of their own.
 - [ ] **Okuma `G178`/`G179`:** the words `LD` and `LK` are not in the entry, because the reader does not take `LD5` as the address `LD`.
 - [ ] **Okuma cycle entries of before:** their hover parameters still allow 0 for `D`, `F`, `H` and `L`.
