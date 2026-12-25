@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "mazak",
+  "profile": "fanuc-gcode",
+  "template": "measure-tool-length",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G0 G90 G43 Z-200. H01\nN120 G37 Z-600. R25. D2. F10."
+}

@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "mazak",
+  "profile": "fanuc-gcode",
+  "template": "hole-grid",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G98 G81 Z-18. R2. F150. L0\nN120 G37.1 X10. Y10. I20. P4 J15. K3\nN130 G80"
+}

@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "mazak",
+  "profile": "fanuc-gcode",
+  "template": "tool-tip-vector",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G0 G90\nN120 G43.5 X0. Y0. Z50. I0. J0. K1. H01\nN130 (FIVE-AXIS MOVES)\nN140 G49"
+}

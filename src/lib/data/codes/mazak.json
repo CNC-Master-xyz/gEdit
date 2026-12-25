@@ -1,0 +1,6042 @@
+{
+  "dialect": "mazak",
+  "version": 1,
+  "extends": "fanuc",
+  "addresses": {
+    "K": {
+      "label": "Arc centre along Z, or a distance in a cycle",
+      "description": "Distance from the arc start point to the arc centre along Z in the ZX and YZ planes. In a drilling cycle it is a distance, not a number of repeats: the repeats are L. In a hole pattern it is the number of holes."
+    },
+    "L": {
+      "label": "Repeats",
+      "description": "How many times a cycle or a call runs. L0 in a cycle only stores it, L0 in a call does not run it. With G10 it chooses the table."
+    },
+    "T": {
+      "label": "Tool",
+      "description": "Tool number. In a tool change two T words stand in the block: the first is the tool that goes into the spindle, the second the next one (T0 none). Digits behind the point belong to the tool: T1.02 is tool 1 with the letter B, another tool than T1. Behind G41 and G42 it names the tool whose data give the radius, and in G130 it is a tool diameter."
+    },
+    "H": {
+      "label": "Length offset number",
+      "description": "Number of the tool length offset that G43 applies. In a tapping cycle H0 means a floating holder and any other value tapping with the feed tied to the spindle; with M98 it is the block number to start at."
+    },
+    "D": {
+      "label": "Radius offset number",
+      "description": "Number of the radius offset that G41 and G42 apply. In a drilling cycle it is a distance."
+    },
+    "P": {
+      "label": "Program number, dwell or block reference",
+      "description": "Dwell with G4 in thousandths of a second, without a decimal point; the program number with M98 (all its digits, no repeats in it); the number of turns of a helix; or the number of an additional work offset."
+    },
+    "Q": {
+      "label": "Peck depth, move off the wall or lowest speed",
+      "description": "Peck depth in a drilling cycle, the move off the wall in a boring cycle, the radius in G71.1 and G72.1, or the lowest spindle speed with G92."
+    },
+    "E": {
+      "label": "Second feed or exact thread lead",
+      "description": "A second feed in the cycles G77, G79 and G85, or the exact lead of a thread with G33."
+    },
+    "I": {
+      "label": "Arc centre along X, or a value of a cycle",
+      "description": "Distance from the arc start point to the arc centre along X, used with G2 and G3 in the XY and ZX planes. In a drilling cycle the length of the last stretch at a changed feed, in a hole pattern the radius or the distance from hole to hole."
+    },
+    "J": {
+      "label": "Arc centre along Y, or a value of a cycle",
+      "description": "Distance from the arc start point to the arc centre along Y, used with G2 and G3 in the XY and YZ planes. In a cycle a percentage or the moment the spindle turns round, never a distance; in a hole pattern an angle or a distance."
+    },
+    "M": {
+      "label": "Miscellaneous function",
+      "description": "Switches a machine function such as spindle, coolant or the tool change. Up to four may stand in a block. Most numbers belong to the machine: look them up in its list."
+    }
+  },
+  "codes": [
+    {
+      "code": "G2",
+      "group": "motion",
+      "modal": true,
+      "sets": {
+        "motion": "feed",
+        "path": "arc",
+        "arcDirection": "cw"
+      },
+      "review": "pending",
+      "label": "Circular move, clockwise",
+      "description": "Arc to the target in the active plane, turning clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R; when both are written, R counts. With a third axis in the block the move is a helix, and P gives its number of turns. R is a size in the plane: a move or a turn keeps it, a scale would have to change it.",
+      "params": [
+        {
+          "address": "R",
+          "label": "Arc radius, written instead of I, J and K; negative for an arc over 180 degrees",
+          "lengthAlong": "plane"
+        },
+        {
+          "address": ",C",
+          "label": "Chamfer between this move and the next: the distance from the corner to each end of the chamfer, without sign",
+          "min": 0,
+          "unit": "length"
+        },
+        {
+          "address": ",R",
+          "label": "Corner rounding between this move and the next: its radius, without sign",
+          "min": 0,
+          "unit": "length"
+        },
+        {
+          "address": "P",
+          "label": "Helix: number of turns; 1 when left out",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G3",
+      "group": "motion",
+      "modal": true,
+      "sets": {
+        "motion": "feed",
+        "path": "arc",
+        "arcDirection": "ccw"
+      },
+      "review": "pending",
+      "label": "Circular move, counter-clockwise",
+      "description": "Arc to the target in the active plane, turning counter-clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R; when both are written, R counts. With a third axis in the block the move is a helix, and P gives its number of turns. R is a size in the plane: a move or a turn keeps it, a scale would have to change it.",
+      "params": [
+        {
+          "address": "R",
+          "label": "Arc radius, written instead of I, J and K; negative for an arc over 180 degrees",
+          "lengthAlong": "plane"
+        },
+        {
+          "address": ",C",
+          "label": "Chamfer between this move and the next: the distance from the corner to each end of the chamfer, without sign",
+          "min": 0,
+          "unit": "length"
+        },
+        {
+          "address": ",R",
+          "label": "Corner rounding between this move and the next: its radius, without sign",
+          "min": 0,
+          "unit": "length"
+        },
+        {
+          "address": "P",
+          "label": "Helix: number of turns; 1 when left out",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G2.1",
+      "group": "motion",
+      "modal": true,
+      "sets": {
+        "motion": "feed"
+      },
+      "review": "pending",
+      "label": "Spiral, clockwise",
+      "description": "Moves in the active plane from the present position to the target while the radius changes evenly from the start radius to the end radius, turning clockwise. I and J give the centre, measured from the start; P gives the number of turns, and a third axis makes it a conical helix. An R in the block turns it into an ordinary arc. Function by option. A program shift or rotation leaves such a block alone.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Target position X",
+          "position": "other"
+        },
+        {
+          "address": "Y",
+          "label": "Target position Y",
+          "position": "other"
+        },
+        {
+          "address": "Z",
+          "label": "Target position Z",
+          "position": "other"
+        },
+        {
+          "address": "I",
+          "label": "Centre, measured from the start along X",
+          "position": "other"
+        },
+        {
+          "address": "J",
+          "label": "Centre, measured from the start along Y",
+          "position": "other"
+        },
+        {
+          "address": "K",
+          "label": "Centre, measured from the start along Z",
+          "position": "other"
+        },
+        {
+          "address": "P",
+          "label": "Number of turns; 0 may be left out",
+          "position": "other"
+        }
+      ]
+    },
+    {
+      "code": "G3.1",
+      "group": "motion",
+      "modal": true,
+      "sets": {
+        "motion": "feed"
+      },
+      "review": "pending",
+      "label": "Spiral, counter-clockwise",
+      "description": "Moves in the active plane from the present position to the target while the radius changes evenly from the start radius to the end radius, turning counter-clockwise. I and J give the centre, measured from the start; P gives the number of turns, and a third axis makes it a conical helix. An R in the block turns it into an ordinary arc. Function by option. A program shift or rotation leaves such a block alone.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Target position X",
+          "position": "other"
+        },
+        {
+          "address": "Y",
+          "label": "Target position Y",
+          "position": "other"
+        },
+        {
+          "address": "Z",
+          "label": "Target position Z",
+          "position": "other"
+        },
+        {
+          "address": "I",
+          "label": "Centre, measured from the start along X",
+          "position": "other"
+        },
+        {
+          "address": "J",
+          "label": "Centre, measured from the start along Y",
+          "position": "other"
+        },
+        {
+          "address": "K",
+          "label": "Centre, measured from the start along Z",
+          "position": "other"
+        },
+        {
+          "address": "P",
+          "label": "Number of turns; 0 may be left out",
+          "position": "other"
+        }
+      ]
+    },
+    {
+      "code": "G4",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Dwell",
+      "description": "Holds the tool where it is before the next block runs. It applies to this block only. X is in seconds, P in thousandths of a second and written without a decimal point (P with a point stops with an alarm). Under feed per turn (G95) both count spindle turns instead of seconds, unless a parameter fixes them to time.",
+      "params": [
+        {
+          "address": "P",
+          "label": "Dwell in thousandths of a second, without a decimal point (thousandths of a spindle turn under G95)",
+          "min": 0,
+          "unit": "dwell"
+        },
+        {
+          "address": "X",
+          "label": "Dwell in seconds (spindle turns under G95)",
+          "min": 0,
+          "unit": "dwell"
+        }
+      ]
+    },
+    {
+      "code": "G5",
+      "group": "nonmodal",
+      "alone": true,
+      "requires": [
+        "P"
+      ],
+      "review": "pending",
+      "label": "High-speed machining mode, on and off",
+      "description": "P2 switches a mode on that runs many very short blocks at full feed, P0 switches it off again. Write it alone in its block; any other P stops with an alarm. While it is on the control takes only simple moves (G0 to G3), the plane, F, M, S and T; radius compensation, mirror image, scaling and rotation have to be off before it. Switch it on and off clear of the part. Function by option.",
+      "params": [
+        {
+          "address": "P",
+          "label": "2 switches the mode on, 0 off",
+          "required": true,
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        }
+      ]
+    },
+    {
+      "code": "G6.1",
+      "group": "motion",
+      "modal": true,
+      "sets": {
+        "motion": "feed"
+      },
+      "review": "pending",
+      "label": "Fine spline",
+      "description": "Cuts a smooth curve through the programmed points instead of straight lines between them. It needs at least two blocks and stays in force until G0, G1, G2 or G3. Function by option."
+    },
+    {
+      "code": "G7",
+      "group": "virtualAxis",
+      "axisWords": "data",
+      "frame": "open",
+      "frameZeroWords": [
+        "X",
+        "Y",
+        "Z",
+        "A",
+        "B",
+        "C"
+      ],
+      "frameIdentity": "1",
+      "review": "pending",
+      "label": "Virtual axis",
+      "description": "The value 0 behind an axis letter starts it, the value 1 ends it: G7 Y0 to G7 Y1. In between the control calculates that axis with the others but does not move it, so a helix becomes a wave in the two axes that are left. The words are switches, not positions."
+    },
+    {
+      "code": "G10",
+      "group": "nonmodal",
+      "wordsAreData": true,
+      "shift": true,
+      "review": "pending",
+      "label": "Data setting",
+      "description": "Writes values into the control from the program. L2 sets the work offsets G54 to G59, L20 the additional ones of G54.1, L21 the dynamic offset of G54.2; L10 to L13 write a tool offset (length, length wear, radius, radius wear), and a block without L writes the length. L50 starts a list of parameters that G11 ends. Under G90 a value replaces the old one, under G91 it is added to it. The other words of the block are values written there, not a move, a feed or a speed.",
+      "params": [
+        {
+          "address": "L",
+          "label": "Which table",
+          "toolOffsetValues": [
+            "10",
+            "11",
+            "12",
+            "13"
+          ]
+        },
+        {
+          "address": "P",
+          "label": "Which entry"
+        },
+        {
+          "address": "R",
+          "label": "Value of a tool offset or a parameter"
+        }
+      ]
+    },
+    {
+      "code": "G12.1",
+      "group": "polar",
+      "axisWords": "data",
+      "frame": "open",
+      "alone": true,
+      "review": "pending",
+      "label": "Polar coordinate interpolation on",
+      "description": "Turns moves programmed on a flat plane, made of one linear and one rotary axis, into moves of those two axes, so that the rotary axis can mill a flat face. It needs a C axis. Write it in a block of its own; G13.1 ends it. In between, the positions are on that plane, not in the coordinates of the rest of the program. The short form G112 is something else on this control."
+    },
+    {
+      "code": "G13.1",
+      "group": "polar",
+      "frame": "close",
+      "alone": true,
+      "review": "pending",
+      "label": "Polar coordinate interpolation off",
+      "description": "Ends the polar coordinate interpolation of G12.1. Write it in a block of its own. The short form G113 is something else on this control."
+    },
+    {
+      "code": "G15",
+      "group": "polarCommand",
+      "modal": true,
+      "frame": "close",
+      "alone": true,
+      "review": "pending",
+      "label": "Polar coordinate input off",
+      "description": "Ends the polar coordinate input of G16. Write it in a block of its own. SmoothG has it only inside polar coordinate interpolation (G12.1); the milling list of Matrix 2 does not have it."
+    },
+    {
+      "code": "G16",
+      "group": "polarCommand",
+      "modal": true,
+      "frame": "open",
+      "conflicts": [
+        "!frame:polar"
+      ],
+      "alone": true,
+      "review": "pending",
+      "label": "Polar coordinate input",
+      "description": "Gives the end point of a move as a radius and an angle until G15. SmoothG allows it only inside polar coordinate interpolation (G12.1) and stops with an alarm anywhere else; the milling list of Matrix 2 does not have it. So a bolt circle written with G16 for a Fanuc control does not run here: use G34.1 or G36. Write it in a block of its own."
+    },
+    {
+      "code": "G27",
+      "group": "nonmodal",
+      "sets": {
+        "motion": "rapid"
+      },
+      "axisWords": "machine",
+      "review": "pending",
+      "label": "Check of the reference point",
+      "description": "Moves at rapid to the position in the block and checks that it is the reference point; the control stops with an alarm when it is not.",
+      "params": [
+        {
+          "address": "P",
+          "label": "Which reference point, 1 to 4; the first when left out",
+          "min": 1,
+          "max": 4,
+          "unit": "count"
+        }
+      ]
+    },
+    {
+      "code": "G31",
+      "group": "motion",
+      "sets": {
+        "motion": "feed"
+      },
+      "conflicts": [
+        "radiusComp"
+      ],
+      "review": "pending",
+      "label": "Move until a signal comes",
+      "description": "A straight feed move for this block only that stops as soon as a signal arrives, for example from a probe; the program goes on with the next block. F counts for this block only; without it the feed in force is used. Cutter radius compensation has to be off."
+    },
+    {
+      "code": "G31.1",
+      "group": "motion",
+      "sets": {
+        "motion": "feed"
+      },
+      "conflicts": [
+        "radiusComp"
+      ],
+      "review": "pending",
+      "label": "Move until a signal comes, step 1",
+      "description": "A straight feed move for this block only that stops as soon as a signal arrives, for example from a probe; the program goes on with the next block. Which signals end the move and which feed is used without F are parameters of step 1. Cutter radius compensation has to be off."
+    },
+    {
+      "code": "G31.2",
+      "group": "motion",
+      "sets": {
+        "motion": "feed"
+      },
+      "conflicts": [
+        "radiusComp"
+      ],
+      "review": "pending",
+      "label": "Move until a signal comes, step 2",
+      "description": "A straight feed move for this block only that stops as soon as a signal arrives, for example from a probe; the program goes on with the next block. Which signals end the move and which feed is used without F are parameters of step 2. Cutter radius compensation has to be off."
+    },
+    {
+      "code": "G31.3",
+      "group": "motion",
+      "sets": {
+        "motion": "feed"
+      },
+      "conflicts": [
+        "radiusComp"
+      ],
+      "review": "pending",
+      "label": "Move until a signal comes, step 3",
+      "description": "A straight feed move for this block only that stops as soon as a signal arrives, for example from a probe; the program goes on with the next block. Which signals end the move and which feed is used without F are parameters of step 3. Cutter radius compensation has to be off."
+    },
+    {
+      "code": "G33",
+      "group": "motion",
+      "modal": true,
+      "pitchFeed": true,
+      "sets": {
+        "motion": "feed"
+      },
+      "review": "pending",
+      "label": "Thread cutting pass",
+      "description": "One straight threading pass with the feed tied to the spindle. F or E carries the thread lead, not a feed rate. Function by option.",
+      "params": [
+        {
+          "address": "F",
+          "label": "Thread lead per revolution",
+          "min": 0,
+          "unit": "feedPerRev"
+        },
+        {
+          "address": "E",
+          "label": "Exact thread lead, or threads per inch by a parameter",
+          "min": 0
+        },
+        {
+          "address": "Q",
+          "label": "Start angle of the thread, whole degrees; 0 when left out",
+          "min": 0,
+          "max": 360,
+          "unit": "angle"
+        }
+      ]
+    },
+    {
+      "code": "G34.1",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Hole pattern: full circle",
+      "description": "Runs the cycle that is on at holes spread evenly over a full circle. Write the cycle first, with L0 so that it only stores its values, and this block behind it without another cycle or call in it; without a cycle the tool only moves to the points. The words count for this block. Not on Fusion 640M. The tool ends over the last hole, so go on with an absolute position.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Centre of the circle X",
+          "position": "other"
+        },
+        {
+          "address": "Y",
+          "label": "Centre of the circle Y",
+          "position": "other"
+        },
+        {
+          "address": "I",
+          "label": "Radius of the circle, without sign",
+          "position": "other"
+        },
+        {
+          "address": "J",
+          "label": "Angle of the first hole in degrees, counter-clockwise from the X axis",
+          "position": "other"
+        },
+        {
+          "address": "K",
+          "label": "Number of holes; the sign gives the direction, plus counter-clockwise",
+          "position": "other"
+        }
+      ]
+    },
+    {
+      "code": "G35",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Hole pattern: line",
+      "description": "Runs the cycle that is on at holes on a line. Write the cycle first, with L0 so that it only stores its values, and this block behind it without another cycle or call in it; without a cycle the tool only moves to the points. The words count for this block. Not on Fusion 640M. K left out or 0 stops with an alarm.",
+      "params": [
+        {
+          "address": "X",
+          "label": "First hole X",
+          "position": "other"
+        },
+        {
+          "address": "Y",
+          "label": "First hole Y",
+          "position": "other"
+        },
+        {
+          "address": "I",
+          "label": "Distance from hole to hole; a minus sign goes the other way",
+          "position": "other"
+        },
+        {
+          "address": "J",
+          "label": "Angle of the line in degrees, counter-clockwise from the X axis",
+          "position": "other"
+        },
+        {
+          "address": "K",
+          "label": "Number of holes, the first one included",
+          "position": "other"
+        }
+      ]
+    },
+    {
+      "code": "G36",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Hole pattern: arc",
+      "description": "Runs the cycle that is on at holes on a part of a circle. Write the cycle first, with L0 so that it only stores its values, and this block behind it without another cycle or call in it; without a cycle the tool only moves to the points. The words count for this block. Not on Fusion 640M.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Centre of the arc X",
+          "position": "other"
+        },
+        {
+          "address": "Y",
+          "label": "Centre of the arc Y",
+          "position": "other"
+        },
+        {
+          "address": "I",
+          "label": "Radius of the arc, without sign",
+          "position": "other"
+        },
+        {
+          "address": "J",
+          "label": "Angle of the first hole in degrees, counter-clockwise from the X axis",
+          "position": "other"
+        },
+        {
+          "address": "P",
+          "label": "Angle from hole to hole in degrees; the sign gives the direction, plus counter-clockwise",
+          "position": "other"
+        },
+        {
+          "address": "K",
+          "label": "Number of holes",
+          "position": "other"
+        }
+      ]
+    },
+    {
+      "code": "G37.1",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Hole pattern: grid",
+      "description": "Runs the cycle that is on at the points of a grid. Write the cycle first, with L0 so that it only stores its values, and this block behind it without another cycle or call in it; without a cycle the tool only moves to the points. The words count for this block. Not on Fusion 640M. P or K left out or 0 stops with an alarm.",
+      "params": [
+        {
+          "address": "X",
+          "label": "First hole X",
+          "position": "other"
+        },
+        {
+          "address": "Y",
+          "label": "First hole Y",
+          "position": "other"
+        },
+        {
+          "address": "I",
+          "label": "Distance of the holes along X, with sign",
+          "position": "other"
+        },
+        {
+          "address": "P",
+          "label": "Number of holes along X",
+          "position": "other"
+        },
+        {
+          "address": "J",
+          "label": "Distance of the holes along Y, with sign",
+          "position": "other"
+        },
+        {
+          "address": "K",
+          "label": "Number of holes along Y",
+          "position": "other"
+        }
+      ]
+    },
+    {
+      "code": "G37",
+      "group": "nonmodal",
+      "axisWords": "machine",
+      "conflicts": [
+        "!lengthComp"
+      ],
+      "review": "pending",
+      "label": "Automatic tool length measurement",
+      "description": "Moves the tool to the measuring position, works out how far the real contact is from it and corrects the length offset in force. The tool length offset (G43 H) has to be on, and no H may stand in this block. Name one axis only. Function by option.",
+      "params": [
+        {
+          "address": "R",
+          "label": "Distance before the measuring position where the measuring feed starts",
+          "min": 0,
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "D",
+          "label": "Allowed deviation from the measuring position",
+          "min": 0,
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Measuring feed",
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G38",
+      "group": "nonmodal",
+      "conflicts": [
+        "!radiusComp"
+      ],
+      "review": "pending",
+      "label": "Hold or set the offset vector of the radius compensation",
+      "description": "Used while cutter radius compensation is on. With X and Y the block keeps the offset direction of the block before; with I, J and D it sets a new direction and offset number.",
+      "params": [
+        {
+          "address": "I",
+          "label": "New offset direction, X part",
+          "position": "other"
+        },
+        {
+          "address": "J",
+          "label": "New offset direction, Y part",
+          "position": "other"
+        }
+      ]
+    },
+    {
+      "code": "G39",
+      "group": "nonmodal",
+      "conflicts": [
+        "!radiusComp"
+      ],
+      "review": "pending",
+      "label": "Arc round an outside corner",
+      "description": "Used while cutter radius compensation is on: the tool goes round the corner on an arc with the offset as its radius."
+    },
+    {
+      "code": "G40.1",
+      "group": "shaping",
+      "modal": true,
+      "review": "pending",
+      "label": "Shaping off",
+      "description": "Ends the shaping function of G41.1 and G42.1."
+    },
+    {
+      "code": "G41.1",
+      "group": "shaping",
+      "modal": true,
+      "review": "pending",
+      "label": "Shaping on, left",
+      "description": "Turns the C axis along with the contour so that the tool always stands square to it, on the left side. Only in the XY plane; the axis first turns by the shortest way. G40.1 ends it. Function by option."
+    },
+    {
+      "code": "G42.1",
+      "group": "shaping",
+      "modal": true,
+      "review": "pending",
+      "label": "Shaping on, right",
+      "description": "Turns the C axis along with the contour so that the tool always stands square to it, on the right side. Only in the XY plane; the axis first turns by the shortest way. G40.1 ends it. Function by option."
+    },
+    {
+      "code": "G41",
+      "group": "compensation",
+      "modal": true,
+      "sets": {
+        "radiusComp": "on",
+        "compSide": "left"
+      },
+      "review": "pending",
+      "label": "Cutter radius compensation, left",
+      "description": "Offsets the path by the tool radius to the left of the direction of travel. The radius comes from the offset number D or, where a parameter takes the offsets from the tool data, from the tool number T. With I, J and K, all three written, the offset works in space (option). Switch it on during an approach move.",
+      "params": [
+        {
+          "address": "D",
+          "label": "Radius offset number"
+        },
+        {
+          "address": "T",
+          "label": "Tool number whose data give the radius, in place of D (set by a parameter)"
+        }
+      ]
+    },
+    {
+      "code": "G42",
+      "group": "compensation",
+      "modal": true,
+      "sets": {
+        "radiusComp": "on",
+        "compSide": "right"
+      },
+      "review": "pending",
+      "label": "Cutter radius compensation, right",
+      "description": "Offsets the path by the tool radius to the right of the direction of travel. The radius comes from the offset number D or, where a parameter takes the offsets from the tool data, from the tool number T. With I, J and K, all three written, the offset works in space (option). Switch it on during an approach move.",
+      "params": [
+        {
+          "address": "D",
+          "label": "Radius offset number"
+        },
+        {
+          "address": "T",
+          "label": "Tool number whose data give the radius, in place of D (set by a parameter)"
+        }
+      ]
+    },
+    {
+      "code": "G43",
+      "group": "lengthComp",
+      "modal": true,
+      "sets": {
+        "lengthComp": "on"
+      },
+      "label": "Tool length offset",
+      "description": "Applies the tool length offset H while moving in the tool axis. H0 or G49 ends it. Where a parameter takes the length from the tool data, H is left out, and a program without G43 is correct.",
+      "params": [
+        {
+          "address": "Z",
+          "label": "Target position in the tool axis"
+        },
+        {
+          "address": "H",
+          "label": "Length offset number; may be left out when the length comes from the tool data",
+          "min": 0
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "code": "G44",
+      "group": "lengthComp",
+      "modal": true,
+      "sets": {
+        "lengthComp": "on"
+      },
+      "label": "Tool length offset, negative",
+      "description": "Applies the tool length offset H the other way round than G43. CAM output normally writes G43. Not together with lengths from the tool data.",
+      "params": [
+        {
+          "address": "Z",
+          "label": "Target position in the tool axis"
+        },
+        {
+          "address": "H",
+          "label": "Length offset register",
+          "required": true,
+          "min": 0
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "code": "G43.1",
+      "group": "lengthComp",
+      "modal": true,
+      "sets": {
+        "lengthComp": "on"
+      },
+      "review": "pending",
+      "label": "Tool length offset along the tool axis",
+      "description": "On a five-axis machine whose head tilts the tool, applies the length offset along the tool's own axis: when the rotary axes turn, X, Y and Z move with them so that the offset follows the tool. Write no rotary axis, other G code, M, S or T in its block, and end it with G49 alone in a block.",
+      "params": [
+        {
+          "address": "H",
+          "label": "Length offset number; may be left out when the length comes from the tool data",
+          "min": 0
+        }
+      ]
+    },
+    {
+      "code": "G43.4",
+      "group": "lengthComp",
+      "modal": true,
+      "sets": {
+        "tcp": "on",
+        "lengthComp": "on"
+      },
+      "conflicts": [
+        "cycle",
+        "surfaceSpeed",
+        "feedNotPerMinute",
+        "frame:polar",
+        "frame:cylindrical",
+        "code:G68"
+      ],
+      "review": "pending",
+      "label": "Tool centre point control, by rotary positions",
+      "description": "Keeps the tool tip on the programmed path while the rotary axes move; the block writes the end positions of the rotary axes and the length offset register H. The move of this block itself only applies the length offset, and the control starts after it. Start it while G0 or G1 is in force; G49 alone in its block ends it. Not on Fusion 640M.",
+      "params": [
+        {
+          "address": "H",
+          "label": "Length offset number",
+          "required": true,
+          "min": 0
+        }
+      ]
+    },
+    {
+      "code": "G43.5",
+      "group": "lengthComp",
+      "modal": true,
+      "sets": {
+        "tcp": "on",
+        "lengthComp": "on"
+      },
+      "conflicts": [
+        "cycle",
+        "surfaceSpeed",
+        "feedNotPerMinute",
+        "frame:polar",
+        "frame:cylindrical",
+        "code:G68"
+      ],
+      "review": "pending",
+      "label": "Tool centre point control, by tool direction",
+      "description": "Keeps the tool tip on the programmed path while the tool tilts; the block writes the direction of the tool axis as I, J and K instead of rotary positions, and the length offset H. A part of the direction that is 0 may be left out. Start it while G0 or G1 is in force; G49 alone in its block ends it. Not on Fusion 640M.",
+      "params": [
+        {
+          "address": "H",
+          "label": "Length offset number",
+          "required": true,
+          "min": 0
+        },
+        {
+          "address": "I",
+          "label": "Tool axis direction, X component",
+          "unit": "count",
+          "decimals": true
+        },
+        {
+          "address": "J",
+          "label": "Tool axis direction, Y component",
+          "unit": "count",
+          "decimals": true
+        },
+        {
+          "address": "K",
+          "label": "Tool axis direction, Z component",
+          "unit": "count",
+          "decimals": true
+        }
+      ]
+    },
+    {
+      "code": "G45",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "One move longer by the offset D",
+      "description": "Makes the move of this block longer by the offset D, on every axis the block names. Without D the last offset number counts. The tool therefore does not end at the written position. It is ignored inside a drilling cycle.",
+      "params": [
+        {
+          "address": "D",
+          "label": "Offset number",
+          "position": "other"
+        }
+      ]
+    },
+    {
+      "code": "G46",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "One move shorter by the offset D",
+      "description": "Makes the move of this block shorter by the offset D, on every axis the block names. Without D the last offset number counts. The tool therefore does not end at the written position. It is ignored inside a drilling cycle.",
+      "params": [
+        {
+          "address": "D",
+          "label": "Offset number",
+          "position": "other"
+        }
+      ]
+    },
+    {
+      "code": "G47",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "One move longer by twice the offset D",
+      "description": "Makes the move of this block longer by twice the offset D, on every axis the block names. Without D the last offset number counts. The tool therefore does not end at the written position. It is ignored inside a drilling cycle.",
+      "params": [
+        {
+          "address": "D",
+          "label": "Offset number",
+          "position": "other"
+        }
+      ]
+    },
+    {
+      "code": "G48",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "One move shorter by twice the offset D",
+      "description": "Makes the move of this block shorter by twice the offset D, on every axis the block names. Without D the last offset number counts. The tool therefore does not end at the written position. It is ignored inside a drilling cycle.",
+      "params": [
+        {
+          "address": "D",
+          "label": "Offset number",
+          "position": "other"
+        }
+      ]
+    },
+    {
+      "code": "G45.1",
+      "group": "headOffset",
+      "modal": true,
+      "review": "pending",
+      "label": "Head offset for a five-face machine",
+      "description": "Applies the stored offset of an angle head until G49.1. H chooses which one. Only on machines that work on several faces.",
+      "params": [
+        {
+          "address": "H",
+          "label": "Number of the head offset, 1 to 16",
+          "required": true,
+          "min": 1,
+          "max": 16,
+          "unit": "count"
+        }
+      ]
+    },
+    {
+      "code": "G49.1",
+      "group": "headOffset",
+      "modal": true,
+      "review": "pending",
+      "label": "Head offset off",
+      "description": "Ends the head offset of G45.1."
+    },
+    {
+      "code": "G51",
+      "group": "scaling",
+      "axisWords": "data",
+      "frame": "open",
+      "review": "pending",
+      "label": "Scaling",
+      "description": "Enlarges or reduces the programmed shape. The axis words give the centre of the scaling and also say which axes are scaled; P is one factor for all of them. Write P behind G51: only there may it have a decimal point, and without a point it counts in millionths (P500000 is half size). G50 ends it. Positions written after it are not the positions the tool reaches.",
+      "params": [
+        {
+          "address": "P",
+          "label": "Scale factor for the axes named in the block"
+        }
+      ]
+    },
+    {
+      "code": "G53.1",
+      "group": "nonmodal",
+      "positionsRotary": true,
+      "review": "pending",
+      "conflicts": [
+        "!frame:frame"
+      ],
+      "alone": true,
+      "label": "Turn the tool axis to the tilted plane",
+      "description": "Write it alone in the block after G68.2 or G68.4: the rotary axes move so that the tool stands at right angles to the tilted plane, at rapid or feed, whichever is in force. Usually two positions of the rotary axes are possible; P picks one. From Matrix 2 on.",
+      "params": [
+        {
+          "address": "P",
+          "label": "Which of the two positions: 0 the machine picks, 1 the one with the positive angle, 2 the one with the negative angle",
+          "min": 0,
+          "max": 2,
+          "unit": "count"
+        }
+      ]
+    },
+    {
+      "code": "G54.1",
+      "group": "offset",
+      "modal": true,
+      "label": "Extended work offset",
+      "description": "Selects one of the additional work coordinate systems. P names which one; without P, or with P0, it is the first. A G52 shift is not possible while it is in force.",
+      "params": [
+        {
+          "address": "P",
+          "label": "Number of the additional work offset, 1 to 300",
+          "min": 0,
+          "max": 300
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "code": "G54.2",
+      "group": "dynamicOffset",
+      "modal": true,
+      "requires": [
+        "P"
+      ],
+      "review": "pending",
+      "label": "Dynamic offset for a part on the turning table",
+      "description": "Makes the work offset follow the part when the table turns: P1 to P8 pick the stored offset, P0 ends it. Work zero has to be the centre of the table. Switching it on or off can move the linear axes. Function by option; not on Fusion 640M.",
+      "params": [
+        {
+          "address": "P",
+          "label": "Which stored offset, 1 to 8; 0 off",
+          "required": true,
+          "min": 0,
+          "max": 8,
+          "unit": "count"
+        }
+      ]
+    },
+    {
+      "code": "G60",
+      "group": "nonmodal",
+      "sets": {
+        "motion": "rapid"
+      },
+      "review": "pending",
+      "label": "Positioning from one side",
+      "description": "Goes at rapid to a point short of the target and then on to the target, always from the same side, to take out the play. The distance and the side are parameters. It counts for this block only and does nothing for the tool axis inside a cycle."
+    },
+    {
+      "code": "G61.1",
+      "group": "pathmode",
+      "modal": true,
+      "review": "pending",
+      "label": "Geometry compensation",
+      "description": "Follows corners and arcs more exactly by controlling the acceleration. It stays in force until G61, G62, G63 or G64. R means different things: on Matrix 2 the deviation allowed on the path, on SmoothG the deviation allowed when corners are rounded. In this mode ,K1 to ,K99 on a feed move slows corners and arcs down by that percentage, ,K0 ends that. Function by option: without it the control stops with an alarm.",
+      "params": [
+        {
+          "address": "R",
+          "label": "Tolerance: how far the path may leave the programmed one; 0 off",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "P",
+          "label": "Which set of stored machining data, 0 to 20 (SmoothG only)",
+          "min": 0,
+          "max": 20,
+          "unit": "count"
+        }
+      ]
+    },
+    {
+      "code": "G61.2",
+      "group": "pathmode",
+      "modal": true,
+      "review": "pending",
+      "label": "Geometry compensation with fine spline",
+      "description": "As G61.1, and the points of G1 blocks are joined by a smooth curve. It stays in force until G61, G62, G63 or G64. Function by option, from Matrix 2 on.",
+      "params": [
+        {
+          "address": "R",
+          "label": "Tolerance: how far the path may leave the programmed one; 0 off",
+          "unit": "length",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G65",
+      "group": "nonmodal",
+      "wordsAreData": true,
+      "call": true,
+      "alone": true,
+      "review": "pending",
+      "label": "Macro call",
+      "description": "Runs a macro program once, or L times. P gives its number; its name in angle brackets may stand in place of P. The other words of the block are its arguments, handed over as local variables, not moves, feeds or speeds of this program.",
+      "params": [
+        {
+          "address": "P",
+          "label": "Macro program number, or write the name in angle brackets",
+          "programNumber": "plain"
+        },
+        {
+          "address": "L",
+          "label": "Repeats",
+          "min": 1
+        }
+      ]
+    },
+    {
+      "code": "G68.2",
+      "group": "frame",
+      "axisWords": "data",
+      "frame": "open",
+      "conflicts": [
+        "radiusComp",
+        "lengthComp",
+        "cycle",
+        "surfaceSpeed",
+        "frame:frame",
+        "frame:mirror",
+        "frame:scaling",
+        "frame:polar",
+        "frame:cylindrical"
+      ],
+      "review": "pending",
+      "label": "Tilted working plane",
+      "description": "Defines a coordinate system tilted against the workpiece and makes it the one the program is written in. X, Y and Z give its origin; I, J and K the angles, or with P another way to give the plane. With P1, Q is the order of the turns, for example 123 for about X, then Y, then Z. Write it alone in its block, then G53.1 to turn the tool to the plane; G69 alone in its block ends it. From Matrix 2 on.",
+      "params": [
+        {
+          "address": "P",
+          "label": "How the plane is given: 0 or left out Euler angles, 1 roll, pitch and yaw, 2 three points, 3 two vectors, 4 projection angles",
+          "min": 0,
+          "max": 4
+        },
+        {
+          "address": "Q",
+          "label": "Order of the turns (P1) or the number of the point or vector (P2, P3)"
+        },
+        {
+          "address": "I",
+          "label": "First angle, or X component of a vector",
+          "unit": "count",
+          "decimals": true
+        },
+        {
+          "address": "J",
+          "label": "Second angle, or Y component of a vector",
+          "unit": "count",
+          "decimals": true
+        },
+        {
+          "address": "K",
+          "label": "Third angle, or Z component of a vector",
+          "unit": "count",
+          "decimals": true
+        },
+        {
+          "address": "R",
+          "label": "Turn about the new Z axis (P2)",
+          "unit": "angle"
+        }
+      ]
+    },
+    {
+      "code": "G68.4",
+      "group": "frame",
+      "axisWords": "data",
+      "frame": "open",
+      "conflicts": [
+        "radiusComp",
+        "lengthComp",
+        "cycle",
+        "surfaceSpeed",
+        "code:G68",
+        "frame:mirror",
+        "frame:scaling",
+        "frame:polar",
+        "frame:cylindrical"
+      ],
+      "review": "pending",
+      "label": "Tilted working plane, added to the one in force",
+      "description": "Tilts again, relative to the tilted plane that is in force. It is written like G68.2 (P chooses the form), and its origin is given in the coordinates of that plane. Radius compensation must be off; whether a tool length offset may stay on depends on the machine. G69 ends it.",
+      "params": [
+        {
+          "address": "P",
+          "label": "How the plane is given: 0 or left out Euler angles, 1 roll, pitch and yaw, 2 three points, 3 two vectors, 4 projection angles",
+          "min": 0,
+          "max": 4
+        },
+        {
+          "address": "Q",
+          "label": "Order of the turns (P1) or the number of the point or vector (P2, P3)"
+        },
+        {
+          "address": "I",
+          "label": "First angle, or X component of a vector",
+          "unit": "count",
+          "decimals": true
+        },
+        {
+          "address": "J",
+          "label": "Second angle, or Y component of a vector",
+          "unit": "count",
+          "decimals": true
+        },
+        {
+          "address": "K",
+          "label": "Third angle, or Z component of a vector",
+          "unit": "count",
+          "decimals": true
+        },
+        {
+          "address": "R",
+          "label": "Turn about the new Z axis (P2)",
+          "unit": "angle"
+        }
+      ]
+    },
+    {
+      "code": "G92",
+      "group": "nonmodal",
+      "sets": {
+        "speedLimit": true
+      },
+      "axisWords": "data",
+      "shift": true,
+      "review": "pending",
+      "label": "Coordinate set, spindle speed limits",
+      "description": "With axis words it sets the work coordinate system. With S and Q it limits the spindle speed: S is the highest, Q the lowest speed. Matrix 2 wants the word R3, for the milling spindle, in every such block.",
+      "params": [
+        {
+          "address": "S",
+          "label": "Highest spindle speed"
+        },
+        {
+          "address": "Q",
+          "label": "Lowest spindle speed",
+          "min": 0,
+          "unit": "count"
+        },
+        {
+          "address": "R",
+          "label": "Which spindle: 3 the milling spindle",
+          "min": 0,
+          "unit": "count"
+        }
+      ]
+    },
+    {
+      "code": "G92.5",
+      "group": "workTurn",
+      "axisWords": "data",
+      "frame": "open",
+      "frameZeroWords": [
+        "R",
+        "I",
+        "J"
+      ],
+      "review": "pending",
+      "label": "Turn the work coordinate system",
+      "description": "Turns the work coordinate system about a point. X and Y give that point in machine coordinates, R the angle; I and J give the new direction in place of R. R0 ends it. With no angle and no direction the turn is 0 degrees. Positions written after it are not in the coordinates of the rest of the program.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Centre of the turn X, in machine coordinates; the last one when left out"
+        },
+        {
+          "address": "Y",
+          "label": "Centre of the turn Y, in machine coordinates; the last one when left out"
+        },
+        {
+          "address": "R",
+          "label": "Angle in degrees, plus counter-clockwise; 0 ends it",
+          "unit": "angle"
+        },
+        {
+          "address": "I",
+          "label": "New direction, X part",
+          "unit": "count",
+          "decimals": true
+        },
+        {
+          "address": "J",
+          "label": "New direction, Y part",
+          "unit": "count",
+          "decimals": true
+        }
+      ]
+    },
+    {
+      "code": "G17.1",
+      "group": "machiningFace",
+      "modal": true,
+      "frame": "open",
+      "review": "pending",
+      "label": "Machining face: top",
+      "description": "Selects the face of the part that the following positions belong to, on a machine that works on five faces. No return to the reference point while a face is selected. Known from Fusion 640M."
+    },
+    {
+      "code": "G17.2",
+      "group": "machiningFace",
+      "modal": true,
+      "frame": "open",
+      "review": "pending",
+      "label": "Machining face: side at 0 degrees",
+      "description": "Selects the face of the part that the following positions belong to, on a machine that works on five faces. No return to the reference point while a face is selected. Known from Fusion 640M."
+    },
+    {
+      "code": "G17.3",
+      "group": "machiningFace",
+      "modal": true,
+      "frame": "open",
+      "review": "pending",
+      "label": "Machining face: side at 90 degrees",
+      "description": "Selects the face of the part that the following positions belong to, on a machine that works on five faces. No return to the reference point while a face is selected. Known from Fusion 640M."
+    },
+    {
+      "code": "G17.4",
+      "group": "machiningFace",
+      "modal": true,
+      "frame": "open",
+      "review": "pending",
+      "label": "Machining face: side at 180 degrees",
+      "description": "Selects the face of the part that the following positions belong to, on a machine that works on five faces. No return to the reference point while a face is selected. Known from Fusion 640M."
+    },
+    {
+      "code": "G17.5",
+      "group": "machiningFace",
+      "modal": true,
+      "frame": "open",
+      "review": "pending",
+      "label": "Machining face: side at 270 degrees",
+      "description": "Selects the face of the part that the following positions belong to, on a machine that works on five faces. No return to the reference point while a face is selected. Known from Fusion 640M."
+    },
+    {
+      "code": "G17.9",
+      "group": "nonmodal",
+      "axisWords": "machine",
+      "review": "pending",
+      "label": "Machining face off for this block",
+      "description": "Leaves the selected face for this block only; its positions are machine coordinates."
+    },
+    {
+      "code": "G71.1",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "conflicts": [
+        "tcp"
+      ],
+      "review": "pending",
+      "label": "Chamfer round a hole, clockwise",
+      "description": "Goes down to Z and takes a chamfering cutter once round a circle of radius Q, clockwise. P lets it run on past the start by that length. Whether Q is the circle of the tool centre is shown in the figure of the cycle in the control's manual. A block without X and Y only stores the cycle; the next position drills.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole position X"
+        },
+        {
+          "address": "Y",
+          "label": "Hole position Y"
+        },
+        {
+          "address": "R",
+          "label": "R point: where the feed starts (G99 returns here)",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Z",
+          "label": "Depth of the cutter",
+          "required": true
+        },
+        {
+          "address": "Q",
+          "label": "Radius of the circle; left out or 0 stops with an alarm",
+          "unit": "length",
+          "required": true,
+          "min": 0,
+          "position": "none"
+        },
+        {
+          "address": "P",
+          "label": "Overlap at the end, as a length along the arc",
+          "min": 0,
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "D",
+          "label": "Distance from the R point where the feed starts",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Feed",
+          "min": 0,
+          "unit": "feed",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G72.1",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "conflicts": [
+        "tcp"
+      ],
+      "review": "pending",
+      "label": "Chamfer round a hole, counter-clockwise",
+      "description": "Goes down to Z and takes a chamfering cutter once round a circle of radius Q, counter-clockwise. P lets it run on past the start by that length. Whether Q is the circle of the tool centre is shown in the figure of the cycle in the control's manual. A block without X and Y only stores the cycle; the next position drills.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole position X"
+        },
+        {
+          "address": "Y",
+          "label": "Hole position Y"
+        },
+        {
+          "address": "R",
+          "label": "R point: where the feed starts (G99 returns here)",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Z",
+          "label": "Depth of the cutter",
+          "required": true
+        },
+        {
+          "address": "Q",
+          "label": "Radius of the circle; left out or 0 stops with an alarm",
+          "unit": "length",
+          "required": true,
+          "min": 0,
+          "position": "none"
+        },
+        {
+          "address": "P",
+          "label": "Overlap at the end, as a length along the arc",
+          "min": 0,
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "D",
+          "label": "Distance from the R point where the feed starts",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Feed",
+          "min": 0,
+          "unit": "feed",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G73",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "conflicts": [
+        "tcp"
+      ],
+      "review": "pending",
+      "label": "Peck drilling cycle with chip break",
+      "description": "Drills in steps of Q and pulls back only by D between the steps to break the chip; without D a parameter gives that way back. K is a distance here, not a number of repeats. A block without X and Y only stores the cycle; the next position drills. By a parameter B is used in place of J; with J set, a B word turns the table.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole position X"
+        },
+        {
+          "address": "Y",
+          "label": "Hole position Y"
+        },
+        {
+          "address": "R",
+          "label": "R point: where the feed starts (G99 returns here)",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Z",
+          "label": "Hole bottom",
+          "required": true
+        },
+        {
+          "address": "Q",
+          "label": "Peck depth; left out or 0 stops with an alarm",
+          "unit": "length",
+          "required": true,
+          "min": 0,
+          "position": "none"
+        },
+        {
+          "address": "P",
+          "label": "Dwell at the bottom in thousandths of a second (or as spindle turns)",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Drilling feed",
+          "min": 0,
+          "unit": "feed",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "D",
+          "label": "Way back after each peck",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "K",
+          "label": "Distance from the R point where the feed starts",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "I",
+          "label": "Length of the last stretch that runs at a changed feed",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "J",
+          "label": "Feed of that last stretch in percent",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G74",
+      "group": "cycle",
+      "modal": true,
+      "pitchFeed": true,
+      "tapping": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "conflicts": [
+        "tcp"
+      ],
+      "review": "pending",
+      "label": "Left-hand tapping cycle",
+      "description": "Cuts a left-hand thread: the spindle turns back at the bottom of the hole. H decides how: with H0 for a floating holder F is an ordinary feed, otherwise the feed is tied to the spindle and F is the pitch itself. Scaling F would change the thread. No M29 is written. Without the option only H0 works, and a missing H stops with an alarm. A block without X and Y only stores the cycle; the next position drills.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole position X"
+        },
+        {
+          "address": "Y",
+          "label": "Hole position Y"
+        },
+        {
+          "address": "R",
+          "label": "R point: where the feed starts (G99 returns here)",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Z",
+          "label": "Hole bottom",
+          "required": true
+        },
+        {
+          "address": "P",
+          "label": "Dwell in thousandths of a second",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Pitch of the thread; with H0 an ordinary feed, pitch times speed",
+          "min": 0,
+          "unit": "feed",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "J",
+          "label": "When M3 is given: 1 after the dwell, 2 or left out before it; 4 M4 after the dwell at the R point",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "D",
+          "label": "Tap lift: distance from the R point",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "H",
+          "label": "0 floating holder; 1 or more synchronous, and the retract speed in percent; left out synchronous",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "K",
+          "label": "Distance from the R point where the feed starts",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "Q",
+          "label": "Peck depth (SmoothG only)",
+          "unit": "length",
+          "min": 0,
+          "position": "none"
+        },
+        {
+          "address": "I",
+          "label": "Way back after each peck: 0 all the way, 1 a short way (SmoothG only)",
+          "min": 0,
+          "max": 1,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G84",
+      "group": "cycle",
+      "modal": true,
+      "pitchFeed": true,
+      "tapping": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "conflicts": [
+        "tcp"
+      ],
+      "review": "pending",
+      "label": "Tapping cycle",
+      "description": "Cuts a right-hand thread: the spindle turns back at the bottom of the hole. H decides how: with H0 for a floating holder F is an ordinary feed, otherwise the feed is tied to the spindle and F is the pitch itself. Scaling F would change the thread. No M29 is written. Without the option only H0 works, and a missing H stops with an alarm. A block without X and Y only stores the cycle; the next position drills.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole position X"
+        },
+        {
+          "address": "Y",
+          "label": "Hole position Y"
+        },
+        {
+          "address": "R",
+          "label": "R point: where the feed starts (G99 returns here)",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Z",
+          "label": "Hole bottom",
+          "required": true
+        },
+        {
+          "address": "P",
+          "label": "Dwell in thousandths of a second",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Pitch of the thread; with H0 an ordinary feed, pitch times speed",
+          "min": 0,
+          "unit": "feed",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "J",
+          "label": "When M4 is given: 1 after the dwell, 2 or left out before it; 4 M3 after the dwell at the R point",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "D",
+          "label": "Tap lift: distance from the R point",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "H",
+          "label": "0 floating holder; 1 or more synchronous, and the retract speed in percent; left out synchronous",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "K",
+          "label": "Distance from the R point where the feed starts",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "Q",
+          "label": "Peck depth (SmoothG only)",
+          "unit": "length",
+          "min": 0,
+          "position": "none"
+        },
+        {
+          "address": "I",
+          "label": "Way back after each peck: 0 all the way, 1 a short way (SmoothG only)",
+          "min": 0,
+          "max": 1,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G84.2",
+      "group": "cycle",
+      "modal": true,
+      "pitchFeed": true,
+      "tapping": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "conflicts": [
+        "tcp"
+      ],
+      "review": "pending",
+      "label": "Synchronous tapping cycle",
+      "description": "Taps a right-hand thread with the feed tied to the spindle. F is the pitch, so scaling the feed would change the thread. Function by option: without it the control stops with an alarm. A block without X and Y only stores the cycle; the next position drills.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole position X"
+        },
+        {
+          "address": "Y",
+          "label": "Hole position Y"
+        },
+        {
+          "address": "R",
+          "label": "R point: where the feed starts (G99 returns here)",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Z",
+          "label": "Hole bottom",
+          "required": true
+        },
+        {
+          "address": "P",
+          "label": "Dwell at the bottom and again at the R point",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Pitch of the thread",
+          "min": 0,
+          "unit": "feedPerRev",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q",
+          "label": "Peck depth (SmoothG only)",
+          "unit": "length",
+          "min": 0,
+          "position": "none"
+        },
+        {
+          "address": "I",
+          "label": "Way back after each peck: 0 all the way, 1 a short way (SmoothG only)",
+          "min": 0,
+          "max": 1,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G84.3",
+      "group": "cycle",
+      "modal": true,
+      "pitchFeed": true,
+      "tapping": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "conflicts": [
+        "tcp"
+      ],
+      "review": "pending",
+      "label": "Left-hand synchronous tapping cycle",
+      "description": "Taps a left-hand thread with the feed tied to the spindle. F is the pitch, so scaling the feed would change the thread. Function by option: without it the control stops with an alarm. A block without X and Y only stores the cycle; the next position drills.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole position X"
+        },
+        {
+          "address": "Y",
+          "label": "Hole position Y"
+        },
+        {
+          "address": "R",
+          "label": "R point: where the feed starts (G99 returns here)",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Z",
+          "label": "Hole bottom",
+          "required": true
+        },
+        {
+          "address": "P",
+          "label": "Dwell at the bottom and again at the R point",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Pitch of the thread",
+          "min": 0,
+          "unit": "feedPerRev",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q",
+          "label": "Peck depth (SmoothG only)",
+          "unit": "length",
+          "min": 0,
+          "position": "none"
+        },
+        {
+          "address": "I",
+          "label": "Way back after each peck: 0 all the way, 1 a short way (SmoothG only)",
+          "min": 0,
+          "max": 1,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G75",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "conflicts": [
+        "tcp"
+      ],
+      "review": "pending",
+      "label": "Boring cycle 1, with move off the wall",
+      "description": "Bores to Z and moves the tip off the wall by Q before it pulls out. K and I are distances from the hole bottom; what each of them does is in the figure of the cycle in the control's manual. A block without X and Y only stores the cycle; the next position drills.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole position X"
+        },
+        {
+          "address": "Y",
+          "label": "Hole position Y"
+        },
+        {
+          "address": "R",
+          "label": "R point: where the feed starts (G99 returns here)",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Z",
+          "label": "Hole bottom",
+          "required": true
+        },
+        {
+          "address": "P",
+          "label": "Dwell at the bottom in thousandths of a second (or as spindle turns)",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "Q",
+          "label": "Move off the wall before the retract; the direction is a parameter",
+          "unit": "length",
+          "min": 0,
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Boring feed",
+          "min": 0,
+          "unit": "feed",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "D",
+          "label": "Distance from the R point",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "J",
+          "label": "Direction of the spindle after the cycle: 0 M3, 1 M4",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "K",
+          "label": "Distance from the hole bottom",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "I",
+          "label": "Distance from the hole bottom",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G76",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "conflicts": [
+        "tcp"
+      ],
+      "review": "pending",
+      "label": "Boring cycle 2, fine boring",
+      "description": "Bores to Z, moves the tip off the wall by Q and pulls out without a mark. There is no repeat word K here: repeats are L. A block without X and Y only stores the cycle; the next position drills.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole position X"
+        },
+        {
+          "address": "Y",
+          "label": "Hole position Y"
+        },
+        {
+          "address": "R",
+          "label": "R point: where the feed starts (G99 returns here)",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Z",
+          "label": "Hole bottom",
+          "required": true
+        },
+        {
+          "address": "P",
+          "label": "Dwell at the bottom in thousandths of a second (or as spindle turns)",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "Q",
+          "label": "Move off the wall before the retract; the direction is a parameter",
+          "unit": "length",
+          "min": 0,
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Boring feed",
+          "min": 0,
+          "unit": "feed",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "D",
+          "label": "Distance; see the figure of the cycle in the manual of the control",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "J",
+          "label": "Direction of the spindle after the cycle: 0 M3, 1 M4",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G77",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "conflicts": [
+        "tcp"
+      ],
+      "review": "pending",
+      "label": "Back spot facing cycle",
+      "description": "Goes through the hole and faces the part from behind. The spindle turns the other way at the bottom, in the order J gives. The tool always goes back to the start level, G99 or not. Check R and Z against the figure of the cycle in the control's manual. A block without X and Y only stores the cycle; the next position drills.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole position X"
+        },
+        {
+          "address": "Y",
+          "label": "Hole position Y"
+        },
+        {
+          "address": "R",
+          "label": "R point of the back spot facing",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Z",
+          "label": "Z point of the back spot facing",
+          "required": true
+        },
+        {
+          "address": "P",
+          "label": "Dwell at the bottom in thousandths of a second (or as spindle turns)",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "Q",
+          "label": "Distance from the start level",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "First feed",
+          "min": 0,
+          "unit": "feed",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "E",
+          "label": "Second feed; left out or 0: 0.5 mm per spindle turn",
+          "min": 0,
+          "position": "none"
+        },
+        {
+          "address": "J",
+          "label": "Order at the bottom: 0 M3 then M4, 1 M4 then M3",
+          "min": 0,
+          "max": 1,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "D",
+          "label": "Distance from the point R' of the figure",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G78",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "conflicts": [
+        "tcp"
+      ],
+      "review": "pending",
+      "label": "Boring cycle 3",
+      "description": "Bores to Z with a dwell. K and Q are distances from the hole bottom; what each of them does is in the figure of the cycle in the control's manual. A block without X and Y only stores the cycle; the next position drills.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole position X"
+        },
+        {
+          "address": "Y",
+          "label": "Hole position Y"
+        },
+        {
+          "address": "R",
+          "label": "R point: where the feed starts (G99 returns here)",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Z",
+          "label": "Hole bottom",
+          "required": true
+        },
+        {
+          "address": "P",
+          "label": "Dwell at the bottom in thousandths of a second (or as spindle turns)",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Boring feed",
+          "min": 0,
+          "unit": "feed",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "D",
+          "label": "Distance from the R point",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "K",
+          "label": "Distance from the hole bottom",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "Q",
+          "label": "Distance from the hole bottom",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G79",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "conflicts": [
+        "tcp"
+      ],
+      "review": "pending",
+      "label": "Boring cycle 4, with a second feed",
+      "description": "Bores to Z with a dwell. K and Q are distances from the hole bottom; what each of them does is in the figure of the cycle in the control's manual. E is a second feed. A block without X and Y only stores the cycle; the next position drills.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole position X"
+        },
+        {
+          "address": "Y",
+          "label": "Hole position Y"
+        },
+        {
+          "address": "R",
+          "label": "R point: where the feed starts (G99 returns here)",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Z",
+          "label": "Hole bottom",
+          "required": true
+        },
+        {
+          "address": "P",
+          "label": "Dwell at the bottom in thousandths of a second (or as spindle turns)",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "First feed",
+          "min": 0,
+          "unit": "feed",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "D",
+          "label": "Distance from the R point",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "K",
+          "label": "Distance from the hole bottom",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "Q",
+          "label": "Distance from the hole bottom",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "E",
+          "label": "Second feed; left out or 0 the same as F",
+          "min": 0,
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G81",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "conflicts": [
+        "tcp"
+      ],
+      "review": "pending",
+      "label": "Drilling cycle",
+      "description": "Feeds down to Z and pulls out at rapid. Every following block that carries a position drills another hole, until G80. Repeats are L; there is no K. A block without X and Y only stores the cycle; the next position drills.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole position X"
+        },
+        {
+          "address": "Y",
+          "label": "Hole position Y"
+        },
+        {
+          "address": "R",
+          "label": "R point: where the feed starts (G99 returns here)",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Z",
+          "label": "Hole bottom",
+          "required": true
+        },
+        {
+          "address": "F",
+          "label": "Drilling feed",
+          "min": 0,
+          "unit": "feed",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G81.1",
+      "group": "nonmodal",
+      "ownWords": [
+        "F"
+      ],
+      "review": "pending",
+      "label": "Chopping",
+      "description": "One axis swings to and fro on its own, for grinding, while the program goes on with other moves. Z is the upper end, Q the way from there to the lower end, R the way to the reference position and F the feed of the swing, which has nothing to do with the feed of the program. L0 swings with a running correction, L1 records it, L2 replays the record P. G80 ends it. Function by option.",
+      "params": [
+        {
+          "address": "Z",
+          "label": "Upper end of the stroke",
+          "position": "other"
+        },
+        {
+          "address": "Q",
+          "label": "Way from the upper end to the lower end",
+          "position": "other"
+        },
+        {
+          "address": "R",
+          "label": "Way to the reference position",
+          "position": "other"
+        },
+        {
+          "address": "L",
+          "label": "0 running correction, 1 record, 2 replay",
+          "position": "other"
+        },
+        {
+          "address": "P",
+          "label": "Number of the record, 0 to 7; needed with L1 and L2",
+          "position": "other"
+        }
+      ]
+    },
+    {
+      "code": "G82",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "conflicts": [
+        "tcp"
+      ],
+      "review": "pending",
+      "label": "Drilling cycle with dwell",
+      "description": "Like G81, but waits at the hole bottom for the dwell P before pulling out. I and J change the feed of the last stretch. A block without X and Y only stores the cycle; the next position drills. By a parameter B is used in place of J; with J set, a B word turns the table.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole position X"
+        },
+        {
+          "address": "Y",
+          "label": "Hole position Y"
+        },
+        {
+          "address": "R",
+          "label": "R point: where the feed starts (G99 returns here)",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Z",
+          "label": "Hole bottom",
+          "required": true
+        },
+        {
+          "address": "P",
+          "label": "Dwell at the bottom in thousandths of a second (or as spindle turns)",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Drilling feed",
+          "min": 0,
+          "unit": "feed",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "D",
+          "label": "Distance from the R point where the feed starts",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "I",
+          "label": "Length of the last stretch that runs at a changed feed",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "J",
+          "label": "Feed of that last stretch in percent",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G82.2",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "conflicts": [
+        "tcp"
+      ],
+      "review": "pending",
+      "label": "Peck drilling by cutting load",
+      "description": "Drills and pulls out for the next peck when the load on the spindle gets too high. Function by option; SmoothG only. A block without X and Y only stores the cycle; the next position drills.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole position X"
+        },
+        {
+          "address": "Y",
+          "label": "Hole position Y"
+        },
+        {
+          "address": "R",
+          "label": "R point: where the feed starts (G99 returns here)",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Z",
+          "label": "Hole bottom",
+          "required": true
+        },
+        {
+          "address": "Q",
+          "label": "Torque that starts the next peck, in newton metres",
+          "required": true,
+          "min": 0,
+          "unit": "count",
+          "decimals": true,
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Drilling feed",
+          "min": 0,
+          "unit": "feed",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "D",
+          "label": "Distance above the last bottom where the rapid move stops",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "K",
+          "label": "Distance from the R point where the feed starts",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "P",
+          "label": "Time to recognise the load, in thousandths of a second",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "I",
+          "label": "Distance for the check of a broken tool",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "H",
+          "label": "Most pecks for one hole",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G83",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "conflicts": [
+        "tcp"
+      ],
+      "review": "pending",
+      "label": "Peck drilling cycle",
+      "description": "Drills in steps of Q and pulls all the way back to the R point after each step, so the chips clear. K is a distance here, not a number of repeats. A block without X and Y only stores the cycle; the next position drills. By a parameter B is used in place of J; with J set, a B word turns the table.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole position X"
+        },
+        {
+          "address": "Y",
+          "label": "Hole position Y"
+        },
+        {
+          "address": "R",
+          "label": "R point: where the feed starts (G99 returns here)",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Z",
+          "label": "Hole bottom",
+          "required": true
+        },
+        {
+          "address": "Q",
+          "label": "Peck depth; left out or 0 stops with an alarm",
+          "unit": "length",
+          "required": true,
+          "min": 0,
+          "position": "none"
+        },
+        {
+          "address": "P",
+          "label": "Dwell at the bottom in thousandths of a second (or as spindle turns)",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Drilling feed",
+          "min": 0,
+          "unit": "feed",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "D",
+          "label": "Distance above the last bottom where the rapid move stops; a parameter when left out",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "K",
+          "label": "Distance from the R point where the feed starts",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "I",
+          "label": "Length of the last stretch that runs at a changed feed",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "J",
+          "label": "Feed of that last stretch in percent",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G85",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "conflicts": [
+        "tcp"
+      ],
+      "review": "pending",
+      "label": "Reaming cycle",
+      "description": "Feeds down to Z and feeds back out again, at the feed E when it is written. A block without X and Y only stores the cycle; the next position drills.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole position X"
+        },
+        {
+          "address": "Y",
+          "label": "Hole position Y"
+        },
+        {
+          "address": "R",
+          "label": "R point: where the feed starts (G99 returns here)",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Z",
+          "label": "Hole bottom",
+          "required": true
+        },
+        {
+          "address": "P",
+          "label": "Dwell at the bottom in thousandths of a second (or as spindle turns)",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Reaming feed",
+          "min": 0,
+          "unit": "feed",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "E",
+          "label": "Feed on the way out; left out or 0 the same as F",
+          "min": 0,
+          "position": "none"
+        },
+        {
+          "address": "D",
+          "label": "Distance from the R point",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G86",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "conflicts": [
+        "tcp"
+      ],
+      "review": "pending",
+      "label": "Boring cycle 5, with spindle stop",
+      "description": "Feeds down to Z, dwells, stops the spindle and pulls out at rapid. A block without X and Y only stores the cycle; the next position drills.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole position X"
+        },
+        {
+          "address": "Y",
+          "label": "Hole position Y"
+        },
+        {
+          "address": "R",
+          "label": "R point: where the feed starts (G99 returns here)",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Z",
+          "label": "Hole bottom",
+          "required": true
+        },
+        {
+          "address": "P",
+          "label": "Dwell at the bottom in thousandths of a second (or as spindle turns)",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Boring feed",
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G87",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "conflicts": [
+        "tcp"
+      ],
+      "review": "pending",
+      "label": "Back boring cycle",
+      "description": "Bores from behind, moving off the wall by Q to get the tool through the hole. The tool always goes back to the start level, G99 or not. Repeats are L; there is no K. Check R and Z against the figure of the cycle in the control's manual. A block without X and Y only stores the cycle; the next position drills.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole position X"
+        },
+        {
+          "address": "Y",
+          "label": "Hole position Y"
+        },
+        {
+          "address": "R",
+          "label": "R point of the back boring",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Z",
+          "label": "Z point of the back boring",
+          "required": true
+        },
+        {
+          "address": "P",
+          "label": "Dwell at the bottom in thousandths of a second (or as spindle turns)",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "Q",
+          "label": "Move off the wall before the retract; the direction is a parameter",
+          "unit": "length",
+          "min": 0,
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Boring feed",
+          "min": 0,
+          "unit": "feed",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "D",
+          "label": "Distance from the Z point",
+          "unit": "length",
+          "position": "none"
+        },
+        {
+          "address": "J",
+          "label": "Direction of the spindle at the R point: 0 M3, 1 M4",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G88",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "conflicts": [
+        "tcp"
+      ],
+      "review": "pending",
+      "label": "Boring cycle 6, with program stop",
+      "description": "Feeds down to Z, dwells, stops the spindle and then the program at the hole bottom. It is rare in CAM output. A block without X and Y only stores the cycle; the next position drills.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole position X"
+        },
+        {
+          "address": "Y",
+          "label": "Hole position Y"
+        },
+        {
+          "address": "R",
+          "label": "R point: where the feed starts (G99 returns here)",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Z",
+          "label": "Hole bottom",
+          "required": true
+        },
+        {
+          "address": "P",
+          "label": "Dwell at the bottom in thousandths of a second (or as spindle turns)",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Boring feed",
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G89",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start"
+      },
+      "conflicts": [
+        "tcp"
+      ],
+      "review": "pending",
+      "label": "Boring cycle 7, with dwell",
+      "description": "Feeds down to Z, waits for the dwell P and feeds back out. A block without X and Y only stores the cycle; the next position drills.",
+      "params": [
+        {
+          "address": "X",
+          "label": "Hole position X"
+        },
+        {
+          "address": "Y",
+          "label": "Hole position Y"
+        },
+        {
+          "address": "R",
+          "label": "R point: where the feed starts (G99 returns here)",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Z",
+          "label": "Hole bottom",
+          "required": true
+        },
+        {
+          "address": "P",
+          "label": "Dwell at the bottom in thousandths of a second (or as spindle turns)",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "F",
+          "label": "Boring feed",
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "L",
+          "label": "Repeats; 1 when left out, 0 only stores the cycle",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "G130",
+      "group": "macro",
+      "modal": true,
+      "wordsAreData": true,
+      "review": "pending",
+      "label": "Tornado cycle: tapped hole milled in one pass",
+      "description": "Mills a tapped hole with a special tool in one move down: the control calls a macro at every following hole position until G67. All words of this block are values of the macro. T is the diameter of the tool here, not a tool number, and D the diameter of the hole. It needs a Y axis and set parameters.",
+      "params": [
+        {
+          "address": "R",
+          "label": "R point"
+        },
+        {
+          "address": "Z",
+          "label": "Hole bottom"
+        },
+        {
+          "address": "D",
+          "label": "Diameter of the hole"
+        },
+        {
+          "address": "T",
+          "label": "Diameter of the tool: not over the hole, not under half of it"
+        },
+        {
+          "address": "V",
+          "label": "Depth of the hole"
+        },
+        {
+          "address": "F",
+          "label": "Feed"
+        },
+        {
+          "address": "H",
+          "label": "Size of the chamfer; its angle is always 45 degrees"
+        },
+        {
+          "address": "I",
+          "label": "Pitch 1"
+        },
+        {
+          "address": "J",
+          "label": "Pitch 2"
+        },
+        {
+          "address": "K",
+          "label": "Finish the hole bottom: 0 no, 1 yes"
+        },
+        {
+          "address": "Q",
+          "label": "Direction: 0 clockwise, 1 counter-clockwise"
+        },
+        {
+          "address": "E",
+          "label": "Second R point"
+        },
+        {
+          "address": "M",
+          "label": "Axis of the hole: 0 X, 1 Z or tilted"
+        }
+      ]
+    },
+    {
+      "code": "G136",
+      "group": "nonmodal",
+      "wordsAreData": true,
+      "conflicts": [
+        "frame:frame"
+      ],
+      "call": true,
+      "review": "pending",
+      "label": "Measuring macro",
+      "description": "Measures the part with a probe; the words of the block are values of the macro. S names the probe by its tool number and brings it into the spindle: it is not a speed. The macro can leave another feed and G90 or G91 behind. Rotation (G68) has to be off. It needs set parameters.",
+      "params": [
+        {
+          "address": "Q",
+          "label": "Number of the measuring pattern"
+        },
+        {
+          "address": "S",
+          "label": "Tool number of the probe, not a speed"
+        }
+      ]
+    },
+    {
+      "code": "G137",
+      "group": "nonmodal",
+      "wordsAreData": true,
+      "call": true,
+      "review": "pending",
+      "label": "Correction macro after measuring",
+      "description": "Works the result of the measurement of G136 into the tool data or an offset; the words of the block are values of the macro. Write either V or H. It needs set parameters.",
+      "params": [
+        {
+          "address": "A",
+          "label": "Output of the result: 0 none, 1 file, 2 printer"
+        },
+        {
+          "address": "B",
+          "label": "What is corrected: 0 diameter, 1 length"
+        },
+        {
+          "address": "C",
+          "label": "0 correct, 1 do not correct"
+        },
+        {
+          "address": "D",
+          "label": "0 milling tool, 1 turning tool"
+        },
+        {
+          "address": "V",
+          "label": "Tool number to correct"
+        },
+        {
+          "address": "H",
+          "label": "Offset number to correct"
+        }
+      ]
+    },
+    {
+      "code": "M6",
+      "group": "tool",
+      "review": "pending",
+      "label": "Tool change",
+      "description": "Changes the tool. Two T words stand in the block: the first is the tool that goes into the spindle, the second the next tool, fetched ahead (T0 none). T0 T0 M6 empties the spindle."
+    },
+    {
+      "code": "M90",
+      "group": "mirrorSwitch",
+      "modal": true,
+      "frame": "close",
+      "review": "pending",
+      "label": "Mirror image by M code off",
+      "description": "Ends the mirror image of M91, M92 and M93."
+    },
+    {
+      "code": "M91",
+      "group": "mirrorSwitch",
+      "modal": true,
+      "frame": "open",
+      "review": "pending",
+      "label": "Mirror image of X by M code",
+      "description": "Mirrors the X axis until M90. It counts for the work zero point in force, and only one of these M codes may stand in a block. Not in the Matrix 2 manual; check the list of the machine."
+    },
+    {
+      "code": "M92",
+      "group": "mirrorSwitch",
+      "modal": true,
+      "frame": "open",
+      "review": "pending",
+      "label": "Mirror image of Y by M code",
+      "description": "Mirrors the Y axis until M90. It counts for the work zero point in force, and only one of these M codes may stand in a block. Not in the Matrix 2 manual; check the list of the machine."
+    },
+    {
+      "code": "M93",
+      "group": "mirrorSwitch",
+      "modal": true,
+      "frame": "open",
+      "review": "pending",
+      "label": "Mirror image of a rotary axis by M code",
+      "description": "Mirrors a rotary axis until M90: the fourth axis on Fusion 640M, the B axis on SmoothG. It counts for the work zero point in force, and only one of these M codes may stand in a block. Not in the Matrix 2 manual; check the list of the machine."
+    },
+    {
+      "code": "M96",
+      "group": "program",
+      "modal": true,
+      "review": "pending",
+      "label": "Interrupt macro on",
+      "description": "From here on a signal from the machine interrupts the program and runs the macro, until M97. P gives its number; its name in angle brackets may stand in place of P.",
+      "params": [
+        {
+          "address": "P",
+          "label": "Program that runs at the signal, or write the name in angle brackets",
+          "min": 0,
+          "programNumber": "plain"
+        }
+      ]
+    },
+    {
+      "code": "M98",
+      "group": "program",
+      "review": "pending",
+      "label": "Subprogram call",
+      "description": "Runs a subprogram and goes on after it returns. P is its number, up to 8 digits, and nothing else: the repeats are the word L alone. The name in angle brackets may stand in place of P; with neither, the program calls a part of itself. H is the block number to start at. Do not write it in a block with a cycle, a hole pattern or a macro call.",
+      "params": [
+        {
+          "address": "P",
+          "label": "Subprogram number, up to 8 digits",
+          "min": 0,
+          "max": 99999999,
+          "unit": "count",
+          "programNumber": "plain"
+        },
+        {
+          "address": "H",
+          "label": "Block number to start at; the first block when left out",
+          "min": 0,
+          "max": 99999,
+          "unit": "count"
+        },
+        {
+          "address": "L",
+          "label": "Repeats, up to 9999; 1 when left out, 0 does not run it",
+          "min": 0,
+          "max": 9999,
+          "unit": "count"
+        }
+      ]
+    },
+    {
+      "code": "M99",
+      "group": "program",
+      "review": "pending",
+      "label": "Subprogram end",
+      "description": "Ends a subprogram and returns to the caller. With P it returns to that block number instead of the block after the call; L changes how many repeats are left. In a main program M99 starts the program over.",
+      "params": [
+        {
+          "address": "P",
+          "label": "Block number to return to",
+          "min": 0
+        },
+        {
+          "address": "L",
+          "label": "New number of repeats",
+          "min": 0,
+          "unit": "count"
+        }
+      ]
+    },
+    {
+      "code": "M173",
+      "group": "roundPartOffset",
+      "modal": true,
+      "review": "pending",
+      "label": "Dynamic offset for a round part on",
+      "description": "Keeps the work offset right for a round part clamped slightly off the centre of the turning table (at most 3 mm). M174 ends it. Function by option."
+    },
+    {
+      "code": "M174",
+      "group": "roundPartOffset",
+      "modal": true,
+      "review": "pending",
+      "label": "Dynamic offset for a round part off",
+      "description": "Ends the function of M173."
+    },
+    {
+      "code": "M544",
+      "group": "chopping",
+      "modal": true,
+      "review": "pending",
+      "label": "Chopping on",
+      "description": "Starts the to-and-fro stroke of the chopping function by M code; M545 ends it. Function by option; G81.1 is the form with words."
+    },
+    {
+      "code": "M545",
+      "group": "chopping",
+      "modal": true,
+      "review": "pending",
+      "label": "Chopping off",
+      "description": "Ends the stroke started with M544."
+    },
+    {
+      "code": "M546",
+      "group": "chopping",
+      "review": "pending",
+      "label": "Record the chopping stroke",
+      "description": "Records the correction of the chopping stroke for a later replay. Function by option."
+    },
+    {
+      "code": "M821",
+      "group": "machiningQuality",
+      "modal": true,
+      "review": "pending",
+      "label": "Machining quality: the fastest",
+      "description": "One of ten steps between speed (M821) and accuracy (M830); the control sets acceleration and corner speed to match. The newer of this and a tolerance R with G61.1 counts. Written after the length offset. Special function, mainly on machines for moulds."
+    },
+    {
+      "code": "M822",
+      "group": "machiningQuality",
+      "modal": true,
+      "review": "pending",
+      "label": "Machining quality: step 2 from fast to accurate",
+      "description": "One of ten steps between speed (M821) and accuracy (M830); the control sets acceleration and corner speed to match. The newer of this and a tolerance R with G61.1 counts. Written after the length offset. Special function, mainly on machines for moulds."
+    },
+    {
+      "code": "M823",
+      "group": "machiningQuality",
+      "modal": true,
+      "review": "pending",
+      "label": "Machining quality: step 3 from fast to accurate",
+      "description": "One of ten steps between speed (M821) and accuracy (M830); the control sets acceleration and corner speed to match. The newer of this and a tolerance R with G61.1 counts. Written after the length offset. Special function, mainly on machines for moulds."
+    },
+    {
+      "code": "M824",
+      "group": "machiningQuality",
+      "modal": true,
+      "review": "pending",
+      "label": "Machining quality: step 4 from fast to accurate",
+      "description": "One of ten steps between speed (M821) and accuracy (M830); the control sets acceleration and corner speed to match. The newer of this and a tolerance R with G61.1 counts. Written after the length offset. Special function, mainly on machines for moulds."
+    },
+    {
+      "code": "M825",
+      "group": "machiningQuality",
+      "modal": true,
+      "review": "pending",
+      "label": "Machining quality: step 5 from fast to accurate",
+      "description": "One of ten steps between speed (M821) and accuracy (M830); the control sets acceleration and corner speed to match. The newer of this and a tolerance R with G61.1 counts. Written after the length offset. Special function, mainly on machines for moulds."
+    },
+    {
+      "code": "M826",
+      "group": "machiningQuality",
+      "modal": true,
+      "review": "pending",
+      "label": "Machining quality: step 6 from fast to accurate",
+      "description": "One of ten steps between speed (M821) and accuracy (M830); the control sets acceleration and corner speed to match. The newer of this and a tolerance R with G61.1 counts. Written after the length offset. Special function, mainly on machines for moulds."
+    },
+    {
+      "code": "M827",
+      "group": "machiningQuality",
+      "modal": true,
+      "review": "pending",
+      "label": "Machining quality: step 7 from fast to accurate",
+      "description": "One of ten steps between speed (M821) and accuracy (M830); the control sets acceleration and corner speed to match. The newer of this and a tolerance R with G61.1 counts. Written after the length offset. Special function, mainly on machines for moulds."
+    },
+    {
+      "code": "M828",
+      "group": "machiningQuality",
+      "modal": true,
+      "review": "pending",
+      "label": "Machining quality: step 8 from fast to accurate",
+      "description": "One of ten steps between speed (M821) and accuracy (M830); the control sets acceleration and corner speed to match. The newer of this and a tolerance R with G61.1 counts. Written after the length offset. Special function, mainly on machines for moulds."
+    },
+    {
+      "code": "M829",
+      "group": "machiningQuality",
+      "modal": true,
+      "review": "pending",
+      "label": "Machining quality: step 9 from fast to accurate",
+      "description": "One of ten steps between speed (M821) and accuracy (M830); the control sets acceleration and corner speed to match. The newer of this and a tolerance R with G61.1 counts. Written after the length offset. Special function, mainly on machines for moulds."
+    },
+    {
+      "code": "M830",
+      "group": "machiningQuality",
+      "modal": true,
+      "review": "pending",
+      "label": "Machining quality: the most accurate",
+      "description": "One of ten steps between speed (M821) and accuracy (M830); the control sets acceleration and corner speed to match. The newer of this and a tolerance R with G61.1 counts. Written after the length offset. Special function, mainly on machines for moulds."
+    },
+    {
+      "code": "M998",
+      "group": "program",
+      "ownWords": [
+        "S"
+      ],
+      "review": "pending",
+      "label": "Go on with another program",
+      "description": "Ends this program and goes on with another one, named in angle brackets or by the number behind S; without either, the same program starts again. When the part counter reaches its target it acts like M999.",
+      "params": [
+        {
+          "address": "S",
+          "label": "Number of the next program, not a speed",
+          "programNumber": "plain"
+        },
+        {
+          "address": "Q",
+          "label": "Count the part: 0 no, 1 yes",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        }
+      ]
+    },
+    {
+      "code": "M999",
+      "group": "program",
+      "ownWords": [
+        "S"
+      ],
+      "review": "pending",
+      "label": "Set the next program and end",
+      "description": "Ends this program and the run and makes another program the next one, named in angle brackets or by the number behind S.",
+      "params": [
+        {
+          "address": "S",
+          "label": "Number of the next program, not a speed",
+          "programNumber": "plain"
+        },
+        {
+          "address": "Q",
+          "label": "Count the part: 0 no, 1 yes",
+          "min": 0,
+          "max": 1,
+          "unit": "count"
+        }
+      ]
+    }
+  ],
+  "templates": [
+    {
+      "id": "tool-change",
+      "label": "Tool change with next tool (M6)",
+      "group": "Tool change",
+      "description": "Changes to the first tool and fetches the second one ahead for the next change; T0 as the second fetches none. Then starts the spindle at the start position and comes down with the tool length offset (G43 H). Where a parameter takes the lengths from the tool data, H is not needed: delete G43 and H from the last line.",
+      "toolbar": true,
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}T{{t}} T{{next}} M6 {{name}}\n{{N}}G0 G90 {{x}} {{y}} S{{s}} {{dir}}\n{{N}}G43 Z{{z}} H{{h}} {{coolant}}",
+      "params": [
+        {
+          "id": "t",
+          "label": "Tool number",
+          "type": "number",
+          "help": "A letter of the tool stands behind the point as a number: 1.02 is tool 1 with the letter B.",
+          "required": true,
+          "min": 1,
+          "max": 99999999,
+          "default": "1",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "next",
+          "label": "Next tool (0 for none)",
+          "type": "number",
+          "help": "Fetched ahead while this tool works.",
+          "required": true,
+          "min": 0,
+          "max": 99999999,
+          "default": "2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "name",
+          "label": "Tool description",
+          "type": "text",
+          "default": "D10 END MILL",
+          "comment": true
+        },
+        {
+          "id": "x",
+          "label": "Start position X",
+          "type": "number",
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "0",
+          "prefix": "X",
+          "decimals": "min1"
+        },
+        {
+          "id": "y",
+          "label": "Start position Y",
+          "type": "number",
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "0",
+          "prefix": "Y",
+          "decimals": "min1"
+        },
+        {
+          "id": "s",
+          "label": "Spindle speed (rpm)",
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 99999,
+          "default": 3000
+        },
+        {
+          "id": "dir",
+          "label": "Spindle direction",
+          "type": "choice",
+          "required": true,
+          "choices": [
+            {
+              "label": "Clockwise (M3)",
+              "value": "M3"
+            },
+            {
+              "label": "Counter-clockwise (M4)",
+              "value": "M4"
+            }
+          ],
+          "default": "M3"
+        },
+        {
+          "id": "z",
+          "label": "Approach height (Z)",
+          "type": "number",
+          "help": "The first Z move, made with the tool length offset.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "25",
+          "decimals": "min1"
+        },
+        {
+          "id": "h",
+          "label": "Length offset number (H)",
+          "type": "integer",
+          "help": "Usually the same number as the tool.",
+          "required": true,
+          "min": 0,
+          "max": 999,
+          "default": 1,
+          "digits": 2
+        },
+        {
+          "id": "coolant",
+          "label": "Coolant",
+          "type": "choice",
+          "choices": [
+            {
+              "label": "Coolant on (M8)",
+              "value": "M8"
+            },
+            {
+              "label": "Mist coolant on (M7)",
+              "value": "M7"
+            },
+            {
+              "label": "No coolant",
+              "value": ""
+            }
+          ],
+          "default": "M8"
+        }
+      ]
+    },
+    {
+      "id": "drill",
+      "label": "Drilling (G81)",
+      "group": "Drilling",
+      "description": "Feeds to the hole bottom and pulls out at rapid. Add more hole positions between the cycle block and G80; each one drills another hole.",
+      "toolbar": true,
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}{{ret}} G81 {{x}} {{y}} Z{{z}} R{{r}} F{{f}}\n{{N}}G80",
+      "params": [
+        {
+          "id": "ret",
+          "label": "Return after each hole",
+          "type": "choice",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "required": true,
+          "choices": [
+            {
+              "label": "Back to the start level (G98)",
+              "value": "G98"
+            },
+            {
+              "label": "Back to the R level (G99)",
+              "value": "G99"
+            }
+          ],
+          "default": "G98"
+        },
+        {
+          "id": "x",
+          "label": "Hole position X",
+          "type": "number",
+          "help": "Needed: a cycle block without a position only stores the cycle.",
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "X",
+          "decimals": "min1",
+          "required": true
+        },
+        {
+          "id": "y",
+          "label": "Hole position Y",
+          "type": "number",
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "Y",
+          "decimals": "min1",
+          "required": true
+        },
+        {
+          "id": "z",
+          "label": "Hole bottom (Z)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-18",
+          "decimals": "min1"
+        },
+        {
+          "id": "r",
+          "label": "R level (Z, absolute)",
+          "type": "number",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "2",
+          "decimals": "min1"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999,
+          "default": "150",
+          "decimals": "min1"
+        }
+      ]
+    },
+    {
+      "id": "drill-dwell",
+      "label": "Drilling with dwell (G82)",
+      "group": "Drilling",
+      "description": "Like G81, with a dwell at the hole bottom for a clean flat bottom or a counterbore. P is in thousandths of a second, without a decimal point.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}{{ret}} G82 {{x}} {{y}} Z{{z}} R{{r}} {{p}} F{{f}}\n{{N}}G80",
+      "params": [
+        {
+          "id": "ret",
+          "label": "Return after each hole",
+          "type": "choice",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "required": true,
+          "choices": [
+            {
+              "label": "Back to the start level (G98)",
+              "value": "G98"
+            },
+            {
+              "label": "Back to the R level (G99)",
+              "value": "G99"
+            }
+          ],
+          "default": "G98"
+        },
+        {
+          "id": "x",
+          "label": "Hole position X",
+          "type": "number",
+          "help": "Needed: a cycle block without a position only stores the cycle.",
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "X",
+          "decimals": "min1",
+          "required": true
+        },
+        {
+          "id": "y",
+          "label": "Hole position Y",
+          "type": "number",
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "Y",
+          "decimals": "min1",
+          "required": true
+        },
+        {
+          "id": "z",
+          "label": "Hole bottom (Z)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-18",
+          "decimals": "min1"
+        },
+        {
+          "id": "r",
+          "label": "R level (Z, absolute)",
+          "type": "number",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "2",
+          "decimals": "min1"
+        },
+        {
+          "id": "p",
+          "label": "Dwell at the bottom (thousandths of a second)",
+          "type": "integer",
+          "required": true,
+          "min": 0,
+          "max": 99999999,
+          "default": 300,
+          "prefix": "P"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999,
+          "default": "150",
+          "decimals": "min1"
+        }
+      ]
+    },
+    {
+      "id": "peck-drill",
+      "label": "Peck drilling (G83)",
+      "group": "Drilling",
+      "description": "Drills in pecks and pulls out to the R level after each one, so the chips leave the hole.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}{{ret}} G83 {{x}} {{y}} Z{{z}} R{{r}} {{q}} F{{f}}\n{{N}}G80",
+      "params": [
+        {
+          "id": "ret",
+          "label": "Return after each hole",
+          "type": "choice",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "required": true,
+          "choices": [
+            {
+              "label": "Back to the start level (G98)",
+              "value": "G98"
+            },
+            {
+              "label": "Back to the R level (G99)",
+              "value": "G99"
+            }
+          ],
+          "default": "G98"
+        },
+        {
+          "id": "x",
+          "label": "Hole position X",
+          "type": "number",
+          "help": "Needed: a cycle block without a position only stores the cycle.",
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "X",
+          "decimals": "min1",
+          "required": true
+        },
+        {
+          "id": "y",
+          "label": "Hole position Y",
+          "type": "number",
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "Y",
+          "decimals": "min1",
+          "required": true
+        },
+        {
+          "id": "z",
+          "label": "Hole bottom (Z)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-18",
+          "decimals": "min1"
+        },
+        {
+          "id": "r",
+          "label": "R level (Z, absolute)",
+          "type": "number",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "2",
+          "decimals": "min1"
+        },
+        {
+          "id": "q",
+          "label": "Peck depth",
+          "type": "number",
+          "help": "Each peck goes this deep, then the drill pulls out to the R level.",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "3",
+          "prefix": "Q",
+          "decimals": "min1"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999,
+          "default": "150",
+          "decimals": "min1"
+        }
+      ]
+    },
+    {
+      "id": "chip-break-drill",
+      "label": "Chip-breaking drilling (G73)",
+      "group": "Drilling",
+      "description": "Drills in pecks and backs off a short way between them to break the chip.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}{{ret}} G73 {{x}} {{y}} Z{{z}} R{{r}} {{q}} F{{f}}\n{{N}}G80",
+      "params": [
+        {
+          "id": "ret",
+          "label": "Return after each hole",
+          "type": "choice",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "required": true,
+          "choices": [
+            {
+              "label": "Back to the start level (G98)",
+              "value": "G98"
+            },
+            {
+              "label": "Back to the R level (G99)",
+              "value": "G99"
+            }
+          ],
+          "default": "G98"
+        },
+        {
+          "id": "x",
+          "label": "Hole position X",
+          "type": "number",
+          "help": "Needed: a cycle block without a position only stores the cycle.",
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "X",
+          "decimals": "min1",
+          "required": true
+        },
+        {
+          "id": "y",
+          "label": "Hole position Y",
+          "type": "number",
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "Y",
+          "decimals": "min1",
+          "required": true
+        },
+        {
+          "id": "z",
+          "label": "Hole bottom (Z)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-18",
+          "decimals": "min1"
+        },
+        {
+          "id": "r",
+          "label": "R level (Z, absolute)",
+          "type": "number",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "2",
+          "decimals": "min1"
+        },
+        {
+          "id": "q",
+          "label": "Peck depth",
+          "type": "number",
+          "help": "Each peck goes this deep; the drill backs off only a little to break the chip.",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "3",
+          "prefix": "Q",
+          "decimals": "min1"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999,
+          "default": "150",
+          "decimals": "min1"
+        }
+      ]
+    },
+    {
+      "id": "tapping",
+      "label": "Tapping (G84)",
+      "group": "Tapping",
+      "description": "Taps a right-hand thread. F is the pitch itself, because the feed is tied to the spindle; no M29 is needed. H is the retract speed in percent. The speed S has to be in force. For a floating holder write H0 and an ordinary feed, pitch times speed, in place of the pitch; a machine without synchronous tapping (option) only takes that form.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}{{ret}} G84 {{x}} {{y}} Z{{z}} R{{r}} {{p}} F{{pitch}} H{{h}}\n{{N}}G80",
+      "params": [
+        {
+          "id": "ret",
+          "label": "Return after each hole",
+          "type": "choice",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "required": true,
+          "choices": [
+            {
+              "label": "Back to the start level (G98)",
+              "value": "G98"
+            },
+            {
+              "label": "Back to the R level (G99)",
+              "value": "G99"
+            }
+          ],
+          "default": "G98"
+        },
+        {
+          "id": "x",
+          "label": "Hole position X",
+          "type": "number",
+          "help": "Needed: a cycle block without a position only stores the cycle.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "X",
+          "decimals": "min1"
+        },
+        {
+          "id": "y",
+          "label": "Hole position Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "Y",
+          "decimals": "min1"
+        },
+        {
+          "id": "z",
+          "label": "Hole bottom (Z)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-15",
+          "decimals": "min1"
+        },
+        {
+          "id": "r",
+          "label": "R level (Z, absolute)",
+          "type": "number",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "5",
+          "decimals": "min1"
+        },
+        {
+          "id": "p",
+          "label": "Dwell at the bottom (thousandths of a second)",
+          "type": "integer",
+          "min": 0,
+          "max": 99999999,
+          "prefix": "P"
+        },
+        {
+          "id": "pitch",
+          "label": "Thread pitch",
+          "type": "number",
+          "required": true,
+          "min": 0.001,
+          "max": 99,
+          "default": "1",
+          "decimals": "min1"
+        },
+        {
+          "id": "h",
+          "label": "Retract speed (percent)",
+          "type": "integer",
+          "help": "1 or more taps with the feed tied to the spindle.",
+          "required": true,
+          "min": 1,
+          "max": 999,
+          "default": 100
+        }
+      ]
+    },
+    {
+      "id": "tapping-left",
+      "label": "Tapping, left-hand (G74)",
+      "group": "Tapping",
+      "description": "Taps a left-hand thread; the spindle has to turn counter-clockwise. F is the pitch itself, because the feed is tied to the spindle; no M29 is needed. H is the retract speed in percent. The speed S has to be in force. For a floating holder write H0 and an ordinary feed, pitch times speed, in place of the pitch; a machine without synchronous tapping (option) only takes that form.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}{{ret}} G74 {{x}} {{y}} Z{{z}} R{{r}} {{p}} F{{pitch}} H{{h}}\n{{N}}G80",
+      "params": [
+        {
+          "id": "ret",
+          "label": "Return after each hole",
+          "type": "choice",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "required": true,
+          "choices": [
+            {
+              "label": "Back to the start level (G98)",
+              "value": "G98"
+            },
+            {
+              "label": "Back to the R level (G99)",
+              "value": "G99"
+            }
+          ],
+          "default": "G98"
+        },
+        {
+          "id": "x",
+          "label": "Hole position X",
+          "type": "number",
+          "help": "Needed: a cycle block without a position only stores the cycle.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "30",
+          "prefix": "X",
+          "decimals": "min1"
+        },
+        {
+          "id": "y",
+          "label": "Hole position Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "20",
+          "prefix": "Y",
+          "decimals": "min1"
+        },
+        {
+          "id": "z",
+          "label": "Hole bottom (Z)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-14",
+          "decimals": "min1"
+        },
+        {
+          "id": "r",
+          "label": "R level (Z, absolute)",
+          "type": "number",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "5",
+          "decimals": "min1"
+        },
+        {
+          "id": "p",
+          "label": "Dwell at the bottom (thousandths of a second)",
+          "type": "integer",
+          "min": 0,
+          "max": 99999999,
+          "prefix": "P"
+        },
+        {
+          "id": "pitch",
+          "label": "Thread pitch",
+          "type": "number",
+          "required": true,
+          "min": 0.001,
+          "max": 99,
+          "default": "1.25",
+          "decimals": "min1"
+        },
+        {
+          "id": "h",
+          "label": "Retract speed (percent)",
+          "type": "integer",
+          "help": "1 or more taps with the feed tied to the spindle.",
+          "required": true,
+          "min": 1,
+          "max": 999,
+          "default": 100
+        }
+      ]
+    },
+    {
+      "id": "boring",
+      "label": "Reaming or boring (G85)",
+      "group": "Drilling",
+      "description": "Feeds to the hole bottom and feeds back out, which leaves a cleaner wall than a rapid retract.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}{{ret}} G85 {{x}} {{y}} Z{{z}} R{{r}} F{{f}}\n{{N}}G80",
+      "params": [
+        {
+          "id": "ret",
+          "label": "Return after each hole",
+          "type": "choice",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "required": true,
+          "choices": [
+            {
+              "label": "Back to the start level (G98)",
+              "value": "G98"
+            },
+            {
+              "label": "Back to the R level (G99)",
+              "value": "G99"
+            }
+          ],
+          "default": "G98"
+        },
+        {
+          "id": "x",
+          "label": "Hole position X",
+          "type": "number",
+          "help": "Needed: a cycle block without a position only stores the cycle.",
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "X",
+          "decimals": "min1",
+          "required": true
+        },
+        {
+          "id": "y",
+          "label": "Hole position Y",
+          "type": "number",
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "Y",
+          "decimals": "min1",
+          "required": true
+        },
+        {
+          "id": "z",
+          "label": "Hole bottom (Z)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-18",
+          "decimals": "min1"
+        },
+        {
+          "id": "r",
+          "label": "R level (Z, absolute)",
+          "type": "number",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "2",
+          "decimals": "min1"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999,
+          "default": "100",
+          "decimals": "min1"
+        }
+      ]
+    },
+    {
+      "id": "fine-boring",
+      "label": "Fine boring (G76)",
+      "group": "Drilling",
+      "description": "Feeds to the hole bottom, waits, moves the tip off the wall and pulls out without a mark. The spindle has to be running before the cycle.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}{{ret}} G76 {{x}} {{y}} Z{{z}} R{{r}} Q{{q}} {{p}} F{{f}}\n{{N}}G80",
+      "params": [
+        {
+          "id": "ret",
+          "label": "Return after each hole",
+          "type": "choice",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "required": true,
+          "choices": [
+            {
+              "label": "Back to the start level (G98)",
+              "value": "G98"
+            },
+            {
+              "label": "Back to the R level (G99)",
+              "value": "G99"
+            }
+          ],
+          "default": "G98"
+        },
+        {
+          "id": "x",
+          "label": "Hole position X",
+          "type": "number",
+          "help": "Needed: a cycle block without a position only stores the cycle.",
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "25",
+          "prefix": "X",
+          "decimals": "min1",
+          "required": true
+        },
+        {
+          "id": "y",
+          "label": "Hole position Y",
+          "type": "number",
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "15",
+          "prefix": "Y",
+          "decimals": "min1",
+          "required": true
+        },
+        {
+          "id": "z",
+          "label": "Hole bottom (Z)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-22",
+          "decimals": "min1"
+        },
+        {
+          "id": "r",
+          "label": "R level (Z, absolute)",
+          "type": "number",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "3",
+          "decimals": "min1"
+        },
+        {
+          "id": "q",
+          "label": "Move off the wall (no sign)",
+          "type": "number",
+          "help": "The direction is a machine setting. Check it, and how the tip stands in the spindle, before the first hole: the wrong way drives the tip into the wall.",
+          "required": true,
+          "min": 0.001,
+          "max": 99999.999,
+          "default": "0.2",
+          "decimals": "min1"
+        },
+        {
+          "id": "p",
+          "label": "Dwell at the bottom (thousandths of a second)",
+          "type": "integer",
+          "required": true,
+          "min": 0,
+          "max": 99999999,
+          "default": 500,
+          "prefix": "P"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999,
+          "default": "60",
+          "decimals": "min1"
+        }
+      ]
+    },
+    {
+      "id": "boring-spindle-stop",
+      "label": "Boring with spindle stop (G86)",
+      "group": "Drilling",
+      "description": "Feeds to the hole bottom, stops the spindle and pulls out at rapid, so the tip can leave a straight line in the wall. The spindle starts again after each hole; with holes close together it may not be at speed yet when the next one begins.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}{{ret}} G86 {{x}} {{y}} Z{{z}} R{{r}} F{{f}}\n{{N}}G80",
+      "params": [
+        {
+          "id": "ret",
+          "label": "Return after each hole",
+          "type": "choice",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "required": true,
+          "choices": [
+            {
+              "label": "Back to the start level (G98)",
+              "value": "G98"
+            },
+            {
+              "label": "Back to the R level (G99)",
+              "value": "G99"
+            }
+          ],
+          "default": "G98"
+        },
+        {
+          "id": "x",
+          "label": "Hole position X",
+          "type": "number",
+          "help": "Needed: a cycle block without a position only stores the cycle.",
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "25",
+          "prefix": "X",
+          "decimals": "min1",
+          "required": true
+        },
+        {
+          "id": "y",
+          "label": "Hole position Y",
+          "type": "number",
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "15",
+          "prefix": "Y",
+          "decimals": "min1",
+          "required": true
+        },
+        {
+          "id": "z",
+          "label": "Hole bottom (Z)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-22",
+          "decimals": "min1"
+        },
+        {
+          "id": "r",
+          "label": "R level (Z, absolute)",
+          "type": "number",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "3",
+          "decimals": "min1"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999,
+          "default": "90",
+          "decimals": "min1"
+        }
+      ]
+    },
+    {
+      "id": "boring-dwell",
+      "label": "Boring with dwell (G89)",
+      "group": "Drilling",
+      "description": "Feeds to the hole bottom, waits there and feeds back out, for a clean step or bottom of the hole.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}{{ret}} G89 {{x}} {{y}} Z{{z}} R{{r}} {{p}} F{{f}}\n{{N}}G80",
+      "params": [
+        {
+          "id": "ret",
+          "label": "Return after each hole",
+          "type": "choice",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "required": true,
+          "choices": [
+            {
+              "label": "Back to the start level (G98)",
+              "value": "G98"
+            },
+            {
+              "label": "Back to the R level (G99)",
+              "value": "G99"
+            }
+          ],
+          "default": "G98"
+        },
+        {
+          "id": "x",
+          "label": "Hole position X",
+          "type": "number",
+          "help": "Needed: a cycle block without a position only stores the cycle.",
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "25",
+          "prefix": "X",
+          "decimals": "min1",
+          "required": true
+        },
+        {
+          "id": "y",
+          "label": "Hole position Y",
+          "type": "number",
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "15",
+          "prefix": "Y",
+          "decimals": "min1",
+          "required": true
+        },
+        {
+          "id": "z",
+          "label": "Hole bottom (Z)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-22",
+          "decimals": "min1"
+        },
+        {
+          "id": "r",
+          "label": "R level (Z, absolute)",
+          "type": "number",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "3",
+          "decimals": "min1"
+        },
+        {
+          "id": "p",
+          "label": "Dwell at the bottom (thousandths of a second)",
+          "type": "integer",
+          "required": true,
+          "min": 0,
+          "max": 99999999,
+          "default": 400,
+          "prefix": "P"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999,
+          "default": "90",
+          "decimals": "min1"
+        }
+      ]
+    },
+    {
+      "id": "subprogram-call",
+      "label": "Subprogram call by number (M98)",
+      "group": "Subprograms",
+      "description": "Calls a subprogram, once or several times. P is only the program number, up to 8 digits; the repeats are the word L. H starts at a block number inside it.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}M98 P{{prog}} {{h}} {{l}}",
+      "params": [
+        {
+          "id": "prog",
+          "label": "Subprogram number",
+          "type": "integer",
+          "help": "Up to eight digits, all of them the number.",
+          "required": true,
+          "min": 1,
+          "max": 99999999,
+          "default": 2010
+        },
+        {
+          "id": "h",
+          "label": "Start at block number",
+          "type": "integer",
+          "help": "Leave empty to start at the first block.",
+          "min": 1,
+          "max": 99999,
+          "prefix": "H"
+        },
+        {
+          "id": "l",
+          "label": "How many times",
+          "type": "integer",
+          "help": "Leave empty to run it once.",
+          "min": 1,
+          "max": 9999,
+          "prefix": "L"
+        }
+      ]
+    },
+    {
+      "id": "empty-spindle",
+      "label": "Empty the spindle (T0 T0 M6)",
+      "group": "Tool change",
+      "description": "Puts the tool in the spindle away and takes no other one. Go to a safe position first.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}T0 T0 M6"
+    },
+    {
+      "id": "length-offset",
+      "label": "Tool length offset (G43)",
+      "group": "Tool change",
+      "description": "Comes down to a height with the tool length offset. Where a parameter takes the lengths from the tool data, the control needs neither G43 nor H.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}G43 Z{{z}} H{{h}}",
+      "params": [
+        {
+          "id": "z",
+          "label": "Height (Z)",
+          "type": "number",
+          "help": "The first Z move with this tool.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "25",
+          "decimals": "min1"
+        },
+        {
+          "id": "h",
+          "label": "Length offset number (H)",
+          "type": "integer",
+          "help": "Usually the same number as the tool.",
+          "required": true,
+          "min": 0,
+          "max": 999,
+          "default": 1,
+          "digits": 2
+        }
+      ]
+    },
+    {
+      "id": "tool-tip-rotary",
+      "label": "Tool tip point control by rotary axes (G43.4)",
+      "group": "Coordinates",
+      "description": "Keeps the tool tip on the programmed path while the rotary axes move. Put the five-axis moves in place of the comment. Give the positions of the rotary axes your machine has. It has to start under G0 or G1, and G49 stands alone in its block. Function by option; not on Fusion 640M.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}G0 G90\n{{N}}G43.4 X{{x}} Y{{y}} Z{{z}} {{a}} {{b}} {{c}} H{{h}}\n{{N}}(FIVE-AXIS MOVES)\n{{N}}G49",
+      "params": [
+        {
+          "id": "x",
+          "label": "Start position X",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "0",
+          "decimals": "min1"
+        },
+        {
+          "id": "y",
+          "label": "Start position Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "0",
+          "decimals": "min1"
+        },
+        {
+          "id": "z",
+          "label": "Start position Z",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "50",
+          "decimals": "min1"
+        },
+        {
+          "id": "a",
+          "label": "A axis (degrees)",
+          "type": "number",
+          "min": -99999.999,
+          "max": 99999.999,
+          "prefix": "A",
+          "decimals": "min1"
+        },
+        {
+          "id": "b",
+          "label": "B axis (degrees)",
+          "type": "number",
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "30",
+          "prefix": "B",
+          "decimals": "min1"
+        },
+        {
+          "id": "c",
+          "label": "C axis (degrees)",
+          "type": "number",
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "0",
+          "prefix": "C",
+          "decimals": "min1"
+        },
+        {
+          "id": "h",
+          "label": "Length offset number (H)",
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 999,
+          "default": 1,
+          "digits": 2
+        }
+      ]
+    },
+    {
+      "id": "tool-tip-vector",
+      "label": "Tool tip point control by tool direction (G43.5)",
+      "group": "Coordinates",
+      "description": "Keeps the tool tip on the programmed path while the rotary axes move. Put the five-axis moves in place of the comment. I, J and K give the direction of the tool, and no rotary axis word may be written. It has to start under G0 or G1, and G49 stands alone in its block. Function by option; not on Fusion 640M.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}G0 G90\n{{N}}G43.5 X{{x}} Y{{y}} Z{{z}} I{{i}} J{{j}} K{{k}} H{{h}}\n{{N}}(FIVE-AXIS MOVES)\n{{N}}G49",
+      "params": [
+        {
+          "id": "x",
+          "label": "Start position X",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "0",
+          "decimals": "min1"
+        },
+        {
+          "id": "y",
+          "label": "Start position Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "0",
+          "decimals": "min1"
+        },
+        {
+          "id": "z",
+          "label": "Start position Z",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "50",
+          "decimals": "min1"
+        },
+        {
+          "id": "i",
+          "label": "Tool direction, X part",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "0",
+          "decimals": "min1"
+        },
+        {
+          "id": "j",
+          "label": "Tool direction, Y part",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "0",
+          "decimals": "min1"
+        },
+        {
+          "id": "k",
+          "label": "Tool direction, Z part",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "1",
+          "decimals": "min1"
+        },
+        {
+          "id": "h",
+          "label": "Length offset number (H)",
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 999,
+          "default": 1,
+          "digits": 2
+        }
+      ]
+    },
+    {
+      "id": "tapping-synchronous",
+      "label": "Synchronous tapping (G84.2, G84.3)",
+      "group": "Tapping",
+      "description": "Taps with the feed tied to the spindle; F is the pitch itself. The speed S has to be in force. Function by option: without it the control stops with an alarm.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}{{ret}} {{hand}} {{x}} {{y}} Z{{z}} R{{r}} {{p}} F{{pitch}}\n{{N}}G80",
+      "params": [
+        {
+          "id": "hand",
+          "label": "Thread",
+          "type": "choice",
+          "required": true,
+          "choices": [
+            {
+              "label": "Right-hand (G84.2)",
+              "value": "G84.2"
+            },
+            {
+              "label": "Left-hand (G84.3)",
+              "value": "G84.3"
+            }
+          ],
+          "default": "G84.2"
+        },
+        {
+          "id": "ret",
+          "label": "Return after each hole",
+          "type": "choice",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "required": true,
+          "choices": [
+            {
+              "label": "Back to the start level (G98)",
+              "value": "G98"
+            },
+            {
+              "label": "Back to the R level (G99)",
+              "value": "G99"
+            }
+          ],
+          "default": "G98"
+        },
+        {
+          "id": "x",
+          "label": "Hole position X",
+          "type": "number",
+          "help": "Needed: a cycle block without a position only stores the cycle.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "X",
+          "decimals": "min1"
+        },
+        {
+          "id": "y",
+          "label": "Hole position Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "Y",
+          "decimals": "min1"
+        },
+        {
+          "id": "z",
+          "label": "Hole bottom (Z)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-15",
+          "decimals": "min1"
+        },
+        {
+          "id": "r",
+          "label": "R level (Z, absolute)",
+          "type": "number",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "5",
+          "decimals": "min1"
+        },
+        {
+          "id": "p",
+          "label": "Dwell at the bottom and at the R level",
+          "type": "integer",
+          "min": 0,
+          "max": 99999999,
+          "prefix": "P"
+        },
+        {
+          "id": "pitch",
+          "label": "Thread pitch",
+          "type": "number",
+          "required": true,
+          "min": 0.001,
+          "max": 99,
+          "default": "1",
+          "decimals": "min1"
+        }
+      ]
+    },
+    {
+      "id": "hole-chamfer",
+      "label": "Chamfer round a hole (G71.1, G72.1)",
+      "group": "Drilling",
+      "description": "Takes a chamfering cutter once round the edge of a hole. Q is the radius of the circle; look up in the figure of the cycle in the manual whether it is the circle of the tool centre or of the edge, and try it clear of the part first.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}{{ret}} {{dir}} {{x}} {{y}} Z{{z}} R{{r}} Q{{q}} {{p}} F{{f}}\n{{N}}G80",
+      "params": [
+        {
+          "id": "dir",
+          "label": "Direction",
+          "type": "choice",
+          "required": true,
+          "choices": [
+            {
+              "label": "Clockwise (G71.1)",
+              "value": "G71.1"
+            },
+            {
+              "label": "Counter-clockwise (G72.1)",
+              "value": "G72.1"
+            }
+          ],
+          "default": "G72.1"
+        },
+        {
+          "id": "ret",
+          "label": "Return after each hole",
+          "type": "choice",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "required": true,
+          "choices": [
+            {
+              "label": "Back to the start level (G98)",
+              "value": "G98"
+            },
+            {
+              "label": "Back to the R level (G99)",
+              "value": "G99"
+            }
+          ],
+          "default": "G98"
+        },
+        {
+          "id": "x",
+          "label": "Hole position X",
+          "type": "number",
+          "help": "Needed: a cycle block without a position only stores the cycle.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "X",
+          "decimals": "min1"
+        },
+        {
+          "id": "y",
+          "label": "Hole position Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "prefix": "Y",
+          "decimals": "min1"
+        },
+        {
+          "id": "z",
+          "label": "Depth of the cutter (Z)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-2",
+          "decimals": "min1"
+        },
+        {
+          "id": "r",
+          "label": "R level (Z, absolute)",
+          "type": "number",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "2",
+          "decimals": "min1"
+        },
+        {
+          "id": "q",
+          "label": "Radius of the circle",
+          "type": "number",
+          "required": true,
+          "min": 0.001,
+          "max": 99999.999,
+          "default": "6",
+          "decimals": "min1"
+        },
+        {
+          "id": "p",
+          "label": "Overlap at the end, along the arc",
+          "type": "number",
+          "min": 0,
+          "max": 99999.999,
+          "prefix": "P",
+          "decimals": "min1"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999,
+          "default": "200",
+          "decimals": "min1"
+        }
+      ]
+    },
+    {
+      "id": "back-spot-face",
+      "label": "Spot face from behind (G77)",
+      "group": "Drilling",
+      "description": "Goes through the hole and faces the part from behind, then goes back to the start level. Take R, Z and Q from the figure of the cycle in the manual of your control, and try it clear of the part first: the tool has to fit through the hole.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}G77 {{x}} {{y}} Z{{z}} R{{r}} {{p}} {{q}} F{{f}}\n{{N}}G80",
+      "params": [
+        {
+          "id": "x",
+          "label": "Hole position X",
+          "type": "number",
+          "help": "Needed: a cycle block without a position only stores the cycle.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "25",
+          "prefix": "X",
+          "decimals": "min1"
+        },
+        {
+          "id": "y",
+          "label": "Hole position Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "15",
+          "prefix": "Y",
+          "decimals": "min1"
+        },
+        {
+          "id": "z",
+          "label": "Z point (see the figure in the manual)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "decimals": "min1"
+        },
+        {
+          "id": "r",
+          "label": "R point (see the figure in the manual)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "decimals": "min1"
+        },
+        {
+          "id": "p",
+          "label": "Dwell (thousandths of a second)",
+          "type": "integer",
+          "min": 0,
+          "max": 99999999,
+          "prefix": "P"
+        },
+        {
+          "id": "q",
+          "label": "Distance from the start level",
+          "type": "number",
+          "min": -99999.999,
+          "max": 99999.999,
+          "prefix": "Q",
+          "decimals": "min1"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999,
+          "default": "60",
+          "decimals": "min1"
+        }
+      ]
+    },
+    {
+      "id": "hole-circle",
+      "label": "Holes on a full circle (G34.1)",
+      "group": "Drilling",
+      "description": "Drills holes spread evenly over a circle. The tool ends over the last hole, so go on with an absolute position. The first line only stores the drilling cycle (L0); put another cycle there if you need one, also with L0. Not on Fusion 640M.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}{{ret}} G81 Z{{z}} R{{r}} F{{f}} L0\n{{N}}G34.1 X{{x}} Y{{y}} I{{i}} J{{j}} K{{k}}\n{{N}}G80",
+      "params": [
+        {
+          "id": "ret",
+          "label": "Return after each hole",
+          "type": "choice",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "required": true,
+          "choices": [
+            {
+              "label": "Back to the start level (G98)",
+              "value": "G98"
+            },
+            {
+              "label": "Back to the R level (G99)",
+              "value": "G99"
+            }
+          ],
+          "default": "G98"
+        },
+        {
+          "id": "z",
+          "label": "Hole bottom (Z)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-18",
+          "decimals": "min1"
+        },
+        {
+          "id": "r",
+          "label": "R level (Z, absolute)",
+          "type": "number",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "2",
+          "decimals": "min1"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999,
+          "default": "150",
+          "decimals": "min1"
+        },
+        {
+          "id": "x",
+          "label": "Centre X",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "50",
+          "decimals": "min1"
+        },
+        {
+          "id": "y",
+          "label": "Centre Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "50",
+          "decimals": "min1"
+        },
+        {
+          "id": "i",
+          "label": "Radius of the circle",
+          "type": "number",
+          "required": true,
+          "min": 0.001,
+          "max": 99999.999,
+          "default": "40",
+          "decimals": "min1"
+        },
+        {
+          "id": "j",
+          "label": "Angle of the first hole (degrees)",
+          "type": "number",
+          "help": "Counter-clockwise from the X axis.",
+          "required": true,
+          "min": -360,
+          "max": 360,
+          "default": "0",
+          "decimals": "min1"
+        },
+        {
+          "id": "k",
+          "label": "Number of holes",
+          "type": "integer",
+          "help": "A minus sign drills them clockwise.",
+          "required": true,
+          "min": -9999,
+          "max": 9999,
+          "default": 6
+        }
+      ]
+    },
+    {
+      "id": "hole-line",
+      "label": "Holes on a line (G35)",
+      "group": "Drilling",
+      "description": "Drills holes at equal distances on a line. The first line only stores the drilling cycle (L0); put another cycle there if you need one, also with L0. Not on Fusion 640M.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}{{ret}} G81 Z{{z}} R{{r}} F{{f}} L0\n{{N}}G35 X{{x}} Y{{y}} I{{i}} J{{j}} K{{k}}\n{{N}}G80",
+      "params": [
+        {
+          "id": "ret",
+          "label": "Return after each hole",
+          "type": "choice",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "required": true,
+          "choices": [
+            {
+              "label": "Back to the start level (G98)",
+              "value": "G98"
+            },
+            {
+              "label": "Back to the R level (G99)",
+              "value": "G99"
+            }
+          ],
+          "default": "G98"
+        },
+        {
+          "id": "z",
+          "label": "Hole bottom (Z)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-18",
+          "decimals": "min1"
+        },
+        {
+          "id": "r",
+          "label": "R level (Z, absolute)",
+          "type": "number",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "2",
+          "decimals": "min1"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999,
+          "default": "150",
+          "decimals": "min1"
+        },
+        {
+          "id": "x",
+          "label": "First hole X",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "decimals": "min1"
+        },
+        {
+          "id": "y",
+          "label": "First hole Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "decimals": "min1"
+        },
+        {
+          "id": "i",
+          "label": "Distance from hole to hole",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "15",
+          "decimals": "min1"
+        },
+        {
+          "id": "j",
+          "label": "Angle of the line (degrees)",
+          "type": "number",
+          "help": "Counter-clockwise from the X axis.",
+          "required": true,
+          "min": -360,
+          "max": 360,
+          "default": "0",
+          "decimals": "min1"
+        },
+        {
+          "id": "k",
+          "label": "Number of holes, the first included",
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 9999,
+          "default": 5
+        }
+      ]
+    },
+    {
+      "id": "hole-arc",
+      "label": "Holes on an arc (G36)",
+      "group": "Drilling",
+      "description": "Drills holes on a part of a circle. The first line only stores the drilling cycle (L0); put another cycle there if you need one, also with L0. Not on Fusion 640M.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}{{ret}} G81 Z{{z}} R{{r}} F{{f}} L0\n{{N}}G36 X{{x}} Y{{y}} I{{i}} J{{j}} P{{p}} K{{k}}\n{{N}}G80",
+      "params": [
+        {
+          "id": "ret",
+          "label": "Return after each hole",
+          "type": "choice",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "required": true,
+          "choices": [
+            {
+              "label": "Back to the start level (G98)",
+              "value": "G98"
+            },
+            {
+              "label": "Back to the R level (G99)",
+              "value": "G99"
+            }
+          ],
+          "default": "G98"
+        },
+        {
+          "id": "z",
+          "label": "Hole bottom (Z)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-18",
+          "decimals": "min1"
+        },
+        {
+          "id": "r",
+          "label": "R level (Z, absolute)",
+          "type": "number",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "2",
+          "decimals": "min1"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999,
+          "default": "150",
+          "decimals": "min1"
+        },
+        {
+          "id": "x",
+          "label": "Centre X",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "50",
+          "decimals": "min1"
+        },
+        {
+          "id": "y",
+          "label": "Centre Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "50",
+          "decimals": "min1"
+        },
+        {
+          "id": "i",
+          "label": "Radius of the arc",
+          "type": "number",
+          "required": true,
+          "min": 0.001,
+          "max": 99999.999,
+          "default": "40",
+          "decimals": "min1"
+        },
+        {
+          "id": "j",
+          "label": "Angle of the first hole (degrees)",
+          "type": "number",
+          "help": "Counter-clockwise from the X axis.",
+          "required": true,
+          "min": -360,
+          "max": 360,
+          "default": "30",
+          "decimals": "min1"
+        },
+        {
+          "id": "p",
+          "label": "Angle from hole to hole (degrees)",
+          "type": "number",
+          "help": "A minus sign goes clockwise.",
+          "required": true,
+          "min": -360,
+          "max": 360,
+          "default": "20",
+          "decimals": "min1"
+        },
+        {
+          "id": "k",
+          "label": "Number of holes",
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 9999,
+          "default": 4
+        }
+      ]
+    },
+    {
+      "id": "hole-grid",
+      "label": "Holes on a grid (G37.1)",
+      "group": "Drilling",
+      "description": "Drills the points of a grid. The first line only stores the drilling cycle (L0); put another cycle there if you need one, also with L0. Not on Fusion 640M.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}{{ret}} G81 Z{{z}} R{{r}} F{{f}} L0\n{{N}}G37.1 X{{x}} Y{{y}} I{{i}} P{{p}} J{{j}} K{{k}}\n{{N}}G80",
+      "params": [
+        {
+          "id": "ret",
+          "label": "Return after each hole",
+          "type": "choice",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "required": true,
+          "choices": [
+            {
+              "label": "Back to the start level (G98)",
+              "value": "G98"
+            },
+            {
+              "label": "Back to the R level (G99)",
+              "value": "G99"
+            }
+          ],
+          "default": "G98"
+        },
+        {
+          "id": "z",
+          "label": "Hole bottom (Z)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-18",
+          "decimals": "min1"
+        },
+        {
+          "id": "r",
+          "label": "R level (Z, absolute)",
+          "type": "number",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "2",
+          "decimals": "min1"
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999,
+          "default": "150",
+          "decimals": "min1"
+        },
+        {
+          "id": "x",
+          "label": "First hole X",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "decimals": "min1"
+        },
+        {
+          "id": "y",
+          "label": "First hole Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "10",
+          "decimals": "min1"
+        },
+        {
+          "id": "i",
+          "label": "Distance along X",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "20",
+          "decimals": "min1"
+        },
+        {
+          "id": "p",
+          "label": "Number of holes along X",
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 9999,
+          "default": 4
+        },
+        {
+          "id": "j",
+          "label": "Distance along Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "15",
+          "decimals": "min1"
+        },
+        {
+          "id": "k",
+          "label": "Number of holes along Y",
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 9999,
+          "default": 3
+        }
+      ]
+    },
+    {
+      "id": "subprogram-call-name",
+      "label": "Subprogram call by name (M98)",
+      "group": "Subprograms",
+      "description": "Calls a subprogram by its name, once or several times.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}M98 <{{name}}> {{l}}",
+      "params": [
+        {
+          "id": "name",
+          "label": "Program name",
+          "type": "text",
+          "help": "As on the control, up to 32 characters, without the brackets < and >.",
+          "required": true,
+          "default": "POCKET",
+          "maxLength": 32,
+          "charset": "file-name"
+        },
+        {
+          "id": "l",
+          "label": "How many times",
+          "type": "integer",
+          "help": "Leave empty to run it once.",
+          "min": 1,
+          "max": 9999,
+          "prefix": "L"
+        }
+      ]
+    },
+    {
+      "id": "subprogram-call-part",
+      "label": "Repeat a part of this program (M98 H)",
+      "group": "Subprograms",
+      "description": "Calls a part of the same program: it starts at block H and runs to the M99 behind that part. Only for a program that runs from the memory of the control.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}M98 H{{h}} {{l}}",
+      "params": [
+        {
+          "id": "h",
+          "label": "Block number to start at",
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 99999,
+          "default": 1000
+        },
+        {
+          "id": "l",
+          "label": "How many times",
+          "type": "integer",
+          "help": "Leave empty to run it once.",
+          "min": 1,
+          "max": 9999,
+          "prefix": "L"
+        }
+      ]
+    },
+    {
+      "id": "next-program",
+      "label": "Go on with another program (M998)",
+      "group": "Program",
+      "description": "Ends this program and goes on with another one. When the part counter reaches its target, the run ends here.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}M998 <{{name}}> {{q}}",
+      "params": [
+        {
+          "id": "name",
+          "label": "Program name",
+          "type": "text",
+          "help": "As on the control, up to 32 characters, without the brackets < and >.",
+          "required": true,
+          "default": "POCKET",
+          "maxLength": 32,
+          "charset": "file-name"
+        },
+        {
+          "id": "q",
+          "label": "Count the part",
+          "type": "choice",
+          "required": true,
+          "choices": [
+            {
+              "label": "Yes (Q1)",
+              "value": "Q1"
+            },
+            {
+              "label": "No (Q0)",
+              "value": "Q0"
+            }
+          ],
+          "default": "Q1"
+        }
+      ]
+    },
+    {
+      "id": "high-speed-mode",
+      "label": "High-speed machining mode (G5 P2)",
+      "group": "Program",
+      "description": "Runs many very short blocks at full feed. Put the finishing moves in place of the comment: only G0 to G3, F, M, S and T are allowed there. Switch radius compensation, mirror image, scaling and rotation off before it, and switch it on and off clear of the part. Function by option.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}G5 P2\n{{N}}(SHORT MOVES)\n{{N}}G5 P0"
+    },
+    {
+      "id": "geometry-compensation",
+      "label": "Geometry compensation with tolerance (G61.1)",
+      "group": "Program",
+      "description": "Follows corners and arcs more exactly until G64. R differs by control: on Matrix 2 the deviation allowed on the path, on SmoothG the deviation allowed when corners are rounded. Leave R empty for the value set on the control. Function by option: without it the control stops with an alarm.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}G61.1 {{r}}\n{{N}}(MACHINING)\n{{N}}G64",
+      "params": [
+        {
+          "id": "r",
+          "label": "Tolerance (program units)",
+          "type": "number",
+          "min": 0,
+          "max": 10,
+          "default": "0.01",
+          "prefix": "R",
+          "decimals": "min1"
+        }
+      ]
+    },
+    {
+      "id": "machining-quality",
+      "label": "Machining quality (M821 to M830)",
+      "group": "Program",
+      "description": "Chooses between speed and accuracy in ten steps. Write it after the tool length offset. A special function, mainly on machines for moulds; it is not on every machine.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}{{m}}",
+      "params": [
+        {
+          "id": "m",
+          "label": "Step",
+          "type": "choice",
+          "required": true,
+          "choices": [
+            {
+              "label": "M821, the fastest",
+              "value": "M821"
+            },
+            {
+              "label": "M822",
+              "value": "M822"
+            },
+            {
+              "label": "M823",
+              "value": "M823"
+            },
+            {
+              "label": "M824",
+              "value": "M824"
+            },
+            {
+              "label": "M825",
+              "value": "M825"
+            },
+            {
+              "label": "M826",
+              "value": "M826"
+            },
+            {
+              "label": "M827",
+              "value": "M827"
+            },
+            {
+              "label": "M828",
+              "value": "M828"
+            },
+            {
+              "label": "M829",
+              "value": "M829"
+            },
+            {
+              "label": "M830, the most accurate",
+              "value": "M830"
+            }
+          ],
+          "default": "M825"
+        }
+      ]
+    },
+    {
+      "id": "dynamic-offset",
+      "label": "Dynamic offset on a turning table (G54.2)",
+      "group": "Coordinates",
+      "description": "Makes the work offset follow the part when the table turns. Work zero has to be the centre of the table. Switching it on or off can move the linear axes, so stand clear of the part. Function by option; not on Fusion 640M.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}G54.2 P{{p}}\n{{N}}(MACHINING)\n{{N}}G54.2 P0",
+      "params": [
+        {
+          "id": "p",
+          "label": "Number of the stored offset",
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 8,
+          "default": 1
+        }
+      ]
+    },
+    {
+      "id": "turn-work-coordinates",
+      "label": "Turn the work coordinate system (G92.5)",
+      "group": "Coordinates",
+      "description": "Turns the work coordinate system about a point and ends it again; put the machining in place of the comment. X and Y are machine coordinates.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}G92.5 X{{x}} Y{{y}} R{{r}}\n{{N}}(MACHINING)\n{{N}}G92.5 R0",
+      "params": [
+        {
+          "id": "x",
+          "label": "Centre X (machine coordinates)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-300",
+          "decimals": "min1"
+        },
+        {
+          "id": "y",
+          "label": "Centre Y (machine coordinates)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-200",
+          "decimals": "min1"
+        },
+        {
+          "id": "r",
+          "label": "Angle (degrees)",
+          "type": "number",
+          "help": "Counter-clockwise is positive.",
+          "required": true,
+          "min": -360,
+          "max": 360,
+          "default": "15",
+          "decimals": "min1"
+        }
+      ]
+    },
+    {
+      "id": "tilted-plane-rpy",
+      "label": "Tilted plane by roll, pitch and yaw (G68.2 P1)",
+      "group": "Coordinates",
+      "description": "Sets a tilted plane by three turns about X, Y and Z, turns the tool square to it and ends it again; put the machining in place of the comment. G53.1 moves the rotary axes: retract first. The rotary axes stay tilted after G69; turn them back yourself. From Matrix 2 on.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}G68.2 P1 {{q}} X{{x}} Y{{y}} Z{{z}} I{{i}} J{{j}} K{{k}}\n{{N}}G53.1 {{p}}\n{{N}}(LENGTH OFFSET ON, MACHINING, RETRACT, LENGTH OFFSET OFF)\n{{N}}G69",
+      "params": [
+        {
+          "id": "q",
+          "label": "Order of the turns",
+          "type": "choice",
+          "required": true,
+          "choices": [
+            {
+              "label": "X then Y then Z",
+              "value": "Q123"
+            },
+            {
+              "label": "X then Z then Y",
+              "value": "Q132"
+            },
+            {
+              "label": "Y then X then Z",
+              "value": "Q213"
+            },
+            {
+              "label": "Y then Z then X",
+              "value": "Q231"
+            },
+            {
+              "label": "Z then X then Y",
+              "value": "Q312"
+            },
+            {
+              "label": "Z then Y then X",
+              "value": "Q321"
+            }
+          ],
+          "default": "Q123"
+        },
+        {
+          "id": "x",
+          "label": "Zero point of the plane X",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "40",
+          "decimals": "min1"
+        },
+        {
+          "id": "y",
+          "label": "Zero point of the plane Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "25",
+          "decimals": "min1"
+        },
+        {
+          "id": "z",
+          "label": "Zero point of the plane Z",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "0",
+          "decimals": "min1"
+        },
+        {
+          "id": "i",
+          "label": "Turn about X (degrees)",
+          "type": "number",
+          "required": true,
+          "min": -360,
+          "max": 360,
+          "default": "0",
+          "decimals": "min1"
+        },
+        {
+          "id": "j",
+          "label": "Turn about Y (degrees)",
+          "type": "number",
+          "required": true,
+          "min": -360,
+          "max": 360,
+          "default": "30",
+          "decimals": "min1"
+        },
+        {
+          "id": "k",
+          "label": "Turn about Z (degrees)",
+          "type": "number",
+          "required": true,
+          "min": -360,
+          "max": 360,
+          "default": "0",
+          "decimals": "min1"
+        },
+        {
+          "id": "p",
+          "label": "Position of the rotary axes",
+          "type": "choice",
+          "required": true,
+          "choices": [
+            {
+              "label": "The machine picks (P0)",
+              "value": "P0"
+            },
+            {
+              "label": "The positive angle (P1)",
+              "value": "P1"
+            },
+            {
+              "label": "The negative angle (P2)",
+              "value": "P2"
+            }
+          ],
+          "default": "P0"
+        }
+      ]
+    },
+    {
+      "id": "helix-turns",
+      "label": "Helix with several turns (G2, G3 with P)",
+      "group": "Moves",
+      "description": "Moves on a helix to the target in one block. P is the number of turns. The tool has to stand on the start of the arc.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}{{dir}} X{{x}} Y{{y}} Z{{z}} R{{r}} P{{p}} F{{f}}",
+      "params": [
+        {
+          "id": "dir",
+          "label": "Direction",
+          "type": "choice",
+          "required": true,
+          "choices": [
+            {
+              "label": "Clockwise (G2)",
+              "value": "G2"
+            },
+            {
+              "label": "Counter-clockwise (G3)",
+              "value": "G3"
+            }
+          ],
+          "default": "G3"
+        },
+        {
+          "id": "x",
+          "label": "Target X",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "50",
+          "decimals": "min1"
+        },
+        {
+          "id": "y",
+          "label": "Target Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "50",
+          "decimals": "min1"
+        },
+        {
+          "id": "z",
+          "label": "Target Z",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-50",
+          "decimals": "min1"
+        },
+        {
+          "id": "r",
+          "label": "Radius",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "50",
+          "decimals": "min1"
+        },
+        {
+          "id": "p",
+          "label": "Number of turns",
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 99,
+          "default": 2
+        },
+        {
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999,
+          "default": "1000",
+          "decimals": "min1"
+        }
+      ]
+    },
+    {
+      "id": "measure-tool-length",
+      "label": "Measure the tool length (G37)",
+      "group": "Tool change",
+      "description": "Goes to a height over the sensor with the length offset, then down to it and corrects the offset by what it finds. No H in the G37 block. X and Y have to stand over the sensor before it. Function by option.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}G0 G90 G43 Z{{z0}} H{{h}}\n{{N}}G37 Z{{z}} {{r}} {{d}} {{f}}",
+      "params": [
+        {
+          "id": "z0",
+          "label": "Height before measuring (Z)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-200",
+          "decimals": "min1"
+        },
+        {
+          "id": "h",
+          "label": "Length offset number (H)",
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 999,
+          "default": 1,
+          "digits": 2
+        },
+        {
+          "id": "z",
+          "label": "Measuring position (Z)",
+          "type": "number",
+          "required": true,
+          "min": -99999.999,
+          "max": 99999.999,
+          "default": "-600",
+          "decimals": "min1"
+        },
+        {
+          "id": "r",
+          "label": "Distance where the measuring feed starts",
+          "type": "number",
+          "help": "Left out, a parameter gives it.",
+          "min": 0,
+          "max": 99999.999,
+          "default": "25",
+          "prefix": "R",
+          "decimals": "min1"
+        },
+        {
+          "id": "d",
+          "label": "Allowed deviation",
+          "type": "number",
+          "help": "Left out, a parameter gives it. At most 2 mm when an offset is already stored.",
+          "min": 0,
+          "max": 99999.999,
+          "default": "2",
+          "prefix": "D",
+          "decimals": "min1"
+        },
+        {
+          "id": "f",
+          "label": "Measuring feed",
+          "type": "number",
+          "help": "Left out, a parameter gives it.",
+          "min": 0,
+          "max": 99999,
+          "default": "10",
+          "prefix": "F",
+          "decimals": "min1"
+        }
+      ]
+    },
+    {
+      "id": "spindle-speed-limits",
+      "label": "Spindle speed limits (G92 S Q)",
+      "group": "Tool change",
+      "description": "Sets the highest and the lowest spindle speed for what follows. Matrix 2 wants R3, the milling spindle, in every such block.",
+      "machineType": "mill",
+      "review": "pending",
+      "body": "{{N}}G92 S{{s}} Q{{q}} {{r}}",
+      "params": [
+        {
+          "id": "s",
+          "label": "Highest speed (rpm)",
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 99999,
+          "default": 8000
+        },
+        {
+          "id": "q",
+          "label": "Lowest speed (rpm)",
+          "type": "integer",
+          "required": true,
+          "min": 0,
+          "max": 99999,
+          "default": 100
+        },
+        {
+          "id": "r",
+          "label": "Spindle word",
+          "type": "choice",
+          "choices": [
+            {
+              "label": "Milling spindle (R3)",
+              "value": "R3"
+            },
+            {
+              "label": "No word",
+              "value": ""
+            }
+          ],
+          "default": "R3"
+        }
+      ]
+    }
+  ]
+}
