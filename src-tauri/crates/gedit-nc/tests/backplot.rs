@@ -427,6 +427,20 @@ fn a_helix_with_extra_turns() {
 }
 
 #[test]
+fn a_helix_with_a_variable_number_of_turns_is_not_drawn() {
+    let out = run(
+        "sinumerik-mill/preset-calculator",
+        "G17 G90\nG0 X10 Y0 Z0\nG3 X0 Y10 Z-3 I-10 J0 TURN=R1 F200\nG0 Z50",
+    );
+    assert!(has(&out, 3, "arc"), "{:?}", not_drawn(&out));
+    assert!(out.get("notDrawn").items().iter().any(|entry| {
+        entry.get("detail").as_str()
+            == Some("an arc gEdit cannot compute (its number of turns, TURN, is a variable)")
+    }));
+    assert!(out.get("arcs").items().is_empty());
+}
+
+#[test]
 fn a_tool_vector_under_tool_centre_point_control_by_direction() {
     let out = run(
         MILL,

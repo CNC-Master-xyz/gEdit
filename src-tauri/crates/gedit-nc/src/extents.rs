@@ -381,10 +381,15 @@ fn message_of(slot: &Slot) -> String {
             times(count, "block", "blocks")
         ),
         "arc" => format!(
-            "{}, first {}, whose centre or plane is not known: the end points are in the \
-             ranges, the arc between them is not resolved.",
+            "{}, first {}, whose {}: the end points are in the ranges, the arc between them \
+             is not resolved.",
             times(count, "arc", "arcs"),
-            detail
+            detail,
+            if slot.key == path::TURNS_UNREAD {
+                "number of turns (TURN) is a variable"
+            } else {
+                "centre or plane is not known"
+            }
         ),
         "polar" => format!(
             "{}, first {}, that cannot be resolved from the pole (no pole, no radius or \

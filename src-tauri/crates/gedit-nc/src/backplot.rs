@@ -834,7 +834,10 @@ impl<'a, 'o> Walk<'a, 'o> {
                 if !linear {
                     continue;
                 }
-                let detail = if unknown.detail.is_empty() {
+                let detail = if unknown.key == path::TURNS_UNREAD {
+                    "an arc gEdit cannot compute (its number of turns, TURN, is a variable)"
+                        .to_string()
+                } else if unknown.detail.is_empty() {
                     unknown.kind.to_string()
                 } else {
                     unknown.detail.clone()
