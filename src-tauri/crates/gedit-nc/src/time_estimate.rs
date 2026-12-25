@@ -2366,11 +2366,19 @@ impl<'a, 'p> Walk<'a, 'p> {
         let mut sweep = sweep_of(arc).abs();
         if let Some(literal) = step.word(path::TURNS_WORD).and_then(|t| t.value.as_ref()) {
             let extra = lex::decimal_of(literal);
-            if extra > zero() && !arc.full {
-                sweep += 2.0 * PI * extra.to_f64();
-            } else if extra > zero() && arc.full {
+            if extra > zero() && arc.start != arc.end {
+                // The turns come on top of the arc to the end point (Sinumerik).
+                let part = Arc {
+                    full: false,
+                    ..arc.clone()
+                };
+                sweep = sweep_of(&part).abs() + 2.0 * PI * extra.to_f64();
+            } else if extra > zero() {
                 sweep = 2.0 * PI * extra.to_f64() + if sweep < 2.0 * PI { sweep } else { 0.0 };
             }
+        }
+        if let Some(turns) = arc.turns {
+            sweep = 2.0 * PI * turns as f64;
         }
         let plane = (r0 + r1) / 2.0 * sweep;
         let mut rise = 0.0f64;

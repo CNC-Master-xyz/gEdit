@@ -573,6 +573,15 @@ enum StopKind {
     ToolChange,
 }
 
+/// The program that holds the block a word names (`numbering.references`).
+#[derive(Clone, Copy, PartialEq)]
+enum Target {
+    Own,
+    /// The program a `P` of the line names (Fanuc `M98 P1000 Q500`).
+    Called,
+    Elsewhere,
+}
+
 /// The lowest and the highest position of an axis in work coordinates.
 struct WorkRange {
     lowest: Decimal,
@@ -662,7 +671,7 @@ struct Run<'a> {
     stop_patterns: Vec<&'a Regex>,
     end_patterns: Vec<&'a Regex>,
     call_patterns: Vec<&'a Regex>,
-    references: Vec<(&'a Regex, Vec<String>, bool)>,
+    references: Vec<(&'a Regex, Vec<String>, Target)>,
     name_alone: bool,
     tape_marker: bool,
     trigger_reads_tool: bool,
@@ -985,9 +994,19 @@ impl<'a> Run<'a> {
                 None => true,
                 Some(program) => program.as_str() == Some("own"),
             };
-            let local = !raw.get("rewrite").is_false() && own;
-            self.references
-                .push((trigger, addresses.iter().map(|a| upper(a)).collect(), local));
+            let program = raw.as_obj().and_then(|raw| raw.get("program"));
+            let target = if program.and_then(Json::as_str) == Some("called") {
+                Target::Called
+            } else if !raw.get("rewrite").is_false() && own {
+                Target::Own
+            } else {
+                Target::Elsewhere
+            };
+            self.references.push((
+                trigger,
+                addresses.iter().map(|a| upper(a)).collect(),
+                target,
+            ));
         }
 
         // A program name has to stand alone where every start pattern ends the line.
@@ -1241,6 +1260,27 @@ impl<'a> Run<'a> {
         self.never_rows = Vec::new();
         self.flush_work_travel();
         self.work_range = Vec::new();
+    }
+
+    /// The first code after the end of a program or a subprogram: only a jump or a call comes
+    /// here (`M98 Q1000`, `CALL LBL 1`), so what the lines above switched on or off does not
+    /// hold.
+    fn after_end(&mut self) {
+        self.running = HashSet::new();
+        self.spindle_known = false;
+        self.stop = (StopKind::Never, 0, String::new());
+        self.stop_reported = false;
+        self.motion_modal = None;
+        self.motion_code = None;
+        self.radius_comp = None;
+        self.length_comp = None;
+        self.mcall = None;
+        self.in_contour = false;
+        self.cancelled = None;
+        self.tap_pending = None;
+        self.zero_speed = None;
+        self.defined_known = false;
+        self.pass_live = None;
     }
 
     /// Reports the cuts before the first spindle start of a program that starts one.
@@ -1793,6 +1833,8 @@ struct Facts {
     conflicts: Vec<String>,
     requires: Vec<String>,
     alone: bool,
+    /// The addresses of the parameters of a code that stands alone.
+    own: HashSet<String>,
     data: bool,
     spindle: Option<(&'static str, bool)>,
     radius: Option<bool>,
@@ -1833,7 +1875,13 @@ impl Facts {
         let language = matches!(sets.get("language").as_str(), Some("iso" | "native"));
         let calls = matches!(cycle, Some("call" | "call-modal"));
         let upper_code = upper(&code);
+        let mut own: HashSet<String> = HashSet::new();
+        if entry.get("alone").is_true() {
+            let params = entry.get("params").items().iter();
+            own.extend(params.filter_map(|param| upper_text(param.get("address"))));
+        }
         let mut facts = Facts {
+            own,
             modal: read.modal,
             group: group.map(str::to_string),
             motion: match sets.get("motion").as_str() {
@@ -3175,6 +3223,15 @@ fn check_alone(run: &mut Run, block: &Block, w: &Written) {
             }
             continue;
         }
+        // The code's own words: its parameters, and the axes where they are data (`axisWords`).
+        let address = upper(address_of(t));
+        let axis_data = f.axis_words.as_deref() == Some("data") && run.axes.contains(&address);
+        if t.kind == Kind::Word
+            && !modal::is_assignment(t)
+            && (f.own.contains(&address) || axis_data)
+        {
+            continue;
+        }
         others.push(&t.text);
     }
     if !others.is_empty() {
@@ -4102,6 +4159,8 @@ struct Document {
     tape: Vec<i64>,
     tape_closed: Option<i64>,
     after_tape_reported: bool,
+    /// The last code line ends the program or a subprogram.
+    ended: bool,
     first_code: Option<i64>,
     /// The last line of the document that holds any text (where an end check reports).
     last_text: Option<i64>,
@@ -4120,6 +4179,7 @@ impl Document {
             tape: Vec::new(),
             tape_closed: None,
             after_tape_reported: false,
+            ended: false,
             first_code: None,
             last_text: None,
             first_text: None,
@@ -4140,9 +4200,13 @@ impl Document {
         place: Place,
     ) {
         if number < run.first {
-            // Above a selection: only a new program matters, for the state it resets.
+            // Above a selection: only a new program and an end matter, for the state they
+            // reset.
             if run.program_start.iter().any(|r| r.search(masked).is_some()) {
+                self.ended = false;
                 run.reset_program();
+            } else if tokens.iter().any(is_code) {
+                self.follow_end(run, masked, tokens);
             }
             return;
         }
@@ -4252,7 +4316,22 @@ impl Document {
         }
     }
 
+    /// Forgets the state behind an end that always ends: no `/` and no condition before it.
+    fn follow_end(&mut self, run: &mut Run, masked: &[char], tokens: &[Token]) {
+        if std::mem::take(&mut self.ended) {
+            run.after_end();
+        }
+        let conditional = tokens.iter().any(|t| match t.kind {
+            Kind::Skip => true,
+            Kind::Keyword => ["IF", "ELSE"].contains(&upper(name_of(t)).as_str()),
+            _ => false,
+        });
+        let mut ends = run.program_end.iter().chain(run.end_patterns.iter());
+        self.ended = !conditional && ends.any(|regex| regex.search(masked).is_some());
+    }
+
     fn on_start(&mut self, run: &mut Run, number: i64, text: &str, name: Option<String>) {
+        self.ended = false;
         let whole = self.whole;
         let program = self.current();
         if program.code_lines > 0 && !program.any_end && whole {
@@ -4291,6 +4370,7 @@ impl Document {
         masked: &[char],
         tokens: &[Token],
     ) {
+        self.follow_end(run, masked, tokens);
         let whole = self.whole;
         let program = self.current();
         let hard = run
@@ -4485,10 +4565,21 @@ impl Document {
         if run.references.is_empty() {
             return;
         }
+        // A call of the program by its own number starts at a block of this program.
+        let here = self
+            .current()
+            .name
+            .as_deref()
+            .filter(|name| all_digits(name))
+            .map(int_text);
+        let itself = here.is_some() && word_number(tokens, "P") == here;
         let hits: Vec<(Option<Match>, &Vec<String>, bool)> = run
             .references
             .iter()
-            .map(|(trigger, addresses, local)| (trigger.search(masked), addresses, *local))
+            .map(|(trigger, addresses, target)| {
+                let local = *target == Target::Own || (*target == Target::Called && itself);
+                (trigger.search(masked), addresses, local)
+            })
             .collect();
         let elsewhere: HashSet<&String> = hits
             .iter()

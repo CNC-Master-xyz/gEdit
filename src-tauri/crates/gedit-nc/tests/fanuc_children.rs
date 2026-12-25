@@ -1,0 +1,950 @@
+//! Haas milling and Mazak EIA/ISO, the two dialects that are children of the Fanuc mill, and
+//! the faults they showed in the shipped Fanuc mill: short programs a built-in command got
+//! silently wrong, reported falsely or refused without a reason.
+//!
+//! The two dialects are put together here from their own files and the resolved Fanuc files, by
+//! the rules the app resolves them with. Where a rule of the crate reads a mark the shipped data
+//! does not carry yet, the mark is put into a copy of the context.
+//!
+//! Page numbers: `Haas` is the training book of the VF series, V1.3 (German); `Fanuc 30i-B` is
+//! the operator's manual B-64484EN, `Fanuc 16i/18i-M` is B-63534EN; `Mazak` is the EIA/ISO
+//! programming manual of the Matrix 2, H740PB6043G.
+
+use std::path::{Path, PathBuf};
+
+use gedit_nc::backplot;
+use gedit_nc::commands;
+use gedit_nc::json::{Json, Obj};
+
+const FANUC: &str = "fanuc-gcode";
+const HAAS: &str = "haas";
+const MAZAK: &str = "mazak";
+const SINUMERIK: &str = "sinumerik-mill";
+const OKUMA_MILL: &str = "okuma-osp-mill";
+
+fn load(path: &Path) -> Json {
+    let text =
+        std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {}", path.display(), e));
+    Json::parse(&text).unwrap_or_else(|e| panic!("{}: {}", path.display(), e))
+}
+
+fn object(pairs: &[(&str, Json)]) -> Json {
+    let mut out = Obj::new();
+    for (key, value) in pairs {
+        out.insert(*key, value.clone());
+    }
+    Json::Obj(out)
+}
+
+fn texts(lines: &[&str]) -> Json {
+    Json::Arr(lines.iter().map(|line| Json::from(*line)).collect())
+}
+
+/// `json` with `value` at `key`; [`Json::Null`] takes the key away.
+fn with(json: &Json, key: &str, value: Json) -> Json {
+    let mut out = Obj::new();
+    for (name, old) in json.as_obj().expect("an object").iter() {
+        if name != key {
+            out.insert(name, old.clone());
+        }
+    }
+    if !value.is_null() {
+        out.insert(key, value);
+    }
+    Json::Obj(out)
+}
+
+/// The child's objects key by key over the parent's, its lists and values whole.
+fn merged(parent: &Json, child: &Json) -> Json {
+    let (Some(old), Some(new)) = (parent.as_obj(), child.as_obj()) else {
+        return child.clone();
+    };
+    let mut out = old.clone();
+    for (key, value) in new.iter() {
+        if key == "extends" {
+            continue;
+        }
+        let value = old
+            .get(key)
+            .map_or_else(|| value.clone(), |old| merged(old, value));
+        out.insert(key, value);
+    }
+    Json::Obj(out)
+}
+
+/// The profile, the codes and the machine of `dialect`.
+struct Dialect {
+    id: &'static str,
+    profile: Json,
+    codes: Vec<Json>,
+    machine: Json,
+}
+
+impl Dialect {
+    fn new(dialect: &'static str) -> Dialect {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        let resolved = root.join("tests/fixtures/resolved");
+        let child = dialect == HAAS || dialect == MAZAK;
+        let base = if child { FANUC } else { dialect };
+        let effective = load(&resolved.join(format!("effective/{}/defaults.json", base)));
+        let mut profile = effective.get("profile").clone();
+        let codes = effective.get("codes").as_str().expect("codes");
+        let codes = load(&resolved.join(format!("codes/{}.json", codes)));
+        let mut codes = codes.get("codes").items().to_vec();
+        if child {
+            let data = root.join("src/lib/data");
+            let own = load(&data.join(format!("profiles/{}.json", dialect)));
+            profile = merged(&profile, &own);
+            let own = load(&data.join(format!("codes/{}.json", dialect)));
+            let gone = own.get("remove").items();
+            codes.retain(|entry| !gone.contains(entry.get("code")));
+            for entry in own.get("codes").items() {
+                match codes
+                    .iter_mut()
+                    .find(|old| old.get("code") == entry.get("code"))
+                {
+                    Some(old) => *old = entry.clone(),
+                    None => codes.push(entry.clone()),
+                }
+            }
+        }
+        Dialect {
+            id: dialect,
+            profile,
+            codes,
+            machine: effective.get("machine").clone(),
+        }
+    }
+
+    /// The entry `code` with `value` at `key`; [`Json::Null`] takes the key away.
+    fn entry(mut self, code: &str, key: &str, value: Json) -> Dialect {
+        let entry = self
+            .codes
+            .iter_mut()
+            .find(|entry| entry.get("code").as_str() == Some(code))
+            .unwrap_or_else(|| panic!("no entry {}", code));
+        *entry = with(entry, key, value);
+        self
+    }
+
+    /// The entry `code` with `value` at `key` of its parameter `address`.
+    fn param(self, code: &str, address: &str, key: &str, value: Json) -> Dialect {
+        let of = |json: &Json, key: &str, text: &str| json.get(key).as_str() == Some(text);
+        let entry = self.codes.iter().find(|entry| of(entry, "code", code));
+        let params = entry.expect("an entry").get("params").items();
+        assert!(params.iter().any(|param| of(param, "address", address)));
+        let params = params
+            .iter()
+            .map(|param| {
+                if of(param, "address", address) {
+                    with(param, key, value.clone())
+                } else {
+                    param.clone()
+                }
+            })
+            .collect();
+        self.entry(code, "params", Json::Arr(params))
+    }
+
+    /// Runs `command` on the lines `from` to `to` of `program` (`None`: the whole document).
+    fn context(
+        &self,
+        params: &[(&str, Json)],
+        program: &[&str],
+        selection: Option<(usize, usize)>,
+    ) -> Json {
+        let (from, to) = selection.unwrap_or((1, program.len()));
+        let mut scope = vec![
+            ("scope", Json::from("document")),
+            ("startLine", Json::Int(from as i64)),
+            ("endLine", Json::Int(to as i64)),
+        ];
+        if selection.is_some() {
+            scope[0].1 = Json::from("selection");
+            scope.push(("precedingLines", texts(&program[..from - 1])));
+            scope.push(("followingLines", texts(&program[to..])));
+        }
+        object(&[
+            ("contract", Json::Int(2)),
+            (
+                "document",
+                object(&[
+                    ("path", Json::Null),
+                    ("name", Json::from("input.nc")),
+                    ("profile", Json::from(self.id)),
+                    ("encoding", Json::from("utf-8")),
+                    ("hasBom", Json::Bool(false)),
+                    ("lineEnding", Json::from("lf")),
+                    ("modified", Json::Bool(false)),
+                ]),
+            ),
+            ("input", object(&scope)),
+            (
+                "cursor",
+                object(&[("line", Json::Int(1)), ("column", Json::Int(1))]),
+            ),
+            ("params", object(params)),
+            ("profile", self.profile.clone()),
+            ("codes", Json::Arr(self.codes.clone())),
+            ("machine", self.machine.clone()),
+        ])
+    }
+
+    fn run(
+        &self,
+        command: &str,
+        params: &[(&str, Json)],
+        program: &[&str],
+        selection: Option<(usize, usize)>,
+    ) -> Answer {
+        let (from, to) = selection.unwrap_or((1, program.len()));
+        let context = self.context(params, program, selection);
+        let input: Vec<String> = program[from - 1..to]
+            .iter()
+            .map(|line| line.to_string())
+            .collect();
+        let outcome = commands::run(command, &context, &input).expect("a command");
+        assert_eq!((outcome.code, outcome.stderr.as_str()), (0, ""));
+        Answer {
+            before: input.join("\n"),
+            payload: Json::parse(&outcome.stdout).expect("a JSON answer"),
+        }
+    }
+
+    /// Rotates the lines `from` to the last of `program` by 90 degrees.
+    fn rotate(&self, program: &[&str], from: usize) -> Answer {
+        let angle = [("angle", Json::Int(90))];
+        self.run("rotate", &angle, program, Some((from, program.len())))
+    }
+
+    /// Check Program on the whole of `program`: `line check` of the rows.
+    fn checked(&self, program: &[&str]) -> Vec<String> {
+        let answer = self.run("program_checks", &[], program, None);
+        let rows = answer.payload.get("rows").items();
+        rows.iter()
+            .map(|row| {
+                let check = row.get("checkId").as_str().unwrap_or("");
+                format!("{} {}", row.get("line").dump(), check)
+            })
+            .collect()
+    }
+
+    fn expand(&self, program: &[&str]) -> Answer {
+        let params = [
+            ("peckRetract", Json::from("0.25")),
+            ("peckClearance", Json::from("0.25")),
+            ("motionUnits", Json::from("mm")),
+        ];
+        self.run("expand_cycles", &params, program, None)
+    }
+}
+
+/// Statistics and Time: what it answers for the whole of `program`.
+fn time(dialect: &Dialect, program: &[&str]) -> Answer {
+    let params = [
+        ("motionUnits", Json::from("mm")),
+        ("rapidX", Json::Int(30000)),
+        ("rapidY", Json::Int(30000)),
+        ("rapidZ", Json::Int(20000)),
+        ("rapidKind", Json::from("straight")),
+        ("toolChange", Json::Int(4)),
+    ];
+    dialect.run("time_estimate", &params, program, None)
+}
+
+/// What a command answered: the text, the message, the findings and the rows.
+struct Answer {
+    before: String,
+    payload: Json,
+}
+
+impl Answer {
+    fn text(&self) -> &str {
+        self.payload.get("text").as_str().unwrap_or("")
+    }
+
+    /// The feed length of the whole program (Statistics and Time).
+    fn feed_length(&self) -> &str {
+        let total = self
+            .text()
+            .lines()
+            .find_map(|line| line.trim_start().strip_prefix("Total"))
+            .expect("a total");
+        total.split_whitespace().next().expect("a feed length")
+    }
+
+    /// `where axis min max unresolved` of the rows of the whole program (Extents).
+    fn ranges(&self) -> Vec<String> {
+        self.payload
+            .get("rows")
+            .items()
+            .iter()
+            .filter(|row| row.get("scope").as_str() == Some("program"))
+            .map(|row| {
+                format!(
+                    "{} {} {} {}",
+                    row.get("axisId").as_str().unwrap_or(""),
+                    row.get("min").as_str().unwrap_or(""),
+                    row.get("max").as_str().unwrap_or(""),
+                    row.get("unresolved").dump()
+                )
+            })
+            .collect()
+    }
+
+    /// `line reason` of every finding, in their order.
+    fn findings(&self) -> Vec<String> {
+        self.payload
+            .get("findings")
+            .items()
+            .iter()
+            .map(|finding| {
+                format!(
+                    "{} {}",
+                    finding.get("line").dump(),
+                    finding.get("reason").as_str().unwrap_or("")
+                )
+            })
+            .collect()
+    }
+
+    /// The messages of the findings on `line`, joined.
+    fn said(&self, line: i64) -> String {
+        let findings = self.payload.get("findings");
+        let texts: Vec<&str> = findings
+            .items()
+            .iter()
+            .filter(|finding| finding.get("line").as_int() == Some(line))
+            .filter_map(|finding| finding.get("message").as_str())
+            .collect();
+        texts.join(" ")
+    }
+
+    /// The command changed nothing, for the reasons `findings` (`line reason` each).
+    #[track_caller]
+    fn refused(&self, findings: &[&str]) {
+        assert_eq!(self.text(), self.before, "the text was changed");
+        assert_eq!(self.findings(), findings, "{}", self.payload.dump());
+    }
+
+    /// The command wrote `lines`.
+    #[track_caller]
+    fn wrote(&self, lines: &[&str]) {
+        assert_eq!(
+            self.text().split('\n').collect::<Vec<_>>(),
+            lines,
+            "{}",
+            self.payload.dump()
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// A move for one block is no motion code in force
+// ---------------------------------------------------------------------------
+
+/// `G31` moves for its own block only. The cut of a cycle after it is written with `G1`, also
+/// where the entry of `G31` names no words of its own.
+#[test]
+fn a_cycle_is_never_written_out_with_a_move_for_one_block() {
+    for dialect in [FANUC, HAAS] {
+        let dialect = Dialect::new(dialect).entry("G31", "params", Json::Null);
+        let answer = dialect.expand(&[
+            "G90 G21 G17 G54",
+            "G0 X0. Y0. Z50.",
+            "G31 X5. F50.",
+            "G0 X0. Y0. Z50.",
+            "G98 G81 X5. Y5. Z-10. R2. F100.",
+            "G80",
+        ]);
+        answer.wrote(&[
+            "G90 G21 G17 G54",
+            "G0 X0. Y0. Z50.",
+            "G31 X5. F50.",
+            "G0 X0. Y0. Z50.",
+            "G98 X5. Y5.",
+            "Z2.",
+            "G1 Z-10. F100.",
+            "G0 Z50.",
+            "G80",
+        ]);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// An arc that runs more than once, or makes more than one turn
+// ---------------------------------------------------------------------------
+
+/// Thread milling from the bottom up. On a Haas `L6` runs the block six times (p. 56: `L` is
+/// the number of whole threads, the rise of the block is one pitch).
+const THREAD_BY_L: [&str; 9] = [
+    "G90 G21 G17 G54",
+    "G0 X0. Y0. Z3.",
+    "G1 Z-20. F300.",
+    "X10.",
+    "G91 G3 I-10. Z2. L6",
+    "G90 G0 X0.",
+    "G98 G81 X5. Y5. Z-22. R-6. F100.",
+    "G80",
+    "M30",
+];
+
+/// Haas, with the mark that says what `L` counts on an arc.
+fn haas_with_repeats() -> Dialect {
+    ["G2", "G3"].iter().fold(Dialect::new(HAAS), |haas, code| {
+        haas.param(code, "L", "arcCount", Json::from("repeat"))
+    })
+}
+
+fn mazak_with_turns() -> Dialect {
+    ["G2", "G3"]
+        .iter()
+        .fold(Dialect::new(MAZAK), |mazak, code| {
+            mazak.param(code, "P", "arcCount", Json::from("turns"))
+        })
+}
+
+#[test]
+fn a_repeated_helix_ends_as_many_pitches_further() {
+    let haas = haas_with_repeats();
+    let expanded = haas.expand(&THREAD_BY_L);
+    assert_eq!(expanded.findings(), [""; 0]);
+    // The tool stands at Z-8 after the thread, not at Z-18.
+    let lines: Vec<&str> = expanded.text().split('\n').collect();
+    assert_eq!(
+        lines[6..10],
+        ["G98 X5. Y5.", "Z-6.", "G1 Z-22. F100.", "G0 Z-8.000"]
+    );
+
+    let mut to_z = THREAD_BY_L[..5].to_vec();
+    to_z.push("G1 X-1. Z20.");
+    // Z2 after the thread and 20 further, still in increments.
+    let extents = haas.run("extents", &[], &to_z, None);
+    assert_eq!(extents.ranges(), ["X -10 10 0", "Y -10 10 0", "Z -20 12 0"]);
+
+    // 23 + 10 to the start, then six turns of 62.864 mm.
+    let time = time(&haas, &THREAD_BY_L[..5]);
+    assert_eq!(time.feed_length(), "410.18");
+}
+
+/// Without a mark that says what a count on an arc means, nothing is known of the arc, nor of
+/// an axis written as an increment.
+#[test]
+fn a_count_the_data_does_not_explain_leaves_the_position_open() {
+    let haas = ["G2", "G3"].iter().fold(Dialect::new(HAAS), |haas, code| {
+        haas.param(code, "L", "arcCount", Json::Null)
+    });
+    haas.expand(&THREAD_BY_L).refused(&["7 start-unknown"]);
+    let extents = haas.run("extents", &[], &THREAD_BY_L[..5], None);
+    assert_eq!(extents.findings(), ["5 arc"]);
+    assert_eq!(extents.ranges(), ["X 0 10 1", "Y 0 0 1", "Z -20 3 1"]);
+    let time = time(&haas, &THREAD_BY_L[..5]);
+    assert_eq!(
+        time.findings(),
+        ["2 position-unknown", "5 position-unknown"]
+    );
+}
+
+/// A count of 1 is one arc, and a count that is no whole number is not read.
+#[test]
+fn only_a_whole_count_is_read() {
+    let haas = haas_with_repeats();
+    let thread = |count: &str| {
+        let arc = format!("G91 G3 I-10. Z2. {}", count);
+        let mut program = THREAD_BY_L[..4].to_vec();
+        program.push(&arc);
+        let answer = haas.run("extents", &[], &program, None);
+        answer.ranges()[2].clone()
+    };
+    assert_eq!(thread("L1"), "Z -20 3 0");
+    assert_eq!(thread("L15"), "Z -20 10 0");
+    for count in ["L#1", "L1.5", "L0"] {
+        assert_eq!(thread(count), "Z -20 3 1", "{}", count);
+    }
+}
+
+/// `P` is the number of pitches of a helix whose end point is written, 1 when it is left out
+/// (Mazak p. 101-102; the threading example of the SmoothG manual H749PB0026E, p. 73, writes
+/// the whole depth in `Z` and the turns in `P`).
+#[test]
+fn the_turns_of_a_helix_are_counted_in_its_length() {
+    let length = |arc: &str| {
+        let program = ["G90 G21 G17 G54", "G0 X10. Y0. Z0.", "G1 Z-30. F300.", arc];
+        let answer = time(&mazak_with_turns(), &program);
+        (answer.feed_length().to_string(), answer.findings().len())
+    };
+    assert_eq!(length("G3 X10. Y0. I-10. Z-18. F300.").0, "93.97");
+    assert_eq!(length("G3 X10. Y0. I-10. Z-18. P1 F300.").0, "93.97");
+    assert_eq!(length("G3 X10. Y0. I-10. Z-18. P6 F300.").0, "407.18");
+    // How the turns of an arc that is no full circle are counted, the manual text does not say.
+    assert_eq!(
+        length("G3 X0. Y10. I-10. Z-18. P2 F300."),
+        ("30.00".to_string(), 2)
+    );
+}
+
+/// `L` on a Fanuc arc is the number of turns of a spiral or a cone, `Q` the change of its
+/// radius per turn (30i-B p. 84-87, 16i/18i-M p. 80). The end point is written, the path
+/// between is no plain arc.
+#[test]
+fn a_fanuc_spiral_is_no_plain_arc() {
+    let fanuc = Dialect::new(FANUC);
+    for spiral in [
+        "G3 X0. Y20. I-10. J0. L3 F100.",
+        "G3 X0. Y20. I-10. J0. Q5. F100.",
+    ] {
+        let program = ["G90 G21 G17 G54", "G0 X10. Y0. Z0.", spiral];
+        let extents = fanuc.run("extents", &[], &program, None);
+        assert_eq!(extents.findings(), ["3 arc"]);
+        assert_eq!(extents.ranges()[..2], ["X 0 10 1", "Y 0 20 1"]);
+        let time = time(&fanuc, &program);
+        assert_eq!(
+            time.findings(),
+            ["2 position-unknown", "3 position-unknown"]
+        );
+    }
+    // The words of another code of the block count nothing on the arc.
+    let program = [
+        "G90 G21 G17 G54",
+        "G0 X10. Y0. Z0.",
+        "G3 X0. Y10. I-10. J0. F100. M98 P1000 L3",
+    ];
+    let extents = fanuc.run("extents", &[], &program, None);
+    assert!(!extents.findings().contains(&"3 arc".to_string()));
+}
+
+/// `TURN=` on a Sinumerik counts whole circles before the arc to the end point (840D sl, NC
+/// programming, 2020, p. 204-205): two turns and a quarter are 141.46 mm, not 125.76 mm.
+#[test]
+fn the_arc_after_the_whole_turns_is_part_of_the_length() {
+    let program = [
+        "G90 G17 G54 G94",
+        "G0 X10 Y0 Z0",
+        "G3 X0 Y10 Z-5 I-10 J0 F100 TURN=2",
+    ];
+    let time = time(&Dialect::new(SINUMERIK), &program);
+    assert_eq!(time.feed_length(), "141.46");
+}
+
+// ---------------------------------------------------------------------------
+// A block the program jumps to by its number alone
+// ---------------------------------------------------------------------------
+
+/// The control comes to `N500` from `reached`, where the tool stands at X30 Y5; the block above
+/// in the text left it at X0 Y0.
+fn jump_to_500(reached: &str) -> [&str; 10] {
+    [
+        "O1000",
+        "G90 G21 G17 G54 G94",
+        "G0 X30. Y5. Z10.",
+        "G1 Z0. F100.",
+        reached,
+        "G0 X0. Y0.",
+        "M30",
+        "N500 G1 Y40.",
+        "X10.",
+        "M99",
+    ]
+}
+
+/// Haas: `M97 P500` runs the blocks from `N500` to `M99` of the same program (manual p. 173),
+/// `M96 P500 Q8` goes on at `N500` while input 8 is not on. Fanuc: `M98 Q500` and
+/// `M98 P1000 Q500` start at a block, `P` names the program (30i-B p. 332-333), `M99 P500` in a
+/// main program goes on at `N500` (p. 331). Mazak: `M98 H500` (p. 269-273).
+#[test]
+fn the_position_at_a_block_reached_by_its_number_is_not_known() {
+    for (dialect, reached) in [
+        (HAAS, "M96 P500 Q8"),
+        (HAAS, "M97 P500"),
+        (HAAS, "M97 P500 L3"),
+        (FANUC, "M98 Q500"),
+        (FANUC, "M98 P1000 Q500"),
+        (FANUC, "/M99 P500"),
+        (MAZAK, "M98 H500"),
+        (MAZAK, "M98 P1000 H500 L2"),
+    ] {
+        let program = jump_to_500(reached);
+        let answer = Dialect::new(dialect).rotate(&program[..9], 8);
+        assert_eq!(answer.text(), answer.before, "{} {}", dialect, reached);
+        assert_eq!(answer.findings(), ["8 position-unknown"], "{}", reached);
+    }
+}
+
+/// The blocks after one that writes both axes of the plane can be turned.
+#[test]
+fn the_position_is_known_again_once_it_is_written() {
+    let program = jump_to_500("M98 Q500");
+    Dialect::new(FANUC)
+        .rotate(
+            &[&program[..7], &["N500 G0 X1. Y2.", "G1 Y40."]].concat(),
+            9,
+        )
+        .wrote(&["G1 X-40. Y1."]);
+}
+
+/// A block of another program with the same number is no block of this one.
+#[test]
+fn a_block_of_a_called_program_is_none_of_this_one() {
+    let program = jump_to_500("M98 P2000 Q500");
+    Dialect::new(FANUC)
+        .rotate(&program[..9], 8)
+        .wrote(&["N500 G1 X-40. Y0.", "X-40. Y10."]);
+}
+
+// ---------------------------------------------------------------------------
+// Address Arithmetic on words that are no sizes
+// ---------------------------------------------------------------------------
+
+/// Every address a calculation is asked for along with the axes.
+const SIZES: [&str; 14] = [
+    "X", "Y", "Z", "I", "J", "K", "L", "P", "H", "D", "Q", "R", "E", "F",
+];
+
+/// Doubles the words of `addresses` in `block`: the block after it, and `reason word` of the
+/// findings.
+fn doubled(dialect: &'static str, block: &str, addresses: &[&str]) -> (String, Vec<String>) {
+    let params = [
+        ("operation", Json::from("multiply")),
+        ("operand", Json::Int(2)),
+        ("addresses", texts(addresses)),
+    ];
+    let program = ["G90 G17 G21", block];
+    let answer = Dialect::new(dialect).run("address_arithmetic", &params, &program, None);
+    let kept = answer
+        .payload
+        .get("findings")
+        .items()
+        .iter()
+        .map(|finding| {
+            let message = finding.get("message").as_str().unwrap_or("");
+            format!(
+                "{} {}",
+                finding.get("reason").as_str().unwrap_or(""),
+                message.split(':').next().unwrap_or("")
+            )
+        })
+        .collect();
+    (
+        answer.text().split('\n').nth(1).unwrap_or("").to_string(),
+        kept,
+    )
+}
+
+/// `K` of a Fanuc drilling cycle is the number of repeats (30i-B, drilling cycles), `P` and `L`
+/// of `M98` a program and how often it runs. `K6` holes instead of `K3` is another part.
+#[test]
+fn a_repeat_count_and_a_program_number_are_not_calculated() {
+    let (block, kept) = doubled(FANUC, "G81 X10. Y10. Z-5. R2. F100. K3", &SIZES);
+    assert_eq!(block, "G81 X20. Y20. Z-10. R4. F100. K3");
+    assert_eq!(kept, ["data F100.", "count K3"]);
+    let (block, kept) = doubled(FANUC, "M98 P1000 L3", &SIZES);
+    assert_eq!(block, "M98 P1000 L3");
+    assert_eq!(kept, ["count P1000", "count L3"]);
+    // Asked for by itself, a count is calculated, as the guide says.
+    let count = doubled(FANUC, "G81 X10. Y10. Z-5. R2. F100. K3", &["K"]);
+    assert_eq!(count.0, "G81 X10. Y10. Z-5. R2. F100. K6");
+    let count = doubled(FANUC, "G81 X10. Y10. Z-5. R2. F100. K3", &["X", "K"]);
+    assert_eq!(count.0, "G81 X20. Y10. Z-5. R2. F100. K3");
+}
+
+/// The words the code databases of the two dialects mark as counts, numbers and modes.
+#[test]
+fn counts_and_numbers_of_the_new_dialects_are_not_calculated() {
+    for (dialect, block, kept) in [
+        (MAZAK, "M98 P100 L3", &["count P100", "count L3"][..]),
+        (MAZAK, "G61.1 P3", &["count P3"]),
+        (HAAS, "G187 P2", &["count P2"]),
+        (HAAS, "G103 P5", &["count P5"]),
+        (HAAS, "M19 P90", &["count P90"]),
+        (HAAS, "M59 P1100", &["count P1100"]),
+        (HAAS, "M96 P5 Q8", &["machine-dependent P5", "count Q8"]),
+    ] {
+        assert_eq!(
+            doubled(dialect, block, &SIZES),
+            (
+                block.to_string(),
+                kept.iter().map(|k| k.to_string()).collect()
+            )
+        );
+    }
+    for (dialect, block, after) in [
+        (
+            MAZAK,
+            "G81 X10. Y10. Z-5. R2. F100. L3",
+            "G81 X20. Y20. Z-10. R4. F100. L3",
+        ),
+        (
+            MAZAK,
+            "G84 X10. Y10. Z-5. R2. F1. H100",
+            "G84 X20. Y20. Z-10. R4. F1. H100",
+        ),
+        (
+            MAZAK,
+            "G2 X10. Y10. Z5. I5. J0. P2",
+            "G2 X20. Y20. Z10. I10. J0. P2",
+        ),
+        (HAAS, "G187 P2 E0.05", "G187 P2 E0.10"),
+    ] {
+        assert_eq!(doubled(dialect, block, &SIZES).0, after);
+    }
+}
+
+/// The Mazak hole patterns (p. 224-228: circle, line, arc, grid) write their centre, radius,
+/// angle and number of holes with `X`, `Y`, `I`, `J`, `K` and `P`: no words of the path.
+#[test]
+fn a_hole_pattern_is_not_calculated_in_parts() {
+    for block in [
+        "G34.1 X50. Y50. I20. J30. K6",
+        "G35 X1. Y1. I10. J30. K5",
+        "G36 X1. Y1. I10. J30. P5. K5",
+        "G37.1 X1. Y1. I10. P5 J10. K4",
+    ] {
+        let (after, kept) = doubled(MAZAK, block, &SIZES);
+        assert_eq!(after, block);
+        assert_eq!(kept.len(), 1);
+        assert!(kept[0].starts_with("cycle-position"), "{:?}", kept);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// A subprogram behind the end of the program it belongs to
+// ---------------------------------------------------------------------------
+
+/// A main program with its subprogram behind the end, both under one program number. `call`
+/// runs the blocks from `N1000` to `M99`; the spindle runs when it does.
+fn with_local_subprogram<'a>(call: &'a str, end: &'a str) -> [&'a str; 10] {
+    [
+        "O1000",
+        "G90 G21 G17 G54 G94",
+        "S1000 M3",
+        "G0 X0. Y0.",
+        "G1 Z-1. F100.",
+        call,
+        "M5",
+        end,
+        "N1000 G1 X5. F100.",
+        "M99",
+    ]
+}
+
+/// Haas `M97` (manual p. 173), Fanuc `M98 Q` and `M98 P Q` with the number of the program
+/// itself (30i-B p. 332-333), Mazak `M98 H` (p. 269-273).
+#[test]
+fn a_local_subprogram_runs_with_the_spindle_of_its_call() {
+    for (dialect, call) in [
+        (HAAS, "M97 P1000 L2"),
+        (FANUC, "M98 Q1000"),
+        (FANUC, "M98 P1000 Q1000"),
+        (MAZAK, "M98 H1000 L2"),
+    ] {
+        let program = with_local_subprogram(call, "M30");
+        let rows = Dialect::new(dialect).checked(&program);
+        assert_eq!(rows, [""; 0], "{} {}", dialect, call);
+    }
+}
+
+/// Nothing calls the blocks, or the block of another program: they never run.
+#[test]
+fn blocks_behind_the_end_that_nothing_calls_are_still_reported() {
+    for call in ["G4 X1.", "M98 P2000 Q1000"] {
+        let rows = Dialect::new(FANUC).checked(&with_local_subprogram(call, "M30"));
+        assert_eq!(rows, ["9 programFrame"], "{}", call);
+    }
+    // `/M30` does not end the program while the switch for skipped blocks is off.
+    let rows = Dialect::new(FANUC).checked(&with_local_subprogram("M98 Q1000", "/M30"));
+    assert_eq!(rows, ["9 spindleOff"]);
+}
+
+// ---------------------------------------------------------------------------
+// Tool centre point control: the setting is the dialect's own
+// ---------------------------------------------------------------------------
+
+/// Which machine setting chooses the coordinate system of `G43.4` differs: parameter 19696 on a
+/// Fanuc, bit 2 of `F85` on a Mazak (p. 445: 1 is the workpiece's). No Haas manual names one.
+#[test]
+fn the_note_under_tool_centre_point_control_names_the_setting_of_the_dialect() {
+    let program = [
+        "G90 G21 G17 G54",
+        "G0 X0. Y0. Z50. A0. B0. C0.",
+        "G43.4 H1 Z50.",
+        "G1 X10. B10. F100.",
+    ];
+    let shift = [
+        ("dx", Json::Int(5)),
+        ("dy", Json::Int(0)),
+        ("dz", Json::Int(0)),
+    ];
+    let note = |dialect: &Dialect| {
+        let answer = dialect.run("translate", &shift, &program, None);
+        let message = answer.payload.get("message").as_str().unwrap_or("");
+        let row = answer.said(4);
+        let table = |text: &str| {
+            let (_, rest) = text.split_once("the table coordinate system").expect(text);
+            rest.split([',', '.']).next().unwrap_or("").to_string()
+        };
+        assert_eq!(table(message), table(&row));
+        table(&row)
+    };
+    let set = |dialect: &'static str, setting: &str| {
+        let mut dialect = Dialect::new(dialect);
+        let syntax = with(
+            dialect.profile.get("syntax"),
+            "tcpTableSetting",
+            Json::from(setting),
+        );
+        dialect.profile = with(&dialect.profile, "syntax", syntax);
+        dialect
+    };
+    assert_eq!(note(&Dialect::new(FANUC)), " (parameter 19696 bit 5 = 0)");
+    assert_eq!(note(&set(HAAS, "")), "");
+    assert_eq!(note(&set(MAZAK, "F85 bit 2 = 0")), " (F85 bit 2 = 0)");
+}
+
+// ---------------------------------------------------------------------------
+// Pockets and hole patterns in Extents
+// ---------------------------------------------------------------------------
+
+/// Extents of `cycle` after a move to X10 Y10 Z5 and to Z-1: its ranges and findings.
+fn extents_of(dialect: &'static str, cycle: &[&str]) -> (Vec<String>, Vec<String>) {
+    let mut program = vec!["G90 G21 G17 G54 G94", "G0 X10. Y10. Z5.", "G1 Z-1. F100."];
+    program.extend(cycle);
+    let answer = Dialect::new(dialect).run("extents", &[], &program, None);
+    (answer.ranges(), answer.findings())
+}
+
+/// Haas VF training manual V1.3, pages 36 to 38: a circular pocket (`G12`, `G13`) goes out to
+/// its radius, a hole pattern (`G70` to `G72`) places its holes around the position of the
+/// block, at the depth of the cycle before it. Extents took the position of the block for all
+/// of it and said that nothing was left out.
+#[test]
+fn a_pocket_and_a_hole_pattern_reach_further_than_their_block() {
+    for pocket in ["G12 Z-2. I20. D1 F100.", "G13 Z-2. I5. K20. Q2. D1 F100."] {
+        let (ranges, findings) = extents_of(HAAS, &[pocket]);
+        assert_eq!(ranges, ["X 10 10 1", "Y 10 10 1", "Z -2 5 0"], "{}", pocket);
+        assert_eq!(findings, ["4 cycle"], "{}", pocket);
+    }
+    for pattern in ["G70 I20. J0. L4", "G71 I20. J0. K30. L4", "G72 I20. J0. L4"] {
+        let drilled = ["G81 G98 Z-15. R1. F100. L0", pattern, "G80"];
+        let (ranges, findings) = extents_of(HAAS, &drilled);
+        assert_eq!(
+            ranges,
+            ["X 10 10 1", "Y 10 10 1", "Z -1 5 1"],
+            "{}",
+            pattern
+        );
+        assert_eq!(findings, ["5 cycle"], "{}", pattern);
+    }
+}
+
+/// Mazak SmoothG EIA/ISO, hole patterns: `G34.1` to `G37.1` drill with the cycle in force. The
+/// positions were reported as not resolved, the depth of the holes was not.
+#[test]
+fn the_depth_of_a_pattern_with_its_own_positions_is_open_too() {
+    let pattern = "G34.1 X50. Y50. I20. J0. K6";
+    let drilled = ["G81 G98 Z-15. R1. F100. L0", pattern, "G80"];
+    let (ranges, findings) = extents_of(MAZAK, &drilled);
+    assert_eq!(ranges, ["X 10 10 1", "Y 10 10 1", "Z -1 5 1"]);
+    assert_eq!(findings, ["5 cycle", "5 cycle-position"]);
+}
+
+/// After such a block the tool is not where the block began: the next move has no known start.
+#[test]
+fn the_position_after_a_hole_pattern_is_not_known() {
+    let program = [
+        "G90 G21 G17 G54 G94",
+        "G0 X10. Y10. Z5.",
+        "G81 G98 Z-15. R1. F100. L0",
+        "G70 I20. J0. L4",
+        "G80",
+        "G1 X40. F200.",
+    ];
+    Dialect::new(HAAS)
+        .rotate(&program, 6)
+        .refused(&["6 position-unknown"]);
+}
+
+/// Fanuc `K0` stores the cycle and drills nothing, or drills once where parameter K0D is 1 (0i-D
+/// parameter manual B-64310EN-01, page 219); the next block drills to its depth. As long as the
+/// position is not known, that hole is not placed, and its depth was left out of the range
+/// without a word. A `K0` without a position keeps the depth.
+#[test]
+fn the_depth_of_a_stored_cycle_is_open_as_long_as_its_holes_are() {
+    let stored = ["G81 G98 X0. Y0. Z-15. R1. F100. K0", "X20.", "G80"];
+    let (ranges, findings) = extents_of(FANUC, &stored);
+    assert_eq!(ranges, ["X 10 20 1", "Y 10 10 1", "Z -1 5 1"]);
+    assert_eq!(findings, ["4 cycle"]);
+
+    let stored = ["G81 G98 Z-15. R1. F100. K0", "X20.", "G80"];
+    let (ranges, findings) = extents_of(FANUC, &stored);
+    assert_eq!(ranges, ["X 10 20 0", "Y 10 10 0", "Z -15 5 0"]);
+    assert_eq!(findings, Vec::<String>::new());
+}
+
+/// The Backplot leaves such a block out and says so.
+#[test]
+fn a_hole_pattern_is_not_drawn_and_said_so() {
+    let program = [
+        "G90 G21 G17 G54 G94",
+        "G0 X10. Y10. Z5.",
+        "G81 G98 Z-15. R1. F100. L0",
+        "G70 I20. J0. L4",
+        "G80",
+    ];
+    let lines: Vec<String> = program.iter().map(|line| line.to_string()).collect();
+    let context = Dialect::new(HAAS).context(&[], &program, None);
+    let plot = Json::parse(&backplot::compute(&context, &lines).expect("a backplot")).unwrap();
+    let mut left_out = plot.get("notDrawn").items().iter();
+    let left_out = left_out.find(|row| row.get("line").as_int() == Some(4));
+    let left_out = left_out.expect("a row for the pattern");
+    assert_eq!(left_out.get("reason").as_str(), Some("cycle"));
+    assert_eq!(left_out.get("detail").as_str(), Some("G70 (line 4)"));
+}
+
+// ---------------------------------------------------------------------------
+// Words that belong to their code
+// ---------------------------------------------------------------------------
+
+/// Haas VF operator's manual 96-0107, page 174: the I of `M101` and the I and J of `M102` are
+/// times in seconds. Rotate and Mirror took them for a tool direction and refused the program.
+/// The data says so with `position: "none"`; without it they are still refused.
+#[test]
+fn a_time_written_with_i_is_no_direction() {
+    let program = [
+        "G90 G21 G17 G54 G94",
+        "G0 X10. Y10. Z5.",
+        "M101 I1.",
+        "G1 X20. Y10. F100.",
+    ];
+    let haas = Dialect::new(HAAS);
+    haas.rotate(&program, 1).refused(&["3 word-unknown"]);
+    haas.param("M101", "I", "position", Json::from("none"))
+        .rotate(&program, 1)
+        .wrote(&[
+            "G90 G21 G17 G54 G94",
+            "G0 X-10. Y10. Z5.",
+            "M101 I1.",
+            "G1 X-10. Y20. F100.",
+        ]);
+}
+
+/// Okuma OSP-P200M programming manual MG33-018-R1, page 53: `G62` stands in a block of its own
+/// and names the axes it mirrors there. Check Program called these words foreign. A word that
+/// is none of the code's is still reported.
+#[test]
+fn a_code_that_stands_alone_keeps_its_own_words() {
+    let alone = |dialect: &Dialect, block: &str| {
+        let program = ["G90 G21 G17", "G0 X10. Y10. Z5.", block, "M2"];
+        dialect
+            .checked(&program)
+            .contains(&"3 aloneInBlock".to_string())
+    };
+    let okuma = Dialect::new(OKUMA_MILL);
+    assert!(!alone(&okuma, "G62 X1 Y0 Z0"));
+    assert!(alone(&okuma, "G62 X1 M8"));
+
+    // Mazak G68.2, also without the mark that calls every word of the block data.
+    let plane = "G68.2 X10. Y0. Z0. I0. J30. K0.";
+    let mazak = Dialect::new(MAZAK).entry("G68.2", "wordsAreData", Json::Bool(false));
+    assert!(!alone(&mazak, plane));
+    assert!(alone(&mazak, &format!("{} M8", plane)));
+}
