@@ -1011,6 +1011,10 @@ fn build(
                 }
             }
 
+            // A `T` in a data entry (Fanuc `G10 L75`) fills the tool table and calls no tool.
+            if tracker.in_data_entry {
+                continue;
+            }
             let mark = match &marks[i] {
                 Some(mark) => mark,
                 None => continue,
@@ -1117,7 +1121,7 @@ fn build(
             }
         }
 
-        if spec.feed_speed {
+        if spec.feed_speed && !tracker.in_data_entry {
             let all = block::block_tokens(&block);
             let note = surface.note();
             for block_line in &block {

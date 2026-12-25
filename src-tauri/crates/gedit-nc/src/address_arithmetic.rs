@@ -16,6 +16,7 @@ use std::rc::Rc;
 
 use crate::block;
 use crate::code_entry::{params_of, CodeEntries, Sets};
+use crate::data_entry::DataEntry;
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::geom;
 use crate::json::{py_repr, Json, Obj};
@@ -940,6 +941,8 @@ struct Line {
     chars: Vec<char>,
     tokens: Vec<Token>,
     inside: bool,
+    /// The line stands in a data entry (Fanuc `G10 L52` … `G11`): its words are data.
+    data: bool,
 }
 
 impl Line {
@@ -1356,6 +1359,7 @@ fn blocks_of<'a>(
             chars,
             tokens,
             inside: true,
+            data: false,
         });
     }
     if !pending.is_empty() {
@@ -1623,6 +1627,8 @@ struct Run<'a> {
     selection_first: i64,
     selection_state: Option<LineState>,
     fk: RefCell<Option<FkContours>>,
+    /// The data entry mode at the line read last, `None` where the profile has none.
+    data_entry: Option<DataEntry>,
 }
 
 impl<'a> Run<'a> {
@@ -1664,6 +1670,46 @@ impl<'a> Run<'a> {
             selection_first: 1,
             selection_state: None,
             fk: RefCell::new(None),
+            data_entry: DataEntry::of(&cp.profile),
+        }
+    }
+
+    /// Whether the next line, with these tokens, stands in a data entry.
+    fn is_data(&mut self, tokens: &[Token]) -> bool {
+        match &mut self.data_entry {
+            Some(entry) => entry.step(tokens).inside(),
+            None => false,
+        }
+    }
+
+    /// A line of a data entry: no move, no mode and no value of a cycle, whatever its letters
+    /// are. The chosen words in it are left as written and said so.
+    fn finish_data(&mut self, mut block: Block<'a>) {
+        if !block.inside {
+            return;
+        }
+        let code = match &self.data_entry {
+            Some(entry) => entry.code.clone(),
+            None => return,
+        };
+        let found: Vec<(i64, &'static str, String)> = block
+            .word_tokens()
+            .filter(|(_, token)| has(&self.setup.words, &addr(token)) && !vt(token).is_empty())
+            .map(|(id, token)| {
+                (
+                    block.lines[id.0].number,
+                    "data",
+                    format!(
+                        "{}: data the {} above it enters, not a position of this program",
+                        quote(&token.text),
+                        code
+                    ),
+                )
+            })
+            .collect();
+        if !found.is_empty() {
+            block.word_findings = found;
+            self.blocks.push(block);
         }
     }
 
@@ -1709,12 +1755,14 @@ impl<'a> Run<'a> {
             state = Some(next);
             let number = first_number + index as i64;
             self.interp.update(&tokens, number, "", Some(head));
+            let data = self.is_data(&tokens);
             pending.push(Line {
                 index,
                 number,
                 chars,
                 tokens,
                 inside: index >= inside_from,
+                data,
             });
         }
         if !pending.is_empty() {
@@ -1798,12 +1846,14 @@ impl<'a> Run<'a> {
             state = Some(next);
             let number = first_number + index as i64;
             self.interp.update(&tokens, number, "", Some(head));
+            let data = self.is_data(&tokens);
             pending.push(Line {
                 index,
                 number,
                 chars,
                 tokens,
                 inside: false,
+                data,
             });
         }
         if !pending.is_empty() {
@@ -1813,6 +1863,9 @@ impl<'a> Run<'a> {
 
     /// One block below the selection: its rotary words only.
     fn note_below(&mut self, lines: Vec<Line>) {
+        if lines[0].data {
+            return;
+        }
         let mut block = Block::new(lines);
         self.read(&mut block);
         self.note_rotary(&block);
@@ -1822,6 +1875,10 @@ impl<'a> Run<'a> {
     fn finish(&mut self, lines: Vec<Line>) -> Run2<()> {
         let mut block = Block::new(lines);
         self.read(&mut block);
+        if block.lines[0].data {
+            self.finish_data(block);
+            return Ok(());
+        }
         self.track_rotary(&mut block);
         self.track_pass();
         self.track_modal(&mut block);

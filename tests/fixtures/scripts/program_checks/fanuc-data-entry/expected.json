@@ -1,0 +1,46 @@
+{
+  "title": "Program checks",
+  "columns": [
+    {
+      "key": "line",
+      "label": "Line"
+    },
+    {
+      "key": "check",
+      "label": "Check"
+    },
+    {
+      "key": "severity",
+      "label": "Severity"
+    },
+    {
+      "key": "message",
+      "label": "Finding"
+    }
+  ],
+  "rows": [
+    {
+      "line": 11,
+      "check": "Jump target",
+      "checkId": "jumpTargets",
+      "severity": "error",
+      "message": "GOTO 1420: no block N1420 in this program"
+    },
+    {
+      "line": 12,
+      "check": "Jump target",
+      "checkId": "jumpTargets",
+      "severity": "error",
+      "message": "GOTO 100: no block N100 in this program"
+    },
+    {
+      "line": 13,
+      "check": "Jump target",
+      "checkId": "jumpTargets",
+      "severity": "error",
+      "message": "GOTO 40: no block N40 in this program"
+    }
+  ],
+  "message": "3 findings in 1 check. No machine chosen: where the presets read a number differently, the finding lists every reading.",
+  "findings": []
+}

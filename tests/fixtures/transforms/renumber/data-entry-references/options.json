@@ -1,0 +1,27 @@
+{
+  "note": "A parameter number is no jump target: GOTO 3404 names no block here and is reported, and GOTO 30 names the one block N30, although parameter 30 is written above it.",
+  "profile": "fanuc-gcode",
+  "options": {},
+  "expect": {
+    "summary": "ncNumbering.renumber.summarySkipped",
+    "skipped": [
+      {
+        "line": 1,
+        "severity": "info"
+      },
+      {
+        "line": 3,
+        "severity": "info"
+      },
+      {
+        "line": 7,
+        "severity": "warning"
+      }
+    ],
+    "warnings": [
+      "ncNumbering.renumber.referencesRewritten",
+      "ncNumbering.renumber.referencesUnresolved"
+    ],
+    "preflight": "ncNumbering.renumber.references"
+  }
+}

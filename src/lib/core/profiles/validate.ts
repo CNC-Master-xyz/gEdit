@@ -104,6 +104,11 @@ const NO_BLANK = /^\S+$/;
 /** P9. A main-block prefix: one character that is neither a letter, a digit nor a blank (`:`). */
 const MAIN_PREFIX = /^[^A-Za-z0-9\s]$/;
 
+/** `syntax.blockNumber.dataEntry`: a code of letters and a whole number (`G10`), and the bounds of its `values`. */
+const DATA_ENTRY_CODE = /^[A-Za-z]{1,8}[0-9]{1,6}$/;
+export const MAX_DATA_ENTRY_VALUES = 50;
+export const MAX_DATA_ENTRY_VALUE = 999_999;
+
 /**
  * M9 review F4. Characters some dialect already gives a meaning at the head of a block or
  * of a word: comments (`(`, `;`), the block skip (`/`), strings (`"`, `'`), the tape mark
@@ -632,6 +637,26 @@ function reservedHead(ch: string, syntax: Record<string, unknown>): boolean {
   return typeof syntax.continuationMark === 'string' && syntax.continuationMark.startsWith(ch);
 }
 
+/** `syntax.blockNumber.dataEntry`: where the block-number address carries data (Fanuc `G10 L52` … `G11`). */
+function checkDataEntry(blockNumber: Record<string, unknown>, p: Problems): void {
+  const at = 'syntax.blockNumber.dataEntry';
+  const entry = optObj(blockNumber.dataEntry, at, p);
+  if (!entry) return;
+  str(entry.code, `${at}.code`, p, DATA_ENTRY_CODE);
+  str(entry.word, `${at}.word`, p, ADDRESS);
+  str(entry.end, `${at}.end`, p, DATA_ENTRY_CODE);
+  if (typeof entry.code === 'string' && typeof entry.end === 'string' && entry.code.toUpperCase() === entry.end.toUpperCase()) {
+    p.add(`${at}.end`, `is the same as ${at}.code`);
+  }
+  const values = arr(entry.values, `${at}.values`, p, 1);
+  if (!values) return;
+  if (values.length > MAX_DATA_ENTRY_VALUES) {
+    p.add(`${at}.values`, `has more than ${MAX_DATA_ENTRY_VALUES} entries`);
+    return;
+  }
+  values.forEach((value, i) => num(value, `${at}.values[${i}]`, p, { int: true, min: 0, max: MAX_DATA_ENTRY_VALUE }));
+}
+
 function checkSyntax(value: unknown, p: Problems): void {
   const syntax = obj(value, 'syntax', p);
   if (!syntax) return;
@@ -698,6 +723,8 @@ function checkSyntax(value: unknown, p: Problems): void {
       );
     }
   }
+
+  if (blockNumber) checkDataEntry(blockNumber, p);
 
   // P8. The four patterns and the two flags the turning dialects add (§7.1). They are
   // optional everywhere: a profile that leaves them out tokenizes exactly as it did in P1.

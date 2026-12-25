@@ -396,6 +396,44 @@
                 ]
               },
               "x-gedit-advanced": true
+            },
+            "dataEntry": {
+              "title": "Data entry",
+              "description": "Where the letter of a block number carries data instead, for example a parameter number between G10 L52 and G11 on Fanuc. Renumbering, removing block numbers and the automatic block number leave these lines as they are.",
+              "type": "object",
+              "properties": {
+                "code": {
+                  "title": "Starts with",
+                  "description": "The code that starts the data entry, for example \"G10\".",
+                  "type": "string",
+                  "pattern": "^[A-Za-z]{1,8}[0-9]{1,6}$"
+                },
+                "word": {
+                  "title": "Beside it",
+                  "description": "The address that has to stand beside the code, for example \"L\".",
+                  "$ref": "#/$defs/address"
+                },
+                "values": {
+                  "title": "Its values",
+                  "description": "The values of that address that start a data entry, for example [50, 52]. With any other value the code is an ordinary block.",
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 999999
+                  },
+                  "x-gedit-kind": "text-list"
+                },
+                "end": {
+                  "title": "Ends with",
+                  "description": "The code that ends the data entry, for example \"G11\". Its line still belongs to the data.",
+                  "type": "string",
+                  "pattern": "^[A-Za-z]{1,8}[0-9]{1,6}$"
+                }
+              },
+              "x-gedit-advanced": true
             }
           }
         },
@@ -2127,6 +2165,16 @@
                 "required": [
                   "prefix"
                 ]
+              },
+              "properties": {
+                "dataEntry": {
+                  "required": [
+                    "code",
+                    "word",
+                    "values",
+                    "end"
+                  ]
+                }
               }
             },
             "callTargets": {

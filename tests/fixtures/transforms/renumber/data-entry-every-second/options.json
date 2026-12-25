@@ -1,0 +1,24 @@
+{
+  "note": "Number every Nth block counts blocks: the 1st and the 3rd get a number, and the data lines between them are not counted and keep their parameter numbers.",
+  "profile": "fanuc-gcode",
+  "options": {
+    "everyNth": 2
+  },
+  "expect": {
+    "summary": "ncNumbering.renumber.summarySkipped",
+    "skipped": [
+      {
+        "line": 1,
+        "severity": "info"
+      },
+      {
+        "line": 4,
+        "severity": "info"
+      }
+    ],
+    "warnings": [
+      "ncNumbering.renumber.everyNthRemoved"
+    ],
+    "preflight": null
+  }
+}

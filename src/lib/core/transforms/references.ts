@@ -65,9 +65,16 @@
 // question "is this number still unique after the run" — looks it up by that key.
 // Resolving an Okuma jump by its value sent `IF [V1 EQ 5] N0020` to a block `N20` it never
 // named, and renumbering then wrote a jump to a block that no longer existed (G10 M8).
+//
+// ## Numbers that are data
+//
+// Inside a data entry (`syntax.blockNumber.dataEntry`: Fanuc `G10 L52` … `G11`) the `N` is a
+// parameter number. [`scanProgram`] gives such a line no key, so no jump is bound to it and it
+// makes no block number a duplicate; `ProgramScan.data` marks the rows.
 
+import { dataEntryOf, dataEntryStep } from '$lib/core/nc/dataEntry';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
-import { documentOf } from './fragment';
+import { contextBefore, documentOf } from './fragment';
 import type { Msg } from '$lib/app/types';
 import type { LineState, NcToken } from '$lib/core/nc/types';
 import type { CompiledProfile, ReferenceProgram } from '$lib/core/profiles/types';
@@ -516,6 +523,11 @@ export interface ProgramScan {
    * unique (G8 M6).
    */
   keys: (BlockKey | null)[];
+  /**
+   * 1 for every row inside a data entry (`core/nc/dataEntry.ts`), whose `N` is no block number
+   * and whose key is null; null when the file has none.
+   */
+  data: Uint8Array | null;
   /** Per program: block key → where it stands. */
   segments: Map<BlockKey, NumberSite>[];
 }
@@ -530,6 +542,7 @@ const NO_SCAN: ProgramScan = {
   segmentOf: new Int32Array(0),
   byText: false,
   keys: [],
+  data: null,
   segments: [],
 };
 
@@ -555,6 +568,7 @@ function blockKeyOfTokens(tokens: NcToken[], byText: boolean): BlockKey | null {
  *
  * Blocks are indexed by their [`BlockKey`], so on a dialect whose sequence numbers are
  * names `N0100` and `N100` are two entries, and a jump to one never finds the other.
+ * The lines of a data entry (`G10 L52` … `G11`) carry no block number and are not indexed.
  */
 export function scanProgram(lines: readonly string[], ctx: TransformContext): ProgramScan {
   if (ctx.cp.re.references.length === 0) return NO_SCAN;
@@ -579,11 +593,23 @@ export function scanProgram(lines: readonly string[], ctx: TransformContext): Pr
   let count = 0;
   let first = 0;
   let state: LineState | undefined;
+  const rule = dataEntryOf(cp);
+  let data: Uint8Array | null = null;
+  // Read from its line 1 a document starts outside; a bare fragment may start inside.
+  let inData = rule !== null && document === null && contextBefore(ctx, lines).dataEntry;
 
   for (let row = 0; row < scanned.length; row++) {
     const line = scanned[row];
     const { tokens, state: next } = tokenizeLine(line, cp, state);
     state = next;
+
+    let isData = false;
+    if (rule !== null) {
+      const step = dataEntryStep(inData, line, tokens, cp, rule);
+      inData = step.after;
+      isData = step.inside;
+      if (isData) (data ??= new Uint8Array(scanned.length))[row] = 1;
+    }
 
     if (cp.re.programStart.length > 0 && row > 0) {
       const masked = maskedOf(line, tokens);
@@ -594,7 +620,7 @@ export function scanProgram(lines: readonly string[], ctx: TransformContext): Pr
     }
     segmentOf[row] = segment;
 
-    const key = blockKeyOfTokens(tokens, byText);
+    const key = isData ? null : blockKeyOfTokens(tokens, byText);
     if (key !== null) {
       keys[row] = key;
       const site = segments[segment].get(key);
@@ -612,7 +638,7 @@ export function scanProgram(lines: readonly string[], ctx: TransformContext): Pr
     if (first === 0) first = firstLine + row;
   }
 
-  return { scanned, firstLine, unchecked, found, count, first, segmentOf, byText, keys, segments };
+  return { scanned, firstLine, unchecked, found, count, first, segmentOf, byText, keys, data, segments };
 }
 
 /**

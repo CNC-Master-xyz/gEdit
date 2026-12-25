@@ -67,6 +67,20 @@ describe('free numbering (X26)', () => {
     expect(enter(['N120 G1 X1.', 'N200 G1 X2.'], 1, FANUC)).toEqual(numbered('N130 ', 130));
   });
 
+  it('writes no number into a data entry (G10 L52 … G11), where N is a parameter number', () => {
+    const lines = ['N10 G10 L52', 'N1420 P1 R20000', 'N1421 P1 R1', 'N40 G11', 'N50 G0 X0'];
+    for (const line of [1, 2, 3]) expect(enter(lines, line, FANUC), `line ${line}`).toEqual({ kind: 'plain' });
+    // Behind the end line the program goes on: N45 between N40 and N50.
+    expect(enter(lines, 4, FANUC)).toEqual(numbered('N45 ', 45));
+    // A one-shot G10 is an ordinary block.
+    expect(enter(['N10 G10 L2 P1 X0'], 1, FANUC)).toEqual(numbered('N20 ', 20));
+  });
+
+  it('a parameter number below is no ceiling', () => {
+    const lines = ['N100 G0 X0', 'G10 L52', 'N101 R1', 'G11', 'N200 G0 X0'];
+    expect(enter(lines, 1, FANUC)).toEqual(numbered('N110 ', 110));
+  });
+
   it('a smaller number below is a restart, a subprogram or another program: no ceiling', () => {
     expect(enter(['N120 M30', '%', 'O2000', 'N10 G0 X0'], 1, FANUC)).toEqual(numbered('N130 ', 130));
     expect(enter(['N120 G1 X1.', 'N110 G1 X2.'], 1, FANUC)).toEqual(numbered('N130 ', 130));
