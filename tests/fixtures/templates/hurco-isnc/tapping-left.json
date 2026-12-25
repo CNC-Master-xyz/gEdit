@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "hurco-isnc",
+  "profile": "hurco-isnc",
+  "template": "tapping-left",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 S800\nN120 M29\nN130 G98 G74 X30. Y20. Z-14. R5. F1000.\nN140 G80"
+}

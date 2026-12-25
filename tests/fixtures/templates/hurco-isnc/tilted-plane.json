@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "hurco-isnc",
+  "profile": "hurco-isnc",
+  "template": "tilted-plane",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G0 M140\nN120 G69\nN130 G68.2 X40. Y25. Z0. I1 J0 K0 U0 V0.866025 W0.5\nN140 G0 G8.2 X0. Y0. Z50. I0 J0 K1\nN150 (MACHINING IN THE TILTED PLANE)\nN160 G0 M140\nN170 G69"
+}

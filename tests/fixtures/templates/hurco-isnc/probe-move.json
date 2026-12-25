@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "hurco-isnc",
+  "profile": "hurco-isnc",
+  "template": "probe-move",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 M41\nN120 G31 Z-5. F100."
+}
