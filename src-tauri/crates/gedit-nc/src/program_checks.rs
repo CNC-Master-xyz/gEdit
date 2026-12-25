@@ -1833,6 +1833,8 @@ struct Facts {
     conflicts: Vec<String>,
     requires: Vec<String>,
     alone: bool,
+    /// The addresses of the parameters of a code that stands alone.
+    own: HashSet<String>,
     data: bool,
     spindle: Option<(&'static str, bool)>,
     radius: Option<bool>,
@@ -1873,7 +1875,13 @@ impl Facts {
         let language = matches!(sets.get("language").as_str(), Some("iso" | "native"));
         let calls = matches!(cycle, Some("call" | "call-modal"));
         let upper_code = upper(&code);
+        let mut own: HashSet<String> = HashSet::new();
+        if entry.get("alone").is_true() {
+            let params = entry.get("params").items().iter();
+            own.extend(params.filter_map(|param| upper_text(param.get("address"))));
+        }
         let mut facts = Facts {
+            own,
             modal: read.modal,
             group: group.map(str::to_string),
             motion: match sets.get("motion").as_str() {
@@ -3213,6 +3221,15 @@ fn check_alone(run: &mut Run, block: &Block, w: &Written) {
             if t.kind == Kind::Word && upper(address_of(t)) == letter && !modal::is_assignment(t) {
                 others.push(&t.text);
             }
+            continue;
+        }
+        // The code's own words: its parameters, and the axes where they are data (`axisWords`).
+        let address = upper(address_of(t));
+        let axis_data = f.axis_words.as_deref() == Some("data") && run.axes.contains(&address);
+        if t.kind == Kind::Word
+            && !modal::is_assignment(t)
+            && (f.own.contains(&address) || axis_data)
+        {
             continue;
         }
         others.push(&t.text);

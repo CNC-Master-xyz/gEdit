@@ -20,6 +20,7 @@ const FANUC: &str = "fanuc-gcode";
 const HAAS: &str = "haas";
 const MAZAK: &str = "mazak";
 const SINUMERIK: &str = "sinumerik-mill";
+const OKUMA_MILL: &str = "okuma-osp-mill";
 
 fn load(path: &Path) -> Json {
     let text =
@@ -924,4 +925,26 @@ fn a_time_written_with_i_is_no_direction() {
             "M101 I1.",
             "G1 X-10. Y20. F100.",
         ]);
+}
+
+/// Okuma OSP-P200M programming manual MG33-018-R1, page 53: `G62` stands in a block of its own
+/// and names the axes it mirrors there. Check Program called these words foreign. A word that
+/// is none of the code's is still reported.
+#[test]
+fn a_code_that_stands_alone_keeps_its_own_words() {
+    let alone = |dialect: &Dialect, block: &str| {
+        let program = ["G90 G21 G17", "G0 X10. Y10. Z5.", block, "M2"];
+        dialect
+            .checked(&program)
+            .contains(&"3 aloneInBlock".to_string())
+    };
+    let okuma = Dialect::new(OKUMA_MILL);
+    assert!(!alone(&okuma, "G62 X1 Y0 Z0"));
+    assert!(alone(&okuma, "G62 X1 M8"));
+
+    // Mazak G68.2, also without the mark that calls every word of the block data.
+    let plane = "G68.2 X10. Y0. Z0. I0. J30. K0.";
+    let mazak = Dialect::new(MAZAK).entry("G68.2", "wordsAreData", Json::Bool(false));
+    assert!(!alone(&mazak, plane));
+    assert!(alone(&mazak, &format!("{} M8", plane)));
 }
