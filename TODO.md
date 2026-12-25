@@ -1,12 +1,39 @@
 # TODO
 
-The open items of gEdit, and only those. Last updated 2026-12-25, with the control help round (templates and code entries written from the manuals).
+The open items of gEdit, and only those. Last updated 2026-12-25, with the control help round (templates and code entries written from the manuals) and the command faults found while step D7 was reviewed.
 
 - The release of v1.2.0 followed [the finish plan](docs/planning/v1.2-finish.md): part A was the session, part B the owner's test of the release build. Part C is what stays marked after the tag, part D what comes after.
 - The list as it stood on 2026-10-28, with its history of finished items, is [archived](docs/planning/archive/todo-2026-10.md). Nothing in it is open work unless it is repeated here or in part D of the finish plan.
 - What is built, and why: [architecture](docs/planning/architecture.md). The plans: [the planning index](docs/planning/README.md).
 
 An item marked "(state unknown since 2026-10-28)" was open in the archived list and nobody has checked it since. It stays open until someone does.
+
+## Faults in the built-in commands (found 2026-12-25, each confirmed by a run)
+
+Found while the new dialects of [step D7](docs/planning/more-dialects.md) were reviewed, then checked on the shipped dialects by running the commands on small programs. "Silent" means no refusal, no row and no note. All are in v1.2.0 unless marked. The source files are in `src-tauri/crates/gedit-nc/src/`. Each fix needs a test that fails without it. They are fixed before any new dialect lands.
+
+Blockers (a command changes a program wrongly, silently):
+
+- [ ] **Expand Drilling Cycles after a subprogram call.** `G0 X10. Y10.` / `G0 Z2.` / `M98 P100` / `G98 G81 X10. Y10. Z-10. R2. F100.`: the expansion drops the X/Y position and the approach to R, and takes the Z from before the call as the initial level. Also Sinumerik (`L100`, `EXTCALL`, `CALL`, a call by name) and Klartext (`CALL LBL`, `CALL PGM`). `G65` is refused correctly. Cause: the path tracker does not forget positions at a call (`path.rs` about l. 1901; only `walker.rs` `call` forgets). Fix: in the walks of `expand_cycles.rs`, Rotate and Mirror, including the lines above a selection, forget all positions where `geom::line_has_call` answers.
+- [ ] **Rotate or Mirror on a selection below a call** uses the companion axis from before the call (`G0 X10. Y20. Z50.` / `M98 P100` / `G1 X30. F100.`, last block selected, Rotate 90 writes `X-20. Y30.`). Same cause.
+- [ ] **A mirror cancelled for one axis is read as cancelled for all.** Fanuc mill and lathe: `G51.1 X0. Y0.` / `G1 X10. Y10.` / `G50.1 X0.` / `G1 X20. Y20.`: Address Arithmetic on the whole program, and Translate, Rotate and Mirror on a selection of the last block, change it as unmirrored; Extents counts it as normal. Cause: `modal.rs` `apply_frame` (about l. 1642) closes the group without looking at the axis words. Fix: keep the axes a mirror opened and close only when all are named or none is written.
+- [ ] **The repeat count of a cycle without an expansion is not read.** Fanuc mill `G74 G76 G84 G87 G88` (`K`), `G84.2 G84.3` (`L`); Fanuc lathe `G83 G84 G85 G87 G88 G89 G83.5 G83.6 G87.5 G87.6`. `G91 G99 G84 X10. Y10. Z-12. R-48. F100. K5`, then `G90 G1 X100.`: Rotate 90 writes `X-10. Y100.` where `X-50. Y100.` is right; Extents shows one repeat. With `K0` and a position, Extents reports a depth nobody cuts. Cause: `path.rs` `cycle_words` (about l. 3264) finds the repeat word only through `expandRole: "repeat"`, which the loader drops without `expand`. Fix: a role for the repeat word that does not depend on `expand`; with 0 and a position, X/Y unknown.
+- [ ] **`G31` (probing): the target is taken as reached. On `dev` only, not in v1.2.0** (opened when the entry was added to the Fanuc data). Rotate writes the unreached target as a position; Expand uses it as the initial level; inside an active cycle `G31` ends the cycle for gEdit, so a later `Z… R…` block has Z changed and R left. Fix: a mark "end point not known" on the entry; a non-modal motion code must not clear a cycle (`modal.rs` about l. 1497). **Close before the next release.**
+- [ ] **A tool change is treated as no move.** After `T2 M6`, Expand drops the X/Y of a cycle that drills the hole of the tool before, and Rotate takes its companion axis across `M6`. Right only where the change leaves X/Y alone. Needs a decision: forget X/Y at a tool change, or a machine setting.
+- [ ] **Expand with `G98` and an initial level at or below the hole bottom** writes no retract; the next hole is approached at depth. Rare program.
+- [ ] **Sinumerik `MCALL` and Okuma `MODIN`:** positions below a modal call are changed by Address Arithmetic (and by Translate on a selection under `MCALL`), where the same case under Fanuc `G66` is refused.
+
+Wrong reports (no program is changed):
+
+- [ ] **A tool number given as a variable** (`T#5 M6`, Sinumerik `T=R5 M6`) is booked to the `T` before it in the tool list, Extents, Statistics and Time and the program map. Fanuc lathe `T#5`, Okuma `T=V5` and Klartext `TOOL CALL Q5` are not seen as a change at all. Cause: `tool_list.rs` about l. 1023, `modal.rs` about l. 2018, `src/lib/core/profiles/outline.ts` about l. 694 fall back to the last tool. Fix: the existing "tool change without a tool number" path.
+- [ ] **Address Arithmetic says nothing about a call** (`M98`, `G65`, `MODIN`): the words it changes are right, the called program is not touched and no row says so.
+- [ ] **Extents merges work offsets that differ only in their number** (`G54.1 P1`/`P2`, Okuma `G15 H1`/`H2`, Klartext cycle 247) into one row. Cause: `extents.rs` `change_offset` (about l. 577) compares the code only.
+- [ ] **Sinumerik `TURN=R1`** (turns as a variable) is read as no extra turn by Extents, the time estimate and the backplot.
+- [ ] **`M19 S90`** (spindle orientation, an angle) is scaled by Scale Spindle Speed on every dialect; the data declares no `S` for `M19`. Scale Spindle Speed also never asks for words an entry owns (`ownWords`), unlike Scale Feed.
+- [ ] **Sinumerik `G505`–`G599`** are not in the database; Extents counts their positions under `G54`.
+- [ ] **Address Arithmetic after a one-shot cycle inside a modal one** (constructed: an Okuma lathe `G74` inside `G181`) changes a block of the outer cycle without a row (`address_arithmetic.rs` about l. 2329).
+
+Checked and found right: `G65` and `G66` (refused), a motion code after a cycle code in one block, Sinumerik `TURN=3`, Klartext cycle 8 and Sinumerik `MIRROR` cancelled per axis.
 
 ## Waiting on the owner or a control expert, after the tag
 
