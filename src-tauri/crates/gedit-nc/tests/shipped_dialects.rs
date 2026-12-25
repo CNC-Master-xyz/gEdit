@@ -1,0 +1,441 @@
+//! Short programs in the shipped dialects, each a case a built-in command once got wrong: it
+//! followed positions the control does not have, or changed a block it cannot judge.
+//!
+//! The context is the resolved profile, code database and machine defaults of the dialect,
+//! as the app hands them over.
+
+use std::path::{Path, PathBuf};
+
+use gedit_nc::commands;
+use gedit_nc::json::{Json, Obj};
+
+const FANUC: &str = "fanuc-gcode";
+const SINUMERIK: &str = "sinumerik-mill";
+const KLARTEXT: &str = "heidenhain-klartext";
+
+fn load(path: &Path) -> Json {
+    let text =
+        std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {}", path.display(), e));
+    Json::parse(&text).unwrap_or_else(|e| panic!("{}: {}", path.display(), e))
+}
+
+fn object(pairs: &[(&str, Json)]) -> Json {
+    let mut out = Obj::new();
+    for (key, value) in pairs {
+        out.insert(*key, value.clone());
+    }
+    Json::Obj(out)
+}
+
+/// What a command answered: the text, the message and the findings.
+struct Answer {
+    before: String,
+    payload: Json,
+}
+
+impl Answer {
+    fn text(&self) -> &str {
+        self.payload.get("text").as_str().unwrap_or("")
+    }
+
+    /// `line reason` of every finding, in their order.
+    fn findings(&self) -> Vec<String> {
+        self.payload
+            .get("findings")
+            .items()
+            .iter()
+            .map(|finding| {
+                format!(
+                    "{} {}",
+                    finding.get("line").dump(),
+                    finding.get("reason").as_str().unwrap_or("")
+                )
+            })
+            .collect()
+    }
+
+    /// The command changed nothing, for the reasons `findings` (`line reason` each).
+    #[track_caller]
+    fn refused(&self, findings: &[&str]) {
+        assert_eq!(self.text(), self.before, "the text was changed");
+        assert_eq!(self.findings(), findings, "{}", self.payload.dump());
+    }
+
+    /// The command wrote `lines`.
+    #[track_caller]
+    fn wrote(&self, lines: &[&str]) {
+        assert_eq!(
+            self.text().split('\n').collect::<Vec<_>>(),
+            lines,
+            "{}",
+            self.payload.dump()
+        );
+    }
+}
+
+/// Runs `command` on the lines `from` to `to` of `program` (`None`: the whole document).
+fn run(
+    command: &str,
+    dialect: &str,
+    params: &[(&str, Json)],
+    program: &[&str],
+    selection: Option<(usize, usize)>,
+) -> Answer {
+    let resolved =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/resolved");
+    let effective = load(&resolved.join(format!("effective/{}/defaults.json", dialect)));
+    let codes = effective.get("codes").as_str().expect("codes");
+    let codes = load(&resolved.join(format!("codes/{}.json", codes)));
+    let texts = |lines: &[&str]| Json::Arr(lines.iter().map(|line| Json::from(*line)).collect());
+    let (from, to) = selection.unwrap_or((1, program.len()));
+    let mut scope = vec![
+        ("scope", Json::from("document")),
+        ("startLine", Json::Int(from as i64)),
+        ("endLine", Json::Int(to as i64)),
+    ];
+    if selection.is_some() {
+        scope[0].1 = Json::from("selection");
+        scope.push(("precedingLines", texts(&program[..from - 1])));
+        scope.push(("followingLines", texts(&program[to..])));
+    }
+    let context = object(&[
+        ("contract", Json::Int(2)),
+        (
+            "document",
+            object(&[
+                ("path", Json::Null),
+                ("name", Json::from("input.nc")),
+                ("profile", Json::from(dialect)),
+                ("encoding", Json::from("utf-8")),
+                ("hasBom", Json::Bool(false)),
+                ("lineEnding", Json::from("lf")),
+                ("modified", Json::Bool(false)),
+            ]),
+        ),
+        ("input", object(&scope)),
+        (
+            "cursor",
+            object(&[("line", Json::Int(1)), ("column", Json::Int(1))]),
+        ),
+        ("params", object(params)),
+        ("profile", effective.get("profile").clone()),
+        ("codes", Json::Arr(codes.get("codes").items().to_vec())),
+        ("machine", effective.get("machine").clone()),
+    ]);
+    let input: Vec<String> = program[from - 1..to]
+        .iter()
+        .map(|line| line.to_string())
+        .collect();
+    let outcome = commands::run(command, &context, &input).expect("a command");
+    assert_eq!((outcome.code, outcome.stderr.as_str()), (0, ""));
+    Answer {
+        before: input.join("\n"),
+        payload: Json::parse(&outcome.stdout).expect("a JSON answer"),
+    }
+}
+
+fn expand(dialect: &str, program: &[&str], selection: Option<(usize, usize)>) -> Answer {
+    let params = [
+        ("peckRetract", Json::Int(1)),
+        ("peckClearance", Json::Int(1)),
+        ("motionUnits", Json::from("mm")),
+    ];
+    run("expand_cycles", dialect, &params, program, selection)
+}
+
+fn rotate(dialect: &str, program: &[&str], selection: Option<(usize, usize)>) -> Answer {
+    run(
+        "rotate",
+        dialect,
+        &[("angle", Json::Int(90))],
+        program,
+        selection,
+    )
+}
+
+fn mirror_at_45(dialect: &str, program: &[&str], selection: Option<(usize, usize)>) -> Answer {
+    let params = [("about", Json::from("line")), ("angle", Json::Int(45))];
+    run("mirror", dialect, &params, program, selection)
+}
+
+// ---------------------------------------------------------------------------
+// Positions after a subprogram call
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_cycle_after_a_subprogram_call_is_not_expanded_from_the_positions_before_it() {
+    // The message of `G65` is the one every call gets.
+    for call in ["G65 P100", "M98 P100", "M98 P20100"] {
+        let program = [
+            "G90 G21 G17 G54",
+            "G0 X0. Y0. Z50.",
+            call,
+            "G98 G81 X10. Y10. Z-10. R2. F100.",
+            "G80",
+        ];
+        expand(FANUC, &program, None).refused(&["4 start-unknown"]);
+        // The call above the selection counts too.
+        expand(FANUC, &program, Some((4, 5))).refused(&["4 start-unknown"]);
+    }
+    for call in [
+        "L100",
+        "EXTCALL(\"PART\")",
+        "CALL \"PART\"",
+        "PART(3)",
+        "PART_1",
+    ] {
+        let program = [
+            "G90 G71 G17 G54 G94 F100",
+            "G0 X0 Y0 Z50",
+            call,
+            "CYCLE81(50,0,2,-10)",
+        ];
+        expand(SINUMERIK, &program, None).refused(&["4 start-unknown"]);
+    }
+}
+
+const DRILLING: [&str; 8] = [
+    "3 CYCL DEF 200 BOHREN ~",
+    "    Q200=2 ;SICHERHEITS-ABST. ~",
+    "    Q201=-10 ;TIEFE ~",
+    "    Q206=150 ;VORSCHUB TIEFENZ. ~",
+    "    Q202=20 ;ZUSTELL-TIEFE ~",
+    "    Q203=+0 ;KOOR. OBERFLAECHE ~",
+    "    Q204=50 ;2. SICHERHEITS-ABST. ~",
+    "    Q210=0 ;VERWEILZEIT OBEN Q211=0 ;VERWEILZEIT UNTEN",
+];
+
+/// A Klartext program that defines a drilling cycle (lines 4 to 11) and runs `rest` after it.
+fn drilling<'a>(rest: &[&'a str]) -> Vec<&'a str> {
+    let head = [
+        "0 BEGIN PGM A MM",
+        "1 TOOL CALL 1 Z S1000 F100",
+        "2 L X+0 Y+0 Z+50 R0 FMAX",
+    ];
+    let mut out: Vec<&'a str> = head.to_vec();
+    out.extend(DRILLING);
+    out.extend(rest);
+    out
+}
+
+#[test]
+fn a_klartext_cycle_after_a_call_or_in_a_labelled_section_needs_its_positions() {
+    for call in ["4 CALL LBL 1", "4 CALL PGM B.H"] {
+        let program = drilling(&[call, "5 CYCL CALL", "6 END PGM A MM"]);
+        expand(KLARTEXT, &program, None).refused(&["13 start-unknown"]);
+        let written = drilling(&[
+            call,
+            "5 L X+5 Y+5 Z+50 R0 FMAX",
+            "6 CYCL CALL",
+            "7 END PGM A MM",
+        ]);
+        let answer = expand(KLARTEXT, &written, None);
+        assert!(!answer.findings().iter().any(|f| f.ends_with("-unknown")));
+        assert_ne!(answer.text(), answer.before);
+    }
+    // The section runs from where the caller stands, not from the line above it.
+    let section = drilling(&[
+        "4 L Z+100 R0 FMAX M2",
+        "5 LBL 1",
+        "6 L X+10 Y+10 R0 FMAX M99",
+        "7 LBL 0",
+        "8 END PGM A MM",
+    ]);
+    expand(KLARTEXT, &section, None).refused(&["14 start-unknown"]);
+    // A jump names a label too. The line below it goes on from the line above it.
+    let jump = drilling(&[
+        "4 FN 9: IF +Q1 EQU +0 GOTO LBL 1",
+        "5 L X+10 R0 FMAX M99",
+        "6 LBL 1",
+        "7 END PGM A MM",
+    ]);
+    assert_eq!(expand(KLARTEXT, &jump, None).findings(), ["4 definition-kept"]);
+}
+
+#[test]
+fn a_rotary_axis_still_stands_turned_after_a_subprogram_call() {
+    let program = [
+        "G90 G17 G54 G94",
+        "G0 X10. Y20. Z50. A30.",
+        "M98 P100",
+        "G1 X30. Y5. F100.",
+    ];
+    rotate(FANUC, &program, Some((4, 4))).refused(&["4 rotary-word"]);
+}
+
+#[test]
+fn a_cycle_is_expanded_again_once_the_program_wrote_its_positions_after_the_call() {
+    // The first moves carry their motion code and their feed: the called program can leave
+    // others in force.
+    expand(
+        FANUC,
+        &[
+            "G90 G21 G17 G54 G94",
+            "G0 X0. Y0. Z50.",
+            "G98 G81 X10. Y10. Z-10. R2. F100.",
+            "G80",
+            "M98 P100",
+            "G0 X5. Y5. Z50.",
+            "M98 P200",
+            "X20. Y5. Z50.",
+            "G98 G81 X20. Y10. Z-10. R2. F100.",
+            "G80",
+        ],
+        None,
+    )
+    .wrote(&[
+        "G90 G21 G17 G54 G94",
+        "G0 X0. Y0. Z50.",
+        "G98 X10. Y10.",
+        "Z2.",
+        "G1 Z-10. F100.",
+        "G0 Z50.",
+        "G80",
+        "M98 P100",
+        "G0 X5. Y5. Z50.",
+        "M98 P200",
+        "X20. Y5. Z50.",
+        "G98 G0 Y10.",
+        "Z2.",
+        "G1 Z-10. F100.",
+        "G0 Z50.",
+        "G80",
+    ]);
+    // A Sinumerik cycle that only sets something is no call of a program.
+    let setting = expand(
+        SINUMERIK,
+        &[
+            "G90 G71 G17 G54 G94 F100",
+            "G0 X0 Y0 Z50",
+            "CYCLE832(0.05,1,1)",
+            "CYCLE81(50,0,2,-10)",
+        ],
+        None,
+    );
+    assert_eq!(setting.findings(), Vec::<String>::new());
+    assert_ne!(setting.text(), setting.before);
+}
+
+#[test]
+fn a_turned_block_after_a_subprogram_call_needs_both_axes() {
+    for (dialect, program) in [
+        (
+            FANUC,
+            [
+                "G90 G17 G54 G94",
+                "G0 X10. Y20. Z50.",
+                "M98 P100",
+                "G1 X30. F100.",
+                "G1 X30. Y40.",
+            ],
+        ),
+        (
+            SINUMERIK,
+            [
+                "G90 G17 G54 G94",
+                "G0 X10 Y20 Z50",
+                "L100",
+                "G1 X30 F100",
+                "G1 X30 Y40",
+            ],
+        ),
+        (
+            KLARTEXT,
+            [
+                "1 TOOL CALL 1 Z S1000",
+                "2 L X+10 Y+20 Z+50 R0 FMAX",
+                "3 CALL LBL 1",
+                "4 L X+30 F100",
+                "5 L X+30 Y+40",
+            ],
+        ),
+    ] {
+        rotate(dialect, &program, Some((4, 5))).refused(&["4 position-unknown"]);
+        mirror_at_45(dialect, &program, Some((4, 5))).refused(&["4 position-unknown"]);
+        // Both axes written: the block does not need the position before it.
+        let answer = rotate(dialect, &program, Some((5, 5)));
+        assert_eq!(answer.findings(), Vec::<String>::new(), "{}", dialect);
+        assert_ne!(answer.text(), answer.before, "{}", dialect);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Expand: the first hole after a tool change, and a return that is no move up
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_first_hole_after_a_tool_change_keeps_its_position() {
+    let program = [
+        "G90 G21 G17 G54 G94",
+        "G0 X10. Y10. Z50.",
+        "G98 G81 X10. Y10. Z-10. R2. F100.",
+        "G80",
+        "T2 M6",
+        "G43 H2 Z50.",
+        "G98 G81 X10. Y10. Z-30. R2. F80.",
+        "X20. Y10.",
+        "G80",
+    ];
+    let second = [
+        "G98 X10. Y10.",
+        "Z2.",
+        "G1 Z-30. F80.",
+        "G0 Z50.",
+        "X20.",
+        "Z2.",
+        "G1 Z-30.",
+        "G0 Z50.",
+        "G80",
+    ];
+    expand(FANUC, &program, None).wrote(
+        &[
+            &program[..2],
+            &["G98 Z2.", "G1 Z-10. F100.", "G0 Z50."],
+            &program[3..6],
+            &second,
+        ]
+        .concat(),
+    );
+    // The tool change above the selection counts too.
+    expand(FANUC, &program, Some((7, 9))).wrote(&second);
+    // No level since the change: where the cycle starts is not known.
+    let lost = [
+        "G90 G21 G17 G54 G94",
+        "G0 X10. Y10. Z50.",
+        "T2 M6",
+        "G98 G81 X10. Y10. Z-30. R2. F80.",
+        "G80",
+    ];
+    expand(FANUC, &lost, None).refused(&["4 start-unknown"]);
+    // Rotate reads the other axis from before the change, as the program does.
+    let turned = rotate(
+        FANUC,
+        &["G90 G17 G54 G94", "G0 X10. Y20. Z50.", "T2 M6", "G0 X30."],
+        None,
+    );
+    assert!(turned.text().ends_with("G0 X-20. Y30."), "{}", turned.text());
+}
+
+#[test]
+fn a_cycle_that_returns_to_a_level_at_or_below_the_hole_bottom_is_not_expanded() {
+    let program = |level: &'static str, mode: &'static str| {
+        [
+            "G90 G21 G17 G54 G94".to_string(),
+            format!("G0 X0. Y0. Z{}", level),
+            format!("{} G81 X10. Y10. Z-10. R2. F100.", mode),
+            "X20.".to_string(),
+            "G80".to_string(),
+        ]
+    };
+    let run = |level, mode| {
+        let program = program(level, mode);
+        let lines: Vec<&str> = program.iter().map(String::as_str).collect();
+        expand(FANUC, &lines, None)
+    };
+    for level in ["-10.", "-11."] {
+        run(level, "G98").refused(&["3 initial-level", "4 initial-level"]);
+        // G99 returns to the R point, which is above the hole.
+        assert_eq!(run(level, "G99").findings(), Vec::<String>::new());
+    }
+    assert_eq!(run("-9.", "G98").findings(), Vec::<String>::new());
+}

@@ -82,7 +82,7 @@ pub const MOVE_KINDS: [&str; 6] = [
 
 /// Why a cycle block is not expanded: id -> the plain text after "`<as written>`: ", in the
 /// order of `REASONS` (callers sort by this order).
-pub const REASONS: [(&str, &str); 25] = [
+pub const REASONS: [(&str, &str); 26] = [
     ("no-schema", "gEdit has no description of how this cycle moves, so it cannot be written out as plain moves"),
     ("tapping", "a tapping or thread cycle keeps the spindle and the feed in step, which plain moves cannot do"),
     ("lathe", "drilling cycles are written out on milling programs only"),
@@ -99,6 +99,7 @@ pub const REASONS: [(&str, &str); 25] = [
     ("distance-assumed", "the distance mode is only assumed from the profile, not set by the program or the machine"),
     ("return-assumed", "the return level (initial level or R point) is only assumed from the profile, not set by the program or the machine"),
     ("depth-direction", "the bottom of the hole is not below the level where the feed starts"),
+    ("initial-level", "the cycle starts at or below the bottom of the hole and returns to that level, so the tool would move to the next hole at that depth"),
     ("peck-retract-missing", "this cycle needs the high-speed peck retract of the machine; enter it in the form"),
     ("peck-clearance-missing", "this cycle needs the deep peck clearance of the machine; enter it in the form"),
     ("call-form", "this way of calling the cycle is not written out yet"),
@@ -313,6 +314,8 @@ pub struct CycleRead {
     pub spindle: Option<String>,
     pub level_token: Option<Token>,
     pub first_line: i64,
+    /// The cycle returns to its initial level, and that level is not above the hole bottom.
+    pub returns_low: bool,
 }
 
 impl CycleRead {
@@ -2061,6 +2064,8 @@ impl<'t, 'a> Block<'t, 'a> {
                 self.memory.z_token.clone()
             },
             first_line,
+            returns_low: return_mode == Some("initial")
+                && levels.get("depth").is_some_and(|depth| start_level <= *depth),
         };
         self.memory.last = Some(read);
         Ok(holes)

@@ -1,0 +1,17 @@
+{
+  "message": "Nothing was changed: 2 blocks cannot be written out as plain moves: 2 cycles that start at or below the bottom of their hole. No machine chosen: a word whose reading depends on the machine would refuse the run.",
+  "findings": [
+    {
+      "line": 6,
+      "severity": "error",
+      "message": "N40 G98 G81 X10. Y10. Z-10. R2. F150.: the cycle starts at or below the bottom of the hole and returns to that level, so the tool would move to the next hole at that depth.",
+      "reason": "initial-level"
+    },
+    {
+      "line": 7,
+      "severity": "error",
+      "message": "N50 X20.: the cycle starts at or below the bottom of the hole and returns to that level, so the tool would move to the next hole at that depth.",
+      "reason": "initial-level"
+    }
+  ]
+}

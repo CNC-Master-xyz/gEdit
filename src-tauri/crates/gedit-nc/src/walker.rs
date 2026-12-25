@@ -12,7 +12,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 
-use crate::code_entry::{self, CallReading, CallSigns, CodeEntries, CodeEntry};
+use crate::code_entry::{CodeEntries, CodeEntry};
 use crate::cycles::{self, CycleRefusal, Hole, PeckValues};
 use crate::decimal::Decimal;
 use crate::geom;
@@ -290,7 +290,7 @@ impl<'a> PathWalker<'a> {
     /// repeat count, no jump into it, no number that packs a count), with no call of its own,
     /// is [`Call::Follow`]. Any other call leaves every axis not known.
     pub fn call(&mut self, step: &Step<'a>, number: i64, follow: bool) -> Call {
-        if !self.may_call(step) {
+        if !geom::may_call(step, &mut self.tracker) {
             return Call::None;
         }
         let call = match geom::line_has_call_of(step, &mut self.tracker) {
@@ -309,38 +309,6 @@ impl<'a> PathWalker<'a> {
         self.tracker
             .forget_all(&format!("{} (line {})", call, number));
         Call::Lost(call)
-    }
-
-    /// A cheap test before the full one.
-    fn may_call(&mut self, step: &Step<'a>) -> bool {
-        let entries = Rc::clone(&self.tracker.entries);
-        let signs = CallSigns {
-            calls_found: !step.calls.is_empty(),
-            written: step.entries.iter().map(|(entry, _, _)| entries.of(entry)),
-            macro_seen: &mut false,
-        };
-        let in_force = |tracker: &PathTracker| {
-            let interp = &tracker.interp;
-            interp.groups().iter().any(|(_, value)| {
-                interp
-                    .code_entry(&value.code)
-                    .is_some_and(|read| read.modal_data())
-            })
-        };
-        let text_calls = |tracker: &mut PathTracker| {
-            let text: Vec<char> = step.masked.chars().collect();
-            geom::data(tracker)
-                .calls
-                .iter()
-                .any(|regex| regex.search(&text).is_some())
-        };
-        code_entry::may_call(
-            CallReading::Walk,
-            signs,
-            &mut self.tracker,
-            in_force,
-            text_calls,
-        )
     }
 
     /// The lines of the program a block calls when the walk follows it, else `None`.

@@ -24,6 +24,12 @@ The built-in help of every control now covers more: 111 templates instead of 50,
 
 ### Fixed
 
+These problems were in the built-in commands of v1.2.0:
+
+- **Expand Drilling Cycles, Rotate and Mirror after a subprogram call** (`M98`, `L100`, `EXTCALL`, `CALL LBL`, `CALL PGM`): they worked with the positions from before the call. A cycle after a call could lose its X and Y and return to a wrong level; a turned block could get a wrong second axis. The positions now count as not known until the program writes them again, as after `G65`, and the block is refused until then.
+- **Expand Drilling Cycles after a tool change:** when the first cycle of the new tool wrote the same X and Y as the last hole, they were left out. They are now written, and the cycle is refused when the program writes no level after the change.
+- **Expand Drilling Cycles with `G98` and a start level at or below the bottom of the hole:** no retract was written, and the tool went to the next hole at depth. Such a cycle is now refused.
+
 These four problems were in templates that shipped with v1.2.0:
 
 - **Fanuc lathe, system B, drilling on the face:** the `R` point was written under `G90`. The manuals disagree whether it is then a distance or a position; read as a position, the tool could go at rapid into the part. System B now has its own version under `G91`.
