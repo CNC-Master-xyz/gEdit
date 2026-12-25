@@ -42,6 +42,7 @@ import type { CompiledProfile, FeedUnit } from '$lib/core/profiles/types';
 import type { ParamSource } from '$lib/core/machines/types';
 import { maskComments } from './mask';
 import { tokenizeLine } from './tokenizer';
+import { unreadTool } from './unreadTool';
 import type { LineState, ModalState, ModalValue, NcToken, WordSeen } from './types';
 
 /** How many lines lie between two snapshots of a `ModalIndex` (Phase 2 plan AD-19). */
@@ -353,6 +354,7 @@ export class ModalInterpreter {
   /** D6-5: a call that reads as no frame at its zero arguments (`frameZero`, `frameCloses`). */
   private readonly hasZeroCalls: boolean;
   private readonly hasZeroFrames: boolean;
+  private readonly hasAxisFrames: boolean;
   private readonly hasEmptyCloses: boolean;
   /** Rule 11b: the database has a `'call-modal-next'` word at all (only then is a block searched for one). */
   private readonly hasModalNext: boolean;
@@ -414,6 +416,7 @@ export class ModalInterpreter {
     this.hasBareFrames = codes.some((e) => e.frameWithoutValues === 'close');
     this.hasZeroCalls = codes.some((e) => zeroArgsOf(e).length > 0 || closeArgsOf(e).length > 0);
     this.hasZeroFrames = codes.some((e) => zeroWordsOf(e).length > 0);
+    this.hasAxisFrames = codes.some((e) => e.frameByAxis === true);
     const prefix = record(profile.syntax).incrementalPrefix;
     this.zeroPrefix = typeof prefix === 'string' && prefix.length === 1 ? prefix.toUpperCase() : '';
     this.hasEmptyCloses = codes.some((e) => emptyClosesOf(e) !== null);
@@ -574,7 +577,7 @@ export class ModalInterpreter {
       else this.owned = null;
     }
     this.applyWords(tokens, line);
-    if (masked !== '') this.applyTool(masked, line);
+    if (masked !== '') this.applyTool(tokens, masked, line);
   }
 
   private clearBlock(): void {
@@ -761,7 +764,8 @@ export class ModalInterpreter {
         if (pitch) s.block.pitchFeed = true;
         s.activeCycle = { code: canonical, line, pitchFeed: pitch };
         s.modalAmbiguous = ambiguous ? canonical : null;
-      } else {
+      } else if (modal) {
+        // A one-shot move (Fanuc `G31`) is no code of the motion group: it cancels nothing.
         s.activeCycle = null;
         s.modalAmbiguous = null;
       }
@@ -775,7 +779,7 @@ export class ModalInterpreter {
   /** `_read_values` (rule 13): the block's bare calls, whether it writes a value, its angle words and sub-blocks. */
   private readValues(tokens: readonly NcToken[]): void {
     this.blockValues = false;
-    if (this.hasZeroFrames) {
+    if (this.hasZeroFrames || this.hasAxisFrames) {
       this.blockWords.clear();
       for (const token of tokens) {
         if (token.kind === 'word' && token.address) {
@@ -834,12 +838,35 @@ export class ModalInterpreter {
     if (entry.frameWithoutValues === 'close' && this.writtenBare(code)) frame = 'close';
     else if (frame === 'open' && this.hasZeroCalls && zeroCallCloses(entry, this.callArgs.get(normalizeCode(code)))) frame = 'close';
     const s = this.s;
-    if (frame === 'open') {
+    if (frame === 'open' && entry.frameByAxis === true) {
+      // A second `G51.1` adds its axes to the ones already mirrored.
+      const nonzero = new Set([...(s.frames.find((f) => f.code === code)?.nonzero ?? []), ...this.blockAxes()]);
+      s.frames = s.frames.filter((f) => f.code !== code);
+      s.frames.push({ code, line, group, nonzero: [...nonzero] });
+    } else if (frame === 'open') {
       s.frames = s.frames.filter((f) => f.code !== code);
       s.frames.push({ code, line, group });
     } else if (frame === 'close') {
-      s.frames = s.frames.filter((f) => f.group !== group);
+      s.frames = s.frames.filter((f) => f.group !== group || this.keepsAxes(f));
     }
+  }
+
+  /** The axes the block writes. */
+  private blockAxes(): string[] {
+    return [...this.blockWords.keys()].filter((address) => this.axes.has(address));
+  }
+
+  /**
+   * `frameByAxis`: a closing block ends the frame for the axes it names (`G50.1 X0.` after
+   * `G51.1 X0. Y0.` leaves the mirror in Y), and for all of them when it names none. Whether
+   * the frame stays open.
+   */
+  private keepsAxes(frame: Frame): boolean {
+    if (this.entryOf(frame.code)?.frameByAxis !== true) return false;
+    const named = this.blockAxes();
+    if (named.length === 0) return false;
+    frame.nonzero = (frame.nonzero ?? []).filter((axis) => !named.includes(axis));
+    return frame.nonzero.length > 0;
   }
 
   /** Rule 13, `frameZeroWords` (owner decision of 2026-10-08) and `frameEmptyCloses` (M12.5). */
@@ -1020,16 +1047,19 @@ export class ModalInterpreter {
   }
 
   /** Rule 7: the tool of a tool line, as the profile's patterns read it. */
-  private applyTool(masked: string, line: number): void {
+  private applyTool(tokens: readonly NcToken[], masked: string, line: number): void {
     const s = this.s;
     const re = this.cp.re;
+    // A tool number that is a variable: the rules read the line as they read a number.
+    const unread = unreadTool(masked, this.cp, tokens);
+    const subject = unread?.probe ?? masked;
     // D3-4c `last-before`: the ignore rule does not stop a tool line (`M6 T0` loads the tool
     // selected before it); its `T` is the next one, an unload.
-    const isTool = re.toolTrigger.test(masked) && (this.toolFromBefore || !(re.toolIgnore !== undefined && re.toolIgnore.test(masked)));
+    const isTool = re.toolTrigger.test(subject) && (this.toolFromBefore || !(re.toolIgnore !== undefined && re.toolIgnore.test(subject)));
     let found: Tool | null = null;
     let axisNamed = false;
     if (isTool || this.toolFromLast) {
-      const match = re.tool.exec(masked);
+      const match = re.tool.exec(subject);
       // B1: no fallback to the whole match. A `tool` group that took no part in the match is
       // one the pattern made optional, and the whole match would turn "no tool" into a
       // garbage station (the program map and the tool list already read it this way).
@@ -1040,11 +1070,13 @@ export class ModalInterpreter {
       const axis = match?.groups?.axis;
       axisNamed = typeof axis === 'string' && axis !== '';
     }
+    // The tool is not known: no station, and nothing falls back to the tool before.
+    if (unread !== null && (isTool || this.toolFromLast)) found = { station: '', written: unread.written, line };
     const before = s.lastTool;
     const beforeUnload = s.lastToolUnload;
     if (found !== null) {
       s.lastTool = found;
-      s.lastToolUnload = this.toolFromBefore && re.toolIgnore !== undefined && re.toolIgnore.test(masked);
+      s.lastToolUnload = this.toolFromBefore && re.toolIgnore !== undefined && re.toolIgnore.test(subject);
     }
     if (!isTool) return;
     if (this.toolFromBefore) {
@@ -1061,7 +1093,7 @@ export class ModalInterpreter {
       s.tool = before === null ? null : { station: before.station, written: before.written, line };
       return;
     }
-    if (this.axisAware && (found === null || (!axisNamed && before !== null && this.sameStation(found.station, before.station)))) {
+    if (this.axisAware && (found === null || (!axisNamed && found.station !== '' && before !== null && this.sameStation(found.station, before.station)))) {
       // T113: a speed change, not a tool change (rule 7). `TOOL CALL S5000` names no tool;
       // `TOOL CALL 4 S5000` with tool 4 loaded and no axis keeps it (only a named axis lets
       // the control swap in a sister tool).

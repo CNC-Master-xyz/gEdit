@@ -17,7 +17,27 @@ The built-in help of every control now covers more: 111 templates instead of 50,
 - **Sinumerik:** grooving, parting off, thread turning with `CYCLE97`, reaming, boring, tapping with a compensating chuck, hole patterns, pockets, face milling, swivelling (`CYCLE800`) and offset with rotation. New entries for the hole patterns, spigots, thread milling, `G450`/`G451` and `OFFN`.
 - **Templates of v1.2.0** had small corrections: Okuma fields now refuse 0 where the control needs more, Sinumerik safety distances must be above 0, and the Fanuc roughing template asks for a finishing feed.
 
+### Changed
+
+- **Settings dialog:** larger, and one size on every page, so it no longer grows and shrinks when you change the page. The list of pages stays in place and only the page scrolls. On Appearance, Editor, Assistance, Files and Scripts each setting is one line, with the name and its explanation on the left and the control on the right; a number has a short box. The Keyboard page has one scroll bar instead of two. No setting changed its meaning or its place.
+- **Settings, page list:** the ten pages stand in four groups: General, Machines and dialects, Extensions, gEdit. Scripts and Packages are now neighbours.
+- **Settings, machine form:** the form is shown a part at a time (General, Channels, Numbers, Motion and limits) with tabs that stay at its top and its buttons at its bottom; a part with a wrong entry is marked on its tab. Its button reads **Save machine**, to tell it from the dialog's **Save**.
+- **Settings, code colours:** the table shows one theme's colours, the theme in use first; a switch changes to the other theme or to both.
+- **Settings, Editor and Files pages:** sub-headings part the settings. The limits for earlier versions are shown only while the copy is kept in gEdit, and "Enter accepts a suggestion" only while completion is on. The help under each name is one short line; a longer explanation opens with **More**, and the search box still finds its words.
+- **Help texts, wording:** the hover texts of 17 codes and two templates are written anew and say the same as before: Sinumerik `CUT3DCC` and `CUT3DCCD`; Klartext `SEQ+`, `SEQ-`, `SYM+`, `SYM-`, `PLANE POINTS`, `PLANE PROJECTED` and the cycles 19, 220, 221, 262 and 267; Fanuc `G41.3` and, on the lathe, `G73` and `G76`; Okuma `M100`; the templates for Klartext thread milling and Sinumerik thread turning with `CYCLE97`.
+
 ### Fixed
+
+These problems were in the built-in commands of v1.2.0:
+
+- **Expand Drilling Cycles, Rotate and Mirror after a subprogram call** (`M98`, `L100`, `EXTCALL`, `CALL LBL`, `CALL PGM`): they worked with the positions from before the call. A cycle after a call could lose its X and Y and return to a wrong level; a turned block could get a wrong second axis. The positions now count as not known until the program writes them again, as after `G65`, and the block is refused until then.
+- **Expand Drilling Cycles after a tool change:** when the first cycle of the new tool wrote the same X and Y as the last hole, they were left out. They are now written, and the cycle is refused when the program writes no level after the change.
+- **Expand Drilling Cycles with `G98` and a start level at or below the bottom of the hole:** no retract was written, and the tool went to the next hole at depth. Such a cycle is now refused.
+- **A Fanuc mirror cancelled for one axis** (`G50.1 X0.` after `G51.1 X0. Y0.`): the program below it was read as not mirrored at all. The mirror now stays in force for the other axis, so Address Arithmetic, Translate, Rotate and Mirror leave or refuse the blocks under it, and Extents does not count them.
+- **The repeat count of Fanuc tapping and boring cycles** (`K` and `L`, for example `G91 G84 X10. K5`): it was read as one hole, so Rotate and Mirror could write a wrong second axis below the cycle and Extents showed too short a range. All repeats now count. After a count of 0 the position is not known.
+- **Address Arithmetic and Translate under a call that runs after every move** (Okuma `MODIN`, Sinumerik `MCALL L100`): the positions were changed although the called program works from them. They are now left as written or refused, as under Fanuc `G66`.
+- **Address Arithmetic and subprogram calls:** each call now gets a warning that the called program is not changed with the rest.
+- **Address Arithmetic, a cycle of one block inside a cycle that stays in force:** the blocks of the outer cycle after it were changed although the rest of that cycle was left. The outer cycle is now left as a whole.
 
 These four problems were in templates that shipped with v1.2.0:
 
@@ -25,6 +45,14 @@ These four problems were in templates that shipped with v1.2.0:
 - **Fanuc lathe, drilling on the face:** the sample values put the `R` point on the face itself.
 - **Okuma, driven-tool drilling:** the turning spindle was not stopped and the C axis not released before `M110`; the control refuses that.
 - **Sinumerik thread turning (`CYCLE99`):** the sample cut towards the chuck with `M4`, which is a left-hand thread.
+
+Wrong reports of the built-in commands, fixed:
+
+- **A tool number given as a variable** (`T#5`, `T=R5`, `T=V5`, `TOOL CALL Q5`) is now a tool change to a tool gEdit cannot name, with its own row in the tool list, Extents, Statistics and Time and the program map. Before, the positions, times and speeds after it were booked to the tool before.
+- **Sinumerik `TURN=R1`** (the number of turns as a variable) was read as no extra turn. Extents, Statistics and Time and the Backplot now say that they cannot compute this arc.
+- **Work offsets that differ only in their number** (`G54.1 P1` and `P2`, `G15 H1` and `H2`, Klartext cycle 247) were one row in Extents, and the Backplot did not note that they are laid over each other. Each number is now an offset of its own.
+- **Scale Spindle Speeds changed the angle of `M19 S90`** to `S45`. An `S` that belongs to a code of its block is now left as written and reported; the Sinumerik code database says that of `M19`. On the other dialects no manual writes the angle there, so the `S` is still scaled.
+- **Sinumerik `G505` to `G599`** were not known. Extents counted the positions after them under `G54`; each is now a work offset of its own.
 
 ## v1.2.0 (2026-12-08)
 

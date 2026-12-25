@@ -24,6 +24,20 @@
 
   export type ColorMode = 'dark' | 'light';
 
+  /** Which columns the table shows: the colours of one theme, or of both side by side. */
+  export type ColorView = ColorMode | 'both';
+
+  /**
+   * The themes whose column is drawn, in the order of the table. A theme holding a colour that
+   * cannot be saved (a draft, keyed `mode.role`) is drawn whatever was chosen: its message is
+   * the reason Save is blocked, so it may not be out of sight.
+   */
+  export function shownModes(order: readonly ColorMode[], view: ColorView, draftKeys: readonly string[]): ColorMode[] {
+    return order.filter(
+      (mode) => view === 'both' || view === mode || draftKeys.some((key) => key.startsWith(`${mode}.`)),
+    );
+  }
+
   /** What one cell (one role in one theme) shows. */
   export interface ColorCell {
     role: Role;
@@ -124,6 +138,15 @@
   let drafts = $state<Record<string, string>>({});
 
   const order = $derived(modesOrder(firstMode));
+
+  /** The column the user chose; until they choose, the theme in force alone (settings layout step 3). */
+  let chosenView = $state<ColorView | null>(null);
+  const view = $derived<ColorView>(chosenView ?? firstMode);
+  const visible = $derived(shownModes(order, view, Object.keys(drafts)));
+  const views = $derived<ColorView[]>([...order, 'both']);
+  function viewLabel(which: ColorView): string {
+    return which === 'both' ? t('appearance.codeColors.both') : themeLabel(which);
+  }
   const valid = $derived(Object.keys(drafts).length === 0);
 
   $effect(() => {
@@ -202,11 +225,29 @@
   {#if !valid}
     <p class="blocked" role="alert" data-testid="role-colors-blocked">{t('appearance.codeColors.cannotSave')}</p>
   {/if}
-  <div class="grid" role="table">
+  <!--
+    One theme at a time, the one in use first: half the numbers on the page. Both columns stay
+    in the table; the one that is not shown is only hidden, and comes back by itself while it
+    holds a colour that cannot be saved.
+  -->
+  <div class="views" role="group" aria-label={t('appearance.codeColors.viewLabel')} data-testid="role-color-views">
+    {#each views as which (which)}
+      <button
+        type="button"
+        class="view"
+        class:selected={which === view}
+        data-testid="role-color-view"
+        data-view={which}
+        aria-pressed={which === view}
+        onclick={() => (chosenView = which)}
+      >{viewLabel(which)}{#if which === firstMode}<span class="note">({t('appearance.codeColors.inForce')})</span>{/if}</button>
+    {/each}
+  </div>
+  <div class="grid" class:one={visible.length === 1} role="table" data-view={view}>
     <div class="head" role="row">
       <span role="columnheader">{t('appearance.codeColors.roleHeading')}</span>
       {#each order as mode, i (mode)}
-        <span role="columnheader">{themeLabel(mode)}{#if i === 0}<span class="note"> ({t('appearance.codeColors.inForce')})</span>{/if}</span>
+        <span role="columnheader" hidden={!visible.includes(mode)}>{themeLabel(mode)}{#if i === 0}<span class="note">({t('appearance.codeColors.inForce')})</span>{/if}</span>
       {/each}
     </div>
     {#each ROLES as role (role)}
@@ -226,6 +267,7 @@
             data-value={shown}
             data-ratio={HEX_COLOR.test(shown) ? ratioText(shown, mode) : ''}
             data-layer={cell.layer}
+            hidden={!visible.includes(mode)}
           >
             <div class="controls">
               <input
@@ -305,6 +347,37 @@
     gap: 8px;
     align-items: start;
   }
+  /* One theme shown: the name and one column of colours. */
+  .grid.one .head,
+  .grid.one .line {
+    grid-template-columns: minmax(150px, 1fr) minmax(250px, 2fr);
+  }
+  /* `display` on a cell would otherwise undo `hidden`. */
+  .cell[hidden] {
+    display: none;
+  }
+  .views {
+    display: flex;
+    gap: 2px;
+  }
+  .view {
+    padding: 3px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 3px;
+    background: transparent;
+    color: var(--text-main);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .view:hover {
+    background: var(--surface-hover);
+  }
+  .view.selected {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--text-active);
+  }
   .head {
     padding-bottom: 4px;
     border-bottom: 1px solid var(--border-color);
@@ -312,6 +385,7 @@
     font-size: 12px;
   }
   .note {
+    margin-left: 4px;
     font-weight: normal;
   }
   .line {

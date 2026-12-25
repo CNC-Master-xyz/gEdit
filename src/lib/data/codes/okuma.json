@@ -1336,6 +1336,13 @@
       "label": "Driven-tool keyway cutting on the side"
     },
     {
+      "code": "G224",
+      "group": "subprogram",
+      "sets": { "callAfterMoves": "off" },
+      "label": "End the macro after every move",
+      "description": "Ends a MODIN call or a G-code macro that runs after every move (G161 to G170), the same way as MODOUT."
+    },
+    {
       "code": "G298",
       "group": "cycle",
       "modal": true,
@@ -1699,7 +1706,7 @@
       "conflicts": ["radiusComp"],
       "review": "pending",
       "label": "Wait for the other turret",
-      "description": "On a machine with two turrets cutting at the same time, each turret waits at its M100 until the other one reaches its own; both programs need the same number of M100. Not allowed while nose radius compensation is on, and not to be mixed with the P wait numbers."
+      "description": "Synchronises the two turrets of a machine that cuts with both at once: a turret that arrives at an M100 stops there until the other turret has arrived at its matching M100. They are matched by counting, so both programs must contain equally many. It is not permitted while nose radius compensation is active, and it must not be used alongside waits written with P numbers."
     },
     {
       "code": "M109",
@@ -1797,6 +1804,7 @@
     {
       "code": "MODIN",
       "group": "subprogram",
+      "sets": { "callAfterMoves": "on" },
       "call": true,
       "label": "Modal subprogram call",
       "description": "Runs the named program after every following move block, until MODOUT ends it.",
@@ -1805,6 +1813,7 @@
     {
       "code": "MODOUT",
       "group": "subprogram",
+      "sets": { "callAfterMoves": "off" },
       "label": "End the modal subprogram call",
       "description": "Ends a MODIN call. It has to stand in the same program as the MODIN."
     },

@@ -88,7 +88,12 @@
     data-testid={request.kind === 'quickPick' ? 'modal' : 'modal-backdrop'}
     data-modal={request.kind === 'quickPick' ? 'quick-pick' : undefined}
   >
-    <div class="modal-panel" class:wide={request.kind === 'component' && request.wide === true} bind:this={panel}>
+    <div
+      class="modal-panel"
+      class:wide={request.kind === 'component' && request.wide === true}
+      class:large={request.kind === 'component' && request.large === true}
+      bind:this={panel}
+    >
       <!--
         One dialog per request. Without the key, a request that replaces another before the host has
         drawn the empty state in between (a dialog that closes and one that opens in one update) is
@@ -129,6 +134,15 @@
   .modal-panel.wide {
     width: min(1100px, 94vw);
     max-height: 86vh;
+  }
+
+  /* `modals.open(..., { large: true })`: one size for every page of the dialog, so the frame does
+     not jump when the page changes. A height, not a max-height: the dialog fills it and scrolls
+     its own parts. On a small window it is as large as the window allows. */
+  .modal-panel.large {
+    width: min(1000px, 94vw);
+    height: min(680px, 84vh);
+    max-height: none;
   }
 
   /* A column, so the dialog inside shrinks to the panel's height: its body scrolls and its

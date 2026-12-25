@@ -83,8 +83,10 @@ export default {
     numberInputUnconfirmed:
       'A preset marked "unconfirmed" is the usual setting for this kind of control, not one checked against your machine. Compare it with your machine\'s parameters before you rely on it.',
     pointlessFeeds: 'Point-less feeds',
-    pointlessFeedsHelp:
-      'How the control counts a feed written without a decimal point. Machine parameters can change the steps of the feed per minute, of the feed per revolution, or of both; each choice says the steps it means on this kind of control. It applies to the increment presets only: with "as written" every feed is read as written. Without a machine gEdit never assumes it.',
+    pointlessFeedsHelp: 'How the control counts a feed written without a decimal point.',
+    /** The rest of the explanation, folded away behind "More" (settings layout step 3). */
+    pointlessFeedsMore:
+      'Machine parameters can change the steps of the feed per minute, of the feed per revolution, or of both; each choice says the steps it means on this kind of control. It applies to the increment presets only: with "as written" every feed is read as written. Without a machine gEdit never assumes it.',
     units: 'Units at power-on',
     unitsHelp: 'What the control measures in until the program says otherwise.',
     diameter: 'Diameter programming at power-on',
@@ -236,11 +238,14 @@ export default {
     import: 'Import…',
     export: 'Export…',
     replaceFile: 'Replace with an empty file',
-    save: 'Save',
+    save: 'Save machine',
     cancel: 'Cancel',
     next: 'Continue',
     addTitle: 'New machine',
     addProfileTitle: 'Which dialect does this machine run?',
+    /** The links at the top of the machine form: its first part, and what the row of links is. */
+    sectionGeneral: 'General',
+    sectionsLabel: 'Parts of this form',
     editTitle: 'Machine {name}',
     duplicateTitle: 'Duplicate {name}',
     duplicateName: '{name} copy',

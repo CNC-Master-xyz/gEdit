@@ -659,6 +659,7 @@
     {
       "code": "G31",
       "group": "motion",
+      "mayStopShort": true,
       "sets": { "motion": "feed" },
       "conflicts": ["radiusComp"],
       "review": "pending",
@@ -772,7 +773,7 @@
       "sets": { "radiusComp": "on" },
       "review": "pending",
       "label": "Five-axis cutter compensation on the leading edge",
-      "description": "On a machine whose head tilts the tool, offsets the tool by its radius so that it cuts with the edge that leads in the direction of travel. The block holds only D (and a block number) and is allowed under G00 or G01 only; the block after it has to move, and not along the tool axis. A tool direction written as I, J and K cannot be used with it. G40 ends it.",
+      "description": "On a machine whose head tilts the tool, offsets the tool by its radius so that it cuts with the edge that leads in the direction of travel. G41.3 stands in a block by itself with its D word (a block number is fine), while G00 or G01 is in force. The next block must be a move that does not run along the tool axis. It does not work together with a tool direction given as I, J and K. G40 ends it.",
       "params": [
         { "address": "D", "label": "Radius offset register" }
       ]
@@ -995,6 +996,7 @@
       "group": "mirror",
       "axisWords": "data",
       "frame": "open",
+      "frameByAxis": true,
       "label": "Programmable mirror image",
       "description": "Mirrors the following moves about the position the axis words give; the words are the place of the mirror axis, not a move. G50.1 ends it. Positions written after it are not the positions the tool reaches."
     },
@@ -1057,8 +1059,12 @@
       "code": "G54",
       "group": "offset",
       "modal": true,
+      "review": "pending",
       "label": "Work offset 1",
-      "description": "Selects the first work coordinate system."
+      "description": "Selects the first work coordinate system. With P on a machining centre it selects an additional one, as G54.1 does.",
+      "params": [
+        { "address": "P", "label": "Extended work offset number", "min": 1 }
+      ]
     },
     {
       "code": "G55",
@@ -1397,6 +1403,7 @@
         {
           "address": "K",
           "label": "Repeat count",
+          "expandRole": "repeat",
           "min": 0,
           "unit": "count",
           "position": "none"
@@ -1457,6 +1464,7 @@
         {
           "address": "K",
           "label": "Repeat count",
+          "expandRole": "repeat",
           "min": 0,
           "unit": "count",
           "position": "none"
@@ -1723,6 +1731,7 @@
         {
           "address": "K",
           "label": "Repeat count",
+          "expandRole": "repeat",
           "min": 0,
           "unit": "count",
           "position": "none"
@@ -1753,7 +1762,7 @@
         { "address": "R", "label": "R point: where the feed starts (G99 returns here)", "required": true, "position": "tool-axis" },
         { "address": "F", "label": "Feed from the thread pitch", "required": true, "min": 0, "unit": "feed", "position": "none" },
         { "address": "P", "label": "Dwell at the bottom (least time increments: 1 ms on IS-B)", "min": 0, "unit": "count", "position": "none" },
-        { "address": "L", "label": "Repeat count", "min": 0, "unit": "count", "position": "none" }
+        { "address": "L", "label": "Repeat count", "min": 0, "unit": "count", "position": "none", "expandRole": "repeat" }
       ]
     },
     {
@@ -1773,7 +1782,7 @@
         { "address": "R", "label": "R point: where the feed starts (G99 returns here)", "required": true, "position": "tool-axis" },
         { "address": "F", "label": "Feed from the thread pitch", "required": true, "min": 0, "unit": "feed", "position": "none" },
         { "address": "P", "label": "Dwell at the bottom (least time increments: 1 ms on IS-B)", "min": 0, "unit": "count", "position": "none" },
-        { "address": "L", "label": "Repeat count", "min": 0, "unit": "count", "position": "none" }
+        { "address": "L", "label": "Repeat count", "min": 0, "unit": "count", "position": "none", "expandRole": "repeat" }
       ]
     },
     {
@@ -1956,6 +1965,7 @@
         {
           "address": "K",
           "label": "Repeat count",
+          "expandRole": "repeat",
           "min": 0,
           "unit": "count",
           "position": "none"
@@ -2008,6 +2018,7 @@
         {
           "address": "K",
           "label": "Repeat count",
+          "expandRole": "repeat",
           "min": 0,
           "unit": "count",
           "position": "none"

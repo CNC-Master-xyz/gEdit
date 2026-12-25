@@ -1,0 +1,7 @@
+{
+  "input": "../../scripts/tool_list/okuma-tool-variable/input.nc",
+  "states": [
+    {"line": 5, "after": {"tool": "01", "block": {"toolChange": true}}},
+    {"line": 8, "after": {"tool": "", "block": {"toolChange": true}}}
+  ]
+}

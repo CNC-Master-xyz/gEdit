@@ -34,11 +34,14 @@
   import {
     DEFAULTS,
     SETTING_FIELDS,
+    groupKey,
+    isShown,
     type SettingCategory,
     type SettingFieldMeta,
     type Settings,
   } from '$lib/core/settings/schema';
   import type { FieldChoice, FieldSpec } from '$lib/core/forms/types';
+  import { validateFields } from '$lib/core/forms/validate';
   import type { SearchEntry } from '$lib/core/settings/search';
   import type { ProfileColors } from '$lib/core/profiles/types';
   import { resolveLocale, type LocaleInfo } from '$lib/i18n/locale';
@@ -116,9 +119,38 @@
     CONFIGURATION_TAB,
   ];
 
-  /** The tabs, in order: the schema pages, then Machines, Profiles, Keyboard, Packages and Configuration. */
+  /** A group of the page list: its id (the heading is `settings.tabGroups.<id>`) and its pages. */
+  export interface TabGroup {
+    id: string;
+    tabs: DialogTab[];
+  }
+
+  /**
+   * The page list in groups, so ten pages read as four short lists: what the editor does,
+   * what describes the machine and its dialect, what extends gEdit, and gEdit itself.
+   */
+  const TAB_GROUPS: readonly { id: string; tabs: readonly DialogTab[] }[] = [
+    { id: 'general', tabs: ['appearance', 'editor', 'assistance', 'files'] },
+    { id: 'machines', tabs: [MACHINES_TAB, PROFILES_TAB] },
+    { id: 'extensions', tabs: ['scripts', PACKAGES_TAB] },
+    { id: 'program', tabs: [KEYBOARD_TAB, CONFIGURATION_TAB] },
+  ];
+
+  /**
+   * The groups that have a page, in order. A schema page no group names (a new category) goes
+   * to the end of the first group, so it cannot be left out of the dialog.
+   */
+  export function tabGroupsOf(pages: readonly SettingsPage[]): TabGroup[] {
+    const have: DialogTab[] = [...pages.map((page) => page.category), ...PAGE_TABS];
+    const groups = TAB_GROUPS.map((group) => ({ id: group.id, tabs: group.tabs.filter((tab) => have.includes(tab)) }));
+    const placed = new Set(groups.flatMap((group) => group.tabs));
+    groups[0].tabs.push(...have.filter((tab) => !placed.has(tab)));
+    return groups.filter((group) => group.tabs.length > 0);
+  }
+
+  /** The tabs in the order of the page list: group by group. */
   export function tabsOf(pages: readonly SettingsPage[]): DialogTab[] {
-    return [...pages.map((page) => page.category), ...PAGE_TABS];
+    return tabGroupsOf(pages).flatMap((group) => group.tabs);
   }
 
   /**
@@ -142,7 +174,7 @@
     const model: SettingsModel = { leave: async () => true };
     return {
       props: { ...(initialTab === undefined ? {} : { initialTab }), model },
-      options: { mayClose: () => model.leave() },
+      options: { large: true, mayClose: () => model.leave() },
     };
   }
 
@@ -263,6 +295,8 @@
     };
     const help = message(meta.helpKey, deps);
     if (help !== undefined) spec.help = help;
+    const more = message(meta.moreKey, deps);
+    if (more !== undefined) spec.more = more;
     const own = meta.field.choices ?? [];
     if (own.length > 0) {
       spec.choices = own.map((choice) => ({
@@ -273,6 +307,98 @@
       spec.choices = deps.choicesFor?.(meta.key) ?? [];
     }
     return spec;
+  }
+
+  // --- step 2 of the layout: sub-headings, and rows that are an option of another row ---------
+
+  /** A run of rows of a page under one sub-heading (or the whole page, when it has none). */
+  export interface SettingsGroup {
+    /** The group id of the schema; null on a page without sub-headings. */
+    group: string | null;
+    /** The translated heading; null when there is none to show. */
+    heading: string | null;
+    /** The rows that are shown for the pending values, in table order. */
+    fields: FieldSpec[];
+    /** The ids of the rows that are an option of another row (`showWhen`): drawn set in. */
+    indent: string[];
+  }
+
+  /**
+   * The rows of `page` as the dialog draws them for the pending `values`: in table order, parted
+   * where the group changes, without a row whose condition does not hold (`isShown`) and without
+   * the rows `specs` does not hold (a list has a control of its own). A group whose rows are all
+   * hidden is left out, heading and all.
+   */
+  export function groupsOf(
+    page: SettingsPage,
+    specs: readonly FieldSpec[],
+    values: Readonly<Record<string, unknown>>,
+    deps: SpecDeps,
+  ): SettingsGroup[] {
+    const byId = new Map(specs.map((spec) => [spec.id, spec]));
+    const parts: SettingsGroup[] = [];
+    for (const meta of page.metas) {
+      const spec = byId.get(meta.key);
+      if (spec === undefined || !isShown(meta, values)) continue;
+      const group = meta.group ?? null;
+      let part = parts[parts.length - 1];
+      if (part === undefined || part.group !== group) {
+        const heading = group === null ? null : (message(groupKey(page.category, group), deps) ?? null);
+        part = { group, heading, fields: [], indent: [] };
+        parts.push(part);
+      }
+      part.fields.push(spec);
+      if (meta.showWhen !== undefined) part.indent.push(spec.id);
+    }
+    return parts;
+  }
+
+  /** The specs of the rows that are shown for `values` (a row without a meta is shown). */
+  export function shownSpecs(
+    specs: readonly FieldSpec[],
+    values: Readonly<Record<string, unknown>>,
+    metas: readonly SettingFieldMeta[] = SETTING_FIELDS,
+  ): FieldSpec[] {
+    const byKey = new Map<string, SettingFieldMeta>(metas.map((meta) => [meta.key, meta]));
+    return specs.filter((spec) => {
+      const meta = byKey.get(spec.id);
+      return meta === undefined || isShown(meta, values);
+    });
+  }
+
+  /**
+   * A row that is not shown cannot be corrected, so it may not keep a value that fails its check:
+   * Save would be blocked by a field nobody can see, or the value would be written. Such a value
+   * goes back to the saved one (`effective`). A hidden value that is fine is kept, so switching
+   * the other setting back shows what was typed. Returns `values` itself when nothing moves.
+   */
+  export function withoutHiddenErrors(
+    values: Record<string, unknown>,
+    effective: Settings,
+    specs: readonly FieldSpec[],
+    metas: readonly SettingFieldMeta[] = SETTING_FIELDS,
+  ): Record<string, unknown> {
+    const shown = new Set(shownSpecs(specs, values, metas).map((spec) => spec.id));
+    const hidden = specs.filter((spec) => !shown.has(spec.id));
+    if (hidden.length === 0) return values;
+    const bad = Object.keys(validateFields(hidden, values));
+    if (bad.length === 0) return values;
+    const next = { ...values };
+    for (const key of bad) next[key] = detach(effective[key as keyof Settings]);
+    return next;
+  }
+
+  /**
+   * The row to go to for the setting `key` (a search hit): the row itself, or, while its condition
+   * does not hold, the row of the setting it is an option of, where it can be switched on.
+   */
+  export function rowToShow(
+    key: string,
+    values: Readonly<Record<string, unknown>>,
+    metas: readonly SettingFieldMeta[] = SETTING_FIELDS,
+  ): string {
+    const meta = metas.find((entry) => entry.key === key);
+    return meta === undefined || meta.showWhen === undefined || isShown(meta, values) ? key : meta.showWhen.key;
   }
 
   /** Copies the container of a list value, so editing the form cannot touch `DEFAULTS`. */
@@ -401,7 +527,9 @@
       for (const meta of page.metas) {
         if (!meta.dialog) continue;
         const spec = specOf(meta, deps);
-        entries.push({ id: meta.key, kind: 'setting', tab: page.category, label: spec.label, help: spec.help ?? '' });
+        // The folded-away explanation is searched too: a word of it still finds the setting.
+        const help = [spec.help, spec.more].filter((text) => text !== undefined).join(' ');
+        entries.push({ id: meta.key, kind: 'setting', tab: page.category, label: spec.label, help });
       }
     }
     return entries;
@@ -454,7 +582,6 @@
   import { dialogs } from '$lib/app/dialogs';
   import { files } from '$lib/app/fileOps';
   import { status } from '$lib/app/status';
-  import { validateFields } from '$lib/core/forms/validate';
   import { searchSettings, type SearchHit } from '$lib/core/settings/search';
   import { availableLocales } from '$lib/i18n/locale';
   import { settingsOpenFile } from '$lib/platform/commands';
@@ -484,7 +611,8 @@
   const paths = settings.paths;
 
   const pages = pagesOf();
-  const tabs = tabsOf(pages);
+  const tabGroups = tabGroupsOf(pages);
+  const tabs = tabGroups.flatMap((group) => group.tabs);
   const readOnly = settings.isReadOnly();
   const report = settings.report();
 
@@ -598,7 +726,8 @@
     }),
   );
 
-  const errors = $derived(validateFields(everySpec, current));
+  // Only the rows that are shown are checked: a hidden row holds a value that is fine (`set`).
+  const errors = $derived(validateFields(shownSpecs(everySpec, current), current));
   const blocked = $derived(Object.keys(errors).length > 0 || !colorsValid);
 
   /** Pages that hold a field the user has to fix before anything can be saved. */
@@ -610,11 +739,16 @@
     ),
   );
 
-  const activeSpecs = $derived(specs.get(active as SettingCategory) ?? []);
   const activeLists = $derived(listSpecs.get(active as SettingCategory) ?? []);
+  /** The rows of the page that is shown, under their sub-headings, for the pending values. */
+  const activeGroups = $derived.by(() => {
+    const page = pages.find((entry) => entry.category === active);
+    return page === undefined ? [] : groupsOf(page, specs.get(page.category) ?? [], current, specDeps);
+  });
 
   function set(id: string, value: unknown): void {
-    current = { ...current, [id]: value };
+    // Changing a setting can hide the rows that are its options (`showWhen`).
+    current = withoutHiddenErrors({ ...current, [id]: value }, synced, everySpec);
   }
 
   function errorsFor(list: FieldSpec[]): Record<string, Msg> {
@@ -698,7 +832,8 @@
     query = '';
     if (hit.entry.kind !== 'setting') return;
     await tick();
-    const control = pageElement === undefined ? null : controlOfRow(pageElement, hit.entry.id);
+    // An option that is not shown now leads to the setting that brings it up.
+    const control = pageElement === undefined ? null : controlOfRow(pageElement, rowToShow(hit.entry.id, current));
     control?.scrollIntoView?.({ block: 'nearest' });
     control?.focus();
   }
@@ -876,6 +1011,7 @@
   title={t('settings.title')}
   okLabel={t('common.save')}
   okDisabled={blocked || readOnly || busy}
+  fill
   onOk={() => void save()}
   onCancel={() => void cancel()}
 >
@@ -984,24 +1120,29 @@
         aria-label={t('settings.categoriesLabel')}
         bind:this={tablist}
       >
-        {#each tabs as tab (tab)}
-          <button
-            type="button"
-            role="tab"
-            id="settings-tab-{tab}"
-            class="tab"
-            class:selected={tab === active}
-            data-testid="settings-category"
-            data-category={tab}
-            data-invalid={invalid.has(tab) ? '1' : '0'}
-            aria-selected={tab === active}
-            aria-controls="settings-page-{tab}"
-            tabindex={tab === active ? 0 : -1}
-            onclick={() => void selectCategory(tab)}
-            onkeydown={onTabKey}
-          >
-            {categoryLabel(tab)}
-          </button>
+        {#each tabGroups as group (group.id)}
+          <div class="tab-heading" role="presentation" data-testid="settings-tab-group" data-group={group.id}>
+            {t(`settings.tabGroups.${group.id}`)}
+          </div>
+          {#each group.tabs as tab (tab)}
+            <button
+              type="button"
+              role="tab"
+              id="settings-tab-{tab}"
+              class="tab"
+              class:selected={tab === active}
+              data-testid="settings-category"
+              data-category={tab}
+              data-invalid={invalid.has(tab) ? '1' : '0'}
+              aria-selected={tab === active}
+              aria-controls="settings-page-{tab}"
+              tabindex={tab === active ? 0 : -1}
+              onclick={() => void selectCategory(tab)}
+              onkeydown={onTabKey}
+            >
+              {categoryLabel(tab)}
+            </button>
+          {/each}
         {/each}
       </div>
 
@@ -1025,20 +1166,29 @@
         {:else if active === CONFIGURATION_TAB}
           <ConfigurationPage />
         {:else}
-          <FormRenderer
-            fields={activeSpecs}
-            values={current}
-            errors={errorsFor(activeSpecs)}
-            onChange={set}
-          />
-          {#if active === 'appearance'}
-            <RoleColorRows
-              {colors}
-              firstMode={$effectiveTheme}
-              preview
-              onchange={(next) => (colors = next)}
-              onvalid={(valid) => (colorsValid = valid)}
+          {#each activeGroups as part (part.group ?? '')}
+            {#if part.heading !== null}
+              <h3 class="group" data-testid="settings-group" data-group={part.group}>{part.heading}</h3>
+            {/if}
+            <FormRenderer
+              layout="rows"
+              fields={part.fields}
+              indent={part.indent}
+              values={current}
+              errors={errorsFor(part.fields)}
+              onChange={set}
             />
+          {/each}
+          {#if active === 'appearance'}
+            <div class="block">
+              <RoleColorRows
+                {colors}
+                firstMode={$effectiveTheme}
+                preview
+                onchange={(next) => (colors = next)}
+                onvalid={(valid) => (colorsValid = valid)}
+              />
+            </div>
           {/if}
         {/if}
 
@@ -1093,8 +1243,11 @@
 </Modal>
 
 <style>
+  /* The dialog has one size (`ModalOptions.large`) and fills it: the search box and the page list
+     stay where they are, and only the page scrolls. */
   .settings {
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
     min-height: 0;
     font-size: 13px;
@@ -1211,8 +1364,9 @@
 
   .panes {
     display: flex;
-    gap: 14px;
-    align-items: flex-start;
+    flex: 1 1 auto;
+    gap: 18px;
+    align-items: stretch;
     min-height: 0;
   }
 
@@ -1221,7 +1375,21 @@
     flex: 0 0 auto;
     flex-direction: column;
     gap: 2px;
-    width: 130px;
+    width: 160px;
+    overflow-y: auto;
+  }
+
+  /* The heading of a group of pages: small and quiet, it is not a page. */
+  .tab-heading {
+    margin-top: 10px;
+    padding: 2px 8px;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .tab-heading:first-child {
+    margin-top: 0;
   }
 
   .tab {
@@ -1261,17 +1429,38 @@
   .page {
     flex: 1 1 auto;
     min-width: 0;
-    max-height: 48vh;
-    padding-right: 4px;
+    padding-right: 10px;
     overflow-y: auto;
   }
 
-  /* The list control mirrors FormRenderer's field layout, whose styles are scoped to it. */
+  /* A sub-heading of a long page. The line under it is the line above its first row. */
+  .group {
+    margin: 16px 0 4px;
+    color: var(--text-active);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .group:first-child {
+    margin-top: 2px;
+  }
+
+  /* A part of a page that is not a row (the code colours): set off from the rows above it. */
+  .block {
+    margin-top: 4px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border-color);
+  }
+
+  /* The list control mirrors a row of FormRenderer's `rows` layout, whose styles are scoped to it:
+     a line above it and the same space, with its parts one under the other. */
   .form-field {
     display: flex;
     flex-direction: column;
     gap: 4px;
-    margin: 0 0 14px;
+    margin: 0;
+    padding: 9px 0;
+    border-top: 1px solid var(--border-color);
   }
 
   .form-label {

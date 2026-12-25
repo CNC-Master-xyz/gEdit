@@ -1,0 +1,10 @@
+{
+  "message": "Scaled 2 spindle speeds to 50 %.",
+  "findings": [
+    {
+      "line": 7,
+      "severity": "info",
+      "message": "S270 is a value of M19, not a spindle speed, so it is left as written."
+    }
+  ]
+}

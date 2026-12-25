@@ -38,7 +38,7 @@ pub const RUN_REASONS: [&str; 2] = ["no-database", "selection-unprimed"];
 pub const MAX_FINDINGS: usize = 1000;
 
 /// How the message counts the refused blocks by their first reason (singular, plural).
-const REASON_TEXT: [(&str, &str, &str); 25] = [
+const REASON_TEXT: [(&str, &str, &str); 26] = [
     (
         "no-schema",
         "cycle gEdit has no description of",
@@ -114,6 +114,11 @@ const REASON_TEXT: [(&str, &str, &str); 25] = [
         "depth-direction",
         "cycle whose bottom is not below its start",
         "cycles whose bottom is not below their start",
+    ),
+    (
+        "initial-level",
+        "cycle that starts at or below the bottom of its hole",
+        "cycles that start at or below the bottom of their hole",
     ),
     (
         "peck-retract-missing",
@@ -340,6 +345,7 @@ struct Writer<'a> {
     is_selection: bool,
     /// The motion code (canonical) and the feed (a number) in force in the written program.
     out_motion: Option<String>,
+    out_motion_known: bool,
     out_feed: Option<Decimal>,
     out_feed_known: bool,
     /// How the program writes its motion and spindle codes (the last one written, as written).
@@ -430,6 +436,7 @@ impl<'a> Writer<'a> {
             base_line: 1,
             is_selection: false,
             out_motion: None,
+            out_motion_known: true,
             out_feed: None,
             out_feed_known: true,
             style_motion: None,
@@ -469,6 +476,7 @@ impl<'a> Writer<'a> {
             let pecks = self.pecks_for(&step);
             cycles::holes_of(&step, &mut self.tracker, &pecks, self.context);
             self.follow(&step);
+            self.leave(&step);
         }
         for (index, text) in lines.iter().enumerate() {
             let number = base_line + index as i64;
@@ -511,6 +519,10 @@ impl<'a> Writer<'a> {
                             // The moves written for the cycle would not carry the `/`.
                             self.refuse_at(li, "block-skip", "");
                             self.follow(&step);
+                        } else if read.returns_low && !holes.is_empty() {
+                            // The return is no move up: written out, it was no line at all.
+                            self.refuse_at(li, "initial-level", "");
+                            self.follow(&step);
                         } else if stores_only(&read, &holes) {
                             self.keep_data(li, &step, &read);
                         } else {
@@ -536,9 +548,29 @@ impl<'a> Writer<'a> {
                 self.pending_motion = None;
                 self.pending_feed = None;
             }
+            self.leave(&step);
         }
         if self.is_selection {
             self.selection_end();
+        }
+    }
+
+    /// What the block of `step` makes unsure for the blocks below it: the positions after a
+    /// tool change, and everything after a call. A program it calls can
+    /// leave the tool anywhere, and leave another motion code and feed in force: the next
+    /// written moves carry theirs.
+    fn leave(&mut self, step: &Step<'a>) {
+        if geom::forget_after_call(step, &mut self.tracker) {
+            self.out_motion = None;
+            self.out_motion_known = false;
+            self.out_feed = None;
+            self.out_feed_known = false;
+        }
+        if self.tracker.interp.block_flags().tool_change {
+            // The change moves the axes to where the machine puts them. Without this the first
+            // hole of the next tool lost its X and Y when they were those of the last hole.
+            self.tracker
+                .forget_all(&format!("tool change (line {})", step.line));
         }
     }
 
@@ -640,8 +672,9 @@ impl<'a> Writer<'a> {
                 self.style_spindle = Some(lex::py_strip(&token.text).to_string());
             }
         }
-        if wrote_motion || self.out_motion.is_none() {
+        if wrote_motion || (self.out_motion.is_none() && self.out_motion_known) {
             self.out_motion = self.in_motion();
+            self.out_motion_known = true;
         }
         let fed_here = self
             .tracker
@@ -1019,6 +1052,7 @@ impl<'a> Writer<'a> {
         if !self.lines[li].refusals.is_empty() {
             return;
         }
+        self.out_motion_known = self.out_motion_known || state.motion.is_some();
         self.out_motion = state.motion;
         self.out_feed = state.feed;
         // The first written block: the block number, the block's own words and the first move.

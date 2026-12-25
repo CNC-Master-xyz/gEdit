@@ -219,7 +219,9 @@ export interface CodeParam {
    * Phase 4 (P4b prelude; Phase 4 plan §6.3, AD-45). What this parameter is to the expansion
    * of a drilling cycle into plain moves (`expand_cycles.rs` in the Rust crate) and to the time estimate
    * (`time_estimate.rs`). Only on an entry with `expand` (`core/codes/load.ts` drops it
-   * otherwise). A parameter of such an entry **without** a role is not understood: a cycle
+   * otherwise), except `'repeat'`: it says how often a cycle runs its block, and so where the
+   * tool stands after it under incremental positions, also for a cycle that is not expanded
+   * (a tapping cycle; `CodeEntry::repeat` in the Rust crate, read by `path.rs`). A parameter of such an entry **without** a role is not understood: a cycle
    * block that writes it is refused, never expanded with the value ignored. The meaning of
    * each role is the table of §6.3; `'default'` is understood only at the value
    * `CodeExpand.defaults` gives it. Read by `expand_role_of` (the Rust crate's `cycles.rs`); nothing in the webview
@@ -528,6 +530,14 @@ export interface CodeSets {
    * reads it.
    */
   cycleReturn?: 'initial' | 'r-plane';
+  /**
+   * `'on'`: from the next block on, the control runs a program after every move (Okuma `MODIN`),
+   * until a code with `'off'` (`MODOUT`, `G224`). The commands do not change the positions in
+   * between: the called program is not known. Sinumerik `MCALL` with a program behind it needs
+   * no mark, and Fanuc `G66` has its own (`wordsAreData` on a modal code). Read by the Rust
+   * crate (`modal.rs`); nothing in the webview reads it.
+   */
+  callAfterMoves?: 'on' | 'off';
 }
 
 /** One G/M code, address keyword or cycle. */
@@ -669,6 +679,23 @@ export interface CodeEntry {
    * Set by WP9.1 and WP9.2; read by WP10.3 and WP10.4 instead of a list of codes.
    */
   frame?: 'open' | 'close';
+  /**
+   * A signal can end the move before the position the block writes (a probe move, Fanuc `G31`):
+   * where the tool stands after it is not known, so the axes it writes are not known until the
+   * program writes them again. The position itself still counts as one the tool can reach
+   * (Extents). Read by the path tracker of the Rust crate (`path.rs`); nothing in the webview
+   * reads it.
+   */
+  mayStopShort?: boolean;
+  /**
+   * Only with `frame: 'open'` and `axisWords: 'data'`: the code opens its frame **for the axes
+   * the block writes** (Fanuc `G51.1 X0. Y0.` mirrors X and Y; a second `G51.1` adds its
+   * axes). A closing code of the same `group` ends the frame only for the axes it names
+   * (`G50.1 X0.` leaves the mirror in Y); the frame is closed once every opened axis is named,
+   * or by a closing block that names no axis. Without the flag a closing code ends the whole
+   * frame. Read by both modal interpreters (`modal.ts`, the Rust crate's `modal.rs`).
+   */
+  frameByAxis?: boolean;
   /**
    * P10 (§7.4 rule 13, §7.16 #109). Written **without values** — an empty argument list
    * (`CYCLE800()`), or a block with no value word besides its codes (`TRANS`, `ROT`,

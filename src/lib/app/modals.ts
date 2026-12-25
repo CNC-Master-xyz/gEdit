@@ -32,6 +32,8 @@ export type ModalRequest =
       props: Record<string, unknown>;
       /** A wide panel (`ModalOptions.wide`). */
       wide?: boolean;
+      /** A large panel of one size (`ModalOptions.large`). */
+      large?: boolean;
       /** Asked before the host dismisses the dialog by itself (`ModalOptions.mayClose`). */
       mayClose?: () => boolean | Promise<boolean>;
       resolve(value?: unknown): void;
@@ -137,6 +139,7 @@ export const modals: Modals = {
       component: c as unknown as Component<Record<string, unknown>>,
       props,
       wide: options?.wide,
+      large: options?.large,
       mayClose: options?.mayClose,
       resolve,
     }));

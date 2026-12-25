@@ -17,7 +17,7 @@ Anything marked **(verify)** is something the two sources leave open, or say in 
 | **M** | Haas VF series operating manual, 96-0107, German edition of 2006, 211 pages. Pages are PDF pages; the page number printed on the sheet is 7 lower. |
 | **B** | Haas training booklet for machining centres, V1.3, German, no date, 58 pages. Pages are PDF pages; the printed number is 1 lower. |
 
-The Fanuc side is quoted from the Fanuc manuals 16i/18i-MB (B-63534EN), 0i-F (B-64604EN), 0i-F Plus (B-64694EN) and 21i-TB (B-63604EN), from [syntax-fanuc.md](syntax-fanuc.md) and from the shipped code file.
+The Fanuc side is taken from the Fanuc manuals 16i/18i-MB (B-63534EN), 0i-F (B-64604EN), 0i-F Plus (B-64694EN) and 21i-TB (B-63604EN), from [syntax-fanuc.md](syntax-fanuc.md) and from the shipped code file.
 
 **A gap in the sources, which limits this whole note.** Only pages 161 to 192 and 206 to 211 of M could be read as text. Pages 1 to 160 return no text from the knowledge base, and they hold the one-by-one description of `G00` to `G153`, the macro chapter, cutter compensation, the canned cycles, engraving and probing (index, M p. 208–211). So:
 

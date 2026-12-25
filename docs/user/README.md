@@ -307,7 +307,8 @@ yours alone. On macOS and Linux the `.bak` copy is given the same permissions as
 program it was made from, so a program only you can read does not get a copy beside it
 that everyone can.
 
-**How many, and how much.** `Settings ▸ Files ▸ Versions to keep` (1 to 50, default 5) is how
+**How many, and how much.** The three settings below are on the page only while the copy is
+kept **In gEdit**. `Settings ▸ Files ▸ Versions to keep` (1 to 50, default 5) is how
 many earlier versions gEdit keeps **per file**: save the same program six times and the oldest
 of the six goes. The `.bak` setting keeps exactly one, so the second save overwrites the copy
 the first made. Two more settings on the same page bound the folder as a whole. Both apply
@@ -1100,6 +1101,23 @@ in lower case, on every shipped dialect.
 | **Packages** | Script packages: folders of scripts, profiles and code files, switched on or off — see [Script packages](scripts.md#script-packages) |
 | **Configuration** | Export everything you set up to one zip file, and import such a file with a preview and a backup — see [Export and import](configuration.md#export-and-import) |
 
+**How the dialog is laid out.** The dialog has one size, whatever page is shown: the list of
+pages stays on the left, and only the page on the right scrolls. The list is in four groups:
+*General* (Appearance, Editor, Assistance, Files), *Machines and dialects* (Machines,
+Profiles), *Extensions* (Scripts, Packages) and *gEdit* (Keyboard, Configuration). On Appearance, Editor,
+Assistance, Files and Scripts each setting is one line, with its name and a short explanation
+on the left and the control on the right; a number has a short box, and a path keeps the full
+width under its name. On the Keyboard page the text and the search box stay in place and the
+list of commands scrolls. On a small window the dialog is as large as the window allows.
+
+The long pages have sub-headings: Editor has *Tabs and blanks*, *What the editor shows* and
+*Mouse and clipboard*; Files has *Opening files*, *A copy before saving* and *After a restart
+or a crash*. A setting that is an option of another one stands set in under it and is shown only
+while it applies: the three limits for earlier versions while the copy is kept **In gEdit**, and
+**Enter accepts a suggestion** while code completion is not **Off**. A value you set there is
+kept while the row is hidden. Under each name is one short line; where there is more to say,
+the line ends in **More**, which opens the rest.
+
 **Closing the dialog with something unsaved asks first.** If you typed a new value and leave
 without **Save** — **Cancel**, `Esc`, a click outside the dialog, or **Open settings file** —
 gEdit asks *Unsaved changes: The changes you made in Settings are not saved. Leave without
@@ -1116,8 +1134,10 @@ you made in Settings named too, when there are both). With nothing typed, nothin
 Under the choice of theme, **Appearance** has a block **Code colours**: one row for each kind
 of word (block numbers, G codes, M codes, axis words, arc centres, feed, spindle speed, tool,
 variables, keywords and functions, comments, section headings, program start, end and name,
-other numbers, text in quotes, operators, unknown or invalid words), with the dark and the
-light theme side by side and the theme in use first. A row has a colour picker, the colour as
+other numbers, text in quotes, operators, unknown or invalid words). The table shows the
+colours of one theme, at first the theme in use; the switch above it changes to the other
+theme or to **Both** side by side. A theme with a colour that cannot be saved is shown
+whatever the switch says, so its message is never out of sight. A row has a colour picker, the colour as
 `#rrggbb`, the **contrast** against the editor background (for example *7.2 to 1*), and **Reset**,
 which goes back to the colour from the level below. The **open editor shows each change at
 once**; **Save** keeps the colours, and **Cancel** puts the old ones back. A colour that is too

@@ -907,6 +907,7 @@
       "description": "A straight feed move like G1, for this block only, that stops as soon as a signal arrives, for example from a probe; the program goes on with the next block. Macro variables hold the position where the signal came. Cutter radius compensation has to be off.",
       "group": "motion",
       "label": "Move until a signal comes",
+      "mayStopShort": true,
       "params": [
         {
           "address": "P",
@@ -1058,7 +1059,7 @@
     },
     {
       "code": "G41.3",
-      "description": "On a machine whose head tilts the tool, offsets the tool by its radius so that it cuts with the edge that leads in the direction of travel. The block holds only D (and a block number) and is allowed under G00 or G01 only; the block after it has to move, and not along the tool axis. A tool direction written as I, J and K cannot be used with it. G40 ends it.",
+      "description": "On a machine whose head tilts the tool, offsets the tool by its radius so that it cuts with the edge that leads in the direction of travel. G41.3 stands in a block by itself with its D word (a block number is fine), while G00 or G01 is in force. The next block must be a move that does not run along the tool axis. It does not work together with a tool direction given as I, J and K. G40 ends it.",
       "group": "compensation",
       "label": "Five-axis cutter compensation on the leading edge",
       "modal": true,
@@ -1294,6 +1295,7 @@
       "code": "G51.1",
       "description": "Mirrors the following moves about the position the axis words give; the words are the place of the mirror axis, not a move. G50.1 ends it. Positions written after it are not the positions the tool reaches.",
       "frame": "open",
+      "frameByAxis": true,
       "group": "mirror",
       "label": "Programmable mirror image"
     },
@@ -1382,10 +1384,18 @@
     },
     {
       "code": "G54",
-      "description": "Selects the first work coordinate system.",
+      "description": "Selects the first work coordinate system. With P on a machining centre it selects an additional one, as G54.1 does.",
       "group": "offset",
       "label": "Work offset 1",
-      "modal": true
+      "modal": true,
+      "params": [
+        {
+          "address": "P",
+          "label": "Extended work offset number",
+          "min": 1
+        }
+      ],
+      "review": "pending"
     },
     {
       "code": "G55",
@@ -1729,7 +1739,7 @@
       "axisWords": "data",
       "blocks": 2,
       "code": "G73",
-      "description": "Walks the profile again and again, each time a little closer to the finished shape. It suits a blank that is already near the final form, such as a casting or a forging. Written in two blocks: the relief on X and Z and the number of passes first, then the profile range, the allowances and the feed. The block with P and Q runs the cycle. The first block's values are machine parameters that the block overwrites, so they stay in force until written again. The addresses are those of the usual ZX plane (G18); in another plane the control reads other ones.",
+      "description": "Cuts along the whole profile in every pass and moves the passes step by step towards the finished shape. This is the cycle for a blank that already has roughly the shape of the part (cast, forged or rough-turned). Written in two blocks: the relief on X and Z and the number of passes first, then the profile range, the allowances and the feed. The block with P and Q runs the cycle. The first block's values are machine parameters that the block overwrites, so they stay in force until written again. The addresses are those of the usual ZX plane (G18); in another plane the control reads other ones.",
       "group": "cycle",
       "label": "Pattern repeating cycle",
       "params": [
@@ -1879,7 +1889,7 @@
     {
       "blocks": 2,
       "code": "G76",
-      "description": "Cuts a thread in several passes, taking less material each time. Written in two blocks: the finishing passes, the pull-out chamfer and the insert angle packed into P, the smallest depth of cut and the finishing allowance first; then the end point, the taper, the thread height, the depth of the first cut and the lead. The block with X (U) and Z (W) runs the cycle; P, Q and R mean different things in the two blocks, and each of them stays in force until it is written again. F is the thread lead per revolution, not a feed rate. gEdit shows the packed P of the first block as written and never converts it; the thread height P of the second block is read in least increments, like Q.",
+      "description": "Cuts a thread in several passes, taking less material each time. Written in two blocks: the finishing passes, the pull-out chamfer and the insert angle packed into P, the smallest depth of cut and the finishing allowance first; then the end point, the taper, the thread height, the depth of the first cut and the lead. The cycle runs at the block that carries X (U) and Z (W). P, Q and R are read by the block they stand in, so the same letter is a different value in each block, and a value, once written, remains set until it is written again. F is the thread lead per revolution, not a feed rate. gEdit shows the packed P of the first block as written and never converts it; the thread height P of the second block is read in least increments, like Q.",
       "group": "cycle",
       "label": "Multi-pass threading cycle",
       "params": [
@@ -2015,6 +2025,7 @@
         },
         {
           "address": "K",
+          "expandRole": "repeat",
           "label": "Repeat count",
           "min": 0,
           "position": "none",
@@ -2059,6 +2070,7 @@
         },
         {
           "address": "K",
+          "expandRole": "repeat",
           "label": "Repeat count",
           "min": 0,
           "position": "none",
@@ -2119,6 +2131,7 @@
         },
         {
           "address": "K",
+          "expandRole": "repeat",
           "label": "Repeat count",
           "min": 0,
           "position": "none",
@@ -2172,6 +2185,7 @@
         },
         {
           "address": "K",
+          "expandRole": "repeat",
           "label": "Repeat count",
           "min": 0,
           "position": "none",
@@ -2216,6 +2230,7 @@
         },
         {
           "address": "K",
+          "expandRole": "repeat",
           "label": "Repeat count",
           "min": 0,
           "position": "none",
@@ -2264,6 +2279,7 @@
         },
         {
           "address": "K",
+          "expandRole": "repeat",
           "label": "Repeat count",
           "min": 0,
           "position": "none",
@@ -3287,6 +3303,7 @@
         },
         {
           "address": "K",
+          "expandRole": "repeat",
           "label": "Repeat count",
           "min": 0,
           "position": "none",
@@ -3340,6 +3357,7 @@
         },
         {
           "address": "K",
+          "expandRole": "repeat",
           "label": "Repeat count",
           "min": 0,
           "position": "none",
@@ -3393,6 +3411,7 @@
         },
         {
           "address": "K",
+          "expandRole": "repeat",
           "label": "Repeat count",
           "min": 0,
           "position": "none",
@@ -3446,6 +3465,7 @@
         },
         {
           "address": "K",
+          "expandRole": "repeat",
           "label": "Repeat count",
           "min": 0,
           "position": "none",

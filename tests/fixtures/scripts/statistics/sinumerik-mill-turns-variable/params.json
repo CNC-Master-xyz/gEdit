@@ -1,0 +1,9 @@
+{
+  "motionUnits": "mm",
+  "rapidX": 10000,
+  "rapidY": 10000,
+  "rapidZ": 10000,
+  "rapidKind": "straight",
+  "toolChange": 5,
+  "format": "csv"
+}

@@ -427,6 +427,20 @@ fn a_helix_with_extra_turns() {
 }
 
 #[test]
+fn a_helix_with_a_variable_number_of_turns_is_not_drawn() {
+    let out = run(
+        "sinumerik-mill/preset-calculator",
+        "G17 G90\nG0 X10 Y0 Z0\nG3 X0 Y10 Z-3 I-10 J0 TURN=R1 F200\nG0 Z50",
+    );
+    assert!(has(&out, 3, "arc"), "{:?}", not_drawn(&out));
+    assert!(out.get("notDrawn").items().iter().any(|entry| {
+        entry.get("detail").as_str()
+            == Some("an arc gEdit cannot compute (its number of turns, TURN, is a variable)")
+    }));
+    assert!(out.get("arcs").items().is_empty());
+}
+
+#[test]
 fn a_tool_vector_under_tool_centre_point_control_by_direction() {
     let out = run(
         MILL,
@@ -612,6 +626,25 @@ fn offsets_are_overlaid_and_noted() {
         .get("notes")
         .items()
         .contains(&Json::from("offsets-overlaid")));
+}
+
+// Two offsets that differ only in their number are two offsets.
+#[test]
+fn offsets_that_differ_only_in_their_number_are_noted() {
+    let noted = |profile: &str, text: &str| {
+        run(profile, text)
+            .get("notes")
+            .items()
+            .contains(&Json::from("offsets-overlaid"))
+    };
+    assert!(noted(
+        "okuma-osp",
+        "G15 H1\nG0 X50. Z5.\nG15 H2\nG0 X60. Z5.\nM30"
+    ));
+    assert!(!noted(
+        "okuma-osp",
+        "G15 H1\nG0 X50. Z5.\nG15 H01\nG0 X60. Z5.\nM30"
+    ));
 }
 
 #[test]

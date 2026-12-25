@@ -707,6 +707,176 @@ pub struct Tool {
     pub line: i64,
 }
 
+/// A tool number gEdit cannot read: a variable or an expression (`T#5`, `T=R5`,
+/// `TOOL CALL Q5`), or a `T` word the profile's `tool` pattern does not read. The tool of such
+/// a line is not known, so nothing may be booked to the tool before it.
+pub struct UnreadTool {
+    /// The tool word as written, which is what a report calls the tool.
+    pub written: String,
+    /// The masked line with a numbered tool word in place of the unread one, so that the
+    /// trigger and ignore rules read it as they read a numbered tool. The line itself where a
+    /// number is written.
+    pub probe: Vec<char>,
+}
+
+/// The number [`UnreadTool::probe`] writes: long enough for every tool word a profile reads,
+/// and with no zero that an ignore rule could take for an offset or an unload.
+const PROBE_NUMBER: &str = "1111";
+
+/// The tool number of this line that gEdit cannot read, or `None`: the first tool word
+/// decides. A profile without a tool address (Klartext) writes the number behind its keyword.
+/// Mirrored by `core/nc/unreadTool.ts`.
+pub fn unread_tool(tokens: &[Token], masked: &[char], cp: &CompiledProfile) -> Option<UnreadTool> {
+    let address = cp.profile.get("addresses").get("tool").as_str().map(upper);
+    match address.filter(|address| !address.is_empty()) {
+        Some(address) => unread_word(tokens, masked, cp, &address),
+        None => unread_argument(masked, cp),
+    }
+}
+
+/// `T#5`, `T=R5`, `T="ROUGH_"<<R1`, or a `T` with a number the `tool` pattern does not read.
+fn unread_word(
+    tokens: &[Token],
+    masked: &[char],
+    cp: &CompiledProfile,
+    address: &str,
+) -> Option<UnreadTool> {
+    let written = |token: &Token| {
+        token.kind == Kind::Word
+            && upper(token.address.as_deref().unwrap_or("")).starts_with(address)
+    };
+    if !tokens.iter().any(written) {
+        return None;
+    }
+    let words: Vec<&Token> = tokens
+        .iter()
+        .filter(|token| token.kind != Kind::Whitespace)
+        .collect();
+    let is_operator = |at: usize, text: &str| {
+        words
+            .get(at)
+            .is_some_and(|token| token.kind == Kind::Operator && token.text == text)
+    };
+    let is_value = |at: usize| {
+        words
+            .get(at)
+            .is_some_and(|token| matches!(token.kind, Kind::Variable | Kind::Expression))
+    };
+    let part = |from: usize, to: usize| -> String {
+        masked[from.min(masked.len())..to.min(masked.len())]
+            .iter()
+            .collect()
+    };
+    for (at, token) in words.iter().enumerate() {
+        if token.kind != Kind::Word {
+            continue;
+        }
+        let found = upper(token.address.as_deref().unwrap_or(""));
+        // Sinumerik `T1=…`: the tool of spindle 1.
+        let numbered = found
+            .strip_prefix(address)
+            .is_some_and(|rest| all_digits(rest) && token.text.contains('='));
+        if found != address && !numbered {
+            continue;
+        }
+        // Where the value ends, and where the whole word ends.
+        let (to, end) = match (&token.value, &token.value_text) {
+            (Some(_), _) => {
+                // A number. Only a profile that keeps the `T` for a later line has to know
+                // that its pattern cannot read it: else it would keep the tool before.
+                let tool_from = cp.profile.get("toolCall").get("toolFrom").as_str();
+                if !matches!(tool_from, Some("same-line-or-last" | "last-before")) {
+                    return None;
+                }
+                let read = cp.patterns.tool.as_ref().is_some_and(|pattern| {
+                    pattern.search(masked).is_some_and(|found| {
+                        pattern
+                            .group_index("tool")
+                            .and_then(|group| found.group(group))
+                            .is_some_and(|(start, end)| end > start)
+                    })
+                });
+                return (!read).then(|| UnreadTool {
+                    written: strip(&part(token.start, token.end)).to_string(),
+                    probe: masked.to_vec(),
+                });
+            }
+            (None, Some(value)) => {
+                let quoted = value.len() >= 2 && value.starts_with('"') && value.ends_with('"');
+                if quoted && !is_operator(at + 1, "<") {
+                    return None;
+                }
+                let mut last = at;
+                while is_operator(last + 1, "<") {
+                    while is_operator(last + 1, "<") {
+                        last += 1;
+                    }
+                    if last + 1 < words.len() {
+                        last += 1;
+                    }
+                }
+                (token.end, words[last].end)
+            }
+            (None, None) => {
+                // `T#[#1]`, `T=#5`: the value is a token of its own.
+                let adjacent =
+                    is_value(at + 1) && words.get(at + 1).is_some_and(|w| w.start == token.end);
+                let mut last = if adjacent {
+                    at
+                } else if is_operator(at + 1, "=") && at + 2 < words.len() {
+                    at + 1
+                } else {
+                    continue;
+                };
+                last += 1;
+                while is_value(last + 1) && words[last + 1].start == words[last].end {
+                    last += 1;
+                }
+                (words[last].end, words[last].end)
+            }
+        };
+        // `T1111`, however the word was written (`T=V5`, `T1=R5`).
+        let mut probe = masked[..token.start.min(masked.len())].to_vec();
+        probe.extend(address.chars().chain(PROBE_NUMBER.chars()));
+        probe.extend_from_slice(&masked[to.min(masked.len())..]);
+        return Some(UnreadTool {
+            written: strip(&part(token.start, end)).to_string(),
+            probe,
+        });
+    }
+    None
+}
+
+/// Klartext `TOOL CALL Q5`: a variable where the tool call's trigger wants the number.
+fn unread_argument(masked: &[char], cp: &CompiledProfile) -> Option<UnreadTool> {
+    let trigger = cp.patterns.tool_trigger.as_ref()?;
+    let variables = cp.patterns.variables.as_ref()?;
+    if trigger.is_match(masked) {
+        return None;
+    }
+    let mut from = 0;
+    while let Some(variable) = variables.search_from(masked, from) {
+        let (start, end) = (variable.start(), variable.end());
+        if end <= start {
+            break;
+        }
+        let mut probe = masked[..start].to_vec();
+        probe.extend(PROBE_NUMBER.chars());
+        probe.extend_from_slice(&masked[end..]);
+        if let Some(call) = trigger.search(&probe) {
+            if call.start() <= start && call.end() > start {
+                let written: String = masked[call.start()..end].iter().collect();
+                return Some(UnreadTool {
+                    written: strip(&written).to_string(),
+                    probe,
+                });
+            }
+        }
+        from = end;
+    }
+    None
+}
+
 /// A `WordSeen` (§7.4): the value as written, its line, and whether it is a variable.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WordSeen {
@@ -745,6 +915,8 @@ struct Frame {
     code: String,
     line: i64,
     group: Option<String>,
+    /// What holds it open: the words away from zero (`frameZeroWords`) or the axes it was
+    /// opened for (`frameByAxis`).
     nonzero: BTreeSet<String>,
 }
 
@@ -784,6 +956,21 @@ fn facts_of(read: &CodeEntry) -> Facts {
         f_not_feed: read.f_not_feed,
         cycle: sets.get("cycle").as_str().map(str::to_string),
     }
+}
+
+/// The first keyword of the line and what stands behind it, up to a comment (`MCALL L100`);
+/// `None` when nothing does.
+fn called_behind(tokens: &[Token]) -> Option<String> {
+    let word = tokens
+        .iter()
+        .position(|token| token.kind == Kind::Keyword)?;
+    let behind: String = tokens[word + 1..]
+        .iter()
+        .filter(|token| token.kind != Kind::Comment)
+        .map(|token| token.text.as_str())
+        .collect();
+    let behind = behind.trim();
+    (!behind.is_empty()).then(|| format!("{} {}", tokens[word].text.trim(), behind))
 }
 
 fn word_seen(token: &Token, line: i64) -> WordSeen {
@@ -874,6 +1061,7 @@ pub struct ModalInterpreter<'a> {
     has_zero_calls: bool,
     has_zero_frames: bool,
     zero_prefix: String,
+    has_axis_frames: bool,
     has_empty_closes: bool,
     has_block_feed: bool,
     has_modal_next: bool,
@@ -901,6 +1089,9 @@ pub struct ModalInterpreter<'a> {
     modal_call: Option<CodeAt>,
     mcall: Option<Cycle>,
     block_modal_next: bool,
+    /// The programs the control runs after every move, the last one called last: Okuma `MODIN`
+    /// (`sets.callAfterMoves`), Sinumerik `MCALL` with a program behind it. Not in the state.
+    modal_programs: Vec<String>,
     frames: Vec<Frame>,
     tcp: Option<Tcp>,
     axis_plane: bool,
@@ -1027,6 +1218,7 @@ impl<'a> ModalInterpreter<'a> {
             zero_prefix: prefix
                 .filter(|prefix| prefix.chars().count() == 1)
                 .map_or(String::new(), upper),
+            has_axis_frames: codes.iter().any(|entry| entry.get("frameByAxis").is_true()),
             has_empty_closes: codes.iter().any(|entry| empty_closes_of(entry).is_some()),
             has_block_feed: codes.iter().any(|entry| entry.get("blockFeed").is_true()),
             has_modal_next: entries
@@ -1055,6 +1247,7 @@ impl<'a> ModalInterpreter<'a> {
             defined_cycle: None,
             modal_call: None,
             mcall: None,
+            modal_programs: Vec::new(),
             block_modal_next: false,
             frames: Vec::new(),
             tcp: None,
@@ -1124,6 +1317,7 @@ impl<'a> ModalInterpreter<'a> {
         self.defined_cycle = None;
         self.modal_call = None;
         self.mcall = None;
+        self.modal_programs.clear();
         self.block_modal_next = false;
         self.frames.clear();
         self.tcp = None;
@@ -1263,6 +1457,14 @@ impl<'a> ModalInterpreter<'a> {
         for (code, place) in &codes {
             self.apply_code(code, line, *place);
         }
+        if self.block_modal_next {
+            // `MCALL` alone ends the call; a cycle behind it is `mcall`; anything else is a
+            // program, which runs after every following move.
+            self.modal_programs.clear();
+            if self.mcall.is_none() {
+                self.modal_programs.extend(called_behind(tokens));
+            }
+        }
         if self.has_block_feed
             && self.feed_back.is_none()
             && codes
@@ -1290,7 +1492,7 @@ impl<'a> ModalInterpreter<'a> {
         }
         self.apply_words(tokens, line);
         if !masked.is_empty() {
-            self.apply_tool(masked, line);
+            self.apply_tool(tokens, masked, line);
         }
     }
 
@@ -1459,6 +1661,13 @@ impl<'a> ModalInterpreter<'a> {
             pitch_feed: facts.pitch,
         };
         let ambiguous = facts.ambiguous.then(|| canonical.clone());
+        match sets.text("callAfterMoves") {
+            Some("on") => self.modal_programs.push(canonical.clone()),
+            Some("off") => {
+                self.modal_programs.pop();
+            }
+            _ => {}
+        }
         match facts.cycle.as_deref() {
             Some(kind @ ("define" | "call" | "call-modal")) => {
                 self.apply_defined(kind, &canonical, line, facts.pitch);
@@ -1504,7 +1713,8 @@ impl<'a> ModalInterpreter<'a> {
                 }
                 self.active_cycle = Some(cycle);
                 self.modal_ambiguous = ambiguous;
-            } else {
+            } else if facts.modal {
+                // A one-shot move (Fanuc `G31`) is no code of the motion group: it cancels nothing.
                 self.active_cycle = None;
                 self.modal_ambiguous = None;
             }
@@ -1523,7 +1733,7 @@ impl<'a> ModalInterpreter<'a> {
         self.block_values = false;
         self.block_words.clear();
         self.block_subs.clear();
-        if self.has_zero_frames {
+        if self.has_zero_frames || self.has_axis_frames {
             for token in tokens {
                 if token.kind != Kind::Word {
                     continue;
@@ -1638,10 +1848,49 @@ impl<'a> ModalInterpreter<'a> {
             frame = Some("close");
         }
         match frame {
+            Some("open") if entry.get("frameByAxis").is_true() => {
+                // A second `G51.1` adds its axes to the ones already mirrored.
+                let mut axes = self.block_axes();
+                if let Some(open) = self.frames.iter().find(|frame| frame.code == code) {
+                    axes.extend(open.nonzero.iter().cloned());
+                }
+                self.open_frame(code, line, group, axes);
+            }
             Some("open") => self.open_frame(code, line, group, BTreeSet::new()),
-            Some("close") => self.close_group(group),
+            Some("close") => self.close_axes(group),
             _ => {}
         }
+    }
+
+    /// The axes the block writes.
+    fn block_axes(&self) -> BTreeSet<String> {
+        self.block_words
+            .keys()
+            .filter(|address| self.axes.contains(*address))
+            .cloned()
+            .collect()
+    }
+
+    /// A closing code ends the frames of its group. One that was opened axis by axis
+    /// (`frameByAxis`) it ends only for the axes the block names: `G50.1 X0.` after
+    /// `G51.1 X0. Y0.` leaves the mirror in Y. A block that names no axis ends all of it.
+    fn close_axes(&mut self, group: Option<&str>) {
+        let named = self.block_axes();
+        let mut frames = std::mem::take(&mut self.frames);
+        frames.retain_mut(|frame| {
+            if frame.group.as_deref() != group {
+                return true;
+            }
+            let by_axis = self
+                .entry_at(&frame.code)
+                .is_some_and(|place| self.codes[place].get("frameByAxis").is_true());
+            if named.is_empty() || !by_axis {
+                return false;
+            }
+            frame.nonzero.retain(|axis| !named.contains(axis));
+            !frame.nonzero.is_empty()
+        });
+        self.frames = frames;
     }
 
     /// Rule 13, `frameZeroWords` (M10-2): the tilt is in force while any of its angle words
@@ -1936,16 +2185,22 @@ impl<'a> ModalInterpreter<'a> {
     }
 
     /// Rule 7: the tool of a tool line, as the profile's patterns read it.
-    fn apply_tool(&mut self, masked: &str, line: i64) {
-        let patterns = match self.cp {
-            Some(cp) => &cp.patterns,
+    fn apply_tool(&mut self, tokens: &[Token], masked: &str, line: i64) {
+        let cp = match self.cp {
+            Some(cp) => cp,
             None => return,
         };
+        let patterns = &cp.patterns;
         let trigger = match &patterns.tool_trigger {
             Some(trigger) => trigger,
             None => return,
         };
-        let chars: Vec<char> = masked.chars().collect();
+        let mut chars: Vec<char> = masked.chars().collect();
+        // A tool number that is a variable: the rules read the line as they read a number.
+        let unread = unread_tool(tokens, &chars, cp).map(|unread| {
+            chars = unread.probe;
+            unread.written
+        });
         let ignored = patterns
             .tool_ignore
             .as_ref()
@@ -1980,6 +2235,14 @@ impl<'a> ModalInterpreter<'a> {
                 }
             }
         }
+        if let Some(written) = unread.filter(|_| is_tool || self.tool_from_last) {
+            // The tool is not known: no station, and nothing falls back to the tool before.
+            found = Some(Tool {
+                station: String::new(),
+                written,
+                line,
+            });
+        }
         let before = self.last_tool.clone();
         let before_unload = self.last_tool_unload;
         if let Some(found) = &found {
@@ -2003,6 +2266,7 @@ impl<'a> ModalInterpreter<'a> {
         if self.axis_aware {
             let repeats = |found: &Tool| {
                 !axis_named
+                    && !found.station.is_empty()
                     && before
                         .as_ref()
                         .is_some_and(|before| self.same_station(&found.station, &before.station))
@@ -2198,6 +2462,11 @@ impl<'a> ModalInterpreter<'a> {
             return self.defined_cycle.as_ref();
         }
         self.mcall.as_ref()
+    }
+
+    /// The program the control runs after every move (`MODIN`, `MCALL L100`), as called.
+    pub fn modal_program(&self) -> Option<&str> {
+        self.modal_programs.last().map(String::as_str)
     }
 
     /// §7.4 `block`: `cycle` is the cycle that runs here, the defined one included.

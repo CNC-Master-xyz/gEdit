@@ -1,0 +1,181 @@
+{
+  "title": "Extents",
+  "columns": [
+    {
+      "key": "where",
+      "label": "Where"
+    },
+    {
+      "key": "axis",
+      "label": "Axis"
+    },
+    {
+      "key": "min",
+      "label": "Min"
+    },
+    {
+      "key": "minLine",
+      "label": "At line"
+    },
+    {
+      "key": "max",
+      "label": "Max"
+    },
+    {
+      "key": "maxLine",
+      "label": "At line"
+    },
+    {
+      "key": "unresolved",
+      "label": "Not resolved"
+    }
+  ],
+  "rows": [
+    {
+      "where": "Program",
+      "scope": "program",
+      "axis": "X",
+      "axisId": "X",
+      "min": "0",
+      "minLine": 3,
+      "max": "70",
+      "maxLine": 8,
+      "unresolved": 0,
+      "line": 8
+    },
+    {
+      "where": "Program",
+      "scope": "program",
+      "axis": "Y",
+      "axisId": "Y",
+      "min": "0",
+      "minLine": 3,
+      "max": "70",
+      "maxLine": 8,
+      "unresolved": 0,
+      "line": 8
+    },
+    {
+      "where": "Program",
+      "scope": "program",
+      "axis": "Z",
+      "axisId": "Z",
+      "min": "-3",
+      "minLine": 8,
+      "max": "5",
+      "maxLine": 3,
+      "unresolved": 0,
+      "line": 3
+    },
+    {
+      "where": "G54 (line 2)",
+      "scope": "offset",
+      "axis": "X",
+      "axisId": "X",
+      "min": "0",
+      "minLine": 3,
+      "max": "10",
+      "maxLine": 4,
+      "unresolved": 0,
+      "line": 4
+    },
+    {
+      "where": "G54 (line 2)",
+      "scope": "offset",
+      "axis": "Y",
+      "axisId": "Y",
+      "min": "0",
+      "minLine": 3,
+      "max": "10",
+      "maxLine": 4,
+      "unresolved": 0,
+      "line": 4
+    },
+    {
+      "where": "G54 (line 2)",
+      "scope": "offset",
+      "axis": "Z",
+      "axisId": "Z",
+      "min": "-1",
+      "minLine": 4,
+      "max": "5",
+      "maxLine": 3,
+      "unresolved": 0,
+      "line": 3
+    },
+    {
+      "where": "G505 (line 5)",
+      "scope": "offset",
+      "axis": "X",
+      "axisId": "X",
+      "min": "50",
+      "minLine": 6,
+      "max": "50",
+      "maxLine": 6,
+      "unresolved": 0,
+      "line": 6
+    },
+    {
+      "where": "G505 (line 5)",
+      "scope": "offset",
+      "axis": "Y",
+      "axisId": "Y",
+      "min": "50",
+      "minLine": 6,
+      "max": "50",
+      "maxLine": 6,
+      "unresolved": 0,
+      "line": 6
+    },
+    {
+      "where": "G505 (line 5)",
+      "scope": "offset",
+      "axis": "Z",
+      "axisId": "Z",
+      "min": "-2",
+      "minLine": 6,
+      "max": "-2",
+      "maxLine": 6,
+      "unresolved": 0,
+      "line": 6
+    },
+    {
+      "where": "G599 (line 7)",
+      "scope": "offset",
+      "axis": "X",
+      "axisId": "X",
+      "min": "70",
+      "minLine": 8,
+      "max": "70",
+      "maxLine": 8,
+      "unresolved": 0,
+      "line": 8
+    },
+    {
+      "where": "G599 (line 7)",
+      "scope": "offset",
+      "axis": "Y",
+      "axisId": "Y",
+      "min": "70",
+      "minLine": 8,
+      "max": "70",
+      "maxLine": 8,
+      "unresolved": 0,
+      "line": 8
+    },
+    {
+      "where": "G599 (line 7)",
+      "scope": "offset",
+      "axis": "Z",
+      "axisId": "Z",
+      "min": "-3",
+      "minLine": 8,
+      "max": "-3",
+      "maxLine": 8,
+      "unresolved": 0,
+      "line": 8
+    }
+  ],
+  "message": "No machine: readings assumed from the profile defaults, and a word whose reading depends on the machine is not resolved.",
+  "findings": []
+}

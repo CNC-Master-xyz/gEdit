@@ -255,6 +255,8 @@ describe('the shipped Fanuc databases', () => {
       compSide: ['left', 'right'],
       // Phase 4 (P4b prelude, plan §6.3): the return level of a drilling cycle (mill G98/G99).
       cycleReturn: ['initial', 'r-plane'],
+      // A program after every move (Okuma MODIN). Fanuc G66 is marked with wordsAreData.
+      callAfterMoves: [],
     };
     for (const e of entriesOf(dialect)) {
       for (const [member, value] of Object.entries(e.sets ?? {})) {

@@ -8,6 +8,12 @@
       "reason": "cycle-not-reviewed"
     },
     {
+      "line": 9,
+      "severity": "warning",
+      "message": "N80 MYSUB: the program it calls is not changed, unless its lines are part of this run. Check that it still fits.",
+      "reason": "call-note"
+    },
+    {
       "line": 10,
       "severity": "warning",
       "message": "N90 CYCLE64(10,0,2,-8,40,20,10,10,1,0.1,0.1,200,100,0,0,0,0…: CYCLE64 is not in the code database, so nobody reviewed its positions.",

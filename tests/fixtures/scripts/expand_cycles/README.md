@@ -30,6 +30,7 @@ where the cycle has one).
 | `fanuc-expression-machine-dependent` | Fanuc mill | refused: a variable, a point-less word with no machine |
 | `fanuc-plane-frame` | Fanuc mill | refused: a cycle under `G68`, a cycle in `G18` |
 | `fanuc-depth-direction-param-unknown` | Fanuc mill | refused: a bottom above the R point, a `Q` in `G81`, `G0` in a cycle block |
+| `fanuc-initial-level` | Fanuc mill | refused: `G98` with an initial level below the hole bottom |
 | `fanuc-selection-*` | Fanuc mill | a selection with the whole cycle; refused: a cycle started above, one still in force at the end, a mode to restore below, no lines above |
 | `lathe-refused` | Fanuc lathe | refused: a turning program |
 | `klartext-200-calls` | Klartext | cycle 200 by `M99`, `CYCL CALL POS` (its `Z` shifts the surface), `M89`, `CYCL CALL`; the feed written back; renumbered |
@@ -44,7 +45,7 @@ where the cycle has one).
 | `sinumerik-cycle85-cycle89` | Sinumerik | `CYCLE81` with its dwell, `CYCLE85` in at `FFR` and out at `RFF` with the feed written back, `CYCLE89` |
 | `sinumerik-dp-dpr` | Sinumerik | `DPR` wins over `DP` unless it is 0 |
 | `sinumerik-refusals` | Sinumerik | refused: `VARI=2`, `VARI=0` (no schema), `FRF=0.5`, `_DMODE=2`, an empty `SDIS`, `CYCLE84`, a variable |
-| `fanuc-calls-under-cycle` | Fanuc mill | refused (fix batch 1, NC-1): `M98` and `GOTO` while `G81` is in force; `K0` without a position stores the data and drills nothing |
+| `fanuc-calls-under-cycle` | Fanuc mill | refused (fix batch 1, NC-1): `M98` and `GOTO` while `G81` is in force; `K0` without a position stores the data and drills nothing; the positions after `M98` are not known |
 | `fanuc-cycle-block-refusals` | Fanuc mill | refused: `K0` with a position (the owner's question Q1), `K10000` (more than 9999 repeats, CODE-1), `G43` in the cycle block (NC-16), `G86` under `M4` (Q2) |
 | `fanuc-k0-data-kept` | Fanuc mill | a cycle block with `K0` and no position stays as written, block number and all (fix batch 7, the owner's answer G): it stores the values and drills nothing, an information row says so; the first move written after it carries `G0` (it ends the cycle on the control, as `G80` does) and the feed in force; a `K0` block with `M8` stays as written too |
 | `fanuc-block-skip` | Fanuc mill | refused (NC-2, NC-2b): a skipped block that runs the cycle, a skipped block that would get `G1` back, a skipped cycle block |
