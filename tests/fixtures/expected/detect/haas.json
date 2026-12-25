@@ -1,0 +1,14 @@
+{
+  "note": [
+    "Expected profile detection for tests/fixtures/nc/haas (plan D7.2). One file per folder under",
+    "tests/fixtures/nc, read by src/lib/core/profiles/detect.test.ts; the margin over the best profile of",
+    "another dialect is asserted and printed by src/lib/data/profiles/fanucLathe.test.ts, and what the Haas",
+    "markers decide by src/lib/data/profiles/haas.test.ts.",
+    "A Haas program is read as Fanuc unless it holds a line only this control writes (detect.priority -1,",
+    "markers of weight 8). h02-no-marker.nc is a Haas program without one, so it opens as Fanuc, on purpose."
+  ],
+  "fixtures": {
+    "nc/haas/h01-gear-cover.nc": "haas",
+    "nc/haas/h02-no-marker.nc": "fanuc-gcode"
+  }
+}

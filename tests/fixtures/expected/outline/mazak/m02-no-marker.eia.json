@@ -1,0 +1,10 @@
+{
+  "profile": "fanuc-gcode",
+  "items": [
+    {"kind":"program","line":2,"text":"O4210","endLine":22},
+    {"kind":"comment","line":3,"text":"CONTROL: MAZAK EIA/ISO"},
+    {"kind":"comment","line":4,"text":"T5 D8.5 DRILL"},
+    {"kind":"tool","line":8,"text":"T5 — D8.5 DRILL","tool":"5","endLine":22},
+      {"kind":"end","line":20,"text":"M30"}
+  ]
+}

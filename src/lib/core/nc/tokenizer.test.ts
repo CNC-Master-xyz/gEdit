@@ -34,6 +34,13 @@ const sinumerik = compileProfile(sinumerikJson as unknown as Profile);
 const lathe = compileProfile(
   (BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'fanuc-lathe') ?? {}) as Profile,
 );
+// D7.2: the Haas and Mazak milling children of the Fanuc mill profile.
+const haas = compileProfile(
+  (BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'haas') ?? {}) as Profile,
+);
+const mazak = compileProfile(
+  (BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'mazak') ?? {}) as Profile,
+);
 // D7.1: the Okuma machining-centre child has variables, skip levels and keywords of its own.
 const okumaMill = compileProfile(
   (BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'okuma-osp-mill') ?? {}) as Profile,
@@ -80,6 +87,8 @@ describe.each([
   // have to come back exactly as they did in M3.
   ['okuma-osp', okuma],
   ['okuma-osp-mill', okumaMill],
+  ['haas', haas],
+  ['mazak', mazak],
   ['sinumerik', sinumerik],
   ['sinumerik-mill', sinumerikMill],
 ])('%s goldens', (profileId, cp) => {

@@ -1,0 +1,10 @@
+{
+  "profile": "fanuc-gcode",
+  "items": [
+    {"kind":"program","line":2,"text":"O01180","endLine":25},
+    {"kind":"comment","line":3,"text":"POST: HAAS VF-2"},
+    {"kind":"comment","line":4,"text":"T1 D10 END MILL"},
+    {"kind":"tool","line":7,"text":"T1 — D10 END MILL","tool":"1","endLine":25},
+      {"kind":"end","line":23,"text":"M30"}
+  ]
+}

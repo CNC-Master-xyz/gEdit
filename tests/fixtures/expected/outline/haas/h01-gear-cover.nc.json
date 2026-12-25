@@ -1,0 +1,24 @@
+{
+  "profile": "haas",
+  "items": [
+    {"kind":"program","line":2,"text":"O02417","endLine":69},
+    {"kind":"comment","line":3,"text":"T1 D12 END MILL"},
+    {"kind":"comment","line":4,"text":"T2 D6.8 DRILL"},
+    {"kind":"comment","line":5,"text":"T3 M8 TAP"},
+    {"kind":"comment","line":6,"text":"T4 ENGRAVER"},
+    {"kind":"comment","line":9,"text":"ROUND POCKET"},
+    {"kind":"tool","line":10,"text":"T1 — ROUND POCKET","tool":"1","endLine":26},
+      {"kind":"stop","line":25,"text":"M1"},
+      {"kind":"comment","line":26,"text":"HOLES ON A CIRCLE AND IN A ROW"},
+    {"kind":"tool","line":27,"text":"T2 — HOLES ON A CIRCLE AND IN A ROW","tool":"2","endLine":41},
+      {"kind":"subprogram-call","line":37,"text":"M97 P900 L1"},
+      {"kind":"stop","line":40,"text":"M1"},
+      {"kind":"comment","line":41,"text":"TAPPING"},
+    {"kind":"tool","line":42,"text":"T3 — TAPPING","tool":"3","endLine":52},
+      {"kind":"comment","line":52,"text":"PART NUMBER"},
+    {"kind":"tool","line":53,"text":"T4 — PART NUMBER","tool":"4","endLine":69},
+      {"kind":"end","line":62,"text":"M30"},
+      {"kind":"comment","line":63,"text":"PART OF THIS PROGRAM: TWO MORE HOLES"},
+      {"kind":"end","line":67,"text":"M99"}
+  ]
+}
