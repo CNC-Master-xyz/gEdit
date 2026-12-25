@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "haas",
+  "profile": "haas",
+  "template": "ask-operator",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 #510=0\nN120 M109 P510 (PART CLAMPED? Y/N)\nN9010 IF [#510 EQ 0] GOTO9010"
+}
