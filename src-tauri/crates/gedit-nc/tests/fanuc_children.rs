@@ -566,3 +566,118 @@ fn a_block_of_a_called_program_is_none_of_this_one() {
         .rotate(&program[..9], 8)
         .wrote(&["N500 G1 X-40. Y0.", "X-40. Y10."]);
 }
+
+// ---------------------------------------------------------------------------
+// Address Arithmetic on words that are no sizes
+// ---------------------------------------------------------------------------
+
+/// Every address a calculation is asked for along with the axes.
+const SIZES: [&str; 14] = [
+    "X", "Y", "Z", "I", "J", "K", "L", "P", "H", "D", "Q", "R", "E", "F",
+];
+
+/// Doubles the words of `addresses` in `block`: the block after it, and `reason word` of the
+/// findings.
+fn doubled(dialect: &'static str, block: &str, addresses: &[&str]) -> (String, Vec<String>) {
+    let params = [
+        ("operation", Json::from("multiply")),
+        ("operand", Json::Int(2)),
+        ("addresses", texts(addresses)),
+    ];
+    let program = ["G90 G17 G21", block];
+    let answer = Dialect::new(dialect).run("address_arithmetic", &params, &program, None);
+    let kept = answer
+        .payload
+        .get("findings")
+        .items()
+        .iter()
+        .map(|finding| {
+            let message = finding.get("message").as_str().unwrap_or("");
+            format!(
+                "{} {}",
+                finding.get("reason").as_str().unwrap_or(""),
+                message.split(':').next().unwrap_or("")
+            )
+        })
+        .collect();
+    (
+        answer.text().split('\n').nth(1).unwrap_or("").to_string(),
+        kept,
+    )
+}
+
+/// `K` of a Fanuc drilling cycle is the number of repeats (30i-B, drilling cycles), `P` and `L`
+/// of `M98` a program and how often it runs. `K6` holes instead of `K3` is another part.
+#[test]
+fn a_repeat_count_and_a_program_number_are_not_calculated() {
+    let (block, kept) = doubled(FANUC, "G81 X10. Y10. Z-5. R2. F100. K3", &SIZES);
+    assert_eq!(block, "G81 X20. Y20. Z-10. R4. F100. K3");
+    assert_eq!(kept, ["data F100.", "count K3"]);
+    let (block, kept) = doubled(FANUC, "M98 P1000 L3", &SIZES);
+    assert_eq!(block, "M98 P1000 L3");
+    assert_eq!(kept, ["count P1000", "count L3"]);
+    // Asked for by itself, a count is calculated, as the guide says.
+    let count = doubled(FANUC, "G81 X10. Y10. Z-5. R2. F100. K3", &["K"]);
+    assert_eq!(count.0, "G81 X10. Y10. Z-5. R2. F100. K6");
+    let count = doubled(FANUC, "G81 X10. Y10. Z-5. R2. F100. K3", &["X", "K"]);
+    assert_eq!(count.0, "G81 X20. Y10. Z-5. R2. F100. K3");
+}
+
+/// The words the code databases of the two dialects mark as counts, numbers and modes.
+#[test]
+fn counts_and_numbers_of_the_new_dialects_are_not_calculated() {
+    for (dialect, block, kept) in [
+        (MAZAK, "M98 P100 L3", &["count P100", "count L3"][..]),
+        (MAZAK, "G61.1 P3", &["count P3"]),
+        (HAAS, "G187 P2", &["count P2"]),
+        (HAAS, "G103 P5", &["count P5"]),
+        (HAAS, "M19 P90", &["count P90"]),
+        (HAAS, "M59 P1100", &["count P1100"]),
+        (HAAS, "M96 P5 Q8", &["machine-dependent P5", "count Q8"]),
+    ] {
+        assert_eq!(
+            doubled(dialect, block, &SIZES),
+            (
+                block.to_string(),
+                kept.iter().map(|k| k.to_string()).collect()
+            )
+        );
+    }
+    for (dialect, block, after) in [
+        (
+            MAZAK,
+            "G81 X10. Y10. Z-5. R2. F100. L3",
+            "G81 X20. Y20. Z-10. R4. F100. L3",
+        ),
+        (
+            MAZAK,
+            "G84 X10. Y10. Z-5. R2. F1. H100",
+            "G84 X20. Y20. Z-10. R4. F1. H100",
+        ),
+        (
+            MAZAK,
+            "G2 X10. Y10. Z5. I5. J0. P2",
+            "G2 X20. Y20. Z10. I10. J0. P2",
+        ),
+        (HAAS, "G187 P2 E0.05", "G187 P2 E0.10"),
+    ] {
+        assert_eq!(doubled(dialect, block, &SIZES).0, after);
+    }
+}
+
+/// The Mazak hole patterns (p. 224-228: circle, line, arc, grid) write their centre, radius,
+/// angle and number of holes with `X`, `Y`, `I`, `J`, `K` and `P`: no words of the path.
+#[test]
+fn a_hole_pattern_is_not_calculated_in_parts() {
+    for block in [
+        "G34.1 X50. Y50. I20. J30. K6",
+        "G35 X1. Y1. I10. J30. K5",
+        "G36 X1. Y1. I10. J30. P5. K5",
+        "G37.1 X1. Y1. I10. P5 J10. K4",
+    ] {
+        let (after, kept) = doubled(MAZAK, block, &SIZES);
+        assert_eq!(after, block);
+        assert_eq!(kept.len(), 1);
+        assert!(kept[0].starts_with("cycle-position"), "{:?}", kept);
+    }
+}

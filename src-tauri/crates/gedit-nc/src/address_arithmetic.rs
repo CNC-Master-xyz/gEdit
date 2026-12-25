@@ -608,6 +608,14 @@ struct Setup<'a> {
 }
 
 impl<'a> Setup<'a> {
+    /// The run asks for the counts of `address` (`K` of `G83`): it is chosen, and no other
+    /// chosen address is a position. Beside an axis or an arc centre, `K` stands for a size.
+    fn asks_for_numbers(&self, address: &str) -> bool {
+        let position =
+            |a: &String| has(&self.axes, a) || has(&self.arc_addresses, a) || self.is_twin(a);
+        has(&self.chosen, address) && !self.chosen.iter().any(|a| a != address && position(a))
+    }
+
     fn new(context: &'a Json, profile: &'a Json, codes: &'a [Json], params: Params) -> Setup<'a> {
         let addresses = profile.get("addresses");
         let upper_list = |key: &str| -> BTreeSet<String> {
@@ -2783,6 +2791,10 @@ impl<'a> Run<'a> {
             block.refusal = Some(refusal);
             return Ok(());
         }
+        if let Some(refusal) = self.own_positions(block, &plain) {
+            block.refusal = Some(refusal);
+            return Ok(());
+        }
         if block.word_cycle {
             // NCR-1: a cycle and an arc code in one block (`G2 G81 … R2.`).
             if let Some(arc) = codes
@@ -3235,6 +3247,37 @@ impl<'a> Run<'a> {
             }
         }
         Ok(())
+    }
+
+    /// A code that is no cycle writes chosen words that are positions of its own (Mazak
+    /// `G34.1`: the centre, the radius and the start angle of a hole pattern).
+    fn own_positions(&self, block: &Block<'a>, codes: &[&Json]) -> Refusal {
+        let chosen: Vec<String> = block
+            .word_tokens()
+            .map(|(_, token)| addr(token))
+            .filter(|address| has(&self.setup.words, address))
+            .collect();
+        codes.iter().find_map(|entry| {
+            let cycle = !sets_of(&self.interp.entries, entry).get("cycle").is_null();
+            if cycle || modal::axis_words_of(entry).is_some() {
+                return None;
+            }
+            let own: Vec<String> = params_of(entry)
+                .filter(|p| modal::position_of(p) == Some("other"))
+                .map(|p| upper(&py_str(p.get("address"))))
+                .collect();
+            if !own.iter().any(|address| chosen.contains(address)) {
+                return None;
+            }
+            Some((
+                "cycle-position",
+                format!(
+                    "{} has positions of its own ({}) that a shift cannot judge",
+                    name_of(entry),
+                    and_list(&own)
+                ),
+            ))
+        })
     }
 
     /// The first of the block reasons that are not about a cycle, or `None`.
@@ -5023,21 +5066,25 @@ impl<'a> Run<'a> {
                 ))
             }
         };
-        if geometry.is_none()
-            && matches!(class.as_deref(), Some("count" | "increment"))
-            && has(&setup.via_arcs, address)
-        {
+        // Asked for with the axes as an arc centre, but its code gives it another meaning.
+        let no_centre = has(&setup.via_arcs, address)
+            && class.as_deref().is_some_and(|class| class != "length");
+        let count = class.as_deref() == Some("count") && !setup.asks_for_numbers(address);
+        if geometry.is_none() && (no_centre || count) {
             let owner = codes
                 .iter()
                 .chain(in_force.iter())
                 .find(|e| param_named(e, address).is_some())
                 .map_or_else(|| "its code".to_string(), |e| name_of(e));
-            return Ok(Out::skip(
-                line,
-                "count",
-                format!("{}: a parameter of {}, not an arc centre", written, owner),
-                &written,
-            ));
+            let message = if no_centre {
+                format!("{}: a parameter of {}, not an arc centre", written, owner)
+            } else {
+                format!(
+                    "{}: a count or a number of {}; it is calculated only when its address is chosen without an axis or an arc centre",
+                    written, owner
+                )
+            };
+            return Ok(Out::skip(line, "count", message, &written));
         }
         let mut factor = Decimal::from_int(1);
         let half = || Decimal::parse("0.5").unwrap_or_else(Decimal::zero);
