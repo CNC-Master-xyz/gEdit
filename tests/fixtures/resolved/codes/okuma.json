@@ -2426,6 +2426,15 @@
       }
     },
     {
+      "code": "G224",
+      "description": "Ends a MODIN call or a G-code macro that runs after every move (G161 to G170), the same way as MODOUT.",
+      "group": "subprogram",
+      "label": "End the macro after every move",
+      "sets": {
+        "callAfterMoves": "off"
+      }
+    },
+    {
       "code": "G298",
       "description": "Taps a left-hand thread with the driven tool at every following position until G180, on newer controls. The feed is the pitch times the driven-tool speed, so it may never be scaled on its own. The feed is per minute (G94). A machine setting can switch it to synchronized tapping, like G184.",
       "group": "cycle",
@@ -2803,7 +2812,7 @@
       "conflicts": [
         "radiusComp"
       ],
-      "description": "On a machine with two turrets cutting at the same time, each turret waits at its M100 until the other one reaches its own; both programs need the same number of M100. Not allowed while nose radius compensation is on, and not to be mixed with the P wait numbers.",
+      "description": "Synchronises the two turrets of a machine that cuts with both at once: a turret that arrives at an M100 stops there until the other turret has arrived at its matching M100. They are matched by counting, so both programs must contain equally many. It is not permitted while nose radius compensation is active, and it must not be used alongside waits written with P numbers.",
       "label": "Wait for the other turret",
       "review": "pending"
     },
@@ -2922,13 +2931,19 @@
           "min": 1,
           "unit": "count"
         }
-      ]
+      ],
+      "sets": {
+        "callAfterMoves": "on"
+      }
     },
     {
       "code": "MODOUT",
       "description": "Ends a MODIN call. It has to stand in the same program as the MODIN.",
       "group": "subprogram",
-      "label": "End the modal subprogram call"
+      "label": "End the modal subprogram call",
+      "sets": {
+        "callAfterMoves": "off"
+      }
     },
     {
       "code": "GOTO",

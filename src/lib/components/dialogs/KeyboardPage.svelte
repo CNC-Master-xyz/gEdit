@@ -388,11 +388,16 @@
 </section>
 
 <style>
+  /* As high as the settings page, which has one size: the text and the search box stay in place
+     and the list of commands takes the rest, so there is one scroll bar and not a list that
+     scrolls inside a page that scrolls. */
   .keyboard {
     display: flex;
     flex-direction: column;
     gap: 8px;
+    box-sizing: border-box;
     min-width: 0;
+    height: 100%;
   }
 
   h3,
@@ -465,8 +470,10 @@
   .list {
     display: flex;
     flex-direction: column;
+    flex: 1 1 auto;
     gap: 3px;
-    max-height: 46vh;
+    /* On a low window the list keeps a few rows and the page scrolls instead. */
+    min-height: 180px;
     margin: 0;
     padding: 0;
     overflow-y: auto;

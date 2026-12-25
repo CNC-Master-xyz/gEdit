@@ -15,7 +15,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 
-use crate::code_entry::{self, Sets};
+use crate::code_entry::{self, CallReading, CallSigns, Sets};
+use crate::cycles;
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::json::{float_repr, Json};
 use crate::lex::{self, Kind, Token};
@@ -284,7 +285,7 @@ pub const REASONS: &[(&str, &[&str], &str)] = &[
     ("machine-dependent", ALL_OPS, "this number is read differently on the machines of this control; choose the machine of this document"),
     ("distance-assumed", ALL_OPS, "the program does not say whether its positions are absolute or incremental before this block, and the machine sets no power-on mode; add G90 or G91 (or the control's form) at the top"),
     ("axis-unwritten", &["translate"], "the shift moves an axis the program has not written before this block, so where it starts is not known"),
-    ("position-unknown", TURNING, "where the tool is at the start of this block is not known (an axis not written yet, a machine position or a calculation before it, a jump or a loop that brings the tool here from another place or runs this block again from another position), and the transform needs it"),
+    ("position-unknown", TURNING, "where the tool is at the start of this block is not known (an axis not written yet, a machine position, a calculation or a subprogram call before it, a jump or a loop that brings the tool here from another place or runs this block again from another position), and the transform needs it"),
     ("unknown-code", ALL_OPS, "a code the database for this control does not know; it may change how the positions after it are read"),
     ("word-unknown", ALL_OPS, "a word gEdit cannot place: it may be a position, an angle or a direction, and it would be left as written"),
     ("rotary-word", TURNING, "a rotary axis moves to an angle other than 0 here, or stands at one; turning or mirroring the path would need its angle changed too, which gEdit does not do"),
@@ -293,6 +294,7 @@ pub const REASONS: &[(&str, &[&str], &str)] = &[
     ("selection-inside", ALL_OPS, "the selection starts or ends inside a cycle or a block that runs over several lines; select the whole of it"),
     ("selection-mode", &["mirror", "lathe-z-mirror"], "this block runs under an arc direction or a compensation side (G2/G3, G41/G42) set above the selection; the mirror would have to swap that code outside the selection. Start the selection at the block that sets it"),
     ("cycle-not-reviewed", ALL_OPS, "a cycle whose parameters gEdit has not been told about (or one the database does not know); its positions could not be moved with the path"),
+    ("cycle-probe", ALL_OPS, "a move that a signal can end (a probe move) while a drilling cycle is in force; the control's manual does not say what the block does there. Cancel the cycle before it"),
     ("cycle-position", ALL_OPS, "a cycle with positions of its own (a pattern, a pocket, a contour elsewhere) that gEdit does not move"),
     ("cycle-angle", TURNING, "a cycle that turns or places what it cuts by an angle or a corner of its own (a pocket's angle, the corner the tool stands at); gEdit does not turn or mirror those values, so the cycle would cut in the old direction"),
     ("cycle-level-empty", &["translate"], "a level of this cycle on the tool axis (its retract plane, reference plane or depth) is left empty, which the control reads as 0; a shift cannot move a value that is not written. Write the level as a number"),
@@ -1222,12 +1224,7 @@ impl GeomData {
             }
         }
         let patterns = &tracker.cp.patterns;
-        let calls = patterns
-            .outline
-            .iter()
-            .filter(|(kind, _)| kind.as_str() == Some("subprogram-call"))
-            .map(|(_, regex)| regex.clone())
-            .collect();
+        let calls = call_rules(patterns);
         let ranges = patterns
             .references
             .iter()
@@ -3070,21 +3067,32 @@ pub fn line_has_call(block: &Block) -> Option<String> {
     }
     for entry in block.in_force_all() {
         let read = block.tracker.entries.of(entry);
-        if read.modal_data()
-            && read.program_number_addressed
-            && block.tokens.iter().any(|t| {
-                t.kind == Kind::Word
-                    && block
-                        .data
-                        .axis_of(t.address.as_deref().unwrap_or(""))
-                        .is_some()
-                    && !t.value_text.as_deref().unwrap_or("").is_empty()
-            })
-        {
+        if read.modal_data() && read.program_number_addressed && writes_axis(block) {
             return Some(modal::py_str(entry.get("code")));
         }
     }
     None
+}
+
+/// [`line_has_call`], and a move while the control runs a program after every move (Okuma
+/// `MODIN`, Sinumerik `MCALL` with a program). For the commands that change positions; the
+/// [`crate::walker`] follows the calls a line writes.
+pub fn call_at(block: &Block) -> Option<String> {
+    line_has_call(block).or_else(|| {
+        let program = block.tracker.interp.modal_program()?;
+        writes_axis(block).then(|| program.to_string())
+    })
+}
+
+fn writes_axis(block: &Block) -> bool {
+    block.tokens.iter().any(|t| {
+        t.kind == Kind::Word
+            && block
+                .data
+                .axis_of(t.address.as_deref().unwrap_or(""))
+                .is_some()
+            && !t.value_text.as_deref().unwrap_or("").is_empty()
+    })
 }
 
 /// `re.match(r"\s*([A-Za-z_][A-Za-z0-9_]*)", text)`: the name.
@@ -3105,6 +3113,123 @@ fn call_name(text: &str) -> Option<String> {
 pub fn line_has_call_of(step: &Step, tracker: &mut PathTracker) -> Option<String> {
     ensure_data(tracker);
     line_has_call(&block_of(step, tracker))
+}
+
+/// A cheap test before [`line_has_call_of`]: may the block of `step` call a program?
+pub fn may_call(step: &Step, tracker: &mut PathTracker) -> bool {
+    let entries = Rc::clone(&tracker.entries);
+    let signs = CallSigns {
+        calls_found: !step.calls.is_empty(),
+        written: step.entries.iter().map(|(entry, _, _)| entries.of(entry)),
+        macro_seen: &mut false,
+    };
+    let in_force = |tracker: &&mut PathTracker| {
+        let interp = &tracker.interp;
+        interp.groups().iter().any(|(_, value)| {
+            interp
+                .code_entry(&value.code)
+                .is_some_and(|read| read.modal_data())
+        })
+    };
+    let text_calls = |tracker: &mut &mut PathTracker| {
+        let text: Vec<char> = step.masked.chars().collect();
+        data(tracker)
+            .calls
+            .iter()
+            .any(|regex| regex.search(&text).is_some())
+    };
+    code_entry::may_call(
+        CallReading::Walk,
+        signs,
+        &mut { tracker },
+        in_force,
+        text_calls,
+    )
+}
+
+/// After the block of `step`, for a command that writes moves from where the tool stands
+/// (Expand, Rotate, Mirror): a call that is not followed leaves every axis not known, as `G65`
+/// does, and so does a label, which a call or a jump reaches from elsewhere. Asked after the
+/// command's own work for the block. Answers whether the block runs another program.
+///
+/// Extents and the Backplot follow calls and do this in [`crate::walker::PathWalker::call`].
+pub fn forget_after_call(step: &Step, tracker: &mut PathTracker) -> bool {
+    if tracker.interp.modal_program().is_some() || may_call(step, tracker) {
+        ensure_data(tracker);
+        if let Some(call) = call_at(&block_of(step, tracker)) {
+            if !sets_only(&call, tracker) {
+                forget_linear(tracker, &format!("{} (line {})", call, step.line));
+                return true;
+            }
+        }
+    }
+    let flow = |kind: &str| {
+        step.entries
+            .iter()
+            .any(|(entry, _, _)| entry.get("flow").as_str() == Some(kind))
+    };
+    // A jump names the label it goes to (`FN 9: ... GOTO LBL 1`); the line after it is reached
+    // from the line before it.
+    if flow("label") && !flow("jump") {
+        forget_linear(tracker, &format!("label (line {})", step.line));
+    }
+    false
+}
+
+/// [`PathTracker::forget_all`], except that a rotary axis stays where the program wrote it: an
+/// axis that stands turned refuses the blocks below it, and an axis that is not known does not.
+fn forget_linear(tracker: &mut PathTracker, why: &str) {
+    let rotary: Vec<(String, Option<Decimal>)> = {
+        let axes = data(tracker).rotary.clone();
+        axes.iter()
+            .filter(|axis| tracker.pos.contains_key(axis))
+            .map(|axis| (axis.clone(), path::position(&tracker.pos, axis).cloned()))
+            .collect()
+    };
+    tracker.forget_all(why);
+    for (axis, value) in rotary {
+        tracker.pos.insert(&axis, value);
+    }
+}
+
+/// A name the database describes and does not mark as a call, although it is written like one
+/// (Sinumerik `CYCLE832(0.05)`): it sets something on the control and moves no axis.
+fn sets_only(call: &str, tracker: &PathTracker) -> bool {
+    call_name(call)
+        .and_then(|name| tracker.interp.code_entry(&name))
+        .is_some_and(|read| !read.calls() && !read.modal_data() && !read.words_are_data)
+}
+
+/// The rules of the profile that find a program call in the text of a line.
+pub fn call_rules(patterns: &lex::Patterns) -> Vec<Regex> {
+    patterns
+        .outline
+        .iter()
+        .filter(|(kind, _)| kind.as_str() == Some("subprogram-call"))
+        .map(|(_, regex)| regex.clone())
+        .collect()
+}
+
+/// Whether a call rule of the profile (`outline` of kind `subprogram-call`) finds a program
+/// call in the text of a line. A name the database knows as a cycle or a setting is none.
+pub fn text_calls(text: &str, calls: &[Regex], interp: &modal::ModalInterpreter) -> bool {
+    let text: Vec<char> = text.chars().collect();
+    calls.iter().any(|regex| {
+        let Some(found) = regex.search(&text) else {
+            return false;
+        };
+        let part =
+            |span: Option<(usize, usize)>| span.map(|(a, b)| text[a..b].iter().collect::<String>());
+        let written = regex
+            .group_index("text")
+            .and_then(|index| part(found.group(index)))
+            .filter(|t| !t.is_empty())
+            .or_else(|| part(found.group(0)))
+            .unwrap_or_default();
+        call_name(&written)
+            .and_then(|name| interp.code_entry(&name))
+            .is_none_or(|read| read.calls())
+    })
 }
 
 fn writes_values(block: &Block, axes_only: bool) -> Vec<String> {
@@ -4345,8 +4470,11 @@ pub fn refusals_in<'a>(
         add("coordinate-shift", &system);
     }
 
-    if let Some(call) = line_has_call(block) {
+    if let Some(call) = call_at(block) {
         add("call", &call);
+    }
+    if let Some(probe) = cycles::probe_under_cycle(step, &tracker.interp) {
+        add("cycle-probe", &probe);
     }
     if let Some(first) = step.unknown_codes.first() {
         add("unknown-code", first);

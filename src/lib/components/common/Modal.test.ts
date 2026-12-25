@@ -26,6 +26,7 @@ interface Props {
   onCancel: () => void;
   children: Snippet;
   footer?: Snippet;
+  fill?: boolean;
 }
 
 function markup(over: Partial<Props> = {}): string {
@@ -75,5 +76,14 @@ describe('Modal markup', () => {
     const html = markup({ footer: extra });
     expect(html).toContain('<button>Reset</button>');
     expect(html.indexOf('Reset')).toBeLessThan(html.indexOf('data-testid="modal-ok"'));
+  });
+});
+
+describe('Modal: a body that does not scroll (the settings dialog)', () => {
+  const bodyClass = (html: string): string => /<div class="(modal-body[^"]*)"/.exec(html)?.[1] ?? '';
+
+  it('marks the body only when the dialog asks for it', () => {
+    expect(bodyClass(markup()).split(' ')).not.toContain('fill');
+    expect(bodyClass(markup({ fill: true })).split(' ')).toContain('fill');
   });
 });

@@ -899,7 +899,7 @@ label, a variable, a message. gEdit reads these as what they are, not as unknown
   program named `Test` keeps `Test`.
 - The colon words `VCONST`, `VC` and `HSC-MODE` are known: `FUNCTION TURNDATA SPIN
   VCONST:ON VC:120` and `CYCL DEF 32.2 HSC-MODE:1 TA0.5` raise no unknown marks.
-- `PLANE POINTS P1X+0 P1Y+0 … P3Z+32.5` and the auxiliary points of an FK contour
+- `PLANE POINTS P1X+0 P1Y+0 … P3Z+27.5` and the auxiliary points of an FK contour
   (`FC … P1X+70 P1Y+60`) are words with a value, not unknown text. Double-clicking
   `241,781` selects the whole number, decimal comma included.
 - A `%` in a comment (`; INPUT 50...150 %`) is a percent sign. Klartext has no tape marker,

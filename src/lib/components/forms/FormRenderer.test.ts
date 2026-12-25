@@ -18,6 +18,8 @@ interface Props {
   errors?: Record<string, Msg>;
   context?: { addresses?: string[] };
   idPrefix?: string;
+  layout?: 'stacked' | 'rows';
+  indent?: readonly string[];
   onChange: (id: string, value: unknown) => void;
 }
 
@@ -280,5 +282,79 @@ describe('idPrefix', () => {
     const html = field([spec], { units: 'mm' });
     expect(html).toContain('id="field-units"');
     expect(html).toContain('id="field-units-help"');
+  });
+});
+
+describe('the rows layout (a page of settings: one line per field)', () => {
+  const fields: FieldSpec[] = [
+    { id: 'size', type: 'integer', label: 'Size', help: 'In pixels.' },
+    { id: 'wrap', type: 'bool', label: 'Wrap' },
+    { id: 'python', type: 'file', label: 'Interpreter' },
+  ];
+  const values = { size: 14, wrap: true, python: '' };
+  const classOf = (html: string, id: string): string =>
+    new RegExp(`<div class="([^"]*)"[^>]*data-field="${id}"`).exec(html)?.[1] ?? '';
+
+  it('marks every field as a row, and no field without the layout', () => {
+    const rows = markup({ fields, values, layout: 'rows' });
+    const stacked = markup({ fields, values });
+    for (const f of fields) {
+      expect(classOf(rows, f.id).split(' ')).toContain('row');
+      expect(classOf(stacked, f.id).split(' ')).not.toContain('row');
+    }
+  });
+
+  it('names the field type on the wrapper, which is what sizes the control', () => {
+    const html = markup({ fields, values, layout: 'rows' });
+    expect(html).toMatch(/data-field="size"[^>]*data-kind="integer"/);
+    expect(html).toMatch(/data-field="python"[^>]*data-kind="file"/);
+  });
+
+  // The grid only places the elements: a screen reader and the Tab key meet the label, the
+  // control and the help in the same order as in the stacked form.
+  it('keeps the order of the label, the control and the help in the document', () => {
+    const strip = (html: string): string => html.replace(/ class="[^"]*"/g, '').replace(/<!--.*?-->/g, '');
+    expect(strip(markup({ fields, values, layout: 'rows' }))).toBe(strip(markup({ fields, values })));
+  });
+});
+
+describe('a longer explanation, folded away (`more`)', () => {
+  const spec: FieldSpec = { id: 'space', type: 'integer', label: 'Space', help: '0 means no limit.', more: 'The newest is kept.' };
+
+  it('is a native disclosure whose first line is the help, with the word that opens it', () => {
+    const html = field([spec], { space: 500 });
+    expect(html).toContain('data-testid="form-more"');
+    expect(html).toMatch(/<details[^>]*>\s*<summary[^>]*>[\s\S]*0 means no limit\.[\s\S]*More[\s\S]*<\/summary>[\s\S]*The newest is kept\.[\s\S]*<\/details>/);
+    // Closed until asked for.
+    expect(html).not.toMatch(/<details[^>]*\bopen\b/);
+  });
+
+  it('still describes the control by its help', () => {
+    const html = field([spec], { space: 500 });
+    expect(html).toContain('aria-describedby="field-space-help"');
+    expect(html).toMatch(/id="field-space-help"[^>]*>0 means no limit\./);
+    expect(html).toMatch(/id="field-space-more"[^>]*>The newest is kept\./);
+  });
+
+  it('is not drawn for a field without one', () => {
+    const html = field([{ ...spec, more: undefined }], { space: 500 });
+    expect(html).not.toContain('form-more');
+    expect(html).toMatch(/<p class="form-help[^"]*" id="field-space-help">/);
+  });
+});
+
+describe('an option of the field before it (`indent`)', () => {
+  const fields: FieldSpec[] = [
+    { id: 'copy', type: 'bool', label: 'Keep a copy' },
+    { id: 'count', type: 'integer', label: 'Versions' },
+  ];
+  const classOf = (html: string, id: string): string[] =>
+    (new RegExp(`<div class="([^"]*)"[^>]*data-field="${id}"`).exec(html)?.[1] ?? '').split(' ');
+
+  it('is marked in the rows layout only, and only the fields named', () => {
+    const rows = markup({ fields, values: {}, layout: 'rows', indent: ['count'] });
+    expect(classOf(rows, 'count')).toContain('indent');
+    expect(classOf(rows, 'copy')).not.toContain('indent');
+    expect(classOf(markup({ fields, values: {}, indent: ['count'] }), 'count')).not.toContain('indent');
   });
 });

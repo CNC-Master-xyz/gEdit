@@ -79,11 +79,20 @@ scenario('m2-settings', { timeout: 300, files: { [`${CONFIG}/settings.json`]: BR
   // P4g (the prelude, an intentional change, plan §6.9 rule 44) adds three more behind them, none
   // a settings page either: Keyboard, Packages and Configuration (keys, script packages and the
   // configuration zip act on their own files).
+  // Settings layout step 3 (an intentional change, docs/planning/settings-ui.md) lists the ten
+  // pages in four groups, which moves Scripts beside Packages: General (Appearance, Editor,
+  // Assistance, Files), Machines and dialects (Machines, Profiles), Extensions (Scripts,
+  // Packages), gEdit (Keyboard, Configuration).
   h.check(
-    'the five pages of §7.7 are there in order, with the Machines and Profiles tabs and the P4g Keyboard, Packages and Configuration tabs behind them',
+    'the ten pages are there in the order of their four groups',
     JSON.stringify(categories) ===
-      JSON.stringify(['appearance', 'editor', 'assistance', 'files', 'scripts', 'machines', 'profiles', 'keyboard', 'packages', 'configuration']),
+      JSON.stringify(['appearance', 'editor', 'assistance', 'files', 'machines', 'profiles', 'scripts', 'packages', 'keyboard', 'configuration']),
     categories,
+  )
+  h.check(
+    'and the four group headings stand in the page list',
+    JSON.stringify(h.qa('settings-tab-group').map((e) => e.dataset.group)) === JSON.stringify(['general', 'machines', 'extensions', 'program']),
+    h.qa('settings-tab-group').map((e) => e.dataset.group),
   )
   h.check('Appearance is open first', h.q('settings-page')?.dataset.category === 'appearance')
   h.check('its fields are drawn with labels, not with i18n keys', !!field(h, 'appearance.theme') && !!field(h, 'appearance.editorFontSize') && !/settings\.appearance/.test(dialog()?.textContent ?? ''), dialog()?.textContent?.slice(0, 120))

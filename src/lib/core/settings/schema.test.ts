@@ -3,7 +3,7 @@
 // enforces that at compile time once a key is added, so it is checked here.
 
 import { describe, expect, it } from 'vitest';
-import { DEFAULTS, SETTINGS_VERSION, SETTING_FIELDS, type Settings } from './schema';
+import { DEFAULTS, SETTINGS_VERSION, SETTING_FIELDS, groupKey, isShown, type Settings } from './schema';
 import { mergeSettings } from './merge';
 import { LOCALES, offersLanguageChoice } from '$lib/i18n/locale';
 import { validateFields } from '$lib/core/forms/validate';
@@ -110,5 +110,65 @@ describe('settings schema', () => {
     expect(row?.category).toBe('appearance');
     expect(row?.dialog).toBe(offersLanguageChoice());
     expect(row?.dialog).toBe(LOCALES.length > 1);
+  });
+});
+
+describe('groups and options of another setting (the settings dialog, layout step 2)', () => {
+  const shown = SETTING_FIELDS.filter((m) => m.dialog);
+  const pages = [...new Set(shown.map((m) => m.category))];
+
+  it('groups every row of a page or none', () => {
+    for (const category of pages) {
+      const rows = shown.filter((m) => m.category === category);
+      const grouped = rows.filter((m) => m.group !== undefined).length;
+      expect([0, rows.length], category).toContain(grouped);
+    }
+  });
+
+  it('keeps the rows of a group together in the table', () => {
+    for (const category of pages) {
+      const runs = shown.filter((m) => m.category === category).map((m) => m.group).filter((g, i, all) => g !== all[i - 1]);
+      expect(new Set(runs).size, category).toBe(runs.length);
+    }
+  });
+
+  it('builds the heading key from the page and the group', () => {
+    expect(groupKey('files', 'copies')).toBe('settings.groups.files.copies');
+  });
+
+  it('makes a row an option only of an earlier row of its own page and group, with values that row can take', () => {
+    const options = shown.filter((m) => m.showWhen !== undefined);
+    expect(options.map((m) => m.key)).toEqual([
+      'assist.acceptOnEnter',
+      'files.backupCount',
+      'files.backupTotalMb',
+      'files.backupOrphanDays',
+    ]);
+    for (const option of options) {
+      const when = option.showWhen!;
+      const parent = shown.find((m) => m.key === when.key);
+      expect(parent, option.key).toBeDefined();
+      expect(parent!.category).toBe(option.category);
+      expect(parent!.group).toBe(option.group);
+      expect(shown.indexOf(parent!)).toBeLessThan(shown.indexOf(option));
+      // An option of an option would need two things switched on to be found.
+      expect(parent!.showWhen).toBeUndefined();
+      const choices = (parent!.field.choices ?? []).map((c) => c.value);
+      for (const value of when.values) expect(choices, option.key).toContain(value);
+      // Shown by default, so a new user sees it.
+      expect(isShown(option, DEFAULTS as unknown as Record<string, unknown>)).toBe(true);
+    }
+  });
+
+  it('shows a row without a condition always, and one with a condition only for its values', () => {
+    expect(isShown({}, {})).toBe(true);
+    const when = { showWhen: { key: 'files.backup' as const, values: ['history'] } };
+    expect(isShown(when, { 'files.backup': 'history' })).toBe(true);
+    expect(isShown(when, { 'files.backup': 'off' })).toBe(false);
+    expect(isShown(when, {})).toBe(false);
+  });
+
+  it('names a key for a longer explanation on every row', () => {
+    for (const m of SETTING_FIELDS) expect(m.moreKey).toBe(`settings.${m.key}.more`);
   });
 });

@@ -525,6 +525,10 @@ describe('the point-less feeds option (T084)', () => {
   it('has a help text that names no one step, since the choices differ between mill and lathe (manual-check D4-1, D4-2)', () => {
     const help = t('machines.param.pointlessFeedsHelp');
     expect(help).not.toMatch(/\d\.\d/);
+    // The longer explanation is folded away behind "More"; it names no step either.
+    const more = t('machines.param.pointlessFeedsMore');
+    expect(more).not.toMatch(/\d\.\d/);
+    expect(byId(machineFields(declOf('fanuc-gcode'), dbOf('fanuc-gcode')), FIELD_POINTLESS_FEEDS)?.more).toBe(more);
     for (const id of ['fanuc-gcode', 'fanuc-lathe']) {
       expect(byId(machineFields(declOf(id), dbOf(id)), FIELD_POINTLESS_FEEDS)?.help, id).toBe(help);
     }

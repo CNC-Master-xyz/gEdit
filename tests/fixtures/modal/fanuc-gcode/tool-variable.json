@@ -1,0 +1,9 @@
+{
+  "input": "../../scripts/tool_list/fanuc-tool-variable/input.nc",
+  "states": [
+    {"line": 4, "after": {"tool": "1", "block": {"toolChange": true}}},
+    {"line": 9, "after": {"tool": "", "block": {"toolChange": true}}},
+    {"line": 14, "after": {"tool": "", "block": {"toolChange": true}}},
+    {"line": 17, "after": {"tool": "1", "block": {"toolChange": true}}}
+  ]
+}

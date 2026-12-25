@@ -101,7 +101,7 @@
 // The bug-fix round B1 adds three more rules without a field: a `syntax.labelAfter` jump is
 // never a label definition (`GOTOF:20` is the jump to the main block `:20`); where words are
 // separated, an address may carry digits in front of one axis letter when a signed value
-// follows (`P1X+0`, `P3Z+32.5`: the points of Klartext `PLANE POINTS` and of FK); and an
+// follows (`P1X+0`, `P3Z+27.5`: the points of Klartext `PLANE POINTS` and of FK); and an
 // unclosed string or `[` runs to the end of the line, which `mask.ts` and the program checks
 // follow.
 //
@@ -1856,7 +1856,7 @@ export function tokenizeLine(line: string, cp: CompiledProfile, prev?: LineState
         }
       }
       // B1: the points of `PLANE POINTS` and of the FK helper points carry their number
-      // inside the address, in front of one axis letter: `P1X+0`, `P3Z+32.5` (TNC 640
+      // inside the address, in front of one axis letter: `P1X+0`, `P3Z+27.5` (TNC 640
       // user's manual, PLANE POINTS and FK auxiliary points). Only with a signed value, as
       // for `DR2+0.05`, so `P1X` alone or `P1XY+1` stays what it was.
       if (!found && digits > letters && digits + 1 < chunkEnd && isLetter(line.charCodeAt(digits))) {

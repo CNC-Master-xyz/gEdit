@@ -551,7 +551,7 @@ describe('the program map', () => {
         'N100 SUB_PROG P3',
         'N110 RAHMEN P3',
         'N115 RAHMEN',
-        'N120 PCALL/_N_WKS_DIR/_N_WELLE_WPD/WELLE(1,2)',
+        'N120 PCALL/_N_WKS_DIR/_N_FLANSCH_WPD/FLANSCH(1,2)',
         'N130 EXTCALL("SURFACE_1")',
         'N135 ISOCALL PROGNAME',
         'N140 CALLPATH("/_N_WKS_DIR/_N_MYWPD_WPD")',
@@ -562,7 +562,7 @@ describe('the program map', () => {
     ).toEqual([
       'subprogram-call@1: SUB_PROG P3',
       'subprogram-call@2: RAHMEN P3',
-      'subprogram-call@4: PCALL/_N_WKS_DIR/_N_WELLE_WPD/WELLE',
+      'subprogram-call@4: PCALL/_N_WKS_DIR/_N_FLANSCH_WPD/FLANSCH',
       'subprogram-call@5: EXTCALL("SURFACE_1")',
       'subprogram-call@6: ISOCALL PROGNAME',
       'end@10: LOOP_END: M30',

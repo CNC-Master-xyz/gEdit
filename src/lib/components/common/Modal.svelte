@@ -32,6 +32,12 @@
     children: Snippet;
     /** Extra controls next to Cancel ("Reset category", "Open settings file"). */
     footer?: Snippet;
+    /**
+     * The body does not scroll: the content fills it and scrolls its own parts (the settings
+     * dialog keeps its page list in place and scrolls the page). For a panel of a fixed height
+     * (`ModalOptions.large`).
+     */
+    fill?: boolean;
   }
 
   let {
@@ -45,6 +51,7 @@
     onCancel,
     children,
     footer,
+    fill = false,
   }: Props = $props();
 
   let panel = $state<HTMLElement | undefined>(undefined);
@@ -140,7 +147,7 @@
   bind:this={panel}
 >
   <h2 class="modal-title">{title}</h2>
-  <div class="modal-body">{@render children()}</div>
+  <div class="modal-body" class:fill>{@render children()}</div>
   <div class="modal-footer">
     <div class="modal-extra">{#if footer}{@render footer()}{/if}</div>
     {#if !hideOk}
@@ -185,6 +192,13 @@
     min-height: 0;
     padding-right: 4px;
     overflow-y: auto;
+  }
+
+  .modal-body.fill {
+    display: flex;
+    flex-direction: column;
+    padding-right: 0;
+    overflow: hidden;
   }
 
   .modal-footer {

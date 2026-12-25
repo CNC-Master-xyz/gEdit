@@ -2354,7 +2354,7 @@ pub fn tokenize_chars(
                 }
             }
             // B1: the points of `PLANE POINTS` and of the FK helper points carry their number
-            // inside the address, in front of one axis letter: `P1X+0`, `P3Z+32.5`.
+            // inside the address, in front of one axis letter: `P1X+0`, `P3Z+27.5`.
             if found.is_none()
                 && digits > letters
                 && digits + 1 < chunk_end

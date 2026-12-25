@@ -278,7 +278,11 @@ that machine.
    yours](profiles.md) is offered when the profile it starts from has them, with the same
    fields as that profile.)
 2. Fill in the form. What it offers comes from the dialect, so a lathe gets fields a mill
-   does not:
+   does not. The form is shown a part at a time: **General**, **Channels** (where the dialect
+   has them), **Numbers** and **Motion and limits** are tabs at its top, which stay in place
+   while the part scrolls, as do **Save machine** and **Cancel** at its bottom. A part you
+   are not looking at keeps what you entered, and a part with a wrong entry has a `!` on its
+   tab. The table lists the fields of all parts:
 
 | Field | |
 |---|---|
@@ -309,7 +313,7 @@ A note that a hand edit of the file made longer makes the machine unusable from 
 start — it is then listed on the Machines page with the reason and cannot be picked until
 the note is shortened in the file.
 
-3. **Save.**
+3. **Save machine.**
 
 Afterwards:
 
@@ -873,7 +877,7 @@ with no channel settings, or with *No channels*, reads every program as one stre
 | **Advanced** | Closed unless the settings need it. The patterns that find a section start and end, the file names, a marker in the program, and, per rule, a start and digits or a pattern, and a pattern for the partners. **Help with patterns** says where [Regular expressions](regex.md) is |
 
 Everything a field needs is said under it in plain words, and a wrong entry is quoted back
-to you: “M3OO”: not a number. **Save** stays disabled while a field is wrong, and the
+to you: “M3OO”: not a number. **Save machine** stays disabled while a field is wrong, and the
 step lists what to fix. That holds for the whole machine: you cannot save its unit or its
 name either until the channel settings are fixed or removed with *No channels*.
 

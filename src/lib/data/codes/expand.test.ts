@@ -110,11 +110,20 @@ describe('P4.6: the expansion schemas of the shipped databases', () => {
       );
       expect(roleMap(loaded), code).toEqual(rawRoles);
     }
-    // A role only stands on an entry with a schema.
+    // Without a schema only the repeat count has a role: the tracker counts the steps by it.
     for (const raw of FILES[dialect].codes) {
       if (raw.expand !== undefined) continue;
-      const roles = ((raw.params ?? []) as Record<string, unknown>[]).filter((p) => p.expandRole !== undefined);
+      const roles = ((raw.params ?? []) as Record<string, unknown>[]).filter((p) => p.expandRole !== undefined && p.expandRole !== 'repeat');
       expect(roles, String(raw.code)).toEqual([]);
+    }
+  });
+
+  it('marks the repeat count of every Fanuc cycle, with or without a schema', () => {
+    for (const dialect of DIALECTS.filter((d) => d.startsWith('fanuc'))) {
+      const cycles = FILES[dialect].codes.filter((e) => (e.sets as Record<string, unknown> | undefined)?.cycle === 'start');
+      const counts = cycles.flatMap((e) => ((e.params ?? []) as Record<string, unknown>[]).filter((p) => p.label === 'Repeat count').map((p) => [e.code, p.expandRole]));
+      expect(counts.length, dialect).toBeGreaterThan(5);
+      expect(counts.filter(([, role]) => role !== 'repeat'), dialect).toEqual([]);
     }
   });
 

@@ -21,7 +21,7 @@ use crate::modal::{self, Setting};
 use crate::path::{self, Event, Extra, Step};
 use crate::run;
 use crate::script::{self, Outcome};
-use crate::walker::{hole_event, Call, PathWalker};
+use crate::walker::{hole_event, Call, Offset, PathWalker};
 
 const TITLE: &str = "Extents";
 
@@ -381,10 +381,15 @@ fn message_of(slot: &Slot) -> String {
             times(count, "block", "blocks")
         ),
         "arc" => format!(
-            "{}, first {}, whose centre or plane is not known: the end points are in the \
-             ranges, the arc between them is not resolved.",
+            "{}, first {}, whose {}: the end points are in the ranges, the arc between them \
+             is not resolved.",
             times(count, "arc", "arcs"),
-            detail
+            detail,
+            if slot.key == path::TURNS_UNREAD {
+                "number of turns (TURN) is a variable"
+            } else {
+                "centre or plane is not known"
+            }
         ),
         "polar" => format!(
             "{}, first {}, that cannot be resolved from the pole (no pole, no radius or \
@@ -571,10 +576,12 @@ impl<'a> Extents<'a> {
     }
 
     /// A code of the `offset` group: a new group when it changes the offset.
-    fn change_offset(&mut self, code: &str, line: i64, has_values: bool) {
+    fn change_offset(&mut self, offset: &Offset) {
+        let (code, line) = (offset.name.as_str(), offset.line);
         self.offset_codes += 1;
         if let Some(current) = self.groups.last() {
-            if current.code.as_deref() == Some(code) && !(has_values && current.positions) {
+            let same = current.code.as_deref() == Some(code) && !offset.variable;
+            if same && !(offset.values && current.positions) {
                 return;
             }
             if !current.positions && self.scopes[current.scope].empty() {
@@ -606,7 +613,8 @@ impl<'a> Extents<'a> {
     fn tool_scope(&mut self) -> Option<usize> {
         let tool = self.walker.tracker.interp.tool()?.clone();
         let station = if tool.station.is_empty() {
-            tool.written.clone()
+            // A variable for a number: no two such changes are known to load the same tool.
+            format!("{} (line {})", tool.written, tool.line)
         } else {
             tool.station.clone()
         };
@@ -859,7 +867,7 @@ impl<'a> Extents<'a> {
             self.tool_words.insert(number, word);
         }
         self.record = record;
-        self.block(step, number, &walked.holes);
+        self.block(step, number, &walked.holes, &walked.offsets);
         if record && !self.following {
             self.after_call(step, number);
         } else if !record {
@@ -907,7 +915,7 @@ impl<'a> Extents<'a> {
         }
     }
 
-    fn block(&mut self, step: &Step<'a>, line: i64, holes: &[Hole]) {
+    fn block(&mut self, step: &Step<'a>, line: i64, holes: &[Hole], offsets: &[Offset]) {
         let moves = &step.moves;
         for (entry, code, _) in &step.entries {
             let diameter = self.walker.tracker.entries.of(entry).sets.text("diameter");
@@ -917,14 +925,12 @@ impl<'a> Extents<'a> {
         }
 
         // Work offsets come first: the block's own positions are in the new offset.
+        for offset in offsets {
+            self.change_offset(offset);
+        }
         for (entry, code, _) in &step.entries {
-            if entry.get("group").as_str() == Some("offset") {
-                self.change_offset(
-                    code,
-                    line,
-                    !moves.is_empty() && modal::axis_words_of(entry) == Some("data"),
-                );
-            } else if entry.get("shift").is_true()
+            if entry.get("group").as_str() != Some("offset")
+                && entry.get("shift").is_true()
                 && self.record
                 && (!moves.is_empty() || bare(&step.tokens, &step.entries))
             {

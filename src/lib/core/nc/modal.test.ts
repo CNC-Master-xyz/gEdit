@@ -333,6 +333,26 @@ describe('frames, tool centre point and the plane (rules 13-15)', () => {
     expect(s[3].frame).toBeNull();
   });
 
+  it('rule 3: a one-shot move (G31) leaves the cycle in force', () => {
+    const last = (block: string) => walk(ctx('fanuc-gcode'), ['G98 G81 X10. Y10. Z-5. R2. F100.', block])[1].activeCycle?.code ?? null;
+    expect(last('G31 X20. F50.')).toBe('G81');
+    expect(last('G1 X20. F50.')).toBeNull();
+  });
+
+  it('rule 13: a mirror ends for the axes G50.1 names, and with it the frame once none is left', () => {
+    const open = (profile: string, lines: string[]) => walk(ctx(profile), lines).map((x) => x.frame?.code ?? null);
+    const M = 'G51.1';
+    for (const profile of ['fanuc-gcode', 'fanuc-lathe']) {
+      expect(open(profile, ['G51.1 X0. Z0.', 'G50.1 X0.', 'G50.1 Z0.']), profile).toEqual([M, M, null]);
+      // Built up over two blocks; each code is modal on its own axis.
+      expect(open(profile, ['G51.1 X0.', 'G51.1 Z0.', 'G50.1 Z0.', 'G50.1 X0.']), profile).toEqual([M, M, M, null]);
+      // All axes at once, in one block or without a word.
+      expect(open(profile, ['G51.1 X0. Z0.', 'G50.1 X0. Z0.', 'G51.1 X0. Z0.', 'G50.1']), profile).toEqual([M, null, M, null]);
+      // An axis that is not mirrored ends nothing.
+      expect(open(profile, ['G51.1 X0.', 'G50.1 Z0.', 'G50.1 X0.']), profile).toEqual([M, M, null]);
+    }
+  });
+
   it('rule 13: a Siemens frame code written without values closes its group', () => {
     const s = walk(ctx('sinumerik-mill'), ['CYCLE800(1,"TC1",200000,57,0,0,0,0,30,0,0,0,0,-1,100,1)', 'CYCLE800()']);
     expect(s[0].frame?.code).toBe('CYCLE800');

@@ -9,7 +9,7 @@ import { hasKey } from '$lib/i18n';
 import { ROLES, ROLE_COLORS } from '$lib/core/grammar/roles';
 import { roleColorProblem } from '$lib/core/grammar/contrast';
 import type { ProfileColors } from '$lib/core/profiles/types';
-import RoleColorRows, { cellOf, editColor, modesOrder, normalizeColor, ratioText, resetColor } from './RoleColorRows.svelte';
+import RoleColorRows, { cellOf, editColor, modesOrder, normalizeColor, ratioText, resetColor, shownModes } from './RoleColorRows.svelte';
 
 const DARK_OWN = '#ffcc00';
 const LIGHT_OWN = '#7a3d00';
@@ -178,5 +178,33 @@ describe('the source', () => {
     const styles = [...source.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n');
     expect(styles).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/);
     expect(styles).toContain('var(--border-color)');
+  });
+});
+
+// Settings layout step 3: one theme's colours at a time, the theme in use first.
+describe('the switch between the themes', () => {
+  it('has a message for its words', () => {
+    for (const key of ['both', 'viewLabel']) expect(hasKey(`appearance.codeColors.${key}`), key).toBe(true);
+  });
+
+  it('draws one theme, both, or the chosen one and any theme with a colour that cannot be saved', () => {
+    const order = modesOrder('light');
+    expect(shownModes(order, 'light', [])).toEqual(['light']);
+    expect(shownModes(order, 'dark', [])).toEqual(['dark']);
+    expect(shownModes(order, 'both', [])).toEqual(['light', 'dark']);
+    // The message of a colour that cannot be saved is the reason Save is blocked.
+    expect(shownModes(order, 'light', ['dark.gcode'])).toEqual(['light', 'dark']);
+    expect(shownModes(order, 'light', ['light.gcode'])).toEqual(['light']);
+  });
+
+  it('starts on the theme in use and only hides the other column, which stays in the table', () => {
+    const html = markup({ firstMode: 'light' });
+    const tags = cells(html);
+    expect(tags).toHaveLength(ROLES.length * 2);
+    const hidden = (tag: string): boolean => /\shidden(=""|\s|>)/.test(tag);
+    expect(tags.filter((tag) => attr(tag, 'data-mode') === 'light').some(hidden)).toBe(false);
+    expect(tags.filter((tag) => attr(tag, 'data-mode') === 'dark').every(hidden)).toBe(true);
+    const views = html.match(/<button[^>]*data-testid="role-color-view"[^>]*>/g) ?? [];
+    expect(views.map((tag) => `${attr(tag, 'data-view')}:${attr(tag, 'aria-pressed')}`)).toEqual(['light:true', 'dark:false', 'both:false']);
   });
 });

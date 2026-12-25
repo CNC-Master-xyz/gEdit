@@ -305,3 +305,39 @@ fn the_word_that_names_the_tool() {
         assert!(walker.tool_named(&next.step, 2).is_none());
     }
 }
+
+// A tool number gEdit cannot read is a change to an unknown tool: a variable, and a number
+// the profile's own tool pattern does not match. Neither leaves the tool before in place.
+#[test]
+fn a_tool_number_that_cannot_be_read_names_no_tool() {
+    let shipped = context("fanuc-gcode");
+    let mut profile = shipped.get("profile").as_obj().expect("a profile").clone();
+    let mut call = profile
+        .get("toolCall")
+        .and_then(Json::as_obj)
+        .expect("toolCall")
+        .clone();
+    call.insert(
+        "tool",
+        Json::Str(r"(?<![A-Z])T(?<tool>\d{1,4})(?!\d)".into()),
+    );
+    profile.insert("toolCall", Json::Obj(call));
+    let mut narrow = shipped.as_obj().expect("a context").clone();
+    narrow.insert("profile", Json::Obj(profile));
+    let context = Json::Obj(narrow);
+
+    let cp = compiled(&context);
+    let mut walker = PathWalker::new(&context, &cp, true);
+    let mut state = None;
+    let mut change = |line: &str, number: i64| {
+        let walked = walker.line(line, number, state.take(), true);
+        let tool = walker.tool_named(&walked.step, number);
+        state = Some(walked.state);
+        tool.map(|(tool, _)| (tool.station, tool.written))
+    };
+    assert_eq!(change("T1 M6", 1), Some(("1".into(), "T1".into())));
+    change("T12345", 2);
+    assert_eq!(change("M6", 3), Some((String::new(), "T12345".into())));
+    change("T#5", 4);
+    assert_eq!(change("M6", 5), Some((String::new(), "T#5".into())));
+}

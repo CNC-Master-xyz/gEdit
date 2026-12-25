@@ -245,9 +245,10 @@ type Flag = fn(&CodeEntry) -> bool;
 
 #[test]
 fn every_flag_counts_only_when_true() {
-    let flags: [(&str, Flag); 7] = [
+    let flags: [(&str, Flag); 8] = [
         ("modal", |read| read.modal),
         ("wordsAreData", |read| read.words_are_data),
+        ("mayStopShort", |read| read.may_stop_short),
         ("fNotFeed", |read| read.f_not_feed),
         ("pitchFeed", |read| read.pitch_feed),
         ("pitchFeedAmbiguous", |read| read.pitch_feed_ambiguous),
@@ -430,6 +431,26 @@ fn the_parameters_are_objects_and_the_addressed_ones_have_a_text_address() {
     );
 }
 
+#[test]
+fn the_repeat_word_is_the_first_parameter_with_the_role_and_an_address() {
+    let repeat = |text: &str| CodeEntry::read(&json(text)).repeat.map(str::to_string);
+    let found = r#"{"params": ["K", {"address": "Q", "expandRole": "peck"}, {"expandRole": "repeat"},
+        {"address": "K", "expandRole": "repeat"}, {"address": "L", "expandRole": "repeat"}]}"#;
+    assert_eq!(repeat(found).as_deref(), Some("K"));
+    for odd in ["null", "true", "1", r#""REPEAT""#, r#"["repeat"]"#] {
+        let text = format!(
+            r#"{{"params": [{{"address": "K", "expandRole": {}}}]}}"#,
+            odd
+        );
+        assert_eq!(repeat(&text), None, "{}", odd);
+    }
+    assert_eq!(
+        repeat(r#"{"params": [{"address": 1, "expandRole": "repeat"}]}"#),
+        None
+    );
+    assert_eq!(repeat(r#"{"code": "G84"}"#), None);
+}
+
 // -- the expansion schema -----------------------------------------------------------
 
 #[test]
@@ -603,13 +624,14 @@ fn translate_latches_a_modal_macro_call_and_asks_nothing_in_force() {
 // -- the rule: commands read the code data here ---------------------------------------
 
 /// The data marks of an entry. Read in `src/code_entry.rs` only.
-const MARKS: [&str; 12] = [
+const MARKS: [&str; 13] = [
     "sets",
     "call",
     "programNumber",
     "modal",
     "wordsAreData",
     "axisWords",
+    "mayStopShort",
     "fNotFeed",
     "pitchFeed",
     "pitchFeedAmbiguous",

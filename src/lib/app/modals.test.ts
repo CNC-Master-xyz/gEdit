@@ -86,6 +86,14 @@ describe('open options and the host’s own dismissal (P3b intB)', () => {
     expect(request.mayClose).toBe(mayClose);
   });
 
+  it('passes `large` on to the request, without making the panel wide', () => {
+    void modals.open(dialog, {}, { large: true });
+    const large = get(currentModal);
+    if (large?.kind !== 'component') throw new Error('expected a component modal');
+    expect(large.large).toBe(true);
+    expect(large.wide).toBeUndefined();
+  });
+
   it('closes a dialog without a hook at once, as before', async () => {
     const result = modals.open(dialog, {});
     await expect(dismissModal()).resolves.toBe(true);

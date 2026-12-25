@@ -10,6 +10,7 @@ The open items and the decisions still to be made are collected in [TODO.md](../
 
 - **Phases 0 to 4 are built.** **v1.2.0 is the first public release** and contains everything up to 2026-12-06 (the owner's decision of that day): Phase 4 (P4a to P4h) with the Wave X and Wave Y batches, the eleven built-in commands written in Rust with no shipped Python (the Python files were the test oracle until 2026-12-11), the demo scripts and **Add Demo Scripts**, the Backplot, the Insert panel and the eight-tab ribbon (see [After v1.2.0](#after-v120), whose heading is kept because the work was planned as coming after the release). v1.0.0 and v1.1.0 were tagged and never published. The owner's test of the release build holds the tag ([v1.2-finish.md](v1.2-finish.md), part B).
 - **After v1.2.0:** the parts D1 to D6 of the finish plan (NC correctness, speed, code leftovers, tests and CI, items that wait on a fact, script ideas); splitting the user guide into more pages. The open items are in [TODO.md](../../TODO.md).
+- **Proposed (2026-12-25, the owner):** five views of the program: path compare, the path coloured by a value, operation cards, a time strip and a setup sheet with a picture. Not designed and not scheduled; see [Views of the program](#views-of-the-program-proposed).
 - **Not planned** ([list below](#not-planned)): simulation, removal of material, DNC, program management, conversational formats, and native menus on Windows and Linux.
 
 The history of each phase follows and is not rewritten; where a row says "planned" or "on `main` next", read the phase's own status line and this section.
@@ -212,6 +213,29 @@ Status: **built on `dev` (2026-12-06) and part of v1.2.0** (the owner's decision
 | Scripting | The eleven bundled commands as built-in commands in Rust (the crate `gedit-nc`), without Python; no script files and no library shipped; demo scripts and **Add Demo Scripts** for the user's own Python scripts (the owner, 2026-12-06) | L | Core | built on `dev` (2026-12-06), in v1.2.0 |
 
 **Scripting, 2026-12-06.** The Python scripts that used to ship with the app (`src-tauri/resources/scripts/`) were replaced by the built-in Rust commands of the crate `gedit-nc`, on the owner's decision that gEdit no longer ships Python scripts and leaves Python entirely to the user. The eleven commands keep their place, forms and results; the Python library `gedit_nc` is no longer provided, gEdit sets no `PYTHONPATH`, and a user script gets the program on stdin and the JSON context file named by `GEDIT_CONTEXT`. The contract of [scripting.md](scripting.md) is otherwise unchanged. The old Python files moved to `tests/python/oracle/` and were not shipped. They stayed as the test oracle that the Rust crate was held equal to. On 2026-12-11 the oracle was retired: its answers are recorded fixtures that the crate's tests replay, and the Python is deleted (AD-60 in [architecture.md](architecture.md), candidate 2 of [deepening.md](deepening.md)). Rows above that name a script file (`extents.py` and the like) describe how the feature was first built.
+
+## Views of the program (proposed)
+
+Status: **on the roadmap since 2026-12-25 (the owner); not designed, not scheduled, not started.** Five features that show a program as a picture. They build on what exists: the segments of the [Backplot](backplot.md), the compare, and the lengths and times of [Statistics and Time](nc-transformations.md#statistics-and-time-estimate). No design note is written yet; each row gets one before it is built. The sizes are first guesses.
+
+| # | Area | Item | Size | Delivery | Builds on |
+|---|---|---|---|---|---|
+| 1 | Backplot, Compare | **Path compare:** two versions of a program overlaid in the Backplot, the unchanged path grey, the removed path red, the added path green. A click on a difference jumps to that place in the compare. For a program that was posted again, where the text diff is thousands of lines and the picture shows that one pocket moved | L | Core | The Backplot, [the aligned diff](file-compare.md#aligned-nc-aware-diff-with-merge) |
+| 2 | Backplot | **Path coloured by a value:** the path coloured by tool, feed, spindle speed or time, with a legend. A feed that is out of line shows as one line of another colour | M | Core | The Backplot. A segment carries its tool today; feed, speed and time are new fields of [the data contract](backplot.md#the-data-contract-in-brief) |
+| 3 | Panels | **Operation cards:** a panel with one card per tool: a small picture of that tool's path, its time and its feed range. A click shows only that tool in the Backplot and moves the editor to it | M | Core | The Backplot, Statistics and Time, the [tool list](nc-transformations.md#tool-list) |
+| 4 | Editor | **Time strip:** a bar over the whole program where width is machining time, not the number of lines, coloured by tool. A click jumps to that place in the program | M | Core | Statistics and Time, which gives the times per tool today |
+| 5 | Output | **Setup sheet with a picture:** one page to print, with the picture of the path, the tool list, the extents and the time per tool | M | Core | The Backplot, the tool list, [Extents](../user/scripts.md#extents), Statistics and Time, [printing](editor-core.md#printing) |
+
+The numbers are those the items had when they were proposed, not a build order. A sensible order starts with 2: it is the smaller one, and 1 and 2 both change only how the segments are coloured. 3 and 4 use the time that 2 adds to a segment.
+
+Open points, for the design notes:
+
+- **How two programs are matched for the path compare:** by geometry with a tolerance, by the lines the aligned diff pairs, or both.
+- **Time without machine data:** a time needs the machine's Motion data. Where it is not set, there is no colour by time, no time on a card and no time strip, and a note says which value is missing. gEdit never makes a number up.
+- **The limits of the Backplot apply to all five:** one channel at a time, subprogram calls are not followed, and what is not drawn is listed and not guessed.
+- **A tool moving along the path** is not part of this. Animation stays in [Not planned](#not-planned).
+
+Two backlog items overlap and stay in the backlog until these are designed: the operation cards give the outline by tool without keywords in comments, and the setup sheet is the template-based tool list and setup sheet output with a picture.
 
 ## Backlog (unscheduled)
 

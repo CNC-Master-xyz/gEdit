@@ -630,6 +630,11 @@ export interface FormLiveResult {
 export interface ModalOptions {
   /** A wide panel. */
   wide?: boolean;
+  /**
+   * A large panel of one size, whatever is in it (the settings dialog): the panel does not grow and
+   * shrink with the page that is shown. The dialog scrolls its own parts (`Modal`'s `fill`).
+   */
+  large?: boolean;
   /** Asked before the host dismisses the dialog on its own; false keeps it open. */
   mayClose?: () => boolean | Promise<boolean>;
 }

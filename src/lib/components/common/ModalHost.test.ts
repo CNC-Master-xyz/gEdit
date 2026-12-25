@@ -42,6 +42,18 @@ describe('ModalHost: wide panel and the question before it closes (P3b intB)', (
     expect(markup()).toMatch(/class="modal-panel[^"]*\bwide\b/);
   });
 
+  it('draws the panel large, with one size, only when the dialog asked for it', () => {
+    void modals.open(dialog, {});
+    expect(markup()).not.toMatch(/class="modal-panel[^"]*\blarge\b/);
+    closeModalForTest();
+    void modals.open(dialog, {}, { large: true });
+    expect(markup()).toMatch(/class="modal-panel[^"]*\blarge\b/);
+    closeModalForTest();
+    // A height, not a max-height: that is what keeps the frame from jumping between pages.
+    const source = readFileSync(new URL('./ModalHost.svelte', import.meta.url), 'utf8');
+    expect(source).toMatch(/\.modal-panel\.large \{[^}]*\bheight: min\(/);
+  });
+
   // The click outside and Esc need a real window (the runtime harness drives them); what a unit
   // test can pin is that neither path resolves the request by itself any more, so the hook is asked.
   it('goes through dismissModal for Esc and for a press outside, never resolving the request itself', () => {
