@@ -2381,7 +2381,10 @@ impl<'a> Run<'a> {
                 Some(group) if self.interp.entries.of(entry).modal => group,
                 _ => continue,
             };
-            if sets_of(&self.interp.entries, entry).text("callAfterMoves").is_some() {
+            if sets_of(&self.interp.entries, entry)
+                .text("callAfterMoves")
+                .is_some()
+            {
                 continue; // below: these calls nest
             }
             if self.interp.entries.of(entry).words_are_data {

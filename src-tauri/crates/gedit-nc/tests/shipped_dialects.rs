@@ -693,7 +693,13 @@ fn positions_under_a_modal_program_call_are_left() {
         ),
         (
             OKUMA,
-            ["G90 G0", "G170 Q2", "G0 X80. Z-10.", "MODOUT", "G0 X80. Z-10."],
+            [
+                "G90 G0",
+                "G170 Q2",
+                "G0 X80. Z-10.",
+                "MODOUT",
+                "G0 X80. Z-10.",
+            ],
         ),
         (
             SINUMERIK,
@@ -805,7 +811,10 @@ fn a_one_shot_cycle_inside_a_modal_one_does_not_end_it() {
 fn a_fanuc_cycle_that_drills_along_w_is_not_moved_in_z_by_half() {
     // With G17 the drilling axis is Z or W, whichever the block writes (B-63534EN, page 214):
     // a shift in Z would change the R level and leave the W.
-    for block in ["G98 G81 X10. Y10. W-10. R2. F100", "G98 G81 X10. Y10. Z-10. W5. R2. F100"] {
+    for block in [
+        "G98 G81 X10. Y10. W-10. R2. F100",
+        "G98 G81 X10. Y10. Z-10. W5. R2. F100",
+    ] {
         let program = [
             "G17 G21 G90 G54",
             "G0 X0. Y0. Z100. W50.",

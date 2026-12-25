@@ -265,8 +265,8 @@ impl<'a> PathWalker<'a> {
                     (address.as_str(), value.as_ref(), *incremental)
                 })
                 .collect();
-            let machine = flags.contains(&Some("machine"))
-                || self.tracker.interp.machine_system().is_some();
+            let machine =
+                flags.contains(&Some("machine")) || self.tracker.interp.machine_system().is_some();
             self.rotary.update(&given, line, machine);
         }
         Turn {
