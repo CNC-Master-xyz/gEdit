@@ -729,3 +729,34 @@ fn a_move_at_a_stored_feed_is_not_timed() {
         answer.says(line, "(F5, a feed that is stored on the machine)");
     }
 }
+
+#[test]
+fn check_program_does_not_compare_a_spindle_position_with_the_top_speed() {
+    let program = [
+        "G15 H1",
+        "S1000 M3",
+        "G297",
+        "S90",
+        "G296",
+        "S95",
+        "M30",
+    ];
+    let mut run = angle_marks(Run::new(&program));
+    run.limits = Some(Json::parse(r#"{"units":"mm","spindle":{"main":80}}"#).expect("limits"));
+    let answer = run.command("program_checks");
+    assert_eq!(
+        check_lines(&answer, "speedLimit"),
+        ["2", "6"],
+        "{}",
+        answer.payload.dump()
+    );
+    // The `G297` above a selection counts.
+    let mut run = angle_marks(Run::new(&program).selected(4, 4));
+    run.limits = Some(Json::parse(r#"{"units":"mm","spindle":{"main":80}}"#).expect("limits"));
+    let answer = run.command("program_checks");
+    assert!(
+        check_lines(&answer, "speedLimit").is_empty(),
+        "{}",
+        answer.payload.dump()
+    );
+}

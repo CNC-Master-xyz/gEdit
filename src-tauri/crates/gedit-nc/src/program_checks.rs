@@ -20,6 +20,7 @@ use crate::modal::{self, py_str, ModalInterpreter};
 use crate::re::{Match, Regex};
 use crate::run::{self, Scope};
 use crate::script::{self, Outcome};
+use crate::word_marks::{set_spindle_word, Angle};
 
 const TITLE: &str = "Program checks";
 
@@ -694,6 +695,8 @@ struct Run<'a> {
     check_travel: bool,
     has_surface: bool,
     has_rpm: bool,
+    /// While an `S` is a position of the spindle (Okuma `G297`), it is no speed to check.
+    angle: Angle,
     twins: HashSet<String>,
     diameter_words: HashSet<String>,
     angular: HashSet<String>,
@@ -883,6 +886,7 @@ impl<'a> Run<'a> {
             check_travel: false,
             has_surface: false,
             has_rpm: false,
+            angle: None,
             twins: HashSet::new(),
             diameter_words: HashSet::new(),
             angular: HashSet::new(),
@@ -1925,6 +1929,8 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
         .filter(|i| tokens[*i].kind == Kind::Word)
         .collect();
 
+    set_spindle_word(&mut run.angle, &run.interp.entries, block.entries(), line);
+
     // -- the facts every check shares ---------------------------------------
     let moves = words.iter().any(|i| {
         let t = &tokens[*i];
@@ -2748,6 +2754,9 @@ fn check_speeds(run: &mut Run, block: &Block, words: &[usize]) {
             let plain = target.0 == "main";
             if plain && dwell {
                 continue; // a dwell's revolutions (`G4 S2`)
+            }
+            if plain && run.angle.is_some() {
+                continue; // a position of the spindle (`G297`, `S90`)
             }
             if upper_bound || lower_bound {
                 if !upper_bound {
