@@ -1,9 +1,10 @@
 # More dialects: the plan
 
-Status: **proposed on 2026-12-25; the owner confirmed the order the same day (D7.1, then
-D7.2). Nothing is started.** Like every milestone after v1.2.0, a step starts only when the
-owner says so ([part D of the finish plan](v1.2-finish.md#d-after-v120)); this plan is step
-**D7** there.
+Status: **started on the owner's word on 2026-12-25.** The owner confirmed the order (D7.1,
+then D7.2) and said to go on without waiting for answers, so the three decisions of the
+prelude stand as proposed until the owner changes them. D7.0 is done; D7.1 is in work. Each
+finished part is committed to `dev`. This plan is step **D7** of
+[part D of the finish plan](v1.2-finish.md#d-after-v120).
 
 gEdit reads six dialects. The manuals knowledge base holds enough to add nine more controls
 and a set of machine presets. Which manuals are there, with pages, is on
@@ -43,7 +44,7 @@ Every step delivers the same parts. A step is done when all of them are there.
 | Code file | `src/lib/data/codes/<id>.json` | A child that adds, replaces and removes entries, or a file of its own where the same number means something else. Every entry marked "review pending" |
 | Detection | The profile's `detect` block, `contradiction.ts` | See [decision 1](#d70-the-prelude) |
 | Templates | The code file's `templates`, `tests/fixtures/templates/<id>/` | Program start, tool change, the drilling cycles; more only where the manual is clear |
-| Sample program | `src/lib/data/samples/` | Written by us, never taken from a real program |
+| Sample program | `src/lib/data/samples/` | Only for a new syntax family or machine type: samples go by those, and the Okuma and ISO milling samples exist. Written by us, never taken from a real program |
 | The built-in commands | The crate `gedit-nc` | Tool list, Check Program, the transformations, cycle expansion and the backplot read the new dialect. A code the crate cannot read safely is refused, not guessed |
 | Fixtures and tests | `tests/fixtures/nc/<id>/`, `tests/fixtures/tokens/<id>.json`, the resolved code file | Public programs become fixtures; private ones stay in `tests/real/` |
 | Machine settings | The profile's `machineParams` | Only what the manual says is a machine setting |
@@ -76,13 +77,9 @@ The prelude also reads the crate `gedit-nc` for what it assumes about the Okuma 
 families (lathe meanings, the tool word), so D7.1 and D7.2 start from a list and not from
 surprises. No code changes in the prelude.
 
-A first look on 2026-12-25, by searching the sources and not by reading them through: the
-crate names Okuma only where it describes something the profile or the code file sets (the
-`$` continuation line, the LAP contour as a code group, the feed-unit word), and no Okuma
-lathe meaning is written into it by name. Klartext has handling of its own in most modules.
-That makes a child of the Okuma profile with a code file of its own look like the Sinumerik
-milling profile did: data first, code only where a test shows a gap. The prelude's reading
-still has to confirm it.
+The full read is done (2026-12-25): the crate has no switch on a dialect, so both children are
+data first, with four small code gaps and several inherited lists to restate. See
+[what adding a dialect touches](#d70-findings-what-adding-a-dialect-touches).
 
 ### D7.1 Okuma OSP machining centre
 
@@ -94,8 +91,10 @@ still has to confirm it.
 - **Code file:** of its own, not a child. On these controls the same numbers mean different
   things than on the lathe (`G53`–`G59` are tool length compensation), so inheriting the
   lathe entries would be wrong by default.
-- **Detection:** the guard that exists today (`G15 H`, `G16 H`, `G56 H`) becomes the rule
-  that picks the new profile, and the three public milling programs move to it.
+- **Detection:** `G56 H` (tool length compensation, which the lathe does not write) is the
+  marker that picks the new profile. `G15 H` and `G16 H` are not: the lathe writes them too
+  (found by the prelude; the first version of this plan had it wrong). The syntax note names
+  the other markers. The three public milling programs move to the new profile.
 - **Closes:** roadmap R9 with T089 and T100, and the two warnings in the user guide.
 - **Stays open:** OSP-P300 machining centres, which have no manual in the knowledge base.
 
@@ -163,6 +162,130 @@ Each is independent and small; any of them can also be done earlier.
 - **Fagor 8070 milling:** a basic profile with the code list and the canned cycles. The `#`
   statements and the `V.` variables are highlighted and get no code help until the
   programming manual is there.
+
+## D7.0 findings: what adding a dialect touches
+
+Read on 2026-12-25 from the sources; no test was run. In short: a child profile with a code
+file of its own can be read by the crate as it is, but a child inherits more lathe (or
+Fanuc) meaning than it seems, because lists are inherited whole. Four small code gaps are in
+[the table of assumptions](#what-the-code-assumes).
+
+### The checklist
+
+**Always, for every new built-in dialect:**
+
+| What | Where |
+|---|---|
+| Profile and code file, each registered | `src/lib/data/profiles/<id>.json` and `index.ts` (the parent stands before the child: the order is the last tie-break); `src/lib/data/codes/<id>.json` and `index.ts` |
+| Tests with a list of the profiles | `resolved.test.ts`, `p4fSecurity.test.ts` (`tests/unit/`); `compile`, `resolve` (`src/lib/core/profiles/`); `stores/profiles`, `monaco/languages`, `MachinesPage`; `autoSpace`, `tokenizer`, `tokenizer.keywords` (`src/lib/core/nc/`); `compareDefaults`, `channelPresets` (`src/lib/data/profiles/`) |
+| Tests with a list of the code files | `load`, `resolve` (`src/lib/core/codes/`), `motion` (`src/lib/core/nc/`), `fanucLathe`, `expand`, `programNumbers`, `templates`, `flags` (`src/lib/data/codes/`) |
+| Pinned syntax | A record per profile in `tests/fixtures/pins/m9-syntax.json` (`syntaxPins.test.ts`) |
+| Tokens | `tests/fixtures/tokens/<id>.json`, written by hand, at least 60 lines; the crate reads the same file |
+| Fixtures | `tests/fixtures/nc/<id>/` with the line `WRITTEN FOR GEDIT`, each file named in `tests/fixtures/README.md`; `expected/detect/<id>.json`; the outline goldens; `codes/flags.json` and its neighbours; one golden per template |
+| Tests of its own | `src/lib/data/profiles/<id>.test.ts` and `src/lib/data/codes/<id>.test.ts`, as `sinumerikMill.test.ts` does; the grammar corpus in `src/lib/core/grammar/testCorpus.ts` |
+| Generator | The `OWN` table in `tests/gen/random_cases.py` |
+| Docs | `docs/user/dialects.md`, `profiles.md`, `scripts.md`, `README.md`, the main `README.md`, `architecture.md` and `roadmap.md` all say "six"; `CHANGELOG.md` under *Unreleased*, in the same commit as the `feat` |
+
+**Only if it applies:** command goldens in `tests/fixtures/scripts/`, modal and motion
+goldens, the profile lists in the crate's `tests/backplot.rs`, the runtime scenarios, the
+file associations in `tauri.conf.json` (a new extension only), and the schemas and validators
+(a new grammar or option only: the schemas hold no list of dialects). No sample program is
+needed: samples go by grammar and machine type, and `okuma-mill.nc` and `iso-mill.nc` exist.
+
+### What a child inherits
+
+- **Profiles** (`mergeProfile` in `src/lib/core/profiles/resolve.ts`): objects merge member
+  by member, **lists are replaced whole**, `id`, `name` and `shortName` must be its own.
+- **Code files** (`src/lib/core/codes/resolve.ts`): an entry replaces the parent's entry of
+  the same code whole, `remove` drops parent codes, templates merge by `id`. A template
+  cannot be removed, only replaced: a Haas file keeps every Fanuc template it does not rewrite.
+- **`codes` is a plain name.** A child of `okuma-osp` may name a file that does not extend
+  `okuma.json`. That file then needs an entry in every group the profile lists in
+  `machineParams.modalGroups`.
+- **Dropping a machine setting.** The merge accepts `null`, but the validator refuses it for
+  `machineParams`. A child writes `"variants": []` and `"channels": { "waitLetters": [],
+  "presets": [] }`; `numberInput` needs at least one preset, so it restates its own list. Two
+  leftovers show on the Machines page: an empty Channels step (`hasChannelsStep` asks only
+  whether `channels` is there) and the diameter box (as on `sinumerik-mill` today).
+
+### Detection
+
+Every line adds the weight of the strongest rule it matches; a veto line sets a profile to 0;
+a tie goes to the higher `priority`, then to the profile in use, then to the order in
+`index.ts`. A dialect picked by hand, or through a machine, is remembered per file and
+replaces detection.
+
+**Nothing prefers a child to its parent.** `sinumerik-mill` wins only by rules of its own: it
+restates the list, scores milling lines, vetoes turning words and has a lower priority, so a
+tie stays with the parent. For the next steps:
+
+- **Okuma.** `G15 H` and `G16 H` do not say "milling": the OSP lathe writes them too (they are
+  in `okuma.json`). `G56 H` does; `M06`, `G17` and Y moves only point that way. Candidates for
+  the veto are `G50 S`, LAP calls, `SB=` and six-digit `T` words (not four-digit ones: those
+  are legal on a machining centre); the manual has to confirm each. The child restates `.min`,
+  `.sub`, `.ssb` and the header rule.
+- **Okuma guard.** `contradiction.ts` always names `okuma-osp`. It needs what
+  `siemensProfileOf` does for Siemens. It compares syntax families, so it never warns about a
+  child opened as its parent, nor about a Haas program opened as Fanuc.
+- **Haas, Mazak.** A child without a `detect` block copies Fanuc's rules and its priority 1.
+  It restates the rules, takes a priority below 0 and adds markers of weight 20 or more.
+
+"No fixture moves" is held by `detect.test.ts`, `detect.slow.test.ts`, `contradiction.test.ts`,
+`okuma.test.ts`, `fanucLathe.test.ts`, `sinumerik.test.ts`, `sinumerikMill.test.ts`,
+`detectRp.test.ts`, `detectionLeftovers.test.ts`, `outline.test.ts` and `ownerPublic.test.ts`.
+`okuma.test.ts` says today that no other profile scores on `G15 H` or claims `.min`: D7.1
+rewrites those two tests.
+
+**The three public Okuma milling programs** move to a folder named after the new profile. Then
+change: `expected/detect/owner-public.json`, `expected/outline/owner-public/` (three known gaps
+become goldens), `expected/owner-public/known-gaps.json`, both `modal-states/owner-public*.json`,
+`flags.test.ts`, `okuma.test.ts`, `testCorpus.ts`, `reviews/owner-public-goldens.md`, and the
+paths inside eight files of `recorded/commands/`. No update command renames those paths: replace
+the text. The answers stay, because a recorded case carries its own profile.
+
+### What the code assumes
+
+| Where | Assumes | For a child |
+|---|---|---|
+| `okumaRules`, `TOOL_DIGITS` (`grammar/okuma.ts`) | A `T` word has four or six digits; others get no colour | **Code:** `T1` on a machining centre |
+| `EVIDENCE` (`contradiction.ts`) | Okuma means `okuma-osp` | **Code**, see above |
+| `CYCLE_RETURNS`, `levels_of` (`cycles.rs`); `SETS_VALUES` (`codes/load.ts`) | A cycle returns to the start or to R | **Code**, or no `expand`: Okuma returns to the `G71 Z` level with `M53`/`M54` |
+| `TCP_SENTENCE` (`translate.rs`) | Names a Fanuc parameter | Text shown on Haas and Mazak while `syntax.tcpTableCoordinates` is inherited |
+| `machine_type_of` (`modal.rs`), read by nearly every command | Diameter X, turning plane, no drilling cycles on a lathe | Data: `machineType: "mill"`, `addresses.diameter: []` |
+| `numbering.references`, `outline`, `toolCall.ignore` (Okuma) | `G85`–`G88` are LAP calls to an `N` name, `G161`–`G176` are macros, `G71`–`G78` hide a `T` | Data: restate. On a machining centre `G85`–`G88` are boring cycles |
+| `modal.initial`, `addresses` (Okuma) | `G18`, `G95`; arc centre `I`, `K` only | Data: `G17`, `G94`, add `J` |
+| `OFFSET_GROUPS` (`translate.rs`), `shifts_zero` (`geom.rs`), `extents.rs`, `backplot.rs` | An offset code is in the group `offset` or `lengthComp` | Data: Haas `G110`–`G129` and `G154` go in `offset`, Okuma `G53`–`G59` in `lengthComp`. No command knows them by number |
+| `is_packed_count` (`address_arithmetic.rs`) | `G76` with a two-block `P` is Fanuc threading | Reached only if the entry declares blocks |
+| `two_tools_with_change` (`program_checks.rs`) | Two `T` words with `M6` are fine when the tool rule takes the first | `T01T00M06` works; the manual says which `T` is loaded |
+| `numbering.calls`, entry `M97` (Fanuc) | `M97` ends a macro interrupt | Data: on Haas `M97 P` calls an `N` line. Replace the entry, restate the lists |
+
+LAP, `tappingElsewhere` and the two-turret codes are flags or presets, never numbers in the
+code. The crate has no switch on a profile id or on a grammar. Haas `G47`, `G103`, `G150`,
+`G187` and the five-axis cycles are missing from `fanuc.json`, so the child only adds them.
+
+### Regenerating
+
+Put `taskpolicy -b` in front; the `cargo` commands run in `src-tauri/crates/gedit-nc`.
+
+1. `UPDATE_RESOLVED=1 npx vitest run resolved`
+2. Only if a **parent's** code file changed, before the commit: `python tests/gen/rebase_recorded.py`,
+   then `UPDATE_RECORDED=1 cargo test --test recorded` and the same with `--test recorded_inner`.
+   Never the random generator for a change of data only.
+3. `npx vitest run outline -u` and `npx vitest run grammar -u`; read the diff.
+4. Moved public programs: `UPDATE_MODAL_STATES=1 npm run test:slow` writes the list of
+   profiles, then `UPDATE_MODAL_STATES=1 cargo test --test modal_states` the states, then the
+   slow tests once more without the variable.
+
+Then the unit and slow tests and the crate's tests have to pass.
+
+### Risks found by the reading
+
+- **An inherited list is silent.** Left alone, renumbering would treat an Okuma `G85` boring
+  line as a LAP call. Each child gets a test that names every inherited list it accepts.
+- **What users already have stays.** A machine, a remembered file, a user profile or a script
+  header that names `okuma-osp` or `fanuc-gcode` does not move to the child.
+- **The parent still reads milling.** The goldens `okuma-milling-as-lathe` and
+  `okuma-machining-centre-tap` stay valid for a program opened as a lathe by hand.
 
 ## How a step runs
 
