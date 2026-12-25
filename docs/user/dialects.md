@@ -17,17 +17,18 @@ change only what differs.
 
 ## In brief
 
-- Seven dialects ship: Fanuc mill, Fanuc lathe, Heidenhain Klartext, Okuma OSP lathe, Okuma OSP machining centre, Sinumerik 840D turning and milling. The status bar shows which one a program has.
+- Nine dialects ship: Fanuc mill, Haas milling, Mazak EIA/ISO milling, Fanuc lathe, Heidenhain Klartext, Okuma OSP lathe, Okuma OSP machining centre, Sinumerik 840D turning and milling. The status bar shows which one a program has.
 - gEdit picks the dialect from the file extension and the content (the first 400 non-empty lines). Content beats extension. A dialect you pick by hand is remembered for that file.
+- A **Haas** or **Mazak** program opens with its own dialect only when it has a code that only that control writes. Otherwise it opens as **Fanuc**: set the dialect by hand or through the machine.
 - An Okuma machining-centre program opens with its own dialect, **Okuma M**, when it shows a milling mark such as `G56 H…`. Without one it opens as the lathe: set the dialect by hand. A control with no profile is read by the closest dialect.
 - Changing the dialect changes nothing in the text. If the status bar shows the wrong one, click it and choose.
 - The code help is written for the subset CAM systems emit. Your control's manual is the authority.
 
 | On this page | |
 |---|---|
-| [What ships](#what-ships), [Which dialect a file gets](#which-dialect-a-file-gets), [When gEdit is not sure](#when-gedit-is-not-sure) | The seven profiles and how one is chosen |
+| [What ships](#what-ships), [Which dialect a file gets](#which-dialect-a-file-gets), [When gEdit is not sure](#when-gedit-is-not-sure) | The nine profiles and how one is chosen |
 | [What a profile decides](#what-a-profile-decides) | Comments, block numbers, tool changes, program start and end |
-| [The Fanuc lathe](#the-fanuc-iso-lathe-profile), [Okuma lathe](#the-okuma-osp-lathe-profile), [Okuma machining centre](#the-okuma-osp-machining-centre-profile), [Sinumerik turning](#the-sinumerik-840d-turning-profile), [Sinumerik milling](#milling-on-sinumerik) | What is special to each |
+| [Haas](#the-haas-milling-profile), [Mazak](#the-mazak-eiaiso-milling-profile), [The Fanuc lathe](#the-fanuc-iso-lathe-profile), [Okuma lathe](#the-okuma-osp-lathe-profile), [Okuma machining centre](#the-okuma-osp-machining-centre-profile), [Sinumerik turning](#the-sinumerik-840d-turning-profile), [Sinumerik milling](#milling-on-sinumerik) | What is special to each |
 | [Names, texts and keywords](#names-texts-and-keywords-that-are-read-as-such), [Codes added from the control manuals](#codes-added-from-the-control-manuals) | What the code help covers |
 | [What the checks and the arithmetic read](#what-the-checks-and-the-arithmetic-read-from-a-dialect), [Other controls](#other-controls), [Writing your own profile](#writing-your-own-profile) | The rest |
 
@@ -36,12 +37,18 @@ change only what differs.
 | Profile | Status bar | For |
 |---|---|---|
 | **Fanuc (ISO) mill** | `Fanuc` | ISO/G-code programs for milling machines and machining centres — Fanuc and the many controls that emit the same code |
+| **Haas milling** | `Haas` | Milling programs for Haas controls of the 2006 generation |
+| **Mazak EIA/ISO milling** | `Mazak` | EIA/ISO milling programs for Mazak controls, not Mazatrol conversational programs |
 | **Fanuc (ISO) lathe** | `Fanuc T` | Turning programs for Fanuc-style lathe controls, in G-code system A or B |
 | **Heidenhain Klartext** | `Heidenhain` | Klartext conversational programs (`BEGIN PGM` … `END PGM`) |
 | **Okuma OSP lathe** | `Okuma` | Turning programs for Okuma OSP lathe controls of the OSP-P200L kind: one or two turrets, the C axis and driven tools |
 | **Okuma OSP machining centre** | `Okuma M` | Milling programs for Okuma OSP machining-centre controls of the OSP-P200M kind |
 | **Sinumerik 840D (turning)** | `Sinumerik` | Turning programs for Siemens Sinumerik 840D controls, written in the control's own language |
 | **Sinumerik 840D (milling)** | `Sinumerik M` | Milling programs for Siemens Sinumerik 840D controls, in the same language: a tool change is `M6`, and a `T` alone only preselects the next tool |
+
+Haas and Mazak are **children of the Fanuc mill**: everything that holds for Fanuc holds for
+them unless their own sections say otherwise ([Haas](#the-haas-milling-profile),
+[Mazak](#the-mazak-eiaiso-milling-profile)).
 
 Okuma has two profiles that share the language, one for turning and one for the machining
 centre. The same numbers mean different things on the two, so the code help is separate:
@@ -139,6 +146,32 @@ Fanuc content outweighs it:
 A schedule program (`.SDF`) is not claimed by its extension, and on Windows and Linux the
 Open dialog lists it only under All files. Its content decides: a `$NAME.SDF%` header line
 decides for Okuma like the other Okuma headers.
+
+**Haas, Mazak or Fanuc.** Most lines of a Haas or Mazak program are also good Fanuc, so those
+two are chosen automatically **only** when the program has a code that only that control writes
+(within the first 400 non-empty lines, outside comments):
+
+| Dialect | A block that has |
+|---|---|
+| **Haas** | `G154` with `P1` to `P99` |
+| | `M97` with `P` |
+| | `G187` with `P1`, `P2`, `P3` or `E` |
+| | `G155` or `G161`–`G166` or `G169`, with both `E` and `F` |
+| | `G12` or `G13` with `I`, `K`, `Q` and `D` |
+| | `G150` with `P`, `Q` and `D` |
+| | `G47` with `P0` or `P1`, `X`, `Y`, `J` and the text in parentheses |
+| | `G70`, `G71` or `G72` with `I`, `J` and `L`, without the words a Fanuc lathe cycle writes there (`P`, `Q`, `U`, `W`, `R` among them) |
+| **Mazak** | `G92.5` with `R`, `I`, `J` or `K` |
+| | `G34.1` with `I` and `K` |
+| | `G71.1` with `Q` |
+
+A program with none of these opens as **Fanuc**, even if a Haas or a Mazak wrote it: a plain
+drilling program says nothing about its control. A tool call such as `T1 T2 M6` is not such a
+mark, because Fanuc five-axis mills write it too. For such a program click the dialect in the
+status bar and choose **Haas milling** or **Mazak EIA/ISO milling**, or pick a
+[machine](machines.md#choosing-the-machine-for-a-document) of that dialect under **Other
+machines…**. gEdit remembers the choice for the file. The files have the same extensions as
+Fanuc's (`.eia` included).
 
 **Mill or lathe** is decided in the same scoring. The two Fanuc profiles share everything
 that makes a file Fanuc, so what separates them is the turning-specific content: a
@@ -382,7 +415,7 @@ mostly does — and gEdit reads either one; a value keeps whichever mark it was 
 when a script rewrites it.
 
 **Typing.** Every shipped profile also decides two things about how the editor behaves while
-you type, and they are the same on all seven: letters typed in code are made upper case (a
+you type, and they are the same on all nine: letters typed in code are made upper case (a
 comment, a string and free text are left as typed), and a key press that would run two
 blocks together is refused. See [Typing](README.md#typing-forced-upper-case-and-no-accidental-joins);
 a profile of your own can change either one.
@@ -421,6 +454,211 @@ keywords, and no `X` hides in `FIX`; on Klartext the `PLANE` forms and their wor
 `STAY`, `MB MAX`, `SEQ+`), the `FUNCTION TCPM` words (`F TCP`, `AXIS POS`, `PATHCTRL AXIS`)
 and `REFPNT TIP-TIP` are keywords too. The Fanuc `;` is the end-of-block character and not an
 unknown mark. A block can carry several block-skip marks (`/1 /3`); each is read as a mark. Renumber keeps every skip level in its place: `/1/2 N20` stays `/1/2 N110`.
+
+## The Haas milling profile
+
+*Haas milling*, `Haas` in the status bar, is for milling programs of the Haas control of the
+2006 generation. It is a child of the Fanuc mill profile: the comments, block numbers, map,
+cleanups and checks work as for Fanuc unless this section says otherwise. The lathes and the
+newer control generation are **not covered**.
+
+It was written from the Haas operating manual and training booklet of that generation. Only
+part of the operating manual could be read, so many codes below `G154` rest on the training
+booklet alone. **Nothing was tried on a machine, and no real CAM output of this control was
+available**: the code help and the commands rest on the manuals only. Check against your own
+control.
+
+**How it is chosen:** see [Which dialect a file gets](#which-dialect-a-file-gets).
+
+**What the program writes.**
+
+- **One `M` code in a block.** Check Program reports a second one.
+- **Tool change** with `M6`, and also with `M16`.
+- **Subprograms.** `M98 P…` calls a program, `L` repeats it. `M97 P…` calls a part of the same
+  program that starts at block `N…` and ends at `M99`. `G65` and `G66` call macros, `G150 P…`
+  names the program that holds a pocket contour.
+- **Block numbers that are pointed at.** Renumber rewrites the `P` of `M97` and `M96`, and
+  `GOTO`; an `M99 P…` in a main program is reported and not renumbered.
+- **Compare** keeps the parenthesised text of `G47`, `M95` and `M109`, which is data and no
+  comment.
+
+**Codes.** gEdit knows 285 codes (8 not verified yet) and 26 addresses for this dialect. The
+Haas file adds 115 entries, replaces 33 Fanuc ones and removes three: `G7.1`, `G12.1` and
+`G13.1`, which this control writes as `G107`, `G112` and `G113`. There are 37 templates
+([Writing with templates](templates.md#what-ships)). Every Haas entry and template is marked
+*Review pending*.
+
+**Settings.** Choose a machine to tell gEdit how your control reads a number without a decimal
+point. The presets, which are gEdit's own reading of the manual and marked *verify*:
+
+| Preset | Positions | Feeds |
+|---|---|---|
+| **Setting 162 off** (assumed) | `X50` is 0.050 mm or 0.0050 inch; `X50.` is 50 mm | follow setting 77 |
+| **Setting 162 on** | `X50` and `X50.` are both 50 mm | follow setting 77 |
+
+The choice for feeds is separate: **Setting 77 off** (assumed: `F12` is 0.0012 per minute,
+`F12.` is 12) or **Setting 77 on** (`F12` and `F12.` are both 12). `G4 P500` waits 0.5 s. A
+Fanuc mill machine can also be chosen for a Haas program, and your default Fanuc mill machine
+is used when you have none for Haas; its number reading then replaces these presets, so check
+which machine the status bar names.
+
+A script of your own, or a demo script, that lists `fanuc-gcode` is not offered on this
+dialect: add `haas` to its `profiles` ([Scripts](scripts.md)).
+
+### What the commands do on Haas
+
+The tool list, Check Program, Extents, the Backplot and the scripts run on these programs.
+Where a command cannot read a block safely it refuses or leaves it and says so.
+
+**What they take into account.**
+
+| In the program | What happens |
+|---|---|
+| A repeat `L` on a drilling or five-axis cycle | Counted: the positions after `G91 … L5` are those of the fifth hole. `L` is not a repeat on `G12`, `G13` or `G70`–`G72`, and `K` is never one |
+| A probing move `G31`, `G36`, `G37` | The position after it is not known, so a change that needs it is refused |
+| Mirror by axis, `G101` / `G100` | The blocks are refused until every mirrored axis is switched off |
+| `G154 P1`, `P2`, … | Extents gives each work offset its own rows |
+| A position after `M97`, `M98`, `G150` or `G188` | Not taken for known |
+
+**Refused or left.**
+
+| Blocks | Why |
+|---|---|
+| Expand Drilling Cycles writes out `G73` (with `Q`), `G81` and `G85`. The other cycles, `G83` among them, are refused | The control's settings change how they move (setting 52 for `G83`), or gEdit has no description of them |
+| From `G51`, `G68`, `G101` or `G107` until it ends | Scaling, rotation, mirror or cylindrical interpolation is in force |
+| A tapping cycle or a thread | Scale Feed and Scale Spindle Speed leave its feed and speed |
+| `G150 P` under Address arithmetic | The contour program is not moved, so the block is left and listed |
+
+**Settings that change the meaning.** gEdit cannot tell how your control is set. With
+**setting 29** on, `G91` holds for its own block only, and gEdit reads it as staying in force.
+With **setting 33** set to another reading, `G52` and `G92` mean something else.
+
+### Haas: check these by hand
+
+Nothing here was corrected yet. Check the result of a command where your program does one of
+these.
+
+- **Remove Comments** removes the text in parentheses of `G47` (engraving), `M95` and `M109`,
+  although the control needs it. Keep these blocks, or undo.
+- **Arcs with a turn count** (`G91 G3 I-10. Z2. L6`): gEdit counts one turn. Expand Drilling
+  Cycles can write a wrong return height for the next cycle (in that example, `Z-18.` where
+  `Z-8.` is right), and Extents and Statistics and Time count one turn.
+- **`G91` under setting 29:** in `G91 X10.` / `X20.` the second block is read as a distance,
+  although your control may read it as a position.
+- **A `G31` of your own:** if a code file of yours replaces `G31` and names no words for it,
+  Expand Drilling Cycles can write `G31` for the drilling feed.
+- **`M96 P… Q…`** (jump when an input is off): a selection at the jump target is rotated as if
+  no jump had happened.
+- **A part called by `M97`** (also `M98 Q…` on Fanuc): a selection that starts in it is rotated
+  as if it were reached from the block in front of it.
+- **The same part behind `M30`:** Check Program may report that it never runs, and may warn
+  that the spindle is stopped in it.
+- **`M101 I1.`:** Rotate refuses the run over the word `I`.
+- **Address arithmetic** multiplies counts and numbers as if they were lengths, for instance in
+  `G12 … D1 L3`, `G187 P2`, `G103 P5`, `G81 … L3` and `G2 … P2`. Leave those words out of the
+  selection.
+- **`G43.4`** with a tool length offset: the note of Translate names a Fanuc parameter (19696).
+  The note is about a Fanuc control, not yours.
+- **Pockets, circles and hole patterns** (`G12`, `G13`, `G70`–`G72`): Extents counts the centre
+  or start position only, not the size of the pocket or the holes of the pattern, and says
+  nothing about it.
+
+## The Mazak EIA/ISO milling profile
+
+*Mazak EIA/ISO milling*, `Mazak` in the status bar, is for **EIA/ISO** milling programs.
+Mazatrol conversational programs are not covered, and neither is turning. It is a child of the
+Fanuc mill profile: the comments, block numbers, map, cleanups and checks work as for Fanuc
+unless this section says otherwise.
+
+It was written from the Mazak programming manuals (Fusion 640M, Matrix, Matrix 2 and SmoothG),
+which differ in places; the code help says so where it matters. **Nothing was tried on a
+machine, and no real CAM output of this control was available**: the code help and the commands
+rest on the manuals only. Check against your own control.
+
+**How it is chosen:** see [Which dialect a file gets](#which-dialect-a-file-gets).
+
+**What the program writes.**
+
+- **Up to four `M` codes in a block**, and numbers of up to nine digits.
+- **Tool change** with `M6`. The **first** `T` of the block is the tool put in the spindle, a
+  second `T` is the next one (`T01 T02 M6`), and a suffix such as `T10.01` is kept.
+  `T0 T0 M6` empties the spindle.
+- **Program end** also with `M998` (go on with another program) and `M999`.
+- **Subprograms.** `M98 P…` calls a program, `M98 H…` a block of the same program. Renumber
+  rewrites `H` for the program's own blocks; with `P` or a name in `<…>` it points into the
+  called program and is left as written.
+
+**Codes.** gEdit knows 225 codes (7 not verified yet) and 26 addresses for this dialect. The
+Mazak file adds 67 entries, replaces 59 Fanuc ones and removes 15 that the Mazak manuals do not
+list, and a control of this kind answers a code outside its list with an alarm: `G4.1`, `G5.1`,
+`G5.4`, `G8`, `G25`, `G26`, `G28.2`, `G30.2`, `G41.3`, `G41.6`, `G42.6`, `G53.2`, `G53.6`,
+`G69.1` and `G92.1`. There are 43 templates ([Writing with templates](templates.md#what-ships)).
+Every Mazak entry and template is marked *Review pending*.
+
+**Settings.** Choose a machine to tell gEdit how your control reads a number without a decimal
+point. The presets are gEdit's own reading of the manuals and marked *verify*:
+
+| Preset | A position | A point-less feed |
+|---|---|---|
+| **Steps of 0.0001 mm** (assumed; parameter F91 bit 0 at 0) | `X50` is 0.0050 mm; `X50.` is 50 mm | per minute 1 mm (`F200` is 200); per revolution 0.0001 mm (`F2500` is 0.25) |
+| **Steps of 0.001 mm** (F91 bit 0 at 1) | `X50` is 0.050 mm; `X50.` is 50 mm | as above |
+| **Whole millimetres** (F91 bit 5) | `X50` and `X50.` are both 50 mm; `G4 X500` waits 0.5 s | as written |
+
+A Fanuc mill machine can also be chosen for a Mazak program, and your default Fanuc mill
+machine is used when you have none for Mazak; its number reading then replaces these presets,
+so check which machine the status bar names.
+
+A script of your own, or a demo script, that lists `fanuc-gcode` is not offered on this
+dialect: add `mazak` to its `profiles` ([Scripts](scripts.md)).
+
+### What the commands do on Mazak
+
+The tool list, Check Program, Extents, the Backplot and the scripts run on these programs.
+Where a command cannot read a block safely it refuses or leaves it and says so.
+
+**What they take into account.**
+
+| In the program | What happens |
+|---|---|
+| A repeat `L` on a drilling cycle | Counted: the positions after `G91 … L5` are those of the fifth hole. A tapping cycle is counted too |
+| A probing or skip move `G31`, `G31.1`–`G31.3`, `G37` | The position after it is not known, so a change that needs it is refused |
+| Mirror by axis, `G51.1` / `G50.1` | The blocks are refused until every mirrored axis is switched off |
+| `G66`, `G66.1` and `G130` (a macro at every following position, until `G67`) | The blocks behind them are refused |
+| `M998 S…` | The `S` is a program number: Scale Spindle Speed leaves it as written |
+
+**Refused or left.**
+
+| Blocks | Why |
+|---|---|
+| Expand Drilling Cycles: every drilling and boring cycle | A cycle block without a position only stores its data on this control, which gEdit cannot write out. Nothing is changed |
+| Hole patterns (`G34.1`, `G35`, `G36`, `G37.1`) and the block behind them | gEdit does not work out the positions of the pattern |
+| Spirals `G2.1`, `G3.1` and the blocks behind them until `G0`–`G3`, `G6.1` or `G33` | A selection behind a spiral would turn the wrong centre |
+| `G5 P2` to `P0` (high-speed mode) | The control reads positions there as increments, even under `G90` |
+| Tilted planes, `G92.5` turns, the faces `G17.1`–`G17.5` | A coordinate frame is in force. After `G17.1`–`G17.5` gEdit refuses to the end of the program |
+| Tapping cycles | Scale Feed and Scale Spindle Speed leave the pitch and the speed |
+| `E` of `G77`, `G79` and `G85`, a second feed | Scale Feed leaves it as written and reports it |
+
+### Mazak: check these by hand
+
+Nothing here was corrected yet. Check the result of a command where your program does one of
+these.
+
+- **A second feed `E`** (`G77 … F100. E500.`): at 50 % `F` is halved and `E` is not.
+- **A `G31` of your own:** if a code file of yours replaces `G31` and names no words for it,
+  Expand Drilling Cycles can write `G31` for a feed.
+- **A part called by `M98 H…` behind `M30`:** Check Program may report that it never runs, and
+  may warn that the spindle is stopped in it.
+- **`G68.2`** and the other blocks whose words belong to the code (`G68.4`, `G53.1`, `G5`):
+  gEdit uses a workaround for the check that such a code stands alone in its block. No wrong
+  result is known.
+- **Address arithmetic** multiplies counts and numbers as if they were lengths, for instance the
+  `K6` of `G34.1`, `G81 … L3`, `G84 … H100`, `G61.1 P3` and `G2 … P2`. Leave those words out of
+  the selection.
+- **Turns of a helix** (`G2 … P…`): Statistics and Time counts one turn.
+- **Behind a spiral,** a hole pattern or cycle with no `G0` or `G1` in front of it is left out
+  too, more than is needed.
+- **`G43.4`** with a tool length offset: the note of Translate names a Fanuc parameter (19696).
+  On a Mazak the setting is parameter F85 bit 2.
 
 ## The Fanuc (ISO) lathe profile
 
@@ -1135,7 +1373,9 @@ database lacks under the move letter makes a block "not reviewed" for the arithm
 A program for a control gEdit has no profile for opens with whichever profile scores
 highest — usually one of the Fanuc ones — which gets the text, the comments and the block
 numbers right and the control-specific codes wrong. Check the dialect in the status bar
-before you trust a code description on such a file.
+before you trust a code description on such a file. Haas and Mazak milling programs have
+[dialects of their own](#the-haas-milling-profile); without a mark of their control they open as
+Fanuc, so set the dialect by hand.
 
 ## Writing your own profile
 
