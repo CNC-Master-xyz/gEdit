@@ -226,6 +226,8 @@ describe('dialog filters', () => {
   it('still lists every profile for an unknown id', () => {
     expect(withFilters.saveFilters('siemens').map((f) => f.name)).toEqual([
       'Fanuc G-Code',
+      'Haas G-Code',
+      'Mazak EIA/ISO',
       'Fanuc lathe G-Code',
       'Heidenhain Klartext',
       'Okuma OSP',
