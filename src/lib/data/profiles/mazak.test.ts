@@ -120,6 +120,8 @@ describe('which programs open with it', () => {
     ['G92.5 X0. Y0. I1. J1.'],
     ['G92.5 R0'],
     ['G34.1 X45. Y32. I24. J30. K6'],
+    // The sign of K gives the direction of the holes: a clockwise pattern says it just as much.
+    ['G34.1 X50. Y50. I40. J0. K-6'],
     ['G71.1 X45. Y32. Z-1.5 R3. Q9. P1. F240.'],
   ])('%s', (line) => {
     expect(markerOf(line), 'one marker').toBe(1);
