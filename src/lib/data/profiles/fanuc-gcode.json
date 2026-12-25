@@ -32,7 +32,13 @@
   "syntax": {
     "comments": [{ "start": "(", "end": ")" }],
     "blockSkip": { "chars": "/", "position": "either", "levels": true, "plainLevel": "1" },
-    "blockNumber": { "mode": "prefix", "prefix": "N", "altPrefixes": [], "mandatory": false },
+    "blockNumber": {
+      "mode": "prefix",
+      "prefix": "N",
+      "altPrefixes": [],
+      "mandatory": false,
+      "dataEntry": { "code": "G10", "word": "L", "values": [3, 25, 30, 50, 52, 75, 76, 77], "end": "G11" }
+    },
     "decimalSeparator": ".",
     "decimalPointSignificant": true,
     "wordSeparatorRequired": false,

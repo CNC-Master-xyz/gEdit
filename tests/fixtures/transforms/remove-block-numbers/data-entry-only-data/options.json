@@ -1,0 +1,16 @@
+{
+  "note": "A lathe parameter program without a single block number: nothing is removed, and the row says why the N words are still there.",
+  "profile": "fanuc-lathe",
+  "options": {},
+  "expect": {
+    "summary": "ncNumbering.removeBlockNumbers.nothing",
+    "skipped": [
+      {
+        "line": 4,
+        "severity": "info"
+      }
+    ],
+    "warnings": [],
+    "preflight": null
+  }
+}

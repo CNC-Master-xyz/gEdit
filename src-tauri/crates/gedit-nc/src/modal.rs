@@ -15,6 +15,7 @@ use std::rc::Rc;
 
 use crate::code_entry::{self, CodeEntries, CodeEntry, Sets};
 
+use crate::data_entry::DataEntry;
 use crate::decimal::Decimal;
 use crate::json::{float_repr, Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
@@ -2824,6 +2825,8 @@ pub struct FeedModeTracker<'a> {
     old_ambiguous: Option<String>,
     block_tapping: Option<String>,
     block_data: Option<String>,
+    /// The data entry mode ([`FeedModeTracker::watch_data_entry`]), `None` without one.
+    data_entry: Option<DataEntry>,
 
     /// `G94`, `G95`, `G93`, `G931`, or the feed word in force (`FU`, `FZ`).
     pub feed_mode: String,
@@ -2847,6 +2850,9 @@ pub struct FeedModeTracker<'a> {
     pub pitch_mode: Option<String>,
     /// The code of this block whose words are its arguments or its data.
     pub data_code: Option<String>,
+    /// True while the line just applied stands in a data entry (Fanuc `G10 L52` … `G11`, the
+    /// end line included); `data_code` names the code that opened it.
+    pub in_data_entry: bool,
     /// The place in the code database and the token kind of every code the line just applied
     /// wrote, in written order.
     pub written: Vec<(usize, Kind)>,
@@ -2906,6 +2912,7 @@ impl<'a> FeedModeTracker<'a> {
             old_ambiguous: None,
             block_tapping: None,
             block_data: None,
+            data_entry: None,
             feed_mode: "G94".to_string(),
             css: false,
             active_cycle: None,
@@ -2918,6 +2925,7 @@ impl<'a> FeedModeTracker<'a> {
             tapping_code: None,
             pitch_mode: None,
             data_code: None,
+            in_data_entry: false,
             written: Vec::new(),
         };
         tracker.reset();
@@ -2933,7 +2941,17 @@ impl<'a> FeedModeTracker<'a> {
         self.clear_old_cycle();
         self.clear_block_flags();
         self.written.clear();
+        if let Some(entry) = &mut self.data_entry {
+            entry.reset();
+        }
+        self.in_data_entry = false;
         self.publish();
+    }
+
+    /// Reads the data entries `profile` declares from here on: the words of their lines are
+    /// data of the code that opened them, as the words of that code's own block are.
+    pub fn watch_data_entry(&mut self, profile: &Json) {
+        self.data_entry = DataEntry::of(profile);
     }
 
     fn clear_block_flags(&mut self) {
@@ -3039,6 +3057,13 @@ impl<'a> FeedModeTracker<'a> {
         }
         self.interp.update(tokens, self.line, "", Some(continued));
         self.written = self.written_of(tokens);
+        self.in_data_entry = false;
+        if let Some(entry) = &mut self.data_entry {
+            self.in_data_entry = entry.step(tokens).inside();
+            if self.in_data_entry && self.block_data.is_none() {
+                self.block_data = Some(entry.code.clone());
+            }
+        }
         for (place, _) in &self.written {
             let read = self.interp.entries[*place];
             let canonical = read.json.get("code").as_str().map(str::to_string);

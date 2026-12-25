@@ -185,6 +185,7 @@ const VALIDATOR_ONLY = {
   'extends-resolves': 'Whether the profile it builds on exists, without a cycle and at most four levels deep, and whether the id is free, depends on the other profiles.',
   'merged-completeness': 'A file with "extends" is checked for completeness only after it is merged with the profile it builds on.',
   'merged-cross-member': 'A rule between two members, one written in the file and one inherited, sees only the file in the schema.',
+  'end-differs-from-start': 'That the code which ends a data entry is another one than the code which starts it compares two members of the file.',
   'wait-code-list': 'That the wait codes of a channel starting point use the letters of waitLetters compares two members of the file.',
 } as const;
 type ValidatorOnly = keyof typeof VALIDATOR_ONLY;
@@ -280,6 +281,18 @@ const BROKEN: BrokenCase[] = [
       obj(p, 'syntax.blockNumber').mainPrefix = '~';
     },
     vo: 'reserved-head-char',
+  },
+  { name: 'a data entry without its end code', base: mill, patch: (p) => delete obj(p, 'syntax.blockNumber.dataEntry').end },
+  { name: 'a data entry whose code has no number', base: mill, patch: (p) => (obj(p, 'syntax.blockNumber.dataEntry').code = 'G') },
+  { name: 'a data entry with no values', base: mill, patch: (p) => (obj(p, 'syntax.blockNumber.dataEntry').values = []) },
+  { name: 'a data entry value with a fraction', base: mill, patch: (p) => (obj(p, 'syntax.blockNumber.dataEntry').values = [50, 52.5]) },
+  { name: 'a data entry value written as text', base: mill, patch: (p) => (obj(p, 'syntax.blockNumber.dataEntry').values = ['52']) },
+  { name: 'a data entry word that is no address', base: mill, patch: (p) => (obj(p, 'syntax.blockNumber.dataEntry').word = '1L') },
+  {
+    name: 'a data entry that ends with the code that starts it',
+    base: mill,
+    patch: (p) => (obj(p, 'syntax.blockNumber.dataEntry').end = 'G10'),
+    vo: 'end-differs-from-start',
   },
   { name: 'a label pattern without the group name', base: mill, patch: (p) => (syntaxOf(p).labels = '^[A-Z_]+:') },
   { name: 'an assignment pattern that is a number', base: mill, patch: (p) => (syntaxOf(p).assignment = 5) },
@@ -661,7 +674,8 @@ const MEMBER_LISTS: [string, readonly string[]][] = [
     'labelAfter', 'declareAfter', 'plainTextRun', 'tapeMarker', 'extraAxisNames',
   ])],
   ['syntax.blockSkip', members<NonNullable<Profile['syntax']['blockSkip']>>()(['chars', 'position', 'levels', 'plainLevel'])],
-  ['syntax.blockNumber', members<Profile['syntax']['blockNumber']>()(['mode', 'prefix', 'altPrefixes', 'mandatory', 'mainPrefix'])],
+  ['syntax.blockNumber', members<Profile['syntax']['blockNumber']>()(['mode', 'prefix', 'altPrefixes', 'mandatory', 'mainPrefix', 'dataEntry'])],
+  ['syntax.blockNumber.dataEntry', members<NonNullable<Profile['syntax']['blockNumber']['dataEntry']>>()(['code', 'word', 'values', 'end'])],
   ['syntax.callTargets', members<NonNullable<Profile['syntax']['callTargets']>>()(['after', 'pattern'])],
   ['syntax.comments[]', members<Profile['syntax']['comments'][number]>()(['start', 'end'])],
   ['addresses', members<Profile['addresses']>()([

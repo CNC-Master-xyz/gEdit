@@ -1,0 +1,15 @@
+{
+  "message": "Scaled 1 spindle speed to 90 %; 2 arguments and data words left as written.",
+  "findings": [
+    {
+      "line": 8,
+      "severity": "info",
+      "message": "S3000 is an argument or a data value of G10, not a spindle speed of this program, so it is left as written."
+    },
+    {
+      "line": 11,
+      "severity": "info",
+      "message": "S2000 is an argument or a data value of G10, not a spindle speed of this program, so it is left as written."
+    }
+  ]
+}

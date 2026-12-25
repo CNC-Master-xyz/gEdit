@@ -1,0 +1,16 @@
+{
+  "note": "Between G10 L52 and G11 the word N is a parameter number: these lines and the G11 line keep it. The G10 block and the blocks behind the G11 lose their block numbers.",
+  "profile": "fanuc-gcode",
+  "options": {},
+  "expect": {
+    "summary": "ncNumbering.removeBlockNumbers.summary",
+    "skipped": [
+      {
+        "line": 3,
+        "severity": "info"
+      }
+    ],
+    "warnings": [],
+    "preflight": null
+  }
+}

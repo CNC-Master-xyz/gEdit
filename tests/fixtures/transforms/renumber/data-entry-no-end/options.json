@@ -1,0 +1,16 @@
+{
+  "note": "The G11 is missing and no other program follows: every line below the G10 stays as written, and the row is a warning. A line left without a number is seen; a changed parameter number is not.",
+  "profile": "fanuc-gcode",
+  "options": {},
+  "expect": {
+    "summary": "ncNumbering.renumber.summary",
+    "skipped": [
+      {
+        "line": 3,
+        "severity": "warning"
+      }
+    ],
+    "warnings": [],
+    "preflight": null
+  }
+}

@@ -235,9 +235,12 @@ The second readers also read the templates around the new ones. Fixed in this ro
 - Wrong or incomplete texts: Klartext cycle 262 `Q355`, Okuma `G183` `L`, Okuma `G190`, the
   Okuma thread pattern left unwritten, the missing arguments of `CYCLE92` and `CYCLE930`.
 
-Open, and not part of this round: whether Renumber leaves the `N` words between `G10 L50`/`L52`
-and `G11` alone, where `N` is a parameter number and not a block number (read in the code, not
-tried; see [TODO.md](../../TODO.md)).
+Left open by this round and answered on 2026-12-25: Renumber and Remove Block Numbers did rewrite
+the `N` words between `G10 L50`/`L52` and `G11`, where `N` is a parameter number and not a block
+number. They leave these lines alone now (`syntax.blockNumber.dataEntry` of the Fanuc profiles).
+The values are `L3`, `L25`, `L50`, `L52`, `L75`, `L76` and `L77`, and `L30`, which only the manual
+of the 16i/18i punch press control has. What still reads such a line as an ordinary block is in
+[TODO.md](../../TODO.md).
 
 ## Controls in the knowledge base that gEdit has no profile for
 

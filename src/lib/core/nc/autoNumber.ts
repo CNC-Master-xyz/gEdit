@@ -7,7 +7,9 @@
 // head of the block that line continues. A base block without a number, a base line that is nothing but its
 // number, a cursor line that ends with the continuation marker (the new line would be its tail), and a cursor
 // block whose next line continues it by its leading mark (Okuma `$`: a numbered line in between would take
-// that tail over) are a plain Enter: **a line that continues a block is never numbered**.
+// that tail over) are a plain Enter: **a line that continues a block is never numbered**. So is a new line that
+// would stand in a data entry (`dataEntry.ts`: behind Fanuc's `G10 L52`, or between it and the `G11`): `N1420` is
+// a parameter there, and a number written by Enter would be one too. The data lines below are no ceiling either.
 //
 // Free numbering: `base + step`, below the ceiling (the first numbered block below within
 // `AUTONUMBER_LOOKAHEAD` lines whose number is not smaller than the base), else the number halfway between, else
@@ -18,7 +20,9 @@
 // (`END PGM`), a plain Enter, because a block after it is outside the program.
 //
 // Cost: the cursor's line, at most `AUTONUMBER_LOOKAHEAD` lines up to the block's head and down to the
-// ceiling, and in consecutive mode the lines down to the program end or the limit. No whole-text copy.
+// ceiling, and in consecutive mode the lines down to the program end or the limit. A profile with data entries
+// also looks up for the last `G10` or `G11`, at most `DATA_ENTRY_LOOKBACK` lines, and only when a number would be
+// written. No whole-text copy.
 
 import type { CompiledProfile } from '$lib/core/profiles/types';
 import {
@@ -32,6 +36,7 @@ import {
   type LineReader,
   type NumberEdit,
 } from './blockNumbering';
+import { dataEntryAfter, dataEntryOf, dataEntryStepOf } from './dataEntry';
 import { blockHeadReader } from './tokenizer';
 
 /** Where Enter was pressed, as much as the rules need (1-based lines and UTF-16 columns, as Monaco). */
@@ -92,6 +97,8 @@ export function decideAutoNumber(input: AutoNumberInput, cp: CompiledProfile): A
   if (base === line && baseText.slice(head.end).trim() === '') return PLAIN;
   const baseNumber = Number.parseInt(head.number, 10);
   if (!Number.isSafeInteger(baseNumber)) return PLAIN;
+  // The new line would stand in a data entry: the cursor's line opens one, or is inside and does not end it.
+  if (dataEntryAfter(read, line, cp)) return PLAIN;
 
   const max = maxBlockNumber(cp);
   if (cp.profile.numbering?.mode === 'consecutive') {
@@ -148,7 +155,7 @@ export function blockBaseLine(read: LineReader, line: number, cp: CompiledProfil
  * The number of the first numbered block below `line` within `AUTONUMBER_LOOKAHEAD` lines, when it is not smaller
  * than `base`; null otherwise (a smaller number is a restart, a subprogram or another program). An equal number is
  * a ceiling: nothing fits below it, so the answer is `noGap`, never a second copy of the number after it. Lines
- * without a number, comment lines and the tails of a block are passed over.
+ * without a number, comment lines, the tails of a block and the lines of a data entry are passed over.
  */
 function ceilingBelow(
   read: LineReader,
@@ -161,8 +168,16 @@ function ceilingBelow(
   const last = Math.min(lineCount, line + AUTONUMBER_LOOKAHEAD);
   // The cursor's line does not end with the continuation marker (`decideAutoNumber` checked it).
   let prevContinues = false;
+  // Nor does it stand in a data entry, so the lines below start outside one.
+  const rule = dataEntryOf(cp);
+  let inData = false;
   for (let n = line + 1; n <= last; n++) {
     const text = read(n);
+    if (rule !== null) {
+      const step = dataEntryStepOf(inData, text, cp, rule);
+      inData = step.after;
+      if (step.inside) continue;
+    }
     const tail = prevContinues || startsAsContinuation(text, cp);
     const head = headOf(text, prevContinues);
     prevContinues = head.continues;

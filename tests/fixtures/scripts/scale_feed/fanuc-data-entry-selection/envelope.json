@@ -1,0 +1,15 @@
+{
+  "message": "Scaled 1 feed rate to 90 %; 2 arguments and data words left as written. No machine: profile defaults assumed.",
+  "findings": [
+    {
+      "line": 8,
+      "severity": "info",
+      "message": "F200 is an argument or a data value of G10, not a feed rate of this program, so it is left as written."
+    },
+    {
+      "line": 11,
+      "severity": "info",
+      "message": "F150 is an argument or a data value of G10, not a feed rate of this program, so it is left as written."
+    }
+  ]
+}

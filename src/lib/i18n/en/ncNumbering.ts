@@ -17,6 +17,20 @@ export default {
   /** Caption of the NC-tab ribbon group. */
   group: 'Numbering',
 
+  /**
+   * Rows of both runs, one for each data entry (Fanuc `G10 L52` … `G11`), on its first line.
+   * `open` and `end` are the codes as the profile writes them.
+   */
+  dataEntry: {
+    row_one: 'Left as it is: this line belongs to the data between {open} and {end}, where N is a data number (a parameter number, for example) and not a block number.',
+    row_other:
+      'From here, {count} lines were left as they are: they are the data between {open} and {end}, the {end} line included. N is a data number there (a parameter number, for example), not a block number.',
+    noEndRow_one:
+      'This line was left as it is: the {open} above it starts a data entry, where N is a data number and not a block number, and no {end} ends it. Check whether the {end} is missing.',
+    noEndRow_other:
+      'From here, {count} lines were left as they are: the {open} above starts a data entry, where N is a data number (a parameter number, for example) and not a block number, and no {end} ends it. Check whether the {end} is missing.',
+  },
+
   renumber: {
     title: 'Renumber Blocks…',
     /** Shown while the transform cannot run on this dialect. Unused today; kept with `available()`. */

@@ -10,6 +10,7 @@ use std::rc::Rc;
 
 use crate::channels;
 use crate::code_entry::{CodeEntries, CodeEntry};
+use crate::data_entry::{DataEntry, Place};
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::json::{float_repr, Json, Obj};
 use crate::lex::{
@@ -530,6 +531,9 @@ struct Block<'a> {
     written: Vec<Written<'a>>,
     /// The modal cycle in force before the block's first line was applied.
     cycle_before: Option<String>,
+    /// A line of a data entry (Fanuc `G10 L52` … `G11`, without the end line): its words are
+    /// parameter numbers and table values, so no check of a block applies.
+    data: bool,
 }
 
 impl<'a> Block<'a> {
@@ -1375,6 +1379,7 @@ fn walk<'a>(run: &mut Run<'a>, lines: &[String]) {
     let mut block: Option<Block<'a>> = None;
     let mut open_block = false;
     let mut doc = Document::new(run);
+    let mut data_entry = DataEntry::of(&cp.profile);
     for (number, text) in (start..).zip(above.iter().chain(lines.iter())) {
         let chars = chars_of(text);
         let (tokens, next) = lex::tokenize_chars(&chars, cp, state.take());
@@ -1386,6 +1391,9 @@ fn walk<'a>(run: &mut Run<'a>, lines: &[String]) {
                 finish_block(run, &done);
             }
         }
+        let place = data_entry
+            .as_mut()
+            .map_or(Place::Outside, |entry| entry.step(&tokens));
         let current = block.get_or_insert_with(|| Block {
             line: number,
             lines: Vec::new(),
@@ -1393,6 +1401,7 @@ fn walk<'a>(run: &mut Run<'a>, lines: &[String]) {
             token_lines: Vec::new(),
             written: Vec::new(),
             cycle_before: run.interp.active_cycle().map(str::to_string),
+            data: place == Place::Data,
         });
         run.interp.update(&tokens, number, &masked, Some(lead));
         let base = current.tokens.len();
@@ -1404,9 +1413,17 @@ fn walk<'a>(run: &mut Run<'a>, lines: &[String]) {
             .collect();
         let masked_chars = chars_of(&masked);
         if number >= run.first {
-            line_checks(run, number, text, &masked, &masked_chars, &line_tokens);
+            line_checks(
+                run,
+                number,
+                text,
+                &masked,
+                &masked_chars,
+                &line_tokens,
+                place,
+            );
         }
-        doc.line(run, number, text, &masked_chars, &line_tokens);
+        doc.line(run, number, text, &masked_chars, &line_tokens, place);
         current.lines.push(BlockLine {
             text: text.clone(),
             masked: masked_chars,
@@ -1442,6 +1459,7 @@ fn line_checks(
     masked: &str,
     masked_chars: &[char],
     tokens: &[Token],
+    place: Place,
 ) {
     if run.on(STOPS) && !run.stop_patterns.is_empty() {
         let found = run
@@ -1622,6 +1640,7 @@ fn line_checks(
         && run.tool_word_variant
         && run.tool_address.is_some()
         && run.tool_trigger.is_some()
+        && !place.inside()
     {
         check_tool_words(run, number, tokens);
     }
@@ -1922,6 +1941,9 @@ fn system_is_zero(block: &Block) -> Option<bool> {
 
 /// Every check that reads a whole block and the state it runs in.
 fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
+    if block.data {
+        return;
+    }
     let emit = block.line >= run.first;
     let line = block.line;
     let tokens = &block.tokens;
@@ -4143,7 +4165,15 @@ impl Document {
         self.programs.last_mut().expect("a document has a program")
     }
 
-    fn line(&mut self, run: &mut Run, number: i64, text: &str, masked: &[char], tokens: &[Token]) {
+    fn line(
+        &mut self,
+        run: &mut Run,
+        number: i64,
+        text: &str,
+        masked: &[char],
+        tokens: &[Token],
+        place: Place,
+    ) {
         if number < run.first {
             // Above a selection: only a new program matters, for the state it resets.
             if run.program_start.iter().any(|r| r.search(masked).is_some()) {
@@ -4197,6 +4227,10 @@ impl Document {
         let program = self.current();
         for (i, t) in tokens.iter().enumerate() {
             if t.kind == Kind::BlockNumber && all_digits(value_text_of(t)) {
+                // In a data entry the number is data (a parameter number) and no jump target.
+                if place.inside() {
+                    continue;
+                }
                 program
                     .numbers
                     .entry(int_text(value_text_of(t)))

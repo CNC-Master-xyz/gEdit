@@ -590,6 +590,31 @@ in between (picking the one it already sits on counts: it stays there, and gEdit
 **kept**; it is listed as unusable on the Machines page and works again when the profile is
 back.
 
+## Data entry: where N is not a block number
+
+On a Fanuc control the lines between `G10 L52` and `G11` write parameters, and `N` is the
+parameter number there. The built-in Fanuc profiles say so in `syntax.blockNumber`:
+
+```json
+"syntax": {
+  "blockNumber": {
+    "dataEntry": { "code": "G10", "word": "L", "values": [3, 25, 30, 50, 52, 75, 76, 77], "end": "G11" }
+  }
+}
+```
+
+| Member | |
+|---|---|
+| `code` | The code that starts the data, letters and a whole number (`G10`) |
+| `word`, `values` | The address that has to stand beside it, and the values that start data entry: 1 to 50 whole numbers. With any other value, with a variable or without the word the code is an ordinary block |
+| `end` | The code that ends the data. Its line still belongs to the data |
+
+Renumber Blocks, Remove Block Numbers, the automatic block number and the block numbers of
+templates leave these lines alone ([what that means](transformations.md#lines-where-n-is-a-parameter-number-g10-l52--g11)),
+and so do the built-in commands that scale feeds and speeds or change addresses. A list you
+write replaces the built-in one, so repeat the values you want to keep. A profile without
+`dataEntry` (and without a parent that has it) treats every `N` as a block number.
+
 ## Typing options in a profile
 
 A profile can switch the two [typing options](README.md#typing-forced-upper-case-and-no-accidental-joins)

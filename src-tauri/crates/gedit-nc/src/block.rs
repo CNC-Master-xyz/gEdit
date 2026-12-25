@@ -232,11 +232,13 @@ pub fn block_entries<'a>(tokens: &[Token], tracker: &FeedModeTracker<'a>) -> Vec
 }
 
 /// Puts the tracker into the state the control powers on in (`modal.initial` of the
-/// effective profile) and answers the database entries of the power-on codes.
+/// effective profile), has it follow the data entries the profile declares (Fanuc `G10 L52` …
+/// `G11`), and answers the database entries of the power-on codes.
 pub fn power_on_state<'a>(
     tracker: &mut FeedModeTracker<'a>,
     cp: &CompiledProfile,
 ) -> Vec<&'a Json> {
+    tracker.watch_data_entry(&cp.profile);
     let codes: Vec<&str> = match cp.profile.get("modal").get("initial").as_obj() {
         Some(initial) => initial
             .iter()
