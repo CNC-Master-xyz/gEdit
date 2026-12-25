@@ -18,6 +18,7 @@ interface Props {
   errors?: Record<string, Msg>;
   context?: { addresses?: string[] };
   idPrefix?: string;
+  layout?: 'stacked' | 'rows';
   onChange: (id: string, value: unknown) => void;
 }
 
@@ -280,5 +281,38 @@ describe('idPrefix', () => {
     const html = field([spec], { units: 'mm' });
     expect(html).toContain('id="field-units"');
     expect(html).toContain('id="field-units-help"');
+  });
+});
+
+describe('the rows layout (a page of settings: one line per field)', () => {
+  const fields: FieldSpec[] = [
+    { id: 'size', type: 'integer', label: 'Size', help: 'In pixels.' },
+    { id: 'wrap', type: 'bool', label: 'Wrap' },
+    { id: 'python', type: 'file', label: 'Interpreter' },
+  ];
+  const values = { size: 14, wrap: true, python: '' };
+  const classOf = (html: string, id: string): string =>
+    new RegExp(`<div class="([^"]*)"[^>]*data-field="${id}"`).exec(html)?.[1] ?? '';
+
+  it('marks every field as a row, and no field without the layout', () => {
+    const rows = markup({ fields, values, layout: 'rows' });
+    const stacked = markup({ fields, values });
+    for (const f of fields) {
+      expect(classOf(rows, f.id).split(' ')).toContain('row');
+      expect(classOf(stacked, f.id).split(' ')).not.toContain('row');
+    }
+  });
+
+  it('names the field type on the wrapper, which is what sizes the control', () => {
+    const html = markup({ fields, values, layout: 'rows' });
+    expect(html).toMatch(/data-field="size"[^>]*data-kind="integer"/);
+    expect(html).toMatch(/data-field="python"[^>]*data-kind="file"/);
+  });
+
+  // The grid only places the elements: a screen reader and the Tab key meet the label, the
+  // control and the help in the same order as in the stacked form.
+  it('keeps the order of the label, the control and the help in the document', () => {
+    const strip = (html: string): string => html.replace(/ class="[^"]*"/g, '').replace(/<!--.*?-->/g, '');
+    expect(strip(markup({ fields, values, layout: 'rows' }))).toBe(strip(markup({ fields, values })));
   });
 });

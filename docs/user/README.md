@@ -1100,6 +1100,13 @@ in lower case, on every shipped dialect.
 | **Packages** | Script packages: folders of scripts, profiles and code files, switched on or off — see [Script packages](scripts.md#script-packages) |
 | **Configuration** | Export everything you set up to one zip file, and import such a file with a preview and a backup — see [Export and import](configuration.md#export-and-import) |
 
+**How the dialog is laid out.** The dialog has one size, whatever page is shown: the list of
+pages stays on the left, and only the page on the right scrolls. On Appearance, Editor,
+Assistance, Files and Scripts each setting is one line, with its name and a short explanation
+on the left and the control on the right; a number has a short box, and a path keeps the full
+width under its name. On the Keyboard page the text and the search box stay in place and the
+list of commands scrolls. On a small window the dialog is as large as the window allows.
+
 **Closing the dialog with something unsaved asks first.** If you typed a new value and leave
 without **Save** — **Cancel**, `Esc`, a click outside the dialog, or **Open settings file** —
 gEdit asks *Unsaved changes: The changes you made in Settings are not saved. Leave without

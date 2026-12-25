@@ -35,10 +35,18 @@
      * page (the machine form and its motion page) can have a field of the same id.
      */
     idPrefix?: string;
+    /**
+     * `stacked` (default): the label, the control and the help one under the other, the control as
+     * wide as the form. `rows`: one line per field, the label and its help on the left and the
+     * control on the right, as wide as what it holds (a number is short). A path keeps the full
+     * width, under its label. For a page of many short settings; the order in the document is the
+     * same in both, so nothing changes for a keyboard or a screen reader.
+     */
+    layout?: 'stacked' | 'rows';
     onChange: (id: string, value: unknown) => void;
   }
 
-  let { fields, values, errors = {}, context, idPrefix = '', onChange }: Props = $props();
+  let { fields, values, errors = {}, context, idPrefix = '', layout = 'stacked', onChange }: Props = $props();
 
   /**
    * What the user actually typed into a numeric control, so `1.50` and a lone `-` stay on
@@ -253,10 +261,12 @@
   {:else}
     <div
       class="form-field"
+      class:row={layout === 'rows'}
       data-testid="form-field"
       data-field={field.id}
       data-error={error?.key}
       data-readonly={field.readOnly === true ? 'true' : undefined}
+      data-kind={field.type}
     >
       {#if field.type === 'bool'}
         <label class="form-check">
@@ -398,5 +408,79 @@
     margin: 0;
     color: var(--danger-text);
     font-size: 12px;
+  }
+
+  /* `layout="rows"`: a grid of two columns. The elements keep their order in the document (label,
+     control, help, error); the grid only places them. The control is in the right column and
+     spans the lines of the left one, so a long help text does not push it down. */
+  .form-field.row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, min(340px, 48%));
+    gap: 2px 20px;
+    align-items: start;
+    margin: 0;
+    padding: 9px 0;
+    border-top: 1px solid var(--border-color);
+  }
+
+  .form-field.row:first-child {
+    border-top: 0;
+  }
+
+  .form-field.row > .form-label,
+  .form-field.row > .form-help,
+  .form-field.row > .form-error {
+    grid-column: 1;
+  }
+
+  .form-field.row > .form-label {
+    /* On the line of the text in its control, which is 30 px high. */
+    padding-top: 6px;
+  }
+
+  .form-field.row > :global(.form-control),
+  .form-field.row > .form-unit-row,
+  .form-field.row > .form-path {
+    grid-row: 1 / span 3;
+    grid-column: 2;
+  }
+
+  /* A number is a few digits: the box says so. */
+  .form-field.row[data-kind='integer'] :global(.form-control),
+  .form-field.row[data-kind='number'] :global(.form-control) {
+    flex: 0 0 auto;
+    width: 96px;
+  }
+
+  /* A path is long: it keeps the whole width, under its label. */
+  .form-field.row[data-kind='file'],
+  .form-field.row[data-kind='folder'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .form-field.row[data-kind='file'] > *,
+  .form-field.row[data-kind='folder'] > * {
+    grid-row: auto;
+    grid-column: 1;
+  }
+
+  /* A checkbox: its label is the row. The words are on the left and the box is in the control
+     column, with the same two columns as the row, so the boxes of a page stand in one line. */
+  .form-field.row > .form-check {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) minmax(0, min(340px, 48%));
+    gap: 0 20px;
+    align-items: center;
+    min-height: 24px;
+  }
+
+  .form-field.row > .form-check > .form-label {
+    order: 1;
+  }
+
+  .form-field.row > .form-check > input {
+    order: 2;
+    justify-self: start;
   }
 </style>

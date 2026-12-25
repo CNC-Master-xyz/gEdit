@@ -583,6 +583,17 @@ describe('leaving with something typed', () => {
     expect('initialTab' in settingsModal().props).toBe(false);
   });
 
+  // One size for every page: the frame does not jump when the page changes, the page list stays
+  // in place and only the page scrolls.
+  it('opens in the large panel from every opener, fills it and lays its settings out in rows', () => {
+    expect(settingsModal().options.large).toBe(true);
+    expect(settingsModal('keyboard').options.large).toBe(true);
+    const source = readFileSync(fileURLToPath(new URL('./SettingsDialog.svelte', import.meta.url)), 'utf8');
+    expect(source).toMatch(/<Modal[^>]*\bfill\b/);
+    expect(source).toMatch(/<FormRenderer\s+layout="rows"/);
+    expect(source).not.toMatch(/\.page \{[^}]*max-height/);
+  });
+
   it('has the texts it asks with', () => {
     for (const key of ['title', 'valuesMessage', 'draftMessage', 'bothMessage', 'ok']) {
       expect(hasKey(`settings.leave.${key}`), key).toBe(true);

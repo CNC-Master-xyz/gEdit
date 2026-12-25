@@ -17,6 +17,10 @@ The built-in help of every control now covers more: 111 templates instead of 50,
 - **Sinumerik:** grooving, parting off, thread turning with `CYCLE97`, reaming, boring, tapping with a compensating chuck, hole patterns, pockets, face milling, swivelling (`CYCLE800`) and offset with rotation. New entries for the hole patterns, spigots, thread milling, `G450`/`G451` and `OFFN`.
 - **Templates of v1.2.0** had small corrections: Okuma fields now refuse 0 where the control needs more, Sinumerik safety distances must be above 0, and the Fanuc roughing template asks for a finishing feed.
 
+### Changed
+
+- **Settings dialog:** larger, and one size on every page, so it no longer grows and shrinks when you change the page. The list of pages stays in place and only the page scrolls. On Appearance, Editor, Assistance, Files and Scripts each setting is one line, with the name and its explanation on the left and the control on the right; a number has a short box. The Keyboard page has one scroll bar instead of two. No setting changed its meaning or its place.
+
 ### Fixed
 
 These four problems were in templates that shipped with v1.2.0:

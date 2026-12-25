@@ -142,7 +142,7 @@
     const model: SettingsModel = { leave: async () => true };
     return {
       props: { ...(initialTab === undefined ? {} : { initialTab }), model },
-      options: { mayClose: () => model.leave() },
+      options: { large: true, mayClose: () => model.leave() },
     };
   }
 
@@ -876,6 +876,7 @@
   title={t('settings.title')}
   okLabel={t('common.save')}
   okDisabled={blocked || readOnly || busy}
+  fill
   onOk={() => void save()}
   onCancel={() => void cancel()}
 >
@@ -1026,19 +1027,22 @@
           <ConfigurationPage />
         {:else}
           <FormRenderer
+            layout="rows"
             fields={activeSpecs}
             values={current}
             errors={errorsFor(activeSpecs)}
             onChange={set}
           />
           {#if active === 'appearance'}
-            <RoleColorRows
-              {colors}
-              firstMode={$effectiveTheme}
-              preview
-              onchange={(next) => (colors = next)}
-              onvalid={(valid) => (colorsValid = valid)}
-            />
+            <div class="block">
+              <RoleColorRows
+                {colors}
+                firstMode={$effectiveTheme}
+                preview
+                onchange={(next) => (colors = next)}
+                onvalid={(valid) => (colorsValid = valid)}
+              />
+            </div>
           {/if}
         {/if}
 
@@ -1093,8 +1097,11 @@
 </Modal>
 
 <style>
+  /* The dialog has one size (`ModalOptions.large`) and fills it: the search box and the page list
+     stay where they are, and only the page scrolls. */
   .settings {
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
     min-height: 0;
     font-size: 13px;
@@ -1211,8 +1218,9 @@
 
   .panes {
     display: flex;
-    gap: 14px;
-    align-items: flex-start;
+    flex: 1 1 auto;
+    gap: 18px;
+    align-items: stretch;
     min-height: 0;
   }
 
@@ -1221,7 +1229,8 @@
     flex: 0 0 auto;
     flex-direction: column;
     gap: 2px;
-    width: 130px;
+    width: 160px;
+    overflow-y: auto;
   }
 
   .tab {
@@ -1261,17 +1270,26 @@
   .page {
     flex: 1 1 auto;
     min-width: 0;
-    max-height: 48vh;
-    padding-right: 4px;
+    padding-right: 10px;
     overflow-y: auto;
   }
 
-  /* The list control mirrors FormRenderer's field layout, whose styles are scoped to it. */
+  /* A part of a page that is not a row (the code colours): set off from the rows above it. */
+  .block {
+    margin-top: 4px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border-color);
+  }
+
+  /* The list control mirrors a row of FormRenderer's `rows` layout, whose styles are scoped to it:
+     a line above it and the same space, with its parts one under the other. */
   .form-field {
     display: flex;
     flex-direction: column;
     gap: 4px;
-    margin: 0 0 14px;
+    margin: 0;
+    padding: 9px 0;
+    border-top: 1px solid var(--border-color);
   }
 
   .form-label {
