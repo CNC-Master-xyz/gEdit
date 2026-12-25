@@ -965,7 +965,12 @@ fn build(
             above.update(&above_tokens, lex::continues_block(text, cp));
             let written = above.written_entries();
             surface.read(codes, &written);
-            set_spindle_word(&mut angle, codes, written.iter().map(|(entry, _)| *entry), 0);
+            set_spindle_word(
+                &mut angle,
+                codes,
+                written.iter().map(|(entry, _)| *entry),
+                0,
+            );
             if modal::program_start_of(text, cp).is_some() {
                 programs += 1;
             }

@@ -654,7 +654,12 @@ fn a_spindle_position_is_not_in_the_speed_range_of_a_tool() {
         "G1 X1 F100",
     ];
     let answer = angle_marks(Run::new(&program)).command("tool_list");
-    assert_eq!(answer.column("speed"), ["1000-1200"], "{}", answer.payload.dump());
+    assert_eq!(
+        answer.column("speed"),
+        ["1000-1200"],
+        "{}",
+        answer.payload.dump()
+    );
     answer.says(
         5,
         "T1: the S of 1 block is a spindle position (G297 is in force), not a spindle speed",
@@ -732,15 +737,7 @@ fn a_move_at_a_stored_feed_is_not_timed() {
 
 #[test]
 fn check_program_does_not_compare_a_spindle_position_with_the_top_speed() {
-    let program = [
-        "G15 H1",
-        "S1000 M3",
-        "G297",
-        "S90",
-        "G296",
-        "S95",
-        "M30",
-    ];
+    let program = ["G15 H1", "S1000 M3", "G297", "S90", "G296", "S95", "M30"];
     let mut run = angle_marks(Run::new(&program));
     run.limits = Some(Json::parse(r#"{"units":"mm","spindle":{"main":80}}"#).expect("limits"));
     let answer = run.command("program_checks");
