@@ -338,6 +338,8 @@ const BROKEN: BrokenCase[] = [
   { name: 'two arc direction words for one direction', base: mill, patch: (p) => (obj(p, 'addresses').arcDirectionWords = { 'DR+': 'cw', 'DR-': 'cw' }) },
   { name: 'an arc direction word twice apart from case', base: mill, patch: (p) => (obj(p, 'addresses').arcDirectionWords = { 'DR+': 'ccw', 'dr+': 'cw' }), vo: 'unique-ignoring-case' },
   { name: 'a main spindle "S-1"', base: mill, patch: (p) => (obj(p, 'addresses').mainSpindle = 'S-1') },
+  { name: 'a stored feed number of 0', base: mill, patch: (p) => (obj(p, 'addresses').storedFeedMax = 0) },
+  { name: 'a stored feed number of 2.5', base: mill, patch: (p) => (obj(p, 'addresses').storedFeedMax = 2.5) },
   // toolCall, program, outline
   { name: 'no tool change', base: mill, patch: (p) => delete p.toolCall },
   { name: 'a tool pattern without the group tool', base: mill, patch: (p) => (obj(p, 'toolCall').tool = 'T(\\d+)') },
@@ -664,7 +666,7 @@ const MEMBER_LISTS: [string, readonly string[]][] = [
   ['syntax.comments[]', members<Profile['syntax']['comments'][number]>()(['start', 'end'])],
   ['addresses', members<Profile['addresses']>()([
     'tool', 'feed', 'rapid', 'spindle', 'axes', 'arcCenter', 'arcCenterMode', 'incremental', 'diameter', 'angular', 'feedUnitWords',
-    'speedLimitWords', 'offsetWords', 'mainSpindle', 'arcDirectionWords',
+    'speedLimitWords', 'offsetWords', 'mainSpindle', 'arcDirectionWords', 'storedFeedMax',
   ])],
   ['toolCall', members<Profile['toolCall']>()(['trigger', 'tool', 'toolFrom', 'ignore'])],
   ['program', members<Profile['program']>()(['start', 'end', 'endRecord'])],

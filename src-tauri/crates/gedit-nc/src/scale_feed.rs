@@ -142,6 +142,10 @@ struct Params {
     decimals: Decimals,
     numbers: NumberFormat,
     feed_address: String,
+    /// `addresses.storedFeedMax`: a feed written as a whole number from 1 to this, without a
+    /// point, picks a feed stored on the machine (Okuma `F1` to `F9`); 0 where there is no
+    /// such thing.
+    stored_feed_max: i64,
     per_revolution: bool,
     inverse_time: bool,
     limit_class: &'static str,
@@ -223,6 +227,11 @@ impl Params {
             decimals,
             numbers,
             feed_address,
+            stored_feed_max: profile
+                .get("addresses")
+                .get("storedFeedMax")
+                .as_int()
+                .unwrap_or(0),
             per_revolution,
             inverse_time: values.get("inverseTime").is_true(),
             limit_class,
@@ -394,6 +403,18 @@ impl<'p> Reading<'p> {
         )
     }
 
+    /// Whether `plain` and `pointed`, one number without and with a decimal point, are the
+    /// same feed on the machine this run reads the program with. False where that cannot
+    /// be told.
+    fn same_with_point(&self, plain: &str, pointed: &str, number_class: Option<&str>) -> bool {
+        let value = |text: &str| {
+            lex::parse_number(text).and_then(|literal| {
+                machine::value_of(&literal, number_class, &self.effective, &self.units)
+            })
+        };
+        value(plain).is_some_and(|found| value(pointed) == Some(found))
+    }
+
     /// `(value, readings)` for this word: what it is worth, or what has to be asked.
     fn resolve(&mut self, token: &Token, number_class: Option<&str>) -> Resolved {
         let (literal, class) = match (&token.value, number_class) {
@@ -419,6 +440,13 @@ impl<'p> Reading<'p> {
         self.cache.insert(key, found.clone());
         found
     }
+}
+
+/// The number of the stored feed that the value `text`, written without a point, picks on a
+/// control whose profile has `addresses.storedFeedMax`; `None` for every other value.
+fn stored_feed(text: &str, max: i64) -> Option<i64> {
+    let number: i64 = text.parse().ok()?;
+    (1..=max).contains(&number).then_some(number)
 }
 
 /// The motion code in force after a block: the last one it writes, else the one before.
@@ -1381,6 +1409,21 @@ fn scale_token(
         }
     }
 
+    // A one-digit feed without a point is the number of a stored feed, not a rate.
+    if !literal.has_point && stored_feed(value_text, params.stored_feed_max).is_some() {
+        counts.skip("stored");
+        findings.add(
+            line,
+            "warning",
+            format!(
+                "{} is not scaled: without a decimal point, one digit from 1 to {} picks a \
+                 feed that is stored on the machine, not a feed rate.",
+                word, params.stored_feed_max
+            ),
+        );
+        return Ok(None);
+    }
+
     let mut mode = feed_mode_of(token, flags);
     // A code that declares the unit of its feed decides the mode (Okuma `G101`).
     if !PER_REVOLUTION_ADDRESSES.contains(&address)
@@ -1563,7 +1606,7 @@ fn scale_token(
         fmt,
     )?;
     let limited = clamped.limited.as_str();
-    let new_text = lex::format_number(
+    let mut new_text = lex::format_number(
         limited,
         Some(literal),
         fmt,
@@ -1597,6 +1640,36 @@ fn scale_token(
             ),
         );
         return Ok(None);
+    }
+
+    // The result must not read as the number of a stored feed: with a point it is a feed
+    // again, where the point does not change what the number is worth on this machine.
+    if stored_feed(&new_text, params.stored_feed_max).is_some() {
+        let pointed = format!("{}.", new_text);
+        let class = reading.number_class(token, flags, entries, in_force, scene.block_tokens);
+        if !literal.has_point && !reading.same_with_point(&new_text, &pointed, class.as_deref()) {
+            counts.skip("stored");
+            findings.add(
+                line,
+                "warning",
+                format!(
+                    "{} is not scaled: the result {} would pick a stored feed, and with a \
+                     decimal point it would be another value on this machine. Change it by \
+                     hand.",
+                    word, new_text
+                ),
+            );
+            return Ok(None);
+        }
+        findings.add(
+            line,
+            "info",
+            format!(
+                "{} becomes {}{} with a decimal point: without it, {}{} picks a stored feed.",
+                word, address, pointed, address, new_text
+            ),
+        );
+        new_text = pointed;
     }
 
     if new_text == value_text {
@@ -1992,6 +2065,7 @@ fn summary(counts: &Counts, findings: &Findings, params: &Params, reading: &Read
         ("unknown", "left under a code the database does not know"),
         ("unreadable", "left because the value cannot be read"),
         ("value", "left as a variable or an expression"),
+        ("stored", "left as a stored feed number"),
         ("mode", "left in another feed mode"),
     ] {
         let count = counts.skipped_for(reason);

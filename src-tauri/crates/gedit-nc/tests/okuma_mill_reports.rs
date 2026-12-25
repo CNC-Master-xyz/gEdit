@@ -1,0 +1,306 @@
+//! Short programs for the Okuma machining centre (`okuma-osp-mill`), each a case a built-in
+//! command once got wrong: it read a one-digit feed as a feed rate, scaled a spindle position
+//! as a speed, or misread a block of this control.
+//!
+//! The context is the resolved profile, code database and machine defaults of the dialect,
+//! as the app hands them over.
+
+use std::path::{Path, PathBuf};
+
+use gedit_nc::commands;
+use gedit_nc::json::{Json, Obj};
+
+const MILL: &str = "okuma-osp-mill";
+
+/// The unit system `1 mm` of the mill, which is what its programs are read with.
+const PRESET: &str = "preset-okuma-1mm";
+
+fn load(path: &Path) -> Json {
+    let text =
+        std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {}", path.display(), e));
+    Json::parse(&text).unwrap_or_else(|e| panic!("{}: {}", path.display(), e))
+}
+
+fn object(pairs: &[(&str, Json)]) -> Json {
+    let mut out = Obj::new();
+    for (key, value) in pairs {
+        out.insert(*key, value.clone());
+    }
+    Json::Obj(out)
+}
+
+/// `json` with the member `key` replaced.
+fn with(json: &Json, key: &str, value: Json) -> Json {
+    let mut out = json.as_obj().cloned().expect("an object");
+    out.insert(key, value);
+    Json::Obj(out)
+}
+
+fn texts(lines: &[&str]) -> Json {
+    Json::Arr(lines.iter().map(|line| Json::from(*line)).collect())
+}
+
+/// What a command answered: the text it was given and what it wrote.
+struct Answer {
+    before: String,
+    payload: Json,
+}
+
+impl Answer {
+    fn text(&self) -> &str {
+        self.payload.get("text").as_str().unwrap_or("")
+    }
+
+    fn message(&self) -> &str {
+        self.payload.get("message").as_str().unwrap_or("")
+    }
+
+    /// `line: message` of every finding, in their order.
+    fn findings(&self) -> Vec<String> {
+        self.payload
+            .get("findings")
+            .items()
+            .iter()
+            .map(|finding| {
+                format!(
+                    "{}: {}",
+                    finding.get("line").dump(),
+                    finding.get("message").as_str().unwrap_or("")
+                )
+            })
+            .collect()
+    }
+
+    /// The command wrote `lines`.
+    #[track_caller]
+    fn wrote(&self, lines: &[&str]) {
+        assert_eq!(
+            self.text().split('\n').collect::<Vec<_>>(),
+            lines,
+            "{}",
+            self.payload.dump()
+        );
+    }
+
+    /// The command changed nothing.
+    #[track_caller]
+    fn unchanged(&self) {
+        assert_eq!(self.text(), self.before, "{}", self.payload.dump());
+    }
+
+    /// A finding of `line` holds `part`.
+    #[track_caller]
+    fn says(&self, line: usize, part: &str) {
+        let start = format!("{}: ", line);
+        assert!(
+            self.findings()
+                .iter()
+                .any(|finding| finding.starts_with(&start) && finding.contains(part)),
+            "no finding on line {} with {:?}: {}",
+            line,
+            part,
+            self.payload.dump()
+        );
+    }
+
+    /// The rows of a listing command.
+    fn rows(&self) -> &[Json] {
+        self.payload.get("rows").items()
+    }
+
+    /// The member `key` of every row, as text.
+    fn column(&self, key: &str) -> Vec<String> {
+        self.rows()
+            .iter()
+            .map(|row| match row.get(key) {
+                Json::Str(text) => text.clone(),
+                other => other.dump(),
+            })
+            .collect()
+    }
+}
+
+/// One run: the program, the run's parameters and what differs from the shipped data.
+struct Run<'a> {
+    dialect: &'a str,
+    program: &'a [&'a str],
+    params: Vec<(&'a str, Json)>,
+    selection: Option<(usize, usize)>,
+    preset: &'a str,
+    /// The unit system the machine is set to; `None`: the preset's (mm).
+    units: Option<&'a str>,
+    /// The machine's limits block (`travel`, `spindle`).
+    limits: Option<Json>,
+    /// `(code, key, value)`: a member put into the code database, inside `sets`.
+    marks: Vec<(&'a str, &'a str, &'a str)>,
+}
+
+impl<'a> Run<'a> {
+    fn new(program: &'a [&'a str]) -> Run<'a> {
+        Run {
+            dialect: MILL,
+            program,
+            params: Vec::new(),
+            selection: None,
+            preset: PRESET,
+            units: None,
+            limits: None,
+            marks: Vec::new(),
+        }
+    }
+
+    fn param(mut self, key: &'a str, value: Json) -> Run<'a> {
+        self.params.push((key, value));
+        self
+    }
+
+    fn percent(self, percent: i64) -> Run<'a> {
+        self.param("percent", Json::Int(percent))
+    }
+
+    fn selected(mut self, from: usize, to: usize) -> Run<'a> {
+        self.selection = Some((from, to));
+        self
+    }
+
+    #[track_caller]
+    fn command(&self, command: &str) -> Answer {
+        let resolved =
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/resolved");
+        let effective =
+            load(&resolved.join(format!("effective/{}/{}.json", self.dialect, self.preset)));
+        let codes = effective.get("codes").as_str().expect("codes");
+        let codes = load(&resolved.join(format!("codes/{}.json", codes)));
+        let mut entries = codes.get("codes").items().to_vec();
+        for (code, key, value) in &self.marks {
+            let entry = entries
+                .iter_mut()
+                .find(|entry| entry.get("code").as_str() == Some(*code))
+                .unwrap_or_else(|| panic!("no code {}", code));
+            let sets = match entry.get("sets") {
+                Json::Obj(sets) => Json::Obj(sets.clone()),
+                _ => object(&[]),
+            };
+            *entry = with(entry, "sets", with(&sets, key, Json::from(*value)));
+        }
+        let mut machine = effective.get("machine").clone();
+        if let Some(units) = self.units {
+            let params = with(machine.get("params"), "units", Json::from(units));
+            machine = with(&machine, "params", params);
+        }
+        if let Some(limits) = &self.limits {
+            machine = with(&machine, "limits", limits.clone());
+        }
+        let program = self.program;
+        let (from, to) = self.selection.unwrap_or((1, program.len()));
+        let mut scope = vec![
+            ("scope", Json::from("document")),
+            ("startLine", Json::Int(from as i64)),
+            ("endLine", Json::Int(to as i64)),
+        ];
+        if self.selection.is_some() {
+            scope[0].1 = Json::from("selection");
+            scope.push(("precedingLines", texts(&program[..from - 1])));
+            scope.push(("followingLines", texts(&program[to..])));
+        }
+        let context = object(&[
+            ("contract", Json::Int(2)),
+            (
+                "document",
+                object(&[
+                    ("path", Json::Null),
+                    ("name", Json::from("input.min")),
+                    ("profile", Json::from(self.dialect)),
+                    ("encoding", Json::from("utf-8")),
+                    ("hasBom", Json::Bool(false)),
+                    ("lineEnding", Json::from("lf")),
+                    ("modified", Json::Bool(false)),
+                ]),
+            ),
+            ("input", object(&scope)),
+            (
+                "cursor",
+                object(&[("line", Json::Int(1)), ("column", Json::Int(1))]),
+            ),
+            ("params", object(&self.params)),
+            ("profile", effective.get("profile").clone()),
+            ("codes", Json::Arr(entries)),
+            ("machine", machine),
+        ]);
+        let input: Vec<String> = program[from - 1..to]
+            .iter()
+            .map(|line| line.to_string())
+            .collect();
+        let outcome = commands::run(command, &context, &input).expect("a command");
+        assert_eq!((outcome.code, outcome.stderr.as_str()), (0, ""));
+        Answer {
+            before: input.join("\n"),
+            payload: Json::parse(&outcome.stdout).expect("a JSON answer"),
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// One-digit feeds: `F1` to `F9` without a point pick a feed stored on the machine
+// (OSP-P200M programming manual, chapter 3, 2-3)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_one_digit_feed_is_left_as_written() {
+    let program = [
+        "G90 G17 G94 G40",
+        "G15 H1",
+        "G1 X10 F5",
+        "X20 F9",
+        "X30 F500",
+        "X40 F5.",
+        "G95",
+        "X50 F2",
+    ];
+    let answer = Run::new(&program).percent(120).command("scale_feed");
+    answer.wrote(&[
+        "G90 G17 G94 G40",
+        "G15 H1",
+        "G1 X10 F5",
+        "X20 F9",
+        "X30 F600",
+        "X40 F6.",
+        "G95",
+        "X50 F2",
+    ]);
+    for line in [3, 4, 8] {
+        answer.says(line, "picks a feed that is stored on the machine");
+    }
+    assert!(
+        answer.message().contains("3 left as a stored feed number"),
+        "{}",
+        answer.message()
+    );
+}
+
+#[test]
+fn a_scaled_feed_is_never_written_as_one_digit_without_a_point() {
+    let program = ["G15 H1", "G1 X10 F12", "X20 F10", "X30 F18.", "X40 F500"];
+    let answer = Run::new(&program).percent(50).command("scale_feed");
+    answer.wrote(&["G15 H1", "G1 X10 F6.", "X20 F5.", "X30 F9.", "X40 F250"]);
+    answer.says(2, "F12 becomes F6. with a decimal point");
+    // The largest feed is a whole number of one digit too.
+    let answer = Run::new(&program)
+        .percent(100)
+        .param("maxFeed", Json::Int(8))
+        .command("scale_feed");
+    answer.wrote(&["G15 H1", "G1 X10 F8.", "X20 F8.", "X30 F8.", "X40 F8."]);
+}
+
+#[test]
+fn a_point_that_would_change_the_value_is_not_written() {
+    // "The point decides", on an inch machine: a feed without a point counts tenths of an
+    // inch a minute, so `F120` is 12, 5 % of it is `F6` and `F6.` would be ten times that.
+    let program = ["G20", "G94", "G1 X1. F120"];
+    let mut run = Run::new(&program).percent(5);
+    run.preset = "preset-okuma-real";
+    run.units = Some("inch");
+    let answer = run.command("scale_feed");
+    answer.unchanged();
+    answer.says(3, "would pick a stored feed");
+}
