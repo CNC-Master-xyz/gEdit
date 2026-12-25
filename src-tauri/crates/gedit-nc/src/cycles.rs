@@ -816,9 +816,15 @@ fn straight_codes(codes: &[(usize, CodeEntry)], motion: &str) -> Vec<usize> {
         {
             continue;
         }
-        out.push(*at);
+        out.push((*at, read.modal));
     }
-    out
+    // A move for one block (Fanuc `G31`, a skip) stands beside the code that stays in force: a
+    // cycle's moves are never written with it. A dialect whose moves are all written in every
+    // block (Klartext `L`) has no code that stays in force.
+    if out.iter().any(|(_, modal)| *modal) {
+        out.retain(|(_, modal)| *modal);
+    }
+    out.into_iter().map(|(at, _)| at).collect()
 }
 
 fn memory_of<'t>(tracker: &'t PathTracker) -> Option<&'t Memory> {
