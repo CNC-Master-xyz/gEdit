@@ -304,3 +304,79 @@ fn a_point_that_would_change_the_value_is_not_written() {
     answer.unchanged();
     answer.says(3, "would pick a stored feed");
 }
+
+// ---------------------------------------------------------------------------
+// From `G297` to `G296` an `S` is a position of the spindle (programming manual, G code
+// table of the appendix)
+// ---------------------------------------------------------------------------
+
+/// `G297` and `G296` with the mark the command reads. The code database does not carry it
+/// yet, so the tests put it in.
+fn angle_marks(run: Run<'_>) -> Run<'_> {
+    let mut run = run;
+    run.marks = vec![
+        ("G297", "spindleWord", "angle"),
+        ("G296", "spindleWord", "speed"),
+    ];
+    run
+}
+
+#[test]
+fn a_spindle_position_is_not_scaled_as_a_speed() {
+    let program = [
+        "G15 H1",
+        "G0 X0 Y0 S1000 M3",
+        "G297",
+        "S90",
+        "G1 X10 F100",
+        "S180",
+        "G296",
+        "S1200",
+    ];
+    let answer = angle_marks(Run::new(&program).percent(120)).command("scale_speed");
+    answer.wrote(&[
+        "G15 H1",
+        "G0 X0 Y0 S1200 M3",
+        "G297",
+        "S90",
+        "G1 X10 F100",
+        "S180",
+        "G296",
+        "S1440",
+    ]);
+    for line in [4, 6] {
+        answer.says(
+            line,
+            "a spindle position and not a speed, because G297 (line 3)",
+        );
+    }
+    assert!(
+        answer.message().contains("2 left as a spindle position"),
+        "{}",
+        answer.message()
+    );
+    // The `G297` above a selection counts.
+    let answer = angle_marks(Run::new(&program).percent(120).selected(4, 6)).command("scale_speed");
+    answer.unchanged();
+    answer.says(4, "a spindle position");
+    answer.says(6, "a spindle position");
+}
+
+#[test]
+fn a_spindle_position_is_not_the_speed_of_a_tap() {
+    let program = [
+        "G15 H1",
+        "S1000 M3",
+        "G297",
+        "S90",
+        "G296",
+        "G56 Z30 H1",
+        "G84 X1 Y1 Z-5 R3 F500",
+        "G80",
+    ];
+    let answer = angle_marks(Run::new(&program).percent(50)).command("scale_speed");
+    // The tap runs at the speed of line 2: it stays with its feed.
+    answer.unchanged();
+    answer.says(2, "tapping block");
+    answer.says(4, "a spindle position");
+}
