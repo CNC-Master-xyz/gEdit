@@ -124,7 +124,8 @@ the entries. The owner decides whether that is enough or the pages are added per
 [the user guide](../user/dialects.md#what-the-commands-do-not-do-on-this-dialect); update both
 together; the cases with their programs are in [TODO.md](../../TODO.md)):
 
-- `G301`–`G349` have no entries; `G15 H=VC1` is read as a work coordinate system.
+- `G301`–`G349` have no entries. A `G15 H=…` with a variable is left as an unknown system; Extents
+  words its positions as a coordinate frame.
 - Refused although a program could be moved: cycles under `G18`/`G19`, `G71` with `X` or `Y`,
   a hole pattern until `G80`, a `NOEX` cycle block.
 

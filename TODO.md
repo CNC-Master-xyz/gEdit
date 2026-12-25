@@ -102,16 +102,18 @@ Left by the move of the built-in commands to Rust, the demo scripts, Backplot an
 Dialect `okuma-osp-mill` ([D7.1](docs/planning/more-dialects.md#d71-okuma-osp-machining-centre)); nothing was tried on a machine.
 
 - [ ] **`G301`–`G349` have no code entries** (builder macros): `G15 H1` / `G0 X0 Y0` / `G301` / `X10`, Address Arithmetic X +5 changes the `X10`, with only the unknown-code row.
-- [ ] **`G15 H=VC1`** is read as a work coordinate system: `VC1=0` / `G15 H=VC1` / `G0 Z300`, a shift in Z moves a machine position.
+- [x] **`G15 H=VC1`** was read as a work coordinate system: `VC1=0` / `G15 H=VC1` / `G0 Z300`, a shift in Z moved a machine position. The system is now unknown until the next `G15` with a plain number, and the positions are left.
 - [ ] **A program without `G15`** is read as work coordinates, although the control restores the last choice: `G0 X0 Y0 Z300` on a machine left in `H0`.
 - [ ] **A length offset in machine coordinates:** `G15 H0` / `G56 H1 Z100`; the travel check compares the `Z` as written. The manual does not say how the offset acts there.
 - [ ] **Cycles under `G18` or `G19` are refused:** `G18` / `G81 X10 Z10 Y-10 R2 F100`.
 - [ ] **A `G71` with `X` or `Y` is refused:** `G71 X50` / `X5 Y5`.
-- [ ] **The summary of Translate, Rotate and Mirror** counts a block under `G15 H0` among the returns to the reference point: `G15 H0` / `G0 X100`. The row of the block is right.
+- [x] **The summary of Translate, Rotate and Mirror** counted a block under `G15 H0` among the returns to the reference point: `G15 H0` / `G0 X100`. It now says "1 position in machine coordinates".
 - [ ] **Statistics and Time does not time feed per revolution:** `S1000 M3` / `G95 G1 X10 F0.1`; the unit of the spindle speed is not set.
-- [ ] **Address Arithmetic on `F`** knows no stored feed: `G1 X10 F12`, F −7 can write `F5` (read in the code, not run). Editing a feed to one digit in the inspector was not checked either.
+- [x] **Address Arithmetic on `F`** knew no stored feed: `G1 X10 F100`, F ×0.05 wrote `F5`. It now writes `F5.` and leaves a stored `F5` with a row. The inspector and the cycle form write a one-digit result with a point too.
 - [ ] **`T1 M6 T2`** gets no report, although the control takes `T2` and ignores `T1`.
-- [ ] **Being fixed in this step:** Extents wording for `G15 H0` / `G16 H0` positions (`G16 H0 X0`); hover and inspector read `F5` as 5 mm/min (`G1 X10 F5`); the inspector shows `S90` as the speed (`G297` / `S90`).
+- [x] **Extents, hover and inspector:** Extents lists `G15 H0` / `G16 H0` positions as machine positions (`G16 H0 X0`); hover and inspector show a stored feed without a rate (`G1 X10 F5`); the inspector keeps the speed and shows `S90` after `G297` as a spindle position.
+- [ ] **Extents under an unknown system:** `G15 H=VC1` / `G0 X10`; the row says "coordinate frame of G15".
+- [ ] **Three places track the spindle position themselves** (Scale Spindle Speed twice, Tool list, through `word_marks::set_spindle_word`) beside the modal interpreter. One reading would be enough.
 
 ## After v1.2.0
 

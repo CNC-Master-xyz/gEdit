@@ -915,10 +915,11 @@ current state.
 |---|---|
 | Positions under `G15 H0` (machine coordinates) | Translate, rotate, mirror and Address arithmetic leave them as written and list the blocks. The blocks after the next `G15 H…` with another number are changed again |
 | `G16 H…` with another number than 0 | Its one block is refused: it is in another work coordinate system |
+| `G15 H=VC1`, a system chosen by a variable | The variable could be 0, the machine coordinates, so the positions below are left as written (*gEdit cannot tell which work coordinate system G15 (line 4) selects…*) until the next `G15` with a plain number. The travel check compares nothing there. `G16 H=…` does the same for its one block |
 | `G71 Z…` with `M53` (return to that level) | The level moves with the drilling cycles that return to it |
 | `G60`, or `G0`–`G3` in the block that starts a drilling cycle | The cycle stays in force |
-| One-digit feeds, `F1`–`F9` without a point | Scale Feed leaves them as written and writes no result that would read as one. The tool list shows them apart from the feed range (`stored F5`). Statistics and Time does not time a move at one: it counts it as not estimated |
-| An `S` after `G297` (a position of the spindle, until `G296`) | Scale Spindle Speed leaves it as written. The tool list keeps it out of the speed range and Check Program does not compare it with the top speed |
+| One-digit feeds, `F1`–`F9` without a point | Scale Feed leaves them as written and writes no result that would read as one. The tool list shows them apart from the feed range (`stored F5`). Statistics and Time does not time a move at one: it counts it as not estimated. Address arithmetic on `F` leaves a stored feed with a row and writes a result that lands on one digit with a point (`F5.`). The hover and the inspector show *A feed stored on the machine* and no rate; the inspector does not edit such a word |
+| An `S` after `G297` (a position of the spindle, until `G296`) | Scale Spindle Speed leaves it as written. The tool list keeps it out of the speed range and Check Program does not compare it with the top speed. In the inspector the speed in force stays the last real speed, and the position has a row of its own, *Spindle position* |
 | Nested `MODIN`; `G101`–`G110`, `CALIN` | The blocks count as under a call until the last `MODOUT` (`G100`, `CALOUT`) |
 
 **Refused or left.** Translate, rotate and mirror change nothing and list the blocks. Address
@@ -946,22 +947,12 @@ arithmetic changes the rest and lists the blocks it left. The text you see is in
   functions and have one). Translate, rotate and mirror refuse the run as for any unknown code,
   but Address arithmetic changes the positions below such a block, with only a row about the
   unknown code.
-- `G15 H=VC1` is read as a work coordinate system, although the variable could be 0, the machine
-  coordinates.
 - A program that writes no `G15` is read as written in work coordinates. The control keeps the
   choice made last, so a machine left in `H0` reads it differently.
-- Address arithmetic run on `F` calculates with a stored feed number like any other number.
+- Extents calls the positions under a `G15 H=…` with a variable a coordinate frame of `G15`. They
+  are positions in a system gEdit cannot name.
 - Statistics and Time does not time a move at feed per revolution (`G95`) on this dialect: the
   unit of the spindle speed is not set.
-
-<!-- being-fixed: start -->
-**Being fixed in this step.**
-
-- Extents calls the positions under `G15 H0` a coordinate frame of `G15`, and lists those of
-  `G16 H0` as a work offset named `G16`.
-- The hover text and the inspector read a stored feed (`F5`) as 5 mm per minute.
-- The inspector shows a spindle position after `G297` as the speed in force.
-<!-- being-fixed: end -->
 
 ## Milling on Sinumerik
 

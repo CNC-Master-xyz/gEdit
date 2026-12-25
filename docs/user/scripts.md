@@ -302,7 +302,8 @@ stays the feed of the path.
 decimal point, `F1` to `F9`, picks a feed stored on the machine. It is left as written and
 reported, and no result is written as one. The Tool list shows such a number apart from the
 feed range (`stored F5`), and Statistics and Time does not time a move at one: it counts it
-under *Not estimated*.
+under *Not estimated*. Address arithmetic on `F` leaves such a number too, and writes a result
+that would land on one digit with a point (`F5.`), which the control reads as a feed.
 
 **A dwell is not a feed.** In a dwell block the `F` word is a time — Okuma `G04 F2`,
 Sinumerik `G4 F2` — so it is never scaled and not counted as a feed rate; the summary says

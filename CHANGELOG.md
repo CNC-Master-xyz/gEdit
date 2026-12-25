@@ -43,6 +43,7 @@ These problems were in the built-in commands of v1.2.0:
 - **Translate, Rotate, Mirror and Address Arithmetic on a drilling cycle that writes `U`, `V` or `W`** (Fanuc mill, for example `G81 X10. W-10. R2.`): `W` can be the drilling axis in place of `Z`, and `U` and `V` can be the hole position, so a shift in Z moved the R level and left the depth. Such a cycle is now refused or left as written when the change concerns the axis `U`, `V` or `W` runs along.
 - **Okuma lathe, the macros `G161` to `G170`:** each runs a program after every move, like `MODIN`, but the positions below it were changed by Address Arithmetic, and by Translate and the counter-spindle mirror on a selection. They are now left as written or refused until `G224` or `MODOUT`.
 - **Address Arithmetic and subprogram calls:** each call now gets a warning that the called program is not changed with the rest.
+- **A Fanuc-format milling program with `G72` hole-pattern rows** (`G72 X… Y… I… J… L…`, as some milling controls write a bolt-hole line) opened as an Okuma lathe program, even with one such row. The Okuma lathe cycles `G71` and `G72` take no `Y`, so a block with a `Y` no longer counts for that dialect.
 - **Address Arithmetic, a cycle of one block inside a cycle that stays in force:** the blocks of the outer cycle after it were changed although the rest of that cycle was left. The outer cycle is now left as a whole.
 
 These four problems were in templates that shipped with v1.2.0:
