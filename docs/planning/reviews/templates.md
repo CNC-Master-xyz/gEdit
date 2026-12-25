@@ -1,6 +1,6 @@
 # Review: the built-in templates
 
-111 templates, in seven sets. Each one ships marked "review pending" and says so in the Insert tab, in completion and in the form. This page is your list for reading them.
+142 templates, in eight sets. Each one ships marked "review pending" and says so in the Insert tab, in completion and in the form. This page is your list for reading them.
 
 How to work through it:
 
@@ -22,7 +22,8 @@ The rows added in the control help round (2026-12-25) name the manual by its doc
 | Okuma | 16 |
 | Sinumerik (turning and milling) | 24 |
 | Sinumerik milling program start | 1 |
-| **Total** | **111** |
+| Okuma machining centre | 31 |
+| **Total** | **142** |
 
 ## Fanuc mill
 
@@ -183,3 +184,43 @@ Set `sinumerik-mill.json`, 1 template. The milling profile's own program start r
 | Done | Template | What it inserts | Source named in the plan | What to check |
 |---|---|---|---|---|
 | [ ] | `program-start`: Program start | A description, the milling safe-start line (`G17 G90 G94 G40`), the units and the work offset. | none named for this one; the plan asks for the whole set to be read (P3b known gap 2) | The safe-start line and the work offset against what your control accepts. |
+
+## Okuma machining centre
+
+Set `okuma-mill.json`, 31 templates, added with step D7.1. They were written from the OSP-P200M
+programming manual MG33-018-R11 (German, 2011; [the syntax note](../syntax/syntax-okuma-mc.md)
+explains the page numbers) and not tried on a control. All are review pending.
+
+| Done | Template | What it inserts | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `program-start`: Program start | The optional file header, the program name, a description, the usual modes and the work coordinate system. | OSP-P200M manual 2011, PDF p. 11:12-13, 11:60 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `tool-change`: Tool change | Changes the tool with M6, prepares the next one, starts the spindle at the start position and comes down to the approach height with the tool length offset (G56 H). | OSP-P200M manual 2011, PDF p. 11:68-69, 11:72 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `work-coordinate-system`: Work coordinate system (G15) | Selects a work coordinate system for all blocks that follow. | OSP-P200M manual 2011, PDF p. 11:60 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `machine-retract`: Retract in machine coordinates (G16 H0) | Moves Z at rapid to a height in the machine's own coordinates, for this block only; the next block is back in the work coordinate system. | OSP-P200M manual 2011, PDF p. 11:60 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `home-position`: Move to a fixed machine position (G30) | Moves the axes to a position stored in the machine. | OSP-P200M manual 2011, PDF p. 11:34 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `local-shift`: Local shift and rotation (G11, G10) | Moves the zero point and turns the plane, and switches both off again. | OSP-P200M manual 2011, PDF p. 11:62-63 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `length-compensation`: Tool length compensation (G56) | Moves to a height in Z with the tool length offset. | OSP-P200M manual 2011, PDF p. 11:72 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `length-compensation-off`: Tool length compensation off (G53) | Ends the tool length compensation. | OSP-P200M manual 2011, PDF p. 11:72 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `cutter-compensation`: Cutter radius compensation (G41, G42, G40) | Switches the compensation on along the approach and off along the departure. | OSP-P200M manual 2011, PDF p. 11:73-97 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `arc-centre`: Arc with centre (G2, G3) | An arc by its end point and its centre. | OSP-P200M manual 2011, PDF p. 11:53-55 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `arc-radius`: Arc with radius (G2, G3) | An arc by its end point and its radius. | OSP-P200M manual 2011, PDF p. 11:53-55 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `helix`: Helix (G2, G3) | An arc with a move in Z, less than one full turn in each block. | OSP-P200M manual 2011, PDF p. 11:56 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `dwell`: Dwell (G4) | Waits before the next block. | OSP-P200M manual 2011, PDF p. 11:57 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `drill`: Drilling (G81) | Feeds to the hole bottom and pulls out at rapid. | OSP-P200M manual 2011, PDF p. 11:138 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `chip-break-drill`: Peck drilling with chip break (G73) | Drills in pecks and pulls back only a short way after each one. | OSP-P200M manual 2011, PDF p. 11:133-134 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `peck-drill`: Deep-hole drilling (G83) | Drills in pecks and goes back to the R level after each one, so the chips clear. | OSP-P200M manual 2011, PDF p. 11:139-140 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `peck-drill-two-step`: Deep-hole drilling, short and full retracts (G83 I J) | Pulls back a short way after every depth I and goes to the R level after every depth J. | OSP-P200M manual 2011, PDF p. 11:139-140 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `tapping`: Tapping (G84) | Starts the spindle and taps a right-hand thread. | OSP-P200M manual 2011, PDF p. 11:141, 11:133 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `tapping-left`: Tapping, left-hand (G74) | Starts the spindle and taps a left-hand thread. | OSP-P200M manual 2011, PDF p. 11:135 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `fine-boring`: Fine boring (G76) | Bores to depth, turns the spindle to a fixed angle and moves the tool off the wall before it pulls out. | OSP-P200M manual 2011, PDF p. 11:136-137 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `boring`: Boring, feed out (G85) | Feeds to the bottom and back out to the R level. | OSP-P200M manual 2011, PDF p. 11:142 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `return-level`: Return level for M53 (G71) | Stores the height a drilling cycle with M53 goes back to between the holes. | OSP-P200M manual 2011, PDF p. 11:123, 11:133 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `bolt-circle`: Bolt circle (BHC) | Evenly spaced holes on a circle. | OSP-P200M manual 2011, PDF p. 11:157 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `hole-grid`: Hole grid (GRDX) | Holes on a grid, row after row along X. | OSP-P200M manual 2011, PDF p. 11:152 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `hole-line`: Hole line (LAA) | Holes on a line at an angle. | OSP-P200M manual 2011, PDF p. 11:151 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `face-rectangle`: Face a rectangle (FMILR, FMILF) | Faces a rectangle; the control works out the paths from the radius offset D. | OSP-P200M manual 2011, PDF p. 11:163-168 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `tool-end`: Tool end | Coolant off, retract in machine coordinates, spindle off and an optional stop. | OSP-P200M manual 2011, PDF p. 11:60, 11:69 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `program-end`: Program end | Coolant off, retract in machine coordinates, spindle off and end of program. | OSP-P200M manual 2011, PDF p. 11:60, 11:69 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `subprogram-call`: Subprogram call (CALL) | Runs a subprogram, once or Q times, and goes on after this block. | OSP-P200M manual 2011, PDF p. 11:188 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `subprogram`: Subprogram frame (O, RTS) | The first and the last line of a subprogram: its name, and RTS, which goes back to the block after the CALL. | OSP-P200M manual 2011, PDF p. 11:184-187 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `conditional-jump`: Conditional jump (IF) | Jumps to a block when a variable has a certain value. | OSP-P200M manual 2011, PDF p. 11:201-203 | The order of the words and the codes against your control; every number is a sample. |

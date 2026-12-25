@@ -1,6 +1,6 @@
 # Okuma OSP (machining centre): syntax notes
 
-The note for step D7.1 of the [plan for more dialects](../more-dialects.md): a milling profile as a child of `okuma-osp`, with a code file of its own. The lathe note is [syntax-okuma.md](syntax-okuma.md); "lathe note §x" below means that file. Nothing here is built yet.
+The note for step D7.1 of the [plan for more dialects](../more-dialects.md): a milling profile as a child of `okuma-osp`, with a code file of its own. The lathe note is [syntax-okuma.md](syntax-okuma.md); "lathe note §x" below means that file. The profile and the code file built from it are in the repository ([the plan](../more-dialects.md#d71-okuma-osp-machining-centre) says what is open).
 
 **How to read the page numbers.** `[11:133 05:116]` means PDF page 133 of the 2011 edition and PDF page 116 of the 2005 edition. The printed page is the PDF page minus 11 (2011) or minus 12 (2005). One edition alone means that only that edition was found to state it, or that only its page was noted.
 

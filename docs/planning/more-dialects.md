@@ -2,11 +2,13 @@
 
 Status: **started on the owner's word on 2026-12-25.** The owner confirmed the order (D7.1,
 then D7.2) and said to go on without waiting for answers, so the three decisions of the
-prelude stand as proposed until the owner changes them. D7.0 is done; D7.1 is in work. Each
+prelude stand as proposed until the owner changes them. D7.0 is done. D7.1 is
+built and documented on its branch; fixes to the commands on the new dialect are still in work
+there ([what is open](#d71-okuma-osp-machining-centre)). Each
 finished part is committed to `dev`. This plan is step **D7** of
 [part D of the finish plan](v1.2-finish.md#d-after-v120).
 
-gEdit reads six dialects. The manuals knowledge base holds enough to add nine more controls
+gEdit reads seven dialects, the Okuma machining centre of D7.1 included. The manuals knowledge base holds enough to add nine more controls
 and a set of machine presets. Which manuals are there, with pages, is on
 [the control help coverage page](control-help-coverage.md#controls-in-the-knowledge-base-that-gedit-has-no-profile-for);
 this page says in what order to build them, what each one costs and what has to be decided
@@ -95,8 +97,25 @@ data first, with four small code gaps and several inherited lists to restate. Se
   marker that picks the new profile. `G15 H` and `G16 H` are not: the lathe writes them too
   (found by the prelude; the first version of this plan had it wrong). The syntax note names
   the other markers. The three public milling programs move to the new profile.
-- **Closes:** roadmap R9 with T089 and T100, and the two warnings in the user guide.
+- **Closes:** roadmap R9 with T089 and T100, and the warnings in the user guide.
 - **Stays open:** OSP-P300 machining centres, which have no manual in the knowledge base.
+
+**Done:** the syntax note; the profile `okuma-osp-mill` with detection; the code file
+`okuma-mill` (436 entries, 31 templates, all review pending); the fixtures and goldens; the
+command fixes for one-digit feeds, the travel check, two `T` words and `T=VC1`; the user guide,
+the coverage page, the review pages and the changelog entry. Roadmap R9 is closed. Nothing was
+tried on a machine.
+
+**Still open** (the command changes are in work on a sister branch and not claimed here):
+
+- Cases the commands do not catch: moves under `G15 H0` are shifted like work positions; an `S`
+  after `G297` is scaled (the code file has no mark for it yet); the tool list and Statistics and
+  Time read a stored feed or a spindle position as a feed or a speed; a selection below a hole
+  pattern or an area milling block can start from the wrong point; nested `MODIN`; a `U`, `V` or
+  `W` first written in a later block of a cycle.
+- Refusals that are stricter than needed: `M53`/`M54`, `G60`, a hole pattern, `G16 Hn`.
+- [The user guide](../user/dialects.md#what-the-commands-do-not-do-on-this-dialect) carries the
+  list for users. Update it and this list together.
 
 ### D7.2 Haas milling and Mazak EIA/ISO
 
