@@ -1,6 +1,6 @@
 // The program map on the Okuma machining centre, for two cases a review reported: a tool
 // number that is a variable, and two `T` words in one tool-change block (the control executes
-// the rightmost one, OSP-P200M programming manual, chapter 5).
+// the rightmost one, OSP-P200M programming manual, page 68).
 
 import { describe, expect, it } from 'vitest';
 import { compileProfile } from '$lib/core/profiles/compile';

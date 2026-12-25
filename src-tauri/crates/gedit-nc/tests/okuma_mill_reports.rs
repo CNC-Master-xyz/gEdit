@@ -242,7 +242,7 @@ impl<'a> Run<'a> {
 
 // ---------------------------------------------------------------------------
 // One-digit feeds: `F1` to `F9` without a point pick a feed stored on the machine
-// (OSP-P200M programming manual, chapter 3, 2-3)
+// (OSP-P200M programming manual MG33-018-R11, page 37, section 2-3)
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -307,7 +307,7 @@ fn a_point_that_would_change_the_value_is_not_written() {
 
 // ---------------------------------------------------------------------------
 // From `G297` to `G296` an `S` is a position of the spindle (programming manual, G code
-// table of the appendix)
+// table, page 277)
 // ---------------------------------------------------------------------------
 
 /// `G297` and `G296` with the mark the command reads. The code database does not carry it
@@ -383,7 +383,7 @@ fn a_spindle_position_is_not_the_speed_of_a_tap() {
 
 // ---------------------------------------------------------------------------
 // The travel check: `G16 H0` and `G15 H0` are machine coordinates, `G16 Hn` with another
-// number is another work coordinate system (programming manual, chapter 4)
+// number is another work coordinate system (programming manual, page 60)
 // ---------------------------------------------------------------------------
 
 fn travel() -> Json {
@@ -595,7 +595,7 @@ fn check_program_forgets_the_tool_after_such_a_change_on_fanuc_too() {
 }
 
 // ---------------------------------------------------------------------------
-// Two `T` words in a block: the rightmost one counts (programming manual, chapter 5)
+// Two `T` words in a block: the rightmost one counts (programming manual, page 68)
 // ---------------------------------------------------------------------------
 
 #[test]
