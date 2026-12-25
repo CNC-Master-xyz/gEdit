@@ -380,3 +380,76 @@ fn a_spindle_position_is_not_the_speed_of_a_tap() {
     answer.says(2, "tapping block");
     answer.says(4, "a spindle position");
 }
+
+// ---------------------------------------------------------------------------
+// The travel check: `G16 H0` and `G15 H0` are machine coordinates, `G16 Hn` with another
+// number is another work coordinate system (programming manual, chapter 4)
+// ---------------------------------------------------------------------------
+
+fn travel() -> Json {
+    Json::parse(
+        r#"{"units":"mm","spindle":{"main":10000},"travel":{"X":{"min":-500,"max":500},
+            "Y":{"min":-500,"max":500},"Z":{"min":-600,"max":0}}}"#,
+    )
+    .expect("limits")
+}
+
+/// `line message` of the travel rows.
+fn travel_rows(answer: &Answer) -> Vec<String> {
+    answer
+        .rows()
+        .iter()
+        .filter(|row| row.get("checkId").as_str() == Some("travelLimit"))
+        .map(|row| {
+            format!(
+                "{} {}",
+                row.get("line").dump(),
+                row.get("message").as_str().unwrap_or("")
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn the_travel_check_compares_machine_coordinates_only() {
+    let program = [
+        "G90 G17 G94 G40",
+        "G15 H1",
+        "G0 G16 H5 X900",
+        "G0 X10 Y10",
+        "G0 G16 H0 X901",
+        "G15 H0",
+        "G0 X902",
+        "G0 X10",
+        "G16 H2 X903",
+        "G0 X904",
+        "G15 H1",
+        "G0 X905",
+    ];
+    let mut run = Run::new(&program);
+    run.limits = Some(travel());
+    let rows = travel_rows(&run.command("program_checks"));
+    let outside = |line: i64, word: &str, code: &str| {
+        format!(
+            "{} {} is outside the travel of this machine, X -500 to 500 mm (in machine \
+             coordinates, {})",
+            line, word, code
+        )
+    };
+    assert_eq!(
+        rows,
+        [
+            outside(5, "X901", "G16"),
+            outside(7, "X902", "G15 H0"),
+            outside(10, "X904", "G15 H0"),
+        ]
+    );
+    // The `G15 H0` above a selection counts.
+    let program = ["G90 G17 G94 G40", "G15 H0", "G0 X901"];
+    let mut run = Run::new(&program).selected(3, 3);
+    run.limits = Some(travel());
+    assert_eq!(
+        travel_rows(&run.command("program_checks")),
+        [outside(3, "X901", "G15 H0")]
+    );
+}

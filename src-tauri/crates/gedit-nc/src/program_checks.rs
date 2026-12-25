@@ -614,6 +614,8 @@ struct Run<'a> {
     every_number: Option<(i64, String)>,
     readings_dropped: usize,
     last_tool: Option<String>,
+    /// The code with its number (`G15 H0`) while every position is a machine position.
+    machine_system: Option<String>,
     tool_lengths: HashMap<usize, (i64, usize)>,
     tool_mix_reported: bool,
     notes: Vec<Json>,
@@ -779,6 +781,7 @@ impl<'a> Run<'a> {
             every_number: None,
             readings_dropped: 0,
             last_tool: None,
+            machine_system: None,
             tool_lengths: HashMap::new(),
             tool_mix_reported: false,
             notes: Vec::new(),
@@ -1887,6 +1890,27 @@ fn facts<'w>(w: &'w Written<'_>) -> &'w Facts {
     w.facts.as_deref().expect("a busy code has facts")
 }
 
+/// Whether the code picks a work coordinate system by its number `H`, of which 0 is the
+/// machine's own: its `H` starts at 0 (Okuma machining centre `G15` and `G16`; the lathe's
+/// start at 1).
+fn zero_is_machine(entry: Option<&Json>) -> bool {
+    entry.is_some_and(|entry| {
+        entry.get("params").items().iter().any(|param| {
+            param.get("address").as_str() == Some("H") && param.get("min").as_int() == Some(0)
+        })
+    })
+}
+
+/// Whether the `H` of the block is 0: `None` where the block writes none that can be read.
+fn system_is_zero(block: &Block) -> Option<bool> {
+    block
+        .tokens
+        .iter()
+        .find(|t| t.kind == Kind::Word && upper(address_of(t)) == "H")
+        .and_then(|t| t.value.as_ref())
+        .map(|value| lex::decimal_of(value).is_zero())
+}
+
 /// Every check that reads a whole block and the state it runs in.
 fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
     let emit = block.line >= run.first;
@@ -2032,6 +2056,15 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
                 keyword_move = true;
                 break;
             }
+        }
+    }
+    for w in &block.written {
+        let offset = w.entry.is_some_and(|entry| {
+            entry.get("group").as_str() == Some("offset") && entry.get("modal").is_true()
+        });
+        if offset && zero_is_machine(w.entry) {
+            run.machine_system = (system_is_zero(block) == Some(true))
+                .then(|| format!("{} H0", code_of(w.entry, &w.code)));
         }
     }
     let motion = own_motion.or(run.motion_modal);
@@ -2845,6 +2878,9 @@ fn check_travel<'a>(run: &mut Run<'a>, block: &Block<'a>, words: &[usize]) {
         if f.axis_words.as_deref() == Some("data") {
             return; // values, not positions (a coordinate set, a shift, a blank form)
         }
+        if zero_is_machine(w.entry) && system_is_zero(block) != Some(true) {
+            return; // another work coordinate system for this block, not the machine's
+        }
         if machine_code.is_none() {
             machine_code = Some(code_of(w.entry, &w.code));
         }
@@ -2872,7 +2908,8 @@ fn check_travel<'a>(run: &mut Run<'a>, block: &Block<'a>, words: &[usize]) {
             Some(found) => found,
             None => continue,
         };
-        let in_machine = machine_code.is_some() && !declared.contains(&address);
+        let in_machine = run.machine_system.is_some()
+            || (machine_code.is_some() && !declared.contains(&address));
         if !in_machine && (run.interp.frame().is_some() || run.interp.tcp().is_some()) {
             continue; // a rotated or tilted frame, or the tool tip under TCP: no axis position
         }
@@ -2946,7 +2983,10 @@ fn check_travel<'a>(run: &mut Run<'a>, block: &Block<'a>, words: &[usize]) {
             "{} is outside the travel of this machine, {} (in machine coordinates, {})",
             word_text(t, &literal, &value, run, &address),
             travel_text(run, &address, &low, &high),
-            machine_code.as_deref().unwrap_or("")
+            machine_code
+                .as_deref()
+                .or(run.machine_system.as_deref())
+                .unwrap_or("")
         );
         run.add(TRAVEL_LIMIT, line, "error", message);
     }
