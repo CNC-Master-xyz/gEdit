@@ -69,6 +69,8 @@ const MODAL_GROUPS = [
   'language',
   // B1 (a7s): G601–G603, when the next block starts under an exact stop (G group 12).
   'exactstop',
+  // Control help round: G450/G451, how the tool passes an outside corner under G41 or G42.
+  'corner',
 ];
 
 describe('the shipped Sinumerik database', () => {
@@ -266,9 +268,10 @@ describe('what a code does to the modal state', () => {
   it('starts a cycle on every CYCLE entry and on G63, for its own block', () => {
     const starts = codesWith((e) => e.sets?.cycle === 'start');
     expect(starts).toEqual([
-      'CYCLE61', 'CYCLE62', 'CYCLE72', 'CYCLE81', 'CYCLE82', 'CYCLE83', 'CYCLE84', 'CYCLE840', 'CYCLE85', 'CYCLE86',
-      'CYCLE87', 'CYCLE88', 'CYCLE89', 'CYCLE92', 'CYCLE93', 'CYCLE930', 'CYCLE940', 'CYCLE95',
-      'CYCLE951', 'CYCLE952', 'CYCLE97', 'CYCLE98', 'CYCLE99', 'G63', 'POCKET3', 'POCKET4', 'SLOT1', 'SLOT2',
+      'CYCLE61', 'CYCLE62', 'CYCLE70', 'CYCLE71', 'CYCLE72', 'CYCLE76', 'CYCLE77', 'CYCLE78', 'CYCLE79',
+      'CYCLE81', 'CYCLE82', 'CYCLE83', 'CYCLE84', 'CYCLE840', 'CYCLE85', 'CYCLE86',
+      'CYCLE87', 'CYCLE88', 'CYCLE89', 'CYCLE90', 'CYCLE92', 'CYCLE93', 'CYCLE930', 'CYCLE94', 'CYCLE940', 'CYCLE95',
+      'CYCLE951', 'CYCLE952', 'CYCLE96', 'CYCLE97', 'CYCLE98', 'CYCLE99', 'G63', 'LONGHOLE', 'POCKET3', 'POCKET4', 'SLOT1', 'SLOT2',
     ]);
     // G63 taps once: the move type in force before it applies again after its block.
     expect(entry('G63')?.group).toBe('nonmodal');
@@ -280,6 +283,118 @@ describe('what a code does to the modal state', () => {
     expect(entry('MCALL')?.sets).toEqual({ cycle: 'call-modal-next' });
     expect(entry('MCALL')?.group).toBe('cycle');
     expect(codesWith((e) => e.sets?.cycle === 'cancel')).toEqual([]);
+  });
+});
+
+// Argument order: 840D sl NC programming manual SW 4.94 (2020), chapter 3.26; CYCLE71, CYCLE90,
+// CYCLE94 and CYCLE96 from the 840D cycles manual 03.04, the last ones that describe them.
+describe('the milling cycles, position patterns and undercuts added with the control help', () => {
+  const ARGUMENTS: Record<string, string> = {
+    LONGHOLE: 'RTP _RFP SDIS _DP _DPR NUM LENG _CPA _CPO RAD STA1 INDA FFD FFP1 MID _VARI _UMODE _GMODE _DMODE _AMODE',
+    CYCLE70: '_RTP _RFP _SDIS _DP _DIATH _H1 _FAL _PIT _NT _MID _FFR _TYPTH _PA _PO _NSP _VARI _PITA _PITM _PTAB _PTABA _GMODE _DMODE _AMODE',
+    CYCLE71: '_RTP _RFP _SDIS _DP _PA _PO _LENG _WID _STA _MID _MIDA _FDP _FALD _FFP1 _VARI _FDP1',
+    CYCLE76: '_RTP _RFP _SDIS _DP _DPR _LENG _WID _CRAD _PA _PO _STA _MID _FAL _FALD _FFP1 _FFD _CDIR _VARI _AP1 _AP2 _FS _ZFS _GMODE _DMODE _AMODE',
+    CYCLE77: '_RTP _RFP _SDIS _DP _DPR _CDIAM _PA _PO _MID _FAL _FALD _FFP1 _FFD _CDIR _VARI _AP1 _FS _ZFS _GMODE _DMODE _AMODE',
+    CYCLE78: '_RTP _RFP _SDIS _DP _ADPR _FDPR _LDPR _DIAM _PIT _PITA _DAM _MDEP _VARI _CDIR _GE _FFD _FRDP _FFR _FFP2 _FFA _PITM _PTAB _PTABA _GMODE _DMODE _AMODE',
+    CYCLE79: '_RTP _RFP _SDIS _DP _NUM _SWL _PA _PO _STA _RC _AP1 _MIDA _MID _FAL _FALD _FFP1 _CDIR _VARI _FS _ZFS _GMODE _DMODE _AMODE',
+    CYCLE90: 'RTP RFP SDIS DP DPR DIATH KDIAM PIT FFR CDIR TYPTH CPA CPO',
+    HOLES1: 'SPCA SPCO STA1 FDIS DBH NUM _VARI _UMODE _HIDE _NSP _DMODE',
+    HOLES2: 'CPA CPO RAD STA1 INDA NUM _VARI _UMODE _HIDE _NSP _DMODE',
+    CYCLE801: '_SPCA _SPCO _STA _DIS1 _DIS2 _NUM1 _NUM2 _VARI _UMODE _ANG1 _ANG2 _HIDE _NSP _DMODE',
+    CYCLE94: 'SPD SPL FORM _VARI',
+    CYCLE96: 'DIATH SPL FORM _VARI',
+  };
+
+  it('names every argument in the order of the manual, each with a reviewed position', () => {
+    for (const [code, order] of Object.entries(ARGUMENTS)) {
+      const params = entry(code)?.params ?? [];
+      expect(params.map((p) => p.address).join(' '), code).toBe(order);
+      for (const p of params) expect(p.position, `${code} ${p.address}`).toBeDefined();
+      expect(entry(code)?.review, code).toBe('pending');
+    }
+  });
+
+  it('marks the feeds, and the points in the plane that a shift may not move by itself', () => {
+    const named = (keep: (p: { unit?: string; position?: string }) => boolean): Record<string, string> =>
+      Object.fromEntries(Object.keys(ARGUMENTS).map((code) => [code, (entry(code)?.params ?? []).filter(keep).map((p) => p.address).join(' ')]));
+    expect(named((p) => p.unit === 'feed')).toEqual({
+      LONGHOLE: 'FFD FFP1', CYCLE70: '_FFR', CYCLE71: '_FFP1', CYCLE76: '_FFP1 _FFD', CYCLE77: '_FFP1 _FFD', CYCLE78: '_FFD _FRDP _FFR _FFP2',
+      CYCLE79: '_FFP1', CYCLE90: 'FFR', HOLES1: '', HOLES2: '', CYCLE801: '', CYCLE94: '', CYCLE96: '',
+    });
+    expect(named((p) => p.position === 'other')).toEqual({
+      LONGHOLE: '_CPA _CPO', CYCLE70: '_PA _PO', CYCLE71: '_PA _PO', CYCLE76: '_PA _PO', CYCLE77: '_PA _PO', CYCLE78: '', CYCLE79: '_PA _PO',
+      CYCLE90: 'CPA CPO', HOLES1: 'SPCA SPCO', HOLES2: 'CPA CPO', CYCLE801: '_SPCA _SPCO', CYCLE94: 'SPD SPL', CYCLE96: 'DIATH SPL',
+    });
+  });
+
+  it('a position pattern is a call that leaves the modal drilling cycle in force, not a cycle of its own', () => {
+    for (const code of ['HOLES1', 'HOLES2', 'CYCLE801']) {
+      expect(entry(code)?.call, code).toBe(true);
+      // The group is what makes Address arithmetic report the call as left (it judges a cycle's
+      // parameters, not a subprogram's); with another group the holes would stay behind unsaid.
+      expect(entry(code)?.group, code).toBe('cycle');
+      expect(entry(code)?.sets, code).toBeUndefined();
+      expect(entry(code)?.description, code).toMatch(/MCALL alone after it/);
+    }
+  });
+
+  it('describes OFFN and the corner words, and switches nothing with them', () => {
+    for (const code of ['OFFN', 'G450', 'G451']) {
+      expect(entry(code)?.description, code).toMatch(/stays in force/);
+      expect(entry(code)?.sets, code).toBeUndefined();
+      expect(entry(code)?.review, code).toBe('pending');
+    }
+  });
+});
+
+// Control help round, NC review of the templates (S1 to S5, S7).
+describe('the reviewed templates write safe blocks', () => {
+  type Field = { id: string; min?: number; default?: unknown; help?: string };
+  const templates = (sinumerikJson as unknown as { templates: { id: string; body: string; params?: Field[] }[] }).templates;
+  const template = (id: string) => {
+    const found = templates.find((t) => t.id === id);
+    if (!found) throw new Error(`no template ${id}`);
+    return found;
+  };
+  const field = (id: string, name: string) => template(id).params?.find((p) => p.id === name);
+
+  it('S1: the swivel turns the axes back to zero before CYCLE800() clears it', () => {
+    // CYCLE800() alone deselects the data set and leaves the head or the table tilted.
+    const calls = template('swivel-plane').body.split('\n').map((line) => /CYCLE800\((.*)\)$/.exec(line)?.[1].split(',') ?? []);
+    const clear = calls.findIndex((args) => args.length === 1 && args[0] === '');
+    const tilt = calls.findIndex((args) => args[7] === '{{a}}');
+    const zero = calls.findIndex((args) => args.length === 15 && args.slice(4, 13).every((a) => a === '0'));
+    expect(tilt).toBeGreaterThanOrEqual(0);
+    expect(zero).toBeGreaterThan(tilt);
+    expect(clear).toBeGreaterThan(zero);
+    // Same retract, data set, order of rotations and direction as the call that tilts.
+    for (const i of [0, 1, 2, 3, 13, 14]) expect(calls[zero][i], `argument ${i + 1}`).toBe(calls[tilt][i]);
+  });
+
+  it('S2: the sample threads, cut towards the chuck, are right-hand threads', () => {
+    for (const id of ['threading', 'thread-cutting']) {
+      expect(field(id, 'dir')?.default, id).toBe('M3');
+      expect(field(id, 'dir')?.help, id).toMatch(/M3 gives a right-hand thread and M4 a left-hand thread/);
+    }
+  });
+
+  it('S3: parting off switches to feed per revolution before the cycle', () => {
+    const body = template('part-off').body;
+    expect(body.indexOf('G95')).toBeGreaterThanOrEqual(0);
+    expect(body.indexOf('G95')).toBeLessThan(body.indexOf('CYCLE92('));
+  });
+
+  it('S4, S5: a safety distance or a step over of 0 is refused', () => {
+    // CYCLE99 names its return distance _SDIS too; that one may be 0.
+    const safety = templates.filter((t) => t.id !== 'threading' && t.params?.some((p) => p.id === 'sdis')).map((t) => t.id);
+    expect(safety).toHaveLength(13);
+    for (const id of safety) expect(field(id, 'sdis')?.min, id).toBeGreaterThan(0);
+    for (const id of ['rectangular-pocket', 'circular-pocket', 'face-milling']) expect(field(id, 'mida')?.min, id).toBeGreaterThan(0);
+    for (const id of ['bore', 'hole-row', 'hole-circle']) expect(field(id, 'f')?.min, id).toBeGreaterThan(0);
+  });
+
+  it('S7: G450 and G451 replace each other', () => {
+    for (const code of ['G450', 'G451']) expect([entry(code)?.group, entry(code)?.modal], code).toEqual(['corner', true]);
   });
 });
 
@@ -683,6 +798,26 @@ describe('v1.2.0 manual-check fix round (batch B5): the cycle arguments of the n
     ]);
     // Still no reviewed role: the thread cycle is not moved (it refuses as before).
     expect((entry('CYCLE99')?.params ?? []).every((p) => p.position === undefined)).toBe(true);
+  });
+
+  // Control help round (S9): the last arguments of the parting-off and the grooving cycle.
+  it('describes all 17 arguments of CYCLE92 and all 26 of CYCLE930', () => {
+    expect(addresses('CYCLE92')).toEqual([
+      '_SPD', '_SPL', '_DIAG1', '_DIAG2', '_RC', '_SDIS', '_SV1', '_SV2', '_SDAC', '_FF1', '_FF2', '_SS2', '_DIAGM', '_VARI', '_DN', '_DMODE', '_AMODE',
+    ]);
+    expect(addresses('CYCLE930')).toEqual([
+      '_SPD', '_SPL', '_WIDG', '_WIDG2', '_DIAG', '_DIAG2', '_STA', '_ANG1', '_ANG2', '_RCO1', '_RCI1', '_RCI2', '_RCO2', '_FAL', '_IDEP1',
+      '_SDIS', '_VARI', '_DN', '_NUM', '_DBH', '_FF1', '_NR', '_FALX', '_FALZ', '_DMODE', '_AMODE',
+    ]);
+    // Like the arguments before them: modes are counts, allowances carry no class, and none has a
+    // reviewed role, so a call of these cycles is still not moved.
+    const unit = (code: string, address: string) => entry(code)?.params?.find((p) => p.address === address)?.unit;
+    for (const code of ['CYCLE92', 'CYCLE930']) {
+      for (const address of ['_DMODE', '_AMODE']) expect(unit(code, address), `${code} ${address}`).toBe('count');
+      expect((entry(code)?.params ?? []).every((p) => p.position === undefined), code).toBe(true);
+    }
+    expect(unit('CYCLE930', '_NR')).toBe('count');
+    for (const address of ['_FALX', '_FALZ']) expect(unit('CYCLE930', address), address).toBeUndefined();
   });
 
   it('D6-5: marks the arguments of the swivel to the home position', () => {

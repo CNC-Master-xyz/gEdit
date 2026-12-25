@@ -33,6 +33,30 @@ diff before the commit:
 To make new random cases, change the seed of a file (its `"seed"`) or the generator, and run
 the generator.
 
+## When a shipped code database changes
+
+A recorded context names its code database as a member of a resolved fixture
+(`resolved/codes/<dialect>.json`), and a test that changed entries holds the change by place
+(below, "Values that stand for other values"). So a new, moved or changed entry of a shipped
+code database changes the recorded cases in two ways:
+
+1. **The places are wrong.** A case then changes another entry than its test did, or reads
+   past the end of the list. After the resolved fixtures are written again and before they
+   are committed, run `python tests/gen/rebase_recorded.py` once (from the repository root).
+   It writes the places of `commands/`, `inner/` and `shared/` again, so that a case is the
+   shipped database of today with the change its test made. It checks its result a second
+   way and refuses a form it does not know. The file's own text says what it does to an
+   entry.
+2. **Some answers are different**, because a command reads the new data: a code is no
+   longer unknown, a cycle is refused for another reason, the first line of a dump lists the
+   new entries. `UPDATE_RECORDED=1 cargo test --test recorded` and `--test recorded_inner`
+   write those answers. This also holds for `random/`: do **not** run the generator for a
+   change of the code data only. It draws its programs from the fixtures, so it writes other
+   runs, not the same runs with new answers.
+
+Read the diff of step 2 before the commit, and say in the commit what changed. Where only an
+MD5 is kept, run the case under both databases to see the difference.
+
 ## The format
 
 Each file is `{"$format": 1, …, "cases": [ … ]}`, with one case per line after the first

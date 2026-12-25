@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "okuma",
+  "profile": "okuma-osp",
+  "template": "live-tap",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 M5\nN120 M110\nN130 M146\nN140 G0 X50 Z8 C0\nN150 SB=400\nN160 G94\nN170 G184 X50 Z-16 C0 K3 F500\nN180 G180\nN190 G0 X600 Z400\nN200 M12\nN210 G95\nN220 M109"
+}

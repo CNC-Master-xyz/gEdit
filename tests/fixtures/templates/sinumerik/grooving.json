@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "sinumerik",
+  "profile": "sinumerik",
+  "template": "grooving",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G95 F0.1\nN120 CYCLE93(40,-20,4,3,0,0,0,-0.2,-0.2,0,0,0.1,0.1,1.5,0.2,5,0)"
+}

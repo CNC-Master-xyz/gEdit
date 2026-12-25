@@ -156,3 +156,155 @@ describe('B1 fix NC (NC-08): cycles 22 and 23, cycle 19', () => {
     expect(abst?.position).toBe('none');
   });
 });
+
+describe('control help: the cycles added from the TNC 640 cycle manual (892905-18, 2019)', () => {
+  const ADDED = ['12', '13', '204', '225', '232', '241', '258', '263', '264', '265', '267'].map((n) => `CYCL DEF ${n}`);
+
+  it('are marked for the review, and all but the spindle orientation are run by a call', () => {
+    for (const code of ADDED) {
+      expect(raw(code)?.review, code).toBe('pending');
+      expect(entry(code)?.sets?.cycle, code).toBe(code === 'CYCL DEF 13' ? undefined : 'define');
+      expect(entry(code)?.pitchFeed, code).toBeUndefined();
+      expect(entry(code)?.tapping, code).toBeUndefined();
+    }
+  });
+
+  it('list their Q parameters in the order the control writes them', () => {
+    const thread = ['Q335', 'Q239', 'Q201'];
+    expect(order('CYCL DEF 204')).toEqual(['Q200', 'Q249', 'Q250', 'Q251', 'Q252', 'Q253', 'Q254', 'Q255', 'Q203', 'Q204', 'Q214', 'Q336']);
+    expect(order('CYCL DEF 225')).toEqual([
+      'QS500', 'Q513', 'Q514', 'Q515', 'Q516', 'Q374', 'Q517', 'Q207', 'Q201', 'Q206', 'Q200', 'Q203', 'Q204', 'Q367', 'Q574',
+    ]);
+    expect(order('CYCL DEF 232')).toEqual([
+      'Q389', 'Q225', 'Q226', 'Q227', 'Q386', 'Q218', 'Q219', 'Q202', 'Q369', 'Q370', 'Q207', 'Q385', 'Q253', 'Q200', 'Q357', 'Q204',
+    ]);
+    expect(order('CYCL DEF 241')).toEqual([
+      'Q200', 'Q201', 'Q206', 'Q211', 'Q203', 'Q204', 'Q379', 'Q253', 'Q208', 'Q426', 'Q427', 'Q428', 'Q429', 'Q430', 'Q435', 'Q401',
+      'Q202', 'Q212', 'Q205',
+    ]);
+    expect(order('CYCL DEF 258')).toEqual([
+      'Q573', 'Q571', 'Q222', 'Q572', 'Q224', 'Q220', 'Q368', 'Q207', 'Q351', 'Q201', 'Q202', 'Q206', 'Q200', 'Q203', 'Q204', 'Q370',
+      'Q215', 'Q369', 'Q338', 'Q385',
+    ]);
+    expect(order('CYCL DEF 263')).toEqual([
+      ...thread, 'Q356', 'Q253', 'Q351', 'Q200', 'Q357', 'Q358', 'Q359', 'Q203', 'Q204', 'Q254', 'Q207', 'Q512',
+    ]);
+    expect(order('CYCL DEF 264')).toEqual([
+      ...thread, 'Q356', 'Q253', 'Q351', 'Q202', 'Q258', 'Q257', 'Q256', 'Q358', 'Q359', 'Q200', 'Q203', 'Q204', 'Q206', 'Q207', 'Q512',
+    ]);
+    expect(order('CYCL DEF 265')).toEqual([...thread, 'Q253', 'Q358', 'Q359', 'Q360', 'Q200', 'Q203', 'Q204', 'Q254', 'Q207']);
+    expect(order('CYCL DEF 267')).toEqual([
+      ...thread, 'Q355', 'Q253', 'Q351', 'Q200', 'Q358', 'Q359', 'Q203', 'Q204', 'Q254', 'Q207', 'Q512',
+    ]);
+  });
+
+  it('label as feeds exactly the feeds: not a speed, a percentage or a strategy', () => {
+    expect(feeds('CYCL DEF 204')).toEqual(['Q253', 'Q254']);
+    expect(feeds('CYCL DEF 225')).toEqual(['Q207', 'Q206']);
+    expect(feeds('CYCL DEF 232')).toEqual(['Q207', 'Q385', 'Q253']);
+    expect(feeds('CYCL DEF 241')).toEqual(['Q206', 'Q253', 'Q208']);
+    expect(feeds('CYCL DEF 258')).toEqual(['Q207', 'Q206', 'Q385']);
+    expect(feeds('CYCL DEF 264')).toEqual(['Q253', 'Q206', 'Q207', 'Q512']);
+    for (const code of ADDED) {
+      const marked = (entry(code)?.params ?? []).filter((p) => p.unit === 'feed').map((p) => p.address);
+      expect(marked, code).toEqual(feeds(code));
+    }
+  });
+});
+
+describe('control help: the Klartext cycle templates', () => {
+  const cycles = (db.templates ?? []).flatMap((t) => {
+    const m = /CYCL DEF (\d{3}) /.exec(t.body);
+    return m ? [{ t, code: `CYCL DEF ${m[1]}` }] : [];
+  });
+
+  it('write every Q parameter the code database lists for the cycle, in its order, with ~ on every line but the last', () => {
+    expect(cycles.length).toBeGreaterThanOrEqual(16);
+    for (const { t, code } of cycles) {
+      const lines = t.body.split('\n').filter((l) => !l.includes('M99'));
+      expect(lines.slice(1).map((l) => /^ {4}(Q\d+)=/.exec(l)?.[1]), t.id).toEqual(order(code));
+      expect(lines.map((l) => l.endsWith(' ~')), t.id).toEqual(lines.map((_, i) => i < lines.length - 1));
+    }
+  });
+
+  it('refuse a positive depth, and leave the call to the patterns, which make it themselves', () => {
+    for (const { t, code } of cycles) {
+      const depth = t.params?.find((p) => p.id === 'q201');
+      if (depth) expect(depth.max, t.id).toBe(0);
+      expect(t.body.includes('M99'), t.id).toBe(entry(code)?.sets?.cycle === 'define');
+    }
+  });
+
+  it('write TURN, never MOVE, into a tilt: MOVE needs a distance word of its own', () => {
+    for (const id of ['tilt-plane', 'tilt-reset']) {
+      const move = db.templates?.find((t) => t.id === id)?.params?.find((p) => p.id === 'move');
+      expect(move?.choices?.map((c) => c.value), id).toEqual(['TURN MB MAX FMAX', 'TURN FMAX', 'STAY']);
+    }
+  });
+});
+
+describe('control help: the findings of the NC review', () => {
+  const template = (id: string) => db.templates?.find((t) => t.id === id);
+  const help = (id: string, param: string) => template(id)?.params?.find((p) => p.id === param)?.help ?? '';
+  const word = (code: string, address: string) => entry(code)?.params?.find((p) => p.address === address);
+
+  it('warn where a value the form takes can drive the tool wrong', () => {
+    // Q386 above Q227 reverses cycle 233; the format has no check across two fields.
+    expect(help('face-milling', 'q386')).toMatch(/lower than Q227.*rapid below the surface/);
+    expect(help('face-milling', 'q227')).toMatch(/Q386 has to be lower/);
+    // Q342=0 mills one helix only before the TNC 640.
+    expect(help('bore-mill', 'q342')).toMatch(/iTNC 530.*one helix only.*must be drilled first/);
+    // The tool moves clear away from its cutting edge, so the edge points the other way.
+    expect(help('bore', 'q336')).toMatch(/opposite to the direction in Q214/);
+    expect(help('thread-mill', 'q355')).toMatch(/single-row cutter needs 1/);
+    expect(help('thread-mill', 'q201')).toMatch(/half a pitch/);
+    expect(help('thread-mill', 'q239')).toMatch(/0 is not a pitch/);
+    expect(help('face-milling', 'q367')).toMatch(/TNC 620 does not know Q367/);
+    expect(template('face-milling')?.description).toMatch(/safe height first/);
+  });
+
+  it('say the rest of what the cycle or the control needs', () => {
+    expect(template('bore')?.description).toMatch(/can leave a mark/);
+    expect(help('bore', 'q214')).toMatch(/a rotation does/);
+    expect(help('deep-drill', 'q253')).toMatch(/after a chip break/);
+    expect(help('deep-drill', 'q205')).toMatch(/Q212 is not 0/);
+    for (const id of ['rectangular-pocket', 'circular-pocket']) expect(help(id, 'q366'), id).toMatch(/helix also needs room/);
+    expect(template('tilt-plane')?.description).toMatch(/first about X, then Y, then Z/);
+    for (const id of ['pattern-circle', 'pattern-lines']) {
+      expect(template(id)?.description, id).toMatch(/does not list cycles 233, 241 and 258/);
+      expect(template(id)?.body, id).toContain(';TRAVEL HEIGHT');
+    }
+    expect(template('pattern-lines')?.description).toMatch(/Q367 must not be 0/);
+    expect(template('repeat')?.description).toMatch(/infeed incrementally/);
+    expect(template('subprogram')?.description).toMatch(/M30 or M2/);
+    expect(help('subprogram-call', 'label')).toMatch(/LBL to run/);
+    expect(help('slot', 'q219')).not.toMatch(/twice/);
+    expect(help('tap-floating', 'q211')).not.toMatch(/jam/);
+    for (const t of db.templates ?? []) {
+      for (const p of t.params ?? []) expect(p.help ?? '', t.id).not.toMatch(/cannot hit/);
+    }
+  });
+
+  it('refuse a positive countersink depth, and keep speeds and counts from being converted', () => {
+    for (const code of ['CYCL DEF 263', 'CYCL DEF 264']) expect(word(code, 'Q356')?.max, code).toBe(0);
+    for (const code of ['CYCL DEF 263', 'CYCL DEF 264', 'CYCL DEF 265', 'CYCL DEF 267']) {
+      expect(word(code, 'Q358')?.max, code).toBe(0);
+      expect(word(code, 'Q358')?.label, code).toMatch(/negative into the material/);
+    }
+    expect(word('CYCL DEF 241', 'Q427')?.unit).toBe('count');
+    expect(word('CYCL DEF 241', 'Q428')?.unit).toBe('count');
+    expect(word('CYCL DEF 262', 'Q355')?.unit).toBe('count');
+    expect(word('CYCL DEF 267', 'Q355')?.unit).toBe('count');
+  });
+
+  it('give the code entries the meanings of the manual', () => {
+    expect(word('CYCL DEF 262', 'Q355')?.label).toBe(word('CYCL DEF 267', 'Q355')?.label);
+    expect(word('CYCL DEF 262', 'Q355')?.label).toMatch(/1 one continuous helix/);
+    expect(word('CYCL DEF 262', 'Q512')?.label).toBe('Feed for approaching the thread');
+    expect(entry('CYCL DEF 232')?.description).toMatch(/Q227 must be higher than Q386/);
+    // Neither label may say "feed": Scale Feed would then scale a strategy and a percentage.
+    expect(word('CYCL DEF 232', 'Q389')?.label).toMatch(/at the edge of the face, at the rate of Q207/);
+    expect(word('CYCL DEF 241', 'Q401')?.label).toMatch(/100 no change/);
+    expect(word('CYCL DEF 258', 'Q368')?.label).toMatch(/may be negative/);
+  });
+});

@@ -165,7 +165,7 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     // a reference point, so no word of it is a position the program's frame can list. B1: G29
     // runs the other way, from the reference point through the stored intermediate point, and
     // an incremental word counts from that point, so it is listed the same way.
-    expect(codesWith('fanuc', (e) => e.axisWords === 'machine')).toEqual(['G28', 'G29', 'G30', 'G30.1', 'G53']);
+    expect(codesWith('fanuc', (e) => e.axisWords === 'machine')).toEqual(['G28', 'G28.2', 'G29', 'G30', 'G30.1', 'G30.2', 'G53', 'G53.2']);
   });
 
   it('Fanuc mill: the codes whose axis words are values, not positions', () => {
@@ -229,7 +229,7 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
   });
 
   it('Fanuc mill: the macro calls stay the whole-block data they were, G66.1 joins them', () => {
-    expect(codesWith('fanuc', (e) => e.wordsAreData === true)).toEqual(['G10', 'G65', 'G66', 'G66.1']);
+    expect(codesWith('fanuc', (e) => e.wordsAreData === true)).toEqual(['G10', 'G22', 'G26', 'G65', 'G66', 'G66.1']);
     // G67 ends the modal call; its block has no arguments.
     expect(loadedEntry('fanuc', 'G67').wordsAreData).toBeUndefined();
   });

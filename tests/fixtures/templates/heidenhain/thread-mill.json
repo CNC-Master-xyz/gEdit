@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "heidenhain",
+  "profile": "heidenhain-klartext",
+  "template": "thread-mill",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 4,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "5 CYCL DEF 262 THREAD MILLING ~\n    Q335=24 ;THREAD DIAMETER ~\n    Q239=+2 ;PITCH ~\n    Q201=-20 ;THREAD DEPTH ~\n    Q355=0 ;THREADS PER STEP ~\n    Q253=800 ;POSITIONING FEED ~\n    Q351=+1 ;CLIMB OR CONVENTIONAL ~\n    Q200=2 ;CLEARANCE ~\n    Q203=0 ;SURFACE ~\n    Q204=50 ;2ND CLEARANCE ~\n    Q207=450 ;MILLING FEED ~\n    Q512=200 ;APPROACH FEED\n6 L X+25 Y+40 R0 FMAX M99"
+}

@@ -560,6 +560,22 @@
       }
     },
     {
+      "code": "G450",
+      "description": "With G41 or G42 the tool goes around an outside corner of the contour on an arc. DISC=, 0 to 100, flattens or sharpens the arc. It stays in force until G451.",
+      "group": "corner",
+      "label": "Outside corners on an arc",
+      "modal": true,
+      "review": "pending"
+    },
+    {
+      "code": "G451",
+      "description": "With G41 or G42 the tool goes on to the point where the two offset paths meet, so it moves away from an outside corner of the contour and comes back. It stays in force until G450.",
+      "group": "corner",
+      "label": "Outside corners to the intersection",
+      "modal": true,
+      "review": "pending"
+    },
+    {
       "axisWords": "machine",
       "code": "G53",
       "description": "Runs this block without the work offsets.",
@@ -2995,6 +3011,1251 @@
       }
     },
     {
+      "code": "LONGHOLE",
+      "description": "Mills a slot as wide as the tool. In the current version it is one slot at the reference point _CPA, _CPO, turned by STA1, and MCALL with a position pattern repeats it. Older versions mill NUM slots pointing outwards on a circle around that point, take the first 15 arguments only and need a cutter that cuts over its centre. Its feeds are its own arguments.",
+      "group": "cycle",
+      "label": "Elongated hole cycle",
+      "params": [
+        {
+          "address": "RTP",
+          "label": "Retraction plane, as an absolute position",
+          "position": "tool-axis"
+        },
+        {
+          "address": "_RFP",
+          "label": "Reference point on the tool axis, as an absolute position",
+          "position": "tool-axis"
+        },
+        {
+          "address": "SDIS",
+          "label": "Safety distance above the reference point, written without a sign",
+          "position": "none"
+        },
+        {
+          "address": "_DP",
+          "label": "Depth of the slot, as an absolute position (which of _DP and _DPR counts follows the ones digit of _AMODE)",
+          "position": "tool-axis",
+          "twin": "_DPR"
+        },
+        {
+          "address": "_DPR",
+          "label": "Depth of the slot measured from the reference point, written without a sign",
+          "position": "none",
+          "twin": "_DP"
+        },
+        {
+          "address": "NUM",
+          "label": "Number of slots: 1 in the current version, the slots on the circle in older ones",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "LENG",
+          "label": "Length of the slot, written without a sign",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "_CPA",
+          "label": "Reference point of the slot on the first axis of the plane (older versions: the centre of the circle), as an absolute position",
+          "position": "other"
+        },
+        {
+          "address": "_CPO",
+          "label": "Reference point of the slot on the second axis of the plane (older versions: the centre of the circle), as an absolute position",
+          "position": "other"
+        },
+        {
+          "address": "RAD",
+          "label": "Reserved in the current version; the radius of the circle in older ones",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "STA1",
+          "label": "Angle the slot is turned by (older versions: the start angle on the circle)",
+          "position": "none"
+        },
+        {
+          "address": "INDA",
+          "label": "Reserved in the current version; the angle from one slot to the next in older ones",
+          "position": "none"
+        },
+        {
+          "address": "FFD",
+          "label": "Feed for the infeed in depth",
+          "position": "none",
+          "unit": "feed"
+        },
+        {
+          "address": "FFP1",
+          "label": "Feed in the plane",
+          "position": "none",
+          "unit": "feed"
+        },
+        {
+          "address": "MID",
+          "label": "Largest infeed in depth, written without a sign",
+          "position": "none"
+        },
+        {
+          "address": "_VARI",
+          "label": "How the tool plunges: ones 1 straight down with G1, 3 back and forth along the slot",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_UMODE",
+          "label": "Reserved, written as 0 or left empty",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_GMODE",
+          "label": "Geometry mode, digit by digit: hundreds machining or only the start point, thousands where the reference point lies on the slot (0 the middle, 1 and 2 inside an end, 3 and 4 on an edge)",
+          "position": "mode",
+          "unit": "count"
+        },
+        {
+          "address": "_DMODE",
+          "label": "Display mode, digit by digit: ones the plane while the cycle runs (0 the plane in force, 1 G17, 2 G18, 3 G19), tens whether FFD and FFP1 take the G94 or G95 in force, thousands the version of the cycle",
+          "position": "mode",
+          "unit": "count"
+        },
+        {
+          "address": "_AMODE",
+          "label": "Alternative mode: ones whether the depth is measured (1) or absolute (2); 0 the reading of the parameters above",
+          "position": "mode",
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "start"
+      }
+    },
+    {
+      "code": "CYCLE70",
+      "description": "Mills an inside or outside thread on a helix, from top to bottom or from bottom to top. The pitch, the feed and the centre are its own arguments; the pitch is not the feed in force. Older 840D cycles mill threads with CYCLE90, which takes other arguments.",
+      "group": "cycle",
+      "label": "Thread milling cycle",
+      "params": [
+        {
+          "address": "_RTP",
+          "label": "Retraction plane, as an absolute position",
+          "position": "tool-axis"
+        },
+        {
+          "address": "_RFP",
+          "label": "Reference point on the tool axis, as an absolute position",
+          "position": "tool-axis"
+        },
+        {
+          "address": "_SDIS",
+          "label": "Safety distance above the reference point, written without a sign",
+          "position": "none"
+        },
+        {
+          "address": "_DP",
+          "label": "End of the thread: an absolute position, or a length from the reference point when the ones digit of _AMODE is 1",
+          "position": "tool-axis"
+        },
+        {
+          "address": "_DIATH",
+          "label": "Nominal diameter of the thread",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "_H1",
+          "label": "Depth of the thread",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "_FAL",
+          "label": "Finishing allowance",
+          "position": "none"
+        },
+        {
+          "address": "_PIT",
+          "label": "Thread pitch, in the unit _PITA names",
+          "position": "none"
+        },
+        {
+          "address": "_NT",
+          "label": "Number of teeth of the cutter that cut together; the tool length is measured to the lowest one",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_MID",
+          "label": "Largest infeed per cut; more than _H1 mills the thread in one cut",
+          "position": "none"
+        },
+        {
+          "address": "_FFR",
+          "label": "Milling feed",
+          "position": "none",
+          "unit": "feed"
+        },
+        {
+          "address": "_TYPTH",
+          "label": "Kind of thread: 0 inside, 1 outside",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_PA",
+          "label": "Centre of the thread on the first axis of the plane, as an absolute position",
+          "position": "other"
+        },
+        {
+          "address": "_PO",
+          "label": "Centre of the thread on the second axis of the plane, as an absolute position",
+          "position": "other"
+        },
+        {
+          "address": "_NSP",
+          "label": "Start angle, for a thread with several starts",
+          "position": "none"
+        },
+        {
+          "address": "_VARI",
+          "label": "Kind of machining: ones 1 roughing, 2 finishing; tens 1 from top to bottom, 2 from bottom to top; hundreds 0 right-hand, 1 left-hand thread",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_PITA",
+          "label": "Unit of the pitch: 0 or 1 mm, 2 threads per inch, 3 inch, 4 module",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_PITM",
+          "label": "Text that marks how the pitch was entered",
+          "position": "none"
+        },
+        {
+          "address": "_PTAB",
+          "label": "Thread table the pitch was taken from",
+          "position": "none"
+        },
+        {
+          "address": "_PTABA",
+          "label": "Entry of the thread table",
+          "position": "none"
+        },
+        {
+          "address": "_GMODE",
+          "label": "Geometry mode: hundreds machining or only the start point",
+          "position": "mode",
+          "unit": "count"
+        },
+        {
+          "address": "_DMODE",
+          "label": "Display mode, digit by digit: ones the plane while the cycle runs (0 the plane in force, 1 G17, 2 G18, 3 G19)",
+          "position": "mode",
+          "unit": "count"
+        },
+        {
+          "address": "_AMODE",
+          "label": "Alternative mode: ones whether the end of the thread is absolute (0) or measured (1)",
+          "position": "mode",
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "start"
+      }
+    },
+    {
+      "code": "CYCLE71",
+      "description": "Mills a rectangular face in several passes, roughing or finishing. It belongs to the older 840D cycles; current versions mill a face with CYCLE61, which takes other arguments. The signs of _LENG and _WID say to which side of the corner _PA, _PO the face lies. The cycle works without radius compensation, and its feed is argument 14.",
+      "group": "cycle",
+      "label": "Face milling cycle (older cycle)",
+      "params": [
+        {
+          "address": "_RTP",
+          "label": "Retraction plane, as an absolute position",
+          "position": "tool-axis"
+        },
+        {
+          "address": "_RFP",
+          "label": "Reference point on the tool axis, as an absolute position",
+          "position": "tool-axis"
+        },
+        {
+          "address": "_SDIS",
+          "label": "Safety distance above the reference point, written without a sign",
+          "position": "none"
+        },
+        {
+          "address": "_DP",
+          "label": "Height of the finished face, as an absolute position",
+          "position": "tool-axis"
+        },
+        {
+          "address": "_PA",
+          "label": "Corner of the face on the first axis of the plane, as an absolute position",
+          "position": "other"
+        },
+        {
+          "address": "_PO",
+          "label": "Corner of the face on the second axis of the plane, as an absolute position",
+          "position": "other"
+        },
+        {
+          "address": "_LENG",
+          "label": "Length along the first axis from the corner, with a sign",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "_WID",
+          "label": "Length along the second axis from the corner, with a sign",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "_STA",
+          "label": "Angle between the length and the first axis of the plane, 0 to less than 180 degrees",
+          "position": "none"
+        },
+        {
+          "address": "_MID",
+          "label": "Largest infeed in depth, written without a sign",
+          "position": "none"
+        },
+        {
+          "address": "_MIDA",
+          "label": "Largest step in the plane, written without a sign; 0 is 80 percent of the cutter diameter",
+          "position": "none"
+        },
+        {
+          "address": "_FDP",
+          "label": "How far the tool runs clear at the end of a pass, more than 0",
+          "position": "none"
+        },
+        {
+          "address": "_FALD",
+          "label": "Finishing allowance in depth; when finishing, the stock that is left on the face",
+          "position": "none"
+        },
+        {
+          "address": "_FFP1",
+          "label": "Machining feed",
+          "position": "none",
+          "unit": "feed"
+        },
+        {
+          "address": "_VARI",
+          "label": "Kind of machining: ones 1 roughing, 2 finishing; tens the direction, 1 or 3 along the first axis, 2 or 4 along the second, 3 and 4 back and forth",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_FDP1",
+          "label": "Overrun in the direction of the step in the plane, written without a sign",
+          "position": "none"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "start"
+      }
+    },
+    {
+      "code": "CYCLE76",
+      "description": "Mills around a rectangular spigot, roughing, finishing or chamfering, from the size of the blank _AP1 and _AP2 to the finished size. The spigot stands at the reference point _PA, _PO, turned by _STA. Its feeds are its own arguments. Older versions take the first 20 arguments only.",
+      "group": "cycle",
+      "label": "Rectangular spigot milling cycle",
+      "params": [
+        {
+          "address": "_RTP",
+          "label": "Retraction plane, as an absolute position",
+          "position": "tool-axis"
+        },
+        {
+          "address": "_RFP",
+          "label": "Reference point on the tool axis, as an absolute position",
+          "position": "tool-axis"
+        },
+        {
+          "address": "_SDIS",
+          "label": "Safety distance above the reference point, written without a sign",
+          "position": "none"
+        },
+        {
+          "address": "_DP",
+          "label": "Depth of the spigot, as an absolute position (which of _DP and _DPR counts follows the ones digit of _AMODE)",
+          "position": "tool-axis",
+          "twin": "_DPR"
+        },
+        {
+          "address": "_DPR",
+          "label": "Depth of the spigot measured from the reference point, written without a sign",
+          "position": "none",
+          "twin": "_DP"
+        },
+        {
+          "address": "_LENG",
+          "label": "Length of the spigot, written without a sign",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "_WID",
+          "label": "Width of the spigot, written without a sign",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "_CRAD",
+          "label": "Corner radius of the spigot",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "_PA",
+          "label": "Reference point of the spigot on the first axis of the plane, as an absolute position",
+          "position": "other"
+        },
+        {
+          "address": "_PO",
+          "label": "Reference point of the spigot on the second axis of the plane, as an absolute position",
+          "position": "other"
+        },
+        {
+          "address": "_STA",
+          "label": "Angle between the length of the spigot and the first axis of the plane",
+          "position": "none"
+        },
+        {
+          "address": "_MID",
+          "label": "Largest infeed in depth, written without a sign",
+          "position": "none"
+        },
+        {
+          "address": "_FAL",
+          "label": "Finishing allowance on the wall",
+          "position": "none"
+        },
+        {
+          "address": "_FALD",
+          "label": "Finishing allowance on the floor",
+          "position": "none"
+        },
+        {
+          "address": "_FFP1",
+          "label": "Feed along the contour",
+          "position": "none",
+          "unit": "feed"
+        },
+        {
+          "address": "_FFD",
+          "label": "Feed for the infeed in depth",
+          "position": "none",
+          "unit": "feed"
+        },
+        {
+          "address": "_CDIR",
+          "label": "Milling direction: 0 climb, 1 conventional (older versions also 2 with G2, 3 with G3)",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_VARI",
+          "label": "Kind of machining: 1 roughing, 2 finishing, 5 chamfering",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_AP1",
+          "label": "Length of the blank",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "_AP2",
+          "label": "Width of the blank",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "_FS",
+          "label": "Chamfer width",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "_ZFS",
+          "label": "Depth of the tool tip when chamfering: an absolute position, or measured when the hundreds digit of _AMODE is 1",
+          "position": "tool-axis"
+        },
+        {
+          "address": "_GMODE",
+          "label": "Geometry mode, digit by digit: hundreds machining or only the start point, thousands dimensioned from the centre (1) or from a corner (2 to 5), ten-thousands complete or rework machining",
+          "position": "mode",
+          "unit": "count"
+        },
+        {
+          "address": "_DMODE",
+          "label": "Display mode, digit by digit: ones the plane while the cycle runs (0 the plane in force, 1 G17, 2 G18, 3 G19)",
+          "position": "mode",
+          "unit": "count"
+        },
+        {
+          "address": "_AMODE",
+          "label": "Alternative mode, digit by digit: ones whether the depth is measured (1) or absolute (2), hundreds the same for the chamfering depth; 0 the reading of the parameters above",
+          "position": "mode",
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "start"
+      }
+    },
+    {
+      "code": "CYCLE77",
+      "description": "Mills around a round spigot, roughing, finishing or chamfering, from the diameter of the blank _AP1 to the finished diameter _CDIAM. Its feeds are its own arguments.",
+      "group": "cycle",
+      "label": "Circular spigot milling cycle",
+      "params": [
+        {
+          "address": "_RTP",
+          "label": "Retraction plane, as an absolute position",
+          "position": "tool-axis"
+        },
+        {
+          "address": "_RFP",
+          "label": "Reference point on the tool axis, as an absolute position",
+          "position": "tool-axis"
+        },
+        {
+          "address": "_SDIS",
+          "label": "Safety distance above the reference point, written without a sign",
+          "position": "none"
+        },
+        {
+          "address": "_DP",
+          "label": "Depth of the spigot, as an absolute position (which of _DP and _DPR counts follows the ones digit of _AMODE)",
+          "position": "tool-axis",
+          "twin": "_DPR"
+        },
+        {
+          "address": "_DPR",
+          "label": "Depth of the spigot measured from the reference point, written without a sign",
+          "position": "none",
+          "twin": "_DP"
+        },
+        {
+          "address": "_CDIAM",
+          "label": "Diameter of the spigot, written without a sign",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "_PA",
+          "label": "Reference point of the spigot on the first axis of the plane, as an absolute position",
+          "position": "other"
+        },
+        {
+          "address": "_PO",
+          "label": "Reference point of the spigot on the second axis of the plane, as an absolute position",
+          "position": "other"
+        },
+        {
+          "address": "_MID",
+          "label": "Largest infeed in depth, written without a sign",
+          "position": "none"
+        },
+        {
+          "address": "_FAL",
+          "label": "Finishing allowance on the wall",
+          "position": "none"
+        },
+        {
+          "address": "_FALD",
+          "label": "Finishing allowance on the floor",
+          "position": "none"
+        },
+        {
+          "address": "_FFP1",
+          "label": "Feed along the contour",
+          "position": "none",
+          "unit": "feed"
+        },
+        {
+          "address": "_FFD",
+          "label": "Feed for the infeed in depth",
+          "position": "none",
+          "unit": "feed"
+        },
+        {
+          "address": "_CDIR",
+          "label": "Milling direction: 0 climb, 1 conventional (older versions also 2 with G2, 3 with G3)",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_VARI",
+          "label": "Kind of machining: 1 roughing, 2 finishing, 5 chamfering",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_AP1",
+          "label": "Diameter of the blank",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "_FS",
+          "label": "Chamfer width",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "_ZFS",
+          "label": "Depth of the tool tip when chamfering: an absolute position, or measured when the hundreds digit of _AMODE is 1",
+          "position": "tool-axis"
+        },
+        {
+          "address": "_GMODE",
+          "label": "Geometry mode, digit by digit: hundreds machining or only the start point, ten-thousands complete or rework machining",
+          "position": "mode",
+          "unit": "count"
+        },
+        {
+          "address": "_DMODE",
+          "label": "Display mode, digit by digit: ones the plane while the cycle runs (0 the plane in force, 1 G17, 2 G18, 3 G19)",
+          "position": "mode",
+          "unit": "count"
+        },
+        {
+          "address": "_AMODE",
+          "label": "Alternative mode, digit by digit: ones whether the depth is measured (1) or absolute (2), hundreds the same for the chamfering depth; 0 the reading of the parameters above",
+          "position": "mode",
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "start"
+      }
+    },
+    {
+      "code": "CYCLE78",
+      "description": "Drills the hole and mills the inside thread with one tool. It has rates of its own for drilling (_FFD), for the last part of a through hole (_FRDP), for milling the thread (_FFR) and for its finishing cut (_FFP2); _FFA says how each of them is read. The pitch is an argument.",
+      "group": "cycle",
+      "label": "Drilling and thread milling cycle",
+      "params": [
+        {
+          "address": "_RTP",
+          "label": "Retraction plane, as an absolute position",
+          "position": "tool-axis"
+        },
+        {
+          "address": "_RFP",
+          "label": "Reference point on the tool axis, as an absolute position",
+          "position": "tool-axis"
+        },
+        {
+          "address": "_SDIS",
+          "label": "Safety distance above the reference point, written without a sign",
+          "position": "none"
+        },
+        {
+          "address": "_DP",
+          "label": "Final drilling depth: an absolute position, or a depth from the reference point when the ones digit of _AMODE is 1",
+          "position": "tool-axis"
+        },
+        {
+          "address": "_ADPR",
+          "label": "Depth drilled slower at the start, on with the ten-thousands digit of _VARI",
+          "position": "none"
+        },
+        {
+          "address": "_FDPR",
+          "label": "Largest infeed when drilling; as much as the depth or more drills in one go",
+          "position": "none"
+        },
+        {
+          "address": "_LDPR",
+          "label": "Remaining depth of a through hole, drilled at the rate _FRDP",
+          "position": "none"
+        },
+        {
+          "address": "_DIAM",
+          "label": "Nominal diameter of the thread",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "_PIT",
+          "label": "Thread pitch, in the unit _PITA names",
+          "position": "none"
+        },
+        {
+          "address": "_PITA",
+          "label": "Unit of the pitch: 1 mm, 2 threads per inch, 3 inch, 4 module",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_DAM",
+          "label": "How much each further infeed gets smaller: a length, or a percentage when the tens digit of _AMODE is 1",
+          "position": "none"
+        },
+        {
+          "address": "_MDEP",
+          "label": "Smallest infeed when the infeeds get smaller",
+          "position": "none"
+        },
+        {
+          "address": "_VARI",
+          "label": "Kind of machining: tens clear the chips before milling the thread, hundreds 0 right-hand, 1 left-hand thread, thousands remaining depth at _FRDP, ten-thousands a slower start",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_CDIR",
+          "label": "Milling direction: 0 climb, 1 conventional, 4 rough conventional and finish climb",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_GE",
+          "label": "Retract distance before milling the thread",
+          "position": "none"
+        },
+        {
+          "address": "_FFD",
+          "label": "Feed for drilling",
+          "position": "none",
+          "unit": "feed"
+        },
+        {
+          "address": "_FRDP",
+          "label": "Feed for the remaining depth of a through hole",
+          "position": "none",
+          "unit": "feed"
+        },
+        {
+          "address": "_FFR",
+          "label": "Feed for milling the thread",
+          "position": "none",
+          "unit": "feed"
+        },
+        {
+          "address": "_FFP2",
+          "label": "Feed for the finishing cut, for _CDIR 4",
+          "position": "none",
+          "unit": "feed"
+        },
+        {
+          "address": "_FFA",
+          "label": "How the four rates are read, one digit each: ones _FFD, tens _FRDP, hundreds _FFR, thousands _FFP2",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_PITM",
+          "label": "Text that marks how the pitch was entered",
+          "position": "none"
+        },
+        {
+          "address": "_PTAB",
+          "label": "Thread table the pitch was taken from",
+          "position": "none"
+        },
+        {
+          "address": "_PTABA",
+          "label": "Entry of the thread table",
+          "position": "none"
+        },
+        {
+          "address": "_GMODE",
+          "label": "Reserved, written as 0 or left empty",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_DMODE",
+          "label": "Display mode, digit by digit: ones the plane while the cycle runs (0 the plane in force, 1 G17, 2 G18, 3 G19)",
+          "position": "mode",
+          "unit": "count"
+        },
+        {
+          "address": "_AMODE",
+          "label": "Alternative mode, digit by digit: ones whether the depth is absolute (0) or measured (1), tens how _DAM is read",
+          "position": "mode",
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "start"
+      }
+    },
+    {
+      "code": "CYCLE79",
+      "description": "Mills a polygon with _NUM edges on a round blank: roughing, finishing, finishing the edge only or chamfering. Its size is the width across flats or the length of an edge, as the tens digit of _VARI says.",
+      "group": "cycle",
+      "label": "Polygon milling cycle",
+      "params": [
+        {
+          "address": "_RTP",
+          "label": "Retraction plane, as an absolute position",
+          "position": "tool-axis"
+        },
+        {
+          "address": "_RFP",
+          "label": "Reference point on the tool axis, as an absolute position",
+          "position": "tool-axis"
+        },
+        {
+          "address": "_SDIS",
+          "label": "Safety distance above the reference point, written without a sign",
+          "position": "none"
+        },
+        {
+          "address": "_DP",
+          "label": "Depth of the polygon: an absolute position, or a depth from the reference point when the ones digit of _AMODE is 1",
+          "position": "tool-axis"
+        },
+        {
+          "address": "_NUM",
+          "label": "Number of edges",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_SWL",
+          "label": "Width across flats (even number of edges, or a single one), or the length of an edge, as the tens digit of _VARI says",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "_PA",
+          "label": "Reference point of the spigot on the first axis of the plane, as an absolute position",
+          "position": "other"
+        },
+        {
+          "address": "_PO",
+          "label": "Reference point of the spigot on the second axis of the plane, as an absolute position",
+          "position": "other"
+        },
+        {
+          "address": "_STA",
+          "label": "Angle between the middle of an edge and the first axis of the plane",
+          "position": "none"
+        },
+        {
+          "address": "_RC",
+          "label": "Radius at the corners, or a chamfer when the thousands digit of _AMODE is 1",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "_AP1",
+          "label": "Diameter of the blank",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "_MIDA",
+          "label": "Largest step in the plane: a length, or a percentage of the tool diameter when the tens digit of _AMODE is 1",
+          "position": "none"
+        },
+        {
+          "address": "_MID",
+          "label": "Largest infeed in depth",
+          "position": "none"
+        },
+        {
+          "address": "_FAL",
+          "label": "Finishing allowance on the wall",
+          "position": "none"
+        },
+        {
+          "address": "_FALD",
+          "label": "Finishing allowance on the floor",
+          "position": "none"
+        },
+        {
+          "address": "_FFP1",
+          "label": "Machining feed",
+          "position": "none",
+          "unit": "feed"
+        },
+        {
+          "address": "_CDIR",
+          "label": "Milling direction: 0 climb, 1 conventional",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_VARI",
+          "label": "Kind of machining: ones 1 roughing, 2 finishing, 3 finishing the edge, 5 chamfering; tens 0 width across flats, 1 length of an edge",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_FS",
+          "label": "Chamfer width",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "_ZFS",
+          "label": "Depth of the tool tip when chamfering: an absolute position, or measured when the hundreds digit of _AMODE is 1",
+          "position": "tool-axis"
+        },
+        {
+          "address": "_GMODE",
+          "label": "Geometry mode: machining or only the start point",
+          "position": "mode",
+          "unit": "count"
+        },
+        {
+          "address": "_DMODE",
+          "label": "Display mode, digit by digit: ones the plane while the cycle runs (0 the plane in force, 1 G17, 2 G18, 3 G19)",
+          "position": "mode",
+          "unit": "count"
+        },
+        {
+          "address": "_AMODE",
+          "label": "Alternative mode, digit by digit: whether the depth and the chamfering depth are absolute or measured, the unit of _MIDA, and whether _RC is a radius or a chamfer; 0 the reading of the parameters above",
+          "position": "mode",
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "start"
+      }
+    },
+    {
+      "code": "CYCLE90",
+      "description": "Mills an inside or outside thread on a helix. It belongs to the older 840D cycles; current versions mill threads with CYCLE70, which takes other arguments. At the end of the thread the tool runs a little past the depth DP while it leaves the wall, so the hole has to be deeper. The pitch and the feed are its own arguments.",
+      "group": "cycle",
+      "label": "Thread milling cycle (older cycle)",
+      "params": [
+        {
+          "address": "RTP",
+          "label": "Retraction plane, as an absolute position",
+          "position": "tool-axis"
+        },
+        {
+          "address": "RFP",
+          "label": "Reference point on the tool axis, as an absolute position",
+          "position": "tool-axis"
+        },
+        {
+          "address": "SDIS",
+          "label": "Safety distance above the reference point, written without a sign",
+          "position": "none"
+        },
+        {
+          "address": "DP",
+          "label": "End of the thread, as an absolute position",
+          "position": "tool-axis",
+          "twin": "DPR"
+        },
+        {
+          "address": "DPR",
+          "label": "End of the thread measured from the reference plane, written without a sign",
+          "position": "none",
+          "twin": "DP"
+        },
+        {
+          "address": "DIATH",
+          "label": "Nominal (outside) diameter of the thread",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "KDIAM",
+          "label": "Core (inside) diameter of the thread",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "PIT",
+          "label": "Thread pitch",
+          "position": "none"
+        },
+        {
+          "address": "FFR",
+          "label": "Feed for milling the thread, written without a sign",
+          "position": "none",
+          "unit": "feed"
+        },
+        {
+          "address": "CDIR",
+          "label": "Direction on the helix: 2 with G2, 3 with G3",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "TYPTH",
+          "label": "Kind of thread: 0 inside, 1 outside",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "CPA",
+          "label": "Centre of the thread on the first axis of the plane, as an absolute position",
+          "position": "other"
+        },
+        {
+          "address": "CPO",
+          "label": "Centre of the thread on the second axis of the plane, as an absolute position",
+          "position": "other"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "start"
+      }
+    },
+    {
+      "call": true,
+      "code": "HOLES1",
+      "description": "Moves to the positions of a straight row, one after the other. It drills nothing itself: write a drilling or milling cycle with MCALL before it, and MCALL alone after it. The control may start at either end of the row. Older versions take the first 6 arguments only.",
+      "group": "cycle",
+      "label": "Row of holes",
+      "params": [
+        {
+          "address": "SPCA",
+          "label": "Reference point of the row on the first axis of the plane, as an absolute position",
+          "position": "other"
+        },
+        {
+          "address": "SPCO",
+          "label": "Reference point of the row on the second axis of the plane, as an absolute position",
+          "position": "other"
+        },
+        {
+          "address": "STA1",
+          "label": "Angle between the row and the first axis of the plane",
+          "position": "none"
+        },
+        {
+          "address": "FDIS",
+          "label": "Distance from the reference point to the first hole, written without a sign",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "DBH",
+          "label": "Distance between two holes, written without a sign",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "NUM",
+          "label": "Number of holes",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_VARI",
+          "label": "Reserved, written as 0 or left empty",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_UMODE",
+          "label": "Reserved, written as 0 or left empty",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_HIDE",
+          "label": "Positions to leave out, by their number, as a text such as \"1,3\"",
+          "position": "none"
+        },
+        {
+          "address": "_NSP",
+          "label": "Reserved, written as 0 or left empty",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_DMODE",
+          "label": "Display mode, digit by digit: ones the plane while the cycle runs (0 the plane in force, 1 G17, 2 G18, 3 G19)",
+          "position": "mode",
+          "unit": "count"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "call": true,
+      "code": "HOLES2",
+      "description": "Moves to positions on a full circle or a part of one, one after the other. It drills nothing itself: write a drilling or milling cycle with MCALL before it, and MCALL alone after it. Older versions take the first 6 arguments only.",
+      "group": "cycle",
+      "label": "Circle of holes",
+      "params": [
+        {
+          "address": "CPA",
+          "label": "Centre of the circle on the first axis of the plane, as an absolute position",
+          "position": "other"
+        },
+        {
+          "address": "CPO",
+          "label": "Centre of the circle on the second axis of the plane, as an absolute position",
+          "position": "other"
+        },
+        {
+          "address": "RAD",
+          "label": "Radius of the circle, not its diameter",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "STA1",
+          "label": "Angle of the first hole, from the first axis of the plane",
+          "position": "none"
+        },
+        {
+          "address": "INDA",
+          "label": "Angle from one hole to the next: positive counter-clockwise, negative clockwise; 0 spreads the holes evenly over the full circle",
+          "position": "none"
+        },
+        {
+          "address": "NUM",
+          "label": "Number of holes",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_VARI",
+          "label": "Digit by digit: tens how the tool moves between the holes (0 straight, 1 on the circle), thousands 1 full circle, 2 part of a circle, ten-thousands a pattern with a rotary axis",
+          "position": "mode",
+          "unit": "count"
+        },
+        {
+          "address": "_UMODE",
+          "label": "Reserved, written as 0 or left empty",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_HIDE",
+          "label": "Reserved, left empty",
+          "position": "none"
+        },
+        {
+          "address": "_NSP",
+          "label": "Reserved, written as 0 or left empty",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_DMODE",
+          "label": "Display mode, digit by digit: ones the plane while the cycle runs (0 the plane in force, 1 G17, 2 G18, 3 G19)",
+          "position": "mode",
+          "unit": "count"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "call": true,
+      "code": "CYCLE801",
+      "description": "Moves to the positions of a grid, or only to those on its frame. It drills nothing itself: write a drilling or milling cycle with MCALL before it, and MCALL alone after it. Older versions take the first 7 arguments only.",
+      "group": "cycle",
+      "label": "Grid of holes",
+      "params": [
+        {
+          "address": "_SPCA",
+          "label": "Reference point of the grid on the first axis of the plane, as an absolute position",
+          "position": "other"
+        },
+        {
+          "address": "_SPCO",
+          "label": "Reference point of the grid on the second axis of the plane, as an absolute position",
+          "position": "other"
+        },
+        {
+          "address": "_STA",
+          "label": "Angle the grid is turned by, from the first axis of the plane",
+          "position": "none"
+        },
+        {
+          "address": "_DIS1",
+          "label": "Distance between the columns, written without a sign",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "_DIS2",
+          "label": "Distance between the rows, written without a sign",
+          "lengthAlong": "plane",
+          "position": "none"
+        },
+        {
+          "address": "_NUM1",
+          "label": "Number of columns",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_NUM2",
+          "label": "Number of rows",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_VARI",
+          "label": "Pattern: 0 the whole grid, 1 only its frame",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_UMODE",
+          "label": "Reserved, written as 0 or left empty",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_ANG1",
+          "label": "Slant of the rows against the first axis",
+          "position": "none"
+        },
+        {
+          "address": "_ANG2",
+          "label": "Slant of the columns against the second axis",
+          "position": "none"
+        },
+        {
+          "address": "_HIDE",
+          "label": "Positions to leave out, by their number, as a text such as \"1,3\"",
+          "position": "none"
+        },
+        {
+          "address": "_NSP",
+          "label": "Reserved, written as 0 or left empty",
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "_DMODE",
+          "label": "Display mode, digit by digit: ones the plane while the cycle runs (0 the plane in force, 1 G17, 2 G18, 3 G19)",
+          "position": "mode",
+          "unit": "count"
+        }
+      ],
+      "review": "pending"
+    },
+    {
       "code": "CYCLE93",
       "description": "Cuts a symmetric or asymmetric groove, along or across, outside or inside, on any straight contour element, from the start point SPD, SPL. It needs a tool with two cutting edges in two consecutive D numbers. It has no feed among its arguments.",
       "group": "cycle",
@@ -3511,6 +4772,16 @@
           "address": "_DN",
           "label": "Cutting edge of the second edge",
           "unit": "count"
+        },
+        {
+          "address": "_DMODE",
+          "label": "Display mode, digit by digit: ones the plane while the cycle runs (0 the plane in force, 1 G17, 2 G18, 3 G19)",
+          "unit": "count"
+        },
+        {
+          "address": "_AMODE",
+          "label": "Alternative mode, digit by digit: ones and tens how _DIAG1 and _DIAG2 are given (0 absolute as a diameter, 1 incremental as a radius), thousands the edge (0 radius, 1 chamfer), ten thousands what _SV1 is (0 spindle speed, 1 cutting speed)",
+          "unit": "count"
         }
       ],
       "review": "pending",
@@ -3612,6 +4883,29 @@
           "address": "_FF1",
           "label": "Feed",
           "unit": "feed"
+        },
+        {
+          "address": "_NR",
+          "label": "Form of the groove: 0 straight sides, 1 sloped sides with radii or chamfers, 2 the same on a taper",
+          "unit": "count"
+        },
+        {
+          "address": "_FALX",
+          "label": "Finishing allowance in X, used when _VARI asks for separate allowances"
+        },
+        {
+          "address": "_FALZ",
+          "label": "Finishing allowance in Z, used when _VARI asks for separate allowances"
+        },
+        {
+          "address": "_DMODE",
+          "label": "Display mode, digit by digit: ones the plane while the cycle runs (0 the plane in force, 1 G17, 2 G18, 3 G19)",
+          "unit": "count"
+        },
+        {
+          "address": "_AMODE",
+          "label": "Alternative mode, digit by digit: ones which side the top of the groove is measured on, tens the depth (0 absolute, 1 incremental), hundreds where the width is given (0 at the top, 1 at the bottom), then for the edges 1 to 4 a radius (0) or a chamfer (1)",
+          "unit": "count"
         }
       ],
       "review": "pending",
@@ -3876,6 +5170,74 @@
       "group": "cycle",
       "label": "Thread chain cycle",
       "machineType": "lathe",
+      "review": "pending",
+      "sets": {
+        "cycle": "start"
+      }
+    },
+    {
+      "code": "CYCLE94",
+      "description": "Cuts an undercut of form E or F after DIN 509 with the feed in force, on a finished diameter of more than 3 mm. It belongs to the older 840D cycles; current versions cut it with CYCLE940. The cycle switches the radius compensation on and off itself.",
+      "group": "cycle",
+      "label": "Undercut cycle, forms E and F (older cycle)",
+      "machineType": "lathe",
+      "params": [
+        {
+          "address": "SPD",
+          "label": "Finished diameter at the undercut, written without a sign",
+          "position": "other"
+        },
+        {
+          "address": "SPL",
+          "label": "Finished size on the longitudinal axis",
+          "position": "other"
+        },
+        {
+          "address": "FORM",
+          "label": "Form of the undercut, in quotation marks: \"E\" or \"F\"",
+          "position": "none"
+        },
+        {
+          "address": "_VARI",
+          "label": "Which corner the undercut is in: 0 follows the cutting edge position of the tool (1 to 4 only), 1 to 4 names it",
+          "position": "none",
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "start"
+      }
+    },
+    {
+      "code": "CYCLE96",
+      "description": "Cuts a thread undercut after DIN 76 for a metric thread from M3 to M68 with the feed in force. It belongs to the older 840D cycles; current versions cut it with CYCLE940. The cycle switches the radius compensation on and off itself.",
+      "group": "cycle",
+      "label": "Thread undercut cycle (older cycle)",
+      "machineType": "lathe",
+      "params": [
+        {
+          "address": "DIATH",
+          "label": "Nominal diameter of the thread",
+          "position": "other"
+        },
+        {
+          "address": "SPL",
+          "label": "Finished size on the longitudinal axis",
+          "position": "other"
+        },
+        {
+          "address": "FORM",
+          "label": "Form of the undercut, in quotation marks: \"A\" or \"B\" for an outside thread, \"C\" or \"D\" for an inside one; B and D are the short ones",
+          "position": "none"
+        },
+        {
+          "address": "_VARI",
+          "label": "Which corner the undercut is in: 0 follows the cutting edge position of the tool (1 to 4 only), 1 to 4 names it",
+          "position": "none",
+          "unit": "count"
+        }
+      ],
       "review": "pending",
       "sets": {
         "cycle": "start"
@@ -4172,6 +5534,12 @@
       "code": "OTOL",
       "description": "OTOL=0.5 sets the tolerance of the tool orientation in degrees for the compressor functions, orientation smoothing and rounding (all kinds except G641, G644 and OSD), until the next OTOL=, the end of the program or a reset. A negative value goes back to the tolerance the machine is set up with.",
       "label": "Orientation tolerance",
+      "review": "pending"
+    },
+    {
+      "code": "OFFN",
+      "description": "OFFN=0.3 keeps the tool this much further off the programmed contour while G41 or G42 is on, for example to leave stock for finishing. With TRACYL and groove wall compensation it is half the groove width instead. It stays in force, so set it back with OFFN=0.",
+      "label": "Contour allowance",
       "review": "pending"
     },
     {
@@ -5448,6 +6816,352 @@
       "review": "pending"
     },
     {
+      "body": "{{N}}G95 F{{f}}\n{{N}}CYCLE93({{spd}},{{spl}},{{widg}},{{diag}},0,{{ang1}},{{ang2}},{{rco1}},{{rco2}},{{rci1}},{{rci2}},{{fal1}},{{fal2}},{{idep}},{{dtb}},5,{{vrt}})",
+      "description": "Cuts a groove along Z on an outside diameter in several passes, with a chamfer or radius at the edges and at the bottom. It needs a grooving tool with both cutting edges stored in two D numbers in a row; call the first one before the cycle. CYCLE93 is the cycle of the older 840D controls. Current controls still run it; for a new program there use CYCLE930, which takes other arguments.",
+      "group": "Turning",
+      "id": "grooving",
+      "label": "Grooving (CYCLE93)",
+      "machineType": "lathe",
+      "params": [
+        {
+          "decimals": "as-entered",
+          "default": "0.1",
+          "help": "The cycle has no feed of its own and cuts with this one.",
+          "id": "f",
+          "label": "Feed (mm/rev)",
+          "max": 99,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "40",
+          "help": "A diameter while DIAMON is on.",
+          "id": "spd",
+          "label": "Outside diameter at the groove (X)",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-20",
+          "help": "The groove runs from here towards minus Z.",
+          "id": "spl",
+          "label": "Right edge of the groove (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "4",
+          "help": "Not less than the width of the tool.",
+          "id": "widg",
+          "label": "Groove width",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "3",
+          "help": "Written without a sign. The manual does not say whether the depth counts on the radius or on the diameter. Check it before the first run.",
+          "id": "diag",
+          "label": "Groove depth (radius or diameter: verify)",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "help": "0 for a straight side.",
+          "id": "ang1",
+          "label": "Flank angle on the right side (°)",
+          "max": 89.998,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "help": "0 for a straight side.",
+          "id": "ang2",
+          "label": "Flank angle on the left side (°)",
+          "max": 89.998,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-0.2",
+          "help": "A positive value is a radius, a negative one a chamfer, 0 leaves the edge sharp.",
+          "id": "rco1",
+          "label": "Right edge: radius, or chamfer with a minus",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-0.2",
+          "help": "A positive value is a radius, a negative one a chamfer, 0 leaves the edge sharp.",
+          "id": "rco2",
+          "label": "Left edge: radius, or chamfer with a minus",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "help": "A positive value is a radius, a negative one a chamfer.",
+          "id": "rci1",
+          "label": "Right bottom corner: radius, or chamfer with a minus",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "help": "A positive value is a radius, a negative one a chamfer.",
+          "id": "rci2",
+          "label": "Left bottom corner: radius, or chamfer with a minus",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0.1",
+          "id": "fal1",
+          "label": "Finishing allowance at the bottom",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0.1",
+          "id": "fal2",
+          "label": "Finishing allowance on the sides",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "1.5",
+          "help": "The cycle needs a value here. After each cut the tool backs off to break the chip.",
+          "id": "idep",
+          "label": "Infeed depth per cut",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0.2",
+          "help": "Long enough for at least one turn of the spindle.",
+          "id": "dtb",
+          "label": "Dwell at the bottom (s)",
+          "max": 9999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "help": "0 backs off by 1 mm.",
+          "id": "vrt",
+          "label": "Retract distance",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}G95\n{{N}}CYCLE92({{spd}},{{spl}},{{diag1}},{{diag2}},{{rc}},{{sdis}},{{sv1}},{{sv2}},{{sdac}},{{ff1}},{{ff2}},{{ss2}},0,0,,0,{{amode}})",
+      "description": "Parts the workpiece off and breaks its edge with a radius. From a diameter you choose, it goes on with a lower feed and a fixed lower speed. Speeds and feeds are arguments. The part catcher is not used, because it needs a cycle of the machine builder. Older 840D controls may not have CYCLE92.",
+      "group": "Turning",
+      "id": "part-off",
+      "label": "Parting off (CYCLE92)",
+      "machineType": "lathe",
+      "params": [
+        {
+          "decimals": "as-entered",
+          "default": "40",
+          "help": "Always a diameter.",
+          "id": "spd",
+          "label": "Outside diameter (X)",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-50",
+          "help": "Check on the machine, with the tool clear of the part, which edge of the blade ends up here.",
+          "id": "spl",
+          "label": "Position of the cut (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "10",
+          "id": "diag1",
+          "label": "Diameter where feed and speed go down",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-1",
+          "help": "A little past the centre for a solid bar. For a tube, a little less than the bore.",
+          "id": "diag2",
+          "label": "Final diameter",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0.3",
+          "help": "0 leaves the edge sharp.",
+          "id": "rc",
+          "label": "Radius at the edge",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "2",
+          "help": "Without a sign.",
+          "id": "sdis",
+          "label": "Safety distance",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "choices": [
+            {
+              "label": "Cutting speed, m/min (10000)",
+              "value": "10000"
+            },
+            {
+              "label": "Spindle speed, rpm (0)",
+              "value": "0"
+            }
+          ],
+          "default": "10000",
+          "id": "amode",
+          "label": "Speed is entered as",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "120",
+          "help": "In the unit chosen above.",
+          "id": "sv1",
+          "label": "Cutting speed or spindle speed",
+          "max": 99999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "default": 2000,
+          "help": "Only counts with a cutting speed. Not above what the chuck allows.",
+          "id": "sv2",
+          "label": "Highest spindle speed (rpm)",
+          "max": 99999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "choices": [
+            {
+              "label": "Clockwise (3)",
+              "value": "3"
+            },
+            {
+              "label": "Counter-clockwise (4)",
+              "value": "4"
+            }
+          ],
+          "default": "4",
+          "id": "sdac",
+          "label": "Spindle direction",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0.1",
+          "help": "The G95 in front of the cycle makes the control read both feeds as mm/rev.",
+          "id": "ff1",
+          "label": "Feed (mm/rev)",
+          "max": 99,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0.05",
+          "id": "ff2",
+          "label": "Lower feed for the last part (mm/rev)",
+          "max": 99,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "default": 800,
+          "id": "ss2",
+          "label": "Lower spindle speed for the last part (rpm)",
+          "max": 99999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        }
+      ],
+      "review": "pending"
+    },
+    {
       "body": "{{N}}G97 S{{s}} {{dir}}\n{{N}}CYCLE99({{zs}},{{xs}},{{ze}},{{xe}},{{app}},{{rop}},{{tdep}},{{fal}},{{iang}},0,{{nrc}},{{nid}},{{pit}},{{vari}},1,{{sdis}},0,0,0,0,1,0,0,{{pita}},\"\",\"\",\"\",0,0)",
       "description": "Cuts a straight thread in several passes. The pitch is an argument, not the feed in force. Mode arguments the template does not ask for are written as 0 or empty (the cycle's own setting). The sample is an M20×1.5 outside thread.",
       "group": "Threading",
@@ -5475,7 +7189,8 @@
               "value": "M4"
             }
           ],
-          "default": "M4",
+          "default": "M3",
+          "help": "Cutting towards the chuck, M3 gives a right-hand thread and M4 a left-hand thread. The tool has to be mounted to suit.",
           "id": "dir",
           "label": "Spindle direction",
           "required": true,
@@ -5657,6 +7372,214 @@
           "label": "Unit of the pitch",
           "required": true,
           "type": "choice"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}G97 S{{s}} {{dir}}\n{{N}}CYCLE97({{pit}},,{{spl}},{{fpl}},{{dm1}},{{dm2}},{{app}},{{rop}},{{tdep}},{{fal}},{{iang}},0,{{nrc}},{{nid}},{{vari}},{{numt}},{{vrt}})",
+      "description": "Cuts a straight thread in several passes with the older 840D cycle CYCLE97. Current controls still run it; for a new program there use CYCLE99, see the template Thread turning (CYCLE99). The pitch is an argument, not the feed in force, and the spindle direction decides between a right-hand and a left-hand thread. The spindle needs an encoder. The sample is an M30×2 outside thread.",
+      "group": "Threading",
+      "id": "thread-cutting",
+      "label": "Thread turning, older controls (CYCLE97)",
+      "machineType": "lathe",
+      "params": [
+        {
+          "default": 600,
+          "help": "Do not change the spindle override while the thread is cut.",
+          "id": "s",
+          "label": "Spindle speed (rpm)",
+          "max": 99999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "choices": [
+            {
+              "label": "Clockwise (M3)",
+              "value": "M3"
+            },
+            {
+              "label": "Counter-clockwise (M4)",
+              "value": "M4"
+            }
+          ],
+          "default": "M3",
+          "help": "Cutting towards the chuck, M3 gives a right-hand thread and M4 a left-hand thread. The tool has to be mounted to suit.",
+          "id": "dir",
+          "label": "Spindle direction",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "2",
+          "help": "Without a sign, in the units of the program.",
+          "id": "pit",
+          "label": "Thread pitch",
+          "max": 999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "spl",
+          "label": "Thread start (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-30",
+          "id": "fpl",
+          "label": "Thread end (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "30",
+          "help": "For an inside thread, the diameter of the core hole.",
+          "id": "dm1",
+          "label": "Thread diameter at the start",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "30",
+          "help": "The same as at the start for a straight thread.",
+          "id": "dm2",
+          "label": "Thread diameter at the end",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "4",
+          "id": "app",
+          "label": "Run-in path",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "2",
+          "id": "rop",
+          "label": "Run-out path",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "1.23",
+          "help": "Written without a sign.",
+          "id": "tdep",
+          "label": "Thread depth",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0.05",
+          "id": "fal",
+          "label": "Finishing allowance",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "30",
+          "help": "Positive feeds along one flank, negative changes between the two flanks, 0 feeds straight in. Not more than half the angle of the insert.",
+          "id": "iang",
+          "label": "Infeed angle (°)",
+          "max": 90,
+          "min": -90,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "default": 8,
+          "id": "nrc",
+          "label": "Number of roughing cuts",
+          "max": 999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "default": 1,
+          "id": "nid",
+          "label": "Number of idle passes",
+          "max": 999,
+          "min": 0,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "choices": [
+            {
+              "label": "Outside, decreasing cuts (3)",
+              "value": "3"
+            },
+            {
+              "label": "Outside, equal cuts (1)",
+              "value": "1"
+            },
+            {
+              "label": "Inside, decreasing cuts (4)",
+              "value": "4"
+            },
+            {
+              "label": "Inside, equal cuts (2)",
+              "value": "2"
+            }
+          ],
+          "default": "3",
+          "help": "Decreasing cuts keep the chip area the same on every pass.",
+          "id": "vari",
+          "label": "Machining",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "default": 1,
+          "id": "numt",
+          "label": "Number of thread starts",
+          "max": 99,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "help": "0 backs off by 1 mm.",
+          "id": "vrt",
+          "label": "Retract distance between passes",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
         }
       ],
       "review": "pending"
@@ -5848,7 +7771,7 @@
           "id": "sdis",
           "label": "Safety distance",
           "max": 99999.999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         },
@@ -5934,7 +7857,7 @@
           "id": "sdis",
           "label": "Safety distance",
           "max": 99999.999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         },
@@ -6030,7 +7953,7 @@
           "id": "sdis",
           "label": "Safety distance",
           "max": 99999.999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         },
@@ -6148,6 +8071,267 @@
       "review": "pending"
     },
     {
+      "body": "{{N}}MCALL CYCLE85({{rtp}},{{rfp}},{{sdis}},{{dp}},,{{dtb}},{{ffr}},{{rff}})\n{{N}}{{x}} {{y}}\n{{N}}MCALL",
+      "description": "Feeds in to depth, waits if asked and feeds out again, each way at its own feed. Both feeds are arguments of the cycle, so no F word is needed. MCALL makes it modal for the positions that follow. The eight arguments written here are the same on older 840D controls.",
+      "group": "Drilling",
+      "id": "ream",
+      "label": "Reaming (CYCLE85)",
+      "machineType": "mill",
+      "params": [
+        {
+          "decimals": "as-entered",
+          "default": "50",
+          "id": "rtp",
+          "label": "Retraction plane (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "rfp",
+          "label": "Reference plane: top of the hole (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "2",
+          "help": "Above the reference plane, without a sign.",
+          "id": "sdis",
+          "label": "Safety distance",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-20",
+          "id": "dp",
+          "label": "Final depth (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "dtb",
+          "label": "Dwell at the bottom (s)",
+          "max": 9999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "100",
+          "id": "ffr",
+          "label": "Feed in (mm/min)",
+          "max": 99999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "200",
+          "help": "The feed from the bottom back to the safety distance.",
+          "id": "rff",
+          "label": "Feed out (mm/min)",
+          "max": 99999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "20",
+          "id": "x",
+          "label": "First hole X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "X",
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "20",
+          "id": "y",
+          "label": "First hole Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "Y",
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}F{{f}}\n{{N}}MCALL CYCLE86({{rtp}},{{rfp}},{{sdis}},{{dp}},,{{dtb}},{{sdir}},{{rpa}},{{rpo}},{{rpap}},{{poss}})\n{{N}}{{x}} {{y}}\n{{N}}MCALL",
+      "description": "Bores to depth, stops the spindle at an angle, moves the insert off the wall and pulls out at rapid, so the bar leaves no mark. The spindle must be able to stop at an angle (SPOS). The eleven arguments written here are the same on older 840D controls.",
+      "group": "Drilling",
+      "id": "bore",
+      "label": "Boring with an oriented stop (CYCLE86)",
+      "machineType": "mill",
+      "params": [
+        {
+          "decimals": "as-entered",
+          "default": "80",
+          "help": "Written in its own block before MCALL. A feed written after MCALL would drill at once where the tool stands.",
+          "id": "f",
+          "label": "Boring feed (mm/min)",
+          "max": 99999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "50",
+          "id": "rtp",
+          "label": "Retraction plane (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "rfp",
+          "label": "Reference plane: top of the hole (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "2",
+          "help": "Above the reference plane, without a sign.",
+          "id": "sdis",
+          "label": "Safety distance",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-20",
+          "id": "dp",
+          "label": "Final depth (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0.2",
+          "id": "dtb",
+          "label": "Dwell at the bottom (s)",
+          "max": 9999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "choices": [
+            {
+              "label": "Clockwise (3)",
+              "value": "3"
+            },
+            {
+              "label": "Counter-clockwise (4)",
+              "value": "4"
+            }
+          ],
+          "default": "3",
+          "id": "sdir",
+          "label": "Spindle direction",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-0.5",
+          "help": "Incremental, with a sign. It must point away from the insert at the stop angle: with the wrong sign the insert is pushed into the wall.",
+          "id": "rpa",
+          "label": "Lift-off in X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "help": "Incremental, with a sign. It must point away from the insert at the stop angle.",
+          "id": "rpo",
+          "label": "Lift-off in Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "help": "Incremental, with a sign: positive moves out of the hole, negative moves deeper.",
+          "id": "rpap",
+          "label": "Lift-off in Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "help": "The angle where the insert points along the axis you lift off in. Set the bar in the holder to match.",
+          "id": "poss",
+          "label": "Spindle stop angle (°)",
+          "max": 360,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "20",
+          "id": "x",
+          "label": "First hole X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "X",
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "20",
+          "id": "y",
+          "label": "First hole Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "Y",
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
       "body": "{{N}}MCALL CYCLE84({{rtp}},{{rfp}},{{sdis}},{{dp}},,{{dtb}},{{sdac}},,{{pit}},{{poss}},{{sst}},{{sst1}})\n{{N}}{{x}} {{y}}\n{{N}}MCALL",
       "description": "Taps with the spindle under position control; the pitch and the speeds are arguments of the cycle, not the feed in force. MCALL makes it modal for the positions that follow.",
       "group": "Drilling",
@@ -6182,7 +8366,7 @@
           "id": "sdis",
           "label": "Safety distance",
           "max": 99999.999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         },
@@ -6286,6 +8470,1243 @@
           "max": 99999.999,
           "min": -99999.999,
           "prefix": "Y",
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}S{{s}} M{{sdac}}\n{{N}}MCALL CYCLE840({{rtp}},{{rfp}},{{sdis}},{{dp}},,{{dtb}},{{sdr}},{{sdac}},{{enc}},,{{pit}})\n{{N}}{{x}} {{y}}\n{{N}}MCALL",
+      "description": "Taps with a floating chuck, for a machine or a tool that cannot tap rigidly. Speed and direction are set before the cycle; the pitch is an argument, not the feed in force. MCALL makes it modal for the positions that follow. The eleven arguments written here are the same on older 840D controls.",
+      "group": "Drilling",
+      "id": "tapping-chuck",
+      "label": "Tapping with a compensating chuck (CYCLE840)",
+      "machineType": "mill",
+      "params": [
+        {
+          "default": 300,
+          "help": "Keep the spindle override at 100 percent.",
+          "id": "s",
+          "label": "Tapping speed (rpm)",
+          "max": 99999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "choices": [
+            {
+              "label": "Clockwise, right-hand thread (3)",
+              "value": "3"
+            },
+            {
+              "label": "Counter-clockwise, left-hand thread (4)",
+              "value": "4"
+            }
+          ],
+          "default": "3",
+          "help": "Written with S as M3 or M4, and again in the cycle for the next holes.",
+          "id": "sdac",
+          "label": "Direction going in",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "choices": [
+            {
+              "label": "Counter-clockwise, right-hand thread (4)",
+              "value": "4"
+            },
+            {
+              "label": "Clockwise, left-hand thread (3)",
+              "value": "3"
+            },
+            {
+              "label": "Automatic, only with a spindle encoder (0)",
+              "value": "0"
+            }
+          ],
+          "default": "4",
+          "help": "Must be the opposite of the direction going in.",
+          "id": "sdr",
+          "label": "Direction coming out",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "choices": [
+            {
+              "label": "With encoder (0)",
+              "value": "0"
+            },
+            {
+              "label": "Without encoder (11)",
+              "value": "11"
+            }
+          ],
+          "default": "0",
+          "help": "Without an encoder the chuck has to take up more length.",
+          "id": "enc",
+          "label": "Spindle encoder",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "50",
+          "id": "rtp",
+          "label": "Retraction plane (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "rfp",
+          "label": "Reference plane: top of the hole (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "5",
+          "help": "Above the reference plane, without a sign.",
+          "id": "sdis",
+          "label": "Safety distance",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-15",
+          "id": "dp",
+          "label": "Final depth (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "help": "Only used without an encoder.",
+          "id": "dtb",
+          "label": "Dwell at the bottom (s)",
+          "max": 9999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "1",
+          "help": "Without a sign, in the units of the program.",
+          "id": "pit",
+          "label": "Thread pitch",
+          "max": 2000,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "20",
+          "id": "x",
+          "label": "First hole X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "X",
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "20",
+          "id": "y",
+          "label": "First hole Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "Y",
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}F{{f}}\n{{N}}MCALL CYCLE81({{rtp}},{{rfp}},{{sdis}},{{dp}})\n{{N}}HOLES1({{spca}},{{spco}},{{sta1}},{{fdis}},{{dbh}},{{num}})\n{{N}}MCALL",
+      "description": "Drills holes on a straight line. MCALL makes the drilling cycle modal, HOLES1 moves to the holes and MCALL alone ends it. Each position gets a hole. Any other drilling cycle can stand in place of CYCLE81. The six pattern arguments written here are the same on older 840D controls.",
+      "group": "Patterns",
+      "id": "hole-row",
+      "label": "Row of holes (HOLES1)",
+      "machineType": "mill",
+      "params": [
+        {
+          "decimals": "as-entered",
+          "default": "150",
+          "help": "Written in its own block before MCALL. A feed written after MCALL would drill at once where the tool stands.",
+          "id": "f",
+          "label": "Drilling feed (mm/min)",
+          "max": 99999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "50",
+          "id": "rtp",
+          "label": "Retraction plane (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "rfp",
+          "label": "Reference plane: top of the hole (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "2",
+          "help": "Above the reference plane, without a sign.",
+          "id": "sdis",
+          "label": "Safety distance",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-25",
+          "id": "dp",
+          "label": "Final depth (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "20",
+          "id": "spca",
+          "label": "Reference point X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "20",
+          "id": "spco",
+          "label": "Reference point Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "help": "From plus X, positive counter-clockwise.",
+          "id": "sta1",
+          "label": "Angle of the row (°)",
+          "max": 180,
+          "min": -180,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "help": "From the reference point along the row. 0 puts the first hole on the reference point.",
+          "id": "fdis",
+          "label": "Distance to the first hole",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "15",
+          "id": "dbh",
+          "label": "Distance between the holes",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "default": 5,
+          "id": "num",
+          "label": "Number of holes",
+          "max": 999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}F{{f}}\n{{N}}MCALL CYCLE81({{rtp}},{{rfp}},{{sdis}},{{dp}})\n{{N}}HOLES2({{cpa}},{{cpo}},{{rad}},{{sta1}},{{inda}},{{num}})\n{{N}}MCALL",
+      "description": "Drills holes on a circle. MCALL makes the drilling cycle modal, HOLES2 moves to the holes and MCALL alone ends it. Each position gets a hole. Any other drilling cycle can stand in place of CYCLE81. The six pattern arguments written here are the same on older 840D controls.",
+      "group": "Patterns",
+      "id": "hole-circle",
+      "label": "Bolt circle (HOLES2)",
+      "machineType": "mill",
+      "params": [
+        {
+          "decimals": "as-entered",
+          "default": "150",
+          "help": "Written in its own block before MCALL. A feed written after MCALL would drill at once where the tool stands.",
+          "id": "f",
+          "label": "Drilling feed (mm/min)",
+          "max": 99999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "50",
+          "id": "rtp",
+          "label": "Retraction plane (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "rfp",
+          "label": "Reference plane: top of the hole (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "2",
+          "help": "Above the reference plane, without a sign.",
+          "id": "sdis",
+          "label": "Safety distance",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-25",
+          "id": "dp",
+          "label": "Final depth (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "50",
+          "id": "cpa",
+          "label": "Centre X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "50",
+          "id": "cpo",
+          "label": "Centre Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "30",
+          "help": "The radius, not the diameter.",
+          "id": "rad",
+          "label": "Radius of the circle",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "help": "From plus X, positive counter-clockwise.",
+          "id": "sta1",
+          "label": "Angle of the first hole (°)",
+          "max": 180,
+          "min": -180,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "help": "0 spreads the holes evenly over the full circle. Positive goes counter-clockwise, negative clockwise.",
+          "id": "inda",
+          "label": "Angle between the holes (°)",
+          "max": 360,
+          "min": -360,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "default": 6,
+          "id": "num",
+          "label": "Number of holes",
+          "max": 999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}POCKET3({{rtp}},{{rfp}},{{sdis}},{{dp}},{{leng}},{{wid}},{{crad}},{{pa}},{{po}},{{sta}},{{mid}},{{fal}},{{fald}},{{ffp1}},{{ffd}},{{cdir}},{{vari}},{{mida}},0,0,0,{{rad1}},{{dp1}},0,0,0,1000,0,0)",
+      "description": "Mills a rectangular pocket around its centre, plane by plane from the inside out. The tool and its data must be active. This is the 29-argument form of the current controls. Older 840D controls take only the first 23 arguments and read from a cycle setting whether the position is the centre or a corner.",
+      "group": "Milling",
+      "id": "rectangular-pocket",
+      "label": "Rectangular pocket (POCKET3)",
+      "machineType": "mill",
+      "params": [
+        {
+          "decimals": "as-entered",
+          "default": "50",
+          "id": "rtp",
+          "label": "Retraction plane (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "rfp",
+          "label": "Reference plane: top of the material (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "2",
+          "help": "Above the reference plane, without a sign.",
+          "id": "sdis",
+          "label": "Safety distance",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-10",
+          "id": "dp",
+          "label": "Final depth (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "60",
+          "id": "leng",
+          "label": "Pocket length",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "40",
+          "id": "wid",
+          "label": "Pocket width",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "8",
+          "help": "Not smaller than the radius of the cutter.",
+          "id": "crad",
+          "label": "Corner radius",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "50",
+          "id": "pa",
+          "label": "Centre X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "40",
+          "id": "po",
+          "label": "Centre Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "help": "Angle between the length and the X axis.",
+          "id": "sta",
+          "label": "Rotation of the pocket (°)",
+          "max": 360,
+          "min": -360,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "3",
+          "id": "mid",
+          "label": "Largest infeed in depth",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0.2",
+          "id": "fal",
+          "label": "Finishing allowance on the walls",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0.1",
+          "id": "fald",
+          "label": "Finishing allowance on the floor",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "800",
+          "id": "ffp1",
+          "label": "Milling feed (mm/min)",
+          "max": 99999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "200",
+          "help": "Used when plunging straight down.",
+          "id": "ffd",
+          "label": "Plunge feed (mm/min)",
+          "max": 99999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "choices": [
+            {
+              "label": "Climb (0)",
+              "value": "0"
+            },
+            {
+              "label": "Conventional (1)",
+              "value": "1"
+            }
+          ],
+          "default": "0",
+          "id": "cdir",
+          "label": "Milling direction",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "choices": [
+            {
+              "label": "Rough, plunge on a helix (21)",
+              "value": "21"
+            },
+            {
+              "label": "Rough, plunge straight down (11)",
+              "value": "11"
+            },
+            {
+              "label": "Rough, plunge back and forth (31)",
+              "value": "31"
+            },
+            {
+              "label": "Finish, plunge on a helix (22)",
+              "value": "22"
+            },
+            {
+              "label": "Finish, plunge straight down (12)",
+              "value": "12"
+            }
+          ],
+          "default": "21",
+          "help": "Plunging straight down needs a cutter that cuts over its centre, or a hole drilled there before.",
+          "id": "vari",
+          "label": "Machining",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "6",
+          "help": "A length, not a percentage of the cutter.",
+          "id": "mida",
+          "label": "Largest step sideways",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "4",
+          "help": "On a helix, the radius: not more than the radius of the cutter, or material stays in the middle. Back and forth, the largest plunge angle in degrees.",
+          "id": "rad1",
+          "label": "Helix radius, or plunge angle (°)",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "1",
+          "help": "Only used when plunging on a helix.",
+          "id": "dp1",
+          "label": "Depth per turn on the helix",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}POCKET4({{rtp}},{{rfp}},{{sdis}},{{dp}},{{rad}},{{pa}},{{po}},{{mid}},{{fal}},{{fald}},{{ffp1}},{{ffd}},{{cdir}},{{vari}},{{mida}},0,0,{{rad1}},{{dp1}})",
+      "description": "Mills a circular pocket around its centre, plane by plane from the inside out. The tool and its data must be active. The 19 arguments written here suit current and older 840D controls. With them argument 5 is the radius; a call written by the control itself can hold the diameter there.",
+      "group": "Milling",
+      "id": "circular-pocket",
+      "label": "Circular pocket (POCKET4)",
+      "machineType": "mill",
+      "params": [
+        {
+          "decimals": "as-entered",
+          "default": "50",
+          "id": "rtp",
+          "label": "Retraction plane (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "rfp",
+          "label": "Reference plane: top of the material (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "2",
+          "help": "Above the reference plane, without a sign.",
+          "id": "sdis",
+          "label": "Safety distance",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "-10",
+          "id": "dp",
+          "label": "Final depth (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "25",
+          "help": "The radius, not the diameter.",
+          "id": "rad",
+          "label": "Pocket radius",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "50",
+          "id": "pa",
+          "label": "Centre X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "50",
+          "id": "po",
+          "label": "Centre Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "3",
+          "id": "mid",
+          "label": "Largest infeed in depth",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0.2",
+          "id": "fal",
+          "label": "Finishing allowance on the wall",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0.1",
+          "id": "fald",
+          "label": "Finishing allowance on the floor",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "800",
+          "id": "ffp1",
+          "label": "Milling feed (mm/min)",
+          "max": 99999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "200",
+          "help": "Used when plunging straight down.",
+          "id": "ffd",
+          "label": "Plunge feed (mm/min)",
+          "max": 99999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "choices": [
+            {
+              "label": "Climb (0)",
+              "value": "0"
+            },
+            {
+              "label": "Conventional (1)",
+              "value": "1"
+            }
+          ],
+          "default": "0",
+          "id": "cdir",
+          "label": "Milling direction",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "choices": [
+            {
+              "label": "Rough, plunge on a helix (21)",
+              "value": "21"
+            },
+            {
+              "label": "Rough, plunge straight down (11)",
+              "value": "11"
+            },
+            {
+              "label": "Finish, plunge on a helix (22)",
+              "value": "22"
+            },
+            {
+              "label": "Finish, plunge straight down (12)",
+              "value": "12"
+            }
+          ],
+          "default": "21",
+          "help": "Plunging straight down needs a cutter that cuts over its centre, or a hole drilled there before.",
+          "id": "vari",
+          "label": "Machining",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "6",
+          "id": "mida",
+          "label": "Largest step sideways",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "4",
+          "help": "Not more than the radius of the cutter, or material stays in the middle. Only used when plunging on a helix.",
+          "id": "rad1",
+          "label": "Helix radius",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "1",
+          "help": "Only used when plunging on a helix.",
+          "id": "dp1",
+          "label": "Depth per turn on the helix",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}CYCLE61({{rtp}},{{rfp}},{{sdis}},{{dp}},{{pa}},{{po}},{{leng}},{{wid}},{{mid}},{{mida}},{{fald}},{{ffp1}},{{vari}},0,0,0)",
+      "description": "Mills a rectangular face from the height of the blank down to the finished height, starting outside the part. The template sets no walls that limit the path, so the cutter runs out over every side. Older 840D controls have CYCLE71 for this job, with other arguments.",
+      "group": "Milling",
+      "id": "face-milling",
+      "label": "Face milling (CYCLE61)",
+      "machineType": "mill",
+      "params": [
+        {
+          "decimals": "as-entered",
+          "default": "50",
+          "id": "rtp",
+          "label": "Retraction plane (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "2",
+          "id": "rfp",
+          "label": "Height of the blank (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "2",
+          "help": "Above the height of the blank, without a sign.",
+          "id": "sdis",
+          "label": "Safety distance",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "dp",
+          "label": "Height of the finished face (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "pa",
+          "label": "Corner 1 X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "po",
+          "label": "Corner 1 Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "100",
+          "help": "Incremental, with a sign.",
+          "id": "leng",
+          "label": "Length in X from corner 1",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "80",
+          "help": "Incremental, with a sign.",
+          "id": "wid",
+          "label": "Length in Y from corner 1",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "1",
+          "id": "mid",
+          "label": "Largest infeed in depth",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "35",
+          "help": "A length, not a percentage of the cutter. Keep it below the diameter of the cutter.",
+          "id": "mida",
+          "label": "Largest step sideways",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "help": "When finishing, write the same allowance as for roughing.",
+          "id": "fald",
+          "label": "Finishing allowance on the face",
+          "max": 99999.999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "1000",
+          "id": "ffp1",
+          "label": "Milling feed (mm/min)",
+          "max": 99999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "choices": [
+            {
+              "label": "Rough, along X, back and forth (31)",
+              "value": "31"
+            },
+            {
+              "label": "Rough, along Y, back and forth (41)",
+              "value": "41"
+            },
+            {
+              "label": "Rough, along X, one direction (11)",
+              "value": "11"
+            },
+            {
+              "label": "Rough, along Y, one direction (21)",
+              "value": "21"
+            },
+            {
+              "label": "Finish, along X, back and forth (32)",
+              "value": "32"
+            },
+            {
+              "label": "Finish, along Y, back and forth (42)",
+              "value": "42"
+            }
+          ],
+          "default": "31",
+          "id": "vari",
+          "label": "Machining",
+          "required": true,
+          "type": "choice"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}CYCLE800({{fr}},\"{{tc}}\",0,{{mode}},{{x0}},{{y0}},{{z0}},{{a}},{{b}},{{c}},0,0,0,{{dir}},0)\n{{N}}CYCLE800({{fr}},\"{{tc}}\",0,{{mode}},0,0,0,0,0,0,0,0,0,{{dir}},0)\n{{N}}CYCLE800()",
+      "description": "Tilts the working plane for 3+2 machining; the machining goes between the first and the second call. The second call turns the axes back to zero: move the tool clear of the part before it. CYCLE800() then clears the swivel; on its own it would leave the axes tilted. A new swivel deletes programmed offsets and rotations (TRANS, ROT). The name of the swivel data set, the retract and the direction depend on the machine: take them from one of its programs. Older controls take these 15 arguments too.",
+      "group": "Coordinates",
+      "id": "swivel-plane",
+      "label": "Swivel the working plane (CYCLE800)",
+      "machineType": "mill",
+      "params": [
+        {
+          "choices": [
+            {
+              "label": "Machine axis Z (1)",
+              "value": "1"
+            },
+            {
+              "label": "Machine axis Z, then X and Y (2)",
+              "value": "2"
+            },
+            {
+              "label": "As far as possible along the tool (4)",
+              "value": "4"
+            },
+            {
+              "label": "None (0)",
+              "value": "0"
+            }
+          ],
+          "default": "1",
+          "help": "Done before the tilt and again before the axes turn back. With 0 they turn where the tool stands; make sure there is room.",
+          "id": "fr",
+          "label": "Retract before swivelling",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "help": "Set by the machine builder. Leave it empty when the machine has only one. The name 0 switches the swivel off.",
+          "id": "tc",
+          "label": "Name of the swivel data set",
+          "type": "text"
+        },
+        {
+          "choices": [
+            {
+              "label": "Around X, then Y, then Z (57)",
+              "value": "57"
+            },
+            {
+              "label": "Around Z, then Y, then X (27)",
+              "value": "27"
+            }
+          ],
+          "default": "57",
+          "help": "The angles are read axis by axis. The three angles below follow this order.",
+          "id": "mode",
+          "label": "Order of the rotations",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "help": "The point the plane turns around.",
+          "id": "x0",
+          "label": "Tilt point X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "y0",
+          "label": "Tilt point Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "id": "z0",
+          "label": "Tilt point Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "30",
+          "help": "Around X with order 57, around Z with order 27.",
+          "id": "a",
+          "label": "First rotation (°)",
+          "max": 360,
+          "min": -360,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "help": "Around Y with both orders.",
+          "id": "b",
+          "label": "Second rotation (°)",
+          "max": 360,
+          "min": -360,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "0",
+          "help": "Around Z with order 57, around X with order 27.",
+          "id": "c",
+          "label": "Third rotation (°)",
+          "max": 360,
+          "min": -360,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "choices": [
+            {
+              "label": "To the smaller angle (-1)",
+              "value": "-1"
+            },
+            {
+              "label": "To the larger angle (1)",
+              "value": "1"
+            },
+            {
+              "label": "Do not move, only set the plane (0)",
+              "value": "0"
+            }
+          ],
+          "default": "-1",
+          "help": "Most tilts can be reached in two ways. Check the one you choose for collisions, on the way back too.",
+          "id": "dir",
+          "label": "Direction of the rotary axes",
+          "required": true,
+          "type": "choice"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}TRANS {{x}} {{y}} {{z}}\n{{N}}AROT RPL={{rpl}}\n{{N}}TRANS",
+      "description": "Moves the zero point with TRANS, turns the working plane around the new zero with AROT, and clears both with TRANS alone; the machining goes between. TRANS starts from the work offset and replaces every programmed offset, rotation, scale or mirror set before it.",
+      "group": "Coordinates",
+      "id": "offset-rotation",
+      "label": "Offset and rotation (TRANS, AROT)",
+      "machineType": "mill",
+      "params": [
+        {
+          "decimals": "as-entered",
+          "default": "50",
+          "id": "x",
+          "label": "Offset in X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "X",
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "30",
+          "id": "y",
+          "label": "Offset in Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "Y",
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "help": "Leave it empty to keep the zero in Z.",
+          "id": "z",
+          "label": "Offset in Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "Z",
+          "type": "number"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "45",
+          "help": "Positive turns counter-clockwise.",
+          "id": "rpl",
+          "label": "Rotation (°)",
+          "max": 360,
+          "min": -360,
           "required": true,
           "type": "number"
         }

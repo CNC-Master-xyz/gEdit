@@ -23,7 +23,7 @@ You need:
   ```sh
   sudo apt-get install libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
   ```
-- **Python 3.9 or newer**, only for the tests of the demo scripts and for the case generator `tests/gen/random_cases.py`, and to try your own scripts. You do not need Python to build or run gEdit. CI runs the demo-script tests on Linux with 3.12 and 3.9 and on Windows with 3.12, so do not use syntax in a demo script that 3.9 rejects.
+- **Python 3.9 or newer**, only for the tests of the demo scripts, for the case generator `tests/gen/random_cases.py` and the tool that moves the recorded cases onto changed code data (`tests/gen/rebase_recorded.py`), and to try your own scripts. You do not need Python to build or run gEdit. CI runs the demo-script tests on Linux with 3.12 and 3.9 and on Windows with 3.12, so do not use syntax in a demo script that 3.9 rejects.
 
 Then:
 

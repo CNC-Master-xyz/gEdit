@@ -73,14 +73,18 @@ type Unit = NonNullable<CodeParam['unit']>;
 /** T210: the codes whose `F` carries the feed marker, per resolved database (NURBS G6.2 is inherited). */
 const FEED_MARKED: Record<string, string[]> = {
   fanuc: ['G6.2', 'G73', 'G74', 'G76', 'G81', 'G82', 'G83', 'G84', 'G84.2', 'G84.3', 'G85', 'G86', 'G87', 'G88', 'G89'],
-  'fanuc-lathe': ['G6.2', 'G71', 'G72', 'G73', 'G74', 'G75', 'G77', 'G79', 'G83', 'G85', 'G87', 'G89', 'G90', 'G94'],
-  'fanuc-lathe-b': ['G6.2', 'G71', 'G72', 'G73', 'G74', 'G75', 'G77', 'G79', 'G83', 'G85', 'G87', 'G89', 'G90', 'G94'],
+  'fanuc-lathe': ['G6.2', 'G71', 'G72', 'G73', 'G74', 'G75', 'G77', 'G79', 'G83', 'G83.5', 'G83.6', 'G85', 'G87', 'G87.5', 'G87.6', 'G89', 'G90', 'G94'],
+  'fanuc-lathe-b': ['G6.2', 'G71', 'G72', 'G73', 'G74', 'G75', 'G77', 'G79', 'G83', 'G83.5', 'G83.6', 'G85', 'G87', 'G87.5', 'G87.6', 'G89', 'G90', 'G94'],
 };
 
 function tableUnit(dialect: string, code: string, address: string, block?: number): Unit | undefined {
   // Rows without a dialect in §8.2 hold wherever the code is defined.
   if (code === 'G4') return address === 'P' ? 'count' : address === 'X' || address === 'U' ? 'dwell' : undefined;
   if (code === 'M98') return address === 'P' || address === 'L' ? 'count' : undefined;
+  // The machining level of G8 and the torque limit of G31 are plain numbers, not lengths.
+  if ((code === 'G8' && address === 'R') || (code === 'G31' && address === 'Q')) return 'count';
+  // The spindle speed check: times, percentages, rpm.
+  if (code === 'G26') return ['P', 'Q', 'R', 'I'].includes(address) ? 'count' : undefined;
   // Wave Y (FZ-8): the optional chamfer and corner rounding between two moves, unsigned lengths.
   if (['G1', 'G2', 'G3'].includes(code) && (address === ',C' || address === ',R')) return 'length';
   // M9 (WP9.5a): the F of a code that cuts a thread is its lead, a feed per revolution
@@ -113,10 +117,13 @@ function tableUnit(dialect: string, code: string, address: string, block?: numbe
   if (dialect === A || dialect === B) {
     // M9 (WP9.2): the other face and side cycles count their dwell and repeats too, like G83 and G87.
     if (['G84', 'G85', 'G88', 'G89'].includes(code)) return address === 'P' || address === 'K' ? 'count' : undefined;
+    // The polygon ratio is a plain number.
+    if (code === 'G51.2') return address === 'R' ? 'angle' : address === 'P' || address === 'Q' ? 'count' : undefined;
     if (code === 'G74' || code === 'G75') return address === 'P' || address === 'Q' ? 'increment' : undefined;
     // P4h (T118): the P of the second block is the thread height in least increments; the packed P of the first stays a count.
     if (code === 'G76') return address === 'Q' ? 'increment' : address === 'P' ? (block === 2 ? 'increment' : 'count') : undefined;
-    if (code === 'G83' || code === 'G87') {
+    // The pecking cycles with a fixed retract (G83.5, G83.6, G87.5, G87.6) are written like G83 and G87.
+    if (['G83', 'G83.5', 'G83.6', 'G87', 'G87.5', 'G87.6'].includes(code)) {
       if (address === 'Q') return 'increment';
       if (address === 'P' || address === 'K') return 'count';
       return undefined;
@@ -497,14 +504,14 @@ describe('the lathe database of G-code system A (§8.2)', () => {
       .filter((e) => e.sets?.cycle === 'start')
       .map((e) => e.code)
       .sort();
-    expect(starts).toEqual(['G70', 'G71', 'G72', 'G73', 'G74', 'G75', 'G76', 'G83', 'G84', 'G84.2', 'G85', 'G87', 'G88', 'G89']);
+    expect(starts).toEqual(['G70', 'G71', 'G72', 'G73', 'G74', 'G75', 'G76', 'G83', 'G83.5', 'G83.6', 'G84', 'G84.2', 'G85', 'G87', 'G87.5', 'G87.6', 'G88', 'G89']);
     expect(entriesOf(A).filter((e) => e.sets?.cycle === 'cancel').map((e) => e.code)).toEqual(['G80']);
     // AD-19 rule 2: the multi-pass cycles are one-shot, so their `start` applies to their
     // own block only; the drilling cycles stay active until `G80`.
     for (const code of ['G70', 'G71', 'G72', 'G73', 'G74', 'G75', 'G76']) {
       expect(entry(A, code)?.modal, code).toBeUndefined();
     }
-    for (const code of ['G80', 'G83', 'G84', 'G84.2', 'G85', 'G87', 'G88', 'G89']) {
+    for (const code of ['G80', 'G83', 'G83.5', 'G83.6', 'G84', 'G84.2', 'G85', 'G87', 'G87.5', 'G87.6', 'G88', 'G89']) {
       expect(entry(A, code)?.modal, code).toBe(true);
     }
     // The source review (2026-09): the lathe list confirms both boring cycles.
@@ -573,7 +580,7 @@ describe('the system-B variant database (§8.2)', () => {
     // Manual-check fix D5-8: the drilling cycles are the same but for their R point, which is
     // incremental in A (the shift leaves it, `position: 'none'`) and follows G90/G91 in
     // B, where gEdit cannot tell which, so a shift refuses the cycle (`'other'`).
-    for (const code of ['G83', 'G84', 'G85', 'G87', 'G88', 'G89']) {
+    for (const code of ['G83', 'G83.5', 'G83.6', 'G84', 'G85', 'G87', 'G87.5', 'G87.6', 'G88', 'G89']) {
       const withoutR = (e: CodeEntry | undefined) => ({ ...e, params: e?.params?.filter((p) => p.address !== 'R') });
       expect(withoutR(entry(B, code)), code).toEqual(withoutR(entry(A, code)));
       expect(entry(A, code)?.params?.find((p) => p.address === 'R')?.position, code).toBe('none');
@@ -585,6 +592,10 @@ describe('the system-B variant database (§8.2)', () => {
       expect(label, code).not.toMatch(/always/);
       expect(label, code).toMatch(/incremental in G-code system A in the standard drilling format/);
       expect(label, code).toMatch(/Series 15 format .*absolute position, parameter 5102 bit 6/);
+      // Control help review (R16): in system B only G91 is certain. The lathe manual contradicts
+      // itself about R under G90 (p.97, cautions 2 and 3), so the label does not call it absolute.
+      const labelB = entry(B, code)?.params?.find((p) => p.address === 'R')?.label ?? '';
+      expect(labelB, code).toMatch(/a distance from the start level under G91\. Under G90 it depends on the control and on parameter 5102 bit 6/);
     }
   });
 
@@ -617,7 +628,7 @@ describe('the system-B variant database (§8.2)', () => {
     // B1: the work coordinate system preset is G50.3 in system A and G92.1 in system B.
     // D5-8: the R point of the drilling cycles G83–G89 follows G90/G91 in system B.
     expect(changed.sort()).toEqual([
-      'G33', 'G50', 'G50.3', 'G77', 'G78', 'G79', 'G83', 'G84', 'G85', 'G87', 'G88', 'G89',
+      'G33', 'G50', 'G50.3', 'G77', 'G78', 'G79', 'G83', 'G83.5', 'G83.6', 'G84', 'G85', 'G87', 'G87.5', 'G87.6', 'G88', 'G89',
       'G90', 'G91', 'G92', 'G92.1', 'G94', 'G95', 'G98', 'G99',
     ]);
   });
@@ -647,6 +658,33 @@ describe('the profile and its databases agree', () => {
         expect(codes, `${profile.id}/${dialect}: modal.initial.${group} = ${code}`).toContain(normalizeCode(code));
         expect(found?.group, `${profile.id}/${dialect}: modal.initial.${group} = ${code}`).toBe(group);
       }
+    }
+  });
+});
+
+describe('control help review: the codes the mill and the lathes share', () => {
+  it('has the spindle speed check and the quick reference returns once, in the mill file (R14)', () => {
+    const own = (dialect: string): string[] => (BUILTIN_CODE_DB_JSON[dialect] as { codes: { code: string }[] }).codes.map((e) => e.code);
+    for (const code of ['G25', 'G26', 'G28.2', 'G30.2']) {
+      expect(own(MILL), code).toContain(code);
+      for (const dialect of [A, B]) {
+        expect(own(dialect), `${dialect} ${code}`).not.toContain(code);
+        expect(entry(dialect, code), `${dialect} ${code}`).toEqual(entry(MILL, code));
+      }
+    }
+  });
+
+  it('refuses machine coordinates at feed (G53.2) under tool centre point control, as G53 (R4)', () => {
+    for (const dialect of FANUC_DIALECTS) expect(entry(dialect, 'G53.2')?.conflicts, dialect).toEqual(['tcp']);
+  });
+
+  it('wants G11 in a block of its own, and does not flag the own words of G8 and G54.4 (R12, R13)', () => {
+    expect(entry(MILL, 'G11')?.alone).toBe(true);
+    // `alone` reads every other word of the block as a stranger, the code's own P and R too, so
+    // `G8 P1` and `G54.4 P1` would be reported. Their descriptions say it instead.
+    for (const code of ['G8', 'G54.4']) {
+      expect(entry(MILL, code)?.alone, code).toBeUndefined();
+      expect(entry(MILL, code)?.description, code).toMatch(/in a block of its own/);
     }
   });
 });

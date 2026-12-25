@@ -461,8 +461,9 @@ describe('the services the manager reads', () => {
   });
 
   // The note "G-code system B documents use their own version of this template" belongs on the lathe's
-  // "Program start" and "Tool start" (what `fanuc-lathe-b` defines), not on the mill's templates of
-  // those ids: `fanuc-lathe-b` reaches the mill set through the lathe set, which defines them again.
+  // templates that `fanuc-lathe-b` defines again (the program and tool start, and since the control
+  // help round the threading passes and the three face and side cycles), not on the mill's templates
+  // of those ids: `fanuc-lathe-b` reaches the mill set through the lathe set, which defines them again.
   it('notes the system B version only on the templates of the set it replaces', async () => {
     const lathe = addDoc('fanuc-lathe');
     const noted = async (dialect: string): Promise<string[]> => {
@@ -473,7 +474,7 @@ describe('the services the manager reads', () => {
         .map((r) => (r.def as { id: string }).id)
         .sort();
     };
-    expect(await noted('fanuc-lathe')).toEqual(['program-start', 'tool-start']);
+    expect(await noted('fanuc-lathe')).toEqual(['face-drill', 'face-tapping', 'program-start', 'side-drill', 'threading-passes', 'tool-start']);
     expect(await noted('fanuc')).toEqual([]);
   });
 

@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "heidenhain",
+  "profile": "heidenhain-klartext",
+  "template": "circular-pocket",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 4,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "5 CYCL DEF 252 CIRCULAR POCKET ~\n    Q215=0 ;SCOPE ~\n    Q223=48 ;POCKET DIAMETER ~\n    Q368=0.3 ;SIDE ALLOWANCE ~\n    Q207=600 ;MILLING FEED ~\n    Q351=+1 ;CLIMB OR CONVENTIONAL ~\n    Q201=-12 ;DEPTH ~\n    Q202=4 ;INFEED ~\n    Q369=0.2 ;FLOOR ALLOWANCE ~\n    Q206=200 ;PLUNGE FEED ~\n    Q338=0 ;FINISHING INFEED ~\n    Q200=2 ;CLEARANCE ~\n    Q203=0 ;SURFACE ~\n    Q204=50 ;2ND CLEARANCE ~\n    Q370=1.2 ;PATH OVERLAP ~\n    Q366=1 ;PLUNGING ~\n    Q385=400 ;FINISHING FEED ~\n    Q439=0 ;FEED REFERENCE\n6 L X+60 Y+50 R0 FMAX M99"
+}

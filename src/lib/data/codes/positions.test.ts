@@ -93,7 +93,9 @@ describe('what the roles decide (the reasons are in the G10 table, plan §8.7)',
     // X, Y and Z are axis words and move as axis words; under G91 the whole block is
     // incremental and address arithmetic skips it, so R is absolute wherever it is judged.
     const drilling = ['G73', 'G74', 'G76', 'G81', 'G82', 'G83', 'G84', 'G84.2', 'G84.3', 'G85', 'G86', 'G87', 'G88', 'G89'];
-    expect(GOLDEN.databases.fanuc.map((row) => row.code)).toEqual(drilling);
+    // The way of waiting of G4.1 and the spindle speed check G26: modes, distances to go, times and
+    // percentages, no positions. The lathes inherit both.
+    expect(GOLDEN.databases.fanuc.map((row) => row.code)).toEqual(['G4.1', 'G26', ...drilling]);
     expect(withRole('fanuc', 'tool-axis')).toEqual(drilling.map((code) => `${code} R`));
     for (const row of GOLDEN.databases.fanuc) {
       for (const [address, role] of row.params) {
@@ -114,9 +116,12 @@ describe('what the roles decide (the reasons are in the G10 table, plan §8.7)',
     // NC-6, only the phase shift C of the fixed thread cycles G31 to G33 (an angle, no
     // position, so the path does not read it as a C-axis move); nobody reviewed the rest.
     const repetitive = ['G70', 'G71', 'G72', 'G73', 'G74', 'G75', 'G76'];
-    const drilling = ['G83', 'G84', 'G85', 'G87', 'G88', 'G89'];
+    const drilling = ['G83', 'G83.5', 'G83.6', 'G84', 'G85', 'G87', 'G87.5', 'G87.6', 'G88', 'G89'];
     const threads = ['G78', 'G92'];
-    expect(GOLDEN.databases['fanuc-lathe'].map((row) => row.code)).toEqual([...repetitive, 'G78', ...drilling, 'G92']);
+    // The polygon ratio, and from the mill file the way of waiting of G4.1 and the spindle speed
+    // check G26: times, percentages and ratios, no positions.
+    const plain = ['G4.1', 'G26', 'G51.2'];
+    expect(GOLDEN.databases['fanuc-lathe'].map((row) => row.code)).toEqual(['G51.2', ...repetitive, 'G78', ...drilling, 'G92']);
     expect(GOLDEN.databases['fanuc-lathe-b'].map((row) => row.code)).toEqual(['G78', ...drilling]);
     for (const dialect of ['fanuc-lathe', 'fanuc-lathe-b']) {
       for (const row of GOLDEN.databases[dialect]) {
@@ -135,8 +140,8 @@ describe('what the roles decide (the reasons are in the G10 table, plan §8.7)',
     }
     const inherited = (dialect: string) =>
       LOADED[dialect].codes.filter((e) => (e.params ?? []).some((p) => positionOf(p) !== null)).map((e) => e.code).sort();
-    expect(inherited('fanuc-lathe')).toEqual([...repetitive, ...drilling, ...threads].sort());
-    expect(inherited('fanuc-lathe-b')).toEqual([...repetitive, ...drilling, 'G78'].sort());
+    expect(inherited('fanuc-lathe')).toEqual([...plain, ...repetitive, ...drilling, ...threads].sort());
+    expect(inherited('fanuc-lathe-b')).toEqual([...plain, ...repetitive, ...drilling, 'G78'].sort());
     expect(inherited('okuma')).toEqual(okumaThreads);
   });
 
@@ -148,13 +153,21 @@ describe('what the roles decide (the reasons are in the G10 table, plan §8.7)',
     // Wave Y: the pattern calls 220 and 221 (T094), the face milling cycle 233 (Q227 start,
     // Q386 end level; T095) and the DEF-active cycle 20 (Q5 surface, Q7 clearance height;
     // T093), TNC 640 cycle manual 2019, §6.9, §8.2-8.3, §9.4.
-    const cycles = ['200', '201', '202', '203', '205', '206', '207', '208', '209', '240', '262', '251', '252', '253', '254', '256', '257'];
+    // Control help: 204, 241, 258, 263 to 265 and 267 like their siblings; 232 like 233, with
+    // its start point Q225, Q226 as in 221; 225 (engraving) with Q203. TNC 640 cycle manual 2019.
+    const cycles = [
+      '200', '201', '202', '203', '204', '205', '206', '207', '208', '209', '240', '241', '262', '263', '264', '265', '267', '251',
+      '252', '253', '254', '256', '257', '258',
+    ];
     expect(withRole('heidenhain', 'tool-axis')).toEqual([
       ...cycles.map((n) => `CYCL DEF ${n} Q203`),
       'CYCL DEF 220 Q203',
       'CYCL DEF 221 Q203',
+      'CYCL DEF 232 Q227',
+      'CYCL DEF 232 Q386',
       'CYCL DEF 233 Q227',
       'CYCL DEF 233 Q386',
+      'CYCL DEF 225 Q203',
       'CYCL DEF 20 Q5',
       'CYCL DEF 20 Q7',
       'CYCL DEF 25 Q5',
@@ -162,7 +175,8 @@ describe('what the roles decide (the reasons are in the G10 table, plan §8.7)',
     ]);
     for (const n of cycles) {
       const roles = rolesOf('heidenhain', `CYCL DEF ${n}`);
-      expect(roles.Q201, n).toBe('none');
+      // The back boring cycle 204 has no Q201: its depth is Q249.
+      expect(roles[n === '204' ? 'Q249' : 'Q201'], n).toBe('none');
       expect(roles.Q204, n).toBe('none');
       expect(Object.values(roles), `${n}: every parameter reviewed`).not.toContain(null);
     }
@@ -192,6 +206,7 @@ describe('what the roles decide (the reasons are in the G10 table, plan §8.7)',
     // depth _ZFS is a tool-axis position too while _AMODE reads it as absolute.
     expect(withRole('sinumerik', 'tool-axis').filter((p) => !/ _?(RTP|RFP|DP)$/.test(p))).toEqual([
       'CYCLE83 FDEP', 'POCKET3 _ZFS', 'POCKET4 _ZFS', 'SLOT1 _ZFS', 'SLOT2 _ZFS', 'CYCLE72 _ZFS',
+      'CYCLE76 _ZFS', 'CYCLE77 _ZFS', 'CYCLE79 _ZFS',
     ]);
     // The drilling axis, the plane and whether the depth is absolute can each be chosen by a
     // mode argument; anything but 0 there is a reading the role does not describe.

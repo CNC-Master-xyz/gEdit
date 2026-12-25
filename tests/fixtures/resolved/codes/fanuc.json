@@ -227,6 +227,28 @@
       "review": "pending"
     },
     {
+      "code": "G4.1",
+      "description": "The control reads the next block only when this one is finished, for instance before a macro line that reads a position. It does the same job as an M code that stops the reading ahead, only faster. The plain code is enough in most programs.",
+      "group": "nonmodal",
+      "label": "Stop reading ahead",
+      "params": [
+        {
+          "address": "P",
+          "label": "Way of waiting: 1 as with a G31 block, 2 as with a G53 block; may be left out",
+          "max": 2,
+          "min": 1,
+          "position": "none"
+        },
+        {
+          "address": "I",
+          "label": "Distance to go in the move before at which reading ahead starts again, as a radius; needs parameter 11279 bit 5",
+          "min": 0,
+          "position": "none"
+        }
+      ],
+      "review": "pending"
+    },
+    {
       "code": "G5",
       "description": "Switches the look-ahead contour control for fast, accurate machining of many short blocks on with P10000 and off again with P0. Write it in a block of its own.",
       "group": "nonmodal",
@@ -313,6 +335,29 @@
       "label": "Cylindrical interpolation"
     },
     {
+      "code": "G8",
+      "description": "P1 switches the look-ahead contour control on, P0 switches it off. This is the form older programs use; it reads only one block ahead, G5.1 Q1 reads many more. Write it in a block of its own, and switch the control off with the same code that switched it on.",
+      "group": "nonmodal",
+      "label": "Look-ahead contour control, older form",
+      "params": [
+        {
+          "address": "P",
+          "label": "Mode: 1 on, 0 off",
+          "max": 1,
+          "min": 0,
+          "required": true
+        },
+        {
+          "address": "R",
+          "label": "Machining level from 1 to 10; may be left out",
+          "max": 10,
+          "min": 1,
+          "unit": "count"
+        }
+      ],
+      "review": "pending"
+    },
+    {
       "code": "G9",
       "description": "The tool slows down to a stop at the end of this block before the next one starts. It applies to this block only; G61 does the same for every block.",
       "group": "nonmodal",
@@ -343,6 +388,14 @@
       "review": "pending",
       "shift": true,
       "wordsAreData": true
+    },
+    {
+      "alone": true,
+      "code": "G11",
+      "description": "Ends the data entry that some G10 blocks open: L3 for tool life, L50 and L52 for compensation values and parameters, L75 to L77 for tool management. A G10 that writes an offset in one block needs no G11. Write it in a block of its own.",
+      "group": "nonmodal",
+      "label": "End of data entry",
+      "review": "pending"
     },
     {
       "aliases": [
@@ -432,6 +485,100 @@
       }
     },
     {
+      "alone": true,
+      "code": "G22",
+      "description": "Switches the check of the second protected area on: the control stops with an alarm when the tool enters it. X, Y, Z and I, J, K are its two corners in machine coordinates; a limit left out is taken from the parameters. Whether the inside or the outside is forbidden is a machine setting. Write it in a block of its own; G23 switches the check off.",
+      "group": "strokeCheck",
+      "label": "Protected area on",
+      "modal": true,
+      "params": [
+        {
+          "address": "X",
+          "label": "Limit in X, plus side (machine coordinates)"
+        },
+        {
+          "address": "Y",
+          "label": "Limit in Y, plus side (machine coordinates)"
+        },
+        {
+          "address": "Z",
+          "label": "Limit in Z, plus side (machine coordinates)"
+        },
+        {
+          "address": "I",
+          "label": "Limit in X, minus side (machine coordinates)"
+        },
+        {
+          "address": "J",
+          "label": "Limit in Y, minus side (machine coordinates)"
+        },
+        {
+          "address": "K",
+          "label": "Limit in Z, minus side (machine coordinates)"
+        }
+      ],
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
+      "alone": true,
+      "code": "G23",
+      "description": "Switches off the check of the protected area that G22 switched on. Write it in a block of its own.",
+      "group": "strokeCheck",
+      "label": "Protected area off",
+      "modal": true,
+      "review": "pending"
+    },
+    {
+      "alone": true,
+      "code": "G25",
+      "description": "Ends the check that G26 switched on. Write it in a block of its own.",
+      "group": "spindleCheck",
+      "label": "Spindle speed check off",
+      "modal": true,
+      "review": "pending"
+    },
+    {
+      "alone": true,
+      "code": "G26",
+      "description": "Watches the real spindle speed and stops with an alarm when it drifts too far from the programmed S, for instance when a guide bushing seizes. Write it in a block of its own. A word left out keeps the value set on the machine.",
+      "group": "spindleCheck",
+      "label": "Spindle speed check on",
+      "modal": true,
+      "params": [
+        {
+          "address": "P",
+          "label": "Longest wait after a new S before the check starts, in ms",
+          "min": 0,
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "Q",
+          "label": "How near the programmed speed counts as reached, in percent (in tenths of a percent when parameter 4900 bit 0 is set)",
+          "min": 0,
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "R",
+          "label": "Allowed drift from the programmed speed, in percent (in tenths of a percent when parameter 4900 bit 0 is set)",
+          "min": 0,
+          "position": "none",
+          "unit": "count"
+        },
+        {
+          "address": "I",
+          "label": "Allowed drift from the programmed speed, in rpm; the larger of R and I counts",
+          "min": 0,
+          "position": "none",
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
       "axisWords": "machine",
       "code": "G28",
       "conflicts": [
@@ -478,6 +625,58 @@
           "label": "Intermediate point on the way to the reference point, in the program's coordinates"
         }
       ],
+      "sets": {
+        "motion": "rapid"
+      }
+    },
+    {
+      "axisWords": "machine",
+      "code": "G28.2",
+      "conflicts": [
+        "tcp"
+      ],
+      "description": "The same move as G28: at rapid to the intermediate point written in the block, then to the machine reference point. The control does not wait for the exact position at either point, which saves time.",
+      "group": "nonmodal",
+      "label": "Return to the reference point, no in-position check",
+      "params": [
+        {
+          "address": "X",
+          "label": "Intermediate point on the way to the reference point, in the program's coordinates"
+        },
+        {
+          "address": "Y",
+          "label": "Intermediate point on the way to the reference point, in the program's coordinates"
+        },
+        {
+          "address": "Z",
+          "label": "Intermediate point on the way to the reference point, in the program's coordinates"
+        },
+        {
+          "address": "U",
+          "label": "Intermediate point on the way to the reference point, in the program's coordinates"
+        },
+        {
+          "address": "V",
+          "label": "Intermediate point on the way to the reference point, in the program's coordinates"
+        },
+        {
+          "address": "W",
+          "label": "Intermediate point on the way to the reference point, in the program's coordinates"
+        },
+        {
+          "address": "A",
+          "label": "Intermediate point on the way to the reference point, in the program's coordinates"
+        },
+        {
+          "address": "B",
+          "label": "Intermediate point on the way to the reference point, in the program's coordinates"
+        },
+        {
+          "address": "C",
+          "label": "Intermediate point on the way to the reference point, in the program's coordinates"
+        }
+      ],
+      "review": "pending",
       "sets": {
         "motion": "rapid"
       }
@@ -635,6 +834,90 @@
       "review": "pending",
       "sets": {
         "motion": "rapid"
+      }
+    },
+    {
+      "axisWords": "machine",
+      "code": "G30.2",
+      "conflicts": [
+        "tcp"
+      ],
+      "description": "The same move as G30: at rapid over the intermediate point to the reference point that P names, the second one without P. The control does not wait for the exact position at either point, which saves time.",
+      "group": "nonmodal",
+      "label": "Return to the 2nd, 3rd or 4th reference point, no in-position check",
+      "params": [
+        {
+          "address": "P",
+          "label": "Which reference point: 2, 3 or 4",
+          "max": 4,
+          "min": 2
+        },
+        {
+          "address": "X",
+          "label": "Intermediate point on the way to that reference point, in the program's coordinates"
+        },
+        {
+          "address": "Y",
+          "label": "Intermediate point on the way to that reference point, in the program's coordinates"
+        },
+        {
+          "address": "Z",
+          "label": "Intermediate point on the way to that reference point, in the program's coordinates"
+        },
+        {
+          "address": "U",
+          "label": "Intermediate point on the way to that reference point, in the program's coordinates"
+        },
+        {
+          "address": "V",
+          "label": "Intermediate point on the way to that reference point, in the program's coordinates"
+        },
+        {
+          "address": "W",
+          "label": "Intermediate point on the way to that reference point, in the program's coordinates"
+        },
+        {
+          "address": "A",
+          "label": "Intermediate point on the way to that reference point, in the program's coordinates"
+        },
+        {
+          "address": "B",
+          "label": "Intermediate point on the way to that reference point, in the program's coordinates"
+        },
+        {
+          "address": "C",
+          "label": "Intermediate point on the way to that reference point, in the program's coordinates"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "motion": "rapid"
+      }
+    },
+    {
+      "code": "G31",
+      "conflicts": [
+        "radiusComp"
+      ],
+      "description": "A straight feed move like G1, for this block only, that stops as soon as a signal arrives, for example from a probe; the program goes on with the next block. Macro variables hold the position where the signal came. Cutter radius compensation has to be off.",
+      "group": "motion",
+      "label": "Move until a signal comes",
+      "params": [
+        {
+          "address": "P",
+          "label": "Which signal ends the move: 1 to 4 set by the machine, 98 or 99 the torque limit, 90 record the positions without stopping (one axis only)"
+        },
+        {
+          "address": "Q",
+          "label": "Torque limit with P98 or P99, 1 to 254 (255 would be 100 %)",
+          "max": 254,
+          "min": 1,
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "motion": "feed"
       }
     },
     {
@@ -1157,7 +1440,7 @@
     {
       "axisWords": "data",
       "code": "G52",
-      "description": "Sets a local coordinate system inside the active work offset. The axis words give where its zero lies, so they are a shift and not a move; G52 with every axis at zero ends it.",
+      "description": "Sets a local coordinate system inside every work offset (G54 to G59). The axis words give where its zero lies, so they are a shift and not a move; G52 with every axis at zero ends it.",
       "group": "nonmodal",
       "label": "Local coordinate system",
       "review": "pending",
@@ -1188,6 +1471,20 @@
       "label": "Turn the tool axis to the tilted plane",
       "positionsRotary": true,
       "review": "pending"
+    },
+    {
+      "axisWords": "machine",
+      "code": "G53.2",
+      "conflicts": [
+        "tcp"
+      ],
+      "description": "Like G53, the positions of this block are machine coordinates, but the axes move at the feed F instead of at rapid. It needs absolute values, works only while G0 or G1 is in force, and applies to this block only. Only newer controls have it.",
+      "group": "nonmodal",
+      "label": "Machine coordinates at feed",
+      "review": "pending",
+      "sets": {
+        "motion": "feed"
+      }
     },
     {
       "code": "G53.6",
@@ -1279,6 +1576,26 @@
           "required": true
         }
       ]
+    },
+    {
+      "code": "G54.4",
+      "description": "Corrects for a part that is clamped slightly out of place or turned: P1 to P7 selects the stored error, P0 ends it. The errors are written with G10 L23 or on the offset page. Write it in a block of its own; nothing moves in it, so follow it with an absolute position. It is an option of the control.",
+      "group": "setupError",
+      "label": "Workpiece set-up error compensation",
+      "modal": true,
+      "params": [
+        {
+          "address": "P",
+          "label": "Number of the stored error, 1 to 7; 0 off",
+          "max": 7,
+          "min": 0,
+          "required": true
+        }
+      ],
+      "requires": [
+        "P"
+      ],
+      "review": "pending"
     },
     {
       "code": "G61",
@@ -2842,6 +3159,34 @@
       "label": "Program end and rewind"
     },
     {
+      "code": "M96",
+      "description": "From here on a signal from the machine interrupts the program and runs program P, until M97. The machine builder can set other M numbers for this pair.",
+      "group": "program",
+      "label": "Interrupt macro on",
+      "modal": true,
+      "params": [
+        {
+          "address": "P",
+          "label": "Program that runs at the signal",
+          "min": 0,
+          "programNumber": "plain",
+          "required": true
+        }
+      ],
+      "requires": [
+        "P"
+      ],
+      "review": "pending"
+    },
+    {
+      "code": "M97",
+      "description": "Ends the interrupt that M96 switched on; the signal is ignored from here on.",
+      "group": "program",
+      "label": "Interrupt macro off",
+      "modal": true,
+      "review": "pending"
+    },
+    {
       "code": "M98",
       "description": "Runs the subprogram whose number P gives and continues after it returns. Digits in front of the last four of P repeat the call.",
       "group": "program",
@@ -3722,7 +4067,7 @@
     },
     {
       "body": "{{N}}M29 S{{s}}\n{{N}}{{ret}} G84 {{x}} {{y}} Z{{z}} R{{r}} F{{f}}\n{{N}}G80",
-      "description": "Switches rigid tapping on with M29 and the speed, then taps. F has to be the pitch times the speed, so the template computes it. Feed per minute: G94 must be in force here (Program start writes it). Which M code switches rigid tapping on is a machine setting; M29 is the usual one.",
+      "description": "Switches rigid tapping on with M29 and the speed, then taps. F has to be the pitch times the speed, so the template computes it. Feed per minute: G94 must be in force here (Program start writes it). Which M code switches rigid tapping on is a machine setting; M29 is the usual one. After G80 the speed is cleared; write S again for the next operation.",
       "group": "Tapping",
       "id": "tapping",
       "label": "Rigid tapping (G84)",
@@ -3798,6 +4143,105 @@
         {
           "decimals": "min1",
           "default": "5",
+          "id": "r",
+          "label": "R level (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "formula": "pitch * s",
+          "help": "Feed per minute (G94): the pitch times the spindle speed. Under G95 the feed would be the pitch itself.",
+          "id": "f",
+          "label": "Feed (pitch × speed, per minute)",
+          "type": "formula"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}M29 S{{s}}\n{{N}}{{ret}} G74 {{x}} {{y}} Z{{z}} R{{r}} F{{f}}\n{{N}}G80",
+      "description": "Switches rigid tapping on with M29 and the speed, then taps a left-hand thread: the spindle turns counter-clockwise on the way in and clockwise on the way out. F is the pitch times the speed, so the template computes it; G94 must be in force here. Which M code switches rigid tapping on is a machine setting; M29 is the usual one. After G80 the speed is cleared; write S again for the next operation.",
+      "group": "Tapping",
+      "id": "tapping-left",
+      "label": "Rigid tapping, left-hand (G74)",
+      "machineType": "mill",
+      "params": [
+        {
+          "default": 800,
+          "id": "s",
+          "label": "Spindle speed (rpm)",
+          "max": 99999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "decimals": "as-entered",
+          "default": "1.25",
+          "help": "Used for the feed only; it is not written into the program.",
+          "id": "pitch",
+          "label": "Thread pitch (program units)",
+          "max": 99,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "choices": [
+            {
+              "label": "Back to the start level (G98)",
+              "value": "G98"
+            },
+            {
+              "label": "Back to the R level (G99)",
+              "value": "G99"
+            }
+          ],
+          "default": "G98",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "id": "ret",
+          "label": "Return after each hole",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "min1",
+          "default": "30",
+          "help": "Leave empty to tap where the tool stands.",
+          "id": "x",
+          "label": "Hole position X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "X",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "20",
+          "id": "y",
+          "label": "Hole position Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "Y",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "-14",
+          "id": "z",
+          "label": "Hole bottom (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "5",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
           "id": "r",
           "label": "R level (Z, absolute)",
           "max": 99999.999,
@@ -3893,6 +4337,588 @@
           "min": 0,
           "required": true,
           "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}{{ret}} G76 {{x}} {{y}} Z{{z}} R{{r}} Q{{q}} {{p}} F{{f}}\n{{N}}G80",
+      "description": "Feeds to the hole bottom, waits, stops the spindle at a fixed angle, moves the tip off the wall and pulls out at rapid without a mark. The spindle has to be running before the cycle.",
+      "group": "Drilling",
+      "id": "fine-boring",
+      "label": "Fine boring (G76)",
+      "machineType": "mill",
+      "params": [
+        {
+          "choices": [
+            {
+              "label": "Back to the start level (G98)",
+              "value": "G98"
+            },
+            {
+              "label": "Back to the R level (G99)",
+              "value": "G99"
+            }
+          ],
+          "default": "G98",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "id": "ret",
+          "label": "Return after each hole",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "min1",
+          "default": "25",
+          "help": "Leave empty to bore where the tool stands.",
+          "id": "x",
+          "label": "Hole position X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "X",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "15",
+          "id": "y",
+          "label": "Hole position Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "Y",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "-22",
+          "id": "z",
+          "label": "Hole bottom (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "3",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "id": "r",
+          "label": "R level (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "0.2",
+          "help": "The direction is a machine setting. Check it, and how the tip stands in the spindle, before the first hole: the wrong way drives the tip into the wall.",
+          "id": "q",
+          "label": "Move off the wall (no sign)",
+          "max": 99999.999,
+          "min": 0.001,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "default": 500,
+          "id": "p",
+          "label": "Dwell at the bottom (least time increments: 1 ms on IS-B)",
+          "max": 99999999,
+          "min": 0,
+          "prefix": "P",
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "decimals": "min1",
+          "default": "60",
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "max": 99999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}{{ret}} G86 {{x}} {{y}} Z{{z}} R{{r}} F{{f}}\n{{N}}G80",
+      "description": "Feeds to the hole bottom, stops the spindle and pulls out at rapid, so the tip can leave a straight line in the wall. The spindle starts again after each hole; with holes close together it may not be at speed yet when the next one begins.",
+      "group": "Drilling",
+      "id": "boring-spindle-stop",
+      "label": "Boring with spindle stop (G86)",
+      "machineType": "mill",
+      "params": [
+        {
+          "choices": [
+            {
+              "label": "Back to the start level (G98)",
+              "value": "G98"
+            },
+            {
+              "label": "Back to the R level (G99)",
+              "value": "G99"
+            }
+          ],
+          "default": "G98",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "id": "ret",
+          "label": "Return after each hole",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "min1",
+          "default": "25",
+          "help": "Leave empty to bore where the tool stands.",
+          "id": "x",
+          "label": "Hole position X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "X",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "15",
+          "id": "y",
+          "label": "Hole position Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "Y",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "-22",
+          "id": "z",
+          "label": "Hole bottom (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "3",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "id": "r",
+          "label": "R level (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "90",
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "max": 99999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}{{ret}} G89 {{x}} {{y}} Z{{z}} R{{r}} {{p}} F{{f}}\n{{N}}G80",
+      "description": "Feeds to the hole bottom, waits there and feeds back out, for a clean step or bottom of the hole.",
+      "group": "Drilling",
+      "id": "boring-dwell",
+      "label": "Boring with dwell (G89)",
+      "machineType": "mill",
+      "params": [
+        {
+          "choices": [
+            {
+              "label": "Back to the start level (G98)",
+              "value": "G98"
+            },
+            {
+              "label": "Back to the R level (G99)",
+              "value": "G99"
+            }
+          ],
+          "default": "G98",
+          "help": "G98 clears clamps between the holes, G99 is faster.",
+          "id": "ret",
+          "label": "Return after each hole",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "min1",
+          "default": "25",
+          "help": "Leave empty to bore where the tool stands.",
+          "id": "x",
+          "label": "Hole position X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "X",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "15",
+          "id": "y",
+          "label": "Hole position Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "prefix": "Y",
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "-22",
+          "id": "z",
+          "label": "Hole bottom (Z)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "3",
+          "help": "Where the feed starts; the tool comes down to it at rapid.",
+          "id": "r",
+          "label": "R level (Z, absolute)",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "default": 400,
+          "id": "p",
+          "label": "Dwell at the bottom (least time increments: 1 ms on IS-B)",
+          "max": 99999999,
+          "min": 0,
+          "prefix": "P",
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "decimals": "min1",
+          "default": "90",
+          "id": "f",
+          "label": "Feed (mm/min)",
+          "max": 99999,
+          "min": 0,
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}G90\n{{N}}G10 L2 {{p}} X{{x}} Y{{y}} Z{{z}}",
+      "description": "Writes the values into the work offset table and replaces what stands there. G90 is written first, because under G91 the control adds the values to the old offset. It stays in force.",
+      "group": "Coordinates",
+      "id": "set-work-offset",
+      "label": "Set a work offset (G10 L2)",
+      "machineType": "mill",
+      "params": [
+        {
+          "choices": [
+            {
+              "label": "G54 (P1)",
+              "value": "P1"
+            },
+            {
+              "label": "G55 (P2)",
+              "value": "P2"
+            },
+            {
+              "label": "G56 (P3)",
+              "value": "P3"
+            },
+            {
+              "label": "G57 (P4)",
+              "value": "P4"
+            },
+            {
+              "label": "G58 (P5)",
+              "value": "P5"
+            },
+            {
+              "label": "G59 (P6)",
+              "value": "P6"
+            }
+          ],
+          "default": "P1",
+          "id": "p",
+          "label": "Work offset",
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "decimals": "min1",
+          "default": "-315.5",
+          "help": "In machine coordinates, as on the offset page.",
+          "id": "x",
+          "label": "Offset X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "-182",
+          "id": "y",
+          "label": "Offset Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "-240",
+          "id": "z",
+          "label": "Offset Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}G90\n{{N}}G10 L20 P{{p}} X{{x}} Y{{y}} Z{{z}}",
+      "description": "Writes the values into one of the additional work offsets, the ones G54.1 P selects, and replaces what stands there. G90 is written first, because under G91 the control adds the values to the old offset. It stays in force.",
+      "group": "Coordinates",
+      "id": "set-work-offset-extended",
+      "label": "Set an extended work offset (G10 L20)",
+      "machineType": "mill",
+      "params": [
+        {
+          "default": 1,
+          "help": "The number behind G54.1 P. The control has 48 or 300 of them, depending on its options.",
+          "id": "p",
+          "label": "Number of the extended offset",
+          "max": 300,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "decimals": "min1",
+          "default": "-315.5",
+          "help": "In machine coordinates, as on the offset page.",
+          "id": "x",
+          "label": "Offset X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "-182",
+          "id": "y",
+          "label": "Offset Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "-240",
+          "id": "z",
+          "label": "Offset Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}G52 X{{x}} Y{{y}} Z{{z}}\n{{N}}(MOVES FROM THE LOCAL ZERO POINT)\n{{N}}G52 X0. Y0. Z0.",
+      "description": "Moves the zero point of all work offsets G54 to G59, and back again with zeros. Put the moves between the two lines in place of the comment, start both parts with an absolute position, and have cutter compensation off at both G52 lines.",
+      "group": "Coordinates",
+      "id": "local-shift",
+      "label": "Local zero point (G52)",
+      "machineType": "mill",
+      "params": [
+        {
+          "decimals": "min1",
+          "default": "60",
+          "help": "Measured from the zero point of the active work offset.",
+          "id": "x",
+          "label": "Local zero point X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "35",
+          "id": "y",
+          "label": "Local zero point Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "0",
+          "id": "z",
+          "label": "Local zero point Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}G90 G17\n{{N}}G68 X{{x}} Y{{y}} R{{r}}\n{{N}}(CONTOUR TO ROTATE)\n{{N}}G69",
+      "description": "Turns the moves between G68 and G69 about a point in the XY plane. Put the contour in place of the comment, with cutter compensation switched on and off inside it. Do not change the plane or the work offset in between, and give an absolute position after G69. The template writes G90 and G17 first; both stay in force afterwards.",
+      "group": "Coordinates",
+      "id": "rotation",
+      "label": "Rotate a contour (G68, G69)",
+      "machineType": "mill",
+      "params": [
+        {
+          "decimals": "min1",
+          "default": "0",
+          "id": "x",
+          "label": "Centre of rotation X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "0",
+          "id": "y",
+          "label": "Centre of rotation Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "30",
+          "help": "Counter-clockwise is positive.",
+          "id": "r",
+          "label": "Angle (degrees)",
+          "max": 360,
+          "min": -360,
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}G68.2 X{{x}} Y{{y}} Z{{z}} I{{i}} J{{j}} K{{k}}\n{{N}}G53.1\n{{N}}(LENGTH OFFSET ON, MACHINING, RETRACT, LENGTH OFFSET OFF)\n{{N}}G69",
+      "description": "Sets a tilted plane, turns the tool square to it and ends it again; put the machining in place of the comment. The function is an option, and which rotary axes turn and which way the angles count depends on the machine. Before it, retract, switch the tool length offset and cutter compensation off and cancel a G52 shift: G53.1 moves the rotary axes. Switch the length offset, cutter compensation and any cycle off again before G69. The rotary axes stay tilted after G69; turn them back yourself.",
+      "group": "Coordinates",
+      "id": "tilted-plane",
+      "label": "Tilted working plane (G68.2, G53.1)",
+      "machineType": "mill",
+      "params": [
+        {
+          "decimals": "min1",
+          "default": "40",
+          "help": "In the active work offset.",
+          "id": "x",
+          "label": "Zero point of the plane X",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "25",
+          "id": "y",
+          "label": "Zero point of the plane Y",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "0",
+          "id": "z",
+          "label": "Zero point of the plane Z",
+          "max": 99999.999,
+          "min": -99999.999,
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "0",
+          "help": "The three turns follow each other: I about Z, J about the new X, K about the new Z. All three at 0 gives an alarm on most settings.",
+          "id": "i",
+          "label": "1st angle I, about Z (degrees)",
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "30",
+          "id": "j",
+          "label": "2nd angle J, about the new X (degrees)",
+          "required": true,
+          "type": "number"
+        },
+        {
+          "decimals": "min1",
+          "default": "0",
+          "id": "k",
+          "label": "3rd angle K, about the new Z (degrees)",
+          "required": true,
+          "type": "number"
+        }
+      ],
+      "review": "pending"
+    },
+    {
+      "body": "{{N}}M98 P{{count}}{{prog}}",
+      "description": "Calls a subprogram, once or several times. The repeat count stands in P in front of the four-digit program number, the own form of the 0i and 30i controls; a separate L word needs a control setting or option. Not on a control set to 8-digit program numbers: there all digits are the program number and no count can be written.",
+      "group": "Subprograms",
+      "id": "subprogram-call",
+      "label": "Subprogram call (M98)",
+      "machineType": "mill",
+      "params": [
+        {
+          "default": 2010,
+          "digits": 4,
+          "help": "Up to four digits, written with leading zeros. A longer number needs another form of the call.",
+          "id": "prog",
+          "label": "Subprogram number",
+          "max": 9999,
+          "min": 1,
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "help": "Leave empty to run it once.",
+          "id": "count",
+          "label": "How many times",
+          "max": 9999,
+          "min": 1,
+          "type": "integer"
         }
       ],
       "review": "pending"

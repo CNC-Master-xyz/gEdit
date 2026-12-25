@@ -1,0 +1,275 @@
+# Control help: what gEdit covers
+
+What the built-in help of each control covers, measured against the control manuals: which
+functions have a **code entry** (the hover text, the inspector and Edit Cycle read it) and which
+have a **template** (a form that writes the lines). Written 2026-12-25, after the control help
+round that took the built-in templates from 50 to 111 and added 69 code entries.
+
+The source is the manuals knowledge base: about 1,300 control and machine manuals, German and
+English, searched and read page by page. Nothing in gEdit is copied from a manual: code numbers,
+parameter names, argument order and value ranges are facts, and every label, description and
+sample value is our own. Every entry and template of this round names its manual and page on the
+review pages ([templates](reviews/templates.md), [code data](reviews/code-data.md)) and is marked
+"review pending" until someone reads it on a control.
+
+## In short
+
+| Control | Code entries | of them new | Cycles (with a form) | Templates before | Templates now |
+|---|---|---|---|---|---|
+| Fanuc machining centre | 173 | 14 | 15 (14) | 10 | 20 |
+| Fanuc lathe, system A | 175 | 6 | 19 (17) | 8 | 15 |
+| Fanuc lathe, system B | 177 | 4 | 19 (17) | 2 of its own | 6 of its own |
+| Heidenhain Klartext | 159 | 11 | 45 (37) | 10 | 29 |
+| Okuma OSP lathe | 195 | 18 | 32 (23) | 8 | 16 |
+| Sinumerik, turning and milling | 277 | 16 | 41 (37) | 11, and 1 program start for milling | 24, and 1 |
+| **Together** | | **69** | | **50** | **111** |
+
+"Cycles" are the code entries of the group `cycle` (and Okuma's LAP codes); "with a form" means
+the entry lists its words, so Edit Cycle and the hover can explain each one. The lathe sets
+inherit the mill set's codes, so their code counts include them; system B uses the system A
+templates except the six it writes differently.
+
+How the round was done: one author per code file wrote the content from the manuals, a second
+reader who had not written it read every new template and entry against the manual pages, and
+the findings were applied. The readers found one template that would have left the rotary axes
+tilted (Sinumerik swivel), one frame that the control would have refused (Okuma driven tools),
+and four problems in templates that shipped with v1.2.0 (below). Nothing was tried on a control.
+
+## Fanuc machining centre
+
+Manuals read: 0i-F Plus (B-64694EN, B-64694EN-2), 0i-F (B-64604EN-2), 30i-B (B-64484EN,
+B-64484EN-2), 30i-A (B-63944GE-2), and the 16i/18i/21i manuals for cross-checks.
+
+| Family | Code entry | Template |
+|---|---|---|
+| Drilling `G81`, `G82`, `G83`, `G73` | yes | yes |
+| Rigid tapping `G84`, left-hand `G74` | yes | yes (`G74` new) |
+| Boring `G85`, `G86`, `G89`, fine boring `G76` | yes | yes (`G86`, `G89`, `G76` new) |
+| Back boring `G87`, boring with manual retract `G88` | yes | no |
+| Work offsets `G54`–`G59`, `G54.1` | yes | in the program start |
+| Work offset by program `G10 L2`, `G10 L20` | yes | yes (new) |
+| Tool offsets by program `G10 L10`–`L13` | yes | no |
+| Local zero point `G52` | yes | yes (new) |
+| Rotation `G68`/`G69` | yes | yes (new) |
+| Scaling and mirror `G51`, `G51.1` | yes | no |
+| Tilted working plane `G68.2` with `G53.1` | yes | yes (new; the angle form only) |
+| Tilted plane `G68.3`, `G68.4`, tool centre point control `G43.4`, `G43.5` | yes | no |
+| Look-ahead and smoothing `G5.1`, `G8`; exact stop `G9`, `G61`–`G64` | yes (`G8` new) | no |
+| Subprograms `M98`, `M99`, `M198` | yes | the call (new) |
+| Macro calls `G65`–`G67`, interrupt macro `M96`/`M97` | yes (`M96`/`M97` new) | no |
+| Skip `G31`, protected area `G22`/`G23`, set-up error `G54.4`, `G53.2`, `G4.1`, `G11` | yes (new) | no |
+| Polar and cylindrical interpolation `G12.1`, `G7.1`, polar command `G16` | yes | no |
+| Grinding, gear and spiral functions | no | no |
+
+Gaps, most useful first: templates for look-ahead on and off (`G5.1 Q1`), tool centre point
+control (`G43.4` … `G49`), a hole circle by polar command (`G16`), a macro call (`G65`) and a
+subprogram frame; code entries for `G27`, `G60`, `G37`, `G45`–`G48`; the peck form of `G74` (its
+`Q`), the level word `R` of `G5.1`.
+
+## Fanuc lathe (G-code systems A and B)
+
+Manuals read: 0i-F Plus lathe (B-64694EN-1) and common manual, 30i-B lathe (B-64484EN-1), 0i-F
+lathe (B-64604EN-1), the connection and parameter manuals for rigid tapping and the cycle
+parameters.
+
+| Family | Code entry | Template |
+|---|---|---|
+| Roughing and finishing `G71`, `G72`, `G73`, `G70` | yes | yes (`G72`, `G73` new) |
+| Grooving `G75`, face grooving or drilling `G74` | yes | yes (`G74` new) |
+| Threading `G76`; pass by pass `G92` (system B: `G78`) | yes | yes (pass by pass new, both systems) |
+| Single passes `G90`/`G94` (B: `G77`/`G79`), `G32`, `G34` | yes | no |
+| Drilling on the face `G83`, on the side `G87` | yes | yes (`G87` new, both systems) |
+| Pecking with a fixed retract `G83.5`, `G83.6`, `G87.5`, `G87.6` | yes (new) | no |
+| Rigid tapping on the face `G84`, on the side `G88` | yes | the face (new, both systems) |
+| Boring `G85`, `G89` | yes | no |
+| Speed limit and modes `G50 S`, `G96`, `G97`, `G98`/`G99` (B: `G92 S`, `G94`/`G95`) | yes | in the tool start |
+| Spindle speed check `G25`/`G26`, polygon turning `G50.2`/`G51.2`, `G28.2`, `G30.2` | yes (new) | no |
+| Subprograms `M98`, `M99` | yes | the call (new) |
+| Polar and cylindrical interpolation | yes | no |
+| Circular threading `G35`/`G36`, tool measuring `G37`, spindle indexing `G96.1`–`G96.4` | no | no |
+
+System B differs where a cycle code is renumbered or a position is read differently; the system
+B set has its own version of every template where that matters (program start, tool start,
+threading pass by pass, face drilling, face tapping, side drilling).
+
+Gaps: side tapping (`G88`), polar interpolation (`G12.1`), the single passes `G90`/`G94`, the
+hole position and clamp words of the drilling entries, the start angle `Q` of `G32`.
+
+## Heidenhain Klartext
+
+Manuals read: TNC 640 cycles (892905-18, 2019) and Klartext programming (892903-18, 2019), TNC
+620 cycles (2015), iTNC 530 cycles (2010, 2011) and Klartext programming (2008, 2010) for the
+differences. The templates write the TNC 640 parameter sets; the form says which lines an older
+control does not know (`Q439`, `Q512`, `Q208`/`Q395` of cycle 205, `Q367` of cycle 233, and
+cycle 233 itself on an iTNC 530).
+
+| Family | In the manuals | Code entry | Template |
+|---|---|---|---|
+| Drilling | 200–205, 208, 240, 241 | all (204, 241 new) | 200, 201, 202, 203, 205, 208, 240 (201, 202, 205, 208 new) |
+| Tapping | 206, 207, 209 | all | 206 (new), 207 |
+| Thread milling | 262–265, 267 | all (263–267 new) | 262 (new) |
+| Pockets, slots, studs | 251–254, 256–258 | all (258 new) | 251, 252, 253 (new) |
+| Face milling | 232, 233 | both (232 new) | 233 (new) |
+| Point patterns | 220, 221, 224, `PATTERN DEF` | all but 224 | 220, 221 (new) |
+| Contour cycles | 14, 20–25, 270–276 | 14, 20–25 | none |
+| Cylinder surface | 27, 28, 29, 39 | none | none |
+| Coordinates | 7, 8, 10, 11, 19, 26, 247, `TRANS DATUM` | all | datum shift and its reset (new) |
+| Tilting | the `PLANE` functions | all | `PLANE SPATIAL`, `PLANE RESET` (new) |
+| Special cycles | 9, 12, 13, 18, 225, 238, 239 | 9, 12, 13, 225 (12, 13, 225 new) | none |
+| Program parts | `LBL`, `CALL LBL`, `REP` | yes | subprogram, call, repeat (new) |
+| Turning, gear cutting, probing | 8xx, 285–287, 4xx | none | none |
+
+Gaps: `PATTERN DEF` with `CYCL CALL PAT`, a contour pocket (14 with 20 to 24), cycles 209, 254,
+256, 257, cycle 232 for the iTNC 530, the contour words `RND`, `CHF`, `CR`, tool-tip control
+(`M128`, `FUNCTION TCPM`). The cylinder surface cycles need a new flag before they can have an
+entry: their contour lies on the unrolled surface, and nothing yet tells the transformations so.
+
+## Okuma OSP lathe
+
+Manuals read: OSP-P300 programming manual (LG33-019-R22, 2020), OSP-P200 lathe programming manual
+(LG33-013-R4, 2008), the special functions manual (LG32-164) and the alarm list for the limits.
+
+| Family | Code entry | Template |
+|---|---|---|
+| Thread cycles along Z `G71`, on the face `G72` | yes | yes (`G72` new) |
+| Fixed threading `G31`–`G35` | yes | no |
+| Grooving `G73`, face drilling `G74` | yes | yes (`G73` new) |
+| Tapping with the turning spindle `G77`, `G78` | yes | yes (new) |
+| LAP along Z `G81`, `G85`, `G87` | yes | yes |
+| LAP on the face `G82`; LAP copy and thread `G86`, `G88` | yes | no |
+| Driven-tool drilling `G181`, deep hole `G183` | yes | yes (`G183` new) |
+| Driven-tool tapping `G184`, left-hand `G298` | yes (`G298` new) | `G184` (new) |
+| Driven-tool synchronized tapping `G178`, `G179` | yes (words new) | yes (new) |
+| Driven-tool boring and reaming `G182`, `G189`; threads `G185`–`G188` | yes | no |
+| Keyways `G190`, `G191`; fine and back boring `G296`, `G297` | `G190`, `G191` without words | no |
+| Subprograms `CALL`, `RTS`; modal call `MODIN`, `MODOUT` | yes | call and frame (new) |
+| Waits, overrides, barriers and cycle options (M codes) | most (17 new) | not applicable |
+| Frame shift and rotation `G10`, `G11`, mirror `G62` | no | no |
+
+Gaps: LAP on the face as a template (the contour direction is only in the manual's figures), the
+keyway cycle `G190` with its words, the synchronized tapping of the turning spindle
+`G107`/`G108`, driven-tool holes on the side of the part, the frame codes `G10`, `G11`, `G62`.
+
+## Sinumerik (turning and milling)
+
+Manuals read: 840D sl NC Programming (SW 4.94, 2020, and SW 4.92, 2019), the 840D sl/828D
+manuals Arbeitsvorbereitung, Turning and Milling (2013), and a 2004 cycles manual for the older
+840D signatures. The 840D cycles manuals of 2006 and 2008 are in the knowledge base without readable
+text, so the older signatures could not be compared with them.
+
+| Family | Code entry | Template |
+|---|---|---|
+| Drilling `CYCLE81`, `82`, `83` | yes | yes |
+| Reaming `CYCLE85`, boring `CYCLE86` | yes | yes (new) |
+| Boring `CYCLE87`–`89` | yes | no |
+| Tapping `CYCLE84`, with a compensating chuck `CYCLE840` | yes | yes (`CYCLE840` new) |
+| Hole patterns `HOLES1`, `HOLES2`, grid `CYCLE801` | yes (new) | row and circle (new) |
+| Pockets `POCKET3`, `POCKET4` | yes | yes (new) |
+| Face milling `CYCLE61`, older `CYCLE71` | yes (`CYCLE71` new) | `CYCLE61` (new) |
+| Slots `SLOT1`, `SLOT2`, `LONGHOLE` | yes (`LONGHOLE` new) | no |
+| Spigots and polygon `CYCLE76`, `77`, `79` | yes (new) | no |
+| Thread milling `CYCLE70`, `78`, older `CYCLE90` | yes (new) | no |
+| Path milling `CYCLE72`, contour call `CYCLE62` | yes | no |
+| Contour pocket, engraving, open slot `CYCLE63`, `64`, `60`, `899` | no | no |
+| Swivel `CYCLE800`; frames `TRANS`, `ROT`, `AROT` | yes | yes (new) |
+| Stock removal `CYCLE95`, `951`, `952` | yes | `CYCLE95` |
+| Grooving `CYCLE93`, `CYCLE930` | yes | `CYCLE93` (new) |
+| Parting off `CYCLE92` | yes | yes (new) |
+| Thread turning `CYCLE99`, older `CYCLE97`, thread chain `CYCLE98` | yes (`98` without words) | `CYCLE99`, `CYCLE97` (new) |
+| Undercuts `CYCLE94`, `CYCLE96`, `CYCLE940` | yes (`94`, `96` new; `940` without words) | no |
+| Corner behaviour `G450`/`G451`, contour allowance `OFFN` | yes (new) | not applicable |
+
+The templates write the argument lists of the current controls (SINUMERIK Operate, 840D sl).
+Where an older 840D has another cycle for the job, the template description says so
+(`CYCLE93`/`CYCLE930`, `CYCLE97`/`CYCLE99`, `CYCLE61`/`CYCLE71`).
+
+Gaps: a `CYCLE930` template, the contour pocket cycles `CYCLE63`/`CYCLE64`, templates for the
+slots and for `CYCLE951`/`CYCLE952`, the grid `CYCLE801`, engraving `CYCLE60`, the words of
+`CYCLE940` and `CYCLE98`.
+
+## Found in content that shipped with v1.2.0
+
+The second readers also read the templates around the new ones. Fixed in this round:
+
+- **Fanuc lathe, system B, face drilling:** `G83 Z… R…` was written under `G90`. The manuals
+  contradict each other on whether `R` is then a distance or an absolute position; read as
+  absolute, the tool would go at rapid into the part. System B now has its own version, written
+  under `G91`, which is right under both readings.
+- **Fanuc lathe, face drilling:** the sample values put the R point on the face itself.
+- **Okuma driven-tool drilling:** the turning spindle was not stopped and the C axis not
+  released before `M110`; the control refuses that.
+- **Sinumerik thread turning (`CYCLE99`):** the sample cut towards the chuck with `M4`, which
+  is a left-hand thread.
+- Wrong or incomplete texts: Klartext cycle 262 `Q355`, Okuma `G183` `L`, Okuma `G190`, the
+  Okuma thread pattern left unwritten, the missing arguments of `CYCLE92` and `CYCLE930`.
+
+Open, and not part of this round: whether Renumber leaves the `N` words between `G10 L50`/`L52`
+and `G11` alone, where `N` is a parameter number and not a block number (read in the code, not
+tried; see [TODO.md](../../TODO.md)).
+
+## Controls in the knowledge base that gEdit has no profile for
+
+The knowledge base holds programming manuals for more controls than gEdit reads. None of this is
+built; it is what a next round could start from. The finish plan parks several of these as
+"waiting on a manual" ([part D5](v1.2-finish.md#d-after-v120)); for those the manual is now there.
+
+Checked on 2026-12-25 by listing the manuals of every manufacturer in the knowledge base and
+reading sample pages for the syntax. The manuals were not read through: each row says that
+there is enough to start from, not that the manual answers every question.
+
+**A dialect of its own, or a child of a shipped one.** Full programming manuals are there; for
+Haas it is an operating manual with the code descriptions.
+
+| Control | Manuals there | What it would give |
+|---|---|---|
+| Okuma OSP machining centre | OSP-P200M programming manual (2005, 265 p.; 2011, 297 p.) | The machining-centre profile parked as R9, with a code database of its own: `G53`–`G59` are tool length compensation there (2011, p. 72), and a `T` word of up to four digits only prepares the next tool (2005, p. 63). Covers coordinates, compensation, fixed cycles, area machining and subprograms. No OSP-P300M programming manual, so newer controls would stay unproven |
+| Heidenhain DIN/ISO (`.i` files) | DIN/ISO programming manuals for TNC 426/430, TNC 620, TNC 640 and iTNC 530 (nine manuals) | The ISO form of the Klartext controls, as a profile of its own: the program opens with `%NAME G71 *`, every block ends in `*`, and it closes with `N99999999 %NAME G71 *` (TNC 640, p. 93). No shipped profile reads that structure (the open question on `.I` files in [syntax-heidenhain](syntax/syntax-heidenhain.md)) |
+| Mazak EIA/ISO | Programming manuals for Fusion 640M (502 p.), Matrix (530 p.), Matrix 2 (548 p.) and SmoothG (684 p.) | A child of the Fanuc profiles with its own codes, such as the tool word `T01T00M06` and `G270`/`G273` (SmoothG, p. 317). The owner's private examples hold Mazak programs to try it on |
+| Brother CNC-A00, B00, C00 | About ten NC programming manuals for the TC series and Speedio, German and English | A child of the Fanuc mill profile with its own cycles and M codes; `G100` is a tool-change cycle beside `M06` (CNC-B00 ISO manual, p. 235) |
+| Haas (milling, the control of 2006) | Operating manual for the VF series (2006, 211 p.) that describes the G and M codes one by one, and a training booklet with the G table (group, format, modal) and the M table | A child of the Fanuc mill profile with the Haas codes, such as the hole patterns `G70`–`G72` (booklet, p. 5), the further work offsets up to `G129` (p. 6) and the five-axis drilling cycles `G155`–`G165` (manual, p. 162–165). The owner's public examples hold Haas programs to try it on. The newer control generation and the lathes are not covered |
+| Hurco WinMax and Ultimax NC | NC programming manuals for Ultimax 4 (159 p.) and WinMax (204 to 278 p., German and English), and the owner's post-processor notes | Two text dialects, not the conversational screens: ISNC, close to Fanuc, and BNC, Hurco's own (WinMax NC manual, p. 19–20). They differ in tool compensation and the `D` word (p. 71) |
+| Philips MillPlus IT | Programming manuals for V410–V500 (709 p.), V520 (650 p.) and V600 (537 p.) | A dialect of its own for the older milling machines that carry it: a cycle is defined and then called with `G79` (V520, p. 192) |
+| Sinumerik ISO dialect | ISO milling (2009, 2012) and ISO turning (2012) manuals for 840D sl / 828D | Fanuc-style programs on a Sinumerik; `G290` and `G291` switch between the two languages (ISO milling, p. 7). Small: the user guide already sends such a program to a Fanuc profile |
+
+**A bigger step.** The manuals are there, but the language needs more than a code list.
+
+| Control | Manuals there | What it would give |
+|---|---|---|
+| Traub TX8i | TNL 18 programming manual (2011, 468 p.), TNX 65 basics | A dialect of its own (parked in D5): several channels in one file as `$1`, `$2`, `$3` sections with `!` wait marks |
+| Citizen Cincom | A programming manual (524 p.) and a programming training paper for the M432, two operating manuals | A dialect for sliding-head lathes (parked in D5), with the same `$1`/`$2`/`$3` sections and `!` wait marks (training paper, p. 19) |
+| Heidenhain CNC PILOT 4290 (DIN PLUS) | User manual (729 p.), training paper (294 p.), B and Y axis programming (117 p.) | A turning language built from section keywords such as `PROGRAMMKOPF`, `REVOLVER`, `BEARBEITUNG` and `ENDE` (user manual, p. 135). No programming manual proper |
+| Bosch Rexroth IndraMotion MTX | Programming manual (696 p.) | A dialect of its own; rare as CAM output |
+
+**Machine presets on a shipped profile.** No new language: the builder's manuals add M codes
+and cycles to a control gEdit already reads. Builder-specific cycles and wait-code sets are
+[not planned](roadmap.md#not-planned), so these are presets at most.
+
+| Control | Manuals there | What it would give |
+|---|---|---|
+| WFL Millturn (Sinumerik) | The Millturn programming chapters, the auxiliary function list, programming examples | A machine preset on the Sinumerik profile (parked in D5) |
+| Index C200, G200, G220, R200 (Sinumerik) | Programming notes and manual-programming manuals | Presets on the Sinumerik profile |
+| DMG MORI CTX, GMX, NTX, SPRINT (Sinumerik) | Programming manuals for 840D and 840D sl, an M function list | Presets on the Sinumerik profile |
+| Nakamura-Tome, Doosan Puma MX, Biglia, Hwacheon, Monforts (Fanuc) | Their programming manuals for Fanuc lathe controls | Presets on the Fanuc lathe profile |
+
+**Thin: part of what a profile needs.** Each was read into on 2026-12-25; the last column says
+what the manuals carry and what is missing. A control is also named here so nobody searches twice.
+
+| Control | Manuals there | What they carry, and what is missing |
+|---|---|---|
+| Fagor 8070 (milling) | A quick guide (44 p.), a milling cycles manual (166 p.), programming examples (102 p.), alarms | The full G and M lists (quick guide, p. 13–15), the flow-control statements such as `$IF` and `$FOR` (p. 40), the canned cycles, and the block syntax as the examples show it (`N1:` labels, `#RPT[N1,N2]`, `T4D1 M6`; examples, p. 82–84). Enough for a basic milling profile with code help. Missing: the programming manual, so the `#` statements and the `V.` variables are known by name only |
+| Selca S3000/S4000 | A function reference (68 p.) | Every G function with its words, for example `G48` for tool length compensation (p. 10–11) and `G81` with its `D8=` to `D11=` words (p. 19–20): enough for code help. Missing: the program structure (header, comments, subprogram files), so no profile |
+| Star SV-20 | The G table (4 p.), the M tables of both heads (12 p. each), a tool page | A Fanuc-style lathe with Star's own codes, such as the plane selections `G150`, `G154` and `G158`. Lists only, and the scan reads badly, so every code needs checking on the page. A preset on the Fanuc lathe profile at most |
+| Deckel Dialog 4 | A programming course (56 p.) | The G functions, the addresses and the cycles as a course lists them (p. 41–56). An old control with meanings of its own: `G17` is length compensation in +Z (p. 55). Missing: a reference manual |
+| Mitsubishi M700V | One booklet on inclined-surface machining (55 p.) | `G68.2`, `G68.3`, `G53.1` and `G53.6` (p. 17–18) and nothing else. Missing: the programming manual |
+| Okuma OSP-P300 machining centre | None; the OSP-P300 manuals are for lathes and multitasking machines | Waits for a manual |
+
+**Out of scope.** Conversational screens and what they store ([not planned](roadmap.md#not-planned)):
+Fanuc Manual Guide i, Mazatrol, the Hurco and Brother conversational programs, ShopTurn and
+Okuma's IGF. Their manuals are in the knowledge base and are not a source for gEdit.
+
+## Keeping this page right
+
+The counts in the first table come from the code files (`src/lib/data/codes/*.json`, as the app
+resolves them in `tests/fixtures/resolved/codes/`). When templates or entries are added, update
+the table and the family rows of that control. A family goes from "no" to "yes" only with a
+manual page behind it.

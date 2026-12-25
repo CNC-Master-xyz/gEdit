@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "heidenhain",
+  "profile": "heidenhain-klartext",
+  "template": "face-milling",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 4,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "5 CYCL DEF 233 FACE MILLING ~\n    Q215=0 ;SCOPE ~\n    Q389=0 ;STRATEGY ~\n    Q350=1 ;MILLING DIRECTION ~\n    Q218=140 ;LENGTH ~\n    Q219=90 ;WIDTH ~\n    Q227=+1.5 ;START LEVEL ~\n    Q386=0 ;END LEVEL ~\n    Q369=0.2 ;FLOOR ALLOWANCE ~\n    Q202=1 ;MAX INFEED ~\n    Q370=1.3 ;PATH OVERLAP ~\n    Q207=900 ;MILLING FEED ~\n    Q385=700 ;FINISHING FEED ~\n    Q253=1500 ;POSITIONING FEED ~\n    Q357=3 ;SIDE CLEARANCE ~\n    Q200=2 ;CLEARANCE ~\n    Q204=50 ;2ND CLEARANCE ~\n    Q347=0 ;1ST WALL ~\n    Q348=0 ;2ND WALL ~\n    Q349=0 ;3RD WALL ~\n    Q220=0 ;CORNER RADIUS ~\n    Q368=0 ;SIDE ALLOWANCE ~\n    Q338=0 ;FINISHING INFEED ~\n    Q367=1 ;FACE POSITION\n6 L X0 Y0 R0 FMAX M99"
+}

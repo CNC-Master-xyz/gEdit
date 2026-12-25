@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "fanuc-lathe-b",
+  "profile": "fanuc-lathe",
+  "template": "face-tapping",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G90 G97 G95 S400\nN120 G0 X0. Z10. M8\nN130 M29 S400\nN140 G91 G98 G84 Z-25. R-5. F1.5\nN150 G80\nN160 G90"
+}

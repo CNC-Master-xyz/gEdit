@@ -69,9 +69,8 @@ template's name, with one field for every value the template needs:
 
 - **Starting values.** Each field starts with the template's own sample value, or, for a
   field the template remembers, the value you used last time for this template in this kind
-  of program. Empty fields are optional ones. A field with **no choice made** (the Sinumerik
-  *Program start* asks *Machining*: turning or milling) has to be chosen before **Insert**
-  works. A **contour number** starts at a number the program does not use yet
+  of program. Empty fields are optional ones. A required field with **no choice made** has to
+  be chosen before **Insert** works. A **contour number** starts at a number the program does not use yet
   ([Contour numbers](#contour-numbers)).
 - **Help text** under a field says what it is. A field that offers a fixed list (a
   *Return after each hole* of G98 or G99, say) is a list to choose from.
@@ -250,7 +249,8 @@ the template's description.
 
 The list follows the program's dialect, its machine type (mill or lathe) and, on a Fanuc lathe,
 the G-code system: a program under G-code system B gets that system's own **Tool start**
-(`G92 S` instead of `G50 S`), the same program under system A gets the other. See
+(`G92 S` instead of `G50 S`), the same program under system A gets the other, and five more
+templates have a version of their own for system B ([What ships](#what-ships)). See
 [Machines](machines.md#the-fanuc-lathe) for how a program's G-code system is decided.
 
 A click on a row opens the template's form: the same form, the same place in the program and the
@@ -350,12 +350,13 @@ the program's code database), opens the same form empty, and **Insert** writes a
 after the current one, with the next block number and the Klartext renumber as for a template
 ([Block numbers](#block-numbers)), in one undo step. The list follows the program's machine
 type where the code database marks a cycle with one: the Sinumerik turning cycles (`CYCLE92`,
-`CYCLE93`, `CYCLE95`, `CYCLE97`, `CYCLE98`, `CYCLE99`, `CYCLE930`, `CYCLE940`, `CYCLE951`,
-`CYCLE952`) are marked as lathe cycles and are not offered in a milling program. The Sinumerik
-milling cycles (`CYCLE61`, `POCKET3`, `POCKET4`, `SLOT1`, `SLOT2`, `CYCLE72`) carry no mark and
-stay on the list of the Sinumerik turning profile, because a lathe with driven tools runs them
-(they were marked as milling cycles for a while in v1.2.0 and taken back). A cycle without a
-mark is offered to every program.
+`CYCLE93`, `CYCLE94`, `CYCLE95`, `CYCLE96`, `CYCLE97`, `CYCLE98`, `CYCLE99`, `CYCLE930`,
+`CYCLE940`, `CYCLE951`, `CYCLE952`) are marked as lathe cycles and are not offered in a milling
+program. The Sinumerik milling cycles (`CYCLE61`, `POCKET3`, `POCKET4`, `SLOT1`, `SLOT2`,
+`CYCLE72` and the others, the hole patterns included) carry no mark and stay on the list of the
+Sinumerik turning profile, because a lathe with driven tools runs them (the six named were
+marked as milling cycles for a while in v1.2.0 and taken back). A cycle
+without a mark is offered to every program.
 
 - **A cycle that stays on gets its end.** A Fanuc drilling cycle (`G73` to `G89`) or an Okuma
   `G181` and the like stays on until it is cancelled: every following position would drill.
@@ -413,7 +414,7 @@ The star on a row is the [favourite](#favourites).
   cannot be reordered.
 
 **System B.** If the selected built-in template has a different version for another
-G-code system (the Fanuc lathe's *Program start* and *Tool start* in system B), the manager
+G-code system (six templates of the Fanuc lathe in system B, [What ships](#what-ships)), the manager
 says so, on that template only: *G-code system B documents use their own version of this template (fanuc-lathe-b).*
 
 **The editor.** Selecting a template of yours shows what it is made of:
@@ -625,22 +626,26 @@ of it, and a template of yours does not need it.
 
 ## What ships
 
-Every built-in template is marked *Review pending*. The names are as the Insert panel shows them.
-Bold are the ones shown first in their group, the others follow them.
+gEdit ships 111 built-in templates, every one marked *Review pending*. The names are as the
+Insert panel shows them. Bold are the ones shown first in their group, the others follow them.
+The panel files them under the headings *Program*, *Tool change*, *Drilling*, *Tapping*,
+*Threading*, *Turning*, *Milling*, *Patterns* (holes on a line or a circle), *Moves*,
+*Coordinates* (offsets, shifts, rotation and tilted planes) and *Subprograms*, as far as the
+control has templates for them.
 
 | Control | Templates |
 |---|---|
-| **Fanuc mill** | **Program start**, **Tool change**, **Drilling (G81)**, Drilling with dwell (G82), Peck drilling (G83), Chip-breaking drilling (G73), Rigid tapping (G84), Boring (G85), Tool end, **Program end** |
-| **Fanuc lathe** | **Program start**, **Tool start**, **Roughing and finishing (G71, G70)**, **Threading (G76)**, Grooving (G75), Drilling on the face (G83), Tool end, **Program end**. The G-code system B version of *Program start* and *Tool start* is its own |
-| **Heidenhain Klartext** | **Program start**, **Tool call**, **Drilling (cycle 200)**, Universal drilling (cycle 203), Rigid tapping (cycle 207), Centering (cycle 240), Straight move (L), Circle around a centre (CC, C), Program stop, **Program end** |
-| **Okuma lathe** | **Program start**, **Tool start**, Face drilling (G74), Threading (G71), LAP roughing and finishing (G85, G87), Driven-tool drilling (G181), Tool end, **Program end** |
-| **Sinumerik turning** | **Program start**, **Tool start**, Stock removal (CYCLE95), Thread turning (CYCLE99), Tool end, **Program end** |
-| **Sinumerik milling** | **Program start**, **Tool change**, **Drilling (CYCLE81)**, Drilling with dwell (CYCLE82), Deep-hole drilling (CYCLE83), Rigid tapping (CYCLE84), **Program end** |
+| **Fanuc mill** | **Program start**, **Tool change**, **Drilling (G81)**, Drilling with dwell (G82), Peck drilling (G83), Chip-breaking drilling (G73), Rigid tapping (G84), Rigid tapping, left-hand (G74), Boring (G85), Fine boring (G76), Boring with spindle stop (G86), Boring with dwell (G89), Set a work offset (G10 L2), Set an extended work offset (G10 L20), Local zero point (G52), Rotate a contour (G68, G69), Tilted working plane (G68.2, G53.1), Subprogram call (M98), Tool end, **Program end** |
+| **Fanuc lathe** | **Program start**, **Tool start**, **Roughing and finishing (G71, G70)**, Face roughing and finishing (G72, G70), Pattern repeating and finishing (G73, G70), **Threading (G76)**, Threading pass by pass (G92), Grooving (G75), Face grooving or drilling (G74), Drilling on the face (G83), Rigid tapping on the face (G84), Drilling on the side (G87), Tool end, **Program end**, Subprogram call (M98). Under G-code system B, *Program start*, *Tool start*, *Threading pass by pass (G78)*, *Drilling on the face (G83)*, *Rigid tapping on the face (G84)* and *Drilling on the side (G87)* are versions of their own |
+| **Heidenhain Klartext** | **Program start**, **Tool call**, **Drilling (cycle 200)**, Universal drilling (cycle 203), Reaming (cycle 201), Boring (cycle 202), Universal deep-hole drilling (cycle 205), Rigid tapping (cycle 207), Tapping with a floating holder (cycle 206), Centering (cycle 240), Bore milling (cycle 208), Thread milling (cycle 262), Rectangular pocket (cycle 251), Circular pocket (cycle 252), Slot (cycle 253), Face milling (cycle 233), Point pattern on a circle (cycle 220), Point pattern on lines (cycle 221), Straight move (L), Circle around a centre (CC, C), Datum shift (TRANS DATUM AXIS), Cancel the datum shift (TRANS DATUM RESET), Tilt the working plane (PLANE SPATIAL), Cancel the tilt (PLANE RESET), Subprogram (LBL, LBL 0), Call a subprogram (CALL LBL), Repeat a program section (LBL, CALL LBL REP), Program stop, **Program end** |
+| **Okuma lathe** | **Program start**, **Tool start**, Face drilling (G74), Tapping with the turning spindle (G77, G78), Threading (G71), Threading on the face (G72), LAP roughing and finishing (G85, G87), Grooving (G73), Driven-tool drilling (G181), Driven-tool deep-hole drilling (G183), Driven-tool tapping (G184), Driven-tool synchronized tapping (G178, G179), Tool end, **Program end**, Subprogram call (CALL), Subprogram frame (O, RTS) |
+| **Sinumerik turning** | **Program start**, **Tool start**, Stock removal (CYCLE95), Grooving (CYCLE93), Parting off (CYCLE92), Thread turning (CYCLE99), Thread turning, older controls (CYCLE97), Tool end, **Program end** |
+| **Sinumerik milling** | **Program start**, **Tool change**, **Drilling (CYCLE81)**, Drilling with dwell (CYCLE82), Deep-hole drilling (CYCLE83), Reaming (CYCLE85), Boring with an oriented stop (CYCLE86), Rigid tapping (CYCLE84), Tapping with a compensating chuck (CYCLE840), Row of holes (HOLES1), Bolt circle (HOLES2), Rectangular pocket (POCKET3), Circular pocket (POCKET4), Face milling (CYCLE61), Swivel the working plane (CYCLE800), Offset and rotation (TRANS, AROT), **Program end** |
 
-The Sinumerik **Program start** and **Program end** are one template for turning and milling;
-*Program start* asks which (*Machining*), with **nothing chosen** until you pick turning or
-milling. A sample job is behind every default; read the values as examples to overwrite, not
-as a recommendation for your machine. Some things the templates do on purpose:
+The Sinumerik **Program start** is a template of its own for turning (`G18`) and for milling
+(`G17`); **Program end** is one template for both. A sample job is behind every default; read
+the values as examples to overwrite, not as a recommendation for your machine. Some things the
+templates do on purpose:
 
 - The Sinumerik drilling templates (`CYCLE81`, `CYCLE82`, `CYCLE83`) program the **drilling
   feed in a block of its own before `MCALL`**: a feed written after `MCALL` would drill at once
@@ -656,6 +661,31 @@ as a recommendation for your machine. Some things the templates do on purpose:
   cycles is in least time increments (1 ms on an IS-B control).
 - The `CYCLE95` *Largest depth of cut* is a radius or a diameter depending on `DIAMON` and the
   machine's cycle setting: check it before the first run.
+
+Things to know before you use one of these:
+
+- **Fanuc system B** has its own version of six lathe templates. Its drilling, face tapping and
+  side drilling write the cycle block in incremental positions (`G91`) and go back to `G90`
+  after it.
+- The Fanuc *Rigid tapping, left-hand (G74)* computes `F` like the right-hand one, so `G94`
+  has to be in force. After `G80` the speed is cleared: write `S` again.
+- The Fanuc *Tilted working plane* leaves a comment line where the machining goes. Switch the
+  length offset, cutter compensation and any cycle off again before `G69`. The rotary axes stay
+  tilted after `G69`: turn them back yourself.
+- The Sinumerik *Swivel the working plane* writes three calls. The machining goes between the
+  first and the second. The second turns the rotary axes back to zero (move the tool clear
+  first) and `CYCLE800()` then clears the swivel; on its own it would leave the axes tilted.
+- The Okuma driven-tool templates start with `M5`, `M110` and `M146`: the C axis cannot be
+  switched on while the turning spindle runs, and `M146` releases it. After the *Tapping with
+  the turning spindle* the spindle stands: write `M3` or `M4` again.
+- The Klartext templates write the parameter sets of the TNC 640. The form says which lines an
+  older control does not know (`Q439`, `Q512`, `Q208` and `Q395` of cycle 205, `Q367` of cycle
+  233), and cycle 233 does not exist on an iTNC 530.
+- The Klartext point patterns (cycles 220 and 221) run the cycle defined just before them:
+  define it first and delete the line with `M99` behind it.
+- The Sinumerik templates write the argument lists of the current controls. Where an older
+  control has another cycle for the job, the description names it (`CYCLE93` and `CYCLE930`,
+  `CYCLE97` and `CYCLE99`, `CYCLE61` and `CYCLE71`).
 
 ## Limits
 

@@ -83,9 +83,10 @@ describe('T093: Klartext cycle 20 CONTOUR DATA', () => {
     expect(entry('heidenhain', 'CYCL DEF 20')?.usedBy).toEqual(['CYCL DEF 21', 'CYCL DEF 22', 'CYCL DEF 23', 'CYCL DEF 24']);
     // Cycle 25 has its own surface and clearance height and needs no cycle 20.
     expect(entry('heidenhain', 'CYCL DEF 20')?.usedBy).not.toContain('CYCL DEF 25');
-    // The only DEF-active cycle with parameters in any database: the schema is cycle 20's.
+    // The only DEF-active cycle with parameters in any database: the schema is cycle 20's. The
+    // Sinumerik position patterns have the same shape but are calls, and nothing reads their values.
     const defActive = Object.entries(RAW).flatMap(([dialect, db]) =>
-      db.codes.filter((e) => e.group === 'cycle' && !e.sets?.cycle && (e.params ?? []).length > 0).map((e) => `${dialect} ${e.code}`),
+      db.codes.filter((e) => e.group === 'cycle' && !e.call && !e.sets?.cycle && (e.params ?? []).length > 0).map((e) => `${dialect} ${e.code}`),
     );
     expect(defActive).toEqual(['heidenhain CYCL DEF 20']);
   });

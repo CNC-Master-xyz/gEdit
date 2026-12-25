@@ -155,7 +155,7 @@ describe('built-in code databases', () => {
   // The words of a macro call and of a data-setting block are no feeds.
   it('marks the macro calls and the data-setting block as blocks whose words are data', () => {
     // M9 (WP9.2): the modal call that runs after every block, G66.1, is one of them.
-    expect(fanuc.db.codes.filter((e) => e.wordsAreData).map((e) => e.code)).toEqual(['G10', 'G65', 'G66', 'G66.1']);
+    expect(fanuc.db.codes.filter((e) => e.wordsAreData).map((e) => e.code)).toEqual(['G10', 'G22', 'G26', 'G65', 'G66', 'G66.1']);
     // G67 ends the modal call; its block has no arguments.
     expect(fanuc.db.codes.find((e) => e.code === 'G67')?.wordsAreData).toBeUndefined();
     expect(heidenhain.db.codes.some((e) => e.wordsAreData)).toBe(false);
@@ -270,6 +270,9 @@ describe('built-in code databases', () => {
       'CYCL DEF 254': ['Q439'],
       'CYCL DEF 256': ['Q215', 'Q369', 'Q338', 'Q385'],
       'CYCL DEF 257': ['Q215', 'Q369', 'Q338', 'Q385'],
+      // Control help: not in the iTNC 530 cycle manual of 2011, but in the TNC 640 one of 2019.
+      'CYCL DEF 225': ['Q367', 'Q574'],
+      'CYCL DEF 241': ['Q401', 'Q202', 'Q212', 'Q205'],
       // P4a fix B1 (NC-15): cycle 26's factors and centre are words of its 26.1 sub-block, each
       // written only for the axes it scales.
       'CYCL DEF 26': ['X', 'Y', 'Z', 'CCX', 'CCY', 'CCZ'],
@@ -742,11 +745,11 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
         .filter((e) => e.review === 'pending')
         .map((e) => e.code);
     expect(marked('fanuc')).toEqual([
-      'G2', 'G3', 'G4', 'G5.4', 'G6.2', 'G10', 'G29', 'G30.1', 'G41', 'G42', 'G41.2', 'G41.3', 'G41.4', 'G41.5', 'G41.6', 'G42.2', 'G42.4', 'G42.5', 'G42.6', 'G43.1', 'G43.4', 'G43.5', 'G52', 'G53.1',
+      'G2', 'G3', 'G4', 'G4.1', 'G5.4', 'G6.2', 'G8', 'G10', 'G11', 'G22', 'G23', 'G25', 'G26', 'G28.2', 'G29', 'G30.1', 'G30.2', 'G31', 'G41', 'G42', 'G41.2', 'G41.3', 'G41.4', 'G41.5', 'G41.6', 'G42.2', 'G42.4', 'G42.5', 'G42.6', 'G43.1', 'G43.4', 'G43.5', 'G52', 'G53.1', 'G53.2',
       // The manual-check round (D6-2, D6-3, 2026-10-25): G53.6, and tilt and TCP together.
       // Wave Y (T107): the macro calls G65 and G66 need P.
-      'G53.6', 'G65', 'G66', 'G68.2', 'G68.3', 'G68.4',
-      'G73', 'G81', 'G82', 'G83', 'G85', 'G86', 'G89', 'G92.1', 'G98', 'G99',
+      'G53.6', 'G54.4', 'G65', 'G66', 'G68.2', 'G68.3', 'G68.4',
+      'G73', 'G81', 'G82', 'G83', 'G85', 'G86', 'G89', 'G92.1', 'G98', 'G99', 'M96', 'M97',
       // P4a fix B1 (§7 #312): the flow codes.
       'GOTO', 'DO', 'END',
     ]);
@@ -755,33 +758,37 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
     // Manual-check fix round (B2): the tilted planes without the tcp conflict (D6-3), the lathe's
     // own G53.6 with D, and the drilling cycles G83-G89 with their roles (D5-8).
     expect(marked('fanuc-lathe')).toEqual([
-      'G41', 'G42', 'G50.3', 'G68.1', 'G68.2', 'G68.3', 'G68.4', 'G69.1', 'G53.6', 'G70', 'G71', 'G72', 'G73', 'G74', 'G75', 'G76',
-      'G77', 'G78', 'G79', 'G83', 'G84', 'G85', 'G87', 'G88', 'G89', 'G90', 'G92', 'G94',
+      'G41', 'G42', 'G50.3', 'G50.2', 'G51.2', 'G68.1', 'G68.2', 'G68.3', 'G68.4', 'G69.1', 'G53.6', 'G70', 'G71', 'G72', 'G73', 'G74', 'G75', 'G76',
+      'G77', 'G78', 'G79', 'G83', 'G83.5', 'G83.6', 'G84', 'G85', 'G87', 'G87.5', 'G87.6', 'G88', 'G89', 'G90', 'G92', 'G94',
     ]);
-    expect(marked('fanuc-lathe-b')).toEqual(['G77', 'G78', 'G79', 'G92.1', 'G83', 'G84', 'G85', 'G87', 'G88', 'G89']);
+    expect(marked('fanuc-lathe-b')).toEqual(['G77', 'G78', 'G79', 'G92.1', 'G83', 'G83.5', 'G83.6', 'G84', 'G85', 'G87', 'G87.5', 'G87.6', 'G88', 'G89']);
     // The Okuma lathe codes (package A7-O).
     // P4a fix B1 (§7 #312, #316): the chamfer and corner round, and the jumps.
     // v1.2 NC fix round (NCF-A follow-up): the thread passes and the L-radius arcs (lengthAlong).
     // Manual-check review round (NC-5): the turret wait M100.
     // Wave Y (T101, T102): G24, G25 and G314.
     // Wave Y data batch: G17, G18 and G19 held in force (modal), G18 at power-on.
-    expect(marked('okuma')).toEqual(['G2', 'G3', 'G17', 'G18', 'G19', 'G20', 'G21', 'G24', 'G25', 'G31', 'G32', 'G33', 'G41', 'G42', 'G75', 'G76', 'G84', 'G85', 'G86', 'G93', 'G102', 'G103', 'G119', 'G132', 'G133', 'G313', 'G314', 'M85', 'M100', 'GOTO', 'IF']);
+    // Control help round: the driven-tool tapping and deep-hole descriptions, the keyway label
+    // G190, the left-hand tapping G298, and the M codes for waits, overrides, barriers and cycle options.
+    expect(marked('okuma')).toEqual(['G2', 'G3', 'G17', 'G18', 'G19', 'G20', 'G21', 'G24', 'G25', 'G31', 'G32', 'G33', 'G41', 'G42', 'G75', 'G76', 'G84', 'G85', 'G86', 'G93', 'G102', 'G103', 'G119', 'G132', 'G133', 'G178', 'G179', 'G183', 'G190', 'G298', 'G313', 'G314', 'M20', 'M21', 'M57', 'M58', 'M59', 'M63', 'M85', 'M86', 'M87', 'M100', 'M136', 'M140', 'M141', 'M160', 'M161', 'M162', 'M163', 'M164', 'M165', 'GOTO', 'IF']);
     // The Sinumerik and Klartext codes (package A7-S); SLOT2, CYCLE72, ADIS and ADISPOS were
     // added from the manuals afterwards (owner decision 2026-10-12) and carry the same mark,
     // as does CYCLE62, whose description now names CYCLE72 next to the turning cycles.
     expect(marked('sinumerik')).toEqual([
-      'G2', 'G3', 'CIP', 'G4', 'G601', 'G602', 'G603', 'G643', 'G644', 'G645', 'G41', 'G42',
+      'G2', 'G3', 'CIP', 'G4', 'G601', 'G602', 'G603', 'G643', 'G644', 'G645', 'G41', 'G42', 'G450', 'G451',
       // Wave Y (T103): the fixed point number FP= of G75.
       'G75',
       // v1.2.0 manual-check fix round (D5-9): diameter programming off while a cycle runs.
       'DIAMCYCOF',
       // v1.2.0 (NCR-9b): the drilling cycles' depth twins (DP and DPR, FDEP and FDPR).
       'CYCLE81', 'CYCLE82', 'CYCLE83', 'CYCLE84', 'CYCLE840', 'CYCLE85', 'CYCLE86', 'CYCLE87', 'CYCLE88', 'CYCLE89',
-      'CYCLE61', 'POCKET3', 'POCKET4', 'SLOT1', 'SLOT2', 'CYCLE72', 'CYCLE93',
+      'CYCLE61', 'POCKET3', 'POCKET4', 'SLOT1', 'SLOT2', 'CYCLE72',
+      // The milling cycles and position patterns, with the older face and thread milling.
+      'LONGHOLE', 'CYCLE70', 'CYCLE71', 'CYCLE76', 'CYCLE77', 'CYCLE78', 'CYCLE79', 'CYCLE90', 'HOLES1', 'HOLES2', 'CYCLE801', 'CYCLE93',
       'CYCLE95', 'CYCLE97',
       // v1.2.0 T144: the turning cycles of the newer manual, marked with their machine type.
-      'CYCLE99', 'CYCLE92', 'CYCLE930', 'CYCLE940', 'CYCLE951', 'CYCLE952', 'CYCLE98',
-      'CYCLE62', 'CYCLE800', 'SPOS', 'CTOL', 'OTOL', 'ADIS', 'ADISPOS',
+      'CYCLE99', 'CYCLE92', 'CYCLE930', 'CYCLE940', 'CYCLE951', 'CYCLE952', 'CYCLE98', 'CYCLE94', 'CYCLE96',
+      'CYCLE62', 'CYCLE800', 'SPOS', 'CTOL', 'OTOL', 'OFFN', 'ADIS', 'ADISPOS',
       // v1.2 NC fix round (FZ-7): the corner words, a length each; (NCF-C) their feeds.
       'CHF', 'CHR', 'RND', 'RNDM', 'CR', 'FRC', 'FRCM', 'WAITM', 'WAITMC', 'WAITE', 'SETM', 'CLEARM', 'INIT', 'START', 'TRANS', 'ATRANS',
       // v1.2.0 manual-check fix round (D6-1): the frames by solid angles, along the tool and on the workpiece.
@@ -797,12 +804,12 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
       // The corner and arc words of the contour (CR, RND, CHF), marked lengthAlong.
       'BLK FORM', 'CR', 'RND', 'CHF', 'APPR LT', 'APPR LN', 'APPR CT', 'APPR LCT', 'DEP LT', 'DEP LN', 'DEP CT', 'DEP LCT',
       // Wave Y (T018): the polar approach and departure codes, with the same words.
-      'APPR PLT', 'APPR PLN', 'APPR PCT', 'APPR PLCT', 'DEP PLCT', 'RL', 'RR', 'VC', 'LBL', 'FN 9', 'FN 10', 'FN 11', 'FN 12', 'FN 17', 'CYCL DEF 7', 'CYCL DEF 8', 'CYCL DEF 9', 'CYCL DEF 10', 'CYCL DEF 11', 'CYCL DEF 19',
+      'APPR PLT', 'APPR PLN', 'APPR PCT', 'APPR PLCT', 'DEP PLCT', 'RL', 'RR', 'VC', 'LBL', 'FN 9', 'FN 10', 'FN 11', 'FN 12', 'FN 17', 'CYCL DEF 7', 'CYCL DEF 8', 'CYCL DEF 9', 'CYCL DEF 10', 'CYCL DEF 11', 'CYCL DEF 12', 'CYCL DEF 13', 'CYCL DEF 19',
       // v1.2 NC fix round (NCF-A follow-up): the bore and thread milling diameters, the centring diameter.
       // P4b fix batch 3 (NC-6): CYCL CALL POS, whose feed counts for its own block only.
-      'CYCL DEF 26', 'PATTERN DEF', 'CYCL CALL POS', 'CYCL DEF 200', 'CYCL DEF 201', 'CYCL DEF 208', 'CYCL DEF 240', 'CYCL DEF 262', 'CYCL DEF 251', 'CYCL DEF 252', 'CYCL DEF 253', 'CYCL DEF 254', 'CYCL DEF 256',
+      'CYCL DEF 26', 'PATTERN DEF', 'CYCL CALL POS', 'CYCL DEF 200', 'CYCL DEF 201', 'CYCL DEF 204', 'CYCL DEF 208', 'CYCL DEF 240', 'CYCL DEF 241', 'CYCL DEF 262', 'CYCL DEF 263', 'CYCL DEF 264', 'CYCL DEF 265', 'CYCL DEF 267', 'CYCL DEF 251', 'CYCL DEF 252', 'CYCL DEF 253', 'CYCL DEF 254', 'CYCL DEF 256',
       // Wave Y (T093-T095): the pattern calls 220 and 221, face milling 233 and the contour data of cycle 20.
-      'CYCL DEF 257', 'CYCL DEF 220', 'CYCL DEF 221', 'CYCL DEF 233', 'CYCL DEF 14', 'CYCL DEF 20', 'CYCL DEF 21', 'CYCL DEF 22', 'CYCL DEF 23', 'CYCL DEF 24', 'CYCL DEF 25',
+      'CYCL DEF 257', 'CYCL DEF 258', 'CYCL DEF 220', 'CYCL DEF 221', 'CYCL DEF 232', 'CYCL DEF 233', 'CYCL DEF 225', 'CYCL DEF 14', 'CYCL DEF 20', 'CYCL DEF 21', 'CYCL DEF 22', 'CYCL DEF 23', 'CYCL DEF 24', 'CYCL DEF 25',
       'PLANE SPATIAL', 'PLANE PROJECTED', 'PLANE EULER', 'PLANE VECTOR', 'PLANE POINTS', 'PLANE RELATIV',
       'PLANE AXIAL', 'PLANE RESET', 'TRANS DATUM', 'M128', 'M140', 'MOVE', 'TURN',
       // v1.2.0 manual-check fix round (D6-8): the words that choose between the two rotary solutions.
@@ -1116,6 +1123,10 @@ describe('P4a fix B1: the members the geometry fixes read (plan §7 #311-#318)',
       ['CYCLE89', 'DP>DPR DPR>DP'],
       ['SLOT1', '_DP>_DPR _DPR>_DP'],
       ['SLOT2', '_DP>_DPR _DPR>_DP'],
+      ['LONGHOLE', '_DP>_DPR _DPR>_DP'],
+      ['CYCLE76', '_DP>_DPR _DPR>_DP'],
+      ['CYCLE77', '_DP>_DPR _DPR>_DP'],
+      ['CYCLE90', 'DP>DPR DPR>DP'],
     ]);
     // Every Sinumerik code with a relative depth has its twin marked, and every marked entry is
     // on the owner's review page.
@@ -1177,10 +1188,10 @@ describe('P4b follow-ups (v1.2.0)', () => {
     // SLOT1, SLOT2, contour milling CYCLE72) are unmarked: a lathe with driven tools runs them
     // too (owner 2026-10-22, WX-NC-4), so the cycle form offers them on the turning profile.
     const typed = (type: 'mill' | 'lathe'): string[] => sinumerik.db.codes.filter((e) => e.machineType === type).map((e) => e.code);
-    expect(typed('lathe')).toEqual(['CYCLE93', 'CYCLE95', 'CYCLE97', 'CYCLE99', 'CYCLE92', 'CYCLE930', 'CYCLE940', 'CYCLE951', 'CYCLE952', 'CYCLE98']);
+    expect(typed('lathe')).toEqual(['CYCLE93', 'CYCLE95', 'CYCLE97', 'CYCLE99', 'CYCLE92', 'CYCLE930', 'CYCLE940', 'CYCLE951', 'CYCLE952', 'CYCLE98', 'CYCLE94', 'CYCLE96']);
     expect(typed('mill')).toEqual([]);
     // The milling and drilling cycles, the contour call both technologies use, and every other entry are unmarked.
-    for (const code of ['CYCLE61', 'POCKET3', 'POCKET4', 'SLOT1', 'SLOT2', 'CYCLE72', 'CYCLE81', 'CYCLE82', 'CYCLE83', 'CYCLE84', 'CYCLE840', 'CYCLE85', 'CYCLE86', 'CYCLE87', 'CYCLE88', 'CYCLE89', 'CYCLE62', 'CYCLE800']) {
+    for (const code of ['CYCLE61', 'POCKET3', 'POCKET4', 'SLOT1', 'SLOT2', 'CYCLE72', 'LONGHOLE', 'CYCLE70', 'CYCLE71', 'CYCLE76', 'CYCLE77', 'CYCLE78', 'CYCLE79', 'CYCLE90', 'HOLES1', 'HOLES2', 'CYCLE801', 'CYCLE81', 'CYCLE82', 'CYCLE83', 'CYCLE84', 'CYCLE840', 'CYCLE85', 'CYCLE86', 'CYCLE87', 'CYCLE88', 'CYCLE89', 'CYCLE62', 'CYCLE800']) {
       expect(lookupCode(sinumerik.db, code)?.machineType, code).toBeUndefined();
     }
     // Every marked entry is on the owner's review page, and no other database marks one.
@@ -1236,7 +1247,9 @@ describe('P4b follow-ups (v1.2.0)', () => {
   it('P4b fix batch 3 (NC-1, NC-6): the subprogram calls carry call, and CYCL CALL POS a feed for its block only', () => {
     const calls = (db: CodeDb): string[] => db.codes.filter((e) => e.call === true).map((e) => e.code);
     expect(calls(heidenhain.db)).toEqual(['CALL LBL', 'CALL PGM']);
-    expect(calls(sinumerik.db)).toEqual(['CALL', 'PCALL', 'EXTCALL']);
+    // The position patterns run the modal drilling cycle at points of their own, like a call: the
+    // transforms refuse them, and Expand Drilling Cycles refuses one under MCALL.
+    expect(calls(sinumerik.db)).toEqual(['HOLES1', 'HOLES2', 'CYCLE801', 'CALL', 'PCALL', 'EXTCALL']);
     expect(calls(okuma.db)).toEqual(['CALL', 'MODIN']);
     // A cycle entry is never a call: Expand Drilling Cycles reads CYCL CALL and M99 itself.
     for (const db of [fanuc.db, heidenhain.db, sinumerik.db, okuma.db]) {

@@ -1,6 +1,6 @@
 # TODO
 
-The open items of gEdit, and only those. Last updated 2026-12-11.
+The open items of gEdit, and only those. Last updated 2026-12-25, with the control help round (templates and code entries written from the manuals).
 
 - The release of v1.2.0 followed [the finish plan](docs/planning/v1.2-finish.md): part A was the session, part B the owner's test of the release build. Part C is what stays marked after the tag, part D what comes after.
 - The list as it stood on 2026-10-28, with its history of finished items, is [archived](docs/planning/archive/todo-2026-10.md). Nothing in it is open work unless it is repeated here or in part D of the finish plan.
@@ -13,8 +13,8 @@ An item marked "(state unknown since 2026-10-28)" was open in the archived list 
 These stay marked in the app ("verify" on a machine fact, "review pending" on a template or a code entry) until someone with the control or the machine reads them. They have no date. See [part C of the finish plan](docs/planning/v1.2-finish.md#c-kept-marked-after-the-tag-no-longer-holds-the-tag).
 
 - [ ] **The review pages** in [`docs/planning/reviews/`](docs/planning/reviews/README.md), the open boxes in each:
-  - [templates](docs/planning/reviews/templates.md): 49
-  - [code data](docs/planning/reviews/code-data.md): 239
+  - [templates](docs/planning/reviews/templates.md): 111
+  - [code data](docs/planning/reviews/code-data.md): 322
   - [machine facts](docs/planning/reviews/machine-facts.md): 57
   - [manual checks](docs/planning/reviews/manual-checks.md): 103
   - [exit goldens](docs/planning/reviews/exit-goldens.md): 132
@@ -57,6 +57,17 @@ Left by the move of the built-in commands to Rust, the demo scripts, Backplot an
 - [ ] **A pressed state for the ribbon's toggle buttons** (Insert Panel, Dark Mode, the Backplot options).
 - [ ] **Import preview, more than 50 refusals:** the row that stands for "and more" is shown as a refusal of "The whole file"; the message `configuration.preview.moreRefusals` exists and is not used.
 - [ ] **Backplot** draws lines only. Arcs, a stock block and a simulation are not planned; see [the roadmap](docs/planning/roadmap.md#not-planned).
+
+## Left by the control help round (2026-12-25)
+
+- [ ] **Renumber and `G10 L50`/`L52` … `G11`** (Fanuc): between those blocks `N` is a parameter number, and Renumber has no handling for it (read in the code, not tried). Write a test that shows it, then the fix.
+- [ ] **Okuma feed per revolution without `G95`:** the shipped `face-drill` (`G74`), `threading` (`G71`) and `lap-rough-finish` write none of their own.
+- [ ] **Okuma `G178`/`G179`:** the words `LD` and `LK` are not in the entry, because the reader does not take `LD5` as the address `LD`.
+- [ ] **Okuma cycle entries of before:** their hover parameters still allow 0 for `D`, `F`, `H` and `L`.
+- [ ] **Fanuc `G8` and `G54.4`** cannot carry the "alone" flag yet: the check would report the code's own `P` word.
+- [ ] **Fanuc lathe `rough-finish`:** the depth of cut still accepts 0.
+- [ ] **Gaps per control:** [the control help coverage page](docs/planning/control-help-coverage.md).
+- [ ] **Manuals that have arrived:** the OSP-P200M manual for an Okuma machining-centre profile (roadmap R9) and programming manuals for Citizen, Traub and WFL presets are in the knowledge base now; see the last section of [the coverage page](docs/planning/control-help-coverage.md#controls-in-the-knowledge-base-that-gedit-has-no-profile-for).
 
 ## After v1.2.0
 

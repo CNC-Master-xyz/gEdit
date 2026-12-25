@@ -204,7 +204,7 @@ describe('which cycles (rule 1)', () => {
     const codes = cycleEntries(view.db).map((e) => e.code);
     expect(codes).toContain('G181');
     expect(codes).not.toContain('G107'); // verify
-    expect(codes).not.toContain('G178'); // no parameters
+    expect(codes).not.toContain('G190'); // no parameters
     const order = view.db.codes.map((e) => e.code);
     expect(codes).toEqual([...codes].sort((a, b) => order.indexOf(a) - order.indexOf(b)));
     expect(cycleEntries(viewOf('heidenhain-klartext').db).map((e) => e.code)).toContain('CYCL DEF 200');
@@ -324,7 +324,7 @@ describe('which cycles (rule 1)', () => {
     const view = viewOf('okuma-osp', { numberInput: 'okuma-1mm' });
     const verify = docOf(view, ['G107 C10'], 1);
     expect(cycleFormAt(verify.input, view, verify.after)).toEqual({ ok: false, reason: CYCLE_FORM_REFUSALS.verify });
-    const none = docOf(view, ['G178 X10'], 1);
+    const none = docOf(view, ['G190 X10'], 1);
     expect(cycleFormAt(none.input, view, none.after)).toEqual({ ok: false, reason: CYCLE_FORM_REFUSALS.noParams });
     const plain = docOf(view, ['G00 X50 Z5'], 1);
     expect(cycleFormAt(plain.input, view, plain.after)).toBeNull();

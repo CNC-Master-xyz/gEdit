@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "heidenhain",
+  "profile": "heidenhain-klartext",
+  "template": "slot",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 4,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "5 CYCL DEF 253 SLOT MILLING ~\n    Q215=0 ;SCOPE ~\n    Q218=60 ;SLOT LENGTH ~\n    Q219=14 ;SLOT WIDTH ~\n    Q368=0.3 ;SIDE ALLOWANCE ~\n    Q374=0 ;ROTATION ~\n    Q367=0 ;SLOT POSITION ~\n    Q207=500 ;MILLING FEED ~\n    Q351=+1 ;CLIMB OR CONVENTIONAL ~\n    Q201=-8 ;DEPTH ~\n    Q202=2.5 ;INFEED ~\n    Q369=0.2 ;FLOOR ALLOWANCE ~\n    Q206=150 ;PLUNGE FEED ~\n    Q338=0 ;FINISHING INFEED ~\n    Q200=2 ;CLEARANCE ~\n    Q203=0 ;SURFACE ~\n    Q204=50 ;2ND CLEARANCE ~\n    Q366=2 ;PLUNGING ~\n    Q385=350 ;FINISHING FEED ~\n    Q439=0 ;FEED REFERENCE\n6 L X+60 Y+50 R0 FMAX M99"
+}

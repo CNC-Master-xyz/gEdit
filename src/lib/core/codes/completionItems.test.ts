@@ -57,6 +57,7 @@ describe('completion: what is offered', () => {
   // 2026-09: with the older-format rigid tapping cycles G84.2 and G84.3.
   it('offers G80 to G89 for "G8"', () => {
     expect(labels('N10 G8|', fanucProfile, fanuc)).toEqual([
+      'G8',
       'G80',
       'G81',
       'G82',
@@ -137,7 +138,7 @@ describe('completion: what is offered', () => {
     // entries of M9 (WP9.1), CYCLE800 and CYCLE832, between them.
     const cycles = [
       'CYCLE81', 'CYCLE82', 'CYCLE83', 'CYCLE84', 'CYCLE85', 'CYCLE86', 'CYCLE87', 'CYCLE88', 'CYCLE89',
-      'CYCLE800', 'CYCLE832', 'CYCLE840',
+      'CYCLE800', 'CYCLE801', 'CYCLE832', 'CYCLE840',
     ];
     expect(labels('N80 CYCLE8|', sinumerikProfile, sinumerik)).toEqual(cycles);
     expect(labels('N200 MCALL CYCLE8|', sinumerikProfile, sinumerik)).toEqual(cycles);

@@ -6,6 +6,26 @@ What changed in each release of gEdit, written for the person who edits NC progr
 
 <!-- Add one line for the user in the same commit as the change, under ### Added, ### Changed, ### Fixed or ### Removed (make the group when you need it). At a release: rename this heading to the version and date, delete this comment and put a new empty Unreleased above. -->
 
+The built-in help of every control now covers more: 111 templates instead of 50, and 69 new codes and cycles that the hover text, the inspector and Edit Cycle explain. All of it is written from the control manuals and marked *review pending*: nothing was tried on a control, so check what a template writes against your own.
+
+### Added
+
+- **Fanuc mill:** left-hand rigid tapping, three more boring cycles (fine boring, spindle stop, dwell), setting a work offset (`G10 L2`, `L20`), local zero point, rotation, tilted working plane and a subprogram call. New codes such as `G31`, `G54.4` and `M96`/`M97`.
+- **Fanuc lathe:** face roughing (`G72`), pattern repeating (`G73`), threading pass by pass, face grooving, rigid tapping on the face, drilling on the side and a subprogram call. G-code system B has its own versions where the cycle is written differently. New codes include `G83.5`, `G83.6`, `G87.5`, `G87.6` and polygon turning.
+- **Heidenhain Klartext:** reaming, boring, deep-hole drilling, floating-holder tapping, bore and thread milling, pockets, slot, face milling, point patterns, datum shift, tilting the plane, subprograms and section repeat. New cycle entries such as 204, 225, 241 and 263 to 267.
+- **Okuma:** turning-spindle tapping, threading on the face, grooving, driven-tool deep-hole drilling and tapping, and subprograms. New codes include left-hand driven tapping (`G298`) and the M codes for waits, barriers and overrides.
+- **Sinumerik:** grooving, parting off, thread turning with `CYCLE97`, reaming, boring, tapping with a compensating chuck, hole patterns, pockets, face milling, swivelling (`CYCLE800`) and offset with rotation. New entries for the hole patterns, spigots, thread milling, `G450`/`G451` and `OFFN`.
+- **Templates of v1.2.0** had small corrections: Okuma fields now refuse 0 where the control needs more, Sinumerik safety distances must be above 0, and the Fanuc roughing template asks for a finishing feed.
+
+### Fixed
+
+These four problems were in templates that shipped with v1.2.0:
+
+- **Fanuc lathe, system B, drilling on the face:** the `R` point was written under `G90`. The manuals disagree whether it is then a distance or a position; read as a position, the tool could go at rapid into the part. System B now has its own version under `G91`.
+- **Fanuc lathe, drilling on the face:** the sample values put the `R` point on the face itself.
+- **Okuma, driven-tool drilling:** the turning spindle was not stopped and the C axis not released before `M110`; the control refuses that.
+- **Sinumerik thread turning (`CYCLE99`):** the sample cut towards the chuck with `M4`, which is a left-hand thread.
+
 ## v1.2.0 (2026-12-08)
 
 The first public 1.x release of gEdit, the desktop editor for the NC programs that come out of a CAM post-processor. It includes everything of [v1.0.0](https://github.com/CNC-Master-xyz/gEdit/blob/v1.2.0/CHANGELOG.md#v100-2026-10-10) and [v1.1.0](https://github.com/CNC-Master-xyz/gEdit/blob/v1.2.0/CHANGELOG.md#v110-2026-10-17), which were built but never published, so if you come from v0.5.0 this is everything that changed for you.

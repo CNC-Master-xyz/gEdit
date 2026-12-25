@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-220 entries of the code databases carry `"review": "pending"`. Bug-fix round 1 filled them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+299 entries of the code databases have a row here and carry `"review": "pending"`. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 
@@ -9,19 +9,19 @@ How to work through it:
 3. The source column is what the round recorded. The record names the manual and the pages by topic, not per entry; where the page of one entry is not recorded, the row says so.
 4. When a dialect is fully ticked, a later batch removes the marks.
 
-The record in bugfix-round-1.md section 7 counts the entries differently (10 Okuma, 24 Sinumerik, 24 Klartext, "the Fanuc entries"); these are the counts in the data today, from the `review: pending` marks of the files (151 before the v1.2.0 NC fix round, 33 added there, 23 added by P4b, and 13 that no earlier count had a row for: the three system B turning passes that the system A file also carries, and ten Sinumerik drilling and tapping cycles; their rows are below):
+The record in bugfix-round-1.md section 7 counts the entries differently (10 Okuma, 24 Sinumerik, 24 Klartext, "the Fanuc entries"); these are the counts in the data today, from the `review: pending` marks of the files (151 before the v1.2.0 NC fix round, 33 added there, 23 added by P4b, 79 added by the [control help round](#added-in-the-control-help-round), and 13 that no earlier count had a row for: the three system B turning passes that the system A file also carries, and ten Sinumerik drilling and tapping cycles; their rows are below):
 
 | Dialect | File | Entries |
 |---|---|---|
-| Fanuc mill | `fanuc.json` | 35 |
-| Fanuc lathe (system A) | `fanuc-lathe.json` | 18 |
-| Fanuc lathe, system B | `fanuc-lathe-b.json` | 4 |
-| Heidenhain Klartext | `heidenhain.json` | 60 |
-| Okuma | `okuma.json` | 23 |
-| Sinumerik (turning and milling) | `sinumerik.json` | 80 |
-| **Total** | | **220** |
+| Fanuc mill | `fanuc.json` | 49 |
+| Fanuc lathe (system A) | `fanuc-lathe.json` | 24 |
+| Fanuc lathe, system B | `fanuc-lathe-b.json` | 14 |
+| Heidenhain Klartext | `heidenhain.json` | 71 |
+| Okuma | `okuma.json` | 45 |
+| Sinumerik (turning and milling) | `sinumerik.json` | 96 |
+| **Total** | | **299** |
 
-The 49 templates have their own page: [templates.md](templates.md).
+The 111 templates have their own page: [templates.md](templates.md).
 
 ## Added in the v1.2.0 NC fix round
 
@@ -188,9 +188,145 @@ These two Sinumerik entries carry no `review` mark and are not in the counts abo
 | [x] | `G74` | Reference point approach | Source not recorded on this page (set by the data, answered by the owner) | **Answered by the owner, 2026-10-22:** `G74` is a rapid move to the reference points of the axes written with it (the values say which axes). Nothing more to read. |
 | [ ] | `G75` | Approach a fixed machine point | Source not recorded on this page (the manual fact is in the entry's description) | Read that the axes written with it move at rapid traverse, each on its own, to the fixed point `FP=` names, in machine coordinates, and that the values of the axis words are not positions. The manual states the rapid traverse. |
 
+## Added in the control help round
+
+79 entries have a new row here (2026-12-25): the 69 entries the round added to the code files, the four Okuma entries it corrected and marked for review for the first time (`G178`, `G179`, `G183`, `G190`), and six Fanuc system B cycle entries whose text changed and had no row (`G83` to `G89`). Four more entries that already had a row changed; they are in the last table of this section. The sources name the manual by document number and PDF page. All of it is review pending: nothing was tried on a control.
+
+### Fanuc mill: added in the control help round (14)
+
+File `fanuc.json`.
+
+| Done | Code | Label | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `G4.1` | Stop reading ahead | B-64694EN p.615-616 | The `P` values and the `I` word, which needs parameter 11279 bit 5. |
+| [ ] | `G8` | Look-ahead contour control, older form | B-64694EN p.597-598 | That it holds one block ahead and is switched off with the same code; it must stand in a block of its own. |
+| [ ] | `G11` | End of data entry | B-64694EN p.572-576 | Which `G10` forms open data entry on your control. |
+| [ ] | `G22` | Protected area on | B-64694EN p.909-911 | The corner words as machine coordinates, and that the block stands alone. |
+| [ ] | `G23` | Protected area off | B-64694EN p.910-911 | That it switches the protected area off. |
+| [ ] | `G25` | Spindle speed check off | B-64694EN p.186-187, p.63 | That your mill has the spindle speed check. |
+| [ ] | `G26` | Spindle speed check on | B-64694EN p.186-188, p.63 | The words and units, parameter 4900 bit 0, and which of `R` and `I` counts. |
+| [ ] | `G28.2` | Return to the reference point, no in-position check | B-64694EN p.141-143, p.63 | That it behaves as `G28` without the in-position check. |
+| [ ] | `G30.2` | Return to the 2nd, 3rd or 4th reference point, no in-position check | B-64694EN p.141-143, p.63 | As `G28.2`, for the second, third and fourth reference point. |
+| [ ] | `G31` | Move until a signal comes | B-64694EN p.113-118 | That gEdit reads it as one feed move to the programmed position; `P90` allows one axis only. |
+| [ ] | `G53.2` | Machine coordinates at feed | B-64694EN p.149-151; B-64484EN p.201-202, p.835-836 | That it takes `G0`/`G1` in machine coordinates for one block, and not under tool centre point control. |
+| [ ] | `G54.4` | Workpiece set-up error compensation | B-64484EN p.374, p.380-383 | The `P` values, that it makes no move, and that it stands in a block of its own. |
+| [ ] | `M96` | Interrupt macro on | B-64694EN p.513-516 | Whether your builder uses other M numbers (parameters 6033, 6034). |
+| [ ] | `M97` | Interrupt macro off | B-64694EN p.513-516 | As `M96`. |
+
+### Fanuc lathe (system A): added in the control help round (6)
+
+File `fanuc-lathe.json`.
+
+| Done | Code | Label | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `G50.2` | Polygon turning off | B-64694EN p.622-624 | That the polygon turning option is there and `G250` is its other spelling. |
+| [ ] | `G51.2` | Polygon turning on | B-64694EN p.622-624 | The words `P`, `Q` and `R`; `R` only with two spindles. |
+| [ ] | `G83.5` | High-speed peck drilling on the face | B-64694EN-1 p.95, p.97-99; B-64484EN-1 p.92-95, p.104 | That your control has it (not checked on controls older than 30i and 0i-F) and the retract. |
+| [ ] | `G83.6` | Peck drilling with full retract on the face | B-64694EN-1 p.95, p.97-99; B-64484EN-1 p.92-95, p.104 | As `G83.5`, with a full retract after each peck. |
+| [ ] | `G87.5` | High-speed peck drilling on the side | B-64694EN-1 p.95, p.97-99; B-64484EN-1 p.92-95, p.104 | As `G83.5`, for drilling on the side. |
+| [ ] | `G87.6` | Peck drilling with full retract on the side | B-64694EN-1 p.95, p.97-99; B-64484EN-1 p.92-95, p.104 | As `G83.6`, for drilling on the side. |
+
+### Fanuc lathe, system B: added in the control help round (10)
+
+File `fanuc-lathe-b.json`.
+
+| Done | Code | Label | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `G83.5` | High-speed peck drilling on the face | B-64694EN-1 p.95, p.97-99; B-64484EN-1 p.92-95, p.104 | That your control has it (not checked on controls older than 30i and 0i-F) and the retract. |
+| [ ] | `G83.6` | Peck drilling with full retract on the face | B-64694EN-1 p.95, p.97-99; B-64484EN-1 p.92-95, p.104 | As `G83.5`, with a full retract after each peck. |
+| [ ] | `G87.5` | High-speed peck drilling on the side | B-64694EN-1 p.95, p.97-99; B-64484EN-1 p.92-95, p.104 | As `G83.5`, for drilling on the side. |
+| [ ] | `G87.6` | Peck drilling with full retract on the side | B-64694EN-1 p.95, p.97-99; B-64484EN-1 p.92-95, p.104 | As `G83.6`, for drilling on the side. |
+| [ ] | `G83` | Drilling cycle on the face | B-64694EN-1 p.97 | **Changed in the control help round:** the label of `R`: a distance from the start level under `G91`; under `G90` it depends on the control and parameter 5102 bit 6, so a shift of the cycle is refused. Check what your control does. |
+| [ ] | `G84` | Tapping cycle on the face | B-64694EN-1 p.97 | **Changed in the control help round:** the label of `R`: a distance from the start level under `G91`; under `G90` it depends on the control and parameter 5102 bit 6, so a shift of the cycle is refused. Check what your control does. |
+| [ ] | `G85` | Boring cycle on the face | B-64694EN-1 p.97 | **Changed in the control help round:** the label of `R`: a distance from the start level under `G91`; under `G90` it depends on the control and parameter 5102 bit 6, so a shift of the cycle is refused. Check what your control does. |
+| [ ] | `G87` | Drilling cycle on the side | B-64694EN-1 p.97 | **Changed in the control help round:** the label of `R`: a distance from the start level under `G91`; under `G90` it depends on the control and parameter 5102 bit 6, so a shift of the cycle is refused. Check what your control does. |
+| [ ] | `G88` | Tapping cycle on the side | B-64694EN-1 p.97 | **Changed in the control help round:** the label of `R`: a distance from the start level under `G91`; under `G90` it depends on the control and parameter 5102 bit 6, so a shift of the cycle is refused. Check what your control does. |
+| [ ] | `G89` | Boring cycle on the side | B-64694EN-1 p.97 | **Changed in the control help round:** the label of `R`: a distance from the start level under `G91`; under `G90` it depends on the control and parameter 5102 bit 6, so a shift of the cycle is refused. Check what your control does. |
+
+### Heidenhain Klartext: added in the control help round (11)
+
+File `heidenhain.json`.
+
+| Done | Code | Label | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `CYCL DEF 12` | Program call as a cycle | 892905-18 p.368 | The called program is not followed as a call by the scripts. |
+| [ ] | `CYCL DEF 13` | Spindle orientation | 892905-18 p.369 | The angle and the label. |
+| [ ] | `CYCL DEF 204` | Back boring cycle | 892905-18 p.102-105 | The `Q` parameters and their order, and the tool length measured to the lower edge of the bar. |
+| [ ] | `CYCL DEF 241` | Single-lip deep-hole drilling cycle | 892905-18 p.117-120 | Which of `Q401`, `Q202`, `Q212`, `Q205` your control has. |
+| [ ] | `CYCL DEF 263` | Thread milling with countersinking | 892905-18 p.152-155 | The parameters, and what `Q512=0` means (the manual does not say). |
+| [ ] | `CYCL DEF 264` | Thread drilling and milling | 892905-18 p.156-159 | As cycle 263. |
+| [ ] | `CYCL DEF 265` | Helical thread drilling and milling | 892905-18 p.160-163 | The parameters and their order. |
+| [ ] | `CYCL DEF 267` | Outside thread milling | 892905-18 p.164-167 | As cycle 263, with `Q355`. |
+| [ ] | `CYCL DEF 258` | Polygon stud | 892905-18 p.206-211 | The parameters; a negative `Q368` has a meaning of its own. |
+| [ ] | `CYCL DEF 232` | Face milling, older cycle | 892905-18 p.399-403 | That `Q227` is above `Q386`, and that the start point is a position of its own. |
+| [ ] | `CYCL DEF 225` | Engraving | 892905-18 p.393-398 | Which of `Q367` and `Q574` your control has. |
+
+### Okuma: added in the control help round (22)
+
+File `okuma.json`.
+
+| Done | Code | Label | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `G178` | Driven-tool synchronized tapping, forward | LG33-019-R22 p.233-238; LG33-013-R4 p.170-172 | **Changed in the control help round:** words `X Z C R I K F D J Q L` added and the description says how `F` is worked out. `D` as an angle is our reading; `LD` and `LK` are not in the entry. |
+| [ ] | `G179` | Driven-tool synchronized tapping, reverse | LG33-019-R22 p.233-238; LG33-013-R4 p.170-172 | **Changed in the control help round:** as `G178`. |
+| [ ] | `G183` | Driven-tool deep-hole drilling | LG33-019-R22 p.221-222, p.248-249 | **Changed in the control help round:** `L` is now the depth after which the drill comes right out, as a diameter value. Check it on the machine, also for a hole in the face. |
+| [ ] | `G190` | Driven-tool keyway cutting on the face or the side | LG33-019-R22 p.215-216, p.230-232 | **Changed in the control help round:** the label now says on the face or the side. It has no words yet. |
+| [ ] | `G298` | Driven-tool tapping, left-hand | LG33-019-R22 p.209-210, p.245-247 | Its words and flags as `G184`; only with `G94`; whether a setting makes it synchronized. |
+| [ ] | `M20` | Tailstock barrier off | LG33-019-R22 p.77, p.525 | That your machine has the tailstock barrier. |
+| [ ] | `M21` | Tailstock barrier on | LG33-019-R22 p.77, p.525 | As `M20`. |
+| [ ] | `M57` | Wait for the spindle again | LG33-019-R22 p.78, p.526; LG32-164-R30 p.541-543 | That it waits for the spindle again after `M63`. |
+| [ ] | `M58` | Chuck pressure low | LG33-019-R22 p.526 | That your chuck has two pressures. |
+| [ ] | `M59` | Chuck pressure high | LG33-019-R22 p.526 | As `M58`. |
+| [ ] | `M63` | Do not wait for the spindle | LG33-019-R22 p.78, p.526; LG32-164-R30 p.541-543 | Whether it holds for one block only or until `M57` (a machine setting). |
+| [ ] | `M86` | Turret always indexes clockwise | LG33-019-R22 p.79, p.527 | The turret direction. |
+| [ ] | `M87` | Turret direction free again | LG33-019-R22 p.79, p.527 | As `M86`. |
+| [ ] | `M136` | Return to the cycle start point | LG33-019-R22 p.79, p.212-214, p.528; LG32-164-R30 p.403 | That it returns to the cycle start point. |
+| [ ] | `M140` | Tapping without waiting for the driven-tool speed | LG33-019-R22 p.79, p.214 | That tapping does not wait for the driven-tool speed. |
+| [ ] | `M141` | Do not clamp the C axis in this cycle | LG33-019-R22 p.79, p.83, p.214 | That the C axis is not clamped in the cycle. |
+| [ ] | `M160` | Feed override active again | LG33-019-R22 p.80, p.528 | The override behaviour. |
+| [ ] | `M161` | Feed override ignored | LG33-019-R22 p.80, p.528 | As `M160`. |
+| [ ] | `M162` | Driven-tool speed override active again | LG33-019-R22 p.80, p.528 | The driven-tool speed override. |
+| [ ] | `M163` | Driven-tool speed override ignored | LG33-019-R22 p.80, p.528 | As `M162`. |
+| [ ] | `M164` | Feed hold and single block active again | LG33-019-R22 p.80, p.528 | Feed hold and single block. |
+| [ ] | `M165` | Feed hold and single block ignored | LG33-019-R22 p.80, p.528 | As `M164`. |
+
+### Sinumerik: added in the control help round (16)
+
+File `sinumerik.json`.
+
+| Done | Code | Label | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `HOLES1` | Row of holes | 840D sl NC programming, SW 4.94 (2020) p.1031; 840D cycles manual LY4401.10092 (2004) p.95-97 | The arguments, and that it starts the modal cycle at positions that are not written. |
+| [ ] | `HOLES2` | Circle of holes | 840D sl NC programming, SW 4.94 (2020) p.1031-1033; 840D cycles manual LY4401.10092 (2004) p.99-101 | As `HOLES1`; a step angle of 0 spreads evenly. |
+| [ ] | `CYCLE801` | Grid of holes | 840D sl NC programming, SW 4.94 (2020) p.1101-1102; 840D cycles manual LY4401.10092 (2004) p.102 | The argument order; the older form has 7 arguments. |
+| [ ] | `LONGHOLE` | Elongated hole cycle | 840D sl NC programming, SW 4.94 (2020) p.1043-1048; 840D cycles manual LY4401.10092 (2004) p.117-121 | The argument order; the older form puts the slots on a circle. |
+| [ ] | `CYCLE70` | Thread milling cycle | 840D sl NC programming, SW 4.94 (2020) p.1055-1056 | The argument order (current controls only). |
+| [ ] | `CYCLE71` | Face milling cycle (older cycle) | 840D cycles manual LY4401.10092 (2004) p.158-163 | The argument order; current controls use `CYCLE61`. |
+| [ ] | `CYCLE76` | Rectangular spigot milling cycle | 840D sl NC programming, SW 4.94 (2020) p.1059-1062; 840D cycles manual LY4401.10092 (2004) p.174 | The argument order and the tool-axis `_ZFS`. |
+| [ ] | `CYCLE77` | Circular spigot milling cycle | 840D sl NC programming, SW 4.94 (2020) p.1062-1064; 840D cycles manual LY4401.10092 (2004) p.180-183 | The argument order and the positions. |
+| [ ] | `CYCLE78` | Drilling and thread milling cycle | 840D sl NC programming, SW 4.94 (2020) p.1064-1066 | The argument order; `_FFA` decides the feed unit. |
+| [ ] | `CYCLE79` | Polygon milling cycle | 840D sl NC programming, SW 4.94 (2020) p.1066-1068 | The argument order. |
+| [ ] | `CYCLE90` | Thread milling cycle (older cycle) | 840D cycles manual LY4401.10092 (2004) p.110-115 | The argument order; current controls use `CYCLE70`. |
+| [ ] | `CYCLE94` | Undercut cycle, forms E and F (older cycle) | 840D cycles manual LY4401.10092 (2004) p.295-297 | The four arguments; current controls use `CYCLE940`; marked as a turning cycle. |
+| [ ] | `CYCLE96` | Thread undercut cycle (older cycle) | 840D cycles manual LY4401.10092 (2004) p.312-314 | As `CYCLE94`. |
+| [ ] | `OFFN` | Contour allowance | 840D sl NC programming, SW 4.94 (2020) p.251, p.699-700, p.714 | Scripts do not scale it under a multiply; translate and mirror refuse the block. |
+| [ ] | `G450` | Outside corners on an arc | 840D sl NC programming, SW 4.94 (2020) p.267-270 | That it is modal and in force for outside corners. |
+| [ ] | `G451` | Outside corners to the intersection | 840D sl NC programming, SW 4.94 (2020) p.267-270 | As `G450`. |
+
+### Changed in the control help round, already on this page (4)
+
+These rows are on the page already (under their section above). Read the change; tick again when it is right.
+
+| Done | Code | Label | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `G52` | Local coordinate system | B-64694EN p.164-165 | **Changed in the control help round:** the description now says it sets a local coordinate system inside every work offset (`G54` to `G59`). |
+| [ ] | `CYCL DEF 262` | Thread milling cycle | 892905-18 p.146-151 | **Changed in the control help round:** the label of `Q355` (threads per offset step) and of `Q512` (approach feed). |
+| [ ] | `CYCLE92` | Parting-off cycle | 840D sl NC programming, SW 4.94 (2020) p.1080-1082 | **Changed in the control help round:** `_DMODE` and `_AMODE` added (17 arguments). |
+| [ ] | `CYCLE930` | Grooving cycle | 840D sl NC programming, SW 4.94 (2020) p.1121-1123 | **Changed in the control help round:** `_NR`, `_FALX`, `_FALZ`, `_DMODE` and `_AMODE` added (26 arguments). |
+
 ## Fanuc mill
 
-File `fanuc.json`, 35 entries (24 below, 1 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 10 in [the P4b section](#added-in-p4b-drilling-cycles-time-and-limits)).
+File `fanuc.json`, 49 entries (24 below, 14 in [the control help section](#added-in-the-control-help-round), 1 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 10 in [the P4b section](#added-in-p4b-drilling-cycles-time-and-limits)).
 
 ### Fanuc mill: Motion, reference positions and coordinate system (9)
 
@@ -233,7 +369,7 @@ File `fanuc.json`, 35 entries (24 below, 1 in [the v1.2.0 section](#added-in-the
 
 ## Fanuc lathe (system A)
 
-File `fanuc-lathe.json`, 18 entries (15 below, 3 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round)).
+File `fanuc-lathe.json`, 24 entries (15 below, 3 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 6 in [the control help section](#added-in-the-control-help-round)).
 
 ### Fanuc lathe (system A): Compensation (G40-G49 family) (2)
 
@@ -274,7 +410,7 @@ These three are in the data of the system A file as well as in the system B file
 
 ## Fanuc lathe, system B
 
-File `fanuc-lathe-b.json`, 4 entries (1 below, 3 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round)).
+File `fanuc-lathe-b.json`, 14 entries (1 below, 3 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 10 in [the control help section](#added-in-the-control-help-round)).
 
 ### Fanuc lathe, system B: Motion, reference positions and coordinate system (1)
 
@@ -284,7 +420,7 @@ File `fanuc-lathe-b.json`, 4 entries (1 below, 3 in [the v1.2.0 section](#added-
 
 ## Heidenhain Klartext
 
-File `heidenhain.json`, 60 entries (42 below, 14 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 4 in [the P4b section](#added-in-p4b-drilling-cycles-time-and-limits)).
+File `heidenhain.json`, 71 entries (42 below, 11 in [the control help section](#added-in-the-control-help-round), 14 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 4 in [the P4b section](#added-in-p4b-drilling-cycles-time-and-limits)).
 
 ### Heidenhain Klartext: Program, stock and radius compensation (5)
 
@@ -350,7 +486,7 @@ File `heidenhain.json`, 60 entries (42 below, 14 in [the v1.2.0 section](#added-
 
 ## Okuma
 
-File `okuma.json`, 23 entries (18 below, 5 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round)).
+File `okuma.json`, 45 entries (18 below, 5 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 22 in [the control help section](#added-in-the-control-help-round)).
 
 ### Okuma: G codes (15)
 
@@ -387,7 +523,7 @@ File `okuma.json`, 23 entries (18 below, 5 in [the v1.2.0 section](#added-in-the
 
 ## Sinumerik (turning and milling)
 
-File `sinumerik.json`, 80 entries (64 below, 7 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 9 in [the P4b section](#added-in-p4b-drilling-cycles-time-and-limits)).
+File `sinumerik.json`, 96 entries (64 below, 16 in [the control help section](#added-in-the-control-help-round), 7 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 9 in [the P4b section](#added-in-p4b-drilling-cycles-time-and-limits)).
 
 ### Sinumerik (turning and milling): G codes (motion, path control, compensation) (11)
 

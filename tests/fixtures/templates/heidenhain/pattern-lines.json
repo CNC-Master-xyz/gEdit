@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "heidenhain",
+  "profile": "heidenhain-klartext",
+  "template": "pattern-lines",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 4,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "5 CYCL DEF 221 PATTERN LINES ~\n    Q225=+20 ;START 1ST AXIS ~\n    Q226=+25 ;START 2ND AXIS ~\n    Q237=18 ;SPACING 1ST AXIS ~\n    Q238=16 ;SPACING 2ND AXIS ~\n    Q242=5 ;POINTS PER ROW ~\n    Q243=3 ;NUMBER OF ROWS ~\n    Q224=0 ;ROTATION ~\n    Q200=2 ;CLEARANCE ~\n    Q203=0 ;SURFACE ~\n    Q204=50 ;2ND CLEARANCE ~\n    Q301=1 ;TRAVEL HEIGHT"
+}

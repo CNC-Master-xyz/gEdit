@@ -171,7 +171,7 @@ describe('the built-in templates load', () => {
   });
 
   it('system B overrides only the templates where it differs (AD-17)', () => {
-    expect(ownTemplates('fanuc-lathe-b').map((t) => t.id)).toEqual(['program-start', 'tool-start']);
+    expect(ownTemplates('fanuc-lathe-b').map((t) => t.id)).toEqual(['program-start', 'tool-start', 'threading-passes', 'face-drill', 'face-tapping', 'side-drill']);
     const a = templatesForMachine(DBS['fanuc-lathe'].templates, 'lathe').map((t) => t.id);
     const b = templatesForMachine(DBS['fanuc-lathe-b'].templates, 'lathe').map((t) => t.id);
     expect(b).toEqual(a);
@@ -180,8 +180,11 @@ describe('the built-in templates load', () => {
   it('the Sinumerik milling profile gets a milling set beside the turning set', () => {
     const mill = templatesForMachine(DBS['sinumerik-mill'].templates, 'mill').map((t) => t.id);
     const lathe = templatesForMachine(DBS.sinumerik.templates, 'lathe').map((t) => t.id);
-    expect(mill).toEqual(['program-start', 'tool-change', 'drill', 'drill-dwell', 'peck-drill', 'tapping', 'program-end']);
-    expect(lathe).toEqual(['program-start', 'tool-start', 'stock-removal', 'threading', 'tool-end', 'program-end']);
+    expect(mill).toEqual([
+      'program-start', 'tool-change', 'drill', 'drill-dwell', 'peck-drill', 'ream', 'bore', 'tapping', 'tapping-chuck', 'hole-row', 'hole-circle',
+      'rectangular-pocket', 'circular-pocket', 'face-milling', 'swivel-plane', 'offset-rotation', 'program-end',
+    ]);
+    expect(lathe).toEqual(['program-start', 'tool-start', 'stock-removal', 'grooving', 'part-off', 'threading', 'thread-cutting', 'tool-end', 'program-end']);
   });
 
   it('T156: each Siemens profile reads its own code set, and the milling set replaces only the Program start', () => {
@@ -358,8 +361,9 @@ describe('P3b fix NC: the content', () => {
   });
 
   it('NC-04: every Sinumerik drilling template programs F before MCALL, and nothing between MCALL and its end calls the cycle at once', () => {
-    const drilling = (DBS.sinumerik.templates ?? []).filter((t) => /CYCLE8[1235-9]\(/.test(t.body));
-    expect(drilling.map((t) => t.id)).toEqual(['drill', 'drill-dwell', 'peck-drill']);
+    // CYCLE85 is left out: both its feeds are its own arguments, so its template needs no F.
+    const drilling = (DBS.sinumerik.templates ?? []).filter((t) => /CYCLE8[1236-9]\(/.test(t.body));
+    expect(drilling.map((t) => t.id)).toEqual(['drill', 'drill-dwell', 'peck-drill', 'bore', 'hole-row', 'hole-circle']);
     for (const t of drilling) {
       const lines = rendered(t, 'sinumerik-mill').split('\n');
       const open = lines.findIndex((l) => /\bMCALL\s+CYCLE8/.test(l));
@@ -398,6 +402,112 @@ describe('P3b fix NC: the content', () => {
         if (first < 0) continue;
         expect(lines[first - 1] ?? '', `${db}/${t.id}`).toMatch(/\bG0\b.*\bX-?[\d.]+.*\bZ-?[\d.]+/);
       }
+    }
+  });
+
+  /** The value of a word in a rendered block. */
+  const word = (line: string, address: string): number => Number(new RegExp(`(?:^|\\s)${address}(-?[\\d.]+)`).exec(line)?.[1] ?? NaN);
+
+  it('control help R1, R11: in system B no template drills or taps with an R word under G90, and each writes the mode of its start point', () => {
+    // Under G90 the manuals leave open whether R is a distance or an absolute position (0i-F Plus
+    // lathe p.97, cautions 2 and 3): read as absolute, R-5. is a rapid move into the part.
+    const seen: string[] = [];
+    for (const t of templatesForMachine(DBS['fanuc-lathe-b'].templates, 'lathe')) {
+      const lines = rendered(t, 'fanuc-lathe').split('\n');
+      if (!lines.some((l) => /\bG8[3-9]\b/.test(l))) continue;
+      seen.push(t.id);
+      let mode = '';
+      for (const line of lines) {
+        mode = /\bG9[01]\b/.exec(line)?.[0] ?? mode;
+        if (/\bG8[3-9]\b/.test(line)) expect(`${line}: ${mode}`, t.id).toBe(`${line}: G91`);
+        else if (/\bG0\b/.test(line)) expect(`${line}: ${mode}`, t.id).toBe(`${line}: G90`);
+      }
+      // Back in absolute positions afterwards.
+      expect(mode, t.id).toBe('G90');
+    }
+    expect(seen).toEqual(['face-drill', 'face-tapping', 'side-drill']);
+  });
+
+  it('control help R1, R2: the face cycles stop their rapid move in front of the face, at the same points in both systems', () => {
+    for (const id of ['face-drill', 'face-tapping']) {
+      const points = ['fanuc-lathe', 'fanuc-lathe-b'].map((db) => {
+        const lines = rendered(templateOf(db, id), 'fanuc-lathe').split('\n');
+        const start = word(lines.find((l) => /\bG0\b/.test(l)) ?? '', 'Z');
+        const cycle = lines.find((l) => /\bG8[34]\b/.test(l)) ?? '';
+        const r = start + word(cycle, 'R');
+        return { r, bottom: db === 'fanuc-lathe-b' ? r + word(cycle, 'Z') : word(cycle, 'Z') };
+      });
+      expect(points[0].r, id).toBeGreaterThan(0);
+      expect(points[0].bottom, id).toBeLessThan(0);
+      expect(points[1], id).toEqual(points[0]);
+    }
+  });
+
+  it('control help R2: the G76 sample is one consistent metric thread', () => {
+    const lines = rendered(templateOf('fanuc-lathe', 'threading'), 'fanuc-lathe').split('\n');
+    const start = lines.find((l) => /\bG0\b/.test(l)) ?? '';
+    const [first, second] = lines.filter((l) => /\bG76\b/.test(l));
+    const lead = word(second, 'F');
+    const height = word(second, 'P') / 1000;
+    // An external ISO thread: the height is 0.6134 times the pitch, here on a diameter of 30 mm.
+    expect(height).toBeCloseTo(0.6134 * lead, 3);
+    expect(word(second, 'X') + 2 * height).toBeCloseTo(30, 3);
+    expect(word(start, 'X')).toBeGreaterThan(30);
+    // The passes: smallest cut and allowance below the first cut, the first cut below the height.
+    expect(first).toMatch(/\bP\d{6}\b/);
+    expect(word(first, 'R')).toBeLessThan(word(second, 'Q') / 1000);
+    expect(word(first, 'Q')).toBeLessThan(word(second, 'Q'));
+    expect(word(second, 'Q') / 1000).toBeLessThan(height);
+  });
+
+  it('control help R7: every contour finished with G70 carries its own feed, and the form says why', () => {
+    // G70 ignores the F of the G71 to G73 block (0i-F Plus lathe p.76).
+    const ids = templatesForMachine(DBS['fanuc-lathe'].templates, 'lathe').filter((t) => /\bG70\b/.test(t.body)).map((t) => t.id);
+    expect(ids).toEqual(['rough-finish', 'face-rough-finish', 'pattern-finish']);
+    for (const id of ids) {
+      const t = templateOf('fanuc-lathe', id);
+      const lines = rendered(t, 'fanuc-lathe').split('\n');
+      const g70 = lines.findIndex((l) => /\bG70\b/.test(l));
+      expect(lines[g70 - 1], id).toMatch(/^N200 G1 .*\bF0\.12$/);
+      expect(t.params?.find((p) => p.id === 'ff')?.help, id).toMatch(/does not take the F of the roughing cycle/);
+      // Optional: without it the block is written without an F.
+      expect(rendered(t, 'fanuc-lathe', { ...defaults(t), ff: '' }).split('\n')[g70 - 1], id).not.toMatch(/F/);
+    }
+  });
+
+  it('control help R6: the repeat count of M98 stands in front of the four digits, and only when asked for', () => {
+    for (const [db, profileId, count] of [['fanuc', 'fanuc-gcode', 'count'], ['fanuc-lathe', 'fanuc-lathe', 'rep']] as const) {
+      const t = templateOf(db, 'subprogram-call');
+      expect(rendered(t, profileId, { ...defaults(t), prog: '2010', [count]: '3' }), db).toBe('N110 M98 P32010');
+      expect(rendered(t, profileId, { ...defaults(t), prog: '2010' }), db).toBe('N110 M98 P2010');
+      expect(rendered(t, profileId, { ...defaults(t), prog: '10', [count]: '3' }), db).toBe('N110 M98 P30010');
+      expect(t.description, db).toMatch(/8-digit program numbers/);
+    }
+  });
+
+  it('control help R9: G10 stands in a block of its own, after a block with G90', () => {
+    for (const id of ['set-work-offset', 'set-work-offset-extended']) {
+      const lines = rendered(templateOf('fanuc', id), 'fanuc-gcode').split('\n');
+      expect(lines, id).toHaveLength(2);
+      expect(lines[0], id).toBe('N110 G90');
+      expect(lines[1].match(/\bG\d+/g), id).toEqual(['G10']);
+    }
+  });
+
+  it('control help R3, R20: the tilted plane switches the length offset off before G69, and fine boring cannot stay on the wall', () => {
+    const lines = rendered(templateOf('fanuc', 'tilted-plane'), 'fanuc-gcode').split('\n');
+    expect(lines[lines.length - 2]).toMatch(/LENGTH OFFSET ON,.*RETRACT, LENGTH OFFSET OFF\)$/);
+    expect(lines[lines.length - 1]).toMatch(/ G69$/);
+    const bore = templateOf('fanuc', 'fine-boring');
+    expect(validateTemplateValues(bore, { ...defaults(bore), q: '0' }).q?.key).toBe('templates.value.belowMin');
+    expect(validateTemplateValues(bore, { ...defaults(bore), q: '0.2' }).q).toBeUndefined();
+  });
+
+  it('control help R17: every rigid tapping template says that G80 clears the speed', () => {
+    for (const db of ['fanuc', 'fanuc-lathe', 'fanuc-lathe-b']) {
+      const tapping = ownTemplates(db).filter((t) => t.body.includes('M29'));
+      expect(tapping.length, db).toBeGreaterThan(0);
+      for (const t of tapping) expect(t.description, `${db}/${t.id}`).toMatch(/After G80 the speed is cleared/);
     }
   });
 

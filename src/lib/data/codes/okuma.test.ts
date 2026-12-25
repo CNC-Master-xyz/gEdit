@@ -175,6 +175,10 @@ describe('the shipped Okuma database', () => {
       // NC-5: the turret wait of the two-turret models (programming manual, simultaneous
       // machining), so Check Program can refuse it under nose radius compensation.
       'M100',
+      // Control help round: standard and common option codes the programming manual describes
+      // (its Section 5 and its M-code table).
+      'M20', 'M21', 'M57', 'M58', 'M59', 'M63', 'M86', 'M87', 'M136', 'M140', 'M141',
+      ...range(160, 165, 'M'),
     ];
     const codes = new Set(ENTRIES.map((e) => e.code));
     expect(expected.filter((code) => !codes.has(code))).toEqual([]);
@@ -288,13 +292,13 @@ describe('what a code does to the modal state', () => {
   it('starts a cycle on every cycle entry and cancels the driven-tool cycles with G180', () => {
     expect(codesWith((e) => e.sets?.cycle === 'start')).toEqual([
       'G71', 'G72', 'G73', 'G74', 'G77', 'G78', 'G107', 'G108', 'G178', 'G179',
-      ...range(181, 191),
+      ...range(181, 191), 'G298',
     ]);
     expect(codesWith((e) => e.sets?.cycle === 'cancel')).toEqual(['G180']);
     // The turning cycles run once from their block; the driven-tool cycles repeat at every
     // following position until G180 (§6.3 of the notes).
     for (const code of ['G71', 'G72', 'G73', 'G74', 'G77', 'G78']) expect(entry(code).modal, code).toBeUndefined();
-    for (const code of ['G107', 'G108', 'G178', 'G179', 'G180', ...range(181, 191)]) {
+    for (const code of ['G107', 'G108', 'G178', 'G179', 'G180', ...range(181, 191), 'G298']) {
       expect(entry(code).modal, code).toBe(true);
       expect(entry(code).group, code).toBe('cycle');
     }
@@ -304,7 +308,7 @@ describe('what a code does to the modal state', () => {
 describe('the words a script must not scale', () => {
   it('marks every thread and tapping code as pitchFeed, and nothing else', () => {
     expect(codesWith((e) => e.pitchFeed === true)).toEqual([
-      ...range(31, 37), 'G71', 'G72', 'G77', 'G78', 'G107', 'G108', 'G112', 'G113', 'G178', 'G179', ...range(184, 188),
+      ...range(31, 37), 'G71', 'G72', 'G77', 'G78', 'G107', 'G108', 'G112', 'G113', 'G178', 'G179', ...range(184, 188), 'G298',
     ]);
     for (const code of codesWith((e) => e.pitchFeed === true)) {
       expect(['motion', 'cycle'], code).toContain(entry(code).group);
@@ -313,11 +317,11 @@ describe('the words a script must not scale', () => {
 
   // Owner decision of 2026-09-27: the speed of a tap is not scaled. The OSP manuals name
   // G77/G78 (compound tapping), G107/G108 (spindle synchronized tapping), G178/G179 and
-  // G184 (driven-tool tapping) and G36/G37 (synchronized tapping of the driven tool); the
+  // G184/G298 (driven-tool tapping, right- and left-hand) and G36/G37 (synchronized tapping of the driven tool); the
   // driven-tool threads G185–G188 and the thread passes are threading, not tapping.
   it('marks the tapping codes, and no threading code, as tapping', () => {
     expect(codesWith((e) => e.tapping === true)).toEqual([
-      'G36', 'G37', 'G77', 'G78', 'G107', 'G108', 'G178', 'G179', 'G184',
+      'G36', 'G37', 'G77', 'G78', 'G107', 'G108', 'G178', 'G179', 'G184', 'G298',
     ]);
     for (const code of codesWith((e) => e.tapping === true)) {
       expect(entry(code).pitchFeed, code).toBe(true);
@@ -428,6 +432,8 @@ const DRIVEN_TOOL_FEED: Record<string, Unit> = { ...DRIVEN_TOOL, F: 'feed' };
  * their feed per minute only; a feed per revolution is not allowed (LG33-019-R22 p.210, note 2).
  */
 const DRIVEN_TOOL_FEED_PER_MIN: Record<string, Unit> = { ...DRIVEN_TOOL, F: 'feedPerMin' };
+/** G178/G179: F follows the feed mode; D is the start angle, J the threads within the lead. */
+const SYNCHRONIZED_TAPPING: Record<string, Unit> = { F: 'feed', D: 'angle', J: 'count', Q: 'count', L: 'length' };
 
 const PARAM_UNITS: Record<string, Record<string, Unit>> = {
   G2: { L: 'length' },
@@ -468,6 +474,8 @@ const PARAM_UNITS: Record<string, Record<string, Unit>> = {
   // B1: the side contour arcs, whose format gives F in mm/min (LG33-019 chapter 9).
   G132: { L: 'length', F: 'feedPerMin' },
   G133: { L: 'length', F: 'feedPerMin' },
+  G178: SYNCHRONIZED_TAPPING,
+  G179: SYNCHRONIZED_TAPPING,
   G181: DRIVEN_TOOL_FEED_PER_MIN,
   G182: DRIVEN_TOOL_FEED_PER_MIN,
   G183: { ...DRIVEN_TOOL_FEED_PER_MIN, D: 'length', L: 'length' },
@@ -477,6 +485,7 @@ const PARAM_UNITS: Record<string, Record<string, Unit>> = {
   G187: { F: 'feedPerRev' },
   G188: { F: 'feedPerRev' },
   G189: DRIVEN_TOOL_FEED_PER_MIN,
+  G298: DRIVEN_TOOL_FEED,
   CALL: { Q: 'count' },
   MODIN: { Q: 'count' },
 };
@@ -658,7 +667,10 @@ describe('B1: the lathe codes added from the manuals', () => {
       // NC-5: the turret wait M100 refused under nose radius compensation.
       // Wave Y (T101, T102): G24, G25 and G314.
       // Wave Y data batch: G17, G18 and G19 held in force (modal), G18 at power-on.
-      'G2', 'G3', 'G17', 'G18', 'G19', 'G20', 'G21', 'G24', 'G25', 'G31', 'G32', 'G33', 'G41', 'G42', 'G75', 'G76', 'G84', 'G85', 'G86', 'G93', 'G102', 'G103', 'G119', 'G132', 'G133', 'G313', 'G314', 'GOTO', 'IF', 'M85', 'M100',
+      // Control help round: the M codes are new, G178/G179 say how F is worked out, and
+      // G183 has the meaning of its L; G190 cuts on the side too, and G298 is new.
+      'G2', 'G3', 'G17', 'G18', 'G19', 'G20', 'G21', 'G24', 'G25', 'G31', 'G32', 'G33', 'G41', 'G42', 'G75', 'G76', 'G84', 'G85', 'G86', 'G93', 'G102', 'G103', 'G119', 'G132', 'G133', 'G178', 'G179', 'G183', 'G190', 'G298', 'G313', 'G314', 'GOTO', 'IF',
+      'M20', 'M21', 'M57', 'M58', 'M59', 'M63', 'M85', 'M86', 'M87', 'M100', 'M136', 'M140', 'M141', ...range(160, 165, 'M'),
     ]);
     for (const e of ENTRIES.filter((row) => reviewOf(row) !== undefined)) expect(reviewOf(e), e.code).toBe('pending');
   });
@@ -780,5 +792,134 @@ describe('Wave Y: the plane code in force', () => {
     // ZX stays the one the geometry reads.
     const c = ctx('okuma-osp');
     expect(new ModalInterpreter(c.cp, c.db).state().plane).toBe('unknown');
+  });
+});
+
+describe('control help round: the entries added from the manuals', () => {
+  it('says that L of G183 is the depth after which the drill comes right out, not a relief', () => {
+    // OSP-P300 programming manual, deep-hole drilling: pecks of D with a small pull-back until
+    // the depth L is reached, then back to the start of the cut. The pull-back is a setting.
+    const l = entry('G183').params?.find((p) => p.address === 'L');
+    expect(l?.label).toMatch(/comes right out/);
+    expect(entry('G183').description).not.toMatch(/reliev/);
+  });
+
+  it('says how the F of the synchronized tapping cycles is worked out', () => {
+    for (const code of ['G178', 'G179']) {
+      expect(entry(code).description, code).toMatch(/pitch times SB; in feed per revolution \(G95\) F is the pitch/);
+    }
+  });
+
+  it('gives the new M codes no modal state', () => {
+    // They set overrides, interlocks and waits. A modal entry in `spindle` would replace M3.
+    for (const code of ['M20', 'M21', 'M57', 'M58', 'M59', 'M63', 'M86', 'M87', 'M136', 'M140', 'M141', ...range(160, 165, 'M')]) {
+      expect(entry(code).modal, code).toBeUndefined();
+      expect(entry(code).sets, code).toBeUndefined();
+    }
+  });
+
+  it('describes the words of G178 and G179, and leaves LD and LK out', () => {
+    // OSP-P300 programming manual, synchronized tapping. The manual writes the deep-hole words LD
+    // and LK without an equals sign, and the reader takes `LD5` for no known word (only `LD=5` is
+    // LD), so a form would write them in a way the manual does not show.
+    for (const code of ['G178', 'G179']) {
+      expect(entry(code).params?.map((p) => p.address), code).toEqual(['X', 'Z', 'C', 'R', 'I', 'K', 'F', 'D', 'J', 'Q', 'L']);
+      expect(entry(code).params?.find((p) => p.address === 'D')?.label, code).toMatch(/one-point clutch/);
+    }
+    const words = tokenizeLine('G178 X50 L10 LD5 LK1', ctx('okuma-osp').cp).tokens.filter((token) => token.kind === 'word');
+    expect(words.map((token) => token.text)).toEqual(['G178', 'X50', 'L10']);
+  });
+
+  it('reads G298 as the left-hand twin of G184, with a feed per minute', () => {
+    const { code: _a, label: _b, description: _c, review: _d, params: right, ...flags } = entry('G184');
+    expect(entry('G298')).toMatchObject(flags);
+    expect(entry('G298').params?.map((p) => p.address)).toEqual(right?.map((p) => p.address));
+    expect(entry('G298').label).toMatch(/left-hand/);
+    expect(entry('G298').description).toMatch(/per minute \(G94\)/);
+  });
+
+  it('says that G190 cuts on the face and on the side', () => {
+    expect(entry('G190').label).toMatch(/face or the side/);
+  });
+});
+
+describe('control help round: the blocks of the built-in templates', () => {
+  interface Param { id: string; min?: number; max?: number; help?: string; choices?: { label: string; value: string }[] }
+  const TEMPLATES = okumaJson.templates as unknown as { id: string; body: string; description: string; params: Param[] }[];
+  const template = (id: string) => {
+    const found = TEMPLATES.find((row) => row.id === id);
+    if (!found) throw new Error(`no template ${id}`);
+    return found;
+  };
+  /** The lines of a body without the block number placeholder. */
+  const lines = (body: string): string[] => body.split('\n').map((line) => line.replace('{{N}}', ''));
+
+  it('stops the turning spindle before M110 and releases the C axis before the first C move', () => {
+    // Alarm list 1727: M110 while the spindle turns; 1726: a C move while the C axis is clamped.
+    // A reset does not clear the clamp (OSP-P300 programming manual, M words of the C axis).
+    const withC = TEMPLATES.filter((row) => /\bM110\b/.test(row.body));
+    expect(withC.map((row) => row.id)).toEqual(['live-drill', 'live-peck-drill', 'live-tap', 'live-sync-tap']);
+    for (const { id, body, description } of withC) {
+      const at = lines(body);
+      const on = at.indexOf('M110'); // alone in its block
+      const release = at.indexOf('M146');
+      expect(at.slice(0, on), id).toContain('M5');
+      expect(release, id).toBeGreaterThan(on);
+      expect(at.findIndex((line) => /\bC\{\{/.test(line)), id).toBeGreaterThan(release);
+      expect(description, id).toMatch(/stopped first \(M5\).*M146 releases the C axis/);
+      // The control is back in M146 after G180, so only the driven tool is stopped before M109.
+      expect(at.indexOf('M12'), id).toBeGreaterThan(at.indexOf('G180'));
+      expect(at.indexOf('M109'), id).toBeGreaterThan(at.indexOf('M12'));
+      expect(body, id).not.toMatch(/M147/);
+    }
+  });
+
+  it('writes G95 before the cycle where F is a feed per revolution and an earlier G94 would change it', () => {
+    for (const [id, cycle] of [['tapping', '{{hand}} '], ['grooving', 'G73 '], ['face-threading', 'G72 ']] as const) {
+      const at = lines(template(id).body);
+      expect(at, id).toContain('G95');
+      expect(at.indexOf('G95'), id).toBeLessThan(at.findIndex((line) => line.startsWith(cycle)));
+    }
+  });
+
+  it('takes no 0 where the control needs more than 0', () => {
+    // Alarm list 2376, 2393 to 2395, 2399 and 2419 to 2421 (LAP, turning and driven-tool cycles).
+    const fields: Record<string, string[]> = {
+      tapping: ['f'],
+      threading: ['d', 'h', 'f'],
+      'face-threading': ['d', 'h', 'f'],
+      grooving: ['d', 'l', 'f'],
+      'face-drill': ['d', 'f'],
+      'lap-rough-finish': ['d', 'f'],
+      'live-drill': ['f'],
+      'live-peck-drill': ['d', 'l', 'f'],
+      'live-tap': ['pitch'],
+      'live-sync-tap': ['pitch'],
+    };
+    for (const [id, ids] of Object.entries(fields)) {
+      for (const field of ids) expect(template(id).params.find((p) => p.id === field)?.min, `${id} ${field}`).toBeGreaterThan(0);
+    }
+    for (const code of ['G178', 'G179', 'G298']) {
+      expect(entry(code).params?.find((p) => p.address === 'F')?.min, code).toBeGreaterThan(0);
+    }
+  });
+
+  it('keeps C between -360 and 360, both left out (alarm 2416)', () => {
+    for (const { id, params } of TEMPLATES) {
+      for (const p of params.filter((row) => row.id === 'c')) {
+        expect(p.min, id).toBeGreaterThan(-360);
+        expect(p.max, id).toBeLessThan(360);
+      }
+    }
+  });
+
+  it('starts the LAP contour with X and Z in one block', () => {
+    const at = lines(template('lap-rough-finish').body);
+    expect(at[at.findIndex((line) => /\bG81$/.test(line)) + 1]).toMatch(/^G0 X\{\{\w+\}\} Z\{\{\w+\}\}$/);
+  });
+
+  it('says that a thread cycle without M73, M74 or M75 takes pattern 1', () => {
+    const empty = template('threading').params.find((p) => p.id === 'pattern')?.choices?.find((c) => c.value === '');
+    expect(empty?.label).toMatch(/M73/);
   });
 });

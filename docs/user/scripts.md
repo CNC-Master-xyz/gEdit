@@ -1024,8 +1024,9 @@ or divide of its axis leaves what carries it as written and lists it (*not scale
 as the size is written and not 0:
 
 - **The sizes of a cycle:** the side lengths, diameters, corner radii and stock sizes of the
-  Klartext cycles 208, 240, 251 to 257 and 262, the sizes of the Sinumerik `CYCLE61`,
-  `POCKET3`, `POCKET4`, `SLOT1`, `SLOT2`, `CYCLE72` and `CYCLE93`, and the taper and chamfer
+  Klartext cycles 208, 225, 232, 240, 251 to 258 and 262 to 267, the sizes of the Sinumerik
+  `CYCLE61`, `CYCLE70`, `CYCLE71`, `CYCLE72`, `CYCLE76` to `CYCLE79`, `CYCLE90`, `CYCLE93`,
+  `CYCLE801`, `HOLES1`, `HOLES2`, `LONGHOLE`, `POCKET3`, `POCKET4`, `SLOT1` and `SLOT2`, and the taper and chamfer
   of the Okuma thread passes `G31` to `G33`. The cycle is left with every call of it. They
   would be right only for one factor on both axes of the plane, and gEdit does not decide
   that for you.
@@ -1072,7 +1073,7 @@ refused.
 | Dialect | What moves with `Z` |
 |---|---|
 | Fanuc mill | The `R` plane of `G73`, `G74`, `G76`, `G81` to `G89` (absolute under `G90`; under `G91` it is a distance and is left) |
-| Klartext | `Q203` of cycles 200 to 209, 240 and 262 |
+| Klartext | `Q203` of cycles 200 to 209, 240, 241, 251 to 253, 256 to 258, 262 to 265 and 267 |
 | Sinumerik | `RTP`, `RFP` and `DP` of `CYCLE81` to `CYCLE89` and `CYCLE840`, and `FDEP` of `CYCLE83` |
 
 A call argument and a Klartext `Q` are absolute positions and move under `G91` as well.
@@ -1129,7 +1130,7 @@ per refused block, with the block as written and the reason in plain words.
   and their depths, allowances, the relief `R` of `G74` and `G75`, the taper `R` of `G76`, and
   counts are left as written **and listed** as values of the cycle), a Fanuc `G65` that hands a
   chosen address a number, a Sinumerik or Klartext cycle the database has not reviewed, and
-  **a call it does not know that has a number among its arguments** (`CYCLE76(…)`, a
+  **a call it does not know that has a number among its arguments** (`CYCLE60(…)`, a
   subprogram `MYSUB(10)`), since its depth could be an absolute position nobody described.
   A call with no number (`MYSUB`, `CYCLE832()`) is not a cycle with positions and is not
   touched. The Sinumerik milling cycles `CYCLE61`, `POCKET3`, `POCKET4` and `SLOT1`, the turning cycle `CYCLE95` (its contour is
@@ -1240,8 +1241,7 @@ subprogram or another part of the program, where the call cannot judge it. Klart
 251 to 253, 256 and 257 move together with their call like cycles 200 to 209 under a shift (a
 multiply or divide leaves them because of their sizes, see above). A Klartext cycle the
 database still lacks does not replace the earlier definition in the modal state, so address
-arithmetic refuses it with its calls; the same goes for cycle 20 and the pattern cycles 220 and
-221. The fix for these is database content, not the command.
+arithmetic refuses it with its calls. The fix for this is database content, not the command.
 
 ### Translate
 

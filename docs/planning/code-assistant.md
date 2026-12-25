@@ -92,7 +92,7 @@ Templates appear in the completion list with their label. Picking one inserts it
 
 **Status:** shipped in P3b (P3.4, P3.6).
 
-A template is a named piece of code with parameters, scoped to a dialect and a group (for example "Program frame", "Tool change", "Drilling", "Moves"). Inserting one opens a form with a field per parameter. On confirm, the generated code is inserted at the cursor as one undo step. The project ships a default set per control: 49 templates in all (program start and end, tool start or change, drilling, tapping, turning and threading cycles, a few moves), listed in [What ships](../user/templates.md#what-ships). Safe retract, work offset and rapid/linear/arc templates were not built (Klartext has *Straight move* and *Circle around a centre*). Every shipped template is marked "review pending" until the owner has checked it.
+A template is a named piece of code with parameters, scoped to a dialect and a group (for example "Program frame", "Tool change", "Drilling", "Moves"). Inserting one opens a form with a field per parameter. On confirm, the generated code is inserted at the cursor as one undo step. The project ships a default set per control: 111 templates in all (program start and end, tool start or change, drilling, boring, tapping, thread, turning, milling and pattern cycles, offsets and tilted planes, subprograms, a few moves), listed in [What ships](../user/templates.md#what-ships). Safe retract and rapid/linear/arc templates were not built (Klartext has *Straight move* and *Circle around a centre*). Every shipped template is marked "review pending" until the owner has checked it.
 
 Parameter options:
 

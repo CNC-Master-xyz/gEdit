@@ -318,7 +318,7 @@ question mark or lose it.
 | Program start / end | `O1234`, `:1234`, or a name in `<angle brackets>` / `M30`, `M2` | the same | `BEGIN PGM name` / `END PGM` |
 | Renumber defaults | start 10, step 10, no padding, at most 99999 and then starting over, restart at each program start, skip `%`, `O` and comment lines | the same | consecutive from 0, step 1 |
 | Jumps that point at a block number | `M98 Q`, `GOTO`, and `M99 P` into the one program of the file that calls this one are rewritten; `M98 P… Q…` and the `P`/`Q` of `G70`–`G73` are listed, never rewritten | `M98 Q`, `G70`–`G73` `P`/`Q`, `GOTO`, and `M99 P` into the one program of the file that calls this one are rewritten; `M98 P… Q…` is listed, never rewritten | none — `CALL LBL` points at a label, not at a block number |
-| Code help entries | 158 codes (7 not verified yet) and 25 addresses | 154 codes (10 not verified yet) and 26 addresses in system A, 156 codes (7 not verified yet) in system B | 131 codes (none not verified yet) and 44 addresses |
+| Code help entries | 173 codes (7 not verified yet) and 25 addresses | 175 codes (10 not verified yet) and 26 addresses in system A, 177 codes (7 not verified yet) in system B | 159 codes (none not verified yet) and 44 addresses |
 
 And the profiles of the other two controls (the Sinumerik milling profile has the same
 columns as the turning one, with the differences in
@@ -339,7 +339,7 @@ columns as the turning one, with the differences in
 | Program start / end | `O` plus up to four letters or digits, on a line of its own / `M02`, `M30`, and `RTS` for a subprogram | the `%_N_NAME_MPF` or `%NAME_MPF` header or `PROC name` / `M30`, `M2`, and `M17` or `RET` for a subprogram |
 | Renumber defaults | start 10, step 10, no padding, at most 9999 and then it stops, restart at each `O` program, skip `$`, `%`, `O` and comment lines; a name such as `NLAP1` is never renumbered | start 10, step 10, no padding, at most 2147483647 (the control's limit) and then it stops (the control wants every number once), restart at each program start, skip `%`, `;`, `PROC`, `DEF` and `EXTERN` lines; a label is never renumbered |
 | Jumps that point at a block number | `GOTO N…`, `IF […] N…`, and a LAP call (`G85`–`G88`) whose shape starts at a numbered block; always a block of the program they stand in (`CALL O…` names a program, no block) | `GOTOF`, `GOTOB`, `GOTO` and `GOTOC` followed by `N…` or by a main block `:20`; a jump to a label goes by its name |
-| Code help entries | 173 codes (6 not verified yet) and 28 addresses | 234 codes (3 not verified yet) and 20 addresses, for turning and milling alike |
+| Code help entries | 195 codes (6 not verified yet) and 28 addresses | 277 codes (3 not verified yet) and 20 addresses, for turning and milling alike |
 
 The extensions row is what the Open and Save As dialogs list for each dialect on Windows
 and Linux; which of them count in detection is under
@@ -798,11 +798,12 @@ and keeps it. `GOTOF:20` and `GOTOB:20`, written without a blank, are followed l
 **Recognised, but not explained yet.** These are read and coloured correctly, and the code
 help either leaves them out or marks them as not verified:
 
-- cycles: `CYCLE940`, `CYCLE98` and `CYCLE62` are explained, their parameters not yet; the
-  other milling cycles (`CYCLE64`, `CYCLE70`, `CYCLE76`–`CYCLE79`, `CYCLE899`, `LONGHOLE` …)
-  are coloured and listed in the program map as calls, with no code help at all (`CYCLE93`,
-  `CYCLE97`, `CYCLE800`, `CYCLE832`, `CYCLE61`, `CYCLE72`, `POCKET3`, `POCKET4`, `SLOT1` and
-  `SLOT2` are explained, with their arguments);
+- cycles: `CYCLE940`, `CYCLE98` and `CYCLE62` are explained, their parameters not yet;
+  `CYCLE60`, `CYCLE63`, `CYCLE64` and `CYCLE899` are coloured and listed in the program map as
+  calls, with no code help at all (the other cycles gEdit knows, among them `CYCLE93`,
+  `CYCLE97`, `CYCLE800`, `CYCLE832`, `CYCLE61`, `CYCLE70`, `CYCLE72`, `CYCLE76`–`CYCLE79`,
+  `POCKET3`, `POCKET4`, `SLOT1`, `SLOT2`, `LONGHOLE`, `HOLES1` and `HOLES2`, are explained,
+  with their arguments);
 - `G942` and `G952`, which the manual only lists;
 - `M19`: where an orientation stops is set up on the machine;
 - synchronized actions (`WHEN … DO`). The channel commands (`WAITM`, `WAITMC`, `WAITE`,
@@ -858,7 +859,9 @@ and the `DYN…` dynamic words, `TRANS`, `ROT`, `SCALE` and `MIRROR` and their a
 The milling cycles `CYCLE61`, `CYCLE72`, `POCKET3`, `POCKET4`, `SLOT1` and `SLOT2`, `CUT3DCC`,
 `COMPSURF`, `G601`–`G603`, `G643`–`G645`, the tolerance words `CTOL=` and `OTOL=` and the
 rounding distances `ADIS=` and `ADISPOS=` are described too
-([below](#codes-added-from-the-control-manuals)); the feed word `FP=` is not, and is coloured
+([below](#codes-added-from-the-control-manuals)), as are the hole patterns `HOLES1`,
+`HOLES2` and `CYCLE801`, the spigot, polygon and thread milling cycles, and `G450`, `G451`
+and `OFFN`; the feed word `FP=` is not, and is coloured
 and listed as a call without code help. The profile lists `A`, `B` and
 `C` as axes and as angles, so the scripts read the rotary axes of a five-axis machine in
 degrees. `TRAORI` is tool centre point control and not a coordinate frame; `TRAFOOF` ends it
@@ -984,7 +987,7 @@ hover, so read them with your manual at hand and tell the project where one is w
 - **Heidenhain Klartext.** Cycles 251, 252, 253, 254, 256 and 257 (milling), the contour cycles
   14 and 21 to 25, the cutting speed `VC`, the points `P1X` to `P3Z`, and labels for the feed of
   the `PLANE` functions and of cycle 19 (*Feed for the tilting move*). Cycle 20 and the pattern
-  cycles 220 and 221 are not described.
+  cycles 220 and 221 are described too.
 - **Okuma.** `G93` (inverse-time feed), `G119` (the C-X-Z plane), `G132` and `G133` (contour arcs
   on the cylinder surface), `G313` (turret C) and `M85` (with LAP). `G20` and `G21` are read as
   moves to machine positions (`HP` says which); `G17`, `G18` and `G119` written while radius
@@ -1004,7 +1007,7 @@ the dialects give them:
 |---|---|
 | **Fanuc mill** | Which codes start and stop the spindle and which moves are rapid; the states the control refuses a code in (`G28`, `G53` and the drilling cycles under tool centre point control; `G43.4` and `G43.5` while `G68` is on, although a tilted plane (`G68.2`, `G68.3`, `G68.4`) and tool centre point control may run together; `G53.1` outside a tilted plane); `G65` as a program call that hands its arguments over, and a word limit of eight digits. `G15` and `G16` (polar coordinates) are described and count as a frame, like `G51` (scaling), `G51.1` (mirror), `G12.1` (polar interpolation), `G7.1` (cylindrical interpolation) and `G68` (rotation). The drilling cycles `G73`, `G74`, `G76`, `G81` to `G89` carry the `R` plane that a Z shift moves |
 | **Fanuc lathe** | The same, except that it has no `G43.4` or `G43.5`; address arithmetic moves the drilling cycles `G83` to `G89` with the shift (their `Z`, and `X` for `G87` to `G89`), and the multiple repetitive cycles by their contour blocks; the `R` of a drilling cycle is a distance from the start level in system A, where it is left as written, and in system B it follows `G90`/`G91` or a machine parameter, so a block with `R` is refused there. The other lathe cycles are refused and listed |
-| **Heidenhain Klartext** | Cycles 200 to 209, 240 and 262 hold `Q203`, the surface, which a Z shift moves; **202** (boring), **208** (bore milling) and **262** (thread milling) are described. The pole `CC` is shifted with an `X` or `Y` shift. `PLANE` needs `MOVE`, `TURN` or `STAY`, and `TOOL CALL` and `M91`/`M92` are refused while `M128` is on. A modal call (`M89`) runs on polar moves (`LP`, `CP`, `CTP`) as well as on `L` moves. The tool axis comes from `TOOL CALL`, which decides the plane. Address arithmetic leaves the absolute points of an FK contour as written and warns. `END PGM` is the closing record and takes no skip mark. Cycle 19 and `PLANE SPATIAL` with all angles zero end the tilted plane for the scripts (a zero tilt turns no axis) |
+| **Heidenhain Klartext** | Cycles 200 to 209, 240, 241, 251 to 253, 256 to 258, 262 to 265 and 267 hold `Q203`, the surface, which a Z shift moves; **202** (boring), **208** (bore milling) and **262** (thread milling) are described. The pole `CC` is shifted with an `X` or `Y` shift. `PLANE` needs `MOVE`, `TURN` or `STAY`, and `TOOL CALL` and `M91`/`M92` are refused while `M128` is on. A modal call (`M89`) runs on polar moves (`LP`, `CP`, `CTP`) as well as on `L` moves. The tool axis comes from `TOOL CALL`, which decides the plane. Address arithmetic leaves the absolute points of an FK contour as written and warns. `END PGM` is the closing record and takes no skip mark. Cycle 19 and `PLANE SPATIAL` with all angles zero end the tilted plane for the scripts (a zero tilt turns no axis) |
 | **Okuma OSP lathe** | A limit of eight M codes in a block; `G96` and `G97` need `S`; `M110` stands alone; `G140`, `G141`, `G15` and `G16` are refused under constant surface speed or nose-radius compensation, and `G17`, `G18` and `G119` under radius compensation; the LAP shape between `G81` and `G80` is not a cut. No cycle is shifted by address arithmetic |
 | **Sinumerik 840D** | `CYCLE81` to `CYCLE89` and `CYCLE840` carry `RTP`, `RFP`, `DP` (and `FDEP` of `CYCLE83`) for a Z shift, with the trailing mode arguments described; `CYCLE61`, `POCKET3`, `POCKET4` and `SLOT1` are described but refused by address arithmetic, because their points in the plane are positions of their own; `G290` and `G291` switch the control between its own language and ISO mode; `G75` is refused under radius compensation. The profile assumes absolute positions (`G90`) at the start of a program until a machine says otherwise (see [Machines](machines.md#the-power-on-distance-mode)) |
 

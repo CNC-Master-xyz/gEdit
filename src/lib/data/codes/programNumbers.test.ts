@@ -18,6 +18,8 @@ const FANUC = [
   ['G65', 'P', 'plain'],
   ['G66', 'P', 'plain'],
   ['G66.1', 'P', 'plain'],
+  // The program an interrupt macro runs (M96).
+  ['M96', 'P', 'plain'],
   ['M98', 'P', 'packed'],
   // M11 review NC-12: the external call names a program as well (syntax-fanuc.md §7.1).
   ['M198', 'P', 'plain'],

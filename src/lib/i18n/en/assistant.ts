@@ -152,6 +152,12 @@ export default {
     turretMirror: 'Mirror image for the second turret',
     /** M10 review (NC-5): Fanuc G15/G16, end points as a radius and an angle. */
     polarCommand: 'Polar coordinate command',
+    strokeCheck: 'Protected area',
+    setupError: 'Workpiece set-up error',
+    spindleCheck: 'Spindle speed check',
+    polygon: 'Polygon turning',
+    /** Control help round: Sinumerik G450/G451, how an outside corner is passed under radius compensation. */
+    corner: 'Corner behaviour',
     /** WP8.5: exact stop against continuous path (Sinumerik G60, G64, G641, G642, G645). */
     pathmode: 'Path mode',
     /** B1 (a7s): Sinumerik G601–G603, when the next block starts under an exact stop (G60, G9). */

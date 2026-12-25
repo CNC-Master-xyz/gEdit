@@ -16,6 +16,7 @@ These documents say how gEdit is built and why, what was planned and what became
 | [roadmap.md](roadmap.md) | Phases 0 to 4 with the status of every row, the releases, what comes after v1.2.0, the backlog and the not-planned list |
 | [v1.2-finish.md](v1.2-finish.md) | The finish plan of v1.2.0 and the order of work after it (parts A to D) |
 | [TODO.md](../../TODO.md) | The open items only: what waits on the owner, and the loose ends after v1.2.0 |
+| [control-help-coverage.md](control-help-coverage.md) | What the built-in help of each control covers (code entries and templates), measured against the manuals, with the gaps |
 | [reviews/](reviews/README.md) | The owner's review pages (templates, code data, machine facts, manual checks, goldens) with the open sign-offs |
 | [syntax/](syntax/syntax-fanuc.md) | The syntax notes of the four controls, which the dialect data was written from, with what is still marked "verify": [Fanuc](syntax/syntax-fanuc.md), [Heidenhain](syntax/syntax-heidenhain.md), [Sinumerik](syntax/syntax-sinumerik.md), [Okuma](syntax/syntax-okuma.md) |
 | [GLOSSARY.md](../../GLOSSARY.md) | The words gEdit uses for its own things (channel, section, wait, channel view, change, aligned view, ...) and the words it avoids; the interface text and the docs use these terms |

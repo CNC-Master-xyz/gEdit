@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "heidenhain",
+  "profile": "heidenhain-klartext",
+  "template": "ream",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 4,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "5 CYCL DEF 201 REAMING ~\n    Q200=2 ;CLEARANCE ~\n    Q201=-25 ;DEPTH ~\n    Q206=120 ;PLUNGE FEED ~\n    Q211=0.2 ;DWELL BOTTOM ~\n    Q208=400 ;RETRACT FEED ~\n    Q203=0 ;SURFACE ~\n    Q204=50 ;2ND CLEARANCE\n6 L X+25 Y+40 R0 FMAX M99"
+}

@@ -73,12 +73,13 @@ describe('the feed marker (T210)', () => {
     for (const [dialect, , param] of params()) if (param.unit === 'feed') counts[dialect] = (counts[dialect] ?? 0) + 1;
     expect(counts).toEqual({
       fanuc: 15,
-      'fanuc-lathe': 13,
-      'fanuc-lathe-b': 6,
-      heidenhain: 63,
+      'fanuc-lathe': 17,
+      'fanuc-lathe-b': 10,
+      heidenhain: 91,
       // Owner 2026-10-30: G181, G182, G183 and G189 moved to feedPerMin (LG33-019-R22 p.210).
-      okuma: 9,
-      sinumerik: 31,
+      // Control help round: the F of G178, G179 and G298, the driven-tool tapping cycles.
+      okuma: 12,
+      sinumerik: 45,
     });
   });
 

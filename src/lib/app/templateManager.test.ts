@@ -282,7 +282,10 @@ describe('opening a code set', () => {
     const sources = BUILTIN_CODE_DB_JSON as Record<string, unknown>;
     const labels = new Map([['fanuc-lathe-b', 'G-code system B']]);
     // `fanuc-lathe-b` -> `fanuc-lathe` -> `fanuc`, and the lathe set defines "Program start" and "Tool start" again.
-    expect(variantsFrom(sources, 'fanuc-lathe', labels).map((v) => v.ids)).toEqual([['program-start', 'tool-start']]);
+    // Since the control help round system B also has its own threading passes and face and side cycles.
+    expect(variantsFrom(sources, 'fanuc-lathe', labels).map((v) => v.ids)).toEqual([
+      ['program-start', 'tool-start', 'threading-passes', 'face-drill', 'face-tapping', 'side-drill'],
+    ]);
     expect(variantsFrom(sources, 'fanuc', labels)).toEqual([]);
     // A set between the variant and `dialect` that does not define the id leaves it to the variant.
     const chain = {

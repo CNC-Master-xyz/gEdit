@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "heidenhain",
+  "profile": "heidenhain-klartext",
+  "template": "bore-mill",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 4,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "5 CYCL DEF 208 BORE MILLING ~\n    Q200=2 ;CLEARANCE ~\n    Q201=-22 ;DEPTH ~\n    Q206=300 ;PLUNGE FEED ~\n    Q334=1 ;INFEED PER TURN ~\n    Q203=0 ;SURFACE ~\n    Q204=50 ;2ND CLEARANCE ~\n    Q335=32 ;DIAMETER ~\n    Q342=0 ;DRILLED DIAMETER ~\n    Q351=+1 ;CLIMB OR CONVENTIONAL\n6 L X+25 Y+40 R0 FMAX M99"
+}

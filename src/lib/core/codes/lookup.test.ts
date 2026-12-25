@@ -180,11 +180,11 @@ describe('completionsFor', () => {
   // 2026-09: with the older-format rigid tapping cycles, kept next to their base code.
   it('offers G80 to G89 for the prefix G8', () => {
     const hits = completionsFor(fanuc, 'G8', false).map((e) => e.code);
-    expect(hits).toEqual(['G80', 'G81', 'G82', 'G83', 'G84', 'G84.2', 'G84.3', 'G85', 'G86', 'G87', 'G88', 'G89']);
+    expect(hits).toEqual(['G8', 'G80', 'G81', 'G82', 'G83', 'G84', 'G84.2', 'G84.3', 'G85', 'G86', 'G87', 'G88', 'G89']);
   });
 
   it('ignores case and zero padding in the prefix', () => {
-    const g8 = ['G80', 'G81', 'G82', 'G83', 'G84', 'G84.2', 'G84.3', 'G85', 'G86', 'G87', 'G88', 'G89'];
+    const g8 = ['G8', 'G80', 'G81', 'G82', 'G83', 'G84', 'G84.2', 'G84.3', 'G85', 'G86', 'G87', 'G88', 'G89'];
     expect(completionsFor(fanuc, 'g8', false).map((e) => e.code)).toEqual(g8);
     expect(completionsFor(fanuc, 'G08', false).map((e) => e.code)).toEqual(g8);
   });
@@ -192,7 +192,7 @@ describe('completionsFor', () => {
   it('sorts by number, not by text, and keeps a decimal code next to its base', () => {
     const hits = completionsFor(fanuc, 'G5', false).map((e) => e.code);
     expect(hits).toEqual([
-      'G5', 'G5.1', 'G5.4', 'G50', 'G50.1', 'G51', 'G51.1', 'G52', 'G53', 'G53.1', 'G53.6', 'G54', 'G54.1', 'G55', 'G56', 'G57', 'G58', 'G59',
+      'G5', 'G5.1', 'G5.4', 'G50', 'G50.1', 'G51', 'G51.1', 'G52', 'G53', 'G53.1', 'G53.2', 'G53.6', 'G54', 'G54.1', 'G54.4', 'G55', 'G56', 'G57', 'G58', 'G59',
     ]);
     expect(completionsFor(fanuc, 'M', false).map((e) => e.code).slice(0, 4)).toEqual([
       'M0', 'M1', 'M2', 'M3',

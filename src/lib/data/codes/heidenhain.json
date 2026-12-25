@@ -725,6 +725,22 @@
       "description": "Enlarges or reduces the contour and the dimensions in the cycles by the factor SCL in sub-block 11.1; a factor of 1 ends it. Shift the datum to a corner of the contour first. It acts from its definition on and is never called."
     },
     {
+      "code": "CYCL DEF 12",
+      "group": "cycle",
+      "sets": { "cycle": "define" },
+      "review": "pending",
+      "label": "Program call as a cycle",
+      "description": "Makes another NC program a machining cycle. Sub-block 12.1 names the program; it does not run there, but at the next CYCL CALL, M99 or M89. Q parameters are shared: what the called program changes stays changed in the calling one."
+    },
+    {
+      "code": "CYCL DEF 13",
+      "group": "cycle",
+      "sets": {},
+      "review": "pending",
+      "label": "Spindle orientation",
+      "description": "Gives, in sub-block 13.1, the angle from 0 to 360 degrees the spindle is stopped at. It does not turn the spindle by itself: M19 or M20 does, depending on the machine. Cycles 202, 204 and 209 use it inside, so define it again after them if you need your own angle."
+    },
+    {
       "code": "CYCL DEF 19",
       "group": "tilt",
       "axisWords": "data",
@@ -1182,6 +1198,92 @@
       ]
     },
     {
+      "code": "CYCL DEF 204",
+      "group": "cycle",
+      "sets": { "cycle": "define" },
+      "review": "pending",
+      "label": "Back boring cycle",
+      "description": "Cuts a counterbore on the underside of the part with a back boring bar: the bar goes through the hole off centre with the spindle stopped, moves to the centre, and cuts upwards. The tool length is measured to the lower edge of the bar, not to the cutting edge.",
+      "params": [
+        {
+          "address": "Q200",
+          "label": "Safety clearance above the surface",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q249",
+          "label": "Depth of the counterbore, positive towards plus on the tool axis",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q250",
+          "label": "Thickness of the part",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q251",
+          "label": "Off-centre distance of the boring bar, from the tool data",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q252",
+          "label": "Height from the lower edge of the bar to the cutting edge, from the tool data",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q253",
+          "label": "Feed for pre-positioning",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "Q254",
+          "label": "Countersinking feed",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "Q255",
+          "label": "Dwell at the floor of the counterbore",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q203",
+          "label": "Workpiece surface in the tool axis",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Q204",
+          "label": "Second clearance for retracting",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q214",
+          "label": "Direction the tool is moved off centre with the spindle stopped, 1 to 4 the four axis directions; 0 is not allowed",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q336",
+          "label": "Spindle angle for going in and out",
+          "required": true,
+          "position": "none"
+        }
+      ]
+    },
+    {
       "code": "CYCL DEF 205",
       "group": "cycle",
       "sets": { "cycle": "define" },
@@ -1588,6 +1690,142 @@
       ]
     },
     {
+      "code": "CYCL DEF 241",
+      "group": "cycle",
+      "sets": { "cycle": "define" },
+      "review": "pending",
+      "label": "Single-lip deep-hole drilling cycle",
+      "description": "Drills deep holes with a single-lip drill: it goes into a pilot hole slowly turning or stopped, switches to the drilling speed and the coolant there, and drills to depth. The spindle speeds and the coolant M functions are parameters of the cycle. Q401, Q202, Q212 and Q205 are written by newer software only.",
+      "params": [
+        {
+          "address": "Q200",
+          "label": "Safety clearance above the surface",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q201",
+          "label": "Depth, negative into the material",
+          "required": true,
+          "max": 0,
+          "position": "none"
+        },
+        {
+          "address": "Q206",
+          "label": "Plunging feed",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "Q211",
+          "label": "Dwell at the hole bottom",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q203",
+          "label": "Workpiece surface in the tool axis",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Q204",
+          "label": "Second clearance for retracting",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q379",
+          "label": "Deeper starting point: depth of the pilot hole, measured from the surface",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q253",
+          "label": "Feed for pre-positioning",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "Q208",
+          "label": "Retract feed, 0 the plunging feed",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "Q426",
+          "label": "Spindle while going in and out: 3 as M3, 4 as M4, 5 stopped",
+          "required": true,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "Q427",
+          "label": "Spindle speed for going in and out",
+          "required": true,
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "Q428",
+          "label": "Spindle speed for drilling",
+          "required": true,
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "Q429",
+          "label": "M function that switches the coolant on",
+          "required": true,
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "Q430",
+          "label": "M function that switches the coolant off",
+          "required": true,
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "Q435",
+          "label": "Depth of a dwell on the way down, 0 none",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q401",
+          "label": "Percent of the drilling rate from the dwell depth on, 100 no change",
+          "position": "none"
+        },
+        {
+          "address": "Q202",
+          "label": "Largest infeed per peck",
+          "position": "none"
+        },
+        {
+          "address": "Q212",
+          "label": "How much shorter each peck gets",
+          "position": "none"
+        },
+        {
+          "address": "Q205",
+          "label": "Smallest infeed",
+          "position": "none"
+        }
+      ]
+    },
+    {
       "code": "CYCL DEF 262",
       "group": "cycle",
       "sets": { "cycle": "define" },
@@ -1617,8 +1855,9 @@
         },
         {
           "address": "Q355",
-          "label": "Threads per offset step: 0 one helix over the depth, 1 each thread on its own",
+          "label": "Threads per offset step: 0 one helix over the thread depth, 1 one continuous helix over the whole thread length, more several passes offset by that many threads",
           "required": true,
+          "unit": "count",
           "position": "none"
         },
         {
@@ -1663,7 +1902,447 @@
         },
         {
           "address": "Q512",
-          "label": "Feed for approaching the thread, 0 the milling feed",
+          "label": "Feed for approaching the thread",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "CYCL DEF 263",
+      "group": "cycle",
+      "sets": { "cycle": "define" },
+      "review": "pending",
+      "label": "Thread milling with countersinking",
+      "description": "Mills a thread in a pre-drilled hole and countersinks it with the same tool. It needs a tool for right-hand rotation; the sign of the pitch and the milling direction decide whether it works up or down. Older software does not know Q512.",
+      "params": [
+        {
+          "address": "Q335",
+          "label": "Nominal diameter of the thread",
+          "required": true,
+          "position": "none",
+          "lengthAlong": "plane"
+        },
+        {
+          "address": "Q239",
+          "label": "Thread pitch, negative for left-hand",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q201",
+          "label": "Thread depth, negative into the material",
+          "required": true,
+          "max": 0,
+          "position": "none"
+        },
+        {
+          "address": "Q356",
+          "label": "Countersinking depth, from the surface to the tool tip, negative into the material",
+          "required": true,
+          "max": 0,
+          "position": "none"
+        },
+        {
+          "address": "Q253",
+          "label": "Feed for pre-positioning",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "Q351",
+          "label": "Milling direction: +1 climb, -1 conventional",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q200",
+          "label": "Safety clearance above the surface",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q357",
+          "label": "Side clearance between the cutting edge and the wall of the hole",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q358",
+          "label": "Depth the front of the tool countersinks to, measured from the surface, negative into the material, 0 no countersink at the front",
+          "required": true,
+          "max": 0,
+          "position": "none"
+        },
+        {
+          "address": "Q359",
+          "label": "How far the tool centre is moved off the hole centre for countersinking at the front",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q203",
+          "label": "Workpiece surface in the tool axis",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Q204",
+          "label": "Second clearance for retracting",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q254",
+          "label": "Countersinking feed",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "Q207",
+          "label": "Milling feed",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "Q512",
+          "label": "Feed for approaching the thread",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "CYCL DEF 264",
+      "group": "cycle",
+      "sets": { "cycle": "define" },
+      "review": "pending",
+      "label": "Thread drilling and milling",
+      "description": "Drills the hole in one go or in pecks, then mills the thread with the same tool. It needs a tool for right-hand rotation; the sign of the pitch and the milling direction decide whether it works up or down. Older software does not know Q512.",
+      "params": [
+        {
+          "address": "Q335",
+          "label": "Nominal diameter of the thread",
+          "required": true,
+          "position": "none",
+          "lengthAlong": "plane"
+        },
+        {
+          "address": "Q239",
+          "label": "Thread pitch, negative for left-hand",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q201",
+          "label": "Thread depth, negative into the material",
+          "required": true,
+          "max": 0,
+          "position": "none"
+        },
+        {
+          "address": "Q356",
+          "label": "Hole depth, from the surface to the hole bottom, negative into the material",
+          "required": true,
+          "max": 0,
+          "position": "none"
+        },
+        {
+          "address": "Q253",
+          "label": "Feed for pre-positioning",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "Q351",
+          "label": "Milling direction: +1 climb, -1 conventional",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q202",
+          "label": "Infeed per peck",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q258",
+          "label": "Upper stop distance for the fast return",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q257",
+          "label": "Drilling depth between chip breaks",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q256",
+          "label": "Retract distance for a chip break",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q358",
+          "label": "Depth the front of the tool countersinks to, measured from the surface, negative into the material, 0 no countersink at the front",
+          "required": true,
+          "max": 0,
+          "position": "none"
+        },
+        {
+          "address": "Q359",
+          "label": "How far the tool centre is moved off the hole centre for countersinking at the front",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q200",
+          "label": "Safety clearance above the surface",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q203",
+          "label": "Workpiece surface in the tool axis",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Q204",
+          "label": "Second clearance for retracting",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q206",
+          "label": "Plunging feed",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "Q207",
+          "label": "Milling feed",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "Q512",
+          "label": "Feed for approaching the thread",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "CYCL DEF 265",
+      "group": "cycle",
+      "sets": { "cycle": "define" },
+      "review": "pending",
+      "label": "Helical thread drilling and milling",
+      "description": "Mills a thread into solid material on a helix from the top down, with a countersink before or after it if wanted. The milling direction follows from the thread and the tool, so there is no parameter for it.",
+      "params": [
+        {
+          "address": "Q335",
+          "label": "Nominal diameter of the thread",
+          "required": true,
+          "position": "none",
+          "lengthAlong": "plane"
+        },
+        {
+          "address": "Q239",
+          "label": "Thread pitch, negative for left-hand",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q201",
+          "label": "Thread depth, negative into the material",
+          "required": true,
+          "max": 0,
+          "position": "none"
+        },
+        {
+          "address": "Q253",
+          "label": "Feed for pre-positioning",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "Q358",
+          "label": "Depth the front of the tool countersinks to, measured from the surface, negative into the material, 0 no countersink at the front",
+          "required": true,
+          "max": 0,
+          "position": "none"
+        },
+        {
+          "address": "Q359",
+          "label": "How far the tool centre is moved off the hole centre for countersinking at the front",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q360",
+          "label": "Countersinking: 0 before the thread, 1 after it",
+          "required": true,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "Q200",
+          "label": "Safety clearance above the surface",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q203",
+          "label": "Workpiece surface in the tool axis",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Q204",
+          "label": "Second clearance for retracting",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q254",
+          "label": "Countersinking feed",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "Q207",
+          "label": "Milling feed",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        }
+      ]
+    },
+    {
+      "code": "CYCL DEF 267",
+      "group": "cycle",
+      "sets": { "cycle": "define" },
+      "review": "pending",
+      "label": "Outside thread milling",
+      "description": "Mills a thread on the outside of a stud, with a chamfer at the front if wanted. When the cycle is called, the tool stands over the centre of the stud. It needs a tool for right-hand rotation; the sign of the pitch and the milling direction decide whether it works up or down. Older software does not know Q512.",
+      "params": [
+        {
+          "address": "Q335",
+          "label": "Nominal diameter of the thread",
+          "required": true,
+          "position": "none",
+          "lengthAlong": "plane"
+        },
+        {
+          "address": "Q239",
+          "label": "Thread pitch, negative for left-hand",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q201",
+          "label": "Thread depth, negative into the material",
+          "required": true,
+          "max": 0,
+          "position": "none"
+        },
+        {
+          "address": "Q355",
+          "label": "Threads per offset step: 0 one helix over the thread depth, 1 one continuous helix over the whole thread length, more several passes offset by that many threads",
+          "required": true,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "Q253",
+          "label": "Feed for pre-positioning",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "Q351",
+          "label": "Milling direction: +1 climb, -1 conventional",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q200",
+          "label": "Safety clearance above the surface",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q358",
+          "label": "Depth the front of the tool countersinks to, measured from the surface, negative into the material, 0 no countersink at the front",
+          "required": true,
+          "max": 0,
+          "position": "none"
+        },
+        {
+          "address": "Q359",
+          "label": "How far the tool centre is moved off the hole centre for countersinking at the front",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q203",
+          "label": "Workpiece surface in the tool axis",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Q204",
+          "label": "Second clearance for retracting",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q254",
+          "label": "Countersinking feed",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "Q207",
+          "label": "Milling feed",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "Q512",
+          "label": "Feed for approaching the thread",
           "required": true,
           "min": 0,
           "unit": "feed",
@@ -2506,6 +3185,151 @@
       ]
     },
     {
+      "code": "CYCL DEF 258",
+      "group": "cycle",
+      "sets": { "cycle": "define" },
+      "review": "pending",
+      "label": "Polygon stud",
+      "description": "Mills a stud with 3 to 30 equal sides out of round stock. When the cycle is called, the tool stands over the centre of the stud. It moves to the side of the stock by itself and needs room there for the tool; it may end at another position than it started from.",
+      "params": [
+        {
+          "address": "Q573",
+          "label": "What the reference diameter Q571 is: 0 the inscribed circle, across the flats; 1 the circle through the corners",
+          "required": true,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "Q571",
+          "label": "Diameter of the reference circle",
+          "required": true,
+          "position": "none",
+          "lengthAlong": "plane"
+        },
+        {
+          "address": "Q222",
+          "label": "Diameter of the stock, larger than the reference circle",
+          "required": true,
+          "position": "none",
+          "lengthAlong": "plane"
+        },
+        {
+          "address": "Q572",
+          "label": "Number of corners",
+          "required": true,
+          "min": 3,
+          "max": 30,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "Q224",
+          "label": "Angle of the first corner",
+          "required": true,
+          "position": "none",
+          "inPlane": "angle"
+        },
+        {
+          "address": "Q220",
+          "label": "Corner: positive a radius, negative the length of a chamfer",
+          "required": true,
+          "position": "none",
+          "lengthAlong": "plane"
+        },
+        {
+          "address": "Q368",
+          "label": "Finishing allowance on the side, may be negative",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q207",
+          "label": "Milling feed",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "Q351",
+          "label": "Milling direction: +1 climb, -1 conventional",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q201",
+          "label": "Depth, negative into the material",
+          "required": true,
+          "max": 0,
+          "position": "none"
+        },
+        {
+          "address": "Q202",
+          "label": "Infeed depth per cut",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q206",
+          "label": "Plunging feed",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "Q200",
+          "label": "Safety clearance above the surface",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q203",
+          "label": "Workpiece surface in the tool axis",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Q204",
+          "label": "Second clearance for retracting",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q370",
+          "label": "Path overlap: this factor times the tool radius is the side step",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q215",
+          "label": "Machining scope: 0 roughing and finishing, 1 roughing only, 2 finishing only",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q369",
+          "label": "Finishing allowance on the floor",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q338",
+          "label": "Infeed for finishing in the tool axis, 0 in one cut",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q385",
+          "label": "Finishing feed",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        }
+      ]
+    },
+    {
       "code": "CYCL DEF 220",
       "group": "cycle",
       "sets": { "cycle": "call" },
@@ -2685,6 +3509,126 @@
       ]
     },
     {
+      "code": "CYCL DEF 232",
+      "group": "cycle",
+      "sets": { "cycle": "define" },
+      "review": "pending",
+      "label": "Face milling, older cycle",
+      "description": "Mills a face flat in several infeeds, from the start level Q227 down to the end level Q386. Unlike cycle 233 the start point is a position of its own (Q225, Q226), not the position the tool stands at, so gEdit does not shift or turn it. Q227 must be higher than Q386.",
+      "params": [
+        {
+          "address": "Q389",
+          "label": "Strategy: 0 back and forth with the side step outside the face, 1 back and forth with the side step at the edge of the face, at the rate of Q207, 2 line by line",
+          "required": true,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "Q225",
+          "label": "Start point on the main axis of the plane, as an absolute position",
+          "required": true,
+          "position": "other"
+        },
+        {
+          "address": "Q226",
+          "label": "Start point on the second axis of the plane, as an absolute position",
+          "required": true,
+          "position": "other"
+        },
+        {
+          "address": "Q227",
+          "label": "Start level in the tool axis: the surface the infeeds are counted from, as an absolute position",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Q386",
+          "label": "End level in the tool axis the face is milled down to, as an absolute position; lower than Q227",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Q218",
+          "label": "First side length, along the main axis of the plane; its sign sets the direction",
+          "required": true,
+          "position": "none",
+          "lengthAlong": "plane"
+        },
+        {
+          "address": "Q219",
+          "label": "Second side length, along the second axis of the plane; its sign sets the direction of the first step",
+          "required": true,
+          "position": "none",
+          "lengthAlong": "plane"
+        },
+        {
+          "address": "Q202",
+          "label": "Largest infeed depth per cut",
+          "required": true,
+          "min": 0,
+          "position": "none"
+        },
+        {
+          "address": "Q369",
+          "label": "Finishing allowance on the floor",
+          "required": true,
+          "min": 0,
+          "position": "none"
+        },
+        {
+          "address": "Q370",
+          "label": "Path overlap: the largest side step, as a factor of the tool radius",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q207",
+          "label": "Milling feed",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "Q385",
+          "label": "Finishing feed",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "Q253",
+          "label": "Feed for prepositioning and for moving to the next line",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "Q200",
+          "label": "Safety clearance above the surface",
+          "required": true,
+          "min": 0,
+          "position": "none"
+        },
+        {
+          "address": "Q357",
+          "label": "Safety clearance at the side, in the plane",
+          "required": true,
+          "min": 0,
+          "position": "none"
+        },
+        {
+          "address": "Q204",
+          "label": "Second clearance for retracting",
+          "required": true,
+          "min": 0,
+          "position": "none"
+        }
+      ]
+    },
+    {
       "code": "CYCL DEF 233",
       "group": "cycle",
       "sets": { "cycle": "define" },
@@ -2853,6 +3797,117 @@
           "required": true,
           "position": "none",
           "inPlane": "side"
+        }
+      ]
+    },
+    {
+      "code": "CYCL DEF 225",
+      "group": "cycle",
+      "sets": { "cycle": "define" },
+      "review": "pending",
+      "label": "Engraving",
+      "description": "Engraves a text on a straight line or on an arc. The text stands in quotes in QS500. A % or a \\ in it starts a special function (such as %time for the date) and is written twice to be engraved itself. Q367 and Q574 are written by newer software only.",
+      "params": [
+        {
+          "address": "QS500",
+          "label": "Text to engrave, in quotes",
+          "required": true,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "Q513",
+          "label": "Character height",
+          "required": true,
+          "position": "none",
+          "lengthAlong": "plane"
+        },
+        {
+          "address": "Q514",
+          "label": "Spacing factor between the characters",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q515",
+          "label": "Font",
+          "required": true,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "Q516",
+          "label": "Text on: 0 a straight line, 1 an arc, 2 an arc all the way round",
+          "required": true,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "Q374",
+          "label": "Angle the text is turned by",
+          "required": true,
+          "position": "none",
+          "inPlane": "angle"
+        },
+        {
+          "address": "Q517",
+          "label": "Radius of the arc the text lies on",
+          "required": true,
+          "position": "none",
+          "lengthAlong": "plane"
+        },
+        {
+          "address": "Q207",
+          "label": "Milling feed",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "Q201",
+          "label": "Depth, negative into the material",
+          "required": true,
+          "max": 0,
+          "position": "none"
+        },
+        {
+          "address": "Q206",
+          "label": "Plunging feed",
+          "required": true,
+          "min": 0,
+          "unit": "feed",
+          "position": "none"
+        },
+        {
+          "address": "Q200",
+          "label": "Safety clearance above the surface",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q203",
+          "label": "Workpiece surface in the tool axis",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Q204",
+          "label": "Second clearance for retracting",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q367",
+          "label": "Point of the text the tool stands at when the cycle is called: 0 the circle centre (on a line the lower left), 1 lower left, 2 lower middle, 3 lower right, 4 upper right, 5 upper middle, 6 upper left",
+          "position": "none",
+          "inPlane": "side"
+        },
+        {
+          "address": "Q574",
+          "label": "Largest length of the text; with Q513 at 0 the text is scaled to this length",
+          "position": "none",
+          "lengthAlong": "plane"
         }
       ]
     },
@@ -3985,7 +5040,7 @@
           "id": "q204",
           "label": "Q204 Second safety clearance",
           "type": "number",
-          "help": "Height above the surface where the tool cannot hit the part or the clamps.",
+          "help": "Height above the surface, high enough to clear the part and the clamps.",
           "required": true,
           "min": 0,
           "max": 99999.9999,
@@ -4114,7 +5169,7 @@
           "id": "q204",
           "label": "Q204 Second safety clearance",
           "type": "number",
-          "help": "Height above the surface where the tool cannot hit the part or the clamps.",
+          "help": "Height above the surface, high enough to clear the part and the clamps.",
           "required": true,
           "min": 0,
           "max": 99999.9999,
@@ -4220,6 +5275,466 @@
       ]
     },
     {
+      "id": "ream",
+      "label": "Reaming (cycle 201)",
+      "group": "Drilling",
+      "description": "Defines reaming cycle 201 and calls it at the first hole with M99. The tool feeds down in one pass, dwells and comes out at the feed Q208.",
+      "review": "pending",
+      "body": "{{N}}CYCL DEF 201 REAMING ~\n    Q200={{q200}} ;CLEARANCE ~\n    Q201={{q201}} ;DEPTH ~\n    Q206={{q206}} ;PLUNGE FEED ~\n    Q211={{q211}} ;DWELL BOTTOM ~\n    Q208={{q208}} ;RETRACT FEED ~\n    Q203={{q203}} ;SURFACE ~\n    Q204={{q204}} ;2ND CLEARANCE\n{{N}}L {{x}} {{y}} R0 FMAX M99",
+      "params": [
+        {
+          "id": "q200",
+          "label": "Q200 Safety clearance above the surface",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q201",
+          "label": "Q201 Depth (negative into the part)",
+          "type": "number",
+          "help": "Measured from the surface; 0 does nothing. Negative: into the part. A positive depth reverses the cycle and is refused here.",
+          "required": true,
+          "min": -99999.9999,
+          "max": 0,
+          "default": "-25",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q206",
+          "label": "Q206 Plunging feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "120",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q211",
+          "label": "Q211 Dwell at the bottom (s)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 3600,
+          "default": "0.2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q208",
+          "label": "Q208 Retract feed (mm/min)",
+          "type": "number",
+          "help": "0 retracts at the plunging feed.",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "400",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q203",
+          "label": "Q203 Surface (Z, absolute)",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "0",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "q204",
+          "label": "Q204 Second safety clearance",
+          "type": "number",
+          "help": "Height above the surface, high enough to clear the part and the clamps.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "50",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "x",
+          "label": "First hole X",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "25",
+          "prefix": "X",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "y",
+          "label": "First hole Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "40",
+          "prefix": "Y",
+          "decimals": "as-entered",
+          "plusSign": true
+        }
+      ]
+    },
+    {
+      "id": "bore",
+      "label": "Boring (cycle 202)",
+      "group": "Drilling",
+      "description": "Defines boring cycle 202 and calls it at the first hole with M99. At the bottom the spindle stops at the angle Q336 and the tool comes out along the wall, which can leave a mark. Choose a direction in Q214 and the cutting edge first moves 0.2 mm clear of the wall. The machine needs a spindle that can stop at an angle.",
+      "review": "pending",
+      "body": "{{N}}CYCL DEF 202 BORING ~\n    Q200={{q200}} ;CLEARANCE ~\n    Q201={{q201}} ;DEPTH ~\n    Q206={{q206}} ;PLUNGE FEED ~\n    Q211={{q211}} ;DWELL BOTTOM ~\n    Q208={{q208}} ;RETRACT FEED ~\n    Q203={{q203}} ;SURFACE ~\n    Q204={{q204}} ;2ND CLEARANCE ~\n    Q214={{q214}} ;CLEAR DIRECTION ~\n    Q336={{q336}} ;SPINDLE ANGLE\n{{N}}L {{x}} {{y}} R0 FMAX M99",
+      "params": [
+        {
+          "id": "q200",
+          "label": "Q200 Safety clearance above the surface",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q201",
+          "label": "Q201 Depth (negative into the part)",
+          "type": "number",
+          "help": "Measured from the surface; 0 does nothing. Negative: into the part. A positive depth reverses the cycle and is refused here.",
+          "required": true,
+          "min": -99999.9999,
+          "max": 0,
+          "default": "-30",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q206",
+          "label": "Q206 Plunging feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "80",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q211",
+          "label": "Q211 Dwell at the bottom (s)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 3600,
+          "default": "0.3",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q208",
+          "label": "Q208 Retract feed (mm/min)",
+          "type": "number",
+          "help": "0 retracts at the plunging feed.",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "500",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q203",
+          "label": "Q203 Surface (Z, absolute)",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "0",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "q204",
+          "label": "Q204 Second safety clearance",
+          "type": "number",
+          "help": "Height above the surface, high enough to clear the part and the clamps.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "50",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q214",
+          "label": "Q214 Move the cutting edge clear towards",
+          "type": "choice",
+          "help": "Away from the cutting edge as it stands at the angle Q336. The wrong direction drives the bar into the wall: stop the spindle at that angle first and look. A mirror does not change this direction, a rotation does.",
+          "required": true,
+          "choices": [
+            { "label": "Do not move clear, retract along the wall (0)", "value": "0" },
+            { "label": "Minus on the main axis, X- (1)", "value": "1" },
+            { "label": "Minus on the second axis, Y- (2)", "value": "2" },
+            { "label": "Plus on the main axis, X+ (3)", "value": "3" },
+            { "label": "Plus on the second axis, Y+ (4)", "value": "4" }
+          ],
+          "default": "0"
+        },
+        {
+          "id": "q336",
+          "label": "Q336 Spindle angle for moving clear",
+          "type": "number",
+          "help": "The angle in degrees the spindle stops at before the cutting edge moves clear. Choose it so that the cutting edge points opposite to the direction in Q214: for X- (1) the edge points to X+.",
+          "required": true,
+          "min": -360,
+          "max": 360,
+          "default": "0",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "x",
+          "label": "First hole X",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "25",
+          "prefix": "X",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "y",
+          "label": "First hole Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "40",
+          "prefix": "Y",
+          "decimals": "as-entered",
+          "plusSign": true
+        }
+      ]
+    },
+    {
+      "id": "deep-drill",
+      "label": "Universal deep-hole drilling (cycle 205)",
+      "group": "Drilling",
+      "description": "Defines deep-hole drilling cycle 205 with shrinking pecks and calls it at the first hole with M99. With a pilot hole, enter its depth in Q379. Older controls such as the iTNC 530 do not know Q208 and Q395: delete the two lines there, and the ~ before them.",
+      "review": "pending",
+      "body": "{{N}}CYCL DEF 205 UNIVERSAL DEEP HOLE ~\n    Q200={{q200}} ;CLEARANCE ~\n    Q201={{q201}} ;DEPTH ~\n    Q206={{q206}} ;PLUNGE FEED ~\n    Q202={{q202}} ;PECK ~\n    Q203={{q203}} ;SURFACE ~\n    Q204={{q204}} ;2ND CLEARANCE ~\n    Q212={{q212}} ;PECK DECREMENT ~\n    Q205={{q205}} ;MIN PECK ~\n    Q258={{q258}} ;UPPER STOP DISTANCE ~\n    Q259={{q259}} ;LOWER STOP DISTANCE ~\n    Q257={{q257}} ;CHIP BREAK DEPTH ~\n    Q256={{q256}} ;CHIP BREAK RETRACT ~\n    Q211={{q211}} ;DWELL BOTTOM ~\n    Q379={{q379}} ;STARTING POINT ~\n    Q253={{q253}} ;POSITIONING FEED ~\n    Q208={{q208}} ;RETRACT FEED ~\n    Q395={{q395}} ;DEPTH REF\n{{N}}L {{x}} {{y}} R0 FMAX M99",
+      "params": [
+        {
+          "id": "q200",
+          "label": "Q200 Safety clearance above the surface",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q201",
+          "label": "Q201 Depth (negative into the part)",
+          "type": "number",
+          "help": "Measured from the surface; 0 does nothing. Negative: into the part. A positive depth reverses the cycle and is refused here.",
+          "required": true,
+          "min": -99999.9999,
+          "max": 0,
+          "default": "-90",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q206",
+          "label": "Q206 Plunging feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "180",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q202",
+          "label": "Q202 Peck depth",
+          "type": "number",
+          "help": "Equal to or deeper than Q201: one pass.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "18",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q203",
+          "label": "Q203 Surface (Z, absolute)",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "0",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "q204",
+          "label": "Q204 Second safety clearance",
+          "type": "number",
+          "help": "Height above the surface, high enough to clear the part and the clamps.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "50",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q212",
+          "label": "Q212 Peck decrement",
+          "type": "number",
+          "help": "Each peck is this much shorter than the one before.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "1",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q205",
+          "label": "Q205 Smallest peck",
+          "type": "number",
+          "help": "Acts only when Q212 is not 0.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "6",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q258",
+          "label": "Q258 Upper stop distance",
+          "type": "number",
+          "help": "How far above the depth reached the rapid back into the hole ends, after the first peck.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "0.6",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q259",
+          "label": "Q259 Lower stop distance",
+          "type": "number",
+          "help": "The same distance at the last peck. In between, the control changes it evenly from Q258 to Q259.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "0.8",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q257",
+          "label": "Q257 Depth to a chip break",
+          "type": "number",
+          "help": "Infeed after which the tool pulls back by Q256 to break the chip. 0: no chip breaks, the tool leaves the hole after each peck.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "0",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q256",
+          "label": "Q256 Retract for a chip break",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "0.3",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q211",
+          "label": "Q211 Dwell at the bottom (s)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 3600,
+          "default": "0.2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q379",
+          "label": "Q379 Deeper starting point",
+          "type": "number",
+          "help": "Depth of a pilot hole, measured from the surface and written positive. 0: drill from the surface.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "0",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q253",
+          "label": "Q253 Positioning feed (mm/min)",
+          "type": "number",
+          "help": "For going down to the starting point Q379; a TNC 640 also uses it to go back to depth after a chip break.",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "800",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q208",
+          "label": "Q208 Retract feed (mm/min)",
+          "type": "number",
+          "help": "0 retracts at the plunging feed.",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "5000",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q395",
+          "label": "Q395 Depth measured to",
+          "type": "choice",
+          "help": "To the full diameter needs the point angle of the drill in the tool table (T-ANGLE).",
+          "required": true,
+          "choices": [
+            { "label": "The tool tip (0)", "value": "0" },
+            { "label": "The full diameter (1)", "value": "1" }
+          ],
+          "default": "0"
+        },
+        {
+          "id": "x",
+          "label": "First hole X",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "25",
+          "prefix": "X",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "y",
+          "label": "First hole Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "40",
+          "prefix": "Y",
+          "decimals": "as-entered",
+          "plusSign": true
+        }
+      ]
+    },
+    {
       "id": "rigid-tap",
       "label": "Rigid tapping (cycle 207)",
       "group": "Tapping",
@@ -4275,7 +5790,7 @@
           "id": "q204",
           "label": "Q204 Second safety clearance",
           "type": "number",
-          "help": "Height above the surface where the tool cannot hit the part or the clamps.",
+          "help": "Height above the surface, high enough to clear the part and the clamps.",
           "required": true,
           "min": 0,
           "max": 99999.9999,
@@ -4302,6 +5817,106 @@
           "min": -99999.9999,
           "max": 99999.9999,
           "default": "20",
+          "prefix": "Y",
+          "decimals": "as-entered",
+          "plusSign": true
+        }
+      ]
+    },
+    {
+      "id": "tap-floating",
+      "label": "Tapping with a floating holder (cycle 206)",
+      "group": "Tapping",
+      "description": "Defines tapping cycle 206 and calls it at the first hole with M99. Only for a tap in a holder that takes up length differences. The spindle has to turn before the call: M3 for a right-hand thread, M4 for a left-hand one.",
+      "review": "pending",
+      "body": "{{N}}CYCL DEF 206 TAPPING ~\n    Q200={{q200}} ;CLEARANCE ~\n    Q201={{q201}} ;THREAD DEPTH ~\n    Q206={{q206}} ;FEED SPEED X PITCH ~\n    Q211={{q211}} ;DWELL BOTTOM ~\n    Q203={{q203}} ;SURFACE ~\n    Q204={{q204}} ;2ND CLEARANCE\n{{N}}L {{x}} {{y}} R0 FMAX M99",
+      "params": [
+        {
+          "id": "q200",
+          "label": "Q200 Safety clearance above the surface",
+          "type": "number",
+          "help": "About four times the thread pitch.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "5",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q201",
+          "label": "Q201 Thread depth (negative into the part)",
+          "type": "number",
+          "help": "Measured from the surface; 0 does nothing. Negative: into the part. A positive depth reverses the cycle and is refused here.",
+          "required": true,
+          "min": -99999.9999,
+          "max": 0,
+          "default": "-18",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q206",
+          "label": "Q206 Feed = speed x pitch (mm/min)",
+          "type": "number",
+          "help": "Spindle speed times thread pitch: S400 and pitch 1.25 give 500. Work it out again whenever S changes, or the thread is cut wrong.",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "500",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q211",
+          "label": "Q211 Dwell at the bottom (s)",
+          "type": "number",
+          "help": "A short pause at the bottom, up to 0.5 s, helps the tap to back out freely.",
+          "required": true,
+          "min": 0,
+          "max": 3600,
+          "default": "0.2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q203",
+          "label": "Q203 Surface (Z, absolute)",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "0",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "q204",
+          "label": "Q204 Second safety clearance",
+          "type": "number",
+          "help": "Height above the surface, high enough to clear the part and the clamps.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "50",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "x",
+          "label": "First hole X",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "25",
+          "prefix": "X",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "y",
+          "label": "First hole Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "40",
           "prefix": "Y",
           "decimals": "as-entered",
           "plusSign": true
@@ -4394,7 +6009,7 @@
           "id": "q204",
           "label": "Q204 Second safety clearance",
           "type": "number",
-          "help": "Height above the surface where the tool cannot hit the part or the clamps.",
+          "help": "Height above the surface, high enough to clear the part and the clamps.",
           "required": true,
           "min": 0,
           "max": 99999.9999,
@@ -4424,6 +6039,1597 @@
           "prefix": "Y",
           "decimals": "as-entered",
           "plusSign": true
+        }
+      ]
+    },
+    {
+      "id": "bore-mill",
+      "label": "Bore milling (cycle 208)",
+      "group": "Milling",
+      "description": "Defines bore milling cycle 208 and calls it at the hole centre with M99. The tool goes down on a helix to the diameter Q335.",
+      "review": "pending",
+      "body": "{{N}}CYCL DEF 208 BORE MILLING ~\n    Q200={{q200}} ;CLEARANCE ~\n    Q201={{q201}} ;DEPTH ~\n    Q206={{q206}} ;PLUNGE FEED ~\n    Q334={{q334}} ;INFEED PER TURN ~\n    Q203={{q203}} ;SURFACE ~\n    Q204={{q204}} ;2ND CLEARANCE ~\n    Q335={{q335}} ;DIAMETER ~\n    Q342={{q342}} ;DRILLED DIAMETER ~\n    Q351={{q351}} ;CLIMB OR CONVENTIONAL\n{{N}}L {{x}} {{y}} R0 FMAX M99",
+      "params": [
+        {
+          "id": "q200",
+          "label": "Q200 Safety clearance above the surface",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q201",
+          "label": "Q201 Depth (negative into the part)",
+          "type": "number",
+          "help": "Measured from the surface; 0 does nothing. Negative: into the part. A positive depth reverses the cycle and is refused here.",
+          "required": true,
+          "min": -99999.9999,
+          "max": 0,
+          "default": "-22",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q206",
+          "label": "Q206 Feed on the helix (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "300",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q334",
+          "label": "Q334 Infeed per turn",
+          "type": "number",
+          "help": "How deep one turn of the helix goes. Too much damages the tool and the part.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "1",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q203",
+          "label": "Q203 Surface (Z, absolute)",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "0",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "q204",
+          "label": "Q204 Second safety clearance",
+          "type": "number",
+          "help": "Height above the surface, high enough to clear the part and the clamps.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "50",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q335",
+          "label": "Q335 Diameter to mill",
+          "type": "number",
+          "help": "The same as the tool diameter: the tool goes straight down, without a helix.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "32",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q342",
+          "label": "Q342 Diameter drilled before",
+          "type": "number",
+          "help": "0: into solid material. A TNC 640 divides the side steps itself. An iTNC 530 or an older TNC 620 mills one helix only: a hole more than twice the tool diameter must be drilled first, with that diameter here.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "0",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q351",
+          "label": "Q351 Milling direction",
+          "type": "choice",
+          "required": true,
+          "choices": [
+            { "label": "Climb (+1)", "value": "+1" },
+            { "label": "Conventional (-1)", "value": "-1" }
+          ],
+          "default": "+1"
+        },
+        {
+          "id": "x",
+          "label": "Hole centre X",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "25",
+          "prefix": "X",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "y",
+          "label": "Hole centre Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "40",
+          "prefix": "Y",
+          "decimals": "as-entered",
+          "plusSign": true
+        }
+      ]
+    },
+    {
+      "id": "thread-mill",
+      "label": "Thread milling (cycle 262)",
+      "group": "Milling",
+      "description": "Defines thread milling cycle 262 for a pre-drilled hole and calls it at the hole centre with M99. The tool has to turn to the right (M3).",
+      "review": "pending",
+      "body": "{{N}}CYCL DEF 262 THREAD MILLING ~\n    Q335={{q335}} ;THREAD DIAMETER ~\n    Q239={{q239}} ;PITCH ~\n    Q201={{q201}} ;THREAD DEPTH ~\n    Q355={{q355}} ;THREADS PER STEP ~\n    Q253={{q253}} ;POSITIONING FEED ~\n    Q351={{q351}} ;CLIMB OR CONVENTIONAL ~\n    Q200={{q200}} ;CLEARANCE ~\n    Q203={{q203}} ;SURFACE ~\n    Q204={{q204}} ;2ND CLEARANCE ~\n    Q207={{q207}} ;MILLING FEED ~\n    Q512={{q512}} ;APPROACH FEED\n{{N}}L {{x}} {{y}} R0 FMAX M99",
+      "params": [
+        {
+          "id": "q335",
+          "label": "Q335 Nominal thread diameter",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "24",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q239",
+          "label": "Q239 Thread pitch (mm)",
+          "type": "number",
+          "help": "The sign is the hand of the thread: + right-hand, - left-hand. 0 is not a pitch.",
+          "required": true,
+          "min": -99.9999,
+          "max": 99.9999,
+          "default": "2",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "q201",
+          "label": "Q201 Thread depth (negative into the part)",
+          "type": "number",
+          "help": "Measured from the surface; 0 does nothing. Negative: into the part. A positive depth reverses the cycle and is refused here. Leave room at the bottom of the hole: the tool may move up to half a pitch along Z before it approaches.",
+          "required": true,
+          "min": -99999.9999,
+          "max": 0,
+          "default": "-20",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q355",
+          "label": "Q355 Threads per step",
+          "type": "integer",
+          "help": "0: one turn of the helix at the thread depth. 1: one continuous helix over the whole thread length. More: several passes, each set off by that many threads. 0 suits a cutter whose teeth cover the whole thread length; a single-row cutter needs 1.",
+          "required": true,
+          "min": 0,
+          "max": 99999,
+          "default": "0"
+        },
+        {
+          "id": "q253",
+          "label": "Q253 Positioning feed (mm/min)",
+          "type": "number",
+          "help": "For going into the hole and out of it.",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "800",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q351",
+          "label": "Q351 Milling direction",
+          "type": "choice",
+          "required": true,
+          "choices": [
+            { "label": "Climb (+1)", "value": "+1" },
+            { "label": "Conventional (-1)", "value": "-1" }
+          ],
+          "default": "+1"
+        },
+        {
+          "id": "q200",
+          "label": "Q200 Safety clearance above the surface",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q203",
+          "label": "Q203 Surface (Z, absolute)",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "0",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "q204",
+          "label": "Q204 Second safety clearance",
+          "type": "number",
+          "help": "Height above the surface, high enough to clear the part and the clamps.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "50",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q207",
+          "label": "Q207 Milling feed (mm/min)",
+          "type": "number",
+          "help": "At the cutting edge; the tool centre moves slower.",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "450",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q512",
+          "label": "Q512 Approach feed (mm/min)",
+          "type": "number",
+          "help": "For moving onto the thread; a low value protects thin tools. iTNC 530 software up to 2010 does not know Q512: delete the line there, and the ~ before it.",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "200",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "x",
+          "label": "Hole centre X",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "25",
+          "prefix": "X",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "y",
+          "label": "Hole centre Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "40",
+          "prefix": "Y",
+          "decimals": "as-entered",
+          "plusSign": true
+        }
+      ]
+    },
+    {
+      "id": "rectangular-pocket",
+      "label": "Rectangular pocket (cycle 251)",
+      "group": "Milling",
+      "description": "Defines pocket cycle 251 and calls it with M99 at the point of the pocket that Q367 names, the centre as written here.",
+      "review": "pending",
+      "body": "{{N}}CYCL DEF 251 RECTANGULAR POCKET ~\n    Q215={{q215}} ;SCOPE ~\n    Q218={{q218}} ;LENGTH ~\n    Q219={{q219}} ;WIDTH ~\n    Q220={{q220}} ;CORNER RADIUS ~\n    Q368={{q368}} ;SIDE ALLOWANCE ~\n    Q224={{q224}} ;ROTATION ~\n    Q367={{q367}} ;POCKET POSITION ~\n    Q207={{q207}} ;MILLING FEED ~\n    Q351={{q351}} ;CLIMB OR CONVENTIONAL ~\n    Q201={{q201}} ;DEPTH ~\n    Q202={{q202}} ;INFEED ~\n    Q369={{q369}} ;FLOOR ALLOWANCE ~\n    Q206={{q206}} ;PLUNGE FEED ~\n    Q338={{q338}} ;FINISHING INFEED ~\n    Q200={{q200}} ;CLEARANCE ~\n    Q203={{q203}} ;SURFACE ~\n    Q204={{q204}} ;2ND CLEARANCE ~\n    Q370={{q370}} ;PATH OVERLAP ~\n    Q366={{q366}} ;PLUNGING ~\n    Q385={{q385}} ;FINISHING FEED ~\n    Q439={{q439}} ;FEED REFERENCE\n{{N}}L {{x}} {{y}} R0 FMAX M99",
+      "params": [
+        {
+          "id": "q215",
+          "label": "Q215 Scope",
+          "type": "choice",
+          "help": "Finishing runs only for the allowances you give in Q368 and Q369. Finishing only (2) goes to the first depth at rapid: rough the shape first.",
+          "required": true,
+          "choices": [
+            { "label": "Roughing and finishing (0)", "value": "0" },
+            { "label": "Roughing only (1)", "value": "1" },
+            { "label": "Finishing only (2)", "value": "2" }
+          ],
+          "default": "0"
+        },
+        {
+          "id": "q218",
+          "label": "Q218 Length along X",
+          "type": "number",
+          "help": "Along the main axis, before the turn by Q224.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "70",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q219",
+          "label": "Q219 Width along Y",
+          "type": "number",
+          "help": "Along the second axis, before the turn by Q224.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "45",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q220",
+          "label": "Q220 Corner radius",
+          "type": "number",
+          "help": "0: the corners get the tool radius.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "8",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q368",
+          "label": "Q368 Finishing allowance on the side",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "0.3",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q224",
+          "label": "Q224 Angle of the pocket",
+          "type": "number",
+          "help": "Turns the pocket about the point the tool stands at.",
+          "required": true,
+          "min": -360,
+          "max": 360,
+          "default": "0",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "q367",
+          "label": "Q367 Where the tool stands",
+          "type": "choice",
+          "help": "The point of the pocket that lies at the X and Y of the call.",
+          "required": true,
+          "choices": [
+            { "label": "Pocket centre (0)", "value": "0" },
+            { "label": "Lower left corner (1)", "value": "1" },
+            { "label": "Lower right corner (2)", "value": "2" },
+            { "label": "Upper right corner (3)", "value": "3" },
+            { "label": "Upper left corner (4)", "value": "4" }
+          ],
+          "default": "0"
+        },
+        {
+          "id": "q207",
+          "label": "Q207 Milling feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "600",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q351",
+          "label": "Q351 Milling direction",
+          "type": "choice",
+          "required": true,
+          "choices": [
+            { "label": "Climb (+1)", "value": "+1" },
+            { "label": "Conventional (-1)", "value": "-1" }
+          ],
+          "default": "+1"
+        },
+        {
+          "id": "q201",
+          "label": "Q201 Depth (negative into the part)",
+          "type": "number",
+          "help": "Measured from the surface; 0 does nothing. Negative: into the part. A positive depth reverses the cycle and is refused here.",
+          "required": true,
+          "min": -99999.9999,
+          "max": 0,
+          "default": "-12",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q202",
+          "label": "Q202 Infeed depth per cut",
+          "type": "number",
+          "required": true,
+          "min": 0.0001,
+          "max": 99999.9999,
+          "default": "4",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q369",
+          "label": "Q369 Finishing allowance on the floor",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "0.2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q206",
+          "label": "Q206 Plunging feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "200",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q338",
+          "label": "Q338 Infeed for finishing",
+          "type": "number",
+          "help": "In the tool axis. 0: the wall is finished in one cut.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "0",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q200",
+          "label": "Q200 Safety clearance above the surface",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q203",
+          "label": "Q203 Surface (Z, absolute)",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "0",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "q204",
+          "label": "Q204 Second safety clearance",
+          "type": "number",
+          "help": "Height above the surface, high enough to clear the part and the clamps.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "50",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q370",
+          "label": "Q370 Path overlap factor",
+          "type": "number",
+          "help": "This factor times the tool radius is the side step. An iTNC 530 takes 0.1 to 1.414.",
+          "required": true,
+          "min": 0.0001,
+          "max": 1.9999,
+          "default": "1.2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q366",
+          "label": "Q366 Plunging",
+          "type": "choice",
+          "help": "Helix and back and forth need a plunge angle (ANGLE) in the tool table; without one the control stops with an error. Straight down needs a tool that cuts over its centre. The helix also needs room: in a narrow pocket the control stops with an error.",
+          "required": true,
+          "choices": [
+            { "label": "Straight down (0)", "value": "0" },
+            { "label": "On a helix (1)", "value": "1" },
+            { "label": "Back and forth (2)", "value": "2" }
+          ],
+          "default": "1"
+        },
+        {
+          "id": "q385",
+          "label": "Q385 Finishing feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "400",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q439",
+          "label": "Q439 Feeds refer to",
+          "type": "choice",
+          "help": "Older controls such as the iTNC 530 do not know Q439: delete the line there, and the ~ before it.",
+          "required": true,
+          "choices": [
+            { "label": "The tool centre path (0)", "value": "0" },
+            { "label": "The cutting edge, finishing the side only (1)", "value": "1" },
+            { "label": "The cutting edge, finishing side and floor (2)", "value": "2" },
+            { "label": "The cutting edge, always (3)", "value": "3" }
+          ],
+          "default": "0"
+        },
+        {
+          "id": "x",
+          "label": "Position X",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "60",
+          "prefix": "X",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "y",
+          "label": "Position Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "50",
+          "prefix": "Y",
+          "decimals": "as-entered",
+          "plusSign": true
+        }
+      ]
+    },
+    {
+      "id": "circular-pocket",
+      "label": "Circular pocket (cycle 252)",
+      "group": "Milling",
+      "description": "Defines pocket cycle 252 and calls it at the pocket centre with M99.",
+      "review": "pending",
+      "body": "{{N}}CYCL DEF 252 CIRCULAR POCKET ~\n    Q215={{q215}} ;SCOPE ~\n    Q223={{q223}} ;POCKET DIAMETER ~\n    Q368={{q368}} ;SIDE ALLOWANCE ~\n    Q207={{q207}} ;MILLING FEED ~\n    Q351={{q351}} ;CLIMB OR CONVENTIONAL ~\n    Q201={{q201}} ;DEPTH ~\n    Q202={{q202}} ;INFEED ~\n    Q369={{q369}} ;FLOOR ALLOWANCE ~\n    Q206={{q206}} ;PLUNGE FEED ~\n    Q338={{q338}} ;FINISHING INFEED ~\n    Q200={{q200}} ;CLEARANCE ~\n    Q203={{q203}} ;SURFACE ~\n    Q204={{q204}} ;2ND CLEARANCE ~\n    Q370={{q370}} ;PATH OVERLAP ~\n    Q366={{q366}} ;PLUNGING ~\n    Q385={{q385}} ;FINISHING FEED ~\n    Q439={{q439}} ;FEED REFERENCE\n{{N}}L {{x}} {{y}} R0 FMAX M99",
+      "params": [
+        {
+          "id": "q215",
+          "label": "Q215 Scope",
+          "type": "choice",
+          "help": "Finishing runs only for the allowances you give in Q368 and Q369. Finishing only (2) goes to the first depth at rapid: rough the shape first.",
+          "required": true,
+          "choices": [
+            { "label": "Roughing and finishing (0)", "value": "0" },
+            { "label": "Roughing only (1)", "value": "1" },
+            { "label": "Finishing only (2)", "value": "2" }
+          ],
+          "default": "0"
+        },
+        {
+          "id": "q223",
+          "label": "Q223 Pocket diameter",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "48",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q368",
+          "label": "Q368 Finishing allowance on the side",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "0.3",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q207",
+          "label": "Q207 Milling feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "600",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q351",
+          "label": "Q351 Milling direction",
+          "type": "choice",
+          "required": true,
+          "choices": [
+            { "label": "Climb (+1)", "value": "+1" },
+            { "label": "Conventional (-1)", "value": "-1" }
+          ],
+          "default": "+1"
+        },
+        {
+          "id": "q201",
+          "label": "Q201 Depth (negative into the part)",
+          "type": "number",
+          "help": "Measured from the surface; 0 does nothing. Negative: into the part. A positive depth reverses the cycle and is refused here.",
+          "required": true,
+          "min": -99999.9999,
+          "max": 0,
+          "default": "-12",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q202",
+          "label": "Q202 Infeed depth per cut",
+          "type": "number",
+          "required": true,
+          "min": 0.0001,
+          "max": 99999.9999,
+          "default": "4",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q369",
+          "label": "Q369 Finishing allowance on the floor",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "0.2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q206",
+          "label": "Q206 Plunging feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "200",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q338",
+          "label": "Q338 Infeed for finishing",
+          "type": "number",
+          "help": "In the tool axis. 0: the wall is finished in one cut.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "0",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q200",
+          "label": "Q200 Safety clearance above the surface",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q203",
+          "label": "Q203 Surface (Z, absolute)",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "0",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "q204",
+          "label": "Q204 Second safety clearance",
+          "type": "number",
+          "help": "Height above the surface, high enough to clear the part and the clamps.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "50",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q370",
+          "label": "Q370 Path overlap factor",
+          "type": "number",
+          "help": "This factor times the tool radius is the side step. An iTNC 530 takes 0.1 to 1.414.",
+          "required": true,
+          "min": 0.1,
+          "max": 1.9999,
+          "default": "1.2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q366",
+          "label": "Q366 Plunging",
+          "type": "choice",
+          "help": "A helix needs a plunge angle (ANGLE) in the tool table. Straight down needs a tool that cuts over its centre and, on a TNC 640, ANGLE at 0 or 90. The helix also needs room: in a small pocket the control stops with an error.",
+          "required": true,
+          "choices": [
+            { "label": "Straight down (0)", "value": "0" },
+            { "label": "On a helix (1)", "value": "1" }
+          ],
+          "default": "1"
+        },
+        {
+          "id": "q385",
+          "label": "Q385 Finishing feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "400",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q439",
+          "label": "Q439 Feeds refer to",
+          "type": "choice",
+          "help": "Older controls such as the iTNC 530 do not know Q439: delete the line there, and the ~ before it.",
+          "required": true,
+          "choices": [
+            { "label": "The tool centre path (0)", "value": "0" },
+            { "label": "The cutting edge, finishing the side only (1)", "value": "1" },
+            { "label": "The cutting edge, finishing side and floor (2)", "value": "2" },
+            { "label": "The cutting edge, always (3)", "value": "3" }
+          ],
+          "default": "0"
+        },
+        {
+          "id": "x",
+          "label": "Pocket centre X",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "60",
+          "prefix": "X",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "y",
+          "label": "Pocket centre Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "50",
+          "prefix": "Y",
+          "decimals": "as-entered",
+          "plusSign": true
+        }
+      ]
+    },
+    {
+      "id": "slot",
+      "label": "Slot (cycle 253)",
+      "group": "Milling",
+      "description": "Defines slot cycle 253 and calls it with M99 at the point of the slot that Q367 names, the centre as written here. The cycle may end at another position than it started from: write absolute positions after it.",
+      "review": "pending",
+      "body": "{{N}}CYCL DEF 253 SLOT MILLING ~\n    Q215={{q215}} ;SCOPE ~\n    Q218={{q218}} ;SLOT LENGTH ~\n    Q219={{q219}} ;SLOT WIDTH ~\n    Q368={{q368}} ;SIDE ALLOWANCE ~\n    Q374={{q374}} ;ROTATION ~\n    Q367={{q367}} ;SLOT POSITION ~\n    Q207={{q207}} ;MILLING FEED ~\n    Q351={{q351}} ;CLIMB OR CONVENTIONAL ~\n    Q201={{q201}} ;DEPTH ~\n    Q202={{q202}} ;INFEED ~\n    Q369={{q369}} ;FLOOR ALLOWANCE ~\n    Q206={{q206}} ;PLUNGE FEED ~\n    Q338={{q338}} ;FINISHING INFEED ~\n    Q200={{q200}} ;CLEARANCE ~\n    Q203={{q203}} ;SURFACE ~\n    Q204={{q204}} ;2ND CLEARANCE ~\n    Q366={{q366}} ;PLUNGING ~\n    Q385={{q385}} ;FINISHING FEED ~\n    Q439={{q439}} ;FEED REFERENCE\n{{N}}L {{x}} {{y}} R0 FMAX M99",
+      "params": [
+        {
+          "id": "q215",
+          "label": "Q215 Scope",
+          "type": "choice",
+          "help": "Finishing runs only for the allowances you give in Q368 and Q369. Finishing only (2) goes to the first depth at rapid: rough the shape first.",
+          "required": true,
+          "choices": [
+            { "label": "Roughing and finishing (0)", "value": "0" },
+            { "label": "Roughing only (1)", "value": "1" },
+            { "label": "Finishing only (2)", "value": "2" }
+          ],
+          "default": "0"
+        },
+        {
+          "id": "q218",
+          "label": "Q218 Slot length",
+          "type": "number",
+          "help": "Along the main axis (X), before the turn by Q374.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "60",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q219",
+          "label": "Q219 Slot width",
+          "type": "number",
+          "help": "The same as the tool diameter: the slot is only roughed.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "14",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q368",
+          "label": "Q368 Finishing allowance on the side",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "0.3",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q374",
+          "label": "Q374 Angle of the slot",
+          "type": "number",
+          "help": "Turns the slot about the point the tool stands at.",
+          "required": true,
+          "min": -360,
+          "max": 360,
+          "default": "0",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "q367",
+          "label": "Q367 Where the tool stands",
+          "type": "choice",
+          "help": "The point of the slot that lies at the X and Y of the call.",
+          "required": true,
+          "choices": [
+            { "label": "Slot centre (0)", "value": "0" },
+            { "label": "Left end (1)", "value": "1" },
+            { "label": "Centre of the left end circle (2)", "value": "2" },
+            { "label": "Centre of the right end circle (3)", "value": "3" },
+            { "label": "Right end (4)", "value": "4" }
+          ],
+          "default": "0"
+        },
+        {
+          "id": "q207",
+          "label": "Q207 Milling feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "500",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q351",
+          "label": "Q351 Milling direction",
+          "type": "choice",
+          "required": true,
+          "choices": [
+            { "label": "Climb (+1)", "value": "+1" },
+            { "label": "Conventional (-1)", "value": "-1" }
+          ],
+          "default": "+1"
+        },
+        {
+          "id": "q201",
+          "label": "Q201 Depth (negative into the part)",
+          "type": "number",
+          "help": "Measured from the surface; 0 does nothing. Negative: into the part. A positive depth reverses the cycle and is refused here.",
+          "required": true,
+          "min": -99999.9999,
+          "max": 0,
+          "default": "-8",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q202",
+          "label": "Q202 Infeed depth per cut",
+          "type": "number",
+          "required": true,
+          "min": 0.0001,
+          "max": 99999.9999,
+          "default": "2.5",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q369",
+          "label": "Q369 Finishing allowance on the floor",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "0.2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q206",
+          "label": "Q206 Plunging feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "150",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q338",
+          "label": "Q338 Infeed for finishing",
+          "type": "number",
+          "help": "In the tool axis. 0: the wall is finished in one cut.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "0",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q200",
+          "label": "Q200 Safety clearance above the surface",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q203",
+          "label": "Q203 Surface (Z, absolute)",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "0",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "q204",
+          "label": "Q204 Second safety clearance",
+          "type": "number",
+          "help": "Height above the surface, high enough to clear the part and the clamps.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "50",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q366",
+          "label": "Q366 Plunging",
+          "type": "choice",
+          "help": "Back and forth needs a plunge angle (ANGLE) in the tool table. Straight down needs a tool that cuts over its centre.",
+          "required": true,
+          "choices": [
+            { "label": "Straight down (0)", "value": "0" },
+            { "label": "Back and forth (2)", "value": "2" }
+          ],
+          "default": "2"
+        },
+        {
+          "id": "q385",
+          "label": "Q385 Finishing feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "350",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q439",
+          "label": "Q439 Feeds refer to",
+          "type": "choice",
+          "help": "Older controls such as the iTNC 530 do not know Q439: delete the line there, and the ~ before it.",
+          "required": true,
+          "choices": [
+            { "label": "The tool centre path (0)", "value": "0" },
+            { "label": "The cutting edge, finishing the side only (1)", "value": "1" },
+            { "label": "The cutting edge, finishing side and floor (2)", "value": "2" },
+            { "label": "The cutting edge, always (3)", "value": "3" }
+          ],
+          "default": "0"
+        },
+        {
+          "id": "x",
+          "label": "Position X",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "60",
+          "prefix": "X",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "y",
+          "label": "Position Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "50",
+          "prefix": "Y",
+          "decimals": "as-entered",
+          "plusSign": true
+        }
+      ]
+    },
+    {
+      "id": "face-milling",
+      "label": "Face milling (cycle 233)",
+      "group": "Milling",
+      "description": "Defines face milling cycle 233 and calls it with M99 at the point of the face that Q367 names, the lower left corner as written here. The tool starts beside the face, so keep that side free. Bring the tool to a safe height first. Older controls such as the iTNC 530 do not have this cycle.",
+      "review": "pending",
+      "body": "{{N}}CYCL DEF 233 FACE MILLING ~\n    Q215={{q215}} ;SCOPE ~\n    Q389={{q389}} ;STRATEGY ~\n    Q350={{q350}} ;MILLING DIRECTION ~\n    Q218={{q218}} ;LENGTH ~\n    Q219={{q219}} ;WIDTH ~\n    Q227={{q227}} ;START LEVEL ~\n    Q386={{q386}} ;END LEVEL ~\n    Q369={{q369}} ;FLOOR ALLOWANCE ~\n    Q202={{q202}} ;MAX INFEED ~\n    Q370={{q370}} ;PATH OVERLAP ~\n    Q207={{q207}} ;MILLING FEED ~\n    Q385={{q385}} ;FINISHING FEED ~\n    Q253={{q253}} ;POSITIONING FEED ~\n    Q357={{q357}} ;SIDE CLEARANCE ~\n    Q200={{q200}} ;CLEARANCE ~\n    Q204={{q204}} ;2ND CLEARANCE ~\n    Q347={{q347}} ;1ST WALL ~\n    Q348={{q348}} ;2ND WALL ~\n    Q349={{q349}} ;3RD WALL ~\n    Q220={{q220}} ;CORNER RADIUS ~\n    Q368={{q368}} ;SIDE ALLOWANCE ~\n    Q338={{q338}} ;FINISHING INFEED ~\n    Q367={{q367}} ;FACE POSITION\n{{N}}L {{x}} {{y}} R0 FMAX M99",
+      "params": [
+        {
+          "id": "q215",
+          "label": "Q215 Scope",
+          "type": "choice",
+          "help": "Finishing runs only for the allowances you give in Q368 and Q369.",
+          "required": true,
+          "choices": [
+            { "label": "Roughing and finishing (0)", "value": "0" },
+            { "label": "Roughing only (1)", "value": "1" },
+            { "label": "Finishing only (2)", "value": "2" }
+          ],
+          "default": "0"
+        },
+        {
+          "id": "q389",
+          "label": "Q389 Strategy",
+          "type": "choice",
+          "required": true,
+          "choices": [
+            { "label": "Back and forth, side step outside the face (0)", "value": "0" },
+            { "label": "Back and forth, side step at the edge of the face (1)", "value": "1" },
+            { "label": "Line by line, side step outside the face (2)", "value": "2" },
+            { "label": "Line by line, side step at the edge of the face (3)", "value": "3" },
+            { "label": "Spiral from the outside in (4)", "value": "4" }
+          ],
+          "default": "0"
+        },
+        {
+          "id": "q350",
+          "label": "Q350 Milling direction",
+          "type": "choice",
+          "required": true,
+          "choices": [
+            { "label": "Along the main axis, X (1)", "value": "1" },
+            { "label": "Along the second axis, Y (2)", "value": "2" }
+          ],
+          "default": "1"
+        },
+        {
+          "id": "q218",
+          "label": "Q218 Length along X",
+          "type": "number",
+          "help": "The sign gives the direction from the start point.",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "140",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q219",
+          "label": "Q219 Width along Y",
+          "type": "number",
+          "help": "The sign gives the direction of the first side step.",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "90",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q227",
+          "label": "Q227 Start level (Z, absolute)",
+          "type": "number",
+          "help": "The top of the material. The same as Q386: the cycle does nothing. Q386 has to be lower: see its help.",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "1.5",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "q386",
+          "label": "Q386 End level (Z, absolute)",
+          "type": "number",
+          "help": "The height the face is milled to. It must be lower than Q227: a higher value reverses the cycle, and the tool goes at rapid below the surface.",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "0",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "q369",
+          "label": "Q369 Finishing allowance on the floor",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "0.2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q202",
+          "label": "Q202 Largest infeed depth",
+          "type": "number",
+          "required": true,
+          "min": 0.0001,
+          "max": 99999.9999,
+          "default": "1",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q370",
+          "label": "Q370 Path overlap factor",
+          "type": "number",
+          "help": "This factor times the tool radius is the largest side step.",
+          "required": true,
+          "min": 0.1,
+          "max": 1.9999,
+          "default": "1.3",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q207",
+          "label": "Q207 Milling feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "900",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q385",
+          "label": "Q385 Finishing feed (mm/min)",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "700",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q253",
+          "label": "Q253 Positioning feed (mm/min)",
+          "type": "number",
+          "help": "For moving to the start point and to the next line.",
+          "required": true,
+          "min": 0,
+          "max": 99999.999,
+          "default": "1500",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q357",
+          "label": "Q357 Clearance at the side",
+          "type": "number",
+          "help": "How far beside the face the tool stands before it goes down.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "3",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q200",
+          "label": "Q200 Safety clearance above the surface",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q204",
+          "label": "Q204 Second safety clearance",
+          "type": "number",
+          "help": "Height above the surface, high enough to clear the part and the clamps.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "50",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q347",
+          "label": "Q347 First side wall",
+          "type": "choice",
+          "help": "A side where the face ends at a wall, so the tool does not run over it. Not with the spiral strategy (Q389 = 4).",
+          "required": true,
+          "choices": [
+            { "label": "None (0)", "value": "0" },
+            { "label": "At the X minus side (-1)", "value": "-1" },
+            { "label": "At the X plus side (+1)", "value": "+1" },
+            { "label": "At the Y minus side (-2)", "value": "-2" },
+            { "label": "At the Y plus side (+2)", "value": "+2" }
+          ],
+          "default": "0"
+        },
+        {
+          "id": "q348",
+          "label": "Q348 Second side wall",
+          "type": "choice",
+          "required": true,
+          "choices": [
+            { "label": "None (0)", "value": "0" },
+            { "label": "At the X minus side (-1)", "value": "-1" },
+            { "label": "At the X plus side (+1)", "value": "+1" },
+            { "label": "At the Y minus side (-2)", "value": "-2" },
+            { "label": "At the Y plus side (+2)", "value": "+2" }
+          ],
+          "default": "0"
+        },
+        {
+          "id": "q349",
+          "label": "Q349 Third side wall",
+          "type": "choice",
+          "required": true,
+          "choices": [
+            { "label": "None (0)", "value": "0" },
+            { "label": "At the X minus side (-1)", "value": "-1" },
+            { "label": "At the X plus side (+1)", "value": "+1" },
+            { "label": "At the Y minus side (-2)", "value": "-2" },
+            { "label": "At the Y plus side (+2)", "value": "+2" }
+          ],
+          "default": "0"
+        },
+        {
+          "id": "q220",
+          "label": "Q220 Corner radius at the walls",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "0",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q368",
+          "label": "Q368 Finishing allowance on the side",
+          "type": "number",
+          "help": "At the side walls only.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "0",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q338",
+          "label": "Q338 Infeed for finishing",
+          "type": "number",
+          "help": "In the tool axis. 0: the wall is finished in one cut.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "0",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q367",
+          "label": "Q367 Where the tool stands",
+          "type": "choice",
+          "help": "The point of the face that lies at the X and Y of the call. An older TNC 620 does not know Q367: delete the line there, and the ~ before it. The face then starts where the tool stands.",
+          "required": true,
+          "choices": [
+            { "label": "The face starts where the tool stands (-1)", "value": "-1" },
+            { "label": "Centre of the face (0)", "value": "0" },
+            { "label": "Lower left corner (1)", "value": "1" },
+            { "label": "Lower right corner (2)", "value": "2" },
+            { "label": "Upper right corner (3)", "value": "3" },
+            { "label": "Upper left corner (4)", "value": "4" }
+          ],
+          "default": "1"
+        },
+        {
+          "id": "x",
+          "label": "Position X",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "0",
+          "prefix": "X",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "y",
+          "label": "Position Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "0",
+          "prefix": "Y",
+          "decimals": "as-entered",
+          "plusSign": true
+        }
+      ]
+    },
+    {
+      "id": "pattern-circle",
+      "label": "Point pattern on a circle (cycle 220)",
+      "group": "Patterns",
+      "description": "Runs the machining cycle defined just before it at points on a circle. It starts that cycle by itself: define the drilling, tapping or pocket cycle first and delete the line with M99 behind it. Q200, Q203 and Q204 here replace those of that cycle, also for later calls of it. Not with the round slot, cycle 254. The manual does not list cycles 233, 241 and 258 for a pattern.",
+      "review": "pending",
+      "body": "{{N}}CYCL DEF 220 PATTERN CIRCLE ~\n    Q216={{q216}} ;CENTRE 1ST AXIS ~\n    Q217={{q217}} ;CENTRE 2ND AXIS ~\n    Q244={{q244}} ;PITCH CIRCLE DIA ~\n    Q245={{q245}} ;START ANGLE ~\n    Q246={{q246}} ;END ANGLE ~\n    Q247={{q247}} ;ANGLE STEP ~\n    Q241={{q241}} ;NUMBER OF POINTS ~\n    Q200={{q200}} ;CLEARANCE ~\n    Q203={{q203}} ;SURFACE ~\n    Q204={{q204}} ;2ND CLEARANCE ~\n    Q301={{q301}} ;TRAVEL HEIGHT ~\n    Q365={{q365}} ;PATH TYPE",
+      "params": [
+        {
+          "id": "q216",
+          "label": "Q216 Centre X",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "60",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "q217",
+          "label": "Q217 Centre Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "50",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "q244",
+          "label": "Q244 Pitch circle diameter",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "70",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q245",
+          "label": "Q245 Start angle",
+          "type": "number",
+          "help": "From the X axis to the first point.",
+          "required": true,
+          "min": -360,
+          "max": 360,
+          "default": "0",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "q246",
+          "label": "Q246 End angle",
+          "type": "number",
+          "help": "From the X axis to the last point, not the same as the start angle. Not used when Q247 is not 0.",
+          "required": true,
+          "min": -360,
+          "max": 360,
+          "default": "360",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "q247",
+          "label": "Q247 Angle step",
+          "type": "number",
+          "help": "0: worked out from the start angle, the end angle and the number of points. The sign gives the direction: - is clockwise.",
+          "required": true,
+          "min": -360,
+          "max": 360,
+          "default": "0",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "q241",
+          "label": "Q241 Number of points",
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 99999,
+          "default": "6"
+        },
+        {
+          "id": "q200",
+          "label": "Q200 Safety clearance above the surface",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q203",
+          "label": "Q203 Surface (Z, absolute)",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "0",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "q204",
+          "label": "Q204 Second safety clearance",
+          "type": "number",
+          "help": "Height above the surface, high enough to clear the part and the clamps.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "50",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q301",
+          "label": "Q301 Moves between the points",
+          "type": "choice",
+          "help": "At the safety clearance only when nothing stands in the way between the points.",
+          "required": true,
+          "choices": [
+            { "label": "At the safety clearance Q200 (0)", "value": "0" },
+            { "label": "At the second clearance Q204 (1)", "value": "1" }
+          ],
+          "default": "1"
+        },
+        {
+          "id": "q365",
+          "label": "Q365 Path between the points",
+          "type": "choice",
+          "required": true,
+          "choices": [
+            { "label": "Straight (0)", "value": "0" },
+            { "label": "On the pitch circle (1)", "value": "1" }
+          ],
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "id": "pattern-lines",
+      "label": "Point pattern on lines (cycle 221)",
+      "group": "Patterns",
+      "description": "Runs the machining cycle defined just before it at the points of a grid. It starts that cycle by itself: define the drilling, tapping or pocket cycle first and delete the line with M99 behind it. Q200, Q203, Q204 and the angle Q224 here replace those of that cycle, also for later calls of it. With the round slot, cycle 254, Q367 must not be 0 in that cycle. The manual does not list cycles 233, 241 and 258 for a pattern.",
+      "review": "pending",
+      "body": "{{N}}CYCL DEF 221 PATTERN LINES ~\n    Q225={{q225}} ;START 1ST AXIS ~\n    Q226={{q226}} ;START 2ND AXIS ~\n    Q237={{q237}} ;SPACING 1ST AXIS ~\n    Q238={{q238}} ;SPACING 2ND AXIS ~\n    Q242={{q242}} ;POINTS PER ROW ~\n    Q243={{q243}} ;NUMBER OF ROWS ~\n    Q224={{q224}} ;ROTATION ~\n    Q200={{q200}} ;CLEARANCE ~\n    Q203={{q203}} ;SURFACE ~\n    Q204={{q204}} ;2ND CLEARANCE ~\n    Q301={{q301}} ;TRAVEL HEIGHT",
+      "params": [
+        {
+          "id": "q225",
+          "label": "Q225 First point X",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "20",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "q226",
+          "label": "Q226 First point Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "25",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "q237",
+          "label": "Q237 Spacing in a row",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "18",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q238",
+          "label": "Q238 Spacing of the rows",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "16",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q242",
+          "label": "Q242 Points in a row",
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 99999,
+          "default": "5"
+        },
+        {
+          "id": "q243",
+          "label": "Q243 Number of rows",
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 99999,
+          "default": "3"
+        },
+        {
+          "id": "q224",
+          "label": "Q224 Angle of the pattern",
+          "type": "number",
+          "help": "Turns the whole pattern about the first point.",
+          "required": true,
+          "min": -360,
+          "max": 360,
+          "default": "0",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "q200",
+          "label": "Q200 Safety clearance above the surface",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "2",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q203",
+          "label": "Q203 Surface (Z, absolute)",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "0",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "q204",
+          "label": "Q204 Second safety clearance",
+          "type": "number",
+          "help": "Height above the surface, high enough to clear the part and the clamps.",
+          "required": true,
+          "min": 0,
+          "max": 99999.9999,
+          "default": "50",
+          "decimals": "as-entered"
+        },
+        {
+          "id": "q301",
+          "label": "Q301 Moves between the points",
+          "type": "choice",
+          "help": "At the safety clearance only when nothing stands in the way between the points.",
+          "required": true,
+          "choices": [
+            { "label": "At the safety clearance Q200 (0)", "value": "0" },
+            { "label": "At the second clearance Q204 (1)", "value": "1" }
+          ],
+          "default": "1"
         }
       ]
     },
@@ -4558,6 +7764,227 @@
           "max": 99999.999,
           "prefix": "F",
           "decimals": "as-entered"
+        }
+      ]
+    },
+    {
+      "id": "datum-shift",
+      "label": "Datum shift (TRANS DATUM AXIS)",
+      "group": "Coordinates",
+      "description": "Moves the datum to the position you give, for all blocks after it, until TRANS DATUM RESET. The values count from the workpiece datum, not from an earlier shift.",
+      "review": "pending",
+      "body": "{{N}}TRANS DATUM AXIS {{x}} {{y}} {{z}}",
+      "params": [
+        {
+          "id": "x",
+          "label": "Shift in X",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "100",
+          "prefix": "X",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "y",
+          "label": "Shift in Y",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "0",
+          "prefix": "Y",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "z",
+          "label": "Shift in Z",
+          "type": "number",
+          "required": true,
+          "min": -99999.9999,
+          "max": 99999.9999,
+          "default": "0",
+          "prefix": "Z",
+          "decimals": "as-entered",
+          "plusSign": true
+        }
+      ]
+    },
+    {
+      "id": "datum-reset",
+      "label": "Cancel the datum shift (TRANS DATUM RESET)",
+      "group": "Coordinates",
+      "description": "Cancels the datum shift, whether TRANS DATUM or cycle 7 made it.",
+      "review": "pending",
+      "body": "{{N}}TRANS DATUM RESET"
+    },
+    {
+      "id": "tilt-plane",
+      "label": "Tilt the working plane (PLANE SPATIAL)",
+      "group": "Coordinates",
+      "description": "Tilts the working plane by three angles, turned first about X, then Y, then Z of the untilted axes. Move the tool to a safe height first, and cancel the tilt with PLANE RESET. Needs a machine with two rotary axes and the tilting option. Where two positions of the axes are possible, the control takes the shorter way.",
+      "review": "pending",
+      "body": "{{N}}PLANE SPATIAL SPA{{spa}} SPB{{spb}} SPC{{spc}} {{move}}",
+      "params": [
+        {
+          "id": "spa",
+          "label": "SPA Angle about X",
+          "type": "number",
+          "help": "All three angles are always written, 0 for none.",
+          "required": true,
+          "min": -359.9999,
+          "max": 359.9999,
+          "default": "0",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "spb",
+          "label": "SPB Angle about Y",
+          "type": "number",
+          "required": true,
+          "min": -359.9999,
+          "max": 359.9999,
+          "default": "30",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "spc",
+          "label": "SPC Angle about Z",
+          "type": "number",
+          "required": true,
+          "min": -359.9999,
+          "max": 359.9999,
+          "default": "0",
+          "decimals": "as-entered",
+          "plusSign": true
+        },
+        {
+          "id": "move",
+          "label": "Rotary axes",
+          "type": "choice",
+          "help": "TURN moves only the rotary axes, not the tool with the part: be clear of the part first. MB MAX retracts in the tool axis just short of the limit switch. After STAY the program has to turn the axes itself.",
+          "required": true,
+          "choices": [
+            { "label": "Retract to the limit switch, then turn the axes (TURN MB MAX)", "value": "TURN MB MAX FMAX" },
+            { "label": "Turn the axes at once (TURN)", "value": "TURN FMAX" },
+            { "label": "Do not turn them (STAY)", "value": "STAY" }
+          ],
+          "default": "TURN MB MAX FMAX"
+        }
+      ]
+    },
+    {
+      "id": "tilt-reset",
+      "label": "Cancel the tilt (PLANE RESET)",
+      "group": "Coordinates",
+      "description": "Switches the tilted working plane off, whether a PLANE function or cycle 19 made it. Writing the angles as 0 does not switch it off.",
+      "review": "pending",
+      "body": "{{N}}PLANE RESET {{move}}",
+      "params": [
+        {
+          "id": "move",
+          "label": "Rotary axes",
+          "type": "choice",
+          "help": "TURN moves only the rotary axes, not the tool with the part: be clear of the part first. MB MAX retracts in the tool axis just short of the limit switch. After STAY the program has to turn the axes itself.",
+          "required": true,
+          "choices": [
+            { "label": "Retract to the limit switch, then turn the axes (TURN MB MAX)", "value": "TURN MB MAX FMAX" },
+            { "label": "Turn the axes at once (TURN)", "value": "TURN FMAX" },
+            { "label": "Do not turn them (STAY)", "value": "STAY" }
+          ],
+          "default": "TURN MB MAX FMAX"
+        }
+      ]
+    },
+    {
+      "id": "subprogram",
+      "label": "Subprogram (LBL, LBL 0)",
+      "group": "Subprograms",
+      "description": "A subprogram between its label and LBL 0. Put it behind M30 or M2, or it also runs without a call when the program gets there. Run it with CALL LBL.",
+      "review": "pending",
+      "body": "{{N}}LBL {{label}}\n{{N}}{{note}}\n{{N}}LBL 0",
+      "params": [
+        {
+          "id": "label",
+          "label": "Label number",
+          "type": "integer",
+          "help": "Use every number only once in the program. An iTNC 530 takes 1 to 999.",
+          "required": true,
+          "min": 1,
+          "max": 65535,
+          "default": "10"
+        },
+        {
+          "id": "note",
+          "label": "What it does",
+          "type": "text",
+          "help": "A comment line; write the blocks of the subprogram behind it.",
+          "required": true,
+          "default": "HOLE POSITIONS",
+          "comment": true
+        }
+      ]
+    },
+    {
+      "id": "subprogram-call",
+      "label": "Call a subprogram (CALL LBL)",
+      "group": "Subprograms",
+      "description": "Runs the subprogram from its label to LBL 0 and goes on with the next block.",
+      "review": "pending",
+      "body": "{{N}}CALL LBL {{label}}",
+      "params": [
+        {
+          "id": "label",
+          "label": "Label number",
+          "type": "integer",
+          "help": "The number of the LBL to run. An iTNC 530 takes 1 to 999.",
+          "required": true,
+          "min": 1,
+          "max": 65535,
+          "default": "10"
+        }
+      ]
+    },
+    {
+      "id": "repeat",
+      "label": "Repeat a program section (LBL, CALL LBL REP)",
+      "group": "Subprograms",
+      "description": "Runs the blocks between the label and the call again. The section runs once more than REP says: REP 3 cuts four times. Write the infeed incrementally (such as IZ-1), or every pass cuts at the same depth.",
+      "review": "pending",
+      "body": "{{N}}LBL {{label}}\n{{N}}{{note}}\n{{N}}CALL LBL {{label}} REP {{rep}}",
+      "params": [
+        {
+          "id": "label",
+          "label": "Label number",
+          "type": "integer",
+          "help": "Use every number only once in the program. An iTNC 530 takes 1 to 999.",
+          "required": true,
+          "min": 1,
+          "max": 65535,
+          "default": "10"
+        },
+        {
+          "id": "note",
+          "label": "What it does",
+          "type": "text",
+          "help": "A comment line; write the blocks to repeat behind it.",
+          "required": true,
+          "default": "ONE INFEED",
+          "comment": true
+        },
+        {
+          "id": "rep",
+          "label": "REP Repeats after the first run",
+          "type": "integer",
+          "required": true,
+          "min": 1,
+          "max": 65534,
+          "default": "3"
         }
       ]
     },
