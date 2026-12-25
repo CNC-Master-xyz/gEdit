@@ -60,7 +60,7 @@ describe('the path-1 file (firstFileName, T055)', () => {
     // Only these presets have one (the owner's decisions: nop12, and on 2026-10-28 (P4f NC-7)
     // the four `.P-n` presets, whose path-1 file the Fanuc manual writes without an extension).
     const withFirst = ['fanuc-3path-digits-nop12', 'fanuc-2path', 'fanuc-2path-digits', 'fanuc-3path-digits', 'fanuc-3path-bitmask'];
-    for (const id of ['fanuc-lathe', 'sinumerik', 'okuma-osp', 'okuma-osp-mill', 'fanuc-gcode', 'sinumerik-mill', 'heidenhain-klartext']) {
+    for (const id of ['fanuc-lathe', 'sinumerik', 'okuma-osp', 'okuma-osp-mill', 'fanuc-gcode', 'haas', 'mazak', 'sinumerik-mill', 'heidenhain-klartext']) {
       for (const p of profileOf(id).machineParams?.channels?.presets ?? []) {
         if (!withFirst.includes(p.id)) expect(p.value.firstFileName, `${id}/${p.id}`).toBeUndefined();
       }

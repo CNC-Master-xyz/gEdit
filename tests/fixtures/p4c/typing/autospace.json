@@ -882,6 +882,42 @@
    "previousLine": null,
    "space": false,
    "why": "after a blank"
+  },
+  {
+   "profile": "haas",
+   "before": "M97",
+   "ch": "P",
+   "after": "",
+   "previousLine": null,
+   "space": true,
+   "why": "an address after the local call"
+  },
+  {
+   "profile": "haas",
+   "before": "M109 P501 (ENTER",
+   "ch": "V",
+   "after": "",
+   "previousLine": null,
+   "space": false,
+   "why": "inside the prompt in parentheses"
+  },
+  {
+   "profile": "mazak",
+   "before": "T1",
+   "ch": "T",
+   "after": "",
+   "previousLine": null,
+   "space": true,
+   "why": "the next tool behind the tool"
+  },
+  {
+   "profile": "mazak",
+   "before": "G61",
+   "ch": ".",
+   "after": "",
+   "previousLine": null,
+   "space": false,
+   "why": "the point of a decimal G code"
   }
  ]
 }

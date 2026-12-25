@@ -29,12 +29,13 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 
-use crate::code_entry::CodeEntries;
+use crate::code_entry::{ArcCountKind, CodeEntries};
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::json::{float_repr, Json};
 use crate::lex::{self, CompiledProfile, Kind, LineState, NumericLiteral, Token};
 use crate::machine::{self, Reading};
 use crate::modal::{self, ModalInterpreter};
+use crate::re::Regex;
 
 // ---------------------------------------------------------------------------
 // The geometry vocabulary
@@ -53,6 +54,16 @@ pub const UNRESOLVED_ARCS: [&str; 3] = ["CT", "CTP", "CIP"];
 pub const TURNS_WORD: &str = "TURN";
 /// The key of an arc that is not computed because its number of turns is a variable.
 pub const TURNS_UNREAD: &str = "turns";
+/// The `key` of an unknown `arc` whose number of turns or repeats ([`CodeEntry::arc_count`],
+/// or a word the arc code does not describe) gEdit cannot follow.
+pub const COUNT_UNREAD: &str = "count";
+/// The beginning of the `key` of an unknown `cycle` whose tool leaves the position of its block
+/// in the working plane: a circular pocket, a row or a circle of holes, a text.
+pub const LEAVES_POSITION: &str = "reach:";
+/// The words that count the turns of an arc or its repeats on the controls of the Fanuc
+/// family, where the arc code does not describe them (Fanuc spiral and conical
+/// interpolation: `L` revolutions, `Q` change of the radius per revolution).
+const COUNT_WORDS: [&str; 3] = ["L", "P", "Q"];
 /// Sinumerik's opening angle of an arc.
 pub const ANGLE_WORD: &str = "AR";
 /// Sinumerik's value functions.
@@ -384,10 +395,25 @@ pub struct Arc {
     pub start: (Decimal, Decimal),
     pub end: (Decimal, Decimal),
     pub full: bool,
+    /// How many whole turns a full circle makes, where a word of the block counts them
+    /// (Haas `L`, Mazak `P`).
+    pub turns: Option<i64>,
     /// Degrees, signed (ccw positive), when the block gives it.
     pub sweep: Option<f64>,
     /// The axes outside the plane that move with the arc: axis -> (start, end).
     pub helix: Helix,
+}
+
+/// What the count word of an arc block says ([`PathTracker::arc_count`]).
+enum ArcCount {
+    /// No count word, or a count of 1.
+    Once,
+    /// The arc makes this many turns on its way to the end point.
+    Turns(i64),
+    /// The block runs this often; whether every axis is written as an increment, or stays.
+    Repeats(i64, bool),
+    /// The count is not read, or the word is one the arc code does not describe.
+    Unread,
 }
 
 /// A polar move about the pole, in coordinates of its plane.
@@ -1270,6 +1296,11 @@ pub struct Flow<'a> {
     pub jumps: bool,
     pub rotary_codes: bool,
     pub rotary: Vec<String>,
+    /// The words that name a block of the program by its number without `N` or a jump word
+    /// (`numbering.references`): Fanuc `M98 Q500`, `M99 P500`, Haas `M96 P500`, `M97 P500`.
+    locals: Vec<LocalJump<'a>>,
+    /// The number of the program the walk is in, as far as a line has written it.
+    program: Option<String>,
     pending: HashMap<String, Vec<Rc<Snap>>>,
     labels: HashMap<String, Rc<Snap>>,
     stack: Vec<(&'static str, Rc<Snap>)>,
@@ -1285,6 +1316,38 @@ pub struct Flow<'a> {
     carry: Vec<(&'a Json, String, Kind)>,
 }
 
+/// A rule of [`Flow::locals`].
+struct LocalJump<'a> {
+    trigger: &'a Regex,
+    /// The word that holds the number of the block.
+    address: String,
+    /// The block is one of the program a `P` of the line names (`program: "called"`).
+    called: bool,
+}
+
+/// The digits of a program name (`O1000`, `:1000`) or number, without leading zeros.
+fn program_number(name: &str) -> Option<String> {
+    let digits = name.trim_start_matches(|c: char| !c.is_ascii_digit());
+    all_digits(digits).then(|| plain_digits(digits).to_string())
+}
+
+/// The rules of the profile for words that name a block by its number alone. A block named
+/// with `N` or behind a jump word (`GOTO 500`) is one the flow codes read.
+fn local_jumps<'a>(cp: &'a CompiledProfile, profile: &Json) -> Vec<LocalJump<'a>> {
+    let raw = profile.get("numbering").get("references").items();
+    let rules = cp.patterns.references.iter().zip(raw);
+    rules
+        .filter_map(|((trigger, addresses), raw)| match addresses.as_slice() {
+            [address] if address.chars().count() == 1 && upper(address) != "N" => Some(LocalJump {
+                trigger,
+                address: upper(address),
+                called: raw.get("program").as_str() == Some("called"),
+            }),
+            _ => None,
+        })
+        .collect()
+}
+
 fn significant(tokens: &[Token]) -> Vec<&Token> {
     tokens
         .iter()
@@ -1298,7 +1361,7 @@ fn significant(tokens: &[Token]) -> Vec<&Token> {
 }
 
 impl<'a> Flow<'a> {
-    fn new(codes: &'a [Json], axes: &PathAxes) -> Flow<'a> {
+    fn new(codes: &'a [Json], axes: &PathAxes, locals: Vec<LocalJump<'a>>) -> Flow<'a> {
         let mut heads = BTreeSet::new();
         let mut label_heads = BTreeSet::new();
         let mut jumps = false;
@@ -1336,6 +1399,8 @@ impl<'a> Flow<'a> {
                 .filter(|axis| axes.angular.contains(*axis))
                 .cloned()
                 .collect(),
+            locals,
+            program: None,
             pending: HashMap::new(),
             labels: HashMap::new(),
             stack: Vec::new(),
@@ -1473,6 +1538,41 @@ impl<'a> Flow<'a> {
                 }
             }
             i += 1;
+        }
+        out
+    }
+
+    /// The blocks of this program a line names by their number alone ([`Flow::locals`]).
+    fn local_targets(&self, tokens: &[Token], masked: &str) -> Vec<String> {
+        if self.locals.is_empty() {
+            return Vec::new();
+        }
+        let text: Vec<char> = masked.chars().collect();
+        let number = |address: &str| {
+            let token = tokens.iter().find(|t| {
+                t.kind == Kind::Word && t.index.is_none() && upper_opt(&t.address) == address
+            })?;
+            let text = lex::py_strip(token.value_text.as_deref()?);
+            all_digits(text).then(|| plain_digits(text).to_string())
+        };
+        let mut out: Vec<String> = Vec::new();
+        for rule in &self.locals {
+            if rule.trigger.search(&text).is_none() {
+                continue;
+            }
+            if rule.called {
+                // A block of another program, unless the line may name this one.
+                if let (Some(here), Some(called)) = (&self.program, number("P")) {
+                    if *here != called {
+                        continue;
+                    }
+                }
+            }
+            if let Some(name) = number(&rule.address).and_then(|n| number_name(Some(&n))) {
+                if !out.contains(&name) {
+                    out.push(name);
+                }
+            }
         }
         out
     }
@@ -1632,7 +1732,7 @@ impl<'a> PathTracker<'a> {
         for axis in &axes.order {
             pos.insert(axis, None);
         }
-        let flow_state = Flow::new(codes, &axes);
+        let flow_state = Flow::new(codes, &axes, local_jumps(cp, profile));
         PathTracker {
             reach_on: reach,
             flow_on: flow,
@@ -1707,6 +1807,7 @@ impl<'a> PathTracker<'a> {
         let (tokens, state) = lex::tokenize_line(text, cp, state);
         let masked = lex::mask_comments(text, cp);
         if let Some(start) = modal::program_start_of(text, cp) {
+            self.flow.program = program_number(&start);
             if self.interp.program_start(number) {
                 // A program after the first runs with the tool and from the position its
                 // caller left: no axis is known until it states it.
@@ -2161,6 +2262,7 @@ impl<'a> PathTracker<'a> {
                 self.pos.insert(axis, start.get(axis).cloned().flatten());
             }
         }
+        self.beside_position(step, tokens, &written, line, &plane);
         self.after_cycle(step, &written, !moves.is_empty(), &moves, line, &plane);
         if entries.iter().any(|e| self.entries.of(e).may_stop_short) {
             // The tool may stand anywhere between the start and the position the block writes.
@@ -3025,9 +3127,24 @@ impl<'a> PathTracker<'a> {
         }
     }
 
-    fn arc_miss(&self, step: &mut Step<'a>, pair: Option<(&str, &str)>, word: &str) {
+    /// The arc of a block is not resolved. `lost`: the axes outside its plane whose end point
+    /// is not known either.
+    fn arc_miss(
+        &self,
+        step: &mut Step<'a>,
+        pair: Option<(&str, &str)>,
+        word: &str,
+        key: &str,
+        lost: &[String],
+    ) {
         let (a, b) = pair.unwrap_or(("X", "Y"));
-        self.miss(step, &[a, b], "arc", word, "", None);
+        let mut axes = vec![a, b];
+        axes.extend(
+            lost.iter()
+                .map(String::as_str)
+                .filter(|x| *x != a && *x != b),
+        );
+        self.miss(step, &axes, "arc", word, key, None);
     }
 
     // -- arcs -----------------------------------------------------------------
@@ -3104,6 +3221,17 @@ impl<'a> PathTracker<'a> {
         {
             return false; // a modal G2 block that moves no axis of the plane: no arc
         }
+        let mut lost: Vec<String> = Vec::new();
+        let count = self.arc_count(
+            &step.reads,
+            &mut lost,
+            tokens,
+            words,
+            written,
+            start,
+            targets,
+            motion.as_deref(),
+        );
         let name = tangent
             .or(codes.first().copied().filter(|code| !code.is_empty()))
             .or(motion.as_deref().filter(|code| !code.is_empty()))
@@ -3112,14 +3240,14 @@ impl<'a> PathTracker<'a> {
         let (a, b) = match (pair, tangent) {
             (Some(pair), None) => pair,
             _ => {
-                self.arc_miss(step, pair, &word);
+                self.arc_miss(step, pair, &word, "", &lost);
                 return true;
             }
         };
         let direction = direction.unwrap_or_default();
         if words.contains_key(ANGLE_WORD) && !targets.contains_key(a) && !targets.contains_key(b) {
             // An arc by its centre (or radius) and its opening angle, with no end point.
-            self.arc_miss(step, pair, &word);
+            self.arc_miss(step, pair, &word, "", &lost);
             for axis in [a, b] {
                 if self.pos.contains_key(axis) {
                     targets.insert(axis, None);
@@ -3142,7 +3270,7 @@ impl<'a> PathTracker<'a> {
         let (sa, sb, ea, eb) = match (sa, sb, ea, eb) {
             (Some(sa), Some(sb), Some(ea), Some(eb)) => (sa, sb, ea, eb),
             _ => {
-                self.arc_miss(step, pair, &word);
+                self.arc_miss(step, pair, &word, "", &lost);
                 return true;
             }
         };
@@ -3171,14 +3299,14 @@ impl<'a> PathTracker<'a> {
                     r
                 }
                 _ => {
-                    self.arc_miss(step, pair, &word);
+                    self.arc_miss(step, pair, &word, "", &lost);
                     return true;
                 }
             };
             centre = match centre_from_radius(&sa, &sb, &ea, &eb, &r, &direction) {
                 Some(centre) => centre,
                 None => {
-                    self.arc_miss(step, pair, &word);
+                    self.arc_miss(step, pair, &word, "", &lost);
                     return true;
                 }
             };
@@ -3189,7 +3317,7 @@ impl<'a> PathTracker<'a> {
             centre = match found {
                 Some(centre) => centre,
                 None => {
-                    self.arc_miss(step, pair, &word);
+                    self.arc_miss(step, pair, &word, "", &lost);
                     return true;
                 }
             };
@@ -3198,7 +3326,7 @@ impl<'a> PathTracker<'a> {
             centre = match (self.pole.get(a), self.pole.get(b)) {
                 (Some(ca), Some(cb)) => (ca.clone(), cb.clone()),
                 _ => {
-                    self.arc_miss(step, pair, &word);
+                    self.arc_miss(step, pair, &word, "", &lost);
                     return true;
                 }
             };
@@ -3221,7 +3349,7 @@ impl<'a> PathTracker<'a> {
                 let mut value = match value {
                     Some(value) => value,
                     None => {
-                        self.arc_miss(step, pair, &word);
+                        self.arc_miss(step, pair, &word, "", &lost);
                         return true;
                     }
                 };
@@ -3234,7 +3362,7 @@ impl<'a> PathTracker<'a> {
                     let mode = self.interp.diameter().map(|setting| setting.value.as_str());
                     match centre_reading(&self.interp, axis, mode) {
                         None => {
-                            self.arc_miss(step, pair, &word);
+                            self.arc_miss(step, pair, &word, "", &lost);
                             return true;
                         }
                         Some("diameter") => value = div(&value, &int(2)),
@@ -3252,13 +3380,13 @@ impl<'a> PathTracker<'a> {
                 );
             }
             if found.is_empty() {
-                self.arc_miss(step, pair, &word);
+                self.arc_miss(step, pair, &word, "", &lost);
                 return true;
             }
             for axis in [a, b] {
                 if !found.contains_key(axis) {
                     if !self.axes.centre_incremental {
-                        self.arc_miss(step, pair, &word);
+                        self.arc_miss(step, pair, &word, "", &lost);
                         return true;
                     }
                     found.insert(axis, if axis == a { sa.clone() } else { sb.clone() });
@@ -3267,14 +3395,14 @@ impl<'a> PathTracker<'a> {
             centre = match (found.get(a), found.get(b)) {
                 (Some(ca), Some(cb)) => (ca.clone(), cb.clone()),
                 _ => {
-                    self.arc_miss(step, pair, &word);
+                    self.arc_miss(step, pair, &word, "", &lost);
                     return true;
                 }
             };
             full = sa == ea && sb == eb;
         }
         if turns_unread(word_of(TURNS_WORD)) {
-            self.miss(step, &[a, b], "arc", &word, TURNS_UNREAD, None);
+            self.arc_miss(step, pair, &word, TURNS_UNREAD, &lost);
             return true;
         }
         if let Some(turns) = word_of(TURNS_WORD) {
@@ -3284,6 +3412,19 @@ impl<'a> PathTracker<'a> {
                 }
             }
         }
+        let helix = PathTracker::helix((a, b), start, targets);
+        let turns = match count {
+            ArcCount::Once => None,
+            ArcCount::Turns(turns) if sa == ea && sb == eb && form == "centre" => Some(turns),
+            // Every run after the first starts where an axis written as a position already is.
+            ArcCount::Repeats(turns, true) if sa == ea && sb == eb && form == "centre" => {
+                Some(turns)
+            }
+            _ => {
+                self.arc_miss(step, pair, &word, COUNT_UNREAD, &lost);
+                return true;
+            }
+        };
         let arc = Arc {
             line,
             plane: (a.to_string(), b.to_string()),
@@ -3293,12 +3434,103 @@ impl<'a> PathTracker<'a> {
             start: (sa, sb),
             end: (ea, eb),
             full,
+            turns,
             sweep: None,
-            helix: PathTracker::helix((a, b), start, targets),
+            helix,
         };
         self.note_arc(step, &arc);
         step.arc = Some(arc);
         true
+    }
+
+    /// How often the arc of a block runs or how many turns it makes, by the count word of its
+    /// code ([`crate::code_entry::CodeEntry::arc_count`]). A block that runs again goes on from
+    /// where it ended: an axis written as an increment ends that many increments further.
+    #[allow(clippy::too_many_arguments)]
+    fn arc_count(
+        &self,
+        reads: &[WordRead],
+        lost: &mut Vec<String>,
+        tokens: &[Token],
+        words: &OrdMap<usize>,
+        written: &Written<'a>,
+        start: &Positions,
+        targets: &mut Positions,
+        motion: Option<&str>,
+    ) -> ArcCount {
+        let entry = match motion.and_then(|motion| self.interp.entry(motion)) {
+            Some(entry) => self.entries.of(entry),
+            None => return ArcCount::Once,
+        };
+        let described = |entry: &Json, word: &str| {
+            crate::code_entry::addressed_params_of(entry)
+                .any(|param| param.get("address").as_str().map(upper).as_deref() == Some(word))
+        };
+        let (address, kind) = match entry.arc_count {
+            Some((address, kind)) => (upper(address), kind),
+            None => {
+                let foreign = |word: &str| {
+                    let mut others = written.entries.iter().filter(|(e, _, _)| *e != entry.json);
+                    others.any(|(e, _, _)| described(e, word) || self.entries.of(e).calls())
+                };
+                let strange = entry.sets.text("path") == Some("arc")
+                    && COUNT_WORDS.iter().any(|word| {
+                        words.contains_key(word) && !described(entry.json, word) && !foreign(word)
+                    });
+                return if strange {
+                    ArcCount::Unread
+                } else {
+                    ArcCount::Once
+                };
+            }
+        };
+        let token = match words.get(&address) {
+            Some(place) => &tokens[*place],
+            None => return ArcCount::Once,
+        };
+        let count = token
+            .value
+            .as_ref()
+            .map(lex::decimal_of)
+            .filter(|number| number.is_integral())
+            .and_then(|number| number.to_i64())
+            .filter(|count| (1..=MAX_REPEAT).contains(count));
+        if kind == ArcCountKind::Turns {
+            return match count {
+                Some(1) => ArcCount::Once,
+                Some(count) => ArcCount::Turns(count),
+                None => ArcCount::Unread,
+            };
+        }
+        if count == Some(1) {
+            return ArcCount::Once;
+        }
+        let count = count.filter(|_| kind == ArcCountKind::Repeat);
+        let mut increments = true;
+        let axes: Vec<String> = targets.keys().map(str::to_string).collect();
+        for axis in axes {
+            let read = reads.iter().rev().find(|read| read.axis == axis);
+            let incremental = read.is_some_and(|read| read.incremental == Some(true));
+            let (from, to) = (position(start, &axis), position(targets, &axis));
+            if !incremental {
+                increments &= from.is_some() && from == to;
+                continue;
+            }
+            let end = match (from, to, count) {
+                (Some(from), Some(to), Some(count)) => {
+                    Some(add(from, &mul(&sub(to, from), &int(count))))
+                }
+                _ => None,
+            };
+            if end.is_none() && to.is_some() {
+                lost.push(axis.clone());
+            }
+            targets.insert(&axis, end);
+        }
+        match count {
+            Some(count) => ArcCount::Repeats(count, increments),
+            None => ArcCount::Unread,
+        }
     }
 
     /// A cycle written as a word (`sets.cycle: 'start'`: the ISO drilling cycles) runs in the
@@ -3373,9 +3605,6 @@ impl<'a> PathTracker<'a> {
         if count == Some(0) {
             // Drills nothing. Whether the tool goes to the position the block writes, the manuals
             // do not say.
-            if let Some(normal) = normal {
-                targets.remove(normal);
-            }
             let mut blind: Vec<String> = Vec::new();
             for axis in pair {
                 if position(targets, axis).is_some() {
@@ -3383,9 +3612,23 @@ impl<'a> PathTracker<'a> {
                     blind.push(axis.to_string());
                 }
             }
-            if !blind.is_empty() {
-                let names: Vec<String> = blind.iter().map(|a| self.axes.label(a)).collect();
-                let names = Extra::Names(names.join(" and "));
+            if let Some(normal) = normal {
+                // The holes of the blocks that follow go to this depth, and they cannot be placed
+                // as long as the position is not known.
+                if position(targets, normal).is_some() && !blind.is_empty() {
+                    blind.push(normal.to_string());
+                }
+                targets.remove(normal);
+            }
+            if let Some((last, others)) = blind.split_last() {
+                let others: Vec<String> = others.iter().map(|a| self.axes.label(a)).collect();
+                let names = format!("{} and {}", others.join(", "), self.axes.label(last));
+                let names = if others.is_empty() {
+                    self.axes.label(last)
+                } else {
+                    names
+                };
+                let names = Extra::Names(names);
                 self.miss(step, &blind, "cycle", &label, &running, Some(names));
             }
             return;
@@ -3525,6 +3768,7 @@ impl<'a> PathTracker<'a> {
                 start: (sa, sb),
                 end: (ea.clone(), eb.clone()),
                 full: false,
+                turns: None,
                 sweep,
                 helix: Vec::new(),
             };
@@ -3579,6 +3823,77 @@ impl<'a> PathTracker<'a> {
     }
 
     // -- cycles ---------------------------------------------------------------
+
+    /// A cycle whose tool leaves the position of its block in the working plane: one written as a
+    /// word with a length along the plane (`lengthAlong`: the radius of a circular pocket, Haas
+    /// `G12`; the circle or the row of a hole pattern, `G70`, `G72`), or a hole pattern with
+    /// positions of its own (Mazak `G34.1`) while a cycle is in force. A pattern leaves the tool
+    /// at its last hole, and drills to the depth of the cycle before it.
+    fn beside_position(
+        &mut self,
+        step: &mut Step<'a>,
+        tokens: &[Token],
+        written: &Written<'a>,
+        line: i64,
+        plane: &str,
+    ) {
+        let word = |address: &str| {
+            tokens.iter().any(|t| {
+                t.kind == Kind::Word
+                    && upper_opt(&t.address) == address
+                    && !t.value_text.as_deref().unwrap_or("").is_empty()
+            })
+        };
+        let Some((a, b)) = plane_axes(plane) else {
+            return;
+        };
+        let in_cycle = self.interp.active_cycle().is_some_and(|c| !c.is_empty());
+        let mut found: Option<(&str, bool)> = None;
+        for (entry, code, kind) in &written.entries {
+            if *kind != Kind::Word || found.is_some() {
+                continue;
+            }
+            let starts = self.entries.of(entry).sets.text("cycle") == Some("start");
+            let params: Vec<(String, &'a Json)> = crate::code_entry::addressed_params_of(entry)
+                .filter_map(|param| Some((upper(param.get("address").as_str()?), param)))
+                .collect();
+            let own = |(_, param): &(String, &Json)| modal::position_of(param) == Some("other");
+            if starts
+                && params.iter().any(|(address, param)| {
+                    param.get("lengthAlong").as_str() == Some("plane") && word(address)
+                })
+            {
+                found = Some((code, false));
+            } else if !starts
+                && in_cycle
+                && [a, b]
+                    .iter()
+                    .all(|axis| params.iter().any(|p| p.0 == *axis && own(p)))
+                && params.iter().any(|p| own(p) && word(&p.0))
+            {
+                found = Some((code, true));
+            }
+        }
+        let Some((code, pattern)) = found else {
+            return;
+        };
+        // The positions a pattern with its own ones writes are reported already.
+        let mut axes: Vec<&str> = [a, b]
+            .into_iter()
+            .filter(|axis| !(pattern && word(axis)))
+            .collect();
+        if let Some(normal) = plane_normal(plane).filter(|normal| !word(normal)) {
+            axes.push(normal);
+        }
+        let key = format!("{}{}", LEAVES_POSITION, code);
+        let detail = format!("{} (line {})", code, line);
+        self.miss(step, &axes, "cycle", &detail, &key, None);
+        for axis in [a, b] {
+            if self.pos.contains_key(axis) {
+                self.pos.insert(axis, None);
+            }
+        }
+    }
 
     /// What a block that runs a cycle leaves behind, and what of it is not resolved.
     fn after_cycle(
@@ -4033,12 +4348,19 @@ impl<'a> PathTracker<'a> {
             .filter_map(|(e, _, _)| e.get("flow").as_str())
             .filter(|flow| FLOWS.contains(flow))
             .collect();
-        if !flows.is_empty() {
+        let locals = self.flow.local_targets(&step.tokens, &step.masked);
+        if !flows.is_empty() || !locals.is_empty() {
             self.flow.recording = true;
+            let calls = step
+                .entries
+                .iter()
+                .any(|(e, _, _)| self.entries.of(e).calls());
             self.flow_codes(
                 &step.tokens,
                 line,
                 &flows,
+                &locals,
+                calls,
                 &mut events,
                 &mut unsure,
                 &mut unwritten,
@@ -4089,11 +4411,14 @@ impl<'a> PathTracker<'a> {
         self.merge_levels(to);
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn flow_codes(
         &mut self,
         tokens: &[Token],
         line: i64,
         flows: &[&str],
+        locals: &[String],
+        calls: bool,
         events: &mut Vec<FlowEvent>,
         unsure: &mut BTreeSet<String>,
         unwritten: &mut BTreeSet<String>,
@@ -4113,13 +4438,32 @@ impl<'a> PathTracker<'a> {
             axes: Vec::new(),
             detail: detail.to_string(),
         };
-        if flows.contains(&"jump") {
-            let targets = self.flow.targets(tokens);
+        if flows.contains(&"jump") || !locals.is_empty() {
+            let mut targets = self.flow.targets(tokens);
+            targets.extend(locals.iter().cloned());
             if targets.is_empty() {
                 events.push(target(&written));
                 return;
             }
-            let here = Rc::new(self.snap(line, &fp, unsure, unwritten));
+            let mut here = self.snap(line, &fp, unsure, unwritten);
+            if calls {
+                // A call runs the blocks from there as often as it says, and each run but the
+                // first starts where the last one ended. A rotary axis the program has not
+                // written is taken for one this machine does not have.
+                let absent = |axis: &String| {
+                    self.flow.rotary.contains(axis) && here.unwritten.contains(axis)
+                };
+                let known: Vec<String> = self
+                    .axes
+                    .order
+                    .iter()
+                    .filter(|a| !absent(a))
+                    .cloned()
+                    .collect();
+                here.unsure.extend(known);
+                here.unsure.insert("pole".to_string());
+            }
+            let here = Rc::new(here);
             for name in &targets {
                 self.flow
                     .pending

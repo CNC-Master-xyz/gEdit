@@ -753,6 +753,10 @@ function checkSyntax(value: unknown, p: Problems): void {
   optBool(syntax.incrementTravelsShift, 'syntax.incrementTravelsShift', p);
   // Review round (D6-4, NC-9): two notes of Translate.
   optBool(syntax.tcpTableCoordinates, 'syntax.tcpTableCoordinates', p);
+  // Which machine setting that is; empty where no manual names one, so no `optStr`.
+  if (syntax.tcpTableSetting !== undefined && typeof syntax.tcpTableSetting !== 'string') {
+    p.add('syntax.tcpTableSetting', 'has to be text');
+  }
   optStrArr(syntax.cycleRAbsoluteWith, 'syntax.cycleRAbsoluteWith', p, { min: 1, allow: /^[a-z0-9][a-z0-9-]*$/ });
   // P4h (§6.10 rule 13; T123): the machine's axis names read with the value packed behind.
   checkExtraAxisNames(syntax.extraAxisNames, p);

@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "mazak",
+  "profile": "mazak",
+  "template": "dynamic-offset",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G54.2 P1\nN120 (MACHINING)\nN130 G54.2 P0"
+}

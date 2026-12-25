@@ -232,6 +232,8 @@ describe('the arc flag in the code databases', () => {
   /** Every code that carries `sets.path: 'arc'`, per database. A flag lost in an edit fails here. */
   const ARCS: Record<string, string[]> = {
     fanuc: ['G2', 'G3'],
+    haas: ['G2', 'G3'],
+    mazak: ['G2', 'G3'],
     'fanuc-lathe': ['G2', 'G3'],
     'fanuc-lathe-b': ['G2', 'G3'],
     okuma: ['G102', 'G103', 'G132', 'G133', 'G2', 'G3'],

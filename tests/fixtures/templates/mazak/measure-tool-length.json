@@ -1,0 +1,24 @@
+{
+  "$format": 1,
+  "codes": "mazak",
+  "profile": "mazak",
+  "template": "measure-tool-length",
+  "values": {
+    "z0": "-150",
+    "z": "-420",
+    "r": "30",
+    "d": "1.5",
+    "f": "50"
+  },
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G0 G90 G43 Z-150. H01\nN120 G37 Z-420. R30. D1.5 F50."
+}

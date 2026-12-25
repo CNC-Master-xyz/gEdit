@@ -136,6 +136,13 @@ export interface CodeParam {
    */
   inPlane?: 'angle' | 'side';
   /**
+   * What the count word of an arc code does (`sets.path: 'arc'`): `'repeat'` when the whole
+   * block is run that many times (Haas `L`), `'turns'` when it is the number of turns to the end
+   * point (Mazak `P`). The commands read the arc by it; without it an arc with such a word is
+   * not resolved. Absent: the parameter counts nothing on an arc.
+   */
+  arcCount?: 'repeat' | 'turns';
+  /**
    * P4a fix B1 (NC-11; plan §7 #315). On a code with `positionsRotary`: written as `0`, this
    * parameter keeps the rotary axes where they stand (Sinumerik `CYCLE800` `_DIR` 0: compute the
    * frame without moving). Any other value, or the parameter left out, turns them.

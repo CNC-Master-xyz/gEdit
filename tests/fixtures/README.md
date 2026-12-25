@@ -180,6 +180,26 @@ file is in `expected/detect/okuma-osp-mill.json`.
 | `k02-no-marker.MIN` | A milling program with none of those words and no header: `G15 H1` (which a lathe can have as an option), `T1 M6`, `G81` with `R` and no `M52`-`M54`. Both Okuma profiles score it the same and it opens with the lathe, on purpose: gEdit does not guess. |
 | `detect-okuma-osp-mill.txt` | A complete program in a `.txt` file without the header: the area cycle `FMILR` and the modal call `MODIN O3000` … `MODOUT`, so only the content decides the dialect. |
 
+## `nc/haas/`: Haas milling programs
+
+Plan step D7.2. Written for gEdit from [the syntax note](../../docs/planning/syntax/syntax-haas.md);
+not run on a machine. Expected detection is in `expected/detect/haas.json`.
+
+| File | What it holds |
+|---|---|
+| `h01-gear-cover.nc` | A four-tool milling program with words only this control writes: `G154 P3` work offsets, the circular pocket `G13`, `G187`, the hole circle `G70` and hole row `G72` under a stored drilling cycle (`L0`), the local call `M97 P900`, `M16` as a tool change and the engraving call `G47` with its text in parentheses. |
+| `h02-no-marker.nc` | A contour program with no word only Haas writes, so it opens as Fanuc. |
+
+## `nc/mazak/`: Mazak EIA/ISO milling programs
+
+Plan step D7.2. Written for gEdit from [the syntax note](../../docs/planning/syntax/syntax-mazak.md);
+not run on a machine. Expected detection is in `expected/detect/mazak.json`.
+
+| File | What it holds |
+|---|---|
+| `m01-bearing-block.eia` | A three-tool milling program with words only this control writes: `G34.1` (holes on a circle), `G71.1` (chamfering cycle) and `G92.5` (turned coordinate system). Also the tool load with the next tool (`T1 T2 M6`), `G61.1`, the hole grid `G37.1`, the call inside the program `M98 H900` and `T3 T0 M6`. |
+| `m02-no-marker.eia` | A drilling program with no word only Mazak writes, so it opens as Fanuc. |
+
 ## `nc/ambiguous/`: content that barely decides, or does not decide at all
 
 | File | Contents |
@@ -407,6 +427,8 @@ walks `nc/` only, so these files are checked by the tests that read them.
 | `tokens/heidenhain-klartext.json` | the same | 88 golden lines, 433 tokens, same format. |
 | `tokens/okuma-osp.json` | the same | 118 golden lines, 279 tokens, same format: comments, block skips, sequence numbers and names (`NLAP1`), four- and six-digit `T` words, the cycles and macro keywords, `SB=`, the `$…%` header, `X=V1+V2`, and a no-break space before `=`. |
 | `tokens/okuma-osp-mill.json` | the same | 82 golden lines, 291 tokens, same format, written for gEdit (D7.1): tool numbers of one to four digits with `M6`, `G56 H1`, `G16 H0`, the drilling cycles with `R` and `M54`, `VC1` variables, the system variables, the numbered block skip `/2`, the `$` and `&` continuation lines, hole patterns and the local variables of a call. |
+| `tokens/haas.json` | the same | 72 golden lines, 265 tokens, same format, written for gEdit (D7.2): the work offsets `G154 P`, the pockets `G12`, `G13` and `G150`, engraving with `G47`, the hole patterns, `M97`, `M96`, `M95` and `M109` with their parentheses, variables, `IF … GOTO`, `WHILE`, `DPRNT` and the block skip. |
+| `tokens/mazak.json` | the same | 77 golden lines, 259 tokens, same format, written for gEdit (D7.2): two `T` words with `M6`, the decimal G codes, the corner words `,C` and `,R`, the hole patterns, `G92.5`, the mode M codes, `M98` with `H` or a program name, `M998` and `M999`. |
 | `tokens/sinumerik.json` | the same | 145 golden lines, 302 tokens, same format, written for turning: `;` comments, the skip levels, packed words, `T`/`D` pairs, the bare command keywords, strings, calls (also `CYCLE840 (…)` with a blank before the bracket), labels, `R1=R2*2`, `$AA_IM[X]`, and a no-break space before `=`. |
 | `tokens/sinumerik-mill.json` | the same | 73 golden lines, 237 tokens, same format, written for gEdit by the M9 prelude (P9): milling lines under the syntax `sinumerik-mill` inherits — `T="…"` preselects and `M6`, `CYCLE800(…)`, `TRAORI`/`TRAFOOF`, `ORIWKS`, `MCALL CYCLE81(…)`, frames (`ATRANS`, `AROT`), `G75 FP=1`, labels and jumps — read the way the tokenizers read them at P9. |
 | `tokens/sinumerik-call-rules.json` | `src/lib/core/nc/tokenizer.test.ts` (through `OutlineIndex`) | 30 lines `{ line, call }`, 12 calls and 18 not, under `sinumerik` and `sinumerik-mill`: pins the call-rule exclusions of the Sinumerik profile (`CUT3DCC`, `ORIVIRT1`, `ORIRESET(…)`, `WAITS(…)` are no call; `L10`, `CYCLE81(…)`, `POCKET3(…)` are). Written at WP9.3, the data is P9's. |

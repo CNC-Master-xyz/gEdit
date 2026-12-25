@@ -98,6 +98,7 @@
         "programNames": "<[A-Za-z0-9+\\-_.]+>",
         "systemVariableNumbers": 1000,
         "tcpTableCoordinates": true,
+        "tcpTableSetting": "parameter 19696 bit 5 = 0",
         "variables": "#\\d+",
         "wordSeparatorRequired": false
       },
@@ -195,11 +196,203 @@
         "programNames": "<[A-Za-z0-9+\\-_.]+>",
         "systemVariableNumbers": 1000,
         "tcpTableCoordinates": true,
+        "tcpTableSetting": "parameter 19696 bit 5 = 0",
         "variables": "#\\d+",
         "wordSeparatorRequired": false
       },
       "callRules": [
         "(?<![A-Z])(?<text>M0*98\\s*(?:[PQ]\\d+|<[A-Za-z0-9+\\-_.]+>)(?:\\s*L\\d+)?|G0*65\\s*(?:P\\d+|<[A-Za-z0-9+\\-_.]+>))"
+      ]
+    },
+    "haas": {
+      "syntax": {
+        "comments": [
+          {
+            "start": "(",
+            "end": ")"
+          }
+        ],
+        "blockSkip": {
+          "chars": "/",
+          "position": "either",
+          "levels": true,
+          "plainLevel": "1"
+        },
+        "blockNumber": {
+          "mode": "prefix",
+          "prefix": "N",
+          "altPrefixes": [],
+          "mandatory": false,
+          "dataEntry": {
+            "code": "G10",
+            "word": "L",
+            "values": [
+              3,
+              25,
+              30,
+              50,
+              52,
+              75,
+              76,
+              77
+            ],
+            "end": "G11"
+          }
+        },
+        "decimalSeparator": ".",
+        "decimalPointSignificant": true,
+        "wordSeparatorRequired": false,
+        "variables": "#\\d+",
+        "systemVariableNumbers": 1000,
+        "tcpTableCoordinates": true,
+        "tcpTableSetting": "",
+        "keywords": [
+          "GOTO",
+          "IF",
+          "THEN",
+          "WHILE",
+          "DO",
+          "END",
+          "EQ",
+          "NE",
+          "GT",
+          "LT",
+          "GE",
+          "LE",
+          "AND",
+          "OR",
+          "XOR",
+          "MOD",
+          "SIN",
+          "COS",
+          "TAN",
+          "ASIN",
+          "ACOS",
+          "ATAN",
+          "ATN",
+          "SQRT",
+          "SQR",
+          "ABS",
+          "BIN",
+          "BCD",
+          "ROUND",
+          "RND",
+          "FIX",
+          "FUP",
+          "LN",
+          "EXP",
+          "POW",
+          "ADP",
+          "AX",
+          "AXNUM",
+          "POPEN",
+          "PCLOS",
+          "DPRNT",
+          "BPRNT"
+        ],
+        "programNames": "<[A-Za-z0-9+\\-_.]+>",
+        "plainTextRun": 3,
+        "maxWordDigits": 8,
+        "maxMCodes": 1
+      },
+      "callRules": [
+        "(?<![A-Z])(?<text>M0*9[78]\\s*P\\d+(?:\\s*L\\d+)?|G0*65\\s*P\\d+)",
+        "(?<![A-Z])(?<text>G150)(?![\\d.])(?=[^(]*(?<![A-Z])P\\d)"
+      ]
+    },
+    "mazak": {
+      "syntax": {
+        "comments": [
+          {
+            "start": "(",
+            "end": ")"
+          }
+        ],
+        "blockSkip": {
+          "chars": "/",
+          "position": "either",
+          "levels": true,
+          "plainLevel": "1"
+        },
+        "blockNumber": {
+          "mode": "prefix",
+          "prefix": "N",
+          "altPrefixes": [],
+          "mandatory": false,
+          "dataEntry": {
+            "code": "G10",
+            "word": "L",
+            "values": [
+              3,
+              25,
+              30,
+              50,
+              52,
+              75,
+              76,
+              77
+            ],
+            "end": "G11"
+          }
+        },
+        "decimalSeparator": ".",
+        "decimalPointSignificant": true,
+        "wordSeparatorRequired": false,
+        "variables": "#\\d+",
+        "systemVariableNumbers": 1000,
+        "tcpTableCoordinates": true,
+        "tcpTableSetting": "F85 bit 2 = 0",
+        "keywords": [
+          "GOTO",
+          "IF",
+          "THEN",
+          "WHILE",
+          "DO",
+          "END",
+          "EQ",
+          "NE",
+          "GT",
+          "LT",
+          "GE",
+          "LE",
+          "AND",
+          "OR",
+          "XOR",
+          "MOD",
+          "SIN",
+          "COS",
+          "TAN",
+          "ASIN",
+          "ACOS",
+          "ATAN",
+          "ATN",
+          "SQRT",
+          "SQR",
+          "ABS",
+          "BIN",
+          "BCD",
+          "ROUND",
+          "RND",
+          "FIX",
+          "FUP",
+          "LN",
+          "EXP",
+          "POW",
+          "ADP",
+          "AX",
+          "AXNUM",
+          "POPEN",
+          "PCLOS",
+          "DPRNT",
+          "BPRNT"
+        ],
+        "programNames": "<[A-Za-z0-9+\\-_.]+>",
+        "plainTextRun": 3,
+        "maxWordDigits": 9,
+        "maxMCodes": 4
+      },
+      "callRules": [
+        "(?<![A-Z])(?<text>M0*98\\s*(?:[PH]\\d+|<[A-Za-z0-9+\\-_.]+>)(?:\\s*H\\d+)?(?:\\s*L\\d+)?|G0*(?:65|66(?:\\.1)?)\\s*(?:P\\d+|<[A-Za-z0-9+\\-_.]+>))"
       ]
     },
     "heidenhain-klartext": {

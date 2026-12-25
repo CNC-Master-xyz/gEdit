@@ -320,7 +320,7 @@ describe('colours', () => {
   });
 });
 
-describe('the colours of the page model are the editor grammar’s (Monarch simulation, seven dialects)', () => {
+describe('the colours of the page model are the editor grammar’s (Monarch simulation, every dialect)', () => {
   // The print reads the tokenizer's tokens and maps them to the roles the generated grammar gives; the corpus of the
   // grammar tests (token goldens, the NC fixtures of each dialect, the lines written for the M12.5 shapes) is held to
   // the Monarch simulation character by character. Where the grammar knowingly paints differently, WAIVERS says so
@@ -333,7 +333,7 @@ describe('the colours of the page model are the editor grammar’s (Monarch simu
   }
   const WAIVERS: Waiver[] = [
     {
-      dialects: ['fanuc-gcode', 'fanuc-lathe'],
+      dialects: ['fanuc-gcode', 'fanuc-lathe', 'haas'],
       reason: 'the format of a DPRNT/BPRNT is painted as address words by the grammar, one expression to the tokenizer',
       applies: (line) => /[BD]PRNT\[/.test(line),
     },

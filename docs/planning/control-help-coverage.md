@@ -5,7 +5,8 @@ functions have a **code entry** (the hover text, the inspector and Edit Cycle re
 have a **template** (a form that writes the lines). Written 2026-12-25, after the control help
 round that took the built-in templates from 50 to 111 and added 69 code entries. The Okuma
 machining-centre dialect ([step D7.1](more-dialects.md#d71-okuma-osp-machining-centre)) was added
-later, with a code database of 436 entries and 31 templates.
+later, with a code database of 436 entries and 31 templates. The Haas and Mazak EIA/ISO milling
+dialects ([step D7.2](more-dialects.md#d72-haas-milling-and-mazak-eiaiso)) followed.
 
 The source is the manuals knowledge base: about 1,300 control and machine manuals, German and
 English, searched and read page by page. Nothing in gEdit is copied from a manual: code numbers,
@@ -19,17 +20,20 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 | Control | Code entries | of them new | Cycles (with a form) | Templates before | Templates now |
 |---|---|---|---|---|---|
 | Fanuc machining centre | 173 | 14 | 15 (14) | 10 | 20 |
+| Haas milling | 285 | 148 | 34 (32) | 0 | 35 of its own |
+| Mazak EIA/ISO milling | 225 | 126 | 22 (21) | 0 | 38 of its own |
 | Fanuc lathe, system A | 175 | 6 | 19 (17) | 8 | 15 |
 | Fanuc lathe, system B | 177 | 4 | 19 (17) | 2 of its own | 6 of its own |
 | Heidenhain Klartext | 159 | 11 | 45 (37) | 10 | 29 |
 | Okuma OSP lathe | 196 | 18 | 32 (23) | 8 | 16 |
 | Okuma OSP machining centre | 436 | 436 | 39 (26) | 0 | 31 |
 | Sinumerik, turning and milling | 372 | 16 | 41 (37) | 11, and 1 program start for milling | 24, and 1 |
-| **Together** | | **505** | | **50** | **142** |
+| **Together** | | **779** | | **50** | **215** |
 
 "Cycles" are the code entries of the group `cycle` (and Okuma's LAP codes); "with a form" means
 the entry lists its words, so Edit Cycle and the hover can explain each one. The lathe sets
-inherit the mill set's codes, so their code counts include them; system B uses the system A
+inherit the mill set's codes, so their code counts include them (Haas and Mazak too: "of them
+new" counts the entries of their own files, those that replace a Fanuc entry included); system B uses the system A
 templates except the six it writes differently.
 
 How the round was done: one author per code file wrote the content from the manuals, a second
@@ -68,6 +72,30 @@ Gaps, most useful first: templates for look-ahead on and off (`G5.1 Q1`), tool c
 control (`G43.4` … `G49`), a hole circle by polar command (`G16`), a macro call (`G65`) and a
 subprogram frame; code entries for `G27`, `G60`, `G37`, `G45`–`G48`; the peck form of `G74` (its
 `Q`), the level word `R` of `G5.1`.
+
+## Haas milling
+
+Sources: the Haas VF series operating manual (96-0107, German, 2006), of which only pages 161
+to 192 and 206 to 211 are text in the knowledge base, and the training booklet for machining
+centres ([the syntax note](syntax/syntax-haas.md)). The dialect is a child of the Fanuc mill:
+115 new entries, 33 replaced, 3 removed. Everything is review pending; nothing was tried on a
+control or on real output. The lathes and the newer control generation are not covered.
+
+Gaps: `G35`, `G36`, `G37`, `G136`, `G141`, `G143` and `G153` have a group and a short meaning
+only; the values of `G10 L` are not readable, so no template writes a work offset; every code
+below `G154` rests on the booklet alone; Expand Drilling Cycles writes out `G73`, `G81` and
+`G85` only.
+
+## Mazak EIA/ISO milling
+
+Sources: the programming manuals for Fusion 640M, Matrix, Matrix 2 and SmoothG
+([the syntax note](syntax/syntax-mazak.md)). The dialect is a child of the Fanuc mill: 67 new
+entries, 59 replaced, 15 removed. Everything is review pending; nothing was tried on a control
+or on real output. Mazatrol and turning are not covered.
+
+Gaps: codes named but not described in the manuals (`G10.1`, `G61.4`, `G2.2`, `G3.2`), the
+turning and multi-tasking codes and the builder's M codes; where only a figure explains a word of
+a cycle, the text sends the reader to the figure; no cycle is written out.
 
 ## Fanuc lathe (G-code systems A and B)
 
@@ -252,15 +280,12 @@ Checked on 2026-12-25 by listing the manuals of every manufacturer in the knowle
 reading sample pages for the syntax. The manuals were not read through: each row says that
 there is enough to start from, not that the manual answers every question.
 
-**A dialect of its own, or a child of a shipped one.** Full programming manuals are there; for
-Haas it is an operating manual of which the knowledge base holds only the last part as text, and a training booklet.
+**A dialect of its own, or a child of a shipped one.** Full programming manuals are there.
 
 | Control | Manuals there | What it would give |
 |---|---|---|
 | Heidenhain DIN/ISO (`.i` files) | DIN/ISO programming manuals for TNC 426/430, TNC 620, TNC 640 and iTNC 530 (nine manuals) | The ISO form of the Klartext controls, as a profile of its own: the program opens with `%NAME G71 *`, every block ends in `*`, and it closes with `N99999999 %NAME G71 *` (TNC 640, p. 93). No shipped profile reads that structure (the open question on `.I` files in [syntax-heidenhain](syntax/syntax-heidenhain.md)) |
-| Mazak EIA/ISO | Programming manuals for Fusion 640M (502 p.), Matrix (530 p.), Matrix 2 (548 p.) and SmoothG (684 p.) | A child of the Fanuc profiles with its own codes, such as the tool word `T01T00M06` and `G270`/`G273` (SmoothG, p. 317). The owner's private examples hold Mazak programs to try it on |
 | Brother CNC-A00, B00, C00 | About ten NC programming manuals for the TC series and Speedio, German and English | A child of the Fanuc mill profile with its own cycles and M codes; `G100` is a tool-change cycle beside `M06` (CNC-B00 ISO manual, p. 235) |
-| Haas (milling, the control of 2006) | Operating manual for the VF series (2006, 211 p.) and a training booklet with the G table (group, format, modal) and the M table. **Only pages 161 to 192 and 206 to 211 of the manual are text in the knowledge base** (found 2026-12-25 while writing [the syntax note](syntax/syntax-haas.md)): `G154` and higher, the M codes and the settings come from the manual, every G code below `G154` from the booklet alone. Reading the manual in again would close that | A child of the Fanuc mill profile with the Haas codes, such as the hole patterns `G70`–`G72` (booklet, p. 5), the further work offsets up to `G129` (p. 6) and the five-axis drilling cycles `G155`–`G165` (manual, p. 162–165). The owner's public examples hold Haas programs to try it on. The newer control generation and the lathes are not covered |
 | Hurco WinMax and Ultimax NC | NC programming manuals for Ultimax 4 (159 p.) and WinMax (204 to 278 p., German and English), and the owner's post-processor notes | Two text dialects, not the conversational screens: ISNC, close to Fanuc, and BNC, Hurco's own (WinMax NC manual, p. 19–20). They differ in tool compensation and the `D` word (p. 71) |
 | Philips MillPlus IT | Programming manuals for V410–V500 (709 p.), V520 (650 p.) and V600 (537 p.) | A dialect of its own for the older milling machines that carry it: a cycle is defined and then called with `G79` (V520, p. 192) |
 | Sinumerik ISO dialect | ISO milling (2009, 2012) and ISO turning (2012) manuals for 840D sl / 828D | Fanuc-style programs on a Sinumerik; `G290` and `G291` switch between the two languages (ISO milling, p. 7). Small: the user guide already sends such a program to a Fanuc profile |

@@ -3,12 +3,14 @@
 Status: **started on the owner's word on 2026-12-25.** The owner confirmed the order (D7.1,
 then D7.2) and said to go on without waiting for answers, so the three decisions of the
 prelude stand as proposed until the owner changes them. D7.0 is done. D7.1 is
-built and documented on its branch, with the changes to the commands on the new dialect; it
-has not landed yet ([what is open](#d71-okuma-osp-machining-centre)). Each
+on `dev` since 2026-12-26 (pull request #4); the owner's review is open
+([what is open](#d71-okuma-osp-machining-centre)). D7.2 (Haas and Mazak) is built on its own
+branch, registration and command changes included, and has not landed: the full gate on a pull
+request and the owner's review remain ([what is open](#d72-haas-milling-and-mazak-eiaiso)). Each
 finished part is committed to `dev`. This plan is step **D7** of
 [part D of the finish plan](v1.2-finish.md#d-after-v120).
 
-gEdit reads seven dialects, the Okuma machining centre of D7.1 included. The manuals knowledge base holds enough to add nine more controls
+gEdit reads nine dialects, those of D7.1 and D7.2 included. The manuals knowledge base holds enough for more controls
 and a set of machine presets. Which manuals are there, with pages, is on
 [the control help coverage page](control-help-coverage.md#controls-in-the-knowledge-base-that-gedit-has-no-profile-for);
 this page says in what order to build them, what each one costs and what has to be decided
@@ -20,7 +22,7 @@ first.
 |---|---|---|---|---|
 | D7.0 | (all) | The prelude: three decisions and the shared rules | S | |
 | D7.1 | Okuma OSP machining centre | A child of the Okuma profile with a code file of its own (roadmap R9) | L | Three milling programs in the public fixtures |
-| D7.2 | Haas milling, Mazak EIA/ISO | Two children of the Fanuc mill profile | M each | Haas: the owner's public examples. Mazak: the private examples |
+| D7.2 | Haas milling, Mazak EIA/ISO | Two children of the Fanuc mill profile | M each | None were available |
 | D7.3 | Brother, Hurco NC | Two more children of the Fanuc mill profile | M each | None known |
 | D7.4 | Heidenhain DIN/ISO | A profile of its own, probably a fifth syntax family | L | None known |
 | D7.5 | Philips MillPlus IT | A profile with a code file of its own | L | None known |
@@ -28,7 +30,7 @@ first.
 
 The order is by what a user gains per day of work. D7.1 removes a warning the user guide
 carries today ("do not trust the code help" on an Okuma milling program). D7.2 adds two widely used
-controls, and both have real programs. From D7.3 on there is no real program to try the work on, so every dialect from
+controls. From D7.2 on there is no real program to try the work on, so every dialect from
 there ships marked "not tried on real output" until one arrives.
 
 Not in the plan: the controls whose manuals are too thin (Selca, Star, Deckel Dialog 4,
@@ -108,10 +110,8 @@ spindle positions after `G297`, the travel check, two `T` words and `T=VC1`); th
 the coverage page, the review pages and the changelog entry. Roadmap R9 is closed. Nothing was
 tried on a machine.
 
-**Before the dialect lands:**
-
-- The full gate on a pull request.
-- The owner's review of the 436 code entries and 31 templates.
+**Landed** on `dev` through pull request #4 on 2026-12-26. **Still open:** the owner's review of
+the 436 code entries and 31 templates.
 
 **Open point for the owner: no manual page on the code entries.** The rules below ask for a
 manual page behind every entry and the list in [Done means](#done-means) asks for every entry to
@@ -139,13 +139,64 @@ together; the cases with their programs are in [TODO.md](../../TODO.md)):
   control generation are not covered and are not added from memory.
 - **Haas source gap** (found 2026-12-25): the knowledge base holds only pages 161 to 192 and
   206 to 211 of the operating manual as text. Every G code below `G154` rests on the training
-  booklet alone, so those entries get the group, the words and a short meaning, and the
-  `remove` list stays empty until the manual is read in again. See
+  booklet alone, so those entries have the group, the words and a short meaning. See
   [the syntax note](syntax/syntax-haas.md).
-- **Mazak scope:** milling first. Whether turning on an Integrex is part of this step is a
+- **Mazak scope:** EIA/ISO milling. Whether turning on an Integrex is part of a later step is a
   question below.
-- **Real programs:** the Haas programs of the owner's public examples become fixtures. The
-  Mazak programs are private: they are run in `tests/real/` and only counts are reported.
+- **Real programs:** the plan named the owner's public Haas programs and private Mazak
+  programs. No real output of either control was available to the step: both dialects were
+  written from the manuals and tried on programs written for gEdit only. Nothing was tried on a
+  machine.
+
+**Done:** the syntax notes ([Haas](syntax/syntax-haas.md), [Mazak](syntax/syntax-mazak.md)); the
+profiles `haas` and `mazak`, children of `fanuc-gcode` with priority below it and markers of
+weight 8 (the plan's 20 was not used: the parent's best line is 5, and one certain Okuma or
+Siemens rule outweighs 8); the code files `haas` (148 entries: 115 new, 33 replaced, 3 removed;
+35 templates) and `mazak` (126 entries: 67 new, 59 replaced, 15 removed; 38 templates), every
+entry and template review pending, each file read a second time against the manuals and the
+findings applied; two fixtures each, one without a marker; command changes for repeat counts,
+the mirror cancel by axis, probing moves, modal macro calls and positions after calls; the user
+guide, the coverage page, the review pages and the changelog entries.
+
+`T1 T2 M6` was tried as a Mazak marker and rejected: a Fanuc five-axis mill writes it.
+Haas removes `G7.1`, `G12.1` and `G13.1` because of the clash with its `G107`, `G112` and
+`G113`, not because an alarm is documented. Mazak removes its 15 codes because the manuals say
+a code outside their list raises an alarm.
+
+**Done since:** the registration of the two profiles and code files (test lists, goldens and
+the dialect picker included), Remove Comments keeping the comments the control reads (also on the
+shipped dialects), and the command changes: arcs with a repeat or turn count, pockets and hole
+patterns in Extents, jump targets reached by number, counts in Address Arithmetic, Check Program
+at a local subprogram, the times of `M101` and `M102`, the words of a code that stands alone, and
+the setting named under tool centre point control.
+
+**Before the dialects land:**
+
+- The full gate on a pull request.
+- The owner's review of the 274 code entries and 73 templates.
+
+**Still open in the commands** (what a user sees is in the user guide,
+[Haas](../user/dialects.md#what-the-commands-do-on-haas) and
+[Mazak](../user/dialects.md#what-the-commands-do-on-mazak); the cases with their programs are in
+[TODO.md](../../TODO.md) under *Haas and Mazak, still open*; update them together):
+
+- Haas setting 29 (`G91` for one block) and an `L` on a straight move are not read.
+- The Mazak second feed `E` is left as written; scaling it needs a data mark of its own and the
+  owner's decision.
+- A partial arc with a count is "not resolved"; the manual text does not say how its runs go.
+
+**Open points for the owner:**
+
+- **No manual page on the entries.** As for `okuma-mill`, the code files `haas` and `mazak` name
+  no page per entry or template, although the rules below ask for one. The pages are in the
+  syntax notes, by section.
+- **A count chosen on its own** in Address Arithmetic is still calculated, as the guide says;
+  leaving counts always would change that rule.
+- **Settings the commands cannot read:** Haas setting 29 (`G91` for one block) and 33 (meaning
+  of `G52`/`G92`), Mazak parameter F84 bit 5 (increments in high-speed mode).
+- **Number defaults:** the Haas sources do not name the factory state of settings 162 and 77;
+  gEdit assumes both off. The Mazak default step (0.0001 mm) follows one manual page where a
+  cycle page says otherwise for one cycle.
 
 ### D7.3 Brother and Hurco NC
 
@@ -359,7 +410,7 @@ full run at integration, the runtime harness on the GitHub runner only.
 - **Detection gets worse for Fanuc.** Four new children share most of their lines with
   Fanuc. A marker that is too weak sends Fanuc programs to the wrong child. Decision 1 and a
   test of every marker against every other dialect's fixtures hold this.
-- **Unproven dialects.** From D7.3 on nothing is tried on real output. The note in the user
+- **Unproven dialects.** From D7.2 on nothing is tried on real output. The note in the user
   guide says so; a real program from a user is the first real test.
 - **The commands.** The crate `gedit-nc` was written against six dialects. A child that
   changes the tool word or a code group can make a transformation silently wrong, which is

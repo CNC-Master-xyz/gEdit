@@ -361,6 +361,8 @@ describe('Add', () => {
     const choices = profileChoices(deps);
     expect(choices.map((choice) => choice.value)).toEqual([
       'fanuc-gcode',
+      'haas',
+      'mazak',
       'fanuc-lathe',
       'okuma-osp',
       'okuma-osp-mill',

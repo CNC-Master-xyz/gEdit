@@ -71,7 +71,7 @@ describe('insert: where the lines go', () => {
   });
 
   it('keeps the file lines as they are, with their own numbers, in every profile but Klartext', () => {
-    for (const id of ['fanuc-gcode', 'fanuc-lathe', 'okuma-osp', 'okuma-osp-mill', 'sinumerik', 'sinumerik-mill']) {
+    for (const id of ['fanuc-gcode', 'fanuc-lathe', 'haas', 'mazak', 'okuma-osp', 'okuma-osp-mill', 'sinumerik', 'sinumerik-mill']) {
       const answer = ok(plan(PROGRAM, ['N5 G1 X9', 'N5 G1 X9'], { where: 'cursor', line: 2, column: 1 }, cpOf(id)));
       expect(answer.lines, id).toEqual(['N5 G1 X9', 'N5 G1 X9']);
       expect(answer.numberEdits, id).toEqual([]);
@@ -413,7 +413,7 @@ describe('a program start or end of the file where blocks of the program follow 
   });
 
   it('is never refused in a profile that holds several programs per file', () => {
-    for (const id of ['fanuc-gcode', 'fanuc-lathe', 'okuma-osp', 'okuma-osp-mill', 'sinumerik', 'sinumerik-mill']) {
+    for (const id of ['fanuc-gcode', 'fanuc-lathe', 'haas', 'mazak', 'okuma-osp', 'okuma-osp-mill', 'sinumerik', 'sinumerik-mill']) {
       expect(plan(TAPE, ['O2000', 'N10 G1 X1', 'N20 M30'], { where: 'cursor', line: 3, column: 5 }, cpOf(id)).ok, id).toBe(true);
     }
   });

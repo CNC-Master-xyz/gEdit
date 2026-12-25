@@ -45,6 +45,7 @@
     "variables": "#\\d+",
     "systemVariableNumbers": 1000,
     "tcpTableCoordinates": true,
+    "tcpTableSetting": "parameter 19696 bit 5 = 0",
     "keywords": [
       "GOTO", "IF", "THEN", "WHILE", "DO", "END", "EQ", "NE", "GT", "LT", "GE", "LE", "AND", "OR", "XOR", "MOD",
       "SIN", "COS", "TAN", "ASIN", "ACOS", "ATAN", "ATN", "SQRT", "SQR", "ABS", "BIN", "BCD", "ROUND", "RND",

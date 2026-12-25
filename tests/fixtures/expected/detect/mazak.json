@@ -1,0 +1,15 @@
+{
+  "note": [
+    "Expected profile detection for tests/fixtures/nc/mazak (plan D7.2). One file per folder under",
+    "tests/fixtures/nc, read by src/lib/core/profiles/detect.test.ts; the margin over the best profile of",
+    "another dialect is asserted and printed by src/lib/data/profiles/fanucLathe.test.ts, and what the Mazak",
+    "markers decide by src/lib/data/profiles/mazak.test.ts.",
+    "A Mazak EIA/ISO program is read as Fanuc unless it holds a line only this control writes",
+    "(detect.priority -1, markers of weight 8). m02-no-marker.eia is a Mazak program without one, so it",
+    "opens as Fanuc, on purpose."
+  ],
+  "fixtures": {
+    "nc/mazak/m01-bearing-block.eia": "mazak",
+    "nc/mazak/m02-no-marker.eia": "fanuc-gcode"
+  }
+}

@@ -568,6 +568,12 @@
           "type": "boolean",
           "x-gedit-advanced": true
         },
+        "tcpTableSetting": {
+          "title": "Setting for table coordinates",
+          "description": "The machine setting that chooses the coordinate system of tool centre point control, as the Translate note names it, for example \"parameter 19696 bit 5 = 0\". Empty when no manual names one.",
+          "type": "string",
+          "x-gedit-advanced": true
+        },
         "cycleRAbsoluteWith": {
           "title": "Cycle R absolute with",
           "description": "The \"Feeds without a point\" choices under which the R of a drilling cycle can be an absolute position. Translate then adds a note where it leaves such an R as written.",
@@ -1026,7 +1032,7 @@
         },
         "keepComments": {
           "title": "Comments the control reads",
-          "description": "A line that matches one of these patterns keeps its comments when comments are ignored.",
+          "description": "A line that matches one of these patterns holds text in a comment that the control reads: Compare does not ignore it, and Remove Comments leaves it (the program name and a % sign do not count there).",
           "$ref": "#/$defs/patternList",
           "x-gedit-kind": "pattern-list"
         },

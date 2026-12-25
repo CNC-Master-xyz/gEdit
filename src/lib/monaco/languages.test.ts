@@ -111,6 +111,8 @@ describe('registerAll', () => {
     registerAll(monaco);
     expect(log.registered.map((entry) => entry.id)).toEqual([
       'fanuc-gcode',
+      'haas',
+      'mazak',
       'fanuc-lathe',
       'heidenhain-klartext',
       'okuma-osp',
@@ -118,7 +120,7 @@ describe('registerAll', () => {
       'sinumerik',
       'sinumerik-mill',
     ]);
-    expect(log.grammars).toHaveLength(7);
+    expect(log.grammars).toHaveLength(9);
     expect(log.themes).toHaveLength(2);
   });
 });

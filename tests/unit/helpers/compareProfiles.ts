@@ -15,6 +15,8 @@ function profile(id: string): Profile {
 export const PROFILES = {
   fanuc: profile('fanuc-gcode'),
   lathe: profile('fanuc-lathe'),
+  haas: profile('haas'),
+  mazak: profile('mazak'),
   klartext: profile('heidenhain-klartext'),
   okuma: profile('okuma-osp'),
   okumaMill: profile('okuma-osp-mill'),

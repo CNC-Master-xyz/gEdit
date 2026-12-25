@@ -99,6 +99,16 @@ export const DIALECTS: Dialect[] = (
       ['T1', 'T01 M06', 'T1234', 'T12345', 'BHC X0 Y0 I25. J0 K6', 'VC1=VC2+1', '& X10.', '/2 G0 X1.', 'NCYL G81 X1.', 'OMIT R3', 'GOTO NLOOP'],
     ],
     [
+      'haas',
+      ['nc/haas'],
+      ['G154 P3', 'T4 M16', 'M97 P900 L1', 'G47 P0 X0 Y0 (TEXT)', 'M95 (01:30)', 'G187 P1 E0.12', '#3000=1 (BROKEN TOOL)', 'IF [#1 EQ 0] GOTO 20', '/2 M1'],
+    ],
+    [
+      'mazak',
+      ['nc/mazak'],
+      ['T1 T2 M6', 'T3 T0 M6', 'G34.1 X45. Y32. I24. J30. K6', 'G43.4 H1', 'M998 P100', 'M98 H900', 'G1 X10. ,C2.', 'IF [#1 EQ 0] THEN #2=1', '/2 M1'],
+    ],
+    [
       'sinumerik',
       ['nc/sinumerik', 'nc/owner-public/sinumerik'],
       [

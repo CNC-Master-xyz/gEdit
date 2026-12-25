@@ -181,6 +181,22 @@ export default {
     copy: 'Repeated blocks',
     /** M10 (WP10.2): Sinumerik G290/G291, the language the control reads the program in. */
     language: 'Programming language',
+    /** D7.2: Haas G103, how many blocks the control reads ahead. */
+    lookahead: 'Look-ahead',
+    /** D7.2: Haas G187, how closely the control follows corners. */
+    smoothness: 'Smoothness',
+    /** D7.2: the Mazak EIA/ISO mill, G and M codes with a group of their own. */
+    highSpeedMode: 'High-speed machining',
+    virtualAxis: 'Virtual axis',
+    shaping: 'Shaping',
+    headOffset: 'Head offset',
+    dynamicOffset: 'Dynamic offset',
+    workTurn: 'Turned work coordinate system',
+    machiningFace: 'Machining face',
+    mirrorSwitch: 'Mirror image by M code',
+    roundPartOffset: 'Dynamic offset for a round part',
+    chopping: 'Chopping',
+    machiningQuality: 'Machining quality',
     cycle: 'Cycle',
     spindle: 'Spindle',
     coolant: 'Coolant',

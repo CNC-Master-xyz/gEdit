@@ -26,9 +26,11 @@ describe('built-in profiles', () => {
   it('ships the P1 dialects and the M6 lathe, resolved, the default first', () => {
     // M6: the list holds the **resolved** built-ins (AD-16), so a child profile is in it
     // exactly as the app uses it — `fanuc-lathe` with `fanuc-gcode` merged in.
-    expect(BUILTIN_PROFILE_JSON).toHaveLength(7);
+    expect(BUILTIN_PROFILE_JSON).toHaveLength(9);
     expect((BUILTIN_PROFILE_JSON as Profile[]).map((p) => p.id)).toEqual([
       'fanuc-gcode',
+      'haas',
+      'mazak',
       'fanuc-lathe',
       'heidenhain-klartext',
       'okuma-osp',

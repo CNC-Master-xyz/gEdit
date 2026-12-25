@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "mazak",
+  "profile": "mazak",
+  "template": "hole-chamfer",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G98 G72.1 X10. Y10. Z-2. R2. Q6. F200.\nN120 G80"
+}

@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "mazak",
+  "profile": "mazak",
+  "template": "tilted-plane-rpy",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G68.2 P1 Q123 X40. Y25. Z0. I0. J30. K0.\nN120 G53.1 P0\nN130 (LENGTH OFFSET ON, MACHINING, RETRACT, LENGTH OFFSET OFF)\nN140 G69"
+}

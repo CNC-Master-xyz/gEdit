@@ -60,6 +60,7 @@ export default {
     keptHeader: 'Comment kept: it is inside the header.',
     keptProgramName: 'Comment kept: it is the program name.',
     keptSection: 'Comment kept: it is a section heading.',
+    keptForControl: 'Comment kept: the control reads it.',
   },
 
   convertCase: {

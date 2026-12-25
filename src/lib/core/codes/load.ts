@@ -90,6 +90,8 @@ const POSITIONS = ['tool-axis', 'none', 'other', 'mode'] as const;
 
 /** P4a fix B1 (NC-2, §7 #311): an angle or a side of the working plane (`CodeParam.inPlane`). */
 const IN_PLANE = ['angle', 'side'] as const;
+/** What the count word of an arc code counts (`CodeParam.arcCount`). */
+const ARC_COUNT = ['repeat', 'turns'] as const;
 /** P4a fix B1 (NC-8, §7 #316): what the sign of a value is (`CodeParam.signOf`). */
 const SIGN_OF = ['next-move'] as const;
 /** D6-5: how an argument reads as no frame (`CodeParam.frameZero`). */
@@ -350,6 +352,8 @@ function readParams(
     // axes still (NC-11), a value whose sign is the direction of the next move (NC-8).
     const inPlane = oneOf(item.inPlane, IN_PLANE, `${at}.inPlane`, report);
     if (inPlane !== undefined) param.inPlane = inPlane;
+    const arcCount = oneOf(item.arcCount, ARC_COUNT, `${at}.arcCount`, report);
+    if (arcCount !== undefined) param.arcCount = arcCount;
     if (flag(item.keepsRotary, `${at}.keepsRotary`, report)) param.keepsRotary = true;
     // v1.2.0 manual-check fix round (D6-5, D6-6).
     if (flag(item.turnsRotary, `${at}.turnsRotary`, report)) param.turnsRotary = true;

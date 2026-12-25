@@ -1,0 +1,25 @@
+{
+  "profile": "haas",
+  "items": [
+    {"kind":"comment","line":1,"text":"WRITTEN FOR GEDIT - SYNTHETIC TEST PROGRAM, NOT FOR A MACHINE"},
+    {"kind":"program","line":3,"text":"O02417","endLine":70},
+    {"kind":"comment","line":4,"text":"T1 D12 END MILL"},
+    {"kind":"comment","line":5,"text":"T2 D6.8 DRILL"},
+    {"kind":"comment","line":6,"text":"T3 M8 TAP"},
+    {"kind":"comment","line":7,"text":"T4 ENGRAVER"},
+    {"kind":"comment","line":10,"text":"ROUND POCKET"},
+    {"kind":"tool","line":11,"text":"T1 — ROUND POCKET","tool":"1","endLine":27},
+      {"kind":"stop","line":26,"text":"M1"},
+      {"kind":"comment","line":27,"text":"HOLES ON A CIRCLE AND IN A ROW"},
+    {"kind":"tool","line":28,"text":"T2 — HOLES ON A CIRCLE AND IN A ROW","tool":"2","endLine":42},
+      {"kind":"subprogram-call","line":38,"text":"M97 P900 L1"},
+      {"kind":"stop","line":41,"text":"M1"},
+      {"kind":"comment","line":42,"text":"TAPPING"},
+    {"kind":"tool","line":43,"text":"T3 — TAPPING","tool":"3","endLine":53},
+      {"kind":"comment","line":53,"text":"PART NUMBER"},
+    {"kind":"tool","line":54,"text":"T4 — PART NUMBER","tool":"4","endLine":70},
+      {"kind":"end","line":63,"text":"M30"},
+      {"kind":"comment","line":64,"text":"PART OF THIS PROGRAM: TWO MORE HOLES"},
+      {"kind":"end","line":68,"text":"M99"}
+  ]
+}

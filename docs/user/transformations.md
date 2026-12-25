@@ -485,6 +485,14 @@ header"). The same text behind code is an ordinary comment. The rule is general:
 comment that the dialect's detection treats as a decisive mark of the dialect stays, because
 removing it would also remove what identifies the file.
 
+**Comments the control reads stay**, the same ones review mode keeps
+([the list](README.md#comparing-two-programs)): alarm and stop messages (`#3000`, `#3006`), the
+text of an Okuma `MSG (…)` or `G215 (…)`, the Sinumerik cycle markers `*RO*` and `*HD*`, and on
+Haas the engraving text of `G47`, the time of `M95` and the prompt of `M109`. A line that stays
+for this reason keeps all its comments. Two comments on that list still go: the program name
+follows its own option, and a comment kept in review mode only because it holds a `%` is
+removed, which is the cure.
+
 Every comment that was kept is listed in Results with the reason.
 
 ### Convert Case…
@@ -508,9 +516,9 @@ says so; change such a name by hand if you want it in capitals.
 | **Convert to** | **UPPER CASE** (the default) or **lower case** |
 | **Leave comments as they are** | On by default. Tool names and other text in quotes in the code are always left alone |
 
-It runs on all seven shipped dialects; a profile that declares upper and lower case to be
+It runs on all nine shipped dialects; a profile that declares upper and lower case to be
 different code refuses it. **Lower case asks first** on every profile that asks for upper
-case while you type, which is all seven shipped ones and every profile of yours that starts
+case while you type, which is all nine shipped ones and every profile of yours that starts
 from one of them and keeps that option: a control that expects upper case may refuse a
 program written any other way when it is loaded, so the question is *"… expects programs in
 upper case … Convert to lower case anyway?"*. Say yes and the program is converted; say no

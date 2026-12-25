@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "haas",
+  "profile": "haas",
+  "template": "look-ahead-limit",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G103 P1\nN120 (BLOCKS WITH LIMITED LOOK-AHEAD)\nN130 G103"
+}

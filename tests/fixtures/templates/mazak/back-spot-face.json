@@ -1,0 +1,22 @@
+{
+  "$format": 1,
+  "codes": "mazak",
+  "profile": "mazak",
+  "template": "back-spot-face",
+  "values": {
+    "z": "-20",
+    "r": "-32",
+    "q": "40"
+  },
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G77 X25. Y15. Z-20. R-32. Q40. F60.\nN120 G80"
+}

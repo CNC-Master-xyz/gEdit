@@ -123,6 +123,8 @@ def make_context(params: Dict[str, Any], profile: Dict[str, Any], codes: Sequenc
 OWN = {
     "fanuc-gcode": ["fanuc"],
     "fanuc-lathe": ["fanuc-lathe", "fanuc"],
+    "haas": ["haas", "fanuc"],
+    "mazak": ["mazak", "fanuc"],
     "heidenhain-klartext": ["heidenhain"],
     "okuma-osp": ["okuma"],
     "okuma-osp-mill": ["okuma-osp-mill"],

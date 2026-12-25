@@ -186,6 +186,7 @@ const CASES: Case[] = [
   { name: 'a coordinate of two axes', rule: 'schema', patch: (f) => void (param(f, 'G902', 'J').axis = 'XY') },
   { name: 'a program number "p"', rule: 'schema', patch: (f) => void (param(f, 'G902', 'P').programNumber = 'p') },
   { name: 'an in-plane "corner"', rule: 'schema', patch: (f) => void (param(f, 'G901', 'A').inPlane = 'corner') },
+  { name: 'an arc count "times"', rule: 'schema', patch: (f) => void (param(f, 'G902', 'L').arcCount = 'times') },
   { name: '0 keeps the rotary axes, on a code that does not turn them', rule: 'schema', patch: (f) => void delete entry(f, 'G901').positionsRotary },
   { name: 'a frame zero "nil"', rule: 'schema', patch: (f) => void (param(f, 'G901', 'A').frameZero = 'nil') },
   { name: 'a frame zero on a code that opens no frame', rule: 'schema', patch: (f) => void (param(f, 'G902', 'L').frameZero = 'zero') },
@@ -483,7 +484,7 @@ describe('schemas/codes.schema.json (P4.39b)', () => {
       'usedBy',
     ];
     const PARAM = [
-      'address', 'label', 'required', 'min', 'max', 'unit', 'decimals', 'position', 'axis', 'programNumber', 'block', 'inPlane',
+      'address', 'label', 'required', 'min', 'max', 'unit', 'decimals', 'position', 'axis', 'programNumber', 'block', 'inPlane', 'arcCount',
       'keepsRotary', 'turnsRotary', 'frameZero', 'machineValue', 'frameCloses', 'signOf', 'lengthAlong', 'lengthInForce', 'toolOffsetValues', 'twin', 'expandRole',
     ];
     const SETS = [

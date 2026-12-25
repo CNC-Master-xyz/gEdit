@@ -4,7 +4,7 @@
 // and asks before Convert Case writes lower case; `edit.toggleForceUppercase` switches the first for the
 // session. Real key presses throughout, because the point is the keydown hook of the live editor.
 //
-//   A. every one of the seven built-in profiles: lower-case letters in code become capitals, the same letters
+//   A. every one of the nine built-in profiles: lower-case letters in code become capitals, the same letters
 //      inside a comment, a string or a kept text stay as typed (Fanuc/Okuma `( )`, Sinumerik and Klartext
 //      `;`, Sinumerik `MSG("…")` and `T="…"`), and one undo takes a capital back with nothing left behind.
 //   B. what is not a keystroke is not touched: `insertText` (paste and input methods) leaves lower case.
@@ -26,6 +26,8 @@ import { reloadProfiles, userDirs } from './exit2-common.js'
 const CASES = [
   { profile: 'fanuc-gcode', typed: 'n10 g1 x10. y5. f200 (rough pass) m3\n(later) t1 m6', want: 'N10 G1 X10. Y5. F200 (rough pass) M3\n(later) T1 M6', kept: 'a comment in ( )' },
   { profile: 'fanuc-lathe', typed: 'g50 s2400 (limit) m3\ng96 s200', want: 'G50 S2400 (limit) M3\nG96 S200', kept: 'a comment in ( )' },
+  { profile: 'haas', typed: 'g154 p1 g0 x0 (first part) m8', want: 'G154 P1 G0 X0 (first part) M8', kept: 'a comment in ( )' },
+  { profile: 'mazak', typed: 'g61.1 g1 x10. (finish) m8', want: 'G61.1 G1 X10. (finish) M8', kept: 'a comment in ( )' },
   { profile: 'okuma-osp', typed: 'g0 x10. (move in) m3', want: 'G0 X10. (move in) M3', kept: 'a comment in ( )' },
   { profile: 'okuma-osp-mill', typed: 'g56 h1 z100. (tool length) m8', want: 'G56 H1 Z100. (tool length) M8', kept: 'a comment in ( )' },
   { profile: 'sinumerik', typed: 'g1 x10. ; side note\nmsg("hello world")\nt="rough" d1\nt2 d1', want: 'G1 X10. ; side note\nMSG("hello world")\nT="rough" D1\nT2 D1', kept: 'a ; comment, MSG("…") and T="…"' },
@@ -55,7 +57,7 @@ scenario('m13-typing', { timeout: 420 }, async (h) => {
   await ready(h)
   const text = (/** @type {string} */ id) => ctx.editor.getText(id).replace(/\n$/, '')
 
-  // ============================================================ A. the seven built-in profiles
+  // ============================================================ A. the nine built-in profiles
   for (const c of CASES) {
     const profile = ctx.profiles.profile(c.profile)
     h.check(`${c.profile}: the profile carries both flags (AD-30)`, profile.editing?.forceUppercase === true && profile.editing?.preventLineJoin === true, profile.editing)

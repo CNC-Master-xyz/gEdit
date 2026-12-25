@@ -1294,6 +1294,7 @@
       "programNames": "<[A-Za-z0-9+\\-_.]+>",
       "systemVariableNumbers": 1000,
       "tcpTableCoordinates": true,
+      "tcpTableSetting": "parameter 19696 bit 5 = 0",
       "variables": "#\\d+",
       "wordSeparatorRequired": false
     },

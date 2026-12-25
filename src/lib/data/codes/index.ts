@@ -23,7 +23,9 @@
 import fanuc from './fanuc.json';
 import fanucLathe from './fanuc-lathe.json';
 import fanucLatheB from './fanuc-lathe-b.json';
+import haas from './haas.json';
 import heidenhain from './heidenhain.json';
+import mazak from './mazak.json';
 import okuma from './okuma.json';
 import okumaMill from './okuma-mill.json';
 import sinumerik from './sinumerik.json';
@@ -32,6 +34,8 @@ import sinumerikMill from './sinumerik-mill.json';
 /** Dialect id → the database as it is stored on disk. Resolve and load before use. */
 export const BUILTIN_CODE_DB_JSON: Readonly<Record<string, unknown>> = {
   fanuc,
+  haas,
+  mazak,
   'fanuc-lathe': fanucLathe,
   'fanuc-lathe-b': fanucLatheB,
   heidenhain,

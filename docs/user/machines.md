@@ -504,6 +504,17 @@ matter of how the machine builder set up the changer, so gEdit offers two readin
 Tool life management can change the meaning again (the tool going back, or the next tool of
 a group), so the machine builder's documentation decides which reading is yours.
 
+## Haas and Mazak milling
+
+These two are children of the Fanuc mill, each with number presets of its own. Haas has
+**Setting 162 off** (assumed) and **on**, with setting 77 for feeds; Mazak has steps of 0.0001 mm
+(assumed), steps of 0.001 mm and whole millimetres, after parameter F91. What each preset does
+is in [Haas](dialects.md#the-haas-milling-profile) and
+[Mazak](dialects.md#the-mazak-eiaiso-milling-profile). Fanuc mill machines are offered for their
+programs too, and your default Fanuc mill machine is used when the dialect has no default of its
+own: its number reading then replaces the dialect's, so give a Haas or Mazak machine a
+configuration of its own.
+
 ## The Fanuc lathe
 
 Turning brings four things a mill program does not have.

@@ -115,9 +115,9 @@ export const COMPARE_FALLBACK: Readonly<CompareOptions> = Object.freeze({
 export interface ProfileCompare extends Partial<CompareOptions> {
   /**
    * P11 (§7.16 #134). Patterns (§7.4 subset, the profile's case rule) tested against the
-   * line as written. A line that matches one keeps its comments under `ignoreComments`:
-   * the control reads them. Inherited through `extends` like every array (replaced
-   * whole).
+   * line as written. A line that matches one keeps its comments under `ignoreComments`,
+   * and Remove Comments leaves them (`core/transforms/controlComments.ts`): the control
+   * reads them. Inherited through `extends` like every array (replaced whole).
    */
   keepComments?: string[];
   /**

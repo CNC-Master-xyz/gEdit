@@ -97,15 +97,17 @@ function targetsOf(cp: CompiledProfile, lines: readonly string[]): [number, stri
 }
 
 describe('the profile members of P4d (§6.6)', () => {
-  it('leave every built-in profile valid; only the Fanuc profiles call programs, the lathe through extends', () => {
+  it('leave every built-in profile valid; only Fanuc and its children call programs', () => {
     for (const raw of BUILTIN_PROFILE_JSON) {
       const checked = validateProfile(raw);
       expect(checked.ok).toBe(true);
       const profile = raw as unknown as Profile;
       const calls = (profile.numbering as unknown as Record<string, unknown> | undefined)?.calls;
       // M98, G65/G66/G66.1, and since the owner's answer of 2026-10-20 G72.1/G72.2, M96 and M198.
-      if (profile.id === 'fanuc-gcode' || profile.id === 'fanuc-lathe') expect(calls).toHaveLength(5);
-      else expect(calls).toBeUndefined();
+      // D7.2: Haas lists its own (M98, M97, G65/G66, G150), Mazak its own (M98, G65/G66, M96).
+      const own: Record<string, number> = { 'fanuc-gcode': 5, 'fanuc-lathe': 5, haas: 4, mazak: 3 };
+      if (own[profile.id] !== undefined) expect(calls, profile.id).toHaveLength(own[profile.id]);
+      else expect(calls, profile.id).toBeUndefined();
     }
     expect(builtin('fanuc-lathe').re.calls).toEqual(builtin('fanuc-gcode').re.calls);
   });

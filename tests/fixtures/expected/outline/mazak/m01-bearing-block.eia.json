@@ -1,0 +1,23 @@
+{
+  "profile": "mazak",
+  "items": [
+    {"kind":"comment","line":1,"text":"WRITTEN FOR GEDIT - SYNTHETIC TEST PROGRAM, NOT FOR A MACHINE"},
+    {"kind":"program","line":3,"text":"O6051","endLine":73},
+    {"kind":"comment","line":4,"text":"T1 D16 END MILL"},
+    {"kind":"comment","line":5,"text":"T2 D7 DRILL"},
+    {"kind":"comment","line":6,"text":"T3 D12 CHAMFER MILL"},
+    {"kind":"comment","line":10,"text":"OUTSIDE"},
+    {"kind":"tool","line":11,"text":"T1 — OUTSIDE","tool":"1","endLine":31},
+      {"kind":"stop","line":30,"text":"M1"},
+      {"kind":"comment","line":31,"text":"HOLES"},
+    {"kind":"tool","line":32,"text":"T2 — HOLES","tool":"2","endLine":47},
+      {"kind":"subprogram-call","line":42,"text":"M98 H900"},
+      {"kind":"stop","line":46,"text":"M1"},
+      {"kind":"comment","line":47,"text":"CHAMFERS"},
+    {"kind":"tool","line":48,"text":"T3 — CHAMFERS","tool":"3","endLine":73},
+      {"kind":"comment","line":54,"text":"TURNED FACE"},
+      {"kind":"end","line":67,"text":"M30"},
+      {"kind":"comment","line":68,"text":"PART OF THIS PROGRAM: ONE MORE HOLE"},
+      {"kind":"end","line":71,"text":"M99"}
+  ]
+}

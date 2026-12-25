@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "haas",
+  "profile": "haas",
+  "template": "peck-drill-decreasing",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G98 G83 X10. Y10. Z-45. R2. I8. J1.5 K3. F120.\nN120 G80"
+}

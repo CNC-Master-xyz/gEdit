@@ -1,0 +1,115 @@
+{
+  "id": "mazak",
+  "extends": "fanuc-gcode",
+  "name": "Mazak EIA/ISO milling",
+  "shortName": "Mazak",
+  "version": 1,
+  "machineType": "mill",
+  "codes": "mazak",
+  "files": { "filterName": "Mazak EIA/ISO" },
+  "detect": {
+    "content": [
+      { "pattern": "^(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])G0*92\\.5(?!\\d)(?=[^(]{0,200}(?<![A-Z])[RIJK][-+]?[.\\d])", "weight": 8 },
+      { "pattern": "^(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])G0*34\\.1(?!\\d)(?=[^(]{0,200}(?<![A-Z])I[-+]?[.\\d])(?=[^(]{0,200}(?<![A-Z])K[-+]?\\d)", "weight": 8 },
+      { "pattern": "^(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])G0*71\\.1(?!\\d)(?=[^(]{0,200}(?<![A-Z])Q[-+]?[.\\d])", "weight": 8 },
+      { "pattern": "^\\s*%\\s*$", "weight": 5 },
+      { "pattern": "^\\s*[O:]\\d{1,8}(?!\\d)", "weight": 5 },
+      { "pattern": "^\\s*N\\d+", "weight": 1 },
+      { "pattern": "^\\s*(N\\d+\\s*)?[GM]\\d{1,3}(\\.\\d)?(?![\\d.])", "weight": 1 },
+      { "pattern": "^\\s*\\([^)]*\\)\\s*$", "weight": 1 },
+      { "pattern": "(?<![A-Z])M0*6(?!\\d)", "weight": 3 },
+      { "pattern": "(?<![A-Z])G0*4[34](?:\\.4)?(?![\\d.])(?=[^(]*H\\d)", "weight": 3 },
+      { "pattern": "(?<![A-Z])G0*17(?![\\d.])", "weight": 1 },
+      { "pattern": "(?<![A-Z])Y[-+]?\\.?\\d", "weight": 1 }
+    ],
+    "priority": -1
+  },
+  "syntax": { "maxMCodes": 4, "maxWordDigits": 9, "tcpTableSetting": "F85 bit 2 = 0" },
+  "toolCall": { "tool": "(?<![A-Z])T(?<tool>\\d+(?:\\.\\d+)?)" },
+  "program": { "end": ["(?<![A-Z])M0*(?:30|2|99[89])(?!\\d)"] },
+  "outline": [
+    { "kind": "program", "pattern": "^\\s*[O:](?<name>\\d+)" },
+    { "kind": "program", "pattern": "^\\s*<(?<name>[A-Za-z0-9+\\-_.]+)>" },
+    { "kind": "comment", "pattern": "^\\s*\\((?<text>[^)]*)\\)\\s*$" },
+    { "kind": "stop", "pattern": "(?<![A-Z])M0*[01](?!\\d)" },
+    { "kind": "subprogram-call", "pattern": "(?<![A-Z])(?<text>M0*98\\s*(?:[PH]\\d+|<[A-Za-z0-9+\\-_.]+>)(?:\\s*H\\d+)?(?:\\s*L\\d+)?|G0*(?:65|66(?:\\.1)?)\\s*(?:P\\d+|<[A-Za-z0-9+\\-_.]+>))" },
+    { "kind": "end", "pattern": "(?<![A-Z])M0*(?:30|2|99[89]?)(?!\\d)" }
+  ],
+  "numbering": {
+    "references": [
+      { "trigger": "(?<![A-Z])M\\s*0*99(?!\\d)", "addresses": ["P"], "program": "caller" },
+      { "trigger": "^(?![^(]*(?:(?<![A-Z])P|<))(?=[^(]*H\\s*\\d)[^(]*(?<![A-Z])M\\s*0*98(?!\\d)", "addresses": ["H"] },
+      { "trigger": "^(?=[^(]*(?:(?<![A-Z])P|<))(?=[^(]*H\\s*\\d)[^(]*(?<![A-Z])M\\s*0*98(?!\\d)", "addresses": ["H"], "rewrite": false, "program": "called" },
+      { "trigger": "(?<![A-Z])GOTO", "addresses": ["GOTO"] }
+    ],
+    "calls": [
+      { "trigger": "(?<![A-Z])M\\s*0*98(?!\\d)", "address": "P", "repeatAddress": "L", "localAddress": "H" },
+      { "trigger": "(?<![A-Z])G\\s*0*(?:65|66(?:\\.1)?)(?![\\d.])", "address": "P" },
+      { "trigger": "(?<![A-Z])M\\s*0*96(?!\\d)", "address": "P", "interrupt": true }
+    ]
+  },
+  "machineParams": {
+    "numberInput": {
+      "default": "step-0-0001",
+      "presets": [
+        {
+          "id": "step-0-0001",
+          "label": "Steps of 0.0001 mm (parameter F91 bit 0 at 0): X50 is 0.0050 mm, X50. is 50 mm; a point-less feed per minute in 1 mm/min (F200 is 200), per revolution in 0.0001 mm/rev (F2500 is 0.25 mm/rev)",
+          "source": "syntax-mazak.md §2.2",
+          "verify": true,
+          "value": {
+            "mode": "increment",
+            "incrementMm": "0.0001",
+            "incrementInch": "0.00001",
+            "incrementDeg": "0.0001",
+            "incrementSec": "0.001",
+            "classes": {
+              "feedPerMin": { "mode": "increment", "increment": "1", "incrementInch": "0.01" },
+              "feedPerRev": { "mode": "increment", "increment": "0.0001", "incrementInch": "0.000001" }
+            }
+          }
+        },
+        {
+          "id": "step-0-001",
+          "label": "Steps of 0.001 mm (parameter F91 bit 0 at 1, or an older control set so): X50 is 0.050 mm, X50. is 50 mm; a point-less feed per minute in 1 mm/min (F200 is 200), per revolution in 0.0001 mm/rev (F2500 is 0.25 mm/rev)",
+          "source": "syntax-mazak.md §2.2",
+          "verify": true,
+          "value": {
+            "mode": "increment",
+            "incrementMm": "0.001",
+            "incrementInch": "0.0001",
+            "incrementDeg": "0.001",
+            "incrementSec": "0.001",
+            "classes": {
+              "feedPerMin": { "mode": "increment", "increment": "1", "incrementInch": "0.01" },
+              "feedPerRev": { "mode": "increment", "increment": "0.0001", "incrementInch": "0.000001" }
+            }
+          }
+        },
+        {
+          "id": "whole-mm",
+          "label": "Whole millimetres (parameter F91 bit 5): X50 and X50. are both 50 mm; G4 X500 waits 0.5 s",
+          "source": "syntax-mazak.md §2.2",
+          "verify": true,
+          "value": {
+            "mode": "calculator",
+            "incrementMm": "0.0001",
+            "incrementInch": "0.00001",
+            "incrementDeg": "0.0001",
+            "incrementSec": "0.001",
+            "classes": { "dwell": {"mode": "increment", "increment": "0.001"} }
+          }
+        }
+      ],
+      "pointlessFeeds": {
+        "default": "standard",
+        "source": "syntax-mazak.md §2.2",
+        "verify": true,
+        "choices": [
+          { "value": "standard", "label": "As the number input says" }
+        ]
+      }
+    },
+    "variants": []
+  }
+}

@@ -34,7 +34,10 @@ const WITH_SCHEMA: Record<string, string[]> = {
   fanuc: ['G73', 'G81', 'G82', 'G83', 'G85', 'G86', 'G89'],
   'fanuc-lathe': [],
   'fanuc-lathe-b': [],
+  // D7.2: the three cycles whose parameters the Haas sources give completely. The Mazak file gives none.
+  haas: ['G73', 'G81', 'G85'],
   heidenhain: ['CYCL DEF 200', 'CYCL DEF 201'],
+  mazak: [],
   okuma: [],
   // D7.1: the return level is G71 with M52, M53 or M54, which no reader follows, so no cycle has a schema.
   'okuma-mill': [],
@@ -127,13 +130,34 @@ describe('P4.6: the expansion schemas of the shipped databases', () => {
     }
   });
 
+  // Words a cycle with a schema keeps without a role on purpose. A block that writes one is
+  // refused (`param-unknown`), because the schema cannot express what the word does
+  // (crate test `shipped_dialects`).
+  const REFUSED_WORDS: Record<string, string> = {
+    'haas G73 I': 'pecks that get smaller',
+    'haas G73 J': 'pecks that get smaller',
+    'haas G73 K': 'a full retract after each K of depth, or the smallest of the smaller pecks',
+    'haas G73 P': 'a dwell, for which the schema of a chip-break cycle has no step',
+  };
+
+  it('names refused words that exist and have no role', () => {
+    for (const key of Object.keys(REFUSED_WORDS)) {
+      const [dialect, code, address] = key.split(' ');
+      const param = (entry(dialect as keyof typeof WITH_SCHEMA, code).params ?? []).find((p) => p.address === address);
+      expect(param, key).toBeDefined();
+      expect(param?.expandRole, key).toBeUndefined();
+    }
+  });
+
   it.each(DIALECTS)('%s: every parameter of a cycle with a schema has a role, and every role a schema uses is one', (dialect) => {
     for (const code of WITH_SCHEMA[dialect]) {
       const e = entry(dialect, code);
       // A parameter without a role refuses the block that writes it (`param-unknown`); every
-      // parameter of these cycles is understood, as its value or at its default.
-      for (const p of e.params ?? []) expect(p.expandRole, `${code} ${p.address}`).toBeDefined();
-      for (const p of e.params ?? []) expect(EXPAND_ROLES as readonly string[]).toContain(p.expandRole);
+      // parameter of these cycles is understood, as its value or at its default, but for the
+      // words named above.
+      const understood = (e.params ?? []).filter((p) => REFUSED_WORDS[`${dialect} ${code} ${p.address}`] === undefined);
+      for (const p of understood) expect(p.expandRole, `${code} ${p.address}`).toBeDefined();
+      for (const p of understood) expect(EXPAND_ROLES as readonly string[]).toContain(p.expandRole);
       const declared = new Set(Object.values(roleMap(e)));
       for (const s of schemasOf(e.expand!)) {
         for (const role of rolesUsed(s)) expect(declared.has(role), `${code} uses ${role}`).toBe(true);

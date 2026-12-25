@@ -270,12 +270,30 @@ describe('what the roles decide (the reasons are in the G10 table, plan §8.7)',
   });
 
   it('gives no unit to a position: what a cycle position is worth is the address reading, untouched', () => {
+    // D7.2: words that are a count or an angle and carry `position: 'other'` all the same, on
+    // purpose. The role refuses the whole block: the Haas contour program of G150 and the holes of a
+    // Mazak spiral or hole pattern lie at positions no command can work out from the block.
+    const REFUSING = [
+      'haas G150 P',
+      'mazak G2.1 P', 'mazak G3.1 P',
+      'mazak G34.1 J', 'mazak G34.1 K',
+      'mazak G35 J', 'mazak G35 K',
+      'mazak G36 J', 'mazak G36 P', 'mazak G36 K',
+      'mazak G37.1 P', 'mazak G37.1 K',
+    ];
+    const met: string[] = [];
     for (const dialect of DIALECTS) {
       for (const entry of OWN[dialect].codes) {
         for (const p of entry.params ?? []) {
-          if (p.position === 'tool-axis' || p.position === 'other') expect(p.unit, `${dialect} ${entry.code} ${p.address}`).toBeUndefined();
+          if (p.position !== 'tool-axis' && p.position !== 'other') continue;
+          const name = `${dialect} ${entry.code} ${p.address}`;
+          if (REFUSING.includes(name)) {
+            expect([p.position, p.unit === 'count' || p.unit === 'angle'], name).toEqual(['other', true]);
+            met.push(name);
+          } else expect(p.unit, name).toBeUndefined();
         }
       }
     }
+    expect(met.sort()).toEqual([...REFUSING].sort());
   });
 });

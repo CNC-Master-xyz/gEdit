@@ -1,0 +1,23 @@
+{
+  "about": "Haas milling: M6 and M16 both change the tool; G154 P3 is the work offset; the circular pocket G13 and the engraving G47 are cycles for their own block only; the hole circle G70 and the hole row G72 drill with the stored cycle, which stays active until G80; G84 ties the feed to the pitch.",
+  "input": "../../nc/haas/h01-gear-cover.nc",
+  "states": [
+    { "line": 1, "after": { "groups": { "feedmode": "=G94" }, "feedUnit": "per-minute", "tool": null, "activeCycle": null } },
+    { "line": 11, "after": { "tool": "1", "block": { "toolChange": true } } },
+    { "line": 12, "after": { "groups": { "offset": "G154", "distance": "G90" }, "block": { "toolChange": false } } },
+    { "line": 17, "after": { "activeCycle": null, "block": { "cycle": "G13" }, "feed": "260." } },
+    { "line": 18, "after": { "groups": { "motion": "G0" }, "activeCycle": null, "block": { "cycle": null } } },
+    { "line": 28, "after": { "tool": "2", "block": { "toolChange": true } } },
+    { "line": 32, "after": { "activeCycle": "G83", "block": { "cycle": "G83" }, "feed": "210." } },
+    { "line": 33, "after": { "activeCycle": "G83" } },
+    { "line": 34, "after": { "activeCycle": null } },
+    { "line": 36, "after": { "activeCycle": "G81" } },
+    { "line": 43, "after": { "tool": "3", "block": { "toolChange": true } } },
+    { "line": 47, "after": { "activeCycle": "G84", "block": { "cycle": "G84", "pitchFeed": true }, "feed": "625." } },
+    { "line": 50, "after": { "activeCycle": null } },
+    { "line": 54, "after": { "tool": "4", "block": { "toolChange": true } } },
+    { "line": 58, "after": { "activeCycle": null, "block": { "cycle": "G47" } } },
+    { "line": 65, "after": { "activeCycle": "G81" } },
+    { "line": 67, "after": { "activeCycle": null } }
+  ]
+}
