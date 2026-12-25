@@ -665,3 +665,36 @@ fn a_spindle_position_is_not_in_the_speed_range_of_a_tool() {
     assert_eq!(answer.column("speed"), [""], "{}", answer.payload.dump());
     answer.says(4, "a spindle position");
 }
+
+#[test]
+fn a_stored_feed_is_listed_apart_from_the_feed_range_of_a_tool() {
+    let program = [
+        "G15 H1",
+        "T1 M6",
+        "S1000 M3",
+        "G1 X0 F100",
+        "X10 F5",
+        "X20 F9",
+        "X30 F5.",
+        "T2 M6",
+        "S1000 M3",
+        "G1 X40 F5",
+    ];
+    let answer = Run::new(&program).command("tool_list");
+    assert_eq!(
+        answer.column("feed"),
+        ["5.-100; stored F5, F9", "stored F5"],
+        "{}",
+        answer.payload.dump()
+    );
+    answer.says(
+        5,
+        "T1: the F of 2 blocks is the number of a feed stored on the machine (F5, F9), not a \
+         feed rate, so it is not in the range.",
+    );
+    answer.says(10, "T2: the F of 1 block is the number of a feed stored");
+    // A change with a tool number that cannot be read keeps it too.
+    let program = ["G15 H1", "T=VC1 M6", "S1000 M3", "G1 X0 F5"];
+    let answer = Run::new(&program).command("tool_list");
+    answer.says(2, "1 feed (F5)");
+}
