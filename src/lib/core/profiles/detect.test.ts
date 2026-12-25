@@ -771,6 +771,38 @@ describe('every NC fixture', () => {
   }
 });
 
+// D7.2: Haas and Mazak are children of the Fanuc mill profile. A program that holds nothing only
+// their control writes is a Fanuc program: their marker lines must not be found in any of the
+// Fanuc mill fixtures, and neither child takes such a program, even when it is the profile in use.
+describe('a plain Fanuc program stays Fanuc beside its children', () => {
+  const fanucMill = Object.entries(EXPECTED.fixtures).filter(([, expected]) => expected === FANUC);
+  const parent = BUILTINS.find((cp) => cp.profile.id === FANUC)!;
+
+  it('has the Fanuc mill programs to go on', () => {
+    expect(fanucMill.filter(([rel]) => rel.startsWith('nc/fanuc/')).length).toBeGreaterThan(5);
+  });
+
+  describe.each(['haas', 'mazak'])('%s', (id) => {
+    const child = BUILTINS.find((cp) => cp.profile.id === id)!;
+    const inherited = new Set(parent.re.detectContent.map((rule) => `${rule.weight} ${rule.re.source}`));
+    const markers = child.re.detectContent.filter((rule) => !inherited.has(`${rule.weight} ${rule.re.source}`));
+
+    it('has markers of its own and ranks behind the parent', () => {
+      expect(markers.length).toBeGreaterThan(0);
+      expect(child.profile.detect.priority ?? 0).toBeLessThan(parent.profile.detect.priority ?? 0);
+    });
+
+    it.each(fanucMill.map(([rel]) => rel))('%s', (rel) => {
+      const opened = openFixture(rel);
+      if (opened.refused !== null) throw new Error(`${rel} was refused: ${opened.refused}`);
+      const marked = opened.text.split(/\r\n?|\n/).filter((line) => markers.some((rule) => rule.re.test(line.trim())));
+      // The two no-marker programs of the children are expected here too.
+      expect(marked).toEqual([]);
+      expect(detectProfile(BUILTINS, `/work/${rel}`, opened.text, id)).toBe(FANUC);
+    });
+  });
+});
+
 describe('the results that moved since M0', () => {
   it('lists an improvement for every hand-written case, and no case that did not move', () => {
     expect(IMPROVEMENTS.improvements.length).toBeGreaterThan(0);
