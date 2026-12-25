@@ -803,7 +803,8 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
       'G2', 'G3', 'G4', 'G4.1', 'G5.4', 'G6.2', 'G8', 'G10', 'G11', 'G22', 'G23', 'G25', 'G26', 'G28.2', 'G29', 'G30.1', 'G30.2', 'G31', 'G41', 'G42', 'G41.2', 'G41.3', 'G41.4', 'G41.5', 'G41.6', 'G42.2', 'G42.4', 'G42.5', 'G42.6', 'G43.1', 'G43.4', 'G43.5', 'G52', 'G53.1', 'G53.2',
       // The manual-check round (D6-2, D6-3, 2026-10-25): G53.6, and tilt and TCP together.
       // Wave Y (T107): the macro calls G65 and G66 need P.
-      'G53.6', 'G54.4', 'G65', 'G66', 'G68.2', 'G68.3', 'G68.4',
+      // The command-fault round (2026-12-25): G54 lists P, the number of an additional offset.
+      'G53.6', 'G54', 'G54.4', 'G65', 'G66', 'G68.2', 'G68.3', 'G68.4',
       'G73', 'G81', 'G82', 'G83', 'G85', 'G86', 'G89', 'G92.1', 'G98', 'G99', 'M96', 'M97',
       // P4a fix B1 (§7 #312): the flow codes.
       'GOTO', 'DO', 'END',
@@ -833,6 +834,8 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
       'G2', 'G3', 'CIP', 'G4', 'G601', 'G602', 'G603', 'G643', 'G644', 'G645', 'G41', 'G42', 'G450', 'G451',
       // Wave Y (T103): the fixed point number FP= of G75.
       'G75',
+      // The command-fault round (2026-12-25): the settable work offsets G505 to G599.
+      ...Array.from({ length: 95 }, (_, i) => `G${505 + i}`),
       // v1.2.0 manual-check fix round (D5-9): diameter programming off while a cycle runs.
       'DIAMCYCOF',
       // v1.2.0 (NCR-9b): the drilling cycles' depth twins (DP and DPR, FDEP and FDPR).
@@ -843,7 +846,8 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
       'CYCLE95', 'CYCLE97',
       // v1.2.0 T144: the turning cycles of the newer manual, marked with their machine type.
       'CYCLE99', 'CYCLE92', 'CYCLE930', 'CYCLE940', 'CYCLE951', 'CYCLE952', 'CYCLE98', 'CYCLE94', 'CYCLE96',
-      'CYCLE62', 'CYCLE800', 'SPOS', 'CTOL', 'OTOL', 'OFFN', 'ADIS', 'ADISPOS',
+      // The command-fault round: M19 with the angle under S (older Siemens manuals).
+      'CYCLE62', 'CYCLE800', 'M19', 'SPOS', 'CTOL', 'OTOL', 'OFFN', 'ADIS', 'ADISPOS',
       // v1.2 NC fix round (FZ-7): the corner words, a length each; (NCF-C) their feeds.
       'CHF', 'CHR', 'RND', 'RNDM', 'CR', 'FRC', 'FRCM', 'WAITM', 'WAITMC', 'WAITE', 'SETM', 'CLEARM', 'INIT', 'START', 'TRANS', 'ATRANS',
       // v1.2.0 manual-check fix round (D6-1): the frames by solid angles, along the tool and on the workpiece.
