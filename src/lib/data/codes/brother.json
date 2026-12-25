@@ -59,7 +59,7 @@
   "addresses": {
     "M": {
       "label": "Miscellaneous function",
-      "description": "Switches a machine function such as spindle, coolant or the tool change, up to three digits. One M code per block, or up to three by a user parameter. M501 to M599 bring the pot of tool 1 to 99 to the loading place, M800 to M899 and M900 to M999 send signals to the machine builder's control, and other two-digit numbers are sent out as a number."
+      "description": "Switches a machine function such as spindle, coolant or the tool change, up to three digits. One M code per block, or up to three by a user parameter. M501 to M599 bring the pot of tool 1 to 99 to the loading place, M800 to M899 and M900 to M999 send signals to the machine builder's control, and other two-digit numbers, M7 among them, are sent out as a number and switch nothing by themselves."
     },
     "X": {
       "label": "X axis",
@@ -79,7 +79,7 @@
     },
     "E": {
       "label": "Second feed of a cycle",
-      "description": "In the drilling cycles the feed for the first part of the hole, in the boring cycles G85, G89, G185 and G189 the feed on the way back, in G177 and G178 the feed before the thread. Scale Feed does not change it."
+      "description": "In the drilling cycles the feed for the first part of the hole, in the boring cycles G85, G89, G185 and G189 the feed on the way back, in G177 and G178 the feed before the thread. Scale Feed leaves it as it is and says so."
     },
     "U": {
       "label": "Not an axis here",
@@ -127,7 +127,7 @@
     },
     "L": {
       "label": "Repeat count, second feed or speed",
-      "description": "How many times a call (M98, G65, G66) is repeated. In a drilling cycle the feed for the last part of the hole, in a tapping cycle the spindle speed on the way back, in a spiral the number of turns, with G100 the tool after this one. It is never the repeat count of a cycle: that is K."
+      "description": "How many times a call (M98, G65, G66) is repeated. In a drilling cycle the feed for the last part of the hole, in a tapping cycle the spindle speed on the way back, in a spiral the number of turns (a part of a turn counts as a whole one), with G100 the tool after this one. It is never the repeat count of a cycle: that is K."
     }
   },
   "codes": [
@@ -181,11 +181,25 @@
       "frame": "close",
       "review": "pending",
       "label": "Circular move, clockwise",
-      "description": "Arc to the target in the working plane, turning clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R; both together stop the control, and a full circle needs the centre. L (number of turns) or Q (how much the radius changes with every turn) makes a spiral of it; a third centre letter gives the height of one turn of a cone. gEdit does not work out spirals: a block with L or Q is listed as not resolved, and a cone written with the third centre letter alone is not recognised, so check such a block yourself.",
+      "description": "Arc to the target in the working plane, turning clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R; both together stop the control, and a full circle needs the centre. L (number of turns, where a part of a turn counts as a whole one: L6 for 5.25 turns) or Q (how much the radius changes with every turn) makes a spiral of it, and Q wins when both are written; a third centre letter gives the height of one turn of a cone. A spiral needs scaling and mirroring off. gEdit does not work out spirals: Extents lists a block with L or Q as not resolved, and a cone written with the third centre letter alone is not recognised, so check such a block yourself.",
       "params": [
         {
           "address": "R",
           "label": "Arc radius, written instead of I, J and K; negative for an arc over 180 degrees",
+          "lengthAlong": "plane"
+        },
+        {
+          "address": "L",
+          "label": "Turns of a spiral, a whole number: a part of a turn counts as a whole one",
+          "min": 1,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "Q",
+          "label": "Change of the radius with every turn of a spiral; negative makes it smaller",
+          "unit": "length",
+          "position": "none",
           "lengthAlong": "plane"
         },
         {
@@ -214,11 +228,25 @@
       "frame": "close",
       "review": "pending",
       "label": "Circular move, counter-clockwise",
-      "description": "Arc to the target in the working plane, turning counter-clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R; both together stop the control, and a full circle needs the centre. L (number of turns) or Q (how much the radius changes with every turn) makes a spiral of it; a third centre letter gives the height of one turn of a cone. gEdit does not work out spirals: a block with L or Q is listed as not resolved, and a cone written with the third centre letter alone is not recognised, so check such a block yourself.",
+      "description": "Arc to the target in the working plane, turning counter-clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R; both together stop the control, and a full circle needs the centre. L (number of turns, where a part of a turn counts as a whole one: L6 for 5.25 turns) or Q (how much the radius changes with every turn) makes a spiral of it, and Q wins when both are written; a third centre letter gives the height of one turn of a cone. A spiral needs scaling and mirroring off. gEdit does not work out spirals: Extents lists a block with L or Q as not resolved, and a cone written with the third centre letter alone is not recognised, so check such a block yourself.",
       "params": [
         {
           "address": "R",
           "label": "Arc radius, written instead of I, J and K; negative for an arc over 180 degrees",
+          "lengthAlong": "plane"
+        },
+        {
+          "address": "L",
+          "label": "Turns of a spiral, a whole number: a part of a turn counts as a whole one",
+          "min": 1,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "Q",
+          "label": "Change of the radius with every turn of a spiral; negative makes it smaller",
+          "unit": "length",
+          "position": "none",
           "lengthAlong": "plane"
         },
         {
@@ -447,9 +475,12 @@
       "code": "G4",
       "group": "nonmodal",
       "axisWords": "data",
+      "dwell": {
+        "seconds": "P"
+      },
       "review": "pending",
       "label": "Dwell",
-      "description": "Holds the tool where it is before the next block runs. The time stands in P or X, both read the same way. It applies to this block only. Write the time with a decimal point: then it is in seconds. Without one a user parameter of the machine decides between whole seconds (as delivered) and thousandths of a second, so P500 can be more than eight minutes.",
+      "description": "Holds the tool where it is before the next block runs. The time stands in P or X, both read the same way. It applies to this block only. Write the time with a decimal point: then it is in seconds. Without one a user parameter of the machine decides between whole seconds (as delivered) and thousandths of a second, so P500 can be more than eight minutes. Time Estimate reads only P: a time in X is listed as not estimated.",
       "params": [
         {
           "address": "P",
@@ -502,7 +533,7 @@
       },
       "review": "pending",
       "label": "ZX plane",
-      "description": "Selects ZX as the working plane. Arcs use I and K. Drilling cycles, hole patterns and measuring need G17."
+      "description": "Selects ZX as the working plane. Arcs use I and K. Drilling cycles, hole patterns and measuring need G17. Rotation has to be off."
     },
     {
       "code": "G19",
@@ -513,13 +544,17 @@
       },
       "review": "pending",
       "label": "YZ plane",
-      "description": "Selects YZ as the working plane. Arcs use J and K. Drilling cycles, hole patterns and measuring need G17."
+      "description": "Selects YZ as the working plane. Arcs use J and K. Drilling cycles, hole patterns and measuring need G17. Rotation has to be off."
     },
     {
       "code": "G22",
       "group": "strokeCheck",
       "modal": true,
       "wordsAreData": true,
+      "conflicts": [
+        "frame:scaling",
+        "frame:mirror"
+      ],
       "review": "pending",
       "label": "Travel limits on",
       "description": "Sets the range the tool may work in: X, Y and Z are the limits on the plus side, I, J and K those on the minus side, always as absolute machine coordinates. An axis left out keeps the limit from the user parameters. G23 goes back to the full travel of the machine.",
@@ -554,6 +589,10 @@
       "code": "G23",
       "group": "strokeCheck",
       "modal": true,
+      "conflicts": [
+        "frame:scaling",
+        "frame:mirror"
+      ],
       "review": "pending",
       "label": "Travel limits off",
       "description": "Ends the limits of G22: only the full travel of the machine is checked again."
@@ -698,7 +737,23 @@
       "group": "motion",
       "conflicts": [
         "radiusComp",
-        "frame:mirror"
+        "frame:mirror",
+        "code:M260",
+        "code:M261",
+        "code:M262",
+        "code:M263",
+        "code:M264",
+        "code:M265",
+        "code:M266",
+        "code:M267",
+        "code:M280",
+        "code:M281",
+        "code:M282",
+        "code:M283",
+        "code:M284",
+        "code:M285",
+        "code:M286",
+        "code:M287"
       ],
       "sets": {
         "motion": "feed"
@@ -740,7 +795,23 @@
       "conflicts": [
         "radiusComp",
         "frame:frame",
-        "frame:mirror"
+        "frame:mirror",
+        "code:M260",
+        "code:M261",
+        "code:M262",
+        "code:M263",
+        "code:M264",
+        "code:M265",
+        "code:M266",
+        "code:M267",
+        "code:M280",
+        "code:M281",
+        "code:M282",
+        "code:M283",
+        "code:M284",
+        "code:M285",
+        "code:M286",
+        "code:M287"
       ],
       "sets": {
         "motion": "feed"
@@ -776,7 +847,23 @@
       "conflicts": [
         "radiusComp",
         "frame:frame",
-        "frame:mirror"
+        "frame:mirror",
+        "code:M260",
+        "code:M261",
+        "code:M262",
+        "code:M263",
+        "code:M264",
+        "code:M265",
+        "code:M266",
+        "code:M267",
+        "code:M280",
+        "code:M281",
+        "code:M282",
+        "code:M283",
+        "code:M284",
+        "code:M285",
+        "code:M286",
+        "code:M287"
       ],
       "sets": {
         "motion": "feed"
@@ -836,17 +923,18 @@
     },
     {
       "code": "G60",
-      "group": "nonmodal",
+      "group": "motion",
       "sets": {
         "motion": "rapid"
       },
       "conflicts": [
         "radiusComp",
+        "frame:scaling",
         "frame:mirror"
       ],
       "review": "pending",
       "label": "Position from one direction",
-      "description": "Positions at rapid and always arrives from the same direction. It applies to this block only. Cutter compensation and mirroring have to be off."
+      "description": "Positions at rapid and always arrives from the same direction. It applies to this block only. Cutter compensation, scaling and mirroring have to be off."
     },
     {
       "code": "G41",
@@ -1132,6 +1220,7 @@
       "group": "nonmodal",
       "axisWords": "machine",
       "conflicts": [
+        "frame:scaling",
         "frame:mirror"
       ],
       "review": "pending",
@@ -1142,9 +1231,13 @@
       "code": "G54",
       "group": "offset",
       "modal": true,
+      "conflicts": [
+        "frame:scaling",
+        "frame:mirror"
+      ],
       "review": "pending",
       "label": "Work offset 1",
-      "description": "Selects the first work offset. With P1 to P48 it selects an extra work offset, as G54.1 does.",
+      "description": "Selects the first work offset. With P1 to P48 it selects an extra work offset, as G54.1 does. Scaling and mirroring have to be off.",
       "params": [
         {
           "address": "P",
@@ -1155,12 +1248,76 @@
       ]
     },
     {
+      "code": "G55",
+      "group": "offset",
+      "modal": true,
+      "conflicts": [
+        "frame:scaling",
+        "frame:mirror"
+      ],
+      "review": "pending",
+      "label": "Work offset 2",
+      "description": "Selects the second work offset. Scaling and mirroring have to be off."
+    },
+    {
+      "code": "G56",
+      "group": "offset",
+      "modal": true,
+      "conflicts": [
+        "frame:scaling",
+        "frame:mirror"
+      ],
+      "review": "pending",
+      "label": "Work offset 3",
+      "description": "Selects the third work offset. Scaling and mirroring have to be off."
+    },
+    {
+      "code": "G57",
+      "group": "offset",
+      "modal": true,
+      "conflicts": [
+        "frame:scaling",
+        "frame:mirror"
+      ],
+      "review": "pending",
+      "label": "Work offset 4",
+      "description": "Selects the fourth work offset. Scaling and mirroring have to be off."
+    },
+    {
+      "code": "G58",
+      "group": "offset",
+      "modal": true,
+      "conflicts": [
+        "frame:scaling",
+        "frame:mirror"
+      ],
+      "review": "pending",
+      "label": "Work offset 5",
+      "description": "Selects the fifth work offset. Scaling and mirroring have to be off."
+    },
+    {
+      "code": "G59",
+      "group": "offset",
+      "modal": true,
+      "conflicts": [
+        "frame:scaling",
+        "frame:mirror"
+      ],
+      "review": "pending",
+      "label": "Work offset 6",
+      "description": "Selects the sixth work offset. Scaling and mirroring have to be off."
+    },
+    {
       "code": "G54.1",
       "group": "offset",
       "modal": true,
+      "conflicts": [
+        "frame:scaling",
+        "frame:mirror"
+      ],
       "review": "pending",
       "label": "Extra work offset",
-      "description": "Selects one of the 48 extra work offsets. P names it; without P it is the first.",
+      "description": "Selects one of the 48 extra work offsets. P names it; without P it is the first. Scaling and mirroring have to be off.",
       "params": [
         {
           "address": "P",
@@ -1352,11 +1509,12 @@
       "shift": true,
       "conflicts": [
         "frame:frame",
+        "frame:scaling",
         "frame:mirror"
       ],
       "review": "pending",
       "label": "Set the position, spindle speed limits",
-      "description": "With axis words the present position gets the values written here, always as absolute positions, and every other work offset shifts by the same amount. With S and Q it limits the spindle speed, highest and lowest, while G96 is on. Rotation and mirroring have to be off.",
+      "description": "With axis words the present position gets the values written here, always as absolute positions, and every other work offset shifts by the same amount. With S and Q it limits the spindle speed, highest and lowest, while G96 is on. Rotation, scaling and mirroring have to be off.",
       "params": [
         {
           "address": "S",
@@ -1456,7 +1614,7 @@
     },
     {
       "code": "G100",
-      "group": "tool",
+      "group": "motion",
       "sets": {
         "motion": "rapid",
         "cycle": "cancel",
@@ -1469,7 +1627,7 @@
       ],
       "review": "pending",
       "label": "Tool change, moving on in the same block",
-      "description": "Changes the tool and goes on to the next working position in one block. The words X, Y, A, B and C are reached at rapid while the tool changes, Z at rapid afterwards. G43 H written in the same block acts on that Z. L names the tool after this one, for the magazine. Every word may be missing; without T the T written before counts. It ends the drilling cycle, cutter compensation and the length offset, and the control takes Z to its zero point by itself first. It applies to this block only: the motion code in force before stays. Scaling and mirroring have to be off.",
+      "description": "Changes the tool and goes on to the next working position in one block. The words X, Y, A, B and C are reached at rapid while the tool changes, Z at rapid afterwards. G43 H written in the same block acts on that Z. L names the tool after this one: it counts as the T written behind the change. Every word may be missing; without T the T written before counts. It ends the drilling cycle, cutter compensation and the length offset, and the control takes Z to its zero point by itself first. It applies to this block only: the motion code in force before stays. Scaling and mirroring have to be off.",
       "params": [
         {
           "address": "X",
@@ -1506,7 +1664,7 @@
     },
     {
       "code": "M6",
-      "group": "tool",
+      "group": "motion",
       "sets": {
         "motion": "rapid",
         "cycle": "cancel",
@@ -1519,7 +1677,7 @@
       ],
       "review": "pending",
       "label": "Tool change",
-      "description": "The same as G100. The words X, Y, A, B and C are reached at rapid while the tool changes, Z at rapid afterwards. G43 H written in the same block acts on that Z. L names the tool after this one, for the magazine. Every word may be missing; without T the T written before counts. It ends the drilling cycle, cutter compensation and the length offset, and the control takes Z to its zero point by itself first. Scaling and mirroring have to be off.",
+      "description": "The same as G100. The words X, Y, A, B and C are reached at rapid while the tool changes, Z at rapid afterwards. G43 H written in the same block acts on that Z. L names the tool after this one: it counts as the T written behind the change. Every word may be missing; without T the T written before counts. It ends the drilling cycle, cutter compensation and the length offset, and the control takes Z to its zero point by itself first. Scaling and mirroring have to be off.",
       "params": [
         {
           "address": "X",
@@ -1811,7 +1969,7 @@
       },
       "review": "pending",
       "label": "Drilling cycle",
-      "description": "Feeds down to Z and pulls out at rapid. It can go slower at both ends: W is the distance below the R level drilled with the feed E, V the distance above the bottom drilled with the feed L; W and V are always distances. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F: change the feed of E and L yourself. Expand Drilling Cycles writes out only blocks with X, Y, Z, R, F and K; any other word leaves the block as it is.",
+      "description": "Feeds down to Z and pulls out at rapid. It can go slower at both ends: W is the distance below the R level drilled with the feed E, V the distance above the bottom drilled with the feed L; W and V are always distances. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F. It names an E it has left, but not an L: change both yourself. Expand Drilling Cycles writes out only blocks with X, Y, Z, R, F and K; any other word leaves the block as it is.",
       "params": [
         {
           "address": "X",
@@ -1906,6 +2064,10 @@
             "to": "depth"
           },
           {
+            "step": "dwell",
+            "at": "bottom"
+          },
+          {
             "step": "rapid",
             "to": "return"
           }
@@ -1918,7 +2080,7 @@
       },
       "review": "pending",
       "label": "Drilling cycle with dwell",
-      "description": "Feeds down to Z, waits for the time P and pulls out at rapid. It takes the same words as G81. It can go slower at both ends: W is the distance below the R level drilled with the feed E, V the distance above the bottom drilled with the feed L; W and V are always distances. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F: change the feed of E and L yourself. Expand Drilling Cycles writes out only blocks with X, Y, Z, R, F and K; any other word leaves the block as it is.",
+      "description": "Feeds down to Z, waits for the time P and pulls out at rapid. It takes the same words as G81. It can go slower at both ends: W is the distance below the R level drilled with the feed E, V the distance above the bottom drilled with the feed L; W and V are always distances. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F. It names an E it has left, but not an L: change both yourself. Expand Drilling Cycles writes out only blocks with X, Y, Z, R, P, F and K, with the dwell as G4 P; any other word leaves the block as it is.",
       "params": [
         {
           "address": "X",
@@ -1948,7 +2110,8 @@
           "label": "Dwell at the bottom in seconds, written with a decimal point",
           "min": 0,
           "unit": "dwell",
-          "position": "none"
+          "position": "none",
+          "expandRole": "dwell"
         },
         {
           "address": "F",
@@ -2003,7 +2166,7 @@
       ],
       "review": "pending",
       "label": "Boring cycle",
-      "description": "Feeds down to Z and feeds back out. E is the feed on the way back, F the feed down. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F: change the feed of E yourself. Expand Drilling Cycles leaves this cycle as it is.",
+      "description": "Feeds down to Z and feeds back out. E is the feed on the way back, F the feed down. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F and names the E it has left: change that one yourself. Expand Drilling Cycles leaves this cycle as it is.",
       "params": [
         {
           "address": "X",
@@ -2062,7 +2225,7 @@
       ],
       "review": "pending",
       "label": "Boring cycle with dwell",
-      "description": "Feeds down to Z, waits for the time P and feeds back out. It takes the same words as G85. E is the feed on the way back, F the feed down. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F: change the feed of E yourself. Expand Drilling Cycles leaves this cycle as it is.",
+      "description": "Feeds down to Z, waits for the time P and feeds back out. It takes the same words as G85. E is the feed on the way back, F the feed down. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F and names the E it has left: change that one yourself. Expand Drilling Cycles leaves this cycle as it is.",
       "params": [
         {
           "address": "X",
@@ -2202,7 +2365,7 @@
       ],
       "review": "pending",
       "label": "Boring cycle with spindle stop",
-      "description": "Feeds down to Z, stops the spindle and pulls out at rapid. Q is the spindle angle at the bottom, not a depth; without Q the spindle just stops. It can go slower at both ends: W is the distance below the R level drilled with the feed E, V the distance above the bottom drilled with the feed L; W and V are always distances. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. The cycle controls the spindle itself. Scale Feed changes only F: change the feed of E and L yourself.",
+      "description": "Feeds down to Z, stops the spindle and pulls out at rapid. Q is the spindle angle at the bottom, not a depth; without Q the spindle just stops. It can go slower at both ends: W is the distance below the R level drilled with the feed E, V the distance above the bottom drilled with the feed L; W and V are always distances. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. The cycle controls the spindle itself. Scale Feed changes only F. It names an E it has left, but not an L: change both yourself.",
       "params": [
         {
           "address": "X",
@@ -2375,7 +2538,7 @@
       ],
       "review": "pending",
       "label": "Drilling through two walls",
-      "description": "Drills two walls with a gap between them in one cycle and pulls out at rapid. Between the two walls it moves at rapid from I to J. With G90 both are positions in Z, with G91 distances. It can go slower at both ends: W is the distance below the R level drilled with the feed E, V the distance above the bottom drilled with the feed L; W and V are always distances. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F: change the feed of E and L yourself.",
+      "description": "Drills two walls with a gap between them in one cycle and pulls out at rapid. Between the two walls it moves at rapid from I to J. With G90 both are positions in Z, with G91 distances. It can go slower with W and the feed E, and with V and the feed L; W and V are always distances. By the manual of an older Brother control they count at both walls: W below the R level and again below J, V above I and again above the bottom. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F. It names an E it has left, but not an L: change both yourself. When X or Y is multiplied or divided, Address Arithmetic leaves the whole cycle as it is.",
       "params": [
         {
           "address": "X",
@@ -2388,7 +2551,9 @@
         {
           "address": "Z",
           "label": "Hole bottom",
-          "required": true
+          "required": true,
+          "unit": "length",
+          "lengthAlong": "plane"
         },
         {
           "address": "R",
@@ -2423,21 +2588,21 @@
         },
         {
           "address": "W",
-          "label": "Distance from the R level drilled with the feed E",
+          "label": "Distance drilled with the feed E where the tool enters a wall",
           "min": 0,
           "unit": "length",
           "position": "none"
         },
         {
           "address": "V",
-          "label": "Distance above the bottom drilled with the feed L",
+          "label": "Distance drilled with the feed L before the tool leaves a wall",
           "min": 0,
           "unit": "length",
           "position": "none"
         },
         {
           "address": "L",
-          "label": "Feed for the last part V (not a repeat count)",
+          "label": "Feed for the parts V (not a repeat count)",
           "min": 0,
           "unit": "feed",
           "position": "none"
@@ -2465,7 +2630,7 @@
       ],
       "review": "pending",
       "label": "Drilling through two walls, with dwell",
-      "description": "Drills two walls with a gap between them in one cycle, with a dwell P at the bottom. It takes the same words as G181. Between the two walls it moves at rapid from I to J. With G90 both are positions in Z, with G91 distances. It can go slower at both ends: W is the distance below the R level drilled with the feed E, V the distance above the bottom drilled with the feed L; W and V are always distances. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F: change the feed of E and L yourself.",
+      "description": "Drills two walls with a gap between them in one cycle, with a dwell P at the bottom. It takes the same words as G181. Between the two walls it moves at rapid from I to J. With G90 both are positions in Z, with G91 distances. It can go slower with W and the feed E, and with V and the feed L; W and V are always distances. By the manual of an older Brother control they count at both walls: W below the R level and again below J, V above I and again above the bottom. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F. It names an E it has left, but not an L: change both yourself. When X or Y is multiplied or divided, Address Arithmetic leaves the whole cycle as it is.",
       "params": [
         {
           "address": "X",
@@ -2478,7 +2643,9 @@
         {
           "address": "Z",
           "label": "Hole bottom",
-          "required": true
+          "required": true,
+          "unit": "length",
+          "lengthAlong": "plane"
         },
         {
           "address": "R",
@@ -2513,21 +2680,21 @@
         },
         {
           "address": "W",
-          "label": "Distance from the R level drilled with the feed E",
+          "label": "Distance drilled with the feed E where the tool enters a wall",
           "min": 0,
           "unit": "length",
           "position": "none"
         },
         {
           "address": "V",
-          "label": "Distance above the bottom drilled with the feed L",
+          "label": "Distance drilled with the feed L before the tool leaves a wall",
           "min": 0,
           "unit": "length",
           "position": "none"
         },
         {
           "address": "L",
-          "label": "Feed for the last part V (not a repeat count)",
+          "label": "Feed for the parts V (not a repeat count)",
           "min": 0,
           "unit": "feed",
           "position": "none"
@@ -2555,7 +2722,7 @@
       ],
       "review": "pending",
       "label": "Boring through two walls",
-      "description": "Bores two walls with a gap between them in one cycle. Between the two walls it moves at rapid from I to J. With G90 both are positions in Z, with G91 distances. F is the feed down, E the feed back. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F: change the feed of E yourself.",
+      "description": "Bores two walls with a gap between them in one cycle. Between the two walls it moves at rapid from I to J. With G90 both are positions in Z, with G91 distances. F is the feed down, E the feed back. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F and names the E it has left: change that one yourself. When X or Y is multiplied or divided, Address Arithmetic leaves the whole cycle as it is.",
       "params": [
         {
           "address": "X",
@@ -2568,7 +2735,9 @@
         {
           "address": "Z",
           "label": "Hole bottom",
-          "required": true
+          "required": true,
+          "unit": "length",
+          "lengthAlong": "plane"
         },
         {
           "address": "R",
@@ -2624,7 +2793,7 @@
       ],
       "review": "pending",
       "label": "Boring through two walls, with dwell",
-      "description": "Bores two walls with a gap between them in one cycle, with a dwell P at the bottom. It takes the same words as G185. Between the two walls it moves at rapid from I to J. With G90 both are positions in Z, with G91 distances. F is the feed down, E the feed back. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F: change the feed of E yourself.",
+      "description": "Bores two walls with a gap between them in one cycle, with a dwell P at the bottom. It takes the same words as G185. Between the two walls it moves at rapid from I to J. With G90 both are positions in Z, with G91 distances. F is the feed down, E the feed back. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F and names the E it has left: change that one yourself. When X or Y is multiplied or divided, Address Arithmetic leaves the whole cycle as it is.",
       "params": [
         {
           "address": "X",
@@ -2637,7 +2806,9 @@
         {
           "address": "Z",
           "label": "Hole bottom",
-          "required": true
+          "required": true,
+          "unit": "length",
+          "lengthAlong": "plane"
         },
         {
           "address": "R",
@@ -2694,7 +2865,7 @@
       ],
       "review": "pending",
       "label": "Boring through two walls, spindle stop",
-      "description": "Bores two walls with a gap between them in one cycle, stops the spindle at the bottom and pulls out. Between the two walls it moves at rapid from I to J. With G90 both are positions in Z, with G91 distances. Q is the spindle angle at the bottom, not a depth; without Q the spindle just stops. It can go slower at both ends: W is the distance below the R level drilled with the feed E, V the distance above the bottom drilled with the feed L; W and V are always distances. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. The cycle controls the spindle itself. Scale Feed changes only F: change the feed of E and L yourself.",
+      "description": "Bores two walls with a gap between them in one cycle, stops the spindle at the bottom and pulls out. Between the two walls it moves at rapid from I to J. With G90 both are positions in Z, with G91 distances. Q is the spindle angle at the bottom, not a depth; without Q the spindle just stops. It can go slower with W and the feed E, and with V and the feed L; W and V are always distances. By the manual of an older Brother control they count at both walls: W below the R level and again below J, V above I and again above the bottom. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. The cycle controls the spindle itself. Scale Feed changes only F. It names an E it has left, but not an L: change both yourself. When X or Y is multiplied or divided, Address Arithmetic leaves the whole cycle as it is.",
       "params": [
         {
           "address": "X",
@@ -2707,7 +2878,9 @@
         {
           "address": "Z",
           "label": "Hole bottom",
-          "required": true
+          "required": true,
+          "unit": "length",
+          "lengthAlong": "plane"
         },
         {
           "address": "R",
@@ -2748,21 +2921,21 @@
         },
         {
           "address": "W",
-          "label": "Distance from the R level drilled with the feed E",
+          "label": "Distance drilled with the feed E where the tool enters a wall",
           "min": 0,
           "unit": "length",
           "position": "none"
         },
         {
           "address": "V",
-          "label": "Distance above the bottom drilled with the feed L",
+          "label": "Distance drilled with the feed L before the tool leaves a wall",
           "min": 0,
           "unit": "length",
           "position": "none"
         },
         {
           "address": "L",
-          "label": "Feed for the last part V (not a repeat count)",
+          "label": "Feed for the parts V (not a repeat count)",
           "min": 0,
           "unit": "feed",
           "position": "none"
@@ -3466,11 +3639,10 @@
       "conflicts": [
         "radiusComp"
       ],
-      "pitchFeed": true,
       "tapping": true,
       "review": "pending",
       "label": "Drill and tap with one tool, right-hand",
-      "description": "For a tool that drills and taps: it drills the first part with the feed E and cuts a right-hand thread from the distance Q below the R level on. The pitch stands in I, or J gives the threads per unit of length; there is no F. The cycle starts the spindle itself and locks it to Z; no M code is needed before it. L is the spindle speed on the way back and stays in force for the next holes; Scale Spindle Speed changes only S. Scale Feed does not change E. Every following block with a position works another hole, until G80, G0 to G3 or a tool change.",
+      "description": "For a tool that drills and taps: it drills the first part with the feed E and cuts a right-hand thread from the distance Q below the R level on. The pitch stands in I, or J gives the threads per unit of length; there is no F. The cycle starts the spindle itself and locks it to Z; no M code is needed before it. L is the spindle speed on the way back and stays in force for the next holes; Scale Spindle Speed changes only S. Scale Feed changes only F and names the E it has left: change that one yourself. Every following block with a position works another hole, until G80, G0 to G3 or a tool change.",
       "params": [
         {
           "address": "X",
@@ -3511,13 +3683,6 @@
           "label": "Distance from the R level where the thread starts (not a peck depth)",
           "min": 0,
           "unit": "length",
-          "position": "none"
-        },
-        {
-          "address": "E",
-          "label": "Feed for the drilling part before the thread",
-          "min": 0,
-          "unit": "feed",
           "position": "none"
         },
         {
@@ -3556,11 +3721,10 @@
       "conflicts": [
         "radiusComp"
       ],
-      "pitchFeed": true,
       "tapping": true,
       "review": "pending",
       "label": "Drill and tap with one tool, left-hand",
-      "description": "For a tool that drills and taps: it drills the first part with the feed E and cuts a left-hand thread from the distance Q below the R level on. The pitch stands in I, or J gives the threads per unit of length; there is no F. The cycle starts the spindle itself and locks it to Z; no M code is needed before it. L is the spindle speed on the way back and stays in force for the next holes; Scale Spindle Speed changes only S. Scale Feed does not change E. Every following block with a position works another hole, until G80, G0 to G3 or a tool change.",
+      "description": "For a tool that drills and taps: it drills the first part with the feed E and cuts a left-hand thread from the distance Q below the R level on. The pitch stands in I, or J gives the threads per unit of length; there is no F. The cycle starts the spindle itself and locks it to Z; no M code is needed before it. L is the spindle speed on the way back and stays in force for the next holes; Scale Spindle Speed changes only S. Scale Feed changes only F and names the E it has left: change that one yourself. Every following block with a position works another hole, until G80, G0 to G3 or a tool change.",
       "params": [
         {
           "address": "X",
@@ -3601,13 +3765,6 @@
           "label": "Distance from the R level where the thread starts (not a peck depth)",
           "min": 0,
           "unit": "length",
-          "position": "none"
-        },
-        {
-          "address": "E",
-          "label": "Feed for the drilling part before the thread",
-          "min": 0,
-          "unit": "feed",
           "position": "none"
         },
         {
@@ -3732,11 +3889,12 @@
         "cycle": "start"
       },
       "conflicts": [
+        "frame:scaling",
         "frame:mirror"
       ],
       "review": "pending",
       "label": "Full circle inside, clockwise",
-      "description": "Mills one full circle, clockwise, about the point where the tool stands and comes back to it. I is the radius of the circle, D the cutter offset and has to be written. It works at the depth the tool is at, in the working plane. It applies to this block only. Mirroring has to be off.",
+      "description": "Mills one full circle, clockwise, about the point where the tool stands and comes back to it. I is the radius of the circle, D the cutter offset and has to be written. It works at the depth the tool is at, in the working plane. It applies to this block only. Scaling and mirroring have to be off.",
       "params": [
         {
           "address": "I",
@@ -3772,11 +3930,12 @@
         "cycle": "start"
       },
       "conflicts": [
+        "frame:scaling",
         "frame:mirror"
       ],
       "review": "pending",
       "label": "Full circle inside, counter-clockwise",
-      "description": "Mills one full circle, counter-clockwise, about the point where the tool stands and comes back to it. I is the radius of the circle, D the cutter offset and has to be written. It works at the depth the tool is at, in the working plane. It applies to this block only. Mirroring has to be off.",
+      "description": "Mills one full circle, counter-clockwise, about the point where the tool stands and comes back to it. I is the radius of the circle, D the cutter offset and has to be written. It works at the depth the tool is at, in the working plane. It applies to this block only. Scaling and mirroring have to be off.",
       "params": [
         {
           "address": "I",
@@ -4032,14 +4191,36 @@
     },
     {
       "code": "G121",
-      "group": "nonmodal",
+      "group": "cycle",
+      "sets": {
+        "cycle": "start"
+      },
       "mayStopShort": true,
       "conflicts": [
-        "radiusComp"
+        "radiusComp",
+        "frame:frame",
+        "frame:scaling",
+        "frame:mirror",
+        "code:M260",
+        "code:M261",
+        "code:M262",
+        "code:M263",
+        "code:M264",
+        "code:M265",
+        "code:M266",
+        "code:M267",
+        "code:M280",
+        "code:M281",
+        "code:M282",
+        "code:M283",
+        "code:M284",
+        "code:M285",
+        "code:M286",
+        "code:M287"
       ],
       "review": "pending",
       "label": "Measure a corner, outside",
-      "description": "Touches both faces of a corner and stores its position. I and J say how far from the corner it touches; K or L, not both, add a second point on one face and with it the angle, for G168. The probe travels at rapid under G0 and at the feed under G1. The tool length offset has to be on, cutter compensation and arc mode off. It applies to this block only. gEdit does not move, turn or mirror this block.",
+      "description": "Touches both faces of a corner and stores its position. I and J say how far from the corner it touches, and their signs on which side; K or L, not both, add a second point on one face and with it the angle, for G168. The probe travels at rapid under G0 and at the feed under G1. The tool length offset has to be on; cutter compensation, arc mode, rotation, scaling, mirroring and high-accuracy mode have to be off. It applies to this block only. Translate, Rotate and Mirror refuse a program with this block.",
       "params": [
         {
           "address": "X",
@@ -4085,27 +4266,51 @@
           "address": "D",
           "label": "Cutter offset number for the probe; the D in force stays",
           "min": 0,
-          "unit": "count"
+          "unit": "count",
+          "position": "none"
         },
         {
           "address": "Q",
           "label": "Where the result is stored, 1 to 4; 1 when left out",
           "min": 1,
           "unit": "count",
+          "position": "none",
           "max": 4
         }
       ]
     },
     {
       "code": "G129",
-      "group": "nonmodal",
+      "group": "cycle",
+      "sets": {
+        "cycle": "start"
+      },
       "mayStopShort": true,
       "conflicts": [
-        "radiusComp"
+        "radiusComp",
+        "frame:frame",
+        "frame:scaling",
+        "frame:mirror",
+        "code:M260",
+        "code:M261",
+        "code:M262",
+        "code:M263",
+        "code:M264",
+        "code:M265",
+        "code:M266",
+        "code:M267",
+        "code:M280",
+        "code:M281",
+        "code:M282",
+        "code:M283",
+        "code:M284",
+        "code:M285",
+        "code:M286",
+        "code:M287"
       ],
       "review": "pending",
       "label": "Measure a corner, inside",
-      "description": "Touches both faces of a corner and stores its position. I and J say how far from the corner it touches; K or L, not both, add a second point on one face and with it the angle, for G168. The probe travels at rapid under G0 and at the feed under G1. The tool length offset has to be on, cutter compensation and arc mode off. It applies to this block only. gEdit does not move, turn or mirror this block.",
+      "description": "Touches both faces of a corner and stores its position. I and J say how far from the corner it touches, and their signs on which side; K or L, not both, add a second point on one face and with it the angle, for G168. The probe travels at rapid under G0 and at the feed under G1. The tool length offset has to be on; cutter compensation, arc mode, rotation, scaling, mirroring and high-accuracy mode have to be off. It applies to this block only. Translate, Rotate and Mirror refuse a program with this block.",
       "params": [
         {
           "address": "X",
@@ -4151,27 +4356,51 @@
           "address": "D",
           "label": "Cutter offset number for the probe; the D in force stays",
           "min": 0,
-          "unit": "count"
+          "unit": "count",
+          "position": "none"
         },
         {
           "address": "Q",
           "label": "Where the result is stored, 1 to 4; 1 when left out",
           "min": 1,
           "unit": "count",
+          "position": "none",
           "max": 4
         }
       ]
     },
     {
       "code": "G122",
-      "group": "nonmodal",
+      "group": "cycle",
+      "sets": {
+        "cycle": "start"
+      },
       "mayStopShort": true,
       "conflicts": [
-        "radiusComp"
+        "radiusComp",
+        "frame:frame",
+        "frame:scaling",
+        "frame:mirror",
+        "code:M260",
+        "code:M261",
+        "code:M262",
+        "code:M263",
+        "code:M264",
+        "code:M265",
+        "code:M266",
+        "code:M267",
+        "code:M280",
+        "code:M281",
+        "code:M282",
+        "code:M283",
+        "code:M284",
+        "code:M285",
+        "code:M286",
+        "code:M287"
       ],
       "review": "pending",
       "label": "Measure a groove",
-      "description": "Touches both sides of a groove and stores its centre. I is the width along X or J the width along Y, only one of them. The probe travels at rapid under G0 and at the feed under G1. The tool length offset has to be on, cutter compensation and arc mode off. It applies to this block only. gEdit does not move, turn or mirror this block.",
+      "description": "Touches both sides of a groove and stores its centre. I is the width along X or J the width along Y, only one of them. The probe travels at rapid under G0 and at the feed under G1. The tool length offset has to be on; cutter compensation, arc mode, rotation, scaling, mirroring and high-accuracy mode have to be off. It applies to this block only. Translate, Rotate and Mirror refuse a program with this block.",
       "params": [
         {
           "address": "X",
@@ -4207,27 +4436,51 @@
           "address": "D",
           "label": "Cutter offset number for the probe; the D in force stays",
           "min": 0,
-          "unit": "count"
+          "unit": "count",
+          "position": "none"
         },
         {
           "address": "Q",
           "label": "Where the result is stored, 1 to 4; 1 when left out",
           "min": 1,
           "unit": "count",
+          "position": "none",
           "max": 4
         }
       ]
     },
     {
       "code": "G123",
-      "group": "nonmodal",
+      "group": "cycle",
+      "sets": {
+        "cycle": "start"
+      },
       "mayStopShort": true,
       "conflicts": [
-        "radiusComp"
+        "radiusComp",
+        "frame:frame",
+        "frame:scaling",
+        "frame:mirror",
+        "code:M260",
+        "code:M261",
+        "code:M262",
+        "code:M263",
+        "code:M264",
+        "code:M265",
+        "code:M266",
+        "code:M267",
+        "code:M280",
+        "code:M281",
+        "code:M282",
+        "code:M283",
+        "code:M284",
+        "code:M285",
+        "code:M286",
+        "code:M287"
       ],
       "review": "pending",
       "label": "Measure a web",
-      "description": "Touches both sides of a web and stores its centre. I is the width along X or J the width along Y, only one of them. The probe travels at rapid under G0 and at the feed under G1. The tool length offset has to be on, cutter compensation and arc mode off. It applies to this block only. gEdit does not move, turn or mirror this block.",
+      "description": "Touches both sides of a web and stores its centre. I is the width along X or J the width along Y, only one of them. The probe travels at rapid under G0 and at the feed under G1. The tool length offset has to be on; cutter compensation, arc mode, rotation, scaling, mirroring and high-accuracy mode have to be off. It applies to this block only. Translate, Rotate and Mirror refuse a program with this block.",
       "params": [
         {
           "address": "X",
@@ -4263,217 +4516,315 @@
           "address": "D",
           "label": "Cutter offset number for the probe; the D in force stays",
           "min": 0,
-          "unit": "count"
+          "unit": "count",
+          "position": "none"
         },
         {
           "address": "Q",
           "label": "Where the result is stored, 1 to 4; 1 when left out",
           "min": 1,
           "unit": "count",
+          "position": "none",
           "max": 4
         }
       ]
     },
     {
       "code": "G124",
-      "group": "nonmodal",
+      "group": "cycle",
+      "sets": {
+        "cycle": "start"
+      },
       "mayStopShort": true,
       "conflicts": [
-        "radiusComp"
+        "radiusComp",
+        "frame:frame",
+        "frame:scaling",
+        "frame:mirror",
+        "code:M260",
+        "code:M261",
+        "code:M262",
+        "code:M263",
+        "code:M264",
+        "code:M265",
+        "code:M266",
+        "code:M267",
+        "code:M280",
+        "code:M281",
+        "code:M282",
+        "code:M283",
+        "code:M284",
+        "code:M285",
+        "code:M286",
+        "code:M287"
       ],
       "review": "pending",
       "label": "Measure a hole, three points",
-      "description": "Touches a hole at three points and stores its centre. I is the diameter. The probe travels at rapid under G0 and at the feed under G1. The tool length offset has to be on, cutter compensation and arc mode off. It applies to this block only. gEdit does not move, turn or mirror this block.",
+      "description": "Touches a hole at three points and stores its centre. I is the diameter. The probe travels at rapid under G0 and at the feed under G1. The tool length offset has to be on; cutter compensation, arc mode, rotation, scaling, mirroring and high-accuracy mode have to be off. It applies to this block only. Translate, Rotate and Mirror take it along with the rest of the program.",
       "params": [
         {
           "address": "X",
-          "label": "Expected centre X",
-          "position": "other"
+          "label": "Expected centre X"
         },
         {
           "address": "Y",
-          "label": "Expected centre Y",
-          "position": "other"
+          "label": "Expected centre Y"
         },
         {
           "address": "I",
           "label": "Diameter",
-          "position": "other"
+          "min": 0,
+          "unit": "length",
+          "position": "none",
+          "lengthAlong": "plane"
         },
         {
           "address": "Z",
-          "label": "Height Z for measuring",
-          "position": "other"
+          "label": "Height Z for measuring"
         },
         {
           "address": "R",
-          "label": "Return height",
-          "position": "other"
+          "label": "Return height, a position in Z",
+          "position": "tool-axis"
         },
         {
           "address": "D",
           "label": "Cutter offset number for the probe; the D in force stays",
           "min": 0,
-          "unit": "count"
+          "unit": "count",
+          "position": "none"
         },
         {
           "address": "Q",
           "label": "Where the result is stored, 1 to 4; 1 when left out",
           "min": 1,
           "unit": "count",
+          "position": "none",
           "max": 4
         }
       ]
     },
     {
       "code": "G125",
-      "group": "nonmodal",
+      "group": "cycle",
+      "sets": {
+        "cycle": "start"
+      },
       "mayStopShort": true,
       "conflicts": [
-        "radiusComp"
+        "radiusComp",
+        "frame:frame",
+        "frame:scaling",
+        "frame:mirror",
+        "code:M260",
+        "code:M261",
+        "code:M262",
+        "code:M263",
+        "code:M264",
+        "code:M265",
+        "code:M266",
+        "code:M267",
+        "code:M280",
+        "code:M281",
+        "code:M282",
+        "code:M283",
+        "code:M284",
+        "code:M285",
+        "code:M286",
+        "code:M287"
       ],
       "review": "pending",
       "label": "Measure a boss, three points",
-      "description": "Touches a boss at three points and stores its centre. I is the diameter. The probe travels at rapid under G0 and at the feed under G1. The tool length offset has to be on, cutter compensation and arc mode off. It applies to this block only. gEdit does not move, turn or mirror this block.",
+      "description": "Touches a boss at three points and stores its centre. I is the diameter. The probe travels at rapid under G0 and at the feed under G1. The tool length offset has to be on; cutter compensation, arc mode, rotation, scaling, mirroring and high-accuracy mode have to be off. It applies to this block only. Translate, Rotate and Mirror take it along with the rest of the program.",
       "params": [
         {
           "address": "X",
-          "label": "Expected centre X",
-          "position": "other"
+          "label": "Expected centre X"
         },
         {
           "address": "Y",
-          "label": "Expected centre Y",
-          "position": "other"
+          "label": "Expected centre Y"
         },
         {
           "address": "I",
           "label": "Diameter",
-          "position": "other"
+          "min": 0,
+          "unit": "length",
+          "position": "none",
+          "lengthAlong": "plane"
         },
         {
           "address": "Z",
-          "label": "Height Z for measuring",
-          "position": "other"
+          "label": "Height Z for measuring"
         },
         {
           "address": "R",
-          "label": "Return height",
-          "position": "other"
+          "label": "Return height, a position in Z",
+          "position": "tool-axis"
         },
         {
           "address": "D",
           "label": "Cutter offset number for the probe; the D in force stays",
           "min": 0,
-          "unit": "count"
+          "unit": "count",
+          "position": "none"
         },
         {
           "address": "Q",
           "label": "Where the result is stored, 1 to 4; 1 when left out",
           "min": 1,
           "unit": "count",
+          "position": "none",
           "max": 4
         }
       ]
     },
     {
       "code": "G126",
-      "group": "nonmodal",
+      "group": "cycle",
+      "sets": {
+        "cycle": "start"
+      },
       "mayStopShort": true,
       "conflicts": [
-        "radiusComp"
+        "radiusComp",
+        "frame:frame",
+        "frame:scaling",
+        "frame:mirror",
+        "code:M260",
+        "code:M261",
+        "code:M262",
+        "code:M263",
+        "code:M264",
+        "code:M265",
+        "code:M266",
+        "code:M267",
+        "code:M280",
+        "code:M281",
+        "code:M282",
+        "code:M283",
+        "code:M284",
+        "code:M285",
+        "code:M286",
+        "code:M287"
       ],
       "review": "pending",
       "label": "Measure a hole, four points",
-      "description": "Touches a hole at four points and stores its centre. I is the diameter. The probe travels at rapid under G0 and at the feed under G1. The tool length offset has to be on, cutter compensation and arc mode off. It applies to this block only. gEdit does not move, turn or mirror this block.",
+      "description": "Touches a hole at four points and stores its centre. I is the diameter. The probe travels at rapid under G0 and at the feed under G1. The tool length offset has to be on; cutter compensation, arc mode, rotation, scaling, mirroring and high-accuracy mode have to be off. It applies to this block only. Translate, Rotate and Mirror take it along with the rest of the program.",
       "params": [
         {
           "address": "X",
-          "label": "Expected centre X",
-          "position": "other"
+          "label": "Expected centre X"
         },
         {
           "address": "Y",
-          "label": "Expected centre Y",
-          "position": "other"
+          "label": "Expected centre Y"
         },
         {
           "address": "I",
           "label": "Diameter",
-          "position": "other"
+          "min": 0,
+          "unit": "length",
+          "position": "none",
+          "lengthAlong": "plane"
         },
         {
           "address": "Z",
-          "label": "Height Z for measuring",
-          "position": "other"
+          "label": "Height Z for measuring"
         },
         {
           "address": "R",
-          "label": "Return height",
-          "position": "other"
+          "label": "Return height, a position in Z",
+          "position": "tool-axis"
         },
         {
           "address": "D",
           "label": "Cutter offset number for the probe; the D in force stays",
           "min": 0,
-          "unit": "count"
+          "unit": "count",
+          "position": "none"
         },
         {
           "address": "Q",
           "label": "Where the result is stored, 1 to 4; 1 when left out",
           "min": 1,
           "unit": "count",
+          "position": "none",
           "max": 4
         }
       ]
     },
     {
       "code": "G127",
-      "group": "nonmodal",
+      "group": "cycle",
+      "sets": {
+        "cycle": "start"
+      },
       "mayStopShort": true,
       "conflicts": [
-        "radiusComp"
+        "radiusComp",
+        "frame:frame",
+        "frame:scaling",
+        "frame:mirror",
+        "code:M260",
+        "code:M261",
+        "code:M262",
+        "code:M263",
+        "code:M264",
+        "code:M265",
+        "code:M266",
+        "code:M267",
+        "code:M280",
+        "code:M281",
+        "code:M282",
+        "code:M283",
+        "code:M284",
+        "code:M285",
+        "code:M286",
+        "code:M287"
       ],
       "review": "pending",
       "label": "Measure a boss, four points",
-      "description": "Touches a boss at four points and stores its centre. I is the diameter. The probe travels at rapid under G0 and at the feed under G1. The tool length offset has to be on, cutter compensation and arc mode off. It applies to this block only. gEdit does not move, turn or mirror this block.",
+      "description": "Touches a boss at four points and stores its centre. I is the diameter. The probe travels at rapid under G0 and at the feed under G1. The tool length offset has to be on; cutter compensation, arc mode, rotation, scaling, mirroring and high-accuracy mode have to be off. It applies to this block only. Translate, Rotate and Mirror take it along with the rest of the program.",
       "params": [
         {
           "address": "X",
-          "label": "Expected centre X",
-          "position": "other"
+          "label": "Expected centre X"
         },
         {
           "address": "Y",
-          "label": "Expected centre Y",
-          "position": "other"
+          "label": "Expected centre Y"
         },
         {
           "address": "I",
           "label": "Diameter",
-          "position": "other"
+          "min": 0,
+          "unit": "length",
+          "position": "none",
+          "lengthAlong": "plane"
         },
         {
           "address": "Z",
-          "label": "Height Z for measuring",
-          "position": "other"
+          "label": "Height Z for measuring"
         },
         {
           "address": "R",
-          "label": "Return height",
-          "position": "other"
+          "label": "Return height, a position in Z",
+          "position": "tool-axis"
         },
         {
           "address": "D",
           "label": "Cutter offset number for the probe; the D in force stays",
           "min": 0,
-          "unit": "count"
+          "unit": "count",
+          "position": "none"
         },
         {
           "address": "Q",
           "label": "Where the result is stored, 1 to 4; 1 when left out",
           "min": 1,
           "unit": "count",
+          "position": "none",
           "max": 4
         }
       ]
@@ -4483,26 +4834,42 @@
       "group": "nonmodal",
       "mayStopShort": true,
       "conflicts": [
-        "radiusComp"
+        "radiusComp",
+        "frame:frame",
+        "frame:scaling",
+        "frame:mirror",
+        "code:M260",
+        "code:M261",
+        "code:M262",
+        "code:M263",
+        "code:M264",
+        "code:M265",
+        "code:M266",
+        "code:M267",
+        "code:M280",
+        "code:M281",
+        "code:M282",
+        "code:M283",
+        "code:M284",
+        "code:M285",
+        "code:M286",
+        "code:M287"
       ],
       "review": "pending",
       "label": "Measure a height",
-      "description": "Touches a face from above and stores its height in Z. The probe travels at rapid under G0 and at the feed under G1. The tool length offset has to be on, cutter compensation and arc mode off. It applies to this block only. gEdit does not move, turn or mirror this block.",
+      "description": "Touches a face from above and stores its height in Z. The probe travels at rapid under G0 and at the feed under G1. The tool length offset has to be on; cutter compensation, arc mode, rotation, scaling, mirroring and high-accuracy mode have to be off. It applies to this block only. Translate, Rotate and Mirror take it along with the rest of the program.",
       "params": [
         {
           "address": "X",
-          "label": "Position X",
-          "position": "other"
+          "label": "Position X"
         },
         {
           "address": "Y",
-          "label": "Position Y",
-          "position": "other"
+          "label": "Position Y"
         },
         {
           "address": "Z",
-          "label": "Expected height Z",
-          "position": "other"
+          "label": "Expected height Z"
         },
         {
           "address": "Q",
@@ -4518,11 +4885,30 @@
       "group": "nonmodal",
       "axisWords": "machine",
       "conflicts": [
-        "radiusComp"
+        "radiusComp",
+        "frame:frame",
+        "frame:scaling",
+        "frame:mirror",
+        "code:M260",
+        "code:M261",
+        "code:M262",
+        "code:M263",
+        "code:M264",
+        "code:M265",
+        "code:M266",
+        "code:M267",
+        "code:M280",
+        "code:M281",
+        "code:M282",
+        "code:M283",
+        "code:M284",
+        "code:M285",
+        "code:M286",
+        "code:M287"
       ],
       "review": "pending",
       "label": "Go to a measured point",
-      "description": "Moves to a point given from the position a measurement has stored: X, Y and Z are distances from that position, not positions in the work offset. It applies to this block only. Cutter compensation has to be off. gEdit leaves the values as they are.",
+      "description": "Moves to a point given from the position a measurement has stored: X, Y and Z are distances from that position, not positions in the work offset. It applies to this block only. Cutter compensation, rotation, scaling, mirroring and high-accuracy mode have to be off. Translate in X or Y and Rotate refuse a program with this block; Mirror takes it only with zeros in it.",
       "params": [
         {
           "address": "X",
@@ -4803,26 +5189,35 @@
     {
       "code": "M19",
       "group": "spindle",
+      "modal": true,
+      "sets": {
+        "spindle": "off"
+      },
       "review": "pending",
       "label": "Spindle to an angle",
-      "description": "Turns the spindle to the zero position and holds it. R gives another angle: plus turns clockwise, minus counter-clockwise.",
+      "description": "Stops the spindle, turns it to the zero position and holds it. R gives another angle: plus turns clockwise, minus counter-clockwise.",
       "params": [
         {
           "address": "R",
           "label": "Spindle angle, -360 to 360 degrees; 0 when left out",
-          "unit": "angle",
-          "position": "none",
           "min": -360,
-          "max": 360
+          "unit": "count",
+          "position": "none",
+          "max": 360,
+          "decimals": true
         }
       ]
     },
     {
       "code": "M111",
       "group": "spindle",
+      "modal": true,
+      "sets": {
+        "spindle": "off"
+      },
       "review": "pending",
       "label": "Spindle to 180 degrees",
-      "description": "Turns the spindle to the position opposite to M19 and holds it."
+      "description": "Stops the spindle, turns it to the position opposite to M19 and holds it."
     },
     {
       "code": "M96",
@@ -4832,9 +5227,19 @@
         "P"
       ],
       "alone": true,
+      "conflicts": [
+        "code:M280",
+        "code:M281",
+        "code:M282",
+        "code:M283",
+        "code:M284",
+        "code:M285",
+        "code:M286",
+        "code:M287"
+      ],
       "review": "pending",
       "label": "Interrupt macro on",
-      "description": "From here on a signal from outside interrupts the program and runs program P, until M97. P is a program, not a block number. An option, from CNC-C00 on. Another G or M code in the block is an alarm.",
+      "description": "From here on a signal from outside interrupts the program and runs program P, until M97. P is a program, not a block number. An option, from CNC-C00 on. Another G or M code in the block is an alarm. High-accuracy mode B has to be off.",
       "params": [
         {
           "address": "P",
@@ -4923,18 +5328,19 @@
       "modal": true,
       "review": "pending",
       "label": "Work with the milling spindle",
-      "description": "The milling spindle is the working spindle again, after M142."
+      "description": "The milling spindle is the working spindle again, after M142. The change stops the turning spindle: write M3 or M4 behind it."
     },
     {
       "code": "M142",
       "group": "workSpindle",
       "modal": true,
       "sets": {
-        "cycle": "cancel"
+        "cycle": "cancel",
+        "spindle": "off"
       },
       "review": "pending",
       "label": "Work with the turning spindle",
-      "description": "The turning spindle is the working spindle until M141. Changing over from M141 ends a drilling cycle. Measuring cycles do not work with it."
+      "description": "The turning spindle is the working spindle until M141. Changing over from M141 ends a drilling cycle and stops the milling spindle: start the turning spindle with M303 or M304. Measuring cycles do not work with it."
     },
     {
       "code": "M159",
@@ -4946,13 +5352,13 @@
       "code": "M200",
       "review": "pending",
       "label": "Tool breakage check, with return move",
-      "description": "Checks the tool for breakage and moves back afterwards. Not in the block of a drilling cycle."
+      "description": "Checks the tool for breakage with a move of its own and a move back. On older Brother controls it takes Z to the checking position by itself. The manual of this control does not say where Z stands afterwards, and gEdit goes on counting from the last Z written: write Z again behind it. Not in the block of a drilling cycle."
     },
     {
       "code": "M201",
       "review": "pending",
       "label": "Tool breakage check",
-      "description": "Checks the tool for breakage. Not in the block of a drilling cycle."
+      "description": "Checks the tool for breakage where it stands: on older Brother controls it does not go to the checking position by itself, so go there first. Not in the block of a drilling cycle."
     },
     {
       "code": "M203",
@@ -5152,6 +5558,9 @@
       "code": "M260",
       "group": "accuracy",
       "modal": true,
+      "conflicts": [
+        "code:M96"
+      ],
       "review": "pending",
       "label": "High-accuracy mode A, level 1",
       "description": "Switches on the high-accuracy mode A with the values of level 1. M269 ends it. What the level does is set in the user parameters. G31, G131, G132 and the measuring codes G120 to G129 are not allowed while it is on, and M96 must be off."
@@ -5160,6 +5569,9 @@
       "code": "M261",
       "group": "accuracy",
       "modal": true,
+      "conflicts": [
+        "code:M96"
+      ],
       "review": "pending",
       "label": "High-accuracy mode A, level 2",
       "description": "Switches on the high-accuracy mode A with the values of level 2. M269 ends it. What the level does is set in the user parameters. G31, G131, G132 and the measuring codes G120 to G129 are not allowed while it is on, and M96 must be off."
@@ -5168,6 +5580,9 @@
       "code": "M262",
       "group": "accuracy",
       "modal": true,
+      "conflicts": [
+        "code:M96"
+      ],
       "review": "pending",
       "label": "High-accuracy mode A, level 3",
       "description": "Switches on the high-accuracy mode A with the values of level 3. M269 ends it. What the level does is set in the user parameters. G31, G131, G132 and the measuring codes G120 to G129 are not allowed while it is on, and M96 must be off."
@@ -5176,6 +5591,9 @@
       "code": "M263",
       "group": "accuracy",
       "modal": true,
+      "conflicts": [
+        "code:M96"
+      ],
       "review": "pending",
       "label": "High-accuracy mode A, level 4",
       "description": "Switches on the high-accuracy mode A with the values of level 4. M269 ends it. What the level does is set in the user parameters. G31, G131, G132 and the measuring codes G120 to G129 are not allowed while it is on, and M96 must be off."
@@ -5184,6 +5602,9 @@
       "code": "M264",
       "group": "accuracy",
       "modal": true,
+      "conflicts": [
+        "code:M96"
+      ],
       "review": "pending",
       "label": "High-accuracy mode A, level 5",
       "description": "Switches on the high-accuracy mode A with the values of level 5. M269 ends it. What the level does is set in the user parameters. G31, G131, G132 and the measuring codes G120 to G129 are not allowed while it is on, and M96 must be off."
@@ -5192,6 +5613,9 @@
       "code": "M265",
       "group": "accuracy",
       "modal": true,
+      "conflicts": [
+        "code:M96"
+      ],
       "review": "pending",
       "label": "High-accuracy mode A, level 6",
       "description": "Switches on the high-accuracy mode A with the values of level 6. M269 ends it. What the level does is set in the user parameters. G31, G131, G132 and the measuring codes G120 to G129 are not allowed while it is on, and M96 must be off."
@@ -5200,6 +5624,9 @@
       "code": "M266",
       "group": "accuracy",
       "modal": true,
+      "conflicts": [
+        "code:M96"
+      ],
       "review": "pending",
       "label": "High-accuracy mode A, level 7",
       "description": "Switches on the high-accuracy mode A with the values of level 7. M269 ends it. What the level does is set in the user parameters. G31, G131, G132 and the measuring codes G120 to G129 are not allowed while it is on, and M96 must be off."
@@ -5208,6 +5635,9 @@
       "code": "M267",
       "group": "accuracy",
       "modal": true,
+      "conflicts": [
+        "code:M96"
+      ],
       "review": "pending",
       "label": "High-accuracy mode A, level 8",
       "description": "Switches on the high-accuracy mode A with the values of level 8. M269 ends it. What the level does is set in the user parameters. G31, G131, G132 and the measuring codes G120 to G129 are not allowed while it is on, and M96 must be off."
@@ -5216,6 +5646,9 @@
       "code": "M280",
       "group": "accuracy",
       "modal": true,
+      "conflicts": [
+        "code:M96"
+      ],
       "review": "pending",
       "label": "High-accuracy mode B, level 1",
       "description": "Switches on the high-accuracy mode B with the values of level 1. M289 ends it. What the level does is set in the user parameters. G31, G131, G132 and the measuring codes G120 to G129 are not allowed while it is on, and M96 must be off. From CNC-C00 on."
@@ -5224,6 +5657,9 @@
       "code": "M281",
       "group": "accuracy",
       "modal": true,
+      "conflicts": [
+        "code:M96"
+      ],
       "review": "pending",
       "label": "High-accuracy mode B, level 2",
       "description": "Switches on the high-accuracy mode B with the values of level 2. M289 ends it. What the level does is set in the user parameters. G31, G131, G132 and the measuring codes G120 to G129 are not allowed while it is on, and M96 must be off. From CNC-C00 on."
@@ -5232,6 +5668,9 @@
       "code": "M282",
       "group": "accuracy",
       "modal": true,
+      "conflicts": [
+        "code:M96"
+      ],
       "review": "pending",
       "label": "High-accuracy mode B, level 3",
       "description": "Switches on the high-accuracy mode B with the values of level 3. M289 ends it. What the level does is set in the user parameters. G31, G131, G132 and the measuring codes G120 to G129 are not allowed while it is on, and M96 must be off. From CNC-C00 on."
@@ -5240,6 +5679,9 @@
       "code": "M283",
       "group": "accuracy",
       "modal": true,
+      "conflicts": [
+        "code:M96"
+      ],
       "review": "pending",
       "label": "High-accuracy mode B, level 4",
       "description": "Switches on the high-accuracy mode B with the values of level 4. M289 ends it. What the level does is set in the user parameters. G31, G131, G132 and the measuring codes G120 to G129 are not allowed while it is on, and M96 must be off. From CNC-C00 on."
@@ -5248,6 +5690,9 @@
       "code": "M284",
       "group": "accuracy",
       "modal": true,
+      "conflicts": [
+        "code:M96"
+      ],
       "review": "pending",
       "label": "High-accuracy mode B, level 5",
       "description": "Switches on the high-accuracy mode B with the values of level 5. M289 ends it. What the level does is set in the user parameters. G31, G131, G132 and the measuring codes G120 to G129 are not allowed while it is on, and M96 must be off. From CNC-C00 on."
@@ -5256,6 +5701,9 @@
       "code": "M285",
       "group": "accuracy",
       "modal": true,
+      "conflicts": [
+        "code:M96"
+      ],
       "review": "pending",
       "label": "High-accuracy mode B, level 6",
       "description": "Switches on the high-accuracy mode B with the values of level 6. M289 ends it. What the level does is set in the user parameters. G31, G131, G132 and the measuring codes G120 to G129 are not allowed while it is on, and M96 must be off. From CNC-C00 on."
@@ -5264,6 +5712,9 @@
       "code": "M286",
       "group": "accuracy",
       "modal": true,
+      "conflicts": [
+        "code:M96"
+      ],
       "review": "pending",
       "label": "High-accuracy mode B, level 7",
       "description": "Switches on the high-accuracy mode B with the values of level 7. M289 ends it. What the level does is set in the user parameters. G31, G131, G132 and the measuring codes G120 to G129 are not allowed while it is on, and M96 must be off. From CNC-C00 on."
@@ -5272,6 +5723,9 @@
       "code": "M287",
       "group": "accuracy",
       "modal": true,
+      "conflicts": [
+        "code:M96"
+      ],
       "review": "pending",
       "label": "High-accuracy mode B, level 8",
       "description": "Switches on the high-accuracy mode B with the values of level 8. M289 ends it. What the level does is set in the user parameters. G31, G131, G132 and the measuring codes G120 to G129 are not allowed while it is on, and M96 must be off. From CNC-C00 on."
@@ -5423,9 +5877,12 @@
       "sets": {
         "spindle": "on"
       },
+      "conflicts": [
+        "!code:M142"
+      ],
       "review": "pending",
       "label": "Turning spindle on, clockwise",
-      "description": "Starts the turning spindle clockwise."
+      "description": "Starts the turning spindle clockwise. M142 has to be in force, otherwise the control stops with an alarm."
     },
     {
       "code": "M304",
@@ -5434,9 +5891,12 @@
       "sets": {
         "spindle": "on"
       },
+      "conflicts": [
+        "!code:M142"
+      ],
       "review": "pending",
       "label": "Turning spindle on, counter-clockwise",
-      "description": "Starts the turning spindle counter-clockwise."
+      "description": "Starts the turning spindle counter-clockwise. M142 has to be in force, otherwise the control stops with an alarm."
     },
     {
       "code": "M305",
@@ -5445,9 +5905,12 @@
       "sets": {
         "spindle": "off"
       },
+      "conflicts": [
+        "!code:M142"
+      ],
       "review": "pending",
       "label": "Turning spindle stop",
-      "description": "Stops the turning spindle."
+      "description": "Stops the turning spindle. M142 has to be in force, otherwise the control stops with an alarm."
     },
     {
       "code": "M320",
@@ -5633,21 +6096,45 @@
     },
     {
       "code": "M410",
+      "sets": {
+        "cycle": "start"
+      },
       "conflicts": [
         "radiusComp"
       ],
       "review": "pending",
       "label": "Turn the pallets: 2 outside",
-      "description": "Turns the pallet table so that pallet 2 is outside. Z goes to its zero point first, which gEdit does not follow: write Z again behind it. Cutter compensation has to be off. For machines with a pallet changer. It applies to this block only."
+      "description": "Turns the pallet table so that pallet 2 is outside. Z goes to its zero point first: write Z again behind it. Expand Drilling Cycles refuses a program or a selection with this block in it: select only the holes behind the new Z. Cutter compensation has to be off. For machines with a pallet changer. It applies to this block only.",
+      "params": [
+        {
+          "address": "P",
+          "label": "Not used: this code takes no word",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        }
+      ]
     },
     {
       "code": "M411",
+      "sets": {
+        "cycle": "start"
+      },
       "conflicts": [
         "radiusComp"
       ],
       "review": "pending",
       "label": "Turn the pallets: 1 outside",
-      "description": "Turns the pallet table so that pallet 1 is outside. Z goes to its zero point first, which gEdit does not follow: write Z again behind it. Cutter compensation has to be off. For machines with a pallet changer. It applies to this block only."
+      "description": "Turns the pallet table so that pallet 1 is outside. Z goes to its zero point first: write Z again behind it. Expand Drilling Cycles refuses a program or a selection with this block in it: select only the holes behind the new Z. Cutter compensation has to be off. For machines with a pallet changer. It applies to this block only.",
+      "params": [
+        {
+          "address": "P",
+          "label": "Not used: this code takes no word",
+          "min": 0,
+          "unit": "count",
+          "position": "none"
+        }
+      ]
     },
     {
       "code": "M418",
@@ -6091,7 +6578,7 @@
       "id": "tool-change",
       "label": "Tool change (G100)",
       "group": "Tool change",
-      "description": "Changes the tool with G100: in one block it moves to the start position during the change, starts the spindle and comes down with the tool length offset. The tool written in the next line is brought up in the magazine meanwhile. Z goes to its zero point by itself first. Absolute positions (G90) have to be in force.",
+      "description": "Changes the tool with G100: in one block it moves to the start position during the change, starts the spindle and comes down with the tool length offset. The T in the next line names the tool after it: a machine with a tool arm already turns the magazine to that tool, one with a turret only keeps the number for the next change. Z goes to its zero point by itself first. Absolute positions (G90) have to be in force.",
       "toolbar": true,
       "machineType": "mill",
       "review": "pending",
@@ -6239,7 +6726,7 @@
           "id": "l",
           "label": "Next tool (L)",
           "type": "integer",
-          "help": "The magazine brings it up after the change.",
+          "help": "The tool for the next change. It counts like a T written behind this block.",
           "required": true,
           "min": 1,
           "max": 930,
