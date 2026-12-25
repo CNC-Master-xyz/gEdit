@@ -421,6 +421,7 @@
           "altPrefixes": [],
           "mandatory": false
         },
+        "sequenceNameLength": 5,
         "sequenceNames": true,
         "decimalSeparator": ".",
         "decimalPointSignificant": false,
@@ -493,7 +494,7 @@
           "pattern": "O(?:[A-Z][A-Z0-9]{0,15}|\\d{1,16})(?![A-Z0-9])"
         },
         "maxLineLength": 158,
-        "maxMCodes": 8
+        "maxMCodes": 158
       },
       "callRules": [
         "(?<![A-Z])(?<text>(?:CALL|MODIN)[ \\t]+O(?:[A-Z][A-Z0-9]{0,15}|\\d{1,16})(?![A-Z0-9])|G0*(?:10[1-9]|11\\d|120|30[1-9]|3[1-9]\\d)(?![\\d.])|M0*2(?:0[1-9]|10)(?!\\d))"
