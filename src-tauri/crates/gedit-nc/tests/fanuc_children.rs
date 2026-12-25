@@ -205,6 +205,18 @@ impl Dialect {
         self.run("rotate", &angle, program, Some((from, program.len())))
     }
 
+    /// Check Program on the whole of `program`: `line check` of the rows.
+    fn checked(&self, program: &[&str]) -> Vec<String> {
+        let answer = self.run("program_checks", &[], program, None);
+        let rows = answer.payload.get("rows").items();
+        rows.iter()
+            .map(|row| {
+                let check = row.get("checkId").as_str().unwrap_or("");
+                format!("{} {}", row.get("line").dump(), check)
+            })
+            .collect()
+    }
+
     fn expand(&self, program: &[&str]) -> Answer {
         let params = [
             ("peckRetract", Json::from("0.25")),
@@ -680,4 +692,53 @@ fn a_hole_pattern_is_not_calculated_in_parts() {
         assert_eq!(kept.len(), 1);
         assert!(kept[0].starts_with("cycle-position"), "{:?}", kept);
     }
+}
+
+// ---------------------------------------------------------------------------
+// A subprogram behind the end of the program it belongs to
+// ---------------------------------------------------------------------------
+
+/// A main program with its subprogram behind the end, both under one program number. `call`
+/// runs the blocks from `N1000` to `M99`; the spindle runs when it does.
+fn with_local_subprogram<'a>(call: &'a str, end: &'a str) -> [&'a str; 10] {
+    [
+        "O1000",
+        "G90 G21 G17 G54 G94",
+        "S1000 M3",
+        "G0 X0. Y0.",
+        "G1 Z-1. F100.",
+        call,
+        "M5",
+        end,
+        "N1000 G1 X5. F100.",
+        "M99",
+    ]
+}
+
+/// Haas `M97` (manual p. 173), Fanuc `M98 Q` and `M98 P Q` with the number of the program
+/// itself (30i-B p. 332-333), Mazak `M98 H` (p. 269-273).
+#[test]
+fn a_local_subprogram_runs_with_the_spindle_of_its_call() {
+    for (dialect, call) in [
+        (HAAS, "M97 P1000 L2"),
+        (FANUC, "M98 Q1000"),
+        (FANUC, "M98 P1000 Q1000"),
+        (MAZAK, "M98 H1000 L2"),
+    ] {
+        let program = with_local_subprogram(call, "M30");
+        let rows = Dialect::new(dialect).checked(&program);
+        assert_eq!(rows, [""; 0], "{} {}", dialect, call);
+    }
+}
+
+/// Nothing calls the blocks, or the block of another program: they never run.
+#[test]
+fn blocks_behind_the_end_that_nothing_calls_are_still_reported() {
+    for call in ["G4 X1.", "M98 P2000 Q1000"] {
+        let rows = Dialect::new(FANUC).checked(&with_local_subprogram(call, "M30"));
+        assert_eq!(rows, ["9 programFrame"], "{}", call);
+    }
+    // `/M30` does not end the program while the switch for skipped blocks is off.
+    let rows = Dialect::new(FANUC).checked(&with_local_subprogram("M98 Q1000", "/M30"));
+    assert_eq!(rows, ["9 spindleOff"]);
 }
