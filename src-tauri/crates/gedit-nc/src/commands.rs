@@ -12,7 +12,7 @@
 use crate::json::Json;
 use crate::script::Outcome;
 use crate::{
-    address_arithmetic, expand_cycles, extents, mirror, program_checks, rotate, scale_feed,
+    address_arithmetic, expand_cycles, extents, mirror, program_checks, rotate, run, scale_feed,
     scale_speed, time_estimate, tool_list, translate,
 };
 
@@ -24,6 +24,11 @@ pub struct Command {
     pub name: &'static str,
     /// The form of the command: the `# /// gedit` header block, LF, as the app reads it.
     pub header: &'static str,
+    /// The command computes or changes positions (or, Scale Feed Rates, the feeds of moves it
+    /// has to follow), so it refuses a profile whose positions are not read
+    /// (`syntax.positionsUnread`). The app keeps the same list, to refuse before the form
+    /// (`POSITION_COMMANDS` in `core/profiles/positionsUnread.ts`).
+    pub positions: bool,
     run: fn(&Json, &[String]) -> Outcome,
 }
 
@@ -33,56 +38,67 @@ pub const COMMANDS: [Command; 11] = [
     Command {
         name: "address_arithmetic",
         header: include_str!("address_arithmetic.header"),
+        positions: true,
         run: address_arithmetic::run,
     },
     Command {
         name: "expand_cycles",
         header: include_str!("expand_cycles.header"),
+        positions: true,
         run: expand_cycles::run,
     },
     Command {
         name: "extents",
         header: include_str!("extents.header"),
+        positions: true,
         run: extents::run,
     },
     Command {
         name: "mirror",
         header: include_str!("mirror.header"),
+        positions: true,
         run: mirror::run,
     },
     Command {
         name: "program_checks",
         header: include_str!("program_checks.header"),
+        positions: false,
         run: program_checks::run,
     },
     Command {
         name: "rotate",
         header: include_str!("rotate.header"),
+        positions: true,
         run: rotate::run,
     },
     Command {
         name: "scale_feed",
         header: include_str!("scale_feed.header"),
+        positions: true,
         run: scale_feed::run,
     },
     Command {
         name: "scale_speed",
         header: include_str!("scale_speed.header"),
+        positions: false,
         run: scale_speed::run,
     },
     Command {
         name: "time_estimate",
         header: include_str!("time_estimate.header"),
+        positions: true,
         run: time_estimate::run,
     },
     Command {
         name: "tool_list",
         header: include_str!("tool_list.header"),
+        positions: false,
         run: tool_list::run,
     },
     Command {
         name: "translate",
         header: include_str!("translate.header"),
+        positions: true,
         run: translate::run,
     },
 ];
@@ -106,5 +122,11 @@ pub fn command(name: &str) -> Option<&'static Command> {
 /// Runs the command `name` over `lines` (the input, split at `\n`) with the script context
 /// `context`. `None` for a command this crate does not have.
 pub fn run(name: &str, context: &Json, lines: &[String]) -> Option<Outcome> {
-    command(name).map(|command| (command.run)(context, lines))
+    let command = command(name)?;
+    if command.positions {
+        if let Some(refusal) = run::profile_of(context).and_then(run::positions_refusal) {
+            return Some(Outcome::refused(&refusal));
+        }
+    }
+    Some((command.run)(context, lines))
 }

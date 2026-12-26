@@ -5,7 +5,7 @@
 // What is numbered. Plain Enter with the cursor at the end of the line's text (the contrib checks the key, the
 // single cursor and the empty selection; this checks the column). The base block is the cursor's line, or the
 // head of the block that line continues. A base block without a number, a base line that is nothing but its
-// number, a cursor line that ends with the continuation marker (the new line would be its tail), and a cursor
+// number, the block that closes a program and keeps its number, a cursor line that ends with the continuation marker (the new line would be its tail), and a cursor
 // block whose next line continues it by its leading mark (Okuma `$`: a numbered line in between would take
 // that tail over) are a plain Enter: **a line that continues a block is never numbered**. So is a new line that
 // would stand in a data entry (`dataEntry.ts`: behind Fanuc's `G10 L52`, or between it and the `G11`): `N1420` is
@@ -97,6 +97,8 @@ export function decideAutoNumber(input: AutoNumberInput, cp: CompiledProfile): A
   if (base === line && baseText.slice(head.end).trim() === '') return PLAIN;
   const baseNumber = Number.parseInt(head.number, 10);
   if (!Number.isSafeInteger(baseNumber)) return PLAIN;
+  // The block that closes the program and keeps its number (`numbering.keepEndNumber`): nothing follows it.
+  if (cp.profile.numbering?.keepEndNumber === true && isProgramEndLine(baseText, cp)) return PLAIN;
   // The new line would stand in a data entry: the cursor's line opens one, or is inside and does not end it.
   if (dataEntryAfter(read, line, cp)) return PLAIN;
 

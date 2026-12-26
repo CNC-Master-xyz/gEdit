@@ -1085,6 +1085,7 @@ function checkNumbering(value: unknown, p: Problems, at = 'numbering', complete 
   optBool(numbering.skipEmpty, `${at}.skipEmpty`, p);
   optBool(numbering.restartAtProgramStart, `${at}.restartAtProgramStart`, p);
   optBool(numbering.onlyNumbered, `${at}.onlyNumbered`, p);
+  optBool(numbering.keepEndNumber, `${at}.keepEndNumber`, p);
   // P4d (plan §6.6 rules 1–6): the advanced options, each optional; a profile that leaves
   // them out renumbers exactly as before.
   optBool(numbering.fitToMax, `${at}.fitToMax`, p);

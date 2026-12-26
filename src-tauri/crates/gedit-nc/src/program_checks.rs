@@ -1195,7 +1195,8 @@ impl<'a> Run<'a> {
             }
         }
         self.check_speeds = self.has_limits && self.on(SPEED_LIMIT);
-        self.check_travel = self.has_limits && self.on(TRAVEL_LIMIT);
+        self.check_travel =
+            self.has_limits && self.on(TRAVEL_LIMIT) && !run::positions_unread(self.profile);
         let entries = &self.interp.entries;
         self.has_surface = self
             .codes
@@ -5157,6 +5158,16 @@ fn finish(run: &mut Run) {
             )
         };
         run.note("travel-missing", line, text, "info");
+    }
+    if run.on(TRAVEL_LIMIT) && !run.travel.is_empty() {
+        if let Some(unread) = run::positions_refusal(run.profile) {
+            run.note(
+                "travel-unread",
+                run.first,
+                format!("Travel is not checked: {}", unread),
+                "info",
+            );
+        }
     }
     if run.check_travel
         && !run.travel.is_empty()

@@ -49,6 +49,7 @@ import type { EffectiveMachine, ParamSource, Reading, ResolvedClass } from '$lib
 import { parseNumber } from '$lib/core/nc/numbers';
 import type { RewriteHow } from '$lib/core/nc/rewriteWord';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
+import { positionsUnread } from '$lib/core/profiles/positionsUnread';
 import type { CompiledProfile, NumberFormatOptions, Profile } from '$lib/core/profiles/types';
 import type { LineState, ModalState, ModalValue, NcToken } from '$lib/core/nc/types';
 import { cycleBlockOf, paramOfBlock, paramsOfBlock, type CycleBlock } from './blocks';
@@ -1143,7 +1144,8 @@ function plainRows(s: ModalState, view: InspectView): Row[] {
     const value = s.modalCall ? `${s.definedCycle.code} · ${s.modalCall.code}` : s.definedCycle.code;
     add({ key: 'definedCycle', value, line: s.definedCycle.line, assumed: false });
   }
-  add(s.frame ? { key: 'frame', value: s.frame.code, line: s.frame.line, assumed: false } : null);
+  // Where the positions are not read, a frame ended by a value (`G73 G90 H+0`) is not noticed.
+  add(s.frame && !positionsUnread(profile) ? { key: 'frame', value: s.frame.code, line: s.frame.line, assumed: false } : null);
   add(s.tcp ? { key: 'tcp', value: s.tcp.code, line: s.tcp.line, assumed: false } : null);
 
   for (const name of Object.keys(g).sort()) {

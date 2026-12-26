@@ -48,11 +48,11 @@ export function preset(profileId: string, id: string): NumberInput {
   return found.value;
 }
 
-/** `text` on profile `profileId`, read with `machine` (`null` or no `params`: none chosen), the index built. */
-export function openDoc(profileId: string, text: string, machine: MachineSpec | null = null): Doc {
-  const base = profileOf(profileId);
+/** `text` on profile `profileId` (or on a profile no built-in has), read with `machine` (`null` or no `params`: none chosen), the index built. */
+export function openDoc(from: string | Profile, text: string, machine: MachineSpec | null = null): Doc {
+  const base = typeof from === 'string' ? profileOf(from) : from;
   const config: MachineConfig | null =
-    machine?.params !== undefined ? { id: 'm', name: machine.name ?? 'Machine', profile: profileId, params: machine.params } : null;
+    machine?.params !== undefined ? { id: 'm', name: machine.name ?? 'Machine', profile: base.id, params: machine.params } : null;
   const eff = effectiveMachine(base, config, config ? 'document' : 'none', machine?.detected ?? {});
   const applied = applyMachine(base, eff);
   const checked = validateProfile(applied.profile, { applied: true });

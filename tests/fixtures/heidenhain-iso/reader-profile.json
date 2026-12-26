@@ -265,7 +265,8 @@
       "step": 10,
       "max": 99999998,
       "onOverflow": "stop",
-      "restartAtProgramStart": true
+      "restartAtProgramStart": true,
+      "keepEndNumber": true
     },
     "numberFormat": {
       "decimals": "keep",
@@ -284,6 +285,11 @@
       "ignoreCase": false,
       "ignoreNumberFormat": true,
       "ignoreCycleNames": false
+    },
+    "modal": {
+      "initial": {
+        "feedmode": "M137"
+      }
     }
   }
 }

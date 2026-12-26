@@ -98,6 +98,7 @@
 // Skipped lines are reported to the results panel, capped at `SKIP_LIMIT` entries: a
 // 300k-line program must not allocate one object per line just to say "not numbered".
 
+import { isProgramEndLine } from '$lib/core/nc/blockNumbering';
 import { DataEntryRegions, dataEntryOf, dataEntryStep } from '$lib/core/nc/dataEntry';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import { compileProfile } from '$lib/core/profiles/compile';
@@ -1150,6 +1151,8 @@ const BLOCK = 9;
 const QUIET = 10;
 /** Inside a data entry (Fanuc `G10 L52` … `G11`), where `N` is no block number: one row per data entry. */
 const DATA = 11;
+/** The block that closes the program and keeps its number (`numbering.keepEndNumber`, D7.4). */
+const LAST_BLOCK = 12;
 
 /** What [`selectBlocks`] picked for a block. */
 const NUMBER = 1;
@@ -1161,7 +1164,7 @@ const DROP = 3;
 type Refusal = 'noMax' | 'doesNotFit' | 'noTrigger';
 
 interface Walk {
-  /** Per line, one of the codes above (`LEFT` … `DATA`). */
+  /** Per line, one of the codes above (`LEFT` … `LAST_BLOCK`). */
   codes: Uint8Array;
   /** The head of each `BLOCK` line, read once. */
   heads: (Head | undefined)[];
@@ -1251,6 +1254,7 @@ function walkLines(lines: readonly string[], ctx: TransformContext, cp: Compiled
   const marks = settings.skipStartingWith;
   const containing = containsAny(settings.skipContaining, caseSensitive);
   const continuedLine = cp.re.continuationStart;
+  const keepEnd = cp.profile.numbering.keepEndNumber === true;
   const codes = new Uint8Array(lines.length);
   const heads = new Array<Head | undefined>(lines.length);
   const restarts = new Uint8Array(lines.length);
@@ -1300,6 +1304,11 @@ function walkLines(lines: readonly string[], ctx: TransformContext, cp: Compiled
     // A program marker is not a block, whatever the skip list says (see the function).
     if (isProgramMarkerLine(tokens)) {
       codes[i] = MARKER;
+      continue;
+    }
+    // D7.4: the control knows its last block by the number.
+    if (keepEnd && head.number !== null && isProgramEndLine(line, cp)) {
+      codes[i] = LAST_BLOCK;
       continue;
     }
     // P4d (§6.6 rules 5 and 6): the first and last lines of the scope, and the lines above
@@ -1990,6 +1999,7 @@ function runRenumber(lines: string[], ctx: TransformContext): TransformResult {
     [PREFIX]: t('ncNumbering.renumber.skippedByPrefix'),
     [CONTAINING]: t('ncNumbering.renumber.skippedContaining'),
     [CONTINUED]: t('ncNumbering.renumber.skippedContinued'),
+    [LAST_BLOCK]: t('ncNumbering.renumber.skippedLastBlock'),
     [NAME]: t('ncNumbering.renumber.skippedName'),
     [NOT_NUMBERED]: t('ncNumbering.renumber.skippedNotNumbered'),
     [STOPPED]: t('ncNumbering.renumber.skippedStopped'),

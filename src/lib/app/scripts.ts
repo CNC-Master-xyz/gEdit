@@ -44,6 +44,7 @@ import { modals as appModals } from '$lib/app/modals';
 import { status as appStatus } from '$lib/app/status';
 import { lockRefusal } from '$lib/app/readOnlyLock';
 import { contradictionRefusal, guardsScriptOutput } from '$lib/core/profiles/contradiction';
+import { positionsRefusal } from '$lib/core/profiles/positionsUnread';
 import { initialValues } from '$lib/core/forms/values';
 import { validateFields } from '$lib/core/forms/validate';
 import { prefillMemberOf, prefillValue } from '$lib/core/machines/motion';
@@ -509,6 +510,13 @@ export function createScriptService(deps: ScriptDeps): ScriptService {
       effective = deps.machines.effective(docId);
     } catch {
       say(MSG.noProfile(doc.profileId), { error: true });
+      return;
+    }
+
+    // D7.4: a dialect whose positions gEdit does not read, before the form is asked for.
+    const unread = positionsRefusal(effective.profile, scriptId, label);
+    if (unread !== null) {
+      say(unread, { error: true });
       return;
     }
 

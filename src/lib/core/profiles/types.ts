@@ -79,6 +79,12 @@ export interface NumberingOptions {
   /** Only renumber lines that already carry a block number. */
   onlyNumbered?: boolean;
   /**
+   * D7.4: the block that closes the program (a line that matches `program.end` outside its
+   * comments) keeps its number: the control knows it by it (Heidenhain DIN/ISO
+   * `N99999999 %NAME G71 *`). A numbered line below it gets none from Enter.
+   */
+  keepEndNumber?: boolean;
+  /**
    * P4d (plan §6.6 rule 1): pick the largest whole increment that keeps the last numbered
    * block at or below `max`; `step` is then not used. Needs a `max`.
    */

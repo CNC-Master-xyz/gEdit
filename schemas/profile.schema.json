@@ -1641,6 +1641,11 @@
           "description": "True: only lines that already have a block number are renumbered.",
           "type": "boolean"
         },
+        "keepEndNumber": {
+          "title": "Keep the last block number",
+          "description": "True: the block that closes the program (Program end) keeps its number. For a control that knows its last block by the number.",
+          "type": "boolean"
+        },
         "fitToMax": {
           "title": "Fit below the largest number",
           "description": "True: choose the largest whole step that keeps the last block at or below the largest number; the step is then not used. Needs a largest number.",
