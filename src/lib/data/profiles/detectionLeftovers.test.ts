@@ -137,7 +137,9 @@ describe('a Y-axis lathe with five-digit T words', () => {
       if (!rule) throw new Error('no reference-return rule to put back');
       rule.pattern = OLD_RETURN_RULE;
     });
-    expect(detectProfile(before, `/work/${Y_AXIS}`, text, LATHE)).toBe(MILL);
+    // Mazak series T restates the list of the lathe, with the rule of today: it is left out here.
+    const old = before.filter((cp) => cp.profile.id !== 'mazak-t');
+    expect(detectProfile(old, `/work/${Y_AXIS}`, text, LATHE)).toBe(MILL);
     const s = scores(before, `/work/${Y_AXIS}`, text);
     expect(s.get(MILL)! - s.get(LATHE)!).toBeGreaterThan(0);
     // The program really is of that shape: more lines that move Y and nothing else than
@@ -176,7 +178,7 @@ describe('a Y-axis lathe with five-digit T words', () => {
   it('matches no line of a mill, Okuma or Siemens fixture', () => {
     const re = returnRule(compiled(LATHE));
     const foreign = listFixtures('nc').filter(
-      (rel) => !rel.startsWith('nc/fanuc-lathe/') && !rel.startsWith('nc/owner-public/fanuc-lathe/') && !rel.startsWith('nc/heidenhain'),
+      (rel) => !rel.startsWith('nc/fanuc-lathe/') && !rel.startsWith('nc/mazak-t/') && !rel.startsWith('nc/owner-public/fanuc-lathe/') && !rel.startsWith('nc/heidenhain'),
     );
     const hits: string[] = [];
     for (const rel of foreign) {
@@ -246,7 +248,8 @@ describe('a program of numbered blocks and G96/G97 only', () => {
     // M12.5: Okuma scores a numbered block as the other ISO profiles do, so it ties
     // the two as well; its priority (-1, as Sinumerik's) leaves the program to the lathe.
     for (const id of IDS.filter((other) => other !== LATHE && other !== SINUMERIK)) {
-      if (id === 'okuma-osp') expect(s.get(id)!, id).toBe(s.get(LATHE)!);
+      // D7.7: Mazak series T scores what its parent scores and stands behind it (priority -1).
+      if (id === 'okuma-osp' || id === 'mazak-t') expect(s.get(id)!, id).toBe(s.get(LATHE)!);
       else expect(s.get(id)!, id).toBeLessThan(s.get(LATHE)!);
     }
   });

@@ -39,6 +39,7 @@ const GOLDEN: Record<string, [boolean, boolean, boolean, boolean, boolean, boole
   haas: [ON, ON, ON, OFF, ON, OFF], // inherited from fanuc-gcode
   mazak: [ON, ON, ON, OFF, ON, OFF], // inherited from fanuc-gcode
   brother: [ON, ON, ON, OFF, ON, OFF], // inherited from fanuc-gcode
+  'mazak-t': [ON, ON, ON, OFF, ON, OFF], // inherited from fanuc-lathe
   'heidenhain-klartext': [ON, ON, ON, OFF, ON, OFF],
   'heidenhain-iso': [ON, ON, ON, OFF, ON, OFF],
   'okuma-osp': [ON, ON, ON, OFF, ON, OFF],
@@ -54,6 +55,7 @@ const CYCLE_NAMES: Record<string, boolean> = {
   haas: false,
   mazak: false,
   brother: false,
+  'mazak-t': false,
   'heidenhain-klartext': true,
   'heidenhain-iso': true, // D7.4: the free name of a cycle definition (`G200 DRILLING`)
   'okuma-osp': false,
@@ -68,6 +70,7 @@ const KEEP: Record<string, string[] | undefined> = {
   'fanuc-lathe': ['^\\s*(?:[O:]\\d+|<[^>]*>)', '#\\s*30(?:00|06)\\s*=', '\\([^)]*%'],
   // D7.2: Fanuc's, and the comments that Haas G47, M95 and M109 read as their text (haas.json).
   haas: ['^\\s*(?:[O:]\\d+|<[^>]*>)', '#\\s*30(?:00|06)\\s*=', '\\([^)]*%', '(?<![A-Z])(?:G0*47(?![\\d.])|M0*(?:95|109)(?!\\d))'],
+  'mazak-t': ['^\\s*(?:[O:]\\d+|<[^>]*>)', '#\\s*30(?:00|06)\\s*=', '\\([^)]*%'],
   mazak: ['^\\s*(?:[O:]\\d+|<[^>]*>)', '#\\s*30(?:00|06)\\s*=', '\\([^)]*%'],
   // D7.3: Brother's own list: no <NAME> program, and #6000 shows its text to the operator too.
   brother: ['^\\s*[O:]\\d+', '#\\s*(?:30(?:00|06)|6000)\\s*=', '\\([^)]*%'],

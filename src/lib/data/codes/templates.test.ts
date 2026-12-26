@@ -72,6 +72,7 @@ const PROFILE_DBS: { profile: string; db: string }[] = [
   { profile: 'brother', db: 'brother' },
   { profile: 'fanuc-lathe', db: 'fanuc-lathe' },
   { profile: 'fanuc-lathe', db: 'fanuc-lathe-b' },
+  { profile: 'mazak-t', db: 'mazak-t' },
   { profile: 'heidenhain-klartext', db: 'heidenhain' },
   { profile: 'okuma-osp', db: 'okuma' },
   { profile: 'okuma-osp-mill', db: 'okuma-mill' },
@@ -127,19 +128,29 @@ const READ_AS_PARENT: Record<string, { parent: string; templates: string[] }> = 
       'tool-tip-vector',
     ],
   },
+  'mazak-t': {
+    // Only the tool change of the upper turret (`T001T000M6`) and the parts of the two turrets
+    // (`G109`, `M950`) hold a marker line.
+    parent: 'fanuc-lathe',
+    templates: [
+      'face-drill', 'face-grooving', 'face-tapping', 'grooving', 'side-drill', 'side-tapping',
+      'subprogram-call', 'threading', 'threading-passes', 'tool-end', 'tool-start-lower',
+    ],
+  },
 };
 
 /** The detection weight of a marker: a line only that control writes. */
 const MARKER = 8;
 
 /** The parent of a child database, whose templates the child keeps where it writes none of its own. */
-const PARENT: Record<string, string> = { 'fanuc-lathe-b': 'fanuc-lathe', haas: 'fanuc', mazak: 'fanuc', brother: 'fanuc', 'sinumerik-mill': 'sinumerik' };
+const PARENT: Record<string, string> = { 'fanuc-lathe-b': 'fanuc-lathe', haas: 'fanuc', mazak: 'fanuc', 'mazak-t': 'fanuc-lathe', brother: 'fanuc', 'sinumerik-mill': 'sinumerik' };
 
 /** Databases read by profiles of both machine types, and the templates there that serve both. */
 const SHARED: Record<string, string[]> = {
   fanuc: [],
   'fanuc-lathe': [],
   'fanuc-lathe-b': [],
+  'mazak-t': [],
   sinumerik: ['program-end'],
   'sinumerik-mill': [],
 };
@@ -260,7 +271,10 @@ describe('the built-in templates load', () => {
 });
 
 describe('two-block cycles (AD-39)', () => {
-  const TWO_BLOCKS: Record<string, string[]> = { 'fanuc-lathe': ['G71', 'G72', 'G73', 'G74', 'G75', 'G76'] };
+  const TWO_BLOCKS: Record<string, string[]> = {
+    'fanuc-lathe': ['G71', 'G72', 'G73', 'G74', 'G75', 'G76'],
+    'mazak-t': ['G71', 'G72', 'G73', 'G74', 'G75', 'G76'],
+  };
 
   it.each(Object.keys(FILES))('%s: blocks: 2 stands exactly on the cycles written in two blocks', (db) => {
     const flagged = FILES[db].codes.filter((e) => e.blocks !== undefined).map((e) => `${e.code}=${String(e.blocks)}`);
@@ -313,6 +327,8 @@ describe('the goldens', () => {
     for (const { line, tokens: list } of tokens(g.expected, cp)) {
       for (const t of list) {
         if (t.kind === 'unknown') unknown.push(`${line}: ${t.text}`);
+        // D7.7: M950 to M997 are a range of the two-turret preset of Mazak series T, not entries.
+        if (db === 'mazak-t' && /^M9(?:[5-8]\d|9[0-7])$/.test(t.text)) continue;
         if (t.kind === 'word' && (t.address === 'G' || t.address === 'M') && !t.text.includes('=') && lookupCode(codes, t.text) === null) {
           missing.push(`${line}: ${t.text}`);
         }
@@ -337,6 +353,7 @@ describe('the goldens', () => {
     haas: 'tool-change',
     heidenhain: 'tool-call',
     mazak: 'tool-change',
+    'mazak-t': 'tool-start',
     okuma: 'tool-start',
     'okuma-mill': 'tool-change',
     sinumerik: 'tool-start',

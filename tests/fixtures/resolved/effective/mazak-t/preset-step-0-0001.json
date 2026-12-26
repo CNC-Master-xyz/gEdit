@@ -1,0 +1,655 @@
+{
+  "codes": "mazak-t",
+  "machine": {
+    "choice": "document",
+    "id": "review",
+    "name": "review",
+    "params": {
+      "diameter": "on",
+      "modalInitial": {},
+      "numberInput": {
+        "classes": {
+          "feedPerMin": {
+            "increment": "1",
+            "incrementInch": "0.01",
+            "mode": "increment"
+          },
+          "feedPerRev": {
+            "increment": "0.0001",
+            "incrementInch": "0.000001",
+            "mode": "increment"
+          }
+        },
+        "incrementDeg": "0.0001",
+        "incrementInch": "0.00001",
+        "incrementMm": "0.0001",
+        "incrementSec": "0.001",
+        "mode": "increment"
+      },
+      "units": "mm",
+      "variants": {
+        "counterSpindleY": "unknown",
+        "toolWord": "byLength"
+      }
+    },
+    "source": {
+      "diameter": "profile",
+      "modalInitial": {
+        "feedmode": "profile",
+        "plane": "profile",
+        "spindlemode": "profile"
+      },
+      "numberInput": "machine",
+      "units": "profile",
+      "variants": {
+        "counterSpindleY": "profile",
+        "toolWord": "profile"
+      }
+    }
+  },
+  "profile": {
+    "addresses": {
+      "angular": [
+        "C",
+        "B"
+      ],
+      "arcCenter": [
+        "I",
+        "K"
+      ],
+      "arcCenterMode": "incremental",
+      "axes": [
+        "X",
+        "Z",
+        "C",
+        "Y",
+        "U",
+        "W",
+        "B"
+      ],
+      "diameter": [
+        "X",
+        "U"
+      ],
+      "feed": "F",
+      "incremental": {
+        "H": "C",
+        "U": "X",
+        "V": "Y",
+        "W": "Z"
+      },
+      "spindle": "S",
+      "tool": "T"
+    },
+    "codes": "mazak-t",
+    "compare": {
+      "ignoreBlockNumbers": true,
+      "ignoreCase": false,
+      "ignoreComments": true,
+      "ignoreNumberFormat": true,
+      "ignoreWhitespace": true,
+      "keepComments": [
+        "^\\s*(?:[O:]\\d+|<[^>]*>)",
+        "#\\s*30(?:00|06)\\s*=",
+        "\\([^)]*%"
+      ]
+    },
+    "detect": {
+      "content": [
+        {
+          "pattern": "^(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])G0*109\\s*L\\s*0*[12](?![\\d.])",
+          "weight": 8
+        },
+        {
+          "pattern": "^(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])G0*5[23]\\.5(?!\\d)",
+          "weight": 8
+        },
+        {
+          "pattern": "^(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])G0*12[23]\\.1(?!\\d)",
+          "weight": 8
+        },
+        {
+          "pattern": "^(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])G0*68\\.5(?!\\d)(?=[^(]{0,200}(?<![A-Z])I[-+]?[.\\d])(?=[^(]{0,200}(?<![A-Z])J[-+]?[.\\d])(?=[^(]{0,200}(?<![A-Z])K[-+]?[.\\d])(?=[^(]{0,200}(?<![A-Z])R[-+]?[.\\d])",
+          "weight": 8
+        },
+        {
+          "pattern": "^(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])T\\d[\\d.]*[ \\t]*T\\d[\\d.]*[ \\t]*M0*6[ \\t]*D\\d",
+          "weight": 8
+        },
+        {
+          "pattern": "^\\s*%\\s*$",
+          "weight": 5
+        },
+        {
+          "pattern": "^\\s*[O:]\\d{1,8}(?!\\d)",
+          "weight": 5
+        },
+        {
+          "pattern": "^\\s*N\\d+",
+          "weight": 1
+        },
+        {
+          "pattern": "^\\s*(N\\d+\\s*)?[GM]\\d{1,3}(\\.\\d)?(?![\\d.])",
+          "weight": 1
+        },
+        {
+          "pattern": "^\\s*\\([^)]*\\)\\s*$",
+          "weight": 1
+        },
+        {
+          "pattern": "^(?![^(]*(?<![A-Z])M0*6(?![\\d.]))(?![^(]*(?<![A-Z])T\\d[^(]*(?<![A-Z])T\\d)[^(]*?(?<![A-Z])T\\d{4,5}(?!\\d)",
+          "weight": 3
+        },
+        {
+          "pattern": "(?<![A-Z])G0*50\\s*S\\d",
+          "weight": 4
+        },
+        {
+          "pattern": "(?<![A-Z])G0*92\\s*S\\d",
+          "weight": 4
+        },
+        {
+          "pattern": "(?<![A-Z])G0*9[67](?![\\d.])",
+          "weight": 4
+        },
+        {
+          "pattern": "^(?=[^(]*P\\s*\\d)(?=[^(]*Q\\s*\\d)[^(]*(?<![A-Z])G0*7[0-3](?![\\d.])",
+          "weight": 6
+        },
+        {
+          "pattern": "(?<![A-Z])G0*7[12]\\s*U[\\d.]+\\s*R",
+          "weight": 6
+        },
+        {
+          "pattern": "^(?![^(]*(?<![A-Z])G0*91(?![\\d.]))[^(]*?(?<![A-Z])G0*(?:28|30)(?![\\d.])[ \\t]*(?:(?:P\\d[ \\t]*)?(?:W[-+]?[.\\d]+[ \\t]*)?[UVH]|W)[-+]?[.\\d]",
+          "weight": 4
+        },
+        {
+          "pattern": "(?<![A-Z])[UW][-+]?\\.?\\d",
+          "weight": 1
+        }
+      ],
+      "extensions": {
+        "cnc": 2,
+        "eia": 2,
+        "iso": 2,
+        "nc": 3,
+        "tap": 3
+      },
+      "priority": -1,
+      "yields": [
+        {
+          "pattern": "^(?:/\\s*\\d?\\s*)?(?:N\\d+\\s*)?(?:/\\s*\\d?\\s*)?G0*290\\s*(?:[;(].*)?$",
+          "to": "sinumerik"
+        },
+        {
+          "block": "later",
+          "head": "^(?:N\\d+\\s*)?(?:%\\s*(?:[O:]?\\d+)?|[O:]\\d+)?\\s*(?:[;(].*)?$",
+          "pattern": "^(?:/\\s*\\d?\\s*)?(?:N\\d+\\s*)?(?:/\\s*\\d?\\s*)?G0*291\\s*(?:[;(].*)?$",
+          "to": "sinumerik"
+        }
+      ]
+    },
+    "editing": {
+      "forceUppercase": true,
+      "preventLineJoin": true
+    },
+    "extends": "fanuc-lathe",
+    "files": {
+      "defaultExtension": "nc",
+      "encoding": "keep",
+      "extensions": [
+        "nc",
+        "tap",
+        "cnc",
+        "eia",
+        "iso",
+        "ncc",
+        "ptp",
+        "txt"
+      ],
+      "filterName": "Mazak EIA/ISO, series T",
+      "lineEnding": "keep",
+      "newFileLineEnding": "crlf"
+    },
+    "grammar": "iso",
+    "id": "mazak-t",
+    "machineParams": {
+      "channels": {
+        "presets": [
+          {
+            "id": "mazak-t-2turret",
+            "label": "Two turrets in one file: G109 L1 starts the part of the upper turret, G109 L2 the part of the lower one; the lines above the first G109 are for both; waits M950-M997, the same number in both parts; a P word alone in its block (P10) orders the two parts, the smaller number first",
+            "source": "mazak-integrex.md §4; Mazatrol Matrix EIA/ISO programming manual H740PB0031E, two-system control (G109) and waiting commands, PDF pages 459, 467-469",
+            "value": {
+              "layout": "single-file",
+              "list": [
+                {
+                  "id": "1",
+                  "name": "Upper turret"
+                },
+                {
+                  "id": "2",
+                  "name": "Lower turret"
+                }
+              ],
+              "sectionStart": "(?<![A-Z0-9.])G0*109\\s*L\\s*0*(?<channel>[12])(?![\\d.])",
+              "stopsAndEndsWait": false,
+              "syncMarks": [
+                {
+                  "id": "wait",
+                  "label": "Waiting M code: the same number in both parts",
+                  "match": {
+                    "codes": "M950-M997",
+                    "kind": "codes"
+                  },
+                  "partners": {
+                    "kind": "all"
+                  }
+                },
+                {
+                  "id": "p-code",
+                  "label": "P alone in its block: an order, the smaller number runs first, a number may stand on one side only",
+                  "match": {
+                    "kind": "regex",
+                    "pattern": "^\\s*(?:N\\d+\\s*)?(?<mark>P\\d{1,8})(?=\\s*(?:;|\\(|$))"
+                  },
+                  "partners": {
+                    "kind": "all"
+                  },
+                  "semantics": "ordered"
+                }
+              ]
+            },
+            "verify": true
+          }
+        ],
+        "waitLetters": [
+          "M",
+          "P"
+        ]
+      },
+      "diameter": "on",
+      "modalGroups": [
+        "feedmode",
+        "spindlemode",
+        "plane"
+      ],
+      "numberInput": {
+        "default": "step-0-0001",
+        "pointlessFeeds": {
+          "choices": [
+            {
+              "label": "As the number input says",
+              "value": "standard"
+            }
+          ],
+          "default": "standard",
+          "source": "mazak-integrex.md §2.2",
+          "verify": true
+        },
+        "presets": [
+          {
+            "id": "step-0-0001",
+            "label": "Steps of 0.0001 mm (parameter F91 bit 0 at 0): X50 is 0.0050 mm, X50. is 50 mm; a point-less feed per minute in 1 mm/min (F200 is 200), per revolution in 0.0001 mm/rev (F2500 is 0.25 mm/rev)",
+            "source": "mazak-integrex.md §2.2",
+            "value": {
+              "classes": {
+                "feedPerMin": {
+                  "increment": "1",
+                  "incrementInch": "0.01",
+                  "mode": "increment"
+                },
+                "feedPerRev": {
+                  "increment": "0.0001",
+                  "incrementInch": "0.000001",
+                  "mode": "increment"
+                }
+              },
+              "incrementDeg": "0.0001",
+              "incrementInch": "0.00001",
+              "incrementMm": "0.0001",
+              "incrementSec": "0.001",
+              "mode": "increment"
+            },
+            "verify": true
+          },
+          {
+            "id": "step-0-001",
+            "label": "Steps of 0.001 mm (parameter F91 bit 0 at 1): X50 is 0.050 mm, X50. is 50 mm; a point-less feed per minute in 1 mm/min (F200 is 200), per revolution in 0.0001 mm/rev (F2500 is 0.25 mm/rev)",
+            "source": "mazak-integrex.md §2.2",
+            "value": {
+              "classes": {
+                "feedPerMin": {
+                  "increment": "1",
+                  "incrementInch": "0.01",
+                  "mode": "increment"
+                },
+                "feedPerRev": {
+                  "increment": "0.0001",
+                  "incrementInch": "0.000001",
+                  "mode": "increment"
+                }
+              },
+              "incrementDeg": "0.001",
+              "incrementInch": "0.0001",
+              "incrementMm": "0.001",
+              "incrementSec": "0.001",
+              "mode": "increment"
+            },
+            "verify": true
+          },
+          {
+            "id": "whole-mm",
+            "label": "Whole millimetres (parameter F91 bit 5): X50 and X50. are both 50 mm; G4 X500 waits 0.5 s",
+            "source": "mazak-integrex.md §2.2",
+            "value": {
+              "classes": {
+                "dwell": {
+                  "increment": "0.001",
+                  "mode": "increment"
+                }
+              },
+              "incrementDeg": "0.0001",
+              "incrementInch": "0.00001",
+              "incrementMm": "0.0001",
+              "incrementSec": "0.001",
+              "mode": "calculator"
+            },
+            "verify": true
+          }
+        ]
+      },
+      "units": "mm",
+      "variants": [
+        {
+          "choices": [
+            {
+              "label": "By length: T0101 is tool 1 offset 01, T001001 is tool 1 offset 001 (default, verify)",
+              "overlay": {
+                "toolCall": {
+                  "ignore": "^(?:(?!(?<![A-Z])T\\d).)*(?<![A-Z])T0+(?![\\d.])|(?<![A-Z])G(?!(?:109|11[0-4]|12[23]|13[067]|23[4-7])(?![\\d]))[1-9]\\d{2}(?!\\d)",
+                  "tool": "(?<![A-Z])T(?<tool>\\d{3}(?=\\d{3}(?![\\d.]).{0,200}(?<![A-Z])M0*6(?!\\d))|\\d+(?:\\.\\d+)?(?=.{0,200}(?<![A-Z])M0*6(?!\\d))|\\d{2}(?=\\d{2}(?![\\d.]))|\\d{2,3}(?=\\d{3}(?![\\d.]))|\\d{8}(?![\\d.])|\\d{1,3}(?:\\.\\d+)?(?![\\d.]))",
+                  "toolFrom": "same-line",
+                  "trigger": "(?<![A-Z])T\\d(?=.{0,200}(?<![A-Z])M0*6(?!\\d))|(?<![A-Z])T(?:\\d{4}|\\d{5}|\\d{6}|\\d{8})(?![\\d.])"
+                }
+              },
+              "value": "byLength"
+            },
+            {
+              "label": "The last three digits are the offset (parameter F162 bit 4 at 1): T1001 is tool 1 offset 001",
+              "overlay": {
+                "toolCall": {
+                  "ignore": "^(?:(?!(?<![A-Z])T\\d).)*(?<![A-Z])T0+(?![\\d.])|(?<![A-Z])G(?!(?:109|11[0-4]|12[23]|13[067]|23[4-7])(?![\\d]))[1-9]\\d{2}(?!\\d)",
+                  "tool": "(?<![A-Z])T(?<tool>\\d{3}(?=\\d{3}(?![\\d.]).{0,200}(?<![A-Z])M0*6(?!\\d))|\\d+(?:\\.\\d+)?(?=.{0,200}(?<![A-Z])M0*6(?!\\d))|\\d{1,3}(?=\\d{3}(?![\\d.]))|\\d{8}(?![\\d.])|\\d{1,3}(?:\\.\\d+)?(?![\\d.]))",
+                  "toolFrom": "same-line",
+                  "trigger": "(?<![A-Z])T\\d(?=.{0,200}(?<![A-Z])M0*6(?!\\d))|(?<![A-Z])T(?:\\d{4,6}|\\d{8})(?![\\d.])"
+                }
+              },
+              "value": "offset3"
+            }
+          ],
+          "default": "byLength",
+          "id": "toolWord",
+          "label": "Lower turret: tool word"
+        },
+        {
+          "choices": [
+            {
+              "label": "Not known how Y runs there: the Z mirror for the counter spindle refuses a program that moves Y (default)",
+              "value": "unknown"
+            },
+            {
+              "label": "Y turns with Z: the Z mirror for the counter spindle changes the sign of Y too",
+              "value": "turns"
+            },
+            {
+              "label": "Y stays: the Z mirror for the counter spindle leaves Y as written",
+              "value": "stays"
+            }
+          ],
+          "default": "unknown",
+          "id": "counterSpindleY",
+          "label": "Counter spindle"
+        }
+      ]
+    },
+    "machineType": "lathe",
+    "modal": {
+      "diameter": "on",
+      "initial": {
+        "feedmode": "G99",
+        "plane": "G18",
+        "spindlemode": "G97"
+      },
+      "sources": {
+        "diameter": "profile",
+        "feedmode": "profile",
+        "plane": "profile",
+        "spindlemode": "profile",
+        "units": "profile"
+      },
+      "units": "mm"
+    },
+    "name": "Mazak EIA/ISO, G-code series T (turning)",
+    "numbering": {
+      "calls": [
+        {
+          "address": "P",
+          "localAddress": "Q",
+          "repeatAddress": "L",
+          "trigger": "(?<![A-Z])M\\s*0*98(?!\\d)"
+        },
+        {
+          "address": "P",
+          "trigger": "(?<![A-Z])G\\s*0*(?:65|66(?:\\.1)?)(?![\\d.])"
+        },
+        {
+          "address": "P",
+          "interrupt": true,
+          "trigger": "(?<![A-Z])M\\s*0*96(?!\\d)"
+        },
+        {
+          "address": "A",
+          "trigger": "^(?=[^(]*(?<![A-Z])A\\s*\\d)[^(]*(?<![A-Z])G\\s*0*7[0-2](?![\\d.])"
+        }
+      ],
+      "digits": 0,
+      "max": 99999,
+      "onOverflow": "wrap",
+      "references": [
+        {
+          "addresses": [
+            "P"
+          ],
+          "program": "caller",
+          "trigger": "(?<![A-Z])M\\s*0*99(?!\\d)"
+        },
+        {
+          "addresses": [
+            "Q"
+          ],
+          "trigger": "^(?![^(]*(?:(?<![A-Z])P|<))(?=[^(]*Q\\s*\\d)[^(]*(?<![A-Z])M\\s*0*98(?!\\d)"
+        },
+        {
+          "addresses": [
+            "Q"
+          ],
+          "program": "called",
+          "rewrite": false,
+          "trigger": "^(?=[^(]*(?:(?<![A-Z])P|<))(?=[^(]*Q\\s*\\d)[^(]*(?<![A-Z])M\\s*0*98(?!\\d)"
+        },
+        {
+          "addresses": [
+            "P",
+            "Q"
+          ],
+          "trigger": "^(?![^(]*(?<![A-Z])A\\s*\\d)(?=[^(]*P\\s*\\d)(?=[^(]*Q\\s*\\d)[^(]*(?<![A-Z])G\\s*0*7[0-3](?![\\d.])"
+        },
+        {
+          "addresses": [
+            "P",
+            "Q"
+          ],
+          "program": "called",
+          "rewrite": false,
+          "trigger": "^(?=[^(]*(?<![A-Z])A\\s*\\d)[^(]*(?<![A-Z])G\\s*0*7[0-2](?![\\d.])"
+        },
+        {
+          "addresses": [
+            "GOTO"
+          ],
+          "trigger": "(?<![A-Z])GOTO"
+        }
+      ],
+      "restartAtProgramStart": true,
+      "skipEmpty": true,
+      "skipStartingWith": [
+        "%",
+        "O",
+        "("
+      ],
+      "spacesAfter": 1,
+      "start": 10,
+      "step": 10
+    },
+    "onLoad": {
+      "stripNul": true
+    },
+    "outline": [
+      {
+        "kind": "program",
+        "pattern": "^\\s*[O:](?<name>\\d+)"
+      },
+      {
+        "kind": "program",
+        "pattern": "^\\s*<(?<name>[A-Za-z0-9+\\-_.]+)>"
+      },
+      {
+        "kind": "comment",
+        "pattern": "^\\s*\\((?<text>[^)]*)\\)\\s*$"
+      },
+      {
+        "kind": "stop",
+        "pattern": "(?<![A-Z])M0*[01](?!\\d)"
+      },
+      {
+        "kind": "subprogram-call",
+        "pattern": "(?<![A-Z])(?<text>M0*98\\s*(?:[PQ]\\d+|<[A-Za-z0-9+\\-_.]+>)(?:\\s*Q\\d+)?(?:\\s*L\\d+)?|G0*(?:65|66(?:\\.1)?)\\s*(?:P\\d+|<[A-Za-z0-9+\\-_.]+>))"
+      },
+      {
+        "kind": "subprogram-call",
+        "pattern": "^(?=[^(]*(?<![A-Z])G\\s*0*7[0-2](?![\\d.]))[^(]*?(?<![A-Z])(?<text>A\\s*\\d+)(?![\\d.])"
+      },
+      {
+        "kind": "end",
+        "pattern": "(?<![A-Z])M0*(?:30|2|99[89]?)(?!\\d)"
+      }
+    ],
+    "program": {
+      "end": [
+        "(?<![A-Z])M0*(?:30|2|99[89])(?!\\d)"
+      ],
+      "partStart": "(?<![A-Z])G0*109\\s*L\\s*0*[12](?![\\d.])",
+      "start": [
+        "^\\s*O(?<name>\\d+)",
+        "^\\s*:(?<name>\\d+)",
+        "^\\s*<(?<name>[A-Za-z0-9+\\-_.]+)>"
+      ]
+    },
+    "shortName": "Mazak T",
+    "syntax": {
+      "blockNumber": {
+        "altPrefixes": [],
+        "dataEntry": {
+          "code": "G10",
+          "end": "G11",
+          "values": [
+            50
+          ],
+          "word": "L"
+        },
+        "mandatory": false,
+        "mode": "prefix",
+        "prefix": "N"
+      },
+      "blockSkip": {
+        "chars": "/",
+        "levels": true,
+        "plainLevel": "1",
+        "position": "either"
+      },
+      "comments": [
+        {
+          "end": ")",
+          "start": "("
+        }
+      ],
+      "cycleRAbsoluteWith": [
+        "series-15",
+        "both"
+      ],
+      "decimalPointSignificant": true,
+      "decimalSeparator": ".",
+      "keywords": [
+        "GOTO",
+        "IF",
+        "WHILE",
+        "DO",
+        "END",
+        "EQ",
+        "NE",
+        "GT",
+        "LT",
+        "GE",
+        "LE",
+        "AND",
+        "OR",
+        "XOR",
+        "MOD",
+        "SIN",
+        "COS",
+        "TAN",
+        "ACOS",
+        "ATAN",
+        "ATN",
+        "SQRT",
+        "SQR",
+        "ABS",
+        "BIN",
+        "BCD",
+        "ROUND",
+        "RND",
+        "FIX",
+        "FUP",
+        "LN",
+        "EXP",
+        "POPEN",
+        "PCLOS",
+        "DPRNT",
+        "BPRNT"
+      ],
+      "maxMCodes": 4,
+      "maxWordDigits": 9,
+      "plainTextRun": 3,
+      "programNames": "<[A-Za-z0-9+\\-_.]+>",
+      "systemVariableNumbers": 1000,
+      "tcpTableCoordinates": true,
+      "tcpTableSetting": "",
+      "variables": "#\\d+",
+      "wordSeparatorRequired": false
+    },
+    "toolCall": {
+      "ignore": "^(?:(?!(?<![A-Z])T\\d).)*(?<![A-Z])T0+(?![\\d.])|(?<![A-Z])G(?!(?:109|11[0-4]|12[23]|13[067]|23[4-7])(?![\\d]))[1-9]\\d{2}(?!\\d)",
+      "tool": "(?<![A-Z])T(?<tool>\\d{3}(?=\\d{3}(?![\\d.]).{0,200}(?<![A-Z])M0*6(?!\\d))|\\d+(?:\\.\\d+)?(?=.{0,200}(?<![A-Z])M0*6(?!\\d))|\\d{2}(?=\\d{2}(?![\\d.]))|\\d{2,3}(?=\\d{3}(?![\\d.]))|\\d{8}(?![\\d.])|\\d{1,3}(?:\\.\\d+)?(?![\\d.]))",
+      "toolFrom": "same-line",
+      "trigger": "(?<![A-Z])T\\d(?=.{0,200}(?<![A-Z])M0*6(?!\\d))|(?<![A-Z])T(?:\\d{4}|\\d{5}|\\d{6}|\\d{8})(?![\\d.])"
+    },
+    "toolList": {
+      "commentFilter": "^[-*=_\\s]*$",
+      "description": "auto",
+      "dropLeadingZeros": true
+    },
+    "version": 1
+  }
+}

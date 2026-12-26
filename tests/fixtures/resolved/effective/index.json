@@ -28,6 +28,8 @@
   "modal/heidenhain-klartext/tilt-reset.json": "effective/heidenhain-klartext/k-e03718cf.json",
   "modal/heidenhain-klartext/tool-axis.json": "effective/heidenhain-klartext/k-e03718cf.json",
   "modal/heidenhain-klartext/tool-variable.json": "effective/heidenhain-klartext/k-e03718cf.json",
+  "modal/mazak-t/milled-flange.json": "effective/mazak-t/k-86f9df43.json",
+  "modal/mazak-t/turned-shaft.json": "effective/mazak-t/k-86f9df43.json",
   "modal/mazak/bearing-block.json": "effective/mazak/k-21bbaf88.json",
   "modal/okuma-osp-mill/bracket.json": "effective/okuma-osp-mill/k-5235c854.json",
   "modal/okuma-osp-mill/spindle-position.json": "effective/okuma-osp-mill/k-5235c854.json",

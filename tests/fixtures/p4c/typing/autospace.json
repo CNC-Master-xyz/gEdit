@@ -956,6 +956,42 @@
    "why": "inside a comment"
   },
   {
+   "profile": "mazak-t",
+   "before": "N40 T001",
+   "ch": "T",
+   "after": "",
+   "previousLine": null,
+   "space": true,
+   "why": "the next tool in the change block"
+  },
+  {
+   "profile": "mazak-t",
+   "before": "N20 G109",
+   "ch": "L",
+   "after": "",
+   "previousLine": null,
+   "space": true,
+   "why": "the turret of a program part"
+  },
+  {
+   "profile": "mazak-t",
+   "before": "N120 G84.2 Z-16. R2.",
+   "ch": "F",
+   "after": "",
+   "previousLine": null,
+   "space": true,
+   "why": "the pitch of a tap"
+  },
+  {
+   "profile": "mazak-t",
+   "before": "(BUSH - UPPE",
+   "ch": "R",
+   "after": "",
+   "previousLine": null,
+   "space": false,
+   "why": "inside a comment"
+  },
+  {
    "profile": "heidenhain-iso",
    "before": "N10 G00 G40",
    "ch": "X",

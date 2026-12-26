@@ -1,0 +1,20 @@
+{
+  "note": [
+    "Expected profile detection for tests/fixtures/nc/mazak-t (plan D7.7). One file per folder under",
+    "tests/fixtures/nc, read by src/lib/core/profiles/detect.test.ts; the margin over the best profile of",
+    "another dialect is asserted by src/lib/data/profiles/fanucLathe.test.ts, and what the markers of Mazak",
+    "series T decide by src/lib/data/profiles/mazak-t.test.ts.",
+    "A turning program of this control is read as Fanuc lathe unless it holds a line only this control writes",
+    "(detect.priority -1, markers of weight 8). t04-no-marker.nc is one without such a line, so it opens as",
+    "Fanuc lathe, on purpose."
+  ],
+  "fixtures": {
+    "nc/mazak-t/t01-turned-shaft.nc": "mazak-t",
+    "nc/mazak-t/t02-two-turrets.nc": "mazak-t",
+    "nc/mazak-t/t03-milled-flange.nc": "mazak-t",
+    "nc/mazak-t/t04-no-marker.nc": "fanuc-lathe"
+  },
+  "variants": {
+    "nc/mazak-t/t04-no-marker.nc": { "gcodeSystem": "A", "detected": true }
+  }
+}

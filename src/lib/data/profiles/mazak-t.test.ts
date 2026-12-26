@@ -1,0 +1,363 @@
+// The Mazak profile of G-code series T, turning (step D7.7 of docs/planning/more-dialects.md), a
+// child of the Fanuc lathe. Facts: docs/planning/syntax/mazak-integrex.md, from the Matrix EIA/ISO
+// programming manual H740PB0031E (PDF pages below).
+//
+// What is held here decides what a machinist sees first:
+//
+//   1. **Mazak or Fanuc?** Only a block that a Fanuc lathe and a Mazak in series M do not write
+//      picks this dialect. Every other program scores the same on both and the tie goes to Fanuc.
+//   2. **Which tool?** `T001T002M6` is tool 1 of the upper turret with tool 2 waiting, `T0101` is
+//      tool 1 of the lower turret.
+//   3. **Which part of the file runs?** What stands behind the first `M30` belongs to the other
+//      turret, and `G109 L2` says so.
+//   4. **What was inherited is right here.** Every list of the parent is named below with its page.
+
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import machinesSchema from '../../../../schemas/machines.schema.json';
+import profileSchema from '../../../../schemas/profile.schema.json';
+import own from '$lib/data/profiles/mazak-t.json';
+import { BUILTIN_CODE_DB_JSON } from '$lib/data/codes';
+import { BUILTIN_PROFILE_SOURCES } from '$lib/data/profiles';
+import { lookupWord } from '$lib/core/codes/lookup';
+import { modalGroupsOf, resolveCodeDbs } from '$lib/core/codes/resolve';
+import { noMachine } from '$lib/core/machines/effective';
+import { classReadingOf } from '$lib/core/machines/numbers';
+import { tokenizeLine } from '$lib/core/nc/tokenizer';
+import type { LineState } from '$lib/core/nc/types';
+import { compileProfile } from '$lib/core/profiles/compile';
+import { detectProfile, detectResult, detectScores } from '$lib/core/profiles/detect';
+import { OutlineIndex } from '$lib/core/profiles/outline';
+import { resolveProfiles } from '$lib/core/profiles/resolve';
+import type { CompiledProfile } from '$lib/core/profiles/types';
+import { validateProfile } from '$lib/core/profiles/validate';
+import { renumber } from '$lib/core/transforms/renumber';
+import { listFixtures, openFixture } from '../../../../tests/unit/helpers/fixtures';
+import { testValidator } from '../../../../tests/unit/helpers/jsonSchema';
+
+const ID = 'mazak-t';
+const LATHE = 'fanuc-lathe';
+const MILL = 'mazak';
+/** The distance the detection gate asks for between the winner and the runner-up. */
+const MIN_MARGIN = 3;
+/** What a marker is worth: above every line of the parent (6 at most), below a certain rule (20). */
+const MARKER = 8;
+
+const RESOLVED = resolveProfiles(BUILTIN_PROFILE_SOURCES);
+const PROFILES: CompiledProfile[] = RESOLVED.resolved.map((entry) => {
+  const checked = validateProfile(entry.profile);
+  if (!checked.ok) throw new Error(checked.errors.join('; '));
+  return compileProfile(checked.profile);
+});
+const compiled = (id: string): CompiledProfile => {
+  const found = PROFILES.find((cp) => cp.profile.id === id);
+  if (!found) throw new Error(`no profile ${id}`);
+  return found;
+};
+const mazakT = compiled(ID);
+const lathe = compiled(LATHE);
+const WITHOUT = PROFILES.filter((cp) => cp !== mazakT);
+const DB = resolveCodeDbs(BUILTIN_CODE_DB_JSON, () => undefined)[ID];
+
+const read = (rel: string): string => {
+  const opened = openFixture(rel);
+  if (opened.refused !== null) throw new Error(`${rel} was refused: ${opened.refused}`);
+  return opened.text;
+};
+const score = (cp: CompiledProfile, text: string, path: string | null = null): number => detectScores([cp], path, text)[0];
+const markerOf = (line: string): number => mazakT.re.detectContent.filter((rule) => rule.weight === MARKER && rule.re.test(line)).length;
+/** A short program of a Fanuc lathe with `lines` in the middle. */
+const program = (...lines: string[]): string =>
+  ['%', 'O1200 (SHAFT)', 'N10 G21 G18 G40 G97 G99', 'N20 G28 U0. W0.', 'N30 T0101', 'N40 G50 S2400', 'N50 G96 S180 M3', 'N60 G0 X52. Z2.', ...lines, 'N90 G28 U0. W0.', 'N95 M30', '%'].join('\n');
+const pick = (text: string, path: string | null = '/work/prog.nc', fallback = 'fanuc-gcode'): string => detectProfile(PROFILES, path, text, fallback);
+const toolRows = (cp: CompiledProfile, lines: string[]): [number, string | undefined][] => {
+  const index = new OutlineIndex(cp);
+  index.reset(lines);
+  return index
+    .items()
+    .flatMap((item) => [item, ...(item.children ?? [])])
+    .filter((item) => item.kind === 'tool')
+    .map((item) => [item.line, item.tool]);
+};
+const FIXTURES = ['t01-turned-shaft', 't02-two-turrets', 't03-milled-flange', 't04-no-marker'].map((name) => `nc/mazak-t/${name}.nc`);
+
+describe('the profile file', () => {
+  it('resolves over the Fanuc lathe, validates and fits the schema', () => {
+    expect(RESOLVED.problems).toEqual([]);
+    const raw = RESOLVED.resolved.find((entry) => (entry.profile as { id?: string }).id === ID)?.profile;
+    const checked = validateProfile(raw, { modalGroups: modalGroupsOf(BUILTIN_CODE_DB_JSON, ID) });
+    expect(checked.ok ? [] : checked.errors).toEqual([]);
+    const ajv = testValidator();
+    ajv.addSchema(machinesSchema);
+    const schema = ajv.compile(profileSchema);
+    expect(schema(own) ? [] : schema.errors).toEqual([]);
+    expect([own.extends, own.codes, own.machineType]).toEqual([LATHE, ID, 'lathe']);
+  });
+
+  it('keeps each marker at a small weight and every other rule of the parent', () => {
+    expect(mazakT.profile.detect.priority).toBe(-1);
+    const { content } = mazakT.profile.detect;
+    expect(content.filter((rule) => rule.weight === MARKER)).toHaveLength(5);
+    expect(content.filter((rule) => rule.weight !== MARKER)).toEqual(lathe.profile.detect.content);
+    expect(mazakT.profile.detect.extensions).toEqual(lathe.profile.detect.extensions);
+  });
+
+  // A list is inherited whole. These are all the parent's lists and settings that the child does not
+  // write; each was read against the manual. A new one in the parent has to be read too.
+  it('takes over only what is right for series T', () => {
+    const inherited: string[] = [];
+    const walk = (parent: Record<string, unknown>, child: Record<string, unknown> | undefined, path: string): void => {
+      for (const [key, value] of Object.entries(parent)) {
+        if (child === undefined || !(key in child)) inherited.push(path + key);
+        else if (value !== null && typeof value === 'object' && !Array.isArray(value)) walk(value as Record<string, unknown>, child[key] as Record<string, unknown>, `${path}${key}.`);
+      }
+    };
+    walk(lathe.profile as unknown as Record<string, unknown>, own as unknown as Record<string, unknown>, '');
+    expect(inherited.sort()).toEqual(
+      [
+        'addresses.arcCenter', // I and K from the arc start, radius values: MX 49-50, 59-63
+        'addresses.arcCenterMode',
+        'addresses.diameter', // X and U: MX 49
+        'addresses.feed',
+        'addresses.spindle',
+        'addresses.tool',
+        'compare',
+        'detect.extensions',
+        'detect.yields', // the ISO switch of another maker; no code of a Mazak in series T
+        'editing',
+        'files.defaultExtension',
+        'files.encoding',
+        'files.extensions',
+        'files.lineEnding',
+        'files.newFileLineEnding',
+        'grammar',
+        'machineParams.units',
+        'modal', // G18 G97 G99 at the start; the manual leaves G98 or G99 to parameter F93 (MX 112)
+        'numbering.digits',
+        'numbering.max', // N with five digits: MX 29, 31
+        'numbering.onOverflow',
+        'numbering.restartAtProgramStart',
+        'numbering.skipEmpty',
+        'numbering.skipStartingWith',
+        'numbering.spacesAfter',
+        'numbering.start',
+        'numbering.step',
+        'onLoad',
+        'program.start', // O with eight digits: MX 29, 31
+        'syntax.blockNumber.altPrefixes',
+        'syntax.blockNumber.mandatory',
+        'syntax.blockNumber.mode',
+        'syntax.blockNumber.prefix',
+        'syntax.blockSkip', // "/" in front of the block: MX 30
+        'syntax.comments',
+        'syntax.cycleRAbsoluteWith', // names choices of a machine setting this dialect does not have
+        'syntax.decimalSeparator',
+        'syntax.plainTextRun',
+        'syntax.programNames', // <NAME>: MX 351-352
+        'syntax.systemVariableNumbers',
+        'syntax.tcpTableCoordinates',
+        'syntax.variables',
+        'syntax.wordSeparatorRequired',
+        'toolList',
+      ].sort(),
+    );
+    expect(mazakT.profile.machineParams?.variants?.map((v) => v.id)).toEqual(['toolWord', 'counterSpindleY']);
+    expect(mazakT.profile.modal?.initial).toEqual({ feedmode: 'G99', plane: 'G18', spindlemode: 'G97' });
+  });
+});
+
+describe('which programs open with it', () => {
+  it.each([
+    ['G109 L1'], // MX 459
+    ['N20 G109L2'],
+    ['G53.5'], // MX 425-427
+    ['G52.5'],
+    ['G122.1'], // MX 49
+    ['N10 G0 G123.1'],
+    ['G68.5 X50. Y0. Z100. I0 J1 K0 R-90.'], // MX 436-444
+    ['N5 G68.5 X[#1] Y0 Z0 I0. J1. K0. R30.'],
+    ['T001T002M6 D001'], // MX 139, 143
+    ['N40 T2 T3 M06 D2'],
+  ])('%s', (line) => {
+    expect(markerOf(line), 'a marker').toBeGreaterThanOrEqual(1);
+    expect(score(mazakT, line) - score(lathe, line)).toBeGreaterThanOrEqual(MIN_MARGIN);
+    expect(markerOf(`(${line.replace(/\([^)]*\)/g, '')})`)).toBe(0);
+    for (const fallback of [LATHE, ID, MILL]) {
+      expect(pick(program(line), '/work/prog.nc', fallback)).toBe(ID);
+      expect(pick(program(), '/work/prog.nc', fallback)).toBe(LATHE);
+    }
+  });
+
+  it.each([
+    ['G109', 'a macro number of a builder'],
+    ['G109 L3', 'no such part'],
+    ['G109 X10.', 'a macro number of a builder'],
+    ['G1091 L1', 'another number'],
+    ['G68.5', 'no words that prove it'],
+    ['G68 X0. Z0. I0 J1 K0 R30.', 'the rotation of a Mazak in series M'],
+    ['G53', 'the machine position both have'],
+    ['G52 X0.', 'the shift both have'],
+    ['G53.6', 'another number'],
+    ['G122', 'also a mirror of another control'],
+    ['G123', 'also a mirror of another control'],
+    ['G112 M3 S500', 'on a Fanuc the polar mode'],
+    ['G110', 'a macro number'],
+    ['G88 X20. C0. Z-10. R3. F1.', 'the side tapping cycle a Fanuc lathe has too'],
+    ['G88.2 X20. Z-10. F1.', 'close to it'],
+    ['T1 M6', 'the tool change of many mill-turn machines'],
+    ['T1 T2 M6', 'also the change of a Mazak in series M'],
+    ['T0101', 'every lathe'],
+    ['M950', 'a builder code'],
+    ['P10', 'a parameter block'],
+    ['G76 X27.5 Z-30. P1.2 Q0.3 F2.', 'the thread cycle of every lathe of this kind'],
+    ['(G109 L1)', 'a comment'],
+  ])('%s (%s) is no reason for it', (line) => {
+    expect(markerOf(line)).toBe(0);
+    expect(score(mazakT, line)).toBe(score(lathe, line));
+    const text = program(line);
+    for (const fallback of ['fanuc-gcode', LATHE]) expect(pick(text, '/work/prog.nc', fallback)).toBe(detectProfile(WITHOUT, '/work/prog.nc', text, fallback));
+  });
+
+  it('picks its own programs, by content alone too, and leaves one without a marker to the Fanuc lathe', () => {
+    for (const rel of FIXTURES) {
+      const expected = rel.includes('no-marker') ? LATHE : ID;
+      for (const path of ['/work/a.nc', '/work/a.eia', '/work/a', null]) expect(pick(read(rel), path), `${rel} ${path}`).toBe(expected);
+      expect(detectResult(PROFILES, `/work/${rel}`, read(rel), 'fanuc-gcode').uncertain, rel).toBe(false);
+    }
+  });
+
+  it('scores every other program of the repository exactly as the Fanuc lathe does, and opens each as before', () => {
+    const others = listFixtures('nc').filter((rel) => !rel.startsWith('nc/mazak-t/') && openFixture(rel).refused === null);
+    expect(others.filter((rel) => /^nc\/(?:fanuc-lathe|mazak|haas|brother|okuma)\//.test(rel)).length).toBeGreaterThanOrEqual(8);
+    for (const rel of others) {
+      const text = read(rel);
+      const path = `/work/${rel}`;
+      expect(text.split('\n').filter((line) => markerOf(line) > 0), rel).toEqual([]);
+      expect(score(mazakT, text, path), rel).toBe(score(lathe, text, path));
+      for (const fallback of ['fanuc-gcode', LATHE]) expect(pick(text, path, fallback), rel).toBe(detectProfile(WITHOUT, path, text, fallback));
+    }
+  });
+
+  it('finds no marker in the templates of any other dialect', () => {
+    const root = join(process.cwd(), 'tests/fixtures/templates');
+    let seen = 0;
+    for (const dir of readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== ID)) {
+      for (const name of readdirSync(join(root, dir.name)).filter((n) => n.endsWith('.json'))) {
+        const { expected } = JSON.parse(readFileSync(join(root, dir.name, name), 'utf8')) as { expected?: string | string[] };
+        const text = Array.isArray(expected) ? expected.join('\n') : (expected ?? '');
+        if (text !== '') seen += 1;
+        expect(text.split('\n').filter((line) => markerOf(line) > 0), `${dir.name}/${name}`).toEqual([]);
+      }
+    }
+    expect(seen).toBeGreaterThan(100);
+  });
+
+  it('reads a long line in time proportional to its length', () => {
+    const cost = (re: RegExp, line: string): number => {
+      let best = Infinity;
+      for (let run = 0; run < 3; run++) {
+        const started = performance.now();
+        re.test(line);
+        best = Math.min(best, performance.now() - started);
+      }
+      return best;
+    };
+    const rules = [
+      ...mazakT.re.detectContent.map((rule) => rule.re),
+      ...mazakT.re.outline.map((rule) => rule.re),
+      ...mazakT.re.references.map((rule) => rule.trigger),
+      ...(mazakT.re.calls ?? []).map((rule) => rule.trigger),
+      mazakT.re.toolTrigger,
+      mazakT.re.tool,
+    ];
+    for (const re of rules) {
+      for (const unit of [' ', 'A', '(A)', '(', 'T1 ', 'T001', 'G109 ', 'G109 L1 ', 'G68.5 I1 ', 'G71 ', 'A1 ', 'G53.5 ', 'M98 Q1 ']) {
+        const short = cost(re, unit.repeat(4000 / unit.length));
+        // Sixteen times the text: linear is about 5 ms at the longest, quadratic a second.
+        const long = cost(re, unit.repeat(64000 / unit.length));
+        expect(long, `${re.source} on "${unit}"`).toBeLessThan(Math.max(250, 48 * short));
+      }
+    }
+  });
+});
+
+describe('the words', () => {
+  it.each(FIXTURES)('tokenizes %s without an unknown code or character', (rel) => {
+    const unknown: string[] = [];
+    let state: LineState | undefined;
+    read(rel).split('\n').forEach((line, i) => {
+      const result = tokenizeLine(line, mazakT, state);
+      state = result.state;
+      for (const token of result.tokens) {
+        // M950 to M997 are waits of the machine setting, not entries of the code file.
+        const code = token.kind === 'word' && (token.address === 'G' || token.address === 'M') && !/^M9[5-9]\d$/.test(token.text);
+        if (token.kind === 'unknown' || (code && !lookupWord(DB, token))) unknown.push(`${i + 1}: ${token.text}`);
+      }
+    });
+    expect(unknown).toEqual([]);
+  });
+
+  it('reads the tool of the upper turret from the first T in front of M6, and of the lower one from T with an offset (MX 139-143)', () => {
+    expect(toolRows(mazakT, ['T001T002M6 D001', 'T0202', 'T12 M6 D3', 'T003T000M6', 'T001001', 'T0100', 'T000T003M6', 'T0000', 'T5.01 T6.01 M6', '(T0303)', 'M6'])).toEqual([
+      [1, '001'],
+      [2, '02'],
+      [3, '12'],
+      [4, '003'],
+      [5, '001'],
+      [6, '01'],
+      [9, '5.01'],
+    ]);
+    // The Fanuc lathe reading of the same change block has no tool at all.
+    expect(toolRows(lathe, ['T001T002M6 D001'])).toEqual([]);
+  });
+
+  it('lists both kinds of part ends and the start of the other turret', () => {
+    expect(mazakT.profile.program.partStart).toBeDefined();
+    const start = new RegExp(mazakT.profile.program.partStart ?? '');
+    expect(['G109 L1', 'N150 G109L2', 'G0109 L02'].map((line) => start.test(line))).toEqual([true, true, true]);
+    expect(['G109', 'G109 L3', 'G1090 L1'].map((line) => start.test(line))).toEqual([false, false, false]);
+  });
+});
+
+describe('block numbers', () => {
+  const renumbered = (lines: string[]): string[] =>
+    renumber.run(lines, { cp: mazakT, codes: DB, options: { start: 10, step: 10 }, firstLine: 1, machine: noMachine(mazakT.profile) }).lines;
+
+  it('follows Q after M98 and P Q of the roughing cycles', () => {
+    expect(renumbered(['O1000', 'N1 M98 Q500', 'N2 G71 U2. R1.', 'N3 G71 P4 Q5 U0.4 W0.1 F0.2', 'N4 G0 X20.', 'N5 G1 Z-10.', 'N6 M30', 'N500 G1 X5.', 'N501 M99'])).toEqual([
+      'O1000',
+      'N10 M98 Q70',
+      'N20 G71 U2. R1.',
+      'N30 G71 P40 Q50 U0.4 W0.1 F0.2',
+      'N40 G0 X20.',
+      'N50 G1 Z-10.',
+      'N60 M30',
+      'N70 G1 X5.',
+      'N80 M99',
+    ]);
+  });
+
+  it('leaves the numbers of a contour that stands in another program (A), and those of a called one', () => {
+    const kept = ['G71 A2000 P20 Q30 U0.4 F0.2', 'M98 P1234 Q20', 'M98 P20', 'G4 P20', 'G76 P010060 R0.03'];
+    const out = renumbered(['O1000', ...kept.map((line, i) => `N${i + 1} ${line}`), 'N20 G0 X1.', 'N30 M30']);
+    expect(out.slice(1, 1 + kept.length).map((line) => line.replace(/^N\d+ /, ''))).toEqual(kept);
+  });
+});
+
+describe('numbers without a point (MX 29, 113)', () => {
+  const decl = mazakT.profile.machineParams?.numberInput;
+  it.each([
+    ['step-0-0001', '0.0001', '0.001'],
+    ['step-0-001', '0.001', '0.001'],
+    ['whole-mm', null, '0.001'],
+  ] as const)('%s', (id, length, dwell) => {
+    const preset = decl?.presets.find((p) => p.id === id);
+    if (!preset) throw new Error(`no preset ${id}`);
+    const step = (cls: 'length' | 'dwell'): string | null => {
+      const reading = classReadingOf(cls, preset.value, 'mm');
+      return reading?.mode === 'increment' ? reading.unit : null;
+    };
+    expect([step('length'), step('dwell')]).toEqual([length, dwell]);
+  });
+});

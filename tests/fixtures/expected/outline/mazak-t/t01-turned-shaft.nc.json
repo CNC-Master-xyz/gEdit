@@ -1,0 +1,17 @@
+{
+  "profile": "mazak-t",
+  "items": [
+    {"kind":"comment","line":1,"text":"WRITTEN FOR GEDIT - SYNTHETIC TEST PROGRAM, NOT FOR A MACHINE"},
+    {"kind":"program","line":3,"text":"O4100","endLine":63},
+    {"kind":"comment","line":6,"text":"TURN THE OUTSIDE"},
+    {"kind":"tool","line":8,"text":"T1 — TURN THE OUTSIDE","tool":"001","endLine":26},
+      {"kind":"comment","line":26,"text":"GROOVE"},
+    {"kind":"tool","line":27,"text":"T2 — GROOVE","tool":"002","endLine":34},
+      {"kind":"comment","line":34,"text":"THREAD M30 X 2"},
+    {"kind":"tool","line":35,"text":"T3 — THREAD M30 X 2","tool":"003","endLine":47},
+      {"kind":"comment","line":47,"text":"CENTRE HOLE AND TAP ON THE SPINDLE LINE"},
+    {"kind":"tool","line":48,"text":"T4 — CENTRE HOLE AND TAP ON THE SPINDLE LINE","tool":"004","endLine":53},
+    {"kind":"tool","line":54,"text":"T5","tool":"005","endLine":63},
+      {"kind":"end","line":61,"text":"M30"}
+  ]
+}

@@ -49,6 +49,7 @@ describe('built-in code databases', () => {
       'heidenhain',
       'heidenhain-iso',
       'mazak',
+      'mazak-t',
       'okuma',
       'okuma-mill',
       'sinumerik',
@@ -715,6 +716,9 @@ describe('the database against the rest of the app', () => {
           if (token.address !== 'G' && token.address !== 'M') continue;
           const code = `${token.address}${token.valueText ?? ''}`;
           if (lookupCode(db, code) !== null) continue;
+          // D7.7: the waiting codes M950 to M997 of Mazak series T are a range of the two-turret
+          // preset, not entries one by one.
+          if (id === 'mazak-t' && /^M9(?:[5-8]\d|9[0-7])$/.test(code)) continue;
           missing.set(code, [...(missing.get(code) ?? []), rel]);
         }
       }

@@ -365,6 +365,7 @@ describe('Add', () => {
       'mazak',
       'brother',
       'fanuc-lathe',
+      'mazak-t',
       'okuma-osp',
       'okuma-osp-mill',
       'sinumerik',

@@ -812,6 +812,29 @@ describe('a plain Fanuc program stays Fanuc beside its children', () => {
   });
 });
 
+// D7.7: Mazak series T is a child of the Fanuc lathe profile, by the same rule.
+describe('a plain Fanuc lathe program stays Fanuc beside Mazak series T', () => {
+  const lathe = Object.entries(EXPECTED.fixtures).filter(([, expected]) => expected === 'fanuc-lathe');
+  const parent = BUILTINS.find((cp) => cp.profile.id === 'fanuc-lathe')!;
+  const child = BUILTINS.find((cp) => cp.profile.id === 'mazak-t')!;
+  const inherited = new Set(parent.re.detectContent.map((rule) => `${rule.weight} ${rule.re.source}`));
+  const markers = child.re.detectContent.filter((rule) => !inherited.has(`${rule.weight} ${rule.re.source}`));
+
+  it('has markers of its own and ranks behind the parent', () => {
+    expect(markers.length).toBeGreaterThan(0);
+    expect(child.profile.detect.priority ?? 0).toBeLessThan(parent.profile.detect.priority ?? 0);
+    expect(lathe.length).toBeGreaterThan(5);
+  });
+
+  it.each(lathe.map(([rel]) => rel))('%s', (rel) => {
+    const opened = openFixture(rel);
+    if (opened.refused !== null) throw new Error(`${rel} was refused: ${opened.refused}`);
+    const marked = opened.text.split(/\r\n?|\n/).filter((line) => markers.some((rule) => rule.re.test(line.trim())));
+    expect(marked).toEqual([]);
+    expect(detectProfile(BUILTINS, `/work/${rel}`, opened.text, 'mazak-t')).toBe('fanuc-lathe');
+  });
+});
+
 // D7.4: Heidenhain DIN/ISO writes numbered G-code blocks as Fanuc, Siemens and Okuma do. No program of
 // another dialect is taken by it, even with its profile in use and with nothing said by the file name.
 describe('a program of another dialect does not become Heidenhain DIN/ISO', () => {

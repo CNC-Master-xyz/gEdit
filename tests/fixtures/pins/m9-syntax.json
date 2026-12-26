@@ -395,6 +395,93 @@
         "(?<![A-Z])(?<text>M0*98\\s*(?:[PH]\\d+|<[A-Za-z0-9+\\-_.]+>)(?:\\s*H\\d+)?(?:\\s*L\\d+)?|G0*(?:65|66(?:\\.1)?)\\s*(?:P\\d+|<[A-Za-z0-9+\\-_.]+>))"
       ]
     },
+    "mazak-t": {
+      "syntax": {
+        "comments": [
+          {
+            "start": "(",
+            "end": ")"
+          }
+        ],
+        "blockSkip": {
+          "chars": "/",
+          "position": "either",
+          "levels": true,
+          "plainLevel": "1"
+        },
+        "blockNumber": {
+          "mode": "prefix",
+          "prefix": "N",
+          "altPrefixes": [],
+          "mandatory": false,
+          "dataEntry": {
+            "code": "G10",
+            "word": "L",
+            "values": [
+              50
+            ],
+            "end": "G11"
+          }
+        },
+        "decimalSeparator": ".",
+        "decimalPointSignificant": true,
+        "wordSeparatorRequired": false,
+        "variables": "#\\d+",
+        "systemVariableNumbers": 1000,
+        "tcpTableCoordinates": true,
+        "tcpTableSetting": "",
+        "keywords": [
+          "GOTO",
+          "IF",
+          "WHILE",
+          "DO",
+          "END",
+          "EQ",
+          "NE",
+          "GT",
+          "LT",
+          "GE",
+          "LE",
+          "AND",
+          "OR",
+          "XOR",
+          "MOD",
+          "SIN",
+          "COS",
+          "TAN",
+          "ACOS",
+          "ATAN",
+          "ATN",
+          "SQRT",
+          "SQR",
+          "ABS",
+          "BIN",
+          "BCD",
+          "ROUND",
+          "RND",
+          "FIX",
+          "FUP",
+          "LN",
+          "EXP",
+          "POPEN",
+          "PCLOS",
+          "DPRNT",
+          "BPRNT"
+        ],
+        "programNames": "<[A-Za-z0-9+\\-_.]+>",
+        "plainTextRun": 3,
+        "maxWordDigits": 9,
+        "cycleRAbsoluteWith": [
+          "series-15",
+          "both"
+        ],
+        "maxMCodes": 4
+      },
+      "callRules": [
+        "(?<![A-Z])(?<text>M0*98\\s*(?:[PQ]\\d+|<[A-Za-z0-9+\\-_.]+>)(?:\\s*Q\\d+)?(?:\\s*L\\d+)?|G0*(?:65|66(?:\\.1)?)\\s*(?:P\\d+|<[A-Za-z0-9+\\-_.]+>))",
+        "^(?=[^(]*(?<![A-Z])G\\s*0*7[0-2](?![\\d.]))[^(]*?(?<![A-Z])(?<text>A\\s*\\d+)(?![\\d.])"
+      ]
+    },
     "brother": {
       "syntax": {
         "comments": [

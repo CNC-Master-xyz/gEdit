@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "mazak-t",
+  "profile": "mazak-t",
+  "template": "threading",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G97 S600 M3\nN120 G0 X34. Z6.\nN130 G76 P021060 R0.05\nN140 G76 X27.546 Z-30. P1.227 Q0.4 F2."
+}

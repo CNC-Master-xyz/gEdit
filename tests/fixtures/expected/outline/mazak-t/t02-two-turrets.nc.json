@@ -1,0 +1,13 @@
+{
+  "profile": "mazak-t",
+  "items": [
+    {"kind":"comment","line":1,"text":"WRITTEN FOR GEDIT - SYNTHETIC TEST PROGRAM, NOT FOR A MACHINE"},
+    {"kind":"program","line":3,"text":"O4200","endLine":31},
+    {"kind":"comment","line":6,"text":"UPPER TURRET, HEADSTOCK 1"},
+    {"kind":"tool","line":7,"text":"T1 — UPPER TURRET, HEADSTOCK 1","tool":"001","endLine":20},
+      {"kind":"end","line":18,"text":"M30"},
+      {"kind":"comment","line":20,"text":"LOWER TURRET, HEADSTOCK 1"},
+    {"kind":"tool","line":21,"text":"T1 — LOWER TURRET, HEADSTOCK 1","tool":"01","endLine":31},
+      {"kind":"end","line":29,"text":"M30"}
+  ]
+}
