@@ -112,7 +112,7 @@ Left by the move of the built-in commands to Rust, the demo scripts, Backplot an
 
 ## Left by the control help round (2026-12-25)
 
-- [ ] **Fanuc data lines (`G10 L52` … `G11`), what is left** (Renumber, Remove Block Numbers and the commands that change text are fixed): **Compare** with *Block numbers* on ignores the `N`, so two programs that differ only in a parameter number come out equal (`dropsBlockNumber` in `src/lib/core/compare/index.ts`; this one is silent). Go to Block and Block Range take a parameter number for a block number. The Program Map and the tool segments take a `T101` on a tool management line for a tool call, and the modal state behind the hover and the inspector keeps its `F`, `S` and `T` after the `G11` (both shown by a run on the lathe). Extents and Statistics count such lines as positions gEdit cannot read (shown by a run); Backplot uses the same reader (read in the code, not run). Translate, run on a selection that starts inside the data, would shift an `X`, `Y` or `Z` there (no Fanuc format has one). The rule to use is `src/lib/core/nc/dataEntry.ts`, in the crate `data_entry.rs`.
+- [ ] **Fanuc data lines (`G10 L52` … `G11`), what is left** (Renumber, Remove Block Numbers, the commands that change text and Compare are fixed): Go to Block and Block Range take a parameter number for a block number. The Program Map and the tool segments take a `T101` on a tool management line for a tool call, and the modal state behind the hover and the inspector keeps its `F`, `S` and `T` after the `G11` (both shown by a run on the lathe). Extents and Statistics count such lines as positions gEdit cannot read (shown by a run); Backplot uses the same reader (read in the code, not run). Translate, run on a selection that starts inside the data, would shift an `X`, `Y` or `Z` there (no Fanuc format has one). The rule to use is `src/lib/core/nc/dataEntry.ts`, in the crate `data_entry.rs`.
 - [ ] **Okuma feed per revolution without `G95`:** the shipped `face-drill` (`G74`), `threading` (`G71`) and `lap-rough-finish` write none of their own.
 - [ ] **Okuma `G178`/`G179`:** the words `LD` and `LK` are not in the entry, because the reader does not take `LD5` as the address `LD`.
 - [ ] **Okuma cycle entries of before:** their hover parameters still allow 0 for `D`, `F`, `H` and `L`.
@@ -120,6 +120,24 @@ Left by the move of the built-in commands to Rust, the demo scripts, Backplot an
 - [ ] **Fanuc lathe `rough-finish`:** the depth of cut still accepts 0.
 - [ ] **Gaps per control:** [the control help coverage page](docs/planning/control-help-coverage.md).
 - [ ] **Manuals that have arrived:** programming manuals for Citizen, Traub and WFL are in the knowledge base now; see the last section of [the coverage page](docs/planning/control-help-coverage.md#controls-in-the-knowledge-base-that-gedit-has-no-profile-for). (The OSP-P200M manual is used: the Okuma machining-centre dialect, roadmap R9, is done.)
+
+## Left by the settings dialog and the Fanuc data line fixes (2026-12-25 and 26)
+
+The settings dialog (steps 1 to 3 of [the design note](docs/planning/settings-ui.md)):
+
+- [ ] **Look at the dialog in the app window.** All three steps were checked in a browser pane at 1440 × 900 and 820 × 560, not in the app, which draws with another web engine (fonts, select boxes and the sticky head of the machine form may differ).
+- [ ] **Run the runtime scenario `m2-settings`** on GitHub (`gh workflow run harness.yml -f scenarios="m2-settings"`): it was changed for the new page order and the four group headings and has not run since. The last Harness run is of 2026-12-11.
+- [ ] **Long pages that are left:** Appearance is 1.9 screens and the machine form's part "Motion and limits" 2.9 screens at 1440 × 900.
+- [ ] **The list of machines or profiles beside the form** was left out on purpose (the form keeps the whole width). Say so if you want it after all.
+
+The Fanuc data lines (`G10 L52` … `G11`); what still reads such a line as an ordinary block is the first item of the section above:
+
+- [ ] **`L30` in the list of values** comes from the manual of a punch press control only; no manual of a milling or turning control that was read has it. With it in the list a `G10 L30` leaves the lines behind it alone, which is the safe side.
+- [ ] **Haas, Mazak and Brother take the declaration from the Fanuc profile.** Whether these controls have the same data entry (`L52`, `L50`, `L75` to `L77`) was not looked up in their manuals.
+- [ ] **A data entry without its `G11`** ends at a program marker in the crate (`data_entry.rs`) and also at a line the profile starts a program with in the app (`dataEntry.ts`). The same on Fanuc, where `O1234` is a marker (read in the code, no test compares the two).
+- [ ] **Enter and templates look at most 5,000 lines up** for the opening `G10`; in a longer data entry a new line could still get a block number.
+- [ ] **Compare shows a parameter number written with leading zeros as a difference** (`N01420` against `N1420`, and `R010` against `R10`), although the control reads them alike. It shows one difference too many and hides none.
+- [ ] **CI has not run on the Compare fix** (`cb98506`): a push to `dev` starts none. The run on `2958349`, which holds the settings steps and the first data line fix, passed; the slow Compare tests ran neither here nor there on the fix.
 
 ## Okuma machining centre, still open
 

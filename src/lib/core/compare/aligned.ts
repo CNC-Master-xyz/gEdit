@@ -63,7 +63,7 @@ import { diffLines } from '$lib/core/transforms/lineDiff';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import type { LineState, ModalState, NcToken } from '$lib/core/nc/types';
 import type { CompiledProfile } from '$lib/core/profiles/types';
-import { normalizedWords } from './index';
+import { isDataLine, normalizedWords } from './index';
 import type { CompareOptions, NormalizeContext } from './types';
 import { addressOf, wordDiff, wordRuns, type WordMarks, type WordRun, type WordSpan } from './wordDiff';
 
@@ -704,7 +704,7 @@ export function makePairReader(original: WordSide, modified: WordSide, options: 
   const stateAbove = (side: WordSide, line: number): LineState | undefined =>
     line > 1 ? tokenizeLine(side.lines[line - 2] ?? '', side.cp).state : undefined;
   const wordsOf = (side: WordSide, line: number): NcToken[] =>
-    normalizedWords(side.lines[line - 1] ?? '', side.cp, options, side.ctx, stateAbove(side, line)).words;
+    normalizedWords(side.lines[line - 1] ?? '', side.cp, options, side.ctx, stateAbove(side, line), isDataLine(side.ctx, line)).words;
   const sideOf = (side: AlignedSide): WordSide => (side === 'original' ? original : modified);
   return {
     marks(originalLine, modifiedLine) {

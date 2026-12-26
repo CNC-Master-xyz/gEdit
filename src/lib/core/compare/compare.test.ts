@@ -189,6 +189,67 @@ describe('block numbers a reference points at', () => {
   });
 });
 
+describe('numbers that are data (Fanuc `G10 L52` … `G11`)', () => {
+  const BLOCKS = { ignoreBlockNumbers: true };
+  const program = (parameter: string): string[] => ['O1000', 'N10 G10 L52', `${parameter} P1 R20000`, 'N3404 R1', 'N40 G11', 'N50 G0 X0', 'N60 M30'];
+
+  it('keeps the N of every line behind the G10, the G11 line included', () => {
+    expect(norm('fanuc', program('N1420'), BLOCKS)).toEqual(['O1000', 'G10 L52', 'N1420 P1 R20000', 'N3404 R1', 'N40 G11', 'G0 X0', 'M30']);
+    // The other dialects that take the declaration from the Fanuc profile read it alike.
+    expect(norm('lathe', program('N1420'), BLOCKS)).toEqual(norm('fanuc', program('N1420'), BLOCKS));
+  });
+
+  it('tells two programs apart that differ in a parameter number only', () => {
+    expect(norm('fanuc', program('N1420'), BLOCKS)).not.toEqual(norm('fanuc', program('N1421'), BLOCKS));
+    expect(norm('fanuc', program('N1420'), ALL)).not.toEqual(norm('fanuc', program('N1421'), ALL));
+    // Renumbered around the data, the two are still the same program.
+    const renumbered = ['O1000', 'N5 G10 L52', 'N1420 P1 R20000', 'N3404 R1', 'N40 G11', 'N15 G0 X0', 'N20 M30'];
+    expect(norm('fanuc', renumbered, BLOCKS)).toEqual(norm('fanuc', program('N1420'), BLOCKS));
+  });
+
+  it('holds for the other data a G10 enters, and for none that writes one value in its own block', () => {
+    expect(norm('fanuc', ['N10 G10 L75 P1', 'N1', 'T101 C2 L500', 'N20 G11', 'N30 G0 X0'], BLOCKS)).toEqual([
+      'G10 L75 P1',
+      'N1',
+      'T101 C2 L500',
+      'N20 G11',
+      'G0 X0',
+    ]);
+    expect(norm('fanuc', ['N10 G10 L2 P1 X0 Y0', 'N20 G0 X0'], BLOCKS)).toEqual(['G10 L2 P1 X0 Y0', 'G0 X0']);
+    expect(norm('fanuc', ['N10 (G10 L52)', 'N20 G0 X0'], BLOCKS)).toEqual(['(G10 L52)', 'G0 X0']);
+  });
+
+  it('ends at the next program where the G11 is missing', () => {
+    expect(norm('fanuc', ['N10 G10 L52', 'N1420 P1 R1', 'O2000', 'N10 G0 X0'], BLOCKS)).toEqual(['G10 L52', 'N1420 P1 R1', 'O2000', 'G0 X0']);
+  });
+
+  it('keeps a lone data number with its line', () => {
+    const result = normalizeLines(['G10 L75 P1', 'N1', 'T101 C2', 'G11', 'N100', 'G0 X0'], cpOf('fanuc'), { ...NONE, ...BLOCKS });
+    expect(result.text).toBe('G10 L75 P1\nN1\nT101 C2\nG11\nG0 X0');
+    expect([...result.lineMap]).toEqual([1, 2, 3, 4, 6]);
+  });
+
+  it('reads the decimal point of a data value on any machine: it is no quantity the number input reads', () => {
+    const { cp, machine } = machineWith('fanuc', presetOf('fanuc', 'calculator'));
+    const text = (lines: string[]): string => normalizeLines(lines, cp, ALL, machine).text;
+    const data = (value: string): string => text(['G10 L75 P1', 'N1', `T101 C2 S3000 ${value}`, 'G11']);
+    // A feed of the program reads alike with and without the point on this machine …
+    expect(text(['G1 X10 F200'])).toBe(text(['G1 X10. F200.']));
+    // … and a value of the tool table does not.
+    expect(data('F200')).not.toBe(data('F200.'));
+    expect(data('F200.')).toBe(data('F200.0'));
+    expect(data('F200')).toBe(data('F0200'));
+    // A parameter value was told apart before, as any address that is no quantity is.
+    expect(text(['G10 L52', 'N1420 P1 R10', 'G11'])).not.toBe(text(['G10 L52', 'N1420 P1 R10.', 'G11']));
+  });
+
+  it('changes nothing on a dialect without data entries', () => {
+    expect(norm('sinumerik', ['N10 G10 L52', 'N1420 P1 R1', 'N20 G11'], BLOCKS)).toEqual(['G10 L52', 'P1 R1', 'G11']);
+    expect(prepareNormalize(['N10 G0 X0'], cpOf('sinumerik')).dataLines).toBeNull();
+    expect(prepareNormalize(['N10 G0 X0'], cpOf('fanuc')).dataLines).toBeNull();
+  });
+});
+
 describe('ignoreWhitespace alone', () => {
   it('trims, collapses runs, drops blank lines', () => {
     const result = normalizeLines(['  G1   X10.\tY5.  ', '', '   ', 'G0 Z5.'], cpOf('fanuc'), {

@@ -18,7 +18,10 @@
 //    review bar says so (`Normalized.notes`). A Sinumerik main block `:200` is kept for a
 //    `GOTOF :200`. Labels (Okuma sequence
 //    names, Sinumerik `LOOP_A:`, Klartext `LBL`) are names, not numbers, and are never
-//    dropped.
+//    dropped. Nor is a number that is **data**: between Fanuc's `G10 L52` and `G11` the `N`
+//    is a parameter number (`syntax.blockNumber.dataEntry`, `core/nc/dataEntry.ts`), and two
+//    programs that write different parameters are not the same program. Every line behind
+//    the `G10`, the one with the `G11` included, keeps its `N` (`NormalizeContext.dataLines`).
 //  - `ignoreWhitespace` — leading and trailing blanks go and every run of blanks outside a
 //    string becomes one blank; a blank line disappears. A blank **between** two words is
 //    never removed and never inserted (`G1X10` ≠ `G1 X10`): on Sinumerik and Okuma two
@@ -154,6 +157,13 @@ export interface NormalizeContext {
   pointSignificant: boolean;
   /** The block numbers `ignoreBlockNumbers` keeps: every one, or these keys. */
   keepBlockNumbers: 'all' | ReadonlySet<BlockKey>;
+  /**
+   * 1 for every line of the file (0-based) that stands in a data entry (Fanuc `G10 L52` …
+   * `G11`, the end line included), null when the file has none. The `N` of such a line is
+   * data and stays, and its values keep their decimal point on any machine. Whoever
+   * normalizes one line asks `isDataLine` and hands the answer on.
+   */
+  dataLines: Uint8Array | null;
   /** `profile.compare.keepComments`, compiled with the profile's flags. */
   keepComments: readonly RegExp[];
   /** `profile.compare.cycleNames`, compiled with the profile's flags and `d` (§7.16 #148). */

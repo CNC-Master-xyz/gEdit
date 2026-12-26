@@ -30,6 +30,10 @@ diff before the commit:
   again with the crate's answers and the same seeds. `--only <name>` writes the commands
   whose name has `<name>` in it. With the crate unchanged, it writes the same bytes.
 
+Add `--profile replay` to these `cargo test` commands (`UPDATE_RECORDED=1 cargo test --profile
+replay --test recorded`): the replay is several times faster optimised, and the answers are
+the same bytes.
+
 To make new random cases, change the seed of a file (its `"seed"`) or the generator, and run
 the generator.
 

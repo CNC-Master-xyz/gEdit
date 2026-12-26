@@ -816,6 +816,11 @@ So, whatever you switch on:
   a program with a jump to a computed target (`GOTO #1`) every block number stays; the
   bar says so. A jump written in another file, such as `M99 P` returning to a number in the
   main program, cannot be seen: compare raw where a subprogram returns by number.
+- **A parameter number stays** (Fanuc): between `G10 L52` and `G11` the `N` is the number of
+  the parameter the line writes, so `N1420 P1 R20000` and `N1421 P1 R20000` are different
+  lines. Every line behind such a `G10` keeps its `N`, the line with the `G11` included, and
+  a value there keeps its decimal point whatever the machine
+  ([which `G10` this holds for](transformations.md#lines-where-n-is-a-parameter-number-g10-l52--g11)).
 - **Labels stay**: Okuma `NLAP1`, Sinumerik `LOOP_A:`, Klartext `LBL`. A block number
   glued to a name (`N30XNOW=62` on Sinumerik or Okuma) stays too, since the control
   may read the two as one name.
