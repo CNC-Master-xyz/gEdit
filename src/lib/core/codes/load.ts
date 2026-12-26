@@ -476,6 +476,9 @@ function readAddresses(
       report({ path: `${at}.description`, message: 'description has to be a text' });
     }
     out[letter] = description ? { label, description } : { label };
+    // As on a code: written from the manuals and not reviewed by the owner yet.
+    if (value.review === 'pending') out[letter].review = 'pending';
+    else if (value.review !== undefined) report({ path: `${at}.review`, message: 'review has to be "pending"; read as reviewed' });
   }
   return out;
 }
