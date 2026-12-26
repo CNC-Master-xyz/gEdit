@@ -562,8 +562,9 @@ them.
   although your control may read it as a position.
 - **`L` on a straight move** (`G91 G1 X10. L3`): the repeat is not read. gEdit counts one move,
   so positions, Extents and Statistics and Time can be short.
-- **Scale Feed with a fixed number of decimals**, with setting 162 on and setting 77 off: a feed
-  written without a point can come out far too large. Keep the decimals **As written**.
+- **Edit Cycle, feed fields**, with setting 162 on and setting 77 off: a feed typed as a whole
+  number is written without a point, which the control reads in steps of 0.0001 mm/min (`200`
+  becomes `F200`, 0.02 mm/min). Type it with the point (`200.`). This is being fixed.
 
 ## The Mazak EIA/ISO milling profile
 
@@ -733,6 +734,9 @@ not notice is under [Brother: check these by hand](#brother-check-these-by-hand)
 | In the program | What happens |
 |---|---|
 | `G100` and `M6` | Counted as tool changes. Their `X`, `Y`, `Z` are positions that Translate, Rotate and Mirror change; `R` is left as written. They end the drilling cycle, cutter compensation and the length offset |
+| `L` in `G100` or `M6` (the next tool) | The tool list, the program map and the outline read it, so a later change without `T` shows that tool. `L0` unloads; an `L` written as a variable is reported as unreadable |
+| A drilling cycle straight after `G100 T1 X… Y… G43 Z… H…` | Expand Drilling Cycles writes it out from the positions the tool change writes. An axis the block does not write, or writes under `G91`, stays unknown |
+| `M410`, `M411` (pallet change) | They take `Z` to its zero point. Expand Drilling Cycles refuses a cycle behind them until `Z` is written again |
 | A repeat `K` on a cycle | Counted: the positions after `G91 … K5` are those of the fifth hole. `L` in a cycle is never a repeat |
 | `M98 H` without `P`, `M99 P`, `GOTO` | Renumber rewrites the block number they point at. With `P`, `H` points into another program and is left as written |
 | Mirror by axis, `G51.1` / `G50.1` | Changes inside are refused until every mirrored axis is switched off |
@@ -741,14 +745,20 @@ not notice is under [Brother: check these by hand](#brother-check-these-by-hand)
 | `G60`, `G100`, `M6` | Statistics and Time counts their travel at rapid |
 | Spiral with `Q` (`G2`, `G3`) | Multiplying X and Y leaves the block and warns |
 | Address Arithmetic | A count (`L`, `K`, …) or the angle `R` of `M19` chosen together with an axis is left as written and listed |
+| `I`, `J` of the two-wall cycles (`G181`, `G182`, `G185`, `G186`, `G189`) | They are levels on `Z`: left as written and listed when `X` or `Y` is multiplied or divided, and changed with `Z` when `Z` is chosen |
+| A feed in another word than `F` (`E` and `L` of the drilling cycles, `E` of the drill-and-tap and boring cycles) | Scale Feed changes only `F` and names it. `L` is never scaled |
+| `G4` with `P` or `X` | Statistics and Time counts the dwell. A block with both is listed as not readable |
+| `M98 P…` lines behind `M30` | No error. Any other line behind `M30` is still reported |
+| A stored drilling cycle that goes on under `G90` or `G91` | `R` and `Z` stay where they were written |
 | **Compare** and **Remove Comments** | Keep the comment on the program number line, the message texts of `#3000`, `#3006` and `#6000`, and a `%` inside a comment |
 
 **Refused or left.**
 
 | Blocks | Why |
 |---|---|
-| Expand Drilling Cycles writes out `G73` and `G83` (with `X Y Z R Q F K` only), `G81` (`X Y Z R F K`) and `G82` (the same and `P`) | A block with `W`, `V`, `E` or `L`, or with `P` outside `G82`, is refused, also when you select only the holes behind it. So are `G73` and `G83` without `Q` or with a negative `Q`. The other cycles are not described well enough to write out |
-| Expand Drilling Cycles on a program with `M410` or `M411` (pallet change) | It takes `Z` to zero, which gEdit cannot follow, so the whole program is refused. Selecting only the holes behind a new `Z` works |
+| Expand Drilling Cycles writes out `G73` and `G83` (with `X Y Z R Q F K` only), `G81` (`X Y Z R F K`) and `G82` (the same and `P`) | A block with `W`, `V`, `E` or `L`, or with `P` outside `G82`, is refused, also when you select only the holes behind it. So are `G73` and `G83` without `Q`. The other cycles are not described well enough to write out |
+| Expand Drilling Cycles at a block that a jump, a call or a skipped block can reach, where the ways differ | Refused until the program writes the level again |
+| `G53` under `G91` (a distance) | Rotate and Mirror refuse |
 | A drilling cycle after `G12`, `G13`, `G133`, `G134`, `G173` or `G183` | gEdit does not know the depth where the tool stands then |
 | Hole patterns `G36` to `G39` | Translate moves them; Rotate and Mirror refuse. The position after them is unknown |
 | Corner and slot measuring `G121`, `G122`, `G123`, `G129` | Translate, Rotate and Mirror refuse |
@@ -758,12 +768,9 @@ not notice is under [Brother: check these by hand](#brother-check-these-by-hand)
 | Probing moves `G31`, `G131`, `G132` | The position after them is not known, so a change that needs it is refused |
 | From `G51`, `G68` or `G168` until it ends | Scaling or rotation is in force |
 | `G141`, `G142` | Mirror refuses the program |
-| Two-wall cycles (`G181`, `G182`, `G185`, `G186`, `G189`) when `X` or `Y` is multiplied or divided | The whole cycle is left, also when `Z` is chosen with it. Rotate refuses a following hole that writes only `X` or only `Y`, and Extents calls `X` and `Y` "not resolved" although they could be read |
-| `G177`, `G178` with `E` | Rotate and Mirror refuse, as for `G81` with `E` |
-| Feeds in words other than `F` (`E` of the drill-and-tap and boring cycles) | Scale Feed changes only `F` and names the `E` it left. Scale Spindle Speed changes only `S`, never the `L` of a tapping cycle |
+| The spindle speed `L` of a drill-and-tap cycle | Scale Spindle Speed changes only `S` |
 | A tapping cycle or a thread | Its pitch and speed are left |
 | Spirals and cones (`G2`, `G3` with `L` or `Q`) | Extents and Statistics and Time call them "not resolved" |
-| `G4` with `X` | Statistics and Time lists it as not estimated; it reads only `P` |
 
 ### Brother: check these by hand
 
@@ -772,44 +779,25 @@ them.
 
 **A program can come out wrong.**
 
-- **A feed in `L`** (`G81`, `G82`, `G86`, `G181`, `G182`, `G186`): Scale Feed changes `F`, leaves
-  `L` and does not say so.
-- **Expand Drilling Cycles at a block that a jump or a call reaches** (after `GOTO`, or in a
-  subprogram behind `M30`): the return height can be that of the lines above, not of the call.
-- **A drilling cycle continued under `G91`:** gEdit reads the stored `R` and `Z` as distances
-  from the present height, so holes can be written out at the wrong depth. The same happens on
-  Fanuc.
-- **`G53` under `G91`:** the control moves by the values as distances. Mirror and Rotate leave
-  them as written.
 - **`M200`** (tool breakage check): gEdit counts on from the last `Z` written. Write `Z` again
   behind it.
-- **Scale Feed with a fixed number of decimals**, when your machine reads positions in whole
-  units and feeds in steps: a feed written without a point can come out far too large
-  (`F10001` at 95.5 % becomes `F9551.0`). Keep the decimals **As written**.
 
 **A report can be wrong or incomplete.**
 
-- **The tool list ignores `L`** of `G100` or `M6` (the next tool), so a later change without
-  `T` can show the wrong tool.
-- **Extents** takes no notice of the lower level `R` of `G87`, the depth and the later holes of
-  hole patterns (`G36` to `G39` after `K0`), the middle point of `G28` and `G30` and the target
-  of `G29`; it counts axis words in an `M98` block, and `Z` moves after `M410` or `M411` from
-  the old height.
+- **Extents** takes no notice of the depth and the later holes of hole patterns (`G36` to `G39`
+  after `K0`), and it counts axis words in an `M98` block although the control ignores them.
 - **A cone written with only the third centre letter** is read as a plain arc by Extents and
   Statistics and Time.
-- **Check Program** reports as an error the `M98 P…` list that the control allows behind `M30`,
-  and warns after a tool change under `M142` that the spindle was not started.
+- **Check Program** warns after a tool change under `M142` that the spindle was not started,
+  although the change does not stop the turning spindle.
 - **Alarms Check Program does not report:** some codes under scaling, mirroring or rotation
   (`G10 L2`, `L20`, `L98`, `L99`, corner `C` and `R`, spiral and cone), and `G17` to `G19` under
   `G68`. It allows three `M` codes in a block although your control may be set to one.
 
 **Refused more than needed.**
 
-- **A drilling cycle straight after `G100` or `M6`** is not written out: gEdit says that a level
-  is not known, even when the tool change wrote it. This meets the *Tool change* template followed
-  by *Drilling*.
-- **A cycle with `K0` and a position**: the next block can be refused with a message about the
-  level that does not name the `K0`.
+- **`G73` or `G83` with a negative `Q`** is not written out, although the control ignores the
+  sign.
 
 ## The Fanuc (ISO) lathe profile
 

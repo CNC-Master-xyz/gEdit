@@ -225,7 +225,10 @@ Multiplies `F` values by a percentage.
 With **As written** a value keeps the decimals it was written with. Whatever the decimals,
 the run warns when rounding puts a result more than 5 % away from the exact value (`F0.3`
 at 50 % becomes `F0.2`). Where the decimal point matters, a feed written without one never
-gets one, and a value that would round to zero is left as it was and reported.
+gets one, and a value that would round to zero is left as it was and reported. That also holds
+where the control counts feeds in steps although it reads positions in whole units (Haas with
+setting 162 on and setting 77 off, or a Fanuc lathe's feed per revolution while no machine is
+chosen): a fixed number of decimals does not add a point there.
 
 It leaves alone, and reports, the feeds it must not touch: **thread leads** (in a tapping
 or threading cycle the `F` carries a lead rather than a feed rate — the finding names the
@@ -235,7 +238,9 @@ under an address of its own — a chamfer feed `FRC=`, the `FA=` of a change of 
 conditions — is not the `F` word either; it is reported and left. An Okuma line that starts
 with `$` belongs to the block above it, whether or not a blank follows the `$`, so the lead
 a `G71` thread cycle carries on its `$` line is a thread lead like any other. Klartext
-`FMAX` and `FAUTO` are not numbers and are never touched; an `F` on a rapid block (`G0 … F`)
+A second feed word that the code help of a cycle describes as a feed (on Brother the `E` and `L`
+of the drilling cycles and the `E` of the drill-and-tap and boring cycles) is named in the results and
+left as written. `FMAX` and `FAUTO` are not numbers and are never touched; an `F` on a rapid block (`G0 … F`)
 is scaled like any other. A value written with a Klartext decimal comma (`F1000,5`) is
 scaled like any other and written back with its comma; a limit compares it correctly too.
 
@@ -457,6 +462,10 @@ even when the two are on separate lines.
 On an Okuma machining centre the tool is the `T` in the `M06` block, or the last one before it;
 a `T` alone only prepares the next tool.
 
+On a Brother program the tool is the `T` in the `G100` or `M6` block, or the last one before it.
+`L` in that block names the tool after it, so a later change without `T` is that tool; `L0`
+unloads.
+
 On a Sinumerik milling program the tool is the `T` before `M6`, or, on a machine set to
 change the tool by `T` alone, every `T`
 ([Machines](machines.md#sinumerik-diameter-programming-and-the-rest)). A Klartext
@@ -535,7 +544,7 @@ data the dialect does not have is not run; the general checks run on every diale
 
 | Check | Severity | What it finds |
 |---|---|---|
-| **Program frame** | error, warning | A program that runs into the next start marker or the closing `%` with no end code; code after the end or after the closing `%`, which never runs; the end written twice; a tape with only one `%`. Also a file that stops short: a Klartext program with no `END PGM`, or with an `END PGM` that names another program than its `BEGIN PGM`; a Sinumerik main program (`.MPF`, or no header) that has no `M30`, `M2`, `M17` or `RET` anywhere. One row, on the last line. A Sinumerik subprogram (`.SPF`, `_SPF` or `PROC`, or a file whose first line is a commented subprogram header `;%_N_<name>_SPF`) is not judged, because it may end at its last block; nor is an untitled document, a main program whose last block is an unconditional jump (`GOTOB`, `GOTOF`, `GOTO`), or the data section of an archive (`%_N_<n>_<m>_MPF`, `<m>` not 0) |
+| **Program frame** | error, warning | A program that runs into the next start marker or the closing `%` with no end code; code after the end or after the closing `%`, which never runs; the end written twice; a tape with only one `%`. Also a file that stops short: a Klartext program with no `END PGM`, or with an `END PGM` that names another program than its `BEGIN PGM`; a Sinumerik main program (`.MPF`, or no header) that has no `M30`, `M2`, `M17` or `RET` anywhere. One row, on the last line. A Sinumerik subprogram (`.SPF`, `_SPF` or `PROC`, or a file whose first line is a commented subprogram header `;%_N_<name>_SPF`) is not judged, because it may end at its last block; nor is an untitled document, a main program whose last block is an unconditional jump (`GOTOB`, `GOTOF`, `GOTO`), or the data section of an archive (`%_N_<n>_<m>_MPF`, `<m>` not 0) On Brother, a list of `M98 P…` calls behind `M30` is allowed. |
 | **Spindle** | warning | A cut while the spindle is stopped (the row names the code that stopped it; a Klartext `L` with no coordinate word is no cut, and the words of a cycle definition written behind a bare `L`, such as `L CYCL DEF 32.1 T0.05`, are not read as a move), or a cut before the program starts a spindle. The second is reported only in a program that starts a spindle somewhere, because a subprogram runs under its caller's spindle |
 | **Spindle after tool change** | warning | The first cut after a tool change with no spindle start in between. Only on a machining centre, whose tool change stops the spindle; a turret does not |
 | **Tool change in a cycle** | warning | A tool change while a modal cycle, or a modal call such as `MCALL` or Klartext `M89`, is in force |
@@ -762,6 +771,9 @@ is measured from the initial level, so the word is no step from where the tool s
 depth is worked out from the holes. `K` is the number of holes, each one the plane
 increment further under `G91`; `K0` drills none and moves nothing. The two peck values do not matter here, because they shape the moves between the
 R point and the bottom and never a level outside them: the extents do not ask for them.
+The `R` and `Z` of a stored cycle stay where they were written, also when the program goes on
+under `G90` or `G91`. A back boring cycle (`G87` on Fanuc and Mazak, `G77` on Haas and Mazak)
+counts its `R` point, which lies below the part.
 
 A subprogram call is not followed: the called blocks are read where they stand in the
 file. A selection is read with the lines above it, as in the program checks.
@@ -854,6 +866,16 @@ Left empty, the values are read in the units of the program.
   does not use the positions from before. The same holds after a Fanuc probe move `G31` (the
   probe can stop it early) and after a Klartext label. Write the position and the level first
   (`G0 X10. Y10. Z50.`). The X and Y of the first hole after a tool change are always written.
+  Where the tool change moves in its own block (Brother `G100 T1 X… Y… G43 Z… H…`), the
+  positions it writes count. After Brother `M410` or `M411` write `Z` again.
+- **A block that more than one way leads to** (the target of a `GOTO`, a loop, a call by block
+  number, the block below one that `/` can skip). Where the level, the distance mode, the units,
+  the plane, the return mode or the cycle data differ between the ways, the cycle is refused
+  (`start-unknown` for a level) until the program writes it again. It is also refused when a jump
+  passes the block that would get back the motion code or the feed after the cycle.
+- **An `R` point moved in the other distance mode** (`G90`/`G91`) while the depth is a distance
+  from it (`param-unknown`). A stored cycle otherwise keeps its `R` and `Z` where they were
+  written when the mode changes.
 - **`G98` with a start level at or below the bottom of the hole.** The cycle returns to that
   level, so there would be no move out of the hole before the next one.
 - **Blocks under `MCALL` that run the cycle without a position.** A block that writes only a
@@ -1013,7 +1035,10 @@ machine chosen**, a word whose value depends on the machine is left as written a
 unless every preset of the dialect would write the same result. A count or a number that
 belongs to a code (the repeat count `K` or `L`, the `P` of a subprogram call) changes only
 when its address is chosen without an axis or an arc centre; beside them it is left as
-written and listed. A dwell or a block number changes only when you choose its address.
+written and listed. The same holds for an angle a code writes under a letter that is no axis (the
+`R` of Haas and Brother `M19`, `RS=` of an Okuma machining centre, the `A` of an Okuma lathe
+taper): it is listed as an angle. A dwell or a block number changes only when you choose its
+address.
 
 **The tool direction is not an arc centre.** On a Fanuc mill, `I`, `J` and `K` under `G43.5`,
 `G41.6` or `G42.6` are the direction of the tool, not the centre of an arc, and they stay so
@@ -1574,6 +1599,7 @@ words some of them in its own terms, for example for a cycle call with a positio
 | All three | `frame` | A coordinate rotation, mirror, scaling, polar command or tilted plane is in force here; gEdit cannot tell where these positions are. Move the path without it, or cancel it first. |
 | All three | `coordinate-shift` | This block sets or shifts the coordinate system: a local shift, a coordinate set, a data setting, or a write into a system variable. The positions after it are in another system, and gEdit cannot tell which. |
 | All three | `intermediate-point` | The return to the reference point goes through this absolute intermediate point, which the transform would move; write it as an incremental zero return or check it by hand. |
+| Rotate and mirror | `machine-distance` | A machine position written as a distance (under `G91`, or as `U`, `V` or `W`): the control takes no position from it, so gEdit cannot tell what the block does. Write it under `G90`, or turn the block by hand. |
 | Rotate and mirror | `rotary-word` | A rotary axis moves to an angle other than 0 here, or stands at one; turning or mirroring the path would need its angle changed too, which gEdit does not do. |
 | Translate | `rotary-turned` | A rotary axis stands turned here and tool centre point control is off, so a shift of the program is not a shift of these machine axes. |
 | Rotate and mirror | `shift-increment` | An incremental move along an axis the program has not written absolutely since the zero point was shifted or the work offset changed (`TRANS`, `ATRANS`, `G54` to `G57`, `G500`); with the control's setting `SD42440` at 1 such a move also travels the change of the shift, which a turn or a mirror cannot carry over. Write the axis absolutely first. |
@@ -1591,6 +1617,10 @@ plane, unit, frame or cycle than the lines above it is refused (`jump`); where t
 the same, the program is moved as written. `G53`, `M91`, `SUPA` and an incremental return
 (`G91 G28 Z0.`) are left as written and listed as information; a return through an
 **absolute** intermediate point (`G90 G28 Z50.`) refuses the run (`intermediate-point`).
+Rotate and Mirror refuse a `G53` written under `G91` (`machine-distance`) when the change would
+alter the distance: a Fanuc-style control takes no position from it, and Mazak moves by the
+values. A distance of 0, or along an axis the command does not change, stays as written, and
+Translate leaves the block as it is.
 
 **The program around the block**
 
