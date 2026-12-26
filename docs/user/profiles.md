@@ -628,7 +628,7 @@ them too. All are off when they are not written.
 | `syntax.stringEscape` | One character that puts a quote into a text in quotes (`"SAY \"GO\""`) |
 | `syntax.macros` | A pattern with the groups `name` and `text` for a stored text (`#DEF "NAME"="…"`). A string that stands in a block is then code, and Renumber looks into it |
 | `syntax.blockNumber.targetMark` | One character behind a block number that marks a place to jump to: `:` in `N90:`. Renumber keeps it, and `N90` and `N90:` are two blocks |
-| `syntax.keepNameCase` | `true`: Convert Case and the upper case while you type leave labels, variables and names as written |
+| `syntax.keepNameCase` | `true`: Convert Case and the upper case while you type leave labels, variables, names and a bracket that stands on its own (`[Loop1]`, `[V.P.Len>5]`) as written |
 | `syntax.speedsUnread` | `true` when gEdit cannot tell which words are spindle speeds. Scale Spindle Speeds then refuses the program and says why |
 | `numbering.references[].inBrackets` | `true` when the block numbers of this jump stand in square brackets behind the word (`#RPT [N30,N40]`) |
 | `numbering.refuse` | Patterns for lines that name a block in a way gEdit does not follow. Renumber and Remove Block Numbers then change nothing and name the line |

@@ -11,6 +11,7 @@ import { BUILTIN_PROFILE_JSON } from '$lib/data/profiles';
 import { compileProfile } from '$lib/core/profiles/compile';
 import type { CompiledProfile, Profile } from '$lib/core/profiles/types';
 import { expectWithin, fastest } from '../../../../tests/unit/helpers/budget';
+import { convertCase } from '$lib/core/transforms/convertCase';
 import { decideUppercase, isBlankLine, keepsCase, uppercaseOf, wouldJoinBlocks } from './typing';
 import type { JoinSelection, KeyInput, TypingSite } from './typing';
 
@@ -387,12 +388,31 @@ describe('Fagor (D7.7)', () => {
 
   it('leaves comments, texts and the name behind a call as typed', () => {
     expect(typeLtr(fagor, '|', 'g0 (rough pass) x5 ; side m3')).toBe('G0 (rough pass) X5 ; side m3');
-    expect(typeLtr(fagor, '|', '#msg ["tool worn", p1]')).toBe('#MSG ["tool worn", P1]');
+    expect(typeLtr(fagor, '|', '#msg ["tool worn", p1]')).toBe('#MSG ["tool worn", p1]');
     expect(typeLtr(fagor, 'LL |', 'slot_x5')).toBe('LL slot_x5');
     // The name of a variable, alone and inside a word.
     expect(typeLtr(fagor, 'V.P.|=5', 'len')).toBe('V.P.len=5');
     expect(typeLtr(fagor, 'G1 X[V.P.|]', 'len')).toBe('G1 X[V.P.len]');
     expect(typeLtr(fagor, 'G1 X[|]', 'p1*sin[p2]')).toBe('G1 X[P1*SIN[P2]]');
+  });
+
+  it('keeps what Convert Case keeps, letter by letter', () => {
+    const ctx = { cp: fagor, codes: [], options: { case: 'upper' }, firstLine: 1, document: null } as never;
+    for (const [typed, read] of [
+      ['$if [V.P.Len>5] $goto n5', '$IF [V.P.Len>5] $GOTO N5'],
+      ['p1=[V.P.Len*2]', 'P1=[V.P.Len*2]'],
+      ['#msg ["Len %d",V.P.Len]', '#MSG ["Len %d",V.P.Len]'],
+      ['#rpt [n5,n7,V.P.Count]', '#RPT [n5,n7,V.P.Count]'],
+      ['#rpt [[Start],[End],2]', '#RPT [[Start],[End],2]'],
+      ['#exblk [g1 x[V.P.Len]]', '#EXBLK [g1 x[V.P.Len]]'],
+      ['$goto [Loop1]', '$GOTO [Loop1]'],
+      ['g1 x[V.P.Len+p1] yV.P.Wid', 'G1 X[V.P.Len+P1] YV.P.Wid'],
+    ]) {
+      expect(typeLtr(fagor, '|', typed)).toBe(read);
+      expect(convertCase.run([typed], ctx).lines, typed).toEqual([read]);
+    }
+    // Convert Case leaves the whole block with `x=` as it is and says so.
+    expect(typeLtr(fagor, '|', 'x=[V.P.Len]')).toBe('X=[V.P.Len]');
   });
 
   it('leaves the lines of a comment over several lines as typed', () => {

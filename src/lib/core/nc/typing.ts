@@ -108,7 +108,7 @@ function keptAt(line: string, at: number, cp: CompiledProfile, prev: ReturnType<
     if (token.start > at) break;
     if (token.end > at) {
       if (cp.profile.syntax?.keepNameCase === true) {
-        if (isNameToken(token)) return true;
+        if (NAME_KINDS.has(token.kind)) return true;
         if (token.kind === 'word' && variableNamesIn(token.text, cp).some(({ start, end }) => token.start + start <= at && at < token.start + end)) return true;
       }
       return KEPT_KINDS.has(token.kind) || inQuotes(line, token.start, at, cp) || isProgramName(token.text, cp);
@@ -118,13 +118,10 @@ function keptAt(line: string, at: number, cp: CompiledProfile, prev: ReturnType<
 }
 
 /**
- * D7.7 (`syntax.keepNameCase`): a label, a variable, and a bracket that holds one name only, because a
- * jump writes its label so (`$GOTO [Loop1]`). The formula in `X[P1*2]` is code like the word itself.
+ * D7.7 (`syntax.keepNameCase`): a label, a variable, and a bracket that stands on its own (`$GOTO [Loop1]`,
+ * `$IF [V.P.Len>5]`), the same tokens Convert Case keeps. The formula in `X[P1*2]` is code like the word itself.
  */
-function isNameToken(token: { kind: TokenKind; text: string }): boolean {
-  if (token.kind === 'label' || token.kind === 'variable') return true;
-  return token.kind === 'expression' && /^\[[A-Za-z0-9]*\]?$/.test(token.text);
-}
+const NAME_KINDS: ReadonlySet<TokenKind> = new Set<TokenKind>(['label', 'variable', 'expression']);
 
 /**
  * Owner decision of 2026-10-09 (M13 review NC-7): a program **name** in place of a number
