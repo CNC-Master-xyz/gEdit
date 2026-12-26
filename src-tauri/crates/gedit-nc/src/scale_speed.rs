@@ -752,8 +752,6 @@ fn selected_spindle(block: &[BlockLine], tracker: &FeedModeTracker) -> Option<St
 struct Speeds<'p, 'a> {
     params: &'p Params,
     codes: Rc<CodeEntries<'a>>,
-    /// The master spindle the program names (`SETMS(3)`), also where it is the main spindle.
-    master: Option<String>,
     angle: Angle,
 }
 
@@ -770,10 +768,7 @@ impl<'a> tap_words::Reader<'a> for Speeds<'_, 'a> {
             let entries = line.entries.iter().copied();
             set_spindle_word(&mut self.angle, codes, entries, program.number(line.index));
         }
-        let mut out = Values {
-            words: Vec::new(),
-            master: self.master.clone(),
-        };
+        let mut out = Values::default();
         // What is no speed: a clamp, a dwell's revolutions, a macro call's argument.
         let clamp = flags
             .written
@@ -789,19 +784,24 @@ impl<'a> tap_words::Reader<'a> for Speeds<'_, 'a> {
                     continue;
                 }
                 let value = &line.tokens[word.value];
+                // The plain `S` drives the master spindle, unless the block says another one.
+                let plain = word.kind == WordKind::Speed && other.is_none();
+                let spindle = match word.kind {
+                    WordKind::Speed => other.clone().or(out.master.clone().flatten()),
+                    _ => word.spindle,
+                };
                 out.words.push(tap_words::Word {
                     place: (line.index, value.start),
-                    spindle: match word.kind {
-                        WordKind::Speed => other.clone().or_else(|| self.master.clone()),
-                        _ => word.spindle,
-                    },
+                    spindles: vec![spindle],
+                    plain: plain && out.master.is_none(),
                     number: true,
                     tool_call: false,
+                    optional: false,
                 });
             }
             // A block that chooses the master spindle changes the words behind it.
             if let Some((spindle, _)) = spindle_choice(&line.tokens, tracker) {
-                self.master = spindle;
+                out.master = Some(spindle);
             }
         }
         out
@@ -850,8 +850,11 @@ fn report_tap(
             format!("{} stands in a {} block", word.name, code)
         } else {
             format!(
-                "{} is the speed in force when the {} block on line {} runs",
-                word.name, code, tap_line
+                "{} {} the speed in force when the {} block on line {} runs",
+                word.name,
+                mark.is(),
+                code,
+                tap_line
             )
         };
         findings.add(
@@ -873,8 +876,11 @@ fn report_tap(
         format!("{} is the speed of a tapping block ({})", word.name, code)
     } else {
         format!(
-            "{} is the speed in force when the tapping block on line {} ({}) runs",
-            word.name, tap_line, code
+            "{} {} the speed in force when the tapping block on line {} ({}) runs",
+            word.name,
+            mark.is(),
+            tap_line,
+            code
         )
     };
     findings.add(
@@ -1424,7 +1430,6 @@ fn walk(
     let mut speeds = Speeds {
         params,
         codes: Rc::clone(codes),
-        master: None,
         angle: None,
     };
     let taps = tap_words::find(program, cp, codes, &mut speeds);

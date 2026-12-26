@@ -289,7 +289,8 @@ fn doubled(body: &[&str]) -> Vec<String> {
 const RIGID_TAP: &str = "N20 G207 Q200=2 Q201=-20 Q239=+1 Q203=+0 Q204=50 *";
 
 /// A cycle is defined once and runs at the next `G79`, `M99` or at every position under `M89`
-/// (530a p. 303–304), so the speed of a tap is the one in force there.
+/// (530a p. 303–304), so the speed of a tap is the one in force there. The `S300` of the first
+/// block is in force at the definition only, where nothing is cut.
 #[test]
 fn the_speed_a_tap_runs_at_is_not_scaled() {
     assert_eq!(
@@ -300,27 +301,27 @@ fn the_speed_a_tap_runs_at_is_not_scaled() {
             "N50 S800 *",
             "N60 X+20 *"
         ]),
-        ["300", "500", "1600"]
+        ["600", "500", "1600"]
     );
     let older = "N20 G84 P01 2 P02 -20 P03 0 P04 500 *";
     assert_eq!(
         doubled(&[older, "N30 X+10 S500 *", "N40 G79 *"]),
-        ["300", "500"]
+        ["600", "500"]
     );
     assert_eq!(
         doubled(&[RIGID_TAP, "N30 T5 G17 S500 *", "N40 G79:G01 X+10 *"]),
-        ["300", "500"]
+        ["600", "500"]
     );
     assert_eq!(
         doubled(&[RIGID_TAP, "N30 S500 *", "N40 G220 Q216=+50 *"]),
-        ["300", "500"]
+        ["600", "500"]
     );
     // A subprogram or a program may run the cycle, whatever is defined after the call.
     let drill = "N50 G200 Q200=2 *";
     for call in ["N40 L4,0 *", "N40 L \"TAPS\",2 *", "N40 %TAPS *"] {
         assert_eq!(
             doubled(&[RIGID_TAP, "N30 S500 *", call, drill]),
-            ["300", "500"],
+            ["600", "500"],
             "{call}"
         );
     }
@@ -335,7 +336,7 @@ fn the_speed_a_tap_runs_at_is_not_scaled() {
         .into_iter()
         .chain(["N30 S500 *", "N40 X+10 M99 *"])
         .collect();
-    assert_eq!(doubled(&body), ["300", "500"]);
+    assert_eq!(doubled(&body), ["600", "500"]);
 }
 
 #[test]
@@ -373,7 +374,7 @@ fn a_speed_no_tap_runs_at_is_scaled() {
             drill,
             "N50 X+10 M99 *"
         ]),
-        ["300", "1000"]
+        ["600", "1000"]
     );
 }
 

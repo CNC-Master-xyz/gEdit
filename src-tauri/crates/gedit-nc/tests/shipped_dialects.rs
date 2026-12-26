@@ -1302,7 +1302,8 @@ fn klartext_speeds_doubled(program: &[&str]) -> Vec<String> {
 }
 
 /// A called program part may run the defined cycle, also when another cycle is defined between
-/// the call and the part in the text.
+/// the call and the part in the text. `S300` is in force at the definition only, where nothing is
+/// cut, so it is an ordinary speed.
 #[test]
 fn the_speed_of_a_tap_that_a_called_program_part_runs_is_not_scaled() {
     let speeds = |call: &str| {
@@ -1325,11 +1326,11 @@ fn the_speed_of_a_tap_that_a_called_program_part_runs_is_not_scaled() {
             "12 END PGM P MM",
         ])
     };
-    assert_eq!(speeds("4 CALL LBL 1"), ["300", "500", "1400"]);
-    assert_eq!(speeds("4 CALL PGM HOLES.H"), ["300", "500", "1400"]);
+    assert_eq!(speeds("4 CALL LBL 1"), ["600", "500", "1400"]);
+    assert_eq!(speeds("4 CALL PGM HOLES.H"), ["600", "500", "1400"]);
     assert_eq!(
         speeds("4 L X+10 R0 FMAX ; CALL LBL 1"),
-        ["300", "1000", "1400"]
+        ["600", "1000", "1400"]
     );
 }
 

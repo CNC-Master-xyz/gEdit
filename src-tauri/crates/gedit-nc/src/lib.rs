@@ -69,6 +69,7 @@ pub mod run;
 pub mod scale_feed;
 pub mod scale_speed;
 pub mod script;
+mod tap_search;
 mod tap_words;
 pub mod time_estimate;
 pub mod tool_list;

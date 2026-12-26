@@ -1570,3 +1570,704 @@ fn the_speed_of_each_spindle_that_may_tap_is_left() {
         ),
     ]);
 }
+
+/// A hole pattern in a subprogram, drilled first and tapped after: the values of the drill are not
+/// the tap's, although the same block taps later.
+#[test]
+fn a_drill_that_shares_its_hole_pattern_with_a_tap_is_scaled() {
+    hold(&[
+Tap { entry: "heidenhain-klartext/defaults", command: SPEED, program: &["TOOL CALL 1 Z S3000 F400", "L Z+100 R0 FMAX M3", "CYCL DEF 200 BOHREN Q200=2 Q201=-20 Q206=400 Q202=5 Q210=0 Q203=+0 Q204=50 Q211=0", "CALL LBL 1", "TOOL CALL 2 Z S500 F625", "L Z+100 R0 FMAX M3", "CYCL DEF 206 GEW. Q200=2 Q201=-20 Q206=AUTO Q211=0 Q203=+0 Q204=50", "CALL LBL 1", "L Z+100 R0 FMAX M30", "LBL 1", "L X+10 Y+10 R0 FMAX M99", "L X+90 Y+10 R0 FMAX M99", "LBL 0"], changed: &[(1, "TOOL CALL 1 Z S1500 F400")], says: &[(5, "tapping block on line 7 (CYCL DEF 206)")] },
+Tap { entry: "heidenhain-klartext/defaults", command: FEED, program: &["TOOL CALL 1 Z S3000 F400", "L Z+100 R0 FMAX M3", "CYCL DEF 200 BOHREN Q200=2 Q201=-20 Q206=400 Q202=5 Q210=0 Q203=+0 Q204=50 Q211=0", "CALL LBL 1", "TOOL CALL 2 Z S500 F625", "L Z+100 R0 FMAX M3", "CYCL DEF 206 GEW. Q200=2 Q201=-20 Q206=AUTO Q211=0 Q203=+0 Q204=50", "CALL LBL 1", "L Z+100 R0 FMAX M30", "LBL 1", "L X+10 Y+10 R0 FMAX M99", "L X+90 Y+10 R0 FMAX M99", "LBL 0"], changed: &[(1, "TOOL CALL 1 Z S3000 F200")], says: &[(5, "CYCL DEF 206 on line 7 can ask for it (AUTO)")] },
+Tap { entry: "heidenhain-klartext/defaults", command: SPEED, program: &["TOOL CALL 1 Z S4000", "L Z+100 R0 FMAX M3", "CYCL DEF 240 ZENTRIEREN Q200=2 Q343=0 Q201=-2 Q344=0 Q206=150 Q211=0 Q203=+0 Q204=50", "CALL LBL 1", "TOOL CALL 2 Z S3000", "CYCL DEF 200 BOHREN Q200=2 Q201=-20 Q206=400 Q202=5 Q210=0 Q203=+0 Q204=50 Q211=0", "CALL LBL 1", "TOOL CALL 3 Z S500", "CYCL DEF 207 GEW. Q200=2 Q201=-20 Q239=+1.25 Q203=+0 Q204=50", "CALL LBL 1", "M30", "LBL 1", "L X+10 Y+10 R0 FMAX M99", "LBL 0"], changed: &[(1, "TOOL CALL 1 Z S2000"), (5, "TOOL CALL 2 Z S1500")], says: &[(8, "(CYCL DEF 207)")] },
+Tap { entry: "heidenhain-iso/defaults", command: SPEED, program: &["%A G71 *", "N10 T1 G17 S3000 *", "N20 G00 G90 Z+100 M3 *", "N30 G200 Q200=2 Q201=-20 Q206=400 Q202=5 Q210=0 Q203=+0 Q204=50 Q211=0 *", "N40 L1,0 *", "N50 T2 G17 S500 *", "N60 G207 Q200=2 Q201=-20 Q239=1.25 Q203=+0 Q204=50 *", "N70 L1,0 *", "N80 M30 *", "N90 G98 L1 *", "N100 X+10 Y+10 M99 *", "N110 G98 L0 *", "N99999999 %A G71 *"], changed: &[(2, "N10 T1 G17 S1500 *")], says: &[(6, "(G207)")] },
+Tap { entry: "fanuc-gcode/defaults", command: SPEED, program: &["O1000", "S3000 M3", "G99 G81 X10. Y10. Z-20. R2. F400.", "M98 P2000", "S500 M3", "G1 Z50. F625.", "G99 G84 X10. Y10. Z-20. R5.", "M98 P2000", "M30", "O2000", "X90.", "Y90.", "G80", "M99"], changed: &[(2, "S1500 M3")], says: &[(5, "tapping block on line 7 (G84)")] },
+Tap { entry: "fanuc-gcode/defaults", command: FEED, program: &["O1000", "S3000 M3", "G99 G81 X10. Y10. Z-20. R2. F400.", "M98 P2000", "S500 M3", "G1 Z50. F625.", "G99 G84 X10. Y10. Z-20. R5.", "M98 P2000", "M30", "O2000", "X90.", "Y90.", "G80", "M99"], changed: &[(3, "G99 G81 X10. Y10. Z-20. R2. F200.")], says: &[(6, "tapping block on line 7 (G84)")] },
+Tap { entry: "okuma-osp-mill/defaults", command: SPEED, program: &["O1000", "S3000 M3", "G81 X10 Y10 Z-20 R2 F400", "CALL O2000", "S500 M3", "G84 X10 Y10 Z-20 R5 F625", "CALL O2000", "M02", "O2000", "X90", "Y90", "G80", "RTS"], changed: &[(2, "S1500 M3")], says: &[(5, "tapping block on line 6 (G84)")] },
+    ]);
+}
+
+/// The tapping cycle and the hole stand in different programs or parts: what is active follows the
+/// ways, not the order of the lines.
+#[test]
+fn a_cycle_that_begins_in_a_subprogram_is_followed() {
+    hold(&[
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: FEED,
+            program: &[
+                "TOOL CALL 1 Z S500 F625",
+                "CALL LBL 10",
+                "L X+0 Y+0 R0 FMAX M99",
+                "TOOL CALL 2 Z S3000 F400",
+                "L X+0 Y+0 F AUTO",
+                "M30",
+                "LBL 10",
+                "CYCL DEF 206 GEW. Q200=2 Q201=-20 Q206=AUTO Q211=0 Q203=+0 Q204=50",
+                "LBL 0",
+            ],
+            changed: &[(4, "TOOL CALL 2 Z S3000 F200")],
+            says: &[(1, "(AUTO)")],
+        },
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: SPEED,
+            program: &[
+                "CALL LBL 10",
+                "TOOL CALL 1 Z S500",
+                "L X+0 Y+0 R0 FMAX M99",
+                "TOOL CALL 2 Z S3000",
+                "M30",
+                "LBL 10",
+                "CYCL DEF 207 GEW. Q200=2 Q201=-20 Q239=+1.25 Q203=+0 Q204=50",
+                "LBL 0",
+            ],
+            changed: &[(4, "TOOL CALL 2 Z S1500")],
+            says: &[(2, "(CYCL DEF 207)")],
+        },
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: SPEED,
+            program: &[
+                "O1",
+                "S500 M3",
+                "G84 X0. Y0. Z-10. R2. F625.",
+                "M98 P100",
+                "G80",
+                "M30",
+                "O100",
+                "X10.",
+                "S400",
+                "X20.",
+                "M99",
+            ],
+            changed: &[],
+            says: &[(2, "(G84)"), (9, "(G84)")],
+        },
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: SPEED,
+            program: &[
+                "O1",
+                "S2000",
+                "IF[#1EQ1]GOTO10",
+                "G84 X0. Y0. Z-10. R2. F625.",
+                "GOTO20",
+                "N10 G81 X0. Y0. Z-10. R2. F100.",
+                "N20 S400",
+                "X10.",
+                "X20.",
+                "G80",
+                "M30",
+            ],
+            changed: &[],
+            says: &[(
+                7,
+                "S400 can be the speed in force when the tapping block on line 8 (G84) runs",
+            )],
+        },
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: SPEED,
+            program: &[
+                "O1",
+                "S500 M3",
+                "G84 X0. Y0. Z-10. R2. F625.",
+                "/G80",
+                "S900",
+                "X10.",
+                "G80",
+                "M30",
+            ],
+            changed: &[],
+            says: &[(5, "S900 can be")],
+        },
+    ]);
+}
+
+/// 840D sl NC programming, EN 2020, p. 527 and 528: the subprogram runs that many times.
+#[test]
+fn a_call_with_a_count_behind_a_bare_name_is_followed() {
+    hold(&[
+        Tap {
+            entry: "sinumerik-mill/defaults",
+            command: SPEED,
+            program: &[
+                "%_N_MAIN_MPF",
+                "S500 M3",
+                "TAPSUB P3",
+                "S2000 M3",
+                "G1 X0 F100",
+                "M30",
+                "%_N_TAPSUB_SPF",
+                "G91 G0 X20",
+                "CYCLE84(10,0,2,-20,,0,3,,1.25,0)",
+                "M17",
+            ],
+            changed: &[(4, "S1000 M3")],
+            says: &[(2, "tapping block on line 9 (CYCLE84)")],
+        },
+        Tap {
+            entry: "sinumerik-mill/defaults",
+            command: SPEED,
+            program: &[
+                "%_N_MAIN_MPF",
+                "S500 M3",
+                "N40 TAPSUB P=3",
+                "S2000 M3",
+                "G1 X0 F100",
+                "M30",
+                "%_N_TAPSUB_SPF",
+                "CYCLE84(10,0,2,-20,,0,3,,1.25,0)",
+                "M17",
+            ],
+            changed: &[(4, "S1000 M3")],
+            says: &[(2, "(CYCLE84)")],
+        },
+    ]);
+}
+
+/// Fanuc 0i-F Plus, B-64694EN, p. 483 to 485: the macro of G66 runs behind every block that moves,
+/// not in its own block. 840D sl NC programming, EN 2020, p. 528 to 530, and OSP-P200M,
+/// MG33-018-R11, p. 190: MCALL and MODIN do the same.
+#[test]
+fn a_modal_call_of_an_own_subprogram_runs_at_the_positions() {
+    hold(&[
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: SPEED,
+            program: &[
+                "O1",
+                "G66 P9010",
+                "S500 M3",
+                "G0 X10. Y10.",
+                "X20.",
+                "G67",
+                "S2000",
+                "G1 X0. F100.",
+                "M30",
+                "O9010",
+                "G84 Z-10. R2. F625.",
+                "G80",
+                "M99",
+            ],
+            changed: &[(7, "S1000")],
+            says: &[(3, "tapping block on line 11 (G84)")],
+        },
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: SPEED,
+            program: &[
+                "O1",
+                "S500 M3",
+                "G66 P9010",
+                "X10.",
+                "S300",
+                "X20.",
+                "G67",
+                "M30",
+                "O9010",
+                "G84 Z-10. R2. F625.",
+                "G80",
+                "M99",
+            ],
+            changed: &[],
+            says: &[(2, "(G84)"), (5, "(G84)")],
+        },
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: FEED,
+            program: &[
+                "O1",
+                "S500 M3",
+                "G66 P9010",
+                "G0 X10. Y10. F625.",
+                "X20.",
+                "G67",
+                "G1 X0. F100.",
+                "M30",
+                "O9010",
+                "G84 Z-10. R2.",
+                "G80",
+                "M99",
+            ],
+            changed: &[(7, "G1 X0. F50.")],
+            says: &[(4, "(G84)")],
+        },
+        Tap {
+            entry: "sinumerik-mill/defaults",
+            command: SPEED,
+            program: &[
+                "%_N_MAIN_MPF",
+                "MCALL TAPSUB",
+                "S500 M3",
+                "G0 X10 Y10",
+                "X20",
+                "MCALL",
+                "S2000 M3",
+                "G1 X0 F100",
+                "M30",
+                "%_N_TAPSUB_SPF",
+                "CYCLE84(10,0,2,-20,,0,3,,1.25,0)",
+                "M17",
+            ],
+            changed: &[(7, "S1000 M3")],
+            says: &[(3, "(CYCLE84)")],
+        },
+        Tap {
+            entry: "okuma-osp-mill/defaults",
+            command: SPEED,
+            program: &[
+                "O1",
+                "MODIN OTAP",
+                "S500 M3",
+                "G0 X10 Y10",
+                "X20",
+                "MODOUT",
+                "S2000",
+                "G1 X0 F100",
+                "M02",
+                "OTAP",
+                "G84 Z-10 R2 F625",
+                "G80",
+                "RTS",
+            ],
+            changed: &[(7, "S1000")],
+            says: &[(3, "(G84)")],
+        },
+    ]);
+}
+
+/// The master spindle at the tap depends on the way there: where two ways disagree, both speeds
+/// are left.
+#[test]
+fn the_master_spindle_is_followed_along_the_ways() {
+    hold(&[
+        Tap {
+            entry: "sinumerik/defaults",
+            command: SPEED,
+            program: &[
+                "S500 M3",
+                "SETMS(1)",
+                "IF R1==1",
+                "S600 M3",
+                "ENDIF",
+                "CYCLE84(10,0,2,-20,,0,3,,1.25,0)",
+                "M30",
+            ],
+            changed: &[],
+            says: &[(1, "(CYCLE84)"), (4, "(CYCLE84)")],
+        },
+        Tap {
+            entry: "sinumerik/defaults",
+            command: SPEED,
+            program: &[
+                "S500 M3",
+                "IF R1==1",
+                "SETMS(2)",
+                "S1000 M3",
+                "ENDIF",
+                "CYCLE84(10,0,2,-20,,0,3,,1.25,0)",
+                "M30",
+            ],
+            changed: &[],
+            says: &[(1, "(CYCLE84)"), (4, "drives spindle 2")],
+        },
+        Tap {
+            entry: "sinumerik/defaults",
+            command: SPEED,
+            program: &[
+                "%_N_MAIN_MPF",
+                "S500 M3",
+                "TAPSUB",
+                "SETMS(2)",
+                "S1000 M3",
+                "G1 X0 F0.2",
+                "M30",
+                "%_N_TAPSUB_SPF",
+                "CYCLE84(10,0,2,-20,,0,3,,1.25,0)",
+                "M17",
+            ],
+            changed: &[],
+            says: &[(2, "(CYCLE84)")],
+        },
+        // One subprogram taps on both spindles: the turning speeds in front are ordinary ones.
+        Tap {
+            entry: "sinumerik/defaults",
+            command: SPEED,
+            program: &[
+                "%_N_MAIN_MPF",
+                "S3000 M3",
+                "G1 X0 F0.2",
+                "S500 M3",
+                "TAPSUB",
+                "S2000 M3",
+                "G1 X0",
+                "SETMS(2)",
+                "S800 M3",
+                "TAPSUB",
+                "M30",
+                "%_N_TAPSUB_SPF",
+                "CYCLE84(10,0,2,-20,,0,3,,1.25,0)",
+                "M17",
+            ],
+            changed: &[(2, "S1500 M3"), (6, "S1000 M3")],
+            says: &[(4, "(CYCLE84)"), (9, "drives spindle 2")],
+        },
+        Tap {
+            entry: "sinumerik/defaults",
+            command: SPEED,
+            program: &[
+                "SETMS(1)",
+                "S600 M3",
+                "IF R1==1",
+                "SETMS",
+                "ENDIF",
+                "S900 M3",
+                "S500 M3",
+                "CYCLE84(10,0,2,-20,,0,3,,1.25,0)",
+                "M30",
+            ],
+            changed: &[(2, "S300 M3"), (6, "S450 M3")],
+            says: &[(7, "(CYCLE84)")],
+        },
+        // The program names spindle 1 and gives it no speed: `S2=` is not the tap's.
+        Tap {
+            entry: "sinumerik/defaults",
+            command: SPEED,
+            program: &[
+                "S500 M3",
+                "SETMS(1)",
+                "S2=1000 M2=3",
+                "CYCLE84(10,0,2,-20,,0,3,,1.25,0)",
+                "M30",
+            ],
+            changed: &[],
+            says: &[(1, "(CYCLE84)"), (3, "the speed of spindle 2")],
+        },
+    ]);
+}
+
+/// Nobody knows where a computed jump or call goes, and a tap can stand behind a call there.
+#[test]
+fn a_computed_jump_or_call_reaches_a_tap_behind_a_call() {
+    hold(&[
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: SPEED,
+            program: &[
+                "O1",
+                "S500 M3",
+                "GOTO#1",
+                "N10 S2000 M3",
+                "G1 X10. F300.",
+                "N20 M98 P100",
+                "M30",
+                "O100",
+                "G84 X0. Y0. Z-10. R2. F625.",
+                "G80",
+                "M99",
+            ],
+            changed: &[],
+            says: &[(2, "GOTO"), (4, "(G84)")],
+        },
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: SPEED,
+            program: &[
+                "O1",
+                "S2000 M3",
+                "M98 P#1",
+                "G84 X0. Y0. Z-10. R2. F625.",
+                "G80",
+                "M30",
+                "O100",
+                "S500 M3",
+                "M99",
+            ],
+            changed: &[],
+            says: &[(2, "line"), (8, "line")],
+        },
+        // 840D sl NC programming, EN 2020, p. 530 and 531: the name is in a variable or put together.
+        Tap {
+            entry: "sinumerik-mill/defaults",
+            command: SPEED,
+            program: &[
+                "%_N_MAIN_MPF",
+                "DEF STRING[20] NAME1",
+                "S500 M3",
+                "CALL NAME1",
+                "S2000 M3",
+                "G1 X0 F100",
+                "M30",
+                "%_N_TAPSUB_SPF",
+                "CYCLE84(10,0,2,-20,,0,3,,1.25,0)",
+                "M17",
+            ],
+            changed: &[(5, "S1000 M3")],
+            says: &[(3, "on line 4")],
+        },
+        Tap {
+            entry: "sinumerik-mill/defaults",
+            command: SPEED,
+            program: &[
+                "%_N_MAIN_MPF",
+                "S500 M3",
+                "CALL (\"TAP\"<<\"SUB\")",
+                "S2000 M3",
+                "G1 X0 F100",
+                "M30",
+                "%_N_TAPSUB_SPF",
+                "CYCLE84(10,0,2,-20,,0,3,,1.25,0)",
+                "M17",
+            ],
+            changed: &[(4, "S1000 M3")],
+            says: &[(2, "on line 3")],
+        },
+    ]);
+}
+
+/// A part with two returns comes back with the speed of either.
+#[test]
+fn every_return_of_a_local_subprogram_counts() {
+    hold(&[
+        Tap {
+            entry: "haas/defaults",
+            command: SPEED,
+            program: &[
+                "O1",
+                "M97 P100",
+                "G84 X0. Y0. Z-10. R2. F625.",
+                "G80",
+                "M30",
+                "N100 IF[#1EQ1]GOTO110",
+                "S500 M3",
+                "M99",
+                "N110 S600 M3",
+                "M99",
+            ],
+            changed: &[],
+            says: &[(7, "(G84)"), (9, "(G84)")],
+        },
+        // With a space, `M 99` is the same word.
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: SPEED,
+            program: &[
+                "O1",
+                "M98 P100",
+                "G84 X0. Y0. Z-10. R2. F625.",
+                "G80",
+                "M30",
+                "O100",
+                "S500 M3",
+                "M 99",
+                "S2000",
+                "M99",
+            ],
+            changed: &[(9, "S1000")],
+            says: &[(7, "(G84)")],
+        },
+    ]);
+}
+
+/// 840D sl NC programming, EN 2020, p. 470 to 472 (REPEATB), 531 and 532 (CALL BLOCK) and 513 to
+/// 515 (RET with a target).
+#[test]
+fn a_block_that_the_program_runs_again_is_followed() {
+    hold(&[
+        Tap {
+            entry: "sinumerik-mill/defaults",
+            command: SPEED,
+            program: &[
+                "TSPEED: S500 M3",
+                "G1 X0 F100",
+                "S2000 M3",
+                "G1 X10 F300",
+                "REPEATB TSPEED",
+                "CYCLE84(10,0,2,-20,,0,3,,1.25,0)",
+                "M30",
+            ],
+            changed: &[(3, "S1000 M3")],
+            says: &[(1, "(CYCLE84)")],
+        },
+        Tap {
+            entry: "sinumerik-mill/defaults",
+            command: SPEED,
+            program: &[
+                "S500 M3",
+                "CALL BLOCK LAB1 TO LAB2",
+                "S2000 M3",
+                "G1 X0 F100",
+                "GOTOF ENDE",
+                "LAB1:",
+                "G0 X0",
+                "CYCLE84(10,0,2,-20,,0,3,,1.25,0)",
+                "LAB2:",
+                "ENDE: M30",
+            ],
+            changed: &[(3, "S1000 M3")],
+            says: &[(1, "(CYCLE84)")],
+        },
+        Tap {
+            entry: "sinumerik-mill/defaults",
+            command: SPEED,
+            program: &[
+                "%_N_MAIN_MPF",
+                "S500 M3",
+                "SUBA",
+                "S2000 M3",
+                "G1 X0 F100",
+                "LAB9:",
+                "CYCLE84(10,0,2,-20,,0,3,,1.25,0)",
+                "M30",
+                "%_N_SUBA_SPF",
+                "G0 X100",
+                "RET(\"LAB9\")",
+            ],
+            changed: &[],
+            says: &[(2, "(CYCLE84)"), (4, "(CYCLE84)")],
+        },
+        // Fanuc 0i-F Plus, B-64694EN, p. 277: M99 in a main program starts it again.
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: SPEED,
+            program: &[
+                "O1",
+                "N10 G0 X0. Y0.",
+                "G84 X0. Y0. Z-10. R2. F625.",
+                "G80",
+                "S500 M3",
+                "M99",
+            ],
+            changed: &[],
+            says: &[(5, "(G84)")],
+        },
+    ]);
+}
+
+/// A header kept in a comment, a call by the full name, and a slash inside a block, behind which
+/// the control can leave out the rest (Fanuc 16i/18i-MB, B-63534EN-02, p. 202).
+#[test]
+fn other_ways_to_write_a_program_name_or_a_skip() {
+    hold(&[
+        Tap {
+            entry: "sinumerik-mill/defaults",
+            command: SPEED,
+            program: &[
+                "%_N_MAIN_MPF",
+                "S500 M3",
+                "TAPSUB",
+                "S2000 M3",
+                "G1 X0 F100",
+                "M30",
+                ";%_N_TAPSUB_SPF",
+                "CYCLE84(10,0,2,-20,,0,3,,1.25,0)",
+                "M17",
+            ],
+            changed: &[(4, "S1000 M3")],
+            says: &[(2, "(CYCLE84)")],
+        },
+        Tap {
+            entry: "sinumerik-mill/defaults",
+            command: SPEED,
+            program: &[
+                "%_N_MAIN_MPF",
+                "S500 M3",
+                "CALL \"/_N_SPF_DIR/_N_TAPSUB_SPF\"",
+                "S2000 M3",
+                "G1 X0 F100",
+                "M30",
+                "%_N_TAPSUB_SPF",
+                "CYCLE84(10,0,2,-20,,0,3,,1.25,0)",
+                "M17",
+            ],
+            changed: &[(4, "S1000 M3")],
+            says: &[(2, "(CYCLE84)")],
+        },
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: SPEED,
+            program: &[
+                "O1",
+                "S500 M3 /S900",
+                "G84 X0. Z-10. R2. F625.",
+                "G80",
+                "M30",
+            ],
+            changed: &[],
+            says: &[(2, "S500"), (2, "S900")],
+        },
+    ]);
+}
+
+/// Far deeper than any control nests: the search for the taps must not use the stack for it.
+#[test]
+fn thousands_of_nested_subprograms_are_read() {
+    let deep = 20_000;
+    let dialect = dialect("fanuc-gcode/defaults");
+    let nested = |first: &str, last: &str, main: &[&str]| {
+        let mut lines = lines_of(main);
+        for program in 2..deep + 2 {
+            lines.push(format!("O{program}"));
+            lines.push(first.replace('?', &(program + 1).to_string()));
+            lines.push("M99".to_string());
+        }
+        lines.push(format!("O{}", deep + 2));
+        lines.push(last.to_string());
+        lines.push("M99".to_string());
+        lines
+    };
+    let tap = "G84 X0. Z-10. R2. F625.";
+    let down = nested("M98 P?", tap, &["O1", "S500 M3", "M98 P2", "M30"]);
+    let up = nested("M98 P?", "S500 M3", &["O1", "M98 P2", tap, "G80", "M30"]);
+    for program in [down, up] {
+        let (lines, message, found) =
+            run(SPEED, &dialect, &half(), &program, None).expect("the program is read");
+        assert_eq!(lines, program, "{message}");
+        assert_eq!(found.len(), 1, "{found:?}");
+    }
+}
+
+/// The part in the ISO dialect is not read, and so is what stands below it: a call or a jump that
+/// is not found above can lead there.
+#[test]
+fn a_call_or_a_jump_into_the_part_that_is_not_read_is_left() {
+    let dialect = dialect("sinumerik-mill/defaults");
+    let tap = "CYCLE84(10,0,2,-20,,0,3,,1.25,0)";
+    let call = [
+        "%_N_MAIN_MPF",
+        "S500 M3",
+        "TAPSUB",
+        "S600 M3",
+        "G1 X0 F100",
+        "G291",
+        "G0 X10",
+        "G290",
+        "M30",
+        "%_N_TAPSUB_SPF",
+        tap,
+        "M17",
+    ];
+    let jump = [
+        "%_N_MAIN_MPF",
+        "S500 M3",
+        "IF R1==1 GOTOF L9",
+        "S600 M3",
+        "G1 X0 F100",
+        "G291",
+        "G0 X10",
+        "G290",
+        "L9:",
+        tap,
+        "M30",
+    ];
+    for program in [&call[..], &jump[..]] {
+        let program = lines_of(program);
+        let (lines, message, found) =
+            run(SPEED, &dialect, &half(), &program, Some((1, 5))).expect("the lines above run");
+        assert_eq!(lines, program[..5], "{message}");
+        let named =
+            |line: i64, text: &str| found.iter().any(|(at, m)| *at == line && m.contains(text));
+        assert!(named(2, "line 3") && named(4, "G291"), "{found:?}");
+    }
+}

@@ -5246,7 +5246,13 @@ impl<'a> Run<'a> {
             });
         };
         let (code, line) = (&mark.code, mark.line);
-        let runs = format!("the feed in force when the tapping block in line {line} ({code}) runs");
+        let (when, asks) = if mark.sure {
+            ("runs", "asks")
+        } else {
+            ("can run", "can ask")
+        };
+        let runs =
+            format!("the feed in force when the tapping block in line {line} ({code}) {when}");
         Some(match (mark.how, mark.source) {
             (How::Jump, _) => format!(
                 "the feed in force at {code} in line {line}; gEdit cannot tell where that goes, and a tap that writes no F may run at this feed, {keeps}"
@@ -5259,7 +5265,7 @@ impl<'a> Run<'a> {
                 "{runs}, which writes no F of its own; gEdit does not know which feed {code} takes then, {keeps}"
             ),
             (_, Source::ToolCall) => format!(
-                "the feed of the tool call, which the tapping cycle {code} in line {line} asks for (AUTO), {keeps}"
+                "the feed of the tool call, which the tapping cycle {code} in line {line} {asks} for (AUTO), {keeps}"
             ),
             (_, Source::Elsewhere) => format!(
                 "{runs}, which writes no F of its own; on another kind of machine {code} taps, {keeps}"
