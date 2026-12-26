@@ -94,5 +94,9 @@ export default {
     /** Results panel: how many program names and numbers kept their case (B1). */
     programNamesKept_one: '1 program name or number was left as written.',
     programNamesKept_other: '{count} program names and numbers were left as written.',
+    /** D7.7: the same two of a dialect with `syntax.keepNameCase` (Fagor labels, variables, brackets, headers). */
+    nameKept: 'A name or a bracket left as written: the manuals do not say whether the control tells upper from lower case in it.',
+    namesKept_one: '1 name or bracket (label, variable, program) was left as written.',
+    namesKept_other: '{count} names and brackets (labels, variables, programs) were left as written.',
   },
 } as const satisfies Messages;

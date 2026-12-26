@@ -659,6 +659,7 @@ function readEntry(
   // them from the loaded database, so a member the loader dropped would be one they never see.
   const ownWords = readWords(raw.ownWords, `${path}.ownWords`, report);
   if (ownWords) entry.ownWords = ownWords;
+  if (flag(raw.ownWordsBefore, `${path}.ownWordsBefore`, report)) entry.ownWordsBefore = true;
   const contour = oneOf(raw.contour, FRAMES, `${path}.contour`, report);
   if (contour !== undefined) entry.contour = contour;
   // M10 review: the pole, a program call and a coordinate shift (NC-2, NC-6, NC-7).

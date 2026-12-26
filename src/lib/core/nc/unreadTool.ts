@@ -65,6 +65,15 @@ function patternReads(masked: string, cp: CompiledProfile): boolean {
 }
 
 /**
+ * D7.7: `word` is a tool the `tool` pattern reads where it stands alone, on a control with
+ * statements (`syntax.statements`): on a line where the pattern does not read it, it is an argument
+ * of what stands before it (`#PCALL SUB T3`) and no tool.
+ */
+function isArgument(word: string, cp: CompiledProfile): boolean {
+  return cp.profile.syntax?.statements !== undefined && patternReads(word, cp);
+}
+
+/**
  * The tool number of this line that gEdit cannot read, or null: the first tool word decides.
  * A caller without the line's tokens gives a function; it is asked only for a line that may
  * hold such a number, so that the program map does not tokenize every line.
@@ -96,7 +105,7 @@ function unreadWord(masked: string, cp: CompiledProfile, rules: Rules, tokens: r
     if (token.value !== null && token.value !== undefined) {
       // A number. Only a profile that keeps the `T` for a later line has to know that its
       // pattern cannot read it: else it would keep the tool before.
-      if (!rules.keptForLater || patternReads(masked, cp)) return null;
+      if (!rules.keptForLater || patternReads(masked, cp) || isArgument(masked.slice(token.start, token.end), cp)) return null;
       return { written: masked.slice(token.start, token.end).trim(), probe: masked };
     } else if (token.valueText !== undefined) {
       const value = token.valueText;
@@ -122,7 +131,9 @@ function unreadWord(masked: string, cp: CompiledProfile, rules: Rules, tokens: r
       end = words[last].end;
     }
     // `T1111`, however the word was written (`T=V5`, `T1=R5`).
-    return { written: masked.slice(token.start, end).trim(), probe: masked.slice(0, token.start) + rules.address + PROBE_NUMBER + masked.slice(to) };
+    const probe = masked.slice(0, token.start) + rules.address + PROBE_NUMBER + masked.slice(to);
+    if (!patternReads(probe, cp) && isArgument(rules.address + PROBE_NUMBER, cp)) return null;
+    return { written: masked.slice(token.start, end).trim(), probe };
   }
   return null;
 }

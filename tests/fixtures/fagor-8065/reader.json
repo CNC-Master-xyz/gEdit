@@ -65,6 +65,18 @@
   {"line":"F0.1 S P5","tokens":["word:F0.1|F|0.1","word:S P5|S|P5"],"mask":"F0.1 S P5","block":null,"comment":false},
   {"line":"X10,5 I2,R3","tokens":["word:X10|X|10","operator:,","word:5||5","word:I2|I|2","operator:,","word:R3|R|3"],"mask":"X10,5 I2,R3","block":null,"comment":false},
   {"line":"THIS IS NO CODE","tokens":["unknown:THIS IS NO CODE"],"mask":"THIS IS NO CODE","block":null,"comment":false},
-  {"line":"x5 y6 m30","tokens":["word:x5|X|5","word:y6|Y|6","word:m30|M|30"],"mask":"x5 y6 m30","block":null,"comment":false}
+  {"line":"x5 y6 m30","tokens":["word:x5|X|5","word:y6|Y|6","word:m30|M|30"],"mask":"x5 y6 m30","block":null,"comment":false},
+  {"line":"N7 $IF P1<4 \"JUMP\"","tokens":["blockNumber:N7|N|7","keyword:$IF|$IF|","variable:P1","operator:<","word:4||4","string:\"JUMP\""],"mask":"N7 $IF P1<4 \"JUMP\"","block":["7",0,2],"comment":false},
+  {"line":"#EXBLK [\"JUMP\"]","tokens":["keyword:#EXBLK|#EXBLK|","expression:[\"JUMP\"]"],"mask":"#EXBLK [\"JUMP\"]","block":null,"comment":false},
+  {"line":"\"READY\" \"JUMP\"","tokens":["string:\"READY\"","string:\"JUMP\""],"mask":"\"READY\" \"JUMP\"","block":null,"comment":false},
+  {"line":"N2 G68X50Z0C2D1S5E7","tokens":["blockNumber:N2|N|2","word:G68|G|68","word:X50|X|50","word:Z0|Z|0","word:C2|C|2","word:D1|D|1","word:S5|S|5","word:E7|E|7"],"mask":"N2 G68X50Z0C2D1S5E7","block":["2",0,2],"comment":false},
+  {"line":"G1 X[V.P.Len] ZV.P.Len","tokens":["word:G1|G|1","word:X[V.P.Len]|X|[V.P.Len]","word:ZV.P.Len|Z|V.P.Len"],"mask":"G1 X[V.P.Len] ZV.P.Len","block":null,"comment":false},
+  {"line":"A[SIN[V.P.Len]]","tokens":["word:A[SIN[V.P.Len]]|A|[SIN[V.P.Len]]"],"mask":"A[SIN[V.P.Len]]","block":null,"comment":false},
+  {"line":"V.P.M[1][2]=5","tokens":["variable:V.P.M[1][2]","operator:=","word:5||5"],"mask":"V.P.M[1][2]=5","block":null,"comment":false},
+  {"line":"S45 M19.POS.S1","tokens":["word:S45|S|45","word:M19.POS.S1|M|19|index POS.S1"],"mask":"S45 M19.POS.S1","block":null,"comment":false},
+  {"line":"$IF V.G.BLKN==1 $GOTO NP1","tokens":["keyword:$IF|$IF|","variable:V.G.BLKN","operator:=","operator:=","word:1||1","keyword:$GOTO|$GOTO|","word:NP1|N|P1"],"mask":"$IF V.G.BLKN==1 $GOTO NP1","block":null,"comment":false},
+  {"line":"N1000000000: X1 $GOTO N1000000000","tokens":["blockNumber:N1000000000:|N|1000000000|mark :","word:X1|X|1","keyword:$GOTO|$GOTO|","word:N1000000000|N|1000000000"],"mask":"N1000000000: X1 $GOTO N1000000000","block":["1000000000",0,12,":"],"comment":false},
+  {"line":"G87 Z2 I-20 M2 Q5","tokens":["word:G87|G|87","word:Z2|Z|2","word:I-20|I|-20","word:M2|M|2","word:Q5|Q|5"],"mask":"G87 Z2 I-20 M2 Q5","block":null,"comment":false},
+  {"line":"#PROBE 3 X10 T1 D1","tokens":["keyword:#PROBE 3|#PROBE|3","word:X10|X|10","word:T1|T|1","word:D1|D|1"],"mask":"#PROBE 3 X10 T1 D1","block":null,"comment":false}
  ]
 }

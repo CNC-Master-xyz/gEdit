@@ -716,7 +716,7 @@ real program.
 ## Fagor CNC 8065/8070 milling: added with D7.7
 
 File `fagor-8065.json`: 344 entries and 26 addresses, every entry `"review": "pending"`
-(counted in the file), 4 of them also marked not verified. No templates. The manual and the page of
+(counted in the file), 3 of them also marked not verified. No templates. The manual and the page of
 every entry are in [the syntax note, section 12](../syntax/syntax-fagor.md#12-where-each-code-entry-comes-from).
 Written from the 8065 programming manual and, for the words of the cycles, the 8070 cycle manual;
 not tried on a control or on a real program.
@@ -729,4 +729,4 @@ not tried on a control or on a real program.
 | [ ] | `$` words | 17 | Label and description. |
 | [ ] | Functions and the call word | 25 | Label and description. |
 | [ ] | Address texts | 26 | The meaning of each letter. |
-| [ ] | Not verified | 4 | `G210`, `G211`, `G212` and `#PROBE`: which words do they take? |
+| [ ] | Not verified | 3 | `G210`, `G211` and `G212`: which words do they take? `#PROBE` is described from the 8070 quick guide |

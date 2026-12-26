@@ -29,7 +29,7 @@
       "label": "Signal to the machine"
     },
     "I": {
-      "description": "Centre of an arc in the first axis. In a canned cycle it is the depth, in G36 the radius of the corner.",
+      "description": "Centre of an arc in the first axis. In most canned cycles it is the depth, in G83 the size of one peck, in G160 to G164 the distance or the angle between the points and in G165 the length of the chord. In G36 to G39 it is the radius or the size, in G33 a pitch.",
       "label": "Arc centre, or a word of a cycle"
     },
     "J": {
@@ -37,7 +37,7 @@
       "label": "Arc centre, or a word of a cycle"
     },
     "K": {
-      "description": "Centre of an arc in the third axis. In a canned cycle and with G4 it is a time in seconds.",
+      "description": "Centre of an arc in the third axis. With G4 and in the drilling cycles it is a time in seconds, in G87 half the width of the pocket, in G160 to G164 the number of points, in G33 a pitch.",
       "label": "Arc centre, or a word of a cycle"
     },
     "L": {
@@ -276,14 +276,14 @@
     },
     {
       "code": "G63",
-      "description": "Taps with the spindle and the axis tied together. The pitch is the active feed divided by the active speed, so F and S belong together and may stand many blocks above. The sign of S gives the direction. The way out is a block of its own with the other sign.",
+      "description": "Taps with the spindle and the axis tied together. The pitch is the active feed divided by the active speed, so F and S belong together and may stand many blocks above. G63 starts the spindle itself, and the sign of S gives the direction, whatever M3 or M4 says. The way out is a block of its own with the other sign.",
       "group": "motion",
       "label": "Rigid tapping",
       "modal": true,
-      "pitchFeed": true,
       "review": "pending",
       "sets": {
-        "motion": "feed"
+        "motion": "feed",
+        "spindle": "on"
       },
       "tapping": true
     },
@@ -391,62 +391,60 @@
     },
     {
       "code": "G36",
-      "description": "Puts a radius between this move and the next one. I is the radius. An F in this block is the feed of the radius only.",
+      "description": "Puts a radius between this move and the next one. I is the radius. I may be left out: the last I of G36, G37, G38 or G39 counts then. An F in this block is the feed of the radius; before a G0 the radius is made at rapid.",
       "group": "nonmodal",
       "label": "Corner radius",
       "ownWords": [
         "F"
       ],
+      "ownWordsBefore": true,
       "params": [
         {
           "address": "I",
-          "label": "Radius of the corner",
-          "required": true
+          "label": "Radius of the corner"
         }
       ],
       "review": "pending"
     },
     {
       "code": "G39",
-      "description": "Puts a chamfer between this move and the next one. I is its size. An F in this block is the feed of the chamfer only.",
+      "description": "Puts a chamfer between this move and the next one. I is its size. I may be left out: the last I of G36, G37, G38 or G39 counts then. An F in this block is the feed of the chamfer; before a G0 the chamfer is made at rapid.",
       "group": "nonmodal",
       "label": "Chamfer",
       "ownWords": [
         "F"
       ],
+      "ownWordsBefore": true,
       "params": [
         {
           "address": "I",
-          "label": "Size of the chamfer",
-          "required": true
+          "label": "Size of the chamfer"
         }
       ],
       "review": "pending"
     },
     {
       "code": "G37",
-      "description": "Starts the contour on an arc that touches it. I is the radius of the arc.",
+      "description": "Starts the contour on an arc that touches it. I is the radius of the arc. I may be left out: the last I of G36, G37, G38 or G39 counts then.",
       "group": "nonmodal",
       "label": "Tangential entry",
       "params": [
         {
           "address": "I",
-          "label": "Radius of the entry",
-          "required": true
+          "label": "Radius of the entry"
         }
       ],
       "review": "pending"
     },
     {
       "code": "G38",
-      "description": "Leaves the contour on an arc that touches it. I is the radius of the arc.",
+      "description": "Leaves the contour on an arc that touches it. I is the radius of the arc. I may be left out: the last I of G36, G37, G38 or G39 counts then.",
       "group": "nonmodal",
       "label": "Tangential exit",
       "params": [
         {
           "address": "I",
-          "label": "Radius of the exit",
-          "required": true
+          "label": "Radius of the exit"
         }
       ],
       "review": "pending"
@@ -502,6 +500,7 @@
       "ownWords": [
         "S"
       ],
+      "ownWordsBefore": true,
       "params": [
         {
           "address": "S",
@@ -710,7 +709,7 @@
     },
     {
       "code": "G53",
-      "description": "Ends the active work offset G54 to G59 or G159. On this control G53 is not limited to its block.",
+      "description": "Ends the active work offset G54 to G59 or G159, and also G158, a preset with G92, the axes left out with G157 and the offset of a probe. On this control G53 is not limited to its block.",
       "group": "offset",
       "label": "Work offset off",
       "review": "pending"
@@ -769,12 +768,16 @@
       "description": "Gives the present position the values in this block, without a move. The preset stays active after M30 and after power-off. S in this block is no speed limit on this control; that is G192.",
       "group": "offset",
       "label": "Preset the position",
+      "ownWords": [
+        "S"
+      ],
+      "ownWordsBefore": true,
       "review": "pending"
     },
     {
       "axisWords": "data",
       "code": "G157",
-      "description": "The named axes keep their zero when the next work offset is taken. Without an axis the function ends.",
+      "description": "The named axes keep their zero when the next work offset is taken. X alone or X1 leaves the axis out, X0 does not. The function ends with that work offset.",
       "group": "offset",
       "label": "Leave axes out of the work offset",
       "review": "pending"
@@ -803,6 +806,7 @@
       "ownWords": [
         "S"
       ],
+      "ownWordsBefore": true,
       "review": "pending"
     },
     {
@@ -882,6 +886,7 @@
       "ownWords": [
         "S"
       ],
+      "ownWordsBefore": true,
       "review": "pending",
       "sets": {
         "speedLimit": true
@@ -889,14 +894,14 @@
     },
     {
       "code": "G108",
-      "description": "The change to a new feed is made at the start of the block that holds it. Active after power-on.",
+      "description": "The change to a new feed is made at the start of the block that holds it, for this block only. Without G108 and G109 the control does this when the feed goes up.",
       "group": "feedmode",
       "label": "New feed at the start of the block",
       "review": "pending"
     },
     {
       "code": "G109",
-      "description": "The change to the feed of the next block is made at the end of this one. For this block only.",
+      "description": "The change to the feed of the next block is made at the end of this one, for this block only. Without G108 and G109 the control does this when the feed goes down.",
       "group": "feedmode",
       "label": "New feed at the end of the block",
       "review": "pending"
@@ -938,6 +943,7 @@
       "ownWords": [
         "S"
       ],
+      "ownWordsBefore": true,
       "review": "pending"
     },
     {
@@ -956,6 +962,7 @@
       "ownWords": [
         "S"
       ],
+      "ownWordsBefore": true,
       "review": "pending"
     },
     {
@@ -987,6 +994,10 @@
       "description": "Runs the named axes to their reference points. The number behind an axis is its place in the order. Alone in its block it runs the subroutine the machine builder has put there.",
       "group": "nonmodal",
       "label": "Reference point run",
+      "ownWords": [
+        "S"
+      ],
+      "ownWordsBefore": true,
       "review": "pending"
     },
     {
@@ -998,6 +1009,7 @@
       "ownWords": [
         "S"
       ],
+      "ownWordsBefore": true,
       "review": "pending"
     },
     {
@@ -1084,7 +1096,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1096,7 +1112,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1108,7 +1128,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1120,7 +1144,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1132,7 +1160,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1144,7 +1176,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1156,7 +1192,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1168,7 +1208,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1180,7 +1224,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1192,7 +1240,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1204,7 +1256,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1216,7 +1272,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1228,7 +1288,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1240,7 +1304,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1252,7 +1320,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1264,7 +1336,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1276,7 +1352,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1288,7 +1368,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1300,7 +1384,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1312,7 +1400,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1324,7 +1416,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1336,7 +1432,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1348,7 +1448,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1360,7 +1464,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1372,7 +1480,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1384,7 +1496,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1396,7 +1512,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1408,7 +1528,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1420,7 +1544,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1432,7 +1560,11 @@
       "label": "Subroutine of the machine builder",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -1518,7 +1650,8 @@
       "review": "pending",
       "sets": {
         "cycle": "start",
-        "path": "cycle"
+        "path": "cycle",
+        "spindle": "on"
       }
     },
     {
@@ -1527,6 +1660,10 @@
       "group": "cycle",
       "label": "Drilling with a changing peck",
       "modal": true,
+      "ownWords": [
+        "D",
+        "H"
+      ],
       "params": [
         {
           "address": "Z",
@@ -1578,7 +1715,8 @@
       "review": "pending",
       "sets": {
         "cycle": "start",
-        "path": "cycle"
+        "path": "cycle",
+        "spindle": "on"
       }
     },
     {
@@ -1616,7 +1754,8 @@
       "review": "pending",
       "sets": {
         "cycle": "start",
-        "path": "cycle"
+        "path": "cycle",
+        "spindle": "on"
       }
     },
     {
@@ -1652,11 +1791,11 @@
           "unit": "count"
         }
       ],
-      "pitchFeed": true,
       "review": "pending",
       "sets": {
         "cycle": "start",
-        "path": "cycle"
+        "path": "cycle",
+        "spindle": "on"
       },
       "tapping": true
     },
@@ -1685,7 +1824,8 @@
       "review": "pending",
       "sets": {
         "cycle": "start",
-        "path": "cycle"
+        "path": "cycle",
+        "spindle": "on"
       }
     },
     {
@@ -1718,7 +1858,8 @@
       "review": "pending",
       "sets": {
         "cycle": "start",
-        "path": "cycle"
+        "path": "cycle",
+        "spindle": "on"
       }
     },
     {
@@ -1727,6 +1868,11 @@
       "group": "cycle",
       "label": "Rectangular pocket",
       "modal": true,
+      "ownWords": [
+        "D",
+        "M",
+        "H"
+      ],
       "params": [
         {
           "address": "Z",
@@ -1790,7 +1936,8 @@
       "review": "pending",
       "sets": {
         "cycle": "start",
-        "path": "cycle"
+        "path": "cycle",
+        "spindle": "on"
       }
     },
     {
@@ -1799,6 +1946,10 @@
       "group": "cycle",
       "label": "Round pocket",
       "modal": true,
+      "ownWords": [
+        "D",
+        "H"
+      ],
       "params": [
         {
           "address": "Z",
@@ -1844,7 +1995,8 @@
       "review": "pending",
       "sets": {
         "cycle": "start",
-        "path": "cycle"
+        "path": "cycle",
+        "spindle": "on"
       }
     },
     {
@@ -1876,7 +2028,8 @@
       "group": "cycle",
       "label": "Points on a line",
       "ownWords": [
-        "S"
+        "S",
+        "T"
       ],
       "params": [
         {
@@ -1946,7 +2099,9 @@
       "group": "cycle",
       "label": "Points on a rectangle",
       "ownWords": [
-        "S"
+        "S",
+        "T",
+        "D"
       ],
       "params": [
         {
@@ -2033,7 +2188,9 @@
       "group": "cycle",
       "label": "Points on a grid",
       "ownWords": [
-        "S"
+        "S",
+        "T",
+        "D"
       ],
       "params": [
         {
@@ -2120,7 +2277,8 @@
       "group": "cycle",
       "label": "Points on a full circle",
       "ownWords": [
-        "S"
+        "S",
+        "T"
       ],
       "params": [
         {
@@ -2195,7 +2353,8 @@
       "group": "cycle",
       "label": "Points on an arc",
       "ownWords": [
-        "S"
+        "S",
+        "T"
       ],
       "params": [
         {
@@ -2315,7 +2474,8 @@
       "review": "pending",
       "sets": {
         "cycle": "start",
-        "path": "cycle"
+        "path": "cycle",
+        "spindle": "on"
       },
       "verify": true
     },
@@ -2328,7 +2488,8 @@
       "review": "pending",
       "sets": {
         "cycle": "start",
-        "path": "cycle"
+        "path": "cycle",
+        "spindle": "on"
       },
       "verify": true
     },
@@ -2341,7 +2502,8 @@
       "review": "pending",
       "sets": {
         "cycle": "start",
-        "path": "cycle"
+        "path": "cycle",
+        "spindle": "on"
       },
       "verify": true
     },
@@ -2428,6 +2590,7 @@
       "ownWords": [
         "S"
       ],
+      "ownWordsBefore": true,
       "review": "pending"
     },
     {
@@ -2508,7 +2671,11 @@
       "label": "Call a subroutine with values",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -2520,7 +2687,11 @@
       "label": "Modal call of a subroutine",
       "ownWords": [
         "F",
-        "S"
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
       ],
       "review": "pending"
     },
@@ -3295,7 +3466,7 @@
     {
       "axisWords": "data",
       "code": "#AXIS",
-      "description": "Names the axes of G201 and G202.",
+      "description": "Names the axes of G200, G201 and G202.",
       "group": "nonmodal",
       "label": "Axes for moves by hand",
       "review": "pending"
@@ -3519,11 +3690,18 @@
     {
       "axisWords": "data",
       "code": "#PROBE",
-      "description": "The number behind it chooses the cycle, for example 1 to measure the tool and 8 to measure a hole. The manuals we have name these cycles and do not describe their words.",
+      "description": "The number behind it chooses the cycle, for example 1 to measure the tool, 3 a surface and 8 a hole. B is the safety distance and F the probing feed; the meaning of the other words depends on the number. In cycle 3, T and D name the tool and the offset to correct, and no tool is called. The words are taken from a manual of the CNC 8070.",
       "group": "cycle",
       "label": "Probing cycle",
-      "review": "pending",
-      "verify": true
+      "ownWords": [
+        "F",
+        "S",
+        "T",
+        "D",
+        "M",
+        "H"
+      ],
+      "review": "pending"
     },
     {
       "code": "#ROTATEMZ1",
@@ -3632,28 +3810,28 @@
     },
     {
       "code": "#LATHECY ON",
-      "description": "From here on G81 and the numbers after it are the cycles of a lathe. gEdit has only the milling cycles.",
+      "description": "From here on G81 and the numbers after it are the cycles of a lathe. gEdit has only the milling cycles. Taken from a manual of the CNC 8070.",
       "group": "cycle",
       "label": "Lathe cycles on a mill-turn machine",
       "review": "pending"
     },
     {
       "code": "#LATHECY OFF",
-      "description": "Ends #LATHECY ON.",
+      "description": "Ends #LATHECY ON. Taken from a manual of the CNC 8070.",
       "group": "cycle",
       "label": "Lathe cycles off",
       "review": "pending"
     },
     {
       "code": "#MILLCY ON",
-      "description": "From here on G81 and the numbers after it are the cycles of a mill.",
+      "description": "From here on G81 and the numbers after it are the cycles of a mill. Taken from a manual of the CNC 8070.",
       "group": "cycle",
       "label": "Milling cycles on a mill-turn machine",
       "review": "pending"
     },
     {
       "code": "#MILLCY OFF",
-      "description": "Ends #MILLCY ON.",
+      "description": "Ends #MILLCY ON. Taken from a manual of the CNC 8070.",
       "group": "cycle",
       "label": "Milling cycles off",
       "review": "pending"
@@ -3772,7 +3950,7 @@
     },
     {
       "code": "ROUND",
-      "description": "Rounded to the next whole number. The value stands in square brackets.",
+      "description": "Rounded to the nearest whole number. The value stands in square brackets.",
       "group": "macro",
       "label": "Rounded number",
       "review": "pending"

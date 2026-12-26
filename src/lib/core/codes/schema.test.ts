@@ -487,7 +487,7 @@ describe('schemas/codes.schema.json (P4.39b)', () => {
     const ENTRY = [
       'code', 'blocks', 'aliases', 'group', 'modal', 'pitchFeed', 'pitchFeedAmbiguous', 'tappingElsewhere', 'label', 'description',
       'params', 'verify', 'review', 'sets', 'fNotFeed', 'tapping', 'wordsAreData', 'axisWords', 'mayStopShort', 'keepsCycle', 'returnLevel', 'frame', 'frameUnread', 'frameByAxis', 'frameWithoutValues',
-      'frameZeroWords', 'frameEmptyCloses', 'conflicts', 'alone', 'requires', 'ownWords', 'contour', 'pole', 'call', 'blockFeed',
+      'frameZeroWords', 'frameEmptyCloses', 'conflicts', 'alone', 'requires', 'ownWords', 'ownWordsBefore', 'contour', 'pole', 'call', 'blockFeed',
       'shift', 'shiftZeroIsNone', 'frameIdentity', 'flow', 'blank', 'positionsRotary', 'expand', 'dwell', 'orient', 'machineType', 'replace',
       'usedBy',
     ];

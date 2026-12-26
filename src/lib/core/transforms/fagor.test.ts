@@ -62,7 +62,7 @@ describe('Renumber', () => {
       'N145 G1 Y20',
       'N150 #ABORT N160',
       'N155 [FINISH] G0 Z100',
-      'N160 #ABORT OFF',
+      'N160: #ABORT OFF',
       'N165 #RPT [[BEGIN1],[END1]]',
       'N170 [BEGIN1] G91 G1 X5',
       'N175 [END1] G90',
@@ -112,6 +112,15 @@ describe('Renumber', () => {
     const { lines } = run(renumber, block, { start: 1, step: 1 });
     expect(lines.slice(1, 6)).toEqual(['N1 #MSG ["GO TO N10, $GOTO N20"]', 'N2 LL N10', 'N3 #DEF "GO"="G0 X10"', 'N4 "GO"', 'N5 #EXEC ["N10.NC"]']);
   });
+
+  it('says that the control stops at a number that stands twice, and not that it takes the first', () => {
+    const document = ['%A', 'N10: X1', 'N20 X2', 'N30 X3', 'M30'];
+    const part = run(renumber, ['N20 X2'], { start: 30, step: 10 }, { firstLine: 3, document });
+    const wraps = run(renumber, ['%A', ...Array.from({ length: 12 }, (_, i) => `N${i + 1} X${i}`)], { start: 1, step: 1, max: 9, onOverflow: 'wrap' });
+    const said = [...part.warnings, ...wraps.warnings].map((warning) => t(warning.key, warning.params));
+    expect(said.filter((text) => text.includes('stops with an alarm'))).toHaveLength(2);
+    expect([...said, ...part.skipped.map((row) => row.message)].filter((text) => /takes the first|M99/.test(text))).toEqual([]);
+  });
 });
 
 /** Programs that Renumber and Remove Block Numbers cannot be sure of: nothing changes, and the line is named. */
@@ -125,6 +134,22 @@ const REFUSED: [why: string, reason: string, line: number, program: string[]][] 
   ['a stored text with a jump in it', 'reference', 2, ['%A', 'N10 #DEF "BACK"="$GOTO N20"', 'N20 X1', 'N30 "BACK"', 'M30']],
   ['a stored text this program does not define', 'macro', 3, ['%A', 'N10 X1', 'N20 "BACK"', 'M30']],
   ['a stored text that uses one this program does not define', 'macro', 2, ['%A', 'N10 #DEF "A"="G0 \\"BACK\\""', 'N20 "A"', 'M30']],
+  ['a stored text behind a keyword', 'macro', 3, ['%A', 'N5: X1', 'N7 $IF P1<4 "JUMP"', 'M30']],
+  ['a stored text behind $CASE', 'macro', 3, ['%A', 'N5: X1', '$CASE 1 "JUMP"', 'M30']],
+  ['a stored text behind $FOR', 'macro', 3, ['%A', 'N5: X1', '$FOR P1=1,10,1 "JUMP"', 'M30']],
+  ['a stored text behind a message', 'macro', 3, ['%A', 'N5: X1', '#MSG ["text"] "JUMP"', 'M30']],
+  ['a stored text behind one that is defined', 'macro', 3, ['%A', '#DEF "READY"="G0 X0"', 'N7 "READY" "JUMP"', 'M30']],
+  ['a stored text beside a definition', 'macro', 2, ['%A', '#DEF "READY"="G0 X0", "GO"="X1"', 'N7 X1', 'M30']],
+  ['a stored text run by #EXBLK', 'reference', 3, ['%A', 'N5: X1', '#EXBLK ["JUMP"]', 'M30']],
+  ['a lathe contour in packed words', 'reference', 3, ['%A', 'N1 G0 X50 Z0', 'N2 G68X50Z0C2D1S5E7', 'N5 G1 X20', 'N7 Z-20', 'M30']],
+  ['a lathe contour in packed words, G66', 'reference', 2, ['%A', 'G66X50S5E7', 'N5 X1', 'M30']],
+  ['a lathe contour behind another G', 'reference', 2, ['%A', 'G90G68X50Z0C2D1S5E7', 'N5 X1', 'M30']],
+  ['a lathe contour with the G at the end', 'reference', 2, ['%A', 'X50 S5 E7 G66', 'N5 X1', 'M30']],
+  ['a lathe contour with a leading zero', 'reference', 2, ['%A', 'G068 X50 S5 E7', 'N5 X1', 'M30']],
+  ['a program that asks for the last block number', 'reference', 3, ['%A', 'N1 G1 X1 F100', 'N8 $IF V.G.BLKN==1 $GOTO N20', 'N20: M30']],
+  ['the same, of a channel and inside a word', 'reference', 3, ['%A', 'N1 G1 X1 F100', 'N8 G1X[V.[1].G.BLKN]', 'M30']],
+  ['a jump in packed words', 'reference', 3, ['%A', 'N5: X1', '$IF P1==1$GOTON5', 'M30']],
+  ['a number of more digits than gEdit reads', 'reference', 3, ['%A', 'N1000000000: G1 X1', 'N1000000001 $GOTO N1000000000', 'M30']],
   ['a block number behind other words', 'numberInBlock', 3, ['%A', 'N10 X1', 'X34 N20 S100', 'M30']],
   ['a comment that nothing closes', 'comment', 3, ['%A', 'N10 X1', 'N20 #COMMENT BEGIN', 'N30 X2', 'M30']],
 ];
@@ -144,6 +169,25 @@ describe('Renumber and Remove Block Numbers refuse, and name the line', () => {
     }
   });
 
+  it('Renumber: a target of #ABORT that stands before the main program', () => {
+    for (const main of [['N1 #ABORT N500', 'N2 G1 X1', 'N500 G0 X0'], ['N1 #ABORT N500', 'N2 G1 X1']]) {
+      const program = ['N500: T1 D1', 'M30', '%MAIN', ...main, 'N7 M30'];
+      const result = run(renumber, program);
+      expect(result.lines).toEqual(program);
+      expect(result.summary).toEqual({ key: 'ncNumbering.renumber.refused.reference', params: { line: 4, text: 'N1 #ABORT N500' } });
+      expect(result.asked).toBeNull();
+      // Remove Block Numbers keeps every number that is named, whatever part it stands in.
+      expect(run(removeBlockNumbers, program).lines[0]).toBe('N500: T1 D1');
+    }
+    const own = run(renumber, ['N500: T1 D1', 'M30', '%MAIN', 'N1 #ABORT N500', 'N500: G0 X0', 'M30']);
+    expect(own.lines.slice(3)).toEqual(['N10 #ABORT N20', 'N20: G0 X0', 'N30 M30']);
+  });
+
+  it('follow a stored text that the program defines, also behind a keyword', () => {
+    const program = ['%A', 'N1 #DEF "GO"="G0 X0" "UP"="Z9"', 'N2 $IF P1<4', 'N3 "GO" "UP"', 'N4 $ENDIF', 'N5 $CASE 1 "GO"', 'M30'];
+    expect(run(renumber, program).lines.slice(1, 6).map((line) => line.split(' ')[0])).toEqual(['N10', 'N20', 'N30', 'N40', 'N50']);
+  });
+
   it('look at the whole program when a part of it is selected', () => {
     const document = ['%A', 'N10: X1', 'N20 X2', 'N30 $GOTO N[P1]', 'M30'];
     const result = run(renumber, document.slice(1, 3), {}, { firstLine: 2, document });
@@ -153,7 +197,7 @@ describe('Renumber and Remove Block Numbers refuse, and name the line', () => {
 });
 
 describe('Remove Block Numbers', () => {
-  it('keeps every number that is the target of a jump, a repeat or #ABORT, and every one with a colon', () => {
+  it('keeps every number that is the target of a jump, a repeat or #ABORT, and no other one, colon or not', () => {
     const { lines } = run(removeBlockNumbers, fixture('f02-jumps.nc'));
     expect(lines.filter((line) => /^\/?N\d/.test(line))).toEqual([
       'N30: G1 X10 F500',
@@ -162,9 +206,10 @@ describe('Remove Block Numbers', () => {
       'N30 S3000 M3',
       'N40 P1=0 P2=5',
       'N60: P1=P1+1',
-      'N130 #ABORT OFF',
+      'N130: #ABORT OFF',
     ]);
     expect(lines).toContain('/$GOTO [FINISH]');
+    expect(run(removeBlockNumbers, ['%A', 'N5: G1 X1', 'N7: X2', '$GOTO N7', 'M30']).lines).toEqual(['%A', 'G1 X1', 'N7: X2', '$GOTO N7', 'M30']);
     expect(lines).toContain('[BEGIN1] G91 G1 X5');
   });
 
@@ -216,9 +261,28 @@ describe('Insert Spaces, Convert Case, Remove Spaces, Block Skip', () => {
     expect(run(convertCase, upper, { case: 'lower' }).lines).toEqual(lower);
   });
 
+  it('keeps the name of a variable wherever it stands, and writes P parameters like any word', () => {
+    const lower = ['v.p.Len=5', 'g1 x[V.P.Len] f500', 'g1 xV.P.Len', 'y5 z[sin[V.P.Len]*p1]', '$if V.P.Len>4', '#pcall Sub a[V.P.Len]', 'p1=3', 'V.P.M[1][2]=5'];
+    const upper = ['v.p.Len=5', 'G1 X[V.P.Len] F500', 'G1 XV.P.Len', 'Y5 Z[SIN[V.P.Len]*P1]', '$IF V.P.Len>4', '#PCALL Sub A[V.P.Len]', 'P1=3', 'V.P.M[1][2]=5'];
+    const result = run(convertCase, lower);
+    expect(result.lines).toEqual(upper);
+    expect(run(convertCase, upper, { case: 'lower' }).lines).toEqual(lower);
+    expect(result.skipped.map((row) => row.line)).toEqual([1, 2, 3, 4, 5, 6]);
+    for (const row of result.skipped) expect(row.message).toBe(t('ncCleanup.convertCase.nameKept'));
+    expect(result.warnings).toEqual([{ key: 'ncCleanup.convertCase.namesKept', params: { count: 6 } }]);
+  });
+
+  it('says nothing of a text in quotes, which is never code', () => {
+    expect(run(convertCase, ['#msg ["Part done"]', '#MSG ["Part done"]']).skipped).toEqual([]);
+  });
+
   it('asks before it writes lower case, because the manuals do not say that the control reads it', () => {
     expect(run(convertCase, ['G1'], { case: 'lower' }).asked?.key).toBe('ncCleanup.convertCase.lowerNotStated');
     expect(run(convertCase, ['G1']).asked).toBeNull();
+  });
+
+  it('leaves a variable with two indices whole', () => {
+    expect(run(insertSpaces, ['V.P.M[1][2]=5', 'V.P.A[P[1]]=3']).lines).toEqual(['V.P.M[1][2]=5', 'V.P.A[P[1]]=3']);
   });
 
   it('does not offer Remove Spaces', () => {

@@ -6,6 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import raw from './fagor-8065.json';
 import profileJson from '$lib/data/profiles/fagor-8065.json';
+import { hoverAt } from '$lib/core/codes/hoverText';
+import { inspectBlock } from '$lib/core/codes/inspect';
 import { axisWordsOf, frameOf, lookupCode } from '$lib/core/codes/lookup';
 import { loadCodeDb, type CodeDbProblem } from '$lib/core/codes/load';
 import type { CodeEntry } from '$lib/core/codes/types';
@@ -57,15 +59,31 @@ describe('the code file', () => {
 });
 
 describe('what a code decides', () => {
-  it('G84 is a tap that works with the F and the S in force, G63 a thread by its own pitch', () => {
+  it('G84 and G63 are taps whose F is a feed: the pitch comes from the F and the S in force', () => {
     expect(codesWith((e) => e.tapping === true)).toEqual(['G63', 'G84']);
-    expect(codesWith((e) => e.pitchFeed === true)).toEqual(['G63', 'G84']);
+    expect(codesWith((e) => e.pitchFeed === true)).toEqual([]);
     expect(entry('G84').description).toMatch(/active F and S/);
+    expect(entry('G63').description).toMatch(/feed divided by the active speed/);
   });
 
   it('the words behind a builder subroutine, a call with values and a hole pattern are no positions', () => {
     for (const code of [...range(180, 189), ...range(380, 399), ...range(160, 165), '#PCALL', '#MCALL', 'G92', 'G130', 'G158', 'G174', 'G198', 'G199']) expect(axisWordsOf(entry(code)), code).toBe('data');
     for (const code of ['G0', 'G1', 'G2', 'G3', 'G100', 'G81']) expect(axisWordsOf(entry(code)), code).toBeNull();
+  });
+
+  it('owns the words that are no feed, no speed, no tool and no M function', () => {
+    for (const code of ['M19', 'G92', 'G74', 'G192']) expect(entry(code), code).toMatchObject({ ownWords: ['S'], ownWordsBefore: true });
+    expect(entry('G87').ownWords).toContain('M');
+    for (const code of ['G160', 'G161', 'G162', 'G163', 'G164', '#PROBE', '#PCALL', 'G180']) expect(entry(code).ownWords, code).toContain('T');
+    // A call takes the words behind it only.
+    expect(entry('#PCALL').ownWordsBefore).toBeUndefined();
+  });
+
+  it('lets the I of G36 to G39 be left out', () => {
+    for (const code of range(36, 39)) {
+      expect(entry(code).params, code).toHaveLength(1);
+      expect(entry(code).params?.[0].required, code).toBeUndefined();
+    }
   });
 
   it('knows what changes how a position is read', () => {
@@ -97,6 +115,50 @@ describe('what a code decides', () => {
   });
 });
 
+/** The document `lines`, and its inspector view and form at line `line`. */
+const at = (lines: string[], line: number) => {
+  const doc = openDoc('fagor-8065', lines.join('\n'));
+  const view = { profile: doc.profile, cp: doc.cp, db, machine: doc.machine };
+  const input = { line, lineCount: lines.length, getLine: (n: number) => lines[n - 1] ?? '' };
+  const { after } = contextAt(doc, line);
+  return { doc, words: inspectBlock(input, view, null, after).words, form: cycleFormAt(input, view, after) };
+};
+
+describe('a word of a cycle or a call that looks like a code', () => {
+  const kinds = (block: string) => at(['%PART', 'T1 D1 M6', block], 3).words.map((w) => `${w.written} ${w.kind} ${w.meaning ?? '-'}`);
+
+  it('is no M function and no tool in the inspector', () => {
+    expect(kinds('G87 Z2 I-20 J50 K30 M2 Q5')).toEqual([
+      'G87 code Rectangular pocket',
+      'Z2 cycleParam Reference height, where the feed starts',
+      'I-20 cycleParam Depth',
+      'J50 cycleParam Half length of the pocket',
+      'K30 cycleParam Half width of the pocket',
+      'M2 cycleParam Kind of corner',
+      'Q5 cycleParam Size of the corner',
+    ]);
+    expect(kinds('#PCALL SLOT M30').at(-1)).not.toMatch(/ code | unknown /);
+    expect(kinds('M30 G180 A1')[0]).toBe('M30 code End of program');
+  });
+
+  it('is no M function when the pointer rests on it', () => {
+    const doc = openDoc('fagor-8065', '%PART');
+    const line = 'G87 Z2 I-20 J50 K30 M2 Q5';
+    const hover = hoverAt(line, line.indexOf('M2'), doc.cp, db, t);
+    expect(hover?.markdown).toBe('**M** \u2014 Kind of corner');
+    expect(hoverAt('M2', 0, doc.cp, db, t)?.markdown).toContain('End of program');
+  });
+
+  it('is a word of the move when it stands in front of the cycle', () => {
+    expect(kinds('G2 X160 Y0 I50 J0 G81 Z2 I-20')).toEqual([
+      'G2 code Arc, clockwise', 'X160 address X axis', 'Y0 address Y axis',
+      'I50 address Centre in the first axis, from the start point under G262, from part zero under G261',
+      'J0 address Centre in the second axis',
+      'G81 code Drilling', 'Z2 cycleParam Reference height, where the feed starts', 'I-20 cycleParam Depth',
+    ]);
+  });
+});
+
 describe('Edit Cycle', () => {
   const edit = (block: string, key: string, value: string) => {
     const lines = ['%PART', 'N20 T1 D1 M6', block];
@@ -112,6 +174,30 @@ describe('Edit Cycle', () => {
   it('changes a word of the cycle and leaves the words of the block and the comment', () => {
     expect(edit('N30 X10 G84 G99 Z2 I-8 K1 R0 NR3 F500 (M6)', 'I', '-12')).toMatchObject({ ok: true, lines: ['N30 X10 G84 G99 Z2 I-12 K1 R0 NR3 F500 (M6)'] });
     expect(edit('N30 G83 Z2 I-3 J4', 'J', '6')).toMatchObject({ ok: true, lines: ['N30 G83 Z2 I-3 J6'] });
+  });
+
+  it('refuses a block that also holds a move, or a word of the cycle twice or in front of it', () => {
+    for (const block of [
+      'N12 G0 X15 Y15 Z25 G81 Z2 I-20',
+      'N12 G98 G2 X160 Y0 I50 J0 G81 Z2 I-20',
+      'G2 X160 Y0 I50 J0 G83 Z2 I-2 J5',
+      'N10 G99 G1 X60 Y0 F1000 S2000 M4 G81 Z2 I-20',
+      'G81 Z2 I-20 Z3',
+      'X5 Z25 G81 Z2 I-20',
+      'I-20 G81 Z2',
+      'N12 G81 Z2 I-20 G1 X5',
+    ]) {
+      expect(at(['%PART', 'T1 D1 M6', block], 3).form, block).toEqual({ ok: false, reason: { key: 'cycleForm.refused.besideMove' } });
+    }
+    expect(t('cycleForm.refused.besideMove')).toMatch(/Edit the block in the text/);
+  });
+
+  it('shows and writes the kind of corner of the pocket', () => {
+    const block = 'G87 Z2 I-20 J50 K30 M1 Q5 B5';
+    const { form } = at(['%PART', 'T1 D1 M6', block], 3);
+    expect(form?.ok === true && form.form.values.M).toBe('1');
+    expect(edit(block, 'M', '2')).toMatchObject({ ok: true, lines: ['G87 Z2 I-20 J50 K30 M2 Q5 B5'] });
+    expect(edit('G87 Z2 I-20 J50 K30', 'M', '2')).toMatchObject({ ok: true, lines: ['G87 Z2 I-20 J50 K30 M2'] });
   });
 
   it('leaves a calculated value alone', () => {

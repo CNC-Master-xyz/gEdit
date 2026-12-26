@@ -21,6 +21,7 @@
 
 import type { CompiledProfile } from '$lib/core/profiles/types';
 import { tokenizeLine } from './tokenizer';
+import { variableNamesIn } from './variableNames';
 import type { LineState, TokenKind } from './types';
 
 /** The token kinds whose text is never upper-cased (AD-30). */
@@ -106,7 +107,10 @@ function keptAt(line: string, at: number, cp: CompiledProfile, prev: ReturnType<
   for (const token of tokenizeLine(line, cp, prev).tokens) {
     if (token.start > at) break;
     if (token.end > at) {
-      if (cp.profile.syntax?.keepNameCase === true && isNameToken(token)) return true;
+      if (cp.profile.syntax?.keepNameCase === true) {
+        if (isNameToken(token)) return true;
+        if (token.kind === 'word' && variableNamesIn(token.text, cp).some(({ start, end }) => token.start + start <= at && at < token.start + end)) return true;
+      }
       return KEPT_KINDS.has(token.kind) || inQuotes(line, token.start, at, cp) || isProgramName(token.text, cp);
     }
   }

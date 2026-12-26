@@ -828,6 +828,11 @@ export interface CodeEntry {
    */
   ownWords?: string[];
   /**
+   * D7.7. `ownWords` counts for the words in front of the code on its line as well: a control that
+   * reads the words of a block in any order (Fagor `S45 M19`: `S` is the angle).
+   */
+  ownWordsBefore?: boolean;
+  /**
    * M10 (WP10.2). The blocks from an `'open'` code to its `'close'` describe a contour a later
    * cycle machines (the Okuma LAP shape between `G81`/`G82`/`G83` and `G80`); they do not move.
    */

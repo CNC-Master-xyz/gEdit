@@ -92,7 +92,7 @@ const ADDRESS = /^[A-Za-z][A-Za-z0-9]*$/;
 const DIRECTION_WORD = /^[A-Za-z][A-Za-z0-9]*[+-]$/;
 const ARC_DIRECTIONS = ['cw', 'ccw'] as const;
 /** P4d (plan §6.6 rule 8): which program's block a `numbering.references` value names. */
-const REFERENCE_PROGRAMS = ['own', 'called', 'caller'] as const;
+const REFERENCE_PROGRAMS = ['own', 'called', 'caller', 'file'] as const;
 /** P4d (§6.6 rules 2–6): the bounds of the advanced renumber options. */
 const MAX_ALIGN_COLUMN = 120;
 const MAX_EVERY_NTH = 1000;

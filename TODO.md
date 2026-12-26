@@ -247,16 +247,17 @@ Dialect `heidenhain-iso` ([D7.4](docs/planning/more-dialects.md#d74-heidenhain-d
 
 Dialect `fagor-8065` ([D7.7](docs/planning/more-dialects.md#d77-the-manuals-of-2026-12-26); [the syntax note](docs/planning/syntax/syntax-fagor.md)), milling, a first version with positions, feeds and speeds not read. Nothing was tried on a control, and no real program was available. A `/` separates blocks.
 
-- [ ] **Before it lands:** the second reading by runs, the full gate on a pull request and your review of the 344 code entries ([the list](docs/planning/reviews/code-data.md#fagor-cnc-80658070-milling-added-with-d77)).
+- [ ] **Before it lands** (the second reading by runs is done, 2026-12-26, and its findings are fixed): the full gate on a pull request and your review of the 344 code entries ([the list](docs/planning/reviews/code-data.md#fagor-cnc-80658070-milling-added-with-d77)).
 - [ ] **Decided in the working session, for you to confirm:** the name "Fagor CNC 8065/8070, milling"; milling before turning; no file extension; Scale Spindle Speeds refuses. The 8060 is not named, because no manual proves it.
 - [ ] **One real program** (your machine, a post-processor or a programming station), and the file extension it has.
-- [ ] **The cycle manual of the 8065**, milling and turning. The words of `G81` to `G88` and `G160` to `G165` are from the 8070 manual; `G210` to `G212` have none.
+- [ ] **The cycle manual of the 8065**, milling and turning. The words of `G81` to `G88`, `G160` to `G165` and `#PROBE` are from 8070 manuals; `G210` to `G212` have none.
 - [ ] **A plain program cannot be told from Fanuc or Sinumerik.** Is a question wanted when a program has the cycle form with `Z` and `I` and no `R` (`G81 Z2 I-10`)?
 - [ ] **Not settled by any manual; a look at a control answers them:** whether small letters are read and whether names differ by case; the order of execution inside one block; nested brackets in a comment and a comment behind a `#` statement; how conversational cycles are stored; whether a repeat target without a colon is taken (the 8065 manual says no, the 8070 examples show it); the longest name.
 - [ ] **Second step:** Scale Spindle Speeds (an `S` behind `G72`, with `M19`, in `G160`, behind `G180` or `#PCALL` is no speed), then a lathe profile of its own (`G66`, `G68`, `G69`, `G81` to `G89` and `G160` to `G163` mean other things there).
+- [ ] **`#ABORT` with its target above the main program:** Renumber refuses, because no manual says how the numbers of the two parts are told apart. To follow it, the two parts have to be numbered as one.
 - [ ] **Later:** the waits between channels in separate files (`#MEET`, `#WAIT`, `#SIGNAL`); positions, only with real programs.
 - [ ] **Stored texts** (`#DEF "NAME"="…"`), called programs and `#ROTATEMZ`: a tool change or an end in one is not seen by the Tool List and Check Program. A missing `%L` part is not reported.
-- [ ] **Inspector:** a scale stays shown after `#SCALE [1]`; `S1=1500` does not change the speed shown; `S90 M19` shows a speed; `G1 X=P1` has no motion colour. The spindle check is silent after `M3.S1`.
+- [ ] **Inspector:** a scale stays shown after `#SCALE [1]`; `S1=1500` does not change the speed shown; `G1 X=P1` has no motion colour. The spindle check is silent after `M3.S1`.
 - [ ] **The refusal sentence** reads "… of Fagor CNC 8065/8070, milling programs yet", because it takes the name of the dialect as it is.
 
 ## Presets (D7.6), still open

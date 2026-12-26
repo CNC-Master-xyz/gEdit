@@ -2,7 +2,7 @@
 // docs/planning/syntax/syntax-fagor.md. Held here: what opens a program with it, what does not, that no
 // other shipped program changes its dialect, and that the keys the language needed are set nowhere else.
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BUILTIN_PROFILE_JSON, BUILTIN_PROFILE_SOURCES } from './index';
 import profileJson from './fagor-8065.json';
 import heidenhainIsoJson from './heidenhain-iso.json';
@@ -151,6 +151,11 @@ describe('the program map', () => {
     ).toEqual(['1 program %L T5_M6', '3 end #RET', '4 program %MAIN', '6 tool T1', '7 subprogram-call LL T5_M6', '8 subprogram-call #PCALL C:\\T5\\M6.NC', '9 comment T9 M6 M30', '16 label [M30A]', '17 end M30']);
   });
 
+  it('takes no word of a cycle or a call for an end, a stop or a tool', () => {
+    expect(map(['%A', 'T1 M6', 'N5 G87 Z2 I-20 J50 K30 M2 Q5', 'G87 Z2 I-20 J50 K30 M0', 'T2', '#PROBE 3 X10 B5 F100 T1 D1', '#PCALL SLOT T[P1]', 'M6', 'M1', 'T3 M6 #PCALL SLOT T4 M30', 'M30 G180 A1']))
+      .toEqual(['1 program %A', '2 tool T1', '7 subprogram-call #PCALL SLOT', '8 tool T2', '9 stop M1', '10 tool T3', '11 end M30']);
+  });
+
   it('gives the same map when a comment over several lines is opened and closed by an edit', () => {
     const lines = ['%A', 'T1 M6', 'X1', 'T2 M6', 'X2', 'T3 M6'];
     const index = new OutlineIndex(own);
@@ -160,10 +165,23 @@ describe('the program map', () => {
       other.reset(now);
       return other.items();
     };
-    for (const [from, to, by] of [[3, 3, ['#COMMENT BEGIN']], [5, 5, ['#COMMENT END', 'X9']], [3, 3, ['X1']], [1, 2, []], [2, 1, ['#COMMENT BEGIN']], [2, 2, []]] as [number, number, string[]][]) {
+    for (const [from, to, by] of [[3, 3, ['#COMMENT BEGIN']], [5, 5, ['#COMMENT END', 'X9']], [3, 3, ['X1']], [1, 2, []], [2, 1, ['#COMMENT BEGIN']], [4, 3, ['T7 M6']], [2, 2, []], [2, 2, ['T8 M6', 'X3']], [4, 5, ['X4']]] as [number, number, string[]][]) {
       lines.splice(from - 1, to - from + 1, ...by);
       index.applyChange(from, to, by);
       expect(index.items(), lines.join(' | ')).toEqual(fresh(lines));
     }
+  });
+
+  it('reads one line, and copies none below it, when a line without such a comment is typed', () => {
+    const index = new OutlineIndex(own);
+    const lines = Array.from({ length: 60_000 }, (_, i) => `N${i} G1 X${i % 90}`);
+    index.reset(lines);
+    const held = (index as unknown as { marks: unknown[] }).marks;
+    const pushed = vi.spyOn(held, 'push');
+    index.applyChange(2, 2, ['T1 M6']);
+    index.applyChange(3, 2, ['G1 X5']);
+    expect(pushed).not.toHaveBeenCalled();
+    expect(index.toolLines()).toEqual([2]);
+    pushed.mockRestore();
   });
 });

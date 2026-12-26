@@ -147,12 +147,20 @@ export interface NumberingOptions {
  */
 export type ReferenceProgram = 'own' | 'called' | 'caller';
 
+/** What a rule may write: D7.7 adds `file`, a block of the program the reference stands in or of another part of the file. */
+export type ReferenceRuleProgram = ReferenceProgram | 'file';
+
 /** One `numbering.references` rule (§7.1, P4d §6.6). */
 export interface ReferenceRule {
   trigger: Pattern;
   addresses: string[];
   rewrite?: boolean;
-  program?: ReferenceProgram;
+  /**
+   * D7.7: `'file'` is `own` for a reference whose target may also stand in another part of the file
+   * (Fagor `#ABORT N500`, with `N500:` above the main program). Where only another part has the
+   * number, Renumber refuses, and Check Program does not miss the block.
+   */
+  program?: ReferenceRuleProgram;
   /**
    * D7.7: the values stand in the bracket behind the trigger, each one an address of the rule
    * and a number, separated by commas (Fagor `#RPT [N10,N20,3]`). Such a value is found beside the

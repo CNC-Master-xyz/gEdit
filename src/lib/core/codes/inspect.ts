@@ -65,6 +65,7 @@ import {
   isAxisWord,
   isFeedWord,
   keywordEntry,
+  ownedWords,
   paramOf,
   valueWordEntry,
   readWord,
@@ -898,6 +899,11 @@ export function inspectBlock(
   const cycleEntry = found?.entry ?? null;
   const cycleBlock = found?.block ?? null;
   const codeAddresses = codeAddressesOf(db);
+  const owned = ownedWords(blockTokens, db);
+  // D7.7: a move and the cycle behind it in one block (Fagor `G2 X9 Y0 I5 J0 G81 Z2 I-20`): the words
+  // in front of the cycle are the words of the move.
+  const cycleCode = positionsUnread(profile) && cycleEntry !== null ? blockTokens.find((token) => blockEntries([token], db)[0] === cycleEntry) : undefined;
+  const beforeCycle = new Set(cycleCode === undefined ? [] : blockTokens.slice(0, blockTokens.indexOf(cycleCode)));
   const units = unitsAfter(after, view.machine);
 
   const words: InspectedWord[] = [];
@@ -1002,7 +1008,9 @@ export function inspectBlock(
             return;
           }
           const lookup = lookupWord(db, token);
-          const entry = lookup?.entry ?? null;
+          // A word of the code in front of it (Fagor `G87 … M2`) is no code itself.
+          const own = owned.has(token);
+          const entry = own ? null : (lookup?.entry ?? null);
           const described = entry && entry.verify !== true ? entry : null;
           if (isAssignmentWord(token)) {
             // T138: a name the database describes as an entry of its own (`ADIS=`, `CTOL=`,
@@ -1017,14 +1025,14 @@ export function inspectBlock(
             push(line, token, described ? 'code' : 'unknown', described?.label ?? null, null);
             return;
           }
-          if (looksLikeCodeNumber(token) && isBuilderCode(token, view.machine)) {
+          if (!own && looksLikeCodeNumber(token) && isBuilderCode(token, view.machine)) {
             // P4h (§6.10 rule 14): a code of the machine builder stays a code gEdit does not
             // know (not edited here); its note says where its meaning is.
             push(line, token, 'unknown', null, null);
             words[words.length - 1].notes = [{ key: 'machines.extra.builderCode' }];
             return;
           }
-          if (codeAddresses.has(upper(token.address)) && looksLikeCodeNumber(token)) {
+          if (!own && codeAddresses.has(upper(token.address)) && looksLikeCodeNumber(token)) {
             push(line, token, 'unknown', null, null);
             return;
           }
@@ -1044,7 +1052,7 @@ export function inspectBlock(
             push(line, token, 'address', null, null);
             return;
           }
-          const cycleParam = paramOfBlock(cycleEntry, token.address, cycleBlock);
+          const cycleParam = beforeCycle.has(token) ? null : paramOfBlock(cycleEntry, token.address, cycleBlock);
           if (cycleParam) {
             push(line, token, 'cycleParam', cycleParam.label, cycleParam);
             return;

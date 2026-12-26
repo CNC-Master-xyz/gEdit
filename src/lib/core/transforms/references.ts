@@ -205,6 +205,8 @@ export interface ReferenceWord {
    * is refuse, do not guess, and a silent rewrite is the one answer it must not give.
    */
   ambiguous: boolean;
+  /** D7.7 (`program: 'file'`): the block may also stand in another part of the file. */
+  inFile?: true;
 }
 
 /** The block number in `text`, or null when it is not one this module will name. */
@@ -321,6 +323,7 @@ export function referencesOn(
     let fired = false;
     let rewrite = true;
     const programs = new Set<ReferenceProgram>();
+    let inFile = false;
     for (let i = 0; i < cp.re.references.length; i++) {
       const rule = cp.re.references[i];
       if (!rule.addresses.includes(address)) continue;
@@ -328,6 +331,7 @@ export function referencesOn(
       fired = true;
       if (!ruleRewrites(cp, i)) rewrite = false;
       programs.add(ruleProgram(cp, i));
+      if (cp.profile.numbering?.references?.[i]?.program === 'file') inFile = true;
     }
     if (!fired) continue;
     const { program, agreed } = agreedProgram(programs);
@@ -341,6 +345,7 @@ export function referencesOn(
       rewrite: rewrite && agreed,
       program,
       ambiguous: twice.has(address),
+      ...(inFile ? { inFile } : {}),
     });
   }
   return inBrackets.length === 0 ? found : [...found, ...inBrackets].sort((a, b) => a.start - b.start);
@@ -437,7 +442,8 @@ export interface NumberingRefusal {
  *  - `numberInBlock`: a block number that does not stand at the head of its block and that no rule
  *    reads. Fagor allows `G1 X10 N40`; a second number in front of such a block would be wrong.
  *  - `macro`: a stored text is used that this program does not define (`syntax.macros`), so nobody
- *    knows whether it jumps.
+ *    knows whether it jumps. Every string of the block is one, also behind a keyword (`$CASE 1 "GO"`):
+ *    the statements that take a text write it in a bracket.
  *  - `comment`: a comment over several lines that nothing closes.
  */
 export function numberingRefusal(lines: readonly string[], ctx: TransformContext): NumberingRefusal | null {
@@ -463,9 +469,19 @@ export function numberingRefusal(lines: readonly string[], ctx: TransformContext
     const masked = maskedOf(line, tokens);
     // A text in quotes names no block (`#MSG ["USE $GOTO"]`), so the patterns see blanks there.
     const bare = blankStrings(masked, cp);
+    // A second time over the words with a blank between them, because the control reads packed
+    // words too (`G68X50S5E7`), and a pattern finds a word by what stands around it.
+    const spaced = tokens
+      .filter((token) => token.kind !== 'whitespace' && token.kind !== 'comment')
+      .map((token) => bare.slice(token.start, token.end))
+      .join(' ');
     for (const re of patterns) {
       const match = re.exec(bare);
-      if (match !== null) return refuse('reference', match.groups?.text ?? match[0]);
+      if (match !== null) {
+        const start = match.index + match[0].indexOf(match.groups?.text ?? match[0]);
+        return refuse('reference', masked.slice(start, start + (match.groups?.text ?? match[0]).length));
+      }
+      if (re.test(spaced)) return refuse('reference', masked);
     }
 
     let words: ReferenceWord[] | null = null;
@@ -484,9 +500,9 @@ export function numberingRefusal(lines: readonly string[], ctx: TransformContext
         for (const inner of body.matchAll(/\\"([^"\\]*)\\"/g)) if (!defined.has(inner[1])) return refuse('macro', `"${inner[1]}"`);
         defined.add(name);
       }
-      if (stored.length === 0) {
-        const macro = macroUsedOn(tokens);
-        if (macro !== null && !defined.has(macro.text.replace(/^"|"$/g, ''))) return refuse('macro', macro.text);
+      for (const token of tokens) {
+        if (token.kind !== 'string' || stored.some(({ start, end }) => token.start >= start && token.end <= end)) continue;
+        if (!defined.has(token.text.replace(/^"|"$/g, ''))) return refuse('macro', token.text);
       }
     }
   }
@@ -517,25 +533,37 @@ function namesBlock(text: string, cp: CompiledProfile): boolean {
 }
 
 /** The stored texts a line defines (`syntax.macros`); one Fagor `#DEF` may define several. */
-export function macrosDefinedOn(masked: string, re: RegExp): { name: string; text: string }[] {
-  const found: { name: string; text: string }[] = [];
+function macrosDefinedOn(masked: string, re: RegExp): { name: string; text: string; start: number; end: number }[] {
+  const found: { name: string; text: string; start: number; end: number }[] = [];
   for (let from = 0; ; ) {
     const match = re.exec(masked.slice(from));
     if (match === null || match[0].length === 0) return found;
-    if (match.groups?.name !== undefined) found.push({ name: match.groups.name, text: match.groups.text ?? '' });
+    if (match.groups?.name !== undefined) {
+      const start = from + match.index;
+      found.push({ name: match.groups.name, text: match.groups.text ?? '', start, end: start + match[0].length });
+    }
     from += match.index + match[0].length;
   }
 }
 
 /**
- * The first string of a block that no statement takes: on a control with macros it is the name of a
- * stored text (`"HOME"`), which stands for a part of the program. A string behind a keyword, or in
- * the bracket of one, is its argument.
+ * D7.7: the first reference (of a rule with `program: 'file'`) that names a jump target (`N500:`,
+ * `syntax.blockNumber.targetMark`) of another part of the file, while its own part has none with
+ * that number. The manual of the 8065
+ * recommends to write the targets of `#ABORT` outside the main program; how the numbers of the two
+ * parts are then told apart is not stated, so Renumber does not follow such a reference.
  */
-export function macroUsedOn(tokens: readonly NcToken[]): NcToken | null {
-  for (const token of tokens) {
-    if (token.kind === 'keyword') return null;
-    if (token.kind === 'string') return token;
+export function farTargetRefusal(scan: ProgramScan): NumberingRefusal | null {
+  const { marked, keys, segmentOf } = scan;
+  if (marked === null) return null;
+  const targets: Set<BlockKey>[] = scan.segments.map(() => new Set());
+  keys.forEach((key, row) => {
+    if (key !== null && marked[row] === 1) targets[segmentOf[row]].add(key);
+  });
+  for (const { row, word } of scan.found) {
+    const key = word.key;
+    if (word.inFile !== true || key === null || targets[segmentOf[row]].has(key) || !targets.some((set) => set.has(key))) continue;
+    return { reason: 'reference', line: scan.firstLine + row, text: scan.scanned[row].trim() };
   }
   return null;
 }

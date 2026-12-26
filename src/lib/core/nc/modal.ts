@@ -224,8 +224,13 @@ function headOf(code: string): string {
   return text.slice(0, end);
 }
 
+/** D7.7 (`syntax.codeSuffix`): `M19.S1`, a code with a name tied to it by a point, and no assignment. */
+function isSuffixed(token: NcToken): boolean {
+  return token.kind === 'word' && !!token.index && token.text.endsWith(`.${token.index}`);
+}
+
 /** Rule 16: a code that owns words behind it (`ownWords`), and those addresses, upper case. */
-type Owner = { readonly code: string; readonly words: ReadonlySet<string> };
+type Owner = { readonly code: string; readonly words: ReadonlySet<string>; readonly before: boolean };
 
 function seen(token: NcToken, line: number): WordSeen {
   return { valueText: token.valueText ?? '', line, variable: token.value === undefined || token.value === null };
@@ -436,7 +441,7 @@ export class ModalInterpreter {
       const words = Array.isArray(entry.ownWords)
         ? entry.ownWords.filter((w): w is string => typeof w === 'string' && w.trim() !== '').map((w) => w.trim().toUpperCase())
         : [];
-      if (words.length > 0) this.owners.set(entry, { code: entry.code ?? '', words: new Set(words) });
+      if (words.length > 0) this.owners.set(entry, { code: entry.code ?? '', words: new Set(words), before: entry.ownWordsBefore === true });
       for (const code of [entry.code, ...(entry.aliases ?? [])]) {
         if (typeof code !== 'string' || code === '') continue;
         const key = normalizeCode(code);
@@ -584,7 +589,7 @@ export class ModalInterpreter {
     this.applyModalCall(tokens, codes);
     if (this.owners.size > 0) {
       // Rule 16: only a block with an owner in force or a code that owns words is walked.
-      if (s.blockOwner !== null || codes.some((code) => this.isOwner(code))) this.markOwned(tokens);
+      if (s.blockOwner !== null || codes.some((code) => this.isOwner(code)) || tokens.some(isSuffixed)) this.markOwned(tokens);
       else this.owned = null;
     }
     this.applyWords(tokens, line);
@@ -613,7 +618,8 @@ export class ModalInterpreter {
    * Rule 16 (B1, NC-01; `_mark_owned`): marks the words of the line that a code of its block
    * owns. In written order: a word under an address the owner in force names is owned (and no
    * code itself); a code whose entry has `ownWords` becomes the owner for the rest of the block,
-   * continued lines included. A word in front of the code and an assignment word are not owned.
+   * continued lines included. An assignment word is not owned, and a word in front of the code
+   * only where the entry says so (`ownWordsBefore`, D7.7: Fagor `S45 M19`).
    */
   private markOwned(tokens: readonly NcToken[]): void {
     const s = this.s;
@@ -625,7 +631,7 @@ export class ModalInterpreter {
       let entry: CodeEntry | null = null;
       if (token.kind === 'word') {
         const address = token.address ?? '';
-        if (address === '' || isAssignment(token)) continue;
+        if (address === '' || (isAssignment(token) && !isSuffixed(token))) continue;
         const upper = address.toUpperCase();
         if (owner !== null && owner.words.has(upper)) {
           (owned ??= new Map()).set(token, owner.code);
@@ -651,7 +657,14 @@ export class ModalInterpreter {
       }
       if (entry !== null) {
         const found = this.owners.get(entry);
-        if (found !== undefined) owner = found;
+        if (found !== undefined) {
+          owner = found;
+          if (found.before) {
+            for (const word of tokens.slice(0, i)) {
+              if (word.kind === 'word' && !isAssignment(word) && found.words.has((word.address ?? '').toUpperCase()) && !owned?.has(word)) (owned ??= new Map()).set(word, found.code);
+            }
+          }
+        }
       }
     }
     s.blockOwner = owner;

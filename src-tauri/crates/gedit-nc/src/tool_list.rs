@@ -118,6 +118,9 @@ pub struct Spec {
     lathe: bool,
     /// Klartext `{'FU': 'per-rev'}`: a word that says what unit its own value is in.
     feed_unit_words: HashMap<String, String>,
+    /// The control's own code for a feed mode whose name here is another control's: Fagor `G93`
+    /// for the travel time that is `G931` elsewhere.
+    mode_codes: HashMap<String, String>,
     description: String,
     drop_leading_zeros: bool,
     collapse_offset_digits: bool,
@@ -227,6 +230,7 @@ impl Spec {
             tool_from_last,
             lathe: modal::machine_type_of(profile) == "lathe",
             feed_unit_words,
+            mode_codes: HashMap::new(),
             description,
             drop_leading_zeros,
             collapse_offset_digits: tool_list.get("collapseOffsetDigits").is_true(),
@@ -1733,7 +1737,9 @@ fn findings_of(row: &Row, spec: &Spec) -> Vec<Finding> {
             format!(
                 "the feed of {} is in {}, not {}",
                 blocks_text(count),
-                reason.split_once(':').map_or("", |(_, mode)| mode),
+                reason.split_once(':').map_or("", |(_, mode)| {
+                    spec.mode_codes.get(mode).map_or(mode, String::as_str)
+                }),
                 unit_text(row.feed_unit.as_deref().unwrap_or("per-minute")).unwrap_or("per minute"),
             )
         };
@@ -1810,6 +1816,26 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         Some(units) if surface_unit(units).is_some() => units.to_string(),
         _ => "mm".to_string(),
     };
+    let written_as = |mode: &str| {
+        let unit = unit_of_mode(mode)?;
+        let named = |name: &str| {
+            codes
+                .iter()
+                .any(|entry| entry.json.get("code").as_str() == Some(name))
+        };
+        (!named(mode)).then_some(())?;
+        codes
+            .iter()
+            .find(|entry| entry.sets.text("feedUnit") == Some(unit))?
+            .json
+            .get("code")
+            .as_str()
+            .map(str::to_string)
+    };
+    spec.mode_codes = ["G93", "G94", "G95", "G931"]
+        .into_iter()
+        .filter_map(|mode| Some((mode.to_string(), written_as(mode)?)))
+        .collect();
     // The lines above a selection, when the context carries all of them.
     let preceding = &setup.scope.preceding;
     let line_refs: Vec<&str> = lines.iter().map(String::as_str).collect();

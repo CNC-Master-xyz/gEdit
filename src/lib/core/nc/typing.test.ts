@@ -389,6 +389,10 @@ describe('Fagor (D7.7)', () => {
     expect(typeLtr(fagor, '|', 'g0 (rough pass) x5 ; side m3')).toBe('G0 (rough pass) X5 ; side m3');
     expect(typeLtr(fagor, '|', '#msg ["tool worn", p1]')).toBe('#MSG ["tool worn", P1]');
     expect(typeLtr(fagor, 'LL |', 'slot_x5')).toBe('LL slot_x5');
+    // The name of a variable, alone and inside a word.
+    expect(typeLtr(fagor, 'V.P.|=5', 'len')).toBe('V.P.len=5');
+    expect(typeLtr(fagor, 'G1 X[V.P.|]', 'len')).toBe('G1 X[V.P.len]');
+    expect(typeLtr(fagor, 'G1 X[|]', 'p1*sin[p2]')).toBe('G1 X[P1*SIN[P2]]');
   });
 
   it('leaves the lines of a comment over several lines as typed', () => {

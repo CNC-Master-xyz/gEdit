@@ -52,6 +52,7 @@ import { cycleBlockOf, declaresBlocks, paramOfBlock, paramsOfBlock, type CycleBl
 import { inspectBlock, splitFeedKeyword, type InspectInput, type InspectView, type InspectedCycle } from './inspect';
 import {
   blockEntries,
+  ownedWords,
   feedUnitSource,
   inForceEntries,
   incrementalAxisOf,
@@ -346,6 +347,7 @@ export function hoverAt(
   const token = hoverTarget(line, offset, cp, db, prev);
   if (!token) return null;
   const lookup = lookupFor(db, token);
+  const owner = ownerOfWord(line, offset, cp, db, prev);
   const o2: HoverOptions = {
     codeAddresses: codeAddressesOf(db),
     extendedAddresses: extendedAddressesOf(cp),
@@ -355,11 +357,21 @@ export function hoverAt(
   const cycleBlock = writtenBlock(line, cp, db, prev, token, lookup);
   if (cycleBlock !== undefined) o2.cycleBlock = cycleBlock;
   const named = valueWordEntry(db, token, lookup);
-  const markdown = named ? codeHover(token.address as string, named, t) : hoverText(token, lookup, t, o2);
+  const param = owner === null ? null : (owner.params ?? []).find((p) => p.address.toUpperCase() === (token.address ?? '').toUpperCase());
+  const markdown = owner !== null && lookup?.entry ? heading(token.address ?? token.text, param?.label ?? lookup.address?.label) : named ? codeHover(token.address as string, named, t) : hoverText(token, lookup, t, o2);
   if (markdown === null) return null;
   // M12.5: a wait code of the machine says what the machine says, and nothing more.
   const context = o.context && !answersAsWaitCode(token, o2) ? contextParagraphs(token, line, cp, db, t, o.context) : [];
   return { markdown: paragraphs([markdown, ...context]), start: token.start, end: token.end };
+}
+
+/** The code of the line that owns the word at `offset` (`ownWords`): the Fagor `G87 … M2` is no end of the program. */
+function ownerOfWord(line: string, offset: number, cp: CompiledProfile, db: CodeDb, prev: LineState | undefined): CodeEntry | null {
+  const { tokens } = tokenizeLine(line, cp, prev);
+  const word = tokens[tokenAt(tokens, offset)];
+  if (word === undefined || !ownedWords(tokens, db).has(word)) return null;
+  const before = blockEntries(tokens.slice(0, tokens.indexOf(word)), db);
+  return before.reverse().find((entry) => entry.ownWords !== undefined) ?? null;
 }
 
 /**

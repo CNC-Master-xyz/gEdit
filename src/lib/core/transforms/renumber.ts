@@ -105,7 +105,7 @@ import { compileProfile } from '$lib/core/profiles/compile';
 import { t } from '$lib/i18n';
 import { contextBefore, continuationRisk, stateBefore } from './fragment';
 import { dataEntryRows } from './dataEntryRows';
-import { mainKeyOf, mainPrefixOf, mainReferencesOn, maskedOf, numberingRefusal, referencePreflight, scanProgram, withTargetMarks } from './references';
+import { farTargetRefusal, mainKeyOf, mainPrefixOf, mainReferencesOn, maskedOf, numberingRefusal, referencePreflight, scanProgram, withTargetMarks } from './references';
 import { indexPrograms, possibleProgramsOf, targetProgramOf } from './programs';
 
 export { mainKeyOf, mainPrefixOf } from './references';
@@ -1225,6 +1225,11 @@ function refusal(reason: Refusal, params?: Record<string, string | number>): Msg
   return params === undefined ? { key: `ncNumbering.renumber.refused.${reason}` } : { key: `ncNumbering.renumber.refused.${reason}`, params };
 }
 
+/** D7.7: a control with a mark at its jump targets (Fagor `N90:`) stops with an alarm at a target written twice; the others take the first. */
+function stopsAtTwice(cp: CompiledProfile): boolean {
+  return typeof cp.profile.syntax?.blockNumber?.targetMark === 'string';
+}
+
 /** True when `skipFirst` and `skipLast` together cover the whole scope: nothing to renumber (§6.6 rule 5). */
 function skipsEverything(lines: readonly string[], settings: Settings): boolean {
   const skipped = settings.skipFirst + settings.skipLast;
@@ -1718,6 +1723,7 @@ function preflightOf(lines: string[], ctx: TransformContext): Msg | null {
   if (continuationRisk(ctx, stateBefore(ctx))) return { key: 'ncNumbering.renumber.fragmentUnknown' };
 
   const scan = scanFor(lines, ctx, cp);
+  if (farTargetRefusal(scan) !== null) return null;
   const programs = indexPrograms(scan, cp);
   if (settings.fitToMax && settings.max !== null) {
     const { most } = selectRun(lines, ctx, cp, settings, scan, programs);
@@ -1738,7 +1744,7 @@ function preflightOf(lines: string[], ctx: TransformContext): Msg | null {
   // control would resolve to one block. The run reports each of them; this says it first.
   if (scan.count > 0 && mayWrap(settings, scan, ctx.firstLine, lines.length)) {
     return {
-      key: 'ncNumbering.renumber.referencesMayWrap',
+      key: stopsAtTwice(ctx.cp) ? 'ncNumbering.renumber.referencesMayWrapAlarm' : 'ncNumbering.renumber.referencesMayWrap',
       params: { count: scan.count, start: settings.start, max: settings.max ?? 0 },
     };
   }
@@ -1798,6 +1804,8 @@ function runRenumber(lines: string[], ctx: TransformContext): TransformResult {
   // just as well, and the run's own walk only ever sees the selection (G8 M4). Read before
   // the numbering since P4d: `everyNth` keeps the blocks they name.
   const scan = scanFor(lines, ctx, cp);
+  const far = farTargetRefusal(scan);
+  if (far !== null) return untouched(lines, { key: `ncNumbering.renumber.refused.${far.reason}`, params: { line: far.line, text: far.text } });
   const programs = indexPrograms(scan, cp);
   const { walk, picks, most, triggerRow } = selectRun(lines, ctx, cp, settings, scan, programs);
 
@@ -1896,7 +1904,7 @@ function runRenumber(lines: string[], ctx: TransformContext): TransformResult {
   }
   if (wraps > 0) {
     warnings.push({
-      key: 'ncNumbering.renumber.wrapped',
+      key: stopsAtTwice(ctx.cp) ? 'ncNumbering.renumber.wrappedAlarm' : 'ncNumbering.renumber.wrapped',
       params: { count: wraps, line: firstWrapLine, start: settings.start, max: settings.max ?? 0 },
     });
   }
@@ -2005,8 +2013,9 @@ function runRenumber(lines: string[], ctx: TransformContext): TransformResult {
       : duplicatesMade(scan, keysAfter(scan, base, lines.length, writtenOf, main), (row) => keyAfter(scan, row, base, lines.length, writtenOf, main));
   const duplicateRows: Located[] = [];
   if (madeTwice.count > 0) {
-    warnings.push({ key: 'ncNumbering.renumber.duplicatesMade', params: { count: madeTwice.count } });
-    const message = t('ncNumbering.renumber.duplicateMadeRow');
+    const alarm = stopsAtTwice(ctx.cp);
+    warnings.push({ key: alarm ? 'ncNumbering.renumber.duplicatesMadeAlarm' : 'ncNumbering.renumber.duplicatesMade', params: { count: madeTwice.count } });
+    const message = t(alarm ? 'ncNumbering.renumber.duplicateMadeAlarmRow' : 'ncNumbering.renumber.duplicateMadeRow');
     for (const row of madeTwice.rows) {
       if (duplicateRows.length >= SKIP_LIMIT) break;
       duplicateRows.push({ line: scan.firstLine + row, message, severity: 'warning' });

@@ -327,6 +327,11 @@
             "pattern": "\\S"
           }
         },
+        "ownWordsBefore": {
+          "$ref": "#/$defs/flag",
+          "title": "Its own words, also in front of it",
+          "description": "true when the words of ownWords belong to the code also where they stand in front of it on its line, for example S45 M19."
+        },
         "contour": {
           "title": "Contour",
           "description": "\"open\" and \"close\" mark the blocks that describe a contour a later cycle machines; they do not move.",

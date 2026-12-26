@@ -55,6 +55,7 @@ import type { FieldSpec } from '$lib/core/forms/types';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import type { LineState, NcToken } from '$lib/core/nc/types';
 import { hasUnreadText, keepsUnreadBlocks } from '$lib/core/nc/unreadText';
+import { variableNamesIn } from '$lib/core/nc/variableNames';
 import type { CompiledProfile } from '$lib/core/profiles/types';
 import { t } from '$lib/i18n';
 import { stateBefore } from './fragment';
@@ -122,6 +123,19 @@ function convertCode(text: string, toLower: boolean, strings: boolean): string {
   return out + convert(text.slice(at));
 }
 
+/** [`convertCode`], and every variable with a name in the text keeps its case (`syntax.keepNameCase`). */
+function convertAround(text: string, toLower: boolean, strings: boolean, cp: CompiledProfile): string {
+  const names = variableNamesIn(text, cp);
+  if (names.length === 0) return convertCode(text, toLower, strings);
+  let out = '';
+  let at = 0;
+  for (const { start, end } of names) {
+    out += convertCode(text.slice(at, start), toLower, strings) + text.slice(start, end);
+    at = end;
+  }
+  return out + convertCode(text.slice(at), toLower, strings);
+}
+
 /** True when the two token lists agree on kind and span, which is all case may leave alone. */
 function sameShape(a: NcToken[], b: NcToken[]): boolean {
   if (a.length !== b.length) return false;
@@ -174,7 +188,7 @@ export const convertCase: TransformDef = {
     const excludeComments = ctx.options.excludeComments !== false;
     const unconverted = t('ncCleanup.convertCase.lengthChanged');
     const keepNames = ctx.cp.profile.syntax?.keepNameCase === true;
-    const nameKept = t('ncCleanup.convertCase.programNameKept');
+    const nameKept = t(keepNames ? 'ncCleanup.convertCase.nameKept' : 'ncCleanup.convertCase.programNameKept');
     let namesKept = 0;
     const strings = ctx.cp.profile.syntax?.strings === true;
     const out: string[] = new Array<string>(lines.length);
@@ -201,8 +215,10 @@ export const convertCase: TransformDef = {
         if (token.kind === 'whitespace' || token.kind === 'string' || token.kind === 'text') continue;
         if (token.kind === 'comment' && excludeComments) continue;
         // B1: a program name or number keeps its case, and is counted when it would have changed.
-        if (token.kind === 'programMarker' || (keepNames && NAME_KINDS.has(token.kind))) {
-          if (convertText(token.text, toLower) !== token.text) {
+        // D7.7: so does the name of a label or a variable; `P1` is an address and no name.
+        const name = keepNames && NAME_KINDS.has(token.kind) && !(token.kind === 'variable' && variableNamesIn(token.text, ctx.cp).length === 0);
+        if (token.kind === 'programMarker' || name) {
+          if ((name ? convertCode(token.text, toLower, strings) : convertText(token.text, toLower)) !== token.text) {
             namesKept++;
             keptName = true;
           }
@@ -211,9 +227,14 @@ export const convertCase: TransformDef = {
         // A quote keeps its text only where the token can hold a string. A comment (and a
         // Klartext structure block, which reads as one) is prose: its quotes are marks of
         // inches or of emphasis, and the text around them converts with the rest.
-        const text = HOLDS_STRINGS.has(token.kind)
+        const plain = HOLDS_STRINGS.has(token.kind)
           ? convertCode(token.text, toLower, strings)
           : convertText(token.text, toLower);
+        const text = keepNames && token.kind === 'word' ? convertAround(token.text, toLower, strings, ctx.cp) : plain;
+        if (text !== plain) {
+          namesKept++;
+          keptName = true;
+        }
         if (text === token.text) continue;
         // `ß` → `SS` is two characters where there was one. The block would still read
         // back correctly, but every offset behind it moves and a control counts them, so
@@ -251,7 +272,7 @@ export const convertCase: TransformDef = {
       lines: out,
       summary: changed === 0 ? { key: 'ncCleanup.convertCase.summaryNone' } : { key, params: { count: changed } },
       skipped,
-      warnings: namesKept === 0 ? [] : [{ key: 'ncCleanup.convertCase.programNamesKept', params: { count: namesKept } }],
+      warnings: namesKept === 0 ? [] : [{ key: keepNames ? 'ncCleanup.convertCase.namesKept' : 'ncCleanup.convertCase.programNamesKept', params: { count: namesKept } }],
     };
   },
 };

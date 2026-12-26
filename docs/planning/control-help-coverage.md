@@ -201,7 +201,7 @@ speeds. 344 entries and 26 addresses in a code file of its own, no templates. Ev
 review pending; nothing was tried on a control or on a real program.
 
 Gaps: the cycle words come from the 8070 manual, because the 8065 cycle manual is missing; `G210`,
-`G211`, `G212` and `#PROBE` have no words; the lathe model, the conversational cycles and the
+`G211` and `G212` have no words; those of `#PROBE` are named in its help and not listed; the lathe model, the conversational cycles and the
 machine builder's `G180`–`G189` and `G380`–`G399` are not described.
 
 ## Okuma OSP lathe

@@ -98,7 +98,7 @@
 {"tool": "3", "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": true}},
 {"groups": {"units": "G71", "distance": "G90", "plane": "G17", "feedmode": "G94", "offset": "G54", "spindle": "M3", "motion": "G0", "cyclereturn": "G99", "cycle": "G80"}, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "speed": {"valueText": "400", "line": 30, "variable": false}},
 {"feed": {"valueText": "500", "line": 31, "variable": false}},
-{"groups": {"units": "G71", "distance": "G90", "plane": "G17", "feedmode": "G94", "offset": "G54", "spindle": "M3", "motion": "G0", "cyclereturn": "G99", "cycle": "G84"}, "activeCycle": "G84", "block": {"cycle": "G84", "pitchFeed": true, "speedLimit": false, "fNotFeed": false, "toolChange": false}},
+{"groups": {"units": "G71", "distance": "G90", "plane": "G17", "feedmode": "G94", "offset": "G54", "spindle": "M3", "motion": "G0", "cyclereturn": "G99", "cycle": "G84"}, "activeCycle": "G84", "block": {"cycle": "G84", "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}},
 {"block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}},
 {},
 {"groups": {"units": "G71", "distance": "G90", "plane": "G17", "feedmode": "G94", "offset": "G54", "spindle": "M3", "motion": "G0", "cyclereturn": "G99", "cycle": "G80"}, "activeCycle": null},

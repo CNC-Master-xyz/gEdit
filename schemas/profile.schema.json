@@ -1701,11 +1701,12 @@
         },
         "program": {
           "title": "Which program",
-          "description": "\"own\" (the default): a block of the program the line stands in. \"called\": a block of the program the same line calls. \"caller\": a block of the program that called this one.",
+          "description": "\"own\" (the default): a block of the program the line stands in. \"called\": a block of the program the same line calls. \"caller\": a block of the program that called this one. \"file\": as own, and the block may also stand in another part of the file.",
           "enum": [
             "own",
             "called",
-            "caller"
+            "caller",
+            "file"
           ]
         },
         "inBrackets": {

@@ -518,13 +518,22 @@ export class OutlineIndex {
       const { marks, steps } = this.own;
       const at = Math.max(1, Math.min(startLine, marks.length + 1)) - 1;
       const to = Math.max(at, Math.min(endLineOld, marks.length));
+      const fresh = newLines.map((line) => classify(line, this.cp, this.spec));
+      const freshSteps = newLines.map((line) => commentStepOf(line, this.cp));
+      if (fresh.length <= MAX_SPREAD && freshSteps.every((step) => step === null) && steps.slice(at, to).every((step) => step === null)) {
+        // No comment begins or ends here: only these lines change, as in every other dialect.
+        const shown = this.openAbove(at) ? fresh.map(() => null) : fresh;
+        marks.splice(at, to - at, ...fresh);
+        steps.splice(at, to - at, ...freshSteps);
+        this.marks.splice(at, to - at, ...shown);
+        this.invalidate(at);
+        return;
+      }
       // The first build appends chunk after chunk: nothing stands behind the place, and nothing is copied.
       const marksBelow = marks.splice(at).slice(to - at);
       const stepsBelow = steps.splice(at).slice(to - at);
-      for (const line of newLines) {
-        marks.push(classify(line, this.cp, this.spec));
-        steps.push(commentStepOf(line, this.cp));
-      }
+      for (const mark of fresh) marks.push(mark);
+      for (const step of freshSteps) steps.push(step);
       for (const mark of marksBelow) marks.push(mark);
       for (const step of stepsBelow) steps.push(step);
       this.hideComments(at);
@@ -558,16 +567,18 @@ export class OutlineIndex {
     this.invalidate(start);
   }
 
+  /** D7.7: whether the line at index `at` begins inside a comment over several lines. */
+  private openAbove(at: number): boolean {
+    const steps = this.own?.steps ?? [];
+    for (let i = at - 1; i >= 0; i--) if (steps[i] !== null) return steps[i] === 'open';
+    return false;
+  }
+
   /** D7.7: `marks` from `own`, the lines of a comment over several lines blanked; the marks above `from` stand. */
   private hideComments(from: number): void {
     if (this.own === null) return;
     const { marks, steps } = this.own;
-    let open = false;
-    for (let i = from - 1; i >= 0; i--) {
-      if (steps[i] === null) continue;
-      open = steps[i] === 'open';
-      break;
-    }
+    let open = this.openAbove(from);
     const shown = this.marks;
     shown.length = from;
     for (let i = from; i < marks.length; i++) {

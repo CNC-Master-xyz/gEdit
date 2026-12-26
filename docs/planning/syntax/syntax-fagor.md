@@ -622,7 +622,7 @@ As a yardstick: Heidenhain DIN/ISO in its first version was 167 changed files an
 | **Mirror** | As above; `G41`/`G42`, `G2`/`G3`, the sign of `Q`; a cycle after an arc | **Refuse** |
 | **Scale** | As above; `I` of `G83` is a peck, `J` a count; `Q10.013` is a range; `G36 I`; `S` behind `G72` | **Refuse** |
 | **Address arithmetic** | `X` must not hit `X2=`, `XP1`, words in `#EXBLK`, or call parameters; `I` has seven meanings | **Refuse** |
-| **Scale feed** | `F` is seconds under `G93`; the feed of `G63` and `G84` is a pitch and may stand far above; `H` and `V` are feeds in pockets; `F` behind `G180` is a parameter | **Refuse** |
+| **Scale feed** | `F` is seconds under `G93`; the feed of `G63` gives the pitch together with `S`, and both may stand far above (`G84`: not stated); `H` and `V` are feeds in pockets; `F` behind `G180` is a parameter | **Refuse** |
 | **Scale speed** | `S` behind `G72`, with `M19`, `G112`, `G130`, `G174`, in `G160`–`G165` is no speed; `M3.S1` gives a false `S1`; taps; `S` in macros | **Refuse** until 5, 8 and 10 of §9.3 are done; then possible, with every such block kept and listed |
 | **Tool list** | `T` selects, `M6` changes; `D` before `M6` belongs to the old tool; `#ROTATEMZ` may change the tool; `T` in `G160`–`G165` is a point; `T` in a macro or call is not seen | **Yes**, for `T`, `D`, `M6`, with a note about `#ROTATEMZ`, `GP0`, macros and calls |
 | **Program checks** | Order of `%` parts; `$IF … $GOTO` has no end; missing `M30` is allowed; duplicate `N10` and `N10:`; unknown codes of the builder | **Part:** pairs of `$` words, `#COMMENT` pairs, brackets, missing targets, `S` before `M3`, `G40` at the end. No check of positions, no "unknown code" as an error |
@@ -702,7 +702,7 @@ Commands that only show things work as in every dialect: colouring, code help on
 
 ## 12. Where each code entry comes from
 
-The code file `src/lib/data/codes/fagor-8065.json` names no page; this table does. It lists every entry with the manual and the PDF page it was written from, in the short names of §1 (`ER` and `EX` gave no entry). The words of the cycles are from `CY`, a manual of the 8070; their help text says so. Every entry is `"review": "pending"`; `G210`, `G211`, `G212` and `#PROBE` are also marked not verified, because no manual we have gives their words.
+The code file `src/lib/data/codes/fagor-8065.json` names no page; this table does. It lists every entry with the manual and the PDF page it was written from, in the short names of §1 (`ER` and `EX` gave no entry). The words of the cycles are from `CY`, a manual of the 8070; their help text says so. Every entry is `"review": "pending"`; `G210`, `G211` and `G212` are also marked not verified, because no manual we have gives their words. The words of `#PROBE` are from the quick guide of the 8070 `[Q 27–31]`.
 
 ### G codes (146)
 
@@ -749,7 +749,7 @@ The code file `src/lib/data/codes/fagor-8065.json` names no page; this table doe
 | `G94`, `G95` | `[8065 91, 93]` |
 | `G96`, `G97` | `[8065 119]` |
 | `G192` | `[8065 118]` |
-| `G108`, `G109` | `[8065 94]` |
+| `G108`, `G109` | `[8065 94–95]` |
 | `G193` | `[8065 94–95]` |
 | `G196`, `G197` | `[8065 96]` |
 | `G266` | `[8065 98]` |
@@ -870,7 +870,7 @@ The code file `src/lib/data/codes/fagor-8065.json` names no page; this table doe
 | `#SERVO OFF` | `[8065 334–335]` |
 | `#SYNC`, `#TSYNC` | `[8065 330–331]` |
 | `#UNSYNC` | `[8065 332]` |
-| `#AXIS` | `[8065 160]` |
+| `#AXIS` | `[8065 160–161]` |
 | `#SYNC POS` | `[8065 164]` |
 | `#CONTJOG`, `#INCJOG` | `[8065 162]` |
 | `#MPG`, `#SET OFFSET` | `[8065 163]` |
@@ -888,7 +888,8 @@ The code file `src/lib/data/codes/fagor-8065.json` names no page; this table doe
 | `#TANGCTRL OFF` | `[8065 257]` |
 | `#TANGCTRL SUSP` | `[8065 258]` |
 | `#TANGCTRL RESUME` | `[8065 259]` |
-| `#SELECT PROBE`, `#PROBE` | `[8065 43]` |
+| `#SELECT PROBE` | `[8065 43]` |
+| `#PROBE` | `[8065 43; Q 27–31]` |
 | `#ROTATEMZ1`, `#ROTATEMZ2`, `#ROTATEMZ3`, `#ROTATEMZ4` | `[8065 107]` |
 | `#HSC ON` | `[8065 292–295]` |
 | `#HSC OFF` | `[8065 296]` |

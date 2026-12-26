@@ -303,6 +303,80 @@ fn words_handed_to_a_call_are_no_feed_and_no_speed() {
     assert_eq!(tools(&[], &program), ["T2|DRILL|1|100|500"]);
 }
 
+/// `S` with `M19`, a preset or a reference run is an angle, a position or an order, wherever it
+/// stands in the block and with a spindle behind the point.
+#[test]
+fn an_angle_of_the_spindle_is_no_speed() {
+    for line in [
+        "M19 S45",
+        "M19.POS S45",
+        "M19.NEG S45",
+        "M19.S1 S45",
+        "N5 S45 M19",
+        "S45 M19.POS",
+        "S45 M19.POS.S1",
+        "G92 S3000",
+        "G74 S1",
+        "S3000 G192",
+    ] {
+        let program = ["%A", "T1 D1 M6", "S1000 M3", line, "M30"];
+        assert_eq!(tools(&[], &program), ["T1||2||1000"], "{line}");
+    }
+    // A speed in the block of a call stands in front of it and is one.
+    let call = ["%A", "T1 M6", "S1000 M3 #PCALL SLOT S5 T3", "M30"];
+    assert_eq!(tools(&[], &call), ["T1||2||1000"]);
+}
+
+/// A `T` behind a call, a pattern of points or a probing cycle is a value of it: the tool that waits
+/// in the magazine stays the one the change loads.
+#[test]
+fn a_t_that_belongs_to_a_code_calls_no_tool() {
+    for line in [
+        "#PROBE 3 X10 Y10 Z0 B5 K2 F100 T1 D1",
+        "#PROBE 3 X10 T[P1]",
+        "#PCALL SLOT A1 T3",
+        "N5 X10 #MCALL SLOT T3",
+        "G160 X100 I25 K5 T3",
+        "G180 T=P4",
+    ] {
+        let program = ["%P", "T1 M6", "T2", line, "M6", "M30"];
+        assert_eq!(tools(&[], &program), ["T1||2||", "T2||5||"], "{line}");
+        let answer = answer("tool_list", "{}", &[], &program);
+        assert!(answer.get("findings").items().is_empty(), "{line}");
+    }
+    let before = ["%P", "T3 M6 #PCALL SLOT A1 T4", "M30"];
+    assert_eq!(tools(&[], &before), ["T3||2||"]);
+    let unread = answer("tool_list", "{}", &[], &["%P", "T[P1]", "M6", "M30"]);
+    assert_eq!(unread.get("findings").items().len(), 1);
+}
+
+/// The time feed is `G93` here, and the `F` of a tap is a feed.
+#[test]
+fn the_tool_list_names_the_codes_of_this_control() {
+    let program = [
+        "%A",
+        "T1 M6",
+        "S100 F100",
+        "G1 X1",
+        "G93 F5",
+        "G94",
+        "G63 Z-10 F150 S100",
+        "M30",
+    ];
+    assert_eq!(tools(&[], &program), ["T1||2|100-150|100"]);
+    let answer = answer("tool_list", "{}", &[], &program);
+    let said: Vec<&str> = answer
+        .get("findings")
+        .items()
+        .iter()
+        .filter_map(|row| row.get("message").as_str())
+        .collect();
+    assert_eq!(
+        said,
+        ["T1: the feed of 1 block is in G93, not per minute, so it is not in the range."]
+    );
+}
+
 // -- Check Program -----------------------------------------------------------
 
 /// The findings as `line: message`, without the note that a selection gives.
@@ -338,7 +412,7 @@ fn the_fixture_programs_have_no_findings() {
 fn dollar_words_must_stand_in_pairs() {
     let program = [
         "%A",
-        "N10 $IF P1>2",
+        "N10: $IF P1>2",
         "X1",
         "$FOR P1=1,2,1",
         "$ENDIF",
@@ -416,14 +490,134 @@ fn a_jump_target_is_a_number_a_marked_number_or_a_name() {
     assert_eq!(
         findings(&[], &program),
         [
-            "7: $GOTO N20: N20 stands on 2 lines (lines 4, 5)",
+            "7: $GOTO N20: N20 on line 4 has no \":\" behind it, and the target of a jump needs it (N20:)",
             "8: $GOTO N99: no block N99 in this program",
             "9: $GOTO [B]: no block [B] in this program",
             "12: #RPT N77: no block N77 in this program",
-            "15: #RPT [C]: [C] stands on 2 lines (lines 13, 14)",
+            "15: #RPT [C]: [C] stands on 2 lines (lines 13, 14); the control stops with an alarm for a number or a label that stands twice",
             "16: #ABORT N66: no block N66 in this program",
         ]
     );
+}
+
+/// The `M` of the pocket `G87` is the kind of corner: no end, no stop.
+#[test]
+fn a_word_of_a_cycle_is_no_program_end() {
+    for kind in ["M0", "M1", "M2"] {
+        let pocket = format!("N5 G87 Z2 I-20 D4 J50 K30 {kind} Q5 B5");
+        let program = [
+            "%POCKET",
+            "T1 D1 M6",
+            "S1000 M3 F100",
+            &pocket,
+            "X100 Y20",
+            "G80",
+            "M30",
+        ];
+        assert_eq!(all(&program), Vec::<String>::new(), "{kind}");
+    }
+    for call in ["#PCALL SLOT M30", "G180 M2", "#PROBE 1 B5 M2"] {
+        assert_eq!(
+            all(&["%A", call, "X1", "M30"]),
+            Vec::<String>::new(),
+            "{call}"
+        );
+    }
+    // An end in front of a call is one.
+    assert_eq!(all(&["%A", "M30 G180 A2", "X1"]).len(), 1);
+}
+
+/// Every finding, the notes too.
+fn all(program: &[&str]) -> Vec<String> {
+    let answer = answer("program_checks", "{}", &[], program);
+    let rows = answer.get("rows").items().iter();
+    rows.map(|row| row.get("message").as_str().unwrap_or("").to_string())
+        .collect()
+}
+
+#[test]
+fn a_calculated_target_is_not_missed() {
+    for jump in ["$GOTO NP1", "$GOTO N[P1+1]", "$IF P1==1 $GOTO NP1"] {
+        let program = ["%A", "P1=20", jump, "N20: G0 X0", "M30"];
+        assert!(findings(&[], &program).is_empty(), "{jump}");
+    }
+}
+
+/// The manual recommends the targets of `#ABORT` outside the main program.
+#[test]
+fn a_target_of_abort_may_stand_above_the_main_program() {
+    let program = [
+        "N500: G0 Z100",
+        "[OUT] M30",
+        "%MAIN",
+        "N1 G1 X1 F100",
+        "N2 #ABORT N500",
+        "N3 #ABORT [OUT]",
+        "N4 M30",
+    ];
+    let missing = |rows: Vec<String>| rows.iter().any(|row| row.contains("no block"));
+    assert!(!missing(findings(&[], &program)));
+    // A jump stays in its own program.
+    let mut jump = program;
+    jump[4] = "N2 $GOTO N500";
+    assert!(missing(findings(&[], &jump)));
+    let mut plain = program;
+    plain[0] = "N500 G0 Z100";
+    assert!(missing(findings(&[], &plain)));
+}
+
+#[test]
+fn a_target_without_the_colon_is_said() {
+    let program = [
+        "%A",
+        "N50 G1 X1 F100",
+        "N60 X2",
+        "$IF P1==1 $GOTO N50",
+        "#ABORT N60",
+        "M30",
+    ];
+    assert_eq!(
+        findings(&[], &program),
+        [
+            "4: $GOTO N50: N50 on line 2 has no \":\" behind it, and the target of a jump needs it (N50:)",
+            "5: #ABORT N60: N60 on line 3 has no \":\" behind it, and the target of a jump needs it (N60:)",
+        ]
+    );
+    // The manuals disagree about the repeat: a note, no error.
+    let repeat = ["%A", "N5 G1 X1 F100", "N7 X2", "#RPT [N5,N7]", "M30"];
+    assert!(findings(&[], &repeat).is_empty());
+    assert_eq!(all(&repeat).len(), 2);
+    let marked = ["%A", "N5: G1 X1 F100", "N7: X2", "#RPT [N5,N7]", "M30"];
+    assert!(all(&marked).is_empty());
+}
+
+#[test]
+fn a_target_that_stands_twice_is_an_alarm() {
+    let program = [
+        "%A",
+        "N50: G1 X1 F100",
+        "N50: X2",
+        "$IF P1==1 $GOTO N50",
+        "M30",
+    ];
+    assert_eq!(
+        findings(&[], &program),
+        ["4: $GOTO N50: N50 stands on 2 lines (lines 2, 3); the control stops with an alarm for a number or a label that stands twice"]
+    );
+}
+
+/// A canned cycle and `G63` start a stopped spindle themselves.
+#[test]
+fn a_cycle_needs_no_spindle_start() {
+    for cycle in [
+        "G81 Z2 I-20",
+        "G84 Z2 I-20",
+        "G87 Z2 I-20 J50 K30",
+        "G63 Z-10",
+    ] {
+        let program = ["%A", "T1 D1 M6", "F100 S500", cycle, "X10", "G80", "M30"];
+        assert_eq!(findings(&[], &program), Vec::<String>::new(), "{cycle}");
+    }
 }
 
 #[test]

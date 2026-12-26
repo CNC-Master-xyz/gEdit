@@ -1131,14 +1131,14 @@ and offer **Change Dialect…**.
 | | |
 |---|---|
 | **Reading** | Colouring, code help, the inspector and the program map (the parts that start with `%`, comments and messages, `[NAME]` labels, calls, stops and ends) |
-| **Tool List** | The `T` of the `M6` block, or the last `T` before it, with feed and speed. It does not see a tool change inside a stored text (`"NAME"`), inside a called program, or by `#ROTATEMZ`. The words behind `#PCALL`, `#MCALL` and `G180` to `G189`, and the point numbers of `G160` to `G165`, are no tool, no feed and no speed |
+| **Tool List** | The `T` of the `M6` block, or the last `T` before it, with feed and speed. It does not see a tool change inside a stored text (`"NAME"`), inside a called program, or by `#ROTATEMZ`. The words behind `#PCALL`, `#MCALL`, `#PROBE` and `G180` to `G189`, and the point numbers of `G160` to `G165`, are no tool, no feed and no speed, and the `S` of `M19`, `G92` and `G74` is no speed |
 | **Renumber** | Numbers the blocks and changes the numbers behind `$GOTO`, `#ABORT` and in `#RPT [N30,N40]` with them. See [below](#fagor-block-numbers) |
-| **Remove Block Numbers** | Keeps every number that a jump, a repeat or `#ABORT` names, and every number with a colon (`N90:`) |
-| **Check Program** | Part of it: `$` words in pairs, `#COMMENT BEGIN` and `END` in pairs, jump targets, brackets, the program frame, words in a block, spindle, stops and others. A missing `M30` is not reported, because the control does not need it. Checks that need a position or a machine setting do not run |
+| **Remove Block Numbers** | Removes the numbers and keeps every one that a jump, a repeat or `#ABORT` names. A number with a colon (`N90:`) goes too when nothing names it |
+| **Check Program** | Part of it: `$` words in pairs, `#COMMENT BEGIN` and `END` in pairs, jump targets (a target of `$GOTO` or `#ABORT` needs its colon), brackets, the program frame, words in a block, spindle, stops and others. A missing `M30` is not reported, because the control does not need it. Checks that need a position or a machine setting do not run |
 | **Insert Spaces** | Puts a blank between packed words. Names, paths, texts, `NR3` and `M3.S1` stay in one piece |
 | **Remove Comments** | `(…)`, `; …` and whole comments from `#COMMENT BEGIN` to `#COMMENT END`. Texts in quotes stay |
-| **Convert Case** | Changes the code. Labels, variables, names, paths and texts stay as written. Lower case asks first: the manuals do not say that the control reads it |
-| **Edit Cycle** | Changes the words of a drilling cycle. A calculated value (`I[P1*2]`) stays as it is |
+| **Convert Case** | Changes the code. Labels, variables with a name (also in `X[V.P.Len]`), names, paths and texts stay as written. Lower case asks first: the manuals do not say that the control reads it |
+| **Edit Cycle** | Changes the words of a cycle. A calculated value (`I[P1*2]`) stays as it is. It refuses a block that also holds a move, or a word of the cycle twice or in front of it (`G0 X15 Z25 G81 Z2 I-20`): no manual says which `Z` the control takes |
 | **Text commands** | Compare (also review mode), Block Skip, Remove Empty Lines, print and search |
 
 **A comment over several lines** (`#COMMENT BEGIN` to `#COMMENT END`) is comment for every command:
@@ -1151,9 +1151,14 @@ no block number, no tool, no upper case while you type.
 - `[NAME]` labels are not touched.
 - Lines inside a comment over several lines get no number.
 - **Renumber and Remove Block Numbers refuse a program they cannot be sure of, and name the line:** a
-  jump to a calculated number (`$GOTO N[P1]`), an `N` in the middle of a block, a stored text the
-  program uses but does not define, and a comment over several lines that is not closed. The same goes
-  for `G66`, `G68` and `G69` with the words `S` and `E`, which name blocks on the lathe.
+  jump to a calculated number (`$GOTO N[P1]`) or to one of more than nine digits, an `N` in the middle
+  of a block (also the `N` of `#PROBE 1`, the number of cutting edges), a program that reads its own
+  block numbers (`V.G.BLKN`), a stored text the program uses but does not define, any stored text run
+  with `#EXBLK`, and a comment over several lines that is not closed. The same goes for `G66`, `G68` and
+  `G69` with the words `S` and `E`, which name blocks on the lathe.
+- **`#ABORT` with its target above the main program** (`N500:` in front of the `%` line): Remove Block
+  Numbers keeps the target. Renumber refuses, because no manual says how the control tells the numbers
+  of the two parts apart. A target in the same part is followed.
 - When only a part is selected, the jumps in the whole program are looked at.
 
 Example. Before and after Renumber:
@@ -1178,10 +1183,10 @@ Statistics and Time and the Backplot** refuse the whole program with one sentenc
 > gEdit does not read the spindle speeds of Fagor CNC 8065/8070, milling programs yet.
 
 This is deliberate. In a cycle `Z` is the reference plane and `I` the depth, `I` has several other
-meanings, a rotation, a scale or a mirror image may be on from an earlier program, and what `G90` or
-`G71` is without a word in the program is a setting of the machine. `F` can be a time and, in a tap, a
-pitch; `S` can be an angle, a factor, a point number or a value handed to a subroutine. A command
-that guessed would write a result that looks right and is wrong.
+meanings, a mirror image may be on from an earlier program, and what `G90` or `G71` is without a word
+in the program is a setting of the machine. `F` can be a time, and with `G63` it gives the pitch of the
+thread together with `S`; `S` can be an angle, a factor, a point number or a value handed to a
+subroutine. A command that guessed would write a result that looks right and is wrong.
 
 **Remove Spaces** refuses because `LL HOLES` and `#CS ON` need their blank.
 
@@ -1193,7 +1198,8 @@ formulas, and 26 addresses. Every entry is marked *review pending*.
 - **The words of the drilling, pocket and pattern cycles** (`G81` to `G88`, `G160` to `G165`) **come
   from manuals of the CNC 8070**; the 8065 manual names these cycles and refers to a cycle manual we do
   not have. The help text of each cycle says so.
-- **`G210`, `G211` and `G212`** (bore and thread milling) have a name only.
+- **`G210`, `G211` and `G212`** (bore and thread milling) have a name only. **`#PROBE`** has a
+  description, also from a manual of the CNC 8070, and no form.
 - **`G84`** (tapping) has no word for the pitch: it works with the `F` and the `S` in force.
 - `G180` to `G189` and `G380` to `G399` call subroutines of the machine builder. gEdit cannot know what
   they do.
@@ -1211,7 +1217,7 @@ Check these by hand.
 - **Stored texts** (`#DEF "NAME"="…"`) are not put in place, so a tool, a stop or an end in one is not
   seen by the Tool List and Check Program.
 - **The state shown by the hover and the inspector.** After `#SCALE [1]` a scale is still shown as on.
-  `S1=1500` does not change the speed shown. `S90` in front of `M19` is shown as a speed; it is an angle.
+  `S1=1500` does not change the speed shown.
 - **The spindle check** says nothing after `M3.S1`, `M5.S2` or a stored text, because gEdit does not
   know which spindle is meant.
 - **Colouring** gives a move to a variable (`G1 X=P1`) no motion colour.

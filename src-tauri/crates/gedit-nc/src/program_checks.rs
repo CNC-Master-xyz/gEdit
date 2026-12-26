@@ -591,10 +591,24 @@ enum StopKind {
     ToolChange,
 }
 
+/// What a rule of `numbering.references` finds on a line.
+struct ReferenceHit<'r> {
+    found: Option<Match>,
+    addresses: &'r Vec<String>,
+    /// The value names a block of this file (`own`, `file`, or a call of the program by its own number).
+    local: bool,
+    /// The targets stand in brackets behind the trigger (Fagor `#RPT [N1,N2]`).
+    bracketed: bool,
+    /// `program: "file"`: the block may stand in another part of the file.
+    in_file: bool,
+}
+
 /// The program that holds the block a word names (`numbering.references`).
 #[derive(Clone, Copy, PartialEq)]
 enum Target {
     Own,
+    /// D7.7: this program, or another part of the file (Fagor `#ABORT`).
+    File,
     /// The program a `P` of the line names (Fanuc `M98 P1000 Q500`).
     Called,
     Elsewhere,
@@ -678,6 +692,8 @@ struct Run<'a> {
     /// `syntax.codeSuffix.address` and `syntax.macros`: words that may start or stop a spindle
     /// (Fagor `M3.S1`, a line that is `"NAME"`).
     suffix_address: Option<String>,
+    /// D7.7 `syntax.blockNumber.targetMark`: the mark behind the number of a jump target (`N90:`).
+    target_mark: Option<String>,
     macros: bool,
     /// D7.7: the control's structure words start with `$` and come in pairs (`FLOW_PAIRS`).
     flow_words: bool,
@@ -897,6 +913,7 @@ impl<'a> Run<'a> {
                 && !syntax.get("keepNameCase").is_true(),
             bracket_labels: lex::has_bracket_labels(cp),
             suffix_address: upper_text(syntax.get("codeSuffix").get("address")),
+            target_mark: upper_text(syntax.get("blockNumber").get("targetMark")),
             macros: !syntax.get("macros").is_null(),
             flow_words: syntax
                 .get("keywords")
@@ -1053,6 +1070,8 @@ impl<'a> Run<'a> {
             let program = raw.as_obj().and_then(|raw| raw.get("program"));
             let target = if program.and_then(Json::as_str) == Some("called") {
                 Target::Called
+            } else if program.and_then(Json::as_str) == Some("file") {
+                Target::File
             } else if !raw.get("rewrite").is_false() && own {
                 Target::Own
             } else {
@@ -4220,6 +4239,10 @@ struct Jump {
     number: bool,
     /// The reference as written.
     written: String,
+    /// D7.7: the block may stand in another part of the file (`program: "file"`).
+    in_file: bool,
+    /// D7.7: one of the values in a bracket (`#RPT [N30,N60]`).
+    bracketed: bool,
 }
 
 /// One program of the document, from a start marker (or the top) to the next one.
@@ -4745,24 +4768,34 @@ impl Document {
             .filter(|name| all_digits(name))
             .map(int_text);
         let itself = here.is_some() && word_number(tokens, "P") == here;
-        let hits: Vec<(Option<Match>, &Vec<String>, bool, bool)> = run
+        let hits: Vec<ReferenceHit> = run
             .references
             .iter()
             .zip(&run.in_brackets)
             .map(|((trigger, addresses, target), bracketed)| {
-                let local = *target == Target::Own || (*target == Target::Called && itself);
-                (trigger.search(masked), addresses, local, *bracketed)
+                let local = matches!(target, Target::Own | Target::File)
+                    || (*target == Target::Called && itself);
+                ReferenceHit {
+                    found: trigger.search(masked),
+                    addresses,
+                    local,
+                    bracketed: *bracketed,
+                    in_file: *target == Target::File,
+                }
             })
             .collect();
         let elsewhere: HashSet<&String> = hits
             .iter()
-            .filter(|(found, _, local, _)| found.is_some() && !local)
-            .flat_map(|(_, addresses, _, _)| addresses.iter())
+            .filter(|hit| hit.found.is_some() && !hit.local)
+            .flat_map(|hit| hit.addresses.iter())
             .collect();
         let program = self.current();
-        for (found, addresses, local, bracketed) in &hits {
-            let found = match found {
-                Some(found) if *local && !addresses.iter().any(|a| elsewhere.contains(a)) => found,
+        for hit in &hits {
+            let addresses = hit.addresses;
+            let found = match &hit.found {
+                Some(found) if hit.local && !addresses.iter().any(|a| elsewhere.contains(a)) => {
+                    found
+                }
                 _ => continue,
             };
             let whole = match_text(masked, found);
@@ -4779,7 +4812,7 @@ impl Document {
                 .last()
                 .map(|word| upper(word))
                 .unwrap_or_default();
-            if *bracketed {
+            if hit.bracketed {
                 for (target, is_number) in bracket_targets(tokens, found.end()) {
                     program.jumps.push(Jump {
                         line: number,
@@ -4792,6 +4825,8 @@ impl Document {
                         ),
                         target,
                         number: is_number,
+                        in_file: hit.in_file,
+                        bracketed: true,
                     });
                 }
                 continue;
@@ -4820,6 +4855,8 @@ impl Document {
                         target,
                         number: is_number,
                         written,
+                        in_file: hit.in_file,
+                        bracketed: false,
                     });
                 }
             }
@@ -4990,7 +5027,7 @@ impl Document {
         for program in &self.programs {
             check_after_end(run, program);
             check_profiles(run, program);
-            check_jumps(run, program);
+            check_jumps(run, program, &self.programs);
         }
     }
 }
@@ -5109,7 +5146,7 @@ fn check_profiles(run: &mut Run, program: &Program) {
     }
 }
 
-fn check_jumps(run: &mut Run, program: &Program) {
+fn check_jumps(run: &mut Run, program: &Program, all: &[Program]) {
     let mut targeted: HashSet<String> = HashSet::new();
     // Jumps to a name that no label has but that is the beginning of labels that exist
     // (`GOTOF TOOL` over `TOOL_1_0:`): the name may be built from a variable, so the check
@@ -5140,6 +5177,19 @@ fn check_jumps(run: &mut Run, program: &Program) {
             )
         };
         if lines.is_empty() {
+            // D7.7: the manual of the 8065 recommends to write the targets of `#ABORT` outside
+            // the main program, which a file does in another part.
+            if jump.in_file
+                && all.iter().any(|other| {
+                    if jump.number {
+                        other.marked.contains_key(&int_text(&jump.target))
+                    } else {
+                        other.labels.contains_key(&name)
+                    }
+                })
+            {
+                continue;
+            }
             if JUMP_MAY_MISS.contains(&jump.keyword.as_str()) {
                 continue;
             }
@@ -5159,6 +5209,29 @@ fn check_jumps(run: &mut Run, program: &Program) {
                 format!("{}: no block {} in this program", written, shown_target),
             );
             continue;
+        }
+        if let (true, Some(mark)) = (jump.number, run.target_mark.clone()) {
+            if !program.marked.contains_key(&int_text(&jump.target)) {
+                // Where a program marks its targets, a block without the mark is no target. For
+                // the repeat the manuals disagree, so it is only said.
+                run.add(
+                    JUMP_TARGETS,
+                    jump.line,
+                    if jump.bracketed { "info" } else { "error" },
+                    if jump.bracketed {
+                        format!(
+                            "{}: {} on line {} has no \"{}\" behind it; the manuals do not agree whether a repeat needs it",
+                            written, shown_target, lines[0], mark
+                        )
+                    } else {
+                        format!(
+                            "{}: {} on line {} has no \"{}\" behind it, and the target of a jump needs it ({}{})",
+                            written, shown_target, lines[0], mark, shown_target, mark
+                        )
+                    },
+                );
+                continue;
+            }
         }
         let direction = jump_direction(&jump.keyword);
         if direction == Some("forward") && lines.iter().all(|l| *l < jump.line) {
@@ -5189,11 +5262,16 @@ fn check_jumps(run: &mut Run, program: &Program) {
                 jump.line,
                 if jump.number { "warning" } else { "error" },
                 format!(
-                    "{}: {} stands on {} (lines {})",
+                    "{}: {} stands on {} (lines {}){}",
                     written,
                     shown_target,
                     plural(lines.len(), "line", "lines"),
-                    listed.join(", ")
+                    listed.join(", "),
+                    if run.target_mark.is_some() {
+                        "; the control stops with an alarm for a number or a label that stands twice"
+                    } else {
+                        ""
+                    }
                 ),
             );
         }
@@ -5322,6 +5400,14 @@ fn jump_target(
             }
             if t.kind == Kind::Word && upper(address_of(t)) == "N" && all_digits(value_text_of(t)) {
                 return Some((value_text_of(t).to_string(), true, t.text.clone()));
+            }
+            // D7.7: where a label stands in brackets, `NP1` is a calculated number and no name.
+            if bracket_labels
+                && t.kind == Kind::Word
+                && upper(address_of(t)) == "N"
+                && !value_text_of(t).is_empty()
+            {
+                return None;
             }
             if bracket_labels && t.kind == Kind::Expression && is_bracket_label(&t.text) {
                 return Some((upper(&t.text), false, t.text.clone()));

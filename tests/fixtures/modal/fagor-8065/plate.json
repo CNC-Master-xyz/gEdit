@@ -105,7 +105,7 @@
         "activeCycle": "G84",
         "block": {
           "cycle": "G84",
-          "pitchFeed": true
+          "pitchFeed": false
         }
       }
     },
