@@ -129,6 +129,8 @@ export const MAX_EXTRA_AXES = 16;
 
 /** D7.4: an address of `syntax.longAddresses`: a letter, then letters or digits (`DR2`, `P1X`). */
 export const LONG_ADDRESS = /^[A-Za-z][A-Za-z0-9]{1,11}$/;
+/** The character that closes a block (`syntax.blockEnd`, D7.4). */
+export const BLOCK_END = /^[^\sA-Za-z0-9]$/;
 /** D7.4: the most addresses `syntax.longAddresses` lists. */
 export const MAX_LONG_ADDRESSES = 200;
 /** P4h (§6.10 rule 9; Q4-19): the bounds of `editing.tabWidth` and `editing.rulers`. */
@@ -768,6 +770,8 @@ function checkSyntax(value: unknown, p: Problems): void {
   // D7.4: the long addresses of packed text, and a dialect whose positions gEdit does not read.
   checkNameList(syntax.longAddresses, 'syntax.longAddresses', LONG_ADDRESS, MAX_LONG_ADDRESSES, p);
   optBool(syntax.positionsUnread, 'syntax.positionsUnread', p);
+  // D7.4: the character that closes a block (`*`).
+  optStr(syntax.blockEnd, 'syntax.blockEnd', p, BLOCK_END);
   optPattern(syntax.header, 'syntax.header', p);
   // M8 integration (§7.16): the names a program gives itself, one token each.
   optPattern(syntax.names, 'syntax.names', p);

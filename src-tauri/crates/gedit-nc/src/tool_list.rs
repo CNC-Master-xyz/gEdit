@@ -608,7 +608,9 @@ fn classify(line: &str, cp: &CompiledProfile, spec: &Spec) -> Option<Mark> {
     if matches!(kind.as_deref(), Some("comment") | Some("section")) {
         description = Some(text);
     } else if let Some(span) = comment_text_of(&chars, &masked) {
-        description = Some(strip_markers(&span, spec));
+        if !parameter_of_block_above(line, cp) {
+            description = Some(strip_markers(&span, spec));
+        }
     }
     if let Some(found) = &description {
         let filtered = cp.patterns.comment_filter.as_ref().is_some_and(|filter| {
@@ -640,6 +642,18 @@ fn classify(line: &str, cp: &CompiledProfile, spec: &Spec) -> Option<Mark> {
         description,
         unload,
     })
+}
+
+/// Whether `line` writes a parameter of the block above it (`Q200=2 ;CLEARANCE`, no block
+/// number): the control puts the name of the parameter behind it, and that describes no tool.
+/// Only where a block goes on over lines by a mark (`syntax.continuation`).
+fn parameter_of_block_above(line: &str, cp: &CompiledProfile) -> bool {
+    cp.patterns.continuation.is_some()
+        && lex::tokenize_line(line, cp, None)
+            .0
+            .iter()
+            .find(|token| token.kind != Kind::Whitespace)
+            .is_some_and(|token| token.kind == Kind::Variable)
 }
 
 /// True for a tool written as a name in quotation marks (`T="ROUGH_80"`, `T="007"`).

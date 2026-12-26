@@ -489,6 +489,20 @@ describe('tool labels', () => {
     expect(index('(=====)\n(ROUGHING)\nT1 M6\n', cp).items().at(-1)?.text).toBe('T1 — ROUGHING');
   });
 
+  it('does not take the name of a cycle parameter for a tool description', () => {
+    const index = new OutlineIndex(compiled(KLARTEXT));
+    index.reset([
+      '1 TOOL CALL 5 Z S300',
+      '2 CYCL DEF 200 DRILLING ~',
+      '   Q200=2 ;SET-UP CLEARANCE ~',
+      '   Q201=-20 ;DEPTH',
+      '3 L X+0 Y+0 R0 FMAX M99',
+      '4 TOOL CALL 6 Z S400',
+      '5 ; D12 CUTTER',
+    ]);
+    expect(index.items().filter((item) => item.kind === 'tool').map((item) => item.text)).toEqual(['T5', 'T6 — D12 CUTTER']);
+  });
+
   it('honours description: above, below and trailing', () => {
     const above = variant(FANUC, (p) => {
       p.toolList = { ...p.toolList, description: 'above' };

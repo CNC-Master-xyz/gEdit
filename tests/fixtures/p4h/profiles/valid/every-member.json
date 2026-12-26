@@ -1201,6 +1201,7 @@
       "DR2"
     ],
     "positionsUnread": false,
+    "blockEnd": "*",
     "header": "^%_N_\\w+_(MPF|SPF)",
     "names": "[A-Z_]{2}[A-Z0-9_]*",
     "assignmentIndex": false,

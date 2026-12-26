@@ -15,6 +15,7 @@ use crate::decimal::{Context, Decimal};
 use crate::json::Json;
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::modal::{self, py_str, FeedModeTracker};
+use crate::re::Regex;
 use crate::run::{self, count_text, lower_first, thousands, Decimals, Finding, Findings};
 use crate::script::{self, Outcome};
 use crate::word_marks::{set_spindle_word, Angle};
@@ -869,6 +870,13 @@ fn tap_speeds(
     }
     let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes));
     block::power_on_state(&mut tracker, cp);
+    let calls: Vec<&Regex> = cp
+        .patterns
+        .outline
+        .iter()
+        .filter(|(kind, _)| kind.as_str() == Some("subprogram-call"))
+        .map(|(_, regex)| regex)
+        .collect();
     let axes = axis_letters(&cp.profile);
     let mut positions = axes.clone();
     if run::positions_unread(&cp.profile) {
@@ -952,6 +960,12 @@ fn tap_speeds(
                         };
                         (code, number)
                     });
+            }
+            // What a called program or program part does is not followed: it may run the cycle.
+            if armed.is_some() && !runs && !calls.is_empty() {
+                let text: Vec<char> = all[line.index].chars().collect();
+                let masked: Vec<char> = lex::mask_chars(&text, cp).chars().collect();
+                runs = calls.iter().any(|call| call.search(&masked).is_some());
             }
             position = position || writes_position(&line.tokens, &positions);
             acts =

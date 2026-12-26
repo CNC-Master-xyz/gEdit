@@ -1286,6 +1286,53 @@ fn a_spindle_angle_is_not_calculated_with_an_axis() {
     assert_eq!(answer.text(), "G90 G17\nM19 R90.");
 }
 
+/// The speeds of a Klartext program after Scale Spindle Speeds at 200 per cent.
+fn klartext_speeds_doubled(program: &[&str]) -> Vec<String> {
+    run(
+        "scale_speed",
+        KLARTEXT,
+        &[("percent", Json::Int(200))],
+        program,
+        None,
+    )
+    .text()
+    .split('\n')
+    .filter_map(|line| line.split_once(" S").map(|(_, speed)| speed.to_string()))
+    .collect()
+}
+
+/// A called program part may run the defined cycle, also when another cycle is defined between
+/// the call and the part in the text.
+#[test]
+fn the_speed_of_a_tap_that_a_called_program_part_runs_is_not_scaled() {
+    let speeds = |call: &str| {
+        klartext_speeds_doubled(&[
+            "0 BEGIN PGM P MM",
+            "1 TOOL CALL 5 Z S300",
+            "2 CYCL DEF 207 TAP.-RIGID NEW ~",
+            "   Q200=2 ~",
+            "   Q239=+1",
+            "3 TOOL CALL S500",
+            call,
+            "5 CYCL DEF 200 DRILLING ~",
+            "   Q200=2",
+            "6 TOOL CALL 6 Z S700",
+            "7 CALL LBL 1",
+            "8 L Z+100 R0 FMAX M2",
+            "9 LBL 1",
+            "10 L X+0 Y+0 R0 FMAX M99",
+            "11 LBL 0",
+            "12 END PGM P MM",
+        ])
+    };
+    assert_eq!(speeds("4 CALL LBL 1"), ["300", "500", "1400"]);
+    assert_eq!(speeds("4 CALL PGM HOLES.H"), ["300", "500", "1400"]);
+    assert_eq!(
+        speeds("4 L X+10 R0 FMAX ; CALL LBL 1"),
+        ["300", "1000", "1400"]
+    );
+}
+
 /// `M89` runs the defined cycle again at every position that follows, until `M99` or the next
 /// definition. A speed written between two of them is the speed of the next tap.
 #[test]
@@ -1317,17 +1364,41 @@ fn the_speed_of_a_tap_that_m89_repeats_is_not_scaled() {
         "15 L X+5 R0 FMAX",
         "16 END PGM P MM",
     ];
-    let answer = run(
-        "scale_speed",
-        KLARTEXT,
-        &[("percent", Json::Int(200))],
-        &program,
-        None,
+    assert_eq!(
+        klartext_speeds_doubled(&program),
+        ["300", "500", "600", "900", "4000", "2000"]
     );
-    let speeds: Vec<&str> = answer
-        .text()
-        .split('\n')
-        .filter_map(|line| line.split_once(" S").map(|(_, speed)| speed))
+}
+
+/// The control writes the name of a cycle parameter behind its value. In the lines before or
+/// after a tool call it is no description of the tool.
+#[test]
+fn the_name_of_a_cycle_parameter_is_no_tool_description() {
+    let program = [
+        "0 BEGIN PGM P MM",
+        "1 TOOL CALL 5 Z S300",
+        "2 CYCL DEF 200 DRILLING ~",
+        "   Q200=2 ;SET-UP CLEARANCE ~",
+        "   Q201=-20 ;DEPTH",
+        "3 L X+0 Y+0 R0 FMAX M99",
+        "4 TOOL CALL 6 Z S400",
+        "5 ; D12 CUTTER",
+        "6 TOOL CALL 7 Z S500 ; D8 DRILL",
+        "7 END PGM P MM",
+    ];
+    let answer = run("tool_list", KLARTEXT, &[], &program, None);
+    let tools: Vec<(&str, &str)> = answer
+        .payload
+        .get("rows")
+        .items()
+        .iter()
+        .map(|row| {
+            let text = |key: &str| row.get(key).as_str().unwrap_or("");
+            (text("tool"), text("description"))
+        })
         .collect();
-    assert_eq!(speeds, ["300", "500", "600", "900", "4000", "2000"]);
+    assert_eq!(
+        tools,
+        [("T5", ""), ("T6", "D12 CUTTER"), ("T7", "D8 DRILL")]
+    );
 }

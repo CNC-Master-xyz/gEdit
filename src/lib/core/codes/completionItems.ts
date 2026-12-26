@@ -122,6 +122,9 @@ const Q_PARAMETER = /^Q[LRS]?\d+$/i;
 /** A word address written out in letters (`MB`, `REP`), not a single letter plus digits. */
 const WORD_ADDRESS = /^[A-Za-z]{2,}$/;
 
+/** An address that ends in a digit (Heidenhain DIN/ISO `P01`): a value right behind it would run into it. */
+const NUMBERED_ADDRESS = /^[A-Za-z]+\d+$/;
+
 /** How far a Q-style cycle indents its parameter lines, as the control writes them. */
 const CYCLE_INDENT = '   ';
 
@@ -163,7 +166,10 @@ function snippetFor(entry: CodeEntry, style: SnippetStyle): string | null {
   // a syntax error — the control reads the parameter lines as separate assignments and
   // runs the cycle with whatever values it held before, which is a different program.
   if (required.every((param) => Q_PARAMETER.test(param.address))) {
-    const mark = style.continuation === '' ? '' : ` ${style.continuation}`;
+    // Without a mark the profile does not say how such a block goes on over lines (Heidenhain
+    // DIN/ISO, D7.4): the code alone, and the documentation names the parameters.
+    if (style.continuation === '') return null;
+    const mark = ` ${style.continuation}`;
     const lines = [
       `${code} ${CYCLE_NAME}`,
       ...required.map((param, i) => `${CYCLE_INDENT}${escapeSnippet(param.address)}=\${${i + 2}}`),
@@ -175,7 +181,8 @@ function snippetFor(entry: CodeEntry, style: SnippetStyle): string | null {
   // words needs a space between a spelled-out address and its value (`M140 MB 50`); a
   // single letter takes none in either dialect (`G83 Z-5.`, `CR R+15`).
   const stops = required.map((param, i) => {
-    const gap = style.spacedWords && WORD_ADDRESS.test(param.address) ? ' ' : '';
+    // Behind an address that ends in a digit the value needs one everywhere (`P01 2`).
+    const gap = (style.spacedWords && WORD_ADDRESS.test(param.address)) || NUMBERED_ADDRESS.test(param.address) ? ' ' : '';
     return `${escapeSnippet(param.address)}${gap}\${${i + 1}}`;
   });
   return `${code} ${stops.join(' ')}`;

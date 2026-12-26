@@ -77,9 +77,10 @@ import { codeAddressesOf } from '$lib/core/codes/hoverText';
 import { lookupWord } from '$lib/core/codes/lookup';
 import type { CodeDb, CodeEntry } from '$lib/core/codes/types';
 import { blockEntries, paramOf } from '$lib/core/codes/wordValue';
+import { closesBlock } from '$lib/core/nc/blockEnd';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import type { LineState, NcToken } from '$lib/core/nc/types';
-import type { CompiledProfile } from '$lib/core/profiles/types';
+import type { CompiledProfile, Profile } from '$lib/core/profiles/types';
 import { comparesByText, labelsOf, maskedOf, referenceAddresses, referencesOn } from '$lib/core/transforms/references';
 import { FORMULA_CONSTANTS, FORMULA_FUNCTIONS } from './formula';
 import { TEMPLATE_LIMITS } from './load';
@@ -146,7 +147,7 @@ function next(tokens: readonly NcToken[], i: number): number {
  * statement up to the next word: the variable and the `=` are the prefix (rule 2). Null for a
  * value that is read (`Q12`) or computed (`Q1=Q2+1`).
  */
-function assignmentOf(tokens: readonly NcToken[], i: number, line: string): Found | null {
+function assignmentOf(tokens: readonly NcToken[], i: number, line: string, profile: Profile): Found | null {
   const variable = tokens[i];
   if (variable.kind !== 'variable') return null;
   const op = next(tokens, i);
@@ -156,7 +157,7 @@ function assignmentOf(tokens: readonly NcToken[], i: number, line: string): Foun
   const value = tokens[num];
   if (value.kind !== 'word' || value.address !== undefined || !value.value || !plain(value.text)) return null;
   const after = next(tokens, num);
-  if (after >= 0 && (tokens[after].kind === 'operator' || tokens[after].kind === 'expression')) return null;
+  if (after >= 0 && !closesBlock(tokens, after, profile) && (tokens[after].kind === 'operator' || tokens[after].kind === 'expression')) return null;
   const prefix = line.slice(variable.start, value.start);
   if (/[{}]/.test(prefix) || prefix.length > TEMPLATE_LIMITS.affix) return null;
   const token: NcToken = { kind: 'word', start: variable.start, end: value.end, text: line.slice(variable.start, value.end), address: variable.text, valueText: value.text, value: value.value };
@@ -288,7 +289,7 @@ export function templateFromSelection(lines: readonly string[], cp: CompiledProf
     for (let i = 0; i < toks.length; i++) {
       const token = toks[i];
       if (token.start < from) continue;
-      const found = candidateOf(token, db, codeAddresses) ?? assignmentOf(toks, i, line);
+      const found = candidateOf(token, db, codeAddresses) ?? assignmentOf(toks, i, line, profile);
       if (!found || inRef(found.token.start, found.end)) continue;
       edits.push({ kind: 'word', found });
     }

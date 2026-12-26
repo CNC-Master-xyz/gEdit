@@ -613,6 +613,13 @@
           "x-gedit-kind": "text-list",
           "x-gedit-advanced": true
         },
+        "blockEnd": {
+          "title": "End of block",
+          "description": "The character that may close a block, for example \"*\" on Heidenhain DIN/ISO. At the end of a line it is then no part of the value before it.",
+          "type": "string",
+          "pattern": "^[^\\sA-Za-z0-9]$",
+          "x-gedit-advanced": true
+        },
         "positionsUnread": {
           "title": "Positions are not read",
           "description": "True when gEdit reads the words of this kind of program but not the positions they give. Translate, Rotate, Mirror, Address Arithmetic, Expand Drilling Cycles, Scale Feed Rates, Extents, Statistics and Time and the Backplot then refuse the program and say why.",

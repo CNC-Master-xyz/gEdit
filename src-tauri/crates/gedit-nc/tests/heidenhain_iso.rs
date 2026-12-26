@@ -317,6 +317,15 @@ fn the_speed_a_tap_runs_at_is_not_scaled() {
         doubled(&[RIGID_TAP, "N30 S500 *", "N40 G220 Q216=+50 *"]),
         ["300", "500"]
     );
+    // A subprogram or a program may run the cycle, whatever is defined after the call.
+    let drill = "N50 G200 Q200=2 *";
+    for call in ["N40 L4,0 *", "N40 L \"TAPS\",2 *", "N40 %TAPS *"] {
+        assert_eq!(
+            doubled(&[RIGID_TAP, "N30 S500 *", call, drill]),
+            ["300", "500"],
+            "{call}"
+        );
+    }
     // The same cycle written over several lines.
     let lines = [
         "N20 G207 RIGID TAPPING ~",
@@ -377,4 +386,202 @@ fn the_angle_of_a_spindle_orientation_is_not_scaled() {
         doubled(&["N20 G36 S90 *", "N30 S500 *"]),
         ["600", "90", "1000"]
     );
+}
+
+// -- Check Program -------------------------------------------------------------
+
+/// `line check` of every finding, and the messages.
+fn checked(program: &[&str]) -> Vec<(String, String)> {
+    let answer = Iso::new().answer("program_checks", "{}", program);
+    answer
+        .get("rows")
+        .items()
+        .iter()
+        .map(|row| {
+            let text = |key: &str| row.get(key).as_str().unwrap_or("").to_string();
+            (
+                format!("{} {}", row.get("line").dump(), text("checkId")),
+                text("message"),
+            )
+        })
+        .collect()
+}
+
+/// A program with every kind of call, label, jump and cycle definition of the note (sections 5
+/// and 6). The subprogram stands between `M30` and the last block, as the manuals ask
+/// (640 p. 247).
+const CLEAN: [&str; 40] = [
+    "%PART-1 G71 *",
+    "; T5 M6 IS A COMMENT",
+    "N10 G30 G17 X+0 Y+0 Z-20 *",
+    "N20 G31 G90 X+100 Y+100 Z+0 *",
+    "N30 G99 T4 L+50 R+5 *",
+    "N40 T4 G17 S3000 *",
+    "N50 G51 T7 *",
+    "N60 G00 G40 G90 Z+100 M3 *",
+    "N70 G200 DRILLING",
+    "Q200=2 ;CLEARANCE",
+    "Q201=-20 ;DEPTH",
+    "Q206=120 ;PLUNGE FEED",
+    "Q202=5 ;INFEED",
+    "Q210=0 ;DWELL",
+    "Q203=+0 ;SURFACE",
+    "Q204=50 ;2ND CLEARANCE",
+    "N80 X+10 Y+10 M99 *",
+    "N90 L4,0 *",
+    "N100 G98 L \"SLOT\" *",
+    "N110 G91 X+10 *",
+    "N120 L \"SLOT\",3 *",
+    "N130 %PLATE *",
+    "N140 %:PGM: \"TNC:\\SUB\\A.I\" *",
+    "N150 %<>% *",
+    "N160 Q5 = Q2 * ( Q3 + 1 ) % 2 *",
+    "N170 D00 Q1 P01 +5 *",
+    "N180 D09 P01 +Q1 P02 +0 P03 4 *",
+    "N190 G62 T0,05 *",
+    "N200 T7 G17 S2000 DR-0,1 *",
+    "N210 G01 G41 X+5 Y+5 F500 M3 *",
+    "N220 M140 MB40 *",
+    "N230 M124 T0.01 *",
+    "N240 G84 P01 2 P02 -20 P03 0 P04 500 *",
+    "N250 G79 *",
+    "N260 G00 G40 Z+100 M30 *",
+    "N270 G98 L4 *",
+    "N280 G00 X+1 *",
+    "N290 G98 L0 *",
+    "N300 G98 L9 *",
+    "N99999999 %PART-1 G71 *",
+];
+
+#[test]
+fn check_program_finds_nothing_in_a_correct_program() {
+    assert_eq!(checked(&CLEAN), []);
+}
+
+/// The last block repeats the name; some manuals print it without the `%` (640 p. 54 and 55).
+#[test]
+fn check_program_compares_the_two_names_of_the_program() {
+    let with = |last: &'static str| checked(&["%PART-1 G71 *", "N10 M30 *", last]);
+    assert_eq!(with("N99999999 %PART-1 G71 *"), []);
+    assert_eq!(with("N99999999 PART-1 G71 *"), []);
+    assert_eq!(with("N999999 %PART-1 G71 * ; END"), []);
+    for last in ["N99999999 %PART-2 G71 *", "N99999999 PART-2 G71 *"] {
+        assert_eq!(
+            with(last),
+            [(
+                "3 programFrame".to_string(),
+                format!("{last}: the end names the program PART-2, and its start on line 1 names it PART-1")
+            )]
+        );
+    }
+}
+
+#[test]
+fn check_program_finds_a_program_without_its_last_block() {
+    let found = checked(&["%P G71 *", "N10 G00 X+1 *"]);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].0, "2 programFrame");
+    assert!(
+        found[0]
+            .1
+            .contains("the program %P G71 * (line 1) has no end"),
+        "{found:?}"
+    );
+}
+
+/// The words a code needs are looked for in its whole block.
+#[test]
+fn check_program_finds_a_required_word_on_a_line_that_goes_on() {
+    let plane = "N10 PLANE SPATIAL SPA+0 SPB+30 SPC+0";
+    let missing = [(
+        "2 requiredWords".to_string(),
+        "PLANE SPATIAL: the block has to write MOVE, TURN or STAY".to_string(),
+    )];
+    let last = "N99999999 %P G71 *";
+    assert_eq!(checked(&["%P G71 *", &format!("{plane} *"), last]), missing);
+    assert_eq!(checked(&["%P G71 *", &format!("{plane} STAY *"), last]), []);
+    assert_eq!(
+        checked(&["%P G71 *", &format!("{plane} ~"), "STAY *", last]),
+        []
+    );
+}
+
+// -- Tool List -----------------------------------------------------------------
+
+/// `tool line speed description` of every row of the tool list.
+fn tools(program: &[&str]) -> Vec<String> {
+    let answer = Iso::new().answer("tool_list", "{}", program);
+    answer
+        .get("rows")
+        .items()
+        .iter()
+        .map(|row| {
+            let text = |key: &str| row.get(key).as_str().unwrap_or("").to_string();
+            let line = row.get("line").dump();
+            format!(
+                "{} {line} {} {}",
+                text("tool"),
+                text("speed"),
+                text("description")
+            )
+            .trim_end()
+            .to_string()
+        })
+        .collect()
+}
+
+/// `T` calls a tool only in a block of its own kind: `G99` defines one, `G51` prepares the next,
+/// `G62` and `M124` have a tolerance under `T` (640 p. 126-130, 530a p. 481).
+#[test]
+fn the_tool_list_takes_the_tool_calls_only() {
+    assert_eq!(tools(&CLEAN), ["T4 6 3000", "T7 29 2000"]);
+    let body = |block: &str| {
+        tools(&[
+            "%P G71 *",
+            block,
+            "N20 G01 X+5 F100 M3 *",
+            "N99999999 %P G71 *",
+        ])
+    };
+    for no_call in [
+        "N10 G99 T4 L+50 R+5 *",
+        "N10 G51 T7 *",
+        "N10G51T7*",
+        "N10 G62 T0,05 *",
+        "N10 G62 P01 1 T0,05 *",
+        "N10 G01 X+5 F500 M124 T0.01 *",
+        "N10 Q5 = Q2 * TAN 30 *",
+        "N10 G00 X+1 * ; T5",
+    ] {
+        assert_eq!(body(no_call), Vec::<String>::new(), "{no_call}");
+    }
+    assert_eq!(body("N10 T4 G17 S3000 DL+0,2 DR-0,1 *"), ["T4 2 3000"]);
+    assert_eq!(body("N10T4G17S3000*"), ["T4 2 3000"]);
+    assert_eq!(body("N10 T4.1 G17 S3000 *"), ["T4.1 2 3000"]);
+    assert_eq!(
+        body("N10 T\"MILL D8\" G17 S3000 * ; FINISH"),
+        ["MILL D8 2 3000 FINISH"]
+    );
+}
+
+/// The names behind the parameters of a cycle describe no tool, in each form of the file.
+#[test]
+fn the_tool_list_reads_over_a_cycle_definition() {
+    let forms: [&[&str]; 3] = [
+        &["N20 G200 DRILLING Q200=2 Q206=120 * ;CLEARANCE"],
+        &["N20 G200 DRILLING", "Q200=2 ;CLEARANCE", "Q206=120 ;FEED"],
+        &[
+            "N20 G200 DRILLING ~",
+            "Q200=2 ;CLEARANCE ~",
+            "Q206=120 ;FEED",
+        ],
+    ];
+    for (at, form) in forms.iter().enumerate() {
+        let mut program = vec!["%P G71 *", "N10 T4 G17 S3000 M3 *"];
+        program.extend(*form);
+        program.extend(["N30 X+10 M99 *", "N99999999 %P G71 *"]);
+        // A comment behind the code of the cycle is one near the tool call, as in every dialect.
+        let described = if at == 0 { " CLEARANCE" } else { "" };
+        assert_eq!(tools(&program), [format!("T4 2 3000{described}")]);
+    }
 }
