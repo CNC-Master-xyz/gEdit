@@ -1726,9 +1726,8 @@ comment there and `G04 X2.` a dwell, and the Sinumerik dialect sees a bracket an
 - the commands that need positions and the Backplot [refuse the whole
   program](scripts.md#the-built-in-commands) and name the line of the `G291`;
 - Check Program warns at the first `G291` and leaves out the comparison with the travel;
-- **Scale spindle speeds still runs, and does not know the tapping cycles of the ISO part.** On a
-  Fanuc dialect it leaves the speed of a tap as written. Here it changes it, and the feed of the
-  tap no longer fits. Do not use it on such a program;
+- Scale spindle speeds refuses it too: a tap in the ISO part (`G84`) is no tap in the Siemens
+  language, so its speed would change and its feed would no longer fit;
 - remove, renumber and space commands read the ISO part as Siemens text. Compare the result.
 
 ### Machine builders on Sinumerik

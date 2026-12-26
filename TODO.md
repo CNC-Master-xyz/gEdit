@@ -223,7 +223,6 @@ Built on the branch `d7/presets` ([D7.6](docs/planning/more-dialects.md#d76-pres
 - [ ] **The programming manual of the Fagor 8070.** Without it there is no profile.
 - [ ] **DMG MORI:** the file names `1000.MPF` and `2000.MPF` come from training books. Are they what posts write?
 - [ ] **WFL:** is a warning wanted for the diameter switch inside `TLCH1`, or is the paragraph in the guide enough?
-- [ ] **Mixed Sinumerik programs:** Scale spindle speeds does not know the tapping cycles behind a `G291`: `G97 S500 M3` / `G291` / `G84 X0 Z-10. R2. F1.25` changes the speed of the tap. It should refuse such a program, or leave the speed.
 
 ## Hurco, parked
 

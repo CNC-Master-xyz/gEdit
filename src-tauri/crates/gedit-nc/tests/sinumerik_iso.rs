@@ -1,6 +1,7 @@
 //! A Sinumerik program that switches to the ISO dialect with `G291` (D7.6). From that block on the
 //! control reads Fanuc-style code, which the Siemens profile reads as something else, so the
-//! commands that compute or change positions refuse the whole program and name the block. The
+//! commands that compute or change positions, and Scale Spindle Speeds, refuse the whole program and
+//! name the block. The
 //! switch: programming manual NC programming, 840D sl, 2019, p. 1025-1026. Every program is
 //! synthetic. `src/lib/core/profiles/isoSwitch.test.ts` reads the same cases.
 
@@ -150,6 +151,37 @@ fn scale_feed_rates_refuses() {
     refuses("scale_feed");
 }
 
+const SPEED_REFUSAL: &str = "G291 in line 6 switches this program to the ISO dialect, and gEdit reads its speeds in the Siemens language only.";
+
+fn lines_in(case: &Json) -> Vec<&str> {
+    let lines = case.get("lines").items();
+    lines.iter().filter_map(Json::as_str).collect()
+}
+
+/// Before this rule S500 became S250 without a word, and the tap `G84 ... F1.25` ran with a feed
+/// that fits the old speed. The Siemens database has no `G84`, so the tap was not seen.
+#[test]
+fn scale_spindle_speeds_refuses() {
+    let form = r#"{"percent": 50}"#;
+    let shared = load("tests/fixtures/iso-switch.json");
+    assert_eq!(shared.get("taps").items().len(), 3);
+    for case in shared.get("taps").items() {
+        let refused = outcome("scale_speed", form, &lines_in(case));
+        assert_eq!((refused.code, refused.stdout.as_str()), (1, ""));
+        let line = format!("in line {}", case.get("line").as_int().expect("a line"));
+        let want = SPEED_REFUSAL.replace("in line 6", &line);
+        assert_eq!(refused.stderr, format!("{want}\n"));
+    }
+    // The Siemens part alone, and a switch with no block behind it, are scaled.
+    let siemens = outcome("scale_speed", form, &siemens_only());
+    assert_eq!((siemens.code, siemens.stderr.as_str()), (0, ""));
+    assert!(siemens.stdout.contains("S2500"), "{}", siemens.stdout);
+    let nothing_behind = ["N10 S600 M3", "N20 G291", "N30 G290", "N40 G1 X10 F200"];
+    let scaled = outcome("scale_speed", form, &nothing_behind);
+    assert_eq!((scaled.code, scaled.stderr.as_str()), (0, ""));
+    assert!(scaled.stdout.contains("S300"), "{}", scaled.stdout);
+}
+
 #[test]
 fn the_backplot_refuses() {
     let lines = lines_of(&MIXED);
@@ -159,14 +191,21 @@ fn the_backplot_refuses() {
     assert!(backplot::compute(&context("{}", "{}", &[], lines.len()), &lines).is_ok());
 }
 
-/// The same commands as on a dialect whose positions are not read, and no other.
+/// The same commands as on a dialect whose positions are not read, the ones that change speeds, and
+/// no other.
 #[test]
-fn only_the_commands_that_need_the_positions_refuse() {
+fn only_the_commands_that_need_the_positions_or_change_speeds_refuse() {
     let shared = load("tests/fixtures/heidenhain-iso/position-commands.json");
     let listed: Vec<&str> = shared.items().iter().filter_map(Json::as_str).collect();
+    let shared = load("tests/fixtures/iso-switch.json");
+    let speeds = shared.get("speedCommands").items();
+    let speeds: Vec<&str> = speeds.iter().filter_map(Json::as_str).collect();
     for name in commands::NAMES {
-        let refused = outcome(name, "{}", &MIXED).stderr.contains(REFUSAL);
-        assert_eq!(refused, listed.contains(&name), "{name}");
+        let refused = outcome(name, "{}", &MIXED).stderr;
+        let positions = refused.contains(REFUSAL);
+        assert_eq!(positions, listed.contains(&name), "{name}");
+        let scales = refused.contains(SPEED_REFUSAL);
+        assert_eq!(scales, speeds.contains(&name), "{name}");
     }
 }
 
@@ -185,6 +224,16 @@ fn a_selection_below_the_switch_is_refused_and_one_above_it_is_not() {
     let above = run(&MIXED[..4], &MIXED[4..5]);
     assert_eq!((above.code, above.stderr.as_str()), (0, ""));
     assert!(above.stdout.contains("X15"), "{}", above.stdout);
+    let scale = |above: &[&str], selected: &[&str]| {
+        let lines = lines_of(selected);
+        let context = context(r#"{"percent": 50}"#, "{}", above, lines.len());
+        commands::run("scale_speed", &context, &lines).expect("a command")
+    };
+    let below = scale(&MIXED[..6], &MIXED[6..7]);
+    assert_eq!(below.stderr, format!("{SPEED_REFUSAL}\n"));
+    let above = scale(&MIXED[..3], &MIXED[3..4]);
+    assert_eq!((above.code, above.stderr.as_str()), (0, ""));
+    assert!(above.stdout.contains("S2500"), "{}", above.stdout);
 }
 
 #[test]

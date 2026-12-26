@@ -610,9 +610,16 @@ pub fn program_refusal(context: &Json, lines: &[String]) -> Option<String> {
     if let Some(refusal) = profile_of(context).and_then(positions_refusal) {
         return Some(refusal);
     }
+    iso_refusal(context, lines, "positions")
+}
+
+/// The same refusal for a command that needs something else than the positions: `what` is what
+/// it reads (`speeds`). Scale Spindle Speeds has to see every tap, because a tap's feed fits one
+/// speed only, and the `G84` of the ISO part is no code of the Siemens language.
+pub fn iso_refusal(context: &Json, lines: &[String], what: &str) -> Option<String> {
     let (code, line) = iso_switch(context, lines)?;
     Some(format!(
-        "{code} in line {line} switches this program to the ISO dialect, and gEdit reads its positions in the Siemens language only."
+        "{code} in line {line} switches this program to the ISO dialect, and gEdit reads its {what} in the Siemens language only."
     ))
 }
 

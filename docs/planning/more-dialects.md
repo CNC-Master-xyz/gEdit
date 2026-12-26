@@ -321,7 +321,7 @@ added to the knowledge base.
 | DMG MORI | A channel preset: `1000.MPF`, `2000.MPF`, `WAIT_K1`, `WAIT_K2`. No machine preset | The builder's settings are the defaults of the profile. The names rest on training books only |
 | WFL Millturn | A channel preset for `SYNC(n)`. No machine preset; the diameter question is a paragraph in the guide | `TLCH1` switches `X1` between diameter and radius by itself, so neither value of the setting is right |
 | Sinumerik ISO dialect | `G291` alone in a block counts for the Fanuc dialects, `G290` for Sinumerik, with the same weight. No code entries on the Fanuc side | A program with both stays Sinumerik. `G290` is a turning cycle in the Mazak lists |
-| Mixed Sinumerik programs | The commands that need positions refuse the whole program | Mirror and Address arithmetic changed a dwell; Extents and the Backplot took it for a position |
+| Mixed Sinumerik programs | The commands that need positions, and Scale spindle speeds, refuse the whole program | Mirror and Address arithmetic changed a dwell; Extents and the Backplot took it for a position; the speed of a tap was scaled without its feed |
 | Citizen Cincom | No preset in this round; the guide gives the channel patterns | The tool list would be wrong for `T0300`: the owner decides whether a preset with a known wrong reading ships |
 | Traub TX8i | No preset | The everyday codes mean other things than on a Fanuc lathe, and no page shows how the channels stand in a file. A profile of its own, or nothing |
 | Fagor 8070 | No profile | There is no programming manual; not even the comment sign is covered |
@@ -345,8 +345,8 @@ Nothing was tried on a machine, and no real program of these builders was availa
 5. **DMG MORI:** the names `1000.MPF` and `2000.MPF` come from training books. Are they what posts
    write?
 6. **Mixed Sinumerik programs:** the commands that need positions refuse the whole program (as
-   built). Is that right, and should Scale spindle speeds refuse it too? It does not know the
-   tapping cycles of the ISO part.
+   built), and so does Scale spindle speeds, which does not know the tapping cycles of the ISO
+   part. Is that right?
 7. **Fagor:** can the programming manual of the 8070 be found? If nobody asks for this control, it
    goes off the plan.
 

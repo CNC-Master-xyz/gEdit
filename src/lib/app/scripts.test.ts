@@ -543,13 +543,16 @@ describe('ScriptService.run: the refusals before anything starts', () => {
 
   it('refuses a command that needs the positions on a program that switches to the ISO dialect, before the form', async () => {
     const h = await ready({
-      entries: ['mirror', 'tool_list'].map((name) => entry(`bundled:${name}.py`, { builtIn: true, meta: meta({ params: PERCENT }) })),
+      entries: ['mirror', 'scale_speed', 'tool_list'].map((name) => entry(`bundled:${name}.py`, { builtIn: true, meta: meta({ params: PERCENT }) })),
     });
     h.isoSwitch = true;
     h.lines = ['N10 G54', 'N20 G01 X10. F200', 'N30 G291', 'N40 G04 X2.', 'N50 M30'];
     h.selection = null;
     await h.service.run('bundled:mirror.py');
     expect(lastStatus(h)).toMatchObject({ error: true, text: expect.stringContaining('scripts.isoSwitch') });
+    expect(h.forms).toHaveLength(0);
+    await h.service.run('bundled:scale_speed.py');
+    expect(lastStatus(h)).toMatchObject({ error: true, text: expect.stringContaining('scripts.isoSwitchSpeeds') });
     expect(h.forms).toHaveLength(0);
     // The lines above a selection count; the ones below it do not.
     h.selection = { startLine: 4, endLine: 4, empty: false };
@@ -566,6 +569,18 @@ describe('ScriptService.run: the refusals before anything starts', () => {
     await h.service.run('bundled:mirror.py');
     expect(h.forms).toHaveLength(3);
     expect(h.requests).toHaveLength(0);
+  });
+
+  it('names the switch to the ISO dialect before it advises another dialect', async () => {
+    const h = await ready({ profileId: 'sinumerik', entries: [entry('bundled:mirror.py', { builtIn: true, meta: meta({ params: PERCENT }) })] });
+    h.selection = null;
+    h.lines = ['N10 G54', 'N20 G291', 'N30 G71 P40 Q50 U0.5 W0.1 F0.2', 'N40 G00 X20.', 'N50 G01 Z-10.'];
+    h.isoSwitch = true;
+    await h.service.run('bundled:mirror.py');
+    expect(lastStatus(h)).toMatchObject({ error: true, text: expect.stringContaining('scripts.isoSwitch') });
+    h.isoSwitch = false;
+    await h.service.run('bundled:mirror.py');
+    expect(lastStatus(h)).toMatchObject({ error: true, text: expect.stringContaining('scripts.contradiction') });
   });
 
   it('refuses a header that asks for no input and wants to replace it, before the form', async () => {

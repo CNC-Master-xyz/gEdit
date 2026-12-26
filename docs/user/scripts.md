@@ -218,7 +218,8 @@ language only.* From that block on the control reads Fanuc-style code, where `G0
 and brackets hold a comment, so a transformed program would be wrong from there on. The program
 is refused as a whole. A selection is refused when the `G291` stands in it or anywhere above it;
 a selection above the `G291` runs. A `G291` with no block behind it before the next `G290` stops
-nothing. See [Sinumerik in ISO mode](dialects.md#sinumerik-in-iso-mode).
+nothing. **Scale spindle speeds** refuses such a program in the same way, because it does not know
+the taps of the ISO part. See [Sinumerik in ISO mode](dialects.md#sinumerik-in-iso-mode).
 
 `Settings ▸ Scripts ▸ Show the built-in commands` decides whether the built-in
 commands are listed at all. Turned off, the Tools tab has no group of them and the palette
@@ -399,6 +400,12 @@ though on a lathe they are LAP or a face-pecking cycle, and the pitch ties speed
 there too. A speed-only block under a modal tap — `S900` with no move — is treated as an
 ordinary speed and scaled, and counted as the last speed written, so the next tap that runs
 with no `S` of its own still leaves the right one.
+
+On a **Sinumerik program that switches to the ISO dialect** (`G291`) the command does not run:
+*G291 in line 20 switches this program to the ISO dialect, and gEdit reads its speeds in the
+Siemens language only.* The `G84` behind the switch is no code of the Siemens language, so the
+command would not see the tap. As with the commands that need positions, a selection above the
+`G291` still runs. Then look below the selection for a tap that uses the last speed in it.
 
 **Constant surface speeds** (`G96`) are a three-way choice like the per-revolution feeds:
 **Also scale constant surface speeds**, automatically, yes or no. Under `G96` the `S` word

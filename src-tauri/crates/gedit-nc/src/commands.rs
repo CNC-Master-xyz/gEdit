@@ -30,6 +30,10 @@ pub struct Command {
     /// ([`run::program_refusal`]). The app keeps the same list, to refuse before the form
     /// (`POSITION_COMMANDS` in `core/profiles/positionsUnread.ts`).
     pub positions: bool,
+    /// The command changes the spindle speeds, so it refuses a program that switches to another
+    /// dialect ([`run::iso_refusal`]): it could not see the taps there (`SPEED_COMMANDS` in
+    /// `core/profiles/isoSwitch.ts`).
+    pub speeds: bool,
     run: fn(&Json, &[String]) -> Outcome,
 }
 
@@ -40,66 +44,77 @@ pub const COMMANDS: [Command; 11] = [
         name: "address_arithmetic",
         header: include_str!("address_arithmetic.header"),
         positions: true,
+        speeds: false,
         run: address_arithmetic::run,
     },
     Command {
         name: "expand_cycles",
         header: include_str!("expand_cycles.header"),
         positions: true,
+        speeds: false,
         run: expand_cycles::run,
     },
     Command {
         name: "extents",
         header: include_str!("extents.header"),
         positions: true,
+        speeds: false,
         run: extents::run,
     },
     Command {
         name: "mirror",
         header: include_str!("mirror.header"),
         positions: true,
+        speeds: false,
         run: mirror::run,
     },
     Command {
         name: "program_checks",
         header: include_str!("program_checks.header"),
         positions: false,
+        speeds: false,
         run: program_checks::run,
     },
     Command {
         name: "rotate",
         header: include_str!("rotate.header"),
         positions: true,
+        speeds: false,
         run: rotate::run,
     },
     Command {
         name: "scale_feed",
         header: include_str!("scale_feed.header"),
         positions: true,
+        speeds: false,
         run: scale_feed::run,
     },
     Command {
         name: "scale_speed",
         header: include_str!("scale_speed.header"),
         positions: false,
+        speeds: true,
         run: scale_speed::run,
     },
     Command {
         name: "time_estimate",
         header: include_str!("time_estimate.header"),
         positions: true,
+        speeds: false,
         run: time_estimate::run,
     },
     Command {
         name: "tool_list",
         header: include_str!("tool_list.header"),
         positions: false,
+        speeds: false,
         run: tool_list::run,
     },
     Command {
         name: "translate",
         header: include_str!("translate.header"),
         positions: true,
+        speeds: false,
         run: translate::run,
     },
 ];
@@ -124,10 +139,15 @@ pub fn command(name: &str) -> Option<&'static Command> {
 /// `context`. `None` for a command this crate does not have.
 pub fn run(name: &str, context: &Json, lines: &[String]) -> Option<Outcome> {
     let command = command(name)?;
-    if command.positions {
-        if let Some(refusal) = run::program_refusal(context, lines) {
-            return Some(Outcome::refused(&refusal));
-        }
+    let refusal = if command.positions {
+        run::program_refusal(context, lines)
+    } else if command.speeds {
+        run::iso_refusal(context, lines, "speeds")
+    } else {
+        None
+    };
+    if let Some(refusal) = refusal {
+        return Some(Outcome::refused(&refusal));
     }
     Some((command.run)(context, lines))
 }

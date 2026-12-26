@@ -6,11 +6,13 @@ import fanuc from '$lib/data/codes/fanuc.json';
 import sinumerik from '$lib/data/codes/sinumerik.json';
 import { t } from '$lib/i18n';
 import { cpOf } from '../../../../tests/unit/helpers/profiles';
-import { isoSwitch, isoSwitchRefusal } from './isoSwitch';
+import { isoSwitch, isoSwitchRefusal, SPEED_COMMANDS } from './isoSwitch';
 import { POSITION_COMMANDS } from './positionsUnread';
 
 const shared = JSON.parse(readFileSync(fileURLToPath(new URL('../../../../tests/fixtures/iso-switch.json', import.meta.url)), 'utf8')) as {
   cases: { name: string; lines: string[]; line: number | null; code?: string }[];
+  taps: { name: string; lines: string[]; line: number }[];
+  speedCommands: string[];
 };
 const cp = cpOf('sinumerik');
 const codes = sinumerik as unknown as CodeDb;
@@ -27,6 +29,20 @@ describe('a program that switches to the ISO dialect (G291)', () => {
     expect(refusal && t(refusal.key, refusal.params)).toBe(
       'Mirror did not run: G291 in line 3 switches this program to the ISO dialect, and gEdit reads its positions in the Siemens language only',
     );
+  });
+
+  it.each(shared.taps)('refuses Scale Spindle Speeds on a tap of the ISO part: $name', ({ lines, line }) => {
+    expect(SPEED_COMMANDS).toEqual(shared.speedCommands);
+    const refusal = isoSwitchRefusal(() => lines, cp, codes, 'bundled:scale_speed.py', 'Scale Spindle Speeds');
+    expect(refusal && t(refusal.key, refusal.params)).toBe(
+      `Scale Spindle Speeds did not run: G291 in line ${line} switches this program to the ISO dialect, and gEdit reads its speeds in the Siemens language only`,
+    );
+    expect(isoSwitchRefusal(() => lines.filter((text) => !text.includes('G291')), cp, codes, 'bundled:scale_speed.py', 'X')).toBeNull();
+  });
+
+  it('counts only the blocks from a line on when it is asked to', () => {
+    // MIXED: the switch in line 3, one ISO block in line 4, back in line 5.
+    expect([1, 3, 4, 5, 6].map((from) => isoSwitch(MIXED, cp, codes, from)?.line ?? null)).toEqual([3, 3, 3, null, null]);
   });
 
   it('lets the other commands, scripts of the user and the other controls run, and does not read their lines', () => {

@@ -1,5 +1,11 @@
 {
-  "comment": "Written for gEdit (synthetic, not for a machine). Where a Sinumerik program switches the control to its ISO dialect with G291: the line and the word as written, or null when it does not, or when no block stands behind the switch before G290. Read by src/lib/core/profiles/isoSwitch.test.ts and by tests/sinumerik_iso.rs of the gedit-nc crate, so the app and the built-in commands refuse the same programs.",
+  "comment": "Written for gEdit (synthetic, not for a machine). Where a Sinumerik program switches the control to its ISO dialect with G291: the line and the word as written, or null when it does not, or when no block stands behind the switch before G290. Read by src/lib/core/profiles/isoSwitch.test.ts and by tests/sinumerik_iso.rs of the gedit-nc crate, so the app and the built-in commands refuse the same programs. speedCommands are the commands that refuse them because they change speeds; the ones that need the positions are in heidenhain-iso/position-commands.json. taps are programs whose tap is written in the ISO part, with the line of the switch.",
+  "speedCommands": ["scale_speed"],
+  "taps": [
+    { "name": "turning, the speed in front of the switch", "lines": ["N10 G97 S500 M3", "N20 G291", "N30 G84 X0 Z-10. R2. F1.25", "N40 G80", "N50 G290", "N60 M30"], "line": 2, "code": "G291" },
+    { "name": "milling, a feed per minute", "lines": ["N10 S600 M3", "N20 G291", "N30 G84 Z-10. R2. F300", "N40 G80", "N50 G290", "N60 M30"], "line": 2, "code": "G291" },
+    { "name": "the speed in the ISO part", "lines": ["N10 G17 G54", "N20 G291", "N30 S600 M03", "N40 G84 X10. Y10. Z-10. R2. F300", "N50 G80", "N60 G290", "N70 M30"], "line": 2, "code": "G291" }
+  ],
   "cases": [
     { "name": "a mixed program", "lines": ["N10 G290", "N20 G54", "N30 G291", "N40 G01 X10. F200", "N50 G290", "N60 M30"], "line": 3, "code": "G291" },
     { "name": "the first of two switches with a block behind it", "lines": ["G291", "; NOTHING", "N10 G290", "G0 X1", "G291", "G291", "G00 X2.", "G291", "G00 X3."], "line": 5, "code": "G291" },

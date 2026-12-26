@@ -521,9 +521,24 @@ export function createScriptService(deps: ScriptDeps): ScriptService {
       return;
     }
 
+    // The scope and the caret belong to the moment the command was invoked (see the
+    // header), so both are read before the form can take the focus.
+    const selection = deps.editor.selectionLines();
+    const cursor = deps.editor.cursor() ?? { line: 1, column: 1 };
+
+    // D7.6: a program that switches to another dialect above or in the lines the command gets.
+    // Asked before the contradiction below, whose advice is to change the dialect: that would
+    // read the other part of the program wrongly.
+    const read = (first: number, last: number): string[] => deps.editor.getLines(docId, first, last);
+    const last = transformScope(deps.editor.getLineCount(docId), selection).endLine;
+    const switched = isoSwitchRefusal(() => read(1, last), effective.cp, effective.codes, scriptId, label);
+    if (switched !== null) {
+      say(switched, { error: true });
+      return;
+    }
+
     // R1: a script reads the program through the profile it is handed, so a result that
     // replaces text is refused on a program that says it is another dialect's.
-    const read = (first: number, last: number): string[] => deps.editor.getLines(docId, first, last);
     const contradicted = guardsScriptOutput(entry.meta?.output)
       ? contradictionRefusal(effective.cp, read, deps.editor.getLineCount(docId), label, 'scripts')
       : null;
@@ -535,19 +550,6 @@ export function createScriptService(deps: ScriptDeps): ScriptService {
     // A command gEdit runs itself needs no interpreter, so a machine without Python
     // still has it.
     if (entry.builtIn !== true && !(await pythonReady())) return;
-
-    // The scope and the caret belong to the moment the command was invoked (see the
-    // header), so both are read before the form can take the focus.
-    const selection = deps.editor.selectionLines();
-    const cursor = deps.editor.cursor() ?? { line: 1, column: 1 };
-
-    // D7.6: a program that switches to another dialect above or in the lines the command gets.
-    const last = transformScope(deps.editor.getLineCount(docId), selection).endLine;
-    const switched = isoSwitchRefusal(() => read(1, last), effective.cp, effective.codes, scriptId, label);
-    if (switched !== null) {
-      say(switched, { error: true });
-      return;
-    }
 
     // 2. The parameter form. A script with no parameters runs immediately.
     const fields = entry.meta?.params ?? [];
