@@ -619,6 +619,69 @@ describe('the turret tool rule', () => {
     expect(index.toolLines()).toEqual([1, 3, 5]);
   });
 
+  // The tool words of a lathe with a tool changer (okuma-p300s-additions.md). `null`: a tool
+  // call whose tool is not known; `false`: no tool call.
+  const CHANGER: [string, string | null | false, string | null | false][] = [
+    // line, two-digit offsets, three-digit offsets
+    ['TL=050505', '05', '050'],
+    ['TL=012112', '21', '012'],
+    ['TL=0707', '07', false],
+    ['TL=02012212', null, '012'],
+    ['TL=12012', null, '12'],
+    ['TL=505', '5', null],
+    ['TL=05', null, null],
+    ['TL=V5', null, null],
+    ['TL=000005', false, false],
+    ['TL=070707 BT=0 BA=90 G52', '07', '070'],
+    ['TD=010005 M423', '0005', '0005'],
+    ['TD=010005 M323', '0005', '0005'],
+    ['TD=010005M423', '0005', '0005'],
+    ['TD=01020123 M423', '0123', '0123'],
+    ['TD=7 M423', '7', '7'],
+    ['TD=010003', '0003', '0003'],
+    ['MT=0501 TD=0009 M421', '0009', '0009'],
+    ['TD=[V1+2] M423', null, null],
+    ['TD=0 M323', false, false],
+    ['TS=020007 BT=1', '0007', '0007'],
+    ['TDG=010012 M423', null, null],
+    ['TG=05 OG=1', null, null],
+    ['TSG=020012', null, null],
+    // Prepared or moved in the magazine, not called.
+    ['MT=0501', false, false],
+    ['MT=1 TDG=0012', false, false],
+    ['TG=05 MT=01', false, false],
+    ['MTM=0 TD=03', false, false],
+    ['MTM=0 TDG=0012', false, false],
+    ['MTS=5', false, false],
+    ['MG=4', false, false],
+    ['TC=1', false, false],
+    ['TDS=02', false, false],
+    ['OF=05', false, false],
+    ['M06', false, false],
+    ['M321', false, false],
+    ['(TL=050505)', false, false],
+  ];
+
+  it.each([['offset2', 1], ['offset3', 2]] as const)('reads the tool words of a tool changer with %s', (choice, column) => {
+    const params = { ...noMachine(okuma.profile).params, variants: { toolWord: choice } };
+    const applied = applyMachine(okuma.profile, machineWith(params));
+    const index = new OutlineIndex(compileProfile(applied.profile));
+    for (const row of CHANGER) {
+      index.reset(['T0301', row[0]]);
+      const item = index.items().find((found) => found.line === 2 && found.kind === 'tool');
+      expect(item === undefined ? false : (item.tool ?? null), row[0]).toBe(row[column]);
+    }
+  });
+
+  it('gives the machining centre none of the tool words of a lathe', () => {
+    const mill = compiled('okuma-osp-mill');
+    expect(mill.profile.toolCall.trigger).not.toContain('TL');
+    expect(mill.profile.machineParams?.variants ?? []).toEqual([]);
+    const index = new OutlineIndex(mill);
+    index.reset(CHANGER.map((row) => row[0]).filter((line) => line !== 'M06'));
+    expect(index.items().filter((item) => item.kind === 'tool')).toEqual([]);
+  });
+
   it('puts one program-map row on every turret change of the fixtures, and none on a cycle T', () => {
     const rows = (rel: string): string[] => {
       const text = readFixture(rel);

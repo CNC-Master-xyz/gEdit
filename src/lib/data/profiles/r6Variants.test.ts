@@ -166,6 +166,14 @@ const BEFORE: Record<string, Record<string, string>> = {
   },
 };
 
+/** Okuma's `offset3` choice before the words of a tool changer were added, frozen. */
+const OKUMA_OFFSET3_BEFORE: Record<string, string> = {
+  trigger: '(?<![A-Z])T(?:\\d{3,5}|\\d{7})(?!\\d)',
+  ignore: '(?<![A-Z])(?:G0*(?:7[1-8]|18\\d)(?![\\d.])|T(?:0\\d{2,3}|00\\d{3}|\\d{2}00\\d{3})(?!\\d))',
+  tool: '(?<![A-Z])T(?:\\d{2}(?=\\d{2}\\d{3}(?!\\d)))?(?<tool>\\d{2}(?=\\d{3}(?!\\d))|\\d(?=\\d{2,3}(?!\\d)))',
+  toolFrom: 'same-line',
+};
+
 /**
  * The lathe's tool rule since M12.5 (decision 1, §7.16 #181), frozen: `byLength` is the base
  * and the default; every choice shares the `M6` exception and the three-digit-`G` rule (the
@@ -183,10 +191,33 @@ const BY_LENGTH = {
 };
 
 describe('the default choice reads exactly as the profile did before M9', () => {
-  it('Okuma: the tool rule, with no machine and with the default stated', () => {
-    expect(profile(OKUMA).toolCall).toEqual(BEFORE[OKUMA]);
-    expect(applyMachine(profile(OKUMA), noMachine(profile(OKUMA))).profile.toolCall).toEqual(BEFORE[OKUMA]);
-    expect(effective(OKUMA, { toolWord: 'offset2' }).profile.toolCall).toEqual(BEFORE[OKUMA]);
+  it('Okuma: one tool rule, with no machine and with the default stated', () => {
+    const rule = profile(OKUMA).toolCall;
+    expect(applyMachine(profile(OKUMA), noMachine(profile(OKUMA))).profile.toolCall).toEqual(rule);
+    expect(effective(OKUMA, { toolWord: 'offset2' }).profile.toolCall).toEqual(rule);
+  });
+
+  // The rule also reads the words of a tool changer (`TL=`, `TD=`); a plain `T` word reads as
+  // it did before them, on either choice.
+  it.each([
+    ['offset2', BEFORE[OKUMA]],
+    ['offset3', OKUMA_OFFSET3_BEFORE],
+  ])('Okuma: every plain T word reads as before with %s', (choice, before) => {
+    const now = effective(OKUMA, { toolWord: choice }).profile.toolCall;
+    expect(now.ignore).toBe(before.ignore);
+    expect(now.toolFrom).toBe(before.toolFrom);
+    const answer = (rule: { trigger: string; tool: string }, line: string): unknown[] => {
+      const found = new RegExp(rule.tool, 'i').exec(line);
+      return [new RegExp(rule.trigger, 'i').test(line), found?.groups?.tool, found?.[0]];
+    };
+    for (let length = 1; length <= 9; length++) {
+      for (const digits of ['012345678', '100200300', '000102030', '000000000', '010203040', '120012001', '999999999']) {
+        const word = `T${digits.slice(0, length)}`;
+        for (const line of [word, `N10 ${word}`, `G00 X10 Z5 ${word} M08`, `${word}X10`, `G71 X20 Z-5 F2 ${word}`, `${word} T0202`, `AT${word}`]) {
+          expect(answer(now as { trigger: string; tool: string }, line), line).toEqual(answer(before as { trigger: string; tool: string }, line));
+        }
+      }
+    }
   });
 
   it('the Fanuc lathe: byLength is the base and the default (M12.5 decision 1)', () => {

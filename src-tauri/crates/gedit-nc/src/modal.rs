@@ -800,11 +800,18 @@ fn unread_word(
         let numbered = found
             .strip_prefix(address)
             .is_some_and(|rest| all_digits(rest) && token.text.contains('='));
-        if found != address && !numbered {
+        let named = !numbered && found != address;
+        if named && !calls_without_number(token, &found, masked, cp, address) {
             continue;
         }
         // Where the value ends, and where the whole word ends.
         let (to, end) = match (&token.value, &token.value_text) {
+            (Some(_), _) if named => {
+                return Some(UnreadTool {
+                    written: strip(&part(token.start, token.end)).to_string(),
+                    probe: masked.to_vec(),
+                });
+            }
             (Some(_), _) => {
                 // A number. Only a profile that keeps the `T` for a later line has to know
                 // that its pattern cannot read it: else it would keep the tool before.
@@ -812,15 +819,7 @@ fn unread_word(
                 if !matches!(tool_from, Some("same-line-or-last" | "last-before")) {
                     return None;
                 }
-                let read = cp.patterns.tool.as_ref().is_some_and(|pattern| {
-                    pattern.search(masked).is_some_and(|found| {
-                        pattern
-                            .group_index("tool")
-                            .and_then(|group| found.group(group))
-                            .is_some_and(|(start, end)| end > start)
-                    })
-                });
-                return (!read).then(|| UnreadTool {
+                return (!pattern_reads(masked, cp)).then(|| UnreadTool {
                     written: strip(&part(token.start, token.end)).to_string(),
                     probe: masked.to_vec(),
                 });
@@ -869,6 +868,47 @@ fn unread_word(
         });
     }
     None
+}
+
+/// Okuma lathe `TDG=010012`, `TL=V5`: a word of the tool address with letters behind it, which
+/// is what makes its line a tool line, and whose tool number the `tool` pattern does not read.
+fn calls_without_number(
+    token: &Token,
+    found: &str,
+    masked: &[char],
+    cp: &CompiledProfile,
+    address: &str,
+) -> bool {
+    let letters = found
+        .strip_prefix(address)
+        .is_some_and(|rest| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_uppercase()));
+    let tool_from = cp.profile.get("toolCall").get("toolFrom").as_str();
+    if !letters || matches!(tool_from, Some("same-line-or-last" | "last-before")) {
+        return false;
+    }
+    let Some(trigger) = &cp.patterns.tool_trigger else {
+        return false;
+    };
+    if !trigger.is_match(masked) || pattern_reads(masked, cp) {
+        return false;
+    }
+    let mut without = masked.to_vec();
+    for slot in without.iter_mut().take(token.end).skip(token.start) {
+        *slot = ' ';
+    }
+    !trigger.is_match(&without)
+}
+
+/// True when the profile's `tool` pattern reads a tool number on the line.
+fn pattern_reads(masked: &[char], cp: &CompiledProfile) -> bool {
+    cp.patterns.tool.as_ref().is_some_and(|pattern| {
+        pattern.search(masked).is_some_and(|found| {
+            pattern
+                .group_index("tool")
+                .and_then(|group| found.group(group))
+                .is_some_and(|(start, end)| end > start)
+        })
+    })
 }
 
 /// Klartext `TOOL CALL Q5`: a variable where the tool call's trigger wants the number.

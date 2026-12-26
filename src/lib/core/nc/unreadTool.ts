@@ -22,6 +22,7 @@ export interface UnreadTool {
 const PROBE_NUMBER = '1111';
 
 const DIGITS = /^\d+$/;
+const LETTERS = /^[A-Z]+$/;
 
 interface Rules {
   /** `addresses.tool` in upper case; empty on a dialect that writes the number behind a keyword (Klartext). */
@@ -32,6 +33,8 @@ interface Rules {
   notANumber: RegExp | null;
   /** A tool word with a number. */
   aNumber: RegExp | null;
+  /** The tool address with letters behind it (`TDG=`, `TL=`), where the line itself changes the tool. */
+  aNamedWord: RegExp | null;
   /** `syntax.variables`, global, for the keyword form. */
   variables: RegExp | null;
 }
@@ -51,6 +54,7 @@ function rulesOf(cp: CompiledProfile): Rules {
       keptForLater: toolFrom === 'same-line-or-last' || toolFrom === 'last-before',
       notANumber: address === '' ? null : new RegExp(`${escaped}\\d*(?:\\[[^\\]]*\\])?\\s*(?:${value})`, cp.flags),
       aNumber: address === '' ? null : new RegExp(`${escaped}\\s*[+-]?\\.?\\d`, cp.flags),
+      aNamedWord: address === '' || toolFrom !== 'same-line' ? null : new RegExp(`${escaped}[A-Z]+\\s*=`, cp.flags),
       variables: variables ? new RegExp(variables.source, `${cp.flags.replace(/[gy]/g, '')}g`) : null,
     };
     RULES.set(cp, rules);
@@ -74,7 +78,7 @@ export function unreadTool(masked: string, cp: CompiledProfile, tokens: readonly
   if (rules.address === '') return unreadArgument(masked, cp, rules);
   if (typeof tokens !== 'function') return unreadWord(masked, cp, rules, tokens);
   const maybe =
-    rules.notANumber!.test(masked) || (rules.keptForLater && rules.aNumber!.test(masked) && !patternReads(masked, cp));
+    rules.notANumber!.test(masked) || rules.aNamedWord?.test(masked) === true || (rules.keptForLater && rules.aNumber!.test(masked) && !patternReads(masked, cp));
   return maybe ? unreadWord(masked, cp, rules, tokens()) : null;
 }
 
@@ -89,11 +93,15 @@ function unreadWord(masked: string, cp: CompiledProfile, rules: Rules, tokens: r
     if (token.kind !== 'word') continue;
     const found = (token.address ?? '').toUpperCase();
     // Sinumerik `T1=…`: the tool of spindle 1.
-    if (found !== rules.address && !(found.startsWith(rules.address) && DIGITS.test(found.slice(rules.address.length)) && token.text.includes('='))) continue;
+    const other = found !== rules.address;
+    const numbered = other && found.startsWith(rules.address) && DIGITS.test(found.slice(rules.address.length)) && token.text.includes('=');
+    const named = other && !numbered;
+    if (named && !callsWithoutNumber(token, found, masked, cp, rules)) continue;
     // Where the value ends, and where the whole word ends.
     let to: number;
     let end: number;
     if (token.value !== null && token.value !== undefined) {
+      if (named) return { written: masked.slice(token.start, token.end).trim(), probe: masked };
       // A number. Only a profile that keeps the `T` for a later line has to know that its
       // pattern cannot read it: else it would keep the tool before.
       if (!rules.keptForLater || patternReads(masked, cp)) return null;
@@ -125,6 +133,17 @@ function unreadWord(masked: string, cp: CompiledProfile, rules: Rules, tokens: r
     return { written: masked.slice(token.start, end).trim(), probe: masked.slice(0, token.start) + rules.address + PROBE_NUMBER + masked.slice(to) };
   }
   return null;
+}
+
+/**
+ * Okuma lathe `TDG=010012`, `TL=V5`: a word of the tool address with letters behind it, which is
+ * what makes its line a tool line, and whose tool number the `tool` pattern does not read.
+ */
+function callsWithoutNumber(token: NcToken, found: string, masked: string, cp: CompiledProfile, rules: Rules): boolean {
+  if (rules.aNamedWord === null || !found.startsWith(rules.address) || !LETTERS.test(found.slice(rules.address.length))) return false;
+  const trigger = cp.re.toolTrigger;
+  if (!trigger.test(masked) || patternReads(masked, cp)) return false;
+  return !trigger.test(masked.slice(0, token.start) + ' '.repeat(token.end - token.start) + masked.slice(token.end));
 }
 
 /** Klartext `TOOL CALL Q5`: a variable where the tool call's trigger wants the number. */
