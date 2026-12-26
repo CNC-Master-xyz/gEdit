@@ -130,6 +130,9 @@ pub struct Pass<'p> {
     pub runs: &'p [Vec<usize>; SLOTS.len()],
     /// The blocks that run a tap of their own.
     pub alone: &'p [(usize, usize)],
+    /// The blocks that may run what is in force there, though nothing they write says so. They are
+    /// asked last: a block that surely taps says more.
+    pub doubtful: &'p [Vec<usize>; SLOTS.len()],
     /// Which of these blocks count.
     pub at: &'p dyn Fn(usize) -> bool,
     /// The master spindle these blocks tap with, by its bit: a way back that meets the choice of
@@ -159,6 +162,13 @@ pub struct Outcome {
     pub unset: bool,
 }
 
+impl Outcome {
+    fn add(&mut self, other: Outcome) {
+        self.found |= other.found;
+        self.unset |= other.unset;
+    }
+}
+
 /// A word a tap runs at, or, without a tap, one in force at the end of the text.
 pub struct Hit<'r> {
     /// The block the word stands in.
@@ -172,6 +182,10 @@ pub struct Hit<'r> {
     pub sure: bool,
     /// The word stands in the block that taps.
     pub own: bool,
+    /// The block that may run the tap in force ([`Pass::doubtful`]).
+    pub doubt: Option<usize>,
+    /// The search gave up: any tap may belong to the word.
+    pub lost: bool,
 }
 
 /// How a way came here.
@@ -184,6 +198,10 @@ struct Path {
     runs: Option<usize>,
     /// The word was met before the tap, so it stands behind the definition of it.
     late: bool,
+    /// The block where the way began, when it only may tap ([`Pass::doubtful`]).
+    doubt: Option<usize>,
+    /// The search gave up on this way.
+    lost: bool,
 }
 
 impl Path {
@@ -193,6 +211,8 @@ impl Path {
         own: false,
         runs: None,
         late: false,
+        doubt: None,
+        lost: false,
     };
 
     /// The start of a way: the block that runs what is in force.
@@ -212,6 +232,8 @@ impl Path {
             own: self.own || other.own,
             runs: self.runs.or(other.runs),
             late: self.late || other.late,
+            doubt: self.doubt.or(other.doubt),
+            lost: self.lost || other.lost,
         }
     }
 }
@@ -343,21 +365,7 @@ impl<'r> Search<'r> {
     /// Finds the words of one kind.
     pub fn run(&mut self, pass: &Pass) -> Outcome {
         let mut outcome = Outcome::default();
-        for (place, slot) in SLOTS.iter().enumerate() {
-            let runs = &pass.runs[place];
-            if runs.is_empty() {
-                continue;
-            }
-            let mut walk = Walk::new(self, pass, Some(*slot));
-            for node in runs.iter().filter(|node| (pass.at)(**node)) {
-                let fact = Fact::Both(pass.master.is_none());
-                walk.arrive(0, *node, fact, Path::from(*node));
-                walk.go();
-            }
-            walk.go_on();
-            outcome.found |= walk.outcome.found;
-            outcome.unset |= walk.outcome.unset;
-        }
+        self.run_slots(pass, pass.runs, false, &mut outcome);
         let mut walk = Walk::new(self, pass, None);
         for (node, tap) in pass.alone.iter().filter(|(node, _)| (pass.at)(*node)) {
             if (pass.taps)(&walk.search.taps[*tap]) {
@@ -367,9 +375,36 @@ impl<'r> Search<'r> {
             }
         }
         walk.go_on();
-        outcome.found |= walk.outcome.found;
-        outcome.unset |= walk.outcome.unset;
+        outcome.add(walk.outcome);
+        self.run_slots(pass, pass.doubtful, true, &mut outcome);
         outcome
+    }
+
+    /// Goes back from the blocks that cut what is in force in each slot.
+    fn run_slots(
+        &mut self,
+        pass: &Pass,
+        runs: &[Vec<usize>; SLOTS.len()],
+        doubtful: bool,
+        outcome: &mut Outcome,
+    ) {
+        for (slot, runs) in SLOTS.iter().zip(runs) {
+            if runs.is_empty() {
+                continue;
+            }
+            let mut walk = Walk::new(self, pass, Some(*slot));
+            for node in runs.iter().filter(|node| (pass.at)(**node)) {
+                let fact = Fact::Both(pass.master.is_none());
+                let path = Path {
+                    doubt: doubtful.then_some(*node),
+                    ..Path::from(*node)
+                };
+                walk.arrive(0, *node, fact, path);
+                walk.go();
+            }
+            walk.go_on();
+            outcome.add(walk.outcome);
+        }
     }
 
     /// Finds the words of one kind that are in force at the end of the text.
@@ -379,6 +414,7 @@ impl<'r> Search<'r> {
             wanted: wanted.clone(),
             runs: &runs,
             alone: &[],
+            doubtful: &runs,
             at: &|_| true,
             master: None,
             taps: &|_| true,
@@ -403,6 +439,8 @@ impl<'r> Search<'r> {
             jump: path.jump,
             sure: path.sure && path.jump.is_none(),
             own: path.own,
+            doubt: path.doubt,
+            lost: path.lost,
         })
         .collect()
     }
@@ -796,7 +834,11 @@ impl<'s, 'r, 'p> Walk<'s, 'r, 'p> {
                         .iter()
                         .position(|tap| (self.pass.taps)(tap));
                     if let Some(tap) = any {
-                        self.hit(frame, word, Known::Here(Some(tap)), with(false));
+                        let path = Path {
+                            lost: true,
+                            ..with(false)
+                        };
+                        self.hit(frame, word, Known::Here(Some(tap)), path);
                     }
                     return;
                 }

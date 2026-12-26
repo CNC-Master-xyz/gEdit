@@ -504,6 +504,14 @@ Both the value and the active cycle are followed along the ways the program can 
 When a drill and a tap share one hole pattern in a subprogram, the drill's speed and feed are scaled
 and the tap's are left: at the positions, each tool runs with its own cycle.
 
+**When another program may run the tap.** A program that ends without `M30` or `M2`, or comes back
+with `M17` or `RET`, may be called by another one. If a cycle such as `CYCL DEF 207` is still defined
+there, or an `MCALL` is still on, the caller can tap at the speed in force there. That speed is left
+as written, and the finding says so. The manuals we read do not say whether the cycle is still
+defined behind the return. A `G84` that is still on at an `M99` is not covered: check the speed
+between the `G84` and the `M99` yourself. A label or a subprogram behind the program end of the same
+file goes back to its call (`LBL 0`, `M99`, `RET`, `RTS`), and only what runs behind that call counts.
+
 **When gEdit cannot tell where a jump or a call goes** (`GOTO#1`, `M98 P#1`, `CALL NAME1`, a computed
 label, a block number that is not in the file), a tap may be there. The speed or feed in force at it
 is left as written when the file has a tap that it can reach, directly or through a further call,
@@ -512,7 +520,8 @@ and then a value is left that no tap runs at. The finding says "is the speed in 
 program runs straight on to the tap, and "can be the speed in force" when the way there goes through
 a jump, a call, a condition or a skipped block. You can change such a value by hand. A program in
 **another file** is not read: if it taps without a speed of its own, check the speed at the call
-yourself.
+yourself. A program with so many jumps, calls and skipped blocks that gEdit cannot follow it to the end
+keeps the values it could not judge, and the finding says that.
 
 **Which spindle taps.** A tap runs at the speed of the master spindle. Where the program names
 it (`SETMS(2)` on a Sinumerik), the speed of that spindle is left and the others are scaled as

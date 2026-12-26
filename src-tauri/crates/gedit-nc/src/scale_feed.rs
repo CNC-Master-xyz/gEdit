@@ -842,6 +842,11 @@ fn report_tap_feed(
 ) {
     let word = strip(&token.text);
     let (code, tap_line) = (&mark.code, mark.line);
+    if let Some(text) = mark.open_text(word, "feed") {
+        counts.tap += 1;
+        findings.add(line, "warning", text);
+        return;
+    }
     if thread_words::names(code) {
         counts.thread_kept += 1;
         let text = if mark.how == How::Block {
@@ -2153,7 +2158,7 @@ fn walk(
                 match (mark, iso) {
                     (Some(mark), _) if scaled => {
                         let call = mark.source == Source::Modal && starts_like_a_name(&mark.code);
-                        if call && mark.how != How::Jump {
+                        if call && matches!(mark.how, How::Block | How::InForce) {
                             let carried = (mark.code.clone(), mark.line, "in-force");
                             report_carried(token, &carried, mark.is(), number, findings, counts);
                         } else {

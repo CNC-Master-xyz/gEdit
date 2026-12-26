@@ -83,6 +83,14 @@ pub enum How {
     InForce,
     /// It is in force at a jump or a call that does not say where it goes.
     Jump,
+    /// A cycle that taps is still active where the program ends or comes back to one of another
+    /// file: [`Mark::line`] is that place, this is the line of the cycle.
+    Back(i64),
+    /// A cycle that taps is still active at a line that calls a program this file does not have, or
+    /// that writes no position: [`Mark::line`] is that line, this is the one of the cycle.
+    Near(i64),
+    /// The search gave up: the program has too many ways, so any tap may run at it.
+    Lost,
     /// It is one of the speeds the block may run at; the text does not say which one (Mazak
     /// series T).
     Unsettled(Unsettled),
@@ -127,6 +135,31 @@ impl Mark {
         } else {
             "can be"
         }
+    }
+
+    /// Why a word stays although no tap of the text is known to run at it. `what` is `speed` or
+    /// `feed`. No line is named as one that taps.
+    pub fn open_text(&self, word: &str, what: &str) -> Option<String> {
+        let (code, line) = (&self.code, self.line);
+        let why = match self.how {
+            How::Back(tap) => format!(
+                "{word} is in force where the program ends or comes back (line {line}), with \
+                 {code} of line {tap} still active. If another program calls this one, it can tap \
+                 at this {what}"
+            ),
+            How::Near(tap) => format!(
+                "{word} is in force on line {line}, with {code} of line {tap} still active. gEdit \
+                 cannot tell whether that line taps"
+            ),
+            How::Lost => format!(
+                "gEdit could not follow this program to the end: its skip marks, jumps and calls \
+                 give too many ways through it. A tap may run at {word}"
+            ),
+            _ => return None,
+        };
+        Some(format!(
+            "{why}, so it is left as written. Change it by hand if no tap runs at it."
+        ))
     }
 }
 
@@ -381,6 +414,8 @@ pub fn find<'a>(
     let mut effects: [HashMap<usize, Vec<Effect>>; SLOTS.len()] = Default::default();
     // The blocks that run what is in force in each slot.
     let mut runs: [Vec<usize>; SLOTS.len()] = Default::default();
+    // The blocks that may run a tap, though nothing they write says so.
+    let mut doubtful: [Vec<usize>; SLOTS.len()] = Default::default();
     // The blocks that run a tap of their own, which does not go on behind them.
     let mut alone: Vec<(usize, usize)> = Vec::new();
     let mut at_positions: HashMap<usize, (bool, bool)> = HashMap::new();
@@ -550,7 +585,7 @@ pub fn find<'a>(
             moves = moves || moves_axis(&line.tokens, &axes);
             names = names || !header && line.tokens.iter().any(|token| token.kind == Kind::Call);
         }
-        ways.add(&block, codes, moves || position || names && own.is_empty());
+        let ends = ways.add(&block, codes, moves || position || names && own.is_empty());
 
         // What the block's own taps take as their feed.
         if feeds {
@@ -585,8 +620,13 @@ pub fn find<'a>(
             calling.push(node);
         }
         let repeats = effects[Slot::Repeat as usize].contains_key(&node);
-        if !repeats && !only_sets(&block) {
+        let writes_call = |line: &BlockLine| line.written.iter().any(|(_, k)| *k == Kind::Call);
+        if repeats || only_sets(&block) {
+            // No position, no tap.
+        } else if moves || position || block.iter().any(writes_call) {
             runs[Slot::Repeat as usize].push(node);
+        } else if !ends {
+            doubtful[Slot::Repeat as usize].push(node);
         }
         if !own.is_empty() {
             out.blocks.extend(block.iter().map(|line| line.index));
@@ -706,18 +746,19 @@ pub fn find<'a>(
     for node in &calling {
         if ways.bodies(*node).is_empty() || ways.open(*node) {
             for slot in [Slot::Defined, Slot::Modal, Slot::Mode, Slot::Thread] {
-                runs[slot as usize].push(*node);
+                doubtful[slot as usize].push(*node);
             }
         }
     }
     for node in ways.returns() {
         // The program that called this one may run the cycle it defines or repeats.
         if held[*node] & ways::REACHED != 0 {
-            runs[Slot::Defined as usize].push(*node);
-            runs[Slot::Repeat as usize].push(*node);
+            doubtful[Slot::Defined as usize].push(*node);
+            doubtful[Slot::Repeat as usize].push(*node);
         }
     }
-    for (slot, runs) in SLOTS.iter().zip(&mut runs) {
+    let both = SLOTS.iter().zip(&mut runs);
+    for (slot, runs) in both.chain(SLOTS.iter().zip(&mut doubtful)) {
         let effects = &effects[*slot as usize];
         // A block with a cycle of its own, or with the end of the one before, runs no tap that was
         // in force.
@@ -730,7 +771,7 @@ pub fn find<'a>(
         runs.dedup();
     }
 
-    for node in runs.iter().flatten() {
+    for node in runs.iter().chain(&doubtful).flatten() {
         let below = lines.get(node + 1).copied().unwrap_or(all.len());
         out.blocks.extend(lines[*node]..below);
     }
@@ -754,6 +795,7 @@ pub fn find<'a>(
             wanted: Wanted::Feed,
             runs: &runs,
             alone: &alone,
+            doubtful: &doubtful,
             at: &everywhere,
             master: None,
             taps: &modal,
@@ -763,6 +805,7 @@ pub fn find<'a>(
             wanted: Wanted::ToolCallFeed,
             runs: &runs,
             alone: &alone,
+            doubtful: &doubtful,
             at: &everywhere,
             master: None,
             taps: &called,
@@ -773,6 +816,7 @@ pub fn find<'a>(
                 wanted: Wanted::MaySpin(name),
                 runs: &runs,
                 alone: &alone,
+                doubtful: &doubtful,
                 at: &everywhere,
                 master: None,
                 taps: &|_| true,
@@ -790,6 +834,7 @@ pub fn find<'a>(
                 wanted: wanted.clone(),
                 runs: &runs,
                 alone: &alone,
+                doubtful: &doubtful,
                 at: &first,
                 master: Some(MASTER),
                 taps: &free,
@@ -808,6 +853,7 @@ pub fn find<'a>(
                     wanted,
                     runs: &runs,
                     alone: &alone,
+                    doubtful: &doubtful,
                     at: &own,
                     master,
                     taps: &free,
@@ -818,6 +864,7 @@ pub fn find<'a>(
                     wanted: Wanted::Master,
                     runs: &runs,
                     alone: &alone,
+                    doubtful: &doubtful,
                     at: &own,
                     master,
                     taps: &free,
@@ -835,6 +882,7 @@ pub fn find<'a>(
                     wanted,
                     runs: &runs,
                     alone: &alone,
+                    doubtful: &doubtful,
                     at: &everywhere,
                     master: None,
                     taps: &its,
@@ -846,6 +894,7 @@ pub fn find<'a>(
                         wanted: wanted.clone(),
                         runs: &runs,
                         alone: &alone,
+                        doubtful: &doubtful,
                         at: &everywhere,
                         master: None,
                         taps: &its,
@@ -916,12 +965,19 @@ pub fn find<'a>(
                 .map_or(tap.code.clone(), |jump| ways.text(jump).to_string()),
             line: hit
                 .jump
-                .or(hit.runs)
+                .or(hit.doubt.filter(|_| unsettled.is_none()))
+                .or(hit.runs.filter(|_| hit.doubt.is_none()))
                 .map_or(tap.line, |node| program.number(lines[node])),
             how: match hit.jump {
+                _ if hit.lost => How::Lost,
                 Some(_) => How::Jump,
-                None if hit.own => How::Block,
-                None => unsettled.map_or(How::InForce, How::Unsettled),
+                None => match (unsettled, hit.doubt) {
+                    _ if hit.own => How::Block,
+                    (Some(why), _) => How::Unsettled(why),
+                    (_, Some(node)) if ways.returns().contains(&node) => How::Back(tap.line),
+                    (_, Some(_)) => How::Near(tap.line),
+                    _ => How::InForce,
+                },
             },
             sure: hit.sure,
             spindles: false,
@@ -930,16 +986,21 @@ pub fn find<'a>(
         mark.spindles = mark.spindles || (several && !known);
     }
     if let Some(series_t) = series_t.filter(|series_t| !feeds && series_t.parts.len() > 1) {
-        let blocks = runs.iter().flatten().copied();
+        let sure: HashSet<usize> = runs.iter().flatten().copied().collect();
+        let blocks = runs.iter().chain(&doubtful).flatten().copied();
         let blocks = blocks.chain(alone.iter().map(|(node, _)| *node));
         let mut cuts: BTreeMap<usize, Mark> = BTreeMap::new();
         for node in blocks {
             // The tap the block writes, or the one written last above it.
             let behind = taps.partition_point(|tap| tap.node <= node);
             if let Some(tap) = taps.get(behind.saturating_sub(1)) {
+                let own = sure.contains(&node) || tap.node == node;
                 cuts.entry(node).or_insert_with(|| Mark {
                     code: tap.code.clone(),
-                    line: program.number(lines[node]),
+                    line: match own {
+                        true => program.number(lines[node]),
+                        false => tap.line,
+                    },
                     how: How::Unsettled(Unsettled::Parts),
                     sure: false,
                     spindles: false,

@@ -5271,6 +5271,24 @@ impl<'a> Run<'a> {
             });
         };
         let (code, line) = (&mark.code, mark.line);
+        match mark.how {
+            How::Back(defined) => {
+                return Some(format!(
+                    "the feed in force where the program ends or comes back (line {line}), with {code} of line {defined} still active; a program that calls this one can tap at this feed, {keeps}"
+                ));
+            }
+            How::Near(defined) => {
+                return Some(format!(
+                    "the feed in force in line {line}, with {code} of line {defined} still active; gEdit cannot tell whether that line taps, {keeps}"
+                ));
+            }
+            How::Lost => {
+                return Some(format!(
+                    "gEdit could not follow this program to the end: its skip marks, jumps and calls give too many ways through it. A tap may run at this feed, {keeps}"
+                ));
+            }
+            _ => {}
+        }
         let (when, asks) = if mark.sure {
             ("runs", "asks")
         } else {

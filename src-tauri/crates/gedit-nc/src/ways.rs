@@ -580,8 +580,8 @@ impl<'c> WaysReader<'c> {
     }
 
     /// Takes the next block, read ([`crate::block::read_line`]) with its code entries. `moves` says
-    /// whether it moves an axis.
-    pub fn add(&mut self, block: &[BlockLine], codes: &CodeEntries, moves: bool) {
+    /// whether it moves an axis. Returns whether the program ends or comes back here.
+    pub fn add(&mut self, block: &[BlockLine], codes: &CodeEntries, moves: bool) -> bool {
         let node = self.moves.len();
         self.moves.push(moves);
         let mut site = Site {
@@ -597,9 +597,11 @@ impl<'c> WaysReader<'c> {
             || site.end
             || site.label_end
             || site.after_moves.is_some();
+        let ends = site.end;
         if found {
             self.sites.push(site);
         }
+        ends
     }
 
     fn line(&mut self, line: &BlockLine, codes: &CodeEntries, site: &mut Site) {
@@ -1410,8 +1412,17 @@ impl<'c> WaysReader<'c> {
         map.unknown_jumps(sites, &place, &range);
 
         // The written order leads nowhere behind the end of a program or a jump without a
-        // condition. Where no other way leads to the block below, it still counts.
+        // condition. Where no other way leads to the block below, it still counts. The end of a
+        // label goes back to its call (`LBL 0`; TNC 320 Klartext, NC-SW 340551-04, p. 209): a run
+        // goes on below it only where it comes there without a call.
         let ended: Vec<usize> = sites.iter().map(|s| s.node).filter(|n| stops(*n)).collect();
+        map.cut_below(&ended);
+        let called = map.ways.bodies.iter().flat_map(|body| body.ends.iter());
+        let called: HashSet<usize> = called.copied().collect();
+        let free = map.uncalled_from(starts.iter().map(|(start, _)| *start));
+        let label_ends = sites.iter().filter(|site| site.label_end).map(|s| s.node);
+        let only_called = label_ends.filter(|node| called.contains(node) && !free[*node]);
+        let ended: Vec<usize> = ended.into_iter().chain(only_called).collect();
         map.cut_below(&ended);
 
         // The calls that run after every move.
@@ -1486,6 +1497,34 @@ impl<'n> Map<'n> {
         if !matches!(kin, Kin::Through(_)) {
             self.ways.next.entry(from).or_default().push((to, kin));
         }
+    }
+
+    /// The blocks a run from one of the blocks `from` comes to while no program and no label that it
+    /// calls runs.
+    fn uncalled_from(&self, from: impl Iterator<Item = usize>) -> Vec<bool> {
+        let ways = &self.ways;
+        let mut through: HashMap<usize, Vec<usize>> = HashMap::new();
+        for (target, before) in &ways.before {
+            for way in before {
+                if matches!(way.kin, Kin::Through(_)) {
+                    through.entry(way.node).or_default().push(*target);
+                }
+            }
+        }
+        let mut free = vec![false; ways.nodes];
+        let mut open: Vec<usize> = from.collect();
+        while let Some(node) = open.pop() {
+            if std::mem::replace(&mut free[node], true) {
+                continue;
+            }
+            if ways.written.get(node + 1) == Some(&Written::Sure) {
+                open.push(node + 1);
+            }
+            let next = ways.next.get(&node).into_iter().flatten();
+            open.extend(next.filter(|(_, kin)| *kin == Kin::Step).map(|(to, _)| *to));
+            open.extend(through.get(&node).into_iter().flatten());
+        }
+        free
     }
 
     fn cut_below(&mut self, ended: &[usize]) {
@@ -1602,7 +1641,10 @@ impl<'n> Map<'n> {
             .filter_map(|below| below.checked_sub(1));
         let returns = comes_back.map(|site| site.node);
         let returns = returns.chain(lasts.filter(|node| !stops(*node)));
-        let returns = returns.filter(outside).collect();
+        let free = self.uncalled_from(entries.iter().copied());
+        // A part of the program that is only called comes back to its call.
+        let returns = returns.filter(|node| outside(node) && free[*node]);
+        let returns = returns.collect();
         (entries, returns)
     }
 

@@ -834,6 +834,11 @@ fn report_tap(
         findings.add(line, "warning", text);
         return;
     }
+    if let Some(text) = mark.open_text(&word.name, "speed") {
+        counts.tap += 1;
+        findings.add(line, "warning", text);
+        return;
+    }
     if thread_words::names(code) {
         counts.thread_kept += 1;
         let text = thread_words::speed_text(&word.name, code, tap_line, here, mark.is());

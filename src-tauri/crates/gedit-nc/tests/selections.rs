@@ -850,6 +850,22 @@ fn halving(command: &str) -> Json {
     ])
 }
 
+/// A line a finding calls a tapping block taps: it is no end of a program, no return and no call.
+fn names_a_tap(said: &str, program: &[String], what: &str) {
+    let Some((_, after)) = said.split_once("tapping block on line ") else {
+        return;
+    };
+    let digits: String = after.chars().take_while(char::is_ascii_digit).collect();
+    let line = &program[digits.parse::<usize>().unwrap() - 1];
+    let ends = [
+        "END PGM", "RET", "RTS", "M17", "M99", "M30", "M02", "% G71", "M98 ",
+    ];
+    let ends = ends.iter().any(|end| line.trim().starts_with(end));
+    let last = line.starts_with("N99999999");
+    let taps = line.contains("G84") || line.contains("M99 ");
+    assert!(taps || !(ends || last), "{what}: {said:?} names {line:?}");
+}
+
 fn hold(taps: &[Tap]) {
     for tap in taps {
         let dialect = dialect(tap.entry);
@@ -874,6 +890,9 @@ fn hold(taps: &[Tap]) {
                 found.iter().any(listed),
                 "{what}: no {text:?} on {line} in {found:?}"
             );
+        }
+        for (_, said) in found {
+            names_a_tap(said, &program, &what);
         }
         for from in 1..=program.len() {
             for to in from..=program.len() {
@@ -3193,7 +3212,7 @@ fn a_modal_call_begun_in_a_subprogram_goes_on_behind_its_return() {
                 "N99999999 %P G71 *",
             ],
             changed: &[],
-            says: &[(2, "(G207)")],
+            says: &[(2, "with G207 of line 3 still active")],
         },
     ]);
 }
@@ -3400,4 +3419,410 @@ fn a_thread_of_mazak_series_t_is_followed_along_the_ways() {
             assert_eq!(said.iter().filter(part).count(), 2, "{said:?}");
         }
     }
+}
+
+/// `LBL 0` goes back to the call (TNC 320 Klartext, NC-SW 340551-04, p. 209): behind `M30` nothing runs
+/// on to the end of the file, so the last tool of the last label can mill at any speed.
+#[test]
+fn a_label_behind_the_program_end_goes_back_to_its_call() {
+    hold(&[
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: SPEED,
+            program: &[
+                "0 BEGIN PGM T MM",
+                "CALL LBL 1",
+                "L Z+100 M30",
+                "LBL 1",
+                "TOOL CALL 1 Z S500",
+                "CYCL DEF 207 GEW. Q200=2 Q201=-20 Q239=+1.25 Q203=+0 Q204=50",
+                "L X+0 Y+0 R0 FMAX M99",
+                "TOOL CALL 2 Z S3000",
+                "L X+50 F500",
+                "LBL 0",
+                "99 END PGM T MM",
+            ],
+            changed: &[(8, "TOOL CALL 2 Z S1500")],
+            says: &[(5, "(CYCL DEF 207)")],
+        },
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: SPEED,
+            program: &[
+                "CALL LBL 1",
+                "L Z+100 M30",
+                "LBL 1",
+                "TOOL CALL 1 Z S500",
+                "CYCL DEF 207 GEW. Q200=2 Q201=-20 Q239=+1.25 Q203=+0 Q204=50",
+                "L X+0 Y+0 R0 FMAX M99",
+                "TOOL CALL 2 Z S3000",
+                "L X+50 F500",
+                "LBL 0",
+            ],
+            changed: &[(7, "TOOL CALL 2 Z S1500")],
+            says: &[(4, "(CYCL DEF 207)")],
+        },
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: SPEED,
+            program: &[
+                "0 BEGIN PGM T MM",
+                "TOOL CALL 1 Z S500",
+                "CYCL DEF 207 GEW. Q200=2 Q201=-20 Q239=+1.25 Q203=+0 Q204=50",
+                "L X+0 Y+0 R0 FMAX M99",
+                "CALL LBL 1",
+                "L Z+100 M30",
+                "LBL 1",
+                "TOOL CALL 2 Z S3000",
+                "L X+50 F500",
+                "LBL 0",
+                "99 END PGM T MM",
+            ],
+            changed: &[(8, "TOOL CALL 2 Z S1500")],
+            says: &[(2, "tapping block on line 3")],
+        },
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: SPEED,
+            program: &[
+                "0 BEGIN PGM T MM",
+                "CALL LBL 1",
+                "CALL LBL 2",
+                "L Z+100 M30",
+                "LBL 1",
+                "TOOL CALL 1 Z S500",
+                "CYCL DEF 207 GEW. Q200=2 Q201=-20 Q239=+1.25 Q203=+0 Q204=50",
+                "L X+0 Y+0 R0 FMAX M99",
+                "TOOL CALL 2 Z S3000",
+                "LBL 0",
+                "LBL 2",
+                "TOOL CALL 3 Z S700",
+                "CYCL DEF 207 GEW. Q200=2 Q201=-20 Q239=+1.25 Q203=+0 Q204=50",
+                "L X+0 Y+0 R0 FMAX M99",
+                "TOOL CALL 4 Z S900",
+                "LBL 0",
+                "99 END PGM T MM",
+            ],
+            changed: &[(9, "TOOL CALL 2 Z S1500"), (15, "TOOL CALL 4 Z S450")],
+            says: &[(6, "(CYCL DEF 207)"), (12, "(CYCL DEF 207)")],
+        },
+        Tap {
+            entry: "heidenhain-iso/defaults",
+            command: SPEED,
+            program: &[
+                "%T G71 *",
+                "N10 L1,0 *",
+                "N20 Z+100 M30 *",
+                "N30 G98 L1 *",
+                "N40 T1 G17 S500 *",
+                "N50 G207 Q200=2 Q201=-20 Q239=+1.25 Q203=+0 Q204=50 *",
+                "N60 X+0 Y+0 M99 *",
+                "N70 T2 G17 S3000 *",
+                "N80 X+50 F500 *",
+                "N90 G98 L0 *",
+                "N99999999 %T G71 *",
+            ],
+            changed: &[(8, "N70 T2 G17 S1500 *")],
+            says: &[(5, "(G207)")],
+        },
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: FEED,
+            program: &[
+                "0 BEGIN PGM T MM",
+                "CALL LBL 1",
+                "L Z+100 M30",
+                "LBL 1",
+                "TOOL CALL 1 Z S500 F625",
+                "CYCL DEF 206 GEW. Q200=2 Q201=-20 Q206=AUTO Q211=0 Q203=+0 Q204=50",
+                "L X+0 Y+0 R0 FMAX M99",
+                "TOOL CALL 2 Z S3000 F500",
+                "L X+50",
+                "LBL 0",
+                "99 END PGM T MM",
+            ],
+            changed: &[(8, "TOOL CALL 2 Z S3000 F250")],
+            says: &[(5, "CYCL DEF 206")],
+        },
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: ARITHMETIC,
+            program: &[
+                "0 BEGIN PGM T MM",
+                "CALL LBL 1",
+                "L Z+100 M30",
+                "LBL 1",
+                "TOOL CALL 1 Z S500 F625",
+                "CYCL DEF 206 GEW. Q200=2 Q201=-20 Q206=AUTO Q211=0 Q203=+0 Q204=50",
+                "L X+0 Y+0 R0 FMAX M99",
+                "TOOL CALL 2 Z S3000 F500",
+                "L X+50",
+                "LBL 0",
+                "99 END PGM T MM",
+            ],
+            changed: &[(8, "TOOL CALL 2 Z S3000 F250")],
+            says: &[(5, "CYCL DEF 206")],
+        },
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: SPEED,
+            program: &[
+                "0 BEGIN PGM T MM",
+                "CALL LBL 1",
+                "L X+0 Y+0 R0 FMAX M99",
+                "L Z+100 M30",
+                "LBL 1",
+                "CYCL DEF 207 GEW. Q200=2 Q201=-20 Q239=+1.25 Q203=+0 Q204=50",
+                "TOOL CALL 2 Z S500",
+                "LBL 0",
+                "99 END PGM T MM",
+            ],
+            changed: &[],
+            says: &[(7, "tapping block on line 3 (CYCL DEF 207)")],
+        },
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: SPEED,
+            program: &[
+                "0 BEGIN PGM T MM",
+                "CALL LBL 1",
+                "/L Z+100 M30",
+                "LBL 1",
+                "CYCL DEF 207 GEW. Q200=2 Q201=-20 Q239=+1.25 Q203=+0 Q204=50",
+                "TOOL CALL 2 Z S500",
+                "LBL 0",
+                "L X+0 Y+0 R0 FMAX M99",
+                "M30",
+                "99 END PGM T MM",
+            ],
+            changed: &[],
+            says: &[(6, "tapping block on line 8 (CYCL DEF 207)")],
+        },
+    ]);
+}
+
+/// The same on the other controls: the return of a part that is called behind the program end.
+#[test]
+fn a_called_part_behind_the_program_end_comes_back_to_its_call() {
+    hold(&[
+        Tap {
+            entry: "sinumerik-mill/defaults",
+            command: SPEED,
+            program: &[
+                "%_N_M_MPF",
+                "SUB1",
+                "MCALL",
+                "M30",
+                "%_N_SUB1_SPF",
+                "S500 M3",
+                "MCALL CYCLE84(10,0,2,-20,,0,3,,1.25,0)",
+                "X10",
+                "S3000 M3",
+                "RET",
+            ],
+            changed: &[(9, "S1500 M3")],
+            says: &[(6, "tapping block on line 7 (CYCLE84)")],
+        },
+        Tap {
+            entry: "sinumerik-mill/defaults",
+            command: SPEED,
+            program: &[
+                "%_N_M_MPF",
+                "SUB1",
+                "X20",
+                "MCALL",
+                "M30",
+                "%_N_SUB1_SPF",
+                "S500 M3",
+                "MCALL CYCLE84(10,0,2,-20,,0,3,,1.25,0)",
+                "X10",
+                "S800 M3",
+                "RET",
+            ],
+            changed: &[],
+            says: &[
+                (7, "tapping block on line 8 (CYCLE84)"),
+                (10, "tapping block on line 3 (CYCLE84)"),
+            ],
+        },
+        Tap {
+            entry: "sinumerik-mill/defaults",
+            command: SPEED,
+            program: &[
+                "%_N_M_MPF",
+                "REPEAT LABA LABB",
+                "MCALL",
+                "M30",
+                "LABA:",
+                "S500 M3",
+                "MCALL CYCLE84(10,0,2,-20,,0,3,,1.25,0)",
+                "X10",
+                "S3000 M3",
+                "LABB: M5",
+            ],
+            changed: &[(9, "S1500 M3")],
+            says: &[(6, "tapping block on line 7 (CYCLE84)")],
+        },
+        Tap {
+            entry: "sinumerik-mill/defaults",
+            command: SPEED,
+            program: &[
+                "%_N_M_MPF",
+                "CALL BLOCK LABA TO LABB",
+                "MCALL",
+                "M30",
+                "LABA:",
+                "S500 M3",
+                "MCALL CYCLE84(10,0,2,-20,,0,3,,1.25,0)",
+                "X10",
+                "S3000 M3",
+                "LABB: M5",
+            ],
+            changed: &[(9, "S1500 M3")],
+            says: &[(6, "tapping block on line 7 (CYCLE84)")],
+        },
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: SPEED,
+            program: &[
+                "O1",
+                "M98 Q100",
+                "M30",
+                "N100 S500 M3",
+                "G84 X0. Y0. Z-10. R2.",
+                "G80",
+                "S3000 M3",
+                "G1 X50. F500.",
+                "M99",
+            ],
+            changed: &[(7, "S1500 M3")],
+            says: &[(4, "tapping block on line 5 (G84)")],
+        },
+        Tap {
+            entry: "haas/defaults",
+            command: SPEED,
+            program: &[
+                "O1",
+                "M97 P100",
+                "M30",
+                "N100 S500 M3",
+                "G84 X0. Y0. Z-10. R2.",
+                "G80",
+                "S3000 M3",
+                "G1 X50. F500.",
+                "M99",
+            ],
+            changed: &[(7, "S1500 M3")],
+            says: &[(4, "tapping block on line 5 (G84)")],
+        },
+        Tap {
+            entry: "okuma-osp-mill/defaults",
+            command: SPEED,
+            program: &[
+                "O1",
+                "CALL O100",
+                "M02",
+                "O100",
+                "S500 M03",
+                "G84 X0 Y0 Z-10 R2",
+                "G80",
+                "S3000 M03",
+                "G01 X50 F500",
+                "RTS",
+            ],
+            changed: &[(8, "S1500 M03")],
+            says: &[(5, "tapping block on line 6 (G84)")],
+        },
+    ]);
+}
+
+/// The line of the finding is one that taps. Where only another program can run the cycle, or where
+/// gEdit cannot tell what a line does, the finding says that.
+#[test]
+fn a_finding_calls_no_other_line_a_tapping_block() {
+    hold(&[
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: SPEED,
+            program: &["0 BEGIN PGM T MM", "TOOL CALL 1 Z S500", "CYCL DEF 207 GEW. Q200=2 Q201=-20 Q239=+1.25 Q203=+0 Q204=50", "99 END PGM T MM"],
+            changed: &[],
+            says: &[(2, "S500 is in force where the program ends or comes back (line 4), with CYCL DEF 207 of line 3 still active. If another program calls this one, it can tap at this speed")],
+        },
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: FEED,
+            program: &["0 BEGIN PGM T MM", "TOOL CALL 1 Z S500 F625", "CYCL DEF 206 GEW. Q200=2 Q201=-20 Q206=AUTO Q211=0 Q203=+0 Q204=50", "99 END PGM T MM"],
+            changed: &[],
+            says: &[(2, "F625 is in force where the program ends or comes back (line 4), with CYCL DEF 206 of line 3 still active. If another program calls this one, it can tap at this feed")],
+        },
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: ARITHMETIC,
+            program: &["0 BEGIN PGM T MM", "TOOL CALL 1 Z S500 F625", "CYCL DEF 206 GEW. Q200=2 Q201=-20 Q206=AUTO Q211=0 Q203=+0 Q204=50", "99 END PGM T MM"],
+            changed: &[],
+            says: &[(2, "the feed in force where the program ends or comes back (line 4), with CYCL DEF 206 of line 3 still active")],
+        },
+        Tap {
+            entry: "sinumerik-mill/defaults",
+            command: SPEED,
+            program: &["PROC SUB1", "S500 M3", "MCALL CYCLE84(10,0,2,-20,,0,3,,1.25,0)", "X10", "S800 M3", "RET"],
+            changed: &[],
+            says: &[(2, "tapping block on line 3 (CYCLE84)"), (5, "S800 is in force where the program ends or comes back (line 6), with CYCLE84 of line 3 still active")],
+        },
+        Tap {
+            entry: "sinumerik-mill/defaults",
+            command: SPEED,
+            program: &["S500 M3", "MCALL CYCLE84(10,0,2,-20,,0,3,,1.25,0)", "X10", "S800 M3", "G54", "MCALL", "M30"],
+            changed: &[],
+            says: &[(1, "tapping block on line 2 (CYCLE84)"), (4, "S800 is in force on line 5, with CYCLE84 of line 2 still active. gEdit cannot tell whether that line taps")],
+        },
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: SPEED,
+            program: &["O1", "S500 M3", "G84 X0. Y0. Z-10. R2. F625.", "S800", "M98 P2000", "G80", "M30"],
+            changed: &[],
+            says: &[(2, "(G84)"), (4, "S800 is in force on line 5, with G84 of line 3 still active. gEdit cannot tell whether that line taps")],
+        },
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: FEED,
+            program: &["O1", "S500 M3 F625.", "G84 X0. Y0. Z-10. R2.", "G94 F500.", "M98 P2000", "G80", "M30"],
+            changed: &[],
+            says: &[],
+        },
+    ]);
+}
+
+/// A program with too many ways: the search stops, and the finding says so and names no code.
+#[test]
+fn a_search_that_gives_up_says_so() {
+    let dialect = dialect("fanuc-gcode/defaults");
+    let mut program = vec![
+        "O1",
+        "S800 M3",
+        "G74 X0. Y0. Z-10. R2.",
+        "G80",
+        "G84 X0. Y0. Z-10. R2.",
+    ];
+    program.extend(std::iter::repeat_n("X1.", 45_000));
+    let speeds: Vec<String> = (0..150).map(|at| format!("/S{}", 1000 + at)).collect();
+    for speed in &speeds {
+        program.extend([speed.as_str(), "X2."]);
+    }
+    program.extend(["G80", "M30"]);
+    let program = lines_of(&program);
+    let (lines, message, found) = run(SPEED, &dialect, &half(), &program, None).unwrap();
+    assert!(lines == program, "{message}");
+    let lost = |said: &&(i64, String)| said.1.starts_with("gEdit could not follow this program");
+    let gave_up: Vec<_> = found.iter().filter(lost).collect();
+    assert!(!gave_up.is_empty(), "{message}");
+    assert!(gave_up
+        .iter()
+        .all(|(_, said)| !said.contains("G74") && !said.contains("G84")));
+    // `G74` is over before the first of them.
+    let wrong = found.iter().filter(|(line, _)| *line > 5);
+    assert!(
+        wrong.into_iter().all(|(_, said)| !said.contains("G74")),
+        "{found:?}"
+    );
 }
