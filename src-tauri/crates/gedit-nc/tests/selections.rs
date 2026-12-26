@@ -1,5 +1,7 @@
 //! Scale Spindle Speeds and Scale Feed Rates over a selection: the whole program is read, and the
-//! selection only limits the lines that may change.
+//! selection only limits the lines that may change. The last part holds which speeds and feeds a tap
+//! runs at, for these two commands and Address Arithmetic on `F`, over the whole program and over
+//! each selection of it.
 //!
 //! The rule as a test: what a run over a selection writes and says is what the run over the whole
 //! program writes and says for the same lines. It is held over every golden program of the two
@@ -815,4 +817,756 @@ fn a_selection_of_a_golden_program_answers_what_the_whole_program_does() {
         }
     }
     assert!(compared >= 1500, "{compared}");
+}
+
+// -- the words a tap runs at, over the whole program ------------------------------------
+
+/// A program at 50 %: what one command changes and says, and that every selection of the program
+/// answers the same.
+struct Tap {
+    entry: &'static str,
+    command: &'static str,
+    program: &'static [&'static str],
+    /// The lines that change, by their number.
+    changed: &'static [(usize, &'static str)],
+    /// A part of a finding, with its line.
+    says: &'static [(i64, &'static str)],
+}
+
+const SPEED: &str = "scale_speed";
+const FEED: &str = "scale_feed";
+const ARITHMETIC: &str = "address_arithmetic";
+
+/// The parameters that make each command halve: `F` for Address Arithmetic.
+fn halving(command: &str) -> Json {
+    if command != ARITHMETIC {
+        return half();
+    }
+    object(vec![
+        ("operation", Json::from("multiply")),
+        ("operand", Json::Float(0.5)),
+        ("addresses", Json::Arr(vec![Json::from("F")])),
+    ])
+}
+
+fn hold(taps: &[Tap]) {
+    for tap in taps {
+        let dialect = dialect(tap.entry);
+        let program = lines_of(tap.program);
+        let params = halving(tap.command);
+        let what = format!(
+            "{} on {}, {}",
+            tap.command,
+            tap.entry,
+            tap.program.join(" | ")
+        );
+        let whole = run(tap.command, &dialect, &params, &program, None);
+        let (lines, message, found) = whole.as_ref().unwrap_or_else(|e| panic!("{what}: {e}"));
+        let mut want = program.clone();
+        for (line, text) in tap.changed {
+            want[line - 1] = text.to_string();
+        }
+        assert_eq!(lines, &want, "{what}: {message}");
+        for (line, text) in tap.says {
+            let listed = |(at, said): &(i64, String)| at == line && said.contains(text);
+            assert!(
+                found.iter().any(listed),
+                "{what}: no {text:?} on {line} in {found:?}"
+            );
+        }
+        for from in 1..=program.len() {
+            for to in from..=program.len() {
+                let part = run(tap.command, &dialect, &params, &program, Some((from, to)));
+                let what = format!("{what}, lines {from} to {to}");
+                if tap.command != ARITHMETIC {
+                    same_as_whole(&what, &whole, &part, &program, (from, to));
+                    continue;
+                }
+                // Address Arithmetic lists what it leaves in findings of its own per block.
+                let (part, _, _) = part.unwrap_or_else(|e| panic!("{what}: {e}"));
+                assert_eq!(part, lines[from - 1..to], "{what}");
+            }
+        }
+    }
+}
+
+/// A tap that writes no `F` runs at the feed in force, and the thread is cut with it.
+#[test]
+fn the_feed_in_force_at_a_tap_without_f_is_left() {
+    // Fanuc 0i-F Plus, B-64694EN-2, p. 77 and 78: G84 on a milling machine cuts at the cutting feed.
+    const MILL: &[&str] = &[
+        "S500 M3",
+        "G1 Z5. F625.",
+        "G84 X0. Z-10. R2.",
+        "X20.",
+        "G80",
+    ];
+    // B-64694EN-1, p. 95: the F of a drilling cycle of the lathe is the one in force.
+    const LATHE: &[&str] = &["G97 S500 M3", "G99 G0 X0. Z5. F1.25", "G84 Z-10.", "G80"];
+    // 840D sl NC programming, SW 4.94 (2020), p. 244 and 245: G63 needs a programmed feed.
+    const G63: &[&str] = &["S500 M3", "G1 Z5 F625", "G63 Z-10", "G63 Z5 M4"];
+    const G840: &[&str] = &[
+        "S500 M3",
+        "G1 X0 F100",
+        "CYCLE840(5,0,2,-30,0,0,4,3,0,1.25)",
+    ];
+    // TNC 620 Klartext, 817600-03 (2015), p. 158: AUTO is the feed of the tool call, so the
+    // feed of the move that calls the cycle is an ordinary one.
+    const AUTO: &[&str] = &[
+        "1 TOOL CALL 5 Z S500 F625",
+        "2 CYCL DEF 206 TAPPING ~",
+        "Q200=2 ~",
+        "Q206=AUTO",
+        "3 L X+1 R0 F1000 M99",
+    ];
+    // The first feed is replaced before the tap and the last one comes behind it.
+    const REPLACED: &[&str] = &[
+        "S500 M3",
+        "G1 Z5. F300.",
+        "G1 Z4. F625.",
+        "G84 X0. Z-10. R2.",
+        "G80",
+        "G1 X9. F200.",
+    ];
+    let leaves = |entry, command, program, says| Tap {
+        entry,
+        command,
+        program,
+        changed: &[],
+        says,
+    };
+    hold(&[
+        leaves(
+            "fanuc-gcode/defaults",
+            FEED,
+            MILL,
+            &[(2, "tapping block on line 3 (G84)")],
+        ),
+        leaves(
+            "fanuc-gcode/defaults",
+            ARITHMETIC,
+            MILL,
+            &[(2, "tapping block in line 3 (G84)")],
+        ),
+        leaves(
+            "fanuc-lathe/defaults",
+            FEED,
+            LATHE,
+            &[(2, "tapping block on line 3 (G84)")],
+        ),
+        leaves(
+            "fanuc-lathe/defaults",
+            ARITHMETIC,
+            LATHE,
+            &[(2, "writes no F of its own")],
+        ),
+        // Okuma OSP-P200M, MG33-018-R11, p. 126 and 127: the F may stand in a block before.
+        leaves(
+            "okuma-osp-mill/defaults",
+            FEED,
+            &["S500 M3", "G1 Z5 F625", "G84 X0 Z-10 R2", "G80"],
+            &[(2, "tapping block on line 3 (G84)")],
+        ),
+        leaves(
+            "sinumerik-mill/defaults",
+            FEED,
+            G63,
+            &[(2, "tapping block on line 3 (G63)")],
+        ),
+        leaves(
+            "sinumerik-mill/defaults",
+            ARITHMETIC,
+            G63,
+            &[(2, "line 3 (G63)")],
+        ),
+        leaves(
+            "sinumerik-mill/defaults",
+            FEED,
+            G840,
+            &[(2, "when CYCLE840 runs on line 3")],
+        ),
+        leaves(
+            "sinumerik-mill/defaults",
+            ARITHMETIC,
+            G840,
+            &[(2, "line 3 (CYCLE840)")],
+        ),
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: FEED,
+            program: AUTO,
+            changed: &[(5, "3 L X+1 R0 F500 M99")],
+            says: &[(1, "asks for it (AUTO)")],
+        },
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: ARITHMETIC,
+            program: AUTO,
+            changed: &[(5, "3 L X+1 R0 F500 M99")],
+            says: &[(1, "asks for (AUTO)")],
+        },
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: FEED,
+            program: REPLACED,
+            changed: &[(2, "G1 Z5. F150."), (6, "G1 X9. F100.")],
+            says: &[(3, "The other moves that run at this feed keep it too")],
+        },
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: ARITHMETIC,
+            program: REPLACED,
+            changed: &[(2, "G1 Z5. F150."), (6, "G1 X9. F100.")],
+            says: &[(3, "tapping block in line 4 (G84)")],
+        },
+    ]);
+}
+
+/// Where the manuals do not say what a tap without an `F` takes, the feed stays as well.
+#[test]
+fn the_feed_in_force_at_a_tap_that_gedit_does_not_know_is_left() {
+    let leaves = |entry, program, code: &'static [(i64, &'static str)]| Tap {
+        entry,
+        command: FEED,
+        program,
+        changed: &[],
+        says: code,
+    };
+    const G84: &[&str] = &["S500 M3", "G1 Z5. F625.", "G84 X0. Z-10. R2.", "G80"];
+    hold(&[
+        leaves(
+            "haas/defaults",
+            G84,
+            &[(2, "gEdit does not know which feed G84 takes")],
+        ),
+        leaves(
+            "mazak/defaults",
+            G84,
+            &[(2, "gEdit does not know which feed G84 takes")],
+        ),
+        leaves(
+            "brother/defaults",
+            G84,
+            &[(2, "gEdit does not know which feed G84 takes")],
+        ),
+        leaves(
+            "okuma-osp/defaults",
+            &["S500 M3", "G1 Z5 F1.25", "G77 X0 Z-10 K2"],
+            &[(2, "gEdit does not know which feed G77 takes")],
+        ),
+        leaves(
+            "okuma-osp-mill/defaults",
+            &["S500 M3", "G1 Z5 F625", "G284 X0 Z-10 R2", "G80"],
+            &[(2, "gEdit does not know which feed G284 takes")],
+        ),
+    ]);
+}
+
+/// A tap that takes its pitch from a word or a parameter of its own does not run at the `F` in
+/// force, which is scaled as before.
+#[test]
+fn the_feed_in_force_at_a_tap_with_a_pitch_is_scaled() {
+    let scales = |entry, program, changed| Tap {
+        entry,
+        command: FEED,
+        program,
+        changed,
+        says: &[],
+    };
+    hold(&[
+        // 840D sl NC programming, SW 4.94 (2020), p. 1075 to 1078: MPIT or PIT is the pitch.
+        scales(
+            "sinumerik-mill/defaults",
+            &["S500 M3", "G1 Z5 F625", "CYCLE84(5,0,2,-20,0,0,3,,1.25,0)"],
+            &[(2, "G1 Z5 F313")],
+        ),
+        // The same manual, p. 240: the pitch of G331 is I, J or K.
+        scales(
+            "sinumerik-mill/defaults",
+            &[
+                "SPOS=0",
+                "G1 Z5 F625",
+                "G331 Z-10 K1.25 S500",
+                "G332 Z5 K1.25",
+            ],
+            &[(2, "G1 Z5 F313")],
+        ),
+        // TNC 320 cycles, NC-SW 340551-04 (2009), p. 95 and 96: Q239 is the pitch.
+        scales(
+            "heidenhain-klartext/defaults",
+            &[
+                "1 TOOL CALL 5 Z S500 F625",
+                "2 CYCL DEF 207 RIGID TAPPING ~",
+                "Q200=2 ~",
+                "Q239=+1.25",
+                "3 L X+1 R0 F1000 M99",
+            ],
+            &[(1, "1 TOOL CALL 5 Z S500 F313"), (5, "3 L X+1 R0 F500 M99")],
+        ),
+        // The same manual, p. 94: 206 with a feed of its own.
+        scales(
+            "heidenhain-klartext/defaults",
+            &[
+                "1 TOOL CALL 5 Z S500 F800",
+                "2 CYCL DEF 206 TAPPING ~",
+                "Q206=625",
+                "3 CYCL CALL",
+            ],
+            &[(1, "1 TOOL CALL 5 Z S500 F400")],
+        ),
+        // Brother canned cycles, p. 10 to 12: G77 takes the pitch I.
+        scales(
+            "brother/defaults",
+            &["G1 Z5. F625.", "G77 X0. Z-10. R2. I1.25 S500", "G80"],
+            &[(1, "G1 Z5. F313.")],
+        ),
+    ]);
+}
+
+/// A tap that is reached by a jump, with another `S` or `F` written in between.
+#[test]
+fn what_is_in_force_at_a_jump_to_a_tap_is_left() {
+    const FANUC: &[&str] = &[
+        "O1",
+        "S500 M3",
+        "G1 Z5. F625.",
+        "GOTO100",
+        "S900",
+        "N50 G1 X5. F100.",
+        "S300 F50.",
+        "N100 G84 X0. Z-10. R2.",
+        "G80",
+        "M30",
+    ];
+    let speed = |entry, program, changed, says| Tap {
+        entry,
+        command: SPEED,
+        program,
+        changed,
+        says,
+    };
+    hold(&[
+        speed(
+            "fanuc-gcode/defaults",
+            FANUC,
+            &[(5, "S450")],
+            &[(2, "tapping block on line 8 (G84)"), (7, "S300 is")],
+        ),
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: FEED,
+            program: FANUC,
+            changed: &[(6, "N50 G1 X5. F50.")],
+            says: &[
+                (3, "tapping block on line 8 (G84)"),
+                (7, "tapping block on line 8 (G84)"),
+            ],
+        },
+        Tap {
+            entry: "fanuc-gcode/defaults",
+            command: ARITHMETIC,
+            program: FANUC,
+            changed: &[(6, "N50 G1 X5. F50.")],
+            says: &[(3, "tapping block in line 8 (G84)")],
+        },
+        speed(
+            "okuma-osp/defaults",
+            &[
+                "O1",
+                "S500 M3",
+                "IF [V1 EQ 1] N100",
+                "S900",
+                "G1 X5 F0.1",
+                "S300",
+                "N100 G77 X0 Z-10 K2 F1.25",
+                "M2",
+            ],
+            &[(4, "S450")],
+            &[(2, "tapping block on line 7 (G77)")],
+        ),
+        speed(
+            "sinumerik-mill/defaults",
+            &[
+                "GOTOF START",
+                "TAPS: CYCLE84(5,0,2,-20,0,0,3,,1.25,0)",
+                "M30",
+                "START: S500 M3",
+                "GOTOB TAPS",
+            ],
+            &[],
+            &[(4, "tapping block on line 2 (CYCLE84)")],
+        ),
+        speed(
+            "heidenhain-klartext/defaults",
+            &[
+                "1 TOOL CALL 5 Z S500",
+                "2 FN 9: IF +Q1 EQU +0 GOTO LBL 5",
+                "3 TOOL CALL 6 Z S900",
+                "4 L X+1 R0 F100",
+                "5 TOOL CALL 5 Z S300",
+                "6 LBL 5",
+                "7 CYCL DEF 207 RIGID TAPPING Q239=+1.25",
+                "8 L X+1 R0 FMAX M99",
+            ],
+            &[(3, "3 TOOL CALL 6 Z S450")],
+            &[(1, "(CYCL DEF 207)")],
+        ),
+        // TNC 640 DIN/ISO, 892909-18 (2019), p. 279: D09 to D12 jump to the label in P03.
+        speed(
+            "heidenhain-iso/defaults",
+            &[
+                "%A G71 *",
+                "N10 T5 G17 S500*",
+                "N20 D09 P01 +0 P02 +0 P03 5*",
+                "N30 T6 G17 S900*",
+                "N40 T5 G17 S300*",
+                "N50 G98 L5*",
+                "N60 G207 Q200=2 Q239=+1.25*",
+                "N70 G00 X+1 M99*",
+                "N99999999 %A G71 *",
+            ],
+            &[(4, "N30 T6 G17 S450*")],
+            &[(2, "(G207)")],
+        ),
+        // The return of a subprogram to a block number.
+        speed(
+            "fanuc-gcode/defaults",
+            &[
+                "O100",
+                "G0 X5.",
+                "M99 P50",
+                "O1",
+                "S500 M3",
+                "M98 P100",
+                "S900",
+                "G1 X5. F100.",
+                "S300",
+                "N50 G84 X0. Z-10. R2. F625.",
+                "G80",
+                "M30",
+            ],
+            &[(7, "S450")],
+            &[(5, "tapping block on line 10 (G84)")],
+        ),
+    ]);
+}
+
+/// A jump whose target cannot be told may go to every tap of its program.
+#[test]
+fn what_is_in_force_at_a_jump_without_a_known_target_is_left() {
+    const COMPUTED: &[&str] = &[
+        "O1",
+        "S500 M3",
+        "G1 Z5. F625.",
+        "GOTO#1",
+        "S900",
+        "N50 G1 X5. F100.",
+        "S300 F50.",
+        "N100 G84 X0. Z-10. R2.",
+        "G80",
+        "M30",
+    ];
+    let says: &[(i64, &str)] = &[(2, "in force at GOTO#1 on line 4. gEdit cannot tell")];
+    let fanuc = "fanuc-gcode/defaults";
+    hold(&[
+        Tap {
+            entry: fanuc,
+            command: SPEED,
+            program: COMPUTED,
+            changed: &[(5, "S450")],
+            says,
+        },
+        Tap {
+            entry: fanuc,
+            command: FEED,
+            program: COMPUTED,
+            changed: &[(6, "N50 G1 X5. F50.")],
+            says: &[(3, "in force at GOTO#1 on line 4. gEdit cannot tell")],
+        },
+        Tap {
+            entry: fanuc,
+            command: ARITHMETIC,
+            program: COMPUTED,
+            changed: &[(6, "N50 G1 X5. F50.")],
+            says: &[(3, "in force at GOTO#1 in line 4; gEdit cannot tell")],
+        },
+        // A block number that this file does not have.
+        Tap {
+            entry: fanuc,
+            command: SPEED,
+            program: &[
+                "O1",
+                "S500 M3",
+                "GOTO900",
+                "S900",
+                "S300",
+                "G84 X0. Z-10. R2. F625.",
+            ],
+            changed: &[(4, "S450")],
+            says: &[(2, "in force at GOTO900 on line 3")],
+        },
+        // Without a tap in the program there is nothing to keep.
+        Tap {
+            entry: fanuc,
+            command: SPEED,
+            program: &["O1", "S500 M3", "GOTO#1", "S900", "G1 X5. F100.", "M30"],
+            changed: &[(2, "S250 M3"), (4, "S450")],
+            says: &[],
+        },
+    ]);
+}
+
+/// A subprogram that stands above the call: its tap runs at the speed and the feed of the caller.
+#[test]
+fn what_is_in_force_at_a_call_of_a_tap_above_is_left() {
+    const FANUC: &[&str] = &[
+        "O100",
+        "G84 X0. Z-10. R2.",
+        "G80",
+        "M99",
+        "O1",
+        "S500 M3",
+        "G1 Z5. F625.",
+        "M98 P100",
+        "S900",
+        "G1 X5. F100.",
+        "M30",
+    ];
+    let speed = |entry, program, changed, says| Tap {
+        entry,
+        command: SPEED,
+        program,
+        changed,
+        says,
+    };
+    let fanuc = "fanuc-gcode/defaults";
+    hold(&[
+        speed(
+            fanuc,
+            FANUC,
+            &[(9, "S450")],
+            &[(6, "tapping block on line 2 (G84)")],
+        ),
+        Tap {
+            entry: fanuc,
+            command: FEED,
+            program: FANUC,
+            changed: &[(10, "G1 X5. F50.")],
+            says: &[(7, "tapping block on line 2 (G84)")],
+        },
+        Tap {
+            entry: fanuc,
+            command: ARITHMETIC,
+            program: FANUC,
+            changed: &[(10, "G1 X5. F50.")],
+            says: &[(7, "tapping block in line 2 (G84)")],
+        },
+        // Two calls deep.
+        speed(
+            fanuc,
+            &[
+                "O100",
+                "M98 P200",
+                "M99",
+                "O200",
+                "G84 X0. Z-10. R2. F625.",
+                "G80",
+                "M99",
+                "O1",
+                "S500 M3",
+                "M98 P100",
+                "S900",
+                "M30",
+            ],
+            &[(11, "S450")],
+            &[(9, "tapping block on line 5 (G84)")],
+        ),
+        // The subprogram writes a speed of its own: the caller's is an ordinary one.
+        speed(
+            fanuc,
+            &[
+                "O100",
+                "S400 M3",
+                "G84 Z-10. R2. F500.",
+                "G80",
+                "M99",
+                "O1",
+                "S900 M3",
+                "M98 P100",
+            ],
+            &[(7, "S450 M3")],
+            &[(2, "tapping block on line 3 (G84)")],
+        ),
+        speed(
+            "okuma-osp/defaults",
+            &[
+                "OTAP",
+                "G77 X0 Z-10 K2 F1.25",
+                "RTS",
+                "O1",
+                "S500 M3",
+                "CALL OTAP",
+                "S900",
+                "M2",
+            ],
+            &[(7, "S450")],
+            &[(5, "tapping block on line 2 (G77)")],
+        ),
+        speed(
+            "sinumerik-mill/defaults",
+            &[
+                "%_N_TAPSUB_SPF",
+                "CYCLE84(5,0,2,-20,0,0,3,,1.25,0)",
+                "M17",
+                "%_N_MAIN_MPF",
+                "S500 M3",
+                "TAPSUB",
+                "S900",
+                "M30",
+            ],
+            &[(7, "S450")],
+            &[(5, "tapping block on line 2 (CYCLE84)")],
+        ),
+    ]);
+}
+
+/// A speed at the end of a loop runs the tap at its start, a speed in one branch the tap behind it,
+/// and a macro that calls itself taps at the speed it leaves behind.
+#[test]
+fn what_is_in_force_at_a_tap_in_a_loop_or_behind_a_branch_is_left() {
+    let speed = |entry, program, says| Tap {
+        entry,
+        command: SPEED,
+        program,
+        changed: &[],
+        says,
+    };
+    hold(&[
+        speed(
+            "fanuc-gcode/defaults",
+            &[
+                "S500 M3",
+                "WHILE[#1LT5]DO1",
+                "G84 X0. Z-10. R2. F625.",
+                "G80",
+                "S900",
+                "END1",
+            ],
+            &[(5, "tapping block on line 3 (G84)")],
+        ),
+        speed(
+            "sinumerik-mill/defaults",
+            &[
+                "IF R1==1",
+                "S500 M3",
+                "ELSE",
+                "S900 M3",
+                "ENDIF",
+                "CYCLE84(5,0,2,-20,0,0,3,,1.25,0)",
+            ],
+            &[(2, "tapping block on line 6 (CYCLE84)")],
+        ),
+        speed(
+            "fanuc-gcode/defaults",
+            &[
+                "O100",
+                "M98 P100",
+                "G84 X0. Z-10. R2. F625.",
+                "G80",
+                "S900",
+                "M99",
+                "O1",
+                "M98 P100",
+                "M30",
+            ],
+            &[(5, "tapping block on line 3 (G84)")],
+        ),
+    ]);
+}
+
+/// Which spindle taps: the master spindle, which the program names with `SETMS(n)` or the machine
+/// data set (840D sl NC programming, SW 4.94 (2020), p. 372; Index 840D cycles, LY4401.10092, p. 109).
+#[test]
+fn the_speed_of_each_spindle_that_may_tap_is_left() {
+    let speed = |entry, program, changed, says| Tap {
+        entry,
+        command: SPEED,
+        program,
+        changed,
+        says,
+    };
+    let several: &[(i64, &str)] = &[(1, "does not settle which of them taps")];
+    hold(&[
+        speed(
+            "sinumerik/defaults",
+            &[
+                "S500 M3",
+                "S2=1000 M2=3",
+                "CYCLE84(5,0,2,-20,0,0,3,,1.25,0)",
+                "M30",
+            ],
+            &[],
+            several,
+        ),
+        // The program names spindle 2, so the speed of spindle 1 is an ordinary one.
+        speed(
+            "sinumerik/defaults",
+            &[
+                "S500 M3",
+                "SETMS(2)",
+                "S2=1000 M2=3",
+                "CYCLE84(5,0,2,-20,0,0,3,,1.25,0)",
+                "M30",
+            ],
+            &[(1, "S250 M3")],
+            &[],
+        ),
+        speed(
+            "sinumerik/defaults",
+            &[
+                "SETMS(2)",
+                "S2=1000 M2=3",
+                "S1=900 M1=3",
+                "CYCLE84(5,0,2,-20,0,0,3,,1.25,0)",
+            ],
+            &[(3, "S1=450 M1=3")],
+            &[],
+        ),
+        // Okuma OSP-P300 lathe, LG32-164-R30, p. 402 to 404: G77 runs at the last S of the main
+        // spindle. LG33-019-R22, p. 233 to 236: G178 runs at SB=.
+        speed(
+            "okuma-osp/defaults",
+            &["S500 M3", "SB=1000 M13", "G77 X0 Z-10 K2 F1.25"],
+            &[],
+            &[(1, "tapping block on line 3 (G77)")],
+        ),
+        speed(
+            "okuma-osp/defaults",
+            &["S500 M3", "SB=1000 M13", "G178 X0 Z-10 K2 F1.25", "G180"],
+            &[(1, "S250 M3")],
+            &[],
+        ),
+        // Fanuc 0i-D, B-64303EN-1/02, p. 853 to 856 and 882 and 883: P selects the spindle, and
+        // parameters say which one taps.
+        speed(
+            "fanuc-lathe/defaults",
+            &["G97 S500 M3", "G97 S1000 P2 M3", "G84 Z-10. F1.25", "G80"],
+            &[],
+            several,
+        ),
+        // The M code of the machine builder starts the spindle that taps with the S beside it.
+        speed(
+            "fanuc-lathe/defaults",
+            &["G97 S500 M3", "G97 S1000 M203", "G84 Z-10. F1.25", "G80"],
+            &[(1, "G97 S250 M3")],
+            &[(2, "tapping block on line 3 (G84)")],
+        ),
+        // The P of a dwell or of a call selects no spindle.
+        speed(
+            "fanuc-lathe/defaults",
+            &["G97 S500 M3", "G4 P2 S1000", "G84 Z-10. F1.25", "G80"],
+            &[(1, "G97 S250 M3")],
+            &[],
+        ),
+    ]);
 }

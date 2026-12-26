@@ -171,7 +171,7 @@ describe('followingLines', () => {
     const context = build({ input: input({ startLine: at, endLine: at, precedingLines: many, followingLines: many }), uncapped: true });
     expect(context.input).toEqual({ scope: 'selection', startLine: at, endLine: at, precedingLines: many, followingLines: many });
     expect(build({ input: input({ scope: 'document', followingLines: many }), uncapped: true }).input.followingLines).toBeUndefined();
-    expect(WHOLE_PROGRAM_COMMANDS.map((name) => readsWholeProgram(`bundled:${name}.py`))).toEqual([true, true]);
+    expect(WHOLE_PROGRAM_COMMANDS.map((name) => readsWholeProgram(`bundled:${name}.py`))).toEqual([true, true, true]);
     expect(readsWholeProgram('bundled:translate.py')).toBe(false);
     expect(readsWholeProgram('user:scale_speed.py')).toBe(false);
   });

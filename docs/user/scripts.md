@@ -375,10 +375,22 @@ tapping cycle set higher up is in force, and a feed that a `CYCLE840` below the 
 as its lead is left as written and reported. The run tells you what it inherited from above, as
 an ordinary note on its first line. This holds however long the program is.
 
-**One thing to check by hand:** a tapping cycle written without an `F` of its own (`G84 Z-10.
-R2.`) runs at the last `F` in front of it. The command does not see that link, with or without a
-selection, and scales that `F` like any other. Only for `CYCLE840`, as above, does it leave the
-feed in force. Scale Spindle Speeds does leave the speed of such a tap.
+**A tap that writes no `F` runs at the feed in force, and that feed is left as written too.**
+`S500 M3` / `G1 Z5. F625.` / `G84 X0. Z-10. R2.`: the thread is cut at `F625.`, so the command
+leaves it and lists it with the line of the tap (*1 feed of a tap left as written*). It is one
+word in the program, so the other moves that run at it keep their feed as well: write the tap an
+`F` of its own when you want to scale them. A feed that another `F` replaces before the tap is
+scaled. What a tap takes when it writes no `F` comes from the control's manual:
+
+| The tap | The feed in force |
+|---|---|
+| Fanuc `G74`, `G84` on a mill, `G84`, `G88` on a lathe; Okuma mill `G74`, `G84`; Sinumerik `G63`, `CYCLE840` | is the tap's feed, left as written |
+| Klartext `CYCL DEF 206` with `Q206=AUTO` | is not used: the `F` of the `TOOL CALL` is the tap's feed and is left |
+| Klartext `CYCL DEF 207` (`Q239`), Sinumerik `CYCLE84`, `G331`, `G332`, Brother `G77`, `G78`: the pitch stands in the cycle | is not used, scaled like any other |
+| the taps of Haas, Mazak and the Okuma lathe, Brother `G74`, `G84`, Okuma mill `G272` to `G284`, Fanuc `G63`, `G84.2`, `G84.3` | gEdit does not know: left as written, and the finding says so |
+
+The way to the tap is the one described [under the speeds](#scale-spindle-speeds): jumps and
+subprogram calls are followed.
 
 ### Scale spindle speeds
 
@@ -393,8 +405,7 @@ cycle in force (Fanuc `G84`, Sinumerik `G331`…), a tapping mode in force (Fanu
 tapping cycle a keyword or word defines (Klartext `CYCL DEF 207`, DIN/ISO `G207`) while a call of the database's
 `cycle` group that starts nothing runs it (`CYCL CALL`, `M99`, `M89`; a later `CYCL DEF`
 under the same keyword, such as another parameter set of 207, does not end it) — plus, for a
-tapping block with no speed word of its own, the speed word written last before it, of
-whichever spindle. The run counts these speeds and reports "N tapping speeds left as
+tapping block with no speed word of its own, the speed in force there. The run counts these speeds and reports "N tapping speeds left as
 written"; threading keeps the old behaviour, scaled with a warning, because it is not a tap
 in the database's own reading. **Okuma's `G84` and `G88`, and the Fanuc lathe's `G74`, also
 keep their speed**: these numbers are a tapping cycle on a machining centre or a mill, even
@@ -468,10 +479,24 @@ that speed, it is left as written and listed with the line of the tap, exactly a
 whole program. When another `S` replaces it before the tap, it is scaled. When a thread below the
 selection is cut at a speed the run changed, the warning stands on the line of the thread.
 
-**The lines are read in the order they are written.** A jump (`GOTO`) is not followed, and neither
-is a call to a subprogram that stands above: when a tap is reached only that way and another `S`
-stands between, or the tap stands above the speed, the command does not see that the two belong
-together, with or without a selection. Check such programs by hand.
+**Jumps and subprogram calls are followed**, for the speeds and for the feeds. With `S500 M3` /
+`GOTO100` / `S900` and the tap at `N100`, the tap can run at `S500`, so `S500` is left as written.
+The speed at a call of a subprogram with a tap is left too, wherever the subprogram stands in the
+file. When gEdit cannot tell where a jump goes (`GOTO#1`, a computed label, a block number that
+is not in the file), the tap may be there: the speed in force at the jump is left as written,
+with a warning that names the jump. A condition is not worked out: both ways count, and the
+written order always counts as a way. So now and then a speed is left that no tap runs at; the
+finding names the tap, and you can change it by hand. A program in **another file** is not read:
+if it taps without a speed of its own, check the speed at the call yourself.
+
+**Which spindle taps.** A tap runs at the speed of the master spindle. Where the program names
+it (`SETMS(2)` on a Sinumerik), the speed of that spindle is left and the others are scaled as
+usual. Where it does not, and more than one spindle has a speed (`S500 M3` / `S2=1000 M2=3` /
+`CYCLE84(…)`, or a second `S1000 P2` on a Fanuc control), each of these speeds is left as
+written and the finding says why. A plain `S` with an `M` code of the machine builder
+(`S1000 M203`) counts as the speed in force from there on: the tap below runs at it, and an `S`
+above it is scaled. On an Okuma lathe `G77`, `G78`, `G107` and `G108` tap with the main spindle
+and its `S`, and `G178`, `G179`, `G184` and `G298` with the driven tool and its `SB=`.
 
 ### Tool list
 
@@ -1060,6 +1085,11 @@ what it left, so read the message.
 | **Arc centres** | Also change the centre words of the chosen axes: `I` with `X`, `J` with `Y`, `K` with `Z`. *Automatically* means no for add and subtract, where a centre is a distance from the start point on most controls, and yes for multiply and divide |
 | **The X value is** | On a turning dialect only: whether the value is a diameter or a radius. Each `X` word is converted by the mode it is written in, so a Sinumerik program that switches `DIAMON` and `DIAMOF` moves right. On a milling dialect the value is a plain coordinate: a radius word moves by it, a word read as a diameter by twice it |
 | **Decimal places** | *As written* keeps the decimals each value had and adds what the result needs, at most four; or 0 to 4 |
+
+**On `F`, the feed a tap runs at is left as written.** That is the `F` of the tapping block, and
+the feed in force at a tap that writes none, by the same rules as in [Scale feed
+rates](#scale-feed-rates), with a selection too. It is listed with the line of the tap (*1 feed a
+tap runs at*): multiplied on its own it would cut a different thread.
 
 It never guesses what a number is worth. Each word's value is read the way **the
 machine** reads it ([Machines](machines.md)) and the result is written back in the word's

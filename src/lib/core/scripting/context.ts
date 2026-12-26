@@ -64,7 +64,7 @@ export const MAX_PRECEDING_CHARS = 4 * 1024 * 1024;
  * They get all the lines around a selection, without the caps above. A run over the whole
  * document sends as much, and these commands read it in the same time.
  */
-export const WHOLE_PROGRAM_COMMANDS: readonly string[] = ['scale_speed', 'scale_feed'];
+export const WHOLE_PROGRAM_COMMANDS: readonly string[] = ['scale_speed', 'scale_feed', 'address_arithmetic'];
 
 /** Whether the script `id` gets the lines around a selection without the caps. */
 export const readsWholeProgram = (id: string): boolean => WHOLE_PROGRAM_COMMANDS.some((name) => id === `bundled:${name}.py`);
