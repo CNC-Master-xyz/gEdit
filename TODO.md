@@ -73,6 +73,7 @@ Checked and found right: `G65` and `G66` (refused), a motion code after a cycle 
 - [ ] **A jump back from more than 50,000 lines below a selection** is not seen by Translate, Mirror and Rotate, because these lines are not sent and nothing says so. They could get every line (`WHOLE_PROGRAM_COMMANDS`).
 - [ ] **A Sinumerik jump to a main block** (`GOTOB :20`) is not followed by the ways of the program; the position commands say that the target is not known and refuse a selection it could reach.
 - [ ] **A `B` axis on a Fanuc lathe:** the profile has no `B`, so Translate moves the blocks below `G0 B30.` and only lists the word as left; Mirror refuses. A mill refuses both.
+- [ ] **Translate, a selection in the other unit:** in a `G21` program with `G20` above the selected lines the shift counts in inches there, where a run over the whole program converts it from millimetres. The message does not name the unit.
 - [ ] **What a program called from another file leaves on** (a frame, a mode, a turned axis): the position commands take it as unchanged behind the call.
 - [ ] **Address Arithmetic changes the lead of a thread** (Fanuc lathe, found 2026-12-26 by a run): `F` times 0.5 turns `G99 G32 Z-10. F1.5` into `F0.75` without a word; `G34`, `G92` and a tap under `G63` the same. Mazak series T leaves them and says so.
 - [x] **Translate below a `B` with a variable**: a rotary axis whose value is not a plain number is at an angle nobody knows, in every dialect, until it goes to a number again.
