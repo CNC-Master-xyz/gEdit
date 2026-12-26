@@ -1726,6 +1726,83 @@ fn a_call_with_a_count_behind_a_bare_name_is_followed() {
     ]);
 }
 
+/// TNC 426/430, 340 135-17, p. 253 (cycle 2: the feed is the speed times the pitch), p. 256
+/// (cycle 17) and p. 259 (cycle 18: it runs at the speed in force).
+#[test]
+fn the_old_klartext_taps_are_known() {
+    hold(&[
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: SPEED,
+            program: &[
+                "TOOL CALL 1 Z S500 F300",
+                "CYCL DEF 2.0 GEWINDEBOHREN",
+                "CYCL DEF 2.1 ABST 3",
+                "CYCL DEF 2.2 TIEFE -20",
+                "CYCL DEF 2.3 V.ZEIT 0.4",
+                "CYCL DEF 2.4 F625",
+                "L X+50 Y+20 FMAX M3",
+                "L Z+3 FMAX M99",
+                "TOOL CALL 2 Z S3000",
+                "M30",
+            ],
+            changed: &[(9, "TOOL CALL 2 Z S1500")],
+            says: &[(1, "tapping block on line 2 (CYCL DEF 2)")],
+        },
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: FEED,
+            program: &[
+                "TOOL CALL 1 Z S500 F300",
+                "CYCL DEF 2.0 GEWINDEBOHREN",
+                "CYCL DEF 2.1 ABST 3",
+                "CYCL DEF 2.2 TIEFE -20",
+                "CYCL DEF 2.3 V.ZEIT 0.4",
+                "CYCL DEF 2.4 F625",
+                "L X+50 Y+20 FMAX M3",
+                "L Z+3 FMAX M99",
+                "TOOL CALL 2 Z S3000",
+                "M30",
+            ],
+            changed: &[(1, "TOOL CALL 1 Z S500 F150")],
+            says: &[(6, "")],
+        },
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: SPEED,
+            program: &[
+                "TOOL CALL 1 Z S500",
+                "CYCL DEF 17.0 GEW.-BOHREN GS",
+                "CYCL DEF 17.1 ABST 2",
+                "CYCL DEF 17.2 TIEFE -20",
+                "CYCL DEF 17.3 STEIG +1",
+                "L X+50 Y+20 FMAX M3",
+                "L Z+3 FMAX M99",
+                "TOOL CALL 2 Z S3000",
+                "M30",
+            ],
+            changed: &[(8, "TOOL CALL 2 Z S1500")],
+            says: &[(1, "(CYCL DEF 17)")],
+        },
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: SPEED,
+            program: &[
+                "TOOL CALL 1 Z S500",
+                "CYCL DEF 18.0 GEWINDESCHNEIDEN",
+                "CYCL DEF 18.1 TIEFE -20",
+                "CYCL DEF 18.2 STEIG +1",
+                "L X+50 Y+20 FMAX",
+                "L Z+3 FMAX M99",
+                "TOOL CALL 2 Z S3000",
+                "M30",
+            ],
+            changed: &[(7, "TOOL CALL 2 Z S1500")],
+            says: &[(1, "(CYCL DEF 18)")],
+        },
+    ]);
+}
+
 /// Fanuc 0i-F Plus, B-64694EN, p. 483 to 485: the macro of G66 runs behind every block that moves,
 /// not in its own block. 840D sl NC programming, EN 2020, p. 528 to 530, and OSP-P200M,
 /// MG33-018-R11, p. 190: MCALL and MODIN do the same.

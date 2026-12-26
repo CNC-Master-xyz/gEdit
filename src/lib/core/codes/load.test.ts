@@ -143,7 +143,7 @@ describe('built-in code databases', () => {
     expect(fanuc.db.codes.find((e) => e.code === 'G76')?.pitchFeed).toBeUndefined();
 
     const klartextPitch = heidenhain.db.codes.filter((e) => e.pitchFeed).map((e) => e.code);
-    expect(klartextPitch.sort()).toEqual(['CYCL DEF 206', 'CYCL DEF 207', 'CYCL DEF 209']);
+    expect(klartextPitch.sort()).toEqual(['CYCL DEF 17', 'CYCL DEF 18', 'CYCL DEF 2', 'CYCL DEF 206', 'CYCL DEF 207', 'CYCL DEF 209']);
   });
 
   // Owner decision of 2026-09-27: the speed of a tap is not scaled. `tapping` is what
@@ -151,7 +151,7 @@ describe('built-in code databases', () => {
   it('marks the tapping codes, and no threading code, as tapping', () => {
     const tapping = (db: CodeDb) => db.codes.filter((e) => e.tapping).map((e) => e.code).sort();
     expect(tapping(fanuc.db)).toEqual(['G63', 'G74', 'G84', 'G84.2', 'G84.3', 'M29']);
-    expect(tapping(heidenhain.db)).toEqual(['CYCL DEF 206', 'CYCL DEF 207', 'CYCL DEF 209']);
+    expect(tapping(heidenhain.db)).toEqual(['CYCL DEF 17', 'CYCL DEF 18', 'CYCL DEF 2', 'CYCL DEF 206', 'CYCL DEF 207', 'CYCL DEF 209']);
     for (const code of ['G32', 'G33', 'G34', 'G76', 'G92']) {
       expect(fanuc.db.codes.find((e) => e.code === code)?.tapping, code).toBeUndefined();
     }
@@ -930,7 +930,9 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
       // The corner and arc words of the contour (CR, RND, CHF), marked lengthAlong.
       'BLK FORM', 'CR', 'RND', 'CHF', 'APPR LT', 'APPR LN', 'APPR CT', 'APPR LCT', 'DEP LT', 'DEP LN', 'DEP CT', 'DEP LCT',
       // Wave Y (T018): the polar approach and departure codes, with the same words.
-      'APPR PLT', 'APPR PLN', 'APPR PCT', 'APPR PLCT', 'DEP PLCT', 'RL', 'RR', 'VC', 'LBL', 'FN 9', 'FN 10', 'FN 11', 'FN 12', 'FN 17', 'CYCL DEF 7', 'CYCL DEF 8', 'CYCL DEF 9', 'CYCL DEF 10', 'CYCL DEF 11', 'CYCL DEF 12', 'CYCL DEF 13', 'CYCL DEF 19',
+      'APPR PLT', 'APPR PLN', 'APPR PCT', 'APPR PLCT', 'DEP PLCT', 'RL', 'RR', 'VC', 'LBL', 'FN 9', 'FN 10', 'FN 11', 'FN 12', 'FN 17',
+      // The older tapping cycles 2, 17 and 18, which Scale Spindle Speeds has to know.
+      'CYCL DEF 2', 'CYCL DEF 7', 'CYCL DEF 8', 'CYCL DEF 9', 'CYCL DEF 10', 'CYCL DEF 11', 'CYCL DEF 12', 'CYCL DEF 13', 'CYCL DEF 17', 'CYCL DEF 18', 'CYCL DEF 19',
       // v1.2 NC fix round (NCF-A follow-up): the bore and thread milling diameters, the centring diameter.
       // P4b fix batch 3 (NC-6): CYCL CALL POS, whose feed counts for its own block only.
       'CYCL DEF 26', 'PATTERN DEF', 'CYCL CALL POS', 'CYCL DEF 200', 'CYCL DEF 201', 'CYCL DEF 204', 'CYCL DEF 208', 'CYCL DEF 240', 'CYCL DEF 241', 'CYCL DEF 262', 'CYCL DEF 263', 'CYCL DEF 264', 'CYCL DEF 265', 'CYCL DEF 267', 'CYCL DEF 251', 'CYCL DEF 252', 'CYCL DEF 253', 'CYCL DEF 254', 'CYCL DEF 256',

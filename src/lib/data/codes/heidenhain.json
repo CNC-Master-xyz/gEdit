@@ -676,6 +676,16 @@
       "description": "Defines a cycle and stores its values. An old-style cycle up to number 39 is written as CYCL DEF <number>.<sub> over several numbered blocks; a cycle from 200 upwards is a header line plus one indented line per Q parameter, and every line but the last ends in a continuation mark."
     },
     {
+      "code": "CYCL DEF 2",
+      "group": "cycle",
+      "sets": { "cycle": "define" },
+      "pitchFeed": true,
+      "tapping": true,
+      "review": "pending",
+      "label": "Tapping with a floating holder (older cycle)",
+      "description": "Cuts a thread with a compensating chuck. The feed in sub-block 2.4 is the spindle speed times the thread pitch, so the two belong together. It does not position itself: blocks before it bring the tool over the hole and to the clearance height. It is written as numbered sub-blocks and runs at the next CYCL CALL, M99 or M89. Cycle 206 is the newer form."
+    },
+    {
       "code": "CYCL DEF 7",
       "group": "offset",
       "axisWords": "data",
@@ -739,6 +749,26 @@
       "review": "pending",
       "label": "Spindle orientation",
       "description": "Gives, in sub-block 13.1, the angle from 0 to 360 degrees the spindle is stopped at. It does not turn the spindle by itself: M19 or M20 does, depending on the machine. Cycles 202, 204 and 209 use it inside, so define it again after them if you need your own angle."
+    },
+    {
+      "code": "CYCL DEF 17",
+      "group": "cycle",
+      "sets": { "cycle": "define" },
+      "pitchFeed": true,
+      "tapping": true,
+      "review": "pending",
+      "label": "Rigid tapping (older cycle)",
+      "description": "Cuts a thread without a compensating chuck. Sub-block 17.3 gives the thread pitch, and the control works out the feed from it and the spindle speed. It does not position itself: blocks before it bring the tool over the hole and to the clearance height. It is written as numbered sub-blocks and runs at the next CYCL CALL, M99 or M89. Cycle 207 is the newer form."
+    },
+    {
+      "code": "CYCL DEF 18",
+      "group": "cycle",
+      "sets": { "cycle": "define" },
+      "pitchFeed": true,
+      "tapping": true,
+      "review": "pending",
+      "label": "Thread cutting with a controlled spindle",
+      "description": "Runs the tool with a controlled spindle at the speed in force from where it stands to the thread depth and stops there. The control works out the feed from the speed and the pitch in sub-block 18.2 and switches the spindle on and off itself. The moves to the hole and back are written apart from it, mostly in a cycle of the machine builder."
     },
     {
       "code": "CYCL DEF 19",
