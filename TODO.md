@@ -183,6 +183,23 @@ Dialect `brother` ([D7.3](docs/planning/more-dialects.md#d73-brother-and-hurco-n
 - [ ] **Refused more than needed:** a negative `Q` in `G73`/`G83` (`G83 … Q-4.`); the reason given for `G120` is wrong.
 - [ ] **Not expressible today:** one or three `M` codes in a block as a machine setting; the meaning of `R` in `G100`; the control generation; hiding the parent's template `tilted-plane` (its id now carries the mirror).
 
+## Heidenhain DIN/ISO, still open
+
+Dialect `heidenhain-iso` ([D7.4](docs/planning/more-dialects.md#d74-heidenhain-diniso)), a first version with positions not read; nothing was tried on a control, and no real program of the format was available. A `/` separates blocks.
+
+- [ ] **Before it lands:** a second reading against the manuals, the full gate on a pull request and your review of the code entries.
+- [ ] **Labels are not checked:** `L4,0` with no `G98 L4`, `G98 L4` set twice, a call of `L0`.
+- [ ] **Jumps by `D09` to `D12`** are not followed or checked: `D09 P01 +Q1 P02 +0 P03 9` with no `G98 L9`.
+- [ ] **Block skip:** the place of `/` (before or behind the number) is not known.
+- [ ] **A program without its last block** is not reported when it has an `M30` (Klartext has the same gap with `END PGM`).
+- [ ] **`M` codes on an older control:** four are allowed; an iTNC 530 (and probably a TNC 426/430) takes two: `N10 M3 M8 M91 *` is not reported.
+- [ ] **A cycle call after only probing or contour data** is not reported by Check Program.
+- [ ] **Colouring** cannot tell `D10` of a free contour from the function, `*` as block end from multiplication; a long address in the middle of a letter run and the `#` in `G53 #5` are not coloured.
+- [ ] **Templates:** none, until the file form of a cycle definition is known; Edit Cycle then also adds and removes parameters.
+- [ ] **One real `.I` file** (your machine, post processor or a programming station).
+- [ ] **How is a `G200` definition saved** in a file: one line, lines with `~`, or plain lines?
+- [ ] **D7 line:** which of the rest of D7 are wanted, and whether a first release with every position command refusing is worth shipping.
+
 ## Hurco, parked
 
 - [ ] The `hurco-isnc` code file is written (branch `d7/hurco-isnc`) and cannot be registered without six core changes; BNC, the standard format, is not covered. Whether to go on is your decision ([D7.3](docs/planning/more-dialects.md#d73-brother-and-hurco-nc)).
@@ -192,7 +209,7 @@ Dialect `brother` ([D7.3](docs/planning/more-dialects.md#d73-brother-and-hurco-n
 One milestone at a time, each when the owner says so: [part D of the finish plan](docs/planning/v1.2-finish.md#d-after-v120).
 
 - D1 NC correctness, D2 speed, D3 code leftovers, then the rest of part D.
-- D7 more dialects: [the plan](docs/planning/more-dialects.md) is started on the owner's word (2026-12-25). D7.1 (Okuma machining centre) is on `dev` (pull request #4, 2026-12-26); your review of its 436 code entries and 31 templates is open ([D7.1](docs/planning/more-dialects.md#d71-okuma-osp-machining-centre)). D7.2 (Haas and Mazak milling) is on `dev` (pull request #5, 2026-12-26); your review of its 274 code entries and 73 templates is open ([D7.2](docs/planning/more-dialects.md#d72-haas-milling-and-mazak-eiaiso)), and its open points are under *Haas and Mazak, still open*. D7.3: Brother is registered and its command changes are merged on its branch, not landed (*Brother, still open*); Hurco is parked (*Hurco, parked*).
+- D7 more dialects: [the plan](docs/planning/more-dialects.md) is started on the owner's word (2026-12-25). D7.1 (Okuma machining centre) is on `dev` (pull request #4, 2026-12-26); your review of its 436 code entries and 31 templates is open ([D7.1](docs/planning/more-dialects.md#d71-okuma-osp-machining-centre)). D7.2 (Haas and Mazak milling) is on `dev` (pull request #5, 2026-12-26); your review of its 274 code entries and 73 templates is open ([D7.2](docs/planning/more-dialects.md#d72-haas-milling-and-mazak-eiaiso)), and its open points are under *Haas and Mazak, still open*. D7.3: Brother has pull request #6 open against `dev`, not landed (*Brother, still open*); Hurco is parked (*Hurco, parked*). D7.4: Heidenhain DIN/ISO, a first version, is on its branch, not landed (*Heidenhain DIN/ISO, still open*).
 - Not planned: [the roadmap](docs/planning/roadmap.md#not-planned). Native menus on Windows and Linux are in it.
 
 ## Wave Y — later (left over from Wave X)
