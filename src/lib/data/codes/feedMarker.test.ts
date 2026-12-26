@@ -117,8 +117,8 @@ describe('the feed marker (T210)', () => {
       // D7.2: the Haas and Mazak cycle feeds, in their own files.
       haas: 28,
       mazak: 21,
-      // D7.3: the Brother cycle, move and measuring feeds, with the second feed L of the slow cycles.
-      brother: 33,
+      // D7.3: the Brother cycle, move and measuring feeds, with the second feeds E and L of the cycles.
+      brother: 45,
       okuma: 12,
       // D7.1: the machining centre's own file (cycles, area machining, coordinate pattern calls).
       'okuma-mill': 27,

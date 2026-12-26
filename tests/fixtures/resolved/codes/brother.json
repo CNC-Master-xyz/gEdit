@@ -241,9 +241,12 @@
     {
       "axisWords": "data",
       "code": "G4",
-      "description": "Holds the tool where it is before the next block runs. The time stands in P or X, both read the same way. It applies to this block only. Write the time with a decimal point: then it is in seconds. Without one a user parameter of the machine decides between whole seconds (as delivered) and thousandths of a second, so P500 can be more than eight minutes. Time Estimate reads only P: a time in X is listed as not estimated.",
+      "description": "Holds the tool where it is before the next block runs. The time stands in P or X, both read the same way. It applies to this block only. Write the time with a decimal point: then it is in seconds. Without one a user parameter of the machine decides between whole seconds (as delivered) and thousandths of a second, so P500 can be more than eight minutes.",
       "dwell": {
-        "seconds": "P"
+        "seconds": [
+          "P",
+          "X"
+        ]
       },
       "group": "nonmodal",
       "label": "Dwell",
@@ -1310,7 +1313,7 @@
       "conflicts": [
         "radiusComp"
       ],
-      "description": "Feeds down to Z and pulls out at rapid. It can go slower at both ends: W is the distance below the R level drilled with the feed E, V the distance above the bottom drilled with the feed L; W and V are always distances. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F. It names an E it has left, but not an L: change both yourself. Expand Drilling Cycles writes out only blocks with X, Y, Z, R, F and K; any other word leaves the block as it is.",
+      "description": "Feeds down to Z and pulls out at rapid. It can go slower at both ends: W is the distance below the R level drilled with the feed E, V the distance above the bottom drilled with the feed L; W and V are always distances. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F and names the E and the L it has left: change them yourself. Expand Drilling Cycles writes out only blocks with X, Y, Z, R, F and K; any other word leaves the block as it is.",
       "expand": {
         "kind": "drill",
         "leaves": {
@@ -1384,6 +1387,13 @@
           "unit": "length"
         },
         {
+          "address": "E",
+          "label": "Feed for the first part W",
+          "min": 0,
+          "position": "none",
+          "unit": "feed"
+        },
+        {
           "address": "V",
           "label": "Distance above the bottom drilled with the feed L",
           "min": 0,
@@ -1417,7 +1427,7 @@
       "conflicts": [
         "radiusComp"
       ],
-      "description": "Feeds down to Z, waits for the time P and pulls out at rapid. It takes the same words as G81. It can go slower at both ends: W is the distance below the R level drilled with the feed E, V the distance above the bottom drilled with the feed L; W and V are always distances. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F. It names an E it has left, but not an L: change both yourself. Expand Drilling Cycles writes out only blocks with X, Y, Z, R, P, F and K, with the dwell as G4 P; any other word leaves the block as it is.",
+      "description": "Feeds down to Z, waits for the time P and pulls out at rapid. It takes the same words as G81. It can go slower at both ends: W is the distance below the R level drilled with the feed E, V the distance above the bottom drilled with the feed L; W and V are always distances. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F and names the E and the L it has left: change them yourself. Expand Drilling Cycles writes out only blocks with X, Y, Z, R, P, F and K, with the dwell as G4 P; any other word leaves the block as it is.",
       "expand": {
         "kind": "drill",
         "leaves": {
@@ -1494,6 +1504,13 @@
           "min": 0,
           "position": "none",
           "unit": "length"
+        },
+        {
+          "address": "E",
+          "label": "Feed for the first part W",
+          "min": 0,
+          "position": "none",
+          "unit": "feed"
         },
         {
           "address": "V",
@@ -1750,6 +1767,13 @@
           "unit": "feed"
         },
         {
+          "address": "E",
+          "label": "Feed on the way back",
+          "min": 0,
+          "position": "none",
+          "unit": "feed"
+        },
+        {
           "address": "K",
           "expandRole": "repeat",
           "label": "Repeat count, only for this block; 0 stores the cycle without drilling",
@@ -1769,7 +1793,7 @@
       "conflicts": [
         "radiusComp"
       ],
-      "description": "Feeds down to Z, stops the spindle and pulls out at rapid. Q is the spindle angle at the bottom, not a depth; without Q the spindle just stops. It can go slower at both ends: W is the distance below the R level drilled with the feed E, V the distance above the bottom drilled with the feed L; W and V are always distances. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. The cycle controls the spindle itself. Scale Feed changes only F. It names an E it has left, but not an L: change both yourself.",
+      "description": "Feeds down to Z, stops the spindle and pulls out at rapid. Q is the spindle angle at the bottom, not a depth; without Q the spindle just stops. It can go slower at both ends: W is the distance below the R level drilled with the feed E, V the distance above the bottom drilled with the feed L; W and V are always distances. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. The cycle controls the spindle itself. Scale Feed changes only F and names the E and the L it has left: change them yourself.",
       "group": "cycle",
       "label": "Boring cycle with spindle stop",
       "modal": true,
@@ -1820,6 +1844,13 @@
           "min": 0,
           "position": "none",
           "unit": "length"
+        },
+        {
+          "address": "E",
+          "label": "Feed for the first part W",
+          "min": 0,
+          "position": "none",
+          "unit": "feed"
         },
         {
           "address": "V",
@@ -1980,6 +2011,13 @@
           "min": 0,
           "position": "none",
           "required": true,
+          "unit": "feed"
+        },
+        {
+          "address": "E",
+          "label": "Feed on the way back",
+          "min": 0,
+          "position": "none",
           "unit": "feed"
         },
         {
@@ -2260,12 +2298,11 @@
       "params": [
         {
           "address": "R",
-          "decimals": true,
           "label": "Spindle angle, -360 to 360 degrees; 0 when left out",
           "max": 360,
           "min": -360,
           "position": "none",
-          "unit": "count"
+          "unit": "angle"
         }
       ],
       "review": "pending",
@@ -3136,7 +3173,7 @@
       "conflicts": [
         "radiusComp"
       ],
-      "description": "Drills two walls with a gap between them in one cycle and pulls out at rapid. Between the two walls it moves at rapid from I to J. With G90 both are positions in Z, with G91 distances. It can go slower with W and the feed E, and with V and the feed L; W and V are always distances. By the manual of an older Brother control they count at both walls: W below the R level and again below J, V above I and again above the bottom. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F. It names an E it has left, but not an L: change both yourself. When X or Y is multiplied or divided, Address Arithmetic leaves the whole cycle as it is.",
+      "description": "Drills two walls with a gap between them in one cycle and pulls out at rapid. Between the two walls it moves at rapid from I to J. With G90 both are positions in Z, with G91 distances. It can go slower with W and the feed E, and with V and the feed L; W and V are always distances. By the manual of an older Brother control they count at both walls: W below the R level and again below J, V above I and again above the bottom. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F and names the E and the L it has left: change them yourself.",
       "group": "cycle",
       "label": "Drilling through two walls",
       "modal": true,
@@ -3152,9 +3189,7 @@
         {
           "address": "Z",
           "label": "Hole bottom",
-          "lengthAlong": "plane",
-          "required": true,
-          "unit": "length"
+          "required": true
         },
         {
           "address": "R",
@@ -3193,6 +3228,13 @@
           "min": 0,
           "position": "none",
           "unit": "length"
+        },
+        {
+          "address": "E",
+          "label": "Feed for the parts W",
+          "min": 0,
+          "position": "none",
+          "unit": "feed"
         },
         {
           "address": "V",
@@ -3228,7 +3270,7 @@
       "conflicts": [
         "radiusComp"
       ],
-      "description": "Drills two walls with a gap between them in one cycle, with a dwell P at the bottom. It takes the same words as G181. Between the two walls it moves at rapid from I to J. With G90 both are positions in Z, with G91 distances. It can go slower with W and the feed E, and with V and the feed L; W and V are always distances. By the manual of an older Brother control they count at both walls: W below the R level and again below J, V above I and again above the bottom. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F. It names an E it has left, but not an L: change both yourself. When X or Y is multiplied or divided, Address Arithmetic leaves the whole cycle as it is.",
+      "description": "Drills two walls with a gap between them in one cycle, with a dwell P at the bottom. It takes the same words as G181. Between the two walls it moves at rapid from I to J. With G90 both are positions in Z, with G91 distances. It can go slower with W and the feed E, and with V and the feed L; W and V are always distances. By the manual of an older Brother control they count at both walls: W below the R level and again below J, V above I and again above the bottom. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F and names the E and the L it has left: change them yourself.",
       "group": "cycle",
       "label": "Drilling through two walls, with dwell",
       "modal": true,
@@ -3244,9 +3286,7 @@
         {
           "address": "Z",
           "label": "Hole bottom",
-          "lengthAlong": "plane",
-          "required": true,
-          "unit": "length"
+          "required": true
         },
         {
           "address": "R",
@@ -3287,6 +3327,13 @@
           "unit": "length"
         },
         {
+          "address": "E",
+          "label": "Feed for the parts W",
+          "min": 0,
+          "position": "none",
+          "unit": "feed"
+        },
+        {
           "address": "V",
           "label": "Distance drilled with the feed L before the tool leaves a wall",
           "min": 0,
@@ -3320,7 +3367,7 @@
       "conflicts": [
         "radiusComp"
       ],
-      "description": "Bores two walls with a gap between them in one cycle. Between the two walls it moves at rapid from I to J. With G90 both are positions in Z, with G91 distances. F is the feed down, E the feed back. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F and names the E it has left: change that one yourself. When X or Y is multiplied or divided, Address Arithmetic leaves the whole cycle as it is.",
+      "description": "Bores two walls with a gap between them in one cycle. Between the two walls it moves at rapid from I to J. With G90 both are positions in Z, with G91 distances. F is the feed down, E the feed back. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F and names the E it has left: change that one yourself.",
       "group": "cycle",
       "label": "Boring through two walls",
       "modal": true,
@@ -3336,9 +3383,7 @@
         {
           "address": "Z",
           "label": "Hole bottom",
-          "lengthAlong": "plane",
-          "required": true,
-          "unit": "length"
+          "required": true
         },
         {
           "address": "R",
@@ -3369,6 +3414,13 @@
           "min": 0,
           "position": "none",
           "required": true,
+          "unit": "feed"
+        },
+        {
+          "address": "E",
+          "label": "Feed on the way back",
+          "min": 0,
+          "position": "none",
           "unit": "feed"
         },
         {
@@ -3391,7 +3443,7 @@
       "conflicts": [
         "radiusComp"
       ],
-      "description": "Bores two walls with a gap between them in one cycle, with a dwell P at the bottom. It takes the same words as G185. Between the two walls it moves at rapid from I to J. With G90 both are positions in Z, with G91 distances. F is the feed down, E the feed back. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F and names the E it has left: change that one yourself. When X or Y is multiplied or divided, Address Arithmetic leaves the whole cycle as it is.",
+      "description": "Bores two walls with a gap between them in one cycle, with a dwell P at the bottom. It takes the same words as G185. Between the two walls it moves at rapid from I to J. With G90 both are positions in Z, with G91 distances. F is the feed down, E the feed back. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. Start the spindle before. Scale Feed changes only F and names the E it has left: change that one yourself.",
       "group": "cycle",
       "label": "Boring through two walls, with dwell",
       "modal": true,
@@ -3407,9 +3459,7 @@
         {
           "address": "Z",
           "label": "Hole bottom",
-          "lengthAlong": "plane",
-          "required": true,
-          "unit": "length"
+          "required": true
         },
         {
           "address": "R",
@@ -3443,6 +3493,13 @@
           "unit": "feed"
         },
         {
+          "address": "E",
+          "label": "Feed on the way back",
+          "min": 0,
+          "position": "none",
+          "unit": "feed"
+        },
+        {
           "address": "K",
           "expandRole": "repeat",
           "label": "Repeat count, only for this block; 0 stores the cycle without drilling",
@@ -3462,7 +3519,7 @@
       "conflicts": [
         "radiusComp"
       ],
-      "description": "Bores two walls with a gap between them in one cycle, stops the spindle at the bottom and pulls out. Between the two walls it moves at rapid from I to J. With G90 both are positions in Z, with G91 distances. Q is the spindle angle at the bottom, not a depth; without Q the spindle just stops. It can go slower with W and the feed E, and with V and the feed L; W and V are always distances. By the manual of an older Brother control they count at both walls: W below the R level and again below J, V above I and again above the bottom. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. The cycle controls the spindle itself. Scale Feed changes only F. It names an E it has left, but not an L: change both yourself. When X or Y is multiplied or divided, Address Arithmetic leaves the whole cycle as it is.",
+      "description": "Bores two walls with a gap between them in one cycle, stops the spindle at the bottom and pulls out. Between the two walls it moves at rapid from I to J. With G90 both are positions in Z, with G91 distances. Q is the spindle angle at the bottom, not a depth; without Q the spindle just stops. It can go slower with W and the feed E, and with V and the feed L; W and V are always distances. By the manual of an older Brother control they count at both walls: W below the R level and again below J, V above I and again above the bottom. Every following block with a position works another hole, until G80, G0 to G3 or a tool change. The cycle controls the spindle itself. Scale Feed changes only F and names the E and the L it has left: change them yourself.",
       "group": "cycle",
       "label": "Boring through two walls, spindle stop",
       "modal": true,
@@ -3478,9 +3535,7 @@
         {
           "address": "Z",
           "label": "Hole bottom",
-          "lengthAlong": "plane",
-          "required": true,
-          "unit": "length"
+          "required": true
         },
         {
           "address": "R",
@@ -3525,6 +3580,13 @@
           "min": 0,
           "position": "none",
           "unit": "length"
+        },
+        {
+          "address": "E",
+          "label": "Feed for the parts W",
+          "min": 0,
+          "position": "none",
+          "unit": "feed"
         },
         {
           "address": "V",
@@ -4136,6 +4198,13 @@
           "unit": "length"
         },
         {
+          "address": "E",
+          "label": "Feed for the drilled part Q",
+          "min": 0,
+          "position": "none",
+          "unit": "feed"
+        },
+        {
           "address": "S",
           "label": "Spindle speed",
           "min": 0,
@@ -4159,6 +4228,7 @@
           "unit": "count"
         }
       ],
+      "pitchFeed": true,
       "review": "pending",
       "sets": {
         "cycle": "start",
@@ -4218,6 +4288,13 @@
           "unit": "length"
         },
         {
+          "address": "E",
+          "label": "Feed for the drilled part Q",
+          "min": 0,
+          "position": "none",
+          "unit": "feed"
+        },
+        {
           "address": "S",
           "label": "Spindle speed",
           "min": 0,
@@ -4241,6 +4318,7 @@
           "unit": "count"
         }
       ],
+      "pitchFeed": true,
       "review": "pending",
       "sets": {
         "cycle": "start",
@@ -6409,20 +6487,13 @@
       "conflicts": [
         "radiusComp"
       ],
-      "description": "Turns the pallet table so that pallet 2 is outside. Z goes to its zero point first: write Z again behind it. Expand Drilling Cycles refuses a program or a selection with this block in it: select only the holes behind the new Z. Cutter compensation has to be off. For machines with a pallet changer. It applies to this block only.",
+      "description": "Turns the pallet table so that pallet 2 is outside. Z goes to its zero point first: write Z again behind it. As long as a hole follows without a new Z, Expand Drilling Cycles changes nothing: it does not know the height to go back to. Cutter compensation has to be off. For machines with a pallet changer. It applies to this block only.",
       "label": "Turn the pallets: 2 outside",
-      "params": [
-        {
-          "address": "P",
-          "label": "Not used: this code takes no word",
-          "min": 0,
-          "position": "none",
-          "unit": "count"
-        }
-      ],
       "review": "pending",
       "sets": {
-        "cycle": "start"
+        "home": [
+          "Z"
+        ]
       }
     },
     {
@@ -6430,20 +6501,13 @@
       "conflicts": [
         "radiusComp"
       ],
-      "description": "Turns the pallet table so that pallet 1 is outside. Z goes to its zero point first: write Z again behind it. Expand Drilling Cycles refuses a program or a selection with this block in it: select only the holes behind the new Z. Cutter compensation has to be off. For machines with a pallet changer. It applies to this block only.",
+      "description": "Turns the pallet table so that pallet 1 is outside. Z goes to its zero point first: write Z again behind it. As long as a hole follows without a new Z, Expand Drilling Cycles changes nothing: it does not know the height to go back to. Cutter compensation has to be off. For machines with a pallet changer. It applies to this block only.",
       "label": "Turn the pallets: 1 outside",
-      "params": [
-        {
-          "address": "P",
-          "label": "Not used: this code takes no word",
-          "min": 0,
-          "position": "none",
-          "unit": "count"
-        }
-      ],
       "review": "pending",
       "sets": {
-        "cycle": "start"
+        "home": [
+          "Z"
+        ]
       }
     },
     {

@@ -111,6 +111,12 @@ describe('the profile file', () => {
     expect([own.profile.extends, own.profile.codes, own.profile.machineType, own.profile.grammar]).toEqual([FANUC, ID, 'mill', fanuc.profile.grammar]);
   });
 
+  it('says that calls behind the end only list programs, which the parent does not', () => {
+    // C p. 253, note 2: every program a variable can call stands behind M30 as a call.
+    expect(own.profile.program).toEqual({ ...fanuc.profile.program, callsAfterEnd: true });
+    expect(fanuc.profile.program.callsAfterEnd).toBeUndefined();
+  });
+
   it('keeps each marker at a small weight and every other rule of the parent', () => {
     expect([own.profile.detect.priority, fanuc.profile.detect.priority]).toEqual([-1, 1]);
     expect(own.profile.detect.extensions).toEqual(fanuc.profile.detect.extensions);
@@ -291,8 +297,19 @@ describe('the words', () => {
       [6, '5'],
       [7, '7'],
     ]);
-    // The L of the block is the next tool, not this one.
+    // The L of the block is the next tool, not this one (C p. 181): a change without T loads it.
     expect(toolRows(own, ['G100 T2 L3 X1. Y1.'])).toEqual([[1, '2']]);
+    expect(toolRows(own, ['T1', 'G100 L2', 'G1 X1. F100.', 'G100 X0. Y0.', 'M6 T4 L#5', 'M6'])).toEqual([
+      [2, '1'],
+      [4, '2'],
+      [5, '4'],
+      [6, undefined],
+    ]);
+    // `L0` empties the spindle, and the L of a call or a cycle selects nothing.
+    expect(toolRows(own, ['G100 T1 L0', 'G100', 'T3', 'M98 P1 L5', 'G81 X1. Z-1. R2. F1. L80.', 'G100'])).toEqual([
+      [1, '1'],
+      [6, '3'],
+    ]);
     expect(toolRows(fanuc, ['G100 T2'])).toEqual([]);
     expect(toolRows(own, read('nc/brother/b01-hinge-plate.nc').split('\n')).map(([, tool]) => tool)).toEqual(['1', '2', '3', '4']);
     expect(toolRows(own, read('nc/brother/b02-no-marker.nc').split('\n')).map(([, tool]) => tool)).toEqual(['1', '2', '3']);

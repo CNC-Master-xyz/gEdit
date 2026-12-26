@@ -149,9 +149,11 @@ describe('P4.6: the expansion schemas of the shipped databases', () => {
   'brother G83 P': 'a dwell, for which the schema of a peck cycle has no step',
   'brother G81 P': 'a dwell, which this cycle without a dwell step would drop',
   'brother G81 W': 'the slow entry, drilled with the feed E',
+  'brother G81 E': 'the feed of the slow entry',
   'brother G81 V': 'the slow exit, drilled with the feed L',
   'brother G81 L': 'the feed of the slow exit',
   'brother G82 W': 'the slow entry, drilled with the feed E',
+  'brother G82 E': 'the feed of the slow entry',
   'brother G82 V': 'the slow exit, drilled with the feed L',
   'brother G82 L': 'the feed of the slow exit',
   };

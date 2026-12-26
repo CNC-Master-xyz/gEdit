@@ -1,9 +1,8 @@
-//! Brother CNC-C00, a child of the Fanuc mill whose code file is written and not registered
-//! yet: what its programs need from the built-in commands.
+//! Brother CNC-C00, a child of the Fanuc mill: what its programs need from the built-in
+//! commands, on the shipped profile and code file as the app resolves them.
 //!
-//! The dialect is put together here from the resolved Fanuc files and its own code file, with
-//! the few profile fields its programs need. Marks and fields the data does not have yet are
-//! put into a copy of the context; where a result rests on one, the test also runs without it.
+//! Where a result rests on one mark or field of the data, the test also runs on a copy of the
+//! context without it.
 //!
 //! Page numbers: `C` is the NC programming manual of the CNC-C00 (S500X1, S700X1, 2012).
 
@@ -20,10 +19,6 @@ fn load(path: &str) -> Json {
 
 fn json(text: &str) -> Json {
     Json::parse(text).unwrap_or_else(|e| panic!("{text}: {e}"))
-}
-
-fn texts(lines: &[&str]) -> Json {
-    Json::Arr(lines.iter().map(|line| Json::from(*line)).collect())
 }
 
 /// `json` with `value` at `key`; [`Json::Null`] takes the key away.
@@ -47,34 +42,18 @@ struct Brother {
 }
 
 impl Brother {
+    /// The machine reads a value without a decimal point as whole units.
     fn new() -> Brother {
-        let effective =
-            load("tests/fixtures/resolved/effective/fanuc-gcode/preset-calculator.json");
-        let codes = load("tests/fixtures/resolved/codes/fanuc.json");
-        let own = load("src/lib/data/codes/brother.json");
-        let gone = own.get("remove").items();
-        let mut codes = codes.get("codes").items().to_vec();
-        codes.retain(|entry| !gone.contains(entry.get("code")));
-        for entry in own.get("codes").items() {
-            match codes
-                .iter_mut()
-                .find(|old| old.get("code") == entry.get("code"))
-            {
-                Some(old) => *old = entry.clone(),
-                None => codes.push(entry.clone()),
-            }
-        }
-        let trigger = json(r#""(?<![A-Z])(?:M0*6|G0*100)(?![\\d.])""#);
+        let effective = load("tests/fixtures/resolved/effective/brother/preset-whole-units.json");
+        let codes = load("tests/fixtures/resolved/codes/brother.json");
         Brother {
             profile: effective.get("profile").clone(),
-            codes,
+            codes: codes.get("codes").items().to_vec(),
             machine: effective.get("machine").clone(),
         }
-        .field("toolCall", "trigger", trigger)
-        .field("addresses", "axes", texts(&["X", "Y", "Z", "A", "B", "C"]))
     }
 
-    /// The profile with `value` at `member` of its `part`.
+    /// The profile with `value` at `member` of its `part`; [`Json::Null`] takes the member away.
     fn field(mut self, part: &str, member: &str, value: Json) -> Brother {
         let part_with = with(self.profile.get(part), member, value);
         self.profile = with(&self.profile, part, part_with);
@@ -90,20 +69,6 @@ impl Brother {
             .unwrap_or_else(|| panic!("no entry {code}"));
         *entry = with(entry, key, value);
         self
-    }
-
-    /// The entry `code` with `param` for the parameter of its address.
-    fn param(self, code: &str, param: &str) -> Brother {
-        let param = json(param);
-        let entry = self
-            .codes
-            .iter()
-            .find(|entry| entry.get("code").as_str() == Some(code))
-            .expect("an entry");
-        let mut params: Vec<Json> = entry.get("params").items().to_vec();
-        params.retain(|old| old.get("address") != param.get("address"));
-        params.push(param);
-        self.entry(code, "params", Json::Arr(params))
     }
 
     fn run(&self, command: &str, params: &str, program: &[&str]) -> Answer {
@@ -216,17 +181,35 @@ impl Answer {
 
 #[test]
 fn a_feed_under_another_letter_is_named() {
-    // L is the feed for the part V (C p. 156, 160, 163). It is left, and the list says so.
+    // E is the feed for the part W and L the one for the part V (C p. 156, 160, 163). Both are
+    // left, and the list says so.
     let brother = Brother::new();
     for code in ["G81", "G82", "G86", "G181", "G182", "G186"] {
-        let first = format!("G99 {code} X10. Y5. Z-10. R2. F300. W3. V1. L100.");
-        let program = ["G90 G54", first.as_str(), "X20. L80.", "G80"];
+        let first = format!("G99 {code} X10. Y5. Z-10. R2. F300. W3. E200. V1. L100.");
+        let program = ["G90 G54", first.as_str(), "X20. E150. L80.", "G80"];
         let answer = brother.run("scale_feed", r#"{"percent": 50}"#, &program);
-        assert!(answer.text()[1].contains("F150. W3. V1. L100."), "{code}");
-        assert_eq!(answer.text()[2], "X20. L80.");
+        assert!(
+            answer.text()[1].contains("F150. W3. E200. V1. L100."),
+            "{code}"
+        );
+        assert_eq!(answer.text()[2], "X20. E150. L80.");
         let messages = answer.messages();
-        assert!(messages.contains(&format!("2 L100. is a feed of its own in {code}: ")));
-        assert!(messages.contains(&format!("3 L80. is a feed of its own in {code}: ")));
+        for word in ["2 E200.", "2 L100.", "3 E150.", "3 L80."] {
+            assert!(
+                messages.contains(&format!("{word} is a feed of its own in {code}: ")),
+                "{word}: {messages}"
+            );
+        }
+    }
+    // E is the feed on the way back of the boring cycles (C p. 159, 165).
+    for code in ["G85", "G89", "G185", "G189"] {
+        let first = format!("G99 {code} X10. Y5. Z-10. R2. F300. E200.");
+        let program = ["G90 G54", first.as_str(), "G80"];
+        let answer = brother.run("scale_feed", r#"{"percent": 50}"#, &program);
+        assert!(answer.text()[1].ends_with("F150. E200."), "{code}");
+        assert!(answer
+            .messages()
+            .contains(&format!("2 E200. is a feed of its own in {code}: ")));
     }
     // The L of a call is a count.
     let call = ["G90 G54", "M98 P1 L3", "G1 X4. F200."];
@@ -237,12 +220,8 @@ fn a_feed_under_another_letter_is_named() {
 #[test]
 fn the_drilling_feed_of_a_drill_and_tap_cycle_is_named_beside_its_pitch() {
     // E is the feed for the part Q in front of the thread, whose pitch is I (C p. 162, 163).
-    let feed = r#"{"address": "E", "label": "Feed for the drilled part", "min": 0,
-                   "unit": "feed", "position": "none"}"#;
+    let brother = Brother::new();
     for code in ["G177", "G178"] {
-        let brother = Brother::new()
-            .entry(code, "pitchFeed", Json::Bool(true))
-            .param(code, feed);
         let first = format!("G98 {code} X10. Y5. Z-10. R2. Q3. I1. S1000 E300.");
         let program = ["G90 G54", first.as_str(), "X20. E200.", "G80"];
         let answer = brother.run("scale_feed", r#"{"percent": 50}"#, &program);
@@ -250,6 +229,36 @@ fn the_drilling_feed_of_a_drill_and_tap_cycle_is_named_beside_its_pitch() {
         let messages = answer.messages();
         assert!(messages.contains(&format!("2 E300. is a feed of its own in {code}: ")));
         assert!(messages.contains(&format!("3 E200. is a feed of its own in {code}: ")));
+    }
+}
+
+#[test]
+fn a_cycle_with_a_second_feed_is_turned_mirrored_and_moved() {
+    // E is no position: the block is taken like one without it.
+    let brother = Brother::new();
+    let turn = r#"{"cx": 0, "cy": 0, "angle": 90, "decimals": "keep"}"#;
+    let flip = r#"{"about": "y-axis", "px": 0, "py": 0, "angle": 0, "decimals": "keep"}"#;
+    let shift = r#"{"dx": 0, "dy": 0, "dz": 10, "decimals": "keep"}"#;
+    for (code, rest) in [
+        ("G81", "F300. W3. E200. V1. L100."),
+        ("G85", "F300. E200."),
+        ("G177", "Q3. I1. S1000 E300."),
+    ] {
+        let first = format!("G98 {code} X10. Y5. Z-10. R2. {rest}");
+        let program = ["G90 G17 G54", first.as_str(), "X20. Y7. E150.", "G80"];
+        for (command, params, place, next) in [
+            ("rotate", turn, "X-5. Y10. Z-10. R2.", "X-7. Y20. E150."),
+            ("mirror", flip, "X-10. Y5. Z-10. R2.", "X-20. Y7. E150."),
+            ("translate", shift, "X10. Y5. Z0. R12.", "X20. Y7. E150."),
+        ] {
+            let answer = brother.run(command, params, &program);
+            let moved = format!("G98 {code} {place} {rest}");
+            assert_eq!(
+                answer.text(),
+                [program[0], &moved, next, program[3]],
+                "{command}"
+            );
+        }
     }
 }
 
@@ -320,8 +329,7 @@ fn the_tool_a_change_selects_is_loaded_by_the_next_change() {
         "G100 T1 L0",
         "G100",
     ];
-    let next = json(r##""(?<![A-Z])L(?<tool>\\d+|[#\\[]\\S*)""##);
-    let brother = Brother::new().field("toolCall", "next", next);
+    let brother = Brother::new();
     let answer = brother.run("tool_list", "{}", &program);
     let rows = answer.rows(&["tool", "line", "calls", "feed"]);
     // `L0` unloads the spindle: the last `G100` is no tool.
@@ -342,7 +350,8 @@ fn the_tool_a_change_selects_is_loaded_by_the_next_change() {
     assert_eq!(tools, ["T1", "T2"]);
 
     // Without the field the second change loads the first tool again.
-    let answer = Brother::new().run("tool_list", "{}", &program[..5]);
+    let plain = Brother::new().field("toolCall", "next", Json::Null);
+    let answer = plain.run("tool_list", "{}", &program[..5]);
     assert_eq!(answer.rows(&["tool", "calls"]), ["T1 2"]);
 }
 
@@ -355,8 +364,7 @@ fn a_dwell_is_timed_under_both_of_its_letters() {
     // P and X are both the time in seconds (C p. 48).
     let params = r#"{"motionUnits": "mm", "rapidX": 30000, "rapidY": 30000, "rapidZ": 20000,
                      "rapidKind": "straight", "toolChange": 4}"#;
-    let both = json(r#"{"seconds": ["P", "X"]}"#);
-    let brother = Brother::new().entry("G4", "dwell", both);
+    let brother = Brother::new();
     let message = |dialect: &Brother, program: &[&str]| -> String {
         let answer = dialect.run("time_estimate", params, program);
         answer
@@ -372,7 +380,7 @@ fn a_dwell_is_timed_under_both_of_its_letters() {
     assert!(!answer.contains("not estimated"), "{answer}");
     // Two times in one block: no manual says which one counts.
     assert!(message(&brother, &["G90 G54", "G4 X0.5 P1."]).contains("1 dwell"));
-    // One address, as the file has it now.
+    // With P alone the time in X is not counted.
     let one = Brother::new().entry("G4", "dwell", json(r#"{"seconds": "P"}"#));
     assert!(message(&one, &program).contains("dwell 0:01.0"));
 
@@ -386,17 +394,6 @@ fn a_dwell_is_timed_under_both_of_its_letters() {
     assert!(brother.expand(&program).text().contains(&"G4 P0.5"));
 }
 
-/// `M410` as the data can write it with the mark: no cycle and no parameter.
-fn pallet(home: &str) -> Brother {
-    let mut brother = Brother::new();
-    for code in ["M410", "M411"] {
-        brother = brother
-            .entry(code, "sets", json(home))
-            .entry(code, "params", Json::Null);
-    }
-    brother
-}
-
 #[test]
 fn a_pallet_change_takes_z_to_its_zero_point() {
     // `M410` and `M411` return Z to its origin first (C p. 280).
@@ -408,18 +405,19 @@ fn a_pallet_change_takes_z_to_its_zero_point() {
         "G98 G81 X10. Y5. Z-10. R2. F300.",
         "G80",
     ];
-    let marked = pallet(r#"{"home": ["Z"]}"#);
-    marked.expand(&program).refused(&["5 start-unknown"]);
+    let brother = Brother::new();
+    brother.expand(&program).refused(&["5 start-unknown"]);
     // Without the mark the expansion returns to a level the tool left long ago.
-    assert!(pallet("null").expand(&program).text().contains(&"G0 Z20."));
+    let plain = Brother::new().entry("M410", "sets", Json::Null);
+    assert!(plain.expand(&program).text().contains(&"G0 Z20."));
     // Z written again: the hole is expanded, and X and Y were never lost.
     program.insert(4, "G43 Z30. H1");
-    assert!(marked.expand(&program).text().contains(&"G0 Z30."));
+    assert!(brother.expand(&program).text().contains(&"G0 Z30."));
 
     // A distance behind it starts from no position of the program.
     let shift = r#"{"dx": 0, "dy": 0, "dz": 10, "decimals": "keep"}"#;
     let program = ["G90 G17 G54", "G0 X0. Y0. Z20.", "M411", "G91 Z5.", "G90"];
-    let answer = marked.run("translate", shift, &program);
+    let answer = brother.run("translate", shift, &program);
     assert_eq!(answer.text(), program);
     assert_eq!(answer.findings().len(), 1, "{}", answer.messages());
 }
@@ -435,17 +433,18 @@ fn calls_behind_the_program_end_list_programs() {
         "M98 P1",
         "N20 M98 P5",
     ];
-    let brother = || Brother::new().field("program", "callsAfterEnd", Json::Bool(true));
-    let rows = |dialect: Brother, program: &[&str]| {
+    let brother = Brother::new();
+    let rows = |dialect: &Brother, program: &[&str]| {
         let answer = dialect.run("program_checks", "{}", program);
         answer.rows(&["line", "checkId"])
     };
-    assert!(rows(brother(), &list).is_empty());
-    assert_eq!(rows(Brother::new(), &list), ["5 programFrame"]);
+    assert!(rows(&brother, &list).is_empty());
+    let plain = Brother::new().field("program", "callsAfterEnd", Json::Null);
+    assert_eq!(rows(&plain, &list), ["5 programFrame"]);
     // Anything else behind the end still never runs.
     for last in ["G0 X5.", "M98 P#1"] {
         let program = [&list[..], &[last]].concat();
-        assert_eq!(rows(brother(), &program), ["7 programFrame"], "{last}");
+        assert_eq!(rows(&brother, &program), ["7 programFrame"], "{last}");
     }
 }
 
@@ -456,11 +455,7 @@ fn calls_behind_the_program_end_list_programs() {
 #[test]
 fn a_level_under_i_or_j_is_no_arc_centre() {
     // I and J of the cycle for two walls are positions in Z (C p. 163, 164).
-    let mut brother = Brother::new();
-    for code in ["G181", "G182"] {
-        // The depth without the mark that makes the command leave the whole cycle.
-        brother = brother.param(code, r#"{"address": "Z", "label": "Hole bottom"}"#);
-    }
+    let brother = Brother::new();
     for code in ["G181", "G182"] {
         let first = format!("G99 {code} X10. Y20. Z-30. R2. I-5. J-20. F300.");
         let program = [
@@ -489,9 +484,7 @@ fn a_level_under_i_or_j_is_no_arc_centre() {
 #[test]
 fn a_spindle_angle_is_not_scaled_with_the_axes() {
     // R of `M19` is the angle the spindle stops at (C p. 266).
-    let angle = r#"{"address": "R", "label": "Spindle angle", "min": -360, "max": 360,
-                    "unit": "angle", "position": "none"}"#;
-    let brother = Brother::new().param("M19", angle);
+    let brother = Brother::new();
     let program = ["G90 G17 G54", "M19 R90. X10."];
     let answer = brother.double(r#"["X", "R"]"#, &program);
     assert_eq!(answer.text(), ["G90 G17 G54", "M19 R90. X20."]);

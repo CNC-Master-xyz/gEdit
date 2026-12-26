@@ -37,7 +37,11 @@
     "tcpTableSetting": ""
   },
   "addresses": { "axes": ["X", "Y", "Z", "A", "B", "C"] },
-  "toolCall": { "trigger": "(?<![A-Z])(?:M0*6|G0*100)(?![\\d.])" },
+  "toolCall": {
+    "trigger": "(?<![A-Z])(?:M0*6|G0*100)(?![\\d.])",
+    "next": "(?<![A-Z])L(?<tool>\\d+|[#\\[]\\S*)"
+  },
+  "program": { "callsAfterEnd": true },
   "outline": [
     { "kind": "program", "pattern": "^\\s*[O:](?<name>\\d+)" },
     { "kind": "comment", "pattern": "^\\s*\\((?<text>[^)]*)\\)\\s*$" },

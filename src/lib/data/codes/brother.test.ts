@@ -237,9 +237,9 @@ describe('moves', () => {
 
   it('a dwell is a time in P or X, in seconds with a point, and never a count', () => {
     for (const a of ['P', 'X']) expect(param('G4', a)?.unit, a).toBe('dwell');
-    // P is the word of the dwell in G82 too, in the same unit: Expand Drilling Cycles copies it.
-    expect(entry('G4').dwell).toEqual({ seconds: 'P' });
-    expect(entry('G4').description).toMatch(/Time Estimate reads only P/);
+    // Both letters are timed. P first: Expand Drilling Cycles writes the dwell of G82 with it.
+    expect(entry('G4').dwell).toEqual({ seconds: ['P', 'X'] });
+    expect(entry('G4').description).not.toMatch(/Time Estimate/);
     for (const code of [...DRILLING, 'G74', 'G84']) {
       expect(param(code, 'P'), code).toMatchObject({ unit: 'dwell', position: 'none' });
       expect(param(code, 'P')?.expandRole, code).toBe(code === 'G82' ? 'dwell' : undefined);
@@ -364,24 +364,24 @@ describe('the cycles', () => {
     }
   });
 
-  it('E is described in no cycle and G177 and G178 have no pitchFeed, so Scale Feed says that it left an E', () => {
-    for (const code of ['G81', 'G82', 'G85', 'G86', 'G89', 'G181', 'G182', 'G185', 'G186', 'G189', 'G177', 'G178']) {
-      expect(param(code, 'E'), code).toBeUndefined();
-      expect(entry(code).pitchFeed, code).toBeUndefined();
-      expect(entry(code).description, code).toMatch(/Scale Feed changes only F.* names (an|the) E it has left/);
-      // An L that is a feed is named by nothing yet: the text has to say it.
-      if (param(code, 'L')?.unit === 'feed') expect(entry(code).description, code).toMatch(/but not an L: change both yourself/);
+  it('E is a feed in every cycle that reads one, so Scale Feed names the E and the L it has left', () => {
+    const withE = ['G81', 'G82', 'G85', 'G86', 'G89', 'G181', 'G182', 'G185', 'G186', 'G189', 'G177', 'G178'];
+    expect(DB.codes.filter((e) => e.group === 'cycle' && e.params?.some((p) => p.address === 'E' && p.unit === 'feed')).map((e) => e.code).sort()).toEqual([...withE].sort());
+    for (const code of withE) {
+      expect(param(code, 'E'), code).toMatchObject({ unit: 'feed', min: 0, position: 'none' });
+      const left = param(code, 'L')?.unit === 'feed' ? /names the E and the L it has left: change them yourself/ : /names the E it has left: change that one yourself/;
+      expect(entry(code).description, code).toMatch(left);
     }
   });
 
-  it('I and J of the cycles for two walls are levels in Z: the mark on Z keeps Multiply X and Y out of the whole cycle', () => {
-    // Address Arithmetic takes I and J for arc centres. Without the mark G181 I-5. J-20. became I-10. J-40.
-    for (const code of ['G181', 'G182', 'G185', 'G186', 'G189']) {
-      expect(param(code, 'Z'), code).toMatchObject({ unit: 'length', lengthAlong: 'plane' });
-      expect(param(code, 'Z')?.position, code).toBeUndefined();
-      expect(entry(code).description, code).toMatch(/When X or Y is multiplied or divided/);
+  it('I and J of the cycles for two walls are levels in Z, and the depth is a plain position', () => {
+    // C p. 163, 164. The mark that kept Multiply X and Y out of the whole cycle is gone: the
+    // command takes I and J with Z (tests/brother.rs of the crate).
+    for (const code of DRILLING) {
+      expect(param(code, 'Z')?.lengthAlong, code).toBeUndefined();
+      expect(param(code, 'Z')?.unit, code).toBeUndefined();
+      expect(entry(code).description, code).not.toMatch(/Address Arithmetic/);
     }
-    for (const code of DRILLING.filter((c) => !/^G18/.test(c))) expect(param(code, 'Z')?.lengthAlong, code).toBeUndefined();
   });
 
   it('spindle angles are angles, W and V are distances, I and J of the cycles for two walls are positions', () => {
@@ -399,8 +399,7 @@ describe('the cycles', () => {
       const roles = (entry(code).params ?? []).filter((p) => p.expandRole).map((p) => p.address);
       expect(roles.sort(), code).toEqual((code === 'G73' || code === 'G83' ? [...plain, 'Q'] : code === 'G82' ? [...plain, 'P'] : plain).sort());
     }
-    // A word without a description is not kept for the next holes (`word_data` of the crate's cycles.rs):
-    // "G85 … E200." then "X20." would feed back at F. In G81 the W or V beside E is kept and refuses them.
+    // The way back runs at E where E is written, and an expansion knows only F.
     for (const code of ['G85', 'G89']) expect(entry(code).expand, code).toBeUndefined();
     // Without Q and W the hole is drilled in one go: no field may ask for Q.
     for (const code of ['G73', 'G83']) expect(param(code, 'Q')?.required, code).toBeUndefined();
@@ -409,7 +408,7 @@ describe('the cycles', () => {
   it('every tapping cycle carries the flags and starts the spindle, and the pitch is no feed', () => {
     const all = [...TAPS, 'G133', 'G134'].sort();
     expect(DB.codes.filter((e) => e.tapping).map((e) => e.code).sort()).toEqual(all);
-    expect(DB.codes.filter((e) => e.pitchFeed).map((e) => e.code).sort()).toEqual([...all.filter((c) => c !== 'G177' && c !== 'G178'), 'G33', ...THREADS].sort());
+    expect(DB.codes.filter((e) => e.pitchFeed).map((e) => e.code).sort()).toEqual([...all, 'G33', ...THREADS].sort());
     for (const code of all) expect(entry(code).sets, code).toEqual({ cycle: 'start', spindle: 'on' });
     for (const code of all.filter((c) => c !== 'G74' && c !== 'G84')) {
       expect(param(code, 'I'), code).toMatchObject({ unit: 'length', position: 'none' });
@@ -549,20 +548,19 @@ describe('M codes that change more than a switch', () => {
     }
   });
 
-  it('the angle of M19 is marked as a number, so multiplying X and R together leaves it', () => {
-    expect(param('M19', 'R')).toMatchObject({ unit: 'count', decimals: true, min: -360, max: 360 });
+  it('the word of M19 is an angle', () => {
+    expect(param('M19', 'R')).toMatchObject({ unit: 'angle', min: -360, max: 360 });
   });
 
-  it('M410 and M411 take Z to its zero point: a one-block cycle, so Expand Drilling Cycles does not go back to the old height', () => {
+  it('M410 and M411 take Z to its zero point, so Expand Drilling Cycles does not go back to the old height', () => {
+    // C p. 280.
+    expect(DB.codes.filter((e) => e.sets?.home).map((e) => e.code)).toEqual(['M410', 'M411']);
     for (const code of ['M410', 'M411']) {
-      expect(entry(code).sets, code).toEqual({ cycle: 'start' });
+      expect(entry(code).sets, code).toEqual({ home: ['Z'] });
       expect(entry(code).modal, code).toBeUndefined();
-      expect(entry(code).expand, code).toBeUndefined();
-      // One word with `none` makes the cycle known to Translate, Rotate and Mirror. `call: true` or `other` would
-      // make them refuse every program with a pallet change.
-      expect(entry(code).params?.map((p) => p.position), code).toEqual(['none']);
+      expect(entry(code).params, code).toBeUndefined();
       expect(entry(code).call, code).toBeUndefined();
-      expect(entry(code).description, code).toMatch(/Expand Drilling Cycles refuses/);
+      expect(entry(code).description, code).toMatch(/without a new Z, Expand Drilling Cycles changes nothing/);
     }
     // The manual of this control does not say where Z stands after M200: the text warns.
     expect(entry('M200').description).toMatch(/does not say where Z stands afterwards.*write Z again/);

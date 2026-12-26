@@ -418,6 +418,7 @@
       }
     ],
     "program": {
+      "callsAfterEnd": true,
       "end": [
         "(?<![A-Z])M0*(30|2)(?!\\d)"
       ],
@@ -521,6 +522,7 @@
     },
     "toolCall": {
       "ignore": "^(?:(?!(?<![A-Z])T\\d).)*(?<![A-Z])T0+(?!\\d)",
+      "next": "(?<![A-Z])L(?<tool>\\d+|[#\\[]\\S*)",
       "tool": "(?<![A-Z])T(?<tool>\\d+)",
       "toolFrom": "same-line-or-last",
       "trigger": "(?<![A-Z])(?:M0*6|G0*100)(?![\\d.])"
