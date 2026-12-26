@@ -1733,6 +1733,8 @@ comment there and `G04 X2.` a dwell, and the Sinumerik dialect sees a bracket an
 - **Remove comments** and **Convert case** refuse it when one of the lines they get is in the ISO
   part, because they do not know its comments in round brackets. Select the lines of a Siemens part
   and run the command on them;
+- **Edit Cycle** refuses with the cursor in the ISO part: a `G81` there is no cycle it knows, and a
+  `CYCLE81` would be the wrong language;
 - **Insert spaces**, **Remove empty lines** and **Block skip** work as usual. *Remove block skip*
   leaves a `/` in the middle of an ISO block where it is, because only ISO mode has it there.
 

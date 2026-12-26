@@ -10,6 +10,7 @@
 //    function here finds the same block, so that the app can say it before it opens the form.
 //    `tests/fixtures/iso-switch.json` holds the two to each other.
 //  - the text commands that have to find the comments or the jumps (`TEXT_COMMANDS`).
+//  - Edit Cycle, at a cursor in that part (`isoModeAfter`).
 
 import type { Msg } from '$lib/app/types';
 import { normalizeCode } from '$lib/core/codes/lookup';
@@ -61,6 +62,11 @@ export function isoSwitch(lines: readonly string[], cp: CompiledProfile, codes: 
   let found = false;
   const last = walk(lines, cp, codes, (line) => (found = line >= from));
   return found ? last : null;
+}
+
+/** The word that switched to the ISO dialect and is still in force behind the last of `lines`. */
+export function isoModeAfter(lines: () => readonly string[], cp: CompiledProfile, codes: CodeDb): IsoSwitch | null {
+  return switches(codes) ? walk(lines(), cp, codes, () => false) : null;
 }
 
 /**

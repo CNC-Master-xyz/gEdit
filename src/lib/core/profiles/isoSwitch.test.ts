@@ -6,7 +6,7 @@ import fanuc from '$lib/data/codes/fanuc.json';
 import sinumerik from '$lib/data/codes/sinumerik.json';
 import { t } from '$lib/i18n';
 import { cpOf } from '../../../../tests/unit/helpers/profiles';
-import { isoSwitch, isoSwitchRefusal, isoTextRefusal, SPEED_COMMANDS, TEXT_COMMANDS } from './isoSwitch';
+import { isoModeAfter, isoSwitch, isoSwitchRefusal, isoTextRefusal, SPEED_COMMANDS, TEXT_COMMANDS } from './isoSwitch';
 import { POSITION_COMMANDS } from './positionsUnread';
 
 const shared = JSON.parse(readFileSync(fileURLToPath(new URL('../../../../tests/fixtures/iso-switch.json', import.meta.url)), 'utf8')) as {
@@ -43,6 +43,14 @@ describe('a program that switches to the ISO dialect (G291)', () => {
   it('counts only the blocks from a line on when it is asked to', () => {
     // MIXED: the switch in line 3, one ISO block in line 4, back in line 5.
     expect([1, 3, 4, 5, 6].map((from) => isoSwitch(MIXED, cp, codes, from)?.line ?? null)).toEqual([3, 3, 3, null, null]);
+  });
+
+  it('knows whether a line stands in the ISO part', () => {
+    expect(MIXED.map((_, i) => isoModeAfter(() => MIXED.slice(0, i + 1), cp, codes)?.line ?? null)).toEqual([null, null, 3, 3, null, null]);
+    const never = (): readonly string[] => {
+      throw new Error('read');
+    };
+    expect(isoModeAfter(never, cpOf('fanuc-gcode'), fanuc as unknown as CodeDb)).toBeNull();
   });
 
   it('refuses the text commands that look for comments or jumps, by the lines they need', () => {
