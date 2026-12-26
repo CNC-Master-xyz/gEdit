@@ -36,7 +36,6 @@ use crate::lex::{self, CompiledProfile, Kind, LineState, NumericLiteral, Token};
 use crate::machine::{self, Reading};
 use crate::modal::{self, ModalInterpreter};
 use crate::re::Regex;
-use crate::thread_words;
 
 // ---------------------------------------------------------------------------
 // The geometry vocabulary
@@ -1371,6 +1370,8 @@ pub struct Flow<'a> {
     /// The number of the program the walk is in, as far as a line has written it.
     program: Option<String>,
     pending: HashMap<String, Vec<Rc<Snap>>>,
+    /// The last block with a jump, a loop, a branch or a call of a part of this program.
+    pub left: i64,
     labels: HashMap<String, Rc<Snap>>,
     stack: Vec<(&'static str, Rc<Snap>)>,
     numbers: Vec<String>,
@@ -1474,6 +1475,7 @@ impl<'a> Flow<'a> {
             locals,
             program: None,
             pending: HashMap::new(),
+            left: i64::MIN,
             labels: HashMap::new(),
             stack: Vec::new(),
             numbers: Vec::new(),
@@ -1714,10 +1716,9 @@ pub struct PathTracker<'a> {
     pub all_heads: BTreeSet<String>,
     /// The position of every axis, in column values, or `None` while it is not known.
     pub pos: Positions,
-    /// The rotary axes the program last turned by a value that is not known (`B#1`), where such
-    /// an axis refuses like one that stands turned ([`thread_words::kept_by`]: Mazak series T).
+    /// The rotary axes the program last turned by a value that is not known (`B#1`): such an
+    /// axis refuses like one that stands turned.
     pub unread_turns: BTreeSet<String>,
-    keeps_unread_turns: bool,
     /// The pole (Klartext `CC`), by axis.
     pub pole: Rc<OrdMap<Decimal>>,
     /// The last polar radius and angle about the pole.
@@ -1821,7 +1822,6 @@ impl<'a> PathTracker<'a> {
             pos.insert(axis, None);
         }
         let flow_state = Flow::new(codes, &axes, local_jumps(cp, profile));
-        let keeps_unread_turns = thread_words::kept_by(&entries);
         PathTracker {
             reach_on: reach,
             flow_on: flow,
@@ -1840,7 +1840,6 @@ impl<'a> PathTracker<'a> {
             all_heads,
             pos,
             unread_turns: BTreeSet::new(),
-            keeps_unread_turns,
             pole: Rc::new(OrdMap::new()),
             last_polar: None,
             report_units: None,
@@ -2120,7 +2119,10 @@ impl<'a> PathTracker<'a> {
                         out.entries
                             .push((entry, canonical(entry, &code), token.kind));
                         out.ids.push(i);
-                    } else if self.code_heads.contains(&address) && token.value.is_some() {
+                    } else if self.code_heads.contains(&address)
+                        && !token.value_text.as_deref().unwrap_or("").is_empty()
+                    {
+                        // A number the database does not have, or a variable (`G#10`).
                         out.words.push(token.text.clone());
                     }
                 }
@@ -2179,7 +2181,7 @@ impl<'a> PathTracker<'a> {
     /// Moves the path by one block; false when the block writes nothing that can.
     fn block(&mut self, step: &mut Step<'a>, tokens: &[Token], line: i64, record: bool) -> bool {
         let moved = self.block_moves(step, tokens, line, record);
-        if self.keeps_unread_turns && step.kind != "data" {
+        if step.kind != "data" {
             for read in &step.reads {
                 if !self.axes.angular.contains(&read.axis) {
                     continue;
@@ -4802,6 +4804,7 @@ impl<'a> PathTracker<'a> {
         unsure: &mut BTreeSet<String>,
         unwritten: &mut BTreeSet<String>,
     ) {
+        self.flow.left = line;
         let fp = self.interp.fingerprint();
         let written: String = significant(tokens)
             .iter()

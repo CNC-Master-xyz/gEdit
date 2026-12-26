@@ -1202,6 +1202,7 @@ fn setting_json(setting: &Setting, key: &str) -> Json {
 /// [`ModalInterpreter::state`]. The rules (AD-19, 1 to 17) are stated in `_nc_modal.py`; each
 /// is named below where it is applied. A block, not a line: a continued line (Klartext `~`,
 /// Okuma `$`) belongs to the block above it.
+#[derive(Clone)]
 pub struct ModalInterpreter<'a> {
     cp: Option<&'a CompiledProfile>,
     /// The code database the interpreter was given.

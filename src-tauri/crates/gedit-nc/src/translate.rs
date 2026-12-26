@@ -15,6 +15,7 @@ use std::rc::Rc;
 use crate::code_entry::{self, CallReading, CallSigns, CodeEntries};
 use crate::decimal::{Context, Decimal};
 use crate::geom::{self, Op, Refusal, WordRole, Written, Wrote};
+use crate::in_force::InForce;
 use crate::json::{py_repr, Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::machine;
@@ -412,6 +413,8 @@ struct Line {
     block: i64,
     /// (start, end, text) of every word that moves.
     edits: Vec<Edit>,
+    /// The axes those words move.
+    axes: BTreeSet<String>,
     refusals: Vec<Refusal>,
     notes: Vec<Refusal>,
     /// The words added to the selection's first move: (axis, the word as written).
@@ -430,6 +433,7 @@ impl Line {
             text: text.to_string(),
             block,
             edits: Vec::new(),
+            axes: BTreeSet::new(),
             refusals: Vec::new(),
             notes: Vec::new(),
             added: Vec::new(),
@@ -705,6 +709,17 @@ struct Run<'a> {
     pairs: Option<ContourPairs>,
     contour_lines: HashSet<i64>,
     pair_calls: HashSet<i64>,
+    /// What is in force on the ways that do not follow the text.
+    in_force: InForce,
+    /// The lines of the selection.
+    selected: (i64, i64),
+    /// The first code above the selection that the database does not know, and its line.
+    unknown_above: Option<(String, i64)>,
+    /// The axes on which the tool may stand somewhere else than in written order, because
+    /// another way comes to this block and no block since has written them.
+    elsewhere: BTreeSet<String>,
+    /// Where that way comes from, for a message.
+    elsewhere_from: String,
 }
 
 impl<'a> Run<'a> {
@@ -767,6 +782,11 @@ impl<'a> Run<'a> {
             pairs: None,
             contour_lines: HashSet::new(),
             pair_calls: HashSet::new(),
+            in_force: InForce::default(),
+            selected: (1, i64::MAX),
+            unknown_above: None,
+            elsewhere: BTreeSet::new(),
+            elsewhere_from: String::new(),
         }
     }
 
@@ -881,6 +901,12 @@ impl<'a> Run<'a> {
             self.note_rotary(&step, false, None);
             if self.is_selection {
                 self.note_last_words(&step);
+                if self.unknown_above.is_none() {
+                    self.unknown_above =
+                        geom::unknown_code(&step, &self.tracker).map(|code| (code, step.line));
+                }
+                self.note_way_to(step.line);
+                self.settle_elsewhere(&step);
             }
         }
         if !preceding.is_empty() && self.is_selection {
@@ -938,7 +964,12 @@ impl<'a> Run<'a> {
                 self.refuse_level(li);
             }
             if self.is_selection {
+                if self.note_way_to(number) {
+                    // The tool also comes here from a block this run does not move.
+                    self.outside = None;
+                }
                 self.check_outside(li, &step)?;
+                self.settle_elsewhere(&step);
                 if self.outside.as_ref().is_some_and(|o| !o.is_empty()) {
                     self.note_last_words(&step);
                 }
@@ -958,7 +989,112 @@ impl<'a> Run<'a> {
             self.walk_below(state, following, base_line + lines.len() as i64);
         }
         self.settle_rotary();
+        self.settle_ways();
+        if self.is_selection {
+            self.settle_above();
+        }
         Ok(())
+    }
+
+    /// Whether a jump, a loop or a call that this selection does not hold sends the program to
+    /// `line`: the tool may stand anywhere then. One above the selection to a block above it is
+    /// the tracker's.
+    fn note_way_to(&mut self, line: i64) -> bool {
+        let (first, last) = self.selected;
+        let (from, to) = match line < first {
+            true => (i64::MIN, first - 1),
+            false => (first, last),
+        };
+        let Some(source) = self.in_force.arrives(line, from, to) else {
+            return false;
+        };
+        self.elsewhere = AXES.iter().map(|axis| axis.to_string()).collect();
+        self.elsewhere_from = self.in_force.origin(source);
+        true
+    }
+
+    /// The axes a block writes: the tool stands there on every way.
+    fn settle_elsewhere(&mut self, step: &Step<'a>) {
+        if self.elsewhere.is_empty() {
+            return;
+        }
+        for read in &step.reads {
+            if read.incremental == Some(false) {
+                self.elsewhere.remove(&read.axis);
+            }
+        }
+    }
+
+    /// Refuses a block that would be moved, once for each reason.
+    fn refuse(&mut self, li: usize, reason: &str, detail: &str) {
+        let line = &mut self.lines[li];
+        if !line.refusals.iter().any(|r| r.reason == reason) {
+            let written = quote(&line.text);
+            line.refusals
+                .push(Refusal::new(line.number, reason, &written, detail));
+        }
+    }
+
+    /// A block that also runs with something else in force: after a jump, on the next pass of a
+    /// loop, in a called program. A rotary axis that stands turned on such a way refuses it, and
+    /// in a selection so does another modal state (on a whole program the tracker says that).
+    fn settle_ways(&mut self) {
+        if self.in_force.is_plain() {
+            return;
+        }
+        let changed: Vec<usize> = (0..self.lines.len())
+            .filter(|li| !self.lines[*li].edits.is_empty())
+            .collect();
+        for li in &changed {
+            let number = self.lines[*li].number;
+            let tool_axis = self.lines[*li].axes.contains(self.tool_axis());
+            for other in self.in_force.at(number) {
+                let at = other.origin.clone();
+                if self.is_selection && !self.in_force.same_modes(number, &other, tool_axis) {
+                    self.refuse(*li, "jump", &format!("{}{}", geom::OTHER_WAY, at));
+                }
+                if other.after.tcp {
+                    continue;
+                }
+                let turning = |axis: &String| self.rotary.turning(axis);
+                let axes: BTreeSet<String> =
+                    self.lines[*li].axes.iter().flat_map(turning).collect();
+                if let Some(axis) = self.in_force.turned_on(number, &other, &axes) {
+                    self.refuse(
+                        *li,
+                        "rotary-turned",
+                        &format!("{}{}|{}", geom::OTHER_WAY, axis, at),
+                    );
+                }
+            }
+        }
+        if self.in_force.gave_up {
+            if let Some(li) = changed.first() {
+                self.refuse(*li, "jump", geom::TOO_MANY_WAYS);
+            }
+        }
+    }
+
+    /// What stands around a selection and refuses the whole program refuses the selection too: a
+    /// code nobody knows above it, and a jump that does not say where it goes.
+    fn settle_above(&mut self) {
+        let Some(li) = self.lines.iter().position(|line| !line.edits.is_empty()) else {
+            return;
+        };
+        let (first, last) = self.selected;
+        let changed = self.lines.iter().filter(|line| !line.edits.is_empty());
+        let around = || self.in_force.unknown_in(changed.map(|line| line.number));
+        if let Some((code, line)) = self.unknown_above.clone().or_else(around) {
+            self.refuse(
+                li,
+                "unknown-code",
+                &format!("{}{} (line {})", geom::UNKNOWN_ABOVE, code, line),
+            );
+        }
+        if let Some(lost) = self.in_force.lost_into(first, last) {
+            let detail = format!("{}{} (line {})", geom::LOST_JUMP, lost.text, lost.line);
+            self.refuse(li, "jump", &detail);
+        }
     }
 
     /// Whether the block runs a drilling cycle that returns to a level set in another block
@@ -1182,7 +1318,9 @@ impl<'a> Run<'a> {
                 }
             }
         }
+        let axes = roles.iter().filter(|role| geom::affects(role, &op));
         let line = &mut self.lines[li];
+        line.axes = axes.filter_map(|role| role.axis.clone()).collect();
         line.edits = edits;
         line.tool_edits.extend(tool_edits);
         line.refusals.extend(refusals);
@@ -1853,7 +1991,9 @@ impl<'a> Run<'a> {
         {
             return Ok(false);
         }
-        if self.contour_lines.contains(&self.lines[li].number) {
+        if self.contour_lines.contains(&self.lines[li].number)
+            || missing.iter().any(|axis| self.elsewhere.contains(axis))
+        {
             return Ok(false);
         }
         let (before_event, after_event) = position_events(step);
@@ -1956,6 +2096,7 @@ impl<'a> Run<'a> {
             added.push((axis.clone(), written.text));
         }
         let line = &mut self.lines[li];
+        line.axes.extend(added.iter().map(|(axis, _)| axis.clone()));
         line.edits.extend(edits);
         line.added.extend(added);
         Ok(true)
@@ -1972,6 +2113,12 @@ impl<'a> Run<'a> {
     }
 
     fn refuse_start(&mut self, li: usize, detail: &str) {
+        let other = format!("{}{}", geom::OTHER_WAY, self.elsewhere_from);
+        let detail = if self.elsewhere.is_empty() || detail == CONTOUR_START {
+            detail
+        } else {
+            &other
+        };
         let line = &mut self.lines[li];
         if !line.refusals.iter().any(|r| r.reason == "selection-start") {
             let written = quote(&line.text);
@@ -2165,6 +2312,9 @@ fn own_text(refusal: &Refusal) -> Option<String> {
     }
     if refusal.reason == "selection-start" && refusal.detail == CONTOUR_START {
         return Some(CONTOUR_START_TEXT.to_string());
+    }
+    if let Some(text) = geom::way_text(refusal) {
+        return Some(text);
     }
     if let Some((_, text)) = RUN_REASONS.iter().find(|(r, _)| *r == refusal.reason) {
         return Some(text.to_string());
@@ -2554,6 +2704,9 @@ fn main(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
     }
     run.is_selection = scope.selection;
     let following = run::following_lines(context);
+    let program = run::whole_program(context, scope, setup.lines, following.as_deref());
+    run.in_force = InForce::read(&setup.cp, &setup.codes, &program.lines, program.first);
+    run.selected = (base_line, base_line + setup.lines.len() as i64 - 1);
     run.walk(
         &scope.preceding,
         setup.lines,

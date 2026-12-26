@@ -1,0 +1,1015 @@
+//! What is in force at a block when the program comes to it another way than from the block
+//! written above it: over a jump, at the start of a loop that runs again, in a called program,
+//! behind a block that may be skipped.
+//!
+//! The position commands judge a program in written order. [`InForce::read`] follows every other
+//! way ([`crate::ways`]) from where it leaves the text until the same is in force as in written
+//! order, and keeps what differs in between ([`InForce::at`]). A command asks there before it
+//! changes a block: one that would be left alone with what another way brings must not change.
+//!
+//! Two things are kept beside the modal state: whether a rotary axis stands turned, and whether a
+//! code the database does not know has been read. A jump whose target the text does not say is in
+//! [`InForce::lost`].
+
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::rc::Rc;
+
+use crate::block::{self, BlockLine};
+use crate::code_entry::CodeEntries;
+use crate::data_entry::DataEntry;
+use crate::decimal::Decimal;
+use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
+use crate::modal::{self, FeedModeTracker, ModalInterpreter, Rotary, RotaryState};
+use crate::path;
+use crate::run;
+use crate::ways::{Body, Ways, WaysReader};
+
+/// How deep calls are followed into calls.
+const DEPTH: usize = 12;
+/// The blocks a run reads again on other ways, beside twice its length.
+const READS: usize = 200_000;
+/// The blocks a run passes on other ways, beside ten times its length.
+const STEPS: usize = 2_000_000;
+
+/// What is in force at one point of the program, as far as a position command asks.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Held {
+    pub distance: String,
+    pub units: String,
+    pub plane: String,
+    pub diameter: String,
+    /// The codes of the open frames, the innermost last.
+    pub frames: Vec<String>,
+    /// The code that selected the machine's coordinate system, or one nobody can tell.
+    pub system: Option<String>,
+    pub tcp: bool,
+    /// The cycle that runs at every position.
+    pub cycle: Option<String>,
+    pub rotary: BTreeMap<String, Rotary>,
+    /// A code turned the rotary axes to an angle it computes (`CYCLE800`, `PLANE … TURN`).
+    pub swung: bool,
+    /// The arc direction (`G2`), while one is in force.
+    pub arc: Option<String>,
+    /// The side of the radius compensation (`G41`), while one is in force.
+    pub side: Option<String>,
+}
+
+impl Held {
+    /// The rotary axes that stand turned, or whose angle is not known.
+    pub fn turned(&self) -> impl Iterator<Item = &str> {
+        let turned = |state: &Rotary| matches!(state, Rotary::Turned | Rotary::Unknown);
+        self.rotary
+            .iter()
+            .filter(move |(_, state)| turned(state))
+            .map(|(axis, _)| axis.as_str())
+    }
+}
+
+/// A code the database does not know, and its line.
+pub type Unknown = (String, i64);
+
+/// What is in force at a block the program reaches another way.
+#[derive(Clone, Debug)]
+pub struct Other {
+    /// Where the program comes from, for a message: `line 5 (IF[#1EQ1]GOTO9)`.
+    pub origin: String,
+    /// Before the block and after its own codes.
+    pub before: Rc<Held>,
+    pub after: Rc<Held>,
+    /// The first unknown code read on this way.
+    pub unknown: Option<Unknown>,
+}
+
+/// A jump whose target the text does not say.
+#[derive(Clone, Debug)]
+pub struct Lost {
+    pub line: i64,
+    pub text: String,
+    /// The lines it may go to.
+    pub reach: std::ops::RangeInclusive<i64>,
+}
+
+/// The program on its other ways.
+#[derive(Debug, Default)]
+pub struct InForce {
+    first: i64,
+    /// The block of every line, while the program has another way than the written order.
+    blocks: Vec<u32>,
+    /// By block: the states before and after it, and the block the way leaves the text at.
+    others: HashMap<u32, Vec<(u32, u32, u32)>>,
+    states: Vec<(Rc<Held>, Option<Unknown>)>,
+    main: Vec<(u32, u32)>,
+    starts: Vec<i64>,
+    /// The text of a line the program leaves.
+    texts: HashMap<i64, String>,
+    /// The line of a block another way comes to -> the lines it comes from.
+    pub arrivals: BTreeMap<i64, Vec<i64>>,
+    pub lost: Vec<Lost>,
+    /// The program has too many ways to follow them all.
+    pub gave_up: bool,
+}
+
+impl InForce {
+    /// Reads `lines`, the whole program as far as it is known; the first one has the number
+    /// `first`.
+    pub fn read<'a>(
+        cp: &'a CompiledProfile,
+        entries: &Rc<CodeEntries<'a>>,
+        lines: &[&str],
+        first: i64,
+    ) -> InForce {
+        if !leaves_order(cp, entries, lines) {
+            return InForce {
+                first,
+                ..InForce::default()
+            };
+        }
+        let mut reader = Reader::new(cp, entries, lines, first);
+        reader.read();
+        reader.follow();
+        reader.finish()
+    }
+
+    /// The program has no other way than the one written.
+    pub fn is_plain(&self) -> bool {
+        self.blocks.is_empty()
+    }
+
+    /// The other ways to the block of `line` on which something else is in force there than in
+    /// written order.
+    pub fn at(&self, line: i64) -> Vec<Other> {
+        let place = usize::try_from(line - self.first).ok();
+        let Some(node) = place.and_then(|at| self.blocks.get(at)) else {
+            return Vec::new();
+        };
+        let found = self.others.get(node).map_or(&[][..], Vec::as_slice);
+        found
+            .iter()
+            .map(|(before, after, from)| Other {
+                origin: self.origin(self.starts[*from as usize]),
+                before: Rc::clone(&self.states[*before as usize].0),
+                after: Rc::clone(&self.states[*after as usize].0),
+                unknown: self.states[*after as usize].1.clone(),
+            })
+            .collect()
+    }
+
+    /// What is in force in written order: before the block of `line`, and after its codes.
+    pub fn written(&self, line: i64) -> Option<(&Held, &Held)> {
+        let place = usize::try_from(line - self.first).ok()?;
+        let (before, after) = self.main[*self.blocks.get(place)? as usize];
+        Some((
+            self.states[before as usize].0.as_ref(),
+            self.states[after as usize].0.as_ref(),
+        ))
+    }
+
+    /// Behind the codes of the block of `line` the same modes, plane, units and frame are in force
+    /// on the way `other` as in written order, and with `cycles` the same running cycle: it
+    /// decides what a word on the tool axis is.
+    pub fn same_modes(&self, line: i64, other: &Other, cycles: bool) -> bool {
+        self.written(line).is_none_or(|(_, after)| {
+            let other = &other.after;
+            after.distance == other.distance
+                && after.units == other.units
+                && after.plane == other.plane
+                && after.diameter == other.diameter
+                && after.frames == other.frames
+                && after.system == other.system
+                && after.tcp == other.tcp
+                && (!cycles || after.cycle == other.cycle)
+        })
+    }
+
+    /// The first of the rotary `axes` that stands turned (or at an angle nobody knows) at the
+    /// block of `line` on the way `other`, and does not in written order.
+    pub fn turned_on(&self, line: i64, other: &Other, axes: &BTreeSet<String>) -> Option<String> {
+        let (before, after) = self.written(line)?;
+        let turned = |held: &Held, axis: &str| held.turned().any(|turned| turned == axis);
+        let new = |axis: &&String| {
+            let there = turned(&other.before, axis) || turned(&other.after, axis);
+            let swung = other.before.swung && !before.swung;
+            // Turned in written order too: the command has judged that, except where tool centre
+            // point control is on there and off here.
+            let judged = !after.tcp && (turned(before, axis) || turned(after, axis));
+            (there || swung) && !judged
+        };
+        axes.iter().find(new).cloned()
+    }
+
+    /// The arc direction (for an arc) or the side of the radius compensation in force at the block
+    /// of `line` on the way `other`, where it is not the one of the written order.
+    pub fn swapped_on(&self, line: i64, other: &Other, arc: bool) -> Option<String> {
+        let (_, after) = self.written(line)?;
+        if arc && other.after.arc != after.arc {
+            return other.after.arc.clone().or_else(|| after.arc.clone());
+        }
+        if other.after.side != after.side {
+            return other.after.side.clone().or_else(|| after.side.clone());
+        }
+        None
+    }
+
+    /// The first unknown code that is read on another way to one of `lines`.
+    pub fn unknown_in(&self, mut lines: impl Iterator<Item = i64>) -> Option<Unknown> {
+        if self.is_plain() {
+            return None;
+        }
+        lines.find_map(|line| self.at(line).into_iter().find_map(|other| other.unknown))
+    }
+
+    /// The jump without a known target that may go to the lines `from` to `to`, or to a line
+    /// above them from which the program runs on into them.
+    pub fn lost_into(&self, from: i64, to: i64) -> Option<&Lost> {
+        self.lost
+            .iter()
+            .find(|lost| *lost.reach.start() <= to && *lost.reach.end() >= from)
+    }
+
+    /// The block at `line` that sends the program somewhere else, for a message.
+    pub fn origin(&self, line: i64) -> String {
+        match self.texts.get(&line) {
+            Some(text) => format!("line {} ({})", line, text),
+            None => format!("line {}", line),
+        }
+    }
+
+    /// The first line outside `from` to `to` that sends the program to `line`.
+    pub fn arrives(&self, line: i64, from: i64, to: i64) -> Option<i64> {
+        let sources = self.arrivals.get(&line)?;
+        sources.iter().copied().find(|at| *at < from || *at > to)
+    }
+}
+
+/// The words that cannot change what is in force: they only move and give values.
+fn plain_letters(cp: &CompiledProfile) -> [bool; 256] {
+    let mut plain = [false; 256];
+    let rotary = RotaryState::new(&cp.profile);
+    for letter in b'A'..=b'Z' {
+        let name = (letter as char).to_string();
+        let moves = matches!(
+            letter,
+            b'X' | b'Y'
+                | b'Z'
+                | b'I'
+                | b'J'
+                | b'K'
+                | b'R'
+                | b'F'
+                | b'S'
+                | b'E'
+                | b'U'
+                | b'V'
+                | b'W'
+        );
+        if moves && rotary.axis_of(&name).is_none() {
+            plain[letter as usize] = true;
+            plain[letter.to_ascii_lowercase() as usize] = true;
+        }
+    }
+    for sign in b" \t0123456789.+-" {
+        plain[*sign as usize] = true;
+    }
+    plain
+}
+
+/// `N100` in front of a line, and what stands behind it.
+fn behind_number(text: &str) -> &str {
+    let bare = text.trim_start();
+    match bare.strip_prefix(['N', 'n']) {
+        Some(rest) => rest.trim_start_matches(|c: char| c.is_ascii_digit()),
+        None => bare,
+    }
+}
+
+/// The start of a line that does more than move by `G0` to `G3`.
+fn is_move(text: &str, plain: &[bool; 256]) -> bool {
+    let mut rest = behind_number(text).as_bytes();
+    if let [b'G' | b'g', tail @ ..] = rest {
+        let digits = tail.iter().take_while(|b| b.is_ascii_digit()).count();
+        let code = &tail[..digits];
+        if !matches!(
+            code,
+            b"0" | b"1" | b"2" | b"3" | b"00" | b"01" | b"02" | b"03"
+        ) || tail.get(digits) == Some(&b'.')
+        {
+            return false;
+        }
+        rest = &tail[digits..];
+    }
+    rest.iter().all(|byte| plain[*byte as usize])
+}
+
+/// The program has a jump, a loop, a call or a block that may be skipped: a first look that
+/// reads only the lines that could hold one.
+fn leaves_order(cp: &CompiledProfile, entries: &Rc<CodeEntries<'_>>, lines: &[&str]) -> bool {
+    let plain = plain_letters(cp);
+    let tracker = FeedModeTracker::with_entries(Rc::clone(entries));
+    let mut ways = WaysReader::new(cp);
+    let mut state: Option<LineState> = None;
+    for (index, text) in lines.iter().enumerate() {
+        let open = state.is_some_and(|state| state.continuation);
+        if !open && is_move(text, &plain) {
+            continue;
+        }
+        let (tokens, next) = lex::tokenize_line(text, cp, state);
+        state = Some(next);
+        if tokens.iter().any(|token| token.kind == Kind::Skip) {
+            return true;
+        }
+        ways.add(&[line_of(index, text, tokens, false, &tracker)]);
+    }
+    let count = lines.len();
+    let ways = ways.finish();
+    !ways.unknown.is_empty() || (0..count).any(|node| ways.before(node).len() > (node > 0) as usize)
+}
+
+fn line_of<'a, 'l>(
+    index: usize,
+    text: &'l str,
+    tokens: Vec<Token>,
+    head: bool,
+    tracker: &FeedModeTracker<'a>,
+) -> BlockLine<'a, 'l> {
+    BlockLine {
+        index,
+        text,
+        entries: block::block_entries(&tokens, tracker),
+        tokens,
+        head,
+        written: Vec::new(),
+        owners: HashMap::new(),
+    }
+}
+
+/// One block of the program.
+struct Node {
+    /// Its first line and the number of its lines.
+    line: usize,
+    count: usize,
+    state: Option<LineState>,
+    /// Nothing in it changes what is in force.
+    plain: bool,
+    /// The program ends here (`M30`, `M99`).
+    ends: bool,
+    /// The block has a number or a label a jump can name.
+    named: bool,
+    /// The block may be skipped (`/`).
+    skipped: bool,
+    /// A program starts here.
+    starts: bool,
+}
+
+/// A target a jump writes in full.
+enum Target {
+    /// A block number, without the zeros in front.
+    Number(String),
+    /// A Klartext label: a number or a name in quotes.
+    Label(String),
+}
+
+/// The target of `GOTO 900`, `GOTOB N20`, `CALL LBL 7`; `None` for one that is computed or that
+/// can be a variable (`GOTO#1`, `GOTOF NAME`).
+fn plain_target(masked: &str) -> Option<Target> {
+    if let Some((_, name)) = masked.rsplit_once("LBL") {
+        let name = name.split_whitespace().next()?;
+        let quoted = name.len() > 2 && name.starts_with('"') && name.ends_with('"');
+        let plain = quoted || name.chars().all(|c| c.is_ascii_digit());
+        return plain.then(|| Target::Label(name.to_string()));
+    }
+    let (_, name) = masked.rsplit_once("GOTO")?;
+    let name = name.trim().trim_end_matches(';').trim_end();
+    let name = name.strip_prefix(['F', 'B', 'C']).unwrap_or(name).trim();
+    let name = name.strip_prefix('N').unwrap_or(name);
+    let number = !name.is_empty() && name.chars().all(|c| c.is_ascii_digit());
+    number.then(|| Target::Number(name.trim_start_matches('0').to_string()))
+}
+
+/// One state the program can be in.
+#[derive(Clone)]
+struct State<'a> {
+    interp: ModalInterpreter<'a>,
+    rotary: RotaryState,
+    swung: bool,
+    unknown: Option<Unknown>,
+}
+
+struct Reader<'a, 'l> {
+    cp: &'a CompiledProfile,
+    lines: &'l [&'l str],
+    first: i64,
+    tracker: FeedModeTracker<'a>,
+    /// The letters of the codes that move (`G`): an unknown one may change how the positions
+    /// after it are read.
+    heads: HashSet<String>,
+    nodes: Vec<Node>,
+    states: Vec<State<'a>>,
+    held: Vec<(Rc<Held>, Option<Unknown>)>,
+    index: HashMap<String, u32>,
+    /// By block: the states before and after it in written order.
+    main: Vec<(u32, u32)>,
+    /// The other blocks a block goes to.
+    out: HashMap<usize, Vec<usize>>,
+    /// Where the program parts a block calls start and end.
+    calls: HashMap<usize, Vec<Body>>,
+    ways: Ways,
+    /// (block, state before) -> the state after.
+    done: HashMap<(u32, u32), u32>,
+    seen: HashSet<(u32, u32)>,
+    others: HashMap<u32, Vec<(u32, u32, u32)>>,
+    /// (first block of a called part, state before) -> the states it comes back with.
+    bodies: HashMap<(usize, u32), Vec<u32>>,
+    reads: usize,
+    steps: usize,
+    gave_up: bool,
+}
+
+impl<'a, 'l> Reader<'a, 'l> {
+    fn new(
+        cp: &'a CompiledProfile,
+        entries: &Rc<CodeEntries<'a>>,
+        lines: &'l [&'l str],
+        first: i64,
+    ) -> Reader<'a, 'l> {
+        let heads = entries
+            .json()
+            .iter()
+            .filter(|entry| entry.get("group").as_str() == Some("motion"))
+            .filter_map(|entry| {
+                let code = entry.get("code").as_str()?.to_uppercase();
+                let head: String = code.chars().take_while(|c| c.is_alphabetic()).collect();
+                let rest = &code[head.len()..];
+                let word = !head.is_empty() && rest.starts_with(|c: char| c.is_ascii_digit());
+                word.then_some(head)
+            })
+            .collect();
+        let start = State {
+            interp: ModalInterpreter::with_entries(Some(cp), Rc::clone(entries)),
+            rotary: RotaryState::new(&cp.profile),
+            swung: false,
+            unknown: None,
+        };
+        let mut reader = Reader {
+            cp,
+            lines,
+            first,
+            tracker: FeedModeTracker::with_entries(Rc::clone(entries)),
+            heads,
+            nodes: Vec::new(),
+            states: Vec::new(),
+            held: Vec::new(),
+            index: HashMap::new(),
+            main: Vec::new(),
+            out: HashMap::new(),
+            calls: HashMap::new(),
+            ways: Ways::default(),
+            done: HashMap::new(),
+            seen: HashSet::new(),
+            others: HashMap::new(),
+            bodies: HashMap::new(),
+            reads: 0,
+            steps: 0,
+            gave_up: false,
+        };
+        reader.place(&start);
+        reader
+    }
+
+    /// The number of a state; one in which the same is in force has the same number.
+    fn place(&mut self, state: &State<'a>) -> u32 {
+        let held = held_of(state);
+        let key = format!(
+            "{}|{:?}|{}|{:?}|{:?}|{}",
+            state.interp.fingerprint().dump(),
+            held.rotary,
+            held.swung,
+            held.arc,
+            held.side,
+            state.unknown.is_some()
+        );
+        if let Some(known) = self.index.get(&key) {
+            return *known;
+        }
+        let number = self.states.len() as u32;
+        self.states.push(state.clone());
+        self.held.push((Rc::new(held), state.unknown.clone()));
+        self.index.insert(key, number);
+        number
+    }
+
+    /// Reads the blocks in written order: their ways and what is in force at each.
+    fn read(&mut self) {
+        let plain = plain_letters(self.cp);
+        let mut ways = WaysReader::new(self.cp);
+        let mut data = DataEntry::of(&self.cp.profile);
+        let mut state: Option<LineState> = None;
+        let mut now = self.states[0].clone();
+        let mut number = 0u32;
+        let mut line = 0;
+        while line < self.lines.len() {
+            let before = state;
+            let mut block: Vec<BlockLine<'a, 'l>> = Vec::new();
+            let mut moves_only = true;
+            loop {
+                let text = self.lines[line + block.len()];
+                let head = lex::continues_block(text, self.cp);
+                let (tokens, next) = lex::tokenize_line(text, self.cp, state);
+                state = Some(next);
+                moves_only = moves_only && is_move(text, &plain) && !is_coded(text);
+                block.push(line_of(
+                    line + block.len(),
+                    text,
+                    tokens,
+                    head,
+                    &self.tracker,
+                ));
+                let below = self.lines.get(line + block.len());
+                let goes_on = next.continuation
+                    || below.is_some_and(|below| lex::continues_block(below, self.cp));
+                if below.is_none() || !goes_on {
+                    break;
+                }
+            }
+            ways.add(&block);
+            let mut inside = false;
+            if let Some(entry) = &mut data {
+                // Every line of the block is stepped, also behind the first one inside.
+                for line in &block {
+                    inside |= entry.step(&line.tokens).inside();
+                }
+            }
+            let node = Node {
+                line,
+                count: block.len(),
+                state: before,
+                plain: moves_only || inside,
+                ends: block.iter().any(|line| self.ends(line)),
+                named: block.iter().any(|line| is_named(&line.tokens)),
+                skipped: block
+                    .iter()
+                    .any(|line| line.tokens.iter().any(|token| token.kind == Kind::Skip)),
+                starts: !moves_only
+                    && block
+                        .iter()
+                        .any(|line| modal::program_start_of(line.text, self.cp).is_some()),
+            };
+            let at = number;
+            if !node.plain {
+                for line in &block {
+                    self.apply(&mut now, line);
+                }
+                number = self.place(&now);
+            }
+            self.main.push((at, number));
+            line += node.count;
+            self.nodes.push(node);
+        }
+        self.ways = ways.finish();
+        // The control stops with an alarm at a jump to a block that is not there: no way.
+        let mut jumps = std::mem::take(&mut self.ways.unknown);
+        jumps.retain(|lost| !self.misses(lost));
+        self.ways.unknown = jumps;
+    }
+
+    /// Whether a jump names a block that its program does not have (`GOTO 900`, `CALL LBL 7`).
+    /// A target the text does not say in full is not missing, only not known.
+    fn misses(&self, lost: &crate::ways::Unknown) -> bool {
+        let chars: Vec<char> = self.lines[self.nodes[lost.node].line].chars().collect();
+        let Some(name) = plain_target(&lex::mask_chars(&chars, self.cp).to_uppercase()) else {
+            return false;
+        };
+        let mut named = lost.reach.clone().filter(|node| self.nodes[*node].named);
+        !named.any(|node| {
+            let text = self.lines[self.nodes[node].line].to_uppercase();
+            match &name {
+                Target::Number(number) => {
+                    let text = text.trim_start_matches(|c: char| c == '/' || c.is_whitespace());
+                    let text = text.trim_start_matches(['N', ':', ' ']);
+                    let digits: String = text.chars().take_while(char::is_ascii_digit).collect();
+                    digits.trim_start_matches('0') == number
+                }
+                Target::Label(label) => text.split_once("LBL").is_some_and(|(front, behind)| {
+                    let call = front.chars().any(char::is_alphabetic);
+                    !call && behind.split_whitespace().next() == Some(label)
+                }),
+            }
+        })
+    }
+
+    fn ends(&self, line: &BlockLine) -> bool {
+        let codes = line
+            .tokens
+            .iter()
+            .any(|token| !matches!(token.kind, Kind::Whitespace | Kind::BlockNumber));
+        if !codes {
+            return false;
+        }
+        let chars: Vec<char> = line.text.chars().collect();
+        let masked: Vec<char> = lex::mask_chars(&chars, self.cp)
+            .to_uppercase()
+            .chars()
+            .collect();
+        let outline = &self.cp.patterns.outline;
+        outline
+            .iter()
+            .any(|(kind, end)| kind.as_str() == Some("end") && end.search(&masked).is_some())
+    }
+
+    /// Puts one line of a block into `state`.
+    fn apply(&self, state: &mut State<'a>, line: &BlockLine<'a, '_>) {
+        let number = self.first + line.index as i64;
+        state
+            .interp
+            .update(&line.tokens, number, "", Some(line.head));
+        if state.unknown.is_none() {
+            state.unknown = self.unknown_of(line).map(|code| (code, number));
+        }
+        if state.rotary.rotary.is_empty() {
+            return;
+        }
+        let entries = &state.interp.entries;
+        let kinds: Vec<Option<&str>> = line
+            .entries
+            .iter()
+            .map(|entry| modal::axis_words_of(entry))
+            .collect();
+        let turns = line
+            .entries
+            .iter()
+            .any(|entry| entry.get("positionsRotary").is_true());
+        if turns && state.interp.frame().is_some() {
+            state.swung = true;
+        }
+        let distance = state.interp.distance();
+        let mut words: Vec<(String, Option<Decimal>, Option<bool>)> = Vec::new();
+        for token in line.tokens.iter().filter(|t| t.kind == Kind::Word) {
+            let address = token.address.as_deref().unwrap_or("").to_uppercase();
+            let empty = token.value_text.as_deref().unwrap_or("").is_empty();
+            if address.is_empty() || empty || state.rotary.axis_of(&address).is_none() {
+                continue;
+            }
+            let (literal, function) = path::literal_of(token);
+            let by_word = state.rotary.twins.contains_key(&address) || token.incremental;
+            let incremental = match (function, distance) {
+                _ if by_word => Some(true),
+                (Some(mode), _) => Some(mode == "incremental"),
+                (None, "absolute") => Some(false),
+                (None, "incremental") => Some(true),
+                _ => None,
+            };
+            words.push((
+                address,
+                literal.map(|literal| lex::decimal_of(&literal)),
+                incremental,
+            ));
+        }
+        if words.is_empty() || kinds.contains(&Some("data")) {
+            return;
+        }
+        let machine = kinds.contains(&Some("machine")) || state.interp.machine_system().is_some();
+        debug_assert!(!entries.json().is_empty());
+        let given: Vec<(&str, Option<&Decimal>, Option<bool>)> = words
+            .iter()
+            .map(|(address, value, incremental)| (address.as_str(), value.as_ref(), *incremental))
+            .collect();
+        state.rotary.update(&given, number, machine);
+        state.swung = false;
+    }
+
+    /// The code of a line that the database does not know, where it may change how positions
+    /// are read.
+    fn unknown_of(&self, line: &BlockLine) -> Option<String> {
+        line.tokens.iter().find_map(|token| {
+            let address = token.address.as_deref()?.to_uppercase();
+            let value = token.value_text.as_deref().unwrap_or("");
+            let code = token.kind == Kind::Word
+                && self.heads.contains(&address)
+                && !value.is_empty()
+                && !modal::is_assignment(token)
+                && self.tracker.entry(&format!("{address}{value}")).is_none();
+            code.then(|| lex::py_strip(&token.text).to_string())
+        })
+    }
+
+    /// The state behind block `node` when `state` is in force before it.
+    fn after(&mut self, node: usize, state: u32) -> u32 {
+        if self.nodes[node].plain {
+            return state;
+        }
+        if self.main[node].0 == state {
+            return self.main[node].1;
+        }
+        let key = (node as u32, state);
+        if let Some(known) = self.done.get(&key) {
+            return *known;
+        }
+        self.reads += 1;
+        let mut now = self.states[state as usize].clone();
+        let (first, count) = (self.nodes[node].line, self.nodes[node].count);
+        let mut mode = self.nodes[node].state;
+        for index in first..first + count {
+            let text = self.lines[index];
+            let (tokens, next) = lex::tokenize_line(text, self.cp, mode);
+            mode = Some(next);
+            let head = lex::continues_block(text, self.cp);
+            let line = line_of(index, text, tokens, head, &self.tracker);
+            self.apply(&mut now, &line);
+        }
+        let number = self.place(&now);
+        self.done.insert(key, number);
+        number
+    }
+
+    /// Follows every way that leaves the written order.
+    fn follow(&mut self) {
+        for node in 0..self.nodes.len() {
+            let mut before = self.ways.before(node);
+            if node > 0 {
+                before.pop(); // The block above: the written order.
+            }
+            for way in before {
+                self.out.entry(way.node).or_default().push(node);
+            }
+            let calls = self.ways.calls(node);
+            if !calls.is_empty() {
+                self.calls.insert(node, calls.to_vec());
+            }
+        }
+        // A jump that does not say where to may go to every block with a name.
+        for at in 0..self.ways.unknown.len() {
+            let (node, reach) = {
+                let lost = &self.ways.unknown[at];
+                (lost.node, lost.reach.clone())
+            };
+            let calls = self.leaves_program(&reach);
+            let to = |to: &usize| {
+                let node = &self.nodes[*to];
+                if calls {
+                    node.starts
+                } else {
+                    node.named
+                }
+            };
+            let named: Vec<usize> = reach.filter(to).collect();
+            self.out.entry(node).or_default().extend(named);
+        }
+        for node in 0..self.nodes.len() {
+            let (before, after) = self.main[node];
+            self.leave(node, before, after, node);
+            if self.gave_up {
+                return;
+            }
+        }
+    }
+
+    /// A jump that may go to every block of a file with more than one program is a call of one of
+    /// them, or the return from it.
+    fn leaves_program(&self, reach: &std::ops::Range<usize>) -> bool {
+        *reach == (0..self.nodes.len()) && self.nodes.iter().skip(1).any(|node| node.starts)
+    }
+
+    /// Everything block `node` goes to besides the next one, with `before` in force before it
+    /// and `after` behind its codes. `from` is where the program left the text.
+    fn leave(&mut self, node: usize, before: u32, after: u32, from: usize) {
+        if self.nodes[node].skipped && before != after && node + 1 < self.nodes.len() {
+            self.explore(node + 1, before, from);
+        }
+        let bodies = self.calls.get(&node).cloned().unwrap_or_default();
+        for target in self.out.get(&node).cloned().unwrap_or_default() {
+            if !bodies.iter().any(|body| body.start == target) {
+                self.explore(target, after, from);
+            }
+        }
+        for body in &bodies {
+            for back in self.body(body, after, from, 0) {
+                if back != after && node + 1 < self.nodes.len() {
+                    self.explore(node + 1, back, from);
+                }
+            }
+        }
+    }
+
+    fn note(&mut self, node: usize, before: u32, after: u32, from: usize) {
+        if self.main[node] == (before, after) {
+            return;
+        }
+        let known = self.others.entry(node as u32).or_default();
+        if !known.iter().any(|(b, a, _)| (*b, *a) == (before, after)) {
+            known.push((before, after, from as u32));
+        }
+    }
+
+    fn spent(&mut self) -> bool {
+        self.steps += 1;
+        let count = self.nodes.len();
+        if self.steps > 10 * count + STEPS || self.reads > 2 * count + READS {
+            self.gave_up = true;
+        }
+        self.gave_up
+    }
+
+    /// Runs on from block `node` with `state`, until the same is in force as in written order.
+    fn explore(&mut self, node: usize, state: u32, from: usize) {
+        let mut open = vec![(node, state)];
+        while let Some((mut node, mut state)) = open.pop() {
+            while node < self.nodes.len() && self.main[node].0 != state {
+                if self.spent() || !self.seen.insert((node as u32, state)) {
+                    break;
+                }
+                let after = self.after(node, state);
+                self.note(node, state, after, from);
+                if self.nodes[node].skipped && after != state {
+                    open.push((node + 1, state));
+                }
+                let bodies = self.calls.get(&node).cloned().unwrap_or_default();
+                if let Some(targets) = self.out.get(&node) {
+                    for target in targets {
+                        if !bodies.iter().any(|body| body.start == *target) {
+                            open.push((*target, after));
+                        }
+                    }
+                }
+                for body in &bodies {
+                    for back in self.body(body, after, from, 0) {
+                        if back != after {
+                            open.push((node + 1, back));
+                        }
+                    }
+                }
+                if self.nodes[node].ends && !self.nodes[node].skipped {
+                    break;
+                }
+                state = after;
+                node += 1;
+            }
+        }
+    }
+
+    /// Runs the called part `body` with `state`: what is in force where it comes back.
+    fn body(&mut self, body: &Body, state: u32, from: usize, depth: usize) -> Vec<u32> {
+        let key = (body.start, state);
+        if let Some(known) = self.bodies.get(&key) {
+            return known.clone();
+        }
+        // A part that calls itself comes back with what it was called with.
+        self.bodies.insert(key, vec![state]);
+        if depth > DEPTH {
+            self.gave_up = true;
+            return vec![state];
+        }
+        let mut back: Vec<u32> = Vec::new();
+        let mut seen: HashSet<(u32, u32)> = HashSet::new();
+        let mut open = vec![(body.start, state)];
+        while let Some((mut node, mut state)) = open.pop() {
+            while node < self.nodes.len() {
+                if self.spent() || !seen.insert((node as u32, state)) {
+                    break;
+                }
+                let after = self.after(node, state);
+                self.note(node, state, after, from);
+                let skipped = self.nodes[node].skipped;
+                if skipped && after != state {
+                    open.push((node + 1, state));
+                }
+                if body.ends.contains(&node) {
+                    if !back.contains(&after) {
+                        back.push(after);
+                    }
+                    if !skipped {
+                        break;
+                    }
+                }
+                let bodies = self.calls.get(&node).cloned().unwrap_or_default();
+                if let Some(targets) = self.out.get(&node) {
+                    for target in targets {
+                        if !bodies.iter().any(|body| body.start == *target) {
+                            open.push((*target, after));
+                        }
+                    }
+                }
+                for body in &bodies {
+                    for back in self.body(body, after, from, depth + 1) {
+                        if back != after {
+                            open.push((node + 1, back));
+                        }
+                    }
+                }
+                if self.nodes[node].ends && !skipped {
+                    break;
+                }
+                state = after;
+                node += 1;
+            }
+        }
+        if back.is_empty() {
+            back.push(state);
+        }
+        self.bodies.insert(key, back.clone());
+        back
+    }
+
+    fn finish(self) -> InForce {
+        let number = |node: usize| self.first + self.nodes[node].line as i64;
+        let mut blocks = Vec::with_capacity(self.lines.len());
+        for (at, node) in self.nodes.iter().enumerate() {
+            blocks.extend(std::iter::repeat_n(at as u32, node.count));
+        }
+        let text = |node: usize| run::quote(self.lines[self.nodes[node].line]);
+        let mut texts = HashMap::new();
+        let leaving = self.others.values().flatten();
+        let leaving = leaving.map(|(_, _, from)| *from as usize);
+        for from in leaving.chain(self.out.keys().copied()) {
+            texts.entry(number(from)).or_insert_with(|| text(from));
+        }
+        let mut arrivals: BTreeMap<i64, Vec<i64>> = BTreeMap::new();
+        for (from, targets) in &self.out {
+            for target in targets {
+                let lines = arrivals.entry(number(*target)).or_default();
+                lines.push(number(*from));
+            }
+        }
+        for lines in arrivals.values_mut() {
+            lines.sort_unstable();
+            lines.dedup();
+        }
+        let jumps = self.ways.unknown.iter();
+        let jumps = jumps.filter(|lost| !self.leaves_program(&lost.reach));
+        let lost = jumps.map(|lost| {
+            let last = lost.reach.end.max(lost.reach.start + 1) - 1;
+            let below = &self.nodes[last];
+            Lost {
+                line: number(lost.node),
+                text: lost.text.clone(),
+                reach: number(lost.reach.start)
+                    ..=self.first + (below.line + below.count) as i64 - 1,
+            }
+        });
+        InForce {
+            first: self.first,
+            lost: lost.collect(),
+            blocks,
+            starts: (0..self.nodes.len()).map(number).collect(),
+            texts,
+            arrivals,
+            others: self.others,
+            states: self.held,
+            main: self.main,
+            gave_up: self.gave_up,
+        }
+    }
+}
+
+/// A line of moves that writes `G0` to `G3`.
+fn is_coded(text: &str) -> bool {
+    text.contains(['G', 'g'])
+}
+
+/// The block has a number or a label.
+fn is_named(tokens: &[Token]) -> bool {
+    let first = tokens
+        .iter()
+        .find(|token| !matches!(token.kind, Kind::Whitespace | Kind::Skip));
+    first.is_some_and(|token| {
+        let address = token.address.as_deref().unwrap_or("");
+        matches!(
+            token.kind,
+            Kind::BlockNumber | Kind::Label | Kind::ProgramMarker
+        ) || (token.kind == Kind::Keyword && address.eq_ignore_ascii_case("LBL"))
+    })
+}
+
+fn held_of(state: &State<'_>) -> Held {
+    let interp = &state.interp;
+    let code = |at: Option<&modal::CodeAt>| at.map(|at| at.code.clone());
+    let mut held = Held {
+        distance: interp.distance().to_string(),
+        units: interp.units().value.clone(),
+        plane: interp.plane().to_string(),
+        diameter: interp
+            .diameter()
+            .map_or(String::new(), |setting| setting.value.clone()),
+        frames: interp
+            .open_frames()
+            .into_iter()
+            .map(|frame| frame.code)
+            .collect(),
+        system: code(interp.machine_system()).or_else(|| code(interp.unknown_system())),
+        tcp: interp.tcp().is_some(),
+        cycle: interp.active_cycle().map(str::to_string),
+        rotary: state.rotary.state.clone(),
+        swung: state.swung,
+        arc: None,
+        side: None,
+    };
+    for (_, value) in interp.groups() {
+        let Some(entry) = interp.entry(&value.code) else {
+            continue;
+        };
+        if modal::comp_side_of(entry).is_some() {
+            held.side = Some(value.code.clone());
+        } else if modal::arc_direction_of(entry).is_some() {
+            held.arc = Some(value.code.clone());
+        }
+    }
+    held
+}
