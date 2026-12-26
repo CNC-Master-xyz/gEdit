@@ -138,7 +138,6 @@ The Fanuc data lines (`G10 L52` … `G11`); what still reads such a line as an o
 - [ ] **Enter and templates look at most 5,000 lines up** for the opening `G10`; in a longer data entry a new line could still get a block number.
 - [ ] **Compare shows a parameter number written with leading zeros as a difference** (`N01420` against `N1420`, and `R010` against `R10`), although the control reads them alike. It shows one difference too many and hides none.
 - [ ] **CI has not run on the Compare fix** (`cb98506`): a push to `dev` starts none. The run on `2958349`, which holds the settings steps and the first data line fix, passed; the slow Compare tests ran neither here nor there on the fix.
-- [ ] **Delete the local branch `feat/control-help`:** it holds one carrier commit of the control help round, which is on `dev`.
 
 ## Okuma machining centre, still open
 
