@@ -6,12 +6,16 @@ The note for step D7.6 of the [plan for more dialects](../more-dialects.md#d76-p
 
 **How the code statements were checked.** "Tried" means that the TypeScript core of this branch (tokenizer, detection, channels, Renumber) was run on invented lines. "Read" means the source was read only. The Rust crate was not built, so everything about the commands in it is *read* and has to be run by the second reader. No test suite was run.
 
-**Built on 2026-12-26** ([D7.6](../more-dialects.md#d76-presets-and-small-profiles)), and different from this paper in four places:
+**Built on 2026-12-26** ([D7.6](../more-dialects.md#d76-presets-and-small-profiles)), and different from this paper in these places:
 
 - **Archive names (§2.3):** the pattern given there would no longer find `%_N_10_0_MPF`, which the shipped preset finds. The one built takes the short form for one digit only and keeps every long form.
 - **WFL (§2.2):** the pattern leaves out `EXTERN SYNC(INT)`, the declaration of the cycle.
 - **DMG MORI (§2.4):** the shipped preset is corrected too: a channel named by a word is not known, and no longer an unknown channel. The programming manual allows a channel name or a variable in that place.
 - **Mixed programs (§3.5):** a `G291` refuses the run only when a block stands behind it before the next `G290`; a `G291` above a selection counts.
+
+- **Mixed programs, after the second reading:** blocks above the first `G290` of a program are an ISO part too, a new program in the file ends one, and an ISO part with only a program end in it stops nothing. Detection asks where the codes stand instead of weighing them (`detect.yields`). The exact rules are in the [guide](../../user/dialects.md#sinumerik-in-iso-mode).
+- **WFL, diameter (§2.2):** `TLCH4` switches `X1` too (chapter 13 p. 2, chapter 14 p. 2). The preset and the guide name both cycles.
+- **Citizen (§1.6, question 1):** the owner decided on 2026-12-26 that there is no preset, only the text in the guide.
 
 ## The decisions
 
@@ -513,7 +517,7 @@ Two places where E contradicts itself: a subprogram name may have 63 (E 30) or 1
 
 | Open | Why it matters |
 |---|---|
-| **The comment inside a line.** Only the block `#COMMENT BEGIN` … `#COMMENT END` is documented (Q 40; E 35) | Everything gEdit does begins with leaving comments out. With the wrong sign it reads text as code, or removes code as text |
+| **The comment inside a line.** Only the block `#COMMENT BEGIN` … `#COMMENT END` is documented (Q 40; E 35). The text of alarm 8203 (E 139, found later) asks for `(` and `)` around a comment; no page gives the rule | Everything gEdit does begins with leaving comments out. With the wrong sign it reads text as code, or removes code as text |
 | What a number without a point means | Examples write `X60` and `Z-5` as plain millimetres; no page gives the rule |
 | How statements are written: brackets, separators, several in a line | the tokens, Renumber (a jump and `#RPT` name blocks), Remove Spaces |
 | The variables behind `V.` | no help, no check |

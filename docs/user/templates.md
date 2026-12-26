@@ -347,7 +347,8 @@ form:
 - *The block has changed since the form was opened. Open the form again.*
 - *G291 in line N switches this program to the ISO dialect, and gEdit knows only the cycles of the
   Siemens language. Edit the cycle in the text.* The cursor is in the ISO part of a Sinumerik
-  program ([Sinumerik in ISO mode](dialects.md#sinumerik-in-iso-mode)).
+  program ([Sinumerik in ISO mode](dialects.md#sinumerik-in-iso-mode)). A template is not inserted
+  there either.
 - A locked program: the usual lock message.
 
 **A new cycle.** If the cursor is on **no cycle**, Edit Cycle asks which cycle you want

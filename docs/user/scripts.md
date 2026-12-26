@@ -216,10 +216,13 @@ The same commands refuse a **Sinumerik program that switches to the ISO dialect*
 40 switches this program to the ISO dialect, and gEdit reads its positions in the Siemens
 language only.* From that block on the control reads Fanuc-style code, where `G04 X2.` is a dwell
 and brackets hold a comment, so a transformed program would be wrong from there on. The program
-is refused as a whole. A selection is refused when the `G291` stands in it or anywhere above it;
-a selection above the `G291` runs. A `G291` with no block behind it before the next `G290` stops
-nothing. **Scale spindle speeds** refuses such a program in the same way, because it does not know
-the taps of the ISO part. See [Sinumerik in ISO mode](dialects.md#sinumerik-in-iso-mode).
+is refused as a whole. A selection is refused when the `G291` stands in it or above it in the same
+program, and a selection above the `G291` runs. When the first of the two codes in a program is a
+`G290`, the blocks above it are the ISO part, and the message says *the blocks above G290 in line 12
+are written in the ISO dialect*; a selection above or below that `G290` is then refused. A `G291` with
+nothing but the program end behind it stops nothing. **Scale spindle speeds** refuses such a program
+in the same way, because it does not know the taps of the ISO part. The exact rules are under
+[Sinumerik in ISO mode](dialects.md#sinumerik-in-iso-mode).
 
 `Settings ▸ Scripts ▸ Show the built-in commands` decides whether the built-in
 commands are listed at all. Turned off, the Tools tab has no group of them and the palette
@@ -405,7 +408,7 @@ On a **Sinumerik program that switches to the ISO dialect** (`G291`) the command
 *G291 in line 20 switches this program to the ISO dialect, and gEdit reads its speeds in the
 Siemens language only.* The `G84` behind the switch is no code of the Siemens language, so the
 command would not see the tap. As with the commands that need positions, a selection above the
-`G291` still runs. Then look below the selection for a tap that uses the last speed in it.
+`G291` still runs, and one in a program whose first code of the two is a `G290` does not. Then look below the selection for a tap that uses the last speed in it.
 
 **Constant surface speeds** (`G96`) are a three-way choice like the per-revolution feeds:
 **Also scale constant surface speeds**, automatically, yes or no. Under `G96` the `S` word
@@ -589,7 +592,7 @@ data the dialect does not have is not run; the general checks run on every diale
 | **Rigid tapping** | error | A speed word or a move between the rigid-tapping call (`M29`) and its cycle, or the call inside a running tapping cycle. `M29` counts as a tapping call only when a tapping cycle follows it, so on a lathe where that M number means something else nothing is reported |
 | **Cycle call** | error | A cycle call with no cycle defined before it. A Klartext definition the database does not know still counts as a definition, so nothing is reported after one |
 | **Modal call** | warning | A modal call still in force at the end of the program |
-| **Control language** | warning | A code that switches the control to its ISO dialect (Sinumerik `G291`). When blocks stand behind it, **Travel** is left out and the report says so |
+| **Control language** | warning | A code that switches the control to its ISO dialect (Sinumerik `G291`). When the program has an ISO part with blocks in it, **Travel** is left out and the report says so |
 | **Profile targets** | error | Lathe: the `P` and `Q` blocks of a roughing or finishing cycle missing, or `P` after `Q` |
 | **Call in a profile** | error | Lathe: a subprogram call inside such a `P` to `Q` profile |
 | **Jump target** | error, warning | A jump to a block or label that is not in the program; a target written on two lines; `GOTOF` to a label above, `GOTOB` to one below. A jump to a name that no label has but that begins labels which exist (`GOTOF TOOL` over `TOOL_1_0:`) is a string variable the check cannot see, and is not reported. A target that is worked out while the program runs (`GOTOF "STEP_"<<COUNTER`, `GOTOF R10`) is not judged either |

@@ -119,7 +119,7 @@ Left by the move of the built-in commands to Rust, the demo scripts, Backplot an
 - [ ] **Fanuc `G8` and `G54.4`** cannot carry the "alone" flag yet: the check would report the code's own `P` word.
 - [ ] **Fanuc lathe `rough-finish`:** the depth of cut still accepts 0.
 - [ ] **Gaps per control:** [the control help coverage page](docs/planning/control-help-coverage.md).
-- [ ] **Manuals that have arrived:** programming manuals for Citizen, Traub and WFL presets are in the knowledge base now; see the last section of [the coverage page](docs/planning/control-help-coverage.md#controls-in-the-knowledge-base-that-gedit-has-no-profile-for). (The OSP-P200M manual is used: the Okuma machining-centre dialect, roadmap R9, is done.)
+- [ ] **Manuals that have arrived:** programming manuals for Citizen, Traub and WFL are in the knowledge base now; see the last section of [the coverage page](docs/planning/control-help-coverage.md#controls-in-the-knowledge-base-that-gedit-has-no-profile-for). (The OSP-P200M manual is used: the Okuma machining-centre dialect, roadmap R9, is done.)
 
 ## Okuma machining centre, still open
 
@@ -218,12 +218,14 @@ Dialect `heidenhain-iso` ([D7.4](docs/planning/more-dialects.md#d74-heidenhain-d
 
 Built on the branch `d7/presets` ([D7.6](docs/planning/more-dialects.md#d76-presets-and-small-profiles)); nothing was tried on a machine, and no real program of these builders was available.
 
-- [ ] **Your decision on Citizen:** ship a channel preset although the tool list is wrong for `T0300`, or leave it at the patterns in the guide? With the preset come two corrections: Renumber has to leave `$1` and `$2` alone, and Check Program must not take the `%` of the first group for the end of the file.
+- [ ] **Citizen, Renumber:** on a machine set up by hand with the patterns of the guide, Renumber numbers the group lines (`N10 $1`, `N70 $2`), and then no group is found. The guide says it. A fix needs a way for a machine to say that its section lines take no number. (No Citizen preset: decided 2026-12-26.)
 - [ ] **A real Citizen file and a real Traub file**, as they leave the machine or the post. A few lines with invented numbers are enough.
 - [ ] **The programming manual of the Fagor 8070.** Without it there is no profile.
 - [ ] **DMG MORI:** the file names `1000.MPF` and `2000.MPF` come from training books. Are they what posts write?
-- [ ] **WFL:** is a warning wanted for the diameter switch inside `TLCH1`, or is the paragraph in the guide enough?
-- [ ] **Mixed Sinumerik programs, what only shows the program:** behind a `G291` the tool list, the program map, Compare, hover and completion read the ISO part as Siemens code. The guide says what is wrong ([dialects.md](docs/user/dialects.md#sinumerik-in-iso-mode)). Compare is the one that matters: it can show two programs as equal that are not (`(A ; B) Y5.` and `(A ; B) Y7.` with comments ignored).
+- [ ] **WFL:** is a warning wanted for the diameter switch inside `TLCH1` and `TLCH4`, or is the paragraph in the guide enough?
+- [ ] **Mixed Sinumerik programs, what only shows the program:** the tool list, the program map, hover and completion read the ISO part as Siemens code, and Check Program has no warning of its own for an ISO part above the first `G290`. The guide says what is wrong ([dialects.md](docs/user/dialects.md#sinumerik-in-iso-mode)).
+- [ ] **Compare and an ISO part:** with comments or block numbers ignored, two different programs can look equal (`(A ; B) Y5.` and `(A ; B) Y7.`). Review mode says so in a note; it does not read the comments of the ISO part.
+- [ ] **On a Sinumerik with ISO mode:** in which language does the second program of a file start (gEdit takes the Siemens language), and does the control read `X1 0` as one number?
 
 ## Hurco, parked
 

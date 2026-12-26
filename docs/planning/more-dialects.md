@@ -31,7 +31,7 @@ first.
 | D7.3 | Brother, Hurco NC | Brother: a child of the Fanuc mill profile. Hurco: parked | M each | None known |
 | D7.4 | Heidenhain DIN/ISO | A profile of its own, a fifth syntax family; first version, positions not read | L | None known |
 | D7.5 | Philips MillPlus IT | A profile with a code file of its own | L | None known |
-| D7.6 | WFL, DMG MORI, Index; the Sinumerik ISO dialect. Citizen, Traub and Fagor 8070: not in this round | Two channel presets, a corrected one, two detection rules and a refusal | S each | None known |
+| D7.6 | WFL, DMG MORI, Index; the Sinumerik ISO dialect. Citizen, Traub and Fagor 8070: not in this round | Two channel presets, a corrected one, one detection rule and a refusal | S each | None known |
 
 The order is by what a user gains per day of work. D7.1 removes a warning the user guide
 carries today ("do not trust the code help" on an Okuma milling program). D7.2 adds two widely used
@@ -310,8 +310,8 @@ added to the knowledge base.
 ### D7.6 Presets and small profiles
 
 - **From:** [the paper on the presets](syntax/presets-d7-6.md), with the manual page of every fact.
-- **Cut to what the manuals prove.** Two channel presets, one corrected preset, two detection
-  rules and one refusal; no machine preset, no new profile.
+- **Cut to what the manuals prove.** Two channel presets, one corrected preset, one detection
+  rule and one refusal; no machine preset, no new profile.
 
 **Decided, item by item:**
 
@@ -319,12 +319,12 @@ added to the knowledge base.
 |---|---|---|
 | Index | The shipped archive preset corrected: it also reads the short names `%_N_1_MPF` and `%_N_2_MPF`, and its label no longer calls `%_N_1_7_MPF` tool data (on these machines it is the bar program of channel 1) | The builder's books allow both names. A preset named Index would only repeat this one |
 | DMG MORI | A channel preset: `1000.MPF`, `2000.MPF`, `WAIT_K1`, `WAIT_K2`. No machine preset | The builder's settings are the defaults of the profile. The names rest on training books only |
-| WFL Millturn | A channel preset for `SYNC(n)`. No machine preset; the diameter question is a paragraph in the guide | `TLCH1` switches `X1` between diameter and radius by itself, so neither value of the setting is right |
-| Sinumerik ISO dialect | `G291` alone in a block counts for the Fanuc dialects, `G290` for Sinumerik, with the same weight. No code entries on the Fanuc side | A program with both stays Sinumerik. `G290` is a turning cycle in the Mazak lists |
-| Mixed Sinumerik programs | The commands that need positions, and Scale spindle speeds, refuse the whole program | Mirror and Address arithmetic changed a dwell; Extents and the Backplot took it for a position; the speed of a tap was scaled without its feed |
-| Citizen Cincom | No preset in this round; the guide gives the channel patterns | The tool list would be wrong for `T0300`: the owner decides whether a preset with a known wrong reading ships |
+| WFL Millturn | A channel preset for `SYNC(n)`. No machine preset; the diameter question is a paragraph in the guide | `TLCH1` and `TLCH4` switch `X1` between diameter and radius by themselves, so neither value of the setting is right |
+| Sinumerik ISO dialect | A program whose first block is `G291` and that holds no `G290` opens as Fanuc; every other program with one of the two codes alone in a block opens as Sinumerik (`detect.yields`). No code entries on the Fanuc side | Only the first kind is ISO from top to bottom. In all others Fanuc commands would change the Siemens part, while Sinumerik refuses. `G290` with its data in the same block is a turning cycle in the Mazak lists and stays with Fanuc |
+| Mixed Sinumerik programs | The commands that need positions, and Scale spindle speeds, refuse the program; the text commands, Edit Cycle and templates refuse where they would get the ISO part wrong. The blocks above a first `G290` are an ISO part too | Mirror and Address arithmetic changed a dwell; Extents and the Backplot took it for a position; the speed of a tap was scaled without its feed |
+| Citizen Cincom | No preset; the guide gives the channel patterns (the owner's decision, 2026-12-26) | The tool list would be wrong for `T0300` |
 | Traub TX8i | No preset | The everyday codes mean other things than on a Fanuc lathe, and no page shows how the channels stand in a file. A profile of its own, or nothing |
-| Fagor 8070 | No profile | There is no programming manual; not even the comment sign is covered |
+| Fagor 8070 | No profile | There is no programming manual; the rules for comments are only hinted at (quick guide p. 40; alarm 8203, p. 139) |
 
 **Done** (on the branch `d7/presets`, not landed): the five first rows, with tests and the user
 guide. On the way, a fault of the shipped Sinumerik presets was fixed: a wait that names its
@@ -335,10 +335,10 @@ Nothing was tried on a machine, and no real program of these builders was availa
 **Questions for the owner:**
 
 1. **Citizen:** ship a preset although the tool list is wrong for `T0300`, or leave it at the
-   patterns in the guide (as built)?
+   patterns in the guide? *Answered 2026-12-26: guide text only, no preset (as built).*
 2. **Citizen and Traub:** can one program file be had as it leaves the machine or the post? It
    settles how `$1` stands in the file; two or three lines with invented numbers are enough.
-3. **WFL:** gEdit reads `X1` wrongly in every program that relies on the switch inside `TLCH1`. Is
+3. **WFL:** gEdit reads `X1` wrongly in every program that relies on the switch inside `TLCH1` or `TLCH4`. Is
    a warning wanted, or is a paragraph in the guide enough (as built)?
 4. **Builders' names in the labels of presets:** the Fanuc lathe has them already (Nakamura-Tome,
    Star). Are WFL and DMG MORI fine too (as built)?
