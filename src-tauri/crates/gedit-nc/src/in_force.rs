@@ -505,6 +505,8 @@ impl<'a, 'l> Reader<'a, 'l> {
         let mut state: Option<LineState> = None;
         let mut now = self.states[0].clone();
         let mut number = 0u32;
+        // The motion code of the last block that was read, when it was only a move.
+        let mut motion: Option<u8> = None;
         let mut line = 0;
         while line < self.lines.len() {
             let before = state;
@@ -554,11 +556,16 @@ impl<'a, 'l> Reader<'a, 'l> {
                         .any(|line| modal::program_start_of(line.text, self.cp).is_some()),
             };
             let at = number;
-            if !node.plain {
+            // The same `G1` again changes nothing here. On another way it may (it ends a cycle),
+            // so the block does not count as plain.
+            let moves = block.len() == 1 && is_move(block[0].text, &plain);
+            let code = moves.then(|| motion_of(block[0].text)).flatten();
+            if !node.plain && (code.is_none() || code != motion) {
                 for line in &block {
                     self.apply(&mut now, line);
                 }
                 number = self.place(&now);
+                motion = code;
             }
             self.main.push((at, number));
             line += node.count;
@@ -957,6 +964,12 @@ impl<'a, 'l> Reader<'a, 'l> {
             gave_up: self.gave_up,
         }
     }
+}
+
+/// The `0` to `3` of the motion code a line of moves writes.
+fn motion_of(text: &str) -> Option<u8> {
+    let rest = behind_number(text).strip_prefix(['G', 'g'])?;
+    rest.bytes().take_while(u8::is_ascii_digit).last()
 }
 
 /// A line of moves that writes `G0` to `G3`.

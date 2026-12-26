@@ -750,6 +750,29 @@ fn a_mirror_reads_the_arc_and_the_side_of_every_way() {
 }
 
 #[test]
+fn a_repeated_motion_code_still_ends_a_cycle_on_another_way() {
+    // The jump brings G81 to `N10 G1`, which ends it; behind it both ways are the same.
+    let program = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z5.",
+        "G1 X1. F100.",
+        "N10 G1 X2. Y2.",
+        "G1 X3. Z4.",
+        "G81 X9. Y9. Z-3. R2.",
+        "IF[#1LT3]GOTO10",
+        "G80",
+        "M30",
+    ];
+    let lines = ["4: N10 G1 X2. Y2.", "5: G1 X3. Z5."];
+    changes(MILL, "add z", &program, Some((4, 5)), &lines[1..]);
+    // Without a code of its own the block runs under the cycle on that way.
+    let mut bare = program;
+    bare[3] = "N10 X2. Y2.";
+    bare[4] = "X3. Z4.";
+    leaves(MILL, "add z", &bare, Some((4, 5)), (5, "other-way", "G81"));
+}
+
+#[test]
 fn a_shift_above_the_selection_is_named_by_mirror_and_rotate() {
     let program = [
         "O1",
