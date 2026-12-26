@@ -112,17 +112,18 @@ describe('the picker entries', () => {
     ]);
   });
 
-  // D7.2: Haas and Mazak build on the Fanuc mill and are other makes. Their names share nothing with
+  // D7.2, D7.3: Haas, Mazak and Brother build on the Fanuc mill and are other makes. Their names share nothing with
   // Fanuc's, and that must not take the family apart or come between its members.
   it('keep a family together when a child of it is a control of another name', () => {
     const names: Record<string, string> = {
       'fanuc-gcode': 'Fanuc (ISO) mill',
       haas: 'Haas milling',
       mazak: 'Mazak EIA/ISO milling',
+      brother: 'Brother CNC-C00 milling',
       'fanuc-lathe': 'Fanuc (ISO) lathe',
     };
     const entries = pickerEntries(
-      [info('fanuc-gcode'), info('haas', 'fanuc-gcode'), info('mazak', 'fanuc-gcode'), info('fanuc-lathe', 'fanuc-gcode'), info('heidenhain-klartext')],
+      [info('fanuc-gcode'), info('haas', 'fanuc-gcode'), info('mazak', 'fanuc-gcode'), info('brother', 'fanuc-gcode'), info('fanuc-lathe', 'fanuc-gcode'), info('heidenhain-klartext')],
       (id) => names[id] ?? NAMES[id],
     );
     expect(entries).toEqual([
@@ -130,6 +131,7 @@ describe('the picker entries', () => {
       { id: 'fanuc-lathe', label: 'Fanuc (ISO) · lathe' },
       { id: 'haas', label: 'Haas milling' },
       { id: 'mazak', label: 'Mazak EIA/ISO milling' },
+      { id: 'brother', label: 'Brother CNC-C00 milling' },
       { id: 'heidenhain-klartext', label: 'Heidenhain Klartext' },
     ]);
   });

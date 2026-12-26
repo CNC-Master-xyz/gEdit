@@ -17,6 +17,7 @@
 
 import { resolveProfiles } from '$lib/core/profiles/resolve';
 import type { ProfileSource } from '$lib/core/profiles/types';
+import brother from './brother.json';
 import fanucGcode from './fanuc-gcode.json';
 import fanucLathe from './fanuc-lathe.json';
 import haas from './haas.json';
@@ -34,6 +35,8 @@ export const BUILTIN_PROFILE_SOURCES: readonly ProfileSource[] = [
   // control writes and Fanuc does not.
   { raw: haas, origin: 'builtin' },
   { raw: mazak, origin: 'builtin' },
+  // D7.3: the Brother milling child of the Fanuc mill profile, picked on a marker of its own too.
+  { raw: brother, origin: 'builtin' },
   { raw: fanucLathe, origin: 'builtin' },
   { raw: heidenhainKlartext, origin: 'builtin' },
   { raw: okumaOsp, origin: 'builtin' },

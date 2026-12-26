@@ -149,6 +149,7 @@ describe('the shipped Fanuc databases', () => {
   it('resolve without a problem, and hold the Fanuc dialects', () => {
     expect(problems).toEqual([]);
     expect(Object.keys(FILES).sort()).toEqual([
+      'brother',
       'fanuc',
       'fanuc-lathe',
       'fanuc-lathe-b',

@@ -431,6 +431,7 @@ describe('the resolved fixtures', () => {
       'fanuc-gcode',
       'haas',
       'mazak',
+      'brother',
       'fanuc-lathe',
       'heidenhain-klartext',
       'okuma-osp',

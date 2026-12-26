@@ -38,6 +38,7 @@ const GOLDEN: Record<string, [boolean, boolean, boolean, boolean, boolean, boole
   'fanuc-lathe': [ON, ON, ON, OFF, ON, OFF], // inherited from fanuc-gcode
   haas: [ON, ON, ON, OFF, ON, OFF], // inherited from fanuc-gcode
   mazak: [ON, ON, ON, OFF, ON, OFF], // inherited from fanuc-gcode
+  brother: [ON, ON, ON, OFF, ON, OFF], // inherited from fanuc-gcode
   'heidenhain-klartext': [ON, ON, ON, OFF, ON, OFF],
   'okuma-osp': [ON, ON, ON, OFF, ON, OFF],
   'okuma-osp-mill': [ON, ON, ON, OFF, ON, OFF], // inherited from okuma-osp
@@ -51,6 +52,7 @@ const CYCLE_NAMES: Record<string, boolean> = {
   'fanuc-lathe': false,
   haas: false,
   mazak: false,
+  brother: false,
   'heidenhain-klartext': true,
   'okuma-osp': false,
   'okuma-osp-mill': false,
@@ -65,6 +67,8 @@ const KEEP: Record<string, string[] | undefined> = {
   // D7.2: Fanuc's, and the comments that Haas G47, M95 and M109 read as their text (haas.json).
   haas: ['^\\s*(?:[O:]\\d+|<[^>]*>)', '#\\s*30(?:00|06)\\s*=', '\\([^)]*%', '(?<![A-Z])(?:G0*47(?![\\d.])|M0*(?:95|109)(?!\\d))'],
   mazak: ['^\\s*(?:[O:]\\d+|<[^>]*>)', '#\\s*30(?:00|06)\\s*=', '\\([^)]*%'],
+  // D7.3: Brother's own list: no <NAME> program, and #6000 shows its text to the operator too.
+  brother: ['^\\s*[O:]\\d+', '#\\s*(?:30(?:00|06)|6000)\\s*=', '\\([^)]*%'],
   'heidenhain-klartext': undefined,
   // Review NC-7: `MSG (…)` and `G215 (…)` show their text to the operator.
   'okuma-osp': ['\\([^)]*%', '(?<![A-Z])(?:MSG|G0*215)(?![A-Z0-9])'],

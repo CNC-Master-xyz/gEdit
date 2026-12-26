@@ -16,7 +16,6 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import profileSchema from '../../../../schemas/profile.schema.json';
 import machinesSchema from '../../../../schemas/machines.schema.json';
-import brotherCodesJson from '$lib/data/codes/brother.json';
 import brotherJson from '$lib/data/profiles/brother.json';
 import { BUILTIN_CODE_DB_JSON } from '$lib/data/codes';
 import { BUILTIN_PROFILE_SOURCES } from '$lib/data/profiles';
@@ -43,15 +42,9 @@ const MIN_MARGIN = 3;
 /** What a marker is worth: above every line of the parent (5 at most), below a certain rule (20). */
 const MARKER = 8;
 
-// The registry of this test: the shipped files plus this one, which `index.ts` does not list yet.
-const SOURCES = [
-  ...BUILTIN_PROFILE_SOURCES.filter((source) => (source.raw as { id: string }).id !== ID),
-  { raw: brotherJson, origin: 'builtin' as const },
-];
-const CODE_FILES: Record<string, unknown> = { ...BUILTIN_CODE_DB_JSON, brother: brotherCodesJson };
 const codeProblems: string[] = [];
-const DB = resolveCodeDbs(CODE_FILES, (dialect, p) => codeProblems.push(`${dialect} ${p.path}: ${p.message}`)).brother;
-const RESOLVED = resolveProfiles(SOURCES);
+const DB = resolveCodeDbs(BUILTIN_CODE_DB_JSON, (dialect, p) => codeProblems.push(`${dialect} ${p.path}: ${p.message}`)).brother;
+const RESOLVED = resolveProfiles(BUILTIN_PROFILE_SOURCES);
 const PROFILES: CompiledProfile[] = RESOLVED.resolved.map((entry) => {
   const checked = validateProfile(entry.profile);
   if (!checked.ok) throw new Error(checked.errors.join('; '));
@@ -109,7 +102,7 @@ describe('the profile file', () => {
     expect(RESOLVED.problems).toEqual([]);
     expect(codeProblems).toEqual([]);
     const raw = RESOLVED.resolved.find((entry) => (entry.profile as { id?: string }).id === ID)?.profile;
-    const checked = validateProfile(raw, { modalGroups: modalGroupsOf(CODE_FILES, ID) });
+    const checked = validateProfile(raw, { modalGroups: modalGroupsOf(BUILTIN_CODE_DB_JSON, ID) });
     expect(checked.ok ? [] : checked.errors).toEqual([]);
     const ajv = testValidator();
     ajv.addSchema(machinesSchema);
