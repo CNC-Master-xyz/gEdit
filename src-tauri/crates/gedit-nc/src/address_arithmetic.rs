@@ -4315,11 +4315,22 @@ impl<'a> Run<'a> {
                 continue;
             }
             if arg.kind == ArgKind::Word {
+                let id = match arg.token {
+                    Some(id) => id,
+                    None => continue,
+                };
+                // I, J or K as a level on the tool axis (Brother `G181`): chosen beside an
+                // axis the letter stands for an arc centre, which this word is not.
+                let level_only = has(&setup.arc_addresses, &arg.name)
+                    && !setup.asks_for_numbers(&arg.name)
+                    && !setup.moves_tool_axis;
                 // An address word follows the distance mode like any word.
-                if setup.moves_tool_axis || has(&setup.targets, &arg.name) {
-                    if let Some(id) = arg.token {
-                        cycle_words.insert(id);
+                if level_only {
+                    if has(&setup.targets, &arg.name) {
+                        cycle_data.insert(id, name.clone());
                     }
+                } else if setup.moves_tool_axis || has(&setup.targets, &arg.name) {
+                    cycle_words.insert(id);
                 }
                 continue;
             }

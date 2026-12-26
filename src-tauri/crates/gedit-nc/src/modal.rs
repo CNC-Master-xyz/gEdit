@@ -724,6 +724,29 @@ pub struct UnreadTool {
 /// and with no zero that an ignore rule could take for an offset or an unload.
 const PROBE_NUMBER: &str = "1111";
 
+/// The tool a tool change selects for the change after it (`toolCall.next`), as its station
+/// and its written word. A variable has no station: that tool is not known.
+pub fn next_tool(masked: &[char], cp: &CompiledProfile) -> Option<(String, String)> {
+    let pattern = cp.patterns.tool_next.as_ref()?;
+    let found = pattern.search(masked)?;
+    let text = |(start, end): (usize, usize)| -> String {
+        strip(&masked[start..end].iter().collect::<String>()).to_string()
+    };
+    let station = pattern
+        .group_index("tool")
+        .and_then(|group| found.group(group))
+        .map(text)
+        .filter(|station| !station.is_empty())?;
+    let read = all_digits(&station) || station.starts_with('"');
+    let written = text((found.start(), found.end()));
+    Some((if read { station } else { String::new() }, written))
+}
+
+/// A station of zeros only: `T0`, no tool.
+pub fn names_no_tool(station: &str) -> bool {
+    !station.is_empty() && station.chars().all(|c| c == '0')
+}
+
 /// The tool number of this line that gEdit cannot read, or `None`: the first tool word
 /// decides. A profile without a tool address (Klartext) writes the number behind its keyword.
 /// Mirrored by `core/nc/unreadTool.ts`.
@@ -2371,8 +2394,28 @@ impl<'a> ModalInterpreter<'a> {
         }
     }
 
-    /// Rule 7: the tool of a tool line, as the profile's patterns read it.
+    /// Rule 7, and after a tool change the tool the same line selects for the next one
+    /// (`toolCall.next`: Brother `G100 T1 L2`).
     fn apply_tool(&mut self, tokens: &[Token], masked: &str, line: i64) {
+        self.apply_tool_line(tokens, masked, line);
+        if !self.block.tool_change {
+            return;
+        }
+        let next = self
+            .cp
+            .and_then(|cp| next_tool(&masked.chars().collect::<Vec<char>>(), cp));
+        if let Some((station, written)) = next {
+            self.last_tool_unload = self.tool_from_before && names_no_tool(&station);
+            self.last_tool = Some(Tool {
+                station,
+                written,
+                line,
+            });
+        }
+    }
+
+    /// Rule 7: the tool of a tool line, as the profile's patterns read it.
+    fn apply_tool_line(&mut self, tokens: &[Token], masked: &str, line: i64) {
         let cp = match self.cp {
             Some(cp) => cp,
             None => return,

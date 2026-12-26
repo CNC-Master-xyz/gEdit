@@ -2025,7 +2025,17 @@ impl<'a> PathTracker<'a> {
         };
         step.before = before.clone();
         step.levels = self.levels.clone();
-        step.after = if self.block(&mut step, &tokens, number, record) {
+        let wrote = self.block(&mut step, &tokens, number, record);
+        let homed = self.homed(&step);
+        if !homed.is_empty() {
+            let mut levels = (*self.levels).clone();
+            for axis in &homed {
+                self.pos.insert(axis, None);
+                levels.remove(axis);
+            }
+            self.levels = Rc::new(levels);
+        }
+        step.after = if wrote {
             Rc::new(self.pos.clone())
         } else {
             before
@@ -2905,6 +2915,46 @@ impl<'a> PathTracker<'a> {
             *value = None;
         }
         self.last_polar = None;
+    }
+
+    /// A tool change takes the axes to where the machine puts them: every axis becomes not
+    /// known. A change code that is a motion of its own (Brother `G100 T1 X10. Y5. Z50.`)
+    /// goes to the positions of its block afterwards, so those stay known.
+    pub fn forget_at_tool_change(&mut self, step: &Step<'a>) {
+        let trigger = self.cp.patterns.tool_trigger.as_ref();
+        let moves_on = step.entries.iter().any(|(entry, _, _)| {
+            !self.entries.of(entry).sets.get("motion").is_null()
+                && entry.get("code").as_str().is_some_and(|code| {
+                    let code: Vec<char> = code.chars().collect();
+                    trigger.is_some_and(|trigger| trigger.is_match(&code))
+                })
+        });
+        let mut kept: Vec<(String, Decimal)> = Vec::new();
+        if moves_on && step.kind == "move" {
+            for read in &step.reads {
+                if let (Some(false), Some(value)) =
+                    (read.incremental, position(&step.after, &read.axis))
+                {
+                    kept.push((read.axis.clone(), value.clone()));
+                }
+            }
+        }
+        self.forget_all(&format!("tool change (line {})", step.line));
+        for (axis, value) in kept {
+            self.pos.insert(&axis, Some(value));
+        }
+    }
+
+    /// The axes a code of the block takes to their zero point without a word for them
+    /// (`sets.home`: Brother `M410` turns the pallets and takes Z up first). Where that is in
+    /// the program's coordinates is not known.
+    fn homed(&self, step: &Step<'a>) -> Vec<String> {
+        step.entries
+            .iter()
+            .flat_map(|(entry, _, _)| self.entries.of(entry).sets.get("home").items())
+            .filter_map(|axis| axis.as_str().map(upper))
+            .filter(|axis| self.axes.known.contains(axis))
+            .collect()
     }
 
     /// The three linear axes and the last polar point become not known; the rotary axes stay
@@ -4481,6 +4531,7 @@ impl<'a> PathTracker<'a> {
                 unwritten.insert(axis.clone());
             }
         }
+        unwritten.extend(self.homed(step));
         if let Some(polar) = &step.polar {
             // A move about the pole: known when the pole is, and when it does not build on
             // the polar point before it while that one was not.

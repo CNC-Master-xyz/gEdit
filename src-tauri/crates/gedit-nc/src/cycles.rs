@@ -562,6 +562,24 @@ pub fn dwell_form_of(entry: Option<&Json>) -> Option<&Json> {
     }
 }
 
+/// The addresses (upper case) a member of `CodeEntry.dwell` names: one, or a list where the
+/// control reads the time under more than one letter (Brother `G4` P and X). The first is the
+/// one a dwell is written with.
+pub fn dwell_addresses(form: &Json, member: &str) -> Vec<String> {
+    let value = form.get(member);
+    let one = std::slice::from_ref(value);
+    let list = if value.as_str().is_some() {
+        one
+    } else {
+        value.items()
+    };
+    list.iter()
+        .filter_map(|text| text.as_str())
+        .filter(|text| !text.is_empty())
+        .map(str::to_uppercase)
+        .collect()
+}
+
 /// Address (upper case) -> role of every parameter of the entry that has one.
 pub fn roles_of(entry: Option<&Json>) -> OrdMap<&'static str> {
     let mut out = OrdMap::new();

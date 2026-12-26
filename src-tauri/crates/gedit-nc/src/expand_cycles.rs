@@ -640,8 +640,7 @@ impl<'a> Writer<'a> {
         if self.tracker.interp.block_flags().tool_change {
             // The change moves the axes to where the machine puts them. Without this the first
             // hole of the next tool lost its X and Y when they were those of the last hole.
-            self.tracker
-                .forget_all(&format!("tool change (line {})", step.line));
+            self.tracker.forget_at_tool_change(step);
         }
     }
 
@@ -1619,13 +1618,7 @@ impl<'a> Writer<'a> {
             py_str(entry.get("code"))
         };
         for key in ["increments", "seconds", "revolutions"] {
-            let value = form.get(key);
-            let text = if value.truthy() {
-                py_str(value)
-            } else {
-                String::new()
-            };
-            if text.to_uppercase() == address {
+            if cycles::dwell_addresses(form, key).contains(&address) {
                 let taken = unit_of(entry);
                 if taken == unit {
                     return Some(vec![vec![code, lex::py_strip(&token.text).to_string()]]);
@@ -1642,11 +1635,8 @@ impl<'a> Writer<'a> {
         };
         let zero = Decimal::zero();
         if number > zero {
-            if form.get("seconds").truthy() {
-                return Some(vec![vec![
-                    code,
-                    format!("{}{}", py_str(form.get("seconds")), value),
-                ]]);
+            if let Some(seconds) = cycles::dwell_addresses(form, "seconds").first() {
+                return Some(vec![vec![code, format!("{}{}", seconds, value)]]);
             }
             if form.get("lines").truthy() {
                 return Some(
@@ -1657,15 +1647,11 @@ impl<'a> Writer<'a> {
                         .collect(),
                 );
             }
-        } else if number < zero && form.get("revolutions").truthy() {
-            return Some(vec![vec![
-                code,
-                format!(
-                    "{}{}",
-                    py_str(form.get("revolutions")),
-                    value.trim_start_matches('-')
-                ),
-            ]]);
+        } else if number < zero {
+            if let Some(turns) = cycles::dwell_addresses(form, "revolutions").first() {
+                let value = value.trim_start_matches('-');
+                return Some(vec![vec![code, format!("{}{}", turns, value)]]);
+            }
         }
         self.refuse_at(
             li,

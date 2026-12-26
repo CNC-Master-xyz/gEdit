@@ -258,6 +258,8 @@ impl Spec {
 struct Mark {
     kind: Option<String>,
     is_tool: bool,
+    /// The tool the change selects for the next one, as [`modal::next_tool`] reads it.
+    next: Option<(String, String)>,
     tool: Option<String>,
     /// The tool word as written when its number cannot be read (`T#5`); `tool` is then `None`.
     unread: Option<String>,
@@ -622,7 +624,13 @@ fn classify(line: &str, cp: &CompiledProfile, spec: &Spec) -> Option<Mark> {
         return None;
     }
     let unload = tool.is_some() && ignored;
+    let next = if is_tool {
+        modal::next_tool(&masked, cp)
+    } else {
+        None
+    };
     Some(Mark {
+        next,
         kind,
         is_tool,
         tool,
@@ -1068,12 +1076,24 @@ fn build(
                 }
             }
 
+            // The tool this change loads when its line names none, before the one it selects
+            // for the next change (`toolCall.next`: Brother `G100 T1 L2`).
+            let loaded = (last_tool.clone(), last_unread.clone());
+            let loaded_unload = last_unload;
+            if let Some((station, written)) = &mark.next {
+                let read = !station.is_empty();
+                last_tool = read.then(|| station.clone());
+                last_unread = (!read).then(|| written.clone());
+                last_unload = modal::names_no_tool(station);
+                last_offset = None;
+            }
+
             // `T0` preselected, then `M6` alone: the tool change loads the pending `T0`, so
             // it unloads the spindle and is no tool change.
             let unloads = if spec.tool_from_before {
                 previous_tool.is_some() && previous_unload
             } else {
-                mark.tool.is_none() && mark.unread.is_none() && spec.tool_from_last && last_unload
+                mark.tool.is_none() && mark.unread.is_none() && spec.tool_from_last && loaded_unload
             };
             if !mark.is_tool || unloads || is_speed_only(mark, previous_tool.as_deref(), spec) {
                 continue;
@@ -1083,7 +1103,7 @@ fn build(
             } else if mark.tool.is_some() || mark.unread.is_some() {
                 (mark.tool.clone(), mark.unread.clone())
             } else if spec.tool_from_last {
-                (last_tool.clone(), last_unread.clone())
+                loaded
             } else {
                 (None, None)
             };
