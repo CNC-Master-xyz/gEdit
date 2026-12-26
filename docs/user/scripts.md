@@ -555,9 +555,13 @@ no mark. A feed after a Sinumerik `G931` is a travel time and is left out of the
 with a note.
 
 A speed or feed written **before** the turret indexes (`G97 S1500 M03`, then `T0202`)
-belongs to the new tool: a value counts for the tool that moves next. A dwell is in no range,
+belongs to the new tool: a value counts for the tool that moves next. Only a tool that has not
+moved since its own call keeps what stands behind that call (`T5 M6`, `S500 M3`, then `T6 M6`:
+the 500 is the speed of T5). A dwell is in no range,
 and neither is a driven tool's `SB=` or a numbered spindle's `S3=`: the speed column is the
-plain `S` of the main spindle, so a driven tool shows no speed of its own.
+plain `S` of the main spindle, so a driven tool shows no speed of its own. On Sinumerik and
+Fagor an `S` beside `M19` is the angle the spindle turns to and no speed; one with the number of
+a spindle (`M19 S2=45`) is named under the table.
 
 A range is in one unit: the one the control starts in — per revolution on a lathe, marked
 `/rev` — or, for a tool with no value in that unit, the one it has (`/tooth` and `surface`

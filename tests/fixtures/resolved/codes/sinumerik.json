@@ -6131,6 +6131,13 @@
       "ownWords": [
         "S"
       ],
+      "params": [
+        {
+          "address": "S",
+          "label": "Spindle angle in degrees, on older controls",
+          "unit": "angle"
+        }
+      ],
       "review": "pending",
       "verify": true
     },

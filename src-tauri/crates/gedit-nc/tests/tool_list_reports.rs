@@ -1,0 +1,160 @@
+//! The programs of `tests/fixtures/tool-list/cases.json`, each a case the Tool List once got
+//! wrong without saying so. The program map and the modal state of the app read the same file
+//! (`src/lib/core/profiles/toolListReports.test.ts`), so both readers answer alike.
+//!
+//! The context is the resolved profile, code database and machine defaults of the dialect,
+//! as the app hands them over.
+
+use std::path::{Path, PathBuf};
+
+use gedit_nc::commands;
+use gedit_nc::json::{Json, Obj};
+use gedit_nc::lex;
+use gedit_nc::modal::ModalInterpreter;
+
+fn fixtures() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures")
+}
+
+fn load(path: &Path) -> Json {
+    let text =
+        std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {}", path.display(), e));
+    Json::parse(&text).unwrap_or_else(|e| panic!("{}: {}", path.display(), e))
+}
+
+fn object(pairs: &[(&str, Json)]) -> Json {
+    let mut out = Obj::new();
+    for (key, value) in pairs {
+        out.insert(*key, value.clone());
+    }
+    Json::Obj(out)
+}
+
+/// The resolved profile and code database of a dialect.
+fn resolved(profile: &str) -> (Json, Json) {
+    let folder = fixtures().join("resolved");
+    let effective = load(&folder.join(format!("effective/{profile}/defaults.json")));
+    let codes = effective.get("codes").as_str().unwrap().to_string();
+    let codes = load(&folder.join(format!("codes/{codes}.json")));
+    (effective, codes.get("codes").clone())
+}
+
+fn answer(command: &str, profile: &str, lines: &[String]) -> Json {
+    let (effective, codes) = resolved(profile);
+    let context = object(&[
+        ("contract", Json::from(2i64)),
+        (
+            "document",
+            object(&[
+                ("name", Json::from("case.nc")),
+                ("profile", Json::from(profile)),
+            ]),
+        ),
+        (
+            "input",
+            object(&[
+                ("scope", Json::from("document")),
+                ("startLine", Json::from(1i64)),
+                ("endLine", Json::from(lines.len() as i64)),
+            ]),
+        ),
+        ("params", object(&[])),
+        ("profile", effective.get("profile").clone()),
+        ("codes", codes),
+        ("machine", effective.get("machine").clone()),
+    ]);
+    let outcome = commands::run(command, &context, lines).expect("a built-in command");
+    assert_eq!((outcome.code, outcome.stderr.as_str()), (0, ""));
+    Json::parse(&outcome.stdout).expect("a JSON answer")
+}
+
+fn strings(json: &Json) -> Vec<String> {
+    let items = json.items().iter();
+    items
+        .map(|item| item.as_str().unwrap().to_string())
+        .collect()
+}
+
+/// `T5@1 S500 F100 D05`: a row as the case file writes it.
+fn row_text(row: &Json) -> String {
+    let mut out = format!(
+        "{}@{}",
+        row.get("tool").as_str().unwrap_or(""),
+        row.get("line").dump()
+    );
+    for (letter, key) in [("S", "speed"), ("F", "feed"), ("D", "offsets")] {
+        let value = row.get(key).as_str().unwrap_or("");
+        if !value.is_empty() {
+            out.push_str(&format!(" {letter}{value}"));
+        }
+    }
+    out
+}
+
+fn findings(payload: &Json) -> Vec<String> {
+    let found = payload.get("findings").items().iter();
+    found
+        .map(|finding| {
+            format!(
+                "{}: {}",
+                finding.get("line").dump(),
+                finding.get("message").as_str().unwrap_or("")
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn the_list_answers_every_case() {
+    let cases = load(&fixtures().join("tool-list/cases.json"));
+    let mut wrong = Vec::new();
+    for case in cases.items() {
+        let profile = case.get("profile").as_str().unwrap();
+        let lines = strings(case.get("lines"));
+        let payload = answer("tool_list", profile, &lines);
+        let rows: Vec<String> = payload.get("rows").items().iter().map(row_text).collect();
+        let says = findings(&payload);
+        let wanted = strings(case.get("says"));
+        let agree = says.len() == wanted.len()
+            && says
+                .iter()
+                .zip(&wanted)
+                .all(|(said, part)| said.starts_with(part));
+        if rows != strings(case.get("rows")) || !agree {
+            wrong.push(format!(
+                "{profile}: {}\n  {}\n  rows: {rows:?}\n  says: {says:?}",
+                case.get("fault").as_str().unwrap_or(""),
+                lines.join(" | ")
+            ));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn the_speed_in_force_after_every_case() {
+    let cases = load(&fixtures().join("tool-list/cases.json"));
+    for case in cases.items() {
+        if !case.as_obj().unwrap().contains_key("speed") {
+            continue;
+        }
+        let (effective, codes) = resolved(case.get("profile").as_str().unwrap());
+        let cp = lex::compile_profile(effective.get("profile")).expect("a profile that compiles");
+        let mut interp = ModalInterpreter::new(Some(&cp), codes.items());
+        let mut state = None;
+        let mut speed = None;
+        for (i, line) in strings(case.get("lines")).iter().enumerate() {
+            let (tokens, next) = lex::tokenize_line(line, &cp, state);
+            state = Some(next);
+            let masked = lex::mask_comments_in(line, &cp, false);
+            interp.update(&tokens, i as i64 + 1, &masked, None);
+            speed = interp.speed().map(|seen| seen.value_text.clone());
+        }
+        assert_eq!(
+            speed.as_deref(),
+            case.get("speed").as_str(),
+            "{}",
+            case.dump()
+        );
+    }
+}

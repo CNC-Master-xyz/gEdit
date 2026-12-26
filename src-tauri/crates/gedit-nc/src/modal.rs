@@ -590,6 +590,11 @@ pub fn names_main_spindle(token: &Token, speed_address: &str, main_spindle: Opti
     same_spindle(&address[speed.len()..], main)
 }
 
+/// The number of a spindle without its leading zeros (`S01=` is `S1=`).
+fn spindle_number(text: &str) -> String {
+    strip(text).trim_start_matches('0').to_string()
+}
+
 /// The next token that is not whitespace, or `None`.
 fn next_code_token(tokens: &[Token], start: usize) -> Option<&Token> {
     tokens
@@ -1322,6 +1327,8 @@ pub struct ModalInterpreter<'a> {
     /// A code of the block with a `machineValue` whose word is not read yet.
     system_waits: Option<(usize, i64)>,
     has_machine_values: bool,
+    /// The database has an M function that owns the speed word: `M19 S45`, an angle.
+    orients: bool,
     /// The database has a code that makes the spindle word a position (`sets.spindleWord`).
     has_spindle_words: bool,
     /// While such a code is in force (Okuma `G297`): the code, and the last position written.
@@ -1412,6 +1419,7 @@ impl<'a> ModalInterpreter<'a> {
 
         let mut owners = HashMap::new();
         let mut owner_heads = HashSet::new();
+        let mut orients = false;
         for (key, place) in &index {
             let words = own_words_of(&codes[*place]);
             if words.is_empty() {
@@ -1420,6 +1428,7 @@ impl<'a> ModalInterpreter<'a> {
             owner_heads.insert(head_of(key).to_string());
             let code = codes[*place].get("code").as_str().unwrap_or("").to_string();
             let before = codes[*place].get("ownWordsBefore").is_true();
+            orients = orients || (code.starts_with('M') && words.contains(&speed_address));
             owners.insert(*place, (code, words, before));
         }
         let cycle_is = |entry: &CodeEntry, value: &str| entry.sets.text("cycle") == Some(value);
@@ -1429,6 +1438,7 @@ impl<'a> ModalInterpreter<'a> {
             codes,
             facts: entries.iter().map(facts_of).collect(),
             profile,
+            orients,
             feed_address,
             speed_address,
             main_spindle,
@@ -1932,6 +1942,96 @@ impl<'a> ModalInterpreter<'a> {
         }
         self.block_owner = owner;
         self.owned = owned;
+    }
+
+    /// The speed words with the number of a spindle that are the angle of an oriented one, by
+    /// their place in the line, with the code that makes them one (`M19 S2=45`). A plain `S`
+    /// there is the code's own word already (rule 16, `mark_owned`).
+    ///
+    /// The code is the M function that owns the speed word: `M19`. Sinumerik: the word S takes
+    /// the number of a spindle, and with M19 it is the stop position in degrees (840C
+    /// programming guide 2001, p. 81-82; 810M programming guide 2003, p. 104-106, `M2=19`).
+    /// Fagor: M19 turns the spindles whose S stands in the block, and the name behind the point
+    /// chooses one (CNC 8065 programming manual, p. 124 and 126). A spindle that the same block
+    /// starts (`M2=3`, `M3.S2`) keeps its speed.
+    fn angle_words(&self, tokens: &[Token]) -> Vec<(usize, String)> {
+        if !self.orients
+            || !tokens
+                .iter()
+                .any(|token| self.numbered_speed(token).is_some())
+        {
+            return Vec::new();
+        }
+        let mut turned: Vec<Option<String>> = Vec::new();
+        let mut started: Vec<String> = Vec::new();
+        let mut code = String::new();
+        for token in tokens.iter().filter(|token| token.kind == Kind::Word) {
+            let address = upper(token.address.as_deref().unwrap_or(""));
+            let Some(rest) = address.strip_prefix('M') else {
+                continue;
+            };
+            let index = token.index.as_deref().map(upper);
+            let suffixed = is_suffixed(token);
+            // `M2=19`, `M[2]=19`: the spindle in front of the value. `M19.S2`: behind the point.
+            let spindle = if suffixed {
+                let name = index.as_deref().and_then(|name| name.split('.').next());
+                name.and_then(|name| name.strip_prefix('S'))
+                    .map(spindle_number)
+            } else if is_assignment(token) {
+                Some(spindle_number(index.as_deref().unwrap_or(rest)))
+            } else {
+                None
+            };
+            let value = token.value_text.as_deref().unwrap_or("");
+            match strip(value).trim_start_matches('0') {
+                "3" | "4" => started.extend(spindle),
+                number => {
+                    let owner = self
+                        .entry_at(&format!("M{number}"))
+                        .and_then(|place| self.owners.get(&place));
+                    if let Some((name, words, _)) = owner {
+                        if words.contains(&self.speed_address) {
+                            code.clone_from(name);
+                            turned.push(spindle);
+                        }
+                    }
+                }
+            }
+        }
+        if turned.is_empty() {
+            return Vec::new();
+        }
+        let is_angle = |number: &String| {
+            !started.contains(number)
+                && turned
+                    .iter()
+                    .any(|spindle| spindle.as_ref().is_none_or(|spindle| spindle == number))
+        };
+        tokens
+            .iter()
+            .enumerate()
+            .filter(|(_, token)| {
+                self.numbered_speed(token)
+                    .is_some_and(|number| is_angle(&number))
+            })
+            .map(|(i, _)| (i, code.clone()))
+            .collect()
+    }
+
+    /// The number of the spindle a speed word names (`S2=900`, `S[2]=900`), or `None`.
+    fn numbered_speed(&self, token: &Token) -> Option<String> {
+        if !is_assignment(token) || is_suffixed(token) {
+            return None;
+        }
+        let address = upper(token.address.as_deref()?);
+        let rest = address.strip_prefix(self.speed_address.as_str())?;
+        let number = match &token.index {
+            Some(index) if rest.is_empty() => strip(index),
+            None => rest,
+            _ => return None,
+        };
+        (!number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| spindle_number(number))
     }
 
     /// Rule 16: the code that owns the word at place `index` of the line just applied, or
@@ -2578,6 +2678,7 @@ impl<'a> ModalInterpreter<'a> {
 
     /// The address words of the block: the feed, the speed and the clamp.
     fn apply_words(&mut self, tokens: &[Token], line: i64) {
+        let angles = self.angle_words(tokens);
         for (i, token) in tokens.iter().enumerate() {
             if token.kind != Kind::Word {
                 continue;
@@ -2592,6 +2693,10 @@ impl<'a> ModalInterpreter<'a> {
             }
             if self.owned.contains_key(&i) {
                 // Rule 16: a function's own word (`M128 F800`) is skipped as a whole.
+                continue;
+            }
+            if angles.iter().any(|(place, _)| *place == i) {
+                // `M19 S1=45`: an angle, so the speed in force stays.
                 continue;
             }
             let main = self.main_spindle.is_some()
@@ -3413,6 +3518,12 @@ impl<'a> FeedModeTracker<'a> {
     /// (Klartext `M128 F800`). `None` for any other word.
     pub fn own_word_of(&self, index: usize) -> Option<&str> {
         self.interp.owner_of(index)
+    }
+
+    /// The words of the line that are the angle of a spindle named by its number, by place,
+    /// with the code that makes them one (`M19 S2=45`).
+    pub fn angle_words(&self, tokens: &[Token]) -> Vec<(usize, String)> {
+        self.interp.angle_words(tokens)
     }
 
     /// The entries of the codes a line writes, with the token kind. A word a code of the

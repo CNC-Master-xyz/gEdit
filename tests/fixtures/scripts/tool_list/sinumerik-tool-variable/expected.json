@@ -33,7 +33,7 @@
       "line": 2,
       "calls": 1,
       "feed": "",
-      "speed": ""
+      "speed": "200 m/min (G96)"
     }
   ],
   "message": "1 tool",
@@ -41,12 +41,12 @@
     {
       "line": 4,
       "severity": "warning",
-      "message": "Tool change with a tool number gEdit cannot read (T=R5): 1 speed (S200) belongs to the tool it loads, which the list cannot name, so it is in no tool's range."
+      "message": "Tool change with a tool number gEdit cannot read (T=R5): 1 speed (S300) belongs to the tool it loads, which the list cannot name, so it is in no tool's range."
     },
     {
       "line": 6,
       "severity": "warning",
-      "message": "Tool change with a tool number gEdit cannot read (T1=R6): 1 speed (S300) belongs to the tool it loads, which the list cannot name, so it is in no tool's range."
+      "message": "Tool change with a tool number gEdit cannot read (T1=R6)."
     }
   ]
 }

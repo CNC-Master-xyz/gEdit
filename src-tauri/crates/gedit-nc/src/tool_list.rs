@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
-use crate::block::{self, BlockFlags, BlockReader};
+use crate::block::{self, BlockFlags, BlockLine, BlockReader};
 use crate::channels;
 use crate::code_entry::CodeEntries;
 use crate::decimal::Decimal;
@@ -274,6 +274,8 @@ struct Mark {
     description: Option<String>,
     /// `tool` is written the way `toolCall.ignore` says a tool is unloaded (`T0`).
     unload: bool,
+    /// The line has the form of a tool change, and `toolCall.ignore` says it is none (`T0 M6`).
+    ignored: bool,
 }
 
 type Value = (Decimal, String);
@@ -412,10 +414,14 @@ enum Waiting {
 }
 
 /// The feeds and speeds written since the last block that moved an axis. They go to the
-/// tool in use when an axis moves, or to the new tool when a tool change comes first.
+/// tool in use when an axis moves. When a tool change comes first they go to the new tool
+/// (`S700 M3` in front of `T6 M6`), unless the tool in use has not moved since its own call:
+/// then they were written for that tool (`T5 M6`, `S500 M3`, `T6 M6`).
 #[derive(Default)]
 struct Pending {
     calls: Vec<Waiting>,
+    /// A tool was called and nothing has moved since.
+    unmoved: bool,
 }
 
 impl Pending {
@@ -426,6 +432,22 @@ impl Pending {
 
     fn skip(&mut self, reason: &str, line: i64) {
         self.calls.push(Waiting::Skip(reason.to_string(), line));
+    }
+
+    /// What waits at the end of a tool's time goes to that tool: at a move, at an unload and
+    /// at the call of a program, which may cut with it.
+    fn cut_with(&mut self, row: Option<&mut Row>) {
+        self.hand_to(row);
+        self.unmoved = false;
+    }
+
+    /// Before a tool change: a tool that has not moved since its call keeps what was written
+    /// behind that call.
+    fn leave(&mut self, row: Option<&mut Row>) {
+        if self.unmoved {
+            self.hand_to(row);
+        }
+        self.unmoved = true;
     }
 
     /// Gives every waiting value to `row`; with no tool in use, they are dropped.
@@ -452,6 +474,24 @@ fn moves_an_axis(tokens: &[Token], spec: &Spec) -> bool {
             && spec
                 .axes
                 .contains(&upper(token.address.as_deref().unwrap_or("")))
+    })
+}
+
+/// The block runs another program, a section of this one or a cycle called by its name, which
+/// may cut with the tool. A name the database does not know is a program of the user's.
+fn runs_a_program(block: &[BlockLine], tracker: &FeedModeTracker) -> bool {
+    let calls = |entry: &Json| tracker.entries().of(entry).calls();
+    let by_name = |token: &Token| {
+        token.kind == Kind::Call
+            && tracker
+                .entry(token.address.as_deref().unwrap_or(""))
+                .is_none_or(|entry| {
+                    calls(entry)
+                        || matches!(entry.get("group").as_str(), Some("cycle" | "subprogram"))
+                })
+    };
+    block.iter().any(|line| {
+        line.tokens.iter().any(by_name) || line.written.iter().any(|(entry, _)| calls(entry))
     })
 }
 
@@ -626,7 +666,15 @@ fn classify(line: &str, cp: &CompiledProfile, spec: &Spec) -> Option<Mark> {
         }
     }
 
-    if kind.is_none() && !is_tool && tool.is_none() && unread.is_none() && description.is_none() {
+    // A line in the form of a tool change that is none (`T0 M6`, `T0500` of a turret lathe).
+    let ignored_change = triggered && ignored;
+    if kind.is_none()
+        && !is_tool
+        && !ignored_change
+        && tool.is_none()
+        && unread.is_none()
+        && description.is_none()
+    {
         return None;
     }
     let unload = tool.is_some() && ignored;
@@ -645,6 +693,7 @@ fn classify(line: &str, cp: &CompiledProfile, spec: &Spec) -> Option<Mark> {
         axis,
         description,
         unload,
+        ignored: ignored_change,
     })
 }
 
@@ -1093,7 +1142,7 @@ fn build(
                     // M13 (NC-4): a program after the first runs with the tool of whatever
                     // calls it, so what it cuts with before its own first tool call is
                     // charged to no tool.
-                    pending.hand_to(None);
+                    pending.cut_with(None);
                     current = None;
                     last_tool = None;
                     last_unread = None;
@@ -1156,8 +1205,13 @@ fn build(
                 mark.tool.is_none() && mark.unread.is_none() && spec.tool_from_last && loaded_unload
             };
             if !mark.is_tool || unloads || is_speed_only(mark, previous_tool.as_deref(), spec) {
+                if pending.unmoved && (unloads || mark.ignored) {
+                    let owner = owner_of(current, called);
+                    pending.cut_with(row_of(&mut rows, &mut others, owner));
+                }
                 continue;
             }
+            pending.leave(row_of(&mut rows, &mut others, owner_of(current, called)));
             let (tool, unread) = if spec.tool_from_before {
                 (previous_tool, previous_unread)
             } else if mark.tool.is_some() || mark.unread.is_some() {
@@ -1261,9 +1315,12 @@ fn build(
                     &angle,
                 );
                 if moves_an_axis(&block_line.tokens, spec) {
-                    pending.hand_to(row_of(&mut rows, &mut others, owner_of(current, called)));
+                    pending.cut_with(row_of(&mut rows, &mut others, owner_of(current, called)));
                 }
             }
+        }
+        if pending.unmoved && runs_a_program(&block, &tracker) {
+            pending.cut_with(row_of(&mut rows, &mut others, owner_of(current, called)));
         }
     }
     pending.hand_to(row_of(&mut rows, &mut others, owner_of(current, called)));
@@ -1468,6 +1525,7 @@ fn collect(
     let limit_code = tracker.speed_limit_of(block_tokens);
     let speed_unit = if flags.css { "surface" } else { "rpm" };
     let speed_note = || (speed_unit == "surface").then(|| note.clone());
+    let angles = tracker.angle_words(tokens);
 
     for (place, token) in tokens.iter().enumerate() {
         let address = match token.address.as_deref() {
@@ -1476,6 +1534,11 @@ fn collect(
         };
         if flags.own_word_of(line_index, place).is_some() {
             // B1: a word a function of the block owns is that function's value.
+            continue;
+        }
+        if let Some((_, code)) = angles.iter().find(|(at, _)| *at == place) {
+            // `M19 S2=45`: the angle of a spindle, and no speed of any tool.
+            row.skip(&format!("turned:{code}:{}", strip(&token.text)), line);
             continue;
         }
         let main =
@@ -1760,6 +1823,11 @@ fn findings_of(row: &Row, spec: &Spec) -> Vec<Finding> {
                 "the S of {} is a spindle position ({} is in force), not a spindle speed",
                 blocks_text(count),
                 code
+            )
+        } else if let Some(rest) = reason.strip_prefix("turned:") {
+            let (code, word) = rest.split_once(':').unwrap_or((rest, ""));
+            format!(
+                "{word} beside {code} is taken as the angle the spindle turns to, not as a speed"
             )
         } else if reason == "css" {
             format!(

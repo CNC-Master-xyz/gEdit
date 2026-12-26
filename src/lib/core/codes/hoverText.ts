@@ -53,6 +53,7 @@ import { inspectBlock, splitFeedKeyword, type InspectInput, type InspectView, ty
 import {
   blockEntries,
   ownedWords,
+  spindleAngleParam,
   feedUnitSource,
   inForceEntries,
   incrementalAxisOf,
@@ -358,7 +359,9 @@ export function hoverAt(
   if (cycleBlock !== undefined) o2.cycleBlock = cycleBlock;
   const named = valueWordEntry(db, token, lookup);
   const param = owner === null ? null : (owner.params ?? []).find((p) => p.address.toUpperCase() === (token.address ?? '').toUpperCase());
-  const markdown = owner !== null && lookup?.entry ? heading(token.address ?? token.text, param?.label ?? lookup.address?.label) : named ? codeHover(token.address as string, named, t) : hoverText(token, lookup, t, o2);
+  const { tokens } = tokenizeLine(line, cp, prev);
+  const angle = spindleAngleParam(tokens[tokenAt(tokens, offset)], tokens, (cp.profile.addresses?.spindle ?? '').toUpperCase(), db);
+  const markdown = angle !== null ? heading(token.address ?? token.text, angle.label) : owner !== null && (lookup?.entry || param) ? heading(token.address ?? token.text, param?.label ?? lookup.address?.label) : named ? codeHover(token.address as string, named, t) : hoverText(token, lookup, t, o2);
   if (markdown === null) return null;
   // M12.5: a wait code of the machine says what the machine says, and nothing more.
   const context = o.context && !answersAsWaitCode(token, o2) ? contextParagraphs(token, line, cp, db, t, o.context) : [];
@@ -370,8 +373,10 @@ function ownerOfWord(line: string, offset: number, cp: CompiledProfile, db: Code
   const { tokens } = tokenizeLine(line, cp, prev);
   const word = tokens[tokenAt(tokens, offset)];
   if (word === undefined || !ownedWords(tokens, db).has(word)) return null;
-  const before = blockEntries(tokens.slice(0, tokens.indexOf(word)), db);
-  return before.reverse().find((entry) => entry.ownWords !== undefined) ?? null;
+  const at = tokens.indexOf(word);
+  const owns = (entry: CodeEntry): boolean => entry.ownWords?.some((own) => own.toUpperCase() === (word.address ?? '').toUpperCase()) === true;
+  const before = blockEntries(tokens.slice(0, at), db).reverse().find(owns);
+  return before ?? blockEntries(tokens.slice(at + 1), db).find((entry) => entry.ownWordsBefore === true && owns(entry)) ?? null;
 }
 
 /**

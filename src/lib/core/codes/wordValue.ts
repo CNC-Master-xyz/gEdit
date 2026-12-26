@@ -43,6 +43,7 @@
 
 import { numberClassOf, resolveValue } from '$lib/core/machines/numbers';
 import type { EffectiveMachine, ParamSource, Reading, ResolvedClass } from '$lib/core/machines/types';
+import { spindleAngleWords } from '$lib/core/nc/spindleAngle';
 import type { ModalState, ModalValue, NcToken } from '$lib/core/nc/types';
 import { positionsUnread } from '$lib/core/profiles/positionsUnread';
 import type { Profile } from '$lib/core/profiles/types';
@@ -138,6 +139,7 @@ const NO_WORDS: ReadonlySet<NcToken> = new Set();
 /**
  * The words of the block that belong to a code in front of them (`ownWords`): the `M2` of the Fagor
  * pocket `G87 … M2` is the kind of corner and no end of the program.
+ * Where the entry says so (`ownWordsBefore`) the words in front of the code too: `S45 M19`.
  */
 export function ownedWords(tokens: readonly NcToken[], db: CodeDb): ReadonlySet<NcToken> {
   let out: Set<NcToken> | null = null;
@@ -154,9 +156,36 @@ export function ownedWords(tokens: readonly NcToken[], db: CodeDb): ReadonlySet<
     } else if (token.kind === 'keyword') {
       entry = keywordEntry(tokens, i, db).entry;
     }
-    if (entry?.ownWords !== undefined) owner = new Set(entry.ownWords.map((word) => word.toUpperCase()));
+    if (entry?.ownWords !== undefined) {
+      owner = new Set(entry.ownWords.map((word) => word.toUpperCase()));
+      if (entry.ownWordsBefore === true) {
+        for (const word of tokens.slice(0, i)) {
+          if (word.kind === 'word' && !isAssignmentWord(word) && owner.has((word.address ?? '').toUpperCase())) (out ??= new Set()).add(word);
+        }
+      }
+    }
   }
   return out ?? NO_WORDS;
+}
+
+/**
+ * What the word is beside an oriented spindle, or null: the parameter of the M function that owns the
+ * speed word, for a speed word with the number of a spindle (`M19 S2=45`, an angle).
+ */
+export function spindleAngleParam(token: NcToken, tokens: readonly NcToken[], speedAddress: string, db: CodeDb): CodeParam | null {
+  if (speedAddress === '' || !isAssignmentWord(token)) return null;
+  const param = (code: string): CodeParam | null => {
+    const entry = lookupCode(db, code);
+    if (!entry?.ownWords?.some((word) => word.toUpperCase() === speedAddress)) return null;
+    return entry.params?.find((p) => p.address.toUpperCase() === speedAddress) ?? null;
+  };
+  let found: CodeParam | null = null;
+  const words = spindleAngleWords(tokens, speedAddress, (code) => {
+    const own = param(code);
+    found ??= own;
+    return own !== null;
+  });
+  return words?.has(token) === true ? found : null;
 }
 
 const ENTRIES = new WeakMap<readonly NcToken[], WeakMap<CodeDb, CodeEntry[]>>();

@@ -66,6 +66,7 @@ import {
   isFeedWord,
   keywordEntry,
   ownedWords,
+  spindleAngleParam,
   paramOf,
   valueWordEntry,
   readWord,
@@ -710,6 +711,7 @@ function notesOf(
   view: InspectView,
   blockCodes: readonly CodeEntry[],
   blockLine: number,
+  param: CodeParam | null,
 ): Msg[] {
   const notes: Msg[] = [];
   if (kind === 'unknown') return [{ key: 'inspector.note.notDescribed' }];
@@ -748,6 +750,8 @@ function notesOf(
         if (by) notes.push(by);
       }
     }
+  } else if (param?.unit === 'angle') {
+    // `M19 S45`: an angle, whatever the speed in force is written in.
   } else if (base !== '' && upper(profile.addresses?.spindle) === base && (address === base || isAssignmentWord(token))) {
     if (after.block.speedLimit) {
       notes.push({ key: 'inspector.note.speedLimit' });
@@ -920,7 +924,7 @@ export function inspectBlock(
       address: token.address ?? null,
       meaning,
       value: valueOfReading(reading),
-      notes: notesOf(token, kind, reading, after, view, blockCodes, first),
+      notes: notesOf(token, kind, reading, after, view, blockCodes, first, param),
       edit: { ok: true },
     };
     if (param) word.param = param;
@@ -1015,10 +1019,11 @@ export function inspectBlock(
           if (isAssignmentWord(token)) {
             // T138: a name the database describes as an entry of its own (`ADIS=`, `CTOL=`,
             // `SVC=`) says what it is, as the hover does; the value behind `=` is data.
-            const meaning = lookup?.address?.label ?? valueWordEntry(db, token, lookup)?.label ?? null;
+            const angle = spindleAngleParam(token, tokens, upper(profile.addresses?.spindle), db);
+            const meaning = angle?.label ?? lookup?.address?.label ?? valueWordEntry(db, token, lookup)?.label ?? null;
             if (entry) push(line, token, described ? 'code' : 'unknown', described?.label ?? null, null);
             else if (token.value === null) push(line, token, 'variable', meaning, null);
-            else push(line, token, 'assignment', meaning, paramFor(token.address, cycleEntry, blockCodes, inForce, cycleBlock));
+            else push(line, token, 'assignment', meaning, angle ?? paramFor(token.address, cycleEntry, blockCodes, inForce, cycleBlock));
             return;
           }
           if (entry) {
