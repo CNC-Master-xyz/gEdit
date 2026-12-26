@@ -262,9 +262,9 @@ describe('the mill and the lathe against each other', () => {
     // Against the lathe it is no tie broken by `priority`: the mill outscores it on this file.
     const table = scores(`/work/${rel}`, text);
     expect(table.get(MILL)! - table.get(LATHE)!).toBe(11);
-    // D7.2: the two children of the mill (Haas, Mazak) score the same on a file without their
-    // marker, by design, and the mill wins on `priority`.
-    expect([table.get('haas'), table.get('mazak')]).toEqual([table.get(MILL), table.get(MILL)]);
+    // D7.2, D7.3: the children of the mill (Haas, Mazak, Brother) score the same on a file without
+    // their marker, by design, and the mill wins on `priority`.
+    expect([table.get('haas'), table.get('mazak'), table.get('brother')]).toEqual([table.get(MILL), table.get(MILL), table.get(MILL)]);
     expect(insideFamily(`/work/${rel}`, text)).toEqual({ by: 'priority', margin: 0 });
   });
 

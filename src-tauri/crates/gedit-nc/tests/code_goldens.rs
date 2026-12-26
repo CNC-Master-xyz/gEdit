@@ -137,7 +137,7 @@ fn every_entry_a_mirror_swaps_reads_as_the_golden_says() {
             rows += 1;
         }
     }
-    assert_eq!(rows, 26);
+    assert_eq!(rows, 30);
     for (id, want) in golden.get("profiles").as_obj().unwrap().iter() {
         let profile = load(&format!("resolved/profiles/{}.json", id));
         let got = words(modal::arc_direction_words_of(&profile));

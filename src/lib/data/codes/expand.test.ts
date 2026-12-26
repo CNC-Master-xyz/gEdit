@@ -36,6 +36,8 @@ const WITH_SCHEMA: Record<string, string[]> = {
   'fanuc-lathe-b': [],
   // D7.2: the three cycles whose parameters the Haas sources give completely. The Mazak file gives none.
   haas: ['G73', 'G81', 'G85'],
+  // D7.3: the Brother cycles whose main words (X, Y, Z, R, Q, F, K) are complete; the rest is refused.
+  brother: ['G73', 'G81', 'G82', 'G83'],
   heidenhain: ['CYCL DEF 200', 'CYCL DEF 201'],
   mazak: [],
   okuma: [],
@@ -138,6 +140,22 @@ describe('P4.6: the expansion schemas of the shipped databases', () => {
     'haas G73 J': 'pecks that get smaller',
     'haas G73 K': 'a full retract after each K of depth, or the smallest of the smaller pecks',
     'haas G73 P': 'a dwell, for which the schema of a chip-break cycle has no step',
+  // Brother: the second peck form and the slow ends of a hole have no step in a schema.
+  'brother G73 W': 'the first of pecks that get smaller',
+  'brother G73 V': 'the smallest of pecks that get smaller',
+  'brother G73 P': 'a dwell, for which the schema of a peck cycle has no step',
+  'brother G83 W': 'the first of pecks that get smaller',
+  'brother G83 V': 'the smallest of pecks that get smaller',
+  'brother G83 P': 'a dwell, for which the schema of a peck cycle has no step',
+  'brother G81 P': 'a dwell, which this cycle without a dwell step would drop',
+  'brother G81 W': 'the slow entry, drilled with the feed E',
+  'brother G81 E': 'the feed of the slow entry',
+  'brother G81 V': 'the slow exit, drilled with the feed L',
+  'brother G81 L': 'the feed of the slow exit',
+  'brother G82 W': 'the slow entry, drilled with the feed E',
+  'brother G82 E': 'the feed of the slow entry',
+  'brother G82 V': 'the slow exit, drilled with the feed L',
+  'brother G82 L': 'the feed of the slow exit',
   };
 
   it('names refused words that exist and have no role', () => {

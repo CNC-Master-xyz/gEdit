@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "brother",
+  "profile": "brother",
+  "template": "tilted-plane",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G51.1 X0.\nN120 (CONTOUR TO MIRROR)\nN130 G50.1 X0."
+}

@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "brother",
+  "profile": "brother",
+  "template": "tapping-left",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G98 G78 X30. Y20. Z-14. R5. I1.25 S700\nN120 G80"
+}

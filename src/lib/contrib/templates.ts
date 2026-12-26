@@ -18,10 +18,14 @@
 //
 // A command's title is the template's label: data, shown as text and never translated (AD-14).
 // `t()` returns a key it does not know unchanged, which is how a block's name worked before.
+// Where several databases hold an id, the first one names the command. `NAMED_BY_THE_PROGRAM` is
+// the exception.
 
 import FilePlus from 'lucide-svelte/icons/file-plus';
+import { get, readable, type Readable } from 'svelte/store';
 import { asIcon } from '$lib/app/icons';
 import { commands } from '$lib/app/registry/commands';
+import { docs } from '$lib/stores/documents';
 import { templates } from '$lib/app/templateService';
 import { codes } from '$lib/stores/codes';
 import { modals } from '$lib/app/modals';
@@ -32,6 +36,27 @@ import type { TemplateDef } from '$lib/core/templates';
 import type { CommandContext, CommandDef, Contribution, Disposable, QuickPickItem, TemplateService } from '$lib/app/types';
 
 const icon = asIcon(FilePlus);
+
+/**
+ * A template id that is another function on some controls, and the code databases of those
+ * controls: there the command takes the label of the active program's template. A child database
+ * cannot drop a template of its parent, only replace it under its id, so Brother, which has no
+ * tilted plane, writes a mirror as `tilted-plane` (D7.3), and Haas writes its five-axis drilling.
+ */
+const NAMED_BY_THE_PROGRAM: ReadonlyMap<string, readonly string[]> = new Map([['tilted-plane', ['brother', 'haas']]]);
+
+/** Whether `dialect` is the database `root`, or one of the user's built on it. */
+export function buildsOn(dialect: string | null, root: string, files: Record<string, unknown>): boolean {
+  const seen = new Set<string>();
+  let id = dialect;
+  while (id !== null && !seen.has(id)) {
+    if (id === root) return true;
+    seen.add(id);
+    const parent = (files[id] as { extends?: unknown } | undefined)?.extends;
+    id = typeof parent === 'string' ? parent : null;
+  }
+  return false;
+}
 
 /** The template ids of every loaded database with the label of the first database that has one. */
 export function loadedTemplateIds(): Map<string, string> {
@@ -86,11 +111,27 @@ function commandFor(id: string, label: string): CommandDef {
   };
 }
 
-/** Keeps the registry in step with the ids of the loaded databases. Returns the disposer of everything it registered. */
-export function keepCommandsInStep(source: Pick<TemplateService, 'changed'>, ids: () => Map<string, string> = loadedTemplateIds): Disposable {
+/**
+ * Keeps the registry in step with the ids of the loaded databases. Returns the disposer of everything it registered.
+ * `active` is the document the titles of `NAMED_BY_THE_PROGRAM` follow.
+ */
+export function keepCommandsInStep(
+  source: Pick<TemplateService, 'changed' | 'list' | 'dialectOf'>,
+  ids: () => Map<string, string> = loadedTemplateIds,
+  active: Readable<string | null> = readable(null),
+): Disposable {
   const registered = new Map<string, { label: string; dispose: Disposable }>();
   const sync = (): void => {
-    const wanted = ids();
+    const wanted = new Map(ids());
+    const docId = get(active);
+    if (docId !== null) {
+      for (const tpl of source.list(docId)) {
+        const roots = NAMED_BY_THE_PROGRAM.get(tpl.id);
+        if (roots === undefined || !wanted.has(tpl.id)) continue;
+        const dialect = source.dialectOf(docId);
+        if (roots.some((root) => buildsOn(dialect, root, codes.files()))) wanted.set(tpl.id, tpl.label);
+      }
+    }
     for (const [id, entry] of registered) {
       const label = wanted.get(id);
       if (label === entry.label) continue;
@@ -103,8 +144,10 @@ export function keepCommandsInStep(source: Pick<TemplateService, 'changed'>, ids
     }
   };
   const stop = source.changed.subscribe(sync);
+  const stopActive = active.subscribe(sync);
   return () => {
     stop();
+    stopActive();
     for (const entry of registered.values()) entry.dispose();
     registered.clear();
   };
@@ -122,5 +165,5 @@ export default {
       run: (c) => pickAndInsert(c.activeDocId),
     },
   ],
-  activate: () => keepCommandsInStep(templates),
+  activate: () => keepCommandsInStep(templates, loadedTemplateIds, docs.activeId),
 } satisfies Contribution;

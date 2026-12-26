@@ -58,6 +58,18 @@ const NOT_A_FEED: Record<string, string> = {
   // Every word of a G130 block is a value handed to its macro (wordsAreData): Scale Feed leaves
   // the block and says so.
   'mazak G130 F': 'a value of the macro',
+  // D7.3, Brother: the R point is where the feed starts (on G87 the level below the workpiece), J
+  // where it starts again in the second wall: positions.
+  ...Object.fromEntries(
+    ['G73', 'G74', 'G76', 'G77', 'G78', 'G81', 'G82', 'G83', 'G84', 'G85', 'G86', 'G87', 'G89', 'G173', 'G177', 'G178', 'G181', 'G182', 'G183', 'G185', 'G186', 'G189', 'G277', 'G278'].map(
+      (code) => [`brother ${code} R`, 'a position'],
+    ),
+  ),
+  ...Object.fromEntries(['G181', 'G182', 'G185', 'G186', 'G189'].map((code) => [`brother ${code} J`, 'a position'])),
+  // Brother: W and V are how far a hole (or a wall) is drilled with the feeds E and L: distances.
+  ...Object.fromEntries(['G81', 'G82', 'G86', 'G181', 'G182', 'G186'].flatMap((code) => [[`brother ${code} W`, 'a distance'], [`brother ${code} V`, 'a distance']])),
+  // Brother G210: a number that picks a time constant of the high-accuracy mode.
+  'brother G210 X': 'a choice of time constant, not a feed value',
 };
 
 const FEED_LABEL = /\bfeed/i;
@@ -105,6 +117,8 @@ describe('the feed marker (T210)', () => {
       // D7.2: the Haas and Mazak cycle feeds, in their own files.
       haas: 28,
       mazak: 21,
+      // D7.3: the Brother cycle, move and measuring feeds, with the second feeds E and L of the cycles.
+      brother: 45,
       okuma: 12,
       // D7.1: the machining centre's own file (cycles, area machining, coordinate pattern calls).
       'okuma-mill': 27,

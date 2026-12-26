@@ -42,6 +42,7 @@ import type { CompiledProfile, FeedUnit } from '$lib/core/profiles/types';
 import type { ParamSource } from '$lib/core/machines/types';
 import { maskComments } from './mask';
 import { tokenizeLine } from './tokenizer';
+import { namesNoTool, nextTool } from './nextTool';
 import { unreadTool } from './unreadTool';
 import type { LineState, ModalState, ModalValue, NcToken, WordSeen } from './types';
 
@@ -1063,8 +1064,23 @@ export class ModalInterpreter {
     }
   }
 
-  /** Rule 7: the tool of a tool line, as the profile's patterns read it. */
+  /**
+   * Rule 7: the tool of a tool line, then the tool the change selects for the next one
+   * (`toolCall.next`): it is read after the tool of the line, which may be the one the change
+   * before selected.
+   */
   private applyTool(tokens: readonly NcToken[], masked: string, line: number): void {
+    this.applyToolLine(tokens, masked, line);
+    const s = this.s;
+    if (!s.block.toolChange) return;
+    const next = nextTool(masked, this.cp);
+    if (next === null) return;
+    s.lastToolUnload = this.toolFromBefore && namesNoTool(next.station);
+    s.lastTool = { station: next.station, written: next.written, line };
+  }
+
+  /** Rule 7: the tool of a tool line, as the profile's patterns read it. */
+  private applyToolLine(tokens: readonly NcToken[], masked: string, line: number): void {
     const s = this.s;
     const re = this.cp.re;
     // A tool number that is a variable: the rules read the line as they read a number.

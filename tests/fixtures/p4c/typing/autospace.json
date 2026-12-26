@@ -918,6 +918,42 @@
    "previousLine": null,
    "space": false,
    "why": "the point of a decimal G code"
+  },
+  {
+   "profile": "brother",
+   "before": "G100",
+   "ch": "T",
+   "after": "",
+   "previousLine": null,
+   "space": true,
+   "why": "the tool behind the tool change"
+  },
+  {
+   "profile": "brother",
+   "before": "G100 T1",
+   "ch": "L",
+   "after": "",
+   "previousLine": null,
+   "space": true,
+   "why": "the next tool in the change block"
+  },
+  {
+   "profile": "brother",
+   "before": "M98",
+   "ch": "H",
+   "after": "",
+   "previousLine": null,
+   "space": true,
+   "why": "the block number of a local subprogram"
+  },
+  {
+   "profile": "brother",
+   "before": "(SPOT FOUR",
+   "ch": "H",
+   "after": "",
+   "previousLine": null,
+   "space": false,
+   "why": "inside a comment"
   }
  ]
 }

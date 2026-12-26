@@ -1,5 +1,136 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`generateGrammar > brother: is stable 1`] = `
+{
+  "defaultToken": "",
+  "ignoreCase": true,
+  "tokenizer": {
+    "root": [
+      [
+        "^\\s*%.*$",
+        "programMarker",
+      ],
+      [
+        "\\([^)]*\\)",
+        "comment",
+      ],
+      [
+        "\\([^)]*$",
+        "comment",
+      ],
+      [
+        "<[A-Za-z0-9+\\-_.]+>",
+        "programMarker",
+      ],
+      [
+        "^(\\s*)([/])",
+        [
+          "",
+          "skip",
+        ],
+      ],
+      [
+        "^(\\s*)(N\\s*\\d+)(\\s*)([/])",
+        [
+          "",
+          "blockNumber",
+          "",
+          "skip",
+        ],
+      ],
+      [
+        "^\\s*O(?<name>\\d+)",
+        "programMarker",
+      ],
+      [
+        "^\\s*:(?<name>\\d+)",
+        "programMarker",
+      ],
+      [
+        "^\\s*<(?<name>[A-Za-z0-9+\\-_.]+)>",
+        "programMarker",
+      ],
+      [
+        "^\\s*:\\s*\\d+",
+        "programMarker",
+      ],
+      [
+        "(?:AXNUM|BPRNT|DPRNT|PCLOS|POPEN|ROUND|WHILE|ACOS|ASIN|ATAN|GOTO|SQRT|THEN|ABS|ADP|AND|ATN|BCD|BIN|COS|END|EXP|FIX|FUP|MOD|POW|RND|SIN|SQR|TAN|XOR|AX|DO|EQ|GE|GT|IF|LE|LN|LT|NE|OR)(?![A-Za-z])",
+        "keyword",
+      ],
+      [
+        "[A-Za-z]{2,8}(?=\\s*\\[)",
+        "keyword",
+      ],
+      [
+        "[A-Za-z]{3,}(?:\\s+(?!(?:AXNUM|BPRNT|DPRNT|PCLOS|POPEN|ROUND|WHILE|ACOS|ASIN|ATAN|GOTO|SQRT|THEN|ABS|ADP|AND|ATN|BCD|BIN|COS|END|EXP|FIX|FUP|MOD|POW|RND|SIN|SQR|TAN|XOR|AX|DO|EQ|GE|GT|IF|LE|LN|LT|NE|OR)(?![A-Za-z]))[A-Za-z]+(?![A-Za-z])(?!\\s*(?:[0-9+\\-\\[#]|\\.)))*",
+        "",
+      ],
+      [
+        "N\\s*\\d+",
+        "blockNumber",
+      ],
+      [
+        "G\\s*\\d{1,4}(?:\\.\\d{1,2})?",
+        "gcode",
+      ],
+      [
+        "M\\s*\\d{1,4}",
+        "mcode",
+      ],
+      [
+        "T(?:\\s*[+-]?(?:\\d+\\.?\\d*|\\.\\d+)|\\s*(?:[+-]\\s*)?(?=[#\\[]))",
+        "tool",
+      ],
+      [
+        ",[A-Za-z](?:\\s*[+-]?(?:\\d+\\.?\\d*|\\.\\d+)|\\s*(?:[+-]\\s*)?(?=[#\\[]))",
+        "number",
+      ],
+      [
+        "[XYZABC](?:\\s*[+-]?(?:\\d+\\.?\\d*|\\.\\d+)|\\s*(?:[+-]\\s*)?(?=[#\\[]))",
+        "axis",
+      ],
+      [
+        "[IJK](?:\\s*[+-]?(?:\\d+\\.?\\d*|\\.\\d+)|\\s*(?:[+-]\\s*)?(?=[#\\[]))",
+        "arcCenter",
+      ],
+      [
+        "F(?:\\s*[+-]?(?:\\d+\\.?\\d*|\\.\\d+)|\\s*(?:[+-]\\s*)?(?=[#\\[]))",
+        "feed",
+      ],
+      [
+        "S(?:\\s*[+-]?(?:\\d+\\.?\\d*|\\.\\d+)|\\s*(?:[+-]\\s*)?(?=[#\\[]))",
+        "spindle",
+      ],
+      [
+        "[DEHLOPQRUVW](?:\\s*[+-]?(?:\\d+\\.?\\d*|\\.\\d+)|\\s*(?:[+-]\\s*)?(?=[#\\[]))",
+        "number",
+      ],
+      [
+        "(?:#\\d+)",
+        "variable",
+      ],
+      [
+        "#\\s*(?=\\[)",
+        "variable",
+      ],
+      [
+        "(?:\\d+\\.?\\d*|\\.\\d+)",
+        "number",
+      ],
+      [
+        "[=+\\-*/\\^%:<>|&,!\\[\\];]",
+        "operator",
+      ],
+      [
+        "\\s+",
+        "",
+      ],
+    ],
+  },
+}
+`;
+
 exports[`generateGrammar > fanuc-gcode: is stable 1`] = `
 {
   "defaultToken": "",

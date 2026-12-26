@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "brother",
+  "profile": "brother",
+  "template": "hole-line",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G98 G81 Z-12. R2. F180. K0\nN120 G37 X12. Y18. I14. J0. K7\nN130 G80"
+}

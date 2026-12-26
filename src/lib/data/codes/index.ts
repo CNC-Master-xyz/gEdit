@@ -20,6 +20,7 @@
 // D7.1: `okuma-mill` stands on its own and does not extend `okuma`: on the machining centre the
 // same numbers mean other things (G54 to G59 are tool lengths, G81 to G89 are drilling cycles).
 
+import brother from './brother.json';
 import fanuc from './fanuc.json';
 import fanucLathe from './fanuc-lathe.json';
 import fanucLatheB from './fanuc-lathe-b.json';
@@ -36,6 +37,7 @@ export const BUILTIN_CODE_DB_JSON: Readonly<Record<string, unknown>> = {
   fanuc,
   haas,
   mazak,
+  brother,
   'fanuc-lathe': fanucLathe,
   'fanuc-lathe-b': fanucLatheB,
   heidenhain,

@@ -1599,13 +1599,20 @@ impl<'a, 'p> Walk<'a, 'p> {
                 return Ok(zero());
             }
         }
-        if let Some(seconds) = form_get("seconds").as_str() {
-            if let Some(token) = step.word(&seconds.to_uppercase()) {
+        let addresses =
+            |key: &str| form.map_or_else(Vec::new, |form| cycles::dwell_addresses(form, key));
+        let seconds = addresses("seconds");
+        if seconds.iter().filter(|at| step.word(at).is_some()).count() > 1 {
+            // Two times in one block: nobody says which one counts.
+            return skip("dwell-unknown", code);
+        }
+        for seconds in seconds {
+            if let Some(token) = step.word(&seconds) {
                 return self.dwell_seconds(token, &units, &code);
             }
         }
-        if let Some(increments) = form_get("increments").as_str() {
-            if let Some(token) = step.word(&increments.to_uppercase()) {
+        for increments in addresses("increments") {
+            if let Some(token) = step.word(&increments) {
                 let value = match &token.value {
                     Some(literal) => lex::decimal_of(literal),
                     None => return skip("dwell-unknown", run::quote(&token.text)),
@@ -1613,8 +1620,8 @@ impl<'a, 'p> Walk<'a, 'p> {
                 return self.increments_seconds(&value, lex::py_strip(&token.text));
             }
         }
-        if let Some(revolutions) = form_get("revolutions").as_str() {
-            if let Some(token) = step.word(&revolutions.to_uppercase()) {
+        for revolutions in addresses("revolutions") {
+            if let Some(token) = step.word(&revolutions) {
                 let value = match &token.value {
                     Some(literal) => lex::decimal_of(literal),
                     None => return skip("dwell-unknown", lex::py_strip(&token.text)),

@@ -41,6 +41,10 @@ const haas = compileProfile(
 const mazak = compileProfile(
   (BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'mazak') ?? {}) as Profile,
 );
+// D7.3: the Brother milling child.
+const brother = compileProfile(
+  (BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'brother') ?? {}) as Profile,
+);
 // D7.1: the Okuma machining-centre child has variables, skip levels and keywords of its own.
 const okumaMill = compileProfile(
   (BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'okuma-osp-mill') ?? {}) as Profile,
@@ -89,6 +93,7 @@ describe.each([
   ['okuma-osp-mill', okumaMill],
   ['haas', haas],
   ['mazak', mazak],
+  ['brother', brother],
   ['sinumerik', sinumerik],
   ['sinumerik-mill', sinumerikMill],
 ])('%s goldens', (profileId, cp) => {

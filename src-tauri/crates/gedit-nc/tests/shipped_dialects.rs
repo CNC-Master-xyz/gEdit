@@ -84,14 +84,26 @@ fn run(
     program: &[&str],
     selection: Option<(usize, usize)>,
 ) -> Answer {
-    let resolved =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/resolved");
     // An Okuma number is not read without the unit system of its machine.
     let machine = if dialect == OKUMA {
         "preset-okuma-1mm"
     } else {
         "defaults"
     };
+    run_on(command, dialect, machine, params, program, selection)
+}
+
+/// [`run`] on the machine whose recorded settings are called `machine`.
+fn run_on(
+    command: &str,
+    dialect: &str,
+    machine: &str,
+    params: &[(&str, Json)],
+    program: &[&str],
+    selection: Option<(usize, usize)>,
+) -> Answer {
+    let resolved =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/resolved");
     let effective = load(&resolved.join(format!("effective/{}/{}.json", dialect, machine)));
     let codes = effective.get("codes").as_str().expect("codes");
     let codes = load(&resolved.join(format!("codes/{}.json", codes)));
@@ -872,4 +884,404 @@ fn a_haas_peck_cycle_with_words_of_its_own_is_refused() {
     let answer = expand(HAAS, &program, None);
     assert!(answer.findings().is_empty(), "{}", answer.payload.dump());
     assert_ne!(answer.text(), answer.before, "nothing was expanded");
+}
+
+// ---------------------------------------------------------------------------
+// Drilling levels and the distance mode
+// ---------------------------------------------------------------------------
+
+/// `min max` of the axis `axis` in the rows Extents writes for the whole program.
+fn range(dialect: &str, program: &[&str], axis: &str) -> String {
+    let answer = run("extents", dialect, &[], program, None);
+    let rows = answer.payload.get("rows").items();
+    let row = rows
+        .iter()
+        .find(|row| {
+            row.get("scope").as_str() == Some("program") && row.get("axisId").as_str() == Some(axis)
+        })
+        .unwrap_or_else(|| panic!("no row for {}: {}", axis, answer.payload.dump()));
+    let text = |key: &str| row.get(key).as_str().unwrap_or("").to_string();
+    format!("{} {}", text("min"), text("max"))
+}
+
+#[test]
+fn a_stored_cycle_keeps_its_levels_when_the_distance_mode_changes() {
+    // Fanuc 30i-B, B-64484EN-2, p. 85, N023 and N024: a boring cycle stored in absolute mode
+    // goes on with `G91 Y… K2`, and the two holes are bored and left at the same R point.
+    // The R and Z in force are not read again as distances.
+    let program = |cycle: &'static str, next: &'static str| {
+        ["G90 G21 G17 G54", "G0 X0. Y0. Z50.", cycle, next, "G90 G80"]
+    };
+    for (dialect, next) in [(FANUC, "G91 X10. K2"), (HAAS, "G91 X10. L2")] {
+        let program = program("G99 G81 X10. Y5. Z-10. R2. F300.", next);
+        expand(dialect, &program, None).wrote(&[
+            "G90 G21 G17 G54",
+            "G0 X0. Y0. Z50.",
+            "G99 X10. Y5.",
+            "Z2.",
+            "G1 Z-10. F300.",
+            "G0 Z2.",
+            "G91 X10.",
+            "G1 Z-12.000",
+            "G0 Z12.000",
+            "X10.",
+            "G1 Z-12.000",
+            "G0 Z12.000",
+            "G90 G80",
+        ]);
+        assert_eq!(range(dialect, &program, "Z"), "-10 50");
+    }
+    // Each word keeps the mode it was written in: the new depth counts from the R point, a
+    // new R point from the start level.
+    let deeper = program("G98 G81 X10. Y5. Z-10. R2. F300.", "G91 X10. Z-15.");
+    assert_eq!(range(FANUC, &deeper, "Z"), "-13 50");
+    // The other way round: written as distances, the levels stay where they were.
+    let back = program("G91 G98 G81 X10. Y5. Z-12. R-48. F300.", "G90 X20.");
+    assert_eq!(range(FANUC, &back, "Z"), "-10 50");
+    let answer = expand(FANUC, &back, None);
+    assert!(
+        answer
+            .text()
+            .contains("G90 X20.\nZ2.000\nG1 Z-10.000\nG0 Z50.\nG90 G80"),
+        "{}",
+        answer.text()
+    );
+    // A depth counted from an R point that a later block moves in the other mode.
+    let moved = program("G91 G98 G81 X10. Y5. Z-12. R-48. F300.", "G90 X20. R3.");
+    expand(FANUC, &moved, None).refused(&["4 param-unknown"]);
+}
+
+// ---------------------------------------------------------------------------
+// The reading of a feed without a decimal point
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_feed_counted_in_steps_gets_no_decimal_point() {
+    // Haas (operating manual 96-0107, 2006, p. 184 and 191): setting 162 decides how `X50` is
+    // read, setting 77 how `F1000` is. With 162 on and 77 off, `X50` is 50 mm and the feed is
+    // counted in steps of 0.0001 mm/min: `F1000001` is 100.0001 mm/min, and `F955001.0` would
+    // be 955001.
+    let program = ["G90 G21 G94 G17 G54", "G1 X10 F1000001", "G1 X20 F1000001."];
+    let scaled = |dialect: &str, machine: &str, program: &[&str]| {
+        let params = [
+            ("percent", Json::from("95.5")),
+            ("decimals", Json::from("1")),
+        ];
+        run_on("scale_feed", dialect, machine, &params, program, None)
+            .text()
+            .to_string()
+    };
+    for machine in ["preset-setting-162-on", "preset-setting-162-off"] {
+        assert_eq!(
+            scaled(HAAS, machine, &program),
+            "G90 G21 G94 G17 G54\nG1 X10 F955001\nG1 X20 F955001.0"
+        );
+    }
+    // A Fanuc lathe without a chosen machine: its lengths are read as written by default,
+    // and three of its four settings count a feed per revolution in steps of 0.0001 mm.
+    let turning = ["G18 G21 G99 G54", "G1 Z-10. F2501", "G1 Z-20. F0.25"];
+    assert_eq!(
+        scaled(FANUC_LATHE, "defaults", &turning),
+        "G18 G21 G99 G54\nG1 Z-10. F2388\nG1 Z-20. F0.2"
+    );
+    // Where every number is as written, the point changes nothing.
+    assert_eq!(
+        scaled(FANUC, "preset-calculator", &program[..2]),
+        "G90 G21 G94 G17 G54\nG1 X10 F955001.0"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Expand: more than one way to a cycle block
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_cycle_that_a_jump_can_reach_is_not_expanded_from_the_line_above() {
+    // The line above the target is not where the jump comes from: the return level written
+    // between the holes was that of the line above.
+    let cycle = "N100 G98 G81 X10. Y5. Z-10. R2. F300.";
+    for dialect in [FANUC, HAAS] {
+        let program = |level: &'static str, rest: &[&'static str]| {
+            let mut out = vec!["G90 G21 G17 G54", "G0 X0. Y0. Z100.", level];
+            out.extend(rest);
+            out.extend(["G80", "M30"]);
+            out
+        };
+        let goto = program("GOTO 100", &["G0 Z5.", cycle, "X20."]);
+        expand(dialect, &goto, None).refused(&["5 start-unknown", "6 start-unknown"]);
+        let call = if dialect == HAAS {
+            "M97 P100"
+        } else {
+            "M98 Q100"
+        };
+        let called = program(call, &["G0 Z5.", cycle]);
+        expand(dialect, &called, None).refused(&["5 start-unknown"]);
+        // A block that can be skipped is the same: with `/` on, the tool stands at Z100.
+        let skipped = program("/G0 Z5.", &[cycle]);
+        expand(dialect, &skipped, None).refused(&["4 start-unknown"]);
+        // Skipped, it does not end the cycle, and `X20.` drills.
+        let ending = program(cycle, &["/G0 X50.", "X20."]);
+        expand(dialect, &ending, None).refused(&["4 block-skip"]);
+        // From further down, by a jump and by a loop.
+        let back = program(cycle, &["G80", "G0 Z5.", "IF [#1 LT 5] GOTO 100"]);
+        expand(dialect, &back, None).refused(&["3 start-unknown"]);
+        let looped = program("WHILE [#1 LT 5] DO1", &[cycle, "G80", "G0 Z5.", "END1"]);
+        expand(dialect, &looped, None).refused(&["4 start-unknown"]);
+        // Another distance mode on the way of the jump.
+        let mode = program("IF [#1 EQ 1] GOTO 100", &["G91", cycle]);
+        expand(dialect, &mode, None).refused(&["5 start-unknown"]);
+
+        // The level written again, or the same on every way: expanded.
+        for program in [
+            program(
+                "GOTO 100",
+                &["G0 Z5.", "N100 G0 Z50.", "G98 G81 X10. Y5. Z-10. R2. F300."],
+            ),
+            program("IF [#1 EQ 1] GOTO 100", &["M8", cycle, "X20."]),
+            program("/M8", &[cycle]),
+            program(
+                "WHILE [#1 LT 5] DO1",
+                &[cycle, "X20.", "G80", "#1 = #1 + 1", "END1"],
+            ),
+        ] {
+            let answer = expand(dialect, &program, None);
+            assert!(answer.findings().is_empty(), "{}", answer.payload.dump());
+            assert!(!answer.text().contains("G81"), "{}", answer.text());
+        }
+        // A position the tool may not stand at is written out.
+        let same = program("IF [#1 EQ 1] GOTO 100", &["X10. Y5.", cycle]);
+        let answer = expand(dialect, &same, None);
+        assert!(
+            answer.text().contains("\nN100 G98 X10. Y5.\nZ2.\n"),
+            "{}",
+            answer.text()
+        );
+    }
+}
+
+#[test]
+fn a_cycle_after_a_jump_target_needs_its_level_in_the_other_dialects() {
+    let sinumerik = [
+        "G90 G17 G54 G71",
+        "G0 X0 Y0 Z100 F100",
+        "GOTOF HOLES",
+        "G0 Z5",
+        "HOLES:",
+        "MCALL CYCLE81(5,0,2,-10,0)",
+        "X10 Y5",
+        "MCALL",
+        "M30",
+    ];
+    expand(SINUMERIK, &sinumerik, None).refused(&["7 start-unknown"]);
+    let klartext = drilling(&[
+        "4 FN 9: IF +Q1 EQU +0 GOTO LBL 1",
+        "5 L Z+5 R0 FMAX",
+        "6 LBL 1",
+        "7 L X+10 Y+10 R0 FMAX M99",
+        "8 END PGM A MM",
+    ]);
+    expand(KLARTEXT, &klartext, None).refused(&["15 start-unknown"]);
+}
+
+#[test]
+fn a_mode_a_cycle_leaves_to_write_back_is_not_lost_at_a_jump() {
+    // `N100 X7.` cuts at G1: the cycle written out leaves G0, and the jump passes the block
+    // that got the G1 back. The move was a rapid.
+    let program = |rest: &[&'static str]| {
+        let mut out = vec!["G90 G21 G17 G54", "G0 X0. Y0. Z50."];
+        out.extend(rest);
+        out.push("M30");
+        out
+    };
+    let cycle = "G98 G81 X10. Y5. Z-10. R2. F300.";
+    let jump = "IF [#1 EQ 1] GOTO 100";
+    let out = program(&["G1 X1. F100.", cycle, "G80", jump, "X5.", "N100 X7."]);
+    expand(FANUC, &out, None).refused(&["4 param-unknown"]);
+    // The way of the jump is at G0, the other one at G1.
+    let into = program(&[jump, "G1 X1. F100.", cycle, "G80", "N100 X7."]);
+    expand(FANUC, &into, None).refused(&["5 param-unknown"]);
+    let written = program(&[jump, "G1 X1. F100.", cycle, "G80", "N100 G0 X7."]);
+    let answer = expand(FANUC, &written, None);
+    assert!(answer.findings().is_empty(), "{}", answer.payload.dump());
+}
+
+#[test]
+fn a_jump_back_from_below_the_selection_reaches_a_cycle_in_it() {
+    let program = [
+        "G90 G21 G17 G54",
+        "G0 X0. Y0. Z100.",
+        "N100 G98 G81 X10. Y5. Z-10. R2. F300.",
+        "G80",
+        "G0 Z5.",
+        "IF [#1 LT 5] GOTO 100",
+        "M30",
+    ];
+    expand(FANUC, &program, Some((3, 4))).refused(&["3 start-unknown"]);
+}
+
+// ---------------------------------------------------------------------------
+// A machine position written as a distance
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_machine_position_under_g91_is_not_left_as_a_position() {
+    // Fanuc 16i/18i-MB (B-63534EN-02, p. 149) and 30i-B (B-64484EN, p. 201): G53 takes
+    // absolute values and is ignored under an incremental command. Mazak Matrix 2
+    // (H740PB6043G, p. 335): the axes move by the values. Neither is a position a turn may
+    // leave as it stands.
+    const MAZAK: &str = "mazak";
+    let program = |block: &'static str| {
+        [
+            "G90 G21 G17 G54",
+            "G0 X10. Y10. Z50.",
+            block,
+            "G90 G0 X20. Y20.",
+        ]
+    };
+    for dialect in [FANUC, HAAS, MAZAK] {
+        for block in ["G91 G53 X10.", "G91 G53 Y-10. Z0."] {
+            rotate(dialect, &program(block), None).refused(&["3 machine-distance"]);
+            mirror_at_45(dialect, &program(block), None).refused(&["3 machine-distance"]);
+        }
+        // An absolute one stays, and so does a distance the turn does not change: no way, or
+        // one along the axis it turns about. A shift changes no distance.
+        for block in [
+            "G90 G53 X10.",
+            "G91 G53 X0. Y0.",
+            "G91 G53 Z0.",
+            "G91 G53 Z-5.",
+            "G91 G28 X0. Y0.",
+        ] {
+            let answer = rotate(dialect, &program(block), None);
+            assert_eq!(answer.findings(), ["3 machine-position"], "{}", block);
+            assert_ne!(answer.text(), answer.before);
+        }
+        let shifted = translate(
+            dialect,
+            &[("dx", Json::Int(5))],
+            &program("G91 G53 X10."),
+            None,
+        );
+        assert_eq!(shifted.findings(), ["3 machine-position"]);
+    }
+    // The counter-spindle mirror of a lathe turns W round.
+    let lathe = ["G18 G21 G99 G54", "G0 X50. Z5.", "G53 W-10.", "G0 X40. Z4."];
+    let answer = run(
+        "mirror",
+        FANUC_LATHE,
+        &[("about", Json::from("z")), ("z0", Json::Int(0))],
+        &lathe,
+        None,
+    );
+    answer.refused(&["3 machine-distance"]);
+}
+
+// ---------------------------------------------------------------------------
+// Reports that said less than the program does
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_range_of_a_back_boring_cycle_reaches_its_r_point() {
+    // The tool goes to point R below the part first and bores up to Z (Fanuc 30i-B,
+    // B-64484EN-2, p. 79). On Haas and Mazak that is `G77` (and `G87` on Mazak).
+    for (dialect, cycle) in [(FANUC, "G87"), (HAAS, "G77"), ("mazak", "G87")] {
+        let first = format!("G98 {} X10. Y5. Z-10. R-30. Q0.3 F100.", cycle);
+        let program = [
+            "G90 G21 G17 G54",
+            "G0 X0. Y0. Z50.",
+            first.as_str(),
+            "X20.",
+            "G80",
+        ];
+        assert_eq!(range(dialect, &program, "Z"), "-30 50");
+    }
+    // A repeat count of 0 drills nothing, so the tool goes to no level.
+    let program = [
+        "G90 G21 G17 G54",
+        "G0 X0. Y0. Z50.",
+        "G98 G87 Z-10. R-30. Q0.3 F100. K0",
+        "G80",
+    ];
+    assert_eq!(range(FANUC, &program, "Z"), "50 50");
+    // The next hole goes to the levels it stored.
+    let program = [&program[..3], &["X10.", "G80"]].concat();
+    assert_eq!(range(FANUC, &program, "Z"), "-30 50");
+    // The R point of an ordinary cycle lies between its start and its bottom.
+    let program = [
+        "G90 G21 G17 G54",
+        "G0 X0. Y0. Z50.",
+        "G98 G85 X10. Y5. Z-10. R2. F100.",
+        "G80",
+    ];
+    assert_eq!(range(FANUC, &program, "Z"), "-10 50");
+}
+
+#[test]
+fn a_position_lost_at_a_repeat_count_of_0_names_the_count() {
+    let program = [
+        "G90 G21 G17 G54",
+        "G0 X0. Y0. Z50.",
+        "G98 G81 X10. Y5. Z-10. R2. F300. K0",
+        "X20.",
+        "G80",
+    ];
+    let answer = expand(FANUC, &program, None);
+    answer.refused(&["3 call-form", "4 start-unknown"]);
+    let rows = answer.payload.get("findings").items();
+    let message = rows[1].get("message").as_str().unwrap_or("");
+    assert!(
+        message.contains("(Y, not known after K0 on line 3)"),
+        "{}",
+        message
+    );
+}
+
+#[test]
+fn a_code_that_calls_nothing_is_no_macro_call() {
+    // `G22` limits where the tool may go; only `G66` runs a program after every move.
+    for (block, call) in [
+        ("G22 X100. Y100. Z50. I-100. J-100. K-50.", false),
+        ("G66 P100 X100.", true),
+    ] {
+        let answer = add(FANUC, &["X"], &["G90 G54", block, "G0 X10."], None);
+        assert_eq!(
+            answer.findings(),
+            ["2 cycle-not-reviewed", "3 cycle-not-reviewed"]
+        );
+        for row in answer.payload.get("findings").items() {
+            let message = row.get("message").as_str().unwrap_or("");
+            assert_eq!(message.contains("macro call"), call, "{}", message);
+        }
+    }
+}
+
+#[test]
+fn a_spindle_angle_is_not_calculated_with_an_axis() {
+    // R of `M19` is the angle the spindle stops at (Haas 96-0107, 2006, p. 169). Multiplied
+    // together with X it turned the spindle elsewhere; so did RS on an Okuma mill.
+    let double = |dialect: &str, addresses: &[&str], program: &[&str]| {
+        let addresses = Json::Arr(addresses.iter().map(|a| Json::from(*a)).collect());
+        let params = [
+            ("operation", Json::from("multiply")),
+            ("operand", Json::Int(2)),
+            ("addresses", addresses),
+        ];
+        run("address_arithmetic", dialect, &params, program, None)
+    };
+    for (dialect, letter, block, changed) in [
+        (HAAS, "R", "M19 R90. X10.", "M19 R90. X20."),
+        ("okuma-osp-mill", "RS", "M19 RS=90 X10.", "M19 RS=90 X20."),
+    ] {
+        let answer = double(dialect, &["X", letter], &["G90 G17", block]);
+        assert_eq!(
+            answer.text(),
+            format!("G90 G17\n{}", changed),
+            "{}",
+            dialect
+        );
+        assert_eq!(answer.findings(), ["2 angle"], "{}", dialect);
+    }
+    // Chosen alone, the angle is what the run is asked for.
+    let answer = double(HAAS, &["R"], &["G90 G17", "M19 R45."]);
+    assert_eq!(answer.text(), "G90 G17\nM19 R90.");
 }

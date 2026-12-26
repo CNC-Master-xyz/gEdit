@@ -105,6 +105,7 @@ export function compileProfile(p: Profile): CompiledProfile {
       names: compileOptional(syntax.names, 'syntax.names', flags),
       toolTrigger: compilePattern(toolCall.trigger, 'toolCall.trigger', flags),
       toolIgnore: compileOptional(toolCall.ignore, 'toolCall.ignore', flags),
+      toolNext: compileOptional(toolCall.next, 'toolCall.next', flags),
       tool: compilePattern(toolCall.tool, 'toolCall.tool', flags),
       programStart: compileList(program.start, 'program.start', flags),
       programEnd: compileList(program.end, 'program.end', flags),

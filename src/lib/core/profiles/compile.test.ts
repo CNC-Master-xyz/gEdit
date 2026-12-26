@@ -26,11 +26,12 @@ describe('built-in profiles', () => {
   it('ships the P1 dialects and the M6 lathe, resolved, the default first', () => {
     // M6: the list holds the **resolved** built-ins (AD-16), so a child profile is in it
     // exactly as the app uses it — `fanuc-lathe` with `fanuc-gcode` merged in.
-    expect(BUILTIN_PROFILE_JSON).toHaveLength(9);
+    expect(BUILTIN_PROFILE_JSON).toHaveLength(10);
     expect((BUILTIN_PROFILE_JSON as Profile[]).map((p) => p.id)).toEqual([
       'fanuc-gcode',
       'haas',
       'mazak',
+      'brother',
       'fanuc-lathe',
       'heidenhain-klartext',
       'okuma-osp',
@@ -71,6 +72,14 @@ describe('built-in profiles', () => {
 });
 
 describe('compileProfile', () => {
+  it('compiles the next tool of a change where a profile has one, and nothing where it has none', () => {
+    expect(compileProfile(fanuc).re.toolNext).toBeUndefined();
+    const next = 'L(?<tool>\\d+)';
+    const cp = compileProfile({ ...fanuc, toolCall: { ...fanuc.toolCall, next } });
+    expect(cp.re.toolNext?.exec('g100 t1 l2')?.groups?.tool).toBe('2');
+    expect(() => compileProfile({ ...fanuc, toolCall: { ...fanuc.toolCall, next: 'L(' } })).toThrow(/toolCall\.next/);
+  });
+
   it('compiles the built-ins case-insensitively', () => {
     for (const p of [fanuc, heidenhain]) {
       const cp = compileProfile(p);

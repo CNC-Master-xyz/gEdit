@@ -237,13 +237,16 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     expect(loadedEntry('fanuc', 'G67').wordsAreData).toBeUndefined();
   });
 
-  it('only the probe moves of Fanuc, Haas, Mazak and the Okuma machining centre can stop before the position they write', () => {
+  it('only the probe and signal moves of Fanuc, Haas, Mazak, Brother and the Okuma machining centre can stop before the position they write', () => {
     // D7.2: the skip functions of the two Fanuc-like mills beside G31. Haas G36 and G37 measure the
     // work offset and the tool length by touching a probe, Mazak G31.1 to G31.3 are the skip moves
     // with several signals and G37 measures the tool length; none is sure to reach the written point.
     const OWN_SKIPS: Record<string, string[]> = {
       haas: ['G31', 'G36', 'G37'],
       mazak: ['G31', 'G31.1', 'G31.2', 'G31.3', 'G37'],
+      // D7.3, Brother: G31 skips on a signal, G131 and G132 are measuring moves and G121 to G129 are
+      // the measuring cycles: each ends where the probe or the signal ends it.
+      brother: ['G31', 'G131', 'G132', 'G121', 'G129', 'G122', 'G123', 'G124', 'G125', 'G126', 'G127', 'G128'],
     };
     for (const dialect of DIALECTS) {
       const marked = LOADED[dialect].codes.filter((e) => e.mayStopShort === true).map((e) => e.code);

@@ -62,13 +62,14 @@ const BLOCK_REASONS: [&str; 16] = [
     "arc-geometry",
     "not-scaled",
 ];
-const WORD_REASONS: [&str; 8] = [
+const WORD_REASONS: [&str; 9] = [
     "unreadable",
     "data",
     "incremental",
     "expression",
     "machine-dependent",
     "count",
+    "angle",
     "fk-point",
     "process-value",
 ];
@@ -191,6 +192,7 @@ fn reason_text(reason: &str) -> (&'static str, Option<&'static str>) {
             Some("words whose reading depends on the machine"),
         ),
         "count" => ("count", Some("counts")),
+        "angle" => ("angle", Some("angles")),
         "fk-point" => ("FK contour point", Some("FK contour points")),
         "process-value" => (
             "approach or departure size",
@@ -4092,6 +4094,25 @@ impl<'a> Run<'a> {
         let setup = &self.setup;
         let name = code_of(group.entry, "the cycle");
         if group.kind == GroupKind::Macro {
+            // A modal code whose words are data but which calls nothing (`G22`, the area the
+            // tool may not enter).
+            let calls = |entry: &Json| {
+                self.interp.entries.of(entry).calls()
+                    || entry.get("group").as_str() == Some("macro")
+                    || matches!(
+                        sets_of(&self.interp.entries, entry).text("cycle"),
+                        Some("call-modal-next")
+                    )
+            };
+            if group.entry.is_some_and(|entry| !calls(entry)) {
+                return Some((
+                    "cycle-not-reviewed",
+                    format!(
+                        "{} stays in force from here on, and its words may be positions nobody described",
+                        name
+                    ),
+                ));
+            }
             return Some((
                 "cycle-not-reviewed",
                 format!(
@@ -4294,11 +4315,22 @@ impl<'a> Run<'a> {
                 continue;
             }
             if arg.kind == ArgKind::Word {
+                let id = match arg.token {
+                    Some(id) => id,
+                    None => continue,
+                };
+                // I, J or K as a level on the tool axis (Brother `G181`): chosen beside an
+                // axis the letter stands for an arc centre, which this word is not.
+                let level_only = has(&setup.arc_addresses, &arg.name)
+                    && !setup.asks_for_numbers(&arg.name)
+                    && !setup.moves_tool_axis;
                 // An address word follows the distance mode like any word.
-                if setup.moves_tool_axis || has(&setup.targets, &arg.name) {
-                    if let Some(id) = arg.token {
-                        cycle_words.insert(id);
+                if level_only {
+                    if has(&setup.targets, &arg.name) {
+                        cycle_data.insert(id, name.clone());
                     }
+                } else if setup.moves_tool_axis || has(&setup.targets, &arg.name) {
+                    cycle_words.insert(id);
                 }
                 continue;
             }
@@ -5070,7 +5102,17 @@ impl<'a> Run<'a> {
         let no_centre = has(&setup.via_arcs, address)
             && class.as_deref().is_some_and(|class| class != "length");
         let count = class.as_deref() == Some("count") && !setup.asks_for_numbers(address);
-        if geometry.is_none() && (no_centre || count) {
+        // An angle a code writes under a letter that is no axis (`M19 R90.`) has nothing to do
+        // with the positions chosen beside it.
+        let angle = class.as_deref() == Some("angle")
+            && !setup.asks_for_numbers(address)
+            && !has(&setup.axes, address)
+            && !setup.is_twin(address)
+            && codes.iter().any(|entry| {
+                param_named(entry, address)
+                    .is_some_and(|param| param.get("unit").as_str() == Some("angle"))
+            });
+        if geometry.is_none() && (no_centre || count || angle) {
             let owner = codes
                 .iter()
                 .chain(in_force.iter())
@@ -5078,13 +5120,23 @@ impl<'a> Run<'a> {
                 .map_or_else(|| "its code".to_string(), |e| name_of(e));
             let message = if no_centre {
                 format!("{}: a parameter of {}, not an arc centre", written, owner)
+            } else if angle {
+                format!(
+                    "{}: an angle of {}; it is calculated only when its address is chosen without an axis or an arc centre",
+                    written, owner
+                )
             } else {
                 format!(
                     "{}: a count or a number of {}; it is calculated only when its address is chosen without an axis or an arc centre",
                     written, owner
                 )
             };
-            return Ok(Out::skip(line, "count", message, &written));
+            let reason = if angle && !no_centre {
+                "angle"
+            } else {
+                "count"
+            };
+            return Ok(Out::skip(line, reason, message, &written));
         }
         let mut factor = Decimal::from_int(1);
         let half = || Decimal::parse("0.5").unwrap_or_else(Decimal::zero);

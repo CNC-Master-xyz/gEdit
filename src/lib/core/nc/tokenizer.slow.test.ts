@@ -25,6 +25,7 @@ const okumaMill = compileProfile(
 );
 const haas = compileProfile((BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'haas') ?? {}) as Profile);
 const mazak = compileProfile((BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'mazak') ?? {}) as Profile);
+const brother = compileProfile((BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'brother') ?? {}) as Profile);
 
 describe('performance', () => {
   function program(lines: number, source: string[]): string[] {
@@ -114,6 +115,7 @@ describe('performance', () => {
     ['okuma-osp-mill', okumaMill, OKUMA_MILL_SOURCE],
     ['haas', haas, FANUC_SOURCE],
     ['mazak', mazak, FANUC_SOURCE],
+    ['brother', brother, FANUC_SOURCE],
     ['sinumerik', sinumerik, SINUMERIK_SOURCE],
     ['sinumerik-mill', sinumerikMill, SINUMERIK_SOURCE],
   ])('tokenizes 300k lines of %s in well under a second', (_id, cp: CompiledProfile, source: string[]) => {

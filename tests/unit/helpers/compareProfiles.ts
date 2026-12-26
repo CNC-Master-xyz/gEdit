@@ -17,6 +17,7 @@ export const PROFILES = {
   lathe: profile('fanuc-lathe'),
   haas: profile('haas'),
   mazak: profile('mazak'),
+  brother: profile('brother'),
   klartext: profile('heidenhain-klartext'),
   okuma: profile('okuma-osp'),
   okumaMill: profile('okuma-osp-mill'),

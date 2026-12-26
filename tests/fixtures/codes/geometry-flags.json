@@ -31,6 +31,12 @@
       { "code": "G41", "compSide": "left" },
       { "code": "G42", "compSide": "right" }
     ],
+    "brother": [
+      { "code": "G2", "arcDirection": "cw" },
+      { "code": "G3", "arcDirection": "ccw" },
+      { "code": "G41", "compSide": "left" },
+      { "code": "G42", "compSide": "right" }
+    ],
     "okuma": [
       { "code": "G2", "arcDirection": "cw" },
       { "code": "G3", "arcDirection": "ccw" },
@@ -137,6 +143,13 @@
         "G42.5": "five-axis compensation, older form; as G41.2"
       }
     },
+    "brother": {
+      "arc": {},
+      "comp": {
+        "G141": "nose radius compensation of a turning tool (CNC-C00 with the turning function): no side is flagged on purpose, so a mirror is refused",
+        "G142": "nose radius compensation of a turning tool, the other side; as G141"
+      }
+    },
     "okuma": {
       "arc": {
         "G102": "a contour arc with the C axis on the face: X and C, not a turning arc; refused by the transforms",
@@ -178,6 +191,7 @@
     "fanuc-lathe": {},
     "haas": {},
     "mazak": {},
+    "brother": {},
     "heidenhain-klartext": { "DR+": "ccw", "DR-": "cw" },
     "okuma-osp": {},
     "okuma-osp-mill": {},

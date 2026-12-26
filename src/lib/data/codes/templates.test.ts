@@ -69,6 +69,7 @@ const PROFILE_DBS: { profile: string; db: string }[] = [
   { profile: 'fanuc-gcode', db: 'fanuc' },
   { profile: 'haas', db: 'haas' },
   { profile: 'mazak', db: 'mazak' },
+  { profile: 'brother', db: 'brother' },
   { profile: 'fanuc-lathe', db: 'fanuc-lathe' },
   { profile: 'fanuc-lathe', db: 'fanuc-lathe-b' },
   { profile: 'heidenhain-klartext', db: 'heidenhain' },
@@ -82,11 +83,21 @@ const PROFILE_DBS: { profile: string; db: string }[] = [
 const THROUGH_CHILD: Record<string, string[]> = { sinumerik: ['sinumerik-mill'] };
 
 /**
- * D7.2. Templates of a Fanuc child whose lines a Fanuc control writes the same way. A program made of
+ * D7.2, D7.3. Templates of a Fanuc child whose lines a Fanuc control writes the same way. A program made of
  * them holds nothing only the child's control writes, so it rightly opens as Fanuc (the child is picked
- * on a marker alone). Every other template of the two has a marker line and must open as its own dialect.
+ * on a marker alone). Every other template of these has a marker line and must open as its own dialect.
  */
 const READ_AS_PARENT: Record<string, { parent: string; templates: string[] }> = {
+  // Brother: only the tool changes (`G100`) and the three tapping forms (`G77`, `G78` without F) hold a marker line.
+  brother: {
+    parent: 'fanuc-gcode',
+    templates: [
+      'boring', 'boring-dwell', 'boring-spindle-stop', 'chip-break-drill', 'circle-mill', 'drill', 'drill-dwell',
+      'drill-slow-ends', 'fine-boring', 'high-accuracy', 'hole-circle', 'hole-grid', 'hole-line', 'local-call',
+      'peck-drill', 'peck-drill-decreasing', 'program-end', 'program-start', 'rotation', 'set-work-offset',
+      'set-work-offset-extended', 'subprogram-call', 'tilted-plane', 'tool-end',
+    ],
+  },
   haas: {
     parent: 'fanuc-gcode',
     templates: [
@@ -114,7 +125,7 @@ const READ_AS_PARENT: Record<string, { parent: string; templates: string[] }> = 
 const MARKER = 8;
 
 /** The parent of a child database, whose templates the child keeps where it writes none of its own. */
-const PARENT: Record<string, string> = { 'fanuc-lathe-b': 'fanuc-lathe', haas: 'fanuc', mazak: 'fanuc', 'sinumerik-mill': 'sinumerik' };
+const PARENT: Record<string, string> = { 'fanuc-lathe-b': 'fanuc-lathe', haas: 'fanuc', mazak: 'fanuc', brother: 'fanuc', 'sinumerik-mill': 'sinumerik' };
 
 /** Databases read by profiles of both machine types, and the templates there that serve both. */
 const SHARED: Record<string, string[]> = {
@@ -308,6 +319,7 @@ describe('the goldens', () => {
     fanuc: 'tool-change',
     'fanuc-lathe': 'tool-start',
     'fanuc-lathe-b': 'tool-start',
+    brother: 'tool-change',
     haas: 'tool-change',
     heidenhain: 'tool-call',
     mazak: 'tool-change',
@@ -338,9 +350,12 @@ describe('the goldens', () => {
     let tool = from(FIRST_TOOL[set]);
     if (id === FIRST_TOOL[set]) tool = '';
     const body = id === 'program-start' || id === 'program-end' ? '' : g.expected;
-    const text = [start, tool, body, from('program-end')].filter((part) => part !== '').join('\n');
-    const asParent = READ_AS_PARENT[set]?.templates.includes(id) === true;
-    expect(detectResult(PROFILES, null, text, 'none').id).toBe(asParent ? READ_AS_PARENT[set].parent : g.profile);
+    const program = (parts: string[]) => detectResult(PROFILES, null, parts.filter((part) => part !== '').join('\n'), 'none').id;
+    const listed = READ_AS_PARENT[set]?.templates.includes(id) === true;
+    // D7.3: where the tool change is a marker line itself (Brother's `G100`), it decides every program
+    // made of the set, so a template of the list is read as the parent only where that change is too.
+    const changeListed = READ_AS_PARENT[set]?.templates.includes(FIRST_TOOL[set]) === true;
+    expect(program([start, tool, body, from('program-end')])).toBe(listed && changeListed ? READ_AS_PARENT[set].parent : g.profile);
   });
 });
 

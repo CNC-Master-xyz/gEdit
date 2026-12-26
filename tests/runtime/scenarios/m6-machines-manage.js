@@ -150,15 +150,15 @@ scenario('m6-machines-manage-1', { timeout: 420, vars: { HOME: HOME_1 } }, async
   const dialects = [...(machineField(h, 'profile')?.querySelectorAll('option') ?? [])].map((o) => o.textContent?.trim())
   // M8: the Okuma and Sinumerik turning profiles declare machine parameters as well (an
   // intentional change of plan §5 M8), and so does the Sinumerik milling profile of M9 (its
-  // diameter setting), the Okuma machining centre of D7.1 and the Haas and Mazak milling dialects
-  // of D7.2, so eight are offered — exactly the ones whose registry entry says so, and still not
-  // Klartext.
+  // diameter setting), the Okuma machining centre of D7.1, the Haas and Mazak milling dialects
+  // of D7.2 and Brother of D7.3, so nine are offered — exactly the ones whose registry entry says
+  // so, and still not Klartext.
   const withParams = ctx.profiles.list().filter((info) => info.hasMachineParams).map((info) => info.name)
   h.check(
     'only the dialects that declare machine parameters are offered — Klartext is not one',
-    dialects.length === 8 &&
+    dialects.length === 9 &&
       JSON.stringify([...dialects].sort()) === JSON.stringify([...withParams].sort()) &&
-      ['fanuc-gcode', 'fanuc-lathe', 'haas', 'mazak', 'okuma-osp', 'okuma-osp-mill', 'sinumerik', 'sinumerik-mill'].every((id) => dialects.includes(ctx.profiles.get(id)?.name)) &&
+      ['fanuc-gcode', 'fanuc-lathe', 'haas', 'mazak', 'brother', 'okuma-osp', 'okuma-osp-mill', 'sinumerik', 'sinumerik-mill'].every((id) => dialects.includes(ctx.profiles.get(id)?.name)) &&
       !dialects.includes(ctx.profiles.get('heidenhain-klartext')?.name),
     { offered: dialects, declaring: withParams },
   )
