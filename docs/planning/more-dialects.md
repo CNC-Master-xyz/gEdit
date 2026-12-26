@@ -6,11 +6,13 @@ prelude stand as proposed until the owner changes them. D7.0 is done. D7.1 is
 on `dev` since 2026-12-26 (pull request #4) and D7.2 (Haas and Mazak) since 2026-12-26 (pull
 request #5); the owner's review of both is open ([D7.1](#d71-okuma-osp-machining-centre),
 [D7.2](#d72-haas-milling-and-mazak-eiaiso)). D7.3 (Brother) is on `dev` since 2026-12-26
-(pull request #6), and Hurco is parked ([D7.3](#d73-brother-and-hurco-nc)). D7.4 (Heidenhain
+(pull request #6), and Hurco is dropped ([D7.3](#d73-brother-and-hurco-nc)). D7.4 (Heidenhain
 DIN/ISO, a first version) is on `dev` since 2026-12-26 (pull request #7;
 [D7.4](#d74-heidenhain-diniso)). D7.6 is on `dev` since 2026-12-26 (pull request #8): two
 channel presets, a correction and the Sinumerik ISO dialect; the rest of it was decided against
-([D7.6](#d76-presets-and-small-profiles)). D7.5 (Philips MillPlus IT) waits for the owner's word.
+([D7.6](#d76-presets-and-small-profiles)). D7.5 (Philips MillPlus IT) is dropped. On 2026-12-26 the owner supplied
+five manuals and said that what is not there now is dropped; what the manuals make possible
+is [D7.7](#d77-the-manuals-of-2026-12-26).
 Each finished part is committed to `dev`. This plan is step **D7** of
 [part D of the finish plan](v1.2-finish.md#d-after-v120).
 
@@ -28,10 +30,11 @@ first.
 | D7.0 | (all) | The prelude: three decisions and the shared rules | S | |
 | D7.1 | Okuma OSP machining centre | A child of the Okuma profile with a code file of its own (roadmap R9) | L | Three milling programs in the public fixtures |
 | D7.2 | Haas milling, Mazak EIA/ISO | Two children of the Fanuc mill profile | M each | None were available |
-| D7.3 | Brother, Hurco NC | Brother: a child of the Fanuc mill profile. Hurco: parked | M each | None known |
+| D7.3 | Brother, Hurco NC | Brother: a child of the Fanuc mill profile. Hurco: dropped | M each | None known |
 | D7.4 | Heidenhain DIN/ISO | A profile of its own, a fifth syntax family; first version, positions not read | L | None known |
-| D7.5 | Philips MillPlus IT | A profile with a code file of its own | L | None known |
+| D7.5 | Philips MillPlus IT | Dropped (2026-12-26) | | |
 | D7.6 | WFL, DMG MORI, Index; the Sinumerik ISO dialect. Citizen, Traub and Fagor 8070: not in this round | Two channel presets, a corrected one, one detection rule and a refusal | S each | None known |
+| D7.7 | Fagor 8065/8070, Mazak Integrex (EIA/ISO turning), Okuma OSP-P300S additions | Fagor: a profile and syntax family of its own, first version; Okuma: tool words and code entries; Mazak series T: a child of the Fanuc lathe profile, paper written ([D7.7](#d77-the-manuals-of-2026-12-26)) | L, S, M | None known |
 
 The order is by what a user gains per day of work. D7.1 removes a warning the user guide
 carries today ("do not trust the code help" on an Okuma milling program). D7.2 adds two widely used
@@ -233,7 +236,9 @@ entries and the templates. What is still open is in [TODO.md](../../TODO.md) und
 still open*. Nothing was tried on a machine, and no program written by a CAM system for this
 control was available.
 
-**Hurco, parked.** The ISNC code file is written and read a second time (branch `d7/hurco-isnc`;
+**Hurco, dropped** (2026-12-26, with everything else that was waiting:
+[D7.7](#d77-the-manuals-of-2026-12-26)). The branch `d7/hurco-isnc` is kept as it is, not
+deleted. What was found, for the record: The ISNC code file is written and read a second time (branch `d7/hurco-isnc`;
 the [syntax note](syntax/syntax-hurco.md)), and it cannot be registered: without changes to the
 core, commands would change programs wrongly and silently. Six changes block it:
 
@@ -307,6 +312,8 @@ added to the knowledge base.
   called with `G79`, and many numbers mean something else than on Fanuc.
 - **Before it starts:** the owner says whether anyone still posts for this control. It is a
   large step for an old control with no real program to try it on.
+- **Dropped** on 2026-12-26 with everything else that was waiting
+  ([D7.7](#d77-the-manuals-of-2026-12-26)). Nothing was built.
 
 ### D7.6 Presets and small profiles
 
@@ -325,7 +332,7 @@ added to the knowledge base.
 | Mixed Sinumerik programs | The commands that need positions, and Scale spindle speeds, refuse the program; the text commands, Edit Cycle and templates refuse where they would get the ISO part wrong. The blocks above a first `G290` are an ISO part only when one of them shows a mark of the ISO dialect, such as `(TEXT)` or `G04 X2.` | Mirror and Address arithmetic changed a dwell; Extents and the Backplot took it for a position; the speed of a tap was scaled without its feed |
 | Citizen Cincom | No preset; the guide gives the channel patterns (the owner's decision, 2026-12-26) | The tool list would be wrong for `T0300` |
 | Traub TX8i | No preset | The everyday codes mean other things than on a Fanuc lathe, and no page shows how the channels stand in a file. A profile of its own, or nothing |
-| Fagor 8070 | No profile | There is no programming manual; the rules for comments are only hinted at (quick guide p. 40; alarm 8203, p. 139) |
+| Fagor 8070 | No profile in D7.6; since 2026-12-26 in work as [D7.7](#d77-the-manuals-of-2026-12-26) | At the time there was no programming manual; the rules for comments are only hinted at (quick guide p. 40; alarm 8203, p. 139) |
 
 **Done** (on the branch `d7/presets`, not landed): the five first rows, with tests and the user
 guide. On the way, a fault of the shipped Sinumerik presets was fixed: a wait that names its
@@ -352,6 +359,57 @@ Nothing was tried on a machine, and no real program of these builders was availa
    goes off the plan.
 
 Open items are in [TODO.md](../../TODO.md) under *Presets (D7.6), still open*.
+
+### D7.7 The manuals of 2026-12-26
+
+On 2026-12-26 the owner supplied five manuals and wrote: what we do not have now is dropped.
+
+**The manuals:**
+
+| Manual | Pages | What it is |
+|---|---|---|
+| Fagor CNC 8065, Programming manual (Ref. 1309) | 738 | The whole text language, mill and lathe model. The manual that was missing for a Fagor profile |
+| Fagor CNC 8070, Examples manual, M model (Ref. 0402) | 102 | Worked examples, partly conversational screens |
+| Mazak, Programming Classbook for Integrex Mk IV Matrix (C740PT0001E) | 510 | Operation, parameters, alarms and conversational examples. It holds no EIA/ISO program; it proves parameters and the spindle table |
+| Okuma OSP-P300S, tool magazine instruction manual (LE61-621-R1) | 61 | Tool change commands, system variables |
+| Okuma OSP-P300S/P300L, DNC-T3/DT operation manual (LE32-153-R01a) | 38 | Program transfer and schedule programs |
+
+They are not in the knowledge base; the papers cite them by title, number and PDF page.
+
+**What they open,** each first as a paper with the page of every fact, then built only as far
+as the paper proves:
+
+- **Fagor 8065/8070:** [the syntax note](syntax/syntax-fagor.md) is written (2026-12-26). Its
+  verdict: a syntax family of its own, milling first; the first version colours, explains,
+  lists tools, renumbers and cleans up, and refuses every command that changes or computes
+  positions, feeds or speeds. The build runs on the branch `d7/fagor`. The 8060 is not named
+  and the 8055 language is not covered.
+- **Mazak Integrex, EIA/ISO turning:** [the paper](syntax/mazak-integrex.md) is written
+  (2026-12-26). The class book does not carry it; the facts come from the Matrix EIA/ISO
+  manual for the Integrex IV that the knowledge base already held (H740PB0031E). Its verdict:
+  a dialect of its own, "Mazak, G-code series T", a child of the Fanuc lathe profile and not
+  of the milling `mazak` profile, in which 17 codes mean something else. Size M. A plain
+  turning program carries no mark and has to be set by hand or through the machine. This
+  answers the open question of D7.2 (milling only, or turning too). The build starts when one
+  of the running builds is back.
+- **Okuma OSP-P300S:** a paper (`syntax/okuma-p300s-additions.md`, on the branch
+  `d7/okuma-p300s` with its build) on what the two small manuals add to the Okuma lathe
+  dialect: the tool words of a lathe with a tool changer, which the tool list does not read
+  today, and 20 code entries. Both manuals are for the lathe controls; neither is the
+  programming manual of the OSP-P300 machining centre.
+
+**Dropped,** as this session reads the owner's sentence (everything that was waiting for a
+manual, a program or a decision and is not covered by the five manuals):
+
+- Hurco ISNC and BNC ([D7.3](#d73-brother-and-hurco-nc)). The branch `d7/hurco-isnc` stays.
+- Philips MillPlus IT ([D7.5](#d75-philips-millplus-it)).
+- The OSP-P300 machining centre, the newer Haas control and the Haas lathes: no manual.
+- A Traub TX8i profile and a Citizen preset; the guide text on both stays.
+- The request for real programs of Citizen, Traub and Heidenhain DIN/ISO as a condition for
+  anything. What is on `dev` stays marked as not tried on real output.
+
+Not dropped: the open items of the dialects that are on `dev`, which are in
+[TODO.md](../../TODO.md).
 
 ## D7.0 findings: what adding a dialect touches
 
@@ -535,11 +593,13 @@ tests (`recorded`, `recorded_inner`, `modal_states`, `owner_public`) run with
 3. **Child profile or preset** (decision 2): as proposed?
 4. **Shipping without a real program** (decision 3): as proposed, or wait for programs? Are
    there Brother, Hurco, DIN/ISO or MillPlus programs anywhere?
-5. **Mazak:** milling only, or turning on an Integrex too?
-6. **MillPlus IT:** still wanted?
+5. **Mazak:** milling only, or turning on an Integrex too? Answered on 2026-12-26 (turning too; the class
+   book brought the question, the knowledge base's EIA/ISO manual the facts): [D7.7](#d77-the-manuals-of-2026-12-26).
+6. **MillPlus IT:** still wanted? Answered on 2026-12-26: dropped.
 7. **Manuals worth adding to the knowledge base:** an OSP-P300 machining-centre programming
    manual, a Haas manual of the newer control generation and one for the lathes, the Fagor
-   8070 programming manual. Each turns a limit above into covered ground.
+   8070 programming manual. Each turns a limit above into covered ground. Answered on
+   2026-12-26: the Fagor 8065 programming manual has arrived; the others are dropped.
 8. **Releases:** one release per step, or D7.1 and D7.2 together as the next one?
 
 ## Done means
