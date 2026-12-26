@@ -3,7 +3,8 @@
 //! tests read too. Every program is synthetic.
 //!
 //! Page numbers in the comments are those of `docs/planning/syntax/syntax-heidenhain-iso.md`:
-//! `640` is the TNC 640 DIN/ISO user's manual, `426` the one of the TNC 426 and TNC 430.
+//! `640` is the DIN/ISO user's manual of the TNC 640, `530a` the one of the iTNC 530, `426` the
+//! one of the TNC 426 and TNC 430.
 
 use std::path::PathBuf;
 
@@ -269,4 +270,111 @@ fn check_program_leaves_the_travel_out_and_says_so() {
         .answer("program_checks", "{}", &program)
         .dump();
     assert!(read.contains("outside the travel"), "{read}");
+}
+
+// -- Scale Spindle Speeds ----------------------------------------------------
+
+/// The speeds `S` and `T … S` of `body` after Scale Spindle Speeds at 200 per cent, in a
+/// program that starts with `S300`.
+fn doubled(body: &[&str]) -> Vec<String> {
+    let mut program = vec!["%P G71 *", "N10 T4 G17 S300 *"];
+    program.extend(body);
+    program.push("N99999999 %P G71 *");
+    let answer = Iso::new().answer("scale_speed", r#"{"percent": 200}"#, &program);
+    let text = answer.get("text").as_str().expect("text").to_string();
+    text.lines()
+        .filter_map(|line| line.split_once(" S"))
+        .map(|(_, rest)| rest.split(' ').next().unwrap_or("").to_string())
+        .collect()
+}
+
+const RIGID_TAP: &str = "N20 G207 Q200=2 Q201=-20 Q239=+1 Q203=+0 Q204=50 *";
+
+/// A cycle is defined once and runs at the next `G79`, `M99` or at every position under `M89`
+/// (530a p. 303–304), so the speed of a tap is the one in force there.
+#[test]
+fn the_speed_a_tap_runs_at_is_not_scaled() {
+    assert_eq!(
+        doubled(&[
+            RIGID_TAP,
+            "N30 S500 *",
+            "N40 G00 X+10 Y+10 M99 *",
+            "N50 S800 *",
+            "N60 X+20 *"
+        ]),
+        ["300", "500", "1600"]
+    );
+    let older = "N20 G84 P01 2 P02 -20 P03 0 P04 500 *";
+    assert_eq!(
+        doubled(&[older, "N30 X+10 S500 *", "N40 G79 *"]),
+        ["300", "500"]
+    );
+    assert_eq!(
+        doubled(&[RIGID_TAP, "N30 T5 G17 S500 *", "N40 G79:G01 X+10 *"]),
+        ["300", "500"]
+    );
+    assert_eq!(
+        doubled(&[RIGID_TAP, "N30 S500 *", "N40 G220 Q216=+50 *"]),
+        ["300", "500"]
+    );
+    // The same cycle written over several lines.
+    let lines = [
+        "N20 G207 RIGID TAPPING ~",
+        "Q200=2 ~",
+        "Q201=-20 ~",
+        "Q239=+1 *",
+    ];
+    let body: Vec<&str> = lines
+        .into_iter()
+        .chain(["N30 S500 *", "N40 X+10 M99 *"])
+        .collect();
+    assert_eq!(doubled(&body), ["300", "500"]);
+}
+
+#[test]
+fn the_speed_of_every_tap_under_m89_is_not_scaled() {
+    assert_eq!(
+        doubled(&[
+            RIGID_TAP,
+            "N30 X+0 M89 *",
+            "N40 S500 *",
+            "N50 X+10 *",
+            "N60 S600 *",
+            "N70 G10 R+20 H+30 *",
+            "N80 S700 *",
+            "N90 X+30 M99 *",
+            "N100 S900 *",
+            "N110 X+1 *",
+        ]),
+        ["300", "500", "600", "700", "1800"]
+    );
+}
+
+#[test]
+fn a_speed_no_tap_runs_at_is_scaled() {
+    let drill = "N20 G200 Q200=2 Q201=-20 *";
+    assert_eq!(
+        doubled(&[drill, "N30 S500 *", "N40 X+10 M99 *"]),
+        ["600", "1000"]
+    );
+    // Another definition takes the place of the tap; `G62` (tolerance) runs nothing.
+    assert_eq!(
+        doubled(&[
+            RIGID_TAP,
+            "N30 S500 *",
+            "N40 G62 T0,05 *",
+            drill,
+            "N50 X+10 M99 *"
+        ]),
+        ["300", "1000"]
+    );
+}
+
+/// The `S` of `G36` is an angle the spindle turns to, not a speed.
+#[test]
+fn the_angle_of_a_spindle_orientation_is_not_scaled() {
+    assert_eq!(
+        doubled(&["N20 G36 S90 *", "N30 S500 *"]),
+        ["600", "90", "1000"]
+    );
 }
