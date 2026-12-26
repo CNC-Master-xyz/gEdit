@@ -281,7 +281,10 @@ function scoreSheet(profiles: CompiledProfile[], path: string | null, text: stri
 
   const plan = planOf(profiles);
   const chars = new LineChars();
-  /** Per profile: the weight of the strongest rule that matched the line. */
+  /**
+   * Per profile: the weight of the strongest rule that matched the line, -Infinity for none, so
+   * that a weight below 0 (which the validator refuses) would still count as it is written.
+   */
   const best = new Float64Array(profiles.length);
   const sniffed = firstLines(text, MAX_SNIFF_LINES);
   for (const line of sniffed) {
@@ -290,7 +293,7 @@ function scoreSheet(profiles: CompiledProfile[], path: string | null, text: stri
       if (!chars.meets(needs) || users.every((user) => vetoed[user.profile]) || !re.test(line)) continue;
       for (const user of users) vetoed[user.profile] = true;
     }
-    best.fill(0);
+    best.fill(-Infinity);
     for (const { re, needs, users } of plan.content) {
       if (!chars.meets(needs)) continue;
       // Run it only where it can still change a profile's strongest match.
@@ -298,6 +301,7 @@ function scoreSheet(profiles: CompiledProfile[], path: string | null, text: stri
       for (const user of users) best[user.profile] = Math.max(best[user.profile], user.weight);
     }
     for (let i = 0; i < profiles.length; i++) {
+      if (best[i] === -Infinity) continue;
       scores[i] += best[i];
       if (best[i] >= CERTAIN_WEIGHT) certain[i] = true;
     }
