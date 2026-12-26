@@ -225,13 +225,12 @@ Dialect `mazak-t` ([D7.7](docs/planning/more-dialects.md#d77-the-manuals-of-2026
 - [ ] **(verify) `F` of `G84.2`, `G88.2` under `G98`**, and what a tap takes that writes no `F`: left as written.
 - [ ] **(verify) `Q` without a point in `G83`, `G87`:** one sample has `Q5000`.
 - [ ] **(verify) `G43.4`, `G43.5`:** in the list, not described. No setting for the table coordinates is named, and `G93` together with them is reported as on a Fanuc.
-- [ ] **`G53.5` or `G52.5` alone in a block** switches the zero points; Translate moves the positions behind it as if nothing had changed.
-- [ ] **`G112 T0202` or `G112 S500 M3`** speaks to the other turret; the tool list shows that `S` with the tool of this one. The same holds for the `S` in `G65` and `M998`.
 - [ ] **Tool list, the offset number of the upper turret** (`D001`) is not in the column *Offsets*.
 - [ ] **`G31` behind a thread** is coloured as a thread until the next motion code.
-- [ ] **Check Program reports `DO15` as an error** (*a loop number has to be 1, 2 or 3*), and the manual allows 1 to 127 (H740PB0031E p. 404). A false report; the shipped `mazak` has it too. The limit stands in the crate (`DO_NUMBERS`), not in the data.
+- [ ] **A program written wholly under `G53.5`** (one sample of the manual starts so): the commands refuse all of it. Moving it would need to know that no tool change and no second zero point stands inside.
 - [ ] **Commands inside one turret's part:** everything below a `G109` is refused. A reading per part needs the zero point of each.
 - [ ] **Positions of the hole patterns** `G234.1`, `G235`, `G236`, `G237.1`: named, not worked out.
+- [ ] **The `S` and `F` of a macro call on the Fanuc dialects:** the tool list books the `S600` of `G65 P9010 S600` to the tool in use, and the time estimate goes on with it. Series T has the mark that stops this (`ratesFor` in its code file); the other code files do not (found here by a run).
 - [ ] **A code gEdit does not know above a selection** gives no notice (all dialects).
 - [ ] **Tool list, "the feed of 1 block is in G94"** is said for a block under `G98` (every Fanuc lathe; found here by a run).
 - [ ] **Series M, found on the way:** the dwell of the shipped `mazak` under `G95` is timed as seconds, where the manual lets a parameter make it spindle turns; `G95` and the turning codes of the e-series are not read.

@@ -749,6 +749,24 @@ export interface CodeEntry {
    */
   frameUnread?: boolean;
   /**
+   * Only with `frame: 'close'` and a `group`: the frame this code ends may be in force **from the
+   * start of the program** without being written, because a parameter of the control decides it
+   * (Mazak series T `G52.5`, parameter F114 bit 6). When the code is the first of its group in the
+   * program and a position stands above it, the positions above and below it may count from two
+   * zero points, so it opens a frame of its own that nothing ends. Before every position, or behind
+   * a code of its group, it only closes. Read by both modal interpreters (`modal.ts`, the Rust
+   * crate's `modal.rs`).
+   */
+  frameFromStart?: boolean;
+  /**
+   * Only with `wordsAreData`: what the `S`, `F` and `T` of the block are for, because they are not
+   * for the tool in use. `'other-side'` is the other turret or headstock (Mazak series T `G112`),
+   * `'macro'` the arguments of a macro (`G65`), `'next-program'` a program number (`M998 S2000`).
+   * The feed and the speed in force stay as they were, and the tool list names the words and books
+   * them to no tool. Read by both modal interpreters and by the tool list of the Rust crate.
+   */
+  ratesFor?: 'other-side' | 'macro' | 'next-program';
+  /**
    * Only with `frame: 'open'` and `axisWords: 'data'`: the code opens its frame **for the axes
    * the block writes** (Fanuc `G51.1 X0. Y0.` mirrors X and Y; a second `G51.1` adds its
    * axes). A closing code of the same `group` ends the frame only for the axes it names

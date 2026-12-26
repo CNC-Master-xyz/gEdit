@@ -267,6 +267,10 @@ describe('the words', () => {
     expect(own.profile.syntax.maxMCodes).toBe(4);
   });
 
+  it('allows loop numbers up to 127 (M2 316-317, SG 411)', () => {
+    expect(own.profile.syntax.maxLoopNumber).toBe(127);
+  });
+
   it('ends a program at M998 and M999 too, and lists the call from a block number', () => {
     const kinds = (line: string): string[] => own.re.outline.filter((rule) => rule.re.test(line)).map((rule) => rule.kind);
     for (const line of ['M2', 'M30', 'M99', 'M998 <POCKET> Q1', 'M999 Q1']) expect(kinds(line), line).toEqual(['end']);

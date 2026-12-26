@@ -823,6 +823,7 @@ function checkSyntax(value: unknown, p: Problems): void {
   // M10 (WP10.2): read by the program checks.
   optNum(syntax.maxWordDigits, 'syntax.maxWordDigits', p, { int: true, min: 1 });
   optNum(syntax.maxMCodes, 'syntax.maxMCodes', p, { int: true, min: 1 });
+  optNum(syntax.maxLoopNumber, 'syntax.maxLoopNumber', p, { int: true, min: 1 });
   checkTextFields(syntax, caseSensitive, p);
 }
 

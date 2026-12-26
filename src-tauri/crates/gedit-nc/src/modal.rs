@@ -193,6 +193,33 @@ pub fn frame_of(entry: &Json) -> Option<&str> {
     one_of(entry.get("frame"), &["open", "close"])
 }
 
+/// `ratesFor`: what the `S`, `F` and `T` of the block are for instead of the tool in use: the
+/// other turret (Mazak `G112`), a macro or the number of the next program.
+pub fn rates_for(entry: &Json) -> Option<&str> {
+    one_of(
+        entry.get("ratesFor"),
+        &["other-side", "macro", "next-program"],
+    )
+}
+
+/// `frameFromStart`: the frame this code ends may be in force from the start of the program.
+pub fn from_start(entry: &Json) -> bool {
+    entry.get("frameFromStart").is_true()
+}
+
+/// The letters of `addresses.axes` that write a position: without those of
+/// `addresses.incremental`.
+fn position_letters(addresses: &Json) -> HashSet<String> {
+    let twins: Vec<String> = match addresses.get("incremental").as_obj() {
+        Some(twins) => twins.iter().map(|(twin, _)| upper(twin)).collect(),
+        None => Vec::new(),
+    };
+    let axes = addresses.get("axes").items().iter();
+    axes.filter_map(|axis| axis.as_str().map(upper))
+        .filter(|axis| !axis.is_empty() && !twins.contains(axis))
+        .collect()
+}
+
 /// The angle words of `frameZeroWords`, upper case; empty when the entry has none.
 fn zero_words_of(entry: &Json) -> Vec<String> {
     entry
@@ -1102,6 +1129,13 @@ pub struct ModalInterpreter<'a> {
     has_zero_frames: bool,
     zero_prefix: String,
     has_axis_frames: bool,
+    /// The database has a code that ends a frame the program may have started in
+    /// (`frameFromStart`); only then are the positions above it looked for.
+    has_start_frames: bool,
+    /// The database has a code whose `S` and `F` are for something else (`ratesFor`).
+    has_rates_for: bool,
+    /// The letters that write a position: the axes without the incremental ones (`U`, `W`).
+    position_letters: HashSet<String>,
     has_empty_closes: bool,
     has_block_feed: bool,
     has_modal_next: bool,
@@ -1157,6 +1191,8 @@ pub struct ModalInterpreter<'a> {
     /// The line of the last `returnLevel` code (Okuma `G71`). Not in the state.
     return_level: Option<i64>,
     frames: Vec<Frame>,
+    /// `frameFromStart`: an earlier block wrote a position. Not in the state.
+    position_written: bool,
     tcp: Option<Tcp>,
     axis_plane: bool,
     calls_bare: HashMap<String, bool>,
@@ -1285,6 +1321,9 @@ impl<'a> ModalInterpreter<'a> {
                 .filter(|prefix| prefix.chars().count() == 1)
                 .map_or(String::new(), upper),
             has_axis_frames: codes.iter().any(|entry| entry.get("frameByAxis").is_true()),
+            has_start_frames: codes.iter().any(from_start),
+            has_rates_for: codes.iter().any(|entry| rates_for(entry).is_some()),
+            position_letters: position_letters(addresses),
             has_empty_closes: codes.iter().any(|entry| empty_closes_of(entry).is_some()),
             has_block_feed: codes.iter().any(|entry| entry.get("blockFeed").is_true()),
             has_modal_next: entries
@@ -1327,6 +1366,7 @@ impl<'a> ModalInterpreter<'a> {
             return_level: None,
             block_modal_next: false,
             frames: Vec::new(),
+            position_written: false,
             tcp: None,
             axis_plane: false,
             calls_bare: HashMap::new(),
@@ -1410,6 +1450,7 @@ impl<'a> ModalInterpreter<'a> {
         self.modal_programs.clear();
         self.block_modal_next = false;
         self.frames.clear();
+        self.position_written = false;
         self.tcp = None;
         self.axis_plane = false;
         self.calls_bare.clear();
@@ -1553,6 +1594,9 @@ impl<'a> ModalInterpreter<'a> {
         for (code, place) in &codes {
             self.apply_code(code, line, *place);
         }
+        if self.has_start_frames && !self.position_written {
+            self.position_written = self.writes_position(tokens, &codes);
+        }
         if self.has_machine_values {
             self.apply_system(tokens, &codes, line);
         }
@@ -1589,7 +1633,13 @@ impl<'a> ModalInterpreter<'a> {
                 self.owned.clear();
             }
         }
-        self.apply_words(tokens, line);
+        let elsewhere = self.has_rates_for
+            && codes
+                .iter()
+                .any(|(_, place)| rates_for(&self.codes[*place]).is_some());
+        if !elsewhere {
+            self.apply_words(tokens, line);
+        }
         if !masked.is_empty() {
             self.apply_tool(tokens, masked, line);
         }
@@ -1792,6 +1842,15 @@ impl<'a> ModalInterpreter<'a> {
         let canonical = facts.canonical.unwrap_or_else(|| code.to_string());
         let sets = self.entries[place].sets;
 
+        // `frameFromStart`: the first code of its group, below a position.
+        let start_unknown = self.has_start_frames
+            && self.position_written
+            && from_start(entry)
+            && facts
+                .group
+                .as_deref()
+                .is_some_and(|group| self.group(group).is_none());
+
         // Rule 1: a modal entry becomes the active code of its group.
         if let (true, Some(group)) = (facts.modal, facts.group.as_deref()) {
             self.set_group(
@@ -1817,7 +1876,9 @@ impl<'a> ModalInterpreter<'a> {
             Some("speed") => self.spindle_angle = None,
             _ => {}
         }
-        if facts.framed {
+        if start_unknown {
+            self.open_frame(&canonical, line, facts.group.as_deref(), BTreeSet::new());
+        } else if facts.framed {
             self.apply_frame(entry, &canonical, facts.group.as_deref(), line);
         }
         let tcp_group = if facts.modal {
@@ -2069,6 +2130,22 @@ impl<'a> ModalInterpreter<'a> {
         }
     }
 
+    /// `frameFromStart`: the block writes a position. Data, machine positions and distances
+    /// (`G50 X100.`, `G4 X2.`, `G28 U0 W0`) are none.
+    fn writes_position(&self, tokens: &[Token], codes: &[(String, usize)]) -> bool {
+        !codes
+            .iter()
+            .any(|(_, place)| axis_words_of(&self.codes[*place]).is_some())
+            && tokens.iter().any(|token| {
+                token.kind == Kind::Word
+                    && !token.incremental
+                    && token.value_text.is_some()
+                    && self
+                        .position_letters
+                        .contains(&upper(token.address.as_deref().unwrap_or("")))
+            })
+    }
+
     /// The axes the block writes.
     fn block_axes(&self) -> BTreeSet<String> {
         self.block_words
@@ -2086,6 +2163,14 @@ impl<'a> ModalInterpreter<'a> {
         let mut frames = std::mem::take(&mut self.frames);
         frames.retain_mut(|frame| {
             if frame.group.as_deref() != group {
+                return true;
+            }
+            if self.has_start_frames
+                && self
+                    .entry_at(&frame.code)
+                    .is_some_and(|place| from_start(&self.codes[place]))
+            {
+                // What stands above the first `G52.5` stays unknown, however often it is written.
                 return true;
             }
             let by_axis = self

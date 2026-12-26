@@ -984,6 +984,7 @@
           "min": 1
         }
       ],
+      "ratesFor": "macro",
       "review": "pending",
       "wordsAreData": true
     },
@@ -1006,6 +1007,7 @@
           "min": 1
         }
       ],
+      "ratesFor": "macro",
       "review": "pending",
       "sets": {
         "callAfterMoves": "on"
@@ -1031,6 +1033,7 @@
           "min": 1
         }
       ],
+      "ratesFor": "macro",
       "review": "pending",
       "sets": {
         "callAfterMoves": "on"
@@ -3331,17 +3334,23 @@
       "review": "pending"
     },
     {
+      "axisWords": "data",
       "code": "G52.5",
-      "description": "Goes back from the MAZATROL coordinate system of G53.5 to the work offset that was in force before it. Only the turning list of this control has it. Which of the two is on at power-on is parameter F114 bit 6.",
+      "description": "Goes back from the MAZATROL coordinate system of G53.5 to the work offset that was in force before it. Only the turning list of this control has it. Which of the two is on at power-on is parameter F114 bit 6, so write G52.5 before the first position: below one, gEdit cannot tell whether the positions above and below it count from the same zero point. A move in its block runs before the change.",
+      "frame": "close",
+      "frameFromStart": true,
       "group": "mazatrolSystem",
       "label": "MAZATROL coordinate system off",
       "modal": true,
-      "review": "pending"
+      "review": "pending",
+      "shift": true
     },
     {
       "axisWords": "data",
       "code": "G53.5",
-      "description": "Puts the zero point where the MAZATROL set-up data say: the tool set value and the Z offset of the part. Z and C in the block write that offset, they do not move. While it is on, a tool change also changes the coordinate system, and G52 and G54 to G59 are ignored. G52.5 ends it.",
+      "description": "Puts the zero point where the MAZATROL set-up data say: the tool set value and the Z offset of the part. Z and C in the block write that offset, they do not move. While it is on, a tool change also changes the coordinate system, and G52 and G54 to G59 are ignored. G52.5 ends it. gEdit does not move or mirror the blocks in between.",
+      "frame": "open",
+      "frameUnread": true,
       "group": "mazatrolSystem",
       "label": "MAZATROL coordinate system on",
       "modal": true,
@@ -3530,6 +3539,7 @@
           "unit": "count"
         }
       ],
+      "ratesFor": "other-side",
       "review": "pending",
       "wordsAreData": true
     },
@@ -3661,6 +3671,7 @@
           "label": "Axis of the hole: 0 X, 1 Z or tilted"
         }
       ],
+      "ratesFor": "macro",
       "review": "pending",
       "sets": {
         "callAfterMoves": "on"
@@ -3683,6 +3694,7 @@
           "label": "Tool number of the probe, not a speed"
         }
       ],
+      "ratesFor": "macro",
       "review": "pending",
       "wordsAreData": true
     },
@@ -3692,6 +3704,7 @@
       "description": "Works the result of the measurement of G136 into the tool data or an offset; the words of the block are values of the macro. The manual at hand only lists it for this machine.",
       "group": "nonmodal",
       "label": "Correction macro after measuring",
+      "ratesFor": "macro",
       "review": "pending",
       "wordsAreData": true
     },
@@ -4025,6 +4038,7 @@
           "unit": "count"
         }
       ],
+      "ratesFor": "next-program",
       "review": "pending",
       "wordsAreData": true
     },
@@ -4047,6 +4061,7 @@
           "unit": "count"
         }
       ],
+      "ratesFor": "next-program",
       "review": "pending",
       "wordsAreData": true
     }

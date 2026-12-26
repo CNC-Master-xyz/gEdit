@@ -347,6 +347,24 @@ describe('loadCodeDb', () => {
     expect(problems.map((p) => p.path)).toEqual(['codes[1].keepsCycle', 'codes[4].frameUnread', 'codes[6].params[0].machineValue']);
   });
 
+  it('copies frameFromStart and ratesFor', () => {
+    const { db, problems } = load({
+      dialect: 'x',
+      version: 1,
+      codes: [
+        { code: 'G52.5', label: 'Back', group: 'system', frame: 'close', frameFromStart: true },
+        { code: 'G53.5', label: 'On', group: 'system', frame: 'open', frameFromStart: true },
+        { code: 'G9', label: 'No group', frame: 'close', frameFromStart: true },
+        { code: 'G112', label: 'Other side', wordsAreData: true, ratesFor: 'other-side' },
+        { code: 'G65', label: 'Not data', ratesFor: 'macro' },
+        { code: 'G66', label: 'Unknown', wordsAreData: true, ratesFor: 'both' },
+      ],
+    });
+    expect(db.codes.map((e) => e.frameFromStart ?? null)).toEqual([true, null, null, null, null, null]);
+    expect(db.codes.map((e) => e.ratesFor ?? null)).toEqual([null, null, null, 'other-side', null, null]);
+    expect(problems.map((p) => p.path)).toEqual(['codes[1].frameFromStart', 'codes[2].frameFromStart', 'codes[4].ratesFor', 'codes[5].ratesFor']);
+  });
+
   it('copies spindleWord', () => {
     const { db, problems } = load({
       dialect: 'x',

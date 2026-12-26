@@ -611,6 +611,7 @@ The form shows them as advanced settings.
 | `syntax.blockEnd` | One character that may close a block, `*` on Heidenhain DIN/ISO; no letter, digit or blank. At the end of a line it is no part of the value before it |
 | `syntax.keepUnreadBlocks` | `true` when a program writes names without quotes in blocks gEdit does not read. Scale Spindle Speeds, Insert Spaces and Convert Case then leave a block with unread text as written and list it, and Check Program counts no words in it |
 | `syntax.positionsUnread` | `true` when gEdit reads the words of this kind of program but not the positions they give. Translate, Rotate, Mirror, Address Arithmetic, Expand Drilling Cycles, Scale Feed Rates, Extents, Statistics and Time and the Backplot then refuse the program and say why |
+| `syntax.maxLoopNumber` | The highest number that `DO` and `END` may have, 127 on a Mazak. Without it Check Program accepts 1, 2 and 3 |
 | `numbering.keepEndNumber` | `true`: the block that closes the program (`program.end`) keeps its number when the blocks are renumbered, for a control that knows its last block by the number |
 
 ## Data entry: where N is not a block number

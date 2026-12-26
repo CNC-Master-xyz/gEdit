@@ -312,6 +312,20 @@ describe('the words', () => {
     expect(toolRows(lathe, ['T001T002M6 D001'])).toEqual([]);
   });
 
+  it('takes no tool from a block for the other side: G112 L1 T02, G112 T0202 (MX 465)', () => {
+    const lines = ['T0101', 'G112 L1 T02', 'G112 T0202', 'N5G112L2T0303M203', 'G112 T001T002M6', 'T0404'];
+    for (const choice of ['byLength', 'offset3']) {
+      const overlay = mazakT.profile.machineParams?.variants?.find((v) => v.id === 'toolWord')?.choices.find((c) => c.value === choice)?.overlay;
+      expect(overlay?.toolCall?.ignore, choice).toBe(mazakT.profile.toolCall.ignore);
+    }
+    expect(toolRows(mazakT, lines).map(([line]) => line)).toEqual([1, 6]);
+  });
+
+  it('allows loop numbers up to 127 (MX 404-405)', () => {
+    expect(mazakT.profile.syntax.maxLoopNumber).toBe(127);
+    expect(lathe.profile.syntax.maxLoopNumber).toBeUndefined();
+  });
+
   it('lists both kinds of part ends and the start of the other turret', () => {
     expect(mazakT.profile.program.partStart).toBeDefined();
     const start = new RegExp(mazakT.profile.program.partStart ?? '');

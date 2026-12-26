@@ -458,6 +458,11 @@ export interface Profile {
     /** M10 (WP10.2). The most M codes the control takes in one block (Okuma lathe: 8). */
     maxMCodes?: number;
     /**
+     * D7.7. The highest loop number of `DO` and `END`: 3 when absent (Fanuc `DO1` to `DO3`),
+     * 127 on a Mazak. Check Program reports a higher one, and 0.
+     */
+    maxLoopNumber?: number;
+    /**
      * P8. The block-number prefix also carries **names**: `N` followed by a letter-led
      * name (Okuma `NLAP1`) is a `label` token, never a block number, so renumbering never
      * touches it and go-to-block never offers it. M8 integration: the separator behind the

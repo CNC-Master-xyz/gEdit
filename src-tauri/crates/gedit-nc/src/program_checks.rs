@@ -132,8 +132,8 @@ const JUMP_MAY_MISS: [&str; 1] = ["GOTOC"];
 const SUBPROGRAM_EXTENSIONS: [&str; 1] = ["spf"];
 /// The jumps that never fall through to the next block.
 const UNCONDITIONAL_JUMPS: [&str; 3] = ["GOTOB", "GOTOF", "GOTO"];
-/// The loop numbers the control knows.
-const DO_NUMBERS: [&str; 3] = ["1", "2", "3"];
+/// The highest loop number where the profile does not say (`syntax.maxLoopNumber`).
+const DO_NUMBERS: i64 = 3;
 /// A word with this many characters or more is shortened in a finding.
 const SHOW: usize = 40;
 
@@ -666,6 +666,8 @@ struct Run<'a> {
     /// `program.partStart`: a line that starts the part of another turret (Mazak `G109 L2`). The
     /// blocks behind the end of the part before it run.
     part_start: Option<Regex>,
+    /// `syntax.maxLoopNumber`: the highest number of `DO` and `END`.
+    max_loop_number: i64,
     main_needs_end: bool,
     subprogram_file: bool,
     untitled: bool,
@@ -858,6 +860,7 @@ impl<'a> Run<'a> {
                 && profile.get("numbering").get("keepEndNumber").is_true(),
             calls_after_end: profile.get("program").get("callsAfterEnd").is_true(),
             part_start: part_start_of(profile),
+            max_loop_number: syntax.get("maxLoopNumber").as_int().unwrap_or(DO_NUMBERS),
             main_needs_end: false,
             subprogram_file: false,
             untitled: false,
@@ -4741,12 +4744,19 @@ impl Document {
             let n = int_text(raw);
             let dos = &mut self.current().dos;
             if name == "DO" {
-                if !DO_NUMBERS.contains(&n.as_str()) {
+                if !n
+                    .parse()
+                    .is_ok_and(|n: i64| (1..=run.max_loop_number).contains(&n))
+                {
                     run.add(
                         DO_END,
                         number,
                         "error",
-                        format!("DO{}: a loop number has to be {}", n, listing(&DO_NUMBERS)),
+                        format!(
+                            "DO{}: a loop number has to be {}",
+                            n,
+                            loop_numbers(run.max_loop_number)
+                        ),
                     );
                     continue;
                 }
@@ -4861,6 +4871,15 @@ fn only_calls(run: &Run, tokens: &[Token]) -> bool {
                 })
     };
     words.len() > 1 && words.iter().all(|t| t.kind == Kind::Word && of_call(t))
+}
+
+/// `1, 2 or 3`, and `from 1 to 127` where there are more.
+fn loop_numbers(highest: i64) -> String {
+    if highest > DO_NUMBERS {
+        return format!("from 1 to {}", highest);
+    }
+    let numbers: Vec<String> = (1..=highest).map(|n| n.to_string()).collect();
+    listing(&numbers)
 }
 
 /// `program.partStart` as a pattern; one that cannot be read starts no part.

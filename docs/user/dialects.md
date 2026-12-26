@@ -202,7 +202,7 @@ machines…**. gEdit remembers the choice for the file. The files have the same 
 Fanuc's (`.eia` included).
 
 **Mazak series T or Fanuc lathe.** The same rule holds for turning. A program opens as *Mazak
-EIA/ISO, G-code series T* only when it has one of these blocks:
+EIA/ISO, G-code series T* only when it has one of these five marks:
 
 | A block that has | |
 |---|---|
@@ -1004,7 +1004,7 @@ of your machine is the authority.
 |---|---|
 | Colours, code help, program map, Renumber, the cleanups, Compare, templates | Run |
 | **Tool List** | Runs, for both turrets. On a machine with the [two-turret setting](machines.md#mazak-series-t-turning) each turret has rows of its own; without it tool 1 of both turrets is one row |
-| **Check Program** | Runs. The part behind the first `M30` is not reported as never run when a `G109` starts it |
+| **Check Program** | Runs. The part behind the first `M30` is not reported as never run when a `G109` starts it, and a loop number goes up to 127 (`WHILE[…]DO15`) |
 | **Scale Feed Rates** | Runs. The feed or lead of every tap and thread is left as written and listed |
 | **Scale Spindle Speeds** | Runs. The speed of every tap and thread is left as written and listed. It scales the speeds of all three spindles alike |
 | **Address Arithmetic** | Runs, and leaves what the next table names |
@@ -1029,7 +1029,9 @@ of your machine is the authority.
 | `M902` to `M901`, `M562` to `M563` | The second spindle, and both turrets on one cut |
 | `G43.4`, `G43.5`, `G5 P2`, `G7`, `G51.2`, `G114.3` until they end; `G1.1`, `G2.1`, `G3.1`, `G6.1`, `G6.2` | The manual does not say, or gEdit does not read, where these positions are |
 | A `B` other than 0 | Where `X` and `Z` go then is not stated |
-| `G50` with `X` or `Z`, `G52`, `G10`, `G53.5` with axis words | They set the zero point |
+| `G53.5` to `G52.5` | The positions count from the zero point of the MAZATROL set-up data, and every tool change moves it |
+| Everything below the first `G52.5`, when a position stands above it | A parameter of the machine (`F114` bit 6) decides which zero points a program starts with, so the positions above and below may count from two. Write `G52.5` before the first position; there it stops nothing |
+| `G50` with `X` or `Z`, `G52`, `G10`, `G52.5` with axis words | They set or change the zero point |
 | `G234.1`, `G235`, `G236`, `G237.1`, `G70`–`G72` with `A` | Positions of a hole pattern, a contour in another program |
 
 These lines are found above a selection too.
@@ -1038,14 +1040,12 @@ These lines are found above a selection too.
 
 - **The speeds of different spindles.** Scale Spindle Speeds does not say which spindle an `S`
   belongs to. Look at the list of changes when a program uses `M203` or `M303`.
-- **The tool list** shows an `S` that `G112` sends to the other turret as a speed of this one.
-- **`G53.5` or `G52.5` alone in a block** switches between two sets of zero points. gEdit moves the
-  positions behind it as if nothing had changed.
+- **The tool list** leaves out the `T` and `S` that `G112` sends to the other turret, the `S` and `F`
+  of a macro call and the program number in `M998 S…`. It names each of these lines below the table.
+  Look there for a tool that only a `G112` calls.
 - **The feed mode at power-on** is a parameter (`F93`). gEdit assumes `G99`, feed per revolution, so
   a program that relies on `G98` without writing it is read wrongly; a machine can say so.
 - **A code gEdit does not know,** such as an `M` code of the machine builder, stops nothing.
-- **Loop numbers over 3** (`WHILE[…]DO15`) are right on this control; Check Program calls them an
-  error.
 
 ## Heidenhain DIN/ISO
 

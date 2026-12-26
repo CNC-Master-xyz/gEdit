@@ -550,6 +550,13 @@
           "minimum": 1,
           "x-gedit-advanced": true
         },
+        "maxLoopNumber": {
+          "title": "Highest loop number",
+          "description": "The highest number that DO and END may have, for example 127 on a Mazak. Without it, Check Program accepts 1, 2 and 3, as on a Fanuc.",
+          "type": "integer",
+          "minimum": 1,
+          "x-gedit-advanced": true
+        },
         "sequenceNames": {
           "title": "Block names",
           "description": "True when a block number letter may also carry a name, for example NLAP1 on Okuma. Such a name is never renumbered.",

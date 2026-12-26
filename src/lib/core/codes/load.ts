@@ -98,6 +98,8 @@ const SIGN_OF = ['next-move'] as const;
 const FRAME_ZERO = ['zero', 'onesDigit'] as const;
 /** `CodeEntry.keepsCycle`. */
 const KEEPS_CYCLE = ['always', 'start-block'] as const;
+/** `CodeEntry.ratesFor`. */
+const RATES_FOR = ['other-side', 'macro', 'next-program'] as const;
 /** P4a fix B1 (NC-5, §7 #312): what a code does to the order the blocks run in (`CodeEntry.flow`). */
 const FLOWS = ['jump', 'label', 'branch', 'else', 'branch-end', 'loop', 'loop-end', 'repeat'] as const;
 
@@ -599,6 +601,15 @@ function readEntry(
   if (flag(raw.frameUnread, `${path}.frameUnread`, report)) {
     if (entry.frame === 'open') entry.frameUnread = true;
     else report({ path: `${path}.frameUnread`, message: `frameUnread of ${entry.code} needs frame "open"` });
+  }
+  const ratesFor = oneOf(raw.ratesFor, RATES_FOR, `${path}.ratesFor`, report);
+  if (ratesFor !== undefined) {
+    if (raw.wordsAreData === true) entry.ratesFor = ratesFor;
+    else report({ path: `${path}.ratesFor`, message: `ratesFor of ${entry.code} needs wordsAreData` });
+  }
+  if (flag(raw.frameFromStart, `${path}.frameFromStart`, report)) {
+    if (entry.frame === 'close' && entry.group !== undefined) entry.frameFromStart = true;
+    else report({ path: `${path}.frameFromStart`, message: `frameFromStart of ${entry.code} needs frame "close" and a group` });
   }
   // The frame opened axis by axis (Fanuc `G51.1 X0. Y0.`): the closing code ends it only for the
   // axes it names, so the axis words of the block have to be data.

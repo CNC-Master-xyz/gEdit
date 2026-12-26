@@ -3371,6 +3371,14 @@ impl<'a> Run<'a> {
                     ),
                 ));
             }
+            if interp.entry(&frame.code).is_some_and(modal::from_start) {
+                let at = if block.opens_frame {
+                    frame.code.clone()
+                } else {
+                    format!("{} (line {})", frame.code, frame.line)
+                };
+                return Some(("frame", geom::start_frame_text(&at)));
+            }
             let place = if block.opens_frame {
                 format!("opens a coordinate frame ({})", frame.code)
             } else {

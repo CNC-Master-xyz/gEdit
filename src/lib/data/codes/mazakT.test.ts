@@ -235,9 +235,17 @@ describe('words that are not what they look like', () => {
     ]);
   });
 
+  it('S, F and T that are not for the tool in use (MX 358-370, 465, 491-494)', () => {
+    expect(marked((e) => e.ratesFor === 'other-side')).toEqual(['G112']);
+    expect(marked((e) => e.ratesFor === 'macro')).toEqual(['G130', 'G136', 'G137', 'G65', 'G66', 'G66.1']);
+    expect(marked((e) => e.ratesFor === 'next-program')).toEqual(['M998', 'M999']);
+    // Every macro call of the file has the mark.
+    expect(marked((e) => e.call === true && e.wordsAreData === true && e.ratesFor === undefined)).toEqual([]);
+  });
+
   it('axis words that are machine positions, or values of a mode', () => {
     for (const code of ['G27', 'G28', 'G29', 'G30', 'G53']) expect(axisWordsOf(entry(code)), code).toBe('machine');
-    for (const code of ['G4', 'G7', 'G7.1', 'G12.1', 'G50', 'G52', 'G53.5', 'G68.5', 'G110']) expect(axisWordsOf(entry(code)), code).toBe('data');
+    for (const code of ['G4', 'G7', 'G7.1', 'G12.1', 'G50', 'G52', 'G52.5', 'G53.5', 'G68.5', 'G110']) expect(axisWordsOf(entry(code)), code).toBe('data');
   });
 
   it('G22 forbids the inside, and its X is a radius (MX 49-50, 457-458)', () => {
@@ -269,13 +277,18 @@ describe('words that are not what they look like', () => {
 describe('what the commands refuse or leave', () => {
   it('codes below which gEdit does not know where a position is, and the codes that end them', () => {
     expect(marked((e) => frameOf(e) === 'open')).toEqual([
-      'G1.1', 'G109', 'G110', 'G114.3', 'G12.1', 'G122', 'G122.1', 'G2.1', 'G3.1', 'G43.4', 'G43.5', 'G5', 'G51.2', 'G6.1', 'G6.2', 'G68.5', 'G7', 'G7.1',
+      'G1.1', 'G109', 'G110', 'G114.3', 'G12.1', 'G122', 'G122.1', 'G2.1', 'G3.1', 'G43.4', 'G43.5', 'G5', 'G51.2', 'G53.5', 'G6.1', 'G6.2', 'G68.5', 'G7', 'G7.1',
       'M562', 'M902',
     ]);
-    for (const [open, close] of [['G12.1', 'G13.1'], ['G68.5', 'G69.5'], ['G122', 'G123'], ['G122.1', 'G123.1'], ['G110', 'G111'], ['G51.2', 'G50.2'], ['G114.3', 'G113'], ['M902', 'M901'], ['M562', 'M563']]) {
+    for (const [open, close] of [['G12.1', 'G13.1'], ['G68.5', 'G69.5'], ['G122', 'G123'], ['G122.1', 'G123.1'], ['G110', 'G111'], ['G51.2', 'G50.2'], ['G114.3', 'G113'], ['G53.5', 'G52.5'], ['M902', 'M901'], ['M562', 'M563']]) {
       expect(frameOf(entry(close)), close).toBe('close');
       expect(entry(close).group, `${open} ${close}`).toBe(entry(open).group);
     }
+  });
+
+  it('a parameter decides which zero points hold before the first G52.5 (MX 424)', () => {
+    expect(marked((e) => e.frameFromStart === true)).toEqual(['G52.5']);
+    expect(entry('G52.5').description).toMatch(/F114 bit 6/);
   });
 
   it('G109 has no code that ends it: the other part of the file keeps the commands out', () => {
@@ -284,7 +297,7 @@ describe('what the commands refuse or leave', () => {
   });
 
   it('codes that shift the zero point', () => {
-    expect(marked((e) => e.shift === true)).toEqual(['G10', 'G50', 'G52', 'G53.5']);
+    expect(marked((e) => e.shift === true)).toEqual(['G10', 'G50', 'G52', 'G52.5', 'G53.5']);
   });
 
   it('no cycle has a description that Expand could write out', () => {

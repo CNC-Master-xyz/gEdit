@@ -135,6 +135,13 @@ impl Series {
             .iter()
             .map(|line| line.to_string())
             .collect();
+        if command == "backplot" {
+            let drawn = gedit_nc::backplot::compute(&context, &input).expect("a backplot");
+            return Answer {
+                before: input,
+                payload: Json::parse(&drawn).expect("a JSON answer"),
+            };
+        }
         let outcome = commands::run(command, &context, &input).expect("a command");
         assert_eq!((outcome.code, outcome.stderr.as_str()), (0, ""));
         Answer {
@@ -455,7 +462,8 @@ fn the_threads_of_the_fanuc_lathe_are_read_as_before() {
 
 /// The lines that put the positions below them out of reach: the code, the page and the code that
 /// ends it, if there is one.
-const FRAMES: [(&str, Option<&str>); 11] = [
+const FRAMES: [(&str, Option<&str>); 12] = [
+    ("G53.5", Some("G52.5")),                            // MX 423-427
     ("G109 L1", None),                                   // MX 459, 467
     ("G110 X2", Some("G111")),                           // MX 460-463
     ("M562", Some("M563")),                              // MX 470
@@ -526,12 +534,111 @@ fn a_block_whose_words_are_no_positions_of_this_program_is_refused() {
         ("G50 X100. Z100.", "coordinate-shift"),
         ("G10 L2 P1 X0. Z5.", "coordinate-shift"),
         ("G52 Z5.", "coordinate-shift"),
-        ("G53.5 Z5.", "coordinate-shift"),
+        ("G53.5 Z5.", "frame"),
         ("M98 P2000", "call"),
     ] {
         let answer = Series::new().run("translate", Z1, &["G0 X60. Z5.", line]);
         answer.refused(&[&format!("2 {reason}")]);
     }
+}
+
+/// The lines each command that only computes positions leaves out for a frame.
+fn left_out(series: &Series, program: &[&str]) -> [Vec<i64>; 3] {
+    let extents = series.run("extents", "{}", program);
+    let frames = extents.payload.get("findings").items().iter();
+    let frames = frames.filter(|row| row.get("reason").as_str() == Some("frame"));
+    let extents = frames.filter_map(|row| row.get("line").as_int()).collect();
+    let time = series.run("time_estimate", "{}", program);
+    let unknown = time.payload.get("findings").items().iter();
+    let unknown = unknown.filter(|row| {
+        let text = row.get("message").as_str().unwrap_or("");
+        text.contains("a move in a frame")
+    });
+    let time = unknown.filter_map(|row| row.get("line").as_int()).collect();
+    let drawn = series.run("backplot", "{}", program);
+    let missing = drawn.payload.get("notDrawn").items().iter();
+    let missing = missing.filter(|row| row.get("reason").as_str() == Some("frame"));
+    let backplot = missing.filter_map(|row| row.get("line").as_int()).collect();
+    [extents, time, backplot]
+}
+
+#[test]
+fn positions_in_the_mazatrol_system_are_not_worked_out() {
+    // MX 425-427: G53.5 alone in a block puts the zero point where the set-up data say, and every
+    // tool change moves it again. G52.5 goes back to the work offset.
+    let program = [
+        "G21 G18 G98",
+        "G0 X40. Z5.",
+        "G53.5",
+        "G1 X42. Z-10. F200",
+        "G52.5",
+        "G0 X60. Z8.",
+        "G1 Z-20. F200",
+    ];
+    assert_eq!(
+        left_out(&Series::new(), &program),
+        [vec![4], vec![4], vec![4]]
+    );
+    let answer = Series::new().run("extents", "{}", &program);
+    assert_eq!(
+        answer.rows(&["where", "min", "max"])[1],
+        "Program -20 8",
+        "the positions before and behind it count"
+    );
+}
+
+#[test]
+fn a_first_g52_5_below_a_position_leaves_the_rest() {
+    // MX 424: parameter F114 bit 6 says whether a program starts in the work offset or in the
+    // MAZATROL system, so what stands above the first G52.5 may count from another zero point.
+    let program = ["G21 G18 G98", "G0 X40. Z5.", "G52.5", "G1 X42. Z-10. F200"];
+    for command in ["translate", "mirror"] {
+        let params = if command == "translate" { Z1 } else { "{}" };
+        let answer = Series::new().run(command, params, &program);
+        answer.refused(&["4 frame"]);
+        let part = Series::new().part(command, params, &program, Some((4, 4)));
+        part.refused(&["4 frame"]);
+        assert!(answer.messages().contains("a parameter of the machine"));
+    }
+    let answer = Series::new().run("address_arithmetic", ADD_Z, &program);
+    assert_eq!(answer.text()[3], program[3]);
+    assert_eq!(answer.findings(), ["3 frame", "4 frame"]);
+    assert_eq!(
+        left_out(&Series::new(), &program),
+        [vec![4], vec![4], vec![4]]
+    );
+
+    // The mark on the entry is what finds it.
+    let without = Series::new().entry("G52.5", "frameFromStart", Json::Null);
+    let answer = without.run("translate", Z1, &program);
+    assert_eq!(answer.text()[3], "G1 X42. Z-9. F200");
+}
+
+#[test]
+fn a_g52_5_before_the_first_position_stops_nothing() {
+    // MX 461 writes it on top of the program. A distance, a machine position, a zero point and
+    // a dwell above it are no positions; from the second code on, the program says it all.
+    for above in [
+        vec!["G52.5"],
+        vec!["G28 U0 W0", "G52.5"],
+        vec!["G53 X0. Z0.", "G52.5"],
+        vec!["G4 X2.", "G52.5"],
+        vec!["G52.5", "G0 X40. Z5.", "G52.5"],
+        vec!["G53.5", "G52.5", "G0 X40. Z5.", "G52.5"],
+    ] {
+        let mut program = above.clone();
+        program.push("G0 X50. Z-10.");
+        let last = program.len();
+        let answer = Series::new().part("translate", Z1, &program, Some((last, last)));
+        assert_eq!(answer.text(), ["G0 X50. Z-9."], "{above:?}");
+    }
+    // MX 423: a move in the block of G52.5 runs before the change.
+    let answer = Series::new().run("translate", Z1, &["G53.5", "G52.5 G0 X50. Z5."]);
+    answer.refused(&["1 frame", "2 coordinate-shift"]);
+    // Written again, it does not make the positions above the first one known.
+    let program = ["G0 X40. Z5.", "G52.5", "G53.5", "G52.5", "G0 X50. Z-10."];
+    let answer = Series::new().part("translate", Z1, &program, Some((5, 5)));
+    answer.refused(&["5 frame"]);
 }
 
 #[test]
@@ -637,4 +744,134 @@ fn an_s_that_is_no_speed_is_left() {
     let program = ["G112 M3 S500", "G0 X40.", "M998 S2000"];
     let answer = Series::new().run("scale_speed", HALF, &program);
     assert_eq!(answer.text(), program);
+}
+
+// ---------------------------------------------------------------------------
+// Words for the other turret, a macro and the next program
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_tool_list_leaves_out_what_is_not_for_its_tool() {
+    // MX 465: G112 hands M, S, T and B to the other turret. MX 366-368: the words of G65 go to
+    // the macro. MX 358-359: the S of M998 is a program number.
+    let program = [
+        "T0101",
+        "G97 S400 M3",
+        "G0 X40. Z5.",
+        "G112 M203 S1000",
+        "G112 L2 T0202",
+        "G0 X30.",
+        "G65 P9010 S600 F3.",
+        "G1 X20. F0.2",
+        "M998 S2000",
+    ];
+    let answer = Series::new().run("tool_list", "{}", &program);
+    let keys = ["tool", "line", "calls", "feed", "speed"];
+    assert_eq!(answer.rows(&keys), ["T1 1 1 0.2 /rev 400"]);
+    let messages = answer.messages();
+    for line in [
+        "4 S1000 goes with G112 to the other turret or headstock, so it is in no tool's row.",
+        "5 T0202 goes with G112 to the other turret or headstock, so it is in no tool's row.",
+        "7 S600 and F3. go to the macro that G65 calls, so they are in no tool's row.",
+        "9 S2000 of M998 is the number of the next program, so it is in no tool's row.",
+    ] {
+        assert!(messages.contains(line), "{line}\n{messages}");
+    }
+    assert_eq!(messages.lines().count(), 4, "{messages}");
+
+    // A turning speed behind it is this turret's again.
+    let program = ["T0101", "G97 S400 M3", "G112 S900 M3", "S500", "G0 X40."];
+    let answer = Series::new().run("tool_list", "{}", &program);
+    assert_eq!(answer.rows(&keys), ["T1 1 1  400-500"]);
+}
+
+#[test]
+fn the_time_does_not_run_at_the_speed_of_the_other_turret() {
+    let seconds = |middle: &[&str]| {
+        let mut program = vec!["G21 G18 G97 G99", "S400 M3"];
+        program.extend(middle);
+        program.push("G0 X40. Z5.");
+        program.push("G1 Z-15. F0.2");
+        let answer = Series::new().run("time_estimate", "{}", &program);
+        let text = answer.payload.get("message").as_str().unwrap_or("");
+        let from = text.find("feed ").expect("a feed time");
+        text[from..].split(',').next().unwrap_or("").to_string()
+    };
+    assert_eq!(seconds(&[]), "feed 0:15.0");
+    assert_eq!(seconds(&["G112 M203 S1000"]), "feed 0:15.0");
+    assert_eq!(seconds(&["G65 P9010 S1000"]), "feed 0:15.0");
+}
+
+#[test]
+fn a_tap_behind_words_for_another_side_keeps_its_own_speed_and_feed() {
+    // The tap runs at S400, not at the S of the other turret or of the macro.
+    for between in ["G112 M203 S1000", "G65 P9010 S1000 F3."] {
+        let program = [
+            "G99 G97 S400 M3",
+            "G1 X0. F1.5",
+            between,
+            "G84 Z-10. R2.",
+            "G80",
+        ];
+        for command in ["scale_speed", "scale_feed"] {
+            let answer = Series::new().run(command, HALF, &program);
+            assert_eq!(answer.text(), program, "{between}: {command}");
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Loop numbers
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_mazak_takes_loop_numbers_up_to_127() {
+    // MX 404-405; for the milling control SG 411 and M2 316-317 of syntax-mazak.md.
+    let check = |series: &Series, number: &str| {
+        let open = format!("WHILE [#1 LT 5] DO{number}");
+        let close = format!("END{number}");
+        let program = ["O100", open.as_str(), "#1=#1+1", close.as_str(), "M30"];
+        series
+            .run("program_checks", "{}", &program)
+            .rows(&["line", "message"])
+    };
+    for series in [Series::new(), Series::milling()] {
+        for number in ["1", "3", "4", "15", "127"] {
+            assert_eq!(check(&series, number), Vec::<String>::new(), "DO{number}");
+        }
+        for number in ["0", "128", "99999999999999999999"] {
+            let text = format!("2 DO{number}: a loop number has to be from 1 to 127");
+            assert_eq!(check(&series, number)[0], text);
+        }
+    }
+    // The others stay with the three numbers of a Fanuc.
+    for (id, codes) in [
+        ("fanuc-gcode", "fanuc"),
+        ("fanuc-lathe", "fanuc-lathe"),
+        ("haas", "haas"),
+        ("brother", "brother"),
+    ] {
+        let series = Series::of(id, codes, "defaults");
+        assert_eq!(check(&series, "3"), Vec::<String>::new(), "{id}");
+        let found = check(&series, "15");
+        assert_eq!(
+            found[0], "2 DO15: a loop number has to be 1, 2 or 3",
+            "{id}"
+        );
+    }
+}
+
+#[test]
+fn loops_inside_each_other_are_still_checked() {
+    let program = ["O100", "DO15", "DO15", "END15", "DO20", "M30"];
+    let answer = Series::new().run("program_checks", "{}", &program);
+    let rows = answer.rows(&["line", "message"]);
+    assert!(
+        rows.contains(&"3 DO15: a DO15 is already open (line 2)".to_string()),
+        "{rows:?}"
+    );
+    assert!(
+        rows.contains(&"5 DO20: no END20 follows in the program".to_string()),
+        "{rows:?}"
+    );
 }

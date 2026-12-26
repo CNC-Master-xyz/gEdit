@@ -341,6 +341,8 @@ const BROKEN: BrokenCase[] = [
   { name: 'an empty keyword', base: mill, patch: (p) => (syntaxOf(p).keywords = ['GOTO', '']) },
   { name: 'a longest block of 0', base: mill, patch: (p) => (syntaxOf(p).maxLineLength = 0) },
   { name: 'most digits 1.5', base: mill, patch: (p) => (syntaxOf(p).maxWordDigits = 1.5) },
+  { name: 'a loop number of 0', base: mill, patch: (p) => (syntaxOf(p).maxLoopNumber = 0) },
+  { name: 'a loop number of 2.5', base: mill, patch: (p) => (syntaxOf(p).maxLoopNumber = 2.5) },
   { name: 'most M codes -1', base: mill, patch: (p) => (syntaxOf(p).maxMCodes = -1) },
   { name: 'a longest block name of 0', base: mill, patch: (p) => (syntaxOf(p).sequenceNameLength = 0) },
   { name: 'an empty kept-text list', base: mill, patch: (p) => (syntaxOf(p).freeText = []) },
@@ -694,7 +696,7 @@ const MEMBER_LISTS: [string, readonly string[]][] = [
   ['syntax', members<Profile['syntax']>()([
     'caseSensitive', 'strings', 'comments', 'sectionHeading', 'continuation', 'continuationMark', 'continuationStart', 'blockSkip', 'blockNumber',
     'decimalSeparator', 'decimalPointSignificant', 'wordSeparatorRequired', 'incrementalPrefix', 'variables', 'keywords', 'maxLineLength',
-    'maxWordDigits', 'maxMCodes', 'sequenceNames', 'sequenceNameLength', 'assignment', 'labels', 'calls', 'systemVariables', 'systemVariableNumbers',
+    'maxWordDigits', 'maxMCodes', 'maxLoopNumber', 'sequenceNames', 'sequenceNameLength', 'assignment', 'labels', 'calls', 'systemVariables', 'systemVariableNumbers',
     'incrementTravelsShift', 'tcpTableCoordinates', 'tcpTableSetting', 'cycleRAbsoluteWith', 'header', 'names', 'decimalSeparatorAlt', 'programNames',
     'assignmentIndex', 'extendedAddresses', 'exponentMarker', 'symbolAddresses', 'removeSpaces', 'freeText', 'colonWords', 'callTargets',
     'labelAfter', 'declareAfter', 'plainTextRun', 'tapeMarker', 'extraAxisNames', 'longAddresses', 'positionsUnread', 'keepUnreadBlocks', 'blockEnd',

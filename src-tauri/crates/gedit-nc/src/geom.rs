@@ -344,6 +344,7 @@ pub const WARNINGS: &[(&str, &[&str], &str)] = &[
 
 /// The details of a refusal whose text is not the one of its reason ([`detail_text`]).
 const UNREAD_FRAME: &str = "unread:";
+const START_FRAME: &str = "start:";
 const OTHER_SYSTEM: &str = "system:";
 const UNKNOWN_SYSTEM: &str = "unknown-system:";
 const SECOND_AXIS: &str = "second-axis:";
@@ -367,6 +368,14 @@ pub fn tcp_table_system(setting: &str) -> String {
     format!("the table coordinate system ({})", setting)
 }
 
+/// `frameFromStart` (Mazak `G52.5`): `at` is the code, with its line where it is in force.
+pub fn start_frame_text(at: &str) -> String {
+    format!(
+        "{} is the first code that chooses the zero points, and it stands below a position: a parameter of the machine decides which ones hold above it, so gEdit cannot tell whether the positions above and below count from the same zero point. Write it before the first position",
+        at
+    )
+}
+
 /// The text of a refusal that names what it found, or `None` for the text of its reason.
 fn detail_text(item: &Refusal) -> Option<String> {
     let detail = item.detail.as_str();
@@ -384,6 +393,9 @@ fn detail_text(item: &Refusal) -> Option<String> {
                     "{} {}, and gEdit cannot read the positions under it as positions of the program. Move the path without it, or cancel it first",
                     at, place
                 ));
+            }
+            if let Some(at) = detail.strip_prefix(START_FRAME) {
+                return Some(start_frame_text(at));
             }
             if let Some(at) = detail.strip_prefix(UNKNOWN_SYSTEM) {
                 return Some(format!(
@@ -5049,8 +5061,13 @@ fn frame_detail(interp: &modal::ModalInterpreter, frame: &modal::CodeAt, line: b
     let unread = interp
         .code_entry(&frame.code)
         .is_some_and(|entry| entry.frame_unread);
+    let from_start = interp
+        .entry(&frame.code)
+        .is_some_and(crate::modal::from_start);
     if unread {
         format!("{}{}", UNREAD_FRAME, at)
+    } else if from_start {
+        format!("{}{}", START_FRAME, at)
     } else {
         at
     }
