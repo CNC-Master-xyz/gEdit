@@ -284,6 +284,11 @@
       "ignoreCase": false,
       "ignoreNumberFormat": true,
       "ignoreCycleNames": false
+    },
+    "modal": {
+      "initial": {
+        "feedmode": "M137"
+      }
     }
   }
 }

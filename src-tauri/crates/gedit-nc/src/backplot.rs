@@ -1732,13 +1732,17 @@ fn groups_of<'l>(context: &Json, body: &'l [String]) -> (Vec<String>, Vec<run::G
 ///  "notDrawn": [{"line", "reason", "detail"}], "notes": [...]}
 /// ```
 ///
-/// `Err` is a refusal: no profile, a profile that does not compile, no code database.
+/// `Err` is a refusal: no profile, a dialect whose positions are not read, a profile that does
+/// not compile, no code database.
 pub fn compute(context: &Json, lines: &[String]) -> Result<String, String> {
     let profile = run::profile_of(context).ok_or_else(|| {
         "The backplot needs a dialect profile. gEdit puts the profile of the \
                     document into the context."
             .to_string()
     })?;
+    if let Some(refusal) = run::positions_refusal(profile) {
+        return Err(refusal);
+    }
     let entries = run::entries_of(context);
     if entries.is_empty() {
         return Err(

@@ -63,6 +63,7 @@ import {
   valueWordEntry,
   type WordReading,
 } from './wordValue';
+import { positionsUnread } from '$lib/core/profiles/positionsUnread';
 import type { CompiledProfile, Profile } from '$lib/core/profiles/types';
 import type { LineState, ModalState, ModalValue, NcToken } from '$lib/core/nc/types';
 import type { EffectiveMachine, ExtraAxis, ParamSource, ResolvedClass } from '$lib/core/machines/types';
@@ -874,6 +875,11 @@ function axisParts(x: LineInputs, address: string, t: Translate): string[] {
     push(param ? say(t, 'param', { label: param.label, code: whatEntry.code }) : say(t, 'data', { code: whatEntry.code }));
     push(diameterPart(x, t));
     return parts;
+  }
+  // Where the positions are not read, only what the block's own code says the word is.
+  if (positionsUnread(view.profile)) {
+    const owner = paramOwner(x, address, [cycleEntry, ...blockCodes]);
+    return owner ? [say(t, 'param', { label: owner.param.label, code: owner.entry.code })] : [];
   }
   const twin = incrementalAxisOf(view.profile, address);
   const cycleParam = cycleEntry ? paramIn(x, cycleEntry, address) : null;
