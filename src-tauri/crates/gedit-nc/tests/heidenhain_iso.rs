@@ -299,9 +299,21 @@ fn the_speed_a_tap_runs_at_is_not_scaled() {
             "N30 S500 *",
             "N40 G00 X+10 Y+10 M99 *",
             "N50 S800 *",
-            "N60 X+20 *"
+            "N60 X+20 *",
+            "N70 M30 *"
         ]),
         ["600", "500", "1600"]
+    );
+    // Without `M30` another program may call this one and run the cycle behind the call.
+    assert_eq!(
+        doubled(&[
+            RIGID_TAP,
+            "N30 S500 *",
+            "N40 G00 X+10 Y+10 M99 *",
+            "N50 S800 *",
+            "N60 X+20 *"
+        ]),
+        ["600", "500", "800"]
     );
     let older = "N20 G84 P01 2 P02 -20 P03 0 P04 500 *";
     assert_eq!(
@@ -353,6 +365,7 @@ fn the_speed_of_every_tap_under_m89_is_not_scaled() {
             "N90 X+30 M99 *",
             "N100 S900 *",
             "N110 X+1 *",
+            "N120 M30 *",
         ]),
         ["300", "500", "600", "700", "1800"]
     );

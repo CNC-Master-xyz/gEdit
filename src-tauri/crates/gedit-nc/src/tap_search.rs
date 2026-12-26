@@ -32,8 +32,9 @@ pub const SLOTS: [Slot; 4] = [Slot::Modal, Slot::Mode, Slot::Defined, Slot::Repe
 pub const FIRST: usize = SLOTS.len() + 1;
 
 /// The most steps one search takes before it stops telling the ways apart: from there on every
-/// word it can meet counts as a tap's.
-const STEPS: usize = 30_000_000;
+/// word it can meet counts as a tap's. A long program gets [`STEPS_A_BLOCK`] for each block.
+const STEPS: usize = 5_000_000;
+const STEPS_A_BLOCK: usize = 8;
 
 /// A block that changes what is in force in a slot.
 #[derive(Clone, Debug)]
@@ -456,7 +457,7 @@ impl<'s, 'r, 'p> Walk<'s, 'r, 'p> {
         for way in from {
             let mut path = path;
             path.sure = path.sure && way.sure;
-            if ways.is_unknown(node) {
+            if ways.is_unknown(node) && !ways.is_place(way.node) {
                 path.jump = path.jump.or(Some(way.node));
             }
             match way.kin {
@@ -472,7 +473,7 @@ impl<'s, 'r, 'p> Walk<'s, 'r, 'p> {
                     }
                     self.arrive(frame, way.node, fact, path);
                 }
-                Kin::Step if ways.is_unknown(way.node) => {
+                Kin::Step if ways.is_unknown(way.node) && ways.bodies(way.node).is_empty() => {
                     self.later.push_back((frame, way.node, fact, path));
                 }
                 Kin::Step => {
@@ -708,7 +709,8 @@ impl<'s, 'r, 'p> Walk<'s, 'r, 'p> {
             ..path
         };
         let behind = Path { own: false, ..path };
-        let lost = self.steps > STEPS;
+        let most = STEPS.max(self.search.ways.end() * STEPS_A_BLOCK);
+        let lost = self.steps > most;
         let fact = match fact {
             Fact::Tap(_) => fact,
             Fact::Both(chosen) | Fact::Word(_, chosen) => {

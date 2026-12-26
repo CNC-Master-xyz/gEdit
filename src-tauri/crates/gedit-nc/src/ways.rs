@@ -32,6 +32,10 @@ const QUOTE_LENGTH: usize = 40;
 /// return of the program counts.
 const RETURN_STEPS: usize = 4_000_000;
 
+/// The most ways from the calls without a known program, before the programs that write one share
+/// a single place for the program it may be.
+const ANY_WAYS: usize = 100_000;
+
 /// The bit of [`Ways::forward`] that says a run can come to a block. It does not pass where only
 /// the written order leads on behind the end of a program.
 pub const REACHED: u64 = 1 << 63;
@@ -95,6 +99,8 @@ pub struct Ways {
     /// Blocks that call a program this text does not have, or may not have.
     open: HashSet<usize>,
     texts: HashMap<usize, String>,
+    /// The places that stand for one name written at many blocks.
+    named: HashSet<usize>,
 }
 
 impl Ways {
@@ -144,9 +150,14 @@ impl Ways {
         self.open.contains(&node)
     }
 
-    /// Whether the place is one the jumps without a known target go through.
-    pub fn is_unknown(&self, node: usize) -> bool {
+    /// Whether the number is a place no block stands at.
+    pub fn is_place(&self, node: usize) -> bool {
         node > self.count
+    }
+
+    /// Whether the place is one the jumps and the calls without a known target go through.
+    pub fn is_unknown(&self, node: usize) -> bool {
+        self.is_place(node) && !self.named.contains(&node)
     }
 
     /// Whether a run can begin at the block.
@@ -331,6 +342,8 @@ struct Site {
     /// The end of a program part with a label (`LBL 0`, `G98 L0`).
     label_end: bool,
     after_moves: Option<AfterMoves>,
+    /// The block calls its program more than once (`M98 P100 L3`), or may do so.
+    repeats: bool,
     /// The block stands behind a skip mark or an `IF`: it may not run.
     optional: bool,
     /// The block jumps, and nothing on it is a condition.
@@ -342,6 +355,7 @@ struct Site {
 struct CallRule {
     trigger: Regex,
     address: String,
+    count: String,
     local: Option<String>,
     most: Option<usize>,
 }
@@ -454,6 +468,15 @@ fn program_name(text: &str) -> String {
     }
 }
 
+/// Whether the line names a program without calling it.
+pub fn heads_a_program<'t>(mut tokens: impl Iterator<Item = &'t Token>) -> bool {
+    let first = tokens.find(|token| !matches!(token.kind, Kind::Whitespace | Kind::BlockNumber));
+    first.is_some_and(|token| {
+        let text = upper(lex::py_strip(&token.text));
+        ["PROC", "EXTERN"].contains(&text.as_str())
+    })
+}
+
 /// The label behind `LBL`, `CALL LBL` or `L`: a number or a name; `None` for a variable.
 fn label_of(token: Option<&&Token>) -> Option<String> {
     let token = token?;
@@ -503,6 +526,7 @@ impl<'c> WaysReader<'c> {
                 Some(CallRule {
                     trigger: compiled(rule)?,
                     address: text(rule, "address")?,
+                    count: text(rule, "repeatAddress").unwrap_or_else(|| "L".to_string()),
                     local: text(rule, "localAddress"),
                     most: rule.get("maxDigits").as_int().map(|most| most as usize),
                 })
@@ -590,6 +614,7 @@ impl<'c> WaysReader<'c> {
         let marker = tokens[0].kind == Kind::ProgramMarker && text.first() == Some(&';');
         let start = self.program_start(&text);
         let start = start.or_else(|| self.program_start(text.get(1..).filter(|_| marker)?));
+        let starts = start.is_some();
         if let Some(name) = start {
             // `PROC TAPSUB` below the header of the same program.
             let again = |(node, known): &(usize, String)| {
@@ -615,7 +640,14 @@ impl<'c> WaysReader<'c> {
         self.labels(tokens, site);
         let goes = site.goes.len();
         self.flow(line, tokens, &text, site);
-        self.program_calls(line, tokens, &text, site);
+        // `PROC TAPSUB(REAL DEPTH)` heads a program and `EXTERN TAPSUB(REAL)` makes one known: the
+        // name behind them is no call (840D sl NC programming, SW 4.94, p. 497).
+        // Heidenhain DIN/ISO names the program in its first and its last line: `%TAP G71 *`.
+        let heads = self.names && heads_a_program(tokens.iter().copied());
+        if !heads && !(self.iso && (starts || ends)) {
+            self.program_calls(line, tokens, &text, site);
+        }
+        site.repeats = site.repeats || site.goes.len() > goes && self.counts(tokens, &text);
         self.after_moves(line, codes, site.goes.len() > goes, site);
         if site.goes.len() > goes && site.text.is_empty() {
             let from = masked
@@ -627,6 +659,56 @@ impl<'c> WaysReader<'c> {
             };
             site.text = lex::py_strip(&quoted).chars().take(QUOTE_LENGTH).collect();
         }
+    }
+
+    /// Whether the call of the line runs its program more than once. A count nobody can read
+    /// (`L#1`, `P=R1`) may be one.
+    fn counts(&self, tokens: &[&Token], text: &[char]) -> bool {
+        let several = |count: &str| !["0", "1"].map(Some).contains(&digits(count));
+        let word = |name: &str| {
+            let mut found = tokens
+                .iter()
+                .filter(|t| t.kind == Kind::Word && address(t) == name);
+            found.any(|t| several(value(t)))
+        };
+        if self.iso {
+            // `L5,2`: the part with the label 5, then two more times.
+            let line: String = text.iter().collect();
+            let count = line.rsplit_once(',').map(|(_, count)| count);
+            let end = |c: char| [' ', '*', ';'].contains(&c);
+            let count = count.map(|c| lex::py_strip(c).split(end).next().unwrap_or(""));
+            return count.is_some_and(|count| digits(count) != Some("0"));
+        }
+        let rules = self
+            .calls
+            .iter()
+            .filter(|r| r.trigger.search(text).is_some());
+        for rule in rules {
+            // `M98 P30100`: three times.
+            let number = tokens.iter().find(|t| address(t) == rule.address);
+            let number = number.and_then(|t| digits(value(t)).map(|_| value(t)));
+            let before = number.zip(rule.most).and_then(|(number, most)| {
+                let count = number.len().checked_sub(most)?;
+                Some(&number[..count]).filter(|count| !count.is_empty())
+            });
+            // The `K` of `G65` is an argument.
+            let subprogram = tokens.iter().any(|t| address(t) == "M");
+            if before.is_some_and(several) || word(&rule.count) || subprogram && word("K") {
+                return true;
+            }
+        }
+        if !self.calls.is_empty() {
+            // Haas `M97 P100 L3`
+            return word("L");
+        }
+        if self.names {
+            // `TAPSUB P3` runs a program three times (840D sl NC programming, SW 4.94, p. 527-528).
+            return word("P");
+        }
+        // Klartext `CALL LBL 1 REP 2`, Okuma `CALL O100 Q3`.
+        let rep = tokens.iter().position(|t| address(t) == "REP");
+        let rep = rep.map(|at| tokens.get(at + 1).map_or("", |t| value(t)));
+        rep.is_some_and(|count| digits(count) != Some("0")) || word("Q")
     }
 
     /// The calls that run after every move from here on, and what ends them.
@@ -957,12 +1039,7 @@ impl<'c> WaysReader<'c> {
                 Kind::Word if self.names && address(token) == "L" => upper(&token.text),
                 // `TAPSUB P3` runs a program three times (840D sl NC programming, SW 4.94,
                 // p. 527-528).
-                Kind::Unknown | Kind::String if self.names => {
-                    if at > 0 && address(tokens[at - 1]) == "PROC" {
-                        continue;
-                    }
-                    program_name(&token.text)
-                }
+                Kind::Unknown | Kind::String if self.names => program_name(&token.text),
                 _ => continue,
             };
             site.goes.push(program(vec![name], None, certain));
@@ -1004,6 +1081,7 @@ impl<'c> WaysReader<'c> {
                 ..Ways::default()
             },
             unknown: BTreeMap::new(),
+            names: HashMap::new(),
         };
 
         // The jumps, and what each block calls.
@@ -1021,9 +1099,7 @@ impl<'c> WaysReader<'c> {
                     Go::Start => map.step(node, starts[program].0),
                     Go::To(name) => {
                         let targets = own(program, name);
-                        for target in targets {
-                            map.step(node, *target);
-                        }
+                        map.jump(node, (program, name), targets);
                         if targets.is_empty() {
                             map.anywhere(node, program, Reach::Missing);
                             missing = true;
@@ -1098,19 +1174,11 @@ impl<'c> WaysReader<'c> {
                     }
                     Go::Unknown(Reach::Caller) => back.push((node, None)),
                     Go::Unknown(Reach::Program) => {
-                        for (called, (start, _)) in starts.iter().enumerate() {
-                            if called != program {
-                                calls.push((node, Call::Unknown(*start, Return::Program)));
-                            }
-                        }
+                        calls.push((node, Call::Unknown(program, Return::Program)));
                         missing = true;
                     }
                     Go::Unknown(Reach::LabelCall) => {
-                        for site in sites.iter().filter(|s| place(s.node) == program) {
-                            if site.names.iter().any(|name| name.starts_with("LBL ")) {
-                                calls.push((node, Call::Unknown(site.node, Return::Label)));
-                            }
-                        }
+                        calls.push((node, Call::Unknown(program, Return::Label)));
                         missing = true;
                     }
                     Go::Unknown(reach) => {
@@ -1184,6 +1252,9 @@ impl<'c> WaysReader<'c> {
             steps: 0,
         };
         let mut moved: BTreeMap<Vec<(usize, usize)>, Vec<usize>> = BTreeMap::new();
+        let mut any: HashMap<(Option<usize>, Return), Option<usize>> = HashMap::new();
+        let mut any_ways = 0;
+        let mut again: HashSet<usize> = HashSet::new();
         let mut callers: HashMap<usize, Vec<(usize, usize)>> = HashMap::new();
         let mut at = 0;
         while at < calls.len() {
@@ -1207,10 +1278,47 @@ impl<'c> WaysReader<'c> {
                             .push((node, *start));
                         body
                     }
-                    Call::Local(start, kind) | Call::Unknown(start, kind) => {
+                    Call::Unknown(program, kind) => {
+                        // Beyond so many ways the programs that call one share the answer.
+                        let own = any.contains_key(&(Some(*program), *kind));
+                        let shared = *kind == Return::Program && any_ways > ANY_WAYS && !own;
+                        let key = ((!shared).then_some(*program), *kind);
+                        let known = any.get(&key).copied();
+                        let body = known.unwrap_or_else(|| {
+                            let targets: Vec<usize> = match kind {
+                                Return::Program => {
+                                    let others = starts.iter().enumerate();
+                                    let others =
+                                        others.filter(|(called, _)| Some(*called) != key.0);
+                                    others.map(|(_, (start, _))| *start).collect()
+                                }
+                                Return::Label => {
+                                    let label = |site: &&Site| {
+                                        let mut names = site.names.iter();
+                                        place(site.node) == *program
+                                            && names.any(|name| name.starts_with("LBL "))
+                                    };
+                                    sites.iter().filter(label).map(|site| site.node).collect()
+                                }
+                            };
+                            any_ways += targets.len();
+                            let mut bodies = Vec::new();
+                            for start in targets {
+                                let found = returns.of(&map.ways, start, *kind);
+                                bodies.push(map.body_of(&found));
+                            }
+                            let body = (!bodies.is_empty()).then(|| map.any_of(&bodies));
+                            any.insert(key, body);
+                            body
+                        });
+                        let Some(body) = body else {
+                            continue;
+                        };
+                        body
+                    }
+                    Call::Local(start, kind) => {
                         let found = returns.of(&map.ways, *start, *kind);
-                        let repeats = (*start..=returns.first(*start, *kind)).contains(&node);
-                        if repeats && matches!(call, Call::Local(..)) {
+                        if (*start..=returns.first(*start, *kind)).contains(&node) {
                             // A label called again from below repeats the lines between.
                             map.step(node, *start);
                             map.ways.passes.insert(node);
@@ -1219,11 +1327,20 @@ impl<'c> WaysReader<'c> {
                         map.body_of(&found)
                     }
                 };
+                if site.repeats && again.insert(body) {
+                    // The end of one pass leads to the start of the next one.
+                    let Body { start, ends } = map.ways.bodies[body].clone();
+                    for end in ends.iter() {
+                        map.step(*end, start);
+                    }
+                }
                 key.push((body, map.ways.bodies[body].start));
             }
             if later {
                 moved.entry(key).or_default().push(node);
             } else {
+                let mut known: HashSet<usize> = HashSet::new();
+                key.retain(|(body, _)| known.insert(*body));
                 for (body, _) in key {
                     map.call(node, body);
                 }
@@ -1281,29 +1398,23 @@ impl<'c> WaysReader<'c> {
         map.cut_below(&ended);
 
         // The calls that run after every move.
+        let (_, outside) = map.runs_from(sites, &starts, &stops);
+        let behind = AfterCall::new(&map.ways, sites, &self.moves, &moved, outside);
         let mut later: Vec<(usize, usize)> = Vec::new();
-        let mut steps = 0;
         for (bodies, from) in &moved {
-            for node in map.moves_behind(from, sites, &self.moves, &mut steps) {
+            for node in behind.moves(from) {
                 later.extend(bodies.iter().map(|(body, _)| (node, *body)));
             }
         }
         for (node, body) in later {
             map.ways.passes.insert(node);
-            map.call(node, body);
+            if !map.ways.bodies(node).contains(&body) {
+                map.call(node, body);
+            }
         }
         map.cut_below(&ended);
-        let uncalled = |start: &usize| {
-            let mut ways = map.ways.again(*start);
-            *start == 0 || !ways.any(|way| way.kin == Kin::Call)
-        };
-        let entries: Vec<usize> = starts.iter().map(|(s, _)| *s).filter(uncalled).collect();
-        let outside = |node: &usize| entries.binary_search(&starts[place(*node)].0).is_ok();
-        let comes_back = sites.iter().filter(|site| site.end && !site.ends_all);
-        let lasts = (0..starts.len()).filter_map(|program| range(program).last());
-        let lasts = lasts.filter(|node| !stops(*node));
-        let returns = comes_back.map(|site| site.node).chain(lasts);
-        map.ways.returns = returns.filter(outside).collect();
+        let (entries, returns) = map.runs_from(sites, &starts, &stops);
+        map.ways.returns = returns;
         map.ways.entries = entries;
         map.ways
     }
@@ -1324,20 +1435,22 @@ enum Call {
     Program(usize),
     /// The part of its own program from here to its return.
     Local(usize, Return),
-    /// One of the programs or parts it may call.
+    /// Any other program than this one, or any label of it.
     Unknown(usize, Return),
     /// The blocks from the first to the second one.
     Part(usize, usize),
 }
 
 /// The [`Ways`] while they are made.
-struct Map {
+struct Map<'n> {
     ways: Ways,
     /// The jumps to a block that is not known, by the program they stay in.
     unknown: BTreeMap<(usize, Reach), Vec<usize>>,
+    /// The places of the names that many blocks have.
+    names: HashMap<(usize, &'n str), usize>,
 }
 
-impl Map {
+impl<'n> Map<'n> {
     fn link(&mut self, from: usize, to: usize, kin: Kin, sure: bool) {
         let ways = self.ways.before.entry(to).or_default();
         if ways
@@ -1372,13 +1485,54 @@ impl Map {
         self.link(from, to, Kin::Step, false);
     }
 
-    fn call(&mut self, node: usize, body: usize) {
-        let start = self.ways.bodies[body].start;
-        let calls = self.ways.calls.entry(node).or_default();
-        if calls.contains(&body) {
+    /// A new place no block stands at.
+    fn place(&mut self) -> usize {
+        self.ways.nodes += 1;
+        self.ways.nodes - 1
+    }
+
+    /// The block jumps to the blocks with a name of its program.
+    fn jump(&mut self, node: usize, name: (usize, &'n str), targets: &[usize]) {
+        /// From here on the jumps to the name share one place.
+        const MANY: usize = 8;
+        if targets.len() < MANY {
+            for target in targets {
+                self.step(node, *target);
+            }
             return;
         }
-        calls.push(body);
+        let hub = match self.names.get(&name) {
+            Some(hub) => *hub,
+            None => {
+                let hub = self.place();
+                self.ways.named.insert(hub);
+                self.names.insert(name, hub);
+                for target in targets {
+                    self.step(hub, *target);
+                }
+                hub
+            }
+        };
+        self.step(node, hub);
+    }
+
+    /// The programs or the parts a block calls that does not say which one, as one program: a
+    /// place that calls each of them, and the place behind it.
+    fn any_of(&mut self, bodies: &[usize]) -> usize {
+        let (start, end) = (self.place(), self.place());
+        for body in bodies {
+            self.ways.callers.entry(*body).or_default().push(start);
+            let first = self.ways.bodies[*body].start;
+            self.link(start, first, Kin::Call, false);
+        }
+        self.ways.calls.insert(start, bodies.to_vec());
+        self.step(start, end);
+        self.body(start, vec![end])
+    }
+
+    fn call(&mut self, node: usize, body: usize) {
+        let start = self.ways.bodies[body].start;
+        self.ways.calls.entry(node).or_default().push(body);
         self.ways.callers.entry(body).or_default().push(node);
         self.link(node, start, Kin::Call, false);
     }
@@ -1407,6 +1561,34 @@ impl Map {
         self.unknown.entry((program, reach)).or_default().push(node);
     }
 
+    /// The first blocks of the programs that nothing in this text calls, and the blocks where they
+    /// come back to a program of another text.
+    fn runs_from(
+        &self,
+        sites: &[Site],
+        starts: &[(usize, String)],
+        stops: &dyn Fn(usize) -> bool,
+    ) -> (Vec<usize>, Vec<usize>) {
+        let uncalled = |start: &usize| {
+            let mut ways = self.ways.again(*start);
+            *start == 0 || !ways.any(|way| way.kin == Kin::Call)
+        };
+        let entries: Vec<usize> = starts.iter().map(|(s, _)| *s).filter(uncalled).collect();
+        let outside = |node: &usize| {
+            let program = starts.partition_point(|(start, _)| start <= node) - 1;
+            entries.binary_search(&starts[program].0).is_ok()
+        };
+        let comes_back = sites.iter().filter(|site| site.end && !site.ends_all);
+        let below = starts.iter().skip(1).map(|(start, _)| *start);
+        let lasts = below
+            .chain([self.ways.count])
+            .filter_map(|below| below.checked_sub(1));
+        let returns = comes_back.map(|site| site.node);
+        let returns = returns.chain(lasts.filter(|node| !stops(*node)));
+        let returns = returns.filter(outside).collect();
+        (entries, returns)
+    }
+
     /// Links the jumps without a known target to the blocks they can go to, through one place.
     fn unknown_jumps(
         &mut self,
@@ -1415,8 +1597,7 @@ impl Map {
         place_range: &dyn Fn(usize) -> std::ops::Range<usize>,
     ) {
         for ((program, reach), from) in std::mem::take(&mut self.unknown) {
-            let hub = self.ways.nodes;
-            self.ways.nodes += 1;
+            let hub = self.place();
             let names = |site: &&Site| {
                 place(site.node) == program
                     && site
@@ -1441,53 +1622,152 @@ impl Map {
             }
         }
     }
+}
 
-    /// The blocks that move an axis while a call after every move is in force that one of the
-    /// blocks `from` began.
-    fn moves_behind(
-        &self,
-        from: &[usize],
-        sites: &[Site],
-        moves: &[bool],
-        steps: &mut usize,
-    ) -> Vec<usize> {
+/// Finds the blocks a call after every move runs its program at.
+struct AfterCall<'m> {
+    ways: &'m Ways,
+    sites: &'m [Site],
+    moves: &'m [bool],
+    /// The programs that come back at a block, and where a return to a block of its own leads.
+    ends: HashMap<usize, Vec<usize>>,
+    onto: HashMap<usize, Vec<usize>>,
+    /// The blocks that come back to a program of another text.
+    outside: HashSet<usize>,
+    /// The programs a call after every move runs, by the block that begins it.
+    inner: HashMap<usize, Vec<usize>>,
+}
+
+/// A place on the way from the block that begins such a call.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+struct Behind {
+    node: usize,
+    /// How many more of these calls were begun since.
+    depth: usize,
+    /// The way came here through a call, whose return leads back to where it went on.
+    called: bool,
+}
+
+impl<'m> AfterCall<'m> {
+    fn new(
+        ways: &'m Ways,
+        sites: &'m [Site],
+        moves: &'m [bool],
+        moved: &BTreeMap<Vec<(usize, usize)>, Vec<usize>>,
+        outside: Vec<usize>,
+    ) -> AfterCall<'m> {
+        let mut out = AfterCall {
+            ways,
+            sites,
+            moves,
+            ends: HashMap::new(),
+            onto: HashMap::new(),
+            outside: outside.into_iter().collect(),
+            inner: HashMap::new(),
+        };
+        if moved.is_empty() {
+            return out;
+        }
+        for (body, one) in ways.bodies.iter().enumerate() {
+            for end in one.ends.iter() {
+                out.ends.entry(*end).or_default().push(body);
+            }
+        }
+        for (target, before) in &ways.before {
+            for way in before {
+                if let Kin::Through(body) = way.kin {
+                    out.onto.entry(body).or_default().push(*target);
+                }
+            }
+        }
+        for (bodies, from) in moved {
+            for node in from {
+                let starts = bodies.iter().map(|(_, start)| *start);
+                out.inner.entry(*node).or_default().extend(starts);
+            }
+        }
+        out
+    }
+
+    /// The blocks that may be followed by `at`.
+    fn next(&self, at: Behind, open: &mut Vec<Behind>) {
+        let written = self.ways.written.get(at.node + 1);
+        if written.is_some_and(|w| *w != Written::No) {
+            open.push(Behind {
+                node: at.node + 1,
+                ..at
+            });
+        }
+        for (node, kin) in self.ways.next.get(&at.node).into_iter().flatten() {
+            open.push(Behind {
+                node: *node,
+                called: at.called || *kin == Kin::Call,
+                ..at
+            });
+        }
+    }
+
+    /// Whether the block calls a program this text does not have.
+    fn leaves(&self, site: &Site) -> bool {
+        let program = |go: &Go| {
+            matches!(
+                go,
+                Go::Program { .. } | Go::Part(..) | Go::Unknown(Reach::Program)
+            )
+        };
+        self.ways.open(site.node) && site.after_moves.is_none() && site.goes.iter().any(program)
+    }
+
+    /// The blocks that move an axis, or may do so in another text, while a call is in force that
+    /// one of the blocks `from` began. A call begun in a subprogram goes on behind the return:
+    /// `MCALL` works across the program levels (840D sl NC programming, SW 4.94, p. 528). For `G66`
+    /// and `MODIN` the manuals want the end of the call in the program that begins it (0i-F Plus,
+    /// B-64694EN, p. 484; OSP-P200M, MG33-018-R11, p. 190) and do not say what holds without one.
+    fn moves(&self, from: &[usize]) -> Vec<usize> {
         /// How deep such calls nest: Okuma `MODIN` in `MODIN`.
         const DEPTH: usize = 8;
-        let ways = &self.ways;
+        let ways = self.ways;
         let mut out: Vec<usize> = Vec::new();
-        let mut seen: HashSet<(usize, usize)> = HashSet::new();
-        let mut open: Vec<(usize, usize)> = Vec::new();
-        let behind = |node: usize, depth: usize, open: &mut Vec<(usize, usize)>| {
-            if ways
-                .written
-                .get(node + 1)
-                .is_some_and(|w| *w != Written::No)
-            {
-                open.push((node + 1, depth));
-            }
-            let next = ways.next.get(&node).into_iter().flatten();
-            open.extend(next.map(|(to, _)| (*to, depth)));
-        };
+        let mut seen: HashSet<Behind> = HashSet::new();
+        let mut open: Vec<Behind> = Vec::new();
         for node in from {
-            behind(*node, 0, &mut open);
+            let start = Behind {
+                node: *node,
+                depth: 0,
+                called: false,
+            };
+            self.next(start, &mut open);
+            self.back(start, &mut open, &mut out);
         }
-        while let Some((node, depth)) = open.pop() {
-            if !seen.insert((node, depth)) {
+        while let Some(at) = open.pop() {
+            if !seen.insert(at) {
                 continue;
             }
-            *steps += 1;
+            let Behind { node, depth, .. } = at;
             if node >= ways.count {
-                if node > ways.count {
-                    behind(node, depth, &mut open);
+                if ways.is_place(node) {
+                    self.next(at, &mut open);
+                    self.back(at, &mut open, &mut out);
                 }
                 continue;
             }
-            let site = sites.binary_search_by_key(&node, |site| site.node).ok();
-            let depth = match site.and_then(|at| sites[at].after_moves) {
+            let site = self.sites.binary_search_by_key(&node, |site| site.node);
+            let site = site.ok().map(|at| &self.sites[at]);
+            let depth = match site.and_then(|site| site.after_moves) {
                 Some(AfterMoves::On(true)) => continue,
-                Some(AfterMoves::On(false)) => (depth + 1).min(DEPTH),
+                Some(AfterMoves::On(false)) => {
+                    // The moves of the program it calls run the one begun before it (0i-F Plus,
+                    // B-64694EN, p. 483).
+                    let inner = self.inner.get(&node).into_iter().flatten();
+                    open.extend(inner.map(|start| Behind {
+                        node: *start,
+                        depth: 0,
+                        called: true,
+                    }));
+                    (depth + 1).min(DEPTH)
+                }
                 Some(AfterMoves::Off) if depth == 0 => {
-                    if !sites[site.unwrap_or(0)].optional {
+                    if !site.is_some_and(|site| site.optional) {
                         continue;
                     }
                     depth
@@ -1495,14 +1775,41 @@ impl Map {
                 Some(AfterMoves::Off) => depth - 1,
                 None => depth,
             };
-            if moves[node] {
+            if self.moves[node] || site.is_some_and(|site| self.leaves(site)) {
                 out.push(node);
             }
-            behind(node, depth, &mut open);
+            let at = Behind { depth, ..at };
+            self.next(at, &mut open);
+            self.back(at, &mut open, &mut out);
         }
         out.sort_unstable();
         out.dedup();
         out
+    }
+
+    /// Goes on behind the calls of a program that ends at the block.
+    fn back(&self, at: Behind, open: &mut Vec<Behind>, out: &mut Vec<usize>) {
+        if at.called {
+            return;
+        }
+        if self.outside.contains(&at.node) {
+            // The moves that follow stand in the program that called this one.
+            out.push(at.node);
+        }
+        for body in self.ends.get(&at.node).into_iter().flatten() {
+            for caller in self.ways.callers.get(body).into_iter().flatten() {
+                self.next(
+                    Behind {
+                        node: *caller,
+                        ..at
+                    },
+                    open,
+                );
+            }
+            for node in self.onto.get(body).into_iter().flatten() {
+                open.push(Behind { node: *node, ..at });
+            }
+        }
     }
 }
 
@@ -1555,7 +1862,7 @@ impl Returns<'_> {
         let mut region: HashSet<usize> = HashSet::new();
         let mut open = vec![start];
         while let Some(node) = open.pop() {
-            if node > ways.count {
+            if ways.is_place(node) {
                 let next = ways.next.get(&node).into_iter().flatten();
                 open.extend(next.map(|(to, _)| *to));
                 continue;

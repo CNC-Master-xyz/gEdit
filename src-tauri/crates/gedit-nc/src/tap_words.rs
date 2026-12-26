@@ -518,9 +518,10 @@ pub fn find<'a>(
                 let masked: Vec<char> = lex::mask_chars(&text, cp).chars().collect();
                 call_line = calls.iter().any(|call| call.search(&masked).is_some());
             }
+            let header = ways::heads_a_program(line.tokens.iter());
             position = position || writes_position(&line.tokens, &positions);
             moves = moves || moves_axis(&line.tokens, &axes);
-            names = names || line.tokens.iter().any(|token| token.kind == Kind::Call);
+            names = names || !header && line.tokens.iter().any(|token| token.kind == Kind::Call);
         }
         ways.add(&block, codes, moves || position || names && own.is_empty());
 

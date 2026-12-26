@@ -485,11 +485,14 @@ selection is cut at a speed the run changed, the warning stands on the line of t
 Both the value and the active cycle are followed along the ways the program can take:
 
 - a tap in a subprogram or a label, called with or without a repeat count (`M98 P100`,
-  `CALL LBL 1 REP 3`, `TAPSUB P3`), and every return of it
+  `CALL LBL 1 REP 3`, `TAPSUB P3`), and every return of it. With a count, an `S` or `F` at the end of
+  the subprogram is the one the tap runs at in the next pass
 - a cycle that is called in the main program and taps at the positions of a subprogram, or the
   other way round
 - a modal call of your own subprogram (`G66 P9010`, `MCALL TAPSUB`, `MODIN OTAP`): it runs at the
-  positions behind the call, so an `S` or `F` written there is the one that counts
+  positions behind the call, so an `S` or `F` written there is the one that counts. When a
+  subprogram switches the modal call on and returns without switching it off, the values behind its
+  call are left as well
 - loops, `REPEAT`, `REPEATB`, `CALL BLOCK`, `RET("LABEL")`, a skipped block, and an `M99` that
   starts the main program again
 
