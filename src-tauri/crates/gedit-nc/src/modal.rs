@@ -193,6 +193,15 @@ pub fn frame_of(entry: &Json) -> Option<&str> {
     one_of(entry.get("frame"), &["open", "close"])
 }
 
+/// Whether the block of the code still moves in the zero points before it: `G52.5 G0 X40.` (Mazak
+/// series T, EIA/ISO programming manual H740PB0031E, PDF pages 425-426). Such a code opens or
+/// closes a frame and shifts the zero point at once; no other one does both.
+pub fn moves_first(entry: &Json) -> bool {
+    frame_of(entry).is_some()
+        && entry.get("shift").is_true()
+        && axis_words_of(entry) == Some("data")
+}
+
 /// `ratesFor`: what the `S`, `F` and `T` of the block are for instead of the tool in use: the
 /// other turret (Mazak `G112`), a macro or the number of the next program.
 pub fn rates_for(entry: &Json) -> Option<&str> {

@@ -403,7 +403,7 @@ as the paper proves:
   of the milling `mazak` profile, in which 17 codes mean something else. Size M. A plain
   turning program carries no mark and has to be set by hand or through the machine. This
   answers the open question of D7.2 (milling only, or turning too).
-  **Built as a first version** on the branch `d7/mazak-series-t` (2026-12-26): profile `mazak-t`,
+  **Built as a first version** and on `dev` since 2026-12-26 (pull requests #12 and #13): profile `mazak-t`,
   shown as "Mazak EIA/ISO, G-code series T (turning)", 132 code entries, 13 templates and the
   channel preset for `G109 L1`/`L2` (the manual shows both parts in one file, p. 459 and 467 to
   469). Working decisions of the build, not the owner's: the name; the shipped `mazak` keeps its

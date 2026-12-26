@@ -1205,3 +1205,136 @@ fn a_point_or_a_minus_behind_the_l_of_g109_changes_nothing() {
         assert_eq!(rows.rows(&["line", "message"]), [""; 0], "{two}");
     }
 }
+
+/// Halves the speeds and gives the lines of the findings.
+fn speeds_left(program: &[&str], selected: Option<(usize, usize)>) -> (bool, Vec<i64>, String) {
+    let answer = Series::new().part("scale_speed", HALF, program, selected);
+    let findings = answer.payload.get("findings").items().iter();
+    let lines = findings.filter_map(|found| found.get("line").as_int());
+    let same = answer.text() == answer.before;
+    (same, lines.collect(), answer.messages())
+}
+
+#[test]
+fn a_tap_in_a_subprogram_keeps_the_speeds_of_both_turrets() {
+    // MX 481-482: both turrets on one spindle. The subprogram stands above or below the parts.
+    let tap = ["O5", "G84 Z-20. R2. F600. M3", "G80", "M99"];
+    let thread = ["O5", "G99 G92 X29. Z-20. F1.5", "G0 X50.", "M99"];
+    let main = [
+        "O1", "G98 G97", "G109 L1", "M98 P5", "M30", "G109 L2", "S400 M3", "M30",
+    ];
+    for sub in [tap, thread] {
+        let above = [&sub[..], &main[..]].concat();
+        for selected in [None, Some((10, 12))] {
+            let (same, lines, text) = speeds_left(&above, selected);
+            assert!(same, "{above:?} {selected:?}");
+            assert_eq!(lines, [11], "{text}");
+            assert!(text.contains("S400 may be the speed of the"), "{text}");
+        }
+        let below = [&main[..], &sub[..]].concat();
+        let (same, lines, text) = speeds_left(&below, None);
+        assert!(same && lines == [7], "{text}");
+    }
+    // Two spindles started in the second part, and a speed in each part.
+    let program = [&tap[..], &main[..6], &["S400 M3", "S900 M203", "M30"]].concat();
+    let (same, lines, _) = speeds_left(&program, None);
+    assert!(same && lines == [11, 12]);
+    let program = [
+        &tap[..],
+        &["O1", "G98 G97", "G109 L1", "S300 M3", "M98 P5", "M30"],
+        &main[5..],
+    ]
+    .concat();
+    let (same, lines, _) = speeds_left(&program, None);
+    assert!(same && lines == [8, 12]);
+    // The tap and the speed in two subprograms below the parts: each may be of either turret.
+    let program = [
+        &main[..6],
+        &["M98 P6", "M30"],
+        &tap[..],
+        &["O6", "S400 M3", "M99"],
+    ]
+    .concat();
+    let (same, lines, _) = speeds_left(&program, None);
+    assert!(same && lines == [14]);
+}
+
+#[test]
+fn a_subprogram_without_a_tap_leaves_no_speed() {
+    let program = [
+        "O5",
+        "G1 Z-20. F0.2",
+        "M99",
+        "O1",
+        "G109 L1",
+        "M98 P5",
+        "M30",
+        "G109 L2",
+        "S400 M3",
+        "M30",
+    ];
+    let answer = Series::new().run("scale_speed", HALF, &program);
+    assert_eq!(answer.text(), changed(&program, &[(9, "S200 M3")]));
+}
+
+#[test]
+fn an_s_beside_an_unknown_m_code_may_be_the_speed_of_another_spindle() {
+    // No page names M304 for this machine, so the code file does not have it.
+    let programs: [(&[&str], &[&str], &str); 6] = [
+        (&["G98 G97 S1000 M203", "S200 M304"], &TAP, "M304"),
+        (&["G98 G97 S1000 M3", "S200 M304"], &TAP, "M304"),
+        (&["G98 G97 M304 S200", "S1000 M203"], &TAP, "M304"),
+        (&["G98 G97 S1000 M203", "S200", "M304"], &TAP, "M304"),
+        (&["G98 G97 S1000 M203", "S200 M#1"], &TAP, "M#1"),
+        (
+            &["G99 G97 S1000 M3", "S200 M304", "G0 X30. Z5."],
+            &["G92 X29. Z-20. F1.5", "G0 X50.", "M30"],
+            "M304",
+        ),
+    ];
+    for (head, tail, code) in programs {
+        let program = [head, tail].concat();
+        let (same, lines, text) = speeds_left(&program, None);
+        assert!(same, "{program:?}");
+        assert_eq!(lines, [1, 2], "{program:?}");
+        let why = format!("gEdit does not know {code}, which stands with an S.");
+        assert_eq!(text.matches(&why).count(), 2, "{text}");
+        assert!(!text.contains("is the speed"), "{text}");
+    }
+    // An unknown M code far from every S says nothing about a spindle, and one in a block whose
+    // words are for a macro neither.
+    for other in ["M777", "G65 P9010 S5 M777"] {
+        let tap = "G84 Z-20. R2. F1500. M3";
+        let program = ["G98 G97 S900 M3", "G0 X1.", other, "S1000 M3", tap, "M30"];
+        let answer = Series::new().run("scale_speed", HALF, &program);
+        assert_eq!(answer.text()[0], "G98 G97 S450 M3", "{other}");
+        assert!(answer.messages().contains("S1000 is the speed in force"));
+    }
+}
+
+#[test]
+fn a_move_beside_g52_5_is_named_as_the_move_it_is() {
+    // MX 425-426: the block moves in the zero points before it, then they change.
+    let program = ["G52.5 G0 X40. Z3.", "G0 X50. Z5."];
+    let extents = Series::new().run("extents", "{}", &program);
+    let text = extents.messages();
+    assert!(
+        text.contains("the move in the block runs before the zero points change"),
+        "{text}"
+    );
+    assert!(!text.contains("not positions"), "{text}");
+    let added = Series::new().run("address_arithmetic", ADD_Z, &program);
+    assert_eq!(added.text(), changed(&program, &[(2, "G0 X50. Z6.")]));
+    let text = added.messages();
+    assert!(
+        text.contains("a position of the move that runs before G52.5 changes the zero points"),
+        "{text}"
+    );
+    // A dwell is still a value.
+    let extents = Series::new().run("extents", "{}", &["G0 X40.", "G4 X2."]);
+    assert!(extents.messages().contains("are values, not positions"));
+    // The head turns in such a move as well.
+    let turned = ["G52.5 G0 B30.", "G0 X50. Z5."];
+    let answer = Series::new().run("translate", Z1, &turned);
+    assert_eq!(answer.text(), turned);
+}

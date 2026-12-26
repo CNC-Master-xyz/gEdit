@@ -8,8 +8,9 @@ import profileJson from './fagor-8065.json';
 import heidenhainIsoJson from './heidenhain-iso.json';
 import { SAMPLE_TEMPLATES } from '$lib/data/samples';
 import { compileProfile } from '$lib/core/profiles/compile';
-import { detectResult, detectScores, MAX_SNIFF_LINES } from '$lib/core/profiles/detect';
+import { detectResult, detectScores, detectVariants, MAX_SNIFF_LINES } from '$lib/core/profiles/detect';
 import { OutlineIndex } from '$lib/core/profiles/outline';
+import { requiredChars } from '$lib/core/profiles/required';
 import { resolveProfiles } from '$lib/core/profiles/resolve';
 import { validateProfile } from '$lib/core/profiles/validate';
 import type { CompiledProfile, Profile } from '$lib/core/profiles/types';
@@ -29,6 +30,21 @@ const own = PROFILES.find((cp) => cp.profile.id === ID)!;
 const OTHERS = PROFILES.filter((cp) => cp !== own);
 const score = (cp: CompiledProfile, path: string | null, text: string): number => detectScores([cp], path, text)[0];
 const pick = (text: string, path: string | null = null, list = PROFILES): string => detectResult(list, path, text, FANUC).id;
+
+describe('the cost of its marks', () => {
+  it('each is asked only of a line that holds its characters', () => {
+    for (const { re } of own.re.detectContent) expect(requiredChars(re), re.source).not.toEqual([]);
+  });
+
+  it('a variant rule sees no code in a comment over several lines, wherever the comment starts', () => {
+    const variants = [{ id: 'form', label: 'Form', default: 'a', choices: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B', detect: [{ pattern: 'G92', weight: 3 }] }] }];
+    const cp = compileProfile({ ...own.profile, machineParams: { variants } } as unknown as Profile);
+    const formOf = (...lines: string[]): string => detectVariants(cp, lines.join('\n'))['form'].value;
+    // The first and the last line of the comment hold no `9` and no `2`.
+    expect(formOf('#COMMENT BEGIN', 'G92 X0', '#COMMENT END', 'G1 X5')).toBe('a');
+    expect(formOf('#COMMENT BEGIN', 'G1 X5', '#COMMENT END', 'G92 X0')).toBe('b');
+  });
+});
 
 describe('the profile file', () => {
   it('stands alone, validates and fits the schema', () => {

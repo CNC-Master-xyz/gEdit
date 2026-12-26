@@ -52,8 +52,16 @@
 // Cost: detection runs on every open, on files that can be 10 MB. It therefore never
 // splits the whole text — it walks the first 400 non-empty lines and stops. Rule 6 walks the
 // rest line by line, without keeping them.
+//
+// And it runs every profile's patterns, so two things keep a further dialect cheap. The loop
+// goes over the different patterns, not over the profiles: one that several profiles write (a
+// child inherits its parent's rules) runs once per line and counts for all of them. And a
+// pattern runs only on a line that holds the characters it cannot match without
+// (`required.ts`). Neither changes an answer.
 
 import { maskReader } from '$lib/core/nc/mask';
+import { hasBlockComments } from '$lib/core/nc/tokenizer';
+import { LineChars, needsOf, requiredChars, type Needs } from './required';
 import type { CompiledProfile, MachineParamsDecl, Pattern, VariantDecl } from './types';
 
 /** How many non-empty lines of a file are scored (the M0 limit, kept). */
@@ -207,31 +215,96 @@ interface ScoreSheet {
   lines: number;
 }
 
+/** One pattern, and the profiles that write it. */
+interface LineTest {
+  re: RegExp;
+  needs: Needs;
+  /** `profile` is the index in the list; a veto has no weight. */
+  users: { profile: number; weight: number }[];
+}
+
+/** The patterns of one list of profiles, each different one once. */
+interface Plan {
+  /** What the plan was made of, to notice a list that was changed afterwards. */
+  made: (readonly unknown[])[];
+  vetoes: LineTest[];
+  /** The content rules, those that can weigh most first: fewer of the others then have to run. */
+  content: LineTest[];
+}
+
+/** Read off a pattern once, however many plans and calls ask for it. */
+const NEEDS = new WeakMap<RegExp, Needs>();
+
+function lineNeeds(re: RegExp): Needs {
+  let needs = NEEDS.get(re);
+  if (needs === undefined) NEEDS.set(re, (needs = needsOf(requiredChars(re))));
+  return needs;
+}
+
+/** The plan of a registry's list: it hands over the same array on every call. */
+const PLANS = new WeakMap<CompiledProfile[], Plan>();
+
+function planOf(profiles: CompiledProfile[]): Plan {
+  const made = profiles.flatMap((cp) => [cp.re.detectContent, cp.re.detectVetoes]);
+  const ready = PLANS.get(profiles);
+  if (ready !== undefined && ready.made.length === made.length && ready.made.every((list, i) => list === made[i])) {
+    return ready;
+  }
+
+  const group = (rulesOf: (cp: CompiledProfile) => { re: RegExp; weight: number }[]): LineTest[] => {
+    // The same source and flags answer the same: the patterns carry no `g` or `y` (`compile.ts`).
+    const tests = new Map<string, LineTest>();
+    profiles.forEach((cp, profile) => {
+      for (const { re, weight } of rulesOf(cp)) {
+        const key = `${re.flags}/${re.source}`;
+        let test = tests.get(key);
+        if (test === undefined) tests.set(key, (test = { re, needs: lineNeeds(re), users: [] }));
+        test.users.push({ profile, weight });
+      }
+    });
+    return [...tests.values()];
+  };
+  const strongest = (test: LineTest): number => Math.max(...test.users.map((user) => user.weight));
+  const plan: Plan = {
+    made,
+    vetoes: group((cp) => (cp.re.detectVetoes ?? []).map((re) => ({ re, weight: 0 }))),
+    content: group((cp) => cp.re.detectContent).sort((a, b) => strongest(b) - strongest(a)),
+  };
+  PLANS.set(profiles, plan);
+  return plan;
+}
+
 function scoreSheet(profiles: CompiledProfile[], path: string | null, text: string): ScoreSheet {
   const ext = path === null ? '' : extensionOf(path);
   const scores = profiles.map((cp) => extensionWeight(cp, ext));
   const vetoed = profiles.map(() => false);
   const certain = profiles.map(() => false);
 
-  // Strongest pattern per line: the rules are tried in descending weight, and the first
-  // one that matches ends the line for that profile.
-  const rules = profiles.map((cp) => [...cp.re.detectContent].sort((a, b) => b.weight - a.weight));
-  const vetoes = profiles.map((cp) => cp.re.detectVetoes ?? []);
+  const plan = planOf(profiles);
+  const chars = new LineChars();
+  /**
+   * Per profile: the weight of the strongest rule that matched the line, -Infinity for none, so
+   * that a weight below 0 (which the validator refuses) would still count as it is written.
+   */
+  const best = new Float64Array(profiles.length);
   const sniffed = firstLines(text, MAX_SNIFF_LINES);
   for (const line of sniffed) {
+    chars.read(line);
+    for (const { re, needs, users } of plan.vetoes) {
+      if (!chars.meets(needs) || users.every((user) => vetoed[user.profile]) || !re.test(line)) continue;
+      for (const user of users) vetoed[user.profile] = true;
+    }
+    best.fill(-Infinity);
+    for (const { re, needs, users } of plan.content) {
+      if (!chars.meets(needs)) continue;
+      // Run it only where it can still change a profile's strongest match.
+      if (!users.some((user) => !vetoed[user.profile] && user.weight > best[user.profile]) || !re.test(line)) continue;
+      for (const user of users) best[user.profile] = Math.max(best[user.profile], user.weight);
+    }
     for (let i = 0; i < profiles.length; i++) {
-      if (vetoed[i]) continue;
-      if (vetoes[i].length > 0 && vetoes[i].some((veto) => veto.test(line))) {
-        vetoed[i] = true;
-        continue;
-      }
-      for (const rule of rules[i]) {
-        if (rule.re.test(line)) {
-          scores[i] += rule.weight;
-          if (rule.weight >= CERTAIN_WEIGHT) certain[i] = true;
-          break;
-        }
-      }
+      if (best[i] === -Infinity) continue;
+      scores[i] += best[i];
+      if (best[i] >= CERTAIN_WEIGHT) certain[i] = true;
     }
   }
   return {
@@ -461,7 +534,7 @@ export const VARIANT_MARGIN = 3;
 /** One choice's rules, compiled once per profile. */
 interface ChoiceRules {
   value: string;
-  rules: { re: RegExp; weight: number }[];
+  rules: { re: RegExp; needs: Needs; weight: number }[];
 }
 
 interface VariantRules {
@@ -497,13 +570,14 @@ function variantRules(cp: CompiledProfile): VariantRules[] {
     const choices: ChoiceRules[] = [];
     for (const choice of Array.isArray(variant.choices) ? variant.choices : []) {
       if (typeof choice?.value !== 'string' || choice.value === '') continue;
-      const rules: { re: RegExp; weight: number }[] = [];
+      const rules: ChoiceRules['rules'] = [];
       for (const rule of Array.isArray(choice.detect) ? choice.detect : []) {
         const source: Pattern | undefined = rule?.pattern;
         const weight = rule?.weight;
         if (typeof source !== 'string' || typeof weight !== 'number' || !Number.isFinite(weight)) continue;
         try {
-          rules.push({ re: new RegExp(source, cp.flags), weight });
+          const re = new RegExp(source, cp.flags);
+          rules.push({ re, needs: lineNeeds(re), weight });
         } catch {
           // Reported by `validateProfile`; a rule that cannot run scores nothing.
         }
@@ -551,8 +625,18 @@ export function detectVariants(
   const matched = variants.map((variant) => variant.choices.map((choice) => choice.rules.map(() => false)));
 
   if (open > 0) {
+    const chars = new LineChars();
     const mask = maskReader(cp);
+    // A comment over several lines may start or end on a line that meets no rule.
+    const everyLine = hasBlockComments(cp);
     for (const line of firstLines(text, MAX_SNIFF_LINES)) {
+      chars.read(line);
+      // Masking a comment only takes characters away (what it writes, spaces and `_`, no rule
+      // is held to need), so a line that meets no open rule need not be masked.
+      const asked = variants.some((variant, v) =>
+        variant.choices.some((choice, c) => choice.rules.some((rule, r) => !matched[v][c][r] && chars.meets(rule.needs))),
+      );
+      if (!asked && !everyLine) continue;
       const masked = mask(line).trim();
       if (masked === '') continue;
       for (let v = 0; v < variants.length; v++) {
@@ -560,7 +644,7 @@ export function detectVariants(
         for (let c = 0; c < choices.length; c++) {
           const rules = choices[c].rules;
           for (let r = 0; r < rules.length; r++) {
-            if (matched[v][c][r] || !rules[r].re.test(masked)) continue;
+            if (matched[v][c][r] || !chars.meets(rules[r].needs) || !rules[r].re.test(masked)) continue;
             matched[v][c][r] = true;
             scores[v][c] += rules[r].weight;
             open--;
