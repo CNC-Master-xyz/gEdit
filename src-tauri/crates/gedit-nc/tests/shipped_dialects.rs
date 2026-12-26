@@ -1403,6 +1403,33 @@ fn the_name_of_a_cycle_parameter_is_no_tool_description() {
     );
 }
 
+/// A tool given by a Q parameter is a tool change. The advice about a missing one and about a
+/// lathe profile is for a program with tool words and no change at all.
+#[test]
+fn a_klartext_tool_given_by_a_parameter_needs_no_other_profile() {
+    let program = [
+        "0 BEGIN PGM P MM",
+        "1 TOOL CALL Q5 Z S1000",
+        "2 L X+1 R0 F100",
+        "3 END PGM P MM",
+    ];
+    let answer = run("tool_list", KLARTEXT, &[], &program, None);
+    let messages: Vec<&str> = answer
+        .payload
+        .get("findings")
+        .items()
+        .iter()
+        .map(|finding| finding.get("message").as_str().unwrap_or(""))
+        .collect();
+    assert_eq!(messages.len(), 1, "{messages:?}");
+    assert!(messages[0].contains("TOOL CALL Q5"), "{messages:?}");
+    // The tool words of a turning program under a milling profile still get it.
+    let turning = ["T0101", "G1 X10. F0.2"];
+    let answer = run("tool_list", FANUC, &[], &turning, None);
+    let payload = answer.payload.dump();
+    assert!(payload.contains("lathe profile"), "{payload}");
+}
+
 /// `line severity check` of every row of Check Program, on a Klartext program that writes `body`
 /// between a tool call and a cycle call by `M99`.
 fn klartext_checked(body: &[&str], below: &[&str]) -> Vec<String> {

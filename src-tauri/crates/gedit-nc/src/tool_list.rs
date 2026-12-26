@@ -1236,7 +1236,8 @@ fn build(
     }
 
     // A program with tool words and no tool change at all, on a milling profile.
-    if rows.is_empty() && tool_words > 0 && !spec.lathe {
+    // A change whose tool number is a variable is one: `unnamed` counts it, and says so.
+    if rows.is_empty() && unnamed == 0 && tool_words > 0 && !spec.lathe {
         findings.push(Finding::new(
             first_tool_word,
             "warning",

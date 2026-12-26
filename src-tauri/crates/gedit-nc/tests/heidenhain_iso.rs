@@ -981,6 +981,16 @@ fn scale_spindle_speeds_leaves_the_tap_of_a_fixture() {
     assert!(findings.contains(r#""line": 14"#), "{findings}");
 }
 
+/// A tool given by a Q parameter is a tool change, so there is no advice about another profile.
+#[test]
+fn a_tool_given_by_a_parameter_needs_no_other_profile() {
+    let program = ["%P G71 *", "N10 TQ5 G17 S1000 *", "N20 G01 X+1 F100 *"];
+    let answer = Iso::new().answer("tool_list", "{}", &program);
+    let findings = answer.get("findings");
+    assert_eq!(findings.items().len(), 1, "{}", findings.dump());
+    assert!(findings.dump().contains("TQ5"), "{}", findings.dump());
+}
+
 /// A part or a program called above the cycle call may define the cycle: `M99` calls the one
 /// defined last while the program runs, not the one above it in the text (530a p. 303-304).
 #[test]
