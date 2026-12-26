@@ -3539,6 +3539,76 @@
       ]
     },
     {
+      "code": "CYCL DEF 224",
+      "group": "cycle",
+      "sets": { "cycle": "call" },
+      "review": "pending",
+      "label": "Point pattern as a data matrix code",
+      "description": "Turns a text into a data matrix code and runs the cycle defined last at every point of it. No CYCL CALL is written for it: the pattern runs at the block that defines it and starts the machining cycle at each point on its own. The pattern's safety clearance, surface and second clearance win over the ones written in the machining cycle. The start point is a position of its own, so gEdit does not shift or turn such a pattern. Described for the TNC 640.",
+      "params": [
+        {
+          "address": "Q225",
+          "label": "Start point on the main axis of the plane, as an absolute position",
+          "required": true,
+          "position": "other"
+        },
+        {
+          "address": "Q226",
+          "label": "Start point on the secondary axis of the plane, as an absolute position",
+          "required": true,
+          "position": "other"
+        },
+        {
+          "address": "QS501",
+          "label": "Text of the code, in quotes",
+          "required": true,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "Q458",
+          "label": "Size given by: 1 the distance of the points, 2 the whole pattern",
+          "required": true,
+          "min": 1,
+          "max": 2,
+          "unit": "count",
+          "position": "none"
+        },
+        {
+          "address": "Q459",
+          "label": "Distance of the points or size of the pattern",
+          "required": true,
+          "min": 0,
+          "position": "none"
+        },
+        {
+          "address": "Q224",
+          "label": "Angle the whole pattern is turned by, about the start point",
+          "required": true,
+          "unit": "angle",
+          "position": "none"
+        },
+        {
+          "address": "Q200",
+          "label": "Safety clearance above the surface",
+          "required": true,
+          "position": "none"
+        },
+        {
+          "address": "Q203",
+          "label": "Workpiece surface in the tool axis",
+          "required": true,
+          "position": "tool-axis"
+        },
+        {
+          "address": "Q204",
+          "label": "Second clearance for the moves between points",
+          "required": true,
+          "position": "none"
+        }
+      ]
+    },
+    {
       "code": "CYCL DEF 232",
       "group": "cycle",
       "sets": { "cycle": "define" },

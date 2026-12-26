@@ -2909,6 +2909,78 @@ fn a_proc_line_with_parameters_heads_its_program() {
     ]);
 }
 
+/// TNC 320 cycles, NC-SW 340551-04, p. 159 (cycle 220), TNC 426/430, 340 135-17, p. 309 (cycle 221) and
+/// TNC 640 cycles, NC-SW 34059x-10, p. 260 (cycle 224) and p. 262 (two patterns after one definition): the
+/// pattern runs the machining cycle defined last by itself, without `CYCL CALL` or `M99`.
+#[test]
+fn a_pattern_cycle_runs_the_tap_defined_before_it() {
+    hold(&[
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: SPEED,
+            program: &["TOOL CALL 1 Z S500", "CYCL DEF 207 GEW. Q200=2 Q201=-20 Q239=+1.25 Q203=+0 Q204=50", "CYCL DEF 220 KREIS Q216=+50 Q217=+50 Q244=80 Q245=+0 Q246=+360 Q247=+0 Q241=8 Q200=2 Q203=+0 Q204=50 Q301=1 Q365=0", "TOOL CALL 2 Z S900", "L X+0 Y+0 R0 FMAX M3", "M30"],
+            changed: &[(4, "TOOL CALL 2 Z S450")],
+            says: &[(1, "(CYCL DEF 207)")],
+        },
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: SPEED,
+            program: &["TOOL CALL 1 Z S500", "CYCL DEF 207 GEW. Q200=2 Q201=-20 Q239=+1.25 Q203=+0 Q204=50", "CYCL DEF 221 LINIEN Q225=+15 Q226=+15 Q237=+10 Q238=+8 Q242=6 Q243=4 Q224=+15 Q200=2 Q203=+30 Q204=50 Q301=1", "TOOL CALL 2 Z S900", "L X+0 Y+0 R0 FMAX M3", "M30"],
+            changed: &[(4, "TOOL CALL 2 Z S450")],
+            says: &[(1, "(CYCL DEF 207)")],
+        },
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: SPEED,
+            program: &["TOOL CALL 1 Z S500", "CYCL DEF 207 GEW. Q200=2 Q201=-20 Q239=+1.25 Q203=+0 Q204=50", "CYCL DEF 224 MUSTER DATAMATRIX CODE Q225=+0 Q226=+0 QS501=\"ABC\" Q458=+1 Q459=+1 Q224=+0 Q200=+2 Q203=+0 Q204=50", "TOOL CALL 2 Z S900", "L X+0 Y+0 R0 FMAX M3", "M30"],
+            changed: &[(4, "TOOL CALL 2 Z S450")],
+            says: &[(1, "(CYCL DEF 207)")],
+        },
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: SPEED,
+            program: &["TOOL CALL 1 Z S500", "CYCL DEF 209 GEW. Q200=2 Q201=-20 Q239=+1.25 Q203=+0 Q204=50 Q257=5 Q256=0.2 Q336=0", "CYCL DEF 220 KREIS Q216=+50 Q217=+50 Q244=80 Q245=+0 Q246=+360 Q247=+0 Q241=8 Q200=2 Q203=+0 Q204=50 Q301=1 Q365=0", "TOOL CALL 2 Z S900", "L X+0 Y+0 R0 FMAX M3", "M30"],
+            changed: &[(4, "TOOL CALL 2 Z S450")],
+            says: &[(1, "(CYCL DEF 209)")],
+        },
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: SPEED,
+            program: &["TOOL CALL 1 Z S500", "CYCL DEF 207 GEW. Q200=2 Q201=-20 Q239=+1.25 Q203=+0 Q204=50", "CYCL DEF 220 KREIS Q216=+50 Q217=+50 Q244=80 Q245=+0 Q246=+360 Q247=+0 Q241=8 Q200=2 Q203=+0 Q204=50 Q301=1 Q365=0", "TOOL CALL 1 Z S400", "CYCL DEF 221 LINIEN Q225=+15 Q226=+15 Q237=+10 Q238=+8 Q242=6 Q243=4 Q224=+15 Q200=2 Q203=+30 Q204=50 Q301=1", "TOOL CALL 2 Z S900", "CYCL DEF 200 BOHREN Q200=2 Q201=-20 Q206=150 Q202=5 Q210=0 Q203=+0 Q204=50 Q211=0", "CYCL DEF 220 KREIS Q216=+50 Q217=+50 Q244=80 Q245=+0 Q246=+360 Q247=+0 Q241=8 Q200=2 Q203=+0 Q204=50 Q301=1 Q365=0", "M30"],
+            changed: &[(6, "TOOL CALL 2 Z S450")],
+            says: &[(1, "(CYCL DEF 207)"), (4, "(CYCL DEF 207)")],
+        },
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: FEED,
+            program: &["TOOL CALL 1 Z S500 F625", "CYCL DEF 206 GEW. Q200=2 Q201=-20 Q206=AUTO Q211=0 Q203=+0 Q204=50", "CYCL DEF 220 KREIS Q216=+50 Q217=+50 Q244=80 Q245=+0 Q246=+360 Q247=+0 Q241=8 Q200=2 Q203=+0 Q204=50 Q301=1 Q365=0", "TOOL CALL 2 Z S900 F300", "L X+0 Y+0 R0 F AUTO", "M30"],
+            changed: &[(4, "TOOL CALL 2 Z S900 F150")],
+            says: &[(1, "tapping cycle CYCL DEF 206 on line 2")],
+        },
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: ARITHMETIC,
+            program: &["TOOL CALL 1 Z S500 F625", "CYCL DEF 206 GEW. Q200=2 Q201=-20 Q206=AUTO Q211=0 Q203=+0 Q204=50", "CYCL DEF 221 LINIEN Q225=+15 Q226=+15 Q237=+10 Q238=+8 Q242=6 Q243=4 Q224=+15 Q200=2 Q203=+30 Q204=50 Q301=1", "TOOL CALL 2 Z S900 F300", "L X+0 Y+0 R0 F AUTO", "M30"],
+            changed: &[(4, "TOOL CALL 2 Z S900 F150")],
+            says: &[],
+        },
+        Tap {
+            entry: "heidenhain-klartext/defaults",
+            command: SPEED,
+            program: &["TOOL CALL 1 Z S500", "CYCL DEF 207 GEW. Q200=2 Q201=-20 Q239=+1.25 Q203=+0 Q204=50", "CYCL DEF 7.0 NULLPUNKT", "CYCL DEF 7.1 X+10", "TOOL CALL 2 Z S900", "CYCL DEF 220 KREIS Q216=+50 Q217=+50 Q244=80 Q245=+0 Q246=+360 Q247=+0 Q241=8 Q200=2 Q203=+0 Q204=50 Q301=1 Q365=0", "M30"],
+            changed: &[(1, "TOOL CALL 1 Z S250")],
+            says: &[(5, "(CYCL DEF 207)")],
+        },
+        Tap {
+            entry: "heidenhain-iso/defaults",
+            command: SPEED,
+            program: &["%P G71 *", "N10 T1 G17 S500 *", "N20 G207 Q200=2 Q201=-20 Q239=+1.25 Q203=+0 Q204=50 *", "N30 G224 Q225=+0 Q226=+0 QS501=\"ABC\" Q458=+1 Q459=+1 Q224=+0 Q200=+2 Q203=+0 Q204=50 *", "N40 T2 G17 S900 *", "N50 G00 X+0 Y+0 *", "N60 M30 *", "N99999999 %P G71 *"],
+            changed: &[(5, "N40 T2 G17 S450 *")],
+            says: &[(2, "(G207)")],
+        },
+    ]);
+}
+
 /// 840D sl NC programming, EN 2020, p. 528: MCALL works across the program levels. For G66 and MODIN the
 /// manuals want the end of the call in the program that begins it (0i-F Plus, B-64694EN, p. 484; OSP-P200M,
 /// MG33-018-R11, p. 190) and do not say what holds without one: the speed is left and listed.

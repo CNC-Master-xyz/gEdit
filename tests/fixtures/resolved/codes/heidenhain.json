@@ -3881,6 +3881,78 @@
       }
     },
     {
+      "code": "CYCL DEF 224",
+      "description": "Turns a text into a data matrix code and runs the cycle defined last at every point of it. No CYCL CALL is written for it: the pattern runs at the block that defines it and starts the machining cycle at each point on its own. The pattern's safety clearance, surface and second clearance win over the ones written in the machining cycle. The start point is a position of its own, so gEdit does not shift or turn such a pattern. Described for the TNC 640.",
+      "group": "cycle",
+      "label": "Point pattern as a data matrix code",
+      "params": [
+        {
+          "address": "Q225",
+          "label": "Start point on the main axis of the plane, as an absolute position",
+          "position": "other",
+          "required": true
+        },
+        {
+          "address": "Q226",
+          "label": "Start point on the secondary axis of the plane, as an absolute position",
+          "position": "other",
+          "required": true
+        },
+        {
+          "address": "QS501",
+          "label": "Text of the code, in quotes",
+          "position": "none",
+          "required": true,
+          "unit": "count"
+        },
+        {
+          "address": "Q458",
+          "label": "Size given by: 1 the distance of the points, 2 the whole pattern",
+          "max": 2,
+          "min": 1,
+          "position": "none",
+          "required": true,
+          "unit": "count"
+        },
+        {
+          "address": "Q459",
+          "label": "Distance of the points or size of the pattern",
+          "min": 0,
+          "position": "none",
+          "required": true
+        },
+        {
+          "address": "Q224",
+          "label": "Angle the whole pattern is turned by, about the start point",
+          "position": "none",
+          "required": true,
+          "unit": "angle"
+        },
+        {
+          "address": "Q200",
+          "label": "Safety clearance above the surface",
+          "position": "none",
+          "required": true
+        },
+        {
+          "address": "Q203",
+          "label": "Workpiece surface in the tool axis",
+          "position": "tool-axis",
+          "required": true
+        },
+        {
+          "address": "Q204",
+          "label": "Second clearance for the moves between points",
+          "position": "none",
+          "required": true
+        }
+      ],
+      "review": "pending",
+      "sets": {
+        "cycle": "call"
+      }
+    },
+    {
       "code": "CYCL DEF 232",
       "description": "Mills a face flat in several infeeds, from the start level Q227 down to the end level Q386. Unlike cycle 233 the start point is a position of its own (Q225, Q226), not the position the tool stands at, so gEdit does not shift or turn it. Q227 must be higher than Q386.",
       "group": "cycle",

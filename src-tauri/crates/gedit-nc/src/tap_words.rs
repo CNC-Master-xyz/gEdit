@@ -480,8 +480,11 @@ pub fn find<'a>(
                     at_positions.insert(node, (false, conditional));
                 } else if entry.get("group").as_str() == Some("cycle") {
                     // Another definition under the keyword that defined the cycle is active on
-                    // definition: it calls nothing.
-                    let defined = defined.as_ref().filter(|_| *kind == Kind::Keyword);
+                    // definition and calls nothing (`CYCL DEF 7`), but for the pattern cycles 220,
+                    // 221 and 224: they run the cycle defined last by themselves (TNC 320 cycles,
+                    // NC-SW 340551-04, p. 159; TNC 640 cycles, NC-SW 34059x-10, p. 260, 262).
+                    let still = *kind == Kind::Keyword && cycle.is_none();
+                    let defined = defined.as_ref().filter(|_| still);
                     if defined.is_some_and(|(known, _)| another_definition(code, known)) {
                         continue;
                     }

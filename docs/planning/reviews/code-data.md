@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-399 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 436 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+400 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 436 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 
@@ -9,14 +9,14 @@ How to work through it:
 3. The source column is what the round recorded. The record names the manual and the pages by topic, not per entry; where the page of one entry is not recorded, the row says so.
 4. When a dialect is fully ticked, a later batch removes the marks.
 
-The record in bugfix-round-1.md section 7 counts the entries differently (10 Okuma, 24 Sinumerik, 24 Klartext, "the Fanuc entries"); these are the counts in the data today, from the `review: pending` marks of the files (151 before the v1.2.0 NC fix round, 33 added there, 23 added by P4b, 79 added by the [control help round](#added-in-the-control-help-round), and 13 that no earlier count had a row for: the three system B turning passes that the system A file also carries, and ten Sinumerik drilling and tapping cycles; their rows are below; and 97 added or marked with the [fixes of the built-in reports](#changed-with-the-fixes-of-the-built-in-reports), 95 of them in one row; and 3 [older Klartext tapping cycles](#older-klartext-tapping-cycles)):
+The record in bugfix-round-1.md section 7 counts the entries differently (10 Okuma, 24 Sinumerik, 24 Klartext, "the Fanuc entries"); these are the counts in the data today, from the `review: pending` marks of the files (151 before the v1.2.0 NC fix round, 33 added there, 23 added by P4b, 79 added by the [control help round](#added-in-the-control-help-round), and 13 that no earlier count had a row for: the three system B turning passes that the system A file also carries, and ten Sinumerik drilling and tapping cycles; their rows are below; and 97 added or marked with the [fixes of the built-in reports](#changed-with-the-fixes-of-the-built-in-reports), 95 of them in one row; and 4 with the [older Klartext tapping cycles](#older-klartext-tapping-cycles)):
 
 | Dialect | File | Entries |
 |---|---|---|
 | Fanuc mill | `fanuc.json` | 50 |
 | Fanuc lathe (system A) | `fanuc-lathe.json` | 24 |
 | Fanuc lathe, system B | `fanuc-lathe-b.json` | 14 |
-| Heidenhain Klartext | `heidenhain.json` | 74 |
+| Heidenhain Klartext | `heidenhain.json` | 75 |
 | Okuma | `okuma.json` | 45 |
 | Sinumerik (turning and milling) | `sinumerik.json` | 192 |
 | Okuma machining centre | `okuma-mill.json` | 436 |
@@ -24,7 +24,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Mazak EIA/ISO milling | `mazak.json` | 126 |
 | Brother milling | `brother.json` | 275 |
 | Heidenhain DIN/ISO | `heidenhain-iso.json` | 423 |
-| **Total** | | **1807** |
+| **Total** | | **1808** |
 
 The 244 templates have their own page: [templates.md](templates.md).
 
@@ -343,11 +343,14 @@ Entries the fixes of 2026-12-25 added or changed, each from a manual. All of it 
 
 Three entries of 2026-12-26, added because Scale Spindle Speeds and Scale Feed Rates did not know them as taps. All of it is review pending: nothing was tried on a control. The source is the TNC 426/430 Klartext programming manual 340 135-17 (German, 2001).
 
+A fourth entry of the same day is the pattern cycle 224, which runs a tap defined before it as 220 and 221 do. Its source is the TNC 640 cycles manual NC-SW 34059x-10 (German, 2019).
+
 | Done | Code | Label | Source | What to check |
 |---|---|---|---|---|
 | [ ] | `CYCL DEF 2` | Tapping with a floating holder (older cycle) | 340 135-17 p.253 | That the feed is the `F` of sub-block 2.4 and is the speed times the pitch, so both are left as written. |
 | [ ] | `CYCL DEF 17` | Rigid tapping (older cycle) | 340 135-17 p.256 | That the control works out the feed from the speed and the pitch in 17.3. |
 | [ ] | `CYCL DEF 18` | Thread cutting with a controlled spindle | 340 135-17 p.259 | That it runs at the speed in force and needs no feed. |
+| [ ] | `CYCL DEF 224` | Point pattern as a data matrix code | NC-SW 34059x-10 p.259-261 | That it runs the cycle defined last at every point by itself, and the start point `Q225`, `Q226`. |
 
 ## Fanuc mill
 
@@ -445,7 +448,7 @@ File `fanuc-lathe-b.json`, 14 entries (1 below, 3 in [the v1.2.0 section](#added
 
 ## Heidenhain Klartext
 
-File `heidenhain.json`, 74 entries (3 in [the section above](#older-klartext-tapping-cycles), 42 below, 11 in [the control help section](#added-in-the-control-help-round), 14 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 4 in [the P4b section](#added-in-p4b-drilling-cycles-time-and-limits)).
+File `heidenhain.json`, 75 entries (4 in [the section above](#older-klartext-tapping-cycles), 42 below, 11 in [the control help section](#added-in-the-control-help-round), 14 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 4 in [the P4b section](#added-in-p4b-drilling-cycles-time-and-limits)).
 
 ### Heidenhain Klartext: Program, stock and radius compensation (5)
 
