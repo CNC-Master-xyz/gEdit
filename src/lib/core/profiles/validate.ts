@@ -1042,6 +1042,10 @@ function checkToolCall(value: unknown, p: Problems, at = 'toolCall', complete = 
   }
   // M6 (§7.1): a trigger line whose masked text also matches this is not a tool change.
   optPattern(toolCall.ignore, `${at}.ignore`, p);
+  optPattern(toolCall.next, `${at}.next`, p);
+  if (typeof toolCall.next === 'string' && !toolCall.next.includes('(?<tool>')) {
+    p.add(`${at}.next`, 'has to carry the named group (?<tool>…)');
+  }
 }
 
 function checkOutline(value: unknown, p: Problems): void {
@@ -1618,6 +1622,7 @@ export function validateProfile(raw: unknown, o: ProfileValidationOptions = {}):
     patternList(program.start, 'program.start', p);
     patternList(program.end, 'program.end', p);
     optBool(program.endRecord, 'program.endRecord', p);
+    optBool(program.callsAfterEnd, 'program.callsAfterEnd', p);
   }
 
   checkOutline(root.outline, p);

@@ -1209,6 +1209,17 @@
             "speed"
           ]
         },
+        "home": {
+          "title": "Goes to the zero point",
+          "description": "The axes the code takes to their zero point without a word for them, for example [\"Z\"] (Brother M410 turns the pallets and takes Z up first). The commands do not know the position of such an axis until the program writes it again.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z]$"
+          }
+        },
         "callAfterMoves": {
           "title": "Runs a program after every move",
           "description": "\"on\": the control runs a program after every following move (Okuma MODIN). \"off\": the code ends that (MODOUT). The commands leave the positions in between as written.",
@@ -1812,21 +1823,60 @@
       "properties": {
         "seconds": {
           "title": "Seconds",
-          "description": "The address of the word that takes seconds, for example \"X\".",
-          "type": "string",
-          "pattern": "\\S"
+          "description": "The address of the word that takes seconds, for example \"X\". A list names every letter the control reads it under, for example [\"P\", \"X\"]; a dwell is written with the first.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "\\S"
+              }
+            }
+          ]
         },
         "increments": {
           "title": "Least time increments",
-          "description": "The address of the word that takes the least time increments, for example \"P\".",
-          "type": "string",
-          "pattern": "\\S"
+          "description": "The address of the word that takes the least time increments, for example \"P\". A list names every letter the control reads it under.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "\\S"
+              }
+            }
+          ]
         },
         "revolutions": {
           "title": "Revolutions",
-          "description": "The address of the word that takes spindle revolutions, for example \"S\".",
-          "type": "string",
-          "pattern": "\\S"
+          "description": "The address of the word that takes spindle revolutions, for example \"S\". A list names every letter the control reads it under.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "\\S"
+              }
+            }
+          ]
         },
         "lines": {
           "title": "Lines",

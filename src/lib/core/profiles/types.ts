@@ -750,13 +750,24 @@ export interface Profile {
      * step and a program-map row on every retract.
      */
     ignore?: Pattern;
+    /**
+     * A tool change that also selects the tool of the change after it (Brother `G100 T1 L2`:
+     * T1 is loaded, T2 is next). Carries the named group `tool`, which may be a variable: that
+     * tool is then not known. Read on tool change lines only; a following change that writes no
+     * tool of its own loads the tool found here. Read by the program map, the modal state and
+     * the Rust crate (`next_tool` in `modal.rs`).
+     */
+    next?: Pattern;
   };
   /**
    * `endRecord` (M10 review, NC-8): a line that matches `end` is the closing record of the
    * program in the file (Klartext `END PGM`), the counterpart of the `start` line, and not a
    * block the program could skip. Absent: an `end` line is an ordinary block (`M30`).
+   *
+   * `callsAfterEnd`: subprogram calls behind the end line are allowed and never run; they list
+   * the programs a variable can call (Brother). Read by Check Program in the Rust crate.
    */
-  program: { start: Pattern[]; end: Pattern[]; endRecord?: boolean };
+  program: { start: Pattern[]; end: Pattern[]; endRecord?: boolean; callsAfterEnd?: boolean };
   /** Ordered; the first matching rule wins. Named groups `text` and `name` give the label. */
   outline: { kind: OutlineKind; pattern: Pattern }[];
   numbering: NumberingOptions;
@@ -1012,6 +1023,8 @@ export interface CompiledProfile {
     toolTrigger: RegExp;
     /** P6: `toolCall.ignore`. A trigger line that also matches this is not a tool change. */
     toolIgnore?: RegExp;
+    /** `toolCall.next`: the tool a tool change line selects for the change after it. */
+    toolNext?: RegExp;
     tool: RegExp;
     programStart: RegExp[];
     programEnd: RegExp[];

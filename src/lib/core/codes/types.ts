@@ -395,12 +395,14 @@ export type CodeExpand = ExpandSchema | CodeExpandCases;
  * read one: the address that takes seconds, the one that takes the machine's least time
  * increments (Fanuc `P`), the one that takes spindle revolutions (Sinumerik `S`), or, where a
  * dwell is more than one word, the lines it is written as with `{s}` for the seconds (Klartext
- * cycle 9). The addresses are parameters of the entry.
+ * cycle 9). The addresses are parameters of the entry. A list names every letter the control
+ * reads the time under (Brother `G4` P and X); a dwell is written with the first. Read by the
+ * Rust crate (`dwell_addresses` in `cycles.rs`).
  */
 export interface DwellForm {
-  seconds?: string;
-  increments?: string;
-  revolutions?: string;
+  seconds?: string | string[];
+  increments?: string | string[];
+  revolutions?: string | string[];
   lines?: string[];
 }
 
@@ -558,6 +560,14 @@ export interface CodeSets {
    * crate (`modal.rs`); nothing in the webview reads it.
    */
   callAfterMoves?: 'on' | 'off';
+  /**
+   * The axes the code takes to their zero point without a word for them (Brother `M410`, which
+   * turns the pallets, takes Z up first: `['Z']`), as single capital letters. Where that point is
+   * in the program's coordinates is not known, so the position of such an axis is unknown until
+   * the program writes it again. Read by the Rust crate (`homed` in `path.rs`); nothing in the
+   * webview reads it.
+   */
+  home?: string[];
   /**
    * What the plain spindle word (`S`) is from this code on: `'angle'` a position of the spindle
    * and no speed (Okuma machining centre `G297`), `'speed'` a speed again (`G296`). Scale Spindle

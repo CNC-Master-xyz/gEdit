@@ -359,6 +359,29 @@ describe('loadCodeDb', () => {
     expect(problems.map((p) => p.path)).toEqual(['codes[2].sets.spindleWord']);
   });
 
+  it('reads the axes a code takes to their zero point, in capital letters', () => {
+    const problems: CodeDbProblem[] = [];
+    const db = loadCodeDb(
+      {
+        dialect: 'test',
+        version: 1,
+        addresses: {},
+        codes: [
+          { code: 'M410', label: 'Pallet change', sets: { home: ['z'] } },
+          { code: 'M411', label: 'Pallet change', sets: { home: ['X', 'Z'], cycle: 'cancel' } },
+          { code: 'M412', label: 'Wrong', sets: { home: 'Z' } },
+          { code: 'M413', label: 'Wrong', sets: { home: [] } },
+          { code: 'M414', label: 'Wrong', sets: { home: ['Z1'] } },
+          { code: 'M415', label: 'Wrong', sets: { home: ['Z', 5] } },
+          { code: 'M416', label: 'Wrong', sets: { home: ['Z', 'z'] } },
+        ],
+      },
+      (p) => problems.push(p),
+    );
+    expect(db.codes.map((e) => e.sets ?? null)).toEqual([{ home: ['Z'] }, { home: ['X', 'Z'], cycle: 'cancel' }, null, null, null, null, null]);
+    expect(problems.map((p) => p.path)).toEqual([2, 3, 4, 5, 6].map((i) => `codes[${i}].sets.home`));
+  });
+
   it('copies callAfterMoves', () => {
     const { db, problems } = load({
       dialect: 'x',

@@ -826,6 +826,12 @@
           "description": "True when the end line closes the program in the file and is not a block the program could skip, for example END PGM on Heidenhain.",
           "type": "boolean",
           "x-gedit-advanced": true
+        },
+        "callsAfterEnd": {
+          "title": "Calls behind the program end",
+          "description": "True when subprogram calls behind the program end only list the programs a variable can call (Brother). Check Program then does not report them as lines that never run.",
+          "type": "boolean",
+          "x-gedit-advanced": true
         }
       }
     },
@@ -1279,6 +1285,20 @@
           "title": "Not a tool change",
           "description": "A tool change line that also matches this is not a tool change, for example a lathe line \"T0100\" that only cancels the offset.",
           "$ref": "#/$defs/pattern",
+          "x-gedit-kind": "pattern",
+          "x-gedit-advanced": true
+        },
+        "next": {
+          "title": "Next tool on the change line",
+          "description": "Finds the tool a tool change selects for the change after it, when that one writes no tool number of its own (Brother G100 T1 L2). It has to name the number with the group (?<tool>…).",
+          "allOf": [
+            {
+              "$ref": "#/$defs/pattern"
+            },
+            {
+              "pattern": "\\(\\?<tool>"
+            }
+          ],
           "x-gedit-kind": "pattern",
           "x-gedit-advanced": true
         }

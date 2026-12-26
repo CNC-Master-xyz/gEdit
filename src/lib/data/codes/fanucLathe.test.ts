@@ -263,6 +263,8 @@ describe('the shipped Fanuc databases', () => {
       callAfterMoves: [],
       // Whether S is a speed or a position of the spindle (Okuma machining centre G296, G297).
       spindleWord: [],
+      // An axis a code takes to its zero point by itself (Brother M410).
+      home: [],
     };
     for (const e of entriesOf(dialect)) {
       for (const [member, value] of Object.entries(e.sets ?? {})) {

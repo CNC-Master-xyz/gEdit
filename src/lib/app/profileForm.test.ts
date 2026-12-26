@@ -377,7 +377,7 @@ describe('the pattern tester', () => {
   });
 
   it('names the group the three fields that need one are checked for', () => {
-    expect(PATTERN_GROUPS).toEqual({ 'toolCall.tool': 'tool', 'syntax.labels': 'name', 'syntax.freeText': 'text' });
+    expect(PATTERN_GROUPS).toEqual({ 'toolCall.tool': 'tool', 'toolCall.next': 'tool', 'syntax.labels': 'name', 'syntax.freeText': 'text' });
   });
 });
 

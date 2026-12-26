@@ -485,6 +485,7 @@ export function describeValue(value: unknown, max = 80): string {
 /** The named group a pattern field needs, by field path (the check of `validateProfile` says the same). */
 export const PATTERN_GROUPS: Readonly<Record<string, string>> = {
   'toolCall.tool': 'tool',
+  'toolCall.next': 'tool',
   'syntax.labels': 'name',
   'syntax.freeText': 'text',
 };

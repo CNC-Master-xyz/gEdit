@@ -72,6 +72,14 @@ describe('built-in profiles', () => {
 });
 
 describe('compileProfile', () => {
+  it('compiles the next tool of a change where a profile has one, and nothing where it has none', () => {
+    expect(compileProfile(fanuc).re.toolNext).toBeUndefined();
+    const next = 'L(?<tool>\\d+)';
+    const cp = compileProfile({ ...fanuc, toolCall: { ...fanuc.toolCall, next } });
+    expect(cp.re.toolNext?.exec('g100 t1 l2')?.groups?.tool).toBe('2');
+    expect(() => compileProfile({ ...fanuc, toolCall: { ...fanuc.toolCall, next: 'L(' } })).toThrow(/toolCall\.next/);
+  });
+
   it('compiles the built-ins case-insensitively', () => {
     for (const p of [fanuc, heidenhain]) {
       const cp = compileProfile(p);
