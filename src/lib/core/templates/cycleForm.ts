@@ -39,7 +39,8 @@
 //     depends on a machine that is not chosen is refused, never guessed.
 //  4. **Writing back** (`applyCycleForm`): confirming without a change gives the block back
 //     byte for byte (the same lines: the caller makes no edit). A changed value rewrites only its
-//     word by the rules of `rewriteWord` (§6.4: the word's own number form, typed decimals kept).
+//     word by the rules of `rewriteWord` (§6.4: the word's own number form, typed decimals kept;
+//     a point typed into a word that counts steps without one is kept too).
 //     A value cleared on an optional word removes the word and one space next to it; clearing a
 //     required one is refused. **Present words keep their order; a new optional word is appended
 //     after the block's last parameter word, in the database's order**, written as typed (a point
@@ -552,10 +553,16 @@ function rewriteRow(line: string, row: InspectedWord, typed: string, view: Inspe
   if (fine) return { ok: false, reason: fine };
   const result = rewriteWord(line, row.token, typed, { ...row.how, cls: null });
   if (!result.ok) return result;
-  const valueText = result.text.slice(row.token.text.length - (row.token.valueText ?? '').length);
+  const head = row.token.text.length - (row.token.valueText ?? '').length;
+  let valueText = result.text.slice(head);
+  // The word's number form drops a bare typed point (`5.` into `Q4000`), which would make the value a count.
+  if (wanted?.hasPoint && !valueText.includes('.')) {
+    const { cls, params, units } = row.how;
+    if (pointChanges(valueText, cls, params, units) || (row.param && countedFeed(valueText, row.param, row, view))) valueText += '.';
+  }
   const why = checkValue(row, effectiveOf(valueText, row), view);
   if (why) return { ok: false, reason: why };
-  return { ok: true, text: result.text };
+  return { ok: true, text: result.text.slice(0, head) + valueText };
 }
 
 /** The classes of a feed. */

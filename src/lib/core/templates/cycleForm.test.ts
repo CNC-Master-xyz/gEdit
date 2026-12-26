@@ -506,6 +506,18 @@ describe('writing back (rules 4–8)', () => {
       expect(edited(viewOf('brother'), 'N20 G98 G81 X1. Y1. Z-5. R2.', { F: '200.' }).lines).toEqual(['N20 G98 G81 X1. Y1. Z-5. R2. F200.']);
     });
 
+    it('keeps a point typed into a word that counts steps without one', () => {
+      // The number form of the word dropped a bare point: 5. became Q5, 0.005 mm, while 5.0 was kept.
+      const fanuc = viewOf('fanuc-gcode', { numberInput: 'is-b' });
+      const { lines, readings } = edited(fanuc, 'N20 G98 G83 X1. Y1. Z-5000 R2. Q4000 F100', { Z: '-7.', Q: '5.', F: '150.' });
+      expect(lines).toEqual(['N20 G98 G83 X1. Y1. Z-7. R2. Q5. F150']);
+      expect(readings).toEqual({});
+      const haas = viewOf('haas', machineOf('haas', 'setting-162-on', 'setting-77-off'));
+      expect(edited(haas, 'N20 G98 G81 X1. Y1. Z-5 R2 F1500000', { Z: '-7.', F: '200.' }).lines).toEqual(['N20 G98 G81 X1. Y1. Z-7 R2 F200.']);
+      const brother = viewOf('brother', machineOf('brother', 'whole-units', 'smallest-step'));
+      expect(edited(brother, 'N20 G98 G81 X1. Y1. Z-5. R2. W2. F300. E8000', { E: '90.' }).lines).toEqual(['N20 G98 G81 X1. Y1. Z-5. R2. W2. F300. E90.']);
+    });
+
     it('leaves the feed as typed where the point changes nothing', () => {
       for (const [profile, lengths, feeds] of [
         ['haas', 'setting-162-on', 'setting-77-on'],
