@@ -392,11 +392,12 @@ as the paper proves:
   turning program carries no mark and has to be set by hand or through the machine. This
   answers the open question of D7.2 (milling only, or turning too). The build starts when one
   of the running builds is back.
-- **Okuma OSP-P300S:** a paper (`syntax/okuma-p300s-additions.md`, on the branch
-  `d7/okuma-p300s` with its build) on what the two small manuals add to the Okuma lathe
-  dialect: the tool words of a lathe with a tool changer, which the tool list does not read
-  today, and 20 code entries. Both manuals are for the lathe controls; neither is the
-  programming manual of the OSP-P300 machining centre.
+- **Okuma OSP-P300S:** [the paper](syntax/okuma-p300s-additions.md) on what the two small
+  manuals add to the Okuma lathe dialect, and the build from it (branch `d7/okuma-p300s`,
+  2026-12-26): the tool list reads the tool words of a lathe with a tool changer (`TL=`,
+  `TD=`, `TS=`), which it did not before, and the code file has 22 new entries. Open items
+  are in [TODO.md](../../TODO.md) under *Okuma OSP-P300S, still open*. Both manuals are for
+  the lathe controls; neither is the programming manual of the OSP-P300 machining centre.
 
 **Dropped,** as this session reads the owner's sentence (everything that was waiting for a
 manual, a program or a decision and is not covered by the five manuals):
