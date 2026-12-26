@@ -36,7 +36,7 @@
 // (`buildSome`). A reader never waits for the build: a line no snapshot within `every` lines
 // covers yet answers `null` (AD-33). No worker (P1 AD-12).
 
-import { lookupCode, normalizeCode } from '$lib/core/codes/lookup';
+import { axisWordsOf, lookupCode, normalizeCode } from '$lib/core/codes/lookup';
 import type { CodeDb, CodeEntry, CodeSets } from '$lib/core/codes/types';
 import type { CompiledProfile, FeedUnit } from '$lib/core/profiles/types';
 import type { ParamSource } from '$lib/core/machines/types';
@@ -278,6 +278,8 @@ interface Inner {
   /** Rule 11b: the cycle a `'call-modal-next'` word made modal (Sinumerik `MCALL CYCLE81(…)`). */
   mcall: Cycle | null;
   frames: Frame[];
+  /** `frameFromStart`: an earlier block wrote a position. */
+  positionWritten: boolean;
   tcp: { code: string; line: number; group: string | null } | null;
   modalAmbiguous: string | null;
   units: Units;
@@ -368,6 +370,12 @@ export class ModalInterpreter {
   private readonly hasZeroCalls: boolean;
   private readonly hasZeroFrames: boolean;
   private readonly hasAxisFrames: boolean;
+  /** The database has a code that ends a frame the program may have started in (`frameFromStart`). */
+  private readonly hasStartFrames: boolean;
+  /** The database has a code whose `S` and `F` are for something else (`ratesFor`). */
+  private readonly hasRatesFor: boolean;
+  /** The letters that write a position: the axes without the incremental ones (`U`, `W`). */
+  private readonly positionLetters: Set<string>;
   private readonly hasEmptyCloses: boolean;
   /** Rule 11b: the database has a `'call-modal-next'` word at all (only then is a block searched for one). */
   private readonly hasModalNext: boolean;
@@ -431,6 +439,10 @@ export class ModalInterpreter {
     this.hasZeroCalls = codes.some((e) => zeroArgsOf(e).length > 0 || closeArgsOf(e).length > 0);
     this.hasZeroFrames = codes.some((e) => zeroWordsOf(e).length > 0);
     this.hasAxisFrames = codes.some((e) => e.frameByAxis === true);
+    this.hasStartFrames = codes.some((e) => e.frameFromStart === true);
+    this.hasRatesFor = codes.some((e) => e.ratesFor !== undefined);
+    const twins = new Set(Object.keys(record(addresses.incremental)).map((letter) => letter.toUpperCase()));
+    this.positionLetters = new Set([...this.axes].filter((letter) => !twins.has(letter)));
     const prefix = record(profile.syntax).incrementalPrefix;
     this.zeroPrefix = typeof prefix === 'string' && prefix.length === 1 ? prefix.toUpperCase() : '';
     this.hasEmptyCloses = codes.some((e) => emptyClosesOf(e) !== null);
@@ -494,6 +506,7 @@ export class ModalInterpreter {
       modalCall: null,
       mcall: null,
       frames: [],
+      positionWritten: false,
       tcp: null,
       modalAmbiguous: null,
       units: { value: 'unknown', line: 0, assumed: false },
@@ -581,6 +594,7 @@ export class ModalInterpreter {
     this.modalNext = this.hasModalNext && codes.some((code) => this.entryOf(code)?.sets?.cycle === 'call-modal-next');
     if (this.modalNext) s.mcall = null;
     for (const code of codes) this.applyCode(code, line);
+    if (this.hasStartFrames && !s.positionWritten) s.positionWritten = this.writesPosition(tokens, codes);
     if (this.hasBlockFeed && s.feedBack === null && codes.some((code) => this.entryOf(code)?.blockFeed === true)) {
       // Rule 17: what is in force before the block's own feed word is read.
       s.feedBack = { feed: s.feed, unitWord: s.feedUnitWord };
@@ -592,7 +606,7 @@ export class ModalInterpreter {
       if (s.blockOwner !== null || codes.some((code) => this.isOwner(code)) || tokens.some(isSuffixed)) this.markOwned(tokens);
       else this.owned = null;
     }
-    this.applyWords(tokens, line);
+    if (!(this.hasRatesFor && codes.some((code) => this.entryOf(code)?.ratesFor !== undefined))) this.applyWords(tokens, line);
     if (masked !== '') this.applyTool(tokens, masked, line);
   }
 
@@ -738,13 +752,17 @@ export class ModalInterpreter {
     const ambiguous = entry.pitchFeedAmbiguous === true;
     const pitch = entry.pitchFeed === true;
 
+    // `frameFromStart`: the first code of its group, below a position.
+    const startUnknown = this.hasStartFrames && s.positionWritten && entry.frameFromStart === true && group !== null && s.groups[group] === undefined;
+
     // Rule 1: a modal entry becomes the active code of its group.
     if (modal && group !== null) s.groups[group] = { code: canonical, line, assumed: false };
 
     this.applySets(sets, line, false);
     if (sets?.spindleWord === 'angle') s.spindleAngle = { code: canonical, line, position: null };
     else if (sets?.spindleWord === 'speed') s.spindleAngle = null;
-    this.applyFrame(entry, canonical, group, line);
+    if (startUnknown) s.frames.push({ code: canonical, line, group });
+    else this.applyFrame(entry, canonical, group, line);
     this.applyTcp(sets, canonical, modal ? group : null, line);
     if (sets?.planeFromAxisWord === true) this.axisPlane = true;
 
@@ -857,6 +875,11 @@ export class ModalInterpreter {
 
   /** Rule 13 (P10): the coordinate frames a code opens and closes. */
   private applyFrame(entry: CodeEntry, code: string, group: string | null, line: number): void {
+    // `frameEndsGroups` (Mazak series T): `G13.1` ends the polar input of `G122` as well.
+    for (const ended of entry.frameEndsGroups ?? []) {
+      this.s.frames = this.s.frames.filter((f) => f.group !== ended);
+      delete this.s.groups[ended];
+    }
     const zeroWords = this.hasZeroFrames ? zeroWordsOf(entry) : [];
     if (zeroWords.length > 0) {
       this.applyZeroFrame(entry, zeroWords, code, group, line);
@@ -879,6 +902,15 @@ export class ModalInterpreter {
     }
   }
 
+  /**
+   * `frameFromStart`: the block writes a position. Data, machine positions and distances
+   * (`G50 X100.`, `G4 X2.`, `G28 U0 W0`) are none.
+   */
+  private writesPosition(tokens: NcToken[], codes: readonly string[]): boolean {
+    if (codes.some((code) => axisWordsOf(this.entryOf(code)) !== null)) return false;
+    return tokens.some((t) => t.kind === 'word' && t.incremental !== true && t.valueText !== undefined && this.positionLetters.has((t.address ?? '').toUpperCase()));
+  }
+
   /** The axes the block writes. */
   private blockAxes(): string[] {
     return [...this.blockWords.keys()].filter((address) => this.axes.has(address));
@@ -890,7 +922,10 @@ export class ModalInterpreter {
    * the frame stays open.
    */
   private keepsAxes(frame: Frame): boolean {
-    if (this.entryOf(frame.code)?.frameByAxis !== true) return false;
+    const opener = this.entryOf(frame.code);
+    // What stands above the first `G52.5` stays unknown, however often it is written.
+    if (opener?.frameFromStart === true) return true;
+    if (opener?.frameByAxis !== true) return false;
     const named = this.blockAxes();
     if (named.length === 0) return false;
     frame.nonzero = (frame.nonzero ?? []).filter((axis) => !named.includes(axis));

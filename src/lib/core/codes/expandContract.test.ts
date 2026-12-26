@@ -341,6 +341,7 @@ describe('P4b: the dwell form drops whole (CODE-4)', () => {
     ['a list with an address that is no parameter', { seconds: ['P', 'X'] }],
     ['a list with a number', { increments: ['P', 5] }],
     ['a list that names an address twice', { revolutions: ['P', 'p'] }],
+    ['turnsUnderFeedPerRev that is no true or false', { increments: 'P', turnsUnderFeedPerRev: 'yes' }],
     ['a dwell that is not an object', 'P'],
   ])('for %s', (_name, dwell) => {
     const { db, problems } = load([{ ...g4, dwell }]);
@@ -375,6 +376,9 @@ describe('P4b: the cycle return and the dwell form', () => {
     const ok = load([{ ...g4, dwell: { increments: 'P', seconds: 'X' } }]);
     expect(ok.problems).toEqual([]);
     expect(ok.db.codes[0].dwell).toEqual({ increments: 'P', seconds: 'X' });
+    const turns = load([{ ...g4, dwell: { increments: 'P', seconds: 'X', turnsUnderFeedPerRev: true } }]);
+    expect(turns.problems).toEqual([]);
+    expect(turns.db.codes[0].dwell).toEqual({ increments: 'P', seconds: 'X', turnsUnderFeedPerRev: true });
     const lines = load([{ code: 'CYCL DEF 9', label: 'Dwell', dwell: { lines: ['CYCL DEF 9.0 DWELL TIME', 'CYCL DEF 9.1 DWELL {s}'] } }]);
     expect(lines.problems).toEqual([]);
     const spos = load([{ code: 'SPOS', label: 'Oriented stop', orient: true }]);

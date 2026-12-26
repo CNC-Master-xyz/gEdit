@@ -781,6 +781,11 @@ describe('M10 review: the plain skip level and the closing record', () => {
     expect(pathsOf((p) => (programOf(p).endRecord = 'yes'))).toEqual(['program.endRecord']);
   });
 
+  it('takes one pattern as program.partStart', () => {
+    expect(errorsOf((p) => (programOf(p).partStart = 'G109\\s*L[12]'))).toEqual([]);
+    for (const bad of ['', '(', ['G109'], 5]) expect(pathsOf((p) => (programOf(p).partStart = bad)), JSON.stringify(bad)).toEqual(['program.partStart']);
+  });
+
   it('takes true or false as program.callsAfterEnd', () => {
     expect(errorsOf((p) => (programOf(p).callsAfterEnd = true))).toEqual([]);
     expect(pathsOf((p) => (programOf(p).callsAfterEnd = 'yes'))).toEqual(['program.callsAfterEnd']);

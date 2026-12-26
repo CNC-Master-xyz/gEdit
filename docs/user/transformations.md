@@ -532,9 +532,9 @@ says so; change such a name by hand if you want it in capitals.
 | **Convert to** | **UPPER CASE** (the default) or **lower case** |
 | **Leave comments as they are** | On by default. Tool names and other text in quotes in the code are always left alone |
 
-It runs on all twelve shipped dialects; a profile that declares upper and lower case to be
+It runs on all thirteen shipped dialects; a profile that declares upper and lower case to be
 different code refuses it. **Lower case asks first** on every profile that asks for upper
-case while you type, which is all twelve shipped ones and every profile of yours that starts
+case while you type, which is all thirteen shipped ones and every profile of yours that starts
 from one of them and keeps that option: a control that expects upper case may refuse a
 program written any other way when it is loaded, so the question is *"… expects programs in
 upper case … Convert to lower case anyway?"*. Say yes and the program is converted; say no

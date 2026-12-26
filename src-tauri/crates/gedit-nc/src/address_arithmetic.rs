@@ -27,6 +27,7 @@ use crate::re::Regex;
 use crate::run::{self, count_text, decimals_param, thousands, Decimals, IsoBelow};
 use crate::script::{self, Outcome};
 use crate::tap_words::{self, Feeds, How, Source, Taps};
+use crate::thread_words;
 use crate::word_marks::{stored_feed, stored_feed_max};
 
 /// The tool axis a drilling cycle drills along while the plane in force is `XY` (R8).
@@ -63,10 +64,11 @@ const BLOCK_REASONS: [&str; 16] = [
     "arc-geometry",
     "not-scaled",
 ];
-const WORD_REASONS: [&str; 10] = [
+const WORD_REASONS: [&str; 11] = [
     "unreadable",
     "data",
     "tap-feed",
+    "thread-lead",
     "incremental",
     "expression",
     "machine-dependent",
@@ -187,6 +189,7 @@ fn reason_text(reason: &str) -> (&'static str, Option<&'static str>) {
         ),
         "stored-feed" => ("stored feed number", Some("stored feed numbers")),
         "data" => ("data word", Some("data words")),
+        "thread-lead" => ("lead of a thread", Some("leads of threads")),
         "tap-feed" => ("feed a tap runs at", Some("feeds a tap runs at")),
         "incremental" => ("incremental word", Some("incremental words")),
         "expression" => ("variable or expression", Some("variables or expressions")),
@@ -3103,10 +3106,10 @@ impl<'a> Run<'a> {
                 cycle_block,
             )?;
             // A word that stays as written for another reason keeps that reason.
-            if let Some(why) = self.tap_feed(block, id).filter(|_| outcome.is_edit()) {
+            if let Some((reason, why)) = self.tap_feed(block, id).filter(|_| outcome.is_edit()) {
                 let written = quote(&token.text);
                 let text = format!("{written}: {why}");
-                outcome = Out::skip(id.0, "tap-feed", text, &written);
+                outcome = Out::skip(id.0, reason, text, &written);
             }
             outcomes.push(outcome);
         }
@@ -3369,6 +3372,14 @@ impl<'a> Run<'a> {
                         place
                     ),
                 ));
+            }
+            if interp.entry(&frame.code).is_some_and(modal::from_start) {
+                let at = if block.opens_frame {
+                    frame.code.clone()
+                } else {
+                    format!("{} (line {})", frame.code, frame.line)
+                };
+                return Some(("frame", geom::start_frame_text(&at)));
             }
             let place = if block.opens_frame {
                 format!("opens a coordinate frame ({})", frame.code)
@@ -5233,8 +5244,18 @@ impl<'a> Run<'a> {
 
     /// Why the feed word is a tap's although it stands outside the tapping block, or `None`: the
     /// thread is cut at this feed, so it stays as written.
-    fn tap_feed(&self, block: &Block<'a>, id: TokId) -> Option<String> {
+    fn tap_feed(&self, block: &Block<'a>, id: TokId) -> Option<(&'static str, String)> {
         let place = (block.lines[id.0].index, block.tok(id).start);
+        if let Some(code) = self.tap_feeds.own_leads.get(&place) {
+            let thread = thread_words::names(code);
+            let reason = if thread { "thread-lead" } else { "tap-feed" };
+            return Some((reason, thread_words::own_lead_text(code)));
+        }
+        self.feed_in_force(place).map(|why| ("tap-feed", why))
+    }
+
+    /// Why a feed that stands above a tap or a thread is the one it runs at, or `None`.
+    fn feed_in_force(&self, place: tap_words::Place) -> Option<String> {
         let keeps = "so it is left as written, and so are the other moves that run at it";
         let Some(mark) = self.tap_feeds.marks.get(&place) else {
             let iso = self.iso_below.as_ref()?;
@@ -5246,6 +5267,11 @@ impl<'a> Run<'a> {
             });
         };
         let (code, line) = (&mark.code, mark.line);
+        if mark.how == How::InForce && thread_words::names(code) {
+            return Some(format!(
+                "the feed in force when the threading block in line {line} ({code}) runs, which writes no lead of its own; it may be the lead of the thread, {keeps}"
+            ));
+        }
         let runs = format!("the feed in force when the tapping block in line {line} ({code}) runs");
         Some(match (mark.how, mark.source) {
             (How::Jump, _) => format!(
@@ -6070,7 +6096,7 @@ fn collect_findings(run: &Run, findings: &mut Findings) {
             // scale and a feed a tap runs at are warnings.
             let severity = if matches!(
                 *reason,
-                "unreadable" | "fk-point" | "process-value" | "tap-feed"
+                "unreadable" | "fk-point" | "process-value" | "tap-feed" | "thread-lead"
             ) {
                 "warning"
             } else {
@@ -6169,7 +6195,9 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     } = frame;
     let following = run::following_lines(context);
     let feeds = &mut Feeds::new(&cp.profile);
-    let (tap_feeds, iso_below) = if params.chosen.iter().any(|word| feeds.writes(word)) {
+    // The `K` of a `G34` is a word of the thread as well (Mazak series T).
+    let threads = params.chosen.iter().any(|word| word == "K") && thread_words::kept_by(&codes);
+    let (tap_feeds, iso_below) = if threads || params.chosen.iter().any(|word| feeds.writes(word)) {
         // The whole program: a tap below a selection runs at a feed in it.
         let program = run::whole_program(context, &scope, lines, following.as_deref());
         let found = tap_words::find(&program, &cp, &codes, feeds);

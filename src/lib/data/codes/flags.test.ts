@@ -71,6 +71,10 @@ function declaredOf(entry: CodeEntry): Record<string, unknown> {
   if (entry.frameZeroWords !== undefined) out.frameZeroWords = entry.frameZeroWords;
   // M12.5 (B-3): a block of the tilt that writes no angle at all, with this sub-block, ends it.
   if (entry.frameEmptyCloses !== undefined) out.frameEmptyCloses = entry.frameEmptyCloses;
+  // D7.7 (Mazak series T): a frame that may be in force from the start, and a code that ends the
+  // frame of another group as well.
+  if (entry.frameFromStart !== undefined) out.frameFromStart = entry.frameFromStart;
+  if (entry.frameEndsGroups !== undefined) out.frameEndsGroups = entry.frameEndsGroups;
   // M10 review: the pole (NC-2), a program call (NC-6) and a coordinate shift (NC-7).
   if (entry.pole !== undefined) out.pole = entry.pole;
   if (entry.call !== undefined) out.call = entry.call;
@@ -244,6 +248,7 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     const OWN_SKIPS: Record<string, string[]> = {
       haas: ['G31', 'G36', 'G37'],
       mazak: ['G31', 'G31.1', 'G31.2', 'G31.3', 'G37'],
+      'mazak-t': ['G31', 'G31.1', 'G31.2', 'G31.3'],
       // D7.3, Brother: G31 skips on a signal, G131 and G132 are measuring moves and G121 to G129 are
       // the measuring cycles: each ends where the probe or the signal ends it.
       brother: ['G31', 'G131', 'G132', 'G121', 'G129', 'G122', 'G123', 'G124', 'G125', 'G126', 'G127', 'G128'],
@@ -477,7 +482,9 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     // identity) and G92.5 with R0 or no direction at all.
     expect(codesWith('mazak', (e) => e.frameZeroWords !== undefined)).toEqual(['G5', 'G7', 'G92.5']);
     expect(loadedEntry('mazak', 'G7').frameIdentity).toBe('1');
-    for (const dialect of DIALECTS.filter((d) => !['heidenhain', 'okuma-mill', 'mazak'].includes(d))) {
+    // D7.7, series T: G5 P0 as there, G7 with all 0 and G7.1 with C0 end the mode they open.
+    expect(codesWith('mazak-t', (e) => e.frameZeroWords !== undefined)).toEqual(['G5', 'G7', 'G7.1']);
+    for (const dialect of DIALECTS.filter((d) => !['heidenhain', 'okuma-mill', 'mazak', 'mazak-t'].includes(d))) {
       expect(codesWith(dialect, (e) => e.frameZeroWords !== undefined), dialect).toEqual([]);
     }
   });

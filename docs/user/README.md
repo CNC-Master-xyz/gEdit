@@ -26,7 +26,7 @@ saving it in a few steps.
 |---|---|
 | [Quick start](start.md) | Open a program, find your way, run a command, see the path, compare, save, and get help |
 | This page | The window, files, never losing work, navigation, searching, code help, comparing, settings, and the limits |
-| [Dialects](dialects.md) | Dialect profiles: what they decide, which twelve ship, how the dialect is picked |
+| [Dialects](dialects.md) | Dialect profiles: what they decide, which thirteen ship, how the dialect is picked |
 | [Machines](machines.md) | Machine configurations: what `X50` is worth on **your** control, how to tell gEdit, and how to move your machines to another computer |
 | [Your own profiles and code files](profiles.md) | Profiles for one shop, machine or folder, and your own G and M codes in the help; the Profiles page; when a profile of yours is used |
 | [Understanding a block](inspector.md) | The code inspector (what each word means on your machine and what is in force at the cursor, and changing a value from it), the hover with a cycle's parameters, and the motion colours |
@@ -1038,7 +1038,7 @@ steps are in [tests/real/README.md](../../tests/real/README.md).
 
 ## Typing: forced upper case and no accidental joins
 
-Two options of the dialect change what a key does while you type. (Two more helps, Auto Space and the automatic block number, are off unless you switch them on: see [Editing comfort](editing.md).) Both are **on for all twelve
+Two options of the dialect change what a key does while you type. (Two more helps, Auto Space and the automatic block number, are off unless you switch them on: see [Editing comfort](editing.md).) Both are **on for all thirteen
 shipped dialects**, and both can be changed per profile in a
 [profile of your own](profiles.md#typing-options-in-a-profile).
 
@@ -1184,12 +1184,14 @@ Being clear about this saves disappointment on the shop floor.
   lathe program, and do not turn conventional milling back into climb milling: you do. Check
   the result on the machine's own simulation. What they do not cover is under
   [What translate, rotate and mirror do not cover](scripts.md#what-translate-rotate-and-mirror-do-not-cover).
-- **Twelve dialects: Fanuc mill, Haas milling, Mazak EIA/ISO milling, Brother milling, Fanuc lathe,
+- **Thirteen dialects: Fanuc mill, Haas milling, Mazak EIA/ISO milling, Brother milling, Fanuc lathe,
+  Mazak EIA/ISO turning (G-code series T),
   Heidenhain Klartext and DIN/ISO, Fagor CNC 8065/8070 milling, Okuma OSP for turning and for the machining
-  centre, and Sinumerik 840D for turning and for milling.** The Haas, Mazak, Brother and Okuma machining-centre dialects were written from the
+  centre, and Sinumerik 840D for turning and for milling.** The Haas, Brother, Okuma machining-centre and both Mazak dialects were written from the
   control manuals and not tried on a machine; the commands refuse or leave some blocks and do not
   read a few things correctly — see [Haas](dialects.md#the-haas-milling-profile),
   [Mazak](dialects.md#the-mazak-eiaiso-milling-profile),
+  [Mazak series T](dialects.md#the-mazak-series-t-turning-profile),
   [Brother](dialects.md#the-brother-milling-profile) and the
   [Okuma machining centre](dialects.md#what-the-commands-do-not-do-on-this-dialect). Heidenhain
   DIN/ISO is read but its positions are not, so the commands that change or compute them refuse

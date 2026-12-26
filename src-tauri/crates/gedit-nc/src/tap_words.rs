@@ -9,7 +9,7 @@
 //! it the answer stands at [`feed_of`] with its page; where they do not, the feed in force is a
 //! tap's feed too and the finding says that gEdit does not know.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::block::{self, BlockFlags, BlockLine, BlockReader};
@@ -17,8 +17,10 @@ use crate::code_entry::{params_of, CodeEntries};
 use crate::json::Json;
 use crate::lex::{self, CompiledProfile, Kind, Token};
 use crate::modal::{self, py_str, FeedModeTracker};
-use crate::re::Regex;
+use crate::re::{Flags, Regex};
 use crate::run::{self, Program};
+use crate::spindles;
+use crate::thread_words::{self, Unsettled};
 use crate::ways::{Body, Way, Ways, WaysReader};
 
 /// Klartext words that are a feed and name its unit.
@@ -70,6 +72,9 @@ pub enum How {
     InForce,
     /// It is in force at a jump or a call that does not say where it goes.
     Jump,
+    /// It is one of the speeds the block may run at; the text does not say which one (Mazak
+    /// series T).
+    Unsettled(Unsettled),
 }
 
 /// Why a feed in force is a tap's feed.
@@ -107,6 +112,9 @@ pub struct Taps {
     pub blocks: HashSet<usize>,
     /// The words in force where the reading ends at an ISO part ([`Program::iso`]).
     pub at_iso: HashSet<Place>,
+    /// The feeds a thread or a tap writes in its own block, with its code, where threads keep
+    /// their words ([`thread_words::kept_by`]).
+    pub own_leads: HashMap<Place, String>,
 }
 
 // -- which words a tap looks for --------------------------------------------------
@@ -121,6 +129,9 @@ enum Wanted {
     MaybeMaster(String),
     /// A speed of the spindle with this number or letter.
     Spindle(String),
+    /// Every speed that may belong to this spindle, where the spindles share the word `S`: also one
+    /// written without a code that starts a spindle, which ends nothing.
+    MaySpin(&'static str),
     Feed,
     ToolCallFeed,
 }
@@ -136,6 +147,11 @@ impl Wanted {
             Wanted::Master => (word.spindle.is_none(), word.spindle.is_none()),
             Wanted::MaybeMaster(name) => (named(name), named(name) || word.spindle.is_none()),
             Wanted::Spindle(name) => (named(name), named(name)),
+            Wanted::MaySpin(name) => {
+                let own = word.spindle.as_deref();
+                let other = own.is_some_and(|own| spindles::GROUPS.contains(&own) && own != *name);
+                (!other, own == Some(name))
+            }
             Wanted::Feed => (true, true),
             Wanted::ToolCallFeed => (word.tool_call, word.tool_call),
         }
@@ -238,6 +254,8 @@ enum Need {
         master: Option<String>,
         own: Vec<Option<String>>,
     },
+    /// Any speed: these spindles turn in the program and share the word `S`.
+    AnySpeed(Vec<&'static str>),
     Feed,
     ToolCallFeed,
 }
@@ -250,6 +268,9 @@ impl Need {
             Need::Nothing => return Vec::new(),
             Need::Feed => return vec![vec![Wanted::Feed]],
             Need::ToolCallFeed => return vec![vec![Wanted::ToolCallFeed]],
+            Need::AnySpeed(names) => {
+                return vec![names.iter().map(|name| Wanted::MaySpin(name)).collect()]
+            }
             Need::Speed { turns, master, own } => (turns, master, own),
         };
         let writes = |name: &str| {
@@ -446,7 +467,9 @@ pub fn find<'a>(
         let joined: Vec<char> = all.join("\n").chars().collect();
         spelled_in(&written, &joined)
     };
-    if !may_tap && program.iso.is_none() {
+    // Mazak series T: its threads keep their words the way a tap does.
+    let threads = thread_words::kept_by(codes);
+    if !may_tap && !threads && program.iso.is_none() {
         return taps;
     }
     let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes));
@@ -480,6 +503,12 @@ pub fn find<'a>(
     // The line of every block.
     let mut lines: Vec<usize> = Vec::new();
     let mut master = None;
+    let part_start = part_start_of(&cp.profile).filter(|_| threads);
+    // The blocks that start the part of a turret, and the spindles the program starts.
+    let mut parts: Vec<usize> = Vec::new();
+    let mut turning: BTreeSet<&'static str> = BTreeSet::new();
+    // The spindle a block starts, where it starts exactly one.
+    let mut starting: HashMap<usize, &'static str> = HashMap::new();
 
     let mut blocks = BlockReader::new(cp, None);
     let mut walk = blocks.blocks(all, 0);
@@ -607,11 +636,52 @@ pub fn find<'a>(
             code = repeating;
         }
 
+        let mut thread = false;
+        if threads && code.is_none() {
+            code = thread_words::code_in(&flags, codes, moves);
+            thread = code.is_some();
+        }
+
+        if threads {
+            let written: Vec<&Json> = flags.written.iter().map(|(entry, _)| *entry).collect();
+            let started = spindles::started(codes, &written);
+            if let (Some(one), 1) = (started.first(), started.len()) {
+                starting.insert(node, one);
+            }
+            turning.extend(started);
+            let starts_part = part_start.as_ref().is_some_and(|start| {
+                block.iter().any(|line| {
+                    let text: Vec<char> = all[line.index].chars().collect();
+                    let masked: Vec<char> = lex::mask_chars(&text, cp).chars().collect();
+                    start.search(&masked).is_some()
+                })
+            });
+            if starts_part {
+                parts.push(node);
+            }
+        }
+
         let read = reader.read(&block, &flags, &tracker, program);
         master.clone_from(&read.master);
         if let Some(code) = code {
             taps.blocks.extend(block.iter().map(|line| line.index));
             let own = &read.words;
+            if threads && reader.feeds() && acts {
+                let places = own.iter().map(|word| word.place);
+                taps.own_leads
+                    .extend(places.map(|place| (place, code.clone())));
+                for line in block.iter().filter(|_| code == "G34") {
+                    // The change of the lead belongs to the thread too.
+                    let is_change = |token: &&Token| {
+                        token.kind == Kind::Word
+                            && token.address.as_deref().map(upper).as_deref() == Some("K")
+                    };
+                    let places = line.tokens.iter().filter(is_change);
+                    let places = places.map(|token| (line.index, token.start));
+                    taps.own_leads
+                        .extend(places.map(|place| (place, code.clone())));
+                }
+            }
             let mut mark = Mark {
                 code,
                 line: program.number(block[0].index),
@@ -621,7 +691,19 @@ pub fn find<'a>(
             };
             let mut mark_own = false;
             let mut need = Need::Nothing;
-            if reader.feeds() {
+            if thread && reader.feeds() {
+                let addresses: Vec<String> = block
+                    .iter()
+                    .flat_map(|line| &line.tokens)
+                    .filter(|token| token.kind == Kind::Word)
+                    .map(|token| upper(token.address.as_deref().unwrap_or("")))
+                    .collect();
+                mark.source = Source::Unsure;
+                let lead = thread_words::writes_lead(tracker.entry(&mark.code), &addresses);
+                if moves && own.is_empty() && !lead {
+                    need = Need::Feed;
+                }
+            } else if reader.feeds() {
                 // `M29 S500` above a `G84` is a tapping code without a feed: the cycle's counts.
                 let cycle = flags.written.iter().map(|(entry, _)| *entry);
                 let active = flags.active_cycle.as_deref();
@@ -684,7 +766,31 @@ pub fn find<'a>(
         }
     }
     spindles.sort();
-    let ways = ways.finish();
+    let mut ways = ways.finish();
+    ways.add_parts(&parts);
+    let mut unsettled = None;
+    if !reader.feeds() {
+        if parts.len() > 1 {
+            unsettled = Some(Unsettled::Parts);
+        }
+        if turning.len() > 1 {
+            unsettled = Some(Unsettled::Spindles);
+            for (node, name) in &starting {
+                for word in words.get_mut(node).iter_mut().flat_map(|(words, _)| words) {
+                    word.spindle.get_or_insert_with(|| name.to_string());
+                }
+            }
+            let names: Vec<&'static str> = turning.into_iter().collect();
+            for tap in found.iter_mut() {
+                tap.need = Need::AnySpeed(names.clone());
+            }
+        }
+    }
+    if let Some(why) = unsettled {
+        for tap in found.iter_mut() {
+            tap.mark.how = How::Unsettled(why);
+        }
+    }
     let mut finder = Finder::new(&ways, &words, &spindles, lines.len());
     for tap in &found {
         finder.look(
@@ -693,6 +799,9 @@ pub fn find<'a>(
             &ways.before(tap.node),
             &mut taps.marks,
         );
+    }
+    if parts.len() > 1 && !reader.feeds() {
+        mark_other_parts(&found, &words, &parts, &mut taps.marks);
     }
     // A jump that does not say where it goes can go to every tap it reaches.
     for jump in &ways.unknown {
@@ -735,6 +844,48 @@ pub fn find<'a>(
         taps.at_iso = at_iso.into_keys().collect();
     }
     taps
+}
+
+/// `program.partStart` as a pattern; one that cannot be read starts no part.
+pub fn part_start_of(profile: &Json) -> Option<Regex> {
+    let written = profile.get("program").get("partStart").as_str()?;
+    let flags = Flags {
+        ignore_case: true,
+        ecma: true,
+    };
+    Regex::new(written, flags).ok()
+}
+
+/// Marks the speeds that stand in the part of the other turret, above the tap or below it. Both
+/// turrets can work on one spindle, and then the part of one of them has the `S` for both.
+fn mark_other_parts(
+    taps: &[Tap],
+    words: &HashMap<usize, (Vec<Word>, bool)>,
+    parts: &[usize],
+    marks: &mut HashMap<Place, Mark>,
+) {
+    let part_of = |node: usize| parts.partition_point(|start| *start <= node);
+    // Two parts with a tap are enough: a speed stands in another part than one of them.
+    let mut first: Vec<(usize, &Tap)> = Vec::new();
+    for tap in taps {
+        let part = part_of(tap.node);
+        if part > 0 && first.len() < 2 && first.iter().all(|(known, _)| *known != part) {
+            first.push((part, tap));
+        }
+    }
+    for (node, (words, _)) in words {
+        let part = part_of(*node);
+        let Some((_, tap)) = first.iter().find(|(other, _)| part > 0 && *other != part) else {
+            continue;
+        };
+        for word in words.iter().filter(|word| word.number) {
+            let mark = || Mark {
+                how: How::Unsettled(Unsettled::Parts),
+                ..tap.mark.clone()
+            };
+            marks.entry(word.place).or_insert_with(mark);
+        }
+    }
 }
 
 /// The feed words of a block: `F`, Klartext `FU` and `FZ`.

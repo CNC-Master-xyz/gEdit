@@ -33,9 +33,9 @@ Then follow the [quick start](docs/user/start.md).
 
 ## What it does
 
-- **Dialects and machines.** Twelve dialects, Haas, Mazak EIA/ISO, Brother, the Okuma machining
-  centre, Heidenhain DIN/ISO and Fagor CNC 8065/8070 milling (two first versions that read the
-  program but not its positions) among them, detected from the extension and the content. You
+- **Dialects and machines.** Thirteen dialects, Haas, Mazak EIA/ISO for milling and for turning,
+  Brother, the Okuma machining centre, Heidenhain DIN/ISO and Fagor CNC 8065/8070 milling (two first
+  versions that read the program but not its positions) among them, detected from the extension and the content. You
   tell gEdit once what your control does with a number without a decimal point; without that
   it refuses to guess. [Dialects](docs/user/dialects.md), [machines](docs/user/machines.md).
 - **Work you cannot lose.** A file you open and save unchanged is byte for byte the same. A

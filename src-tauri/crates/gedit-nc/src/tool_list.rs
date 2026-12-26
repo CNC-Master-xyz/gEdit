@@ -1227,7 +1227,23 @@ fn build(
             }
         }
 
-        if spec.feed_speed && !tracker.in_data_entry {
+        // `G112 T02 S500 M203`, `G65 P9010 S500`, `M998 S2000`: not for the tool in use.
+        let elsewhere = tracker.data_code.as_deref().and_then(|code| {
+            let for_what = modal::rates_for(tracker.entry(code)?)?;
+            Some((code, for_what))
+        });
+        if let Some((code, for_what)) = elsewhere {
+            for block_line in &block {
+                let words = rate_and_tool_words(&block_line.tokens, spec);
+                if !words.is_empty() {
+                    findings.push(Finding::new(
+                        number_of(block_line.index),
+                        "info",
+                        elsewhere_text(&words, code, for_what),
+                    ));
+                }
+            }
+        } else if spec.feed_speed && !tracker.in_data_entry {
             let all = block::block_tokens(&block);
             let note = surface.note();
             for block_line in &block {
@@ -1517,6 +1533,36 @@ fn collect(
             }
         }
     }
+}
+
+/// The tool, feed and speed words of a line, as written.
+fn rate_and_tool_words(tokens: &[Token], spec: &Spec) -> Vec<String> {
+    let read = |token: &&Token| {
+        let address = token.address.as_deref().unwrap_or("");
+        let rate = [spec.feed_address.as_str(), spec.spindle_address.as_str()];
+        token.kind == Kind::Word
+            && token.value_text.is_some()
+            && (address == "T" || (spec.feed_speed && rate.contains(&address)))
+    };
+    let words = tokens.iter().filter(read);
+    words.map(|token| strip(&token.text).to_string()).collect()
+}
+
+/// Why they are in no row: `for_what` is the `ratesFor` of the code.
+fn elsewhere_text(words: &[String], code: &str, for_what: &str) -> String {
+    let one = words.len() == 1;
+    let goes = if one { "goes" } else { "go" };
+    let what = match for_what {
+        "other-side" => format!("{goes} with {code} to the other turret or headstock"),
+        "macro" => format!("{goes} to the macro that {code} calls"),
+        _ => format!("of {code} is the number of the next program"),
+    };
+    let left = if one { "it is" } else { "they are" };
+    let joined = match words.split_last() {
+        Some((last, more)) if !more.is_empty() => format!("{} and {}", more.join(", "), last),
+        _ => words.join(""),
+    };
+    format!("{} {}, so {} in no tool's row.", joined, what, left)
 }
 
 /// T116: the word as the Speed column names it when `token` is another spindle's speed.

@@ -11,6 +11,7 @@ The open items and the decisions still to be made are collected in [TODO.md](../
 - **Phases 0 to 4 are built.** **v1.2.0 is the first public release** and contains everything up to 2026-12-06 (the owner's decision of that day): Phase 4 (P4a to P4h) with the Wave X and Wave Y batches, the eleven built-in commands written in Rust with no shipped Python (the Python files were the test oracle until 2026-12-11), the demo scripts and **Add Demo Scripts**, the Backplot, the Insert panel and the eight-tab ribbon (see [After v1.2.0](#after-v120), whose heading is kept because the work was planned as coming after the release). v1.0.0 and v1.1.0 were tagged and never published. The owner's test of the release build holds the tag ([v1.2-finish.md](v1.2-finish.md), part B).
 - **After v1.2.0:** the parts D1 to D6 of the finish plan (NC correctness, speed, code leftovers, tests and CI, items that wait on a fact, script ideas); splitting the user guide into more pages. The open items are in [TODO.md](../../TODO.md).
 - **Proposed (2026-12-25, the owner):** five views of the program: path compare, the path coloured by a value, operation cards, a time strip and a setup sheet with a picture. Not designed and not scheduled; see [Views of the program](#views-of-the-program-proposed).
+- **Proposed (2026-12-26, the owner):** a calculator for machinists that reads from the program and writes back to it, as a page in a tab and a small panel. Designed in [calculator.md](calculator.md), not scheduled; see [Calculator](#calculator-proposed).
 - **Not planned** ([list below](#not-planned)): simulation, removal of material, DNC, program management, conversational formats, and native menus on Windows and Linux.
 
 The history of each phase follows and is not rewritten; where a row says "planned" or "on `main` next", read the phase's own status line and this section.
@@ -237,6 +238,21 @@ Open points, for the design notes:
 
 Two backlog items overlap and stay in the backlog until these are designed: the operation cards give the outline by tool without keywords in comments, and the setup sheet is the template-based tool list and setup sheet output with a picture.
 
+## Calculator (proposed)
+
+Status: **on the roadmap since 2026-12-26 (the owner); designed in [calculator.md](calculator.md), not scheduled, not started.** A calculator that knows the program: it reads the state at the cursor and reads a number the way the machine does, and it writes a result back as an NC word. A full page in a tab of its own, a small panel beside the editor, and **Send Selection to Calculator** in the right-click menu. The sizes are first guesses.
+
+| Step | Item | Size | Delivery | Builds on |
+|---|---|---|---|---|
+| 1a | The engine and the tape, the panel, and the page as a new kind of tab | L | Core | The [formula parameters](code-assistant.md#formula-parameters) of the templates. A tab that is no document is new |
+| 1b | Send Selection, Insert, Replace, Calculate Selection, Use State at Cursor | M | Core | The state at the cursor, the [number reading](../user/machines.md#the-three-ways-a-control-reads-a-number) of the machine |
+| 1c | Cards as data files and the first cards (speed, feed, tapping, triangle, taper, units), with the limit flag | M | Core | The template forms, the machine's [limits](../user/machines.md#motion-and-limits) |
+| 1d | Power and torque: a Materials page in the settings with a starter list marked *verify*, and spindle power, torque and efficiency as optional machine settings | M | Core | The settings pages, the machine's limits |
+| 2 | The check of a block and a table per tool, the geometry cards, arcs and two blocks from the selection, the caliper link, a factor handed to the scale commands | L | Core | The [tool list](nc-transformations.md#tool-list), the path tracker, the [Backplot](backplot.md) |
+| 3 | An editor for a user's own cards, and the first standard tables (ISO fits, thread series) | M | Core | The card format of step 1c |
+
+The owner's decisions of 2026-12-26 and the open points are in the design note. One open point holds step 1d: the values of the starter list need a public source that can be named.
+
 ## Backlog (unscheduled)
 
 Good candidates for contributed scripts. See [nc-transformations backlog](nc-transformations.md#backlog).
@@ -267,7 +283,7 @@ Out of scope for gEdit for now. We may revisit them later, but no design work is
 - **Machine communication (DNC):** sending and receiving programs over serial lines, network or FTP transfer, and transfer monitors.
 - **Program management:** program databases with machine assignment, revision servers, check-in/check-out, and ERP/PDM integration.
 - **Conversational and proprietary formats:** conversational shop-floor formats and viewers for them, and machine-builder-specific cycles. gEdit ships no wait-code (sync) set of any machine builder either. The channel and wait-code patterns of your own machines, on the other hand, are a supported machine setting that you write yourself (built in M12; the presets are generic and marked *verify*), and your own M codes go in a code file of your own (M13).
-- **Legacy conveniences:** line-printer output, punched-tape length display, serial print statements for data collection, launching the OS calculator, auto-exit when idle, lock files for concurrent access, a settings password, warning sounds, and virtual space past the line end.
+- **Legacy conveniences:** line-printer output, punched-tape length display, serial print statements for data collection, launching the OS calculator (a calculator of gEdit's own is proposed, see [Calculator](#calculator-proposed)), auto-exit when idle, lock files for concurrent access, a settings password, warning sounds, and virtual space past the line end.
 - **Cut from Phase 4 (the owner, 2026-10-12):** next and previous NC event, the channel sync timeline, and moving the configuration folder (export and import of the whole configuration are built).
 - **Cut from Phase 2:** external commands (a script can start a program itself), a numeric tolerance in compare, an in-app copy of the user guide, character cleanup with transliteration tables, and a global viewer mode (cut by the owner, 2026-10-08).
 - **Closed in the v1.2.0 triage (the owner approved the triage on 2026-10-17; the row numbers are in [the triage](archive/v1.2-triage.md)).** Each with its reason:

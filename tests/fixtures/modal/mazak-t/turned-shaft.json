@@ -1,0 +1,14 @@
+{
+  "about": "Mazak series T: T001T002M6 takes tool 1 and only names tool 2; G50 S is a speed limit and G96 S a cutting speed; the thread pass G92 stays active until the next G0, the tap G84 stays active until G80.",
+  "input": "../../nc/mazak-t/t01-turned-shaft.nc",
+  "states": [
+    {"line": 4, "after": {"groups": {"plane": "G18", "feedmode": "G99", "spindlemode": "G97"}, "feedUnit": "per-rev", "tool": null}},
+    {"line": 8, "after": {"tool": "001", "speedLimit": "2400", "speed": null}},
+    {"line": 10, "after": {"speed": "180", "groups": {"spindlemode": "G96"}}},
+    {"line": 39, "after": {"activeCycle": null, "tool": "003"}},
+    {"line": 40, "after": {"activeCycle": "G92"}},
+    {"line": 42, "after": {"activeCycle": null}},
+    {"line": 57, "after": {"activeCycle": "G84", "tool": "005", "speed": "400"}},
+    {"line": 58, "after": {"activeCycle": null}}
+  ]
+}

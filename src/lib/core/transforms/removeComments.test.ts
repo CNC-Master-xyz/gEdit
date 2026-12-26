@@ -225,6 +225,7 @@ describe('removeComments leaves the comments the control reads', () => {
     ['haas', 'G47 P0 (PART 7) X1. Y2. I0. J0.25 Z-0.01 R0.1 F10.'],
     ['haas', 'N40 M95 (01:30)'],
     ['haas', 'M109 P501 (ENTER VALUE)'],
+    ['mazak-t', '#3000=1 (BROKEN TOOL)'],
     ['brother', '#3000=1 (BROKEN TOOL)'],
     // D7.3: `#6000` shows its text to the operator too.
     ['brother', '#6000=1 (CHECK THE CLAMP)'],

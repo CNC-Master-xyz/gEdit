@@ -705,3 +705,40 @@ describe('ModalIndex', () => {
   });
 
 });
+
+describe('Mazak series T: the zero points at the start, and words for another side', () => {
+  const T = 'mazak-t';
+  const frame = (lines: string[]): string | null => last(T, lines).frame?.code ?? null;
+
+  it('G53.5 opens a frame that G52.5 ends', () => {
+    expect(frame(['G53.5', 'G0 X40.'])).toBe('G53.5');
+    expect(frame(['G53.5', 'G0 X40.', 'G52.5'])).toBeNull();
+  });
+
+  it('the first G52.5 below a position leaves the zero points open, and nothing ends that', () => {
+    expect(frame(['G0 X40. Z5.', 'G52.5'])).toBe('G52.5');
+    expect(frame(['G0 X40. Z5.', 'G52.5', 'G53.5', 'G52.5'])).toBe('G52.5');
+    for (const above of ['G28 U0 W0', 'G53 X0. Z0.', 'G50 X100. Z100.', 'G4 X2.', '(X40.)']) expect(frame([above, 'G52.5']), above).toBeNull();
+    expect(frame(['G52.5', 'G0 X40.', 'G52.5'])).toBeNull();
+  });
+
+  it('a code that ends another frame closes that one too, and no more', () => {
+    // MX 48: G13.1 ends G122. MX 50: G12.1, G7.1 and G69.5 end G122.1. G123.1 ends its own.
+    expect(frame(['G12.1', 'G122', 'G13.1'])).toBeNull();
+    expect(frame(['G122.1', 'G12.1', 'G13.1'])).toBeNull();
+    expect(frame(['G122.1', 'G69.5'])).toBeNull();
+    expect(frame(['G122.1', 'G13.1'])).toBe('G122.1');
+    expect(frame(['G122.1', 'G123'])).toBe('G122.1');
+    expect(frame(['G68.5', 'G13.1'])).toBe('G68.5');
+    expect(frame(['G122', 'G69.5'])).toBe('G122');
+  });
+
+  it('S and F of G112, G65 and M998 are not the ones in force', () => {
+    for (const other of ['G112 M203 S1000', 'G65 P9010 S1000 F3.', 'M998 S2000']) {
+      const s = last(T, ['G97 S400 M3', 'G1 X40. F0.2', other]);
+      expect([s.speed?.valueText, s.feed?.valueText], other).toEqual(['400', '0.2']);
+    }
+    // Without the mark the words are read as before.
+    expect(last('fanuc-lathe', ['G97 S400 M3', 'G65 P9010 S1000']).speed?.valueText).toBe('1000');
+  });
+});

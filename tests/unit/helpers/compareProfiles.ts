@@ -18,6 +18,7 @@ export const PROFILES = {
   haas: profile('haas'),
   mazak: profile('mazak'),
   brother: profile('brother'),
+  mazakT: profile('mazak-t'),
   klartext: profile('heidenhain-klartext'),
   dinIso: profile('heidenhain-iso'),
   okuma: profile('okuma-osp'),

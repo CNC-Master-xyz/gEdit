@@ -69,6 +69,8 @@ const EXPECTED: Record<string, string[][]> = {
   // D7.7: a subroutine is called by its name (`LL NAME`, `#CALL NAME`), which is no parameter either.
   'fagor-8065': [],
   mazak: MAZAK,
+  // D7.7: series T has no M198 in its manual.
+  'mazak-t': MAZAK.filter(([code]) => code !== 'M198'),
   okuma: [],
   'okuma-mill': [['MODIN', 'O', 'plain']],
   sinumerik: [],

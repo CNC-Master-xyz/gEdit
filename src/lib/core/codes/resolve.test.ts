@@ -197,6 +197,7 @@ describe('resolveCodeDbs', () => {
       'heidenhain',
       'heidenhain-iso',
       'mazak',
+      'mazak-t',
       'okuma',
       'okuma-mill',
       'sinumerik',

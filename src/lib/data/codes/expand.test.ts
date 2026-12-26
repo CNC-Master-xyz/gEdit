@@ -45,6 +45,8 @@ const WITH_SCHEMA: Record<string, string[]> = {
   // D7.7: the same switch.
   'fagor-8065': [],
   mazak: [],
+  // D7.7: none. No cycle of a turning program is written out (`turning-program`).
+  'mazak-t': [],
   okuma: [],
   // D7.1: the return level is G71 with M52, M53 or M54, which no reader follows, so no cycle has a schema.
   'okuma-mill': [],

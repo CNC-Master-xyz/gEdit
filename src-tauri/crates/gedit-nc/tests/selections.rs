@@ -708,6 +708,7 @@ fn every_tapping_code_below_the_selection_keeps_its_speed() {
         "heidenhain-iso/defaults",
         "heidenhain-klartext/defaults",
         "mazak/defaults",
+        "mazak-t/defaults",
         "okuma-osp/defaults",
         "okuma-osp-mill/defaults",
         "sinumerik/defaults",
@@ -1041,6 +1042,11 @@ fn the_feed_in_force_at_a_tap_that_gedit_does_not_know_is_left() {
         ),
         leaves(
             "mazak/defaults",
+            G84,
+            &[(2, "gEdit does not know which feed G84 takes")],
+        ),
+        leaves(
+            "mazak-t/defaults",
             G84,
             &[(2, "gEdit does not know which feed G84 takes")],
         ),

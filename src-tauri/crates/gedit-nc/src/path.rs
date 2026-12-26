@@ -36,6 +36,7 @@ use crate::lex::{self, CompiledProfile, Kind, LineState, NumericLiteral, Token};
 use crate::machine::{self, Reading};
 use crate::modal::{self, ModalInterpreter};
 use crate::re::Regex;
+use crate::thread_words;
 
 // ---------------------------------------------------------------------------
 // The geometry vocabulary
@@ -1713,6 +1714,10 @@ pub struct PathTracker<'a> {
     pub all_heads: BTreeSet<String>,
     /// The position of every axis, in column values, or `None` while it is not known.
     pub pos: Positions,
+    /// The rotary axes the program last turned by a value that is not known (`B#1`), where such
+    /// an axis refuses like one that stands turned ([`thread_words::kept_by`]: Mazak series T).
+    pub unread_turns: BTreeSet<String>,
+    keeps_unread_turns: bool,
     /// The pole (Klartext `CC`), by axis.
     pub pole: Rc<OrdMap<Decimal>>,
     /// The last polar radius and angle about the pole.
@@ -1816,6 +1821,7 @@ impl<'a> PathTracker<'a> {
             pos.insert(axis, None);
         }
         let flow_state = Flow::new(codes, &axes, local_jumps(cp, profile));
+        let keeps_unread_turns = thread_words::kept_by(&entries);
         PathTracker {
             reach_on: reach,
             flow_on: flow,
@@ -1833,6 +1839,8 @@ impl<'a> PathTracker<'a> {
             code_heads,
             all_heads,
             pos,
+            unread_turns: BTreeSet::new(),
+            keeps_unread_turns,
             pole: Rc::new(OrdMap::new()),
             last_polar: None,
             report_units: None,
@@ -2170,6 +2178,31 @@ impl<'a> PathTracker<'a> {
 
     /// Moves the path by one block; false when the block writes nothing that can.
     fn block(&mut self, step: &mut Step<'a>, tokens: &[Token], line: i64, record: bool) -> bool {
+        let moved = self.block_moves(step, tokens, line, record);
+        if self.keeps_unread_turns && step.kind != "data" {
+            for read in &step.reads {
+                if !self.axes.angular.contains(&read.axis) {
+                    continue;
+                }
+                let number = literal_of(&tokens[read.token]).0;
+                let zero = number.is_some_and(|number| lex::decimal_of(&number).is_zero());
+                if read.value.is_some() || (zero && read.incremental != Some(true)) {
+                    self.unread_turns.remove(&read.axis);
+                } else if !zero {
+                    self.unread_turns.insert(read.axis.clone());
+                }
+            }
+        }
+        moved
+    }
+
+    fn block_moves(
+        &mut self,
+        step: &mut Step<'a>,
+        tokens: &[Token],
+        line: i64,
+        record: bool,
+    ) -> bool {
         let written = self.written(tokens);
         step.entries = written.entries.clone();
         step.code_ids = written.ids.clone();

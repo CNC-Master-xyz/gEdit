@@ -24,6 +24,8 @@ import { BUILTIN_PROFILE_JSON } from './index';
 /** §8.9: profile → its preset ids, in order; every other profile declares none. */
 const SIEMENS = ['sinumerik-2channel', 'sinumerik-2channel-archive', 'sinumerik-2channel-c', 'sinumerik-tagged', 'sinumerik-dmg-structure', 'sinumerik-wfl-sync'];
 const GOLDEN: Record<string, string[]> = {
+  // D7.7: the two parts of one file (`G109 L1`, `G109 L2`).
+  'mazak-t': ['mazak-t-2turret'],
   'fanuc-lathe': [
     'fanuc-2path',
     'fanuc-2path-digits',

@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "mazak-t",
+  "profile": "mazak-t",
+  "template": "two-turrets",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G109 L1\nN120 M950\nN130 M30\nN140 G109 L2\nN150 M950\nN160 M30"
+}

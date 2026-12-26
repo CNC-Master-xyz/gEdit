@@ -1,6 +1,6 @@
 # Review: the built-in templates
 
-244 templates, in eleven sets. Each one ships marked "review pending" and says so in the Insert tab, in completion and in the form. This page is your list for reading them.
+257 templates, in twelve sets. Each one ships marked "review pending" and says so in the Insert tab, in completion and in the form. This page is your list for reading them.
 
 How to work through it:
 
@@ -26,7 +26,8 @@ The rows added in the control help round (2026-12-25) name the manual by its doc
 | Haas milling | 35 |
 | Mazak EIA/ISO milling | 38 |
 | Brother milling | 29 |
-| **Total** | **244** |
+| Mazak EIA/ISO, series T | 13 |
+| **Total** | **257** |
 
 ## Fanuc mill
 
@@ -320,6 +321,29 @@ names no page per template. All are review pending.
 | [ ] | `spindle-speed-limits`: Spindle speed limits (G92 S Q) | Sets the highest and the lowest spindle speed for what follows. R3 names the milling spindle: Matrix 2 wants it in every such block, and on SmoothG a block without it limits the turning spindle. | syntax note §10 | The order of the words and the codes against your control; every number is a sample. |
 | [ ] | `local-shift`: Local zero point (G52) | Moves the zero point of the work offset in force, and back again with zeros; the other work offsets are not touched. Not under G54.1: the control stops with an alarm. Put the moves between the two lines in place of the comment, start both parts with an absolute position, and have cutter compensation off at both G52 lines. | syntax note §10 | The order of the words and the codes against your control; every number is a sample. |
 | [ ] | `tilted-plane`: Tilted working plane (G68.2, G53.1) | Sets a tilted plane, turns the tool square to it and ends it again; put the machining in place of the comment. An option; which rotary axes turn depends on the machine. Before it, retract and switch cutter compensation and any cycle off: G53.1 moves the rotary axes. Switch the length offset, cutter compensation and any cycle off again before G69. The rotary axes stay tilted after G69; turn them back yourself. From Matrix 2 on. | syntax note §10 | The order of the words and the codes against your control; every number is a sample. |
+
+## Mazak EIA/ISO, G-code series T (turning)
+
+Set `mazak-t.json`, 13 templates of its own, added with step D7.7; the other five of the dialect
+(program start and end, and the three roughing cycles with their finishing pass) are the Fanuc
+lathe's. Written from the Matrix EIA/ISO manual H740PB0031E ([the paper](../syntax/mazak-integrex.md))
+and not tried on a control. All are review pending.
+
+| Done | Template | What it inserts | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `subprogram-call`: Subprogram call (M98) | Runs the subprogram with this number and carries on behind the call. The subprogram ends with M99. All digits of P are the program number; the repeats are L. | paper §3, §4 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `tool-start`: Tool change, upper turret (M6) | Speed limit, tool change with the next tool and the offset number, constant cutting speed with the spindle direction, the approach and coolant. | paper §3, §4 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `tool-start-lower`: Tool change, lower turret | For the part of the lower turret, below G109 L2: the T word alone changes the tool, two digits for the tool and two for the offset. On a machine set to three and three digits (parameter F162 bit 4) write T001001. | paper §3, §4 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `tool-end`: Tool end | Back to the reference point in X and Z, coolant off and an optional stop. The next tool change selects the next offset. | paper §3, §4 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `two-turrets`: Two turrets in one file (G109) | The frame of a program for the upper and the lower turret: each part has its own end, and both wait for each other at the same waiting code before it. What stands above the first G109 is for both. | paper §3, §4 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `threading`: Threading (G76) | Multi-pass threading in two blocks: finishing passes, run-out and insert angle packed into P with the allowance first; then the thread end, height, first cut and lead. | paper §3, §4 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `threading-passes`: Threading pass by pass (G92) | One block for each threading pass: the first gives the thread end, the lead and the first diameter, the next ones only their diameter, and G0 ends the cycle. | paper §3, §4 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `grooving`: Grooving (G75) | Plunges into the diameter in pecks and steps along Z for a wide groove. Two blocks: the retract first, then the groove bottom, the last position and the steps. | paper §3, §4 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `face-grooving`: Face grooving or drilling (G74) | Plunges into the face along Z in pecks and steps along X for a wide groove. Two blocks: the retract first, then the last position, the groove bottom and the steps. Without the X position and the step it is a peck drilling cycle at the start diameter. | paper §3, §4 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `face-drill`: Drilling on the face (G83) | Drills on centre along Z, without pecks, and cancels the cycle with G80. For pecks write Q; whether it takes a decimal point depends on the machine setting. | paper §3, §4 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `face-tapping`: Synchronous tapping on the face (G84.2) | Taps on centre along Z with the turning spindle and the feed tied to it: feed per revolution (G99), so F is the pitch. The M code in the cycle block gives the direction. | paper §3, §4 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `side-drill`: Drilling on the side (G87) | Drills along X with the milling spindle of the upper turret, in feed per minute. Milling mode, milling spindle and hole angle first. For further holes at other angles write a block with C for each, before G80. | paper §3, §4 | The order of the words and the codes against your control; every number is a sample. |
+| [ ] | `side-tapping`: Synchronous tapping on the side (G88.2) | Taps along X with the milling spindle of the upper turret and the feed tied to it, in feed per revolution, so F is the pitch. Milling mode, milling spindle and hole angle first. For further holes at other angles write a block with C for each, before G80. | paper §3, §4 | The order of the words and the codes against your control; every number is a sample. |
 
 ## Brother milling
 
