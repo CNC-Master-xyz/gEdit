@@ -1,0 +1,14 @@
+{
+  "about": "Mazak series T: the side tap G88.2 stays active over the next C position; X as a radius (G122.1) and polar coordinate interpolation (G12.1) are frames until G123.1 and G13.1.",
+  "input": "../../nc/mazak-t/t03-milled-flange.nc",
+  "states": [
+    {"line": 17, "after": {"activeCycle": "G84.2", "tool": "012"}},
+    {"line": 26, "after": {"activeCycle": "G88.2", "speed": "400"}},
+    {"line": 31, "after": {"feedUnit": "per-minute"}},
+    {"line": 33, "after": {"frame": "G122.1", "activeCycle": null}},
+    {"line": 36, "after": {"frame": null}},
+    {"line": 38, "after": {"feedUnit": "per-rev"}},
+    {"line": 41, "after": {"frame": "G12.1"}},
+    {"line": 43, "after": {"frame": null}}
+  ]
+}

@@ -708,6 +708,7 @@ fn every_tapping_code_below_the_selection_keeps_its_speed() {
         "heidenhain-iso/defaults",
         "heidenhain-klartext/defaults",
         "mazak/defaults",
+        "mazak-t/defaults",
         "okuma-osp/defaults",
         "okuma-osp-mill/defaults",
         "sinumerik/defaults",
@@ -1041,6 +1042,11 @@ fn the_feed_in_force_at_a_tap_that_gedit_does_not_know_is_left() {
         ),
         leaves(
             "mazak/defaults",
+            G84,
+            &[(2, "gEdit does not know which feed G84 takes")],
+        ),
+        leaves(
+            "mazak-t/defaults",
             G84,
             &[(2, "gEdit does not know which feed G84 takes")],
         ),
@@ -3216,4 +3222,182 @@ fn thousands_of_computed_calls_are_read() {
     assert!(!found.is_empty());
     // 41 seconds with a way from every call to every program.
     assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
+}
+
+/// Mazak series T: a thread keeps its words along the same ways as a tap, and a subprogram belongs to
+/// the turret whose part calls it. `changed` are the lines that are scaled.
+#[test]
+fn a_thread_of_mazak_series_t_is_followed_along_the_ways() {
+    let dialect = dialect("mazak-t/defaults");
+    let thread = "G32 Z-10. F1.5";
+    let tap = "G84 X0. Z-10. R2. F1.5";
+    type Case = (
+        &'static str,
+        Vec<&'static str>,
+        &'static [(usize, &'static str)],
+    );
+    let cases: [Case; 8] = [
+        // The end of a pass of a counted call leads to the next one.
+        (
+            SPEED,
+            vec![
+                "O1",
+                "G99 G97 S500 M3",
+                "M98 P100 L3",
+                "M30",
+                "O100",
+                thread,
+                "G0 X50.",
+                "S900 M3",
+                "G1 X40. F0.2",
+                "S400 M3",
+                "M99",
+            ],
+            &[(8, "S450 M3")],
+        ),
+        (
+            FEED,
+            vec![
+                "O1",
+                "G99 G97 S500 M3",
+                "M98 P100 L3",
+                "M30",
+                "O100",
+                "G32 Z-10.",
+                "G0 X50.",
+                "G1 X40. F0.4",
+                "G1 X30. F0.2",
+                "M99",
+            ],
+            &[(8, "G1 X40. F0.2")],
+        ),
+        // A modal call begun in a subprogram.
+        (
+            SPEED,
+            vec![
+                "O1",
+                "G99 G97 S900 M3",
+                "M98 P2",
+                "S500 M3",
+                "X30.",
+                "G67",
+                "M30",
+                "O2",
+                "G66 P100",
+                "M99",
+                "O100",
+                thread,
+                "G0 X50.",
+                "M99",
+            ],
+            &[(2, "G99 G97 S450 M3")],
+        ),
+        // The thread goes on at the positions of a subprogram, with its speed and its lead.
+        (
+            SPEED,
+            vec![
+                "O1",
+                "G99 G97 S500 M3",
+                "G92 X29. Z-10. F1.5",
+                "S400",
+                "M98 P100",
+                "G0 X50.",
+                "S900 M3",
+                "M30",
+                "O100",
+                "X28.6",
+                "M99",
+            ],
+            &[(7, "S450 M3")],
+        ),
+        (
+            FEED,
+            vec![
+                "O1",
+                "G99 G97 S500 M3",
+                "G92 X29. Z-10. F1.5",
+                "M98 P100",
+                "G0 X50.",
+                "G1 Z-3. F0.2",
+                "M30",
+                "O100",
+                "X28. F1.4",
+                "M99",
+            ],
+            &[(6, "G1 Z-3. F0.1")],
+        ),
+        // The tap stands in a subprogram that the part of turret 1 calls, below both parts.
+        (
+            SPEED,
+            vec![
+                "G109 L1",
+                "G99 G97 S500 M3",
+                "M98 P100",
+                "M30",
+                "G109 L2",
+                "S400",
+                "G1 X30. F0.2",
+                "M30",
+                "O100",
+                tap,
+                "G80",
+                "M99",
+            ],
+            &[],
+        ),
+        // The speed of the other turret stands in a subprogram as well.
+        (
+            SPEED,
+            vec![
+                "G109 L1",
+                "G99 G97 S500 M3",
+                "M98 P100",
+                "M30",
+                "G109 L2",
+                "M98 P200",
+                "M30",
+                "O100",
+                thread,
+                "G0 X50.",
+                "M99",
+                "O200",
+                "S400",
+                "G1 X30. F0.2",
+                "M99",
+            ],
+            &[],
+        ),
+        // A block that only stands under the thread is not reported as one that runs at `S900`.
+        (
+            SPEED,
+            vec![
+                "O1",
+                "G99 G97 S500 M3",
+                "M98 P#1",
+                "S900 M3",
+                "G1 Z-3. F0.2",
+                "M30",
+                "O100",
+                thread,
+                "M99",
+            ],
+            &[(4, "S450 M3")],
+        ),
+    ];
+    for (command, program, changed) in cases {
+        let program = lines_of(&program);
+        let mut wanted = program.clone();
+        for (line, text) in changed {
+            wanted[line - 1] = text.to_string();
+        }
+        let (lines, message, found) =
+            run(command, &dialect, &half(), &program, None).expect("the program is read");
+        assert_eq!(lines, wanted, "{command} {message}");
+        let said: Vec<String> = found.iter().map(|row| format!("{row:?}")).collect();
+        assert!(!said.concat().contains("by hand.\""), "{said:?}");
+        if changed.is_empty() {
+            let part = |text: &&String| text.contains("a part for each turret");
+            assert_eq!(said.iter().filter(part).count(), 2, "{said:?}");
+        }
+    }
 }

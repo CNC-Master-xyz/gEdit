@@ -31,6 +31,7 @@ import haas from './haas.json';
 import heidenhain from './heidenhain.json';
 import heidenhainIso from './heidenhain-iso.json';
 import mazak from './mazak.json';
+import mazakT from './mazak-t.json';
 import okuma from './okuma.json';
 import okumaMill from './okuma-mill.json';
 import sinumerik from './sinumerik.json';
@@ -44,6 +45,7 @@ export const BUILTIN_CODE_DB_JSON: Readonly<Record<string, unknown>> = {
   brother,
   'fanuc-lathe': fanucLathe,
   'fanuc-lathe-b': fanucLatheB,
+  'mazak-t': mazakT,
   heidenhain,
   'heidenhain-iso': heidenhainIso,
   okuma,

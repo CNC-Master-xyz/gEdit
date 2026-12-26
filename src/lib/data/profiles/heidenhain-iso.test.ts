@@ -115,7 +115,7 @@ describe('the profile file', () => {
   it('stands alone, validates and fits the schema', () => {
     expect(RESOLVED.problems).toEqual([]);
     expect(codeProblems).toEqual([]);
-    expect(PROFILES).toHaveLength(11);
+    expect(PROFILES).toHaveLength(12);
     const checked = validateProfile(profileJson, { modalGroups: modalGroupsOf(BUILTIN_CODE_DB_JSON, ID) });
     expect(checked.ok ? [] : checked.errors).toEqual([]);
     const ajv = testValidator();

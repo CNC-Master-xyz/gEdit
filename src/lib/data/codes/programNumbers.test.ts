@@ -67,6 +67,8 @@ const EXPECTED: Record<string, string[][]> = {
   // D7.4: a program is called by its name (`%SUB`), which is no parameter of a code.
   'heidenhain-iso': [],
   mazak: MAZAK,
+  // D7.7: series T has no M198 in its manual.
+  'mazak-t': MAZAK.filter(([code]) => code !== 'M198'),
   okuma: [],
   'okuma-mill': [['MODIN', 'O', 'plain']],
   sinumerik: [],

@@ -10,6 +10,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use crate::modal;
+use crate::spindles;
 use crate::tap_words::{Source, Word};
 use crate::ways::{self, Kin, Ways};
 
@@ -24,9 +25,17 @@ pub enum Slot {
     Defined,
     /// A cycle that runs after every position (`MCALL CYCLE84(...)`).
     Repeat,
+    /// A threading move that keeps its words the way a tap does (Mazak series T, `G32`).
+    Thread,
 }
 
-pub const SLOTS: [Slot; 4] = [Slot::Modal, Slot::Mode, Slot::Defined, Slot::Repeat];
+pub const SLOTS: [Slot; 5] = [
+    Slot::Modal,
+    Slot::Mode,
+    Slot::Defined,
+    Slot::Repeat,
+    Slot::Thread,
+];
 
 /// The bit of the master spindle a machine starts with, behind those of the slots and of `M89`.
 pub const FIRST: usize = SLOTS.len() + 1;
@@ -69,6 +78,9 @@ pub enum Wanted {
     MaybeMaster(String),
     /// A speed of the spindle with this number or letter.
     Spindle(String),
+    /// Every speed that may belong to this spindle, where the spindles share the word `S`: also one
+    /// written without a code that starts a spindle, which ends nothing (Mazak series T).
+    MaySpin(&'static str),
     Feed,
     ToolCallFeed,
 }
@@ -94,6 +106,16 @@ impl Wanted {
                 spindles.iter().any(|own| is(own, name)),
                 spindles.iter().all(|own| is(own, name)),
             ),
+            Wanted::MaySpin(name) => {
+                let other = |own: &Option<String>| {
+                    let own = own.as_deref();
+                    own.is_some_and(|own| spindles::GROUPS.contains(&own) && own != *name)
+                };
+                (
+                    !spindles.iter().all(other),
+                    spindles.iter().all(|own| own.as_deref() == Some(name)),
+                )
+            }
             Wanted::Feed => (true, true),
             Wanted::ToolCallFeed => (word.tool_call, word.tool_call),
         };

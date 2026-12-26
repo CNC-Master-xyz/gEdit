@@ -233,6 +233,30 @@
           "description": "With \"frame\": \"open\": the code is no rotation, mirror or scaling, but gEdit cannot read the positions under it (a hole pattern). The commands leave them as written and say so in those words.",
           "type": "boolean"
         },
+        "ratesFor": {
+          "title": "What S, F and T are for",
+          "description": "With \"wordsAreData\": the S, F and T of the block are not for the tool in use but for the other turret or headstock (\"other-side\", Mazak G112), for a macro (\"macro\", G65) or the number of the next program (\"next-program\", M998). The feed and the speed in force stay, and the tool list books the words to no tool.",
+          "enum": [
+            "other-side",
+            "macro",
+            "next-program"
+          ]
+        },
+        "frameFromStart": {
+          "title": "Frame that may be on at the start",
+          "description": "With \"frame\": \"close\" and a group: the frame this code ends may be in force from the start of the program, because a parameter of the control decides it (Mazak series T G52.5). When it is the first code of its group and a position stands above it, the commands leave every position below it as well.",
+          "type": "boolean"
+        },
+        "frameEndsGroups": {
+          "title": "Other frames that end here",
+          "description": "With \"frame\": the groups whose open frames this code ends besides its own (Mazak series T: G13.1 ends the polar input of G122 as well).",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
         "frameByAxis": {
           "title": "Frame opened axis by axis",
           "description": "With \"frame\": \"open\" and \"axisWords\": \"data\": the frame is open for the axes the block writes, and the closing code of the group ends it only for the axes it names (Fanuc G51.1 and G50.1).",
@@ -534,6 +558,58 @@
             "properties": {
               "frame": {
                 "const": "open"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "frameEndsGroups"
+            ]
+          },
+          "then": {
+            "required": [
+              "frame"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "ratesFor"
+            ]
+          },
+          "then": {
+            "required": [
+              "wordsAreData"
+            ],
+            "properties": {
+              "wordsAreData": {
+                "const": true
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "frameFromStart": {
+                "const": true
+              }
+            },
+            "required": [
+              "frameFromStart"
+            ]
+          },
+          "then": {
+            "required": [
+              "frame",
+              "group"
+            ],
+            "properties": {
+              "frame": {
+                "const": "close"
               }
             }
           }
@@ -1943,6 +2019,11 @@
               }
             }
           ]
+        },
+        "turnsUnderFeedPerRev": {
+          "title": "Turns under feed per revolution",
+          "description": "true when the same word counts spindle revolutions, not seconds, while the feed per revolution is in force (Mazak series T). gEdit then leaves such a dwell out of the time estimate.",
+          "type": "boolean"
         },
         "lines": {
           "title": "Lines",

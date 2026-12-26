@@ -128,8 +128,8 @@ describe('a keyword that can be an address with a variable behind it', () => {
 });
 
 describe('matchKeyword', () => {
-  it('has all eleven built-in profiles to check', () => {
-    expect(PROFILES.map((p) => p.id).sort()).toEqual(['brother', 'fanuc-gcode', 'fanuc-lathe', 'haas', 'heidenhain-iso', 'heidenhain-klartext', 'mazak', 'okuma-osp', 'okuma-osp-mill', 'sinumerik', 'sinumerik-mill']);
+  it('has all twelve built-in profiles to check', () => {
+    expect(PROFILES.map((p) => p.id).sort()).toEqual(['brother', 'fanuc-gcode', 'fanuc-lathe', 'haas', 'heidenhain-iso', 'heidenhain-klartext', 'mazak', 'mazak-t', 'okuma-osp', 'okuma-osp-mill', 'sinumerik', 'sinumerik-mill']);
     expect(FIXTURE_LINES.length).toBeGreaterThan(1000);
   });
 

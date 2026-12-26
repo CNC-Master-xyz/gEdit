@@ -277,8 +277,11 @@ describe('the mill and the lathe against each other', () => {
     expect(scores(null, 'T12345').get(LATHE)).toBe(3);
     expect(scores(null, 'T12345').get(MILL)).toBe(0);
     // Two turret words, three points each over the mill: the rest is the spindle modes.
-    expect(insideFamily(null, turning)).toEqual({ by: 'score', margin: 12 });
-    expect(insideFamily(null, turning.replace(/T\d{5}/g, 'T1'))).toEqual({ by: 'score', margin: 6 });
+    // Beside its own child, Mazak series T (D7.7), the lathe wins on its priority with the same score.
+    const overMill = (text: string): number => scores(null, text).get(LATHE)! - scores(null, text).get(MILL)!;
+    expect(overMill(turning)).toBe(12);
+    expect(overMill(turning.replace(/T\d{5}/g, 'T1'))).toBe(6);
+    expect(insideFamily(null, turning)).toEqual({ by: 'priority', margin: 0 });
     expect(detectProfile(BUILTINS, '/work/a.nc', turning, MILL)).toBe(LATHE);
     const milling = readFixture('nc/ambiguous/mill-4digit-t.nc').replace(/T1(\d{3})/g, 'T10$1');
     expect(milling).toMatch(/T10\d{3}/);

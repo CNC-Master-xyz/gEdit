@@ -122,7 +122,7 @@ describe('a program in the ISO mode of a Siemens control (G291, G290)', () => {
 
   it('is the same for the profiles built on the Fanuc mill, and leaves the folder of a machine alone', () => {
     const of = (id: string): CompiledProfile => PROFILES.find((cp) => cp.profile.id === id)!;
-    for (const id of ['haas', 'mazak', 'brother', 'fanuc-lathe']) expect(of(id).profile.detect.yields, id).toEqual(of('fanuc-gcode').profile.detect.yields);
+    for (const id of ['haas', 'mazak', 'brother', 'fanuc-lathe', 'mazak-t']) expect(of(id).profile.detect.yields, id).toEqual(of('fanuc-gcode').profile.detect.yields);
     expect(of('sinumerik-mill').profile.detect.yields).toEqual(of('sinumerik').profile.detect.yields);
     // Every family a rule names has a profile.
     for (const cp of PROFILES) for (const rule of cp.re.detectYields) expect(PROFILES.some((other) => other.profile.grammar === rule.to)).toBe(true);

@@ -463,6 +463,7 @@
         "DPRNT",
         "BPRNT"
       ],
+      "maxLoopNumber": 127,
       "maxMCodes": 4,
       "maxWordDigits": 9,
       "plainTextRun": 3,

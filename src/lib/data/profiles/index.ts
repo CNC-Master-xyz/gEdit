@@ -24,6 +24,7 @@ import haas from './haas.json';
 import heidenhainIso from './heidenhain-iso.json';
 import heidenhainKlartext from './heidenhain-klartext.json';
 import mazak from './mazak.json';
+import mazakT from './mazak-t.json';
 import okumaOsp from './okuma-osp.json';
 import okumaOspMill from './okuma-osp-mill.json';
 import sinumerik from './sinumerik.json';
@@ -39,6 +40,9 @@ export const BUILTIN_PROFILE_SOURCES: readonly ProfileSource[] = [
   // D7.3: the Brother milling child of the Fanuc mill profile, picked on a marker of its own too.
   { raw: brother, origin: 'builtin' },
   { raw: fanucLathe, origin: 'builtin' },
+  // D7.7: the turning child of the Fanuc lathe profile for a Mazak control set to G-code series T.
+  // The milling profile above is series M, where the same numbers mean other things.
+  { raw: mazakT, origin: 'builtin' },
   { raw: heidenhainKlartext, origin: 'builtin' },
   // D7.4: the G-code language of the same controls. It stands alone: neither Fanuc's profile nor
   // the Klartext one is its parent.

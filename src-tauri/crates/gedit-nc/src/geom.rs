@@ -24,6 +24,7 @@ use crate::machine;
 use crate::modal::{self, RotaryState};
 use crate::path::{self, OrdMap, PathTracker, Step};
 use crate::re::Regex;
+use crate::thread_words;
 
 // ---------------------------------------------------------------------------
 // Tolerances and rounding (Q4-4)
@@ -152,12 +153,18 @@ pub fn lathe_mirror_axes(op: &LatheZMirror) -> &'static [&'static str] {
 /// D5-7: the machine setting that says whether Y turns with Z under the counter-spindle mirror.
 pub const COUNTER_SPINDLE_VARIANT: &str = "counterSpindleY";
 pub const COUNTER_SPINDLE_Y_STAYS: &str = "stays";
+/// Nobody has said how Y runs there: the mirror refuses a move along Y (Mazak series T).
+pub const COUNTER_SPINDLE_Y_UNKNOWN: &str = "unknown";
 
 /// Whether the document's machine turns Y with Z under the lathe Z mirror (D5-7).
 pub fn counter_spindle_y_turns(context: &Json) -> bool {
+    !counter_spindle_y_is(context, COUNTER_SPINDLE_Y_STAYS)
+}
+
+fn counter_spindle_y_is(context: &Json, choice: &str) -> bool {
     let params = machine::machine_params(context);
     let variants = dict(dict(params.get("params")).get("variants"));
-    variants.get(COUNTER_SPINDLE_VARIANT).as_str() != Some(COUNTER_SPINDLE_Y_STAYS)
+    variants.get(COUNTER_SPINDLE_VARIANT).as_str() == Some(choice)
 }
 
 /// The operations by the name a script and a finding use (`OPS`).
@@ -315,6 +322,7 @@ pub const REASONS: &[(&str, &[&str], &str)] = &[
     ("roughing-cycle", &["lathe-z-mirror"], "a roughing cycle that works from a contour (its finishing allowance along Z has a direction): gEdit mirrors G70 to G73 only together with both their blocks and their whole contour, and does not mirror the Okuma LAP"),
     ("lathe-cycle", &["lathe-z-mirror"], "a turning, grooving or drilling cycle; its parameters are not mirrored, so the cycle would work on the wrong side"),
     ("single-pass-taper", &["lathe-z-mirror"], "a turning or facing pass with a taper (R): whether the taper changes sign depends on the cycle; write the taper for the counter spindle by hand"),
+    ("counter-spindle-y", &["lathe-z-mirror"], "a move along Y: how Y runs on the counter spindle of this machine is not known. Choose it in the machine settings (Counter spindle), then mirror again"),
     ("chamfer-sign", &["lathe-z-mirror"], "a chamfer or a corner round whose sign gives the direction of the next move along the other axis; gEdit does not mirror it yet. Write it for the counter spindle by hand"),
 ];
 
@@ -337,6 +345,7 @@ pub const WARNINGS: &[(&str, &[&str], &str)] = &[
 
 /// The details of a refusal whose text is not the one of its reason ([`detail_text`]).
 const UNREAD_FRAME: &str = "unread:";
+const START_FRAME: &str = "start:";
 const OTHER_SYSTEM: &str = "system:";
 const UNKNOWN_SYSTEM: &str = "unknown-system:";
 const SECOND_AXIS: &str = "second-axis:";
@@ -360,6 +369,14 @@ pub fn tcp_table_system(setting: &str) -> String {
     format!("the table coordinate system ({})", setting)
 }
 
+/// `frameFromStart` (Mazak `G52.5`): `at` is the code, with its line where it is in force.
+pub fn start_frame_text(at: &str) -> String {
+    format!(
+        "{} is the first code that chooses the zero points, and it stands below a position: a parameter of the machine decides which ones hold above it, so gEdit cannot tell whether the positions above and below count from the same zero point. Write it before the first position",
+        at
+    )
+}
+
 /// The text of a refusal that names what it found, or `None` for the text of its reason.
 fn detail_text(item: &Refusal) -> Option<String> {
     let detail = item.detail.as_str();
@@ -377,6 +394,9 @@ fn detail_text(item: &Refusal) -> Option<String> {
                     "{} {}, and gEdit cannot read the positions under it as positions of the program. Move the path without it, or cancel it first",
                     at, place
                 ));
+            }
+            if let Some(at) = detail.strip_prefix(START_FRAME) {
+                return Some(start_frame_text(at));
             }
             if let Some(at) = detail.strip_prefix(UNKNOWN_SYSTEM) {
                 return Some(format!(
@@ -3628,6 +3648,9 @@ fn contour_in_scope(block: &Block, found: &(String, String)) -> bool {
     first[0] <= last[0]
 }
 
+/// Words that mean the same beside every cycle: none of them has a direction.
+const PLAIN_WORDS: [&str; 9] = ["N", "G", "M", "S", "T", "F", "E", "O", "L"];
+
 /// The words of a lathe roughing cycle block that the Z mirror changes the sign of, or
 /// `None` when one cannot be judged (`contour_flips`).
 pub fn contour_flips<'a>(
@@ -3662,6 +3685,24 @@ pub fn contour_flips<'a>(
         Op::LatheZMirror(mirror) => lathe_mirror_axes(mirror),
         _ => &[],
     };
+    let param_of = |address: &str| {
+        let is = |p: &&&Json| modal::py_str(p.get("address")).to_uppercase() == address;
+        declared.iter().find(is)
+    };
+    if !turned.is_empty() && thread_words::kept_by(&block.tracker.entries) {
+        // Mazak series T: `G71 P Q I K D F` in one line (MX, PDF page 31). No page says what I, K
+        // and D do, and an allowance along Z would have to turn.
+        let unread = block.tokens.iter().any(|token| {
+            let address = token.address.as_deref().unwrap_or("").to_uppercase();
+            token.kind == Kind::Word
+                && address.chars().count() == 1
+                && !PLAIN_WORDS.contains(&address.as_str())
+                && param_of(&address).is_none()
+        });
+        if unread {
+            return None;
+        }
+    }
     let mut out = Vec::new();
     for role in roles {
         let address = role.token.address.as_deref().unwrap_or("").to_uppercase();
@@ -3672,10 +3713,7 @@ pub fn contour_flips<'a>(
             Some(axis) if turned.contains(&axis.as_str()) => {}
             _ => continue,
         }
-        let param = declared
-            .iter()
-            .find(|p| modal::py_str(p.get("address")).to_uppercase() == address);
-        let param = param?;
+        let param = param_of(&address)?;
         let low = match param.get("min") {
             Json::Int(low) => Some(*low as f64),
             Json::Float(low) => Some(*low),
@@ -4835,6 +4873,9 @@ pub fn refusals_in<'a>(
                         }
                     }
                 }
+                if tracker.unread_turns.contains(rotary) {
+                    add("rotary-word", &format!("{rotary} (not known)"));
+                }
             }
         }
     }
@@ -4861,6 +4902,9 @@ pub fn refusals_in<'a>(
                         add("rotary-turned", &rotary);
                     }
                 }
+                if tracker.unread_turns.contains(&rotary) {
+                    add("rotary-turned", &format!("{rotary}, not known"));
+                }
             }
         }
     }
@@ -4868,6 +4912,16 @@ pub fn refusals_in<'a>(
     if lathe_z {
         for (reason, detail) in lathe_reasons(block, moving) {
             add(&reason, &detail);
+        }
+        if counter_spindle_y_is(context, COUNTER_SPINDLE_Y_UNKNOWN) {
+            let moves_y = |role: &&&WordRole| {
+                let value = role.token.value.as_ref();
+                role.axis.as_deref() == Some("Y")
+                    && value.is_none_or(|value| !lex::decimal_of(value).is_zero())
+            };
+            if let Some(role) = affected.iter().find(|role| moves_y(role)) {
+                add("counter-spindle-y", lex::py_strip(&role.token.text));
+            }
         }
         if !found.borrow().contains_key("roughing-cycle")
             && contour_flips(block, roles, op).is_none()
@@ -5032,8 +5086,13 @@ fn frame_detail(interp: &modal::ModalInterpreter, frame: &modal::CodeAt, line: b
     let unread = interp
         .code_entry(&frame.code)
         .is_some_and(|entry| entry.frame_unread);
+    let from_start = interp
+        .entry(&frame.code)
+        .is_some_and(crate::modal::from_start);
     if unread {
         format!("{}{}", UNREAD_FRAME, at)
+    } else if from_start {
+        format!("{}{}", START_FRAME, at)
     } else {
         at
     }

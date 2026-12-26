@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "mazak-t",
+  "profile": "mazak-t",
+  "template": "side-tapping",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 M200\nN120 G97 G99 S400 M203\nN130 G0 X54. Z-15. C0. M8\nN140 G88.2 X30. R4. F1.5 M203 M210\nN150 G80\nN160 M205\nN170 M202"
+}

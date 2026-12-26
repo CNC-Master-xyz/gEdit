@@ -22,6 +22,7 @@ use crate::run::{
 };
 use crate::script::{self, Outcome};
 use crate::tap_words::{self, same_letter, How, Mark, Values};
+use crate::thread_words;
 use crate::unread;
 use crate::word_marks::{set_spindle_word, Angle};
 
@@ -235,6 +236,9 @@ struct Counts {
     /// Words that are a position of the spindle and no speed (`sets.spindleWord`).
     angle: i64,
     tap: i64,
+    thread_kept: i64,
+    /// Speeds a tap or a thread may run at, where the text does not say which one it is.
+    unsettled: i64,
     tap_elsewhere: i64,
     /// Speeds in force where an ISO part starts below the selection.
     before_iso: i64,
@@ -824,6 +828,18 @@ fn report_tap(
 ) {
     let (code, tap_line) = (&mark.code, mark.line);
     let here = mark.how == How::Block || tap_line == line;
+    if let How::Unsettled(why) = mark.how {
+        counts.unsettled += 1;
+        let text = thread_words::unsettled_text(&word.name, code, tap_line, why);
+        findings.add(line, "warning", text);
+        return;
+    }
+    if thread_words::names(code) {
+        counts.thread_kept += 1;
+        let text = thread_words::speed_text(&word.name, code, tap_line, here, mark.is());
+        findings.add(line, "warning", text);
+        return;
+    }
     let spindles = if mark.spindles {
         " The program gives more than one spindle a speed and does not settle which of them taps, \
          so the speed of each of them is left."
@@ -1896,6 +1912,19 @@ fn summary(counts: &Counts, findings: &Findings, params: &Params) -> String {
         parts.push(format!(
             "{} left as written",
             count_text(counts.tap, "tapping speed", None)
+        ));
+    }
+    if counts.thread_kept > 0 {
+        parts.push(format!(
+            "{} left as written",
+            count_text(counts.thread_kept, "threading speed", None)
+        ));
+    }
+    if counts.unsettled > 0 {
+        parts.push(format!(
+            "{} left as written because a tap or a thread may run at {}",
+            count_text(counts.unsettled, "speed", None),
+            if counts.unsettled == 1 { "it" } else { "them" }
         ));
     }
     if counts.tap_elsewhere > 0 {

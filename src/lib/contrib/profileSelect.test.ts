@@ -130,14 +130,16 @@ describe('the picker entries', () => {
       mazak: 'Mazak EIA/ISO milling',
       brother: 'Brother CNC-C00 milling',
       'fanuc-lathe': 'Fanuc (ISO) lathe',
+      'mazak-t': 'Mazak EIA/ISO, G-code series T (turning)',
     };
     const entries = pickerEntries(
-      [info('fanuc-gcode'), info('haas', 'fanuc-gcode'), info('mazak', 'fanuc-gcode'), info('brother', 'fanuc-gcode'), info('fanuc-lathe', 'fanuc-gcode'), info('heidenhain-klartext')],
+      [info('fanuc-gcode'), info('haas', 'fanuc-gcode'), info('mazak', 'fanuc-gcode'), info('brother', 'fanuc-gcode'), info('fanuc-lathe', 'fanuc-gcode'), info('mazak-t', 'fanuc-lathe'), info('heidenhain-klartext')],
       (id) => names[id] ?? NAMES[id],
     );
     expect(entries).toEqual([
       { id: 'fanuc-gcode', label: 'Fanuc (ISO) · mill' },
       { id: 'fanuc-lathe', label: 'Fanuc (ISO) · lathe' },
+      { id: 'mazak-t', label: 'Mazak EIA/ISO, G-code series T (turning)' },
       { id: 'haas', label: 'Haas milling' },
       { id: 'mazak', label: 'Mazak EIA/ISO milling' },
       { id: 'brother', label: 'Brother CNC-C00 milling' },

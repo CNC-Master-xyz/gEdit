@@ -210,7 +210,7 @@ scenario('m6-lathe-detect', { timeout: 420 }, async (h) => {
   // M8 added the Okuma and the Sinumerik turning profiles (plan §5 M8, an intentional
   // change), so the picker offered five; M9 added the Sinumerik milling profile (P9, an
   // intentional change), D7.1 the Okuma machining centre, D7.2 the Haas and Mazak milling
-  // dialects, D7.3 Brother and D7.4 Heidenhain DIN/ISO, so it offers eleven: the three of M6 and those eight, asked for by
+  // dialects, D7.3 Brother, D7.4 Heidenhain DIN/ISO and D7.7 Mazak series T, so it offers twelve: the three of M6 and those nine, asked for by
   // name so that a registry which lost one of them fails here and not somewhere downstream.
   // Names that share their first words are listed as a family ("Sinumerik 840D · (milling)"):
   // M9 gave Sinumerik two members, as the Fanuc mill and lathe have been since M6, and D7.1
@@ -218,8 +218,8 @@ scenario('m6-lathe-detect', { timeout: 420 }, async (h) => {
   // so they keep their own names and follow the Fanuc family.
   const ungrouped = (/** @type {string} */ label) => label.replace(' · ', ' ')
   h.check(
-    'the dialect picker offers every profile the registry has: the three of M6 and, since M8, M9 and D7, Haas, Mazak, Brother, Heidenhain DIN/ISO, Okuma lathe and machining centre, Sinumerik and Sinumerik milling',
-    entries.length === ctx.profiles.list().length && entries.length === 11 && ['haas', 'mazak', 'brother', 'heidenhain-iso', 'okuma-osp', 'okuma-osp-mill', 'sinumerik', 'sinumerik-mill'].every((id) => entries.some((e) => ungrouped(e.label) === ctx.profiles.profile(id).name)),
+    'the dialect picker offers every profile the registry has: the three of M6 and, since M8, M9 and D7, Haas, both Mazak dialects, Brother, Heidenhain DIN/ISO, Okuma lathe and machining centre, Sinumerik and Sinumerik milling',
+    entries.length === ctx.profiles.list().length && entries.length === 12 && ['haas', 'mazak', 'mazak-t', 'brother', 'heidenhain-iso', 'okuma-osp', 'okuma-osp-mill', 'sinumerik', 'sinumerik-mill'].every((id) => entries.some((e) => ungrouped(e.label) === ctx.profiles.profile(id).name)),
     entries.map((e) => e.label),
   )
   h.check('the mill and the lathe are listed as one family, under the part of the name they share', millEntry !== undefined && latheEntry !== undefined && head !== '' && head !== millName, {

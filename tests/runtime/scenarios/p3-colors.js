@@ -38,6 +38,7 @@ const GOLDENS = [
   ['fanuc-lathe', 'system-b', 'nc'],
   ['haas', 'basics', 'nc'],
   ['mazak', 'basics', 'eia'],
+  ['mazak-t', 'basics', 'nc'],
   ['brother', 'basics', 'nc'],
   ['okuma-osp', 'lathe', 'MIN'],
   ['okuma-osp-mill', 'basics', 'MIN'],

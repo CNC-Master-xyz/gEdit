@@ -1,0 +1,9 @@
+{
+  "profile": "fanuc-lathe",
+  "items": [
+    {"kind":"comment","line":1,"text":"WRITTEN FOR GEDIT - SYNTHETIC TEST PROGRAM, NOT FOR A MACHINE"},
+    {"kind":"program","line":3,"text":"O4400","endLine":17},
+    {"kind":"tool","line":6,"text":"T1","tool":"01","endLine":17},
+      {"kind":"end","line":15,"text":"M30"}
+  ]
+}

@@ -157,6 +157,7 @@ describe('the shipped Fanuc databases', () => {
       'heidenhain',
       'heidenhain-iso',
       'mazak',
+      'mazak-t',
       'okuma',
       'okuma-mill',
       'sinumerik',

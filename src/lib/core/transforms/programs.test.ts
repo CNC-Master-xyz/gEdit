@@ -106,7 +106,8 @@ describe('the profile members of P4d (§6.6)', () => {
       // M98, G65/G66/G66.1, and since the owner's answer of 2026-10-20 G72.1/G72.2, M96 and M198.
       // D7.2: Haas lists its own (M98, M97, G65/G66, G150), Mazak its own (M98, G65/G66, M96).
       // D7.3: Brother its own (M98, G65/G66, M96).
-      const own: Record<string, number> = { 'fanuc-gcode': 5, 'fanuc-lathe': 5, haas: 4, mazak: 3, brother: 3 };
+      // D7.7: Mazak series T its own (M98, G65/G66/G66.1, M96, and the contour program A of G70 to G72).
+      const own: Record<string, number> = { 'fanuc-gcode': 5, 'fanuc-lathe': 5, haas: 4, mazak: 3, brother: 3, 'mazak-t': 4 };
       if (own[profile.id] !== undefined) expect(calls, profile.id).toHaveLength(own[profile.id]);
       else expect(calls, profile.id).toBeUndefined();
     }

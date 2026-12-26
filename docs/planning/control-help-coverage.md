@@ -10,7 +10,8 @@ dialects ([step D7.2](more-dialects.md#d72-haas-milling-and-mazak-eiaiso)) follo
 Brother ([step D7.3](more-dialects.md#d73-brother-and-hurco-nc)). Heidenhain DIN/ISO
 ([step D7.4](more-dialects.md#d74-heidenhain-diniso)) was added after it, in a first version.
 [Step D7.6](more-dialects.md#d76-presets-and-small-profiles) added two channel presets and no code
-entries.
+entries. [Step D7.7](more-dialects.md#d77-the-manuals-of-2026-12-26) added Mazak in G-code series T,
+for turning.
 
 The source is the manuals knowledge base: about 1,300 control and machine manuals, German and
 English, searched and read page by page. Nothing in gEdit is copied from a manual: code numbers,
@@ -29,12 +30,13 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 | Brother CNC-C00 milling | 325 | 275 | 43 (42) | 0 | 29 of its own |
 | Fanuc lathe, system A | 175 | 6 | 19 (17) | 8 | 15 |
 | Fanuc lathe, system B | 177 | 4 | 19 (17) | 2 of its own | 6 of its own |
+| Mazak EIA/ISO, series T (turning) | 189 | 132 | 16 (15) | 0 | 13 of its own |
 | Heidenhain Klartext | 159 | 11 | 45 (37) | 10 | 29 |
 | Heidenhain DIN/ISO, first version | 423 | 423 | 172 (67) | 0 | 0 |
 | Okuma OSP lathe | 196 | 18 | 32 (23) | 8 | 16 |
 | Okuma OSP machining centre | 436 | 436 | 39 (26) | 0 | 31 |
 | Sinumerik, turning and milling | 372 | 16 | 41 (37) | 11, and 1 program start for milling | 24, and 1 |
-| **Together** | | **1477** | | **50** | **244** |
+| **Together** | | **1609** | | **50** | **257** |
 
 "Cycles" are the code entries of the group `cycle` (and Okuma's LAP codes); "with a form" means
 the entry lists its words, so Edit Cycle and the hover can explain each one. The lathe sets
@@ -102,6 +104,16 @@ or on real output. Mazatrol and turning are not covered.
 Gaps: codes named but not described in the manuals (`G10.1`, `G61.4`, `G2.2`, `G3.2`), the
 turning and multi-tasking codes and the builder's M codes; where only a figure explains a word of
 a cycle, the text sends the reader to the figure; no cycle is written out.
+
+## Mazak EIA/ISO, G-code series T (turning)
+
+Source: the EIA/ISO programming manual of the Matrix control, H740PB0031E ([the
+paper](syntax/mazak-integrex.md)). The dialect is a child of the Fanuc lathe: 65 new entries, 67
+replaced, 51 removed, 13 templates of its own. Everything is review pending; nothing was tried on a
+control or on a real program.
+
+Gaps: the M code list of the machine; codes that the G list names and no page describes (`G41.2`,
+`G42.2`, `G43.4`, `G43.5`, `G10.1`); no cycle is written out.
 
 ## Brother milling
 
