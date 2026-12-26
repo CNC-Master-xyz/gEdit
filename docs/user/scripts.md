@@ -205,12 +205,13 @@ your own script: it is listed on the **Scripts** tab beside the built-in command
 **Tools** tab, and neither replaces the other.
 
 **Commands that need positions.** On a dialect whose positions gEdit does not read
-([Heidenhain DIN/ISO](dialects.md#heidenhain-diniso), or a profile of yours that says
-`syntax.positionsUnread`), Scale feed rates, Expand Drilling Cycles, Extents, Statistics and
+([Heidenhain DIN/ISO](dialects.md#heidenhain-diniso) and
+[Fagor](dialects.md#fagor-cnc-8065-and-8070), or a profile of yours that says `syntax.positionsUnread`), Scale feed rates, Expand Drilling Cycles, Extents, Statistics and
 Time, Address arithmetic, Translate, Rotate, Mirror and the Backplot refuse the whole program,
 before any form opens: *gEdit does not read the positions of Heidenhain DIN/ISO programs
 yet.* (The message names your dialect, and in the app also the command that did not run.) This
-holds wherever the command is started from, and for `gedit-nc run`.
+holds wherever the command is started from, and for `gedit-nc run`. On Fagor, Scale spindle speeds refuses
+in the same way (*gEdit does not read the spindle speeds of …*; `syntax.speedsUnread` in a profile).
 
 The same commands refuse a **Sinumerik program that switches to the ISO dialect**: *G291 in line 40
 switches this program to the ISO dialect, and gEdit reads its positions in the Siemens language
@@ -524,6 +525,9 @@ On an Okuma machining centre the tool is the `T` in the `M06` block, or the last
 a `T` alone only prepares the next tool.
 
 On a Brother program the tool is the `T` in the `G100` or `M6` block, or the last one before it.
+
+On Fagor it is the `T` in the `M6` block, or the last one before it. A tool change in a stored text
+(`"NAME"`), in a called program or by `#ROTATEMZ` is not seen.
 `L` in that block names the tool after it, so a later change without `T` is that tool; `L0`
 unloads.
 
@@ -626,8 +630,8 @@ data the dialect does not have is not run; the general checks run on every diale
 | **Control language** | warning | A code that switches the control to its ISO dialect (Sinumerik `G291`), and an ISO part above the first `G290` of a program. When the program has an ISO part with blocks in it, **Travel** is left out and the report says so |
 | **Profile targets** | error | Lathe: the `P` and `Q` blocks of a roughing or finishing cycle missing, or `P` after `Q` |
 | **Call in a profile** | error | Lathe: a subprogram call inside such a `P` to `Q` profile |
-| **Jump target** | error, warning | A jump to a block or label that is not in the program; a target written on two lines; `GOTOF` to a label above, `GOTOB` to one below. A jump to a name that no label has but that begins labels which exist (`GOTOF TOOL` over `TOOL_1_0:`) is a string variable the check cannot see, and is not reported. A target that is worked out while the program runs (`GOTOF "STEP_"<<COUNTER`, `GOTOF R10`) is not judged either |
-| **DO and END** | error | Loop numbers outside 1 to 3, an `END` with no `DO`, loops that cross, a `DO` never ended |
+| **Jump target** | error, warning | A jump to a block or label that is not in the program; a target written on two lines; `GOTOF` to a label above, `GOTOB` to one below. A jump to a name that no label has but that begins labels which exist (`GOTOF TOOL` over `TOOL_1_0:`) is a string variable the check cannot see, and is not reported. A target that is worked out while the program runs (`GOTOF "STEP_"<<COUNTER`, `GOTOF R10`) is not judged either. On Fagor: `$GOTO`, `#RPT` and `#ABORT` with a number or a `[NAME]` |
+| **DO and END** | error | Loop numbers outside 1 to 3, an `END` with no `DO`, loops that cross, a `DO` never ended. On Fagor the check is called **$ words in pairs** and looks at `$IF`, `$SWITCH`, `$FOR`, `$WHILE` and `$DO`: an end with no beginning, a pair that is never closed, pairs that cross, `$ELSE` or `$CASE` in the wrong place. `$IF … $GOTO` in one block needs no `$ENDIF`. It runs on whole programs only |
 | **Words in a block** | error | Two speed words or two tool words in one block; more M codes than the control takes (Okuma: eight). Two `T` words with an `M6` (`N20 T7 T8 M6`, the tool in the spindle and the one to fetch) are fine on a milling profile, and so are the words of a message |
 | **Tool word** | warning | A tool word the machine's tool-word format does not describe, and tool words of different lengths in one file. Only where the machine itself states the format. An Okuma machine set to *Three-digit offsets* states it, so a six-digit `T010101` is reported there: it is no tool change under that reading |
 | **Program name** | error | A program name that shares its block with other words |
@@ -635,9 +639,9 @@ data the dialect does not have is not run; the general checks run on every diale
 | **Digits** | error | A word with more digits than the control stores (Fanuc: eight), once converted to increments, under every reading the machine or the presets allow |
 | **Machine reading** | info | A dimension word without a decimal point whose value depends on how the machine reads numbers, see below |
 | **Tape marker** | error | A `%` inside a comment, which ends the program when the tape is read in. Not on Klartext, which has no tape marker: `; INPUT 50...150 %` is fine |
-| **Comment** | error | A comment opened and not closed on its line |
+| **Comment** | error | A comment opened and not closed on its line. On Fagor also a `#COMMENT BEGIN` with no `#COMMENT END` behind it, and an end with no beginning |
 | **Brackets** | error | Brackets or quotes that are not balanced in a block, or a `)` with no `(`. An unclosed string or `[` runs to the end of its line, so a comment behind it is read as part of it: *a string is opened with " and not closed on its line*, *a [ is opened and not closed on its line*, and on Sinumerik *a ( is opened and not closed on its line* |
-| **Lower case** | info | Lower-case addresses outside comments and strings, on a control that reads upper case |
+| **Lower case** | info | Lower-case addresses outside comments and strings, on a control that reads upper case. Not on Fagor: the manuals do not say whether it reads lower case |
 | **Characters** | warning, error | Characters outside ASCII outside comments (warning); blocks longer than the control takes (error) |
 | **Stop** | info | Every program stop and optional stop, as a list |
 
@@ -855,7 +859,7 @@ that stopped it is listed with its line and its reason.
 | **Mazak EIA/ISO** | none |
 | **Brother** | `G73`, `G83` (with `X`, `Y`, `Z`, `R`, `Q`, `F`, `K` only), `G81` (`X`, `Y`, `Z`, `R`, `F`, `K`), `G82` (the same and `P`) |
 | **Heidenhain Klartext** | cycles `200` (drilling) and `201` (reaming), called with `M99`, `CYCL CALL` or `CYCL CALL POS` |
-| **Heidenhain DIN/ISO** | none: the command [refuses](#the-built-in-commands) |
+| **Heidenhain DIN/ISO**, **Fagor** | none: the command [refuses](#the-built-in-commands) |
 | **Sinumerik** | `CYCLE81`, `CYCLE82`, `CYCLE83` (with `VARI=1`), `CYCLE85`, `CYCLE86`, `CYCLE89`, also under `MCALL` |
 
 **What it writes.** On Fanuc, a cycle block and every block that runs the cycle again
@@ -2100,7 +2104,7 @@ never has to.
 | `[[params]]` | One block for each question the form asks ([Parameters](#parameters)) |
 
 `profiles` lists dialect ids — `fanuc-gcode`, `haas`, `mazak`, `brother`, `fanuc-lathe`, `heidenhain-klartext`, `heidenhain-iso`,
-`okuma-osp`, `okuma-osp-mill`, `sinumerik`, `sinumerik-mill` — compared exactly: a script for `fanuc-gcode` is
+`fagor-8065`, `okuma-osp`, `okuma-osp-mill`, `sinumerik`, `sinumerik-mill` — compared exactly: a script for `fanuc-gcode` is
 not offered on `fanuc-lathe`, `haas`, `mazak` or `brother`, and one for `sinumerik` is not offered on `sinumerik-mill`. An
 empty list means every dialect, and an id gEdit does not know is not reported.
 
@@ -2238,8 +2242,8 @@ ends at the end of the document.
 
 `profile` is the dialect profile as gEdit reads it. A script that moves or computes positions
 should stop when `profile["syntax"].get("positionsUnread")` is true: gEdit does not read the
-positions of that dialect (Heidenhain DIN/ISO), and it cannot call a built-in command to do
-it for you.
+positions of that dialect (Heidenhain DIN/ISO, Fagor), and it cannot call a built-in command to do
+it for you. `speedsUnread` says the same of the spindle speeds (Fagor).
 
 Also set for you: `PYTHONUTF8=1` and `PYTHONIOENCODING=utf-8` (so comments with umlauts
 survive on Windows), and `PYTHONDONTWRITEBYTECODE=1`, which keeps `__pycache__` out of your

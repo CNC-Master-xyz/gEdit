@@ -8,7 +8,8 @@ machining-centre dialect ([step D7.1](more-dialects.md#d71-okuma-osp-machining-c
 later, with a code database of 436 entries and 31 templates. The Haas and Mazak EIA/ISO milling
 dialects ([step D7.2](more-dialects.md#d72-haas-milling-and-mazak-eiaiso)) followed, and then
 Brother ([step D7.3](more-dialects.md#d73-brother-and-hurco-nc)). Heidenhain DIN/ISO
-([step D7.4](more-dialects.md#d74-heidenhain-diniso)) was added after it, in a first version.
+([step D7.4](more-dialects.md#d74-heidenhain-diniso)) was added after it, in a first version, and Fagor CNC 8065/8070
+milling ([step D7.7](more-dialects.md#d77-the-manuals-of-2026-12-26)), in a first version too.
 [Step D7.6](more-dialects.md#d76-presets-and-small-profiles) added two channel presets and no code
 entries.
 
@@ -31,10 +32,11 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 | Fanuc lathe, system B | 177 | 4 | 19 (17) | 2 of its own | 6 of its own |
 | Heidenhain Klartext | 159 | 11 | 45 (37) | 10 | 29 |
 | Heidenhain DIN/ISO, first version | 423 | 423 | 172 (67) | 0 | 0 |
+| Fagor CNC 8065/8070 milling, first version | 344 | 344 | 23 (14) | 0 | 0 |
 | Okuma OSP lathe | 196 | 18 | 32 (23) | 8 | 16 |
 | Okuma OSP machining centre | 436 | 436 | 39 (26) | 0 | 31 |
 | Sinumerik, turning and milling | 372 | 16 | 41 (37) | 11, and 1 program start for milling | 24, and 1 |
-| **Together** | | **1477** | | **50** | **244** |
+| **Together** | | **1821** | | **50** | **244** |
 
 "Cycles" are the code entries of the group `cycle` (and Okuma's LAP codes); "with a form" means
 the entry lists its words, so Edit Cycle and the hover can explain each one. The lathe sets
@@ -188,6 +190,19 @@ program.
 Gaps: nothing for the TNC7; turning and grinding codes beyond their names; how a cycle
 definition over several lines stands in a file (so no templates, and Edit Cycle only changes
 written values).
+
+## Fagor CNC 8065/8070 milling
+
+Sources: the CNC 8065 programming manual (Ref. 1309) and, for the 8070, the quick reference (Ref.
+0706), the milling cycles manual (Ref. 0809), the error list (Ref. 0804) and the examples (Ref.
+0402); [the syntax note](syntax/syntax-fagor.md), with the page of every entry in its section 12.
+The dialect ships in a **first version**: gEdit reads the program and neither its positions nor its
+speeds. 344 entries and 26 addresses in a code file of its own, no templates. Everything is
+review pending; nothing was tried on a control or on a real program.
+
+Gaps: the cycle words come from the 8070 manual, because the 8065 cycle manual is missing; `G210`,
+`G211`, `G212` and `#PROBE` have no words; the lathe model, the conversational cycles and the
+machine builder's `G180`–`G189` and `G380`–`G399` are not described.
 
 ## Okuma OSP lathe
 
@@ -347,7 +362,6 @@ what the manuals carry and what is missing. A control is also named here so nobo
 
 | Control | Manuals there | What they carry, and what is missing |
 |---|---|---|
-| Fagor 8070 (milling) | A quick guide (44 p.), a milling cycles manual (166 p.), programming examples (102 p.), alarms | The full G and M lists (quick guide, p. 13–15), the flow-control statements such as `$IF` and `$FOR` (p. 40), the canned cycles, and the block syntax as the examples show it (`N1:` labels, `#RPT[N1,N2]`, `T4D1 M6`; examples, p. 82–84). Missing: the programming manual, and with it the rules for comments, the meaning of a number without a point and the form of the `#` statements. Decided in D7.6: no profile before that manual is there |
 | Selca S3000/S4000 | A function reference (68 p.) | Every G function with its words, for example `G48` for tool length compensation (p. 10–11) and `G81` with its `D8=` to `D11=` words (p. 19–20): enough for code help. Missing: the program structure (header, comments, subprogram files), so no profile |
 | Star SV-20 | The G table (4 p.), the M tables of both heads (12 p. each), a tool page | A Fanuc-style lathe with Star's own codes, such as the plane selections `G150`, `G154` and `G158`. Lists only, and the scan reads badly, so every code needs checking on the page. A preset on the Fanuc lathe profile at most |
 | Deckel Dialog 4 | A programming course (56 p.) | The G functions, the addresses and the cycles as a course lists them (p. 41–56). An old control with meanings of its own: `G17` is length compensation in +Z (p. 55). Missing: a reference manual |

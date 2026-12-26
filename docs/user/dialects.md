@@ -17,19 +17,20 @@ change only what differs.
 
 ## In brief
 
-- Eleven dialects ship: Fanuc mill, Haas milling, Mazak EIA/ISO milling, Brother milling, Fanuc lathe, Heidenhain Klartext, Heidenhain DIN/ISO, Okuma OSP lathe, Okuma OSP machining centre, Sinumerik 840D turning and milling. The status bar shows which one a program has.
+- Twelve dialects ship: Fanuc mill, Haas milling, Mazak EIA/ISO milling, Brother milling, Fanuc lathe, Heidenhain Klartext, Heidenhain DIN/ISO, Fagor CNC 8065/8070 milling, Okuma OSP lathe, Okuma OSP machining centre, Sinumerik 840D turning and milling. The status bar shows which one a program has.
 - gEdit picks the dialect from the file extension and the content (the first 400 non-empty lines). Content beats extension. A dialect you pick by hand is remembered for that file.
 - A **Haas**, **Mazak** or **Brother** program opens with its own dialect only when it has a code or a form of a block that only that control writes. Otherwise it opens as **Fanuc**: set the dialect by hand or through the machine.
 - **Heidenhain DIN/ISO** is a first version: gEdit reads the program, but refuses every command that changes or computes positions ([details](#heidenhain-diniso)).
+- **Fagor CNC 8065/8070, milling** is a first version too: it refuses the commands that change or compute positions, feeds or speeds. A plain program opens as Fanuc or Sinumerik: set the dialect by hand ([details](#fagor-cnc-8065-and-8070)).
 - An Okuma machining-centre program opens with its own dialect, **Okuma M**, when it shows a milling mark such as `G56 H…`. Without one it opens as the lathe: set the dialect by hand. A control with no profile is read by the closest dialect.
 - Changing the dialect changes nothing in the text. If the status bar shows the wrong one, click it and choose.
 - The code help is written for the subset CAM systems emit. Your control's manual is the authority.
 
 | On this page | |
 |---|---|
-| [What ships](#what-ships), [Which dialect a file gets](#which-dialect-a-file-gets), [When gEdit is not sure](#when-gedit-is-not-sure) | The eleven profiles and how one is chosen |
+| [What ships](#what-ships), [Which dialect a file gets](#which-dialect-a-file-gets), [When gEdit is not sure](#when-gedit-is-not-sure) | The twelve profiles and how one is chosen |
 | [What a profile decides](#what-a-profile-decides) | Comments, block numbers, tool changes, program start and end |
-| [Haas](#the-haas-milling-profile), [Mazak](#the-mazak-eiaiso-milling-profile), [Brother](#the-brother-milling-profile), [The Fanuc lathe](#the-fanuc-iso-lathe-profile), [Heidenhain DIN/ISO](#heidenhain-diniso), [Okuma lathe](#the-okuma-osp-lathe-profile), [Okuma machining centre](#the-okuma-osp-machining-centre-profile), [Sinumerik turning](#the-sinumerik-840d-turning-profile), [Sinumerik milling](#milling-on-sinumerik) | What is special to each |
+| [Haas](#the-haas-milling-profile), [Mazak](#the-mazak-eiaiso-milling-profile), [Brother](#the-brother-milling-profile), [The Fanuc lathe](#the-fanuc-iso-lathe-profile), [Heidenhain DIN/ISO](#heidenhain-diniso), [Fagor](#fagor-cnc-8065-and-8070), [Okuma lathe](#the-okuma-osp-lathe-profile), [Okuma machining centre](#the-okuma-osp-machining-centre-profile), [Sinumerik turning](#the-sinumerik-840d-turning-profile), [Sinumerik milling](#milling-on-sinumerik) | What is special to each |
 | [Names, texts and keywords](#names-texts-and-keywords-that-are-read-as-such), [Codes added from the control manuals](#codes-added-from-the-control-manuals) | What the code help covers |
 | [What the checks and the arithmetic read](#what-the-checks-and-the-arithmetic-read-from-a-dialect), [Other controls](#other-controls), [Writing your own profile](#writing-your-own-profile) | The rest |
 
@@ -44,6 +45,7 @@ change only what differs.
 | **Fanuc (ISO) lathe** | `Fanuc T` | Turning programs for Fanuc-style lathe controls, in G-code system A or B |
 | **Heidenhain Klartext** | `Heidenhain` | Klartext conversational programs (`BEGIN PGM` … `END PGM`) |
 | **Heidenhain DIN/ISO** | `TNC DIN/ISO` | The G-code language of the Heidenhain TNC milling controls (`.I` files). A first version: see [Heidenhain DIN/ISO](#heidenhain-diniso) |
+| **Fagor CNC 8065/8070, milling** | `Fagor` | Milling programs in the text language of the Fagor CNC 8065 and 8070. A first version: see [Fagor](#fagor-cnc-8065-and-8070) |
 | **Okuma OSP lathe** | `Okuma` | Turning programs for Okuma OSP lathe controls of the OSP-P200L kind: one or two turrets, the C axis and driven tools |
 | **Okuma OSP machining centre** | `Okuma M` | Milling programs for Okuma OSP machining-centre controls of the OSP-P200M kind |
 | **Sinumerik 840D (turning)** | `Sinumerik` | Turning programs for Siemens Sinumerik 840D controls, written in the control's own language |
@@ -89,6 +91,9 @@ profile:
      number (`N99999999 %NAME G71 *`), decides for Heidenhain DIN/ISO on its own. Short of
      that, a label `G98 L4`, a Q-parameter function such as `D01 Q9 P01 …`, a cycle with `Q`
      words, a tool call such as `T4 G17 S…` and blocks that end in `*` point at it;
+   - a flow word such as `$IF` or `$GOTO`, a `#` statement with a name such as `#MSG` or `#CS ON`, a
+     `%L NAME` header, a variable such as `V.P.DEPTH`, `G159=7` or `M3.S1` points at Fagor more than
+     hundreds of ordinary lines point elsewhere. Nothing else does;
    - a `%_N_NAME_MPF` header (also when it is written as a comment, `;%_N_NAME_MPF`) or a `;$PATH=` line decides for Sinumerik on its own; short of
      that, a cycle call such as `CYCLE83(…)`, `T="…"`, `LIMS=`, `DIAMON`, `MSG(…)`, and —
      counting even on a line that moves `Y`, so a milling program is not outscored by its own
@@ -441,7 +446,7 @@ mostly does — and gEdit reads either one; a value keeps whichever mark it was 
 when a script rewrites it.
 
 **Typing.** Every shipped profile also decides two things about how the editor behaves while
-you type, and they are the same on all eleven: letters typed in code are made upper case (a
+you type, and they are the same on all twelve: letters typed in code are made upper case (a
 comment, a string and free text are left as typed), and a key press that would run two
 blocks together is refused. See [Typing](README.md#typing-forced-upper-case-and-no-accidental-joins);
 a profile of your own can change either one.
@@ -454,6 +459,9 @@ The program map lists what each profile calls worth listing:
   subprogram calls, `STOP` and the program end;
 - for **Heidenhain DIN/ISO**, the first line, `;` comments and `* -` headings, labels (not
   `G98 L0`), label and program calls, `G38`, `M0` and `M1` stops, and the program end;
+- for **Fagor**, the parts of the file (`%NAME`, `%L NAME`), whole-line comments, the text of
+  `#MSG ["…"]`, `[NAME]` labels, calls (`L`, `LL`, `#CALL`, `#PCALL`, `#MCALL`, `#EXEC`), `M0` and `M1`
+  stops and the ends (`M30`, `M2`, `M17`, `M29`, `#RET`);
 - for **Okuma**, the `O` program names, the operation comments (a whole-line comment, or a
   sequence number with nothing but a comment behind it, as in `N2 (CENTRE DRILL)`), named
   sequences such as `NLAP1`, `CALL O…` and `MODIN O…`, the G-code macro calls (`G161`–`G176`,
@@ -1063,6 +1071,151 @@ Check these by hand.
 - **A tool call while `M128` is on** is not reported, although the control wants `M128` off first.
 - **Templates:** none ship.
 
+## Fagor CNC 8065 and 8070
+
+*Fagor CNC 8065/8070, milling*, `Fagor` in the status bar, is for milling programs in the text
+language of the Fagor CNC 8065 and 8070: G codes with `#` statements, `$` words and variables
+between them. **This is a first version:** gEdit reads the program, helps with the codes, lists the
+tools, numbers and cleans up. Every command that changes or computes positions, feeds or speeds
+refuses it.
+
+It was written from the programming manual of the CNC 8065 (Ref. 1309) and four older manuals of
+the CNC 8070. **Nothing was tried on a control, and no real program was available**: check what
+you read against your own control.
+
+- **The 8070.** No programming manual of it was available. Its quick reference, its cycle manual, its
+  error list and its examples show the same codes, the same `#`, `$` and `V.` forms and the same
+  block rules. It has fewer functions, and gEdit does not say which ones are missing.
+- **The 8055 language is not covered.** An 8065 can be switched to it. It is another language, and
+  gEdit reads such a program wrongly.
+- **Lathe programs are not covered.** The same cycle numbers mean other cycles there.
+
+### How it is chosen
+
+gEdit chooses this dialect by itself when the program has one of these forms, which no other dialect
+writes:
+
+| Form | Example |
+|---|---|
+| A flow word | `$IF P1>2`, `$GOTO N90`, `$ENDFOR` |
+| A `#` statement with a name | `#MSG ["READY"]`, `#CS ON [1]`, `#COMMENT BEGIN` |
+| A local subroutine | `%L HOLES` |
+| A variable | `V.A.ORGT[1].X`, `V.P.DEPTH` |
+| A work offset or a radius by number | `G159=7`, `G263=10` |
+| A spindle behind an M code | `M3.S1` |
+
+**A plain program has none of them.** A program from a CAM system with G codes, `T` and `M6` only
+looks like Fanuc or Sinumerik and opens as one of the two: **set the dialect by hand**. gEdit
+remembers the choice for that file. No file extension belongs to this dialect; for a folder that holds
+only such programs, a [profile of your own](profiles.md#when-your-profile-is-used) can name the
+folder.
+
+**The same numbers mean other things than on Fanuc.** When a program with one of the forms above is
+open under another dialect, the cleanups and the scripts that replace text refuse it, name the line
+and offer **Change Dialect…**.
+
+| Code | On Fanuc | On Fagor |
+|---|---|---|
+| `G10` | data setting | ends the mirror image; `G11` to `G14` switch it on |
+| `G20` | inch | chooses the axes of the plane |
+| `G30` | second reference point | sets the origin for polar moves |
+| `G53` | machine coordinates, for its block | ends the work offset and stays in force |
+| `G73` | peck drilling | **rotates the coordinates** |
+| `G74` | left-hand tapping | runs to the reference points |
+| `G81` to `G88` | `Z` is the depth, `R` the reference plane | **`Z` is the reference plane, `I` the depth** |
+| `G83` | `Q` is the peck | `I` is the peck, `J` the number of pecks |
+| `G92` | sets the coordinates | the same, and it stays after `M30` |
+
+### What works
+
+| | |
+|---|---|
+| **Reading** | Colouring, code help, the inspector and the program map (the parts that start with `%`, comments and messages, `[NAME]` labels, calls, stops and ends) |
+| **Tool List** | The `T` of the `M6` block, or the last `T` before it, with feed and speed. It does not see a tool change inside a stored text (`"NAME"`), inside a called program, or by `#ROTATEMZ`. The words behind `#PCALL`, `#MCALL` and `G180` to `G189`, and the point numbers of `G160` to `G165`, are no tool, no feed and no speed |
+| **Renumber** | Numbers the blocks and changes the numbers behind `$GOTO`, `#ABORT` and in `#RPT [N30,N40]` with them. See [below](#fagor-block-numbers) |
+| **Remove Block Numbers** | Keeps every number that a jump, a repeat or `#ABORT` names, and every number with a colon (`N90:`) |
+| **Check Program** | Part of it: `$` words in pairs, `#COMMENT BEGIN` and `END` in pairs, jump targets, brackets, the program frame, words in a block, spindle, stops and others. A missing `M30` is not reported, because the control does not need it. Checks that need a position or a machine setting do not run |
+| **Insert Spaces** | Puts a blank between packed words. Names, paths, texts, `NR3` and `M3.S1` stay in one piece |
+| **Remove Comments** | `(…)`, `; …` and whole comments from `#COMMENT BEGIN` to `#COMMENT END`. Texts in quotes stay |
+| **Convert Case** | Changes the code. Labels, variables, names, paths and texts stay as written. Lower case asks first: the manuals do not say that the control reads it |
+| **Edit Cycle** | Changes the words of a drilling cycle. A calculated value (`I[P1*2]`) stays as it is |
+| **Text commands** | Compare (also review mode), Block Skip, Remove Empty Lines, print and search |
+
+**A comment over several lines** (`#COMMENT BEGIN` to `#COMMENT END`) is comment for every command:
+no block number, no tool, no upper case while you type.
+
+### Fagor: block numbers
+
+- `N90:` with a colon is a place to jump to, and it may stand beside a plain `N90`. A jump to `N90`
+  goes to the one with the colon if there is one. Renumber keeps the colon, and never adds one.
+- `[NAME]` labels are not touched.
+- Lines inside a comment over several lines get no number.
+- **Renumber and Remove Block Numbers refuse a program they cannot be sure of, and name the line:** a
+  jump to a calculated number (`$GOTO N[P1]`), an `N` in the middle of a block, a stored text the
+  program uses but does not define, and a comment over several lines that is not closed. The same goes
+  for `G66`, `G68` and `G69` with the words `S` and `E`, which name blocks on the lathe.
+- When only a part is selected, the jumps in the whole program are looked at.
+
+Example. Before and after Renumber:
+
+```text
+N1 G90 G71            N10 G90 G71
+N2: G1 X10 F500       N20: G1 X10 F500
+N5 G1 X20             N30 G1 X20
+N7 $IF P1<5 $GOTO N2  N40 $IF P1<5 $GOTO N20
+N9 M30                N50 M30
+```
+
+### Fagor: what refuses, and why
+
+**Translate, Rotate, Mirror, Address Arithmetic, Expand Drilling Cycles, Scale Feed Rates, Extents,
+Statistics and Time and the Backplot** refuse the whole program with one sentence:
+
+> gEdit does not read the positions of Fagor CNC 8065/8070, milling programs yet.
+
+**Scale Spindle Speeds** refuses too:
+
+> gEdit does not read the spindle speeds of Fagor CNC 8065/8070, milling programs yet.
+
+This is deliberate. In a cycle `Z` is the reference plane and `I` the depth, `I` has several other
+meanings, a rotation, a scale or a mirror image may be on from an earlier program, and what `G90` or
+`G71` is without a word in the program is a setting of the machine. `F` can be a time and, in a tap, a
+pitch; `S` can be an angle, a factor, a point number or a value handed to a subroutine. A command
+that guessed would write a result that looks right and is wrong.
+
+**Remove Spaces** refuses because `LL HOLES` and `#CS ON` need their blank.
+
+### Fagor: code help
+
+gEdit knows 344 codes: the G and M codes, the `#` statements, the `$` words and the functions of
+formulas, and 26 addresses. Every entry is marked *review pending*.
+
+- **The words of the drilling, pocket and pattern cycles** (`G81` to `G88`, `G160` to `G165`) **come
+  from manuals of the CNC 8070**; the 8065 manual names these cycles and refers to a cycle manual we do
+  not have. The help text of each cycle says so.
+- **`G210`, `G211` and `G212`** (bore and thread milling) have a name only.
+- **`G84`** (tapping) has no word for the pitch: it works with the `F` and the `S` in force.
+- `G180` to `G189` and `G380` to `G399` call subroutines of the machine builder. gEdit cannot know what
+  they do.
+
+There are **no templates** and no machine configuration for this dialect.
+
+### Fagor: not read yet
+
+Check these by hand.
+
+- **Several channels.** `#MEET`, `#WAIT` and `#SIGNAL` have help, but gEdit does not compare the waits
+  of two files.
+- **Called programs.** `L`, `LL`, `#CALL`, `#PCALL`, `#MCALL` and `#EXEC` are read as calls and not
+  followed. A missing `%L` part is not reported.
+- **Stored texts** (`#DEF "NAME"="…"`) are not put in place, so a tool, a stop or an end in one is not
+  seen by the Tool List and Check Program.
+- **The state shown by the hover and the inspector.** After `#SCALE [1]` a scale is still shown as on.
+  `S1=1500` does not change the speed shown. `S90` in front of `M19` is shown as a speed; it is an angle.
+- **The spindle check** says nothing after `M3.S1`, `M5.S2` or a stored text, because gEdit does not
+  know which spindle is meant.
+- **Colouring** gives a move to a variable (`G1 X=P1`) no motion colour.
+
 ## The Okuma OSP lathe profile
 
 For turning programs of the kind CAM posts write for OSP lathe controls: moves, feeds and
@@ -1663,6 +1816,7 @@ the dialects give them:
 | **Fanuc mill** | Which codes start and stop the spindle and which moves are rapid; the states the control refuses a code in (`G28`, `G53` and the drilling cycles under tool centre point control; `G43.4` and `G43.5` while `G68` is on, although a tilted plane (`G68.2`, `G68.3`, `G68.4`) and tool centre point control may run together; `G53.1` outside a tilted plane); `G65` as a program call that hands its arguments over, and a word limit of eight digits. `G15` and `G16` (polar coordinates) are described and count as a frame, like `G51` (scaling), `G51.1` (mirror), `G12.1` (polar interpolation), `G7.1` (cylindrical interpolation) and `G68` (rotation). The drilling cycles `G73`, `G74`, `G76`, `G81` to `G89` carry the `R` plane that a Z shift moves |
 | **Fanuc lathe** | The same, except that it has no `G43.4` or `G43.5`; address arithmetic moves the drilling cycles `G83` to `G89` with the shift (their `Z`, and `X` for `G87` to `G89`), and the multiple repetitive cycles by their contour blocks; the `R` of a drilling cycle is a distance from the start level in system A, where it is left as written, and in system B it follows `G90`/`G91` or a machine parameter, so a block with `R` is refused there. The other lathe cycles are refused and listed |
 | **Heidenhain DIN/ISO** | Positions are not read, so the commands that need them [refuse](#what-refuses-and-why). Check Program and the tool list read the tool call (`T`, without `M6`), the cycle definitions and their calls (`G79`, `M99`, `M89`), and `M91`/`M92` while `M128` is on |
+| **Fagor CNC 8065/8070** | Positions, feeds and speeds are not read, so the commands that need them [refuse](#fagor-what-refuses-and-why). Check Program and the tool list read `T` and `M6`, the ends of a program and of its subroutines, the `$` words and the jump targets |
 | **Heidenhain Klartext** | Cycles 200 to 209, 240, 241, 251 to 253, 256 to 258, 262 to 265 and 267 hold `Q203`, the surface, which a Z shift moves; **202** (boring), **208** (bore milling) and **262** (thread milling) are described. The pole `CC` is shifted with an `X` or `Y` shift. `PLANE` needs `MOVE`, `TURN` or `STAY`, and `TOOL CALL` and `M91`/`M92` are refused while `M128` is on. A modal call (`M89`) runs on polar moves (`LP`, `CP`, `CTP`) as well as on `L` moves. The tool axis comes from `TOOL CALL`, which decides the plane. Address arithmetic leaves the absolute points of an FK contour as written and warns. `END PGM` is the closing record and takes no skip mark. Cycle 19 and `PLANE SPATIAL` with all angles zero end the tilted plane for the scripts (a zero tilt turns no axis) |
 | **Okuma OSP lathe** | A limit of eight M codes in a block; `G96` and `G97` need `S`; `M110` stands alone; `G140`, `G141`, `G15` and `G16` are refused under constant surface speed or nose-radius compensation, and `G17`, `G18` and `G119` under radius compensation; the LAP shape between `G81` and `G80` is not a cut. No cycle is shifted by address arithmetic |
 | **Okuma OSP machining centre** | Two `T` words with a tool change are accepted and there is no limit on the number of `M` codes; the travel check compares the positions under `G15 H0` and in a `G16 H0` block, which are machine coordinates, and not those of another `G16 Hn`; no cycle is written out. What is refused is listed [above](#what-the-commands-do-not-do-on-this-dialect) |
@@ -1913,15 +2067,6 @@ waits, but the everyday codes mean other things: `G59` adds a shift, `G70` is a 
 minute and per revolution. `G97 V25 X10` works out a speed from a cutting speed and a diameter,
 so its `X10` is no move. `L1=20` sets a variable. You can edit such a program. Do not let gEdit
 transform, scale or compute it, and do not trust the code help.
-
-### Fagor 8070
-
-gEdit has no Fagor dialect, because the programming manual is missing. The documents we have name
-comments in round brackets and over several lines (`#COMMENT BEGIN` to `#COMMENT END`), but not the
-exact rules for them, and gEdit takes the lines of the second kind for code. The program opens as Fanuc or Sinumerik because many words look alike, but the
-meanings differ: `G73` is a rotation and no drilling cycle, `G20` chooses the plane, and in the
-cycles from `G81` on `Z` is the reference plane and `I` the depth. You can edit such a program.
-Do not let gEdit transform, scale or compute it, and do not trust the code help.
 
 ## Writing your own profile
 

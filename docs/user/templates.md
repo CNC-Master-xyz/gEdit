@@ -633,7 +633,7 @@ of it, and a template of yours does not need it.
 
 ## What ships
 
-gEdit ships 244 built-in templates, every one marked *Review pending*. Heidenhain DIN/ISO has
+gEdit ships 244 built-in templates, every one marked *Review pending*. Heidenhain DIN/ISO and Fagor have
 none. The names are as the
 Insert panel shows them. Bold are the ones shown first in their group, the others follow them.
 The panel files them under the headings *Program*, *Tool change*, *Drilling*, *Tapping*,

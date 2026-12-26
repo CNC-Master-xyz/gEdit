@@ -28,7 +28,7 @@ The note for step D7.6 of the [plan for more dialects](../more-dialects.md#d76-p
 | 2b. Index | **Do not do it**: what the manuals say is already shipped as `sinumerik-2channel-archive`. Two corrections to that preset | [§2.3](#23-index-do-not-do-it) |
 | 2c. DMG MORI | **Do less**: no machine preset; one channel preset for the two-channel structure programs. The shipped presets give false reports on them | [§2.4](#24-dmg-mori-do-less) |
 | 3. Sinumerik ISO dialect | **Do less** than a mode: a pair of detection rules (`G291` and `G290`) and the guide. The code entries and the warning exist already | [§3](#3-the-sinumerik-iso-dialect) |
-| 4. Fagor 8070 | **Do not do it** until the programming manual is there | A paragraph in the guide; the list of what the manual has to settle ([§4](#4-fagor-8070-milling)) |
+| 4. Fagor 8070 | **Do not do it** until the programming manual is there (it arrived on 2026-12-26: [§4](#4-fagor-8070-milling)) | A paragraph in the guide; the list of what the manual has to settle ([§4](#4-fagor-8070-milling)) |
 
 The plan expected no surprises. There are five:
 
@@ -492,6 +492,12 @@ Replace the sentence in "Milling on Sinumerik", and add to "Other controls":
 
 ## 4. Fagor 8070 milling
 
+> **Overtaken on 2026-12-26.** The programming manual of the CNC 8065 arrived. It settles the points
+> of §4.3 and the language now has a note of its own, [syntax-fagor.md](syntax-fagor.md), and a first
+> version of a dialect ([D7.7](../more-dialects.md#d77-the-manuals-of-2026-12-26)). This section stays as
+> the record of what was known before; its verdict "do not do it" and the guide text in it are no
+> longer valid.
+
 ### 4.1 Sources
 
 | Short | Source |
@@ -588,4 +594,4 @@ In "Other controls", in the manner of the Hurco BNC paragraph:
 4. **Builders' names in preset labels:** the Fanuc lathe has them already (Nakamura-Tome, Star). Fine for Citizen, WFL and DMG MORI too?
 5. **DMG MORI:** the names `1000.MPF` and `2000.MPF` come from training books. Are they what posts write?
 6. **Mixed Sinumerik programs:** refuse the position commands for the whole run when the program holds a `G291`?
-7. **Fagor:** can the programming manual of the 8070 be found? If nobody asks for this control, take it off the plan.
+7. **Fagor:** can the programming manual of the 8070 be found? If nobody asks for this control, take it off the plan. Answered on 2026-12-26: the 8065 manual arrived.

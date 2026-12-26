@@ -17,7 +17,7 @@ Each finished part is committed to `dev`. This plan is step **D7** of
 [part D of the finish plan](v1.2-finish.md#d-after-v120).
 
 gEdit reads nine dialects on `dev`, those of D7.1 and D7.2 included, ten with the Brother
-dialect of D7.3 and eleven with the Heidenhain DIN/ISO dialect of D7.4. The manuals knowledge base holds enough for more controls
+dialect of D7.3 and eleven with the Heidenhain DIN/ISO dialect of D7.4; the Fagor dialect of D7.7 (branch `d7/fagor`) is the twelfth. The manuals knowledge base holds enough for more controls
 and a set of machine presets. Which manuals are there, with pages, is on
 [the control help coverage page](control-help-coverage.md#controls-in-the-knowledge-base-that-gedit-has-no-profile-for);
 this page says in what order to build them, what each one costs and what has to be decided
@@ -332,7 +332,7 @@ added to the knowledge base.
 | Mixed Sinumerik programs | The commands that need positions, and Scale spindle speeds, refuse the program; the text commands, Edit Cycle and templates refuse where they would get the ISO part wrong. The blocks above a first `G290` are an ISO part only when one of them shows a mark of the ISO dialect, such as `(TEXT)` or `G04 X2.` | Mirror and Address arithmetic changed a dwell; Extents and the Backplot took it for a position; the speed of a tap was scaled without its feed |
 | Citizen Cincom | No preset; the guide gives the channel patterns (the owner's decision, 2026-12-26) | The tool list would be wrong for `T0300` |
 | Traub TX8i | No preset | The everyday codes mean other things than on a Fanuc lathe, and no page shows how the channels stand in a file. A profile of its own, or nothing |
-| Fagor 8070 | No profile in D7.6; since 2026-12-26 in work as [D7.7](#d77-the-manuals-of-2026-12-26) | At the time there was no programming manual; the rules for comments are only hinted at (quick guide p. 40; alarm 8203, p. 139) |
+| Fagor 8070 | No profile in D7.6; since 2026-12-26 a first version as [D7.7](#d77-the-manuals-of-2026-12-26) | At the time there was no programming manual; the rules for comments are only hinted at (quick guide p. 40; alarm 8203, p. 139) |
 
 **Done** (on the branch `d7/presets`, not landed): the five first rows, with tests and the user
 guide. On the way, a fault of the shipped Sinumerik presets was fixed: a wait that names its
@@ -356,7 +356,7 @@ Nothing was tried on a machine, and no real program of these builders was availa
    built), and so does Scale spindle speeds, which does not know the tapping cycles of the ISO
    part. Is that right?
 7. **Fagor:** can the programming manual of the 8070 be found? If nobody asks for this control, it
-   goes off the plan.
+   goes off the plan. Answered on 2026-12-26: the 8065 programming manual arrived ([D7.7](#d77-the-manuals-of-2026-12-26)).
 
 Open items are in [TODO.md](../../TODO.md) under *Presets (D7.6), still open*.
 
@@ -382,8 +382,20 @@ as the paper proves:
 - **Fagor 8065/8070:** [the syntax note](syntax/syntax-fagor.md) is written (2026-12-26). Its
   verdict: a syntax family of its own, milling first; the first version colours, explains,
   lists tools, renumbers and cleans up, and refuses every command that changes or computes
-  positions, feeds or speeds. The build runs on the branch `d7/fagor`. The 8060 is not named
-  and the 8055 language is not covered.
+  positions, feeds or speeds. The 8060 is not named and the 8055 language is not covered.
+  **Built on the branch `d7/fagor` (2026-12-26), cut 1 of the note with Renumber.** Profile
+  `fagor-8065` ("Fagor CNC 8065/8070, milling", `Fagor` in the status bar), syntax family `fagor`,
+  344 code entries, no templates, no machine settings, no file extension. It runs the Tool List,
+  part of Check Program, Renumber, Remove Block Numbers, Remove Comments, Insert Spaces, Convert
+  Case, Block Skip, Edit Cycle and Compare. Translate, Rotate, Mirror, Address Arithmetic, Expand
+  Drilling Cycles, both scale commands, Extents, Statistics and Time, the Backplot and Remove
+  Spaces refuse. It opens by itself only on the marks of §8.1 of the note; a plain CAM program has
+  to be set by hand. The reader learned comments over several lines, `#` and `$` words, `M3.S1`,
+  `N90:` and references in brackets, each as a profile option that is off for every other dialect;
+  the editor and the crate are held together by `tests/fixtures/fagor-8065/reader.json`. The name,
+  the refusals and the cut were decided in the working session, not by the owner. Nothing was tried
+  on a control, and no real program was available. Open: *Fagor, still open* in
+  [TODO.md](../../TODO.md).
 - **Mazak Integrex, EIA/ISO turning:** [the paper](syntax/mazak-integrex.md) is written
   (2026-12-26). The class book does not carry it; the facts come from the Matrix EIA/ISO
   manual for the Integrex IV that the knowledge base already held (H740PB0031E). Its verdict:

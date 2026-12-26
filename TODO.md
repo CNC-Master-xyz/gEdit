@@ -243,13 +243,29 @@ Dialect `heidenhain-iso` ([D7.4](docs/planning/more-dialects.md#d74-heidenhain-d
 - [ ] **How is a `G200` definition saved** in a file: one line, lines with `~`, or plain lines?
 - [ ] **D7 line:** which of the rest of D7 are wanted, and whether a first release with every position command refusing is worth shipping.
 
+## Fagor, still open
+
+Dialect `fagor-8065` ([D7.7](docs/planning/more-dialects.md#d77-the-manuals-of-2026-12-26); [the syntax note](docs/planning/syntax/syntax-fagor.md)), milling, a first version with positions, feeds and speeds not read. Nothing was tried on a control, and no real program was available. A `/` separates blocks.
+
+- [ ] **Before it lands:** the second reading by runs, the full gate on a pull request and your review of the 344 code entries ([the list](docs/planning/reviews/code-data.md#fagor-cnc-80658070-milling-added-with-d77)).
+- [ ] **Decided in the working session, for you to confirm:** the name "Fagor CNC 8065/8070, milling"; milling before turning; no file extension; Scale Spindle Speeds refuses. The 8060 is not named, because no manual proves it.
+- [ ] **One real program** (your machine, a post-processor or a programming station), and the file extension it has.
+- [ ] **The cycle manual of the 8065**, milling and turning. The words of `G81` to `G88` and `G160` to `G165` are from the 8070 manual; `G210` to `G212` have none.
+- [ ] **A plain program cannot be told from Fanuc or Sinumerik.** Is a question wanted when a program has the cycle form with `Z` and `I` and no `R` (`G81 Z2 I-10`)?
+- [ ] **Not settled by any manual; a look at a control answers them:** whether small letters are read and whether names differ by case; the order of execution inside one block; nested brackets in a comment and a comment behind a `#` statement; how conversational cycles are stored; whether a repeat target without a colon is taken (the 8065 manual says no, the 8070 examples show it); the longest name.
+- [ ] **Second step:** Scale Spindle Speeds (an `S` behind `G72`, with `M19`, in `G160`, behind `G180` or `#PCALL` is no speed), then a lathe profile of its own (`G66`, `G68`, `G69`, `G81` to `G89` and `G160` to `G163` mean other things there).
+- [ ] **Later:** the waits between channels in separate files (`#MEET`, `#WAIT`, `#SIGNAL`); positions, only with real programs.
+- [ ] **Stored texts** (`#DEF "NAME"="…"`), called programs and `#ROTATEMZ`: a tool change or an end in one is not seen by the Tool List and Check Program. A missing `%L` part is not reported.
+- [ ] **Inspector:** a scale stays shown after `#SCALE [1]`; `S1=1500` does not change the speed shown; `S90 M19` shows a speed; `G1 X=P1` has no motion colour. The spindle check is silent after `M3.S1`.
+- [ ] **The refusal sentence** reads "… of Fagor CNC 8065/8070, milling programs yet", because it takes the name of the dialect as it is.
+
 ## Presets (D7.6), still open
 
 On `dev` since 2026-12-26 (pull request #8; [D7.6](docs/planning/more-dialects.md#d76-presets-and-small-profiles)); nothing was tried on a machine, and no real program of these builders was available.
 
 - [ ] **Citizen, Renumber:** on a machine set up by hand with the patterns of the guide, Renumber numbers the group lines (`N10 $1`, `N70 $2`), and then no group is found. The guide says it. A fix needs a way for a machine to say that its section lines take no number. (No Citizen preset: decided 2026-12-26.)
 - [ ] **A real Citizen file and a real Traub file**, as they leave the machine or the post. A few lines with invented numbers are enough.
-- [x] **The programming manual of the Fagor 8070.** The 8065 programming manual arrived on 2026-12-26; the Fagor dialect is in work ([D7.7](docs/planning/more-dialects.md#d77-the-manuals-of-2026-12-26)).
+- [x] **The programming manual of the Fagor 8070.** The 8065 programming manual arrived on 2026-12-26; a first version of the dialect is on the branch `d7/fagor` (*Fagor, still open*).
 - [ ] **DMG MORI:** the file names `1000.MPF` and `2000.MPF` come from training books. Are they what posts write?
 - [ ] **WFL:** is a warning wanted for the diameter switch inside `TLCH1` and `TLCH4`, or is the paragraph in the guide enough?
 - [ ] **Mixed Sinumerik programs, what only shows the program:** the tool list, the program map, hover and completion read the ISO part as Siemens code. The guide says what is wrong ([dialects.md](docs/user/dialects.md#sinumerik-in-iso-mode)).
@@ -266,7 +282,7 @@ On `dev` since 2026-12-26 (pull request #8; [D7.6](docs/planning/more-dialects.m
 One milestone at a time, each when the owner says so: [part D of the finish plan](docs/planning/v1.2-finish.md#d-after-v120).
 
 - D1 NC correctness, D2 speed, D3 code leftovers, then the rest of part D.
-- D7 more dialects: [the plan](docs/planning/more-dialects.md) is started on the owner's word (2026-12-25). D7.1 (Okuma machining centre) is on `dev` (pull request #4, 2026-12-26); your review of its 436 code entries and 31 templates is open ([D7.1](docs/planning/more-dialects.md#d71-okuma-osp-machining-centre)). D7.2 (Haas and Mazak milling) is on `dev` (pull request #5, 2026-12-26); your review of its 274 code entries and 73 templates is open ([D7.2](docs/planning/more-dialects.md#d72-haas-milling-and-mazak-eiaiso)), and its open points are under *Haas and Mazak, still open*. D7.3: Brother is on `dev` (pull request #6, 2026-12-26; *Brother, still open*); Hurco is dropped (*Hurco, dropped*). D7.4: Heidenhain DIN/ISO, a first version, is on `dev` (pull request #7, 2026-12-26; *Heidenhain DIN/ISO, still open*). D7.5 (Philips MillPlus IT) and Hurco are dropped (2026-12-26). D7.7: the three papers from the five manuals of 2026-12-26 are written (Fagor 8065/8070, Mazak series T for the Integrex, Okuma OSP-P300S additions); the Fagor and Okuma builds run on their branches, the Mazak build follows ( [D7.7](docs/planning/more-dialects.md#d77-the-manuals-of-2026-12-26)). D7.6: channel presets and the Sinumerik ISO dialect are on `dev` (pull request #8, 2026-12-26; *Presets (D7.6), still open*).
+- D7 more dialects: [the plan](docs/planning/more-dialects.md) is started on the owner's word (2026-12-25). D7.1 (Okuma machining centre) is on `dev` (pull request #4, 2026-12-26); your review of its 436 code entries and 31 templates is open ([D7.1](docs/planning/more-dialects.md#d71-okuma-osp-machining-centre)). D7.2 (Haas and Mazak milling) is on `dev` (pull request #5, 2026-12-26); your review of its 274 code entries and 73 templates is open ([D7.2](docs/planning/more-dialects.md#d72-haas-milling-and-mazak-eiaiso)), and its open points are under *Haas and Mazak, still open*. D7.3: Brother is on `dev` (pull request #6, 2026-12-26; *Brother, still open*); Hurco is dropped (*Hurco, dropped*). D7.4: Heidenhain DIN/ISO, a first version, is on `dev` (pull request #7, 2026-12-26; *Heidenhain DIN/ISO, still open*). D7.5 (Philips MillPlus IT) and Hurco are dropped (2026-12-26). D7.7: the three papers from the five manuals of 2026-12-26 are written (Fagor 8065/8070, Mazak series T for the Integrex, Okuma OSP-P300S additions); the Fagor dialect is built on its branch as a first version (*Fagor, still open*), the Okuma build runs on its branch, the Mazak build follows ( [D7.7](docs/planning/more-dialects.md#d77-the-manuals-of-2026-12-26)). D7.6: channel presets and the Sinumerik ISO dialect are on `dev` (pull request #8, 2026-12-26; *Presets (D7.6), still open*).
 - Not planned: [the roadmap](docs/planning/roadmap.md#not-planned). Native menus on Windows and Linux are in it.
 
 ## Wave Y — later (left over from Wave X)

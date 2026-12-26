@@ -24,7 +24,8 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Mazak EIA/ISO milling | `mazak.json` | 126 |
 | Brother milling | `brother.json` | 275 |
 | Heidenhain DIN/ISO | `heidenhain-iso.json` | 423 |
-| **Total** | | **1804** |
+| Fagor CNC 8065/8070 milling | `fagor-8065.json` | 344 |
+| **Total** | | **2148** |
 
 The 244 templates have their own page: [templates.md](templates.md).
 
@@ -712,3 +713,20 @@ real program.
 | [ ] | Marks that make the commands read or leave a block | (of the above) | [what is read](../../user/dialects.md#heidenhain-diniso) | Tapping cycles (their speed is left), tool words that are no tool call, and cycle calls. |
 | [ ] | Entries marked not verified | 10 | syntax note §11 | `D25`, the polar `APPR` and `DEP` forms, `FMAXT`, `FUNCTION PROG PATH`, `SEL CORR-TABLE` and `FUNCTION CORRDATA`. |
 
+## Fagor CNC 8065/8070 milling: added with D7.7
+
+File `fagor-8065.json`: 344 entries and 26 addresses, every entry `"review": "pending"`
+(counted in the file), 4 of them also marked not verified. No templates. The manual and the page of
+every entry are in [the syntax note, section 12](../syntax/syntax-fagor.md#12-where-each-code-entry-comes-from).
+Written from the 8065 programming manual and, for the words of the cycles, the 8070 cycle manual;
+not tried on a control or on a real program.
+
+| Done | Entries | Count | What to check |
+|---|---|---|---|
+| [ ] | G codes | 146 | Label, description, group, and what is active at power-on. The words of `G81` to `G88` and `G160` to `G165` are those of the 8070: are they the same on an 8065? |
+| [ ] | M codes | 17 | Label and description; `M8` and `M9` are named in the manual and not explained. |
+| [ ] | `#` statements | 139 | Label and description. |
+| [ ] | `$` words | 17 | Label and description. |
+| [ ] | Functions and the call word | 25 | Label and description. |
+| [ ] | Address texts | 26 | The meaning of each letter. |
+| [ ] | Not verified | 4 | `G210`, `G211`, `G212` and `#PROBE`: which words do they take? |

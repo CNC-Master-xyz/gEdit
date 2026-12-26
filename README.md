@@ -4,7 +4,7 @@ A desktop editor for CNC programs, for the people who run the machines. It is th
 after the post-processor has run: read the program, find your way around it, check it, clean it
 up, renumber it, compare it with the last version, and save it without changing a byte you did
 not ask to change. It works offline, and it reads Fanuc, Heidenhain Klartext and DIN/ISO, Okuma
-OSP and Sinumerik 840D programs.
+OSP, Sinumerik 840D and Fagor CNC 8065/8070 programs.
 
 ![The gEdit main window](docs/screenshots/main-window.png)
 
@@ -33,9 +33,9 @@ Then follow the [quick start](docs/user/start.md).
 
 ## What it does
 
-- **Dialects and machines.** Eleven dialects, Haas, Mazak EIA/ISO, Brother, Heidenhain DIN/ISO
-  (a first version that reads the program but not its positions) and the Okuma machining
-  centre among them, detected from the extension and the content. You
+- **Dialects and machines.** Twelve dialects, Haas, Mazak EIA/ISO, Brother, the Okuma machining
+  centre, Heidenhain DIN/ISO and Fagor CNC 8065/8070 milling (two first versions that read the
+  program but not its positions) among them, detected from the extension and the content. You
   tell gEdit once what your control does with a number without a decimal point; without that
   it refuses to guess. [Dialects](docs/user/dialects.md), [machines](docs/user/machines.md).
 - **Work you cannot lose.** A file you open and save unchanged is byte for byte the same. A
