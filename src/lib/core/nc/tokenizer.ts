@@ -173,6 +173,9 @@
 //     value reader of every address (`AA-5.5`, `BB.5`; `AA90X10` is `AA` then `X`). A longer
 //     run (`AAX1`), a name with no value (`AA`), `AA=10` and `AA(1)` keep their readings;
 //     without the setting `AA90` stays one `unknown` token and a lone `QQ0` a call.
+//   - D7.4: a long address (`syntax.longAddresses`, `MB40`, `DR-0,1`, `P01 +2`) is found by the
+//     same scan, `longNameAt`, with looser rules: the value may stand behind blanks, be a sign
+//     alone or be missing. Only on a profile with packed words.
 //
 // Two program markers are not in any profile field and are read from the punched-tape
 // convention instead: `%` as the first character of a line, unless the profile uses `%`
@@ -350,12 +353,22 @@ interface LexSpec {
   /** M12.5 `syntax.plainTextRun`; 0 when the profile does not set it. */
   plainTextRun: number;
   /**
-   * P4h `syntax.extraAxisNames` (§6.10 rule 13): the key is the name as the line is compared
-   * (upper case unless the profile is case sensitive), the value the name as listed.
+   * The names of more than one character a word may start with, longest first:
+   * `syntax.longAddresses` (D7.4) and `syntax.extraAxisNames` (P4h, §6.10 rule 13).
    */
-  extraAxes: ReadonlyMap<string, string>;
-  /** The first characters of the extra axis names, both cases unless case sensitive. */
-  extraAxisLeads: ReadonlySet<number>;
+  longNames: readonly LongName[];
+  /** The first characters of the long names, both cases unless case sensitive. */
+  longNameLeads: ReadonlySet<number>;
+}
+
+/** One entry of `LexSpec.longNames`. */
+interface LongName {
+  /** As the line is compared: upper case unless the profile is case sensitive. */
+  key: string;
+  /** As listed in the profile. */
+  name: string;
+  /** An extra axis of the machine: its value has to be a number written straight behind it. */
+  axis: boolean;
 }
 
 /**
@@ -545,15 +558,21 @@ function buildSpec(cp: CompiledProfile): LexSpec {
     colonLeads.add(name.charCodeAt(0));
     if (!caseSensitive) colonLeads.add(name.toLowerCase().charCodeAt(0));
   }
-  const extraAxes = new Map<string, string>();
-  const extraAxisLeads = new Set<number>();
-  for (const name of Array.isArray(syntax.extraAxisNames) ? syntax.extraAxisNames : []) {
-    if (typeof name !== 'string' || !/^[A-Za-z]+$/.test(name)) continue;
-    const key = caseSensitive ? name : name.toUpperCase();
-    if (extraAxes.has(key)) continue;
-    extraAxes.set(key, name);
-    extraAxisLeads.add(key.charCodeAt(0));
-    if (!caseSensitive) extraAxisLeads.add(key.toLowerCase().charCodeAt(0));
+  const longNames: LongName[] = [];
+  const addLongNames = (list: unknown, shape: RegExp, axis: boolean): void => {
+    for (const name of Array.isArray(list) ? list : []) {
+      if (typeof name !== 'string' || !shape.test(name)) continue;
+      const key = caseSensitive ? name : name.toUpperCase();
+      if (!longNames.some((known) => known.key === key)) longNames.push({ key, name, axis });
+    }
+  };
+  if (syntax.wordSeparatorRequired !== true) addLongNames(syntax.longAddresses, /^[A-Za-z][A-Za-z0-9]+$/, false);
+  addLongNames(syntax.extraAxisNames, /^[A-Za-z]+$/, true);
+  longNames.sort((a, b) => b.key.length - a.key.length);
+  const longNameLeads = new Set<number>();
+  for (const { key } of longNames) {
+    longNameLeads.add(key.charCodeAt(0));
+    if (!caseSensitive) longNameLeads.add(key.toLowerCase().charCodeAt(0));
   }
   const callPattern = stickyPattern(syntax.callTargets?.pattern, `${cp.flags}y`);
   const callAfter = canonicalKeywords(syntax.callTargets?.after);
@@ -612,8 +631,8 @@ function buildSpec(cp: CompiledProfile): LexSpec {
     labelAfter: canonicalKeywords(syntax.labelAfter),
     declareAfter: canonicalKeywords(syntax.declareAfter),
     plainTextRun: typeof plainTextRun === 'number' && Number.isInteger(plainTextRun) && plainTextRun >= 2 ? plainTextRun : 0,
-    extraAxes,
-    extraAxisLeads,
+    longNames,
+    longNameLeads,
   };
 }
 
@@ -669,7 +688,7 @@ export function lexSpec(cp: CompiledProfile): LexSpec {
   return spec;
 }
 
-export type { CommentMarker, KeywordEntry, LexSpec };
+export type { CommentMarker, KeywordEntry, LexSpec, LongName };
 
 /** Compares `literal` against the line at `p`, honouring the profile's case rule. */
 function matchLiteral(line: string, p: number, literal: string, caseSensitive: boolean): boolean {
@@ -776,25 +795,43 @@ function lettersEndAt(line: string, p: number, limit: number): number {
 }
 
 /**
- * P4h (§6.10 rule 13): the name of an extra axis of the machine at `p` (`syntax.extraAxisNames`)
- * as listed, when a run of letters starts at `p`, is exactly that name and has a value start
- * behind it: a digit, a point, or a sign followed by a digit or a point. Null otherwise.
+ * The long name at `p` (`LexSpec.longNames`) with the value behind it, or null. The longest
+ * name that fits wins; none starts behind a letter or `_`.
+ *
+ * An extra axis of the machine (P4h, §6.10 rule 13) is a whole run of letters with a number
+ * straight behind it: a digit, a point, or a sign followed by a digit or a point.
+ *
+ * A long address (D7.4) reads its value as a packed address of one letter does, blanks in
+ * front of it included (`P01 +2`), takes a sign alone (`DR-`) and may stand without a value
+ * (`P05 X+80`). It is not the start of a longer run of letters (`SPA` in `SPATIAL`), and one
+ * that ends in a digit takes no unsigned number directly behind it: `DR20` is `DR` with 20.
  */
-function extraAxisAt(line: string, p: number, limit: number, spec: LexSpec): { name: string; end: number } | null {
+function longNameAt(line: string, p: number, limit: number, spec: LexSpec): { long: LongName; end: number; value: ValueRead | null } | null {
   if (p > 0) {
     const before = line.charCodeAt(p - 1);
     if (isLetter(before) || before === UNDERSCORE) return null;
   }
-  const end = lettersEndAt(line, p, limit);
-  const run = line.slice(p, end);
-  const name = spec.extraAxes.get(spec.caseSensitive ? run : run.toUpperCase());
-  if (name === undefined || end >= limit) return null;
-  const isPoint = (c: number): boolean => c === spec.decimalPoint || (spec.decimalPointAlt !== NO_CHAR && c === spec.decimalPointAlt);
-  const first = line.charCodeAt(end);
-  if (isDigit(first) || isPoint(first)) return { name, end };
-  if ((first === PLUS || first === MINUS) && end + 1 < limit) {
-    const next = line.charCodeAt(end + 1);
-    if (isDigit(next) || isPoint(next)) return { name, end };
+  const startsNumber = (at: number): boolean => {
+    const c = at < limit ? line.charCodeAt(at) : NO_CHAR;
+    return c !== NO_CHAR && (isDigit(c) || c === spec.decimalPoint || c === spec.decimalPointAlt);
+  };
+  for (const long of spec.longNames) {
+    const end = p + long.key.length;
+    if (end > limit || !matchLiteral(line, p, long.key, spec.caseSensitive)) continue;
+    const next = end < limit ? line.charCodeAt(end) : NO_CHAR;
+    if (long.axis) {
+      if (!startsNumber(end) && !((next === PLUS || next === MINUS) && startsNumber(end + 1))) continue;
+      const value = readValue(line, end, limit, spec, false);
+      if (value) return { long, end, value };
+      continue;
+    }
+    const numbered = isDigit(line.charCodeAt(end - 1));
+    if (numbered && startsNumber(end)) continue;
+    const q = skipSpace(line, end, limit);
+    const value = readValue(line, q, limit, spec, q === end);
+    if (value) return { long, end, value };
+    if (!numbered && next !== NO_CHAR && isIdentifierStart(next)) continue;
+    return { long, end, value: null };
   }
   return null;
 }
@@ -1721,18 +1758,22 @@ export function tokenizeLine(line: string, cp: CompiledProfile, prev?: LineState
       }
     }
 
-    // P4h (§6.10 rule 13; T123): an extra axis of the machine with its value (`AA90`), after
-    // the assignment (`AA=10`) and the bracket call (`AA(1)`), before the names (`AA90` would
-    // be one unknown token, a lone `QQ0` a call). The value is read like any address's.
-    if (spec.extraAxisLeads.has(code)) {
-      const axis = extraAxisAt(line, p, limit, spec);
-      const value = axis ? readValue(line, axis.end, limit, spec, false) : null;
-      if (axis && value) {
-        const token = push(tokens, 'word', line, p, value.end);
-        token.address = axis.name;
-        token.valueText = value.text;
-        token.value = value.value;
-        p = value.end;
+    // P4h (§6.10 rule 13; T123): an extra axis of the machine with its value (`AA90`), and a
+    // long address of a packed dialect (D7.4, `MB40`), after the assignment (`AA=10`) and the
+    // bracket call (`AA(1)`), before the names (`AA90` would be one unknown token, a lone `QQ0`
+    // a call) and the one-letter addresses. The value is read like any address's.
+    if (spec.longNameLeads.has(code)) {
+      const found = longNameAt(line, p, limit, spec);
+      if (found) {
+        const token = push(tokens, 'word', line, p, found.value ? found.value.end : found.end);
+        if (found.long.axis) {
+          token.address = found.long.name;
+          token.valueText = found.value?.text;
+          token.value = found.value?.value;
+        } else {
+          describeWord(token, line.slice(p, found.end), spec, found.value);
+        }
+        p = token.end;
         continue;
       }
     }
