@@ -780,6 +780,7 @@ that stopped it is listed with its line and its reason.
 | **Fanuc mill** | `G73`, `G81`, `G82`, `G83`, `G85`, `G86`, `G89` |
 | **Haas** | `G73` (with `Q`; a block with `I`, `J`, `K` or `P` is refused), `G81`, `G85` |
 | **Mazak EIA/ISO** | none |
+| **Brother** | `G73`, `G83` (with `X`, `Y`, `Z`, `R`, `Q`, `F`, `K` only), `G81` (`X`, `Y`, `Z`, `R`, `F`, `K`), `G82` (the same and `P`) |
 | **Heidenhain Klartext** | cycles `200` (drilling) and `201` (reaming), called with `M99`, `CYCL CALL` or `CYCL CALL POS` |
 | **Sinumerik** | `CYCLE81`, `CYCLE82`, `CYCLE83` (with `VARI=1`), `CYCLE85`, `CYCLE86`, `CYCLE89`, also under `MCALL` |
 
@@ -2001,9 +2002,9 @@ never has to.
 | `envelope` | `true` if stdout is a JSON object with the text, a message and findings ([The output](#the-output)) |
 | `[[params]]` | One block for each question the form asks ([Parameters](#parameters)) |
 
-`profiles` lists dialect ids — `fanuc-gcode`, `haas`, `mazak`, `fanuc-lathe`, `heidenhain-klartext`,
+`profiles` lists dialect ids — `fanuc-gcode`, `haas`, `mazak`, `brother`, `fanuc-lathe`, `heidenhain-klartext`,
 `okuma-osp`, `okuma-osp-mill`, `sinumerik`, `sinumerik-mill` — compared exactly: a script for `fanuc-gcode` is
-not offered on `fanuc-lathe`, `haas` or `mazak`, and one for `sinumerik` is not offered on `sinumerik-mill`. An
+not offered on `fanuc-lathe`, `haas`, `mazak` or `brother`, and one for `sinumerik` is not offered on `sinumerik-mill`. An
 empty list means every dialect, and an id gEdit does not know is not reported.
 
 The block has to come first: only blank lines, a `#!` line (line 1) and a coding line
