@@ -115,6 +115,9 @@ pub struct Taps {
     /// The feeds a thread or a tap writes in its own block, with its code, where threads keep
     /// their words ([`thread_words::kept_by`]).
     pub own_leads: HashMap<Place, String>,
+    /// The first `M` code beside an `S` that the code file does not know, as written: it may start
+    /// a spindle ([`Unsettled::UnknownCode`]).
+    pub unknown_code: Option<String>,
 }
 
 // -- which words a tap looks for --------------------------------------------------
@@ -509,6 +512,8 @@ pub fn find<'a>(
     let mut turning: BTreeSet<&'static str> = BTreeSet::new();
     // The spindle a block starts, where it starts exactly one.
     let mut starting: HashMap<usize, &'static str> = HashMap::new();
+    // The block above writes an `S` and starts no spindle with it.
+    let mut open_speed = false;
 
     let mut blocks = BlockReader::new(cp, None);
     let mut walk = blocks.blocks(all, 0);
@@ -645,9 +650,15 @@ pub fn find<'a>(
         if threads {
             let written: Vec<&Json> = flags.written.iter().map(|(entry, _)| *entry).collect();
             let started = spindles::started(codes, &written);
-            if let (Some(one), 1) = (started.first(), started.len()) {
+            let unknown = unknown_m_code(&block, &flags, &tracker);
+            let speed = writes_speed(&block, &flags);
+            // `S200 M304`, or `S200` and `M304` in the next block.
+            let beside = unknown.filter(|_| speed || open_speed);
+            open_speed = speed && started.is_empty();
+            if let (Some(one), 1, None) = (started.first(), started.len(), &beside) {
                 starting.insert(node, one);
             }
+            taps.unknown_code = taps.unknown_code.take().or(beside);
             turning.extend(started);
             let starts_part = part_start.as_ref().is_some_and(|start| {
                 block.iter().any(|line| {
@@ -773,8 +784,14 @@ pub fn find<'a>(
         if parts.len() > 1 {
             unsettled = Some(Unsettled::Parts);
         }
-        if turning.len() > 1 {
-            unsettled = Some(Unsettled::Spindles);
+        if taps.unknown_code.is_some() {
+            turning.insert(spindles::UNKNOWN);
+        }
+        if turning.len() > 1 || taps.unknown_code.is_some() {
+            unsettled = Some(match taps.unknown_code {
+                Some(_) => Unsettled::UnknownCode,
+                None => Unsettled::Spindles,
+            });
             for (node, name) in &starting {
                 for word in words.get_mut(node).iter_mut().flat_map(|(words, _)| words) {
                     word.spindle.get_or_insert_with(|| name.to_string());
@@ -801,7 +818,7 @@ pub fn find<'a>(
         );
     }
     if parts.len() > 1 && !reader.feeds() {
-        mark_other_parts(&found, &words, &parts, &mut taps.marks);
+        mark_other_parts(&found, &words, &parts, &ways.programs, &mut taps.marks);
     }
     // A jump that does not say where it goes can go to every tap it reaches.
     for jump in &ways.unknown {
@@ -856,26 +873,87 @@ pub fn part_start_of(profile: &Json) -> Option<Regex> {
     Regex::new(written, flags).ok()
 }
 
+/// Whether the block writes an `S` that can be a speed.
+fn writes_speed(block: &[BlockLine], flags: &BlockFlags) -> bool {
+    let is_speed = |token: &Token| {
+        token.kind == Kind::Word && token.address.as_deref().map(upper).as_deref() == Some("S")
+    };
+    flags.data_code.is_none() && block.iter().flat_map(|line| &line.tokens).any(is_speed)
+}
+
+/// The first `M` word of the block that the code file does not know, as written.
+fn unknown_m_code(
+    block: &[BlockLine],
+    flags: &BlockFlags,
+    tracker: &FeedModeTracker,
+) -> Option<String> {
+    if flags.data_code.is_some() {
+        return None;
+    }
+    let mut tokens = block.iter().flat_map(|line| &line.tokens);
+    let unknown = tokens.find(|token| {
+        let is_m =
+            token.kind == Kind::Word && token.address.as_deref().map(upper).as_deref() == Some("M");
+        let number = lex::py_strip(token.value_text.as_deref().unwrap_or(""));
+        let number = match number.trim_start_matches('0') {
+            "" if !number.is_empty() => "0",
+            bare => bare,
+        };
+        is_m && tracker.entry(&format!("M{number}")).is_none()
+    });
+    unknown.map(|token| lex::py_strip(&token.text).to_string())
+}
+
+/// Where a block stands in a file with a part for each turret.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Region {
+    /// Above the first part of its program: for every part.
+    Common,
+    /// In the part that starts at this block.
+    Part(usize),
+    /// In a program without a part of its own. Which turret calls it is not read.
+    Called,
+}
+
 /// Marks the speeds that stand in the part of the other turret, above the tap or below it. Both
 /// turrets can work on one spindle, and then the part of one of them has the `S` for both.
 fn mark_other_parts(
     taps: &[Tap],
     words: &HashMap<usize, (Vec<Word>, bool)>,
     parts: &[usize],
+    programs: &[usize],
     marks: &mut HashMap<Place, Mark>,
 ) {
-    let part_of = |node: usize| parts.partition_point(|start| *start <= node);
-    // Two parts with a tap are enough: a speed stands in another part than one of them.
-    let mut first: Vec<(usize, &Tap)> = Vec::new();
+    let region_of = |node: usize| {
+        let next = programs.partition_point(|start| *start <= node);
+        let first = next.checked_sub(1).map_or(0, |at| programs[at]);
+        let end = programs.get(next).copied().unwrap_or(usize::MAX);
+        let above = parts.partition_point(|start| *start <= node);
+        match above.checked_sub(1).map(|at| parts[at]) {
+            Some(start) if start >= first => Region::Part(start),
+            _ if parts.get(above).is_some_and(|start| *start < end) => Region::Common,
+            _ => Region::Called,
+        }
+    };
+    // Two regions with a tap are enough: a speed stands in another one than one of them.
+    let mut first: Vec<(Region, &Tap)> = Vec::new();
     for tap in taps {
-        let part = part_of(tap.node);
-        if part > 0 && first.len() < 2 && first.iter().all(|(known, _)| *known != part) {
-            first.push((part, tap));
+        let region = region_of(tap.node);
+        if first.iter().all(|(known, _)| *known != region) {
+            first.push((region, tap));
+        }
+        if first.len() == 2 {
+            break;
         }
     }
     for (node, (words, _)) in words {
-        let part = part_of(*node);
-        let Some((_, tap)) = first.iter().find(|(other, _)| part > 0 && *other != part) else {
+        let region = region_of(*node);
+        // What stands above the parts is above the tap too: the way back finds it.
+        if region == Region::Common {
+            continue;
+        }
+        let other = |known: Region| known != region || region == Region::Called;
+        let Some((_, tap)) = first.iter().find(|(known, _)| other(*known)) else {
             continue;
         };
         for word in words.iter().filter(|word| word.number) {

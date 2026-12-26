@@ -61,6 +61,9 @@ pub const COUNT_UNREAD: &str = "count";
 /// The beginning of the `key` of an unknown `cycle` whose tool leaves the position of its block
 /// in the working plane: a circular pocket, a row or a circle of holes, a text.
 pub const LEAVES_POSITION: &str = "reach:";
+/// The beginning of the `key` of an unknown `data` whose words are the target of a move before the
+/// change ([`modal::moves_first`]).
+pub const MOVES_FIRST: &str = "first:";
 /// The words that count the turns of an arc or its repeats on the controls of the Fanuc
 /// family, where the arc code does not describe them (Fanuc spiral and conical
 /// interpolation: `L` revolutions, `Q` change of the radius per revolution).
@@ -2333,7 +2336,27 @@ impl<'a> PathTracker<'a> {
             }
             if !moves.is_empty() {
                 let none: [&str; 0] = [];
-                self.miss(step, &none, "data", data[0].1, data[0].1, None);
+                let first = data.iter().find(|(entry, _)| modal::moves_first(entry));
+                let key = first.map(|(_, code)| format!("{MOVES_FIRST}{code}"));
+                let (_, code) = first.unwrap_or(&data[0]);
+                self.miss(
+                    step,
+                    &none,
+                    "data",
+                    code,
+                    key.as_deref().unwrap_or(code),
+                    None,
+                );
+                if first.is_some() && self.keeps_unread_turns {
+                    // `G52.5 G0 B30.` turns the head; what it stands at is not computed.
+                    for (axis, place) in &moves {
+                        let number = literal_of(&tokens[*place]).0;
+                        let zero = number.is_some_and(|text| lex::decimal_of(&text).is_zero());
+                        if self.axes.angular.contains(axis) && !zero {
+                            self.unread_turns.insert(axis.to_string());
+                        }
+                    }
+                }
             }
             // A shift, a coordinate set or a macro call: where the tool stands in the new
             // coordinates is not something the tracker computes.
