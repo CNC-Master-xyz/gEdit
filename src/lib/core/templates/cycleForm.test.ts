@@ -13,6 +13,7 @@ import { lookupCode } from '$lib/core/codes/lookup';
 import { resolveCodeDbFiles } from '$lib/core/codes/resolve';
 import type { CodeDb } from '$lib/core/codes/types';
 import { applyMachine, effectiveMachine } from '$lib/core/machines/effective';
+import { withPointlessFeeds } from '$lib/core/machines/fields';
 import type { MachineConfig, MachineParams } from '$lib/core/machines/types';
 import { ModalIndex } from '$lib/core/nc/modal';
 import type { ModalState } from '$lib/core/nc/types';
@@ -447,6 +448,85 @@ describe('writing back (rules 4–8)', () => {
     const at = cycleFormAt(doc.input, view, doc.after);
     if (!at?.ok) throw new Error('no form');
     expect(applyCycleForm(at.form, { X: '5', Y: '-2.5' }, doc.input, view, doc.after)).toMatchObject({ ok: true, lines: ['N20 G98 G81 Z-5. R2. F100. X5. Y-2.5'] });
+  });
+
+  describe('a feed counted in steps where the lengths are whole units', () => {
+    /** A machine with the profile's preset `lengths` and its point-less-feeds choice `feeds`, as the machine form stores it. */
+    function machineOf(profileId: string, lengths: string, feeds: string): Record<string, unknown> {
+      const input = profileOf(profileId).machineParams?.numberInput;
+      const preset = input?.presets.find((p) => p.id === lengths);
+      const choice = input?.pointlessFeeds?.choices.find((c) => c.value === feeds);
+      if (!preset || !choice) throw new Error(`${profileId}: ${lengths} / ${feeds}`);
+      return { numberInput: withPointlessFeeds(preset.value, choice) };
+    }
+
+    function edited(view: InspectView, block: string, values: Record<string, string>, mode = 'G94') {
+      const doc = docOf(view, ['%', 'O1000', `N10 ${mode} G0 X0. Y0.`, block], 4);
+      const at = cycleFormAt(doc.input, view, doc.after);
+      if (!at?.ok) throw new Error('no form');
+      const edit = applyCycleForm(at.form, values, doc.input, view, doc.after);
+      return { edit, lines: edit.ok ? edit.lines : edit.errors, readings: cycleFormReadings(edit, doc.input, view, doc.after) };
+    }
+
+    it('writes a new feed with its point: Haas settings 162 on and 77 off, Brother user parameters', () => {
+      // Haas mill operator's manual, settings 77 and 162; Brother CNC-C00 NC programming manual,
+      // "Program feed rate unit": without its point F200 is 0.02 mm/min (Haas) or 2 mm/min (Brother).
+      for (const [profile, lengths, feeds] of [
+        ['haas', 'setting-162-on', 'setting-77-off'],
+        ['brother', 'whole-units', 'smallest-step'],
+        ['brother', 'whole-units', 'fine-step'],
+      ]) {
+        const view = viewOf(profile, machineOf(profile, lengths, feeds));
+        const { lines, readings } = edited(view, 'N20 G98 G81 X1. Y1. Z-5. R2.', { F: '200' });
+        expect(lines, `${profile} ${feeds}`).toEqual(['N20 G98 G81 X1. Y1. Z-5. R2. F200.']);
+        expect(readings, `${profile} ${feeds}`).toEqual({});
+        // The new cycle too; a length keeps the form it was typed in, as before.
+        const at = docOf(view, ['O1000', 'N10 G94 G0 X0. Y0.'], 2);
+        const entry = lookupCode(view.db, 'G81');
+        if (!entry) throw new Error('G81');
+        const env = envOf(view, { prevBlockNumber: 10, numbered: true });
+        const inserted = applyCycleForm(cycleFormFor(entry, view), { Z: '-5', R: '2', F: '200' }, at.input, view, at.after, env);
+        expect(inserted.ok && inserted.lines[0], `${profile} ${feeds}`).toMatch(/ Z-5 R2 F200\.$/);
+      }
+    });
+
+    it('does so for a feed under a letter of its own, which has no reading in the form', () => {
+      // CNC-C00 NC programming manual, p. 156: E of G81 and G82 is the feed for the first part W.
+      const block = 'N20 G98 G81 X1. Y1. Z-5. R2. W2. F300.';
+      for (const [lengths, feeds] of [['whole-units', 'smallest-step'], ['smallest-step', 'as-number-input']]) {
+        expect(edited(viewOf('brother', machineOf('brother', lengths, feeds)), block, { E: '80' }).lines, `${lengths} ${feeds}`).toEqual([`${block} E80.`]);
+      }
+      expect(edited(viewOf('brother', machineOf('brother', 'whole-units', 'as-number-input')), block, { E: '80' }).lines).toEqual([`${block} E80`]);
+      // Without a machine the point settles it: E80. is 80 on every preset.
+      expect(edited(viewOf('brother'), block, { E: '80' }).lines).toEqual([`${block} E80.`]);
+    });
+
+    it('without a machine still asks for one where the feed has a reading', () => {
+      expect(edited(viewOf('brother'), 'N20 G98 G81 X1. Y1. Z-5. R2.', { F: '200' }).lines).toMatchObject({ F: { key: 'inspector.why.needsMachine' } });
+      expect(edited(viewOf('brother'), 'N20 G98 G81 X1. Y1. Z-5. R2.', { F: '200.' }).lines).toEqual(['N20 G98 G81 X1. Y1. Z-5. R2. F200.']);
+    });
+
+    it('leaves the feed as typed where the point changes nothing', () => {
+      for (const [profile, lengths, feeds] of [
+        ['haas', 'setting-162-on', 'setting-77-on'],
+        ['brother', 'whole-units', 'as-number-input'],
+        ['fanuc-gcode', 'calculator', 'standard'],
+      ]) {
+        const view = viewOf(profile, machineOf(profile, lengths, feeds));
+        expect(edited(view, 'N20 G98 G81 X1. Y1. Z-5. R2.', { F: '200' }).lines, profile).toEqual(['N20 G98 G81 X1. Y1. Z-5. R2. F200']);
+      }
+      // Okuma in units of 1 micrometre multiplies a number with a point too.
+      const view = viewOf('okuma-osp-mill', { numberInput: 'okuma-1um' });
+      expect(edited(view, 'N20 G81 X1. Y1. Z-5. R2.', { F: '200' }).lines).toEqual(['N20 G81 X1. Y1. Z-5. R2. F200']);
+    });
+
+    it('rewrites a feed that is there in its own form, and says how the machine reads it', () => {
+      const view = viewOf('haas', machineOf('haas', 'setting-162-on', 'setting-77-off'));
+      expect(edited(view, 'N20 G98 G81 X1. Y1. Z-5. R2. F150.', { F: '200' }).lines).toEqual(['N20 G98 G81 X1. Y1. Z-5. R2. F200.']);
+      const steps = edited(view, 'N20 G98 G81 X1. Y1. Z-5. R2. F1500000', { F: '2000000' });
+      expect(steps.lines).toEqual(['N20 G98 G81 X1. Y1. Z-5. R2. F2000000']);
+      expect(steps.readings.F).toEqual({ key: 'cycleForm.withoutPoint', params: { literal: '2000000', value: '200 mm/min' } });
+    });
   });
 
   it('every message an edit answers has an English text', () => {
