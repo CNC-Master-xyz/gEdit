@@ -142,6 +142,12 @@ export default {
     /** `markNumber` with more such waits in the channel (`rest` > 0). */
     markNumberMore:
       'The wait {mark} in {channel} has a variable for its number, so gEdit does not know which wait of the other channel it meets. It is not compared, and waits of the other channel that have no partner are not reported. {rest} more like it.',
+    /** `SETM(_M)`: it may answer a wait of the other channel that has no partner. */
+    setNumber:
+      'The SETM of {mark} in {channel} has a variable for its number, so gEdit does not know which wait of the other channel it answers. Waits of the other channel that have no partner are not reported.',
+    /** `setNumber` with more such marks in the channel (`rest` > 0). */
+    setNumberMore:
+      'The SETM of {mark} in {channel} has a variable for its number, so gEdit does not know which wait of the other channel it answers. Waits of the other channel that have no partner are not reported. {rest} more like it.',
     missing: '{mark} in {channel} waits for {other}, but {other} has no {mark} that waits for {channel}.',
     /** `count` is at least 2 here (the other side has at least one), `otherCount` may be 1:
      *  no noun behind it (M13 review NC-10, "Channel 2 1 times"). */

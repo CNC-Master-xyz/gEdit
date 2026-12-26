@@ -1741,8 +1741,12 @@ gEdit works out which lines are the ISO part, and commands that would get it wro
 - A `G290` in the first block of a program marks nothing, and neither does one in a program that
   starts with `PROC`.
 - `G291` and `G290` count only outside comments and strings. In the ISO part a comment stands in
-  round brackets, also with brackets inside it. A `/G291` counts, whether the control skips it or
-  not.
+  round brackets, also with brackets inside it.
+- **Behind a block skip** gEdit takes the safe side, because it does not know whether the control
+  skips the block: a `/G291` starts an ISO part, and a `/G290` does not end one. The lines behind
+  the `/G290` then still count as ISO lines, and commands refuse them, up to the next `G290` without
+  a skip. Only where the `/G291` of the part and its `/G290` have the same skip level does the
+  `/G290` end it: the control skips both or none.
 - A block with nothing but the program end or the return (`M30`, `M02`, `M17`, `M99`, `RET`) means
   the same in both languages. When the ISO part holds nothing else, nothing refuses.
 - **Several programs in one file:** a new program (`%_N_…_MPF`, `%_N_…_SPF`, `PROC`, or a tag line
@@ -1759,23 +1763,36 @@ Behind a `;` or in a text (`"…"`) it is no mark.
 | A variable with `#` | `#1=5` |
 | A dwell written with `X`, `U` or `P` | `G04 X2.` |
 | A subprogram call or a return with `P` | `M98 P1000`, `M99 P60` |
+| `R` with a number and no `=` behind it: a radius, or a value of a cycle or a tap | `G02 X20. Y15. R12.5`, `G74 Z-10. R2. F625`, `G81 X10. Z-10. R2.` |
+| A chamfer or a corner radius with a comma in front | `G01 X20. ,C1.`, `G01 X20. ,R2.5` |
 | A `G` number with decimals | `G54.1 P3`, `G12.1` |
 | `G43` or `G44` with `H` | `G43 Z50. H1` |
 | `G28`, `G30`, `G52` or `G92` with an axis | `G28 U0 W0` |
 | `G50` or `G92` with `S` | `G92 S3000` |
 | `G65` or `G66` with `P`, `G10` with `L` or `P` | `G65 P9010 A1.` |
-| `G72`, `G73`, `G76` or `G81` to `G89` with `R` | `G81 X10. Z-10. R2. F200` |
+
+In the Siemens language `R12` is the name of an R parameter: `R12=5` or `X=R12` is no mark. Neither
+are `RND=2`, `CR=12.5`, `RP=20` and the other words that begin or end with an `R`. A builder can
+rename the word for the corner radius to plain `R` (machine data 10654). gEdit does not know that
+setting: it takes `R5` for ISO code there and refuses.
+
+The marks are for the controls this dialect is written for, the 840D sl and the 828D. Older Siemens
+controls (810, 840, 840C) have a speed limit `G92 S300` in their own language, which gEdit takes for
+a mark too.
 
 A `G` number of this list counts only together with its word and in a block of plain words. The
 builder of a Siemens machine can give such a number a meaning of its own, so `G80`, `G49`, `G21` or
 `G98` alone say nothing.
 
-**What gEdit does not recognise:** a program that the control reads in ISO mode from the start, with a
-`G290` further down and none of these marks above it. The text looks like Siemens code (`G90 G54`,
-`G01 X10. F200`, `G290`), so gEdit reads it as Siemens code and the commands run. Many blocks mean the
-same in both languages. A number without a decimal point may not: in ISO mode the control can be set
-to read `X100` as 0.1 mm. If your control starts in ISO mode, look at the part above the first `G290`
-yourself before you run a command. With a `G291` in the first block gEdit knows that part.
+**What gEdit does not recognise:** a program that the control reads in ISO mode from the start, with
+a `G290` further down and none of these marks above it. The text looks like Siemens code (`G90 G54`,
+`G01 X10. F200`, `G290`), so gEdit reads it as Siemens code and the commands run. An arc or a cycle
+with `R` and a comment in round brackets are marks, so mostly moves, tool changes and speeds are
+left, and most of these mean the same in both languages. Two things do not: a number without a
+decimal point (in ISO mode the control can be set to read `X100` as 0.1 mm), and a tap written
+without `R` (`G84 Z-10. F625`), whose speed and feed the scale commands would change. If your
+control starts in ISO mode, look at the part above the first `G290` yourself before you run a
+command. With a `G291` in the first block gEdit knows that part.
 
 Two things depend on the control, and nobody has tried them on a machine:
 
@@ -1796,15 +1813,19 @@ above.
 - **Remove comments**, **Convert case** and **Insert spaces** refuse when one of the lines they get
   is in the ISO part. They do not know its comments in round brackets, and `R2.5` is one word there
   but the parameter `R2` in the Siemens language. Select the lines of a Siemens part and run the
-  command on them.
+  command on them. A selection that lies wholly outside the ISO part is judged by its own lines only,
+  so it runs also when the ISO part holds `O0815`, `#1=5` or `G71 P50 Q60`.
+- The same three refuse a line with a `;` inside round brackets, such as `(PART ; REV B)`, up to the
+  last `G290` or `G291` of the program, also where gEdit found no ISO part: they would cut the comment
+  in two. In a program with neither code nothing changes.
 - **Edit Cycle** and **templates** refuse with the cursor in the ISO part: a `G81` there is no cycle
   Edit Cycle knows, and a `CYCLE81` would be the wrong language.
 
 **What runs.** **Remove empty lines** and **Block skip** do their work in the ISO part too. *Remove
 block skip* leaves a `/` in the middle of an ISO block where it is, because only ISO mode has it
-there. Block skip can still refuse because of a line it takes for Fanuc code, such as `#1=5` or
-`G71 P50 Q60`. Do not change the dialect to Fanuc then: the Siemens part would be read wrongly
-instead. Edit these lines by hand.
+there. On the whole program, or on lines of the ISO part, Block skip can still refuse because of a
+line it takes for Fanuc code, such as `#1=5` or `G71 P50 Q60`. Do not change the dialect to Fanuc
+then: the Siemens part would be read wrongly instead. Edit these lines by hand.
 
 **What gEdit does not check in the ISO part:**
 

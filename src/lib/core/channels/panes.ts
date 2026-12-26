@@ -1244,15 +1244,28 @@ export function alignPanes(panes: readonly PaneMarks[], rules: readonly SyncRule
     }
   }
 
-  // D7.6: a wait whose number is a variable may meet any wait that has no partner, as in the check.
-  const variables = new Set<string>();
-  const missing = panes.flatMap((p, pane) => p.marks.flatMap((hit, index) => (reasons[pane][index]?.kind === 'missing' ? [{ pane, index, hit }] : [])));
+  // D7.6: a wait whose number is a variable may meet any wait that has no partner, as in the check. In a
+  // channel without such a wait, and without a `SETM`, it is missing.
   const unread = (hit: SyncHit): boolean => markNumberNotKnown(ruleOf.get(hit.ruleId), hit.mark);
-  for (const { hit } of missing) if (unread(hit)) variables.add(`${hit.channel}\u0001${hit.ruleId}`);
-  for (const { pane, index, hit } of missing) {
-    const reason = reasons[pane][index];
-    if (reason?.kind !== 'missing') continue;
-    if (!unread(hit) && !reason.channels.every((id) => variables.has(`${id}\u0001${hit.ruleId}`))) continue;
+  /** Whether channel `id` holds something `hit` may meet although the two are not written alike. */
+  const mayMeet = (hit: SyncHit, id: string): boolean => {
+    const pane = paneOfChannel.get(id);
+    if (pane === undefined) return false;
+    return panes[pane].marks.some((other, j) => {
+      if (!unread(hit) && !markNumberNotKnown(ruleOf.get(hit.ruleId), other.mark)) return false;
+      if (answersWait(other, ruleOf.get(other.ruleId))) return true;
+      const reason = reasons[pane][j];
+      if (!other.blocking || other.ruleId !== hit.ruleId || reason === null) return false;
+      return reason.kind === 'name' || ((reason.kind === 'missing' || reason.kind === 'answered') && reason.channels.includes(hit.channel));
+    });
+  };
+  const missing = panes.flatMap((p, pane) =>
+    p.marks.flatMap((hit, index) => {
+      const reason = reasons[pane][index];
+      return reason?.kind === 'missing' && reason.channels.every((id) => mayMeet(hit, id)) ? [{ pane, index }] : [];
+    }),
+  );
+  for (const { pane, index } of missing) {
     states[pane][index] = 'none';
     reasons[pane][index] = { kind: 'number' };
   }

@@ -74,7 +74,7 @@ export default {
     answered: 'A SETM in {channels} answers this wait, so it needs no matching wait there.',
     /** This wait, or the one of its number in the other channel, names a channel by a word the machine's list does not have (D7.6). */
     name: 'gEdit does not know which channel “{names}” is, so this wait is not compared.',
-    number: 'The number of this wait, or of one it may meet, is a variable, so it is not compared.',
+    number: 'The number of this wait, or of a wait or SETM it may meet, is a variable, so it is not compared.',
   },
 
   /** The title of a pane whose channel is no longer in the program. */

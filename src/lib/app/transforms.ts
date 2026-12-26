@@ -39,7 +39,7 @@ import { status as appStatus } from '$lib/app/status';
 import { lockRefusal } from '$lib/app/readOnlyLock';
 import { initialValues } from '$lib/core/forms/values';
 import { GUARDED_TRANSFORMS, contradictionRefusal } from '$lib/core/profiles/contradiction';
-import { isoTextRefusal } from '$lib/core/profiles/isoSwitch';
+import { isoTextRefusal, siemensLines } from '$lib/core/profiles/isoSwitch';
 import { SELECTION_CROSSES, transformScope } from '$lib/core/transforms/scope';
 import { applyLines as applyLinesToModel } from '$lib/monaco/applyLines';
 import { editor as appEditor } from '$lib/monaco/editorService';
@@ -202,9 +202,10 @@ export function createTransformService(deps: TransformDeps): TransformService {
       }
 
       // R1: a rewrite by this dialect's syntax refuses a program that says it is another
-      // dialect's, before anything is asked or computed (`core/profiles/contradiction.ts`).
+      // dialect's, before anything is asked or computed (`core/profiles/contradiction.ts`). The
+      // ISO part of a Sinumerik program is no such sign for lines outside it.
       const contradicted = GUARDED_TRANSFORMS.has(def.id)
-        ? contradictionRefusal(cp, read, deps.editor.getLineCount(docId), t(def.title), 'transforms')
+        ? contradictionRefusal(cp, siemensLines(read, lineCount, scope, cp, effective.codes), lineCount, t(def.title), 'transforms')
         : null;
       if (contradicted !== null) {
         say(contradicted, true);

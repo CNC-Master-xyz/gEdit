@@ -647,6 +647,45 @@ describe('TransformService.run: a program that switches to the ISO dialect', () 
     expect(h.applied.map((edit) => edit.lines)).toEqual([['N40 G1 X5']]);
   });
 
+  // N-A2. ISO milling, 840D sl / 828D, 2012, p. 10: `R12.5` is one word, the radius.
+  it('does not cut the radius of an arc above the first G290', async () => {
+    const h = mixed(['N10 G90 G54 S600 M3', 'N20 G01 X10. Y5. F200', 'N30 G02 X20. Y15. R12.5', 'N900 G290', 'N910 M30']);
+    await h.service.run(insertSpaces, { skipForm: true });
+    // Before: `N30 G02 X20. Y15. R12 .5`.
+    expect(h.applied).toEqual([]);
+    expect(h.status).toEqual([{ text: t('transforms.isoSpacesAbove', { action: t(insertSpaces.title), code: 'G290', line: 4 }), error: true }]);
+  });
+
+  // N-A3, N-A4.
+  it.each([
+    ['a comment on the G290 that ends the part', ['N10 G54', 'N20 G291', 'N30 G01 X5.', 'N40 G290 (back ; to siemens)', 'N50 M30'], 4, 5, 'transforms.isoBracket'],
+    ['a comment above a first G290 without a block', ['(PART ; REV B)', 'N5 G290', 'N10 M30'], 1, 3, 'transforms.isoBracket'],
+    ['the lines behind a skipped G290', ['N10 G54', 'N20 G291', 'N30 G01 X5. F100', '/N40 G290', 'N50 G04 X2.', 'N55 G01 X7. (a ; b) F150', 'N60 G290', 'N70 M30'], 5, 6, 'transforms.isoComments'],
+  ])('leaves %s whole', async (_what, lines, startLine, endLine, key) => {
+    const h = mixed(lines);
+    h.selection = { startLine, endLine, empty: false };
+    for (const def of [removeComments, convertCase]) await h.service.run(def, { skipForm: true });
+    expect(h.applied).toEqual([]);
+    const params = { action: t(removeComments.title), code: 'G291', line: key === 'transforms.isoBracket' ? startLine : 2, codeLine: startLine === 4 ? 4 : 2 };
+    expect(h.status[0]).toEqual({ text: t(key, params), error: true });
+    expect(h.status).toHaveLength(2);
+  });
+
+  // N-D1: before, `O0815 is Fanuc syntax, but the program is read as Sinumerik`.
+  it('works on a selected Siemens part, whatever Fanuc-style code the ISO part holds', async () => {
+    const h = mixed(['O0815', 'N10 G291', 'N20 #1=5', 'N30 G71 P50 Q60', 'N40 G290', 'N50 G1 X5 ; c', 'N60 M30']);
+    h.selection = { startLine: 6, endLine: 6, empty: false };
+    await h.service.run(removeComments, { skipForm: true });
+    expect(h.status.filter(({ error }) => error)).toEqual([]);
+    expect(h.applied.map((edit) => edit.lines)).toEqual([['N50 G1 X5']]);
+    // A line of another dialect in the selection itself is still named.
+    const wrong = mixed(['N10 G291', 'N20 G04 X2.', 'N40 G290', 'N50 #1=5 ; c', 'N60 M30']);
+    wrong.selection = { startLine: 4, endLine: 5, empty: false };
+    await wrong.service.run(removeComments, { skipForm: true });
+    expect(wrong.applied).toEqual([]);
+    expect(wrong.status[0].text).toContain('line 4 (N50 #1=5 ; c)');
+  });
+
   it('refuses a program the control reads in ISO mode up to the first G290, from a selection above it too', async () => {
     const lines = ['N10 G54', 'N20 G00 X20. (a ; b)', 'N30 G290', 'N40 G1 X5 ; c'];
     const h = mixed(lines);

@@ -7,13 +7,15 @@ import sinumerik from '$lib/data/codes/sinumerik.json';
 import type { Msg } from '$lib/app/types';
 import { hasKey, t } from '$lib/i18n';
 import { cpOf } from '../../../../tests/unit/helpers/profiles';
-import { isoPartAt, isoParts, isoSwitch, isoSwitchRefusal, isoTextRefusal, SPEED_COMMANDS, TEXT_COMMANDS } from './isoSwitch';
+import { isoPartAt, isoParts, isoSwitch, isoSwitchRefusal, isoTextRefusal, siemensLines, SPEED_COMMANDS, TEXT_COMMANDS } from './isoSwitch';
 import { POSITION_COMMANDS } from './positionsUnread';
 
 const shared = JSON.parse(readFileSync(fileURLToPath(new URL('../../../../tests/fixtures/iso-switch.json', import.meta.url)), 'utf8')) as {
   cases: { name: string; lines: string[]; line: number | null; code?: string; above?: boolean; iso: number[]; selection?: [number, number] }[];
   taps: { name: string; lines: string[]; line: number }[];
   speedCommands: string[];
+  rMarks: string[];
+  rNoMarks: string[];
   plainSiemens: { name: string; lines: string[] }[];
 };
 const cp = cpOf('sinumerik');
@@ -37,6 +39,22 @@ describe('a program that switches to the ISO dialect (G291)', () => {
     for (const name of [...POSITION_COMMANDS, ...SPEED_COMMANDS]) expect(isoSwitchRefusal(() => lines, whole(lines), cp, codes, `bundled:${name}.py`, 'X'), name).toBeNull();
     for (const id of Object.keys(TEXT_COMMANDS)) expect(isoTextRefusal(() => lines, whole(lines), cp, codes, id, 'X'), id).toBeNull();
     for (let at = 0; at <= lines.length; at++) expect(isoPartAt(() => lines, at, cp, codes), `line ${at}`).toBeNull();
+  });
+
+  // N-A1, N-A2. Fundamentals, 840D sl / 828D (2013): behind the name of an R parameter stands `=`, a bracket,
+  // a comma or an operator (p. 38-39, 483); job planning (2013) p. 19-21: `R10`, `R[…]`, `$R10`, `$R[…]`.
+  // ISO milling, 840D sl / 828D (2012): `R12.5` is the radius (p. 10, 24), `G74 … R` a left-hand tap (p. 106),
+  // `, R` and `, C` the corner (p. 25-26).
+  it('takes R with a number for a mark, and no R of the Siemens language', () => {
+    const around = (block: string): string[] => ['N10 G17 G90 G54', block, 'N30 G290', 'N40 M30'];
+    expect(shared.rMarks.length).toBeGreaterThanOrEqual(8);
+    expect(shared.rNoMarks.length).toBeGreaterThanOrEqual(15);
+    for (const block of shared.rMarks) expect(isoParts(around(block), cp, codes).parts, block).toEqual([{ code: 'G290', line: 3, above: true, first: 1, last: 2, block: 1 }]);
+    for (const block of shared.rNoMarks) {
+      const lines = around(block);
+      expect(isoParts(lines, cp, codes).parts, block).toEqual([]);
+      for (const id of Object.keys(TEXT_COMMANDS)) expect(isoTextRefusal(() => lines, whole(lines), cp, codes, id, 'X'), `${id} ${block}`).toBeNull();
+    }
   });
 
   // The blocks of the shipped database and of the fixtures: in front of a G290 none of them may
@@ -141,6 +159,49 @@ describe('a program that switches to the ISO dialect (G291)', () => {
       expect(text(two, id, 5, 6), id).toBeNull();
       expect(text(two, id), id).not.toBeNull();
     }
+  });
+
+  // N-A3. ISO milling, 840D sl / 828D (2012) p. 10: a comment ends with its last bracket, whatever stands in it.
+  it('refuses to cut a bracket that holds a semicolon, up to the last switch of the program', () => {
+    const CUT = [
+      { lines: ['N10 G54', 'N20 G291', 'N30 G01 X5.', 'N40 G290 (back ; to siemens)', 'N50 G1 X4'], from: 4, at: 4, codeLine: 4 },
+      { lines: ['N5 G290 (siemens ; from here)', 'N50 G1 X4'], from: 1, at: 1, codeLine: 1 },
+      { lines: ['(PART ; REV B)', 'N5 G290', 'N50 G1 X4'], from: 1, at: 1, codeLine: 2 },
+      { lines: ['(PART ; REV B)', 'N5 G54', 'N10 G291', 'N20 M30'], from: 1, at: 1, codeLine: 3 },
+      { lines: ['%_N_ONE_MPF', 'N10 M30', '%_N_TWO_MPF', '(PART ; REV B)', 'N5 G290'], from: 1, at: 4, codeLine: 5 },
+    ];
+    for (const { lines, from, at, codeLine } of CUT) {
+      for (const id of ['remove-comments', 'convert-case', 'insert-spaces']) {
+        const refusal = text(lines, id, from);
+        expect(refusal, `${id} ${lines.join(' / ')}`).toEqual({ key: 'transforms.isoBracket', params: { action: 'X', line: at, codeLine } });
+        expect(t(refusal!.key, refusal!.params)).toContain(`line ${at} has a “;” inside round brackets`);
+      }
+      // The same line in a program without either code: a bracket is no comment there.
+      const plain = lines.map((line) => line.replace(/G29[01]/, 'G17'));
+      for (const id of Object.keys(TEXT_COMMANDS)) expect(text(plain, id), id).toBeNull();
+      // And below the last switch the program is Siemens code.
+      const below = [...lines.map((line) => line.replace(/\(.*\)/, '')), 'N90 G290', '(PART ; REV B)'];
+      expect(text(below, 'remove-comments', below.length)).toBeNull();
+    }
+  });
+
+  it('reads brackets and semicolons of the Siemens language as that language does', () => {
+    const siemens = ['N10 G54 ; SETUP (A ; B)', 'MSG("TOOL (A ; B)")', 'MSG ("A (" ) ; B', 'DEF STRING[9] A="(;" ; TEXT', 'N20 X=(R1+5) ; (a ; b)', 'CYCLE81(1,(R1+2)) ; x', 'N30 G290', 'N40 M30'];
+    for (const id of Object.keys(TEXT_COMMANDS)) expect(text(siemens, id), id).toBeNull();
+  });
+
+  // N-D1: the ISO part says nothing about the dialect of the Siemens lines around it.
+  it('hands over only the selected lines, when they lie outside the ISO part', () => {
+    const lines = ['O0815', 'N10 G291', 'N20 #1=5', 'N30 G290', 'N40 G1 X1', 'N50 G1 X2'];
+    const read = (first: number, last: number) => lines.slice(first - 1, last);
+    const seen = (startLine: number, endLine: number, program = codes) => siemensLines(read, lines.length, { startLine, endLine }, cp, program)(1, 6);
+    expect(seen(5, 6)).toEqual(['', '', '', '', 'N40 G1 X1', 'N50 G1 X2']);
+    expect(siemensLines(read, 6, { startLine: 5, endLine: 5 }, cp, codes)(4, 5)).toEqual(['', 'N40 G1 X1']);
+    for (const [from, to] of [[1, 6], [3, 3], [3, 5], [2, 2]]) expect(seen(from, to), `${from}-${to}`).toEqual(lines);
+    expect(seen(5, 6, fanuc as unknown as CodeDb)).toEqual(lines);
+    // Without an ISO part it is one program in one language.
+    lines.splice(0, 3, 'N5 G17', 'N10 G54', 'N20 X5');
+    expect(seen(5, 6)).toEqual(lines);
   });
 
   it('lets the other commands, scripts of the user and the other controls run, and does not read their lines', () => {

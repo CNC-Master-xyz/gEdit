@@ -27,6 +27,12 @@ const PIECES: [string, string | null, string, string][] = [
   ['fanuc-gcode', 'a.mpf', `25 G291 (ISO MODE)`, 'N10 G291 (ISO MODE) / G43 H1 Z10. / G01 X1. Y1. / M30'],
   ['fanuc-lathe', 'a.mpf', `28 ISO turning system A .mpf G291`, 'G291 / G50 S3000 / G96 S200 M03 / T0101 / G00 X60. Z2. / G71 U2. R1. / G71 P10 Q20 U0.5 W0.1 F0.3 / N10 G00 X20. / G01 Z-20. F0.1 / N20 X60. / M30'],
   ['fanuc-gcode', 'a.nc', `14 Haas with G291`, '% / O00001 / G291 / G90 G54 G00 X0. Y0. / M30 / %'],
+  // N-C1: the tape start and the program number on one line.
+  ['fanuc-gcode', 'a.nc', `33 %O0001 on one line, .nc`, '%O0001 / G291 / G90 G54 G00 X0. Y0. / G43 H1 Z50. / M30 / %'],
+  ['fanuc-gcode', 'a.txt', `33b the same .txt`, '%O0001 / G291 / G90 G54 G00 X0. Y0. / G43 H1 Z50. / M30 / %'],
+  ['fanuc-gcode', 'a.mpf', `33c the same .mpf`, '%O0001 / G291 / G90 G54 G00 X0. Y0. / G43 H1 Z50. / M30 / %'],
+  ['fanuc-gcode', 'a.nc', `34 %100 on one line, .nc`, '%100 / G291 / G90 G54 G00 X0. Y0. / G43 H1 Z50. / M30'],
+  ['fanuc-gcode', 'a.txt', `34b the same .txt`, '%100 / G291 / G90 G54 G00 X0. Y0. / G43 H1 Z50. / M30'],
   ['brother', 'a.nc', `22 Brother with M06 and G291`, 'O0100 / G291 / G100 T1 X0. Y0. Z50. G43 H1 / M30'],
   ['fanuc-lathe', 'a.nc', `29 Fanuc lathe with G291`, 'O0001 / G291 / G50 S2000 / T0101 / G96 S180 M03 / M30'],
   // A Siemens program with an ISO part: blocks stand above the `G291`.
@@ -96,8 +102,8 @@ describe('a program in the ISO mode of a Siemens control (G291, G290)', () => {
   });
 
   it('reads the head of the program: comments, a tape mark and a program number are no blocks, an archive header decides', () => {
-    for (const head of ['%', 'O0815 (PART)', '(PART)', '; PART', 'N1', '']) expect(opens('A.MPF', [head, 'G291', ...ISO_MILL]), head).toBe('fanuc-gcode');
-    for (const head of ['%_N_A_MPF', ';$PATH=/_N_WKS_DIR', 'PROC A', 'G17']) expect(opens('A.MPF', [head, 'G291', ...ISO_MILL]), head).toMatch(/^sinumerik/);
+    for (const head of ['%', '%O0001', '%100', '% 100 (PART)', '%:100', 'O0815 (PART)', '(PART)', '; PART', 'N1', '']) expect(opens('A.MPF', [head, 'G291', ...ISO_MILL]), head).toBe('fanuc-gcode');
+    for (const head of ['%_N_A_MPF', '%100 G17', ';$PATH=/_N_WKS_DIR', 'PROC A', 'G17']) expect(opens('A.MPF', [head, 'G291', ...ISO_MILL]), head).toMatch(/^sinumerik/);
   });
 
   it('finds the G290 behind the lines that are scored', () => {

@@ -286,6 +286,48 @@ fn the_switch_is_found_where_the_app_finds_it() {
     }
 }
 
+/// `R` with a number is a mark, and the R parameters of the Siemens language are none. The pages are
+/// in `isoSwitch.test.ts`, which reads the same blocks.
+#[test]
+fn r_with_a_number_is_a_mark() {
+    let shared = load("tests/fixtures/iso-switch.json");
+    let refusal = |block: &Json| {
+        let block = block.as_str().expect("a block");
+        let lines = lines_of(&["N10 G17 G90 G54", block, "N30 G290", "N40 M30"]);
+        let context = context("{}", "{}", &[], lines.len());
+        (block.to_string(), run::program_refusal(&context, &lines))
+    };
+    assert!(shared.get("rMarks").items().len() >= 8);
+    assert!(shared.get("rNoMarks").items().len() >= 15);
+    for (block, refused) in shared.get("rMarks").items().iter().map(refusal) {
+        let refused = refused.unwrap_or_else(|| panic!("{block}"));
+        assert!(refused.contains("above G290 in line 3"), "{block}");
+    }
+    for (block, refused) in shared.get("rNoMarks").items().iter().map(refusal) {
+        assert_eq!(refused, None, "{block}");
+    }
+}
+
+/// 500 rev/min and `F625` are a pitch of 1.25 mm (ISO milling, 840D sl / 828D, 2012, p. 106): before,
+/// Scale Feed wrote `F313` and Scale Speed `S250`, both without a word.
+#[test]
+fn a_left_hand_tap_above_the_first_g290_is_not_scaled() {
+    let program = [
+        "N10 G90 G54",
+        "N20 S500 M04",
+        "N30 G00 X10. Y10.",
+        "N35 G74 Z-10. R2. F625",
+        "N40 G80",
+        "N900 G290",
+        "N910 M30",
+    ];
+    for (command, what) in [("scale_feed", "positions"), ("scale_speed", "speeds")] {
+        let refused = outcome(command, r#"{"percent": 50}"#, &program);
+        assert_eq!((refused.code, refused.stdout.as_str()), (1, ""));
+        assert_eq!(refused.stderr, format!("The blocks above G290 in line 6 are written in the ISO dialect, and gEdit reads their {what} in the Siemens language only.\n"));
+    }
+}
+
 /// The macro example of ISO milling, 840D sl / 828D, 2012, p. 137 switches right before its end. It
 /// ran before the refusal was written, and so did the program of the fixed-point check.
 #[test]

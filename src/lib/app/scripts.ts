@@ -44,7 +44,7 @@ import { modals as appModals } from '$lib/app/modals';
 import { status as appStatus } from '$lib/app/status';
 import { lockRefusal } from '$lib/app/readOnlyLock';
 import { contradictionRefusal, guardsScriptOutput } from '$lib/core/profiles/contradiction';
-import { isoSwitchRefusal } from '$lib/core/profiles/isoSwitch';
+import { isoSwitchRefusal, siemensLines } from '$lib/core/profiles/isoSwitch';
 import { positionsRefusal } from '$lib/core/profiles/positionsUnread';
 import { initialValues } from '$lib/core/forms/values';
 import { validateFields } from '$lib/core/forms/validate';
@@ -531,16 +531,19 @@ export function createScriptService(deps: ScriptDeps): ScriptService {
     // read the other part of the program wrongly.
     const read = (first: number, last: number): string[] => deps.editor.getLines(docId, first, last);
     const whole = transformScope(deps.editor.getLineCount(docId), null).endLine;
-    const switched = isoSwitchRefusal(() => read(1, whole), transformScope(whole, selection), effective.cp, effective.codes, scriptId, label);
+    const scope = transformScope(whole, selection);
+    const switched = isoSwitchRefusal(() => read(1, whole), scope, effective.cp, effective.codes, scriptId, label);
     if (switched !== null) {
       say(switched, { error: true });
       return;
     }
 
     // R1: a script reads the program through the profile it is handed, so a result that
-    // replaces text is refused on a program that says it is another dialect's.
+    // replaces text is refused on a program that says it is another dialect's. The ISO part
+    // of a Sinumerik program is no such sign for lines outside it.
+    const takesSelection = entry.meta?.input !== 'document' && entry.meta?.input !== 'none';
     const contradicted = guardsScriptOutput(entry.meta?.output)
-      ? contradictionRefusal(effective.cp, read, deps.editor.getLineCount(docId), label, 'scripts')
+      ? contradictionRefusal(effective.cp, siemensLines(read, whole, takesSelection ? scope : { startLine: 1, endLine: whole }, effective.cp, effective.codes), whole, label, 'scripts')
       : null;
     if (contradicted !== null) {
       say(contradicted, { error: true });

@@ -1,5 +1,5 @@
 {
-  "comment": "Written for gEdit (synthetic, not for a machine). Sinumerik programs with and without a part in the ISO dialect of the control (G291, G290; D7.6). cases: line and code are the switch that a command which needs the positions names when it refuses the program, line is null when it runs; selection: it runs over these lines only; above: the switch is the first G290 of its program and the ISO part stands above it, which one of these lines has to show by a mark of the ISO dialect (cases mark and no mark; the pages are in isoSwitch.ts); iso: the lines of all ISO parts, whatever they hold. Read by src/lib/core/profiles/isoSwitch.test.ts and by tests/sinumerik_iso.rs of the gedit-nc crate, so the app and the built-in commands refuse the same programs. plainSiemens are Siemens programs with a G290 further down: every command runs over them. speedCommands are the commands that refuse them because they change speeds; the ones that need the positions are in heidenhain-iso/position-commands.json. taps are programs whose tap is written in the ISO part, with the line of the switch.",
+  "comment": "Written for gEdit (synthetic, not for a machine). Sinumerik programs with and without a part in the ISO dialect of the control (G291, G290; D7.6). cases: line and code are the switch that a command which needs the positions names when it refuses the program, line is null when it runs; selection: it runs over these lines only; above: the switch is the first G290 of its program and the ISO part stands above it, which one of these lines has to show by a mark of the ISO dialect (cases mark and no mark; the pages are in isoSwitch.ts); iso: the lines of all ISO parts, whatever they hold. Read by src/lib/core/profiles/isoSwitch.test.ts and by tests/sinumerik_iso.rs of the gedit-nc crate, so the app and the built-in commands refuse the same programs. plainSiemens are Siemens programs with a G290 further down: every command runs over them. rMarks are single blocks with an R (or a chamfer) that only the ISO dialect writes, rNoMarks blocks of the Siemens language that look like them: each stands above a first G290 in a program without any other mark. speedCommands are the commands that refuse them because they change speeds; the ones that need the positions are in heidenhain-iso/position-commands.json. taps are programs whose tap is written in the ISO part, with the line of the switch.",
   "speedCommands": ["scale_speed"],
   "taps": [
     {"name": "turning, the speed in front of the switch", "lines": ["N10 G97 S500 M3", "N20 G291", "N30 G84 X0 Z-10. R2. F1.25", "N40 G80", "N50 G290", "N60 M30"], "line": 2, "code": "G291"},
@@ -93,7 +93,35 @@
     {"name": "the second program is up in ISO mode", "lines": ["%_N_ONE_MPF", "N10 G1 X1 F100", "N20 M30", "%_N_TWO_SPF", "N10 G04 X2.", "N20 G290", "N30 M17"], "line": 6, "code": "G290", "above": true, "iso": [5]},
     {"name": "a selection above the switch", "lines": ["N10 G1 X10 F200", "N20 G291", "N30 G04 X2.", "N40 G290"], "line": null, "iso": [2, 3], "selection": [1, 1]},
     {"name": "a selection that ends with the switch", "lines": ["N10 G1 X10 F200", "N20 G291", "N30 G04 X2.", "N40 G290"], "line": null, "iso": [2, 3], "selection": [1, 2]},
-    {"name": "a selection below the ISO part, which left its modes behind", "lines": ["N10 G291", "N20 G91 G01 X1.", "N30 G290", "N40 X5"], "line": 1, "code": "G291", "iso": [1, 2], "selection": [4, 4]}
+    {"name": "a selection below the ISO part, which left its modes behind", "lines": ["N10 G291", "N20 G91 G01 X1.", "N30 G290", "N40 X5"], "line": 1, "code": "G291", "iso": [1, 2], "selection": [4, 4]},
+    {"name": "mark: a left-hand tap, which the Siemens G74 is not", "lines": ["N10 G90 G54", "N20 S500 M04", "N30 G00 X10. Y10.", "N35 G74 Z-10. R2. F625", "N40 G80", "N900 G290", "N910 M30"], "line": 6, "code": "G290", "above": true, "iso": [1, 2, 3, 4, 5]},
+    {"name": "mark: the radius of an arc", "lines": ["N10 G90 G54 S600 M3", "N20 G01 X10. Y5. F200", "N30 G02 X20. Y15. R12.5", "N900 G290", "N910 M30"], "line": 4, "code": "G290", "above": true, "iso": [1, 2, 3]},
+    {"name": "a skipped G290 does not end the part", "lines": ["N10 G17 G54", "N20 G291", "N30 G01 X5. F100", "/N40 G290", "N50 G04 X2.", "N55 G01 X7. (a ; b) F150", "N60 G290", "N70 M30"], "line": 2, "code": "G291", "iso": [2, 3, 4, 5, 6]},
+    {"name": "a skipped G290 with nothing but Siemens code below: the control may still read it in ISO mode", "lines": ["N10 G17 G54", "N20 G291", "N30 G01 X5. F100", "N40 /3 G290", "N50 G1 X5", "N60 M30"], "line": 2, "code": "G291", "iso": [2, 3, 4, 5, 6]},
+    {"name": "a skipped G291 counts as a switch", "lines": ["N10 G17 G54", "/N20 G291", "N30 G04 X2.", "N40 G290", "N50 G1 X5"], "line": 2, "code": "G291", "iso": [2, 3]},
+    {"name": "both switches with the same skip level: the control reads both or none", "lines": ["N10 G17 G54", "/N20 G291", "/N30 G04 X2.", "/0 N40 G290", "N50 G1 X5"], "line": 2, "code": "G291", "iso": [2, 3]},
+    {"name": "both switches with the same skip level and no block between", "lines": ["N10 G17 G54", "/2 N20 G291", "/2 N40 G290", "N50 G1 X5"], "line": null, "iso": [2]},
+    {"name": "both switches with another skip level", "lines": ["N10 G17 G54", "/N20 G291", "/N30 G04 X2.", "/2 N40 G290", "N50 G1 X5"], "line": 2, "code": "G291", "iso": [2, 3, 4, 5]},
+    {"name": "a second G291 that is not skipped: the skipped G290 ends nothing", "lines": ["/N20 G291", "N25 G291", "/N40 G290", "N50 G1 X5"], "line": 1, "code": "G291", "iso": [1, 2, 3, 4]},
+    {"name": "a skipped first G290 below a mark: the lines behind it count as well", "lines": ["N10 G54", "N20 G04 X2.", "/N30 G290", "N40 G1 X5", "N50 G290", "N60 G1 X6"], "line": 3, "code": "G290", "above": true, "iso": [1, 2, 3, 4]},
+    {"name": "a skipped first G290 without a mark above it, and a mark below it", "lines": ["N10 G54", "/N30 G290", "N40 G04 X2.", "N50 G290", "N60 G1 X6"], "line": 4, "code": "G290", "above": true, "iso": [1, 2, 3]},
+    {"name": "a skipped G290 in a Siemens program", "lines": ["N10 G54", "N20 G1 X5 F100", "/N30 G290", "N40 G1 X6", "N50 G290", "N60 M30"], "line": null, "iso": []},
+    {"name": "a comment that touches the G291 and the G290", "lines": ["N10 G54", "N20 G291(ISO MODE)", "N30 G04 X2.", "N40 G290(BACK)", "N50 G1 X5"], "line": 2, "code": "G291", "iso": [2, 3]},
+    {"name": "a comment that touches the first G290", "lines": ["N10 G54", "N20 G04 X2.", "N30 G290(BACK)", "N40 G1 X5"], "line": 3, "code": "G290", "above": true, "iso": [1, 2]}
+  ],
+  "rMarks": [
+    "N35 G74 Z-10. R2. F625", "N20 G74 X10. Y10. Z-10. R2. P500 F625 K1", "G02 X20. Y15. R12.5", "n30 g03 x20. y15. r-3", "G2X20Y15R12.5F200",
+    "G01 X30. Y0 R 5.", "G73 U5. R3", "G90 X40. Z-20. R-1.5 F0.2", "/N40 G02 X20. Y15. R.5", "N40 X20. Y15. R+8 ; ARC", "G68 X0 Y0 R45.",
+    "G85 Z-10. R2 F100", "G01 X20. ,R2.5", "G01 X20. , R2", "G01 X20. ,C1. F0.2", "R5."
+  ],
+  "rNoMarks": [
+    "R1=5", "R1 = 5", "R12=12.5 R13=-3", "R1=R2+1", "R[1]=5", "R[R2]=R10", "$R1=5", "$R[2]=R1", "G0 X=R1", "G0 X10 Y=R1 F=R2", "G1 X=-R1 Z=R2*2",
+    "G2 X20 Y15 CR=12.5", "G2 X20 Y15 CR = -12.5", "G3 X20 Y15 AR=90", "G1 X20 RND=2.5", "G1 X20 RNDM=2", "RNDM=0", "G1 X20 CHR=2", "G0 AP=30 RP=20",
+    "G111 X0 Y0 RP=IC(5)", "ROT RPL=45", "AROT RPL=R1", "IF R1>5 GOTOF LAB1", "IF R1 == R2", "WHILE R1 < 10", "CASE R1 OF 1 GOTOF A1 2 GOTOF A2",
+    "L10 R1=5 R2=7", "L10 P=R1", "G4 F=R1", "G1 F=R3", "T=R1 M6", "M=R5", "S1=R4", "G95 S=R1 M3", "CYCLE81(R1,R2,2,R3)", "POCKET(R1)",
+    "G1 X=IC(R1) Y=AC(R2)", "WAITM(R1,1,2)", "REPEAT A1 P=R1", "STOPRE R1=2", "SET(R1,R2)", "X=(R1+R2)", "Z=SQRT(R1*R1+R2*R2)",
+    "R7=SIN(25.3) R8=8.2EX-3", "DEF REAL R_MAX=5", "READ_R5", "G1 X10 ; R2. (R12.5)", "MSG(\"R2. \"<<R1)", "MSG(\"ARC R12.5\")",
+    "G1 X10 DISR=5 DISCL=3", "WHEN TRUE DO $R1=5", "G1 X20 RADIUS=5"
   ],
   "plainSiemens": [
     {"name": "plain Siemens: milling", "lines": ["G17 G54", "T1 M6", "G0 X10 Y10", "G1 Z-5 F200", "G290", "M30"]},

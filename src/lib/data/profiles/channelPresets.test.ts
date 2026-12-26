@@ -413,6 +413,12 @@ describe('channel presets (§8.9)', () => {
     it('the declaration of the cycle in one program only is no wait', () => {
       expect(check(['EXTERN SYNC(INT)', 'SYNC(1)'], ['SYNC(1)'])).toEqual([]);
       expect(check(['EXTERN SYNC( INT )', 'PROC SYNC(INT NR)', 'SYNC(1)'], ['SYNC(1)'])).toEqual([]);
+      // N-B2. The forms of a parameter: NC programming, 840D sl (2019) p. 536. Before, the declaration was a wait
+      // with a variable, and the missing SYNC(2) was not reported.
+      for (const line of ['EXTERN SYNC(VAR INT)', 'EXTERN  SYNC( var int )', 'EXTERN SYNC(REAL)', 'PROC SYNC(VAR INT NR)', 'EXTERN SYNC(STRING[8])']) {
+        expect(check([line, 'SYNC(1)'], ['SYNC(1)', 'SYNC(2)']), line).toEqual([['missing', '2', 2, '2', '1']]);
+      }
+      expect(marksOf(['SYNC(INTNR)', 'SYNC(VARIANT)'], '1').map((m) => m.mark)).toEqual(['INTNR', 'VARIANT']);
     });
 
     // B1: the parameter is a whole number from 0 to 99 (chapter 15 p. 11); a variable may be any of them.

@@ -597,6 +597,21 @@ describe('ScriptService.run: the refusals before anything starts', () => {
     expect(lastStatus(h)).toMatchObject({ error: true, text: expect.stringContaining('scripts.contradiction') });
   });
 
+  it('runs above the switch, whatever Fanuc-style code the ISO part holds, unless the script takes the whole program', async () => {
+    const h = await ready({
+      profileId: 'sinumerik',
+      entries: [entry('bundled:mirror.py', { builtIn: true, meta: meta({ params: PERCENT }) }), entry('user:all.py', { meta: meta({ input: 'document', output: 'replace', params: PERCENT }) })],
+    });
+    h.isoSwitch = true;
+    h.lines = ['N10 G54', 'N20 G01 X10. F200', 'N30 G291', 'N40 #1=5', 'N50 G71 P40 Q50 U0.5 W0.1 F0.2'];
+    h.selection = { startLine: 1, endLine: 2, empty: false };
+    await h.service.run('bundled:mirror.py');
+    expect(h.forms).toHaveLength(1);
+    await h.service.run('user:all.py');
+    expect(h.forms).toHaveLength(1);
+    expect(lastStatus(h)).toMatchObject({ error: true, text: expect.stringContaining('scripts.contradiction') });
+  });
+
   it('refuses a header that asks for no input and wants to replace it, before the form', async () => {
     const h = await ready({
       entries: [

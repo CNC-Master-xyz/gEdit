@@ -241,7 +241,7 @@
       "yields": [
         {
           "block": "first",
-          "head": "^(?:N\\d+\\s*)?(?:%|[O:]\\d+\\s*)?(?:[;(](?!\\$PATH=).*)?$",
+          "head": "^(?:N\\d+\\s*)?(?:%\\s*(?:[O:]?\\d+)?|[O:]\\d+)?\\s*(?:[;(](?!\\$PATH=).*)?$",
           "pattern": "^(?:/\\s*\\d?\\s*)?(?:N\\d+\\s*)?(?:/\\s*\\d?\\s*)?G0*291\\s*(?:[;(].*)?$",
           "to": "iso",
           "without": "^(?:/\\s*\\d?\\s*)?(?:N\\d+\\s*)?(?:/\\s*\\d?\\s*)?G0*290\\s*(?:[;(].*)?$"
@@ -650,7 +650,7 @@
                   },
                   "match": {
                     "kind": "regex",
-                    "pattern": "\\bSYNC\\s*\\((?!\\s*INT\\b)\\s*(?<mark>[^()\\s][^()]*)\\)"
+                    "pattern": "\\bSYNC\\s*\\((?!\\s*(?:VAR|INT|REAL|BOOL|CHAR|STRING|AXIS|FRAME)\\b)\\s*(?<mark>[^()\\s][^()]*)\\)"
                   },
                   "partners": {
                     "kind": "all"

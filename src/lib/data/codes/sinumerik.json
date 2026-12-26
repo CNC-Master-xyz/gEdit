@@ -6524,8 +6524,7 @@
         { "codes": ["G28", "G30", "G52", "G92"], "words": ["X", "Y", "Z", "A", "B", "C", "U", "V", "W"] },
         { "codes": ["G43", "G44"], "words": ["H"] },
         { "codes": ["G50", "G92"], "words": ["S"] },
-        { "codes": ["G65", "G66", "M98", "M99"], "words": ["P"] },
-        { "codes": ["G72", "G73", "G76", "G81", "G82", "G83", "G84", "G85", "G86", "G87", "G88", "G89"], "words": ["R"] }
+        { "codes": ["G65", "G66", "M98", "M99"], "words": ["P"] }
       ],
       "label": "ISO dialect mode",
       "description": "From this block on the control reads the program in its ISO dialect, with Fanuc-style codes and words, until G290."

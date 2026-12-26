@@ -24,6 +24,10 @@
 //    language (ISO milling p. 136), so nothing above is ISO.
 //  - In an ISO part round brackets hold a comment, nested ones too (ISO turning p. 11). A code in
 //    round brackets switches nothing in either language: a switch stands alone in its block (p. 8).
+//  - A block skip in front of a switch: the control reads the block or not (ISO milling p. 11). A
+//    skipped `G291` counts as a switch, and a skipped `G290` ends no part, so the lines behind it
+//    still count as ISO code. Only when the `G291` of the part has the same skip level does it end
+//    the part: the control then skips both or none.
 //  - A program ends the ISO part of the one above it: `%_N_…_MPF`, `PROC NAME`, a section tag. In
 //    which language the next one starts is machine data; it is taken for the Siemens language.
 //  - A block with nothing but the program end or the return (`M30`, `M02`, `M17`, `RET`, `M99`
@@ -97,8 +101,11 @@ function holds(line: string): Holds {
   return PROGRAM_FRAME.test(code) ? 'nothing' : 'block';
 }
 
-/** A skip mark, a blank, or one letter with a number: what a block of the ISO dialect is made of. */
-const PLAIN = /\s+|\/\d?|([A-Z])\s*([-+]?(?:\d+\.?\d*|\.\d+))/y;
+/**
+ * A skip mark, a blank, or one letter with a number: what a block of the ISO dialect is made of. The
+ * chamfer and the corner radius have a comma in front (ISO milling p. 25-26).
+ */
+const PLAIN = /\s+|\/\d?|(,\s*(?=[CR]))?([A-Z])\s*([-+]?(?:\d+\.?\d*|\.\d+))/y;
 
 /** The codes of `isoMarks` with the words of which their block writes one. */
 function marksOf(codes: CodeDb): Map<string, Set<string>> {
@@ -122,6 +129,15 @@ function marksOf(codes: CodeDb): Map<string, Set<string>> {
  *    (p. 483), and a program called by its name alone starts with two letters or `_` (p. 33).
  *  - A G number with decimals (`G54.1`, `G12.1`; ISO milling p. 154-155): whole numbers only in the
  *    Siemens language (p. 484).
+ *  - `R` with a number (`R2.`, `R-3`, `R 12.5`) in a block of plain words only: a radius, or a value of
+ *    a cycle, there (ISO milling p. 10, 24, 106). In the Siemens language `R` with a number is the name
+ *    of an R parameter (p. 483; job planning p. 19-21), and behind such a name stands `=`, a bracket,
+ *    a comma or an operator (p. 38-39), so no block that uses one is made of plain words only. `RP=`,
+ *    `RPL=`, `RND=`, `RNDM=`, `CR=` and `AR=` are other words. The exception is a machine whose builder
+ *    made `R` the name of an axis or of the corner radius (MD10654; the default is `RND`, ISO milling
+ *    p. 158): gEdit reads `R12.5` as the parameter `R12` there too, so refusing is right.
+ *  - `,C` or `,R` with a number: a chamfer or a corner radius (ISO milling p. 25-26). In the Siemens
+ *    language no comma stands in front of them (p. 26).
  *  - A code of `isoMarks` with one of its words, in a block of plain words only (ISO milling p. 118,
  *    131, 153-155; ISO turning p. 141-143). None of them is in the G groups of the Siemens language
  *    (p. 494-517); `G4` is, but with `F` or `S` only (p. 387). They need the word because a machine
@@ -138,19 +154,23 @@ function marked(line: string, marks: ReadonlyMap<string, ReadonlySet<string>>): 
   }
   const text = line.toUpperCase();
   const words: { letter: string; number: string }[] = [];
+  let corner = false;
   let at = 0;
   for (;;) {
     PLAIN.lastIndex = at;
     const found = PLAIN.exec(text);
     if (found === null) break;
     at = PLAIN.lastIndex;
-    if (found[1] !== undefined && found[1] !== 'N') words.push({ letter: found[1], number: found[2] });
+    corner ||= found[1] !== undefined;
+    if (found[2] !== undefined && found[2] !== 'N') words.push({ letter: found[2], number: found[3] });
   }
   const call = words.findIndex(({ letter }) => letter === 'L');
   if (text[at] === '(') return call < 0;
   if (at < text.length && text[at] !== ';') return false;
+  if (corner) return true;
   return words.some(({ letter, number }, i) => {
     if (letter === 'O') return i === 0 && /^\d+$/.test(number);
+    if (letter === 'R') return true;
     if (letter === 'G' && /\.\d/.test(number)) return true;
     const needs = marks.get(normalizeCode(`${letter}${number}`));
     // `L10 P3 M98`: the P belongs to the call in front.
@@ -173,24 +193,44 @@ const codesTo = (codes: CodeDb, language: 'iso' | 'native'): string[] => codes.c
 
 const switches = (codes: CodeDb): boolean => codes.codes.some((entry) => entry.sets?.language === 'iso');
 
-/** The ISO parts of a whole document, in order, and the lines its programs start at (from 1). */
-export function isoParts(lines: readonly string[], cp: CompiledProfile, codes: CodeDb): { parts: IsoPart[]; programs: number[] } {
+/** The level of the block skip in `text`, the part of a block in front of a word: `/` is `/0` (ISO milling p. 11). */
+const skipLevel = (text: string): string | null => {
+  const skip = /\/\s*(\d?)/.exec(text);
+  return skip && (skip[1] || '0');
+};
+
+/** What `isoParts` finds in a document. The lines are 1-based. */
+interface IsoReading {
+  /** The ISO parts, in order. */
+  parts: IsoPart[];
+  /** The lines the programs start at. */
+  programs: number[];
+  /** The lines with a `G290` or `G291`. */
+  switched: number[];
+}
+
+/** The ISO parts of a whole document. */
+export function isoParts(lines: readonly string[], cp: CompiledProfile, codes: CodeDb): IsoReading {
   const iso = codesTo(codes, 'iso');
   const native = codesTo(codes, 'native');
   const parts: IsoPart[] = [];
   const programs = [1];
+  const switched: number[] = [];
   // The number of each code: a line without one is not read word by word.
   const numbers = [...iso, ...native].map((code) => code.replace(/^\D+/, ''));
   const switchOf = (token: NcToken): 'iso' | 'native' | null => {
-    const code = token.kind === 'word' ? normalizeCode(token.text) : '';
+    // `G290(BACK)` without a blank reads as a call of that name.
+    const code = token.kind === 'word' ? normalizeCode(token.text) : token.kind === 'call' ? normalizeCode(token.address ?? '') : '';
     return iso.includes(code) ? 'iso' : native.includes(code) ? 'native' : null;
   };
   const maySwitch = (line: string): boolean => numbers.some((number) => line.includes(number));
   // The first switch of a document is read in the Siemens language, so a document without one ends here.
-  if (iso.length === 0 || !lines.some((line) => maySwitch(line) && wordsOf(line, cp).some((token) => switchOf(token) !== null))) return { parts, programs };
+  if (iso.length === 0 || !lines.some((line) => maySwitch(line) && wordsOf(line, cp).some((token) => switchOf(token) !== null))) return { parts, programs, switched };
 
   const starts = [cp.re.header, ...cp.re.programStart, SECTION_TAG].filter((re) => re !== undefined);
   let open: IsoPart | null = null;
+  /** The skip level of the `G291` that `open` starts with; null: the control reads it always. */
+  let skippedAt: string | null = null;
   // Until its first switch, a program may be one the control reads in ISO mode from the start.
   let unknown = true;
   let firstBlock: number | null = null;
@@ -210,17 +250,28 @@ export function isoParts(lines: readonly string[], cp: CompiledProfile, codes: C
     }
     if (maySwitch(line)) {
       // An ISO block is read without its comments; what is left are words both languages have.
-      for (const token of wordsOf(open === null ? line : isoReading(line).code, cp)) {
+      const text = open === null ? line : isoReading(line).code;
+      for (const token of wordsOf(text, cp)) {
         const to = switchOf(token);
-        if (to === 'iso') open ??= { code: token.text, line: at, above: false, first: at, last: at, block: null };
-        else if (to === 'native') {
-          if (open !== null) parts.push({ ...open, last: i });
-          else if (unknown && isoAbove && firstBlock !== null) {
+        const skip: string | null = to === null ? null : skipLevel(text.slice(0, token.start));
+        const code: string = token.kind === 'call' ? token.text.slice(0, token.text.indexOf('(')).trim() : token.text;
+        if (to !== null) switched.push(at);
+        if (to === 'iso') {
+          if (open === null) {
+            open = { code, line: at, above: false, first: at, last: at, block: null };
+            skippedAt = skip;
+          } else if (skip !== skippedAt) skippedAt = null;
+        } else if (to === 'native') {
+          if (open === null && unknown && isoAbove && firstBlock !== null) {
             // The first line behind the head of the program.
             const start = programs.length > 1 ? programs[programs.length - 1] + 1 : 1;
-            parts.push({ code: token.text, line: at, above: true, first: start, last: i, block: firstBlock });
+            open = { code, line: at, above: true, first: start, last: i, block: firstBlock };
+            skippedAt = null;
+          } else if (open === null && skip !== null) continue;
+          if (skip === null || skip === skippedAt) {
+            if (open !== null) parts.push({ ...open, last: i });
+            open = null;
           }
-          open = null;
         } else {
           if (open !== null) open.block ??= at;
           continue;
@@ -236,14 +287,13 @@ export function isoParts(lines: readonly string[], cp: CompiledProfile, codes: C
     isoAbove ||= marked(line, marks);
   }
   if (open !== null) parts.push({ ...open, last: lines.length });
-  return { parts, programs };
+  return { parts, programs, switched };
 }
 
 /** The ISO parts of the programs that the lines `from` to `to` are in. */
-function partsOf(lines: readonly string[], from: number, to: number, cp: CompiledProfile, codes: CodeDb): IsoPart[] {
-  const { parts, programs } = isoParts(lines, cp, codes);
+function partsOf({ parts, programs }: IsoReading, from: number, to: number): IsoPart[] {
   const start = programs.filter((line) => line <= from).pop() ?? 1;
-  const end = programs.find((line) => line > Math.max(from, to)) ?? lines.length + 1;
+  const end = programs.find((line) => line > Math.max(from, to)) ?? Infinity;
   return parts.filter((part) => part.line >= start && part.line < end);
 }
 
@@ -254,7 +304,7 @@ function partsOf(lines: readonly string[], from: number, to: number, cp: Compile
  * does not count.
  */
 export function isoSwitch(lines: readonly string[], cp: CompiledProfile, codes: CodeDb, from = 1, to = lines.length): IsoPart | null {
-  return partsOf(lines, from, to, cp, codes).find((part) => part.block !== null && part.block <= to) ?? null;
+  return partsOf(isoParts(lines, cp, codes), from, to).find((part) => part.block !== null && part.block <= to) ?? null;
 }
 
 /**
@@ -310,12 +360,45 @@ export const TEXT_COMMANDS: Readonly<Record<string, 'comments' | 'words' | 'jump
   'remove-block-numbers': 'jumps',
 };
 
+/**
+ * Whether a comment starts in an open round bracket when the line is read in the Siemens language:
+ * `(PART ; REV B)`. No Siemens block is written like that, and in ISO mode it is one comment.
+ */
+function cutsBracket(line: string, cp: CompiledProfile): boolean {
+  if (!line.includes('(')) return false;
+  const comment = tokenizeLine(line, cp).tokens.find((token) => token.kind === 'comment');
+  if (comment === undefined) return false;
+  let depth = 0;
+  for (const c of line.slice(0, comment.start).replace(/"[^"]*"/g, '')) {
+    if (c === '(') depth++;
+    else if (c === ')') depth = Math.max(0, depth - 1);
+  }
+  return depth > 0;
+}
+
+/**
+ * The first line from `from` to `to` that a command for comments or words would cut inside a bracket
+ * although no ISO part holds it, and the switch that says so: up to the last `G290` or `G291` of its
+ * program (the `G290` that ends a part is still read in ISO mode, and above the first switch the
+ * control may be in it without a mark). A program without either code has no such line.
+ */
+function bracketCut({ programs, switched }: IsoReading, lines: readonly string[], from: number, to: number, cp: CompiledProfile): { at: number; line: number } | null {
+  for (let i = 0; i < programs.length; i++) {
+    const end = programs[i + 1] ?? Infinity;
+    const below = switched.filter((line) => line >= programs[i] && line < end);
+    for (let at = Math.max(from, programs[i]); at <= Math.min(to, below[below.length - 1] ?? 0); at++) {
+      if (cutsBracket(lines[at - 1], cp)) return { at, line: below.find((line) => line >= at)! };
+    }
+  }
+  return null;
+}
+
 const TEXT_KEYS = { comments: 'transforms.isoComments', words: 'transforms.isoSpaces', jumps: 'transforms.isoJumps' } as const;
 
 /**
  * Why the text command `id`, shown as `action`, does not run over the lines `startLine` to
  * `endLine` of a program, or null when it may. A command that looks for comments or words is
- * refused when one of these lines is in an ISO part. One that needs the jumps is refused wherever
+ * refused when one of these lines is in an ISO part, or holds a bracket it would cut (`bracketCut`). One that needs the jumps is refused wherever
  * an ISO part stands in the same program: a jump outside a selection can name a block inside it.
  */
 export function isoTextRefusal(
@@ -338,6 +421,28 @@ export function isoTextRefusal(
     }
     return false;
   };
-  const found = partsOf(lines, startLine, endLine, cp, codes).find((part) => (needs === 'jumps' ? part.block !== null : inPart(part)));
-  return found === undefined ? null : { key: keyOf(TEXT_KEYS[needs], found), params: { action, code: found.code, line: found.line } };
+  const reading = isoParts(lines, cp, codes);
+  const found = partsOf(reading, startLine, endLine).find((part) => (needs === 'jumps' ? part.block !== null : inPart(part)));
+  if (found !== undefined) return { key: keyOf(TEXT_KEYS[needs], found), params: { action, code: found.code, line: found.line } };
+  const cut = needs === 'jumps' ? null : bracketCut(reading, lines, startLine, endLine, cp);
+  return cut && { key: 'transforms.isoBracket', params: { action, line: cut.at, codeLine: cut.line } };
+}
+
+/**
+ * `read` for the search for the syntax of another dialect (`contradictionRefusal`): of a program with
+ * an ISO part it gives only the lines `startLine` to `endLine` when none of them is in that part; the
+ * others are empty. The ISO part is written in Fanuc style (`O0815`, `#1=5`, `G71 P50 Q60`), which
+ * says nothing about the Siemens lines the command changes.
+ */
+export function siemensLines(
+  read: (first: number, last: number) => string[],
+  lineCount: number,
+  { startLine, endLine }: { startLine: number; endLine: number },
+  cp: CompiledProfile,
+  codes: CodeDb,
+): (first: number, last: number) => string[] {
+  if (!switches(codes) || (startLine === 1 && endLine === lineCount)) return read;
+  const { parts } = isoParts(read(1, lineCount), cp, codes);
+  if (parts.length === 0 || parts.some((part) => part.first <= endLine && startLine <= part.last)) return read;
+  return (first, last) => read(first, last).map((line, i) => (startLine <= first + i && first + i <= endLine ? line : ''));
 }
