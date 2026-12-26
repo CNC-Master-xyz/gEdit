@@ -5229,17 +5229,19 @@ fn check_jumps(run: &mut Run, program: &Program, all: &[Program]) {
                     .map_or_else(|| jump.target.clone(), |word| word.to_string()),
             )
         };
+        // D7.7: the number of the target with its mark in another part of the file (`#ABORT`).
+        let elsewhere = (jump.in_file && jump.number)
+            .then(|| int_text(&jump.target))
+            .and_then(|number| {
+                all.iter()
+                    .find_map(|part| part.marked.get(&number)?.first())
+            });
         if lines.is_empty() {
             // D7.7: the manual of the 8065 recommends to write the targets of `#ABORT` outside
             // the main program, which a file does in another part.
             if jump.in_file
-                && all.iter().any(|other| {
-                    if jump.number {
-                        other.marked.contains_key(&int_text(&jump.target))
-                    } else {
-                        other.labels.contains_key(&name)
-                    }
-                })
+                && (elsewhere.is_some()
+                    || !jump.number && all.iter().any(|part| part.labels.contains_key(&name)))
             {
                 continue;
             }
@@ -5265,6 +5267,19 @@ fn check_jumps(run: &mut Run, program: &Program, all: &[Program]) {
         }
         if let (true, Some(mark)) = (jump.number, run.target_mark.clone()) {
             if !program.marked.contains_key(&int_text(&jump.target)) {
+                if let Some(marked) = elsewhere {
+                    // The manuals do not say how the control reads the number that stands twice.
+                    run.add(
+                        JUMP_TARGETS,
+                        jump.line,
+                        "info",
+                        format!(
+                            "{}: {} stands in two parts of the file, as {}{} on line {} and without the \"{}\" on line {}",
+                            written, shown_target, shown_target, mark, marked, mark, lines[0]
+                        ),
+                    );
+                    continue;
+                }
                 // Where a program marks its targets, a block without the mark is no target. For
                 // the repeat the manuals disagree, so it is only said.
                 run.add(

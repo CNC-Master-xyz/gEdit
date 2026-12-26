@@ -615,6 +615,37 @@ fn a_target_of_abort_may_stand_above_the_main_program() {
     assert!(missing(findings(&[], &plain)));
 }
 
+/// The number with the colon stands above the main program, the same number without one inside it.
+#[test]
+fn a_target_of_abort_in_two_parts_is_said_as_it_is() {
+    let program = [
+        "N10: T1 D1",
+        "N20 M30",
+        "%MAIN",
+        "N10 G90",
+        "N20 #ABORT N10",
+        "N30 X1",
+        "N40 M30",
+    ];
+    assert_eq!(findings(&[], &program), Vec::<String>::new());
+    let said = |program: &[&str]| {
+        let rows = all(program).into_iter();
+        rows.filter(|row| row.contains("#ABORT"))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        said(&program),
+        ["#ABORT N10: N10 stands in two parts of the file, as N10: on line 1 and without the \":\" on line 4"]
+    );
+    // A jump stays in its own program, where the colon is missing.
+    let mut jump = program;
+    jump[4] = "N20 $GOTO N10";
+    assert_eq!(findings(&[], &jump).len(), 1);
+    let mut other = program;
+    other[3] = "N15 G90";
+    assert_eq!(said(&other), Vec::<String>::new());
+}
+
 #[test]
 fn a_target_without_the_colon_is_said() {
     let program = [
