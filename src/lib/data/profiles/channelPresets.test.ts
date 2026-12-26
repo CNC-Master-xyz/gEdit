@@ -5,9 +5,10 @@
 // A change here is a change of §8.9 first.
 
 import { describe, expect, it } from 'vitest';
+import { checkSyncMarks } from '$lib/core/channels/check';
 import { findMarks } from '$lib/core/channels/marks';
 import { findSections } from '$lib/core/channels/resolve';
-import { fileChannel, siblingNames } from '$lib/core/channels/siblings';
+import { fileChannel, siblingNames, siblingsFromListing } from '$lib/core/channels/siblings';
 import { parseWaitCodes } from '$lib/core/channels/codes';
 import type { ChannelParams } from '$lib/core/channels/types';
 import { channelBlock, validateChannels } from '$lib/core/machines/validate';
@@ -17,7 +18,7 @@ import { cpOf, profileOf } from '../../../../tests/unit/helpers/profiles';
 import { BUILTIN_PROFILE_JSON } from './index';
 
 /** §8.9: profile → its preset ids, in order; every other profile declares none. */
-const SIEMENS = ['sinumerik-2channel', 'sinumerik-2channel-archive', 'sinumerik-2channel-c', 'sinumerik-tagged'];
+const SIEMENS = ['sinumerik-2channel', 'sinumerik-2channel-archive', 'sinumerik-2channel-c', 'sinumerik-tagged', 'sinumerik-dmg-structure'];
 const GOLDEN: Record<string, string[]> = {
   'fanuc-lathe': [
     'fanuc-2path',
@@ -323,6 +324,54 @@ describe('channel presets (§8.9)', () => {
     expect(found.problems).toEqual([]);
     // A longer name is no section start.
     expect(findSections(['%_N_1_0_MPFX', 'M30'], compileProfile(profileOf('sinumerik')), p).sections).toEqual([]);
+  });
+
+  describe('D7.6: sinumerik-dmg-structure', () => {
+    const p = preset('sinumerik', 'sinumerik-dmg-structure');
+    const cp = compileProfile(profileOf('sinumerik'));
+    const marksOf = (lines: string[], channel: string, params = p) => findMarks(lines, cp, params, { channelOf: () => channel }).marks;
+    const check = (one: string[], two: string[], params = p) => checkSyncMarks({ '1': marksOf(one, '1', params), '2': marksOf(two, '2', params) }, params);
+    const ONE = ['NN8010: WAITM(10,WAIT_K1,WAIT_K2)', 'L1001', 'NN8101: WAITM(1, WAIT_K1, WAIT_K2)', 'L1101 ;OP10', 'NN9999: M30'];
+    const TWO = ['NN8010: WAITM(10,WAIT_K1,WAIT_K2)', 'L2001', 'NN8101: waitm(1,wait_k1,wait_k2)', 'L2101 ;OP20', 'NN9999: M30'];
+
+    it('carries the rules of sinumerik-2channel; only the names are its own', () => {
+      const base = preset('sinumerik', 'sinumerik-2channel');
+      expect(p.syncMarks).toEqual(base.syncMarks);
+      expect(p.stopsAndEndsWait).toBe(false);
+      expect(p.list).toEqual(base.list.map((c) => ({ ...c, aliases: [`WAIT_K${c.id}`] })));
+    });
+
+    it('reads 1000.MPF and 2000.MPF as the two channels of one folder and names each from the other; no other program', () => {
+      expect(fileChannel('1000.MPF', p)).toMatchObject({ channel: { id: '1' }, stem: '000' });
+      expect(fileChannel('2000.mpf', p)).toMatchObject({ channel: { id: '2' }, stem: '000' });
+      expect(siblingNames('1000.MPF', p)?.map((s) => s.name)).toEqual(['2000.MPF']);
+      expect(siblingNames('2000.MPF', p)?.map((s) => s.name)).toEqual(['1000.MPF']);
+      expect(siblingsFromListing('1000.MPF', ['1000.MPF', '2000.MPF', '3000.MPF', 'L2001.SPF', '2101.SPF', '2000.SPF', '12000.MPF'], p)?.found.map((f) => f.name)).toEqual(['2000.MPF']);
+      for (const name of ['2101.SPF', 'L1000.SPF', '1000.SPF', '3000.MPF', '1001.MPF', '11000.MPF']) expect(fileChannel(name, p), name).toBeNull();
+    });
+
+    it('pairs the waits; one that is missing is reported', () => {
+      expect(marksOf(ONE, '1').map((m) => [m.mark, m.partners])).toEqual([
+        ['10', ['1', '2']],
+        ['1', ['1', '2']],
+      ]);
+      expect(check(ONE, TWO)).toEqual([]);
+      expect(check(ONE, TWO.filter((l) => !l.includes('waitm'))).map((f) => [f.kind, f.channel, f.line, f.mark, f.other])).toEqual([['missing', '1', 3, '1', '2']]);
+    });
+
+    it('is what the plain preset cannot do: there the names are not known, and it says so', () => {
+      const plain = preset('sinumerik', 'sinumerik-2channel');
+      expect(check(ONE, TWO, plain).map((f) => [f.kind, f.channel])).toEqual([
+        ['partner-name-not-known', '1'],
+        ['partner-name-not-known', '2'],
+      ]);
+    });
+
+    it('says in its label what it rests on and what it leaves out', () => {
+      const label = profileOf('sinumerik').machineParams?.channels?.presets.find((x) => x.id === 'sinumerik-dmg-structure')?.label;
+      expect(label).toMatch(/training books, not tried on a machine/);
+      expect(label).toMatch(/inside the subprograms .* are not compared/);
+    });
   });
 
   it('D7.6: sinumerik-2channel-archive — the short names %_N_1_MPF and %_N_2_MPF start the channels too; a longer number is no channel', () => {

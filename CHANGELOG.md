@@ -7,6 +7,7 @@ What changed in each release of gEdit, written for the person who edits NC progr
 <!-- Add one line for the user in the same commit as the change, under ### Added, ### Changed, ### Fixed or ### Removed (make the group when you need it). At a release: rename this heading to the version and date, delete this comment and put a new empty Unreleased above. -->
 
 The built-in help of every control now covers more: 111 templates instead of 50, and 69 new codes and cycles that the hover text, the inspector and Edit Cycle explain. All of it is written from the control manuals and marked *review pending*: nothing was tried on a control, so check what a template writes against your own.
+- **Sinumerik, a channel preset for DMG MORI structure programs**: `1000.MPF` is channel 1 and `2000.MPF` channel 2 in the folder of one workpiece, and the waits name the channels as `WAIT_K1` and `WAIT_K2`, so Check Wait Codes and the channel view compare them. It rests on the training books of the builder, not on a machine: the books say that the numbers can differ with other equipment.
 
 ### Added
 

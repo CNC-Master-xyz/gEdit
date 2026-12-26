@@ -440,6 +440,80 @@
             ]
           },
           "verify": true
+        },
+        {
+          "id": "sinumerik-dmg-structure",
+          "label": "DMG MORI structure programs, two channels: 1000.MPF is channel 1 and 2000.MPF is channel 2, both in the folder of the workpiece; WAITM names the channels as WAIT_K1 and WAIT_K2; the waits are read as in 'Two channels, one program per channel'. From the builder's training books, not tried on a machine: the books say that the numbers can differ with other equipment, and that WAIT_K1 is channel 1 follows from their examples. Waits inside the subprograms (L1039, L2039 and the like) are not compared",
+          "source": "DMG MORI training book GMX / CTX TC, Sinumerik 840D (2010): program names p. 119 and 202, WAITM with WAIT_K1 and WAIT_K2 p. 120-147; CTX / NTX training book, Sinumerik Operate (2018) p. 101-105 (channel 1 and the waits); the rules of sinumerik-2channel (syntax-sinumerik.md §7.2a)",
+          "value": {
+            "fileName": "^(?<channel>[12])(?<stem>000)\\.MPF$",
+            "layout": "multi-file",
+            "list": [
+              {
+                "aliases": [
+                  "WAIT_K1"
+                ],
+                "id": "1",
+                "name": "Channel 1"
+              },
+              {
+                "aliases": [
+                  "WAIT_K2"
+                ],
+                "id": "2",
+                "name": "Channel 2"
+              }
+            ],
+            "stopsAndEndsWait": false,
+            "syncMarks": [
+              {
+                "id": "waitm",
+                "label": "WAITM / WAITMC: wait for a mark number (0 to 99) in the channels listed",
+                "markValues": {
+                  "max": 99,
+                  "min": 0
+                },
+                "match": {
+                  "kind": "regex",
+                  "pattern": "\\bWAITMC?\\s*\\(\\s*(?<mark>[^,)\\s]+)"
+                },
+                "partners": {
+                  "decode": "split",
+                  "kind": "line",
+                  "pattern": "\\bWAITMC?\\s*\\(\\s*[^,)\\s]+\\s*,(?<channels>[^)]*)\\)",
+                  "separator": ","
+                }
+              },
+              {
+                "answers": true,
+                "blocking": false,
+                "id": "setm",
+                "label": "SETM: sets a mark without waiting; it answers a WAITM of that mark in another channel",
+                "markSeparator": ",",
+                "match": {
+                  "kind": "regex",
+                  "pattern": "\\bSETM\\s*\\((?<mark>[^)]*)\\)"
+                },
+                "partners": {
+                  "kind": "all"
+                }
+              },
+              {
+                "blocking": false,
+                "id": "clearm",
+                "label": "CLEARM: clears a mark without waiting; it answers nothing",
+                "markSeparator": ",",
+                "match": {
+                  "kind": "regex",
+                  "pattern": "\\bCLEARM\\s*\\((?<mark>[^)]*)\\)"
+                },
+                "partners": {
+                  "kind": "all"
+                }
+              }
+            ]
+          },
+          "verify": true
         }
       ],
       "waitLetters": [
