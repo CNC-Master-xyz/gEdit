@@ -654,6 +654,9 @@ struct Run<'a> {
     sequence_names: bool,
     has_labels: bool,
     end_record: bool,
+    /// `numbering.keepEndNumber` with `program.endRecord` (Heidenhain DIN/ISO): the block that names
+    /// the program again is looked for even behind an `M2` or `M30`.
+    needs_last_block: bool,
     /// `program.callsAfterEnd`: calls with a program number behind the end only list the
     /// programs a variable can call (Brother).
     calls_after_end: bool,
@@ -842,6 +845,8 @@ impl<'a> Run<'a> {
                 .as_str()
                 .is_some_and(|text| !text.is_empty()),
             end_record: profile.get("program").get("endRecord").is_true(),
+            needs_last_block: profile.get("program").get("endRecord").is_true()
+                && profile.get("numbering").get("keepEndNumber").is_true(),
             calls_after_end: profile.get("program").get("callsAfterEnd").is_true(),
             main_needs_end: false,
             subprogram_file: false,
@@ -4517,10 +4522,27 @@ impl Document {
         let many = self.programs.len() > 1;
         let first_text = self.first_text.clone();
         let program = self.current();
+        let start = program.start_text.clone();
+        if program.any_end && run.needs_last_block && program.hard_end.is_none() {
+            // Behind M2 or M30 stand the subprograms, and then the last block. The control stops
+            // with an error where another program calls one without it (TNC 640 DIN/ISO p. 253).
+            if let Some(start) = start {
+                run.add(
+                    PROGRAM_FRAME,
+                    last_text,
+                    "warning",
+                    format!(
+                        "the file ends here, and the last block of the program {} (line {}) is missing: the block that repeats its name; the file may be cut short, and a program that calls this one stops with an error",
+                        shown(&start),
+                        program.line
+                    ),
+                );
+            }
+            return;
+        }
         if program.code_lines == 0 || program.any_end {
             return;
         }
-        let start = program.start_text.clone();
         if run.end_record {
             if let Some(start) = start {
                 run.add(

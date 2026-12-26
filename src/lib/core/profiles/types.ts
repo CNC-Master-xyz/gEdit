@@ -82,6 +82,8 @@ export interface NumberingOptions {
    * D7.4: the block that closes the program (a line that matches `program.end` outside its
    * comments) keeps its number: the control knows it by it (Heidenhain DIN/ISO
    * `N99999999 %NAME G71 *`). A numbered line below it gets none from Enter.
+   * With `program.endRecord`, Check Program reports a program that ends without this block, also
+   * where an `M2` or `M30` stands in it.
    */
   keepEndNumber?: boolean;
   /**

@@ -788,6 +788,8 @@ fn every_fixture_computes() {
         ("haas", "haas"),
         ("mazak", "mazak"),
         ("brother", "brother"),
+        // Heidenhain DIN/ISO has no path yet (`syntax.positionsUnread`): `heidenhain_iso.rs` proves
+        // that the backplot refuses each of its fixtures.
     ];
     let mut count = 0;
     for (folder, profile) in folders {

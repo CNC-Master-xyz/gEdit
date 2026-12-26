@@ -402,6 +402,8 @@ fn checked(program: &[&str]) -> Vec<(String, String)> {
                 text("message"),
             )
         })
+        // The stops are a list for the machinist, no fault.
+        .filter(|(at, _)| !at.ends_with(" stops"))
         .collect()
 }
 
@@ -613,4 +615,158 @@ fn the_tool_list_reads_over_a_cycle_definition() {
         let described = if at == 0 { " CLEARANCE" } else { "" };
         assert_eq!(tools(&program), [format!("T4 2 3000{described}")]);
     }
+}
+
+// -- The three fixtures ----------------------------------------------------------
+
+const FIXTURES: [&str; 3] = ["i01-plate.i", "i02-inch.i", "i03-older-cycles.i"];
+
+/// The lines of `tests/fixtures/nc/heidenhain-iso/<name>`, as the app hands them over.
+fn fixture(name: &str) -> Vec<String> {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../tests/fixtures/nc/heidenhain-iso")
+        .join(name);
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
+    text.lines().map(str::to_string).collect()
+}
+
+fn refs(lines: &[String]) -> Vec<&str> {
+    lines.iter().map(String::as_str).collect()
+}
+
+/// Every command that needs a position refuses each fixture with the one sentence and gives no
+/// text and no result back; so does the backplot.
+#[test]
+fn the_fixtures_are_refused_by_every_command_that_needs_a_position() {
+    let refusing: Vec<&str> = commands::COMMANDS
+        .iter()
+        .filter(|command| command.positions)
+        .map(|command| command.name)
+        .collect();
+    assert_eq!(refusing.len(), 8);
+    for name in FIXTURES {
+        let lines = fixture(name);
+        let program = refs(&lines);
+        for command in &refusing {
+            let outcome = Iso::new().outcome(command, "{}", &program);
+            assert_eq!(
+                (outcome.code, outcome.stdout.as_str(), outcome.stderr),
+                (1, "", format!("{UNREAD}\n")),
+                "{name}: {command}"
+            );
+        }
+        let context = Iso::new().context("{}", lines.len());
+        assert_eq!(
+            backplot::compute(&context, &lines),
+            Err(UNREAD.to_string()),
+            "{name}"
+        );
+    }
+}
+
+/// The two `G99` blocks of the first fixture and the one of the third define a tool and call none.
+#[test]
+fn the_tool_list_of_the_fixtures() {
+    let listed = |name| tools(&refs(&fixture(name)));
+    assert_eq!(
+        listed("i01-plate.i"),
+        [
+            "T1 12 3200 OUTER CONTOUR IN THREE PASSES",
+            "T2 50 2500 HOLES"
+        ]
+    );
+    assert_eq!(
+        listed("i02-inch.i"),
+        [format!(
+            "MILL_0.5 5 2400 {}",
+            "WRITTEN FOR GEDIT - SYNTHETIC TEST PROGRAM, NOT FOR A MACHINE"
+        )]
+    );
+    assert_eq!(
+        listed("i03-older-cycles.i"),
+        ["T3 6 1800", "T4 14 250", "T5 21 2200"]
+    );
+}
+
+#[test]
+fn check_program_finds_nothing_in_the_fixtures() {
+    for name in FIXTURES {
+        assert_eq!(checked(&refs(&fixture(name))), [], "{name}");
+    }
+}
+
+/// One fault put into the first fixture gives its own finding and no other.
+#[test]
+fn check_program_finds_the_fault_put_into_a_fixture() {
+    let whole = fixture("i01-plate.i");
+    let changed = |change: &dyn Fn(&str) -> Option<String>| -> Vec<(String, String)> {
+        let lines: Vec<String> = whole.iter().filter_map(|line| change(line)).collect();
+        checked(&refs(&lines))
+    };
+    // Two M codes too many: the TNC 640 takes four in a block (640 p. 224).
+    let codes = changed(&|line| {
+        Some(match line {
+            "N120 G00 X-20 Y+10 M8 *" => "N120 G00 X-20 Y+10 M8 M91 M126 M140 M94 M120 *".into(),
+            other => other.to_string(),
+        })
+    });
+    assert_eq!(codes.len(), 1, "{codes:?}");
+    assert_eq!(codes[0].0, "14 blockWords");
+    assert!(
+        codes[0].1.contains('6') && codes[0].1.contains('4'),
+        "{codes:?}"
+    );
+    // A cycle call in front of every definition.
+    let call = changed(&|line| {
+        Some(match line {
+            "N130 G00 Z+2 *" => "N130 G00 Z+2 M99 *".into(),
+            other => other.to_string(),
+        })
+    });
+    assert_eq!(call.len(), 1, "{call:?}");
+    assert!(
+        call[0].0.starts_with("15 ") && call[0].1.contains("M99"),
+        "{call:?}"
+    );
+}
+
+/// `M2` does not end the file: the subprograms and the last block stand behind it (640 p. 247), and
+/// a program without the last block stops the one that calls it (640 p. 253).
+#[test]
+fn check_program_finds_that_the_last_block_of_a_fixture_is_missing() {
+    for (name, start, at) in [
+        ("i01-plate.i", "%PLATE_I01 G71 *", 83),
+        ("i02-inch.i", "%COVER_I02 G70 *", 19),
+        ("i03-older-cycles.i", "%BLOCK_I03 G71 *", 27),
+    ] {
+        let mut lines = fixture(name);
+        assert!(lines.pop().is_some_and(|line| line.starts_with("N999999")));
+        assert_eq!(
+            checked(&refs(&lines)),
+            [(
+                format!("{at} programFrame"),
+                format!("the file ends here, and the last block of the program {start} (line 1) is missing: the block that repeats its name; the file may be cut short, and a program that calls this one stops with an error")
+            )],
+            "{name}"
+        );
+    }
+    // A piece of a program that does not hold the first line says nothing about its end.
+    assert_eq!(checked(&["N10 G00 Z+100 M2 *", "N20 G98 L1 *"]), []);
+}
+
+/// The speed of the tapping cycle of the third fixture stays, those of the drill and the mill go up.
+#[test]
+fn scale_spindle_speeds_leaves_the_tap_of_a_fixture() {
+    let lines = fixture("i03-older-cycles.i");
+    let answer = Iso::new().answer("scale_speed", r#"{"percent": 200}"#, &refs(&lines));
+    let text = answer.get("text").as_str().expect("text").to_string();
+    let changed: Vec<&str> = text
+        .lines()
+        .zip(&lines)
+        .filter(|(new, old)| new != &old.as_str())
+        .map(|(new, _)| new)
+        .collect();
+    assert_eq!(changed, ["N50 T3 G17 S3600 *", "N200 T5 G17 S4400 *"]);
+    let findings = answer.get("findings").dump();
+    assert!(findings.contains(r#""line": 14"#), "{findings}");
 }
