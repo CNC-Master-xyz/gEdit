@@ -54,7 +54,8 @@ Found with [step D7.3](docs/planning/more-dialects.md#d73-brother-and-hurco-nc) 
 - [x] **Scale Feed Rates with whole-unit positions, feeds in steps and a fixed number of decimals** (Haas, setting 162 on and 77 off): `F1000001` at 95.5 % with 1 decimal becomes `F955001.0`. The decision whether a value may gain a point has to follow the reading of the feed, not of the positions.
 - [ ] **`G91` with `G53`, `G153` or `SUPA` on Sinumerik** (`G91 G53 X10.`): Rotate and Mirror leave the block as before. No manual statement was found on what the control does with a distance there.
 - [ ] **Scale Spindle Speed with a fixed number of decimals** can write `S956.0` (one decimal chosen): left unchanged.
-- [ ] **Edit Cycle, feed fields** (Haas, setting 162 on and 77 off): a typed `200` is written `F200`, which the control reads as 0.02 mm/min (`newValueText` in `src/lib/core/templates/cycleForm.ts`).
+- [x] **Edit Cycle, feed fields** (Haas, setting 162 on and 77 off): a typed `200` was written `F200`, which the control reads as 0.02 mm/min. A new feed now gets its point where the machine counts feeds in steps, and a point typed into a value written without one is kept (Fanuc IS-B in increments: `5.` over `Q4000` became `Q5`).
+- [ ] **Edit Cycle on the Okuma machining centre:** an `FA` value added to a `G85` block was refused ("could not be written into the block"). A refusal, not a wrong value; not checked whether it is older than the decimal-point fix.
 
 Checked and found right: `G65` and `G66` (refused), a motion code after a cycle code in one block, Sinumerik `TURN=3`, Klartext cycle 8 and Sinumerik `MIRROR` cancelled per axis.
 

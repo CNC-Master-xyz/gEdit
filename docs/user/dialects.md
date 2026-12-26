@@ -562,9 +562,6 @@ them.
   although your control may read it as a position.
 - **`L` on a straight move** (`G91 G1 X10. L3`): the repeat is not read. gEdit counts one move,
   so positions, Extents and Statistics and Time can be short.
-- **Edit Cycle, feed fields**, with setting 162 on and setting 77 off: a feed typed as a whole
-  number is written without a point, which the control reads in steps of 0.0001 mm/min (`200`
-  becomes `F200`, 0.02 mm/min). Type it with the point (`200.`). This is being fixed.
 
 ## The Mazak EIA/ISO milling profile
 
@@ -798,6 +795,10 @@ them.
 
 - **`G73` or `G83` with a negative `Q`** is not written out, although the control ignores the
   sign.
+- **Expand Drilling Cycles** leaves `G85`, `G89`, `G177`, `G178` and a `G81` with `W` or `E` as
+  written: it knows only the feed in `F`, and these cycles cut part of the way at another feed.
+- **Address Arithmetic on `Z`** in a cycle block with `E` or `W` leaves the whole cycle, with a
+  warning.
 
 ## The Fanuc (ISO) lathe profile
 
