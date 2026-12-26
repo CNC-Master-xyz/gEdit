@@ -21,6 +21,7 @@
 // line-start rule with groups for what stands in front of it.
 
 import type { CodeDb } from '$lib/core/codes/types';
+import { isAddressAndVariable } from '$lib/core/profiles/addressKeyword';
 import type { Profile } from '$lib/core/profiles/types';
 import type { Role } from './roles';
 import {
@@ -153,7 +154,8 @@ export function heidenhainIsoRules(p: Profile, db: CodeDb): GrammarRule[] {
   rules.push(...freeTextRules({ ...p, syntax: { ...p.syntax, freeText: texts } }, new Set(orderedKeywords(p))));
 
   // 7 keywords; a signed number behind one is its value (`SIN -30`), not a subtraction.
-  const keywords = alternation(orderedKeywords(p).map(keywordPattern));
+  // `SQ5` is the speed in Q5 and no keyword, as the tokenizer reads it.
+  const keywords = alternation(orderedKeywords(p).map((word) => `${keywordPattern(word)}${isAddressAndVariable(word, p) ? '(?!\\d)' : ''}`));
   if (keywords !== null) {
     rules.push([`(${keywords})(\\s*)([+-]${unsigned})`, ['keyword', '', 'number']]);
     rules.push([`${keywords}(?![A-Za-z])`, 'keyword']);

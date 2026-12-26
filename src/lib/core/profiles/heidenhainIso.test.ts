@@ -1,18 +1,16 @@
-// D7.4: the program map and the comparison of a Heidenhain DIN/ISO program, on the profile of
-// `tests/fixtures/heidenhain-iso/reader-profile.json`. The forms are those of
+// D7.4: the program map and the comparison of a Heidenhain DIN/ISO program, on the built-in
+// profile. The forms are those of
 // docs/planning/syntax/syntax-heidenhain-iso.md section 6 (labels 640 p. 246-249, programs 640
 // p. 251-255) and section 4.5 (tools 640 p. 126-130). Every program is synthetic.
 
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { COMPARE_FALLBACK, normalizeLines } from '$lib/core/compare';
+import profileJson from '$lib/data/profiles/heidenhain-iso.json';
 import { compileProfile } from './compile';
 import { OutlineIndex } from './outline';
 import type { Profile } from './types';
 
-const { profile } = JSON.parse(readFileSync(new URL('../../../../tests/fixtures/heidenhain-iso/reader-profile.json', import.meta.url), 'utf8')) as {
-  profile: Profile;
-};
+const profile = profileJson as unknown as Profile;
 const cp = compileProfile(profile);
 
 /** `line kind text` of every row of the map, in line order. */

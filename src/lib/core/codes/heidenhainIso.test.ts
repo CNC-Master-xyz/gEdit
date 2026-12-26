@@ -1,10 +1,9 @@
 // D7.4: what the hover and the inspector say about a Heidenhain DIN/ISO program, on the
-// profile of `tests/fixtures/heidenhain-iso/reader-profile.json` and the dialect's code file.
+// built-in profile and code file of the dialect.
 
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import codesJson from '$lib/data/codes/heidenhain-iso.json';
+import profileJson from '$lib/data/profiles/heidenhain-iso.json';
 import type { Profile } from '$lib/core/profiles/types';
 import { contextAt, openDoc, read, writtenOf, type Doc } from '../../../../tests/unit/helpers/hoverDoc';
 import { compileProfile } from '$lib/core/profiles/compile';
@@ -15,9 +14,7 @@ import { completionItems } from './completionItems';
 import { inspectBlock, type BlockInspection } from './inspect';
 import { loadCodeDb } from './load';
 
-const { profile } = JSON.parse(
-  readFileSync(fileURLToPath(new URL('../../../../tests/fixtures/heidenhain-iso/reader-profile.json', import.meta.url)), 'utf8'),
-) as { profile: Profile };
+const profile = profileJson as unknown as Profile;
 const db = loadCodeDb(codesJson);
 const readPositions: Profile = { ...profile, syntax: { ...profile.syntax, positionsUnread: undefined } };
 

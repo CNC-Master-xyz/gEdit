@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import profileJson from '$lib/data/profiles/heidenhain-iso.json';
 import { t } from '$lib/i18n';
 import { POSITION_COMMANDS, positionsRefusal } from './positionsUnread';
 import type { Profile } from './types';
 
 const fixture = (name: string): unknown =>
   JSON.parse(readFileSync(fileURLToPath(new URL(`../../../../tests/fixtures/heidenhain-iso/${name}`, import.meta.url)), 'utf8'));
-const { profile } = fixture('reader-profile.json') as { profile: Profile };
+const profile = profileJson as unknown as Profile;
 
 describe('a dialect whose positions are not read', () => {
   it('refuses the commands the crate refuses', () => {

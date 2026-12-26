@@ -188,6 +188,7 @@
 // allocates one object per token.
 
 import type { CompiledProfile } from '$lib/core/profiles/types';
+import { isAddressAndVariable } from '$lib/core/profiles/addressKeyword';
 import { parseNumber } from './numbers';
 import type { BlockNumberInfo, LineState, NcToken, NumericLiteral, TokenizeResult } from './types';
 
@@ -257,6 +258,12 @@ interface KeywordEntry {
    * still decides.
    */
   second: number;
+  /**
+   * D7.4: the keyword reads as an address of the profile and the start of a variable
+   * (`isAddressAndVariable`), so with a digit directly behind it, it is that word and no keyword:
+   * Heidenhain DIN/ISO `SQ5` is the speed in Q5, `SQ 5` the square of 5.
+   */
+  addressAndVariable: boolean;
 }
 
 /** `KeywordEntry.second`: the entry is a single letter, any character may follow. */
@@ -493,7 +500,7 @@ function buildSpec(cp: CompiledProfile): LexSpec {
     const code = toUpper(keyword.charCodeAt(0));
     const group = keywords.get(code);
     const second = parts[0].length > 1 ? toUpper(parts[0].charCodeAt(1)) : parts.length > 1 ? AFTER_SPACE : ANY_NEXT;
-    const entry: KeywordEntry = { canonical: parts.join(' '), parts, single: keyword.length === 1, second };
+    const entry: KeywordEntry = { canonical: parts.join(' '), parts, single: keyword.length === 1, second, addressAndVariable: isAddressAndVariable(keyword, cp.profile) };
     if (group) group.push(entry);
     else keywords.set(code, [entry]);
   }
@@ -1604,7 +1611,8 @@ export function tokenizeLine(line: string, cp: CompiledProfile, prev?: LineState
     // here is no longer than it: `LOOP_A` and `GOTO100` are names, `LOOP` and `GOTOF`
     // keywords, `IF[` still a conditional.
     const matched = matchKeyword(line, p, limit, spec);
-    const keyword = matched && (spec.names === null || nameEndAt(line, p, limit, spec) <= matched.end) ? matched : null;
+    const asWord = matched?.entry.addressAndVariable === true && matched.end < limit && isDigit(line.charCodeAt(matched.end));
+    const keyword = matched && !asWord && (spec.names === null || nameEndAt(line, p, limit, spec) <= matched.end) ? matched : null;
     if (keyword) {
       // `DEF` declares only where it opens the block (behind its number, skip marks or label).
       const declares = spec.declareAfter.has(keyword.entry.canonical) && tokens.every((token) => BLOCK_HEAD_KINDS.has(token.kind));

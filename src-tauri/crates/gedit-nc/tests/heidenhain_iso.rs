@@ -1,6 +1,6 @@
-//! Heidenhain DIN/ISO (D7.4): the reader and the commands on the code file of the dialect and
-//! the profile of `tests/fixtures/heidenhain-iso/reader-profile.json`, which the TypeScript
-//! tests read too. Every program is synthetic.
+//! Heidenhain DIN/ISO (D7.4): the reader and the commands on the built-in profile and the code
+//! file of the dialect. The TypeScript tests read the same two files and the same golden lines
+//! of `tests/fixtures/heidenhain-iso/`. Every program is synthetic.
 //!
 //! Page numbers in the comments are those of `docs/planning/syntax/syntax-heidenhain-iso.md`:
 //! `640` is the DIN/ISO user's manual of the TNC 640, `530a` the one of the iTNC 530, `426` the
@@ -19,10 +19,8 @@ fn load(path: &str) -> Json {
     Json::parse(&text).unwrap_or_else(|e| panic!("{path}: {e}"))
 }
 
-fn reader_profile() -> Json {
-    load("tests/fixtures/heidenhain-iso/reader-profile.json")
-        .get("profile")
-        .clone()
+fn built_in() -> Json {
+    load("src/lib/data/profiles/heidenhain-iso.json")
 }
 
 fn json(text: &str) -> Json {
@@ -52,7 +50,7 @@ struct Iso {
 impl Iso {
     fn new() -> Iso {
         Iso {
-            profile: reader_profile(),
+            profile: built_in(),
             codes: load("src/lib/data/codes/heidenhain-iso.json")
                 .get("codes")
                 .clone(),
@@ -117,7 +115,7 @@ fn written(token: &Token) -> String {
 
 #[test]
 fn every_line_reads_as_the_golden_typescript_reads_too() {
-    let cp = lex::compile_profile(&reader_profile()).expect("the profile compiles");
+    let cp = lex::compile_profile(&built_in()).expect("the profile compiles");
     let golden = load("tests/fixtures/heidenhain-iso/reader-tokens.json");
     assert!(golden.get("lines").items().len() >= 45);
     for entry in golden.get("lines").items() {
@@ -410,7 +408,7 @@ fn checked(program: &[&str]) -> Vec<(String, String)> {
 /// A program with every kind of call, label, jump and cycle definition of the note (sections 5
 /// and 6). The subprogram stands between `M30` and the last block, as the manuals ask
 /// (640 p. 247).
-const CLEAN: [&str; 40] = [
+const CLEAN: [&str; 47] = [
     "%PART-1 G71 *",
     "; T5 M6 IS A COMMENT",
     "N10 G30 G17 X+0 Y+0 Z-20 *",
@@ -450,6 +448,13 @@ const CLEAN: [&str; 40] = [
     "N280 G00 X+1 *",
     "N290 G98 L0 *",
     "N300 G98 L9 *",
+    "N310 Q3 = SQRT ( SQ Q1 + SQ Q2 ) *",
+    "N320 Q3 = SQRT ( SQ 10 + SQ 20 ) *",
+    "N330 FUNCTION S-PULSE P-TIME10 SCALE5 *",
+    "N340 FUNCTION LIFTOFF TCS X+0 Y+0.5 Z+0.5 *",
+    "N350 FUNCTION LIFTOFF ANGLE TCS SPB+20 *",
+    "N360 FUNCTION FEED DWELL D-TIME0.5 F-TIME5 *",
+    "N370 FUNCTION DWELL REV5.8 *",
     "N99999999 %PART-1 G71 *",
 ];
 
@@ -561,6 +566,30 @@ fn the_tool_list_takes_the_tool_calls_only() {
     assert_eq!(
         body("N10 T\"MILL D8\" G17 S3000 * ; FINISH"),
         ["MILL D8 2 3000 FINISH"]
+    );
+}
+
+/// `SQ5` is the speed in Q5 (a Q parameter stands directly behind any address, 640 p. 271); the
+/// square is written with a blank, `SQ 5` (640 p. 302, 304).
+#[test]
+fn a_speed_in_a_q_parameter_is_no_square() {
+    let program = [
+        "%P G71 *",
+        "N10 Q3 = SQRT ( SQ Q1 + SQ 5 ) *",
+        "N20 T4 G17 SQ5 *",
+        "N30 G01 X+5 F100 M3 *",
+        "N99999999 %P G71 *",
+    ];
+    assert_eq!(tools(&program), ["T4 3"]);
+    let scaled = Iso::new().answer("scale_speed", r#"{"percent": 200}"#, &program);
+    assert_eq!(
+        scaled.get("text").as_str(),
+        Some(program.join("\n").as_str())
+    );
+    let findings = scaled.get("findings").dump();
+    assert!(
+        findings.contains(r#""line": 3"#) && findings.contains("SQ5 is not a plain number"),
+        "{findings}"
     );
 }
 

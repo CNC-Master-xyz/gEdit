@@ -1,5 +1,5 @@
-// D7.4: the reader of Heidenhain DIN/ISO, on the profile of
-// `tests/fixtures/heidenhain-iso/reader-profile.json`. The crate reads the same two files
+// D7.4: the reader of Heidenhain DIN/ISO, on the built-in profile and the golden lines of
+// `tests/fixtures/heidenhain-iso/reader-tokens.json`. The crate reads the same two files
 // (`src-tauri/crates/gedit-nc/tests/heidenhain_iso.rs`). Every line is synthetic.
 
 import { readFileSync } from 'node:fs';
@@ -8,12 +8,13 @@ import { describe, expect, it } from 'vitest';
 import { compileProfile } from '$lib/core/profiles/compile';
 import type { CompiledProfile, Profile } from '$lib/core/profiles/types';
 import { validateProfile } from '$lib/core/profiles/validate';
+import profileJson from '$lib/data/profiles/heidenhain-iso.json';
 import { findInLines, parseQuery } from '$lib/core/search';
 import type { NcToken } from './types';
 import { tokenizeLine } from './tokenizer';
 
 const fixture = (name: string): string => fileURLToPath(new URL(`../../../../tests/fixtures/heidenhain-iso/${name}`, import.meta.url));
-const profile = (JSON.parse(readFileSync(fixture('reader-profile.json'), 'utf8')) as { profile: Profile }).profile;
+const profile = profileJson as unknown as Profile;
 const cp = compileProfile(profile);
 
 /** The profile with other `syntax` members; `undefined` takes one away. */
@@ -60,7 +61,7 @@ describe('`syntax.longAddresses`', () => {
     expect(read('DR2+0.05')).toEqual(['word:DR2+0.05|DR2|+0.05']);
     expect(read('DR20')).toEqual(['word:DR20|DR|20']);
     expect(read('XMB40', syntax({ longAddresses: ['MB'] }))).toEqual(['word:X|X|', 'word:M|M|', 'word:B40|B|40']);
-    expect(read('SPATIAL', syntax({ longAddresses: ['SPA'], keywords: [] }))[0]).toBe('word:S|S|');
+    expect(read('SPATIAL', syntax({ longAddresses: ['SPA'], keywords: [], plainTextRun: undefined }))[0]).toBe('word:S|S|');
   });
 
   it('is not read by a profile that separates its words', () => {

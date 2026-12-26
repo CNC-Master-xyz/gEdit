@@ -272,8 +272,7 @@ describe('the words', () => {
       const params = new Set(result.tokens.flatMap((token) => (token.kind === 'word' ? (lookupWord(DB, token)?.entry?.params ?? []) : [])).map((param) => param.address));
       for (const token of result.tokens) {
         const looked = !params.has(token.address ?? '') && (token.kind === 'word' && (token.address ?? '') !== '') || token.kind === 'keyword';
-        // FAUTO is the feed of the tool call, a word the code file has no entry for.
-        if (token.kind === 'unknown' || (looked && token.text !== 'FAUTO' && (lookupWord(DB, token)?.unknown ?? false))) unknown.push(`${i + 1}: ${token.text}`);
+        if (token.kind === 'unknown' || (looked && (lookupWord(DB, token)?.unknown ?? false))) unknown.push(`${i + 1}: ${token.text}`);
       }
     });
     expect(unknown).toEqual([]);
@@ -290,16 +289,21 @@ describe('the words', () => {
     }
   });
 
-  it('reads the lines the reader is held to in both languages, two aside', () => {
-    // `reader-tokens.json` is what the crate's lexer is tested with too.
+  it('takes SQ for the square only where no digit stands directly behind it', () => {
+    // 640 302, 304: `Q15 = SQ 5`, with a blank. 640 271, 330: a Q parameter stands directly behind any address.
+    expect(kinds('N10 Q3 = SQRT ( SQ Q1 + SQ 5 ) *').filter((token) => /^(word|keyword)/.test(token))).toEqual(['keyword:SQRT', 'keyword:SQ', 'keyword:SQ 5']);
+    expect(kinds('N10 T4 G17 SQ5 *')).toContain('word:SQ5');
+  });
+
+  it('reads the lines the reader is held to in both languages', () => {
+    // `reader-tokens.json` is what the crate's lexer is tested with too, on this profile.
     const { lines } = JSON.parse(readFileSync(join(process.cwd(), 'tests/fixtures/heidenhain-iso/reader-tokens.json'), 'utf8')) as { lines: { line: string; tokens: string[] }[] };
     const different = lines.filter(({ line, tokens }) => {
       const got = tokenizeLine(line, own).tokens.filter((token) => token.kind !== 'whitespace').map((token) => `${token.kind}:${token.text}${token.kind === 'word' ? `|${token.address ?? ''}|${token.valueText ?? ''}${token.incremental === true ? '|+I' : ''}` : ''}`);
       return JSON.stringify(got) !== JSON.stringify(tokens);
     });
-    // `%:TAB:` calls no program: here it is its marks and the word TAB, not a program name. And a
-    // run of letters with no meaning is one piece of text here (`plainTextRun`), not single letters.
-    expect(different.map(({ line }) => line)).toEqual(['N135 %:TAB: "ZERO.D" *', 'N330 SPATIAL SPAX *']);
+    expect(lines.length).toBeGreaterThan(50);
+    expect(different.map(({ line }) => line)).toEqual([]);
   });
 
   it('reads the comma and the point as the decimal mark, and small letters as capitals', () => {
@@ -394,9 +398,10 @@ describe('the tool list', () => {
     expect(tools('N10 G01 X+5 ;T4', '%PLATE_T7 G71 *', 'N20 %SUB-T5 *', 'N99999999 PLATE-T7 G71 *', 'N30 %:PGM: "TNC:\\T5.I" *', 'N40 D16 P01 TNC:\\T5.A *', 'N50 PLANE SPATIAL SPA+0 SPB+0 SPC+0 TURN *')).toEqual([]);
   });
 
-  it('reads G51 as the tool that is needed next', () => {
-    expect(own.re.toolNext?.exec('N10G51 T7 *')?.groups?.tool).toBe('7');
-    expect(own.re.toolNext?.test('N10 T7 G17 *')).toBe(false);
+  it('loads no tool by G51: it only gets the next one ready, and every call writes its own T', () => {
+    // 426 104; 640 130. `toolCall.next` is for a control whose next change needs no T of its own.
+    expect(own.re.toolNext).toBeUndefined();
+    expect(tools('N10 T4 G17 S900 *', 'N20 G51 T7 *', 'N30 G17 S1200 *')).toEqual(['4']);
   });
 });
 
@@ -420,7 +425,7 @@ describe('renumbering', () => {
 describe('long lines', () => {
   it('are read in time proportional to their length', () => {
     const shapes = [(n: number) => 'N1' + ' '.repeat(n) + 'x', (n: number) => 'G98 L'.repeat(n / 5), (n: number) => 'T'.repeat(n), (n: number) => 'D9P0'.repeat(n / 4), (n: number) => 'G200 '.repeat(n / 5), (n: number) => `%${'A'.repeat(n)}`, (n: number) => `N1 G200 ${'AB '.repeat(n / 3)}`];
-    const patterns = [...own.re.detectContent.map((rule) => rule.re), ...own.re.detectVetoes, own.re.toolTrigger, own.re.tool, own.re.toolNext!, ...own.re.outline.map((rule) => rule.re)];
+    const patterns = [...own.re.detectContent.map((rule) => rule.re), ...own.re.detectVetoes, own.re.toolTrigger, own.re.tool, ...own.re.outline.map((rule) => rule.re)];
     for (const make of shapes) {
       const line = make(20000);
       for (const re of patterns) {

@@ -8,6 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import fanucJson from '$lib/data/profiles/fanuc-gcode.json';
+import heidenhainIsoJson from '$lib/data/profiles/heidenhain-iso.json';
 import { compileProfile } from '$lib/core/profiles/compile';
 import { validateProfile } from '$lib/core/profiles/validate';
 import { hasKey, t } from '$lib/i18n';
@@ -602,11 +603,7 @@ describe('TransformResult.renumbered (§6.6 rule 11)', () => {
 // TNC 426), which repeats the frame of the first line; docs/planning/syntax/syntax-heidenhain-iso.md
 // section 3.1, from the DIN/ISO manuals of the TNC 640 (p. 92-93) and the TNC 426 (p. 73-75).
 describe('the block that closes the program keeps its number (numbering.keepEndNumber)', () => {
-  const ISO = (
-    JSON.parse(readFileSync(new URL('../../../../tests/fixtures/heidenhain-iso/reader-profile.json', import.meta.url), 'utf8')) as {
-      profile: Profile;
-    }
-  ).profile;
+  const ISO = heidenhainIsoJson as unknown as Profile;
   const iso = compileProfile(ISO);
   const without = compileProfile({ ...ISO, numbering: { ...ISO.numbering, keepEndNumber: false } });
 

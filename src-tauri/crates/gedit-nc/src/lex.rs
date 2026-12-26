@@ -174,6 +174,8 @@ struct KeywordEntry {
     parts: Vec<Vec<char>>,
     /// A one-letter keyword (`L`, `C`) needs whitespace or the line end behind it.
     single: bool,
+    /// [`is_address_and_variable`]: with a digit directly behind it, it is a word (`SQ5`).
+    address_and_variable: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -514,6 +516,43 @@ fn literal_lead(pattern: &Json) -> Option<char> {
     }
 }
 
+/// True for a keyword that is an address of the profile with the letters of a variable behind
+/// it, so that a digit directly behind it makes it that word: Heidenhain DIN/ISO `SQ5` is the
+/// speed in Q5, `SQ 5` the square of 5. Packed profiles only (`isAddressAndVariable` in
+/// `core/nc/tokenizer.ts`).
+fn is_address_and_variable(keyword: &str, profile: &Json, patterns: &Patterns) -> bool {
+    let (Some(first), Some(variables)) = (keyword.chars().next(), patterns.variables.as_ref())
+    else {
+        return false;
+    };
+    if profile.get("syntax").get("wordSeparatorRequired").is_true() {
+        return false;
+    }
+    let addresses = profile.get("addresses");
+    let is_first = |address: &Json| {
+        address
+            .as_str()
+            .is_some_and(|text| text.to_uppercase() == first.to_uppercase().to_string())
+    };
+    let known = ["tool", "feed", "spindle"]
+        .iter()
+        .any(|key| is_first(addresses.get(key)))
+        || ["axes", "arcCenter"]
+            .iter()
+            .any(|key| addresses.get(key).items().iter().any(is_first));
+    if !known {
+        return false;
+    }
+    let mut rest: Vec<char> = keyword.chars().skip(1).collect();
+    if rest.is_empty() {
+        return false;
+    }
+    rest.push('1');
+    variables
+        .search(&rest)
+        .is_some_and(|found| found.start() == 0 && found.end() == rest.len())
+}
+
 fn build_spec(profile: &Json, patterns: &Patterns, compiled_keywords: &[String]) -> LexSpec {
     let syntax = profile.get("syntax");
     let case_sensitive = syntax.get("caseSensitive").is_true();
@@ -543,6 +582,7 @@ fn build_spec(profile: &Json, patterns: &Patterns, compiled_keywords: &[String])
             canonical: parts.join(" "),
             parts: parts.iter().map(|part| part.chars().collect()).collect(),
             single: keyword.chars().count() == 1,
+            address_and_variable: is_address_and_variable(keyword, profile, patterns),
         };
         keywords
             .entry(to_upper(keyword.chars().next().unwrap()))
@@ -2106,6 +2146,11 @@ pub fn tokenize_chars(
             if spec.names.is_some() && name_end_at(line, p, limit, spec) > keyword_end {
                 keyword = None;
             }
+        }
+        if keyword.is_some_and(|(end, entry)| {
+            entry.address_and_variable && end < limit && is_digit(line[end])
+        }) {
+            keyword = None;
         }
         if let Some((keyword_end, entry)) = keyword {
             let mut end = keyword_end;
