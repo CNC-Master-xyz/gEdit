@@ -290,6 +290,18 @@ describe('the words', () => {
     }
   });
 
+  it('reads the lines the reader is held to in both languages, two aside', () => {
+    // `reader-tokens.json` is what the crate's lexer is tested with too.
+    const { lines } = JSON.parse(readFileSync(join(process.cwd(), 'tests/fixtures/heidenhain-iso/reader-tokens.json'), 'utf8')) as { lines: { line: string; tokens: string[] }[] };
+    const different = lines.filter(({ line, tokens }) => {
+      const got = tokenizeLine(line, own).tokens.filter((token) => token.kind !== 'whitespace').map((token) => `${token.kind}:${token.text}${token.kind === 'word' ? `|${token.address ?? ''}|${token.valueText ?? ''}${token.incremental === true ? '|+I' : ''}` : ''}`);
+      return JSON.stringify(got) !== JSON.stringify(tokens);
+    });
+    // `%:TAB:` calls no program: here it is its marks and the word TAB, not a program name. And a
+    // run of letters with no meaning is one piece of text here (`plainTextRun`), not single letters.
+    expect(different.map(({ line }) => line)).toEqual(['N135 %:TAB: "ZERO.D" *', 'N330 SPATIAL SPAX *']);
+  });
+
   it('reads the comma and the point as the decimal mark, and small letters as capitals', () => {
     expect(kinds('n10 g01 x+10,5 y-.5 *')).toEqual(['blockNumber:n10', 'word:g01', 'word:x+10,5', 'word:y-.5', 'operator:*']);
   });

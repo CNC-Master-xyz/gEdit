@@ -117,7 +117,7 @@
     "max": 99999998,
     "onOverflow": "stop",
     "restartAtProgramStart": true,
-    "skipStartingWith": ["N999999"]
+    "keepEndNumber": true
   },
   "numberFormat": {
     "decimals": "keep",
