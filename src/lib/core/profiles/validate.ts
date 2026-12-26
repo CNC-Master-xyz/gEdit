@@ -1609,7 +1609,7 @@ export function validateProfile(raw: unknown, o: ProfileValidationOptions = {}):
   str(root.name, 'name', p, undefined, MAX_NAME_LENGTH);
   str(root.shortName, 'shortName', p, undefined, MAX_SHORT_NAME_LENGTH);
   num(root.version, 'version', p, { int: true, min: 1 });
-  enumOf(root.grammar, 'grammar', p, ['iso', 'klartext', 'okuma', 'sinumerik'] as const);
+  enumOf(root.grammar, 'grammar', p, ['iso', 'heidenhain-iso', 'klartext', 'okuma', 'sinumerik'] as const);
   const own = str(root.codes, 'codes', p, PROFILE_ID);
   // The database a profile names has to exist (CODE-13): an unknown name, `constructor` included,
   // is refused here, whatever else the caller can tell about it. `codeDbs` is the list of ids.

@@ -81,6 +81,8 @@ function addressRoles(dialect: Dialect, address: string, text: string): string[]
   else if (own.arcCenter.includes(upper)) roles.push('arcCenter');
   else if (upper === 'G') roles.push('gcode');
   else if (upper === 'M') roles.push('mcode');
+  // `D01` is a function code of Heidenhain DIN/ISO; `D105` behind BLK FORM is a value.
+  else if (upper === 'D' && profile.grammar === 'heidenhain-iso') roles.push('gcode', 'number');
   else {
     const prefixes = [profile.syntax.blockNumber?.prefix, ...(profile.syntax.blockNumber?.altPrefixes ?? [])].filter(
       (name): name is string => typeof name === 'string' && name !== '',
@@ -157,6 +159,12 @@ const WAIVERS: Waiver[] = [
     profiles: ['okuma-osp', 'okuma-osp-mill'],
     reason: 'a T word of the wrong length is a word to the tokenizer and left uncoloured by the grammar, for the linter to report',
     applies: (token, role) => token.kind === 'word' && token.address === 'T' && role === '',
+  },
+  {
+    profiles: ['heidenhain-iso'],
+    reason: 'the label of G98 L4 and the call L4,3 have the colour of a label; the tokenizer reads an L word, and the call as an L and a text',
+    applies: (token, role, line) =>
+      role === 'section' && ((token.address === 'L' && /G98\s*L|(?<![A-Z\d.])L[^*;]*,/i.test(line)) || (token.kind === 'text' && /,\s*\d+$/.test(token.text))),
   },
   {
     profiles: ['sinumerik', 'sinumerik-mill'],

@@ -12,13 +12,21 @@ import { resolveCodeDbs } from '$lib/core/codes/resolve';
 import { unionCodeDb, variantDialects } from '$lib/monaco/languages';
 import { BUILTIN_CODE_DB_JSON } from '$lib/data/codes';
 import { BUILTIN_PROFILE_JSON } from '$lib/data/profiles';
+import heidenhainIsoCodes from '$lib/data/codes/heidenhain-iso.json';
+import heidenhainIsoProfile from '$lib/data/profiles/heidenhain-iso.json';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import { listFixtures, openFixture } from '../../../../tests/unit/helpers/fixtures';
 import type { CodeDb } from '$lib/core/codes/types';
 import type { CompiledProfile, Profile } from '$lib/core/profiles/types';
 import type { LineState } from '$lib/core/nc/types';
 
-const RESOLVED = resolveCodeDbs(BUILTIN_CODE_DB_JSON);
+// D7.4: Heidenhain DIN/ISO is held to its tokenizer before it is registered. Once the index files
+// name it, both lists below are the built-in ones alone.
+const PROFILE_JSON: readonly unknown[] = [
+  ...BUILTIN_PROFILE_JSON.filter((raw) => (raw as { id?: string }).id !== 'heidenhain-iso'),
+  heidenhainIsoProfile,
+];
+const RESOLVED = resolveCodeDbs({ ...BUILTIN_CODE_DB_JSON, 'heidenhain-iso': heidenhainIsoCodes });
 
 export interface Dialect {
   id: string;
@@ -68,6 +76,28 @@ export const DIALECTS: Dialect[] = (
         '64 CYCL DEF 7.1 #5',
         '65 CYCL DEF 7.1 #Q5',
         '22 PLANE POINTS P1X P1XY+1 P2Z+32.5',
+      ],
+    ],
+    [
+      'heidenhain-iso',
+      ['nc/heidenhain-iso'],
+      [
+        'N10G01G41X+10Y-8,5F500M3*',
+        'N10 G200 DRILLING;CENTRE HOLES',
+        'N10 G02 X+1 Y+1 R+5 DR-*',
+        'N10 D09 P01 +Q8 P02 +0 P03 "END" *',
+        'N10 X+Q10 Y-Q11 F Q12 S QL3 T QS5 *',
+        'N10 Q1 = ( Q2 + 3,5 ) * SIN -30 / ( Q3 % 7 ) ^ 2 *',
+        'N10 %:PGM: "TNC:\\SUB.I" *',
+        'N10 %:TAB: "ZERO.D" *',
+        'N10 / %SUB *',
+        '/ N10 %SUB *',
+        'N10 G53 #5 *',
+        'N10 G28 X Y *',
+        'N10 BLK FORM CYLINDER Z D105 L50 DI+20 *',
+        'n10 g01 x+10 mb40 *',
+        'N10 PLANE POINTS P1X+0 P1Y+0 P1Z+0 P2X+10 P3Z+0 MOVE *',
+        'N99999999 PLATE_T7 G71 *',
       ],
     ],
     [
@@ -145,7 +175,7 @@ export const DIALECTS: Dialect[] = (
     ['sinumerik-mill', ['nc/sinumerik-mill', 'nc/owner-public/sinumerik-mill'], ['GOTOF SKIPSIM', 'DEF INT A,B', 'TRAORI']],
   ] as [string, string[], string[]][]
 ).map(([id, fixtures, extra]) => {
-  const raw = BUILTIN_PROFILE_JSON.find((entry) => (entry as { id?: string }).id === id);
+  const raw = PROFILE_JSON.find((entry) => (entry as { id?: string }).id === id);
   if (!raw) throw new Error(`no built-in profile ${id}`);
   const checked = validateProfile(raw);
   if (!checked.ok) throw new Error(`${id} does not validate: ${checked.errors.join('; ')}`);

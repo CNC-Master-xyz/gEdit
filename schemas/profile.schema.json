@@ -76,9 +76,10 @@
     },
     "grammar": {
       "title": "Colouring",
-      "description": "Which colouring rules the editor uses: \"iso\" (Fanuc and similar), \"klartext\" (Heidenhain), \"okuma\" or \"sinumerik\".",
+      "description": "Which colouring rules the editor uses: \"iso\" (Fanuc and similar), \"heidenhain-iso\" (Heidenhain DIN/ISO), \"klartext\" (Heidenhain Klartext), \"okuma\" or \"sinumerik\".",
       "enum": [
         "iso",
+        "heidenhain-iso",
         "klartext",
         "okuma",
         "sinumerik"

@@ -356,8 +356,10 @@ function atomWords(atom: string): string[] | null {
   return words === undefined ? null : words.split('|');
 }
 
-/** What a regex atom of a `freeText` prefix that is not a word paints as: a number or a mark. */
+/** What a regex atom of a `freeText` prefix that is not a keyword paints as: a code, a number or a mark. */
 function prefixRole(atom: string): Role | '' {
+  if (/^(?:G\d|G\[|\(\?:[GD]\d+(?:\|[GD]\d+)*\)$)/.test(atom)) return 'gcode'; // Heidenhain DIN/ISO `G200 DRILLING`
+  if (/^P0/.test(atom)) return 'number'; // `D16 P01 TNC:\\FORM.A`
   if (/^(?:\\d|\d)/.test(atom)) return 'number';
   if (atom === ':') return 'operator';
   return '';
@@ -433,7 +435,7 @@ function prefixGroups(prefix: string, keywords: ReadonlySet<string>): [source: s
       }
     }
     if (end < 0) {
-      out.push([parts[i].source, '']);
+      out.push([parts[i].source, parts[i].role]);
       continue;
     }
     out.push([parts.slice(i, end + 1).map((part) => part.source).join(''), 'keyword']);

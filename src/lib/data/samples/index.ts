@@ -11,5 +11,5 @@ export const SAMPLE_TEMPLATES: Readonly<Record<string, string>> = Object.fromEnt
 );
 
 /** The grammars and machine types there is a sample for. */
-export const SAMPLE_GRAMMARS = ['iso', 'klartext', 'okuma', 'sinumerik'] as const;
+export const SAMPLE_GRAMMARS = ['iso', 'heidenhain-iso', 'klartext', 'okuma', 'sinumerik'] as const;
 export const SAMPLE_MACHINE_TYPES = ['mill', 'lathe'] as const;

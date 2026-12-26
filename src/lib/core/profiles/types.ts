@@ -306,7 +306,7 @@ export interface Profile {
    * two-letter addresses with `=`; Sinumerik comments with `;`, keeps `( … )` for call
    * arguments and strings, and labels a block with `NAME:`.
    */
-  grammar: 'iso' | 'klartext' | 'okuma' | 'sinumerik';
+  grammar: 'iso' | 'heidenhain-iso' | 'klartext' | 'okuma' | 'sinumerik';
   /** Id of the code database this profile reads (`data/codes/<codes>.json`). */
   codes: string;
   files: {
