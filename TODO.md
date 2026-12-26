@@ -68,6 +68,9 @@ Found with [step D7.3](docs/planning/more-dialects.md#d73-brother-and-hurco-nc) 
 
 Checked and found right: `G65` and `G66` (refused), a motion code after a cycle code in one block, Sinumerik `TURN=3`, Klartext cycle 8 and Sinumerik `MIRROR` cancelled per axis.
 
+- [ ] **A selection below a code gEdit does not know** (found 2026-12-26 while writing the [Mazak series T paper](docs/planning/syntax/mazak-integrex.md), tried on the Fanuc lathe dialect): Translate, Mirror and Address Arithmetic refuse or warn when the unknown code is in the text they change, and change the blocks without a word when it stands above the selection. Any dialect.
+- [ ] **Mazak, which spindle `M203` turns:** on a series T machine it is the milling spindle, on the Integrex e- and j-series the turning spindle ([the paper](docs/planning/syntax/mazak-integrex.md)). The program does not say which; this belongs to the entry on a second spindle above.
+
 ## Waiting on the owner or a control expert, after the tag
 
 These stay marked in the app ("verify" on a machine fact, "review pending" on a template or a code entry) until someone with the control or the machine reads them. They have no date. See [part C of the finish plan](docs/planning/v1.2-finish.md#c-kept-marked-after-the-tag-no-longer-holds-the-tag).
@@ -259,7 +262,7 @@ On `dev` since 2026-12-26 (pull request #8; [D7.6](docs/planning/more-dialects.m
 
 - [ ] **Citizen, Renumber:** on a machine set up by hand with the patterns of the guide, Renumber numbers the group lines (`N10 $1`, `N70 $2`), and then no group is found. The guide says it. A fix needs a way for a machine to say that its section lines take no number. (No Citizen preset: decided 2026-12-26.)
 - [ ] **A real Citizen file and a real Traub file**, as they leave the machine or the post. A few lines with invented numbers are enough.
-- [ ] **The programming manual of the Fagor 8070.** Without it there is no profile.
+- [x] **The programming manual of the Fagor 8070.** The 8065 programming manual arrived on 2026-12-26; the Fagor dialect is in work ([D7.7](docs/planning/more-dialects.md#d77-the-manuals-of-2026-12-26)).
 - [ ] **DMG MORI:** the file names `1000.MPF` and `2000.MPF` come from training books. Are they what posts write?
 - [ ] **WFL:** is a warning wanted for the diameter switch inside `TLCH1` and `TLCH4`, or is the paragraph in the guide enough?
 - [ ] **Mixed Sinumerik programs, what only shows the program:** the tool list, the program map, hover and completion read the ISO part as Siemens code. The guide says what is wrong ([dialects.md](docs/user/dialects.md#sinumerik-in-iso-mode)).
@@ -267,16 +270,16 @@ On `dev` since 2026-12-26 (pull request #8; [D7.6](docs/planning/more-dialects.m
 - [ ] **Compare and an ISO part:** with comments or block numbers ignored, two different programs can look equal (`(A ; B) Y5.` and `(A ; B) Y7.`). Review mode says so in a note; it does not read the comments of the ISO part.
 - [ ] **On a Sinumerik with ISO mode:** in which language does the second program of a file start (gEdit takes the Siemens language), and does the control read `X1 0` as one number?
 
-## Hurco, parked
+## Hurco, dropped
 
-- [ ] The `hurco-isnc` code file is written (branch `d7/hurco-isnc`) and cannot be registered without six core changes; BNC, the standard format, is not covered. Whether to go on is your decision ([D7.3](docs/planning/more-dialects.md#d73-brother-and-hurco-nc)).
+- The `hurco-isnc` code file is written (branch `d7/hurco-isnc`) and cannot be registered without six core changes; BNC, the standard format, is not covered. Dropped on 2026-12-26 with everything else that was waiting; the branch is kept ([D7.3](docs/planning/more-dialects.md#d73-brother-and-hurco-nc)).
 
 ## After v1.2.0
 
 One milestone at a time, each when the owner says so: [part D of the finish plan](docs/planning/v1.2-finish.md#d-after-v120).
 
 - D1 NC correctness, D2 speed, D3 code leftovers, then the rest of part D.
-- D7 more dialects: [the plan](docs/planning/more-dialects.md) is started on the owner's word (2026-12-25). D7.1 (Okuma machining centre) is on `dev` (pull request #4, 2026-12-26); your review of its 436 code entries and 31 templates is open ([D7.1](docs/planning/more-dialects.md#d71-okuma-osp-machining-centre)). D7.2 (Haas and Mazak milling) is on `dev` (pull request #5, 2026-12-26); your review of its 274 code entries and 73 templates is open ([D7.2](docs/planning/more-dialects.md#d72-haas-milling-and-mazak-eiaiso)), and its open points are under *Haas and Mazak, still open*. D7.3: Brother is on `dev` (pull request #6, 2026-12-26; *Brother, still open*); Hurco is parked (*Hurco, parked*). D7.4: Heidenhain DIN/ISO, a first version, is on `dev` (pull request #7, 2026-12-26; *Heidenhain DIN/ISO, still open*). D7.5 (Philips MillPlus IT) waits for your word. D7.6: channel presets and the Sinumerik ISO dialect are on `dev` (pull request #8, 2026-12-26; *Presets (D7.6), still open*).
+- D7 more dialects: [the plan](docs/planning/more-dialects.md) is started on the owner's word (2026-12-25). D7.1 (Okuma machining centre) is on `dev` (pull request #4, 2026-12-26); your review of its 436 code entries and 31 templates is open ([D7.1](docs/planning/more-dialects.md#d71-okuma-osp-machining-centre)). D7.2 (Haas and Mazak milling) is on `dev` (pull request #5, 2026-12-26); your review of its 274 code entries and 73 templates is open ([D7.2](docs/planning/more-dialects.md#d72-haas-milling-and-mazak-eiaiso)), and its open points are under *Haas and Mazak, still open*. D7.3: Brother is on `dev` (pull request #6, 2026-12-26; *Brother, still open*); Hurco is dropped (*Hurco, dropped*). D7.4: Heidenhain DIN/ISO, a first version, is on `dev` (pull request #7, 2026-12-26; *Heidenhain DIN/ISO, still open*). D7.5 (Philips MillPlus IT) and Hurco are dropped (2026-12-26). D7.7: the three papers from the five manuals of 2026-12-26 are written (Fagor 8065/8070, Mazak series T for the Integrex, Okuma OSP-P300S additions); the Fagor and Okuma builds run on their branches, the Mazak build follows ( [D7.7](docs/planning/more-dialects.md#d77-the-manuals-of-2026-12-26)). D7.6: channel presets and the Sinumerik ISO dialect are on `dev` (pull request #8, 2026-12-26; *Presets (D7.6), still open*).
 - Not planned: [the roadmap](docs/planning/roadmap.md#not-planned). Native menus on Windows and Linux are in it.
 
 ## Wave Y — later (left over from Wave X)
