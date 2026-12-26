@@ -369,19 +369,16 @@ feed is still **scaled** and simply not compared, and the run says which ones th
 The summary names the machine it worked with, or says that none was chosen and the
 dialect's defaults were assumed.
 
-**A selection is read in the state it is really written in.** When you run the command on
-part of a program, the lines above the selection are read for their modal state before the
-first line it may change, so a `G95`, a `G96` or a tapping cycle set higher up is in force.
-The run tells you what it inherited, as an ordinary note on its first line. Started inside a
-modal tapping call that repeats (Sinumerik `MCALL CYCLE840`), the selection still leaves the
-next tap's lead, because the run knows it is still inside the call.
+**With a selection, the whole program is still read.** The selection only says which lines may
+change. Every feed in it is treated as in a run over the whole program: a `G95`, a `G96` or a
+tapping cycle set higher up is in force, and a feed that a `CYCLE840` below the selection takes
+as its lead is left as written and reported. The run tells you what it inherited from above, as
+an ordinary note on its first line. This holds however long the program is.
 
-There is one limit. A very large amount of text above the selection is not sent to the
-command — a selection tens of thousands of lines into a program — and the run then says so
-with a **warning** instead: it saw only the selection, the modes above it are unknown, and
-a thread pitch belonging to a cycle that starts higher up may have been scaled. That
-warning is the one case where you should run the command on the whole program, or check
-those blocks by hand.
+**One thing to check by hand:** a tapping cycle written without an `F` of its own (`G84 Z-10.
+R2.`) runs at the last `F` in front of it. The command does not see that link, with or without a
+selection, and scales that `F` like any other. Only for `CYCLE840`, as above, does it leave the
+feed in force. Scale Spindle Speeds does leave the speed of such a tap.
 
 ### Scale spindle speeds
 
@@ -465,7 +462,7 @@ like a feed.
 
 Defaults to whole numbers, which is what nearly every control wants.
 
-**With a selection, the whole program is still read**: the selection only says
+**With a selection, the whole program is still read**, as for the feeds: the selection only says
 which lines may change. Select the line `S500 M3` alone, and when a tap below the selection runs at
 that speed, it is left as written and listed with the line of the tap, exactly as in a run over the
 whole program. When another `S` replaces it before the tap, it is scaled. When a thread below the

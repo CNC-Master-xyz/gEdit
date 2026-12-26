@@ -575,6 +575,70 @@ fn a_speed_that_a_tap_below_the_selection_runs_at_is_left() {
     }
 }
 
+/// The same rule for a feed: a tapping cycle written as a call takes its lead from the feed in
+/// force, and a block may go on below the selection with its tapping code.
+#[test]
+fn a_feed_that_a_tap_below_the_selection_runs_at_is_left() {
+    // The dialect, the program, the selection, the selected lines at 50 %, and a finding.
+    type FeedCase<'a> = (
+        &'a str,
+        &'a [&'a str],
+        (usize, usize),
+        &'a [&'a str],
+        &'a str,
+    );
+    let cases: [FeedCase; 3] = [
+        (
+            "sinumerik-mill/defaults",
+            &[
+                "S500 M3",
+                "G1 X0 F100",
+                "G0 X5",
+                "CYCLE840(5,0,2,-30,0,0,4,3,0,1.25)",
+                "M30",
+            ],
+            (2, 3),
+            &["G1 X0 F100", "G0 X5"],
+            "F100 is the feed in force when CYCLE840 runs on line 4",
+        ),
+        (
+            "sinumerik-mill/defaults",
+            &[
+                "G1 X0 F100",
+                "F80",
+                "CYCLE840(5,0,2,-30,0,0,4,3,0,1.25)",
+                "M30",
+            ],
+            (1, 1),
+            &["G1 X0 F50"],
+            "",
+        ),
+        (
+            "okuma-osp/defaults",
+            &["O4", "S500 F1.25", "$ G184 X0 Z-20", "G180", "M02"],
+            (2, 2),
+            &["S500 F1.25"],
+            "F1.25 is a thread pitch (G184)",
+        ),
+    ];
+    for (entry, program, selection, want, says) in cases {
+        let program = lines_of(program);
+        let part = run(
+            "scale_feed",
+            &dialect(entry),
+            &half(),
+            &program,
+            Some(selection),
+        );
+        let (lines, message, found) = part.expect("a run");
+        assert_eq!(lines, want, "{message}");
+        assert!(
+            says.is_empty() || found.iter().any(|(_, said)| said.contains(says)),
+            "{found:?}"
+        );
+    }
+}
+
 /// A context without the lines below says that they were not read, from line 1 on too.
 #[test]
 fn a_selection_without_the_lines_below_says_so() {
@@ -608,13 +672,13 @@ fn a_selection_without_the_lines_below_says_so() {
     assert!(!said(nothing_below).contains("not read"));
 }
 
-/// Every selection of the programs above, the command.
+/// Every selection of the programs above, both commands.
 #[test]
 fn every_selection_answers_what_the_whole_program_does() {
     for case in &CASES {
         let dialect = dialect(case.entry);
         let program = lines_of(case.program);
-        for command in ["scale_speed"] {
+        for command in ["scale_speed", "scale_feed"] {
             let whole = run(command, &dialect, &half(), &program, None);
             for from in 1..=program.len() {
                 for to in from..=program.len() {
@@ -691,7 +755,7 @@ fn every_tapping_code_below_the_selection_keeps_its_speed() {
 fn a_selection_of_a_golden_program_answers_what_the_whole_program_does() {
     let index = load(&fixtures().join("resolved/effective/index.json"));
     let mut compared = 0;
-    for command in ["scale_speed"] {
+    for command in ["scale_speed", "scale_feed"] {
         let folder = fixtures().join("scripts").join(command);
         let cases = std::fs::read_dir(&folder).expect("the goldens");
         let mut cases: Vec<PathBuf> = cases.map(|case| case.expect("a case").path()).collect();
@@ -750,5 +814,5 @@ fn a_selection_of_a_golden_program_answers_what_the_whole_program_does() {
             }
         }
     }
-    assert!(compared >= 500, "{compared}");
+    assert!(compared >= 1500, "{compared}");
 }
