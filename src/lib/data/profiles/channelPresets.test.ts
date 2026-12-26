@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { checkSyncMarks } from '$lib/core/channels/check';
+import { alignPanes } from '$lib/core/channels/panes';
 import { findMarks, resolveDocument } from '$lib/core/channels/marks';
 import { findSections } from '$lib/core/channels/resolve';
 import { fileChannel, siblingNames, siblingsFromListing } from '$lib/core/channels/siblings';
@@ -16,6 +17,7 @@ import type { ChannelParams } from '$lib/core/channels/types';
 import { channelBlock, validateChannels } from '$lib/core/machines/validate';
 import { patternSubsetProblem } from '$lib/core/profiles/validate';
 import { compileProfile } from '$lib/core/profiles/compile';
+import { t } from '$lib/i18n';
 import { cpOf, profileOf } from '../../../../tests/unit/helpers/profiles';
 import { BUILTIN_PROFILE_JSON } from './index';
 
@@ -410,13 +412,34 @@ describe('channel presets (§8.9)', () => {
 
     it('the declaration of the cycle in one program only is no wait', () => {
       expect(check(['EXTERN SYNC(INT)', 'SYNC(1)'], ['SYNC(1)'])).toEqual([]);
+      expect(check(['EXTERN SYNC( INT )', 'PROC SYNC(INT NR)', 'SYNC(1)'], ['SYNC(1)'])).toEqual([]);
+    });
+
+    // B1: the parameter is a whole number from 0 to 99 (chapter 15 p. 11); a variable may be any of them.
+    it('a wait with a variable is not compared, and says so once; neither is a wait it may meet', () => {
+      expect(check(['N10 SYNC(R1)'], ['N10 SYNC(1)'])).toEqual([['mark-number-not-known', '1', 1, 'R1', undefined]]);
+      expect(check(['SYNC(1)', 'SYNC(R1+1)', 'SYNC( R[2] )', 'SYNC(3)'], ['SYNC(1)', 'SYNC(2)', 'SYNC(3)'])).toEqual([['mark-number-not-known', '1', 2, 'R1+1', undefined]]);
+      expect(check(['SYNC(1)', 'SYNC(5)'], ['SYNC(R1)', 'SYNC(5)'])).toEqual([['mark-number-not-known', '2', 1, 'R1', undefined]]);
+      // Written alike they pair, and the waits beside them are judged.
+      expect(check(['SYNC(R1)', 'SYNC(7)'], ['SYNC(R1)'])).toEqual([['missing', '1', 2, '7', '2']]);
+      const [finding] = checkSyncMarks({ '1': marksOf(['SYNC(R1)', 'SYNC(R2)'], '1'), '2': marksOf(['SYNC(1)'], '2') }, p);
+      expect(t(finding.message.key, finding.message.params)).toMatch(/^The wait R1 in Channel 1 has a variable for its number.* 1 more like it\.$/);
+    });
+
+    it('the channel view marks neither of them red', () => {
+      const pane = (id: string, lines: string[]) => ({ channel: { id, name: `Channel ${id}`, index: Number(id) - 1 }, lineCount: lines.length, marks: marksOf(lines, id) });
+      const one = pane('1', ['SYNC(1)', 'SYNC(R1)']);
+      const two = pane('2', ['SYNC(1)', 'SYNC(2)']);
+      const a = alignPanes([one, two], p.syncMarks);
+      expect(a.states).toEqual([['matched', 'none'], ['matched', 'none']]);
+      expect(a.reasons.map((r) => r[1])).toEqual([{ kind: 'number' }, { kind: 'number' }]);
     });
 
     it('has no file-name rule and says what it leaves out', () => {
       expect(p.fileName).toBeUndefined();
       const label = profileOf('sinumerik').machineParams?.channels?.presets.find((x) => x.id === 'sinumerik-wfl-sync')?.label;
       expect(label).toMatch(/not tried on a machine/);
-      expect(label).toMatch(/does not know that it switches X1 between diameter and radius/);
+      expect(label).toMatch(/does not read the tool changes TLCH1 and TLCH4 and does not know that they switch X1 between diameter and radius/);
     });
   });
 

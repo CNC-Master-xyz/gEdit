@@ -113,6 +113,7 @@ export default {
     partnerSwitched: 'Matching wait code in {channel} ({document}), line {line}',
     partnerNone: 'No matching wait code in the other channels.',
     partnerName: 'gEdit does not know which channel “{names}” is. Enter the name under “Also written as” of its channel.',
+    partnerNumber: 'The number of this wait is a variable, so gEdit does not know which wait code it meets.',
     partnerNotOpen: '{channel} is not open, so its wait code cannot be shown.',
     openedNone: 'No files were opened.',
   },
@@ -135,6 +136,12 @@ export default {
     /** `partnerName` with more waits that use the same names (`rest` > 0). */
     partnerNameMore:
       '{mark} in {channel} names a channel as “{names}”. gEdit does not know which channel that is, so this wait is not compared with it. Enter the name under “Also written as” of its channel (Settings, Machines). {rest} more with the same names.',
+    /** D7.6: a wait whose number is a variable (`SYNC(R1)`), where the marks are numbers. */
+    markNumber:
+      'The wait {mark} in {channel} has a variable for its number, so gEdit does not know which wait of the other channel it meets. It is not compared, and waits of the other channel that have no partner are not reported.',
+    /** `markNumber` with more such waits in the channel (`rest` > 0). */
+    markNumberMore:
+      'The wait {mark} in {channel} has a variable for its number, so gEdit does not know which wait of the other channel it meets. It is not compared, and waits of the other channel that have no partner are not reported. {rest} more like it.',
     missing: '{mark} in {channel} waits for {other}, but {other} has no {mark} that waits for {channel}.',
     /** `count` is at least 2 here (the other side has at least one), `otherCount` may be 1:
      *  no noun behind it (M13 review NC-10, "Channel 2 1 times"). */

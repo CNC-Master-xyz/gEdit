@@ -123,6 +123,7 @@ import { maskComments } from '$lib/core/nc/mask';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import type { LineState, ModalState } from '$lib/core/nc/types';
 import type { CodeDb } from '$lib/core/codes/types';
+import { isoSwitch } from '$lib/core/profiles/isoSwitch';
 import type { CompiledProfile } from '$lib/core/profiles/types';
 import type { EffectiveMachine, EffectiveProfile } from '$lib/core/machines/types';
 import { channelNameOf, cutLines, scopeOf, setOfLines, type Cut } from '$lib/core/channels/scope';
@@ -185,7 +186,7 @@ export type CopyBlock = 'review' | 'notDocument' | 'locked' | 'noChange';
 
 /** One line of the review bar: what the user has to know to read the result. */
 export interface ReviewNote {
-  reason: 'machines' | 'blockNumbers' | 'noMachine' | 'profiles';
+  reason: 'machines' | 'blockNumbers' | 'noMachine' | 'profiles' | 'isoPart';
   text: string;
 }
 
@@ -497,7 +498,9 @@ function sharedOverrides(modified: ReviewInput, original: ReviewInput): Normaliz
  * the review bar says: that the two effective machines differ, that the sides are read
  * under different profiles or a side with no machine, and the notes of `normalizeLines`
  * itself (block numbers kept for a computed jump, a decimal point that counts because no
- * machine says how numbers are read).
+ * machine says how numbers are read). D7.6: a side with an ISO part (Sinumerik `G291`) is read in
+ * one language, so a comment option may hide code there (`(A ; B) Y5.`) and a block number option
+ * may hide a target (`G71 P50`): the bar says so instead of showing the two as equal in silence.
  */
 export function buildReview(modified: ReviewInput, original: ReviewInput, o: CompareOptions): ReviewView {
   const over = sharedOverrides(modified, original);
@@ -531,6 +534,11 @@ export function buildReview(modified: ReviewInput, original: ReviewInput, o: Com
         reason: note.key === COMPARE_NOTE_KEYS.blockNumbers ? 'blockNumbers' : 'noMachine',
         text: t(note.key, params),
       });
+    }
+    const iso = (o.ignoreComments || o.ignoreBlockNumbers) && input.codes ? isoSwitch(input.lines, input.cp, input.codes) : null;
+    if (iso !== null) {
+      const line = input.fileLines?.[iso.line - 1] ?? iso.line;
+      notes.push({ reason: 'isoPart', text: t(iso.above ? 'compare.noteIsoPartAbove' : 'compare.noteIsoPart', { side: input.label, code: iso.code, line }) });
     }
   }
   return { original: a.side, modified: m.side, notes };

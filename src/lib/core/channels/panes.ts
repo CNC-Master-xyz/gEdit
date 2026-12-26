@@ -48,7 +48,7 @@
 //     See the function's comment.
 
 import { asksSamePartners } from '$lib/core/channels/check';
-import { partnerNameNotKnown } from '$lib/core/channels/marks';
+import { markNumberNotKnown, partnerNameNotKnown } from '$lib/core/channels/marks';
 import type { ChannelRef, ChannelSet, SyncHit, SyncRule } from '$lib/core/channels/types';
 
 /** The most channels the channel view shows at once (AD-50, the owner, 2026-10-17). */
@@ -774,7 +774,8 @@ export type MarkState = 'matched' | 'unmatched' | 'none';
  *    is inside a loop or a jump, so the count is not judged (as Check Wait Codes, NC-04);
  *  - `answered` (state `none`): a mark that answers it (Siemens `SETM`) is in these channels;
  *  - `name` (state `none`): it, or a wait of its id in the other channel, names a channel by these
- *    words, which the machine's list does not have (D7.6), so gEdit does not know whom it waits for.
+ *    words, which the machine's list does not have (D7.6), so gEdit does not know whom it waits for;
+ *  - `number` (state `none`): its number, or that of a wait it may meet, is a variable (D7.6).
  */
 export type MarkReason =
   | { kind: 'alone' }
@@ -784,7 +785,8 @@ export type MarkReason =
   | { kind: 'elsewhere' }
   | { kind: 'loop' }
   | { kind: 'answered'; channels: string[] }
-  | { kind: 'name'; names: string[] };
+  | { kind: 'name'; names: string[] }
+  | { kind: 'number' };
 
 /** One pane for the alignment. `marks` are in line order with `line` in **pane** lines. */
 export interface PaneMarks {
@@ -1240,6 +1242,19 @@ export function alignPanes(panes: readonly PaneMarks[], rules: readonly SyncRule
         }
       }
     }
+  }
+
+  // D7.6: a wait whose number is a variable may meet any wait that has no partner, as in the check.
+  const variables = new Set<string>();
+  const missing = panes.flatMap((p, pane) => p.marks.flatMap((hit, index) => (reasons[pane][index]?.kind === 'missing' ? [{ pane, index, hit }] : [])));
+  const unread = (hit: SyncHit): boolean => markNumberNotKnown(ruleOf.get(hit.ruleId), hit.mark);
+  for (const { hit } of missing) if (unread(hit)) variables.add(`${hit.channel}\u0001${hit.ruleId}`);
+  for (const { pane, index, hit } of missing) {
+    const reason = reasons[pane][index];
+    if (reason?.kind !== 'missing') continue;
+    if (!unread(hit) && !reason.channels.every((id) => variables.has(`${id}\u0001${hit.ruleId}`))) continue;
+    states[pane][index] = 'none';
+    reasons[pane][index] = { kind: 'number' };
   }
 
   // 3. The order every pane agrees with.

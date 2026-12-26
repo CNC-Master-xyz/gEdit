@@ -10,6 +10,9 @@
 //           a WORD the machine does not list (`WAITM(2,WAIT_K1,WAIT_K2)`) is not one of these but
 //           `partner-name-not-known`, once per channel, rule and set of names; an id that a mark of
 //           either channel may give the other one through such a word is not judged for the pair.
+//           The same for a mark whose NUMBER is a variable (`SYNC(R1)`, a rule with `markValues`): two
+//           written alike pair; one without a partner is `mark-number-not-known`, once per channel
+//           and rule, and the waits of the other channel that it may meet are not judged.
 //   count   (an id-less rule; the Okuma `M100`, `STOPS_AND_ENDS_RULE`) the two channels
 //           carry the same number of marks naming each other, else ONE `count-mismatch`.
 //   ordered (the Okuma `P` codes) per channel, an id smaller than the previous one is
@@ -79,7 +82,7 @@
 // written. A pair is only compared when both channels are keys of `perChannel`: a channel the
 // caller could not read (its file is not open) is left out, never reported as missing.
 
-import { asksSamePartners, markPrefixOf, partnerNameNotKnown } from './marks';
+import { asksSamePartners, markNumberNotKnown, markPrefixOf, NUMBER_LITERAL, partnerNameNotKnown } from './marks';
 import { executedSequence, type FlowSequence } from './flow';
 import { budgetClock } from './resolve';
 import {
@@ -124,9 +127,6 @@ export interface CheckSyncResult {
 
 /** One mark as the check sees it. */
 const NO_ITEMS: readonly number[] = [];
-
-/** A mark written as a plain number: optional sign, digits, optional point and fraction. */
-const NUMBER_LITERAL = /^[+-]?(?:\d+\.?\d*|\.\d+)$/;
 
 interface Item {
   hit: SyncHit;
@@ -174,6 +174,7 @@ const KIND_ORDER: readonly SyncFindingKind[] = [
   'outside-channels',
   'unknown-channel',
   'partner-name-not-known',
+  'mark-number-not-known',
   'missing',
   'count-mismatch',
   'count-not-checked',
@@ -352,6 +353,8 @@ export function checkSyncMarksReport(
     .filter((id, i, all) => all.indexOf(id) === i && Object.prototype.hasOwnProperty.call(perChannel, id));
   /** NC-02: per channel, the ids its answering (`answers`, non-blocking) marks set. */
   const answered = new Map<string, Set<string>>();
+  /** D7.6: per channel and rule, the marks without a partner whose number is not known. */
+  const variables = new Map<string, { rule: RuleInfo; channel: string; items: Set<Item> }>();
   /** NC-01: marks already reported as `partners-differ`. */
   const differs = new Set<Item>();
 
@@ -502,6 +505,22 @@ export function checkSyncMarksReport(
           if (rule.semantics === 'count') checkCount(rule, a, b, la, lb);
           else checkRendezvous(rule, a, b, la, lb, notSure(perCh.get(a), bitB, notSure(perCh.get(b), bitA)));
         }
+      }
+      for (const { rule: of, channel, items } of variables.values()) {
+        if (of !== rule) continue;
+        const sorted = [...items].sort((x, y) => x.hit.line - y.hit.line);
+        const { hit } = sorted[0];
+        add({
+          kind: 'mark-number-not-known',
+          mark: hit.mark,
+          ruleId,
+          channel,
+          line: hit.line,
+          message: {
+            key: sorted.length > 1 ? 'channels.findings.markNumberMore' : 'channels.findings.markNumber',
+            params: { mark: markText(hit, rules), channel: display(channel), ...(sorted.length > 1 ? { rest: sorted.length - 1 } : {}) },
+          },
+        });
       }
       if (rule.semantics === 'rendezvous') {
         for (const channel of present) {
@@ -867,6 +886,19 @@ export function checkSyncMarksReport(
     const answeredB = answered.get(b);
 
     const keys = [...new Set([...posA.keys(), ...posB.keys()])];
+    // D7.6: the marks of either side that are variables and have no partner written alike.
+    const variable = (it: Item): boolean => markNumberNotKnown(rule.rule ?? undefined, it.hit.mark);
+    const open = (own: Map<string, number[]>, other: Map<string, number[]>, items: Item[]): Item[] =>
+      [...own].flatMap(([key, at]) => (variable(items[at[0]]) ? at.slice(other.get(key)?.length ?? 0).map((i) => items[i]) : []));
+    const openA = open(posA, posB, la);
+    const openB = open(posB, posA, lb);
+    for (const [channel, items] of [[a, openA], [b, openB]] as const) {
+      for (const it of items) {
+        it.flagged = true;
+        const at = `${channel}\t${rule.id}`;
+        (variables.get(at) ?? variables.set(at, { rule, channel, items: new Set() }).get(at)!).items.add(it);
+      }
+    }
     for (const key of keys) {
       const pa = posA.get(key) ?? [];
       const pb = posB.get(key) ?? [];
@@ -883,6 +915,8 @@ export function checkSyncMarksReport(
       const absorbed = Math.min(Math.abs(pa.length - pb.length), wrongFewer.length);
       if (Math.max(pa.length, pb.length) === Math.min(pa.length, pb.length) + absorbed) continue;
       const [more, fewerPaired, lMore, lFewer, chMore, chFewer] = pa.length > pb.length ? [pa, pb, la, lb, a, b] : [pb, pa, lb, la, b, a];
+      // D7.6: a variable, or a number that a variable of the other channel may be.
+      if (variable(lMore[more[0]]) || (chMore === a ? openB : openA).length > 0) continue;
       const fewer = absorbed === 0 ? fewerPaired : [...fewerPaired, ...wrongFewer.slice(0, absorbed)];
       if (fewer.length > 0 && (pa.some((idx) => looped(la[idx])) || pb.some((idx) => looped(lb[idx])))) {
         // NC-04: a mark of this id sits in a loop, so the written counts say nothing.

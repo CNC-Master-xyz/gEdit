@@ -66,4 +66,15 @@ describe('a program too slow to read for channels (PERF-2)', () => {
     current = at(['1', '4']);
     expect((await run('channels.gotoPartner'))?.text).toBe(t('channels.nav.partnerNone'));
   });
+
+  it('D7.6: Go to Partner on a wait whose number is a variable says that', async () => {
+    const rule = { id: 'sync', label: 's', match: { kind: 'regex', pattern: 'x' }, partners: { kind: 'all' }, markValues: { min: 0, max: 99 } };
+    params = { layout: 'single-file', list: [{ id: '1', name: 'A' }, { id: '2', name: 'B' }], syncMarks: [rule] };
+    const members = ['1', '2'].map((id) => ({ kind: 'section', channel: { id } }));
+    const at = (mark: string) => ({ ...none, layout: 'single-file', members, marks: [{ ruleId: 'sync', mark, line: 3, channel: '1', partners: ['1', '2'], blocking: true }] }) as unknown as ChannelSet;
+    current = at('R1');
+    expect((await run('channels.gotoPartner'))?.text).toBe(t('channels.nav.partnerNumber'));
+    current = at('1');
+    expect((await run('channels.gotoPartner'))?.text).toBe(t('channels.nav.partnerNone'));
+  });
 });

@@ -754,8 +754,8 @@ unless your control is set otherwise. How such a program opens is under
 [Sinumerik in ISO mode](dialects.md#sinumerik-in-iso-mode).
 
 **WFL Millturn.** Neither choice of *X is a diameter at power-on* fits these machines: the
-builder's tool change `TLCH1` switches `X1` between diameter and radius by itself, and gEdit does
-not know that. See [Machine builders on Sinumerik](dialects.md#machine-builders-on-sinumerik).
+builder's tool changes `TLCH1` and `TLCH4` switch `X1` between diameter and radius by themselves,
+and gEdit does not know that. See [Machine builders on Sinumerik](dialects.md#machine-builders-on-sinumerik).
 
 **Sinumerik turning: the tool change.** The turning profile has the same *Tool change* choice
 as milling, with the other default: **`T` changes the tool, no `M6`** (a turret, machine data

@@ -148,6 +148,18 @@ export function partnerNameNotKnown(rule: Pick<SyncRule, 'partners' | 'samePartn
   return rule.samePartners !== true && (rule.semantics ?? 'rendezvous') === 'rendezvous' && /^[A-Za-z_$]/.test(token);
 }
 
+/** A mark written as a plain number: optional sign, digits, optional point and fraction. */
+export const NUMBER_LITERAL = /^[+-]?(?:\d+\.?\d*|\.\d+)$/;
+
+/**
+ * D7.6: whether `mark` of `rule` is a variable or an expression (`SYNC(R1)`, `WAITM(_M,1,2)`) where
+ * the marks are numbers (`markValues`). gEdit does not know its number: two that are written alike are
+ * paired, but one without such a partner may meet any number in the other channel.
+ */
+export function markNumberNotKnown(rule: Pick<SyncRule, 'markValues' | 'semantics'> | undefined, mark: string): boolean {
+  return rule?.markValues !== undefined && (rule.semantics ?? 'rendezvous') === 'rendezvous' && mark !== '' && !NUMBER_LITERAL.test(mark);
+}
+
 interface CompiledRule {
   rule: SyncRule;
   /** Returns the mark id, or null when the line is not one of this rule's marks. */

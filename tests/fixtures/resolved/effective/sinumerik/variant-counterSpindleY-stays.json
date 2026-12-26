@@ -551,8 +551,8 @@
           },
           {
             "id": "sinumerik-wfl-sync",
-            "label": "WFL Millturn, two channels, one program per channel (tie the files together by hand): the builder's cycle SYNC(n) waits for the same number (0 to 99) in the other channel. From the builder's programming manual, not tried on a machine. Only the waits: gEdit does not read the tool change TLCH1 and does not know that it switches X1 between diameter and radius",
-            "source": "WFL Millturn programming manual, Sinumerik 840D: chapter 15 section 7, SYNC (07/2004) p. 11-12; chapter 21, sample for a machine with two spindles (07/2003) p. 27-30 and 44-45; chapter 10, TLCH1, p. 5",
+            "label": "WFL Millturn, two channels, one program per channel (tie the files together by hand): the builder's cycle SYNC(n) waits for the same number (0 to 99) in the other channel. From the builder's programming manual, not tried on a machine. Only the waits: gEdit does not read the tool changes TLCH1 and TLCH4 and does not know that they switch X1 between diameter and radius",
+            "source": "WFL Millturn programming manual, Sinumerik 840D: chapter 15 section 7, SYNC (07/2004) p. 11-12; chapter 21, sample for a machine with two spindles (07/2003) p. 27-30 and 44-45; chapter 10, TLCH1, p. 5; chapters 13 and 14, TLCH4, p. 2",
             "value": {
               "layout": "multi-file",
               "list": [
@@ -576,7 +576,7 @@
                   },
                   "match": {
                     "kind": "regex",
-                    "pattern": "\\bSYNC\\s*\\(\\s*(?!INT\\b)(?<mark>\\w+)\\s*\\)"
+                    "pattern": "\\bSYNC\\s*\\((?!\\s*INT\\b)\\s*(?<mark>[^()\\s][^()]*)\\)"
                   },
                   "partners": {
                     "kind": "all"

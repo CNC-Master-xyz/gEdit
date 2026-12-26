@@ -730,6 +730,43 @@ describe('compareMemoOf', () => {
 // Review mode (pure)
 // ---------------------------------------------------------------------------
 
+describe('D7.6: a comparison of a Sinumerik program with an ISO part', () => {
+  const profileId = 'sinumerik-mill';
+  const side = (lines: string[], over: Partial<Parameters<typeof buildReview>[0]> = {}) => ({
+    lines, cp: appProfiles.compiled(profileId), machine: machine('Mill', `${profileId}:mill`), profileId, label: 'side', codes: appCodes.forProfile(profileId), ...over,
+  });
+  const defaults = compareDefaults(appProfiles.profile(profileId));
+  const program = (y: string, p: string) => ['N10 G0 X0', 'N20 G291', `N30 (A ; B) Y${y}`, `N40 G71 P${p} Q60`, 'N50 G290', 'N60 M30'];
+  const isoNotes = (r: ReturnType<typeof buildReview>) => r.notes.filter((n) => n.reason === 'isoPart').map((n) => n.text);
+
+  it('says that a difference in the ISO part may not be shown, for each side that has one', () => {
+    const r = buildReview(side(program('5.', '50'), { label: 'the new one' }), side(program('7.', '50'), { label: 'the old one' }), defaults);
+    // What the note is there for: Y5. and Y7. stand behind a `;` that is inside round brackets.
+    expect(r.modified.text).toBe(r.original.text);
+    expect(isoNotes(r)).toEqual([
+      expect.stringMatching(/^ISO part in the new one \(below G291 in line 2\): .*may not be shown\. Turn off Comments and Block numbers/),
+      expect.stringMatching(/^ISO part in the old one \(below G291 in line 2\)/),
+    ]);
+  });
+
+  it('with the two options off the difference is there and the note is gone', () => {
+    const o = { ...defaults, ignoreComments: false, ignoreBlockNumbers: false };
+    const r = buildReview(side(program('5.', '50')), side(program('7.', '50')), o);
+    expect(r.modified.text).not.toBe(r.original.text);
+    expect(isoNotes(r)).toEqual([]);
+  });
+
+  it('names the G290 above which the ISO part stands, and the line of the file for a cut', () => {
+    const lines = ['G17 G49', '(TOOL 5)', 'G290', 'M30'];
+    const r = buildReview(side(lines, { fileLines: Int32Array.from([11, 12, 13, 14]) }), side(['G17', 'M30']), defaults);
+    expect(isoNotes(r)).toEqual([expect.stringMatching(/^ISO part in side \(above G290 in line 13\)/)]);
+  });
+
+  it('is not there for a program without an ISO part, nor for one with only the program end in it', () => {
+    expect(isoNotes(buildReview(side(['G0 X0', 'M30']), side(['G0 X0', 'G291', 'M30']), defaults))).toEqual([]);
+  });
+});
+
 describe('buildReview', () => {
   const fanuc = appProfiles.compiled('fanuc-gcode');
   const input = (lines: string[], over: Partial<Parameters<typeof buildReview>[0]> = {}) => ({

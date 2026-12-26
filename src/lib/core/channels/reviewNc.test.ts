@@ -165,11 +165,10 @@ describe('NC-07: a WAITM with a variable mark is read', () => {
     expect(check('sinumerik', siemens, { '1': ['WAITM(_M,1,2)'], '2': ['WAITM(_M,1,2)'] })).toEqual([]);
   });
 
-  it('a variable against a number is missing on both sides', () => {
-    expect(brief(check('sinumerik', siemens, { '1': ['WAITM(_M,1,2)'], '2': ['WAITM(5,1,2)'] }))).toEqual([
-      ['missing', '1', 1],
-      ['missing', '2', 1],
-    ]);
+  it('a variable against a number: the number of the variable is not known, so neither is missing (D7.6)', () => {
+    expect(brief(check('sinumerik', siemens, { '1': ['WAITM(_M,1,2)'], '2': ['WAITM(5,1,2)'] }))).toEqual([['mark-number-not-known', '1', 1]]);
+    // Beside a pair written alike, and without a variable, a wait is missing as before.
+    expect(brief(check('sinumerik', siemens, { '1': ['WAITM(_M,1,2)'], '2': ['WAITM(_M,1,2)', 'WAITM(5,1,2)'] }))).toEqual([['missing', '2', 2]]);
   });
 });
 

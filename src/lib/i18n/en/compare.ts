@@ -85,6 +85,13 @@ export default {
   noteBlockNumbers: 'Block numbers kept in {side}: line {line} jumps to a computed target.',
   notePointWithoutMachine: 'No machine is chosen for {side}: a decimal point counts, because the profile\'s number readings differ on it.',
 
+  /** D7.6: a Sinumerik program with a part in the ISO dialect, while comments or block numbers are ignored. */
+  noteIsoPart:
+    'ISO part in {side} (below {code} in line {line}): gEdit cannot tell its comments and block numbers from code, so a difference there may not be shown. Turn off Comments and Block numbers to see them.',
+  /** `noteIsoPart` for the part above the first `G290` of a program. */
+  noteIsoPartAbove:
+    'ISO part in {side} (above {code} in line {line}): gEdit cannot tell its comments and block numbers from code, so a difference there may not be shown. Turn off Comments and Block numbers to see them.',
+
   // Toolbar
   sideBySide: 'Side by side',
   inline: 'Inline',

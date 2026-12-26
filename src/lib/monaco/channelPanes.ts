@@ -991,6 +991,8 @@ export function createChannelPanes(deps: ChannelPanesDeps): ChannelPaneService {
         return t('channelPanes.mark.answered', { channels: channelNames(v, reason.channels) });
       case 'name':
         return t('channelPanes.mark.name', { names: reason.names.join(', ') });
+      case 'number':
+        return t('channelPanes.mark.number');
     }
   }
 

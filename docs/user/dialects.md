@@ -1758,14 +1758,16 @@ gEdit has no machine preset for WFL, Index or DMG MORI. Their cycles and M codes
 builder's, and hover does not explain them. For their channels there are
 [channel presets](channels.md#presets-and-what-to-check-on-your-machine).
 
-**WFL Millturn: `X1` and the tool change.** The builder's tool-change cycle `TLCH1` switches `X1`
-by itself: to diameters after a turning tool, to radii after a milling tool. gEdit does not know
-the cycle, so it does not see the switch. When a program writes `DIAMOF` before it retracts and
-relies on the next `TLCH1` for the change back, gEdit goes on reading radii: Extents and the
-Backplot then show a turned diameter of 60 as 120. No choice of the setting *X is a diameter at
-power-on* is right for the whole program. Where you can, write `DIAMON` behind the tool change;
-otherwise do not trust an `X` value, and do not translate, scale or mirror such a program in `X`.
-The tool list does not find the tools of `TLCH1` either.
+**WFL Millturn: `X1` and the tool change.** The builder's tool-change cycles switch `X1` by
+themselves. `TLCH1`, and `TLCH4` where it changes a tool of the pick-up magazine into the turning,
+boring and milling unit, switch to diameters after a turning tool and to radii after any other;
+`TLCH4` with the prism adapter always switches to diameters. gEdit does not know these cycles, so
+it does not see the switch. When a program writes `DIAMOF` before it retracts and relies on the
+next tool change for the change back, gEdit goes on reading radii: Extents and the Backplot then
+show a turned diameter of 60 as 120. No choice of the setting *X is a diameter at power-on* is
+right for the whole program. Where you can, write `DIAMON` behind the tool change; otherwise do not
+trust an `X` value, and do not translate, scale or mirror such a program in `X`. The tool list does
+not find the tools of these cycles either.
 
 ### Citizen Cincom
 

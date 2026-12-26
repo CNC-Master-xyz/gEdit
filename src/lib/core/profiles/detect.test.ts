@@ -490,6 +490,12 @@ describe('variant detection', () => {
 
   it('gives the winner and its margin over the runner-up', () => {
     expect(detectVariants(cp, 'N10 G92 S2000\n')).toEqual({ gcodeSystem: { value: 'B', margin: 6 } });
+    // B2 (D7.6): a turning program for the ISO mode of a Sinumerik (system B by default, ISO turning
+    // 2012 p. 9 and 155). Its speed limit alone answers system B by the margin the app acts on, so
+    // `G92 S3000` is not read as a threading pass of system A.
+    const iso = detectVariants(cp, 'G291\nG90 G94 G21\nG50 X0 Z0\nG92 S3000\nT0101\nG96 S200 M3\nG0 X50. Z2.\nG1 Z-20. F0.2\nM30\n');
+    expect(iso.gcodeSystem.value).toBe('B');
+    expect(iso.gcodeSystem.margin).toBeGreaterThanOrEqual(VARIANT_MARGIN);
     expect(detectVariants(cp, 'N10 G98 G81 X1.\n')).toEqual({ gcodeSystem: { value: 'A', margin: 2 } });
   });
 
