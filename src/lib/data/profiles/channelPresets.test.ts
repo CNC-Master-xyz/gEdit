@@ -325,6 +325,37 @@ describe('channel presets (§8.9)', () => {
     expect(findSections(['%_N_1_0_MPFX', 'M30'], compileProfile(profileOf('sinumerik')), p).sections).toEqual([]);
   });
 
+  it('D7.6: sinumerik-2channel-archive — the short names %_N_1_MPF and %_N_2_MPF start the channels too; a longer number is no channel', () => {
+    const p = preset('sinumerik', 'sinumerik-2channel-archive');
+    const cp = compileProfile(profileOf('sinumerik'));
+    const shape = (lines: string[]) => findSections(lines, cp, p).sections.map((s) => [s.channel.id, s.ranges.map((r) => [r.startLine, r.endLine])]);
+    const short = ['%_N_1_MPF', 'WAITM(1,1,2)', 'M30', '%_N_1_7_MPF', 'G0 X50', 'M30', '%_N_2_MPF', 'WAITM(1,1,2)', 'M30', '%_N_L10_SPF', 'M17'];
+    expect(shape(short)).toEqual([
+      ['1', [[1, 4]]],
+      ['2', [[7, 10]]],
+    ]);
+    expect(findSections(short, cp, p).problems).toEqual([]);
+    // Both forms in one file, and a main program with a number of its own between them: it ends channel 1 and starts none.
+    expect(shape(['%_N_1_MPF', 'M30', '%_N_1000_MPF', 'M30', '%_N_10_MPF', 'M30', '%_N_2_0_MPF', 'M30'])).toEqual([
+      ['1', [[1, 3]]],
+      ['2', [[7, 8]]],
+    ]);
+    // A channel the machine does not have is said in both forms, as before for the long one.
+    for (const name of ['%_N_3_0_MPF', '%_N_3_MPF', '%_N_10_0_MPF']) {
+      const found = findSections(['%_N_1_MPF', 'M30', name, 'M30', '%_N_2_MPF', 'M30'], cp, p);
+      expect(found.problems.map((x) => [x.path, x.message.key]), name).toEqual([['line:3', 'channels.problems.unknownChannel']]);
+    }
+    // No section start: a subprogram with one of the numbers, a longer name.
+    expect(shape(['%_N_1_SPF', 'M17', '%_N_1_0_MPFX', 'M30', '%_N_1_MPFX', 'M30'])).toEqual([]);
+  });
+
+  it('D7.6: the archive label does not say what the other sections hold, only that they belong to no channel', () => {
+    const label = profileOf('sinumerik').machineParams?.channels?.presets.find((x) => x.id === 'sinumerik-2channel-archive')?.label;
+    expect(label).toContain("the archive's other sections (such as %_N_1_7_MPF) belong to no channel");
+    expect(label).toContain('or %_N_1_MPF');
+    expect(label).not.toMatch(/tool data/i);
+  });
+
   it('M12.5: sinumerik-2channel-c — <stem>_C<n>.MPF ties a file to its channel and names its sibling', () => {
     const p = preset('sinumerik', 'sinumerik-2channel-c');
     expect(siblingNames('PART_C1.MPF', p)?.map((s) => [s.channel.id, s.name])).toEqual([['2', 'PART_C2.MPF']]);

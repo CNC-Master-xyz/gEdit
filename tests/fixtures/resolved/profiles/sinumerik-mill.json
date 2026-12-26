@@ -237,8 +237,8 @@
         },
         {
           "id": "sinumerik-2channel-archive",
-          "label": "Two channels in one archive file: channel 1 starts at %_N_1_0_MPF, channel 2 at %_N_2_0_MPF; the archive's other sections (%_N_1_7_MPF tool data and the like) belong to no channel; WAITM/WAITMC wait with a mark number; SETM answers a WAITM, CLEARM does not; SETM and CLEARM are reached with Next/Previous Sync Point and not listed in the map; WAITE not counted",
-          "source": "one archive file that holds both channels as %_N_<n>_0_MPF sections, a layout seen in practice; the rules of sinumerik-2channel (syntax-sinumerik.md §7.2a)",
+          "label": "Two channels in one archive file: channel 1 starts at %_N_1_0_MPF or %_N_1_MPF, channel 2 at %_N_2_0_MPF or %_N_2_MPF; the archive's other sections (such as %_N_1_7_MPF) belong to no channel; WAITM/WAITMC wait with a mark number; SETM answers a WAITM, CLEARM does not; SETM and CLEARM are reached with Next/Previous Sync Point and not listed in the map; WAITE not counted",
+          "source": "one archive file that holds both channels as %_N_<n>_0_MPF sections, a layout seen in practice; both names, %_N_<n>_0_MPF and the short %_N_<n>_MPF: Index manual programming, C200-4D (2005) p. 9 and R200 (2019) p. 10-11; the rules of sinumerik-2channel (syntax-sinumerik.md §7.2a)",
           "value": {
             "layout": "single-file",
             "list": [
@@ -251,8 +251,8 @@
                 "name": "Channel 2"
               }
             ],
-            "sectionEnd": "^%_N_(?!\\d+_0_MPF\\b)",
-            "sectionStart": "^%_N_(?<channel>\\d+)_0_MPF\\b",
+            "sectionEnd": "^%_N_(?!(?:\\d+_0|\\d)_MPF\\b)",
+            "sectionStart": "^%_N_(?<channel>\\d+(?=_0_)|\\d(?=_M))(?:_0)?_MPF\\b",
             "stopsAndEndsWait": false,
             "syncMarks": [
               {
