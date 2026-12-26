@@ -315,9 +315,12 @@ fn an_angle_of_the_spindle_is_no_speed() {
         "N5 S45 M19",
         "S45 M19.POS",
         "S45 M19.POS.S1",
-        "G92 S3000",
         "G74 S1",
-        "S3000 G192",
+        "G72 S2",
+        "G112 S2",
+        "G130 S50",
+        "G132 S50",
+        "G174 S180",
     ] {
         let program = ["%A", "T1 D1 M6", "S1000 M3", line, "M30"];
         assert_eq!(tools(&[], &program), ["T1||2||1000"], "{line}");
@@ -325,6 +328,52 @@ fn an_angle_of_the_spindle_is_no_speed() {
     // A speed in the block of a call stands in front of it and is one.
     let call = ["%A", "T1 M6", "S1000 M3 #PCALL SLOT S5 T3", "M30"];
     assert_eq!(tools(&[], &call), ["T1||2||1000"]);
+}
+
+/// The pages write the value of these functions behind them, and page 184 says that an `S` in front
+/// of `G72` is the spindle speed.
+#[test]
+fn a_speed_in_front_of_a_function_stays_the_speed() {
+    for line in [
+        "N10 G97 S1500 M3 G72 S2",
+        "S1500 M3 G72",
+        "S1500 M3 G74 Z1",
+        "S1500 M3 G74 S1",
+        "S1500 M3 G112 X2",
+        "S1500 M3 G130 X50",
+        "S1500 M3 G132 X50 S20",
+        "S1500 M3 G174 X100",
+        "S1500 M3 G92 X0",
+        "G92 X0 Y0 S1500 M3",
+    ] {
+        let program = ["%A", "T1 D1 M6", line, "G1 X10 F100", "M30"];
+        assert_eq!(tools(&[], &program), ["T1||2|100|1500"], "{line}");
+    }
+}
+
+/// `G192`: the `S` of the block is the limit, and the list says that it left one out.
+#[test]
+fn the_limit_of_the_speed_is_a_limit_and_is_said() {
+    for line in ["G192 S3000", "S3000 G192", "G97 S1500 M3 G192 S3000"] {
+        let program = ["%A", "T1 D1 M6", line, "S1000 M3", "M30"];
+        assert_eq!(tools(&[], &program), ["T1||2||1000"], "{line}");
+        let answer = answer("tool_list", "{}", &[], &program);
+        let said = answer.get("findings").items().iter();
+        let said: Vec<&str> = said.filter_map(|f| f.get("message").as_str()).collect();
+        assert!(
+            said.iter().any(|m| m.contains("speed limit")),
+            "{line}: {said:?}"
+        );
+    }
+    // A limit that stands is a clamp for the constant cutting speed.
+    let clamp = |line| {
+        let program = ["%A", "T1 D1 M6", line, "G96 S200 M3", "M30"];
+        all(&program)
+            .iter()
+            .any(|m| m.contains("no spindle speed clamp"))
+    };
+    assert!(clamp("G97"));
+    assert!(!clamp("G192 S3000"));
 }
 
 /// A `T` behind a call, a pattern of points or a probing cycle is a value of it: the tool that waits

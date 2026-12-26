@@ -72,11 +72,21 @@ describe('what a code decides', () => {
   });
 
   it('owns the words that are no feed, no speed, no tool and no M function', () => {
-    for (const code of ['M19', 'G92', 'G74', 'G192']) expect(entry(code), code).toMatchObject({ ownWords: ['S'], ownWordsBefore: true });
+    for (const code of ['M19', 'G72', 'G74', 'G112', 'G130', 'G132', 'G174']) expect(entry(code).ownWords, code).toEqual(['S']);
+    // `G92` does not name an S (page 80), and the S of `G192` is the limit (page 118).
+    for (const code of ['G92', 'G192']) expect(entry(code).ownWords, code).toBeUndefined();
+    // Only these take a word in front of them: M19 orients the spindles of its block (page 126), and
+    // the F of the block is the feed of the corner (173, 175).
+    expect(codesWith((e) => e.ownWordsBefore === true).sort()).toEqual(['G36', 'G39', 'M19']);
     expect(entry('G87').ownWords).toContain('M');
     for (const code of ['G160', 'G161', 'G162', 'G163', 'G164', '#PROBE', '#PCALL', 'G180']) expect(entry(code).ownWords, code).toContain('T');
     // A call takes the words behind it only.
     expect(entry('#PCALL').ownWordsBefore).toBeUndefined();
+  });
+
+  it('says at which block the feed changes (page 94)', () => {
+    expect(entry('G108').description).toMatch(/at the start of the next block\. The block that holds G108 ends at its own feed/);
+    expect(entry('G109').description).toMatch(/at the end of this one/);
   });
 
   it('lets the I of G36 to G39 be left out', () => {

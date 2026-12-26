@@ -299,7 +299,7 @@ Dialect `fagor-8065` ([D7.7](docs/planning/more-dialects.md#d77-the-manuals-of-2
 - [ ] **`#ABORT` with its target above the main program:** Renumber refuses, because no manual says how the numbers of the two parts are told apart. To follow it, the two parts have to be numbered as one.
 - [ ] **Later:** the waits between channels in separate files (`#MEET`, `#WAIT`, `#SIGNAL`); positions, only with real programs.
 - [ ] **Stored texts** (`#DEF "NAME"="…"`), called programs and `#ROTATEMZ`: a tool change or an end in one is not seen by the Tool List and Check Program. A missing `%L` part is not reported.
-- [ ] **Inspector:** a scale stays shown after `#SCALE [1]`; `S1=1500` does not change the speed shown; `G1 X=P1` has no motion colour. The spindle check is silent after `M3.S1`.
+- [ ] **Inspector:** a scale stays shown after `#SCALE [1]`; `S1=1500` does not change the speed shown; the `S` of `M19 S45` is called spindle speed; `G1 X=P1` has no motion colour. The spindle check is silent after `M3.S1`.
 - [ ] **The refusal sentence** reads "… of Fagor CNC 8065/8070, milling programs yet", because it takes the name of the dialect as it is.
 
 ## Presets (D7.6), still open

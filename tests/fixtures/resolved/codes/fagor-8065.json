@@ -492,7 +492,7 @@
     },
     {
       "code": "G72",
-      "description": "Scales all axes by the factor in S, which is no speed here. S0, S1 or G72 alone ends it.",
+      "description": "Scales all axes by the factor in the S behind it. An S in front of G72 is the spindle speed. S0, S1 or G72 alone ends it.",
       "frame": "open",
       "frameWithoutValues": "close",
       "group": "scaling",
@@ -500,7 +500,6 @@
       "ownWords": [
         "S"
       ],
-      "ownWordsBefore": true,
       "params": [
         {
           "address": "S",
@@ -768,10 +767,6 @@
       "description": "Gives the present position the values in this block, without a move. The preset stays active after M30 and after power-off. S in this block is no speed limit on this control; that is G192.",
       "group": "offset",
       "label": "Preset the position",
-      "ownWords": [
-        "S"
-      ],
-      "ownWordsBefore": true,
       "review": "pending"
     },
     {
@@ -806,7 +801,6 @@
       "ownWords": [
         "S"
       ],
-      "ownWordsBefore": true,
       "review": "pending"
     },
     {
@@ -883,10 +877,6 @@
       "description": "S in this block is the highest speed allowed, not the speed itself. The limit stays active after M30.",
       "group": "spindle",
       "label": "Highest spindle speed",
-      "ownWords": [
-        "S"
-      ],
-      "ownWordsBefore": true,
       "review": "pending",
       "sets": {
         "speedLimit": true
@@ -894,9 +884,9 @@
     },
     {
       "code": "G108",
-      "description": "The change to a new feed is made at the start of the block that holds it, for this block only. Without G108 and G109 the control does this when the feed goes up.",
+      "description": "The change to a new feed is made at the start of the next block. The block that holds G108 ends at its own feed. It counts for this block only. Without G108 and G109 the control does this when the feed goes up.",
       "group": "feedmode",
-      "label": "New feed at the start of the block",
+      "label": "New feed at the start of the next block",
       "review": "pending"
     },
     {
@@ -943,7 +933,6 @@
       "ownWords": [
         "S"
       ],
-      "ownWordsBefore": true,
       "review": "pending"
     },
     {
@@ -962,7 +951,6 @@
       "ownWords": [
         "S"
       ],
-      "ownWordsBefore": true,
       "review": "pending"
     },
     {
@@ -997,7 +985,6 @@
       "ownWords": [
         "S"
       ],
-      "ownWordsBefore": true,
       "review": "pending"
     },
     {
@@ -1009,7 +996,6 @@
       "ownWords": [
         "S"
       ],
-      "ownWordsBefore": true,
       "review": "pending"
     },
     {

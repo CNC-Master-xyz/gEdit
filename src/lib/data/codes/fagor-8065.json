@@ -500,10 +500,9 @@
       "ownWords": [
         "S"
       ],
-      "ownWordsBefore": true,
       "review": "pending",
       "label": "Scaling factor",
-      "description": "Scales all axes by the factor in S, which is no speed here. S0, S1 or G72 alone ends it.",
+      "description": "Scales all axes by the factor in the S behind it. An S in front of G72 is the spindle speed. S0, S1 or G72 alone ends it.",
       "params": [
         {
           "address": "S",
@@ -768,10 +767,6 @@
       "code": "G92",
       "group": "offset",
       "axisWords": "data",
-      "ownWords": [
-        "S"
-      ],
-      "ownWordsBefore": true,
       "review": "pending",
       "label": "Preset the position",
       "description": "Gives the present position the values in this block, without a move. The preset stays active after M30 and after power-off. S in this block is no speed limit on this control; that is G192."
@@ -806,7 +801,6 @@
       "ownWords": [
         "S"
       ],
-      "ownWordsBefore": true,
       "review": "pending",
       "label": "Set the machine coordinate",
       "description": "Gives an axis or a spindle this machine coordinate, without a move."
@@ -886,10 +880,6 @@
       "sets": {
         "speedLimit": true
       },
-      "ownWords": [
-        "S"
-      ],
-      "ownWordsBefore": true,
       "review": "pending",
       "label": "Highest spindle speed",
       "description": "S in this block is the highest speed allowed, not the speed itself. The limit stays active after M30."
@@ -898,8 +888,8 @@
       "code": "G108",
       "group": "feedmode",
       "review": "pending",
-      "label": "New feed at the start of the block",
-      "description": "The change to a new feed is made at the start of the block that holds it, for this block only. Without G108 and G109 the control does this when the feed goes up."
+      "label": "New feed at the start of the next block",
+      "description": "The change to a new feed is made at the start of the next block. The block that holds G108 ends at its own feed. It counts for this block only. Without G108 and G109 the control does this when the feed goes up."
     },
     {
       "code": "G109",
@@ -943,7 +933,6 @@
       "ownWords": [
         "S"
       ],
-      "ownWordsBefore": true,
       "review": "pending",
       "label": "Acceleration of single axes",
       "description": "Sets the acceleration of the named axes and spindles in percent. The number behind an axis is a percentage and no position."
@@ -962,7 +951,6 @@
       "ownWords": [
         "S"
       ],
-      "ownWordsBefore": true,
       "review": "pending",
       "label": "Jerk of single axes",
       "description": "Sets the jerk of the named axes and spindles in percent. The number behind an axis is a percentage and no position."
@@ -997,7 +985,6 @@
       "ownWords": [
         "S"
       ],
-      "ownWordsBefore": true,
       "review": "pending",
       "label": "Reference point run",
       "description": "Runs the named axes to their reference points. The number behind an axis is its place in the order. Alone in its block it runs the subroutine the machine builder has put there."
@@ -1009,7 +996,6 @@
       "ownWords": [
         "S"
       ],
-      "ownWordsBefore": true,
       "review": "pending",
       "label": "Parameter set of an axis",
       "description": "Chooses a set of machine parameters for the named axes and spindles. The number is the set and no position."
