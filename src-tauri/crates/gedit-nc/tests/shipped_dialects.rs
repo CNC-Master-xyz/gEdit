@@ -873,3 +873,68 @@ fn a_haas_peck_cycle_with_words_of_its_own_is_refused() {
     assert!(answer.findings().is_empty(), "{}", answer.payload.dump());
     assert_ne!(answer.text(), answer.before, "nothing was expanded");
 }
+
+// ---------------------------------------------------------------------------
+// Drilling levels and the distance mode
+// ---------------------------------------------------------------------------
+
+/// `min max` of the axis `axis` in the rows Extents writes for the whole program.
+fn range(dialect: &str, program: &[&str], axis: &str) -> String {
+    let answer = run("extents", dialect, &[], program, None);
+    let rows = answer.payload.get("rows").items();
+    let row = rows
+        .iter()
+        .find(|row| {
+            row.get("scope").as_str() == Some("program") && row.get("axisId").as_str() == Some(axis)
+        })
+        .unwrap_or_else(|| panic!("no row for {}: {}", axis, answer.payload.dump()));
+    let text = |key: &str| row.get(key).as_str().unwrap_or("").to_string();
+    format!("{} {}", text("min"), text("max"))
+}
+
+#[test]
+fn a_stored_cycle_keeps_its_levels_when_the_distance_mode_changes() {
+    // Fanuc 30i-B, B-64484EN-2, p. 85, N023 and N024: a boring cycle stored in absolute mode
+    // goes on with `G91 Y… K2`, and the two holes are bored and left at the same R point.
+    // The R and Z in force are not read again as distances.
+    let program = |cycle: &'static str, next: &'static str| {
+        ["G90 G21 G17 G54", "G0 X0. Y0. Z50.", cycle, next, "G90 G80"]
+    };
+    for (dialect, next) in [(FANUC, "G91 X10. K2"), (HAAS, "G91 X10. L2")] {
+        let program = program("G99 G81 X10. Y5. Z-10. R2. F300.", next);
+        expand(dialect, &program, None).wrote(&[
+            "G90 G21 G17 G54",
+            "G0 X0. Y0. Z50.",
+            "G99 X10. Y5.",
+            "Z2.",
+            "G1 Z-10. F300.",
+            "G0 Z2.",
+            "G91 X10.",
+            "G1 Z-12.000",
+            "G0 Z12.000",
+            "X10.",
+            "G1 Z-12.000",
+            "G0 Z12.000",
+            "G90 G80",
+        ]);
+        assert_eq!(range(dialect, &program, "Z"), "-10 50");
+    }
+    // Each word keeps the mode it was written in: the new depth counts from the R point, a
+    // new R point from the start level.
+    let deeper = program("G98 G81 X10. Y5. Z-10. R2. F300.", "G91 X10. Z-15.");
+    assert_eq!(range(FANUC, &deeper, "Z"), "-13 50");
+    // The other way round: written as distances, the levels stay where they were.
+    let back = program("G91 G98 G81 X10. Y5. Z-12. R-48. F300.", "G90 X20.");
+    assert_eq!(range(FANUC, &back, "Z"), "-10 50");
+    let answer = expand(FANUC, &back, None);
+    assert!(
+        answer
+            .text()
+            .contains("G90 X20.\nZ2.000\nG1 Z-10.000\nG0 Z50.\nG90 G80"),
+        "{}",
+        answer.text()
+    );
+    // A depth counted from an R point that a later block moves in the other mode.
+    let moved = program("G91 G98 G81 X10. Y5. Z-12. R-48. F300.", "G90 X20. R3.");
+    expand(FANUC, &moved, None).refused(&["4 param-unknown"]);
+}
