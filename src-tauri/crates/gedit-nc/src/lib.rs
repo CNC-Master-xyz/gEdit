@@ -70,6 +70,7 @@ pub mod scale_feed;
 pub mod scale_speed;
 pub mod script;
 mod spindles;
+mod tap_search;
 mod tap_words;
 mod thread_words;
 pub mod time_estimate;

@@ -795,6 +795,7 @@ fn lead_carriers(
 fn report_carried(
     token: &Token,
     carried: &(String, i64, &'static str),
+    is: &str,
     line: i64,
     findings: &mut Findings,
     counts: &mut Counts,
@@ -809,13 +810,13 @@ fn report_carried(
         )
     } else if *call_line == line {
         format!(
-            "{} is the feed in force when {} runs in this block",
-            word, code
+            "{} {} the feed in force when {} runs in this block",
+            word, is, code
         )
     } else {
         format!(
-            "{} is the feed in force when {} runs on line {}",
-            word, code, call_line
+            "{} {} the feed in force when {} runs on line {}",
+            word, is, code, call_line
         )
     };
     findings.add(
@@ -841,20 +842,29 @@ fn report_tap_feed(
 ) {
     let word = strip(&token.text);
     let (code, tap_line) = (&mark.code, mark.line);
+    if let Some(text) = mark.open_text(word, "feed") {
+        counts.tap += 1;
+        findings.add(line, "warning", text);
+        return;
+    }
     if thread_words::names(code) {
         counts.thread_kept += 1;
-        findings.add(
-            line,
-            "warning",
-            thread_words::feed_text(word, code, tap_line),
-        );
+        let text = if mark.how == How::Block {
+            thread_words::lead_text(word, code)
+        } else {
+            thread_words::feed_text(word, code, tap_line, mark.is())
+        };
+        findings.add(line, "warning", text);
         return;
     }
     counts.tap += 1;
     let runs = format!(
-        "{} is the feed in force when the tapping block on line {} ({}) runs, and that block writes \
+        "{} {} the feed in force when the tapping block on line {} ({}) runs, and that block writes \
          no F of its own",
-        word, tap_line, code
+        word,
+        mark.is(),
+        tap_line,
+        code
     );
     let why = if mark.how == How::Jump {
         format!(
@@ -876,10 +886,14 @@ fn report_tap_feed(
                 runs, code, word
             ),
             Source::ToolCall => format!(
-                "{} is the feed of the tool call, and the tapping cycle {} that runs on line {} \
-                 asks for it (AUTO). A tap's feed follows from its speed and its pitch, so {} is \
+                "{} is the feed of the tool call, and the tapping cycle {} on line {} {} for it \
+                 (AUTO). A tap's feed follows from its speed and its pitch, so {} is \
                  left as written: scaled, it would cut a different thread.",
-                word, code, tap_line, word
+                word,
+                code,
+                tap_line,
+                if mark.sure { "asks" } else { "can ask" },
+                word
             ),
             Source::Elsewhere => format!(
                 "{}. {} is a tapping cycle on another kind of machine, where this feed is the \
@@ -2126,7 +2140,7 @@ fn walk(
                 }
                 counts.total += 1;
                 if let Some(carried) = carriers.get(&(index, token.start)) {
-                    report_carried(token, carried, number, findings, counts);
+                    report_carried(token, carried, "is", number, findings, counts);
                     continue;
                 }
                 let place = (index, token.start);
@@ -2144,9 +2158,9 @@ fn walk(
                 match (mark, iso) {
                     (Some(mark), _) if scaled => {
                         let call = mark.source == Source::Modal && starts_like_a_name(&mark.code);
-                        if call && mark.how != How::Jump {
+                        if call && matches!(mark.how, How::Block | How::InForce) {
                             let carried = (mark.code.clone(), mark.line, "in-force");
-                            report_carried(token, &carried, number, findings, counts);
+                            report_carried(token, &carried, mark.is(), number, findings, counts);
                         } else {
                             report_tap_feed(token, mark, number, findings, counts);
                         }
