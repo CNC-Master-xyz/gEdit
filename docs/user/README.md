@@ -26,7 +26,7 @@ saving it in a few steps.
 |---|---|
 | [Quick start](start.md) | Open a program, find your way, run a command, see the path, compare, save, and get help |
 | This page | The window, files, never losing work, navigation, searching, code help, comparing, settings, and the limits |
-| [Dialects](dialects.md) | Dialect profiles: what they decide, which ten ship, how the dialect is picked |
+| [Dialects](dialects.md) | Dialect profiles: what they decide, which eleven ship, how the dialect is picked |
 | [Machines](machines.md) | Machine configurations: what `X50` is worth on **your** control, how to tell gEdit, and how to move your machines to another computer |
 | [Your own profiles and code files](profiles.md) | Profiles for one shop, machine or folder, and your own G and M codes in the help; the Profiles page; when a profile of yours is used |
 | [Understanding a block](inspector.md) | The code inspector (what each word means on your machine and what is in force at the cursor, and changing a value from it), the hover with a cycle's parameters, and the motion colours |
@@ -798,7 +798,7 @@ the mode afterwards, also after a restart.
 ### Review mode
 
 Review mode tidies both sides line by line, then compares the tidied text. Five options say
-how, and a sixth on Heidenhain Klartext:
+how, and a sixth on Heidenhain Klartext and DIN/ISO:
 
 | Option | What it leaves out |
 |---|---|
@@ -807,7 +807,7 @@ how, and a sixth on Heidenhain Klartext:
 | Comments | Comments; a line that holds only a comment disappears |
 | Case | The difference between `G1X10` and `g1x10`, outside strings |
 | Number format | `X+05.500` against `X5.5`, `G01` against `G1`, a decimal comma against a point |
-| Cycle names (Klartext only) | The cycle name in the control's dialog language: `CYCL DEF 200 BOHREN` against `CYCL DEF 200 DRILLING`, and the label of an old numbered cycle, `CYCL DEF 9.1 V.ZEIT 1.5` against `CYCL DEF 9.1 DWELL 1.5` |
+| Cycle names (Heidenhain only) | The cycle name in the control's dialog language: `CYCL DEF 200 BOHREN` against `CYCL DEF 200 DRILLING`, and the label of an old numbered cycle, `CYCL DEF 9.1 V.ZEIT 1.5` against `CYCL DEF 9.1 DWELL 1.5` |
 
 **What each option never does.** Review mode never hides a difference the machine would see.
 So, whatever you switch on:
@@ -843,6 +843,7 @@ case is on only for Sinumerik; cycle names are off.
 | Haas | off: as on Fanuc | As on Fanuc, and the engraving text of `G47`, the time of `M95` and the prompt of `M109` |
 | Brother | off: as on Fanuc | The comment on the program number line, the message texts of `#3000=`, `#3006=` and `#6000=`, and a `%` inside a comment |
 | Heidenhain Klartext | off (switch it on if your control takes lower case; modern controls convert it to upper case when they load a program) | None. The `;` labels of the cycle parameters and the `*` structure blocks go with comments |
+| Heidenhain DIN/ISO | off | None |
 | Okuma OSP | off | The text of `MSG (…)` and, on the lathe, of `G215 (…)`; a `%` inside a comment (kept to be safe) |
 | Sinumerik (turning and milling) | on: the control does not tell case apart, except in tool names, which are strings | The `;$PATH=` header, which files the program on import; the cycle-screen markers `*RO*` and `*HD*` |
 
@@ -871,7 +872,7 @@ them.
 ### Setting the options
 
 The options are buttons in the **review bar** (the sixth, *Cycle names*, only for a
-Klartext program), the second row of buttons that appears
+Klartext or Heidenhain DIN/ISO program), the second row of buttons that appears
 under the toolbar in review mode; each one switches on or off. Each side
 uses the settings of **its own** program: its dialect and its machine. When the two programs
 use different machines, a note in the review bar says so, and the decimal point is read for
@@ -1031,7 +1032,7 @@ steps are in [tests/real/README.md](../../tests/real/README.md).
 
 ## Typing: forced upper case and no accidental joins
 
-Two options of the dialect change what a key does while you type. (Two more helps, Auto Space and the automatic block number, are off unless you switch them on: see [Editing comfort](editing.md).) Both are **on for all ten
+Two options of the dialect change what a key does while you type. (Two more helps, Auto Space and the automatic block number, are off unless you switch them on: see [Editing comfort](editing.md).) Both are **on for all eleven
 shipped dialects**, and both can be changed per profile in a
 [profile of your own](profiles.md#typing-options-in-a-profile).
 
@@ -1177,14 +1178,16 @@ Being clear about this saves disappointment on the shop floor.
   lathe program, and do not turn conventional milling back into climb milling: you do. Check
   the result on the machine's own simulation. What they do not cover is under
   [What translate, rotate and mirror do not cover](scripts.md#what-translate-rotate-and-mirror-do-not-cover).
-- **Ten dialects: Fanuc mill, Haas milling, Mazak EIA/ISO milling, Brother milling, Fanuc lathe,
-  Heidenhain Klartext, Okuma OSP for turning and for the machining centre, and Sinumerik 840D for turning
+- **Eleven dialects: Fanuc mill, Haas milling, Mazak EIA/ISO milling, Brother milling, Fanuc lathe,
+  Heidenhain Klartext and DIN/ISO, Okuma OSP for turning and for the machining centre, and Sinumerik 840D for turning
   and for milling.** The Haas, Mazak, Brother and Okuma machining-centre dialects were written from the
   control manuals and not tried on a machine; the commands refuse or leave some blocks and do not
   read a few things correctly — see [Haas](dialects.md#the-haas-milling-profile),
   [Mazak](dialects.md#the-mazak-eiaiso-milling-profile),
   [Brother](dialects.md#the-brother-milling-profile) and the
-  [Okuma machining centre](dialects.md#what-the-commands-do-not-do-on-this-dialect). A program for
+  [Okuma machining centre](dialects.md#what-the-commands-do-not-do-on-this-dialect). Heidenhain
+  DIN/ISO is read but its positions are not, so the commands that change or compute them refuse
+  it: [Heidenhain DIN/ISO](dialects.md#heidenhain-diniso). A program for
   any other control opens with the profile that fits best.
 - **Channels are read, not run.** For a control with several channels (two turrets, two
   paths) gEdit can show the channels apart and check that the wait codes fit each other. It

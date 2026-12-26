@@ -274,7 +274,7 @@ that machine.
 
 1. **Add…**, and pick the dialect this machine runs. It cannot be changed afterwards — a
    machine is a setup of one dialect. (Only dialects that have machine parameters are
-   offered. Klartext has none, so there is nothing to configure there. A [profile of
+   offered. Klartext and Heidenhain DIN/ISO have none, so there is nothing to configure there. A [profile of
    yours](profiles.md) is offered when the profile it starts from has them, with the same
    fields as that profile.)
 2. Fill in the form. What it offers comes from the dialect, so a lathe gets fields a mill
@@ -879,7 +879,7 @@ make one wait for another. What channels are, and what gEdit does with them, is 
 [Channels](channels.md). This section is the form.
 
 The **Channels** step sits under the other fields of a machine of the Fanuc lathe, Okuma or
-Sinumerik dialect (turning or milling). A Fanuc mill and Klartext have none. A machine
+Sinumerik dialect (turning or milling). A Fanuc mill, Klartext and Heidenhain DIN/ISO have none. A machine
 with no channel settings, or with *No channels*, reads every program as one stream.
 
 | Part of the step | What it holds |

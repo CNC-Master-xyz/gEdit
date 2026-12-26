@@ -17,18 +17,19 @@ change only what differs.
 
 ## In brief
 
-- Ten dialects ship: Fanuc mill, Haas milling, Mazak EIA/ISO milling, Brother milling, Fanuc lathe, Heidenhain Klartext, Okuma OSP lathe, Okuma OSP machining centre, Sinumerik 840D turning and milling. The status bar shows which one a program has.
+- Eleven dialects ship: Fanuc mill, Haas milling, Mazak EIA/ISO milling, Brother milling, Fanuc lathe, Heidenhain Klartext, Heidenhain DIN/ISO, Okuma OSP lathe, Okuma OSP machining centre, Sinumerik 840D turning and milling. The status bar shows which one a program has.
 - gEdit picks the dialect from the file extension and the content (the first 400 non-empty lines). Content beats extension. A dialect you pick by hand is remembered for that file.
 - A **Haas**, **Mazak** or **Brother** program opens with its own dialect only when it has a code or a form of a block that only that control writes. Otherwise it opens as **Fanuc**: set the dialect by hand or through the machine.
+- **Heidenhain DIN/ISO** is a first version: gEdit reads the program, but refuses every command that changes or computes positions ([details](#heidenhain-diniso)).
 - An Okuma machining-centre program opens with its own dialect, **Okuma M**, when it shows a milling mark such as `G56 H…`. Without one it opens as the lathe: set the dialect by hand. A control with no profile is read by the closest dialect.
 - Changing the dialect changes nothing in the text. If the status bar shows the wrong one, click it and choose.
 - The code help is written for the subset CAM systems emit. Your control's manual is the authority.
 
 | On this page | |
 |---|---|
-| [What ships](#what-ships), [Which dialect a file gets](#which-dialect-a-file-gets), [When gEdit is not sure](#when-gedit-is-not-sure) | The ten profiles and how one is chosen |
+| [What ships](#what-ships), [Which dialect a file gets](#which-dialect-a-file-gets), [When gEdit is not sure](#when-gedit-is-not-sure) | The eleven profiles and how one is chosen |
 | [What a profile decides](#what-a-profile-decides) | Comments, block numbers, tool changes, program start and end |
-| [Haas](#the-haas-milling-profile), [Mazak](#the-mazak-eiaiso-milling-profile), [Brother](#the-brother-milling-profile), [The Fanuc lathe](#the-fanuc-iso-lathe-profile), [Okuma lathe](#the-okuma-osp-lathe-profile), [Okuma machining centre](#the-okuma-osp-machining-centre-profile), [Sinumerik turning](#the-sinumerik-840d-turning-profile), [Sinumerik milling](#milling-on-sinumerik) | What is special to each |
+| [Haas](#the-haas-milling-profile), [Mazak](#the-mazak-eiaiso-milling-profile), [Brother](#the-brother-milling-profile), [The Fanuc lathe](#the-fanuc-iso-lathe-profile), [Heidenhain DIN/ISO](#heidenhain-diniso), [Okuma lathe](#the-okuma-osp-lathe-profile), [Okuma machining centre](#the-okuma-osp-machining-centre-profile), [Sinumerik turning](#the-sinumerik-840d-turning-profile), [Sinumerik milling](#milling-on-sinumerik) | What is special to each |
 | [Names, texts and keywords](#names-texts-and-keywords-that-are-read-as-such), [Codes added from the control manuals](#codes-added-from-the-control-manuals) | What the code help covers |
 | [What the checks and the arithmetic read](#what-the-checks-and-the-arithmetic-read-from-a-dialect), [Other controls](#other-controls), [Writing your own profile](#writing-your-own-profile) | The rest |
 
@@ -42,6 +43,7 @@ change only what differs.
 | **Brother CNC-C00 milling** | `Brother` | Milling programs for Brother machining centres with the CNC-C00 control |
 | **Fanuc (ISO) lathe** | `Fanuc T` | Turning programs for Fanuc-style lathe controls, in G-code system A or B |
 | **Heidenhain Klartext** | `Heidenhain` | Klartext conversational programs (`BEGIN PGM` … `END PGM`) |
+| **Heidenhain DIN/ISO** | `TNC DIN/ISO` | The G-code language of the Heidenhain TNC milling controls (`.I` files). A first version: see [Heidenhain DIN/ISO](#heidenhain-diniso) |
 | **Okuma OSP lathe** | `Okuma` | Turning programs for Okuma OSP lathe controls of the OSP-P200L kind: one or two turrets, the C axis and driven tools |
 | **Okuma OSP machining centre** | `Okuma M` | Milling programs for Okuma OSP machining-centre controls of the OSP-P200M kind |
 | **Sinumerik 840D (turning)** | `Sinumerik` | Turning programs for Siemens Sinumerik 840D controls, written in the control's own language |
@@ -71,7 +73,8 @@ click the dialect, and the choice is remembered for the file. Otherwise it score
 profile:
 
 1. The **extension** counts. `.nc` and `.tap` point at Fanuc, and `.cnc`, `.eia` and `.iso`
-   a little less; `.h` points strongly at Klartext; `.mpf` and `.spf` point at Sinumerik.
+   a little less; `.h` points strongly at Klartext; `.i` points at Heidenhain DIN/ISO;
+   `.mpf` and `.spf` point at Sinumerik.
    `.min`, `.sub` and `.ssb` point at Okuma more than any single line does — but not more
    than clear content of another dialect (see below). Any other extension, `.txt` included,
    counts for nothing.
@@ -82,6 +85,10 @@ profile:
    - a numbered first block that opens with `BEGIN PGM` decides for Klartext on its own,
      like the two headers below; every other numbered Klartext block (`LN` included),
      `TOOL CALL` or `FMAX` points at Klartext, more weakly;
+   - a first line `%NAME G71 *` (`G70` for inch), or the last block with that text behind its
+     number (`N99999999 %NAME G71 *`), decides for Heidenhain DIN/ISO on its own. Short of
+     that, a label `G98 L4`, a Q-parameter function such as `D01 Q9 P01 …`, a cycle with `Q`
+     words, a tool call such as `T4 G17 S…` and blocks that end in `*` point at it;
    - a `%_N_NAME_MPF` header (also when it is written as a comment, `;%_N_NAME_MPF`) or a `;$PATH=` line decides for Sinumerik on its own; short of
      that, a cycle call such as `CYCLE83(…)`, `T="…"`, `LIMS=`, `DIAMON`, `MSG(…)`, and —
      counting even on a line that moves `Y`, so a milling program is not outscored by its own
@@ -266,7 +273,7 @@ choosing the right one; gEdit remembers it ([When gEdit is not sure](#when-gedit
 Remove Comments, Renumber, Remove Block Numbers, Insert Spaces, Remove Spaces, Convert Case,
 Insert and Remove Block Skip, and a script whose result replaces the program or opens as a
 new one (Address arithmetic among them), all check the text
-first: a header of another dialect (`BEGIN PGM`, `%_N_…_MPF`, `;$PATH=`, `$NAME.MIN%`), or a
+first: a header of another dialect (`BEGIN PGM`, `%NAME G71`, `%_N_…_MPF`, `;$PATH=`, `$NAME.MIN%`), or a
 line only that other control writes, refuses the run and names the line, the dialect it
 looks like, and the current one — with a **Change Dialect…** action, or use the status-bar
 dialect item, then run again. This happens even when you chose the dialect by hand: the
@@ -401,6 +408,9 @@ columns as the turning one, with the differences in
 | Jumps that point at a block number | `GOTO N…`, `IF […] N…`, and a LAP call (`G85`–`G88`) whose shape starts at a numbered block; always a block of the program they stand in (`CALL O…` names a program, no block) | `GOTO N…` and `IF […] N…` | `GOTOF`, `GOTOB`, `GOTO` and `GOTOC` followed by `N…` or by a main block `:20`; a jump to a label goes by its name |
 | Code help entries | 196 codes (6 not verified yet) and 28 addresses | 436 codes (10 not verified yet) and 29 addresses | 372 codes (3 not verified yet) and 20 addresses, for turning and milling alike |
 
+**Heidenhain DIN/ISO** is not in these tables; its [own section](#heidenhain-diniso) says
+what it decides.
+
 The extensions row is what the Open and Save As dialogs list for each dialect on Windows
 and Linux; which of them count in detection is under
 [Which dialect a file gets](#which-dialect-a-file-gets). The renumber defaults are what the
@@ -425,7 +435,7 @@ mostly does — and gEdit reads either one; a value keeps whichever mark it was 
 when a script rewrites it.
 
 **Typing.** Every shipped profile also decides two things about how the editor behaves while
-you type, and they are the same on all ten: letters typed in code are made upper case (a
+you type, and they are the same on all eleven: letters typed in code are made upper case (a
 comment, a string and free text are left as typed), and a key press that would run two
 blocks together is refused. See [Typing](README.md#typing-forced-upper-case-and-no-accidental-joins);
 a profile of your own can change either one.
@@ -436,6 +446,8 @@ The program map lists what each profile calls worth listing:
   and the program end;
 - for **Klartext**, the `*` section headings, `;` comments, the program header, labels,
   subprogram calls, `STOP` and the program end;
+- for **Heidenhain DIN/ISO**, the first line, `;` comments and `* -` headings, labels (not
+  `G98 L0`), label and program calls, `G38`, `M0` and `M1` stops, and the program end;
 - for **Okuma**, the `O` program names, the operation comments (a whole-line comment, or a
   sequence number with nothing but a comment behind it, as in `N2 (CENTRE DRILL)`), named
   sequences such as `NLAP1`, `CALL O…` and `MODIN O…`, the G-code macro calls (`G161`–`G176`,
@@ -899,6 +911,113 @@ whether `V` and `H` do too on a lathe with a Y axis, is a machine choice as well
 
 **X is a diameter, and the G-code system is a machine setting.** Both of those belong to the
 control rather than the file: [machines.md](machines.md#the-fanuc-lathe).
+
+## Heidenhain DIN/ISO
+
+*Heidenhain DIN/ISO*, `TNC DIN/ISO` in the status bar, is for the G-code language of the
+Heidenhain TNC milling controls (files with the extension `.I`). The same controls also speak
+Klartext, which has a [dialect of its own](#what-ships). **This is a first version:** gEdit
+reads the program, and every command that changes or computes positions refuses it.
+
+It was written from the German DIN/ISO programming manuals of the TNC 426/430, iTNC 530,
+TNC 620 and TNC 640. **Nothing is claimed for the TNC7**, for which no manual was
+available. **Nothing was tried on a control, and no real program of this format was
+available**: check what you read against your own control.
+
+### How it is chosen
+
+A first line `%NAME G71 *` (`G70` for inch), or the last block with that text
+(`N99999999 %NAME G71 *`; the TNC 426 writes six nines), decides for this dialect by
+itself. The extension `.i` also counts ([Which dialect a file gets](#which-dialect-a-file-gets)).
+Without those two lines, gEdit needs other signs, such as a label `G98 L4` or a cycle with
+`Q` words; a short piece of a program may open as something else. One known limit: polar
+arcs written without a sign (`G15 H30`) look like an Okuma work coordinate system, and
+thirteen or more of them can make gEdit open the program as Okuma even with its first line.
+The control writes the sign (`G15 H+30`). Choose the dialect by hand in that case.
+
+**The same numbers mean other things than on Fanuc.** When a program whose text says it is
+DIN/ISO is open under another dialect, the cleanups and the scripts that replace text refuse
+it, name the line and offer **Change Dialect…**. Set the right dialect before you read the
+code help. The ones that would hurt a Fanuc reader most:
+
+| Code | On Fanuc | On Heidenhain DIN/ISO |
+|---|---|---|
+| `G28` | reference point return | **mirror** |
+| `G54` | work offset 1 | **shifts the datum** by the values in the block |
+| `G53` | machine coordinates | takes a datum shift from a table |
+| `G80` | cycle off | **tilts the working plane** |
+| `G98` | return to the start level | sets a label (`G98 L4`) |
+| `G99` | return to the `R` level | defines a tool |
+| `G10` to `G13`, `G15`, `G16` | data setting, polar mode and others | moves in polar coordinates |
+| `M98` | subprogram call | treats open contour corners |
+| `M99` | return from a subprogram | **calls the cycle** defined last |
+| `T` | prepares a tool; `M6` changes it | the `T` block changes the tool itself |
+
+### What works
+
+| | |
+|---|---|
+| **Reading** | Highlighting, code help, the inspector and the program map |
+| **Tool List** | Every `T` call, with its speed. The `T` of `G99`, `G51`, `G62` and `M124` is no tool call, so a tool only preselected with `G51` gets no entry |
+| **Renumber** | Numbers the blocks. The last block keeps its number (`N99999999` with its name), and Results says so. It starts at 10 in steps of 10 and stops above 99999998. Labels carry the jumps, so no number is pointed at |
+| **Check Program** | Part of it: program frame (also a missing last block, or one naming another program), words and `M` codes in a block, `M91`/`M92` while `M128` is on, a cycle call with no cycle defined, a modal call (`M89`) left on, spindle, stops, brackets, lower case and others. A check that needs a position or a machine setting does not run |
+| **Scale Spindle Speeds** | The `S` of the `T` block and of speed-only blocks. The speed a tapping cycle runs at is left and listed. The angle in `G36 S45` is no speed. Under `M89`, a block with an `R` or `H` word counts as a position, so a speed may be left unscaled, with a finding |
+| **Text commands** | Compare (also review mode), Remove Comments, Convert Case, Remove Empty Lines, Block Skip, print and search |
+
+gEdit has **no machine configuration** for this dialect: nothing about the reading of numbers
+needs to be set, as a number without a decimal point is whole millimetres (or degrees).
+
+### What refuses, and why
+
+**Translate, Rotate, Mirror, Address Arithmetic, Expand Drilling Cycles, Scale Feed Rates,
+Extents, Statistics and Time and the Backplot** refuse the whole program with one sentence:
+
+> gEdit does not read the positions of Heidenhain DIN/ISO programs yet.
+
+This is deliberate. In this language `G90` and `G91` act from where they stand, so one block
+can mix both; a circle centre stands in a block of its own and stays in force; `R` and `H`
+are polar words under some codes; and several arcs take their direction from the last one. A
+command that read such a block the Fanuc or Klartext way would write a result that looks
+right and is wrong. The hover and the inspector therefore say nothing about where an axis
+word goes or which coordinate frame it is in.
+
+Two cleanups refuse for another reason: **Remove Block Numbers** (the control wants every block
+numbered) and **Remove Spaces** (Klartext words and cycle names inside a block need theirs).
+A script of yours that lists dialects in `profiles` needs `heidenhain-iso` added to be offered
+([Scripts](scripts.md)).
+
+### Code help and cycles
+
+gEdit knows about 405 codes and 68 addresses for this dialect. The 36 cycles that
+Klartext also has (from `G200` on with the same number, the contour cycles 20 to 25 as `G120`
+to `G125`) have the same words as there, each checked against a manual page of its cycle.
+102 entries, mostly probing, turning and grinding, have a name and one sentence only:
+gEdit has no help for their words yet. 11 entries are not checked and the hover leaves
+them out, `G55` and `D25` among them. Every entry is marked *review pending*. Where a code
+differs between the control generations, one help text covers them.
+
+A cycle definition may stand in one block that ends in `*`, on lines joined by `~`, or on a
+first line followed by one `Q` line each. gEdit reads all three as one block for the hover,
+the inspector and the tool list. **Edit Cycle** changes values that are written; it does not
+add or remove a parameter and does not insert a new cycle in this dialect yet, because the
+manuals do not say how a file writes such a definition. There are **no templates**.
+
+### Heidenhain DIN/ISO: not read yet
+
+Check these by hand.
+
+- **Labels are not checked.** A call of a label that is not there, a label set twice and a
+  call of `L0` are not reported.
+- **Jumps by `D09` to `D12`** are not followed or checked.
+- **Block skip.** `/` is read before or behind the block number; the manuals do not say which
+  place the control takes. Check what Insert Block Skip writes.
+- **A program without its last block** is not reported when it has an `M30`.
+- **`M` codes on an older control.** gEdit allows four in a block, as the TNC 640 does. An
+  iTNC 530 takes two (a TNC 426/430 probably too), and three are not reported there.
+- **Colouring** cannot tell apart the distance `D10` of a free contour and the function `D10`,
+  or `*` as the end of a block and as multiplication, and it leaves the `#` of `G53 #5`
+  without a colour.
+- **Templates:** none ship.
 
 ## The Okuma OSP lathe profile
 
@@ -1499,6 +1618,7 @@ the dialects give them:
 |---|---|
 | **Fanuc mill** | Which codes start and stop the spindle and which moves are rapid; the states the control refuses a code in (`G28`, `G53` and the drilling cycles under tool centre point control; `G43.4` and `G43.5` while `G68` is on, although a tilted plane (`G68.2`, `G68.3`, `G68.4`) and tool centre point control may run together; `G53.1` outside a tilted plane); `G65` as a program call that hands its arguments over, and a word limit of eight digits. `G15` and `G16` (polar coordinates) are described and count as a frame, like `G51` (scaling), `G51.1` (mirror), `G12.1` (polar interpolation), `G7.1` (cylindrical interpolation) and `G68` (rotation). The drilling cycles `G73`, `G74`, `G76`, `G81` to `G89` carry the `R` plane that a Z shift moves |
 | **Fanuc lathe** | The same, except that it has no `G43.4` or `G43.5`; address arithmetic moves the drilling cycles `G83` to `G89` with the shift (their `Z`, and `X` for `G87` to `G89`), and the multiple repetitive cycles by their contour blocks; the `R` of a drilling cycle is a distance from the start level in system A, where it is left as written, and in system B it follows `G90`/`G91` or a machine parameter, so a block with `R` is refused there. The other lathe cycles are refused and listed |
+| **Heidenhain DIN/ISO** | Positions are not read, so the commands that need them [refuse](#what-refuses-and-why). Check Program and the tool list read the tool call (`T`, without `M6`), the cycle definitions and their calls (`G79`, `M99`, `M89`), and `M91`/`M92` while `M128` is on |
 | **Heidenhain Klartext** | Cycles 200 to 209, 240, 241, 251 to 253, 256 to 258, 262 to 265 and 267 hold `Q203`, the surface, which a Z shift moves; **202** (boring), **208** (bore milling) and **262** (thread milling) are described. The pole `CC` is shifted with an `X` or `Y` shift. `PLANE` needs `MOVE`, `TURN` or `STAY`, and `TOOL CALL` and `M91`/`M92` are refused while `M128` is on. A modal call (`M89`) runs on polar moves (`LP`, `CP`, `CTP`) as well as on `L` moves. The tool axis comes from `TOOL CALL`, which decides the plane. Address arithmetic leaves the absolute points of an FK contour as written and warns. `END PGM` is the closing record and takes no skip mark. Cycle 19 and `PLANE SPATIAL` with all angles zero end the tilted plane for the scripts (a zero tilt turns no axis) |
 | **Okuma OSP lathe** | A limit of eight M codes in a block; `G96` and `G97` need `S`; `M110` stands alone; `G140`, `G141`, `G15` and `G16` are refused under constant surface speed or nose-radius compensation, and `G17`, `G18` and `G119` under radius compensation; the LAP shape between `G81` and `G80` is not a cut. No cycle is shifted by address arithmetic |
 | **Okuma OSP machining centre** | Two `T` words with a tool change are accepted and there is no limit on the number of `M` codes; the travel check compares the positions under `G15 H0` and in a `G16 H0` block, which are machine coordinates, and not those of another `G16 Hn`; no cycle is written out. What is refused is listed [above](#what-the-commands-do-not-do-on-this-dialect) |
