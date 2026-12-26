@@ -46,6 +46,7 @@
 
 import { maskComments } from '$lib/core/nc/mask';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
+import { namesNoTool, nextTool, type NextTool } from '$lib/core/nc/nextTool';
 import { unreadTool } from '$lib/core/nc/unreadTool';
 import type { CompiledProfile, OutlineKind } from './types';
 
@@ -92,6 +93,8 @@ interface LineMark {
   tool: string | null;
   /** The tool word as written when its number cannot be read (`T#5`); `tool` is then null. */
   unread: string | null;
+  /** The tool the change on this line selects for the next one (`toolCall.next`). */
+  next: NextTool | null;
   /**
    * The `tool` match's `axis` group took part (Klartext's tool axis, `spec.axisAware`
    * only). False on every other profile, and false here too when `tool` is null.
@@ -350,7 +353,8 @@ function classify(line: string, cp: CompiledProfile, spec: OutlineSpec): LineMar
   // A tool change with neither a tool number nor a comment still needs a label, so the
   // line itself is kept as the last fallback (`M6` on its own after no `T` at all).
   if (isTool && kind === null && text === '') text = line.trim();
-  return { kind, text, isTool, tool, unread, axis, unload: tool !== null && (triggered ? ignoredTrigger : (cp.re.toolIgnore?.test(masked) ?? false)), description };
+  const next = isTool ? nextTool(masked, cp) : null;
+  return { kind, text, isTool, tool, unread, next, axis, unload: tool !== null && (triggered ? ignoredTrigger : (cp.re.toolIgnore?.test(masked) ?? false)), description };
 }
 
 /**
@@ -690,6 +694,18 @@ export class OutlineIndex {
         lastUnload = mark.unload;
       }
 
+      // The tool this change loads when its line names none, before the one it selects for the
+      // next change (`toolCall.next`: Brother `G100 T1 L2`).
+      const loaded = lastTool;
+      const loadedUnread = lastUnread;
+      const loadedUnload = lastUnload;
+      if (mark.next !== null) {
+        const read = mark.next.station !== '';
+        lastTool = read ? mark.next.station : null;
+        lastUnread = read ? null : mark.next.written;
+        lastUnload = namesNoTool(mark.next.station);
+      }
+
       // A comment line of the header tool list (`(T5  D12 FLAT END MILL)`). The first
       // one per number wins, and it is registered before the tool change that uses it,
       // because a post prints the list above the program.
@@ -703,12 +719,12 @@ export class OutlineIndex {
       // D3-4c `last-before`: the change loads the `T` written before its line, whatever the
       // line writes itself (that one is the next tool).
       const named = mark.tool !== null || mark.unread !== null;
-      const unloads = spec.toolFromBefore ? previousTool !== null && previousUnload : !named && spec.toolFromLast && lastUnload;
+      const unloads = spec.toolFromBefore ? previousTool !== null && previousUnload : !named && spec.toolFromLast && loadedUnload;
       if (mark.isTool && !unloads && !isSpeedOnlyCall(mark, previousTool, spec)) {
         closeSegment(line);
-        const tool = spec.toolFromBefore ? previousTool : named ? mark.tool : spec.toolFromLast ? lastTool : null;
+        const tool = spec.toolFromBefore ? previousTool : named ? mark.tool : spec.toolFromLast ? loaded : null;
         // A tool whose number is a variable: the row shows the word, and names no tool.
-        const unread = spec.toolFromBefore ? previousUnread : named ? mark.unread : spec.toolFromLast ? lastUnread : null;
+        const unread = spec.toolFromBefore ? previousUnread : named ? mark.unread : spec.toolFromLast ? loadedUnread : null;
         const label = tool === null ? (unread ?? '') : toolLabel(tool, spec);
         const description = this.describeTool(line, tool, fromList);
         const text = [label, description].filter((part) => part !== null && part !== '').join(LABEL_SEPARATOR);

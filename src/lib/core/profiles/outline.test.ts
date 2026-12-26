@@ -388,6 +388,34 @@ describe('tool labels', () => {
     ]);
   });
 
+  // D7.3: `toolCall.next`, the tool a change selects for the one after it (Brother `G100 T1 L2`).
+  it('loads the tool the change before selected, when a change writes none', () => {
+    const tools = (cp: CompiledProfile, text: string) =>
+      index(text, cp)
+        .items()
+        .filter((item) => item.kind === 'tool')
+        .map((item) => [item.line, item.text, item.tool]);
+    const next = variant(FANUC, (p) => {
+      p.toolCall.next = '(?<![A-Z])L(?<tool>\\d+|[#\\[]\\S*)';
+    });
+    const program = 'T1\nM6 L2\nG1 X1. F100\nM6 X0. Y0.\nM6 T3 L#5\nM6\nT4\nM6 L0\nM6\nL7\nM6 T8 (L9)\nM6\n';
+    // `L#5` is a tool that is not known, `L0` empties the spindle; an L off a change line is none.
+    expect(tools(next, program)).toEqual([
+      [2, 'T1', '1'],
+      [4, 'T2', '2'],
+      [5, 'T3', '3'],
+      [6, 'L#5', undefined],
+      [8, 'T4', '4'],
+      [11, 'T8 — L9', '8'],
+      [12, 'T8', '8'],
+    ]);
+    // Without the field the second change loads the first tool again.
+    expect(tools(compiled(FANUC), 'T1\nM6 L2\nM6\n')).toEqual([
+      [2, 'T1', '1'],
+      [3, 'T1', '1'],
+    ]);
+  });
+
   // Owner decision of 2026-10-08 (M9-1): in a block with two `T` words and `M6` the first
   // `T` is the tool loaded (`T01 T00 M6`); only a first `T0` makes the block an unload.
   it('loads the first T of a block with two T words', () => {
@@ -1033,6 +1061,7 @@ describe('sameOutlineReading (T136)', () => {
     ['an outline rule', (p: Profile) => { p.outline = p.outline.filter((rule) => rule.kind !== 'comment'); }],
     ['the tool-call trigger', (p: Profile) => { p.toolCall.trigger = 'M0*6(?!\\d)|M0*60'; }],
     ['the tool word', (p: Profile) => { p.toolCall.tool = 'T(?<tool>\\d{1,4})'; }],
+    ['the next tool of a change', (p: Profile) => { p.toolCall.next = 'L(?<tool>\\d+)'; }],
     ['the tool address', (p: Profile) => { p.addresses = { ...p.addresses, tool: 'Q' }; }],
     ['where the tool is taken from', (p: Profile) => { p.toolCall.toolFrom = p.toolCall.toolFrom === 'same-line' ? 'same-line-or-last' : 'same-line'; }],
     ['the tool list settings', (p: Profile) => { p.toolList = { ...p.toolList, dropLeadingZeros: !(p.toolList?.dropLeadingZeros === true) } as Profile['toolList']; }],

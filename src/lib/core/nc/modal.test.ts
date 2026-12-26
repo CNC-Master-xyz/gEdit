@@ -171,6 +171,20 @@ describe('codes and words (rules 1-7, 9)', () => {
     expect(states.map((s) => s.block.toolChange)).toEqual([false, true, false, false, true]);
   });
 
+  it('rule 7: a change that selects the next tool (`toolCall.next`) keeps its own tool, and the next change loads the other', () => {
+    const base = PROFILES.get('fanuc-gcode');
+    if (!base) throw new Error('no profile fanuc-gcode');
+    const checked = validateProfile({ ...base, toolCall: { ...base.toolCall, next: '(?<![A-Z])L(?<tool>\\d+|[#\\[]\\S*)' } });
+    if (!checked.ok) throw new Error(checked.errors.join('; '));
+    const c = { cp: compileProfile(checked.profile), db: ctx('fanuc-gcode').db };
+    const states = walk(c, ['T1', 'M6 L2', 'G1 X1. L9', 'M6 X0. Y0.', 'M6 T3 L#5', 'M6']);
+    // As `apply_tool` of the crate's modal.rs: a variable is a tool that is not known.
+    expect(states.map((s) => s.tool?.station ?? null)).toEqual([null, '1', '1', '2', '3', '']);
+    expect(states[3].tool).toEqual({ station: '2', written: 'L2', line: 4 });
+    expect(states[5].tool).toEqual({ station: '', written: 'L#5', line: 6 });
+    expect(states.map((s) => s.block.toolChange)).toEqual([false, true, false, true, true, true]);
+  });
+
   it('rule 7: a tool group that took no part in the match names no tool (B1, no whole-match fallback)', () => {
     // A variant of the Klartext profile whose tool pattern makes the number optional, so
     // `TOOL CALL Z S2000` matches without it: the whole match is no station.
