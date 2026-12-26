@@ -930,10 +930,10 @@ A first line `%NAME G71 *` (`G70` for inch), or the last block with that text
 (`N99999999 %NAME G71 *`; the TNC 426 writes six nines), decides for this dialect by
 itself. The extension `.i` also counts ([Which dialect a file gets](#which-dialect-a-file-gets)).
 Without those two lines, gEdit needs other signs, such as a label `G98 L4` or a cycle with
-`Q` words; a short piece of a program may open as something else. One known limit: polar
-arcs written without a sign (`G15 H30`) look like an Okuma work coordinate system, and
-thirteen or more of them can make gEdit open the program as Okuma even with its first line.
-The control writes the sign (`G15 H+30`). Choose the dialect by hand in that case.
+`Q` words; a short piece of a program may open as something else. One known limit: in a
+piece without the first and the last block, a polar arc written without a sign (`G15 H30`)
+looks like an Okuma work coordinate system, and gEdit opens the piece as Okuma. The control
+writes the sign (`G15 H+30`). Choose the dialect by hand in that case.
 
 **The same numbers mean other things than on Fanuc.** When a program whose text says it is
 DIN/ISO is open under another dialect, the cleanups and the scripts that replace text refuse
@@ -1011,12 +1011,18 @@ Check these by hand.
 - **Jumps by `D09` to `D12`** are not followed or checked.
 - **Block skip.** `/` is read before or behind the block number; the manuals do not say which
   place the control takes. Check what Insert Block Skip writes.
-- **A program without its last block** is not reported when it has an `M30`.
 - **`M` codes on an older control.** gEdit allows four in a block, as the TNC 640 does. An
   iTNC 530 takes two (a TNC 426/430 probably too), and three are not reported there.
 - **Colouring** cannot tell apart the distance `D10` of a free contour and the function `D10`,
   or `*` as the end of a block and as multiplication, and it leaves the `#` of `G53 #5`
   without a colour.
+- **Polar moves** (`G10` to `G16` with `R` and `H`) get no motion colour.
+- **Some words are split.** `FUNCTION COUNT INC` is read as `I`, `N` and `C`; `RESET`, `ANGLE`,
+  `REPEAT` and `TARGET` are unknown text; `D-TIME` and `F-TIME` are read as `D`, `F` and `TIME`.
+  The hover has no help on them.
+- **`SQ` without a blank.** In `Q3=SQ10+SQ20` the `SQ` words are read as speeds. A speed given
+  by a Q parameter (`T4 G17 SQ5`) is empty in the tool list, and Scale Spindle Speeds leaves
+  it with a finding.
 - **Templates:** none ship.
 
 ## The Okuma OSP lathe profile

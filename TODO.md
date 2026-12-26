@@ -191,7 +191,11 @@ Dialect `heidenhain-iso` ([D7.4](docs/planning/more-dialects.md#d74-heidenhain-d
 - [ ] **Labels are not checked:** `L4,0` with no `G98 L4`, `G98 L4` set twice, a call of `L0`.
 - [ ] **Jumps by `D09` to `D12`** are not followed or checked: `D09 P01 +Q1 P02 +0 P03 9` with no `G98 L9`.
 - [ ] **Block skip:** the place of `/` (before or behind the number) is not known.
-- [ ] **A program without its last block** is not reported when it has an `M30` (Klartext has the same gap with `END PGM`).
+- [x] **A program without its last block** is reported, also when it has an `M2` or `M30`.
+- [ ] **Klartext: a program without `END PGM`** is not reported when it has an `M30`.
+- [ ] **Words that are split:** `FUNCTION COUNT INC` (read as `I`, `N`, `C`), `RESET`, `ANGLE`, `REPEAT`, `TARGET`, `D-TIME`, `F-TIME`; `SQ` without a blank in a formula (`Q3=SQ10+SQ20`) and a speed by Q parameter (`T4 G17 SQ5`: empty in the tool list).
+- [ ] **Polar moves** (`G10` to `G16`) get no motion colour.
+- [ ] **File associations:** `.i` (and `.h`) are not among the installer's file types.
 - [ ] **`M` codes on an older control:** four are allowed; an iTNC 530 (and probably a TNC 426/430) takes two: `N10 M3 M8 M91 *` is not reported.
 - [ ] **A cycle call after only probing or contour data** is not reported by Check Program.
 - [ ] **Colouring** cannot tell `D10` of a free contour from the function, `*` as block end from multiplication; a long address in the middle of a letter run and the `#` in `G53 #5` are not coloured.
