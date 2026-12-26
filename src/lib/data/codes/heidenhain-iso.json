@@ -8441,6 +8441,289 @@
       "review": "pending",
       "label": "Assign a text",
       "description": "Gives a QS parameter a text. On the iTNC 530, TNC 620 and TNC 640."
+    },
+    {
+      "code": "FMAX",
+      "group": "feedmode",
+      "review": "pending",
+      "label": "Rapid",
+      "description": "Rapid speed as a value: for the feed words of some cycles, and for the feed with which a PLANE function turns the rotary axes. A normal move is made rapid with G00 here."
+    },
+    {
+      "code": "FAUTO",
+      "group": "feedmode",
+      "verify": true,
+      "review": "pending",
+      "label": "Feed from the tool call",
+      "description": "Takes the feed that stands in the tool call. A cycle feed takes it, and so does the feed with which a PLANE function turns the rotary axes. A cycle keeps the feed that was in force when it was defined."
+    },
+    {
+      "code": "FMAXT",
+      "group": "feedmode",
+      "verify": true,
+      "review": "pending",
+      "label": "Time for a rapid move",
+      "description": "Gives the time in seconds for the path instead of a speed, on a machine with an override knob for rapid. The comparison tables list it for the iTNC 530 only, not for the TNC 620 and TNC 640."
+    },
+    {
+      "code": "FUNCTION FEED",
+      "group": "feedmode",
+      "ownWords": [
+        "F"
+      ],
+      "review": "pending",
+      "label": "Repeated dwell while cutting",
+      "description": "FUNCTION FEED DWELL stops the feed again and again so that the chip breaks, while the spindle keeps turning: D-TIME is the pause and F-TIME the cutting time between two pauses, both in seconds. It stays on until FUNCTION FEED DWELL RESET or the end of the program. Switch it off before cutting a thread. On the TNC 620 and TNC 640.",
+      "params": [
+        {
+          "address": "TIME",
+          "label": "Time in seconds: behind D- the pause, behind F- the cutting time",
+          "min": 0,
+          "unit": "dwell"
+        }
+      ]
+    },
+    {
+      "code": "FUNCTION DWELL",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Dwell time",
+      "description": "Waits once: TIME gives seconds, REV gives turns of the spindle. On the TNC 640.",
+      "params": [
+        {
+          "address": "TIME",
+          "label": "Dwell in seconds",
+          "min": 0,
+          "unit": "dwell"
+        }
+      ]
+    },
+    {
+      "code": "FUNCTION COUNT",
+      "group": "program",
+      "review": "pending",
+      "label": "Part counter",
+      "description": "Works with the part counter of the control: INC adds one, RESET sets it to zero, TARGET gives the number of parts wanted, and REPEAT with a label goes back there while parts are still to be made. There is one counter for all programs, and the machine maker has to enable it. On the TNC 640."
+    },
+    {
+      "code": "FUNCTION PROG PATH",
+      "group": "comp3d",
+      "verify": true,
+      "review": "pending",
+      "label": "Programmed path is the contour",
+      "description": "With IS CONTOUR the 3D radius compensation takes the full radius and corner radius of the tool, so the coordinates are those of the part. OFF goes back to the oversizes only. It stays on until it is switched off. On the TNC 640."
+    },
+    {
+      "code": "SEL CORR-TABLE",
+      "group": "tool",
+      "verify": true,
+      "review": "pending",
+      "label": "Choose a compensation table",
+      "description": "Chooses the table from which the program takes tool compensation values. A table ending in .tco corrects the tool and replaces the oversizes of the tool call; one ending in .wco shifts in the working plane system. On the TNC 640."
+    },
+    {
+      "code": "FUNCTION CORRDATA",
+      "group": "tool",
+      "verify": true,
+      "review": "pending",
+      "label": "Compensation from the table",
+      "description": "Uses a line of the compensation table chosen before. It counts until the next tool change or the end of the program; RESET takes it back. On the TNC 640."
+    },
+    {
+      "code": "DECLARE CONTOUR",
+      "group": "parameter",
+      "review": "pending",
+      "label": "Name a part contour",
+      "description": "Gives a contour name such as QC1 the program that describes this part contour. A formula, as QC10 = QC1 | QC2, then joins the part contours for the SL cycles. Shown in this format for the iTNC 530."
+    },
+    {
+      "code": "IS UNDEFINED",
+      "group": "parameter",
+      "review": "pending",
+      "label": "Has no value",
+      "description": "Stands in a D09 block in place of P02: the program jumps to the label when the Q parameter has no value. On the TNC 640."
+    },
+    {
+      "code": "IS DEFINED",
+      "group": "parameter",
+      "review": "pending",
+      "label": "Has a value",
+      "description": "Stands in a D09 block in place of P02: the program jumps to the label when the Q parameter has a value. On the TNC 640."
+    },
+    {
+      "code": "SET UNDEFINED",
+      "group": "parameter",
+      "review": "pending",
+      "label": "Take the value away",
+      "description": "Stands in a D00 block in place of a value: afterwards the Q parameter has no value, which is not the same as 0. On the TNC 640."
+    },
+    {
+      "code": "CLSD+",
+      "group": "motion",
+      "review": "pending",
+      "label": "Closed contour: start",
+      "description": "Stands in the first block of a free contour (FK) that closes on itself. It leaves fewer possible solutions for the last element. On the TNC 620 and TNC 640."
+    },
+    {
+      "code": "CLSD-",
+      "group": "motion",
+      "review": "pending",
+      "label": "Closed contour: end",
+      "description": "Stands in the last block of a free contour (FK) that closes on itself and began with CLSD+. On the TNC 620 and TNC 640."
+    },
+    {
+      "code": "FSELECT",
+      "group": "motion",
+      "review": "pending",
+      "label": "Choose a solution",
+      "description": "When the values of a free contour (FK) allow more than one shape, the number says which one the control takes. It makes no move. On the TNC 640."
+    },
+    {
+      "code": "REF",
+      "group": "distance",
+      "review": "pending",
+      "label": "From the machine datum",
+      "description": "In a G54 block: the shift counts from the machine datum and not from the workpiece datum. On the TNC 410 and iTNC 530."
+    },
+    {
+      "code": "PAT",
+      "group": "program",
+      "review": "pending",
+      "label": "Point table",
+      "description": "%:PAT: with a name chooses a point table; G79 PAT then runs the cycle at every point of it. On the TNC 410, iTNC 530 and TNC 640."
+    },
+    {
+      "code": "PGM",
+      "group": "program",
+      "review": "pending",
+      "label": "Choose a program",
+      "description": "%:PGM: with a name chooses a program without running it; %<>% runs it later. On the TNC 640."
+    },
+    {
+      "code": "TAB",
+      "group": "program",
+      "review": "pending",
+      "label": "Datum table",
+      "description": "%:TAB: with a name chooses the datum table for the G53 blocks that follow, until another one is chosen. On the TNC 410, iTNC 530 and TNC 640."
+    },
+    {
+      "code": "CNT",
+      "group": "program",
+      "review": "pending",
+      "label": "Contour program",
+      "description": "%:CNT: with a name chooses the program that holds the contour formula. It stands before the SL cycles and replaces G37. On the iTNC 530 and TNC 640."
+    },
+    {
+      "code": "SQRT",
+      "group": "parameter",
+      "review": "pending",
+      "label": "Square root",
+      "description": "Square root of the value behind it. Used only in a formula, such as Q1 = SQRT Q2."
+    },
+    {
+      "code": "SIN",
+      "group": "parameter",
+      "review": "pending",
+      "label": "Sine",
+      "description": "Sine of an angle in degrees. Used only in a formula, such as Q1 = SIN Q2."
+    },
+    {
+      "code": "COS",
+      "group": "parameter",
+      "review": "pending",
+      "label": "Cosine",
+      "description": "Cosine of an angle in degrees. Used only in a formula, such as Q1 = COS Q2."
+    },
+    {
+      "code": "TAN",
+      "group": "parameter",
+      "review": "pending",
+      "label": "Tangent",
+      "description": "Tangent of an angle in degrees. Used only in a formula, such as Q1 = TAN Q2."
+    },
+    {
+      "code": "ASIN",
+      "group": "parameter",
+      "review": "pending",
+      "label": "Angle from the sine",
+      "description": "Angle whose sine is the value behind it. Used only in a formula, such as Q1 = ASIN Q2."
+    },
+    {
+      "code": "ACOS",
+      "group": "parameter",
+      "review": "pending",
+      "label": "Angle from the cosine",
+      "description": "Angle whose cosine is the value behind it. Used only in a formula, such as Q1 = ACOS Q2."
+    },
+    {
+      "code": "ATAN",
+      "group": "parameter",
+      "review": "pending",
+      "label": "Angle from the tangent",
+      "description": "Angle whose tangent is the value behind it. Used only in a formula, such as Q1 = ATAN Q2."
+    },
+    {
+      "code": "LN",
+      "group": "parameter",
+      "review": "pending",
+      "label": "Natural logarithm",
+      "description": "Logarithm to the base e (2.7183). Klartext also has LN blocks for surface normals; the manuals show none in this format. Used only in a formula, such as Q1 = LN Q2."
+    },
+    {
+      "code": "LOG",
+      "group": "parameter",
+      "review": "pending",
+      "label": "Logarithm",
+      "description": "Logarithm to the base 10. Used only in a formula, such as Q1 = LOG Q2."
+    },
+    {
+      "code": "EXP",
+      "group": "parameter",
+      "review": "pending",
+      "label": "Power of e",
+      "description": "The number e (2.7183) raised to the value behind it. Used only in a formula, such as Q1 = EXP Q2."
+    },
+    {
+      "code": "NEG",
+      "group": "parameter",
+      "review": "pending",
+      "label": "Change the sign",
+      "description": "The value behind it times -1. Used only in a formula, such as Q1 = NEG Q2."
+    },
+    {
+      "code": "INT",
+      "group": "parameter",
+      "review": "pending",
+      "label": "Whole number",
+      "description": "Cuts off the decimal places; it does not round. Used only in a formula, such as Q1 = INT Q2."
+    },
+    {
+      "code": "ABS",
+      "group": "parameter",
+      "review": "pending",
+      "label": "Value without its sign",
+      "description": "Makes a negative value positive. Used only in a formula, such as Q1 = ABS Q2."
+    },
+    {
+      "code": "FRAC",
+      "group": "parameter",
+      "review": "pending",
+      "label": "Decimal places",
+      "description": "Keeps what stands behind the decimal point and drops the whole number. Used only in a formula, such as Q1 = FRAC Q2."
+    },
+    {
+      "code": "SGN",
+      "group": "parameter",
+      "review": "pending",
+      "label": "Sign of a value",
+      "description": "Gives 1 for a value above 0 and -1 for one below 0. For 0 itself the TNC 640 gives 0, the iTNC 530 and older TNC 620 software give 1. The TNC 426 and TNC 430 do not have it, and the TNC 410 gives 0 for a negative value. Used only in a formula, such as Q1 = SGN Q2."
+    },
+    {
+      "code": "PI",
+      "group": "parameter",
+      "review": "pending",
+      "label": "Circle number",
+      "description": "The constant 3.14159. Used only in a formula, such as Q1 = PI * Q2."
     }
   ]
 }

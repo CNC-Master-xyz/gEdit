@@ -13,6 +13,7 @@
 import { describe, expect, it } from 'vitest';
 import raw from '$lib/data/codes/heidenhain-iso.json';
 import klartextJson from '$lib/data/codes/heidenhain.json';
+import profileJson from '$lib/data/profiles/heidenhain-iso.json';
 import { axisWordsOf, frameOf, lookupCode } from '$lib/core/codes/lookup';
 import { loadCodeDb, type CodeDbProblem } from '$lib/core/codes/load';
 import type { CodeEntry, CodeParam } from '$lib/core/codes/types';
@@ -57,6 +58,34 @@ const NOT_REQUIRED: Record<string, string[]> = {
   G262: ['Q512'], G263: ['Q512'], G264: ['Q512'], G267: ['Q512'],
 };
 
+/**
+ * The words the profile reads as one keyword, beside the path, PLANE, TCPM and stock words: the
+ * page that shows each in a block of this format, or, for a word not verified, the page that names it.
+ * 620a = TNC 620 (734980-02), 640z 58 = the feed words of the cycles.
+ */
+const KEYWORDS: Record<string, string> = {
+  FMAX: '530a 319', FAUTO: '640 395; 640z 58', FMAXT: '640 570; 620a 522',
+  'FUNCTION FEED': '640 367-368', 'FUNCTION DWELL': '640 369', 'FUNCTION COUNT': '640 354',
+  'FUNCTION PROG PATH': '640 420, 422', 'SEL CORR-TABLE': '640 351', 'FUNCTION CORRDATA': '640 351',
+  'DECLARE CONTOUR': '530a 434, 439',
+  'IS UNDEFINED': '640 279', 'IS DEFINED': '640 279', 'SET UNDEFINED': '640 274',
+  'CLSD+': '640 183', 'CLSD-': '640 183', FSELECT: '640 186', REF: '426 240; 530a 460',
+  // 640 255 shows no whole block, but the spelling %:PGM:, which only this format has.
+  PAT: '426 184; 530a 307', PGM: '640 255', TAB: '426 243', CNT: '530a 434, 440',
+  // One formula line for each function.
+  SQRT: '426 278; 640 302', SIN: '426 278; 640 302', COS: '426 278; 640 302', TAN: '426 278; 640 302', ASIN: '426 278; 640 302', ACOS: '426 278; 640 302',
+  ATAN: '426 278; 640 303', LN: '426 278; 640 303', LOG: '426 278; 640 303', EXP: '426 278; 640 303', NEG: '426 278; 640 303', INT: '426 278; 640 303',
+  ABS: '426 278; 640 303', FRAC: '426 278; 640 303', SGN: '426 279; 530a 548; 640 303', PI: '426 278; 640 303',
+};
+const FORMULA = ['SQRT', 'SIN', 'COS', 'TAN', 'ASIN', 'ACOS', 'ATAN', 'LN', 'LOG', 'EXP', 'NEG', 'INT', 'ABS', 'FRAC', 'SGN', 'PI'];
+
+/** To be removed from the profile: words of its keyword list that are no word of this format. */
+const REMOVE_FROM_PROFILE: Record<string, string> = {
+  // 640 93, 96: the box is G30 and G31. No DIN/ISO manual prints a block with BLK FORM alone; only
+  // BLK FORM CYLINDER (640 94) and BLK FORM ROTATION (640 95) exist, keywords with entries of their own.
+  'BLK FORM': 'the box is written with G30 and G31 (640 93)',
+};
+
 /** Note §4.8: the codes a Fanuc programmer reads wrongly. */
 const DIFFERENT = [
   'G5', 'G6', 'G7', 'G10', 'G11', 'G12', 'G13', 'G15', 'G16', 'G20', 'G28', 'G29', 'G30', 'G31', 'G43', 'G44', 'G50', 'G51', 'G53', 'G54', 'G55',
@@ -98,8 +127,12 @@ describe('the file', () => {
 
   it('marks what no manual page settles as not verified', () => {
     // 640m 178 prints G55 in its Klartext form only; D25 stands in one comparison table (640 570);
-    // 640 150 names the polar approach forms and shows no block of them in this format.
-    expect(codesWith((e) => e.verify === true)).toEqual(['G55', 'D25', 'APPR PLT', 'APPR PLN', 'APPR PCT', 'APPR PLCT', 'DEP PLCT']);
+    // 640 150 names the polar approach forms and shows no block of them in this format. The last
+    // five are named in a DIN/ISO manual and shown in no block of this format (pages in KEYWORDS).
+    expect(codesWith((e) => e.verify === true)).toEqual([
+      'G55', 'D25', 'APPR PLT', 'APPR PLN', 'APPR PCT', 'APPR PLCT', 'DEP PLCT',
+      'FAUTO', 'FMAXT', 'FUNCTION PROG PATH', 'SEL CORR-TABLE', 'FUNCTION CORRDATA',
+    ]);
   });
 
   it('gives every group a name the hover can show', () => {
@@ -237,6 +270,40 @@ describe('codes that mean something else than on a Fanuc control', () => {
     // 426 146 (M98), 159 (M99).
     expect(entry('M98').group).toBe('program');
     expect(entry('M99').group).toBe('cycle');
+  });
+});
+
+describe('the keywords of the profile', () => {
+  const keywords: string[] = profileJson.syntax.keywords;
+
+  it('describes each of them, except the ones to be removed from the profile', () => {
+    // The rule of "describes every keyword its profile tokenizes" in `load.test.ts`, which reads
+    // this file only once it is registered. A word taken out of the profile leaves the list here.
+    const missing = keywords.filter((keyword) => lookupCode(db, keyword) === null);
+    expect(missing).toEqual(Object.keys(REMOVE_FROM_PROFILE).filter((keyword) => keywords.includes(keyword)));
+    for (const keyword of Object.keys(REMOVE_FROM_PROFILE)) expect(lookupCode(db, keyword), keyword).toBeNull();
+  });
+
+  it('knows a manual page for each of the words added for it', () => {
+    expect(codesWith((e) => e.code in KEYWORDS).sort()).toEqual(Object.keys(KEYWORDS).sort());
+    for (const keyword of Object.keys(KEYWORDS)) expect(keywords, keyword).toContain(keyword);
+  });
+
+  it('says of a formula function that it stands in a formula only', () => {
+    for (const code of FORMULA) {
+      expect(entry(code).group, code).toBe('parameter');
+      expect(entry(code).description, code).toContain(`Used only in a formula, such as Q1 = ${code}`);
+    }
+  });
+
+  it('takes none of them for a move, a cycle or a code that stays in force', () => {
+    // A cycle group would count as a defined cycle: `G79 PAT` calls one, it defines none.
+    for (const code of Object.keys(KEYWORDS)) {
+      expect([entry(code).sets, entry(code).modal], code).toEqual([undefined, undefined]);
+      expect(entry(code).group, code).not.toBe('cycle');
+    }
+    // 640 367: F-TIME is a time, no feed.
+    expect(entry('FUNCTION FEED').ownWords).toEqual(['F']);
   });
 });
 
