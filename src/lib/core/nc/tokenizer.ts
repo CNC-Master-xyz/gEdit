@@ -2119,6 +2119,18 @@ export function commentStepOf(line: string, cp: CompiledProfile): 'open' | 'clos
   return stickyEndAt(spec.blockComment.start, line, at, line.length) > at ? 'open' : null;
 }
 
+/**
+ * D7.7: where the statement that starts or ends a comment over several lines stands on `line`, or
+ * null. It is code, though the tokenizer gives it to the comment.
+ */
+export function commentStatementAt(line: string, cp: CompiledProfile): { start: number; end: number } | null {
+  const spec = lexSpec(cp);
+  if (spec.blockComment === null) return null;
+  const start = blockStartOf(line, spec);
+  const end = Math.max(stickyEndAt(spec.blockComment.end, line, start, line.length), stickyEndAt(spec.blockComment.start, line, start, line.length));
+  return end > start ? { start, end } : null;
+}
+
 /** D7.7: whether this dialect has a comment over several lines at all. */
 export function hasBlockComments(cp: CompiledProfile): boolean {
   return lexSpec(cp).blockComment !== null;

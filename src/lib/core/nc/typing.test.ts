@@ -396,6 +396,44 @@ describe('Fagor (D7.7)', () => {
     expect(typeLtr(fagor, 'G1 X[|]', 'p1*sin[p2]')).toBe('G1 X[P1*SIN[P2]]');
   });
 
+  it('writes every word of a statement in capitals, to its last letter', () => {
+    const { keywords } = raw('fagor-8065').syntax as { keywords: string[] };
+    const statements = [...keywords, '#COMMENT BEGIN', '#COMMENT END'];
+    // `#CALL AX` and `#CALL SP` begin like the name of a subroutine: see below.
+    for (const word of statements.filter((word) => !/^#CALL (?:AX|SP)$/.test(word))) {
+      expect(typeLtr(fagor, '|', word.toLowerCase())).toBe(word);
+      expect(typeLtr(fagor, 'N10 |', word.toLowerCase())).toBe(`N10 ${word}`);
+    }
+    // In front of, inside and behind a statement that stands there.
+    expect(typeLtr(fagor, '|10 #COMMENT BEGIN', 'n')).toBe('N10 #COMMENT BEGIN');
+    expect(typeLtr(fagor, '#COMMENT |EGIN', 'b')).toBe('#COMMENT BEGIN');
+    expect(typeLtr(fagor, '#COMMENT BEGIN |', '(set up')).toBe('#COMMENT BEGIN (set up');
+  });
+
+  it('leaves the name behind a call as typed, also one that begins with AX or SP', () => {
+    for (const [typed, read] of [
+      ['#call axle', '#CALL axle'],
+      ['#mcall spin_1', '#MCALL spin_1'],
+      ['#pcall axle a1', '#PCALL axle A1'],
+      ['ll spindle', 'LL spindle'],
+      ['l axle', 'L axle'],
+      // The word may go on, so its letters stay as typed.
+      ['#call ax [x,y]', '#CALL ax [x,y]'],
+      ['#call sp', '#CALL sp'],
+    ]) expect(typeLtr(fagor, '|', typed)).toBe(read);
+    expect(typeLtr(fagor, '|', '#CALL AX')).toBe('#CALL AX');
+  });
+
+  it('leaves the end of a comment as typed: until its last letter it is text', () => {
+    let line = '';
+    for (const ch of '#comment end') {
+      const at = { ...site(`${line}|`), inComment: true };
+      const decision = decideUppercase(key(ch), [at], fagor, true);
+      line += decision.kind === 'type' ? decision.text : ch;
+    }
+    expect(line).toBe('#comment end');
+  });
+
   it('keeps what Convert Case keeps, letter by letter', () => {
     const ctx = { cp: fagor, codes: [], options: { case: 'upper' }, firstLine: 1, document: null } as never;
     for (const [typed, read] of [

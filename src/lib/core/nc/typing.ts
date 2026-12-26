@@ -20,7 +20,7 @@
 // break is deleted as usual.
 
 import type { CompiledProfile } from '$lib/core/profiles/types';
-import { tokenizeLine } from './tokenizer';
+import { commentStatementAt, tokenizeLine } from './tokenizer';
 import { variableNamesIn } from './variableNames';
 import type { LineState, TokenKind } from './types';
 
@@ -94,12 +94,24 @@ export function keepsCase(site: TypingSite, ch: string, cp: CompiledProfile): bo
   const line = site.before + ch + site.after;
   const prev = stateOfSite(site, cp);
   const at = site.before.length;
+  if (site.inComment !== true) {
+    // D7.7: with its last letter `#COMMENT BEGIN` turns into a comment, and is a statement still.
+    const statement = commentStatementAt(line, cp);
+    if (statement !== null && at >= statement.start && at < statement.end) return false;
+  }
   const kept = keptAt(line, at, cp, prev);
   if (kept) return true;
+  // D7.7: `#CALL ax` may still become `#CALL axle`: a word that was a name goes on as one.
+  if (cp.profile.syntax?.keepNameCase === true && isText(site.before + site.after, at - 1, cp, prev)) return true;
   // A program name typed left to right is not closed yet (`M98 <sub_a`); it is one as soon as
   // its closing character follows, so the letter is read as if that were typed behind it.
   const closer = programNameCloser(cp);
   return closer !== null && keptAt(site.before + ch + closer + site.after, at, cp, prev);
+}
+
+/** Is the character at `at` of `line` in a name the control keeps as written (the token kind `text`)? */
+function isText(line: string, at: number, cp: CompiledProfile, prev: LineState | undefined): boolean {
+  return tokenizeLine(line, cp, prev).tokens.some((token) => token.kind === 'text' && token.start <= at && at < token.end);
 }
 
 /** Is the character at `at` of `line` in a token whose case the control keeps? */
