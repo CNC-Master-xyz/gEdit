@@ -54,6 +54,7 @@ describe('the profile list', () => {
       'okuma-osp-mill',
       'sinumerik',
       'sinumerik-mill',
+      'fagor-8065',
     ]);
     expect(withFilters.defaultId()).toBe('fanuc-gcode');
     expect(get(withFilters.all)).toEqual(withFilters.list());
@@ -223,6 +224,7 @@ describe('dialog filters', () => {
       { name: 'Okuma OSP milling', extensions: OKUMA_EXTENSIONS },
       { name: 'Sinumerik', extensions: SINUMERIK_EXTENSIONS },
       { name: 'Sinumerik milling', extensions: SINUMERIK_EXTENSIONS },
+      { name: 'Fagor CNC 8065/8070', extensions: ['nc'] },
       { name: t('profiles.filterAll'), extensions: ['*'] },
     ]);
   });
@@ -240,6 +242,7 @@ describe('dialog filters', () => {
       'Okuma OSP milling',
       'Sinumerik',
       'Sinumerik milling',
+      'Fagor CNC 8065/8070',
       t('profiles.filterAll'),
     ]);
   });

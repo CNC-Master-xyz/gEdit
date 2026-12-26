@@ -1,0 +1,14 @@
+%SAMPLE
+{n10} {note:Sample turned part}
+{n20} G90 G71 G18 G95 G54
+{n30} T1 D1
+{n40} G96 S180 M3
+{n50} P1=0.2 P2=P1*2
+{n60} G0 X0 Z2
+{n70} G1 Z0 FP1
+{n80} G3 X20 Z-10 I0 K-10
+{n90} G1 Z-40
+{n100} $IF P2>=1 $GOTO N120
+{skip}{n110} LL GROOVE
+{n120} #MSG ["SAMPLE DONE"]
+{n130} G0 X100 Z100 M30

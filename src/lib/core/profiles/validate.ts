@@ -104,6 +104,12 @@ const NO_BLANK = /^\S+$/;
 /** P9. A main-block prefix: one character that is neither a letter, a digit nor a blank (`:`). */
 const MAIN_PREFIX = /^[^A-Za-z0-9\s]$/;
 
+/** D7.7 `syntax.stringEscape`: one character that is no letter, digit, blank or quote mark. */
+const STRING_ESCAPE = /^[^A-Za-z0-9\s"]$/;
+
+/** D7.7 `syntax.codeSuffix.address`: one letter. */
+const LETTER = /^[A-Za-z]$/;
+
 /** `syntax.blockNumber.dataEntry`: a code of letters and a whole number (`G10`), and the bounds of its `values`. */
 const DATA_ENTRY_CODE = /^[A-Za-z]{1,8}[0-9]{1,6}$/;
 export const MAX_DATA_ENTRY_VALUES = 50;
@@ -676,6 +682,44 @@ function checkDataEntry(blockNumber: Record<string, unknown>, p: Problems): void
   values.forEach((value, i) => num(value, `${at}.values[${i}]`, p, { int: true, min: 0, max: MAX_DATA_ENTRY_VALUE }));
 }
 
+/** D7.7 `syntax.blockNumber.targetMark`: one character that cannot belong to the number or to a comment. */
+function checkTargetMark(blockNumber: Record<string, unknown>, syntax: Record<string, unknown>, p: Problems): void {
+  const at = 'syntax.blockNumber.targetMark';
+  optStr(blockNumber.targetMark, at, p, MAIN_PREFIX);
+  const mark = blockNumber.targetMark;
+  if (typeof mark !== 'string' || !MAIN_PREFIX.test(mark)) return;
+  if (reservedHead(mark, syntax)) p.add(at, `"${mark}" already starts a comment, a block skip, a string, a program mark, a sign or an expression`);
+  else if (mark === blockNumber.mainPrefix) p.add(at, 'is the same as syntax.blockNumber.mainPrefix');
+}
+
+/** D7.7: the statements of a dialect's own language, its comment over several lines, and what a point ties to a function. */
+function checkStatements(syntax: Record<string, unknown>, caseSensitive: boolean, p: Problems): void {
+  const notEmpty = (source: unknown, at: string): void => {
+    if (typeof source === 'string' && matchesEmpty(source, caseSensitive)) p.add(at, 'can match an empty string, and it has to take at least one character');
+  };
+  const block = optObj(syntax.blockComment, 'syntax.blockComment', p);
+  if (block) {
+    for (const side of ['start', 'end'] as const) {
+      pattern(block[side], `syntax.blockComment.${side}`, p);
+      notEmpty(block[side], `syntax.blockComment.${side}`);
+    }
+  }
+  optPattern(syntax.statements, 'syntax.statements', p);
+  notEmpty(syntax.statements, 'syntax.statements');
+  const suffix = optObj(syntax.codeSuffix, 'syntax.codeSuffix', p);
+  if (suffix) {
+    str(suffix.address, 'syntax.codeSuffix.address', p, LETTER);
+    pattern(suffix.pattern, 'syntax.codeSuffix.pattern', p);
+    if (typeof suffix.pattern === 'string' && !suffix.pattern.startsWith('\\.')) {
+      p.add('syntax.codeSuffix.pattern', 'has to start with a point (\\.)');
+    }
+  }
+  optPattern(syntax.macros, 'syntax.macros', p);
+  if (typeof syntax.macros === 'string' && !syntax.macros.includes('(?<name>')) {
+    p.add('syntax.macros', 'has to carry the named group (?<name>…)');
+  }
+}
+
 function checkSyntax(value: unknown, p: Problems): void {
   const syntax = obj(value, 'syntax', p);
   if (!syntax) return;
@@ -694,6 +738,7 @@ function checkSyntax(value: unknown, p: Problems): void {
   }
 
   optBool(syntax.strings, 'syntax.strings', p);
+  optStr(syntax.stringEscape, 'syntax.stringEscape', p, STRING_ESCAPE);
   optPattern(syntax.sectionHeading, 'syntax.sectionHeading', p);
   optPattern(syntax.continuation, 'syntax.continuation', p);
   optStr(syntax.continuationMark, 'syntax.continuationMark', p);
@@ -744,6 +789,7 @@ function checkSyntax(value: unknown, p: Problems): void {
   }
 
   if (blockNumber) checkDataEntry(blockNumber, p);
+  if (blockNumber) checkTargetMark(blockNumber, syntax, p);
 
   // P8. The four patterns and the two flags the turning dialects add (§7.1). They are
   // optional everywhere: a profile that leaves them out tokenizes exactly as it did in P1.
@@ -783,6 +829,9 @@ function checkSyntax(value: unknown, p: Problems): void {
   checkNameList(syntax.longAddresses, 'syntax.longAddresses', LONG_ADDRESS, MAX_LONG_ADDRESSES, p);
   optBool(syntax.positionsUnread, 'syntax.positionsUnread', p);
   optBool(syntax.keepUnreadBlocks, 'syntax.keepUnreadBlocks', p);
+  optBool(syntax.speedsUnread, 'syntax.speedsUnread', p);
+  optBool(syntax.keepNameCase, 'syntax.keepNameCase', p);
+  checkStatements(syntax, caseSensitive, p);
   // D7.4: the character that closes a block (`*`).
   optStr(syntax.blockEnd, 'syntax.blockEnd', p, BLOCK_END);
   optPattern(syntax.header, 'syntax.header', p);
@@ -1131,7 +1180,13 @@ function checkNumbering(value: unknown, p: Problems, at = 'numbering', complete 
       optBool(rule.rewrite, `${at}.references[${i}].rewrite`, p);
       // P4d (§6.6 rule 8): which program's block the value names.
       optEnum(rule.program, `${at}.references[${i}].program`, p, REFERENCE_PROGRAMS);
+      // D7.7: the values stand in a bracket (Fagor `#RPT [N10,N20,3]`).
+      optBool(rule.inBrackets, `${at}.references[${i}].inBrackets`, p);
     });
+  }
+  // D7.7: the reference forms nothing follows.
+  if (numbering.refuse !== undefined) {
+    patternArr(numbering.refuse, `${at}.refuse`, p)?.forEach((source, i) => pattern(source, `${at}.refuse[${i}]`, p));
   }
 
   // P4d (§6.6 rule 9): the lines that call another program, and the word that names it.
@@ -1627,7 +1682,7 @@ export function validateProfile(raw: unknown, o: ProfileValidationOptions = {}):
   str(root.name, 'name', p, undefined, MAX_NAME_LENGTH);
   str(root.shortName, 'shortName', p, undefined, MAX_SHORT_NAME_LENGTH);
   num(root.version, 'version', p, { int: true, min: 1 });
-  enumOf(root.grammar, 'grammar', p, ['iso', 'heidenhain-iso', 'klartext', 'okuma', 'sinumerik'] as const);
+  enumOf(root.grammar, 'grammar', p, ['iso', 'heidenhain-iso', 'klartext', 'okuma', 'sinumerik', 'fagor'] as const);
   const own = str(root.codes, 'codes', p, PROFILE_ID);
   // The database a profile names has to exist (CODE-13): an unknown name, `constructor` included,
   // is refused here, whatever else the caller can tell about it. `codeDbs` is the list of ids.

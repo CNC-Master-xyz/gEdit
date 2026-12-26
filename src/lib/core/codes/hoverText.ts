@@ -531,8 +531,10 @@ function localVariableHover(name: string, t: Translate): string {
  * An assignment keeps its `=` (`M3=3`, `S3=2400`), because without it the address and
  * the value would read as one code that does not exist. An indexed one keeps its bracket
  * (`M[2]=3`, `FA[X]=100`), which is what says whose word it is.
+ * A name behind the number (`syntax.codeSuffix`, `M3.S1`) stays behind it.
  */
 function wordDisplay(token: NcToken): string {
+  if (token.index !== undefined && !token.text.includes('[')) return `${token.address ?? ''}${token.valueText ?? ''}.${token.index}`;
   const gap = isAssignmentWord(token) ? '=' : '';
   const index = token.index !== undefined ? `[${token.index}]` : '';
   return `${token.address ?? ''}${index}${gap}${token.valueText ?? ''}`;

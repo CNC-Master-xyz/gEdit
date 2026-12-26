@@ -139,6 +139,7 @@
       { "code": "CYCL DEF 24", "params": [["Q9", "none"], ["Q10", "none"], ["Q11", "none"], ["Q12", "none"], ["Q14", "none"]] },
       { "code": "CYCL DEF 25", "params": [["Q1", "none"], ["Q3", "none"], ["Q5", "tool-axis"], ["Q7", "tool-axis"], ["Q10", "none"], ["Q11", "none"], ["Q12", "none"], ["Q15", "none"], ["Q18", "none"], ["QS18", "none"], ["Q446", "none"], ["Q447", "none"], ["Q448", "none"]] }
     ],
+    "fagor-8065": [],
     "heidenhain-iso": [],
     "mazak": [
       { "code": "G2", "params": [["R", null], ["P", "none"]] },

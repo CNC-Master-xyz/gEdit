@@ -66,8 +66,8 @@ describe('the arc direction and the compensation side in the shipped databases',
     expect(Object.keys(GOLDEN.unflagged).sort()).toEqual([...DIALECTS].sort());
   });
 
-  it('asks no side of DIN/ISO while its profile says that its positions are not read, and it has none', () => {
-    expect([...UNREAD]).toEqual(['heidenhain-iso']);
+  it('asks no side of DIN/ISO and Fagor while their profiles say that its positions are not read, and it has none', () => {
+    expect([...UNREAD]).toEqual(['heidenhain-iso', 'fagor-8065']);
     for (const dialect of UNREAD) expect([GOLDEN.databases[dialect], GOLDEN.unflagged[dialect]], dialect).toEqual([[], { arc: {}, comp: {} }]);
   });
 

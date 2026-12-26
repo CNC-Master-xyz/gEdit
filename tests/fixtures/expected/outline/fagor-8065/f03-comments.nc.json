@@ -1,0 +1,10 @@
+{
+  "profile": "fagor-8065",
+  "items": [
+    {"kind":"program","line":1,"text":"%COMMENTS","endLine":21},
+    {"kind":"comment","line":2,"text":"WRITTEN FOR GEDIT: every kind of comment"},
+    {"kind":"tool","line":12,"text":"T5","tool":"5","endLine":21},
+      {"kind":"comment","line":16,"text":"TOOL %D IN USE; (S500)"},
+      {"kind":"end","line":20,"text":"M30"}
+  ]
+}

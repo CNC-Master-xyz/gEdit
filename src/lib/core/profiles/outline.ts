@@ -45,7 +45,7 @@
 //     before the next program; a section ends before the next section, tool or program.
 
 import { maskComments } from '$lib/core/nc/mask';
-import { tokenizeLine } from '$lib/core/nc/tokenizer';
+import { commentStepOf, hasBlockComments, tokenizeLine } from '$lib/core/nc/tokenizer';
 import { namesNoTool, nextTool, type NextTool } from '$lib/core/nc/nextTool';
 import { unreadTool } from '$lib/core/nc/unreadTool';
 import type { CompiledProfile, OutlineKind } from './types';
@@ -476,6 +476,12 @@ export class OutlineIndex {
   private readonly spec: OutlineSpec;
   /** One entry per line, `marks[i]` for line `i + 1`; null when the line says nothing. */
   private marks: (LineMark | null)[] = [];
+  /**
+   * D7.7, a dialect with a comment over several lines only (else null): what each line says on its
+   * own, and what it does to such a comment. `marks` is `own` with the lines inside one blanked
+   * (`hideComments`), so `classify` still never looks at another line.
+   */
+  private own: { marks: (LineMark | null)[]; steps: ('open' | 'close' | null)[] } | null = null;
   /** The last aggregation, dropped by every change. */
   private tree: OutlineItem[] | null = null;
   private tools: number[] | null = null;
@@ -485,6 +491,7 @@ export class OutlineIndex {
   constructor(cp: CompiledProfile) {
     this.cp = cp;
     this.spec = specOf(cp);
+    if (hasBlockComments(cp)) this.own = { marks: [], steps: [] };
   }
 
   /** Rebuilds the whole index from `lines` (1-based when read back). */
@@ -492,6 +499,11 @@ export class OutlineIndex {
     const marks: (LineMark | null)[] = new Array<LineMark | null>(lines.length);
     for (let i = 0; i < lines.length; i++) marks[i] = classify(lines[i], this.cp, this.spec);
     this.marks = marks;
+    if (this.own !== null) {
+      this.marks = [];
+      this.own = { marks, steps: lines.map((line) => commentStepOf(line, this.cp)) };
+      this.hideComments(0);
+    }
     this.invalidate(0);
   }
 
@@ -502,6 +514,23 @@ export class OutlineIndex {
    * a 300k-line program costs one `classify` call and nothing else.
    */
   applyChange(startLine: number, endLineOld: number, newLines: string[]): void {
+    if (this.own !== null) {
+      const { marks, steps } = this.own;
+      const at = Math.max(1, Math.min(startLine, marks.length + 1)) - 1;
+      const to = Math.max(at, Math.min(endLineOld, marks.length));
+      // The first build appends chunk after chunk: nothing stands behind the place, and nothing is copied.
+      const marksBelow = marks.splice(at).slice(to - at);
+      const stepsBelow = steps.splice(at).slice(to - at);
+      for (const line of newLines) {
+        marks.push(classify(line, this.cp, this.spec));
+        steps.push(commentStepOf(line, this.cp));
+      }
+      for (const mark of marksBelow) marks.push(mark);
+      for (const step of stepsBelow) steps.push(step);
+      this.hideComments(at);
+      this.invalidate(at);
+      return;
+    }
     const count = this.marks.length;
     const start = Math.max(1, Math.min(startLine, count + 1)) - 1;
     const end = Math.max(start, Math.min(endLineOld, count));
@@ -527,6 +556,26 @@ export class OutlineIndex {
       for (const mark of tail) this.marks.push(mark);
     }
     this.invalidate(start);
+  }
+
+  /** D7.7: `marks` from `own`, the lines of a comment over several lines blanked; the marks above `from` stand. */
+  private hideComments(from: number): void {
+    if (this.own === null) return;
+    const { marks, steps } = this.own;
+    let open = false;
+    for (let i = from - 1; i >= 0; i--) {
+      if (steps[i] === null) continue;
+      open = steps[i] === 'open';
+      break;
+    }
+    const shown = this.marks;
+    shown.length = from;
+    for (let i = from; i < marks.length; i++) {
+      const step = steps[i];
+      // The two statements say nothing themselves: `#COMMENT END` describes no tool below it.
+      shown.push(open || step !== null ? null : marks[i]);
+      if (step !== null) open = step === 'open';
+    }
   }
 
   /** The two-level tree, in line order. */

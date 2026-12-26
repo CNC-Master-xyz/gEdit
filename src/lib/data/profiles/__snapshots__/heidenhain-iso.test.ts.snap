@@ -4,6 +4,7 @@ exports[`which programs open with it > holds the scores the report states 1`] = 
 {
   "nc/heidenhain-iso/i01-plate.i": {
     "brother": 69,
+    "fagor-8065": 0,
     "fanuc-gcode": 69,
     "fanuc-lathe": 69,
     "haas": 69,
@@ -17,6 +18,7 @@ exports[`which programs open with it > holds the scores the report states 1`] = 
   },
   "nc/heidenhain-iso/i02-inch.i": {
     "brother": 18,
+    "fagor-8065": 0,
     "fanuc-gcode": 18,
     "fanuc-lathe": 18,
     "haas": 18,
@@ -30,6 +32,7 @@ exports[`which programs open with it > holds the scores the report states 1`] = 
   },
   "nc/heidenhain-iso/i03-older-cycles.i": {
     "brother": 27,
+    "fagor-8065": 0,
     "fanuc-gcode": 27,
     "fanuc-lathe": 27,
     "haas": 27,

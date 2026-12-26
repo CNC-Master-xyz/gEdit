@@ -1,0 +1,12 @@
+{
+  "profile": "sinumerik-mill",
+  "items": [
+    {"kind":"comment","line":4,"text":"---- Face mill ----"},
+    {"kind":"tool","line":6,"text":"T1 — FACE MILL D50","tool":"1","endLine":15},
+      {"kind":"comment","line":14,"text":"---- Drill ----"},
+    {"kind":"tool","line":16,"text":"T2 — ---- Drill ----","tool":"2","endLine":28},
+      {"kind":"comment","line":27,"text":"---- Tap M8 ----"},
+    {"kind":"tool","line":29,"text":"T3 — ---- Tap M8 ----","tool":"3","endLine":38},
+      {"kind":"end","line":37,"text":"M30"}
+  ]
+}

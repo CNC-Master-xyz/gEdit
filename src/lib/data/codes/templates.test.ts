@@ -84,7 +84,10 @@ const PROFILE_DBS: { profile: string; db: string }[] = [
  * cycle definition is typed in, not how the file writes it (one line, lines joined by `~`, or a line per
  * value), so a template could write a form the control does not take.
  */
-const WITHOUT_TEMPLATES: Record<string, string> = { 'heidenhain-iso': 'the file form of a cycle definition is not settled' };
+const WITHOUT_TEMPLATES: Record<string, string> = {
+  'fagor-8065': 'the words of the cycles are known from a manual of the CNC 8070 only',
+  'heidenhain-iso': 'the file form of a cycle definition is not settled',
+};
 const WITH_TEMPLATES = (db: string): boolean => !(db in WITHOUT_TEMPLATES);
 
 /** Profiles that read a database's own templates through a child database (`extends`): the goldens of these templates may render with them. */
@@ -191,9 +194,10 @@ describe('the built-in templates load', () => {
     expect(PROBLEMS).toEqual([]);
   });
 
-  it('only Heidenhain DIN/ISO ships none, and no inherited one either', () => {
-    expect(Object.keys(FILES).filter((db) => (DBS[db].templates ?? []).length === 0)).toEqual(['heidenhain-iso']);
-    expect(Object.keys(WITHOUT_TEMPLATES)).toEqual(['heidenhain-iso']);
+  it('only Heidenhain DIN/ISO and Fagor ship none, and no inherited one either', () => {
+    expect(Object.keys(FILES).filter((db) => (DBS[db].templates ?? []).length === 0)).toEqual(['fagor-8065', 'heidenhain-iso']);
+    expect(Object.keys(WITHOUT_TEMPLATES)).toEqual(['fagor-8065', 'heidenhain-iso']);
+    expect(FILES['fagor-8065'].templates).toBeUndefined();
     expect(FILES['heidenhain-iso'].templates).toBeUndefined();
   });
 

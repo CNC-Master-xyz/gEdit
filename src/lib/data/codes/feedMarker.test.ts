@@ -70,6 +70,9 @@ const NOT_A_FEED: Record<string, string> = {
   ...Object.fromEntries(['G81', 'G82', 'G86', 'G181', 'G182', 'G186'].flatMap((code) => [[`brother ${code} W`, 'a distance'], [`brother ${code} V`, 'a distance']])),
   // Brother G210: a number that picks a time constant of the high-accuracy mode.
   'brother G210 X': 'a choice of time constant, not a feed value',
+  // D7.7: Z is the plane where the feed starts, J multiplies the feed that is in force.
+  ...Object.fromEntries(['G81', 'G82', 'G83', 'G84', 'G85', 'G86', 'G87', 'G88'].map((code) => [`fagor-8065 ${code} Z`, 'a position'])),
+  'fagor-8065 G84 J': 'a factor, it follows the feed',
   // D7.4: after M103 the F is the share of the last feed used when plunging (TNC 640 DIN/ISO p. 231).
   'heidenhain-iso M103 F': 'a percentage, it follows the feed',
 };
@@ -111,6 +114,8 @@ describe('the feed marker (T210)', () => {
     for (const [dialect, , param] of params()) if (param.unit === 'feed') counts[dialect] = (counts[dialect] ?? 0) + 1;
     expect(counts).toEqual({
       fanuc: 15,
+      // D7.7: the feeds of the hole patterns, of G145 and the like.
+      'fagor-8065': 10,
       'fanuc-lathe': 17,
       'fanuc-lathe-b': 10,
       heidenhain: 91,

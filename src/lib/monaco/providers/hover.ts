@@ -27,7 +27,7 @@ import { hoverAt, type HoverContext, type HoverInfo, type WaitCodeLookup } from 
 import { blockRange } from '$lib/core/codes/inspect';
 import { MAX_INSPECT_LINE } from '$lib/app/inspectorService';
 import { modal } from '$lib/app/modalService';
-import { tokenizeLine } from '$lib/core/nc/tokenizer';
+import { stateAbove } from '$lib/core/nc/tokenizer';
 import { t } from '$lib/i18n';
 import { paneSourceOfModel } from '$lib/monaco/channelPanes';
 import { docIdOf, editor } from '$lib/monaco/editorService';
@@ -56,8 +56,7 @@ export function stateBefore(
   lineNumber: number,
   cp: CompiledProfile,
 ): LineState | undefined {
-  if (lineNumber <= 1) return undefined;
-  return tokenizeLine(model.getLineContent(lineNumber - 1), cp).state;
+  return stateAbove((line) => model.getLineContent(line), lineNumber, cp);
 }
 
 /**

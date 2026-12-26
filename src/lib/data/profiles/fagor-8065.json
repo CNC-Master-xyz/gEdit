@@ -1,0 +1,196 @@
+{
+  "id": "fagor-8065",
+  "name": "Fagor CNC 8065/8070, milling",
+  "shortName": "Fagor",
+  "version": 1,
+  "machineType": "mill",
+  "grammar": "fagor",
+  "codes": "fagor-8065",
+  "files": {
+    "extensions": ["nc"],
+    "defaultExtension": "nc",
+    "filterName": "Fagor CNC 8065/8070",
+    "encoding": "keep",
+    "lineEnding": "keep",
+    "newFileLineEnding": "crlf"
+  },
+  "detect": {
+    "priority": -3,
+    "extensions": {},
+    "vetoes": [
+      "^O\\d{1,8}(?![\\d.])",
+      "^#\\d+\\s*=",
+      "^\\d+\\s+BEGIN\\s+PGM(?![A-Z0-9_])",
+      "^%_N_",
+      "^\\$[\\w-]+\\.(?:MIN|SUB|SSB|SDF)%"
+    ],
+    "content": [
+      { "pattern": "^[^(;\"]*(?<![A-Z0-9_$])\\$(?:ENDSWITCH|CONTINUE|ENDWHILE|DEFAULT|ELSEIF|ENDFOR|SWITCH|BREAK|ENDDO|ENDIF|WHILE|CASE|ELSE|GOTO|FOR|DO|IF)(?![A-Z0-9_\\[=])", "weight": 490 },
+      { "pattern": "^[^(;\"]*(?<![A-Z0-9_$#[])#(?:WARNINGSTOP|RETDSBLK|ROUNDPAR|TANGCTRL|TANGFEED|ASPLINE|COMMENT|CONTJOG|TFOLLOW|WARNING|DELETE|DFHOLD|EFHOLD|FOLLOW|INCJOG|MASTER|PWMOUT|RENAME|SELECT|SIGNAL|SPLINE|SWTOUT|UNLINK|UNPARK|UNSYNC|VIRTAX|ABORT|ANGAX|CLEAR|DSBLK|DSTOP|ERROR|ESBLK|ESTOP|EXBLK|FLUSH|MCALL|MDOFF|PCALL|PROBE|REPOS|SCALE|SERVO|SLOPE|TSYNC|AXIS|CALL|DGWZ|EXEC|FACE|FREE|INIT|LINK|MEET|MOVE|PARK|PATH|POLY|RTCP|SYNC|TCAM|TIME|TOOL|WAIT|ACS|CAM|CAX|CYL|DEF|HSC|KIN|MCS|MPG|MSG|RET|RPT|SET|TLC|CD|CS)(?!\\s*=)(?![A-Z0-9_])", "weight": 490 },
+      { "pattern": "^%L\\s+[A-Z0-9]", "weight": 490 },
+      { "pattern": "^[^(;\"]*(?<![A-Z0-9_$.])V\\.(?:\\[[^\\]]*\\]\\.)?(?:MPMAN|MPA|MPG|MPK|MPM|MTB|PLC|SP|TM|A|C|E|G|P|S)\\.[A-Z]", "weight": 490 },
+      { "pattern": "^[^(;\"]*(?<![A-Z0-9_$])G(?:159|263)\\s*=\\s*[\\dP\\[.]", "weight": 490 },
+      { "pattern": "^[^(;\"]*(?<![A-Z0-9_$])M(?:0?[345]|19|4[1-4])\\.S\\d?(?![A-Z0-9_])", "weight": 490 }
+    ]
+  },
+  "syntax": {
+    "comments": [
+      {
+        "start": "(",
+        "end": ")"
+      },
+      {
+        "start": ";",
+        "end": null
+      }
+    ],
+    "blockComment": {
+      "start": "#COMMENT\\s+BEGIN(?![A-Z0-9_])",
+      "end": "#COMMENT\\s+END(?![A-Z0-9_])"
+    },
+    "strings": true,
+    "stringEscape": "\\",
+    "blockSkip": {
+      "chars": "/",
+      "position": "before-number"
+    },
+    "blockNumber": {
+      "mode": "prefix",
+      "prefix": "N",
+      "mandatory": false,
+      "targetMark": ":"
+    },
+    "decimalSeparator": ".",
+    "decimalPointSignificant": false,
+    "wordSeparatorRequired": false,
+    "removeSpaces": "refuse",
+    "variables": "(?:V\\.(?:\\[[^\\]]*\\]\\.)?[A-Z]+(?:\\.(?:\\[[^\\]]*\\]|[A-Z0-9_]+(?:\\[[^\\]]*\\])?))*|P\\d+|\\$\\d[0-9A-F]*)",
+    "systemVariables": "S\\d?\\.POS(?=\\s*=)",
+    "assignment": "(?:[XYZUVWABCS]\\d|G(?:159|263)|R1|Q1)(?=\\s*=(?!=))",
+    "labels": "^\\s*(?:/\\s*)?(?:N\\s*\\d+\\s*:?\\s*)?(?<name>\\[[A-Z0-9]{1,15}\\])",
+    "programNames": "%L\\s+[^\\s(;]+|%[^\\s(;]+",
+    "tapeMarker": false,
+    "statements": "[#$][A-Z][A-Z0-9_]*",
+    "codeSuffix": {
+      "address": "M",
+      "pattern": "\\.(?:(?:POS|NEG)(?:\\.S\\d?)?|S\\d?)(?![A-Z0-9_])"
+    },
+    "macros": "(?:#DEF\\s*|^\\s*)\"(?<name>[^\"\\\\]{1,60})\"\\s*=\\s*\"(?<text>(?:\\\\\"|[^\"\\\\]|\\\\(?!\"))*)\"",
+    "longAddresses": ["NR", "POS", "MZ"],
+    "positionsUnread": true,
+    "speedsUnread": true,
+    "keepUnreadBlocks": true,
+    "keepNameCase": true,
+    "maxMCodes": 14,
+    "plainTextRun": 4,
+    "keywords": [
+      "$GOTO", "$IF", "$ELSEIF", "$ELSE", "$ENDIF", "$SWITCH", "$CASE", "$BREAK", "$DEFAULT", "$ENDSWITCH", "$FOR",
+      "$CONTINUE", "$ENDFOR", "$WHILE", "$ENDWHILE", "$DO", "$ENDDO", "#ABORT OFF", "#ABORT", "#ACS ON", "#ACS OFF",
+      "#ACS NEW", "#ACS DEF", "#ACS", "#ANGAX ON", "#ANGAX OFF", "#ANGAX SUSP", "#ASPLINE MODE", "#ASPLINE STARTTANG",
+      "#ASPLINE ENDTANG", "#AXIS", "#CALL", "#CALL AX", "#CALL SP", "#CAM ON", "#CAM OFF", "#CAM SELECT", "#CAM DESELECT",
+      "#CAX", "#CAX OFF", "#CD ON", "#CD OFF", "#CLEAR", "#CONTJOG", "#CS ON", "#CS OFF", "#CS NEW", "#CS DEF", "#CS",
+      "#CYL", "#CYL OFF", "#DEF", "#DELETE", "#DFHOLD", "#DGWZ", "#DSBLK", "#DSTOP", "#EFHOLD", "#ERROR", "#ESBLK", "#ESTOP",
+      "#EXBLK", "#EXEC", "#FACE", "#FACE OFF", "#FLUSH", "#FOLLOW ON", "#FOLLOW OFF", "#FREE AX", "#FREE SP", "#HSC ON",
+      "#HSC OFF", "#INCJOG", "#INIT MACROTAB", "#KIN ID", "#LATHECY ON", "#LATHECY OFF", "#LINK", "#MASTER", "#MCALL",
+      "#MCS", "#MCS ON", "#MCS OFF", "#MDOFF", "#MEET", "#MILLCY ON", "#MILLCY OFF", "#MOVE", "#MOVE ABS", "#MOVE ADD",
+      "#MOVE INF", "#MPG", "#MSG", "#PARK", "#PATH", "#PCALL", "#POLY", "#PROBE", "#PWMOUT ON", "#PWMOUT OFF", "#RENAME AX",
+      "#RENAME AX OFF", "#RENAME SP", "#RENAME SP OFF", "#REPOS", "#RET", "#RETDSBLK", "#ROUNDPAR", "#RPT", "#RTCP",
+      "#RTCP ON", "#RTCP OFF", "#SCALE", "#SELECT PROBE", "#SERVO ON", "#SERVO OFF", "#SET AX", "#SET OFFSET", "#SET SP",
+      "#SIGNAL", "#SLOPE", "#SPLINE ON", "#SPLINE OFF", "#SWTOUT ON", "#SWTOUT OFF", "#SYNC", "#SYNC POS", "#TANGCTRL ON",
+      "#TANGCTRL OFF", "#TANGCTRL SUSP", "#TANGCTRL RESUME", "#TANGFEED RMIN", "#TCAM ON", "#TFOLLOW ON", "#TIME", "#TLC",
+      "#TLC ON", "#TLC OFF", "#TOOL AX", "#TOOL ORI", "#TSYNC", "#UNLINK", "#UNPARK", "#UNSYNC", "#VIRTAX ON", "#VIRTAX OFF",
+      "#WAIT", "#WAIT FOR", "#WARNING", "#WARNINGSTOP", "LL", "SIN", "COS", "TAN", "ASIN", "ACOS", "ATAN", "ARG", "ABS",
+      "SQR", "SQRT", "LOG", "LN", "EXP", "DEXP", "INT", "FRACT", "ROUND", "FUP", "EXIST", "INV", "MOD", "TRUE", "FALSE"
+    ],
+    "freeText": [
+      "(?:LL|L|#CALL|#PCALL|#MCALL)\\s+(?<text>(?!(?:AX|SP)(?![A-Z0-9_.\\\\]))[^\\s(;\"\\[][^\\s(;\"]*)",
+      "#(?!(?:MCS|ABORT|RPT|DEF|CALL|PCALL|MCALL|ROTATEMZ\\d)(?![A-Z0-9_]))[A-Z][A-Z0-9_]*(?:\\s+(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_]))?\\s+(?<text>(?!(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_])|P\\d|V\\.)[A-Z][^\\s(;\"\\[]*)",
+      "(?:\\([^)]*\\)|\\[[^\\]]*\\]|[^(;\"\\[])*?(?:(?<=[\\s\\])])LL|#[PM]?CALL)\\s+(?<text>(?!(?:AX|SP)(?![A-Z0-9_.\\\\]))[^\\s(;\"\\[][^\\s(;\"]*)"
+    ]
+  },
+  "addresses": {
+    "tool": "T",
+    "feed": "F",
+    "spindle": "S",
+    "axes": ["X", "Y", "Z", "A", "B", "C", "U", "V", "W"],
+    "arcCenter": ["I", "J", "K"],
+    "arcCenterMode": "incremental",
+    "angular": ["A", "B", "C"]
+  },
+  "toolCall": {
+    "trigger": "^(?![^\";(]*(?:(?:#(?:P|M)CALL|G(?:18\\d|3[89]\\d|16[0-5])(?![\\d.]))))(?!\\s*(?:/\\s*)?(?:N\\d+\\s*:?\\s*)?(?:\\[[A-Z0-9]{1,15}\\]\\s*)?(?:#|%|L\\s|LL\\s))(?:[^\"]*\"[^\"]*\")*[^\"]*?(?<![A-Z_.\\\\])M0*6(?![\\d.])",
+    "ignore": "^(?![^\";(]*(?:(?:#(?:P|M)CALL|G(?:18\\d|3[89]\\d|16[0-5])(?![\\d.]))))(?!\\s*(?:/\\s*)?(?:N\\d+\\s*:?\\s*)?(?:\\[[A-Z0-9]{1,15}\\]\\s*)?(?:#|%|L\\s|LL\\s))(?:[^\"]*\"[^\"]*\")*[^\"]*?(?<![A-Z_.\\\\])T\\s*0+(?![\\d.])",
+    "tool": "^(?![^\";(]*(?:(?:#(?:P|M)CALL|G(?:18\\d|3[89]\\d|16[0-5])(?![\\d.]))))(?!\\s*(?:/\\s*)?(?:N\\d+\\s*:?\\s*)?(?:\\[[A-Z0-9]{1,15}\\]\\s*)?(?:#|%|L\\s|LL\\s))(?:[^\"]*\"[^\"]*\")*[^\"]*?(?<![A-Z_.\\\\])T\\s*(?<tool>\\d+)",
+    "toolFrom": "same-line-or-last"
+  },
+  "program": {
+    "start": [
+      "^\\s*%(?:[L_]\\s+)?(?<name>[^\\s(;]+)"
+    ],
+    "end": [
+      "^(?![^\";(]*(?:(?:#(?:P|M)CALL|G(?:18\\d|3[89]\\d|16[0-5])(?![\\d.]))))(?!\\s*(?:/\\s*)?(?:N\\d+\\s*:?\\s*)?(?:\\[[A-Z0-9]{1,15}\\]\\s*)?(?:#|%|L\\s|LL\\s))(?:[^\"]*\"[^\"]*\")*[^\"]*?(?<![A-Z_.\\\\])M0*(?:2|30|17|29)(?![\\d.])",
+      "^\\s*(?:/\\s*)?(?:N\\d+\\s*:?\\s*)?(?:\\[[A-Z0-9]{1,15}\\]\\s*)?#RET(?:DSBLK)?(?![A-Z0-9_])"
+    ]
+  },
+  "outline": [
+    { "kind": "program", "pattern": "^\\s*(?<text>%(?:[L_]\\s+)?(?<name>[^\\s(;]+))" },
+    { "kind": "comment", "pattern": "^\\s*\\((?<text>[^)]*)\\)\\s*$" },
+    { "kind": "comment", "pattern": "^\\s*;(?![-*=_\\s]*$)\\s*(?<text>.*)$" },
+    { "kind": "comment", "pattern": "^\\s*(?:/\\s*)?(?:N\\d+\\s*:?\\s*)?(?:\\[[A-Z0-9]{1,15}\\]\\s*)?#MSG\\s*\\[\\s*\"(?<text>[^\"\\\\]*)" },
+    { "kind": "label", "pattern": "^\\s*(?:/\\s*)?(?<text>(?:N\\s*\\d+\\s*:?\\s*)?(?<name>\\[[A-Z0-9]{1,15}\\]))" },
+    { "kind": "subprogram-call", "pattern": "^\\s*(?:/\\s*)?(?:N\\d+\\s*:?\\s*)?(?:\\[[A-Z0-9]{1,15}\\]\\s*)?(?<text>(?:LL|L|#CALL|#PCALL|#MCALL)\\s+(?!(?:AX|SP)(?![A-Z0-9_.\\\\]))[^\\s(;\"\\[][^\\s(;\"]*|#EXEC\\s*\\[\\s*\"[^\"]*\")" },
+    { "kind": "stop", "pattern": "^(?![^\";(]*(?:(?:#(?:P|M)CALL|G(?:18\\d|3[89]\\d|16[0-5])(?![\\d.]))))(?!\\s*(?:/\\s*)?(?:N\\d+\\s*:?\\s*)?(?:\\[[A-Z0-9]{1,15}\\]\\s*)?(?:#|%|L\\s|LL\\s))(?:[^\"]*\"[^\"]*\")*[^\"]*?(?<![A-Z_.\\\\])(?<text>M0*[01])(?![\\d.])" },
+    { "kind": "end", "pattern": "^(?![^\";(]*(?:(?:#(?:P|M)CALL|G(?:18\\d|3[89]\\d|16[0-5])(?![\\d.]))))(?!\\s*(?:/\\s*)?(?:N\\d+\\s*:?\\s*)?(?:\\[[A-Z0-9]{1,15}\\]\\s*)?(?:#|%|L\\s|LL\\s))(?:[^\"]*\"[^\"]*\")*[^\"]*?(?<![A-Z_.\\\\])(?<text>M0*(?:2|30|17|29))(?![\\d.])" },
+    { "kind": "end", "pattern": "^\\s*(?:/\\s*)?(?:N\\d+\\s*:?\\s*)?(?:\\[[A-Z0-9]{1,15}\\]\\s*)?(?<text>#RET(?:DSBLK)?)(?![A-Z0-9_])" }
+  ],
+  "numbering": {
+    "mode": "free",
+    "start": 10,
+    "step": 10,
+    "digits": 0,
+    "max": 999999999,
+    "onOverflow": "stop",
+    "spacesAfter": 1,
+    "skipStartingWith": ["%", "(", ";"],
+    "skipEmpty": true,
+    "restartAtProgramStart": true,
+    "references": [
+      {
+        "trigger": "\\$GOTO(?![A-Z0-9_])",
+        "addresses": ["N"]
+      },
+      {
+        "trigger": "#ABORT(?![A-Z0-9_])",
+        "addresses": ["N"]
+      },
+      {
+        "trigger": "#RPT(?![A-Z0-9_])",
+        "addresses": ["N"],
+        "inBrackets": true
+      }
+    ],
+    "refuse": [
+      "(?<text>\\$GOTO(?![A-Z0-9_])(?!\\s*(?:N\\s*\\d+\\s*:?|\\[[A-Z0-9]{1,15}\\])\\s*$).*)",
+      "(?<text>#RPT(?![A-Z0-9_])(?!\\s*\\[\\s*(?:N\\s*\\d+\\s*:?|\\[[A-Z0-9]{1,15}\\])\\s*,\\s*(?:N\\s*\\d+\\s*:?|\\[[A-Z0-9]{1,15}\\])\\s*(?:,(?![^\\]]*(?<![A-Z0-9_.])N\\s*[\\d\\[P])[^,\"]*)?\\]\\s*$).*)",
+      "(?<text>#ABORT(?![A-Z0-9_])(?!\\s*(?:N\\s*\\d+\\s*:?|\\[[A-Z0-9]{1,15}\\]|\\[\\s*\"[^\"]*\"\\s*\\]|OFF)\\s*$).*)",
+      "(?<text>(?<![A-Z0-9_])G6[689](?![\\d.]).*?(?<![A-Z0-9_])[SE]\\s*[\\dP\\[=].*)"
+    ]
+  },
+  "numberFormat": {
+    "decimals": "keep",
+    "trailingZeros": "keep",
+    "keepPoint": true,
+    "plusSign": "signed"
+  },
+  "editing": {
+    "forceUppercase": true,
+    "preventLineJoin": true
+  },
+  "compare": {
+    "ignoreBlockNumbers": true,
+    "ignoreWhitespace": true,
+    "ignoreComments": true,
+    "ignoreCase": false,
+    "ignoreNumberFormat": true
+  }
+}

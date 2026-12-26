@@ -79,6 +79,13 @@ export function compileProfile(p: Profile): CompiledProfile {
   // does `programNames`); they are compiled here as well so that a bad one is reported
   // as a `ProfileError` with its path, like every other pattern, not as a tokenizer crash.
   compileList(syntax.freeText, 'syntax.freeText', flags);
+  // D7.7: likewise the patterns the tokenizer reads the Fagor statements with.
+  if (syntax.blockComment !== undefined && syntax.blockComment !== null) {
+    compilePattern(syntax.blockComment.start, 'syntax.blockComment.start', flags);
+    compilePattern(syntax.blockComment.end, 'syntax.blockComment.end', flags);
+  }
+  compileOptional(syntax.statements, 'syntax.statements', flags);
+  if (syntax.codeSuffix !== undefined && syntax.codeSuffix !== null) compilePattern(syntax.codeSuffix.pattern, 'syntax.codeSuffix.pattern', flags);
   if (syntax.callTargets !== undefined && syntax.callTargets !== null) compilePattern(syntax.callTargets?.pattern, 'syntax.callTargets.pattern', flags);
 
   return {
@@ -135,6 +142,9 @@ export function compileProfile(p: Profile): CompiledProfile {
         interrupt: rule?.interrupt === true,
         external: rule?.external === true,
       })),
+      // D7.7: the reference forms no command follows, and the statement that stores a text.
+      ...(p.numbering?.refuse !== undefined ? { refuse: compileList(p.numbering.refuse, 'numbering.refuse', flags) } : {}),
+      ...(syntax.macros !== undefined ? { macros: compilePattern(syntax.macros, 'syntax.macros', flags) } : {}),
       commentFilter: compileOptional(p.toolList?.commentFilter, 'toolList.commentFilter', flags),
     },
     keywords: compileKeywords(syntax.keywords),

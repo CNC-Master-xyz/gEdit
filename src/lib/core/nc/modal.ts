@@ -1319,7 +1319,7 @@ export class ModalIndex {
     const n = walk.line + 1;
     const text = this.getLine(n) ?? '';
     const result = tokenizeLine(text, this.cp, walk.lineState);
-    walk.interp.update(result.tokens, n, maskComments(text, this.cp));
+    walk.interp.update(result.tokens, n, maskComments(text, this.cp, walk.lineState?.comment === true));
     walk.lineState = result.state;
     walk.line = n;
   }

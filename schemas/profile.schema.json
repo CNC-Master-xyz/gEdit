@@ -76,13 +76,14 @@
     },
     "grammar": {
       "title": "Colouring",
-      "description": "Which colouring rules the editor uses: \"iso\" (Fanuc and similar), \"heidenhain-iso\" (Heidenhain DIN/ISO), \"klartext\" (Heidenhain Klartext), \"okuma\" or \"sinumerik\".",
+      "description": "Which colouring rules the editor uses: \"iso\" (Fanuc and similar), \"heidenhain-iso\" (Heidenhain DIN/ISO), \"klartext\" (Heidenhain Klartext), \"okuma\", \"sinumerik\" or \"fagor\".",
       "enum": [
         "iso",
         "heidenhain-iso",
         "klartext",
         "okuma",
-        "sinumerik"
+        "sinumerik",
+        "fagor"
       ]
     },
     "codes": {
@@ -278,6 +279,13 @@
           "title": "Strings",
           "description": "True when \" opens a text string, as in Heidenhain tool names. Left out: a quote is an ordinary character.",
           "type": "boolean"
+        },
+        "stringEscape": {
+          "title": "Sign for a quote in a string",
+          "description": "The character in front of a quote mark that makes it part of the text, for example \"\\\" on Fagor. A bracket inside a string is then text too.",
+          "type": "string",
+          "pattern": "^[^A-Za-z0-9\\s\"]$",
+          "x-gedit-advanced": true
         },
         "comments": {
           "title": "Comments",
@@ -482,6 +490,36 @@
                 }
               },
               "x-gedit-advanced": true
+            },
+            "targetMark": {
+              "title": "Jump target mark",
+              "description": "The character behind a block number that makes the block a jump target, for example \":\" on Fagor (N90:). Renumbering keeps it.",
+              "type": "string",
+              "pattern": "^[^A-Za-z0-9\\s]$",
+              "not": {
+                "enum": [
+                  "(",
+                  ")",
+                  ";",
+                  "/",
+                  "\"",
+                  "'",
+                  "%",
+                  "$",
+                  "<",
+                  ">",
+                  "+",
+                  "-",
+                  ".",
+                  ",",
+                  "=",
+                  "[",
+                  "]",
+                  "#",
+                  "*"
+                ]
+              },
+              "x-gedit-advanced": true
             }
           }
         },
@@ -677,6 +715,96 @@
           "title": "Keep blocks that are not read",
           "description": "True when gEdit does not read every kind of block of this dialect. Scale Spindle Speeds, Insert Spaces and Convert Case then leave a block as written when it holds text gEdit does not read, such as a name without quotes, and list it; Check Program counts no words in it.",
           "type": "boolean",
+          "x-gedit-advanced": true
+        },
+        "speedsUnread": {
+          "title": "Speeds are not read",
+          "description": "True when gEdit reads the words of this kind of program but not which S is a spindle speed. Scale Spindle Speeds then refuses the program and says why.",
+          "type": "boolean",
+          "x-gedit-advanced": true
+        },
+        "keepNameCase": {
+          "title": "Names keep their case",
+          "description": "True when labels and variables may differ only in upper and lower case. Convert Case then leaves them as written.",
+          "type": "boolean",
+          "x-gedit-advanced": true
+        },
+        "blockComment": {
+          "title": "Comment over several lines",
+          "description": "The statements that start and end a comment over several lines, for example #COMMENT BEGIN and #COMMENT END on Fagor. Every line between them is a comment and gets no block number.",
+          "type": "object",
+          "required": [
+            "start",
+            "end"
+          ],
+          "properties": {
+            "start": {
+              "title": "Start",
+              "description": "Matches the statement that starts the comment, at the start of a block, for example \"#COMMENT\\s+BEGIN\".",
+              "$ref": "#/$defs/pattern",
+              "x-gedit-kind": "pattern",
+              "x-gedit-advanced": true
+            },
+            "end": {
+              "title": "End",
+              "description": "Matches the statement that ends the comment, at the start of a block, for example \"#COMMENT\\s+END\".",
+              "$ref": "#/$defs/pattern",
+              "x-gedit-kind": "pattern",
+              "x-gedit-advanced": true
+            }
+          },
+          "x-gedit-advanced": true
+        },
+        "statements": {
+          "title": "Statements",
+          "description": "Matches a statement of the control's own language by its form, whatever its name, for example \"[#$][A-Z][A-Z0-9_]*\" on Fagor. It is read as one keyword. The pattern has to start with a character that is no letter, digit or blank.",
+          "$ref": "#/$defs/pattern",
+          "x-gedit-kind": "pattern",
+          "x-gedit-advanced": true
+        },
+        "codeSuffix": {
+          "title": "Text tied to a function",
+          "description": "What may stand directly behind the number of a function, for example the spindle of M3.S1 on Fagor. It is read as part of the function.",
+          "type": "object",
+          "required": [
+            "address",
+            "pattern"
+          ],
+          "properties": {
+            "address": {
+              "title": "Letter",
+              "description": "The letter of the function, for example \"M\".",
+              "type": "string",
+              "pattern": "^[A-Za-z]$"
+            },
+            "pattern": {
+              "title": "Text",
+              "description": "Matches the text from the point on, for example \"\\.S\\d?\". It has to start with a point (\\.).",
+              "allOf": [
+                {
+                  "$ref": "#/$defs/pattern"
+                },
+                {
+                  "pattern": "^\\\\\\."
+                }
+              ],
+              "x-gedit-kind": "pattern"
+            }
+          },
+          "x-gedit-advanced": true
+        },
+        "macros": {
+          "title": "Stored texts",
+          "description": "Matches the statement that gives a text a name, with the name in the group (?<name>…), for example #DEF \"HOME\"=\"G0 Z100\" on Fagor. A text in quotes outside a statement then stands for stored code.",
+          "allOf": [
+            {
+              "$ref": "#/$defs/pattern"
+            },
+            {
+              "pattern": "\\(\\?<name>"
+            }
+          ],
+          "x-gedit-kind": "pattern",
           "x-gedit-advanced": true
         },
         "header": {
@@ -1579,6 +1707,11 @@
             "called",
             "caller"
           ]
+        },
+        "inBrackets": {
+          "title": "In brackets",
+          "description": "True: the block numbers stand in the bracket behind the trigger, for example #RPT [N10,N20,3] on Fagor.",
+          "type": "boolean"
         }
       }
     },
@@ -1789,6 +1922,17 @@
           "maxItems": 200,
           "items": {
             "$ref": "#/$defs/callRule"
+          },
+          "x-gedit-kind": "json",
+          "x-gedit-advanced": true
+        },
+        "refuse": {
+          "title": "Jumps that are not followed",
+          "description": "Lines that name a block in a way gEdit does not follow, for example a jump to a number the program works out. Renumber and Remove Block Numbers then refuse the program and name the line. They also refuse a block number in the middle of a block.",
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/pattern"
           },
           "x-gedit-kind": "json",
           "x-gedit-advanced": true

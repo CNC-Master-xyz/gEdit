@@ -436,9 +436,11 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     for (const code of ['TRANS', 'ROT', 'SCALE', 'MIRROR', 'AROT', 'ASCALE', 'AMIRROR', 'ROTS', 'AROTS', 'CROTS']) {
       expect(loadedEntry('sinumerik', code).group, code).toBe('frame');
     }
-    // D7.1: G62 names every axis it mirrors; an axis not named is normal.
+    // D7.1: G62 names every axis it mirrors; an axis not named is normal. D7.7: Fagor G72 and G73
+    // without a word end the scaling and the rotation (CNC 8065 Programming manual, Ref. 1309).
+    const CLOSES_EMPTY: Record<string, string[]> = { 'okuma-mill': ['G62'], 'fagor-8065': ['G72', 'G73'] };
     for (const dialect of DIALECTS.filter((d) => d !== 'sinumerik')) {
-      expect(codesWith(dialect, (e) => e.frameWithoutValues !== undefined), dialect).toEqual(dialect === 'okuma-mill' ? ['G62'] : []);
+      expect(codesWith(dialect, (e) => e.frameWithoutValues !== undefined), dialect).toEqual(CLOSES_EMPTY[dialect] ?? []);
     }
   });
 

@@ -53,6 +53,8 @@ const brother = compileProfile(
 const okumaMill = compileProfile(
   (BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'okuma-osp-mill') ?? {}) as Profile,
 );
+// D7.7: the text language of the Fagor CNC 8065.
+const fagor = compileProfile((BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'fagor-8065') ?? {}) as Profile);
 // M9 (P9): the Sinumerik milling child inherits the whole `syntax` of the turning profile;
 // its golden holds milling lines (`M6` changes, `CYCLE800`, `TRAORI`), read as P9 reads them.
 const sinumerikMill = compileProfile(
@@ -101,6 +103,7 @@ describe.each([
   ['brother', brother],
   ['sinumerik', sinumerik],
   ['sinumerik-mill', sinumerikMill],
+  ['fagor-8065', fagor],
 ])('%s goldens', (profileId, cp) => {
   const entries = golden(profileId);
 
@@ -128,7 +131,7 @@ describe.each([
       const actual = code(tokenizeLine(entry.line, cp, entry.prev).tokens);
       actual.forEach((token, i) => {
         const listed = Object.keys(entry.tokens[i] ?? {});
-        for (const key of ['address', 'valueText', 'incremental', 'index'] as const) {
+        for (const key of ['address', 'valueText', 'incremental', 'index', 'mark'] as const) {
           if (token[key] !== undefined) expect(listed, `${entry.line}: token ${i + 1}`).toContain(key);
         }
       });

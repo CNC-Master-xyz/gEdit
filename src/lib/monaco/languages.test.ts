@@ -121,8 +121,9 @@ describe('registerAll', () => {
       'okuma-osp-mill',
       'sinumerik',
       'sinumerik-mill',
+      'fagor-8065',
     ]);
-    expect(log.grammars).toHaveLength(11);
+    expect(log.grammars).toHaveLength(12);
     expect(log.themes).toHaveLength(2);
   });
 });

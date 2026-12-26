@@ -42,6 +42,8 @@ const WITH_SCHEMA: Record<string, string[]> = {
   heidenhain: ['CYCL DEF 200', 'CYCL DEF 201'],
   // D7.4: none, because `syntax.positionsUnread` refuses the expansion of the whole program (test below).
   'heidenhain-iso': [],
+  // D7.7: the same switch.
+  'fagor-8065': [],
   mazak: [],
   okuma: [],
   // D7.1: the return level is G71 with M52, M53 or M54, which no reader follows, so no cycle has a schema.
@@ -110,8 +112,8 @@ describe('P4.6: the expansion schemas of the shipped databases', () => {
 
   // Klartext has a schema for the same two cycles (G200, G201). When the positions of DIN/ISO are read,
   // its profile drops the switch, this fails, and the list above asks for them.
-  it('leaves DIN/ISO out only while its profile says that its positions are not read', () => {
-    expect(databasesWithoutPositions()).toEqual(['heidenhain-iso']);
+  it('leaves DIN/ISO and Fagor out only while their profiles say that its positions are not read', () => {
+    expect(databasesWithoutPositions()).toEqual(['heidenhain-iso', 'fagor-8065']);
   });
 
   it.each(DIALECTS)('%s: every schema and every role survives the loader as written', (dialect) => {

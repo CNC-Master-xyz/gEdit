@@ -697,9 +697,12 @@ const MEMBER_LISTS: [string, readonly string[]][] = [
     'incrementTravelsShift', 'tcpTableCoordinates', 'tcpTableSetting', 'cycleRAbsoluteWith', 'header', 'names', 'decimalSeparatorAlt', 'programNames',
     'assignmentIndex', 'extendedAddresses', 'exponentMarker', 'symbolAddresses', 'removeSpaces', 'freeText', 'colonWords', 'callTargets',
     'labelAfter', 'declareAfter', 'plainTextRun', 'tapeMarker', 'extraAxisNames', 'longAddresses', 'positionsUnread', 'keepUnreadBlocks', 'blockEnd',
+    'blockComment', 'statements', 'codeSuffix', 'speedsUnread', 'macros', 'keepNameCase', 'stringEscape',
   ])],
   ['syntax.blockSkip', members<NonNullable<Profile['syntax']['blockSkip']>>()(['chars', 'position', 'levels', 'plainLevel'])],
-  ['syntax.blockNumber', members<Profile['syntax']['blockNumber']>()(['mode', 'prefix', 'altPrefixes', 'mandatory', 'mainPrefix', 'dataEntry'])],
+  ['syntax.blockNumber', members<Profile['syntax']['blockNumber']>()(['mode', 'prefix', 'altPrefixes', 'mandatory', 'mainPrefix', 'dataEntry', 'targetMark'])],
+  ['syntax.blockComment', members<NonNullable<Profile['syntax']['blockComment']>>()(['start', 'end'])],
+  ['syntax.codeSuffix', members<NonNullable<Profile['syntax']['codeSuffix']>>()(['address', 'pattern'])],
   ['syntax.blockNumber.dataEntry', members<NonNullable<Profile['syntax']['blockNumber']['dataEntry']>>()(['code', 'word', 'values', 'end'])],
   ['syntax.callTargets', members<NonNullable<Profile['syntax']['callTargets']>>()(['after', 'pattern'])],
   ['syntax.comments[]', members<Profile['syntax']['comments'][number]>()(['start', 'end'])],
@@ -713,9 +716,9 @@ const MEMBER_LISTS: [string, readonly string[]][] = [
   ['numbering', members<NumberingOptions>()([
     'mode', 'start', 'step', 'digits', 'max', 'onOverflow', 'spacesAfter', 'skipStartingWith', 'skipEmpty', 'restartAtProgramStart',
     'onlyNumbered', 'keepEndNumber', 'fitToMax', 'alignColumn', 'everyNth', 'skipContaining', 'skipFirst', 'skipLast', 'startTrigger', 'startAfterTrigger',
-    'references', 'calls',
+    'references', 'calls', 'refuse',
   ])],
-  ['numbering.references[]', members<ReferenceRule>()(['trigger', 'addresses', 'rewrite', 'program'])],
+  ['numbering.references[]', members<ReferenceRule>()(['trigger', 'addresses', 'rewrite', 'program', 'inBrackets'])],
   ['numbering.calls[]', members<CallRule>()(['trigger', 'address', 'maxDigits', 'repeatAddress', 'localAddress', 'interrupt', 'external'])],
   ['numberFormat', members<NumberFormatOptions>()(['decimals', 'trailingZeros', 'keepPoint', 'plusSign'])],
   // `units`, `diameter` and `sources` are the machine's: the schema refuses them (rule 1).
@@ -790,7 +793,7 @@ function valueAt(file: unknown, path: string): unknown[] {
 const EVERY_MEMBER = readJson(join(P4H_PROFILES, 'valid', 'every-member.json')) as Json;
 
 /** The fields the form shows as JSON only (§6.10 rule 7). */
-const JSON_ONLY = ['compare.cycleNames', 'machineParams.channels', 'machineParams.variants', 'numbering.calls', 'numbering.references'];
+const JSON_ONLY = ['compare.cycleNames', 'machineParams.channels', 'machineParams.variants', 'numbering.calls', 'numbering.references', 'numbering.refuse'];
 const FIELD_KINDS: readonly ProfileFieldKind[] = ['text', 'pattern', 'integer', 'number', 'bool', 'choice', 'text-list', 'pattern-list', 'weights', 'rows', 'colors', 'json'];
 
 // ---------------------------------------------------------------------------------------------

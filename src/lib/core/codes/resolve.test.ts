@@ -189,6 +189,7 @@ describe('resolveCodeDbs', () => {
     expect(problems).toEqual([]);
     expect(Object.keys(dbs).sort()).toEqual([
       'brother',
+      'fagor-8065',
       'fanuc',
       'fanuc-lathe',
       'fanuc-lathe-b',

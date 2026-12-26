@@ -92,7 +92,9 @@ describe('T093: Klartext cycle 20 CONTOUR DATA', () => {
     // texts and the cycle manual of the TNC 640: G37 lists the contour labels, G62 sets the tolerance, G120
     // holds the values of the SL cycles G121 to G124 (cycle 20 there), G270 those of G125. G55 probes where
     // it is written (TNC 426 DIN/ISO manual p. 325).
-    expect(defActive).toEqual(['heidenhain CYCL DEF 20', 'heidenhain-iso G37', 'heidenhain-iso G55', 'heidenhain-iso G62', 'heidenhain-iso G120', 'heidenhain-iso G270']);
+    // D7.7: the Fagor blocks that run the active cycle at several points, and hold for their block only.
+    expect(defActive.filter((key) => key.startsWith('fagor-8065 '))).toEqual(['G160', 'G161', 'G162', 'G163', 'G164', 'G165'].map((code) => `fagor-8065 ${code}`));
+    expect(defActive.filter((key) => !key.startsWith('fagor-8065 '))).toEqual(['heidenhain CYCL DEF 20', 'heidenhain-iso G37', 'heidenhain-iso G55', 'heidenhain-iso G62', 'heidenhain-iso G120', 'heidenhain-iso G270']);
   });
 });
 

@@ -379,7 +379,7 @@ describe('wouldJoinBlocks', () => {
 
 describe('the built-in profiles', () => {
   it('ask for both options on every control', () => {
-    for (const id of ['fanuc-gcode', 'fanuc-lathe', 'haas', 'mazak', 'brother', 'okuma-osp', 'okuma-osp-mill', 'sinumerik', 'sinumerik-mill', 'heidenhain-klartext', 'heidenhain-iso']) {
+    for (const id of ['fanuc-gcode', 'fanuc-lathe', 'haas', 'mazak', 'brother', 'okuma-osp', 'okuma-osp-mill', 'sinumerik', 'sinumerik-mill', 'heidenhain-klartext', 'heidenhain-iso', 'fagor-8065']) {
       expect(raw(id).editing, id).toMatchObject({ forceUppercase: true, preventLineJoin: true });
     }
   });

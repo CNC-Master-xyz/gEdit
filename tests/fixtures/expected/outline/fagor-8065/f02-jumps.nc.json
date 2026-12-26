@@ -1,0 +1,15 @@
+{
+  "profile": "fagor-8065",
+  "items": [
+    {"kind":"program","line":1,"text":"%L HOLE_ROW","endLine":9},
+    {"kind":"comment","line":2,"text":"WRITTEN FOR GEDIT: jumps, repeats and block numbers"},
+    {"kind":"end","line":8,"text":"#RET"},
+    {"kind":"program","line":10,"text":"%JUMPS","endLine":28},
+    {"kind":"tool","line":12,"text":"T4","tool":"4","endLine":28},
+      {"kind":"subprogram-call","line":15,"text":"LL HOLE_ROW"},
+      {"kind":"label","line":22,"text":"N120 [FINISH]"},
+      {"kind":"label","line":25,"text":"N150 [BEGIN1]"},
+      {"kind":"label","line":26,"text":"N160 [END1]"},
+      {"kind":"end","line":27,"text":"M30"}
+  ]
+}

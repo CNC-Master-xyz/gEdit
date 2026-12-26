@@ -242,7 +242,7 @@ interface RoleContext {
   colonWords: Set<string>;
   number: RegExp;
   grammar: string;
-  /** The two Heidenhain languages: an axis or the tool may stand without a value, and a Q parameter behind an address has its colour. */
+  /** The two Heidenhain languages and Fagor: an axis or the tool may stand without a value, and a parameter behind an address has its colour. */
   bareLetters: boolean;
   heading: RegExp | undefined;
 }
@@ -254,6 +254,7 @@ function roleContext(cp: CompiledProfile, codes?: CodeDb): RoleContext {
   );
   const variableSource = cp.re.variables?.source;
   const heidenhainIso = cp.profile.grammar === 'heidenhain-iso';
+  const fagor = cp.profile.grammar === 'fagor';
   return {
     cp,
     own: letterAddresses(cp.profile),
@@ -261,7 +262,13 @@ function roleContext(cp: CompiledProfile, codes?: CodeDb): RoleContext {
     keywords: new Set(cp.keywords),
     codeWords: new Set(codes === undefined ? [] : wordCodes(codes, heidenhainIso ? HEIDENHAIN_ISO_CODE_LETTERS : ['G', 'M'])),
     addresses: codes === undefined ? null : new Set(addressNames(codes)),
-    longAddresses: new Map(heidenhainIso ? longAddressNames(cp.profile).map((name) => [name, longAddressRole(name, cp.profile)]) : []),
+    longAddresses: new Map(
+      heidenhainIso
+        ? longAddressNames(cp.profile).map((name) => [name, longAddressRole(name, cp.profile)])
+        : fagor
+          ? (cp.profile.syntax.longAddresses ?? []).map((name) => [name.toUpperCase(), 'number'])
+          : [],
+    ),
     variables: sticky(cp.re.variables),
     variablesWhole: variableSource === undefined ? null : new RegExp(`^(?:${variableSource})$`, cp.flags),
     systemVariables: sticky(cp.re.systemVariables),
@@ -272,7 +279,7 @@ function roleContext(cp: CompiledProfile, codes?: CodeDb): RoleContext {
     number: new RegExp(`${numberPattern(cp.profile, { signed: false })}(?:EX[+-]?\\d+)?`, 'iy'),
     colonWords: new Set((Array.isArray(cp.profile.syntax?.colonWords) ? cp.profile.syntax.colonWords : []).map((name) => name.toUpperCase())),
     grammar: cp.profile.grammar ?? 'iso',
-    bareLetters: cp.profile.grammar === 'klartext' || heidenhainIso,
+    bareLetters: cp.profile.grammar === 'klartext' || heidenhainIso || fagor,
     heading: cp.re.sectionHeading,
   };
 }
@@ -322,6 +329,8 @@ function assignmentRole(name: string, ctx: RoleContext): Role | null {
     if (own.axes.includes(upper)) return 'axis';
     if (own.arcCenter.includes(upper)) return 'arcCenter';
   }
+  // Fagor `X2=100`, `S1=500`: an axis or a spindle with a digit.
+  if (ctx.grammar === 'fagor' && /^[A-Z]\d$/.test(upper)) return addressRole(upper[0], ctx);
   if (/^G\d+$/.test(upper)) return 'gcode';
   if (/^M\d+$/.test(upper)) return 'mcode';
   if (ctx.variablesWhole?.test(name) === true) return 'variable';
@@ -429,7 +438,12 @@ function rolesOfLine(line: string, tokens: readonly NcToken[], ctx: RoleContext)
         break;
       }
       case 'expression':
-        paintFree(text, start, roles, ctx);
+        if (ctx.grammar === 'fagor' && text.endsWith(']')) {
+          // Fagor writes whole words in its brackets (`#EXBLK [G1 X30 F200, 2]`), and the editor colours them as words.
+          roles[start] = roles[end - 1] = 'operator';
+          const inner = text.slice(1, -1);
+          rolesOfLine(inner, tokenizeLine(inner, ctx.cp, { continuation: true }).tokens, ctx).forEach((role, i) => (roles[start + 1 + i] = role));
+        } else paintFree(text, start, roles, ctx);
         break;
       case 'call': {
         const open = text.indexOf('(');
@@ -458,7 +472,17 @@ function rolesOfLine(line: string, tokens: readonly NcToken[], ctx: RoleContext)
     }
   }
   if (ctx.grammar === 'heidenhain-iso') paintLabels(tokens, roles);
+  if (ctx.grammar === 'fagor') paintCalls(tokens, roles);
   return roles;
+}
+
+/** Fagor: the `L` that calls a subroutine (`L SLOT.NC`) is a statement; the tokenizer reads a letter and a text. */
+function paintCalls(tokens: readonly NcToken[], roles: (Role | null)[]): void {
+  tokens.forEach((token, i) => {
+    if (token.kind === 'word' && token.address === 'L' && token.valueText === undefined && tokens[i + 1]?.kind === 'whitespace' && tokens[i + 2]?.kind === 'text') {
+      fill(roles, token.start, tokens[i + 2].start, 'keyword');
+    }
+  });
 }
 
 /** Heidenhain DIN/ISO: the label word of `G98 L4` and the whole call `L4,3` have the colour of a label. */

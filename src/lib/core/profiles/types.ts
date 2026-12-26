@@ -129,6 +129,14 @@ export interface NumberingOptions {
    * `'caller'` reference points into; nothing else reads them.
    */
   calls?: CallRule[];
+  /**
+   * D7.7: lines that name a block in a way gEdit does not follow (Fagor `$GOTO N[P1]`, whose
+   * target is worked out while the program runs). Where one of these patterns matches a line
+   * outside its comments, Renumber and Remove Block Numbers refuse the program and name the line.
+   * A list that is there, even an empty one, also refuses a block number in the middle of a block
+   * and the unknown stored text of `syntax.macros`. Absent: such a line is asked about or listed.
+   */
+  refuse?: Pattern[];
 }
 
 /**
@@ -145,6 +153,12 @@ export interface ReferenceRule {
   addresses: string[];
   rewrite?: boolean;
   program?: ReferenceProgram;
+  /**
+   * D7.7: the values stand in the bracket behind the trigger, each one an address of the rule
+   * and a number, separated by commas (Fagor `#RPT [N10,N20,3]`). Such a value is found beside the
+   * plain words of the line.
+   */
+  inBrackets?: boolean;
 }
 
 /**
@@ -334,7 +348,7 @@ export interface Profile {
    * two-letter addresses with `=`; Sinumerik comments with `;`, keeps `( … )` for call
    * arguments and strings, and labels a block with `NAME:`.
    */
-  grammar: 'iso' | 'heidenhain-iso' | 'klartext' | 'okuma' | 'sinumerik';
+  grammar: 'iso' | 'heidenhain-iso' | 'klartext' | 'okuma' | 'sinumerik' | 'fagor';
   /** Id of the code database this profile reads (`data/codes/<codes>.json`). */
   codes: string;
   files: {
@@ -375,6 +389,13 @@ export interface Profile {
      * Default false: Fanuc has no strings, and a stray quote there is just a character.
      */
     strings?: boolean;
+    /**
+     * D7.7 (syntax-fagor §4.1). The character in front of a quote mark that makes it part of the
+     * string (Fagor `#MSG ["TOOL \"T1\" IS WORN"]`). The last quote mark of a line still closes the
+     * string, because a path may end in the same character (`#PATH ["C:\PRG\"]`). In such a dialect
+     * a bracket inside a string is text and closes no expression.
+     */
+    stringEscape?: string;
     /** `end: null` means the comment runs to the end of the line. */
     comments: { start: string; end: string | null }[];
     sectionHeading?: Pattern;
@@ -436,6 +457,13 @@ export interface Profile {
        * block number everywhere. Read by `core/nc/dataEntry.ts` and the crate's `data_entry.rs`.
        */
       dataEntry?: { code: string; word: string; values: number[]; end: string };
+      /**
+       * D7.7 (syntax-fagor §2.3): the character behind a block number that makes the block a jump
+       * target (Fagor `N90:`). It is part of the `blockNumber` token (`NcToken.mark`), so
+       * renumbering keeps it and removing the number takes it along. A program may hold `N10` and
+       * `N10:`: a jump to 10 then means the block with the mark (`references.ts`).
+       */
+      targetMark?: string;
     };
     decimalSeparator: '.' | ',';
     /** True when `X10` and `X10.` mean different values (Fanuc increment system). */
@@ -723,6 +751,47 @@ export interface Profile {
      * every view that shows a computed position then refuse the whole program and say so.
      */
     positionsUnread?: boolean;
+    /**
+     * D7.7 (syntax-fagor §3.5). True: gEdit reads the words of this dialect but not which `S` is a
+     * speed (Fagor writes angles, scale factors and spindle names with it). Scale Spindle Speeds
+     * then refuses the whole program and says so.
+     */
+    speedsUnread?: boolean;
+    /**
+     * D7.7 (syntax-fagor §2.2). True: the manuals do not say whether two names of this dialect that
+     * differ only in upper and lower case are the same. Convert Case then leaves labels, variables
+     * and expressions as written, beside the program names and texts it leaves everywhere.
+     */
+    keepNameCase?: boolean;
+    /**
+     * D7.7 (syntax-fagor §2.4). A comment over several lines: the statement that opens it and the
+     * one that closes it (Fagor `#COMMENT BEGIN`, `#COMMENT END`), each read where the words of a
+     * block begin (behind skip mark, block number and label). Both statements and every line
+     * between them are `comment` tokens; the state goes from line to line in
+     * `LineState.comment`. The nearest of the two statements above a line decides, so a
+     * second opening one changes nothing. No command numbers a line of such a comment.
+     */
+    blockComment?: { start: Pattern; end: Pattern };
+    /**
+     * D7.7 (syntax-fagor §4). A statement of the dialect's own language, whatever its name (Fagor
+     * `#MSG`, `$ENDIF`): where the pattern matches and no listed keyword does, the match is one
+     * `keyword` token with its text in upper case as the address. It has to start with a character
+     * that is no letter, digit or blank.
+     */
+    statements?: Pattern;
+    /**
+     * D7.7 (syntax-fagor §3.5). What may stand directly behind the number of the address (Fagor
+     * `M3.S1`: the spindle an M function is for). The pattern matches from the point on; the text
+     * behind the point is the token's `index` (`S1`) and no word of its own.
+     */
+    codeSuffix?: { address: string; pattern: Pattern };
+    /**
+     * D7.7 (syntax-fagor §4.3). The statement that gives a text a name (Fagor
+     * `#DEF "HOME"="G0 Z100"`), the name in the group `name`, the text in the group `text`. In such a dialect a text in quotes
+     * outside a statement stands for the code stored under that name. Renumber and Remove Block
+     * Numbers refuse a program that uses a name it does not define.
+     */
+    macros?: Pattern;
     /**
      * D7.4. True: gEdit does not read every kind of block of this dialect, and a name without
      * quotes in such a block would be taken for words. Scale Spindle Speeds, Insert Spaces and
@@ -1112,6 +1181,10 @@ export interface CompiledProfile {
       /** Wave Y G5: `CallRule.external`; optional for a hand-built profile. */
       external?: boolean;
     }[];
+    /** D7.7: `numbering.refuse`, compiled; absent when the profile has none. */
+    refuse?: RegExp[];
+    /** D7.7: `syntax.macros`, compiled; absent when the profile has none. */
+    macros?: RegExp;
     commentFilter?: RegExp;
   };
   /** `syntax.keywords`, upper-cased and longest first, so the tokenizer can match greedily. */

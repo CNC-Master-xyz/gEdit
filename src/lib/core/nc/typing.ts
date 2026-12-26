@@ -12,6 +12,8 @@
 // previous line is tokenized for the one bit of state the tokenizer carries (a Klartext line
 // that ends with `~`; it depends on that line alone).
 //
+// Where the profile sets `syntax.keepNameCase` (Fagor, D7.7) labels and variables are kept too.
+//
 // Line joins. Backspace in column 1 and Delete at the end of a line join two blocks, which
 // on a control is a different program. Both are refused for an empty selection and give a
 // hint, with or without a word-delete chord (Ctrl, Alt, Cmd); a selection that contains a line
@@ -19,7 +21,7 @@
 
 import type { CompiledProfile } from '$lib/core/profiles/types';
 import { tokenizeLine } from './tokenizer';
-import type { TokenKind } from './types';
+import type { LineState, TokenKind } from './types';
 
 /** The token kinds whose text is never upper-cased (AD-30). */
 export const KEPT_KINDS: ReadonlySet<TokenKind> = new Set<TokenKind>(['comment', 'string', 'text']);
@@ -72,6 +74,14 @@ export interface TypingSite {
   before: string;
   after: string;
   previousLine: string | null;
+  /** D7.7: the line stands in a comment over several lines (`inBlockComment`), so all of it is text. */
+  inComment?: boolean;
+}
+
+/** The state the site's line begins in, for the tokenizer. */
+export function stateOfSite(site: TypingSite, cp: CompiledProfile): LineState | undefined {
+  if (site.inComment === true) return { continuation: false, comment: true };
+  return site.previousLine === null ? undefined : tokenizeLine(site.previousLine, cp).state;
 }
 
 /**
@@ -81,7 +91,7 @@ export interface TypingSite {
  */
 export function keepsCase(site: TypingSite, ch: string, cp: CompiledProfile): boolean {
   const line = site.before + ch + site.after;
-  const prev = site.previousLine === null ? undefined : tokenizeLine(site.previousLine, cp).state;
+  const prev = stateOfSite(site, cp);
   const at = site.before.length;
   const kept = keptAt(line, at, cp, prev);
   if (kept) return true;
@@ -96,10 +106,20 @@ function keptAt(line: string, at: number, cp: CompiledProfile, prev: ReturnType<
   for (const token of tokenizeLine(line, cp, prev).tokens) {
     if (token.start > at) break;
     if (token.end > at) {
+      if (cp.profile.syntax?.keepNameCase === true && isNameToken(token)) return true;
       return KEPT_KINDS.has(token.kind) || inQuotes(line, token.start, at, cp) || isProgramName(token.text, cp);
     }
   }
   return false;
+}
+
+/**
+ * D7.7 (`syntax.keepNameCase`): a label, a variable, and a bracket that holds one name only, because a
+ * jump writes its label so (`$GOTO [Loop1]`). The formula in `X[P1*2]` is code like the word itself.
+ */
+function isNameToken(token: { kind: TokenKind; text: string }): boolean {
+  if (token.kind === 'label' || token.kind === 'variable') return true;
+  return token.kind === 'expression' && /^\[[A-Za-z0-9]*\]?$/.test(token.text);
 }
 
 /**

@@ -104,6 +104,8 @@ const OKUMA = { grammar: 'okuma', likely: 'okuma-osp', dialect: 'Okuma' } as con
 const OKUMA_MILL = 'okuma-osp-mill';
 const FANUC = { grammar: 'iso', likely: 'fanuc-gcode', dialect: 'Fanuc' } as const;
 const FANUC_LATHE = { grammar: 'iso', likely: 'fanuc-lathe', dialect: 'Fanuc' } as const;
+/** Fagor CNC 8065 and 8070 (D7.7); the milling profile is the only one. */
+const FAGOR = { grammar: 'fagor', likely: 'fagor-8065', dialect: 'Fagor' } as const;
 
 /**
  * The evidence, tried in this order. Every pattern is anchored at the line start and reads
@@ -157,14 +159,14 @@ const EVIDENCE: readonly Evidence[] = [
   { ...SINUMERIK, kind: 'marker', re: /^[^(;]*=[ \t]*(?:AC|IC|DC|ACP|ACN)[ \t]*\(/i },
   { ...SINUMERIK, kind: 'marker', re: /^[^(;]*(?<![A-Z0-9_$])MSG[ \t]*\([ \t]*"/i },
   { ...SINUMERIK, kind: 'marker', re: /^[^(;]*(?<![A-Z0-9_$])T\d*[ \t]*=[ \t]*"/i },
-  { ...SINUMERIK, kind: 'marker', re: /^[^(;]*(?<![A-Z0-9_$])(?:MCALL|TRAORI|TRAFOOF|WORKPIECE[ \t]*\()/i },
+  { ...SINUMERIK, kind: 'marker', re: /^[^(;]*(?<![A-Z0-9_$#])(?:MCALL|TRAORI|TRAFOOF|WORKPIECE[ \t]*\()/i },
   { ...SINUMERIK, kind: 'marker', re: /^[^(;]*(?<![A-Z0-9_$])CR[ \t]*=/i, spares: ['okuma'] },
   // Okuma: sequence names (a Sinumerik line may start with a command such as `NORM`), LAP
   // calls by name, subprogram calls (Sinumerik has `CALL` too) and returns, the `$`
   // continuation line (a Sinumerik line may start with a `$` system variable)…
-  { ...OKUMA, kind: 'marker', re: /^[ \t]*(?:\/[ \t]*)?N[A-Z][A-Z0-9]{0,4}(?=[ \t]|$)/i, spares: ['sinumerik'] },
-  { ...OKUMA, kind: 'marker', re: /^[^(;]*(?<![A-Z])G0*8[5-8][ \t]*N[A-Z][A-Z0-9]{0,3}(?![A-Z0-9])/i },
-  { ...OKUMA, kind: 'marker', re: /^[^(;]*(?<![A-Z])(?:CALL|MODIN)[ \t]+O[A-Z0-9]{1,4}(?![A-Z0-9_])/i, spares: ['sinumerik'] },
+  { ...OKUMA, kind: 'marker', re: /^[ \t]*(?:\/[ \t]*)?N[A-Z][A-Z0-9]{0,4}(?=[ \t]|$)/i, spares: ['sinumerik', 'fagor'] },
+  { ...OKUMA, kind: 'marker', re: /^[^(;]*(?<![A-Z])G0*8[5-8][ \t]*N[A-Z][A-Z0-9]{0,3}(?![A-Z0-9])/i, spares: ['fagor'] },
+  { ...OKUMA, kind: 'marker', re: /^[^(;]*(?<![A-Z])(?:CALL|MODIN)[ \t]+O[A-Z0-9]{1,4}(?![A-Z0-9_])/i, spares: ['sinumerik', 'fagor'] },
   { ...OKUMA, kind: 'marker', re: /^[ \t]*(?:N\w+[ \t]+)?(?:RTS|MODOUT)(?![A-Z0-9])/i },
   // (the two `$` forms are exactly the `detect.content` rules of `okuma-osp.json`: letter-value
   // words after the `$`, with or without a blank — a `$ <text>` comment line of another ISO
@@ -188,7 +190,7 @@ const EVIDENCE: readonly Evidence[] = [
   // but its `#` variables; a Siemens program may name a variable `SB`)…
   // (Heidenhain DIN/ISO writes a polar arc `G15 H+30`; without its sign it looks the same)
   { ...OKUMA, kind: 'marker', re: /^[^(;]*(?<![A-Z])G0*1[56][ \t]*H\d/i, spares: ['heidenhain-iso'] },
-  { ...OKUMA, kind: 'marker', re: /^(?![^(;]*(?<![A-Z])G0*4[34](?![\d.]))[^(;]*(?<![A-Z])G0*56[ \t]*H\d/i },
+  { ...OKUMA, kind: 'marker', re: /^(?![^(;]*(?<![A-Z])G0*4[34](?![\d.]))[^(;]*(?<![A-Z])G0*56[ \t]*H\d/i, spares: ['fagor'] },
   { ...OKUMA, kind: 'marker', re: /^[^(;]*(?<![A-Z0-9_$])SB[ \t]*=/i, spares: ['sinumerik'] },
   // …and its G71/G72 thread cycle, which carries a thread height H and a first cut D and
   // no P: a Fanuc G71/G72 is a roughing cycle, and a feed script would take its lead for
@@ -197,6 +199,8 @@ const EVIDENCE: readonly Evidence[] = [
     ...OKUMA,
     kind: 'marker',
     re: /^(?=[^(;]*(?<![A-Z])H[-+]?[.\d])(?=[^(;]*(?<![A-Z])D[-+]?[.\d])(?![^(;]*(?<![A-Z])P[-+]?[.\d])[^(;]*(?<![A-Z])G0*7[12](?![\d.])/i,
+    // On Fagor `G71` is millimetres, `D` the tool offset and `H` a signal to the machine.
+    spares: ['fagor'],
   },
   // Fanuc: a lathe cycle that names its contour by P and Q (Okuma's G71/G72 are thread
   // cycles and take neither), and macro variables.
@@ -204,8 +208,18 @@ const EVIDENCE: readonly Evidence[] = [
     ...FANUC_LATHE,
     kind: 'marker',
     re: /^(?=[^(;]*(?<![A-Z])P[ \t]*\d)(?=[^(;]*(?<![A-Z])Q[ \t]*\d)[^(;]*(?<![A-Z])G0*7[0-2](?![\d.])/i,
+    spares: ['fagor'],
   },
   { ...FANUC, kind: 'marker', re: /^[^(;]*(?<![A-Z0-9_$])#\d+[ \t]*=/i },
+  // Fagor (D7.7): exactly the `detect.content` rules of `fagor-8065.json`. A flow word (`$IF`), a
+  // statement (`#MSG`), a local subroutine (`%L NAME`), a system variable (`V.A.ORGT[1].X`), an origin or
+  // a radius written with `=`, and an M function for one spindle (`M3.S1`).
+  { ...FAGOR, kind: 'marker', re: /^[^(;"]*(?<![A-Z0-9_$])\$(?:ENDSWITCH|CONTINUE|ENDWHILE|DEFAULT|ELSEIF|ENDFOR|SWITCH|BREAK|ENDDO|ENDIF|WHILE|CASE|ELSE|GOTO|FOR|DO|IF)(?![A-Z0-9_\[=])/i },
+  { ...FAGOR, kind: 'marker', re: /^[^(;"]*(?<![A-Z0-9_$#[])#(?:WARNINGSTOP|RETDSBLK|ROUNDPAR|TANGCTRL|TANGFEED|ASPLINE|COMMENT|CONTJOG|TFOLLOW|WARNING|DELETE|DFHOLD|EFHOLD|FOLLOW|INCJOG|MASTER|PWMOUT|RENAME|SELECT|SIGNAL|SPLINE|SWTOUT|UNLINK|UNPARK|UNSYNC|VIRTAX|ABORT|ANGAX|CLEAR|DSBLK|DSTOP|ERROR|ESBLK|ESTOP|EXBLK|FLUSH|MCALL|MDOFF|PCALL|PROBE|REPOS|SCALE|SERVO|SLOPE|TSYNC|AXIS|CALL|DGWZ|EXEC|FACE|FREE|INIT|LINK|MEET|MOVE|PARK|PATH|POLY|RTCP|SYNC|TCAM|TIME|TOOL|WAIT|ACS|CAM|CAX|CYL|DEF|HSC|KIN|MCS|MPG|MSG|RET|RPT|SET|TLC|CD|CS)(?!\s*=)(?![A-Z0-9_])/i },
+  { ...FAGOR, kind: 'marker', re: /^%L\s+[A-Z0-9]/i },
+  { ...FAGOR, kind: 'marker', re: /^[^(;"]*(?<![A-Z0-9_$.])V\.(?:\[[^\]]*\]\.)?(?:MPMAN|MPA|MPG|MPK|MPM|MTB|PLC|SP|TM|A|C|E|G|P|S)\.[A-Z]/i },
+  { ...FAGOR, kind: 'marker', re: /^[^(;"]*(?<![A-Z0-9_$])G(?:159|263)\s*=\s*[\dP\[.]/i },
+  { ...FAGOR, kind: 'marker', re: /^[^(;"]*(?<![A-Z0-9_$])M(?:0?[345]|19|4[1-4])\.S\d?(?![A-Z0-9_])/i },
 ];
 
 /**

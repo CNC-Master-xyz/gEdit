@@ -53,7 +53,7 @@
 // splits the whole text — it walks the first 400 non-empty lines and stops. Rule 6 walks the
 // rest line by line, without keeping them.
 
-import { maskComments } from '$lib/core/nc/mask';
+import { maskReader } from '$lib/core/nc/mask';
 import type { CompiledProfile, MachineParamsDecl, Pattern, VariantDecl } from './types';
 
 /** How many non-empty lines of a file are scored (the M0 limit, kept). */
@@ -551,8 +551,9 @@ export function detectVariants(
   const matched = variants.map((variant) => variant.choices.map((choice) => choice.rules.map(() => false)));
 
   if (open > 0) {
+    const mask = maskReader(cp);
     for (const line of firstLines(text, MAX_SNIFF_LINES)) {
-      const masked = maskComments(line, cp).trim();
+      const masked = mask(line).trim();
       if (masked === '') continue;
       for (let v = 0; v < variants.length; v++) {
         const choices = variants[v].choices;

@@ -104,8 +104,9 @@ function kindsOf(profileId: string, lines: readonly string[], machine?: MachineC
   let before = interp.state();
   return lines.map((text, i) => {
     const result = tokenizeLine(text, cp, lineState);
+    const inComment = lineState?.comment === true;
     lineState = result.state;
-    interp.update(result.tokens, i + 1, maskComments(text, cp));
+    interp.update(result.tokens, i + 1, maskComments(text, cp, inComment));
     const after = interp.state();
     const kind = motionOfLine(result.tokens, before, after, cp, db);
     before = after;
@@ -243,6 +244,7 @@ describe('the arc flag in the code databases', () => {
     sinumerik: ['CIP', 'CT', 'G2', 'G3'],
     // BL-templates-data (T155): the milling database extends `sinumerik` and inherits its arcs.
     'sinumerik-mill': ['CIP', 'CT', 'G2', 'G3'],
+    'fagor-8065': ['G2', 'G3', 'G8', 'G9'],
     // D7.4: the colour of a line needs the word "arc" only; the direction is not marked (geometryFlags.test.ts).
     'heidenhain-iso': ['APPR CT', 'APPR LCT', 'APPR PCT', 'APPR PLCT', 'DEP CT', 'DEP LCT', 'DEP PLCT', 'FC', 'FCT', 'G12', 'G13', 'G15', 'G16', 'G2', 'G3', 'G5', 'G6'],
     heidenhain: ['APPR CT', 'APPR LCT', 'APPR PCT', 'APPR PLCT', 'C', 'CP', 'CR', 'CT', 'CTP', 'DEP CT', 'DEP LCT', 'DEP PLCT'],

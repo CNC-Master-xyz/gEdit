@@ -42,6 +42,7 @@ describe('built-in code databases', () => {
     // the system-B variant a machine can switch to (AD-17, AD-31).
     expect(Object.keys(BUILTIN_CODE_DB_JSON).sort()).toEqual([
       'brother',
+      'fagor-8065',
       'fanuc',
       'fanuc-lathe',
       'fanuc-lathe-b',
@@ -702,7 +703,8 @@ describe('the database against the rest of the app', () => {
       const opened = openFixture(rel);
       if (opened.refused !== null) continue;
       const text = editorText(opened.text);
-      const id = detectProfile(profiles, `/work/${rel}`, opened.text, 'fanuc-gcode');
+      // D7.7: a plain Fagor program opens as another dialect until its profile is set by hand.
+      const id = rel === 'nc/fagor-8065/f01-plate.nc' ? 'fagor-8065' : detectProfile(profiles, `/work/${rel}`, opened.text, 'fanuc-gcode');
       const cp = profiles.find((p) => p.profile.id === id);
       if (!cp) continue;
       const db = anyDbOf(cp);

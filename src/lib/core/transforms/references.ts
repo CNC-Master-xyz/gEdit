@@ -73,7 +73,7 @@
 // makes no block number a duplicate; `ProgramScan.data` marks the rows.
 
 import { dataEntryOf, dataEntryStep } from '$lib/core/nc/dataEntry';
-import { tokenizeLine } from '$lib/core/nc/tokenizer';
+import { lexSpec, stringEndAt, tokenizeLine } from '$lib/core/nc/tokenizer';
 import { contextBefore, documentOf } from './fragment';
 import type { Msg } from '$lib/app/types';
 import type { LineState, NcToken } from '$lib/core/nc/types';
@@ -303,7 +303,8 @@ export function referencesOn(
     if (!computed) continue;
     (carried ??= []).push({ address: token.address, start: next.start, end: next.end, text: next.text });
   }
-  if (carried === null) return [];
+  const inBrackets = bracketReferencesOn(tokens, line, cp);
+  if (carried === null) return inBrackets;
 
   const masked = maskedOf(line, tokens);
   const byText = comparesByText(cp);
@@ -342,7 +343,201 @@ export function referencesOn(
       ambiguous: twice.has(address),
     });
   }
-  return found;
+  return inBrackets.length === 0 ? found : [...found, ...inBrackets].sort((a, b) => a.start - b.start);
+}
+
+/**
+ * D7.7 (`numbering.references[].inBrackets`): the block numbers in the bracket that follows the
+ * rule's trigger. The tokenizer reads `[N10,N20,3]` as one expression, so the words in it are found
+ * here: a listed address with plain digits behind it, not part of a longer name and not in a string.
+ * Fagor `#RPT [N10,N20,3]` gives `10` and `20`; two of them are two references, not one that is
+ * ambiguous, because the statement takes two.
+ */
+function bracketReferencesOn(tokens: NcToken[], line: string, cp: CompiledProfile): ReferenceWord[] {
+  const out: ReferenceWord[] = [];
+  let masked: string | null = null;
+  cp.re.references.forEach((rule, index) => {
+    if (cp.profile.numbering?.references?.[index]?.inBrackets !== true) return;
+    masked ??= maskedOf(line, tokens);
+    const match = rule.trigger.exec(masked);
+    if (match === null) return;
+    const from = match.index + match[0].length;
+    const bracket = tokens.find((token) => token.kind === 'expression' && token.start >= from);
+    if (bracket === undefined || line.slice(from, bracket.start).trim() !== '') return;
+    const byText = comparesByText(cp);
+    // A string is stepped over: a name in it is no block number.
+    for (const word of bracket.text.matchAll(/"[^"]*"?|(?<![A-Za-z0-9_.])([A-Za-z]+)\s*(\d+)(?![A-Za-z0-9_.])/g)) {
+      const address = word[1] === undefined ? undefined : cp.flags === '' ? word[1] : word[1].toUpperCase();
+      if (address === undefined || !rule.addresses.includes(address)) continue;
+      const text = word[2];
+      const end = bracket.start + (word.index ?? 0) + word[0].length;
+      out.push({
+        address,
+        start: end - text.length,
+        end,
+        text,
+        target: targetOf(text),
+        key: blockKeyOf(text, byText),
+        rewrite: ruleRewrites(cp, index),
+        program: ruleProgram(cp, index),
+        ambiguous: false,
+      });
+    }
+  });
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Jump targets with a mark, and what the numbering commands refuse (D7.7)
+// ---------------------------------------------------------------------------
+//
+// A Fagor program knows two kinds of block number: `N90` has no effect, `N90:` is a jump target, and
+// the same number may stand once with the colon and once without it (`syntax.blockNumber.targetMark`).
+// A jump names the block with the mark where there is one. Without one it names the plain `N90`: the
+// 8070 examples write a repeat target that way, against the rule of the manual, and a renumber that
+// left such a target alone would break the program.
+
+/** The scan with every plain number set aside that also stands with the target mark in the same program. */
+export function withTargetMarks(scan: ProgramScan, cp: CompiledProfile): ProgramScan {
+  if (typeof cp.profile.syntax?.blockNumber?.targetMark !== 'string' || scan.marked === null) return scan;
+  const marked = scan.marked;
+  const targets: Set<BlockKey>[] = scan.segments.map(() => new Set());
+  scan.keys.forEach((key, row) => {
+    if (key !== null && marked[row] === 1) targets[scan.segmentOf[row]].add(key);
+  });
+  const keys = scan.keys.map((key, row) => (key !== null && marked[row] !== 1 && targets[scan.segmentOf[row]].has(key) ? `plain ${key}` : key));
+  const segments: Map<BlockKey, NumberSite>[] = scan.segments.map(() => new Map());
+  keys.forEach((key, row) => {
+    if (key === null) return;
+    const counts = segments[scan.segmentOf[row]];
+    const site = counts.get(key);
+    if (site === undefined) counts.set(key, { count: 1, row, lastRow: row });
+    else {
+      site.count++;
+      site.lastRow = row;
+    }
+  });
+  return { ...scan, keys, segments };
+}
+
+/** Why Renumber and Remove Block Numbers leave a program alone, and the document line it is about. */
+export interface NumberingRefusal {
+  reason: 'reference' | 'numberInBlock' | 'macro' | 'comment';
+  line: number;
+  /** The text the line is refused for, as it is written. */
+  text: string;
+}
+
+/**
+ * D7.7: the first line of the program (the document where there is one) that a run which changes
+ * block numbers cannot be sure of, or null. Only where the profile says so (`numbering.refuse`):
+ *
+ *  - `reference`: a pattern of `numbering.refuse` matches the line outside its comments. The
+ *    profile lists the reference forms its rules do not follow (`$GOTO N[P1]`).
+ *  - `numberInBlock`: a block number that does not stand at the head of its block and that no rule
+ *    reads. Fagor allows `G1 X10 N40`; a second number in front of such a block would be wrong.
+ *  - `macro`: a stored text is used that this program does not define (`syntax.macros`), so nobody
+ *    knows whether it jumps.
+ *  - `comment`: a comment over several lines that nothing closes.
+ */
+export function numberingRefusal(lines: readonly string[], ctx: TransformContext): NumberingRefusal | null {
+  const cp = ctx.cp;
+  const patterns = cp.re.refuse;
+  if (patterns === undefined) return null;
+  const document = documentOf(ctx, lines);
+  const text = document ?? lines;
+  const firstLine = document !== null ? 1 : Math.max(1, Math.trunc(ctx.firstLine));
+  const prefix = cp.profile.syntax.blockNumber.prefix ?? 'N';
+  const addresses = referenceAddresses(cp);
+  const defined = new Set<string>();
+  let state: LineState | undefined;
+  let opened = -1;
+  for (let row = 0; row < text.length; row++) {
+    const line = text[row];
+    const inComment = state?.comment === true;
+    const { tokens, state: next } = tokenizeLine(line, cp, state);
+    state = next;
+    if (next.comment === true && !inComment) opened = row;
+    const refuse = (reason: NumberingRefusal['reason'], found: string): NumberingRefusal => ({ reason, line: firstLine + row, text: found.trim() });
+
+    const masked = maskedOf(line, tokens);
+    // A text in quotes names no block (`#MSG ["USE $GOTO"]`), so the patterns see blanks there.
+    const bare = blankStrings(masked, cp);
+    for (const re of patterns) {
+      const match = re.exec(bare);
+      if (match !== null) return refuse('reference', match.groups?.text ?? match[0]);
+    }
+
+    let words: ReferenceWord[] | null = null;
+    for (const token of tokens) {
+      if (token.kind !== 'word' || token.address !== prefix) continue;
+      words ??= referencesOn(tokens, line, cp, addresses);
+      const start = token.end - (token.valueText?.length ?? 0);
+      if (!words.some((word) => word.address === prefix && word.start === start)) return refuse('numberInBlock', token.text);
+    }
+
+    if (cp.re.macros !== undefined) {
+      const stored = macrosDefinedOn(masked, cp.re.macros);
+      for (const { name, text: body } of stored) {
+        if (namesBlock(body, cp)) return refuse('reference', body);
+        // `"GO"="\"HOME\" X10"`: a stored text that uses another one.
+        for (const inner of body.matchAll(/\\"([^"\\]*)\\"/g)) if (!defined.has(inner[1])) return refuse('macro', `"${inner[1]}"`);
+        defined.add(name);
+      }
+      if (stored.length === 0) {
+        const macro = macroUsedOn(tokens);
+        if (macro !== null && !defined.has(macro.text.replace(/^"|"$/g, ''))) return refuse('macro', macro.text);
+      }
+    }
+  }
+  if (state?.comment === true && opened >= 0) return { reason: 'comment', line: firstLine + opened, text: text[opened].trim() };
+  return null;
+}
+
+/** `masked` with the text inside its quote marks blanked, same length. */
+function blankStrings(masked: string, cp: CompiledProfile): string {
+  const spec = lexSpec(cp);
+  if (cp.profile.syntax?.strings !== true) return masked;
+  let out = '';
+  let copied = 0;
+  for (let open = masked.indexOf('"'); open >= 0; open = masked.indexOf('"', copied)) {
+    const end = stringEndAt(masked, open, masked.length, spec);
+    const closed = end > open + 1 && masked[end - 1] === '"';
+    out += `${masked.slice(copied, open + 1)}${' '.repeat(Math.max(0, end - open - (closed ? 2 : 1)))}${closed ? '"' : ''}`;
+    copied = end;
+  }
+  return copied === 0 ? masked : out + masked.slice(copied);
+}
+
+/** Whether a stored text holds a block number, or names one in any way. */
+function namesBlock(text: string, cp: CompiledProfile): boolean {
+  if ((cp.re.refuse ?? []).some((re) => re.test(text)) || cp.re.references.some((rule) => rule.trigger.test(text))) return true;
+  const prefix = cp.profile.syntax.blockNumber.prefix ?? 'N';
+  return tokenizeLine(text, cp).tokens.some((token) => token.kind === 'blockNumber' || (token.kind === 'word' && token.address === prefix));
+}
+
+/** The stored texts a line defines (`syntax.macros`); one Fagor `#DEF` may define several. */
+export function macrosDefinedOn(masked: string, re: RegExp): { name: string; text: string }[] {
+  const found: { name: string; text: string }[] = [];
+  for (let from = 0; ; ) {
+    const match = re.exec(masked.slice(from));
+    if (match === null || match[0].length === 0) return found;
+    if (match.groups?.name !== undefined) found.push({ name: match.groups.name, text: match.groups.text ?? '' });
+    from += match.index + match[0].length;
+  }
+}
+
+/**
+ * The first string of a block that no statement takes: on a control with macros it is the name of a
+ * stored text (`"HOME"`), which stands for a part of the program. A string behind a keyword, or in
+ * the bracket of one, is its argument.
+ */
+export function macroUsedOn(tokens: readonly NcToken[]): NcToken | null {
+  for (const token of tokens) {
+    if (token.kind === 'keyword') return null;
+    if (token.kind === 'string') return token;
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -528,6 +723,8 @@ export interface ProgramScan {
    * and whose key is null; null when the file has none.
    */
   data: Uint8Array | null;
+  /** D7.7: 1 for every row whose block number carries the target mark (`N90:`); null when the file has none. */
+  marked: Uint8Array | null;
   /** Per program: block key → where it stands. */
   segments: Map<BlockKey, NumberSite>[];
 }
@@ -543,6 +740,7 @@ const NO_SCAN: ProgramScan = {
   byText: false,
   keys: [],
   data: null,
+  marked: null,
   segments: [],
 };
 
@@ -595,6 +793,7 @@ export function scanProgram(lines: readonly string[], ctx: TransformContext): Pr
   let state: LineState | undefined;
   const rule = dataEntryOf(cp);
   let data: Uint8Array | null = null;
+  let marked: Uint8Array | null = null;
   // Read from its line 1 a document starts outside; a bare fragment may start inside.
   let inData = rule !== null && document === null && contextBefore(ctx, lines).dataEntry;
 
@@ -623,6 +822,7 @@ export function scanProgram(lines: readonly string[], ctx: TransformContext): Pr
     const key = isData ? null : blockKeyOfTokens(tokens, byText);
     if (key !== null) {
       keys[row] = key;
+      if (tokens.some((token) => token.kind === 'blockNumber' && token.mark !== undefined)) (marked ??= new Uint8Array(scanned.length))[row] = 1;
       const site = segments[segment].get(key);
       if (site === undefined) segments[segment].set(key, { count: 1, row, lastRow: row });
       else {
@@ -638,7 +838,7 @@ export function scanProgram(lines: readonly string[], ctx: TransformContext): Pr
     if (first === 0) first = firstLine + row;
   }
 
-  return { scanned, firstLine, unchecked, found, count, first, segmentOf, byText, keys, data, segments };
+  return { scanned, firstLine, unchecked, found, count, first, segmentOf, byText, keys, data, marked, segments };
 }
 
 /**

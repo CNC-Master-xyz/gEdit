@@ -1,0 +1,22 @@
+{
+  "profile": "fagor-8065",
+  "items": [
+    {"kind":"program","line":1,"text":"%L SLOT_X5","endLine":6},
+    {"kind":"comment","line":2,"text":"WRITTEN FOR GEDIT: calls of subroutines and programs"},
+    {"kind":"end","line":6,"text":"#RET"},
+    {"kind":"program","line":7,"text":"%L FACE2","endLine":9},
+    {"kind":"end","line":9,"text":"M17"},
+    {"kind":"program","line":10,"text":"%L MAIN_2","endLine":12},
+    {"kind":"end","line":12,"text":"M29"},
+    {"kind":"program","line":13,"text":"%CALLS","endLine":36},
+    {"kind":"tool","line":16,"text":"T10","tool":"10","endLine":36},
+      {"kind":"subprogram-call","line":18,"text":"LL SLOT_X5"},
+      {"kind":"subprogram-call","line":19,"text":"L FACE2.NC"},
+      {"kind":"subprogram-call","line":20,"text":"L C:\\CNC8070\\USERS\\PRG\\M30_T5.NC"},
+      {"kind":"subprogram-call","line":21,"text":"#CALL SLOT_X5"},
+      {"kind":"subprogram-call","line":22,"text":"#PCALL SLOT_X5"},
+      {"kind":"subprogram-call","line":23,"text":"#MCALL SLOT_X5"},
+      {"kind":"subprogram-call","line":29,"text":"#EXEC [\"SECOND.NC\""},
+      {"kind":"end","line":35,"text":"M30"}
+  ]
+}

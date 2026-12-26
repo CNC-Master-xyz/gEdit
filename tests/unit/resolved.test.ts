@@ -439,6 +439,7 @@ describe('the resolved fixtures', () => {
       'okuma-osp-mill',
       'sinumerik',
       'sinumerik-mill',
+      'fagor-8065',
     ]);
   });
 

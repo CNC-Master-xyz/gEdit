@@ -171,6 +171,8 @@ interface Walk {
   tokens: NcToken[];
   /** The line is the tail of the block above (`~` or `$`). */
   tail: boolean;
+  /** D7.7: the line belongs to a comment over several lines, its first and its last line included. */
+  comment: boolean;
 }
 
 /** Tokenizes the scope once, carrying the state from line to line. */
@@ -179,9 +181,10 @@ function walk(lines: string[], ctx: TransformContext): Walk[] {
   let state: LineState | undefined = stateBefore(ctx);
   for (const line of lines) {
     const tail = state?.continuation === true || startsContinuation(line, ctx.cp);
+    const inside = state?.comment === true;
     const result = tokenizeLine(line, ctx.cp, state);
     state = result.state;
-    out.push({ line, tokens: result.tokens, tail });
+    out.push({ line, tokens: result.tokens, tail, comment: inside || state.comment === true });
   }
   return out;
 }
@@ -238,8 +241,9 @@ function runAdd(lines: string[], ctx: TransformContext): TransformResult {
   const rows = walk(lines, ctx);
   for (let i = 0; i < rows.length; i++) {
     lineMap[i] = i;
-    const { line, tokens, tail } = rows[i];
-    if (isBlank(line) || tail) continue;
+    const { line, tokens, tail, comment } = rows[i];
+    // A mark in front of `#COMMENT BEGIN` or `END` would leave the comment open or closed (D7.7).
+    if (isBlank(line) || tail || comment) continue;
 
     const present = tokens.filter((token) => token.kind === 'skip');
     if (present.length > 0) {

@@ -129,6 +129,7 @@ export function resolveChannelToken(p: ChannelParams, token: string): ChannelRef
  * So `MSG("WAITM(1,1,2)")` holds no wait and `MSG("G14")` starts no section.
  */
 export function maskForMarks(line: string, cp: CompiledProfile): string {
+  // Not told where a comment over several lines stands (D7.7): a dialect with one has no channels yet.
   const masked = maskComments(line, cp);
   if (!masked.includes('"')) return masked;
   let out = '';

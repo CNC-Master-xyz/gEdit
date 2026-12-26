@@ -60,7 +60,7 @@
 // Lines and columns are 1-based as in Monaco; spans are UTF-16 offsets as in `wordDiff`.
 
 import { diffLines } from '$lib/core/transforms/lineDiff';
-import { tokenizeLine } from '$lib/core/nc/tokenizer';
+import { stateAbove as stateOfLine, tokenizeLine } from '$lib/core/nc/tokenizer';
 import type { LineState, ModalState, NcToken } from '$lib/core/nc/types';
 import type { CompiledProfile } from '$lib/core/profiles/types';
 import { isDataLine, normalizedWords } from './index';
@@ -702,7 +702,7 @@ export interface PairReader {
 export function makePairReader(original: WordSide, modified: WordSide, options: CompareOptions): PairReader {
   // The state of the line above (a Klartext `~` continuation), as `wordMarkPairs` reads it.
   const stateAbove = (side: WordSide, line: number): LineState | undefined =>
-    line > 1 ? tokenizeLine(side.lines[line - 2] ?? '', side.cp).state : undefined;
+    stateOfLine((n) => side.lines[n - 1] ?? '', line, side.cp);
   const wordsOf = (side: WordSide, line: number): NcToken[] =>
     normalizedWords(side.lines[line - 1] ?? '', side.cp, options, side.ctx, stateAbove(side, line), isDataLine(side.ctx, line)).words;
   const sideOf = (side: AlignedSide): WordSide => (side === 'original' ? original : modified);

@@ -41,6 +41,7 @@ const GOLDEN: Record<string, [boolean, boolean, boolean, boolean, boolean, boole
   brother: [ON, ON, ON, OFF, ON, OFF], // inherited from fanuc-gcode
   'heidenhain-klartext': [ON, ON, ON, OFF, ON, OFF],
   'heidenhain-iso': [ON, ON, ON, OFF, ON, OFF],
+  'fagor-8065': [ON, ON, ON, OFF, ON, OFF],
   'okuma-osp': [ON, ON, ON, OFF, ON, OFF],
   'okuma-osp-mill': [ON, ON, ON, OFF, ON, OFF], // inherited from okuma-osp
   sinumerik: [ON, ON, ON, ON, ON, OFF],
@@ -56,6 +57,7 @@ const CYCLE_NAMES: Record<string, boolean> = {
   brother: false,
   'heidenhain-klartext': true,
   'heidenhain-iso': true, // D7.4: the free name of a cycle definition (`G200 DRILLING`)
+  'fagor-8065': false,
   'okuma-osp': false,
   'okuma-osp-mill': false,
   sinumerik: false,
@@ -73,6 +75,7 @@ const KEEP: Record<string, string[] | undefined> = {
   brother: ['^\\s*[O:]\\d+', '#\\s*(?:30(?:00|06)|6000)\\s*=', '\\([^)]*%'],
   'heidenhain-klartext': undefined,
   'heidenhain-iso': undefined, // D7.4: no comment of this format is read by the control
+  'fagor-8065': undefined, // D7.7: nor of this one
   // Review NC-7: `MSG (…)` and `G215 (…)` show their text to the operator.
   'okuma-osp': ['\\([^)]*%', '(?<![A-Z])(?:MSG|G0*215)(?![A-Z0-9])'],
   // D7.1: `G215` shows no text on a machining centre, `MSG (…)` does (syntax-okuma-mc.md §2.1).

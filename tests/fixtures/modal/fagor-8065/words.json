@@ -1,0 +1,110 @@
+{
+  "about": "Fagor CNC 8065/8070, milling: a comment over several lines changes nothing; the words behind a call, a builder subroutine, a hole pattern and inside a text are no codes; #CS, G73, #SCALE and #RTCP change how a position is read.",
+  "input": "../../nc/fagor-8065/f08-words.nc",
+  "states": [
+    {
+      "line": 5,
+      "after": {
+        "tool": "1",
+        "speed": "1000",
+        "feed": "200",
+        "groups": {
+          "spindle": "M3"
+        },
+        "distance": "absolute"
+      }
+    },
+    {
+      "line": 7,
+      "after": {
+        "tool": "1",
+        "speed": "1000",
+        "feed": "200",
+        "distance": "absolute"
+      }
+    },
+    {
+      "line": 9,
+      "after": {
+        "tool": "1",
+        "distance": "absolute"
+      }
+    },
+    {
+      "line": 10,
+      "after": {
+        "tool": "1"
+      }
+    },
+    {
+      "line": 11,
+      "after": {
+        "tool": "1"
+      }
+    },
+    {
+      "line": 13,
+      "after": {
+        "groups": {
+          "spindle": "M3"
+        }
+      }
+    },
+    {
+      "line": 14,
+      "after": {
+        "frame": "#CS ON"
+      }
+    },
+    {
+      "line": 15,
+      "after": {
+        "frame": null
+      }
+    },
+    {
+      "line": 16,
+      "after": {
+        "frame": "G73"
+      }
+    },
+    {
+      "line": 17,
+      "after": {
+        "frame": null
+      }
+    },
+    {
+      "line": 18,
+      "after": {
+        "tcp": "#RTCP ON"
+      }
+    },
+    {
+      "line": 19,
+      "after": {
+        "tcp": null
+      }
+    },
+    {
+      "line": 20,
+      "after": {
+        "activeCycle": "G81"
+      }
+    },
+    {
+      "line": 21,
+      "after": {
+        "tool": "1",
+        "activeCycle": "G81"
+      }
+    },
+    {
+      "line": 22,
+      "after": {
+        "activeCycle": null,
+        "distance": "incremental"
+      }
+    }
+  ]
+}

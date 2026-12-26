@@ -16,9 +16,9 @@
 
 import { lookupCode } from '$lib/core/codes/lookup';
 import type { CodeDb } from '$lib/core/codes/types';
-import { maskComments } from '$lib/core/nc/mask';
+import { maskReader } from '$lib/core/nc/mask';
 import { parseNumber } from '$lib/core/nc/numbers';
-import { lexSpec, tokenizeLine } from '$lib/core/nc/tokenizer';
+import { hasBlockComments, lexSpec, tokenizeLine } from '$lib/core/nc/tokenizer';
 import type { LineState, NcToken, NumericLiteral } from '$lib/core/nc/types';
 import type { CompiledProfile } from '$lib/core/profiles/types';
 import type { LineRange, ParseQueryResult, SearchFlags, SearchHit, SearchOptions, SearchQuery, WordOp } from './types';
@@ -158,7 +158,11 @@ export function patternOf(q: Extract<SearchQuery, { kind: 'text' }>): RegExp {
 /** A text query: the pattern on the line, minus the hits that lie in a comment. */
 function textScanner(cp: CompiledProfile, q: Extract<SearchQuery, { kind: 'text' }>): LineScanner {
   const pattern = patternOf(q);
+  const mask = maskReader(cp);
+  // A comment over several lines (D7.7): every line is masked then, for the state of the next one.
+  const carries = hasBlockComments(cp);
   return (line) => {
+    const masked = carries ? mask(line) : null;
     const hits: RawHit[] = [];
     let comments: number[] | null = null;
     pattern.lastIndex = 0;
@@ -171,7 +175,7 @@ function textScanner(cp: CompiledProfile, q: Extract<SearchQuery, { kind: 'text'
         continue;
       }
       if (!q.inComments) {
-        comments ??= commentRegions(line, maskComments(line, cp));
+        comments ??= commentRegions(line, masked ?? mask(line));
         if (overlaps(comments, start, end)) continue;
       }
       hits.push({ start, end, match });
@@ -293,10 +297,11 @@ function wordScanner(
   const addressOf = (token: NcToken): string | undefined =>
     token.incremental === true && token.address !== undefined ? prefix + token.address : token.address;
 
+  const carries = hasBlockComments(cp);
   let carry: LineState | undefined;
   return (line) => {
     if (!prefilter.test(line)) {
-      carry = skipState(line);
+      carry = carries ? tokenizeLine(line, cp, carry).state : skipState(line);
       return [];
     }
     const result = tokenizeLine(line, cp, carry);
@@ -417,7 +422,13 @@ export function findInLines(
   const scan = scannerFor(cp, q, o?.codes);
   const hits: SearchHit[] = [];
   const spans = o?.ranges === undefined ? [{ startLine: 1, endLine: lines.length }] : normalizeRanges(o.ranges, lines.length);
+  // D7.7: whether a line stands in a comment over several lines is told by the lines above it, so
+  // the lines between the ranges are read too, and what they hold is not a hit.
+  const carries = hasBlockComments(cp);
+  let read = 0;
   for (const span of spans) {
+    if (carries) for (; read < span.startLine - 1; read++) scan(lines[read]);
+    read = span.endLine;
     // (A continued block's flag carries over a gap between ranges; it only changes how a block
     // start is classified, never what a search finds.)
     for (let i = span.startLine - 1; i < span.endLine; i++) {

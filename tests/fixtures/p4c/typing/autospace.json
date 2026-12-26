@@ -1017,6 +1017,87 @@
    "previousLine": null,
    "space": false,
    "why": "inside a comment"
+  },
+  {
+   "profile": "fagor-8065",
+   "before": "N10G1",
+   "ch": "X",
+   "after": "",
+   "previousLine": null,
+   "space": true,
+   "why": "a letter after a word with a literal value"
+  },
+  {
+   "profile": "fagor-8065",
+   "before": "N30:",
+   "ch": "G",
+   "after": "",
+   "previousLine": null,
+   "space": true,
+   "why": "a letter after a block number with its colon"
+  },
+  {
+   "profile": "fagor-8065",
+   "before": "X[P1*2]",
+   "ch": "Y",
+   "after": "",
+   "previousLine": null,
+   "space": true,
+   "why": "behind a value in brackets"
+  },
+  {
+   "profile": "fagor-8065",
+   "before": "M3.S1",
+   "ch": "M",
+   "after": "",
+   "previousLine": null,
+   "space": true,
+   "why": "behind a function for one spindle"
+  },
+  {
+   "profile": "fagor-8065",
+   "before": "LL SLOT5",
+   "ch": "X",
+   "after": "",
+   "previousLine": null,
+   "space": false,
+   "why": "in the name behind LL"
+  },
+  {
+   "profile": "fagor-8065",
+   "before": "X=P1",
+   "ch": "Y",
+   "after": "",
+   "previousLine": null,
+   "space": false,
+   "why": "the name of a variable may go on"
+  },
+  {
+   "profile": "fagor-8065",
+   "before": "V.P.LEN",
+   "ch": "G",
+   "after": "",
+   "previousLine": null,
+   "space": false,
+   "why": "the name of a variable may go on"
+  },
+  {
+   "profile": "fagor-8065",
+   "before": "G1 X10",
+   "ch": "Y",
+   "after": "",
+   "previousLine": "#COMMENT BEGIN",
+   "space": false,
+   "why": "in a comment over several lines"
+  },
+  {
+   "profile": "fagor-8065",
+   "before": "#MSG [\"X10",
+   "ch": "A",
+   "after": "\"]",
+   "previousLine": null,
+   "space": false,
+   "why": "in a text"
   }
  ]
 }

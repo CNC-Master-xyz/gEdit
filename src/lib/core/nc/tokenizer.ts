@@ -95,6 +95,19 @@
 //                                  `unknown` token (`M797 SPINDLE ONE DONE`)
 //   syntax.tapeMarker              `false`: a lone `%` is no tape marker (Klartext)
 //
+//   syntax.blockComment            a comment over several lines (Fagor `#COMMENT BEGIN` …
+//                                  `#COMMENT END`): both statements and the lines between them
+//                                  are `comment` tokens, and `LineState.comment` says that a line
+//                                  stands inside
+//   syntax.statements              a statement of the control's own language by its form
+//                                  (`#MSG`, `$ENDIF`): one `keyword`, where no listed one matches
+//   syntax.codeSuffix              the text a point ties to a function (`M3.S1`): part of the
+//                                  word, as its `index`
+//   syntax.stringEscape            the sign that makes a quote mark part of its string
+//                                  (`"SET \"T1\""`); a bracket in a string is text then
+//   syntax.blockNumber.targetMark  the mark behind a block number that is a jump target (`N90:`):
+//                                  part of the `blockNumber`, as its `mark`
+//
 // and one rule without a field: a sequence name that is exactly a keyword (Okuma `NOEX`,
 // `NOT`) is the keyword.
 //
@@ -367,6 +380,16 @@ interface LexSpec {
   longNames: readonly LongName[];
   /** The first characters of the long names, both cases unless case sensitive. */
   longNameLeads: ReadonlySet<number>;
+  /** D7.7 `syntax.blockComment`, sticky: the statements that open and close a comment over several lines. */
+  blockComment: { start: RegExp; end: RegExp } | null;
+  /** D7.7 `syntax.statements`, sticky; asked only at a character that is no letter, digit or blank. */
+  statements: RegExp | null;
+  /** D7.7 `syntax.codeSuffix`: the code of its letter in upper case, and the sticky pattern from the point on. */
+  codeSuffix: { code: number; pattern: RegExp } | null;
+  /** D7.7 `syntax.stringEscape`, or `NO_CHAR`. */
+  stringEscape: number;
+  /** D7.7 `syntax.blockNumber.targetMark`, or `NO_CHAR`. */
+  targetMark: number;
 }
 
 /** One entry of `LexSpec.longNames`. */
@@ -585,6 +608,11 @@ function buildSpec(cp: CompiledProfile): LexSpec {
   const callPattern = stickyPattern(syntax.callTargets?.pattern, `${cp.flags}y`);
   const callAfter = canonicalKeywords(syntax.callTargets?.after);
   const plainTextRun = syntax.plainTextRun;
+  const commentStart = stickyPattern(syntax.blockComment?.start, `${cp.flags}y`);
+  const commentEnd = stickyPattern(syntax.blockComment?.end, `${cp.flags}y`);
+  const suffix = stickyPattern(syntax.codeSuffix?.pattern, `${cp.flags}y`);
+  const suffixAddress = syntax.codeSuffix?.address;
+  const targetMark = syntax.blockNumber?.targetMark;
 
   return {
     packed: syntax.wordSeparatorRequired !== true,
@@ -641,7 +669,19 @@ function buildSpec(cp: CompiledProfile): LexSpec {
     plainTextRun: typeof plainTextRun === 'number' && Number.isInteger(plainTextRun) && plainTextRun >= 2 ? plainTextRun : 0,
     longNames,
     longNameLeads,
+    blockComment: commentStart !== null && commentEnd !== null ? { start: commentStart, end: commentEnd } : null,
+    statements: stickyPattern(syntax.statements, `${cp.flags}y`),
+    codeSuffix: suffix !== null && typeof suffixAddress === 'string' && suffixAddress.length === 1 ? { code: toUpper(suffixAddress.charCodeAt(0)), pattern: suffix } : null,
+    stringEscape: syntax.strings === true && typeof syntax.stringEscape === 'string' && syntax.stringEscape.length === 1 ? syntax.stringEscape.charCodeAt(0) : NO_CHAR,
+    targetMark: typeof targetMark === 'string' && targetMark.length === 1 ? targetMark.charCodeAt(0) : NO_CHAR,
   };
+}
+
+/** Where `re` (sticky) matches at `p`: the end of the match, or `p` when it matches nothing there or runs past `limit`. */
+function stickyEndAt(re: RegExp, line: string, p: number, limit: number): number {
+  re.lastIndex = p;
+  const match = re.exec(line);
+  return match !== null && match[0].length > 0 && p + match[0].length <= limit ? p + match[0].length : p;
 }
 
 /** Escapes a character for use inside a `[...]` character class. */
@@ -746,8 +786,14 @@ export function commentEndAt(line: string, p: number, limit: number, marker: Com
  * Where the string that starts at `p` ends (exclusive); an unclosed one runs to `limit`, as
  * it does in `mask.ts`, and `program_checks.py` reports it (B1).
  */
-function stringEndAt(line: string, p: number, limit: number): number {
-  for (let i = p + 1; i < limit; i++) if (line.charCodeAt(i) === QUOTE) return i + 1;
+export function stringEndAt(line: string, p: number, limit: number, spec: LexSpec): number {
+  for (let i = p + 1; i < limit; i++) {
+    if (line.charCodeAt(i) !== QUOTE) continue;
+    // D7.7 `syntax.stringEscape`: `"TOOL \"T1\" IS WORN"`. The last quote mark of the line closes the
+    // string whatever stands in front of it, because a path may end in a backslash.
+    if (line.charCodeAt(i - 1) === spec.stringEscape && line.indexOf('"', i + 1) >= 0) continue;
+    return i + 1;
+  }
   return limit;
 }
 
@@ -956,7 +1002,7 @@ function argumentsEndAt(line: string, p: number, limit: number, spec: LexSpec): 
   for (let i = p; i < limit; i++) {
     const code = line.charCodeAt(i);
     if (spec.strings && code === QUOTE) {
-      i = stringEndAt(line, i, limit) - 1;
+      i = stringEndAt(line, i, limit, spec) - 1;
       continue;
     }
     if (i > p && spec.comments.length > 0 && commentAt(line, i, spec)) return i;
@@ -974,11 +1020,13 @@ function argumentsEndAt(line: string, p: number, limit: number, spec: LexSpec): 
  *
  * @internal Shared with `mask.ts`.
  */
-export function expressionEndAt(line: string, p: number, limit: number): number {
+export function expressionEndAt(line: string, p: number, limit: number, spec: LexSpec): number {
   let depth = 0;
   for (let i = p; i < limit; i++) {
     const code = line.charCodeAt(i);
-    if (code === BRACKET_OPEN) depth++;
+    // D7.7: with `syntax.stringEscape` a bracket in a text is text (Fagor `#MSG ["PART 1]"]`).
+    if (code === QUOTE && spec.stringEscape !== NO_CHAR) i = stringEndAt(line, i, limit, spec) - 1;
+    else if (code === BRACKET_OPEN) depth++;
     else if (code === BRACKET_CLOSE && --depth === 0) return i + 1;
   }
   return limit;
@@ -1079,7 +1127,7 @@ function readValue(line: string, p: number, limit: number, spec: LexSpec, allowL
   }
 
   if (start < limit && line.charCodeAt(start) === BRACKET_OPEN) {
-    const end = expressionEndAt(line, start, limit);
+    const end = expressionEndAt(line, start, limit, spec);
     return { end, text: line.slice(p, end), value: null };
   }
 
@@ -1111,8 +1159,8 @@ function chunkEndAt(line: string, p: number, limit: number, spec: LexSpec): numb
 function assignedValueEndAt(line: string, r: number, limit: number, spec: LexSpec): number {
   if (r >= limit) return r;
   const code = line.charCodeAt(r);
-  if (spec.strings && code === QUOTE) return stringEndAt(line, r, limit);
-  if (code === BRACKET_OPEN) return expressionEndAt(line, r, limit);
+  if (spec.strings && code === QUOTE) return stringEndAt(line, r, limit, spec);
+  if (code === BRACKET_OPEN) return expressionEndAt(line, r, limit, spec);
   if (spec.calls) {
     const nameEnd = identifierEndAt(line, r, limit);
     const open = nameEnd > r ? argumentListAt(line, r, nameEnd, skipSpace(line, nameEnd, limit), limit, spec) : -1;
@@ -1123,8 +1171,10 @@ function assignedValueEndAt(line: string, r: number, limit: number, spec: LexSpe
 
 interface BlockNumberScan {
   start: number;
+  /** Behind the digits, or behind the target mark when there is one. */
   end: number;
   digitsStart: number;
+  digitsEnd: number;
   prefix: string;
 }
 
@@ -1139,7 +1189,7 @@ function scanBlockNumber(line: string, p: number, limit: number, spec: LexSpec):
       // A leading integer is a block number only when the block starts after it.
       if (!isSpace(next) && !(spec.skip?.after === true && spec.skip.codes.includes(next))) return null;
     }
-    return { start: p, end: i, digitsStart: p, prefix: '' };
+    return { start: p, end: i, digitsStart: p, digitsEnd: i, prefix: '' };
   }
 
   for (const prefix of spec.blockNumberStarts) {
@@ -1149,7 +1199,10 @@ function scanBlockNumber(line: string, p: number, limit: number, spec: LexSpec):
     const digitsStart = i;
     while (i < limit && isDigit(line.charCodeAt(i))) i++;
     if (i === digitsStart) continue;
-    return { start: p, end: i, digitsStart, prefix };
+    // D7.7: `N90:` is a jump target; the mark belongs to the number.
+    const mark = spec.targetMark === NO_CHAR ? limit : skipSpace(line, i, limit);
+    const end = mark < limit && line.charCodeAt(mark) === spec.targetMark ? mark + 1 : i;
+    return { start: p, end, digitsStart, digitsEnd: i, prefix };
   }
   return null;
 }
@@ -1336,7 +1389,7 @@ function indexedAssignmentAt(
   // rest of the run and read the bracket behind it: bounded, so a line of 32k characters
   // costs what its length says. No name a program writes comes near 64 characters.
   if (nameEnd - p > MAX_INDEXED_NAME) return null;
-  const close = expressionEndAt(line, nameEnd, limit);
+  const close = expressionEndAt(line, nameEnd, limit, spec);
   if (close <= nameEnd + 1 || line.charCodeAt(close - 1) !== BRACKET_CLOSE) return null;
   const equals = skipSpace(line, close, limit);
   if (equals >= limit || line.charCodeAt(equals) !== EQUALS || line.charCodeAt(equals + 1) === EQUALS) return null;
@@ -1449,6 +1502,18 @@ export function tokenizeLine(line: string, cp: CompiledProfile, prev?: LineState
     }
   }
 
+  // D7.7: inside a comment over several lines a line is a comment, unless it closes it.
+  const inComment = prev?.comment === true && spec.blockComment !== null;
+  if (inComment && !closesComment(line, spec)) {
+    const start = pushSpace(tokens, line, 0, line.length);
+    let end = line.length;
+    while (end > start && isSpace(line.charCodeAt(end - 1))) end--;
+    if (end > start) push(tokens, 'comment', line, start, end);
+    pushSpace(tokens, line, end, line.length);
+    return { tokens, state: { continuation: false, comment: true } };
+  }
+  let opensComment = false;
+
   let p = pushSpace(tokens, line, 0, limit);
   // A line that continues the one above carries no block number and no program marker.
   let atHead = prev?.continuation !== true;
@@ -1518,7 +1583,8 @@ export function tokenizeLine(line: string, cp: CompiledProfile, prev?: LineState
         atHead = false;
       } else if (block) {
         const token = push(tokens, 'blockNumber', line, block.start, block.end);
-        const digits = line.slice(block.digitsStart, block.end);
+        const digits = line.slice(block.digitsStart, block.digitsEnd);
+        if (block.digitsEnd < block.end) token.mark = line.slice(block.digitsEnd, block.end);
         if (block.prefix !== '') token.address = spec.caseSensitive ? block.prefix : block.prefix.toUpperCase();
         token.valueText = digits;
         token.value = parseNumber(digits);
@@ -1538,6 +1604,19 @@ export function tokenizeLine(line: string, cp: CompiledProfile, prev?: LineState
     while (end > p && isSpace(line.charCodeAt(end - 1))) end--;
     push(tokens, 'comment', line, p, end);
     p = end;
+  }
+
+  // D7.7 `syntax.blockComment`: the statement that opens the comment is one with all that follows it
+  // on the line (it stands alone in its block); the one that closes it is a comment by itself.
+  if (spec.blockComment !== null && p < limit) {
+    const end = stickyEndAt(spec.blockComment.end, line, p, limit);
+    if (end > p) p = push(tokens, 'comment', line, p, end).end;
+    else if (stickyEndAt(spec.blockComment.start, line, p, limit) > p) {
+      let last = limit;
+      while (last > p && isSpace(line.charCodeAt(last - 1))) last--;
+      p = push(tokens, 'comment', line, p, last).end;
+      opensComment = true;
+    }
   }
 
   // M12.5 `syntax.freeText`: tried once, where the block starts. The line is read up to the
@@ -1577,7 +1656,7 @@ export function tokenizeLine(line: string, cp: CompiledProfile, prev?: LineState
     }
 
     if (spec.strings && code === QUOTE) {
-      const end = stringEndAt(line, p, limit);
+      const end = stringEndAt(line, p, limit, spec);
       push(tokens, 'string', line, p, end);
       p = end;
       continue;
@@ -1646,6 +1725,17 @@ export function tokenizeLine(line: string, cp: CompiledProfile, prev?: LineState
       if (declares) declaring = true;
       if (!value) p = targetBehindKeyword(tokens, line, p, limit, spec, keyword.entry.canonical);
       continue;
+    }
+
+    // D7.7 `syntax.statements`: `#MSG`, `$ENDIF`, whatever the name behind the sign.
+    if (spec.statements !== null && !isLetter(code) && !isDigit(code)) {
+      const end = stickyEndAt(spec.statements, line, p, limit);
+      if (end > p) {
+        const token = push(tokens, 'keyword', line, p, end);
+        token.address = spec.caseSensitive ? token.text : token.text.toUpperCase();
+        p = end;
+        continue;
+      }
     }
 
     // M12.5 `syntax.declareAfter`: on a `DEF` block, the name behind a type keyword (behind
@@ -1794,7 +1884,7 @@ export function tokenizeLine(line: string, cp: CompiledProfile, prev?: LineState
     }
 
     if (code === BRACKET_OPEN) {
-      const end = expressionEndAt(line, p, limit);
+      const end = expressionEndAt(line, p, limit, spec);
       push(tokens, 'expression', line, p, end);
       p = end;
       continue;
@@ -1856,13 +1946,29 @@ export function tokenizeLine(line: string, cp: CompiledProfile, prev?: LineState
           continue;
         }
       }
-      // One letter is the address; `,R` and `,C` take the comma with them.
+      // One letter is the address; `,R` and `,C` take the comma with them. Not where the control has
+      // statements of its own (`syntax.statements`): a comma parts their values (`$FOR P1=1,P3,1`).
       let addressEnd = NO_CHAR;
       if (isLetter(code)) addressEnd = p + 1;
-      else if (code === COMMA && p + 1 < limit && isLetter(line.charCodeAt(p + 1))) addressEnd = p + 2;
+      else if (code === COMMA && spec.statements === null && p + 1 < limit && isLetter(line.charCodeAt(p + 1))) addressEnd = p + 2;
       if (addressEnd !== NO_CHAR) {
         let q = addressEnd;
         while (q < limit && isSpace(line.charCodeAt(q))) q++;
+        // D7.7 `syntax.codeSuffix`: in `M3.S1` the point ties the spindle to the M function; it
+        // is no decimal point, and `S1` is no speed.
+        if (spec.codeSuffix !== null && toUpper(code) === spec.codeSuffix.code) {
+          let digits = q;
+          while (digits < limit && isDigit(line.charCodeAt(digits))) digits++;
+          const end = digits > q ? stickyEndAt(spec.codeSuffix.pattern, line, digits, limit) : digits;
+          if (end > digits) {
+            const token = push(tokens, 'word', line, p, end);
+            const text = line.slice(q, digits);
+            describeWord(token, line.slice(p, addressEnd), spec, { end: digits, text, value: parseNumber(text) });
+            token.index = line.slice(digits + 1, end);
+            p = end;
+            continue;
+          }
+        }
         const value = readValue(line, q, limit, spec, false);
         const token = push(tokens, 'word', line, p, value ? value.end : addressEnd);
         describeWord(token, line.slice(p, addressEnd), spec, value);
@@ -1979,7 +2085,71 @@ export function tokenizeLine(line: string, cp: CompiledProfile, prev?: LineState
     pushSpace(tokens, line, end, line.length);
   }
 
-  return { tokens, state: { continuation: continuationStart >= 0 } };
+  const state: LineState = { continuation: continuationStart >= 0 };
+  if (opensComment) state.comment = true;
+  return { tokens, state };
+}
+
+/**
+ * Where the words of the block on `line` begin, behind skip marks, block number and label: the
+ * position `tokenizeLine` has reached there. Of a line that is not the tail of another one.
+ */
+function blockStartOf(line: string, spec: LexSpec): number {
+  return headWith(spec, line, false).end;
+}
+
+/** D7.7: whether `line` closes a comment over several lines (`syntax.blockComment.end`). */
+function closesComment(line: string, spec: LexSpec): boolean {
+  if (spec.blockComment === null) return false;
+  const at = blockStartOf(line, spec);
+  return stickyEndAt(spec.blockComment.end, line, at, line.length) > at;
+}
+
+/**
+ * D7.7: what `line` does to a comment over several lines (`syntax.blockComment`): `'open'`,
+ * `'close'`, or null when it holds neither statement or the dialect has no such comment. The
+ * nearest of the two above a line says whether that line stands in a comment, so a reader that
+ * does not walk the program from its start can look upwards for it (`inBlockComment`).
+ */
+export function commentStepOf(line: string, cp: CompiledProfile): 'open' | 'close' | null {
+  const spec = lexSpec(cp);
+  if (spec.blockComment === null) return null;
+  const at = blockStartOf(line, spec);
+  if (stickyEndAt(spec.blockComment.end, line, at, line.length) > at) return 'close';
+  return stickyEndAt(spec.blockComment.start, line, at, line.length) > at ? 'open' : null;
+}
+
+/** D7.7: whether this dialect has a comment over several lines at all. */
+export function hasBlockComments(cp: CompiledProfile): boolean {
+  return lexSpec(cp).blockComment !== null;
+}
+
+/** How far up `inBlockComment` looks: far more lines than a comment has, and still cheap enough for a key press. */
+export const BLOCK_COMMENT_LOOKBACK = 5000;
+
+/**
+ * D7.7: whether line `line` (1-based) stands in a comment over several lines, by the nearest
+ * statement above it, at most `BLOCK_COMMENT_LOOKBACK` lines up. For readers that see one line at a
+ * time (typing, hover); one that walks the program carries `LineState` instead.
+ */
+export function inBlockComment(textOf: (line: number) => string, line: number, cp: CompiledProfile): boolean {
+  if (!hasBlockComments(cp)) return false;
+  const last = Math.max(1, line - BLOCK_COMMENT_LOOKBACK);
+  for (let above = line - 1; above >= last; above--) {
+    const step = commentStepOf(textOf(above), cp);
+    if (step !== null) return step === 'open';
+  }
+  return false;
+}
+
+/**
+ * The state `line` (1-based) begins in, for a reader that sees single lines: what the line above
+ * leaves behind (a Klartext `~`), and D7.7 whether it stands in a comment over several lines.
+ */
+export function stateAbove(textOf: (line: number) => string, line: number, cp: CompiledProfile): LineState | undefined {
+  if (line <= 1) return undefined;
+  if (inBlockComment(textOf, line, cp)) return { continuation: false, comment: true };
+  return tokenizeLine(textOf(line - 1), cp).state;
 }
 
 /** Token kinds that may stand in front of a name that is alone in its block (M9-3). */
@@ -2116,8 +2286,10 @@ export function blockNumberOf(line: string, cp: CompiledProfile): BlockNumberInf
   const block = scanBlockNumber(line, p, limit, spec);
   if (!block) return null;
 
-  const text = line.slice(block.digitsStart, block.end);
-  return { value: Number.parseInt(text, 10), text, start: block.start, end: block.end };
+  const text = line.slice(block.digitsStart, block.digitsEnd);
+  const info: BlockNumberInfo = { value: Number.parseInt(text, 10), text, start: block.start, end: block.end };
+  if (block.digitsEnd < block.end) info.mark = line.slice(block.digitsEnd, block.end);
+  return info;
 }
 
 const NO_LABELS: readonly string[] = [];
@@ -2132,6 +2304,8 @@ export interface BlockHead {
   end: number;
   /** The line ends with the continuation marker, so the next one is its tail (the `state` of `tokenizeLine`). */
   continues: boolean;
+  /** D7.7: the line below this one stands in a comment over several lines (`LineState.comment`). */
+  comment: boolean;
 }
 
 /**
@@ -2143,14 +2317,27 @@ export interface BlockHead {
  * profile. A template form that needs the block numbers of a 300,000-line program reads them
  * with it instead of tokenizing every line (`core/templates/blockNumbers.ts`).
  */
-export function blockHeadOf(line: string, cp: CompiledProfile, prevContinues: boolean): BlockHead {
-  return headWith(lexSpec(cp), line, prevContinues);
+export function blockHeadOf(line: string, cp: CompiledProfile, prevContinues: boolean, prevComment = false): BlockHead {
+  return headIn(lexSpec(cp), line, prevContinues, prevComment);
 }
 
 /** `blockHeadOf` for one profile, the profile's reading rules looked up once (300,000 lines ask for them 300,000 times). */
-export function blockHeadReader(cp: CompiledProfile): (line: string, prevContinues: boolean) => BlockHead {
+export function blockHeadReader(cp: CompiledProfile): (line: string, prevContinues: boolean, prevComment?: boolean) => BlockHead {
   const spec = lexSpec(cp);
-  return (line, prevContinues) => headWith(spec, line, prevContinues);
+  return (line, prevContinues, prevComment = false) => headIn(spec, line, prevContinues, prevComment);
+}
+
+/** `headWith`, and D7.7 the comment over several lines: a line inside one has no head. */
+function headIn(spec: LexSpec, line: string, prevContinues: boolean, prevComment: boolean): BlockHead {
+  if (spec.blockComment === null) return headWith(spec, line, prevContinues);
+  if (prevComment && !closesComment(line, spec)) {
+    return { number: null, labels: NO_LABELS, end: skipSpace(line, 0, line.length), continues: false, comment: true };
+  }
+  const head = headWith(spec, line, prevContinues);
+  if (stickyEndAt(spec.blockComment.end, line, head.end, line.length) === head.end) {
+    head.comment = stickyEndAt(spec.blockComment.start, line, head.end, line.length) > head.end;
+  }
+  return head;
 }
 
 function headWith(spec: LexSpec, line: string, prevContinues: boolean): BlockHead {
@@ -2201,7 +2388,7 @@ function headWith(spec: LexSpec, line: string, prevContinues: boolean): BlockHea
         labels = [line.slice(named.start, named.end)];
         p = skipSpace(line, named.end, limit);
       } else if (block) {
-        number = line.slice(block.digitsStart, block.end);
+        number = line.slice(block.digitsStart, block.digitsEnd);
         p = skipSpace(line, block.end, limit);
       }
       if (named || block) {
@@ -2213,5 +2400,5 @@ function headWith(spec: LexSpec, line: string, prevContinues: boolean): BlockHea
       }
     }
   }
-  return { number, labels, end: p, continues };
+  return { number, labels, end: p, continues, comment: false };
 }

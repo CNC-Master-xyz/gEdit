@@ -1002,7 +1002,8 @@
           "P"
         ],
         "program": "caller",
-        "trigger": "(?<![A-Z])M\\s*0*99(?!\\d)"
+        "trigger": "(?<![A-Z])M\\s*0*99(?!\\d)",
+        "inBrackets": false
       },
       {
         "addresses": [
@@ -1052,7 +1053,10 @@
     "skipFirst": 0,
     "skipLast": 0,
     "startTrigger": "START",
-    "startAfterTrigger": false
+    "startAfterTrigger": false,
+    "refuse": [
+      "(?<text>GOTO\\s*\\[.*)"
+    ]
   },
   "onLoad": {
     "stripNul": true
@@ -1108,7 +1112,8 @@
           52
         ],
         "end": "G11"
-      }
+      },
+      "targetMark": "!"
     },
     "blockSkip": {
       "chars": "/",
@@ -1180,7 +1185,7 @@
     "variables": "#\\d+",
     "wordSeparatorRequired": false,
     "caseSensitive": false,
-    "strings": false,
+    "strings": true,
     "sectionHeading": "^\\(-+ (?<text>[^)]*) -+\\)",
     "continuation": "~\\s*$",
     "continuationMark": "~",
@@ -1234,7 +1239,20 @@
     "declareAfter": [
       "IF"
     ],
-    "tapeMarker": true
+    "tapeMarker": true,
+    "blockComment": {
+      "start": "#COMMENT\\s+BEGIN",
+      "end": "#COMMENT\\s+END"
+    },
+    "statements": "[$][A-Z]+",
+    "codeSuffix": {
+      "address": "M",
+      "pattern": "\\.S\\d?"
+    },
+    "speedsUnread": false,
+    "macros": "#DEF\\s*\"(?<name>[^\"]+)\"=\"(?<text>[^\"]*)\"",
+    "keepNameCase": false,
+    "stringEscape": "\\"
   },
   "toolCall": {
     "ignore": "^(?!.*(?<![A-Z])M0*6(?!\\d)).*(?<![A-Z])T(?:\\d{1,2}00|\\d{2}000)(?!\\d)|(?<![A-Z])T0+(?!\\d)|(?<![A-Z])T(?:0{1,2}(?=\\d{2}(?!\\d))|00(?=\\d{3}(?!\\d)))|(?<![A-Z])G(?!(?:107|112|113|250|251)(?!\\d))[1-9]\\d{2}(?!\\d)",

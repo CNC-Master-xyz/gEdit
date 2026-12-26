@@ -1,0 +1,127 @@
+{
+  "about": "Fagor CNC 8065/8070, milling: T puts no tool into the spindle, M6 does; G81 runs at every move until G80; G84 is a tap that works with the F and the S in force, so its feed and its speed belong together.",
+  "input": "../../nc/fagor-8065/f01-plate.nc",
+  "states": [
+    {
+      "line": 3,
+      "after": {
+        "groups": {
+          "units": "G71",
+          "distance": "G90",
+          "plane": "G17",
+          "feedmode": "G94",
+          "offset": "G54"
+        },
+        "tool": null,
+        "distance": "absolute"
+      }
+    },
+    {
+      "line": 5,
+      "after": {
+        "tool": null
+      }
+    },
+    {
+      "line": 6,
+      "after": {
+        "tool": "1",
+        "block": {
+          "toolChange": true
+        }
+      }
+    },
+    {
+      "line": 7,
+      "after": {
+        "groups": {
+          "spindle": "M3"
+        },
+        "speed": "2400",
+        "block": {
+          "toolChange": false
+        }
+      }
+    },
+    {
+      "line": 10,
+      "after": {
+        "groups": {
+          "motion": "G1"
+        },
+        "feed": "1500"
+      }
+    },
+    {
+      "line": 15,
+      "after": {
+        "tool": "1"
+      }
+    },
+    {
+      "line": 16,
+      "after": {
+        "tool": "2"
+      }
+    },
+    {
+      "line": 19,
+      "after": {
+        "groups": {
+          "cycle": "G81"
+        },
+        "feed": "220",
+        "activeCycle": "G81",
+        "block": {
+          "cycle": "G81"
+        }
+      }
+    },
+    {
+      "line": 23,
+      "after": {
+        "activeCycle": "G81",
+        "block": {
+          "cycle": null
+        }
+      }
+    },
+    {
+      "line": 24,
+      "after": {
+        "activeCycle": null
+      }
+    },
+    {
+      "line": 31,
+      "after": {
+        "feed": "500",
+        "speed": "400"
+      }
+    },
+    {
+      "line": 32,
+      "after": {
+        "activeCycle": "G84",
+        "block": {
+          "cycle": "G84",
+          "pitchFeed": true
+        }
+      }
+    },
+    {
+      "line": 34,
+      "after": {
+        "activeCycle": "G84",
+        "feed": "500",
+        "speed": "400"
+      }
+    },
+    {
+      "line": 35,
+      "after": {
+        "activeCycle": null
+      }
+    }
+  ]
+}

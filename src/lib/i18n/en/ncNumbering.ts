@@ -50,6 +50,11 @@ export default {
       doesNotFit:
         'Not renumbered: {count} blocks from {start} do not fit at or below the maximum {max}, not even in steps of 1. Use a smaller start value or a larger maximum.',
       noTrigger: 'Not renumbered: no line here contains "{text}", so numbering has nowhere to start.',
+      /** D7.7: a program the run cannot be sure of (`numbering.refuse`); it names the line. */
+      reference: 'Not renumbered: line {line} names a block in a way gEdit does not follow ({text}). Nothing was changed.',
+      numberInBlock: 'Not renumbered: in line {line}, {text} does not stand at the start of the block, and gEdit cannot tell what it is. Nothing was changed.',
+      macro: 'Not renumbered: line {line} uses the stored text {text}, which this program does not define. It may hold a jump that gEdit cannot see. Nothing was changed.',
+      comment: 'Not renumbered: the comment that starts in line {line} is not closed ({text}). Nothing was changed.',
     },
 
     /**
@@ -115,6 +120,9 @@ export default {
     skippedStopped: 'Skipped: numbering stopped at the maximum.',
     skippedProgramMarker: 'Skipped: this is a program marker, not a block.',
     skippedContinued: 'Skipped: this line continues the block above it.',
+    /** D7.7: one row per comment over several lines. */
+    commentRow_one: 'This line belongs to a comment over several lines. It got no block number.',
+    commentRow_other: 'From here, {count} lines are a comment over several lines. They got no block numbers.',
     skippedLastBlock: 'Skipped: this block closes the program and keeps its number.',
     skippedContaining: 'Skipped: the line contains one of the texts to skip.',
     /** P4d (§6.6 rules 5 and 6): one row per region an option leaves alone. */
@@ -236,6 +244,13 @@ export default {
   },
 
   removeBlockNumbers: {
+    refused: {
+      /** D7.7: a program the run cannot be sure of (`numbering.refuse`); it names the line. */
+      reference: 'No block number was removed: line {line} names a block in a way gEdit does not follow ({text}). Nothing was changed.',
+      numberInBlock: 'No block number was removed: in line {line}, {text} does not stand at the start of the block, and gEdit cannot tell what it is. Nothing was changed.',
+      macro: 'No block number was removed: line {line} uses the stored text {text}, which this program does not define. It may hold a jump that gEdit cannot see. Nothing was changed.',
+      comment: 'No block number was removed: the comment that starts in line {line} is not closed ({text}). Nothing was changed.',
+    },
     title: 'Remove Block Numbers…',
     /** `available()`: a control that needs numbers would refuse the whole program. */
     mandatory: 'This dialect needs a number on every block, so they cannot be removed.',

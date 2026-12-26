@@ -160,6 +160,7 @@ describe('resolveProfiles', () => {
       ['okuma-osp-mill', 'okuma-osp'],
       ['sinumerik'],
       ['sinumerik-mill', 'sinumerik'],
+      ['fagor-8065'],
     ]);
   });
 

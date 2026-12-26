@@ -32,6 +32,9 @@
 //    Okuma `CALL Oabcd` target, a file header) is left as written, and the results panel
 //    says how many (owner decision of B1). The control may tell `<mac_f1>` from `<MAC_F1>`,
 //    and a call converted without the program it calls would point at nothing.
+//  - Where the profile sets `syntax.keepNameCase` (Fagor), a label, a variable and an expression
+//    are left as written too and counted with the program names: the manuals do not say whether
+//    `V.P.Len` and `V.P.LEN` are one variable.
 //  - Where the profile sets `syntax.keepUnreadBlocks` (Heidenhain DIN/ISO), a block that holds
 //    text gEdit does not read is left as written and listed: the text may be a file name.
 //
@@ -56,6 +59,9 @@ import type { CompiledProfile } from '$lib/core/profiles/types';
 import { t } from '$lib/i18n';
 import { stateBefore } from './fragment';
 import type { TransformContext, TransformDef, TransformResult } from './types';
+
+/** The names `syntax.keepNameCase` keeps: the tokens that hold a label or a variable. */
+const NAME_KINDS = new Set<NcToken['kind']>(['label', 'variable', 'expression']);
 
 /** One in-place replacement of the same length. */
 interface Patch {
@@ -159,12 +165,15 @@ export const convertCase: TransformDef = {
   preflight(lines: string[], ctx: TransformContext): Msg | null {
     void lines;
     if (ctx.options.case !== 'lower' || !forcesUppercase(ctx.cp)) return null;
-    return { key: 'ncCleanup.convertCase.lowerOnUppercaseControl', params: { profile: ctx.cp.profile.name } };
+    // D7.7: of a dialect whose names may differ by case the manuals do not say either way.
+    const key = ctx.cp.profile.syntax?.keepNameCase === true ? 'ncCleanup.convertCase.lowerNotStated' : 'ncCleanup.convertCase.lowerOnUppercaseControl';
+    return { key, params: { profile: ctx.cp.profile.name } };
   },
   run(lines: string[], ctx: TransformContext): TransformResult {
     const toLower = ctx.options.case === 'lower';
     const excludeComments = ctx.options.excludeComments !== false;
     const unconverted = t('ncCleanup.convertCase.lengthChanged');
+    const keepNames = ctx.cp.profile.syntax?.keepNameCase === true;
     const nameKept = t('ncCleanup.convertCase.programNameKept');
     let namesKept = 0;
     const strings = ctx.cp.profile.syntax?.strings === true;
@@ -192,7 +201,7 @@ export const convertCase: TransformDef = {
         if (token.kind === 'whitespace' || token.kind === 'string' || token.kind === 'text') continue;
         if (token.kind === 'comment' && excludeComments) continue;
         // B1: a program name or number keeps its case, and is counted when it would have changed.
-        if (token.kind === 'programMarker') {
+        if (token.kind === 'programMarker' || (keepNames && NAME_KINDS.has(token.kind))) {
           if (convertText(token.text, toLower) !== token.text) {
             namesKept++;
             keptName = true;

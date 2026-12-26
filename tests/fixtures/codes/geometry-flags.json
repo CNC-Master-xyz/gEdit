@@ -25,6 +25,7 @@
       { "code": "RL", "compSide": "left" },
       { "code": "RR", "compSide": "right" }
     ],
+    "fagor-8065": [],
     "heidenhain-iso": [],
     "mazak": [
       { "code": "G2", "arcDirection": "cw" },
@@ -133,6 +134,7 @@
       },
       "comp": {}
     },
+    "fagor-8065": { "arc": {}, "comp": {} },
     "heidenhain-iso": { "arc": {}, "comp": {} },
     "mazak": {
       "arc": {},
@@ -195,6 +197,7 @@
     "mazak": {},
     "brother": {},
     "heidenhain-klartext": { "DR+": "ccw", "DR-": "cw" },
+    "fagor-8065": {},
     "heidenhain-iso": {},
     "okuma-osp": {},
     "okuma-osp-mill": {},

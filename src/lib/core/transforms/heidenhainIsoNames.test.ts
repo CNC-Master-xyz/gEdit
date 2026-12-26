@@ -133,7 +133,7 @@ describe('Heidenhain DIN/ISO names without quotes', () => {
     for (const block of ['SET S500', 'S500.H', 'A-S500', '1S500', String.raw`X\S500`, 'A_S500']) expect(unread(block), block).toBe(true);
   });
 
-  it('sets the switch on no other built-in dialect', () => {
-    expect(BUILTIN_PROFILE_JSON.filter((raw) => (raw as Profile).syntax?.keepUnreadBlocks !== undefined).map((raw) => (raw as Profile).id)).toEqual(['heidenhain-iso']);
+  it('sets the switch on the two dialects that keep text they do not read', () => {
+    expect(BUILTIN_PROFILE_JSON.filter((raw) => (raw as Profile).syntax?.keepUnreadBlocks !== undefined).map((raw) => (raw as Profile).id)).toEqual(['heidenhain-iso', 'fagor-8065']);
   });
 });

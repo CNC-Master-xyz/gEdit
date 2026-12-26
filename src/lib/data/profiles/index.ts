@@ -18,6 +18,7 @@
 import { resolveProfiles } from '$lib/core/profiles/resolve';
 import type { ProfileSource } from '$lib/core/profiles/types';
 import brother from './brother.json';
+import fagor8065 from './fagor-8065.json';
 import fanucGcode from './fanuc-gcode.json';
 import fanucLathe from './fanuc-lathe.json';
 import haas from './haas.json';
@@ -51,6 +52,9 @@ export const BUILTIN_PROFILE_SOURCES: readonly ProfileSource[] = [
   // M9 (P9 skeleton, WP9.1 fills it in): the milling child of the turning profile. Its code
   // database is the shared `sinumerik` one (plan §6 M9 P9 item 2).
   { raw: sinumerikMill, origin: 'builtin' },
+  // D7.7: the Fagor text language, milling. It stands alone, picked only on a word that no other
+  // dialect writes (`$GOTO`, `#MSG`, `V.A.…`, `M3.S1`).
+  { raw: fagor8065, origin: 'builtin' },
 ];
 
 /**

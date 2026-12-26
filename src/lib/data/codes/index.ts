@@ -22,8 +22,12 @@
 //
 // D7.4: `heidenhain-iso` stands on its own too. It has no templates and no marks for moving or
 // resolving positions, because gEdit does not read the positions of that format yet.
+//
+// D7.7: `fagor-8065` stands on its own for the same reason: `Z` of a Fagor cycle is a height above the
+// part, `G72` a scale factor and `S` often no speed.
 
 import brother from './brother.json';
+import fagor8065 from './fagor-8065.json';
 import fanuc from './fanuc.json';
 import fanucLathe from './fanuc-lathe.json';
 import fanucLatheB from './fanuc-lathe-b.json';
@@ -42,6 +46,7 @@ export const BUILTIN_CODE_DB_JSON: Readonly<Record<string, unknown>> = {
   haas,
   mazak,
   brother,
+  'fagor-8065': fagor8065,
   'fanuc-lathe': fanucLathe,
   'fanuc-lathe-b': fanucLatheB,
   heidenhain,

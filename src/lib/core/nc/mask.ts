@@ -41,9 +41,15 @@
 // this file does not repeat the rules that decide where an expression starts: on such a
 // line the mask is read off the tokenizer's own tokens (`maskByTokens`).
 
+//
+// A comment over several lines (`syntax.blockComment`, Fagor `#COMMENT BEGIN` … `#COMMENT END`,
+// D7.7) is the one thing a line alone does not tell. A caller that knows where the line stands says
+// so with `inComment` (`LineState.comment`), and the whole line is blank then. `maskReader` keeps
+// that state for a caller that reads a program from its first line on.
+
 import type { CompiledProfile } from '$lib/core/profiles/types';
 import type { LexSpec } from './tokenizer';
-import { commentAt, commentEndAt, expressionEndAt, lexSpec, programNameEndAt, tokenizeLine } from './tokenizer';
+import { commentAt, commentEndAt, commentStepOf, expressionEndAt, hasBlockComments, lexSpec, programNameEndAt, stringEndAt, tokenizeLine } from './tokenizer';
 
 const QUOTE = 0x22;
 const BRACKET_OPEN = '[';
@@ -61,7 +67,7 @@ function expressionHoldsLead(line: string, from: number, limit: number, spec: Le
   while (open >= 0 && open < limit) {
     const lead = spec.maskLeadPattern;
     if (lead === null) return true;
-    const end = expressionEndAt(line, open, limit);
+    const end = expressionEndAt(line, open, limit, spec);
     lead.lastIndex = open + 1;
     const found = lead.exec(line);
     if (found !== null && found.index < end) return true;
@@ -71,10 +77,10 @@ function expressionHoldsLead(line: string, from: number, limit: number, spec: Le
 }
 
 /** The mask written from the tokens of the line: comments blanked, program names masked, the rest as it is. */
-function maskByTokens(line: string, cp: CompiledProfile, spec: LexSpec, limit: number): string {
+function maskByTokens(line: string, cp: CompiledProfile, spec: LexSpec, limit: number, inComment = false): string {
   let masked = '';
   let copied = 0;
-  for (const token of tokenizeLine(line, cp).tokens) {
+  for (const token of tokenizeLine(line, cp, inComment ? { continuation: false, comment: true } : undefined).tokens) {
     if (token.kind === 'comment') {
       masked += line.slice(copied, token.start) + blanks(token.end - token.start);
       copied = token.end;
@@ -95,9 +101,32 @@ function maskName(name: string): string {
   return name.replace(/[A-Za-z0-9]/g, '_');
 }
 
-/** Returns `line` with every comment blanked out, same length. */
-export function maskComments(line: string, cp: CompiledProfile): string {
+/**
+ * The mask of the lines of a program, read in order from line 1: `maskComments` with the state of a
+ * comment over several lines carried from line to line. The same as `maskComments` where the dialect
+ * has no such comment.
+ */
+export function maskReader(cp: CompiledProfile): (line: string) => string {
+  if (!hasBlockComments(cp)) return (line) => maskComments(line, cp);
+  let inComment = false;
+  return (line) => {
+    const masked = maskComments(line, cp, inComment);
+    const step = commentStepOf(line, cp);
+    if (step !== null) inComment = step === 'open';
+    return masked;
+  };
+}
+
+/**
+ * Returns `line` with every comment blanked out, same length. `inComment`: the line stands in a
+ * comment over several lines (D7.7, `LineState.comment`).
+ */
+export function maskComments(line: string, cp: CompiledProfile, inComment = false): string {
   const spec = lexSpec(cp);
+  // D7.7: the tokenizer decides what a comment over several lines covers.
+  if (spec.blockComment !== null && (inComment || commentStepOf(line, cp) !== null)) {
+    return maskByTokens(line, cp, spec, line.length, inComment);
+  }
 
   let limit = line.length;
   if (spec.continuation) {
@@ -150,9 +179,7 @@ export function maskComments(line: string, cp: CompiledProfile): string {
     // report a tool change that is commented out.
     if (spec.strings && code === QUOTE) {
       // A string is code, not text: skip it whole so its content cannot open a comment.
-      let end = p + 1;
-      while (end < limit && line.charCodeAt(end) !== QUOTE) end++;
-      p = end < limit ? end + 1 : limit;
+      p = stringEndAt(line, p, limit, spec);
       continue;
     }
     const marker = spec.comments.length > 0 ? commentAt(line, p, spec) : null;

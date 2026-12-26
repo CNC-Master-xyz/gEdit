@@ -168,6 +168,42 @@ export const DIALECTS: Dialect[] = (
         'DEF',
       ],
     ],
+    [
+      'fagor-8065',
+      ['nc/fagor-8065'],
+      [
+        'N10: G91 Z-5',
+        '/N20: [B] X1',
+        'LL SUB1',
+        'L C:\\DIR\\SUB1.NC ; COMMENT',
+        '#CALL AX [V1,4,Y] ORGOF FIXOF',
+        '#RPT[N1,N2,3]',
+        '#RPT [[BEGIN],[END]]',
+        '$GOTO N90:',
+        '$FOR P1=1,P3,1',
+        'G1 XP120 Z-P121 F1000',
+        'P120= P100*COS [P101] P121=P100*SIN [P101]',
+        'X2=100 S1=500 M3.S1 M19.POS.S2 M41.S',
+        'S1.POS=60',
+        'V.[2].TM.MZMODE=1 V.A.ORGT[1].X=12.5',
+        'P1=800 "START" F450',
+        '#MSG ["TOOL \\"T1\\" ; ] IS (WORN)"] ; X',
+        '#PATH ["C:\\Cnc8070\\Users\\"] ; X',
+        '#DEF "M2"="SIN [\\"M1\\"]" "S"="M5"',
+        'T3 M6 POS24 MZ1',
+        'G01G91X10F200',
+        '#ROTATEMZ1 P5',
+        'GP0 XP0 SP10 MP4',
+        '#CS NEW KEEP [3] [MODE 1,2]',
+        '#PROBE 1 X10 Z-3',
+        '#LINK [X,U][Y,V,0.5]',
+        '#HSC ON [FAST, E 0.05]',
+        'MG183 A1',
+        'G131 80 X50',
+        'X[P1*2] Y-[P3+1] F[P2]',
+        '$4A + $4AF',
+      ],
+    ],
     ['sinumerik-mill', ['nc/sinumerik-mill', 'nc/owner-public/sinumerik-mill'], ['GOTOF SKIPSIM', 'DEF INT A,B', 'TRAORI']],
   ] as [string, string[], string[]][]
 ).map(([id, fixtures, extra]) => {
@@ -198,7 +234,7 @@ export function corpus(dialect: Dialect): { line: string; prev?: LineState }[] {
     if (line.length > 400) return;
     // The lines of the fixtures are many (a CAM program repeats its blocks with other numbers):
     // one line per shape, the digits of a run counting as one.
-    const key = `${prev?.continuation === true ? '~' : ''}${shape ? line.replace(/\d+/g, '0') : line}`;
+    const key = `${prev?.continuation === true ? '~' : ''}${prev?.comment === true ? '#' : ''}${shape ? line.replace(/\d+/g, '0') : line}`;
     if (seen.has(key)) return;
     seen.add(key);
     lines.push({ line, prev });

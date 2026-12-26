@@ -58,7 +58,7 @@ import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import { t } from '$lib/i18n';
 import { contextBefore, continuationRisk, documentOf, stateBefore } from './fragment';
 import { dataEntryRows } from './dataEntryRows';
-import { labelsOf, mainReferencesOn, referenceAddresses, referencePreflight, referencesOn, scanProgram } from './references';
+import { labelsOf, mainReferencesOn, numberingRefusal, referenceAddresses, referencePreflight, referencesOn, scanProgram } from './references';
 import { mainKeyOf, mainPrefixOf, withMainBlocks } from './renumber';
 import type { BlockKey } from './references';
 import type { Located, Msg } from '$lib/app/types';
@@ -164,6 +164,7 @@ function computedOf(scan: ReturnType<typeof scanProgram>): { count: number; firs
  */
 function preflightOf(lines: string[], ctx: TransformContext): Msg | null {
   if (!hasBlockNumber(lines, ctx)) return null;
+  if (numberingRefusal(lines, ctx) !== null) return null;
   if (continuationRisk(ctx, stateBefore(ctx))) return { key: 'ncNumbering.removeBlockNumbers.fragmentUnknown' };
 
   const scan = withMainBlocks(scanProgram(lines, ctx), ctx.cp);
@@ -182,6 +183,17 @@ function preflightOf(lines: string[], ctx: TransformContext): Msg | null {
 
 function runRemove(lines: string[], ctx: TransformContext): TransformResult {
   const cp = ctx.cp;
+  // D7.7: a reference this profile's rules do not follow, and the like: nothing is written.
+  const unsure = numberingRefusal(lines, ctx);
+  if (unsure !== null) {
+    return {
+      lines: lines.slice(),
+      lineMap: Int32Array.from(lines, (_line, i) => i),
+      summary: { key: `ncNumbering.removeBlockNumbers.refused.${unsure.reason}`, params: { line: unsure.line, text: unsure.text } },
+      skipped: [],
+      warnings: [],
+    };
+  }
   const keep = keepReferencedOf(cp, ctx.options);
   const emptiedRow = t('ncNumbering.removeBlockNumbers.emptiedRow');
   const referenceRow = t('ncNumbering.removeBlockNumbers.referenceRow');

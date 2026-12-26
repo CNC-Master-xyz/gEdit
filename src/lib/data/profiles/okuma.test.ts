@@ -472,8 +472,10 @@ describe('an Okuma program is recognised as one', () => {
     // weak hint (3) because Fanuc lathes call builder macros by them. In a Haas program the lines
     // that set it carry the Haas marker, which weighs more; only the bare cancel gets the hint.
     const G187 = /^N\d+ G187( P[1-3]( E[.\d]+)?)?$/;
+    // D7.7: Fagor `G180 P0=3`, a subroutine of the machine builder with its values: the same weak hint.
+    const G180 = /^N\d+ G180 (?:P0=3 P1=4|F5 S5 G91)$/;
     const offenders = otherDialectLines().filter(
-      (line) => strongest(okuma, line) > strongest(lathe, line) && !(G187.test(line) && strongest(okuma, line) === 3),
+      (line) => strongest(okuma, line) > strongest(lathe, line) && !((G187.test(line) || G180.test(line)) && strongest(okuma, line) === 3),
     );
     expect(offenders).toEqual([]);
   });

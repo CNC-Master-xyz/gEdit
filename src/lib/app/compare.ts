@@ -596,7 +596,7 @@ export class SideSnapshots {
     for (let n = this.tip.line + 1; n <= to; n++) {
       const text = this.lines[n - 1] ?? '';
       const read = tokenizeLine(text, this.cp, above);
-      interp.update(read.tokens, n, maskComments(text, this.cp));
+      interp.update(read.tokens, n, maskComments(text, this.cp, above?.comment === true));
       above = read.state;
       if (n % this.every === 0 || n === to) {
         const snap: ModalSnapshot = Object.freeze({
@@ -637,7 +637,7 @@ export function modalStateAfterLine(
   for (; n <= last; n++) {
     const text = lines[n - 1] ?? '';
     const read = tokenizeLine(text, cp, above);
-    interp.update(read.tokens, n, maskComments(text, cp));
+    interp.update(read.tokens, n, maskComments(text, cp, above?.comment === true));
     above = read.state;
   }
   return interp.state();
@@ -664,7 +664,7 @@ export function modalStatesAroundEdit(
   const first = Math.min(Math.max(Math.floor(at), 1), lines.length + 1);
   const read = (text: string, n: number): void => {
     const result = tokenizeLine(text, cp, above);
-    interp.update(result.tokens, n, maskComments(text, cp));
+    interp.update(result.tokens, n, maskComments(text, cp, above?.comment === true));
     above = result.state;
   };
   let n = 1;

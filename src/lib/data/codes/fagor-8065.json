@@ -1,0 +1,3676 @@
+{
+  "dialect": "fagor-8065",
+  "version": 1,
+  "addresses": {
+    "X": {
+      "label": "X axis",
+      "description": "Position on the X axis, counted from part zero under G90 and from the last position under G91. In a block with a cycle, an offset or a statement the word may mean something else."
+    },
+    "Y": {
+      "label": "Y axis",
+      "description": "Position on the Y axis, counted from part zero under G90 and from the last position under G91. In a block with a cycle, an offset or a statement the word may mean something else."
+    },
+    "Z": {
+      "label": "Z axis",
+      "description": "Position on the Z axis, counted from part zero under G90 and from the last position under G91. In a block with a cycle, an offset or a statement the word may mean something else."
+    },
+    "U": {
+      "label": "U axis",
+      "description": "Position on the U axis, counted from part zero under G90 and from the last position under G91. In a block with a cycle, an offset or a statement the word may mean something else."
+    },
+    "V": {
+      "label": "V axis",
+      "description": "Position on the V axis, counted from part zero under G90 and from the last position under G91. In a block with a cycle, an offset or a statement the word may mean something else."
+    },
+    "W": {
+      "label": "W axis",
+      "description": "Position on the W axis, counted from part zero under G90 and from the last position under G91. In a block with a cycle, an offset or a statement the word may mean something else."
+    },
+    "A": {
+      "label": "A axis",
+      "description": "Position on the A axis, counted from part zero under G90 and from the last position under G91. In a block with a cycle, an offset or a statement the word may mean something else."
+    },
+    "B": {
+      "label": "B axis",
+      "description": "Position on the B axis, counted from part zero under G90 and from the last position under G91. In a block with a cycle, an offset or a statement the word may mean something else."
+    },
+    "C": {
+      "label": "C axis",
+      "description": "Position on the C axis, counted from part zero under G90 and from the last position under G91. In a block with a cycle, an offset or a statement the word may mean something else."
+    },
+    "I": {
+      "label": "Arc centre, or a word of a cycle",
+      "description": "Centre of an arc in the first axis. In a canned cycle it is the depth, in G36 the radius of the corner."
+    },
+    "J": {
+      "label": "Arc centre, or a word of a cycle",
+      "description": "Centre of an arc in the second axis. In a canned cycle its meaning depends on the cycle."
+    },
+    "K": {
+      "label": "Arc centre, or a word of a cycle",
+      "description": "Centre of an arc in the third axis. In a canned cycle and with G4 it is a time in seconds."
+    },
+    "R": {
+      "label": "Radius",
+      "description": "Radius of an arc, or the radius of a point in polar form."
+    },
+    "Q": {
+      "label": "Angle",
+      "description": "Angle of a point in polar form, or the angle of G73."
+    },
+    "F": {
+      "label": "Feed",
+      "description": "Per minute under G94, per turn under G95, and the time of the move in seconds under G93."
+    },
+    "S": {
+      "label": "Spindle speed",
+      "description": "Speed of the spindle in turns per minute, or a cutting speed under G96. With M19 it is an angle. S1=500 is the speed of spindle S1."
+    },
+    "T": {
+      "label": "Tool",
+      "description": "Number of the tool. On a mill it is put into the spindle with M6."
+    },
+    "D": {
+      "label": "Tool offset",
+      "description": "Number of the offset of the tool. After a tool change D1 holds when no D is written, and D0 switches the offset off."
+    },
+    "H": {
+      "label": "Signal to the machine",
+      "description": "A number that is handed to the machine, as with an M function. On this control H is no tool length offset."
+    },
+    "N": {
+      "label": "Block number",
+      "description": "Number of the block. With a colon behind it, as N90:, the block is the target of a jump."
+    },
+    "L": {
+      "label": "Subroutine, or a word of a cycle",
+      "description": "Calls the subroutine named behind it. In G82, G87 and G88 it is a word of the cycle."
+    },
+    "E": {
+      "label": "Word of a cycle or a call",
+      "description": "Its meaning depends on the cycle or the subroutine."
+    },
+    "P": {
+      "label": "Parameter",
+      "description": "P0 to P99 belong to one program or subroutine, the higher numbers to the whole control. A parameter can stand behind any address, as XP1."
+    },
+    "NR": {
+      "label": "Repeat the block",
+      "description": "Runs the move of the block this many times. NR0 moves without running the active cycle."
+    },
+    "POS": {
+      "label": "Place in the magazine",
+      "description": "The place in the magazine for the tool in this block."
+    },
+    "MZ": {
+      "label": "Magazine",
+      "description": "The magazine for the tool in this block."
+    }
+  },
+  "codes": [
+    {
+      "code": "G0",
+      "group": "motion",
+      "modal": true,
+      "sets": {
+        "motion": "rapid"
+      },
+      "review": "pending",
+      "label": "Rapid move",
+      "description": "Moves at rapid to the position in the block. Whether G0 or G1 is active after power-on is a machine parameter."
+    },
+    {
+      "code": "G1",
+      "group": "motion",
+      "modal": true,
+      "sets": {
+        "motion": "feed"
+      },
+      "review": "pending",
+      "label": "Straight line at feed",
+      "description": "Moves on a straight line at the feed F. Whether G0 or G1 is active after power-on is a machine parameter."
+    },
+    {
+      "code": "G2",
+      "group": "motion",
+      "modal": true,
+      "sets": {
+        "motion": "feed",
+        "path": "arc"
+      },
+      "review": "pending",
+      "label": "Arc, clockwise",
+      "description": "Arc with its centre in I, J, K or its radius in R, R1= or G263=. In polar form R and Q give the end point. A move across the plane in the same block makes a helix.",
+      "params": [
+        {
+          "address": "I",
+          "label": "Centre in the first axis, from the start point under G262, from part zero under G261"
+        },
+        {
+          "address": "J",
+          "label": "Centre in the second axis"
+        },
+        {
+          "address": "K",
+          "label": "Centre in the third axis"
+        },
+        {
+          "address": "R",
+          "label": "Radius, or the radius in polar form"
+        },
+        {
+          "address": "Q",
+          "label": "Angle in polar form"
+        }
+      ]
+    },
+    {
+      "code": "G3",
+      "group": "motion",
+      "modal": true,
+      "sets": {
+        "motion": "feed",
+        "path": "arc"
+      },
+      "review": "pending",
+      "label": "Arc, counter-clockwise",
+      "description": "Arc with its centre in I, J, K or its radius in R, R1= or G263=. In polar form R and Q give the end point. A move across the plane in the same block makes a helix.",
+      "params": [
+        {
+          "address": "I",
+          "label": "Centre in the first axis, from the start point under G262, from part zero under G261"
+        },
+        {
+          "address": "J",
+          "label": "Centre in the second axis"
+        },
+        {
+          "address": "K",
+          "label": "Centre in the third axis"
+        },
+        {
+          "address": "R",
+          "label": "Radius, or the radius in polar form"
+        },
+        {
+          "address": "Q",
+          "label": "Angle in polar form"
+        }
+      ]
+    },
+    {
+      "code": "G6",
+      "group": "motion",
+      "review": "pending",
+      "label": "Arc centre from part zero, this block only",
+      "description": "I, J and K of the arc in this block count from part zero and not from the start point."
+    },
+    {
+      "code": "G8",
+      "group": "motion",
+      "sets": {
+        "motion": "feed",
+        "path": "arc"
+      },
+      "review": "pending",
+      "label": "Arc tangent to the last move",
+      "description": "An arc that leaves the last move without a corner. Only the end point is written. For this block only."
+    },
+    {
+      "code": "G9",
+      "group": "motion",
+      "sets": {
+        "motion": "feed",
+        "path": "arc"
+      },
+      "review": "pending",
+      "label": "Arc through three points",
+      "description": "An arc through the start point, a point in between (I, J, K) and the end point. For this block only.",
+      "params": [
+        {
+          "address": "I",
+          "label": "Point in between, first axis"
+        },
+        {
+          "address": "J",
+          "label": "Point in between, second axis"
+        },
+        {
+          "address": "K",
+          "label": "Point in between, third axis"
+        }
+      ]
+    },
+    {
+      "code": "G33",
+      "group": "motion",
+      "modal": true,
+      "sets": {
+        "motion": "feed"
+      },
+      "review": "pending",
+      "label": "Thread cutting, constant pitch",
+      "description": "Cuts a thread in step with the spindle. The pitch stands in I, J or K, not in F; Q1= is the start angle.",
+      "params": [
+        {
+          "address": "I",
+          "label": "Pitch along the first axis",
+          "unit": "count",
+          "decimals": true
+        },
+        {
+          "address": "J",
+          "label": "Pitch along the second axis",
+          "unit": "count",
+          "decimals": true
+        },
+        {
+          "address": "K",
+          "label": "Pitch along the third axis",
+          "unit": "count",
+          "decimals": true
+        },
+        {
+          "address": "Q1",
+          "label": "Start angle of the spindle"
+        }
+      ]
+    },
+    {
+      "code": "G63",
+      "group": "motion",
+      "modal": true,
+      "sets": {
+        "motion": "feed"
+      },
+      "tapping": true,
+      "pitchFeed": true,
+      "review": "pending",
+      "label": "Rigid tapping",
+      "description": "Taps with the spindle and the axis tied together. The pitch is the active feed divided by the active speed, so F and S belong together and may stand many blocks above. The sign of S gives the direction. The way out is a block of its own with the other sign."
+    },
+    {
+      "code": "G261",
+      "group": "arcCentre",
+      "modal": true,
+      "review": "pending",
+      "label": "Arc centre from part zero",
+      "description": "I, J and K of every arc that follows count from part zero, until G262."
+    },
+    {
+      "code": "G262",
+      "group": "arcCentre",
+      "modal": true,
+      "review": "pending",
+      "label": "Arc centre from the start point",
+      "description": "I, J and K of an arc count from the start point of the arc. Active after power-on."
+    },
+    {
+      "code": "G263",
+      "group": "motion",
+      "review": "pending",
+      "label": "Radius of the arcs that follow",
+      "description": "Written with =, as G263=30. The radius holds for the arcs that follow until an arc has a centre or a polar move is made. R1= means the same."
+    },
+    {
+      "code": "G264",
+      "group": "arcCorrection",
+      "modal": true,
+      "review": "pending",
+      "label": "Centre correction off",
+      "description": "An arc whose start and end radius differ is refused when the difference is too large."
+    },
+    {
+      "code": "G265",
+      "group": "arcCorrection",
+      "modal": true,
+      "review": "pending",
+      "label": "Centre correction on",
+      "description": "The control may shift a centre that does not fit the end points of its arc. Active after power-on."
+    },
+    {
+      "code": "G31",
+      "group": "polarCommand",
+      "review": "pending",
+      "label": "Polar origin at the centre of the arc",
+      "description": "For this block the polar origin is the centre of the arc."
+    },
+    {
+      "code": "G30",
+      "group": "polarCommand",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Polar origin",
+      "description": "Polar moves count from this point: I and J, or the present position when neither is written. A change of the plane sets it back to part zero.",
+      "params": [
+        {
+          "address": "I",
+          "label": "Polar origin, first axis of the plane"
+        },
+        {
+          "address": "J",
+          "label": "Polar origin, second axis of the plane"
+        }
+      ]
+    },
+    {
+      "code": "G5",
+      "group": "pathmode",
+      "modal": true,
+      "review": "pending",
+      "label": "Rounded corners",
+      "description": "Rounds the corners between the blocks. #ROUNDPAR says how. Which of G5, G7 and G50 is active after power-on is a machine parameter."
+    },
+    {
+      "code": "G7",
+      "group": "pathmode",
+      "modal": true,
+      "review": "pending",
+      "label": "Square corners",
+      "description": "Reaches the end point of each block before the next one starts."
+    },
+    {
+      "code": "G50",
+      "group": "pathmode",
+      "modal": true,
+      "review": "pending",
+      "label": "Half-rounded corners",
+      "description": "The next block starts when the control has worked out the last one, so the corner is a little round. On this control G50 is no speed limit and no scaling."
+    },
+    {
+      "code": "G60",
+      "group": "pathmode",
+      "review": "pending",
+      "label": "Square corner in this block",
+      "description": "As G7, for this block only."
+    },
+    {
+      "code": "G61",
+      "group": "pathmode",
+      "review": "pending",
+      "label": "Rounded corner in this block",
+      "description": "As G5, for this block only."
+    },
+    {
+      "code": "G36",
+      "group": "nonmodal",
+      "ownWords": [
+        "F"
+      ],
+      "review": "pending",
+      "label": "Corner radius",
+      "description": "Puts a radius between this move and the next one. I is the radius. An F in this block is the feed of the radius only.",
+      "params": [
+        {
+          "address": "I",
+          "label": "Radius of the corner",
+          "required": true
+        }
+      ]
+    },
+    {
+      "code": "G39",
+      "group": "nonmodal",
+      "ownWords": [
+        "F"
+      ],
+      "review": "pending",
+      "label": "Chamfer",
+      "description": "Puts a chamfer between this move and the next one. I is its size. An F in this block is the feed of the chamfer only.",
+      "params": [
+        {
+          "address": "I",
+          "label": "Size of the chamfer",
+          "required": true
+        }
+      ]
+    },
+    {
+      "code": "G37",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Tangential entry",
+      "description": "Starts the contour on an arc that touches it. I is the radius of the arc.",
+      "params": [
+        {
+          "address": "I",
+          "label": "Radius of the entry",
+          "required": true
+        }
+      ]
+    },
+    {
+      "code": "G38",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Tangential exit",
+      "description": "Leaves the contour on an arc that touches it. I is the radius of the arc.",
+      "params": [
+        {
+          "address": "I",
+          "label": "Radius of the exit",
+          "required": true
+        }
+      ]
+    },
+    {
+      "code": "G10",
+      "group": "mirror",
+      "frame": "close",
+      "review": "pending",
+      "label": "Mirror image off",
+      "description": "Ends the mirror image of all axes. On this control G10 writes no offsets."
+    },
+    {
+      "code": "G11",
+      "group": "mirror",
+      "frame": "open",
+      "review": "pending",
+      "label": "Mirror image in X",
+      "description": "Mirrors X from here on. G11 to G14 add up, and G10 ends them all. Whether the mirror image stays after M30 is a machine parameter."
+    },
+    {
+      "code": "G12",
+      "group": "mirror",
+      "frame": "open",
+      "review": "pending",
+      "label": "Mirror image in Y",
+      "description": "Mirrors Y from here on. G11 to G14 add up, and G10 ends them all. Whether the mirror image stays after M30 is a machine parameter."
+    },
+    {
+      "code": "G13",
+      "group": "mirror",
+      "frame": "open",
+      "review": "pending",
+      "label": "Mirror image in Z",
+      "description": "Mirrors Z from here on. G11 to G14 add up, and G10 ends them all. Whether the mirror image stays after M30 is a machine parameter."
+    },
+    {
+      "code": "G14",
+      "group": "mirror",
+      "frame": "open",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Mirror image in named axes",
+      "description": "X-1 switches the mirror image of X on, X1 switches it off. These words are no positions."
+    },
+    {
+      "code": "G72",
+      "group": "scaling",
+      "frame": "open",
+      "frameWithoutValues": "close",
+      "ownWords": [
+        "S"
+      ],
+      "review": "pending",
+      "label": "Scaling factor",
+      "description": "Scales all axes by the factor in S, which is no speed here. S0, S1 or G72 alone ends it.",
+      "params": [
+        {
+          "address": "S",
+          "label": "Scaling factor",
+          "unit": "count",
+          "decimals": true
+        }
+      ]
+    },
+    {
+      "code": "G73",
+      "group": "rotation",
+      "frame": "open",
+      "frameWithoutValues": "close",
+      "review": "pending",
+      "label": "Rotation",
+      "description": "Turns the coordinates by the angle Q about the point I, J. A second G73 adds its angle to the first one. G73 alone, a change of the plane or M30 ends it. It is no drilling cycle here.",
+      "params": [
+        {
+          "address": "Q",
+          "label": "Angle"
+        },
+        {
+          "address": "I",
+          "label": "Centre, first axis of the plane"
+        },
+        {
+          "address": "J",
+          "label": "Centre, second axis of the plane"
+        }
+      ]
+    },
+    {
+      "code": "G17",
+      "group": "plane",
+      "modal": true,
+      "sets": {
+        "plane": "XY"
+      },
+      "review": "pending",
+      "label": "Plane XY",
+      "description": "Works in the plane XY with Z as the tool axis. The plane after power-on is a machine parameter. A change of the plane ends the rotation, the polar origin, the canned cycle and the modal subroutine."
+    },
+    {
+      "code": "G18",
+      "group": "plane",
+      "modal": true,
+      "sets": {
+        "plane": "ZX"
+      },
+      "review": "pending",
+      "label": "Plane ZX",
+      "description": "Works in the plane ZX with Y as the tool axis."
+    },
+    {
+      "code": "G19",
+      "group": "plane",
+      "modal": true,
+      "sets": {
+        "plane": "YZ"
+      },
+      "review": "pending",
+      "label": "Plane YZ",
+      "description": "Works in the plane YZ with X as the tool axis."
+    },
+    {
+      "code": "G20",
+      "group": "plane",
+      "modal": true,
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Plane from two chosen axes",
+      "description": "Chooses the axes of the plane and the tool axis. The number behind each axis is its role and no position. On this control G20 does not mean inch."
+    },
+    {
+      "code": "G70",
+      "group": "units",
+      "modal": true,
+      "sets": {
+        "units": "inch"
+      },
+      "review": "pending",
+      "label": "Unit inch",
+      "description": "Positions, feeds and offsets are in inch. The unit after power-on is a machine parameter."
+    },
+    {
+      "code": "G71",
+      "group": "units",
+      "modal": true,
+      "sets": {
+        "units": "mm"
+      },
+      "review": "pending",
+      "label": "Unit millimetre",
+      "description": "Positions, feeds and offsets are in millimetres. The unit after power-on is a machine parameter."
+    },
+    {
+      "code": "G90",
+      "group": "distance",
+      "modal": true,
+      "sets": {
+        "distance": "absolute"
+      },
+      "review": "pending",
+      "label": "Absolute dimensions",
+      "description": "Positions count from part zero. Which of G90 and G91 is active after power-on is a machine parameter."
+    },
+    {
+      "code": "G91",
+      "group": "distance",
+      "modal": true,
+      "sets": {
+        "distance": "incremental"
+      },
+      "review": "pending",
+      "label": "Incremental dimensions",
+      "description": "Positions count from the last position. Which of G90 and G91 is active after power-on is a machine parameter."
+    },
+    {
+      "code": "G151",
+      "group": "diametermode",
+      "modal": true,
+      "sets": {
+        "diameter": "on"
+      },
+      "review": "pending",
+      "label": "Diameter programming",
+      "description": "The axes the machine builder allows for it are written as diameters."
+    },
+    {
+      "code": "G152",
+      "group": "diametermode",
+      "modal": true,
+      "sets": {
+        "diameter": "off"
+      },
+      "review": "pending",
+      "label": "Radius programming",
+      "description": "The axes of G151 are written as radii."
+    },
+    {
+      "code": "G40",
+      "group": "compensation",
+      "modal": true,
+      "sets": {
+        "radiusComp": "off"
+      },
+      "review": "pending",
+      "label": "No radius compensation",
+      "description": "The tool centre runs on the programmed path."
+    },
+    {
+      "code": "G41",
+      "group": "compensation",
+      "modal": true,
+      "sets": {
+        "radiusComp": "on"
+      },
+      "review": "pending",
+      "label": "Radius compensation, left",
+      "description": "The tool runs to the left of the contour, by the radius of the offset D."
+    },
+    {
+      "code": "G42",
+      "group": "compensation",
+      "modal": true,
+      "sets": {
+        "radiusComp": "on"
+      },
+      "review": "pending",
+      "label": "Radius compensation, right",
+      "description": "The tool runs to the right of the contour, by the radius of the offset D."
+    },
+    {
+      "code": "G136",
+      "group": "corner",
+      "modal": true,
+      "review": "pending",
+      "label": "Arc round outside corners",
+      "description": "Under radius compensation the tool runs round an outside corner on an arc. Which of G136 and G137 is active after power-on is a machine parameter."
+    },
+    {
+      "code": "G137",
+      "group": "corner",
+      "modal": true,
+      "review": "pending",
+      "label": "Straight lines round outside corners",
+      "description": "Under radius compensation the tool runs round an outside corner on straight lines."
+    },
+    {
+      "code": "G138",
+      "group": "compStart",
+      "modal": true,
+      "review": "pending",
+      "label": "Compensation starts directly",
+      "description": "Radius compensation starts and ends on a direct way to the contour."
+    },
+    {
+      "code": "G139",
+      "group": "compStart",
+      "modal": true,
+      "review": "pending",
+      "label": "Compensation starts around the corner",
+      "description": "Radius compensation starts and ends with a way round the first corner. Active after power-on."
+    },
+    {
+      "code": "G53",
+      "group": "offset",
+      "review": "pending",
+      "label": "Work offset off",
+      "description": "Ends the active work offset G54 to G59 or G159. On this control G53 is not limited to its block."
+    },
+    {
+      "code": "G54",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Work offset 1",
+      "description": "Takes work offset 1 from the table. It stays active after M30 and after power-off."
+    },
+    {
+      "code": "G55",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Work offset 2",
+      "description": "Takes work offset 2 from the table. It stays active after M30 and after power-off."
+    },
+    {
+      "code": "G56",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Work offset 3",
+      "description": "Takes work offset 3 from the table. It stays active after M30 and after power-off."
+    },
+    {
+      "code": "G57",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Work offset 4",
+      "description": "Takes work offset 4 from the table. It stays active after M30 and after power-off."
+    },
+    {
+      "code": "G58",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Work offset 5",
+      "description": "Takes work offset 5 from the table. It stays active after M30 and after power-off."
+    },
+    {
+      "code": "G59",
+      "group": "offset",
+      "modal": true,
+      "review": "pending",
+      "label": "Work offset 6",
+      "description": "Takes work offset 6 from the table. It stays active after M30 and after power-off."
+    },
+    {
+      "code": "G92",
+      "group": "offset",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Preset the position",
+      "description": "Gives the present position the values in this block, without a move. The preset stays active after M30 and after power-off. S in this block is no speed limit on this control; that is G192."
+    },
+    {
+      "code": "G157",
+      "group": "offset",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Leave axes out of the work offset",
+      "description": "The named axes keep their zero when the next work offset is taken. Without an axis the function ends."
+    },
+    {
+      "code": "G158",
+      "group": "offset",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Additional offset",
+      "description": "Adds these values to the active work offset. Alone in its block it ends the additional offset."
+    },
+    {
+      "code": "G159",
+      "group": "offset",
+      "review": "pending",
+      "label": "Work offset by number",
+      "description": "Written with =, as G159=7. G159=1 to G159=6 are G54 to G59; the table holds up to 99."
+    },
+    {
+      "code": "G174",
+      "group": "offset",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Set the machine coordinate",
+      "description": "Gives an axis or a spindle this machine coordinate, without a move."
+    },
+    {
+      "code": "G4",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Dwell",
+      "description": "Waits for the seconds in K, or for the number behind G4.",
+      "params": [
+        {
+          "address": "K",
+          "label": "Time in seconds",
+          "unit": "dwell"
+        }
+      ]
+    },
+    {
+      "code": "G93",
+      "group": "feedmode",
+      "modal": true,
+      "sets": {
+        "feedUnit": "travel-time"
+      },
+      "review": "pending",
+      "label": "Feed as a time",
+      "description": "F is the time of the move in seconds."
+    },
+    {
+      "code": "G94",
+      "group": "feedmode",
+      "modal": true,
+      "sets": {
+        "feedUnit": "per-minute"
+      },
+      "review": "pending",
+      "label": "Feed per minute",
+      "description": "F is in mm or inch per minute. Which of G94 and G95 is active after power-on is a machine parameter."
+    },
+    {
+      "code": "G95",
+      "group": "feedmode",
+      "modal": true,
+      "sets": {
+        "feedUnit": "per-rev"
+      },
+      "review": "pending",
+      "label": "Feed per revolution",
+      "description": "F is in mm or inch per turn of the master spindle."
+    },
+    {
+      "code": "G96",
+      "group": "spindlemode",
+      "modal": true,
+      "sets": {
+        "speedUnit": "surface"
+      },
+      "review": "pending",
+      "label": "Constant cutting speed",
+      "description": "S is a cutting speed of the master spindle, in metres or feet per minute. It stays active after M30."
+    },
+    {
+      "code": "G97",
+      "group": "spindlemode",
+      "modal": true,
+      "sets": {
+        "speedUnit": "rpm"
+      },
+      "review": "pending",
+      "label": "Constant turning speed",
+      "description": "S is in turns per minute. Active after power-on."
+    },
+    {
+      "code": "G192",
+      "group": "spindle",
+      "sets": {
+        "speedLimit": true
+      },
+      "ownWords": [
+        "S"
+      ],
+      "review": "pending",
+      "label": "Highest spindle speed",
+      "description": "S in this block is the highest speed allowed, not the speed itself. The limit stays active after M30."
+    },
+    {
+      "code": "G108",
+      "group": "feedmode",
+      "review": "pending",
+      "label": "New feed at the start of the block",
+      "description": "The change to a new feed is made at the start of the block that holds it. Active after power-on."
+    },
+    {
+      "code": "G109",
+      "group": "feedmode",
+      "review": "pending",
+      "label": "New feed at the end of the block",
+      "description": "The change to the feed of the next block is made at the end of this one. For this block only."
+    },
+    {
+      "code": "G193",
+      "group": "feedmode",
+      "review": "pending",
+      "label": "Feed changes along the block",
+      "description": "The feed changes evenly from the start to the end of the block. For this block only."
+    },
+    {
+      "code": "G196",
+      "group": "feedmode",
+      "review": "pending",
+      "label": "Feed at the cutting edge",
+      "description": "F is the feed at the contact point of tool and part, also on arcs under radius compensation."
+    },
+    {
+      "code": "G197",
+      "group": "feedmode",
+      "review": "pending",
+      "label": "Feed at the tool centre",
+      "description": "F is the feed of the tool centre. Active after power-on."
+    },
+    {
+      "code": "G266",
+      "group": "feedmode",
+      "review": "pending",
+      "label": "Feed override at 100 %",
+      "description": "The feed override is held at 100 % in this block."
+    },
+    {
+      "code": "G130",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "ownWords": [
+        "S"
+      ],
+      "review": "pending",
+      "label": "Acceleration of single axes",
+      "description": "Sets the acceleration of the named axes and spindles in percent. The number behind an axis is a percentage and no position."
+    },
+    {
+      "code": "G131",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Acceleration of all axes",
+      "description": "The number behind G131 is the acceleration in percent for all axes and spindles. Axis words in the same block are positions."
+    },
+    {
+      "code": "G132",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "ownWords": [
+        "S"
+      ],
+      "review": "pending",
+      "label": "Jerk of single axes",
+      "description": "Sets the jerk of the named axes and spindles in percent. The number behind an axis is a percentage and no position."
+    },
+    {
+      "code": "G133",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Jerk of all axes",
+      "description": "The number behind G133 is the jerk in percent for all axes and spindles. Axis words in the same block are positions."
+    },
+    {
+      "code": "G134",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Feed forward",
+      "description": "Sets how much feed forward the named axes work with, in percent. The number behind an axis is a percentage and no position."
+    },
+    {
+      "code": "G135",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "AC forward",
+      "description": "Sets how much AC forward the named axes work with, in percent. The number behind an axis is a percentage and no position."
+    },
+    {
+      "code": "G74",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Reference point run",
+      "description": "Runs the named axes to their reference points. The number behind an axis is its place in the order. Alone in its block it runs the subroutine the machine builder has put there."
+    },
+    {
+      "code": "G112",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "ownWords": [
+        "S"
+      ],
+      "review": "pending",
+      "label": "Parameter set of an axis",
+      "description": "Chooses a set of machine parameters for the named axes and spindles. The number is the set and no position."
+    },
+    {
+      "code": "G170",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Hirth axis off",
+      "description": "The named axes move freely and no longer in steps."
+    },
+    {
+      "code": "G171",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Hirth axis on",
+      "description": "The named axes move only to their fixed steps."
+    },
+    {
+      "code": "G198",
+      "group": "strokeCheck",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Lower travel limits",
+      "description": "The numbers are the lower software limits of the named axes, no positions."
+    },
+    {
+      "code": "G199",
+      "group": "strokeCheck",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Upper travel limits",
+      "description": "The numbers are the upper software limits of the named axes, no positions."
+    },
+    {
+      "code": "G200",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Stop for moves by hand",
+      "description": "The operator can move the axes by hand, and the program waits meanwhile."
+    },
+    {
+      "code": "G201",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Moves by hand on top of the program",
+      "description": "The axes named in #AXIS [ ] can be moved by hand while the program runs."
+    },
+    {
+      "code": "G202",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Moves by hand off",
+      "description": "Ends G201 for the axes in #AXIS [ ], or for all axes when none is named."
+    },
+    {
+      "code": "G45",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Tangential control",
+      "description": "Keeps a rotary axis at a fixed angle to the path. The axis and its angle stand behind G45; alone in its block G45 ends the function."
+    },
+    {
+      "code": "G145",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Pause tangential control",
+      "description": "Holds the tangential control of the named axes, or of all when none is named. K1 goes on with it.",
+      "params": [
+        {
+          "address": "K",
+          "label": "0 to pause, 1 to go on",
+          "unit": "count"
+        }
+      ]
+    },
+    {
+      "code": "G180",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G181",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G182",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G183",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G184",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G185",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G186",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G187",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G188",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G189",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G380",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G381",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G382",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G383",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G384",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G385",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G386",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G387",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G388",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G389",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G390",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G391",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G392",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G393",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G394",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G395",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G396",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G397",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G398",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G399",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Subroutine of the machine builder",
+      "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
+    },
+    {
+      "code": "G100",
+      "group": "motion",
+      "sets": {
+        "motion": "feed"
+      },
+      "review": "pending",
+      "label": "Probe until it touches",
+      "description": "Moves with the probe until it touches."
+    },
+    {
+      "code": "G103",
+      "group": "motion",
+      "sets": {
+        "motion": "feed"
+      },
+      "review": "pending",
+      "label": "Probe until it no longer touches",
+      "description": "Moves with the probe until the contact is lost."
+    },
+    {
+      "code": "G104",
+      "group": "motion",
+      "sets": {
+        "motion": "feed"
+      },
+      "review": "pending",
+      "label": "Probe move to the programmed point",
+      "description": "Moves the probe to the programmed position."
+    },
+    {
+      "code": "G101",
+      "group": "offset",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Take the probe offset in",
+      "description": "The offset measured with the probe is taken into account."
+    },
+    {
+      "code": "G102",
+      "group": "offset",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Leave the probe offset out",
+      "description": "The offset measured with the probe is no longer taken into account."
+    },
+    {
+      "code": "G80",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "cancel"
+      },
+      "review": "pending",
+      "label": "Canned cycle off",
+      "description": "Ends the canned cycle, and a modal subroutine as well."
+    },
+    {
+      "code": "G81",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start",
+        "path": "cycle"
+      },
+      "review": "pending",
+      "label": "Drilling",
+      "description": "Z is the reference height and I the depth. The cycle runs again after every block with a move, until G80. The words are taken from a manual of the CNC 8070.",
+      "params": [
+        {
+          "address": "Z",
+          "label": "Reference height, where the feed starts"
+        },
+        {
+          "address": "I",
+          "label": "Depth",
+          "required": true
+        },
+        {
+          "address": "K",
+          "label": "Dwell at the bottom, in seconds",
+          "unit": "dwell"
+        }
+      ]
+    },
+    {
+      "code": "G82",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start",
+        "path": "cycle"
+      },
+      "review": "pending",
+      "label": "Drilling with a changing peck",
+      "description": "Z is the reference height and I the depth. The cycle runs again after every block with a move, until G80. The words are taken from a manual of the CNC 8070.",
+      "params": [
+        {
+          "address": "Z",
+          "label": "Reference height, where the feed starts"
+        },
+        {
+          "address": "I",
+          "label": "Depth",
+          "required": true
+        },
+        {
+          "address": "D",
+          "label": "Distance between the reference height and the surface"
+        },
+        {
+          "address": "B",
+          "label": "Peck",
+          "required": true
+        },
+        {
+          "address": "H",
+          "label": "Way back after each peck"
+        },
+        {
+          "address": "C",
+          "label": "How far the tool comes near the last peck"
+        },
+        {
+          "address": "J",
+          "label": "Pecks after which the tool goes back to the reference height",
+          "unit": "count"
+        },
+        {
+          "address": "K",
+          "label": "Dwell at the bottom, in seconds",
+          "unit": "dwell"
+        },
+        {
+          "address": "R",
+          "label": "Factor that makes each peck smaller",
+          "unit": "count",
+          "decimals": true
+        },
+        {
+          "address": "L",
+          "label": "Smallest peck"
+        }
+      ]
+    },
+    {
+      "code": "G83",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start",
+        "path": "cycle"
+      },
+      "review": "pending",
+      "label": "Deep-hole drilling with a constant peck",
+      "description": "I is the size of one peck and J the number of pecks, so the depth is I times J. Z is the reference height. The cycle runs again after every block with a move, until G80. The words are taken from a manual of the CNC 8070.",
+      "params": [
+        {
+          "address": "Z",
+          "label": "Reference height, where the feed starts"
+        },
+        {
+          "address": "I",
+          "label": "Size of one peck",
+          "required": true
+        },
+        {
+          "address": "J",
+          "label": "Number of pecks",
+          "required": true,
+          "unit": "count"
+        },
+        {
+          "address": "B",
+          "label": "Way back after each peck"
+        },
+        {
+          "address": "K",
+          "label": "Dwell at the bottom, in seconds",
+          "unit": "dwell"
+        }
+      ]
+    },
+    {
+      "code": "G84",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start",
+        "path": "cycle"
+      },
+      "tapping": true,
+      "pitchFeed": true,
+      "review": "pending",
+      "label": "Tapping",
+      "description": "Z is the reference height and I the depth. The cycle has no word for the pitch: it works with the active F and S, which may stand many blocks above. Change one of them only together with the other. The words are taken from a manual of the CNC 8070.",
+      "params": [
+        {
+          "address": "Z",
+          "label": "Reference height, where the feed starts"
+        },
+        {
+          "address": "I",
+          "label": "Depth",
+          "required": true
+        },
+        {
+          "address": "K",
+          "label": "Dwell at the bottom, in seconds",
+          "unit": "dwell"
+        },
+        {
+          "address": "R",
+          "label": "0 for a floating holder, 1 for rigid tapping",
+          "unit": "count"
+        },
+        {
+          "address": "J",
+          "label": "Factor for the feed on the way out",
+          "unit": "count",
+          "decimals": true
+        }
+      ]
+    },
+    {
+      "code": "G85",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start",
+        "path": "cycle"
+      },
+      "review": "pending",
+      "label": "Reaming",
+      "description": "Z is the reference height and I the depth. The cycle runs again after every block with a move, until G80. The words are taken from a manual of the CNC 8070.",
+      "params": [
+        {
+          "address": "Z",
+          "label": "Reference height, where the feed starts"
+        },
+        {
+          "address": "I",
+          "label": "Depth",
+          "required": true
+        },
+        {
+          "address": "K",
+          "label": "Dwell at the bottom, in seconds",
+          "unit": "dwell"
+        }
+      ]
+    },
+    {
+      "code": "G86",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start",
+        "path": "cycle"
+      },
+      "review": "pending",
+      "label": "Boring",
+      "description": "Z is the reference height and I the depth. The cycle runs again after every block with a move, until G80. The words are taken from a manual of the CNC 8070.",
+      "params": [
+        {
+          "address": "Z",
+          "label": "Reference height, where the feed starts"
+        },
+        {
+          "address": "I",
+          "label": "Depth",
+          "required": true
+        },
+        {
+          "address": "K",
+          "label": "Dwell at the bottom, in seconds",
+          "unit": "dwell"
+        },
+        {
+          "address": "R",
+          "label": "How the tool goes back",
+          "unit": "count"
+        }
+      ]
+    },
+    {
+      "code": "G87",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start",
+        "path": "cycle"
+      },
+      "review": "pending",
+      "label": "Rectangular pocket",
+      "description": "Z is the reference height and I the depth. In this block M is the kind of corner and no M function, H and V are feeds. The words are taken from a manual of the CNC 8070.",
+      "params": [
+        {
+          "address": "Z",
+          "label": "Reference height, where the feed starts"
+        },
+        {
+          "address": "I",
+          "label": "Depth",
+          "required": true
+        },
+        {
+          "address": "D",
+          "label": "Distance between the reference height and the surface"
+        },
+        {
+          "address": "A",
+          "label": "Angle of the pocket"
+        },
+        {
+          "address": "J",
+          "label": "Half length of the pocket",
+          "required": true
+        },
+        {
+          "address": "K",
+          "label": "Half width of the pocket",
+          "required": true
+        },
+        {
+          "address": "M",
+          "label": "Kind of corner",
+          "unit": "count"
+        },
+        {
+          "address": "Q",
+          "label": "Size of the corner"
+        },
+        {
+          "address": "B",
+          "label": "Depth of one cut"
+        },
+        {
+          "address": "C",
+          "label": "Width of one cut"
+        },
+        {
+          "address": "L",
+          "label": "Allowance for finishing"
+        },
+        {
+          "address": "H",
+          "label": "Feed for finishing",
+          "unit": "feed"
+        },
+        {
+          "address": "V",
+          "label": "Feed downwards",
+          "unit": "feed"
+        }
+      ]
+    },
+    {
+      "code": "G88",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start",
+        "path": "cycle"
+      },
+      "review": "pending",
+      "label": "Round pocket",
+      "description": "Z is the reference height and I the depth. In this block H and V are feeds. The words are taken from a manual of the CNC 8070.",
+      "params": [
+        {
+          "address": "Z",
+          "label": "Reference height, where the feed starts"
+        },
+        {
+          "address": "I",
+          "label": "Depth",
+          "required": true
+        },
+        {
+          "address": "D",
+          "label": "Distance between the reference height and the surface"
+        },
+        {
+          "address": "J",
+          "label": "Radius of the pocket",
+          "required": true
+        },
+        {
+          "address": "B",
+          "label": "Depth of one cut"
+        },
+        {
+          "address": "C",
+          "label": "Width of one cut"
+        },
+        {
+          "address": "L",
+          "label": "Allowance for finishing"
+        },
+        {
+          "address": "H",
+          "label": "Feed for finishing",
+          "unit": "feed"
+        },
+        {
+          "address": "V",
+          "label": "Feed downwards",
+          "unit": "feed"
+        }
+      ]
+    },
+    {
+      "code": "G98",
+      "group": "cyclereturn",
+      "modal": true,
+      "sets": {
+        "cycleReturn": "initial"
+      },
+      "review": "pending",
+      "label": "Back to the start height",
+      "description": "After each hole the tool goes back to the height it had before the cycle. Active after power-on."
+    },
+    {
+      "code": "G99",
+      "group": "cyclereturn",
+      "modal": true,
+      "sets": {
+        "cycleReturn": "r-plane"
+      },
+      "review": "pending",
+      "label": "Back to the reference height",
+      "description": "After each hole the tool goes back to the reference height Z of the cycle."
+    },
+    {
+      "code": "G160",
+      "group": "cycle",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Points on a line",
+      "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
+      "params": [
+        {
+          "address": "A",
+          "label": "Angle of the line"
+        },
+        {
+          "address": "X",
+          "label": "Length of the line"
+        },
+        {
+          "address": "I",
+          "label": "Distance between the points"
+        },
+        {
+          "address": "K",
+          "label": "Number of points",
+          "unit": "count"
+        },
+        {
+          "address": "F",
+          "label": "Feed between the points",
+          "unit": "feed"
+        },
+        {
+          "address": "P",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "Q",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "R",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "S",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "T",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "U",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "V",
+          "label": "Points to leave out",
+          "unit": "count"
+        }
+      ]
+    },
+    {
+      "code": "G161",
+      "group": "cycle",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Points on a rectangle",
+      "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
+      "params": [
+        {
+          "address": "A",
+          "label": "Angle of the pattern"
+        },
+        {
+          "address": "B",
+          "label": "Angle between its sides"
+        },
+        {
+          "address": "X",
+          "label": "Length"
+        },
+        {
+          "address": "I",
+          "label": "Distance between the points along the length"
+        },
+        {
+          "address": "K",
+          "label": "Number of points along the length",
+          "unit": "count"
+        },
+        {
+          "address": "Y",
+          "label": "Width"
+        },
+        {
+          "address": "J",
+          "label": "Distance between the points along the width"
+        },
+        {
+          "address": "D",
+          "label": "Number of points along the width",
+          "unit": "count"
+        },
+        {
+          "address": "F",
+          "label": "Feed between the points",
+          "unit": "feed"
+        },
+        {
+          "address": "P",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "Q",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "R",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "S",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "T",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "U",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "V",
+          "label": "Points to leave out",
+          "unit": "count"
+        }
+      ]
+    },
+    {
+      "code": "G162",
+      "group": "cycle",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Points on a grid",
+      "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
+      "params": [
+        {
+          "address": "A",
+          "label": "Angle of the pattern"
+        },
+        {
+          "address": "B",
+          "label": "Angle between its sides"
+        },
+        {
+          "address": "X",
+          "label": "Length"
+        },
+        {
+          "address": "I",
+          "label": "Distance between the points along the length"
+        },
+        {
+          "address": "K",
+          "label": "Number of points along the length",
+          "unit": "count"
+        },
+        {
+          "address": "Y",
+          "label": "Width"
+        },
+        {
+          "address": "J",
+          "label": "Distance between the points along the width"
+        },
+        {
+          "address": "D",
+          "label": "Number of points along the width",
+          "unit": "count"
+        },
+        {
+          "address": "F",
+          "label": "Feed between the points",
+          "unit": "feed"
+        },
+        {
+          "address": "P",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "Q",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "R",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "S",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "T",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "U",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "V",
+          "label": "Points to leave out",
+          "unit": "count"
+        }
+      ]
+    },
+    {
+      "code": "G163",
+      "group": "cycle",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Points on a full circle",
+      "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
+      "params": [
+        {
+          "address": "X",
+          "label": "First point from the centre, X"
+        },
+        {
+          "address": "Y",
+          "label": "First point from the centre, Y"
+        },
+        {
+          "address": "I",
+          "label": "Angle between the points"
+        },
+        {
+          "address": "K",
+          "label": "Number of points",
+          "unit": "count"
+        },
+        {
+          "address": "C",
+          "label": "How the tool moves between the points",
+          "unit": "count"
+        },
+        {
+          "address": "F",
+          "label": "Feed between the points",
+          "unit": "feed"
+        },
+        {
+          "address": "P",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "Q",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "R",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "S",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "T",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "U",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "V",
+          "label": "Points to leave out",
+          "unit": "count"
+        }
+      ]
+    },
+    {
+      "code": "G164",
+      "group": "cycle",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Points on an arc",
+      "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
+      "params": [
+        {
+          "address": "X",
+          "label": "First point from the centre, X"
+        },
+        {
+          "address": "Y",
+          "label": "First point from the centre, Y"
+        },
+        {
+          "address": "B",
+          "label": "Angle of the arc"
+        },
+        {
+          "address": "I",
+          "label": "Angle between the points"
+        },
+        {
+          "address": "K",
+          "label": "Number of points",
+          "unit": "count"
+        },
+        {
+          "address": "C",
+          "label": "How the tool moves between the points",
+          "unit": "count"
+        },
+        {
+          "address": "F",
+          "label": "Feed between the points",
+          "unit": "feed"
+        },
+        {
+          "address": "P",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "Q",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "R",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "S",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "T",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "U",
+          "label": "Points to leave out",
+          "unit": "count"
+        },
+        {
+          "address": "V",
+          "label": "Points to leave out",
+          "unit": "count"
+        }
+      ]
+    },
+    {
+      "code": "G165",
+      "group": "cycle",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Point on an arc by its chord",
+      "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
+      "params": [
+        {
+          "address": "X",
+          "label": "First point from the centre, X"
+        },
+        {
+          "address": "Y",
+          "label": "First point from the centre, Y"
+        },
+        {
+          "address": "A",
+          "label": "Angle of the chord"
+        },
+        {
+          "address": "I",
+          "label": "Length of the chord"
+        },
+        {
+          "address": "C",
+          "label": "How the tool moves between the points",
+          "unit": "count"
+        },
+        {
+          "address": "F",
+          "label": "Feed between the points",
+          "unit": "feed"
+        }
+      ]
+    },
+    {
+      "code": "G210",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start",
+        "path": "cycle"
+      },
+      "verify": true,
+      "review": "pending",
+      "label": "Bore milling",
+      "description": "The manuals we have name this cycle and do not describe its words. See the cycle manual of the control."
+    },
+    {
+      "code": "G211",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start",
+        "path": "cycle"
+      },
+      "verify": true,
+      "review": "pending",
+      "label": "Inside thread milling",
+      "description": "The manuals we have name this cycle and do not describe its words. See the cycle manual of the control."
+    },
+    {
+      "code": "G212",
+      "group": "cycle",
+      "modal": true,
+      "sets": {
+        "cycle": "start",
+        "path": "cycle"
+      },
+      "verify": true,
+      "review": "pending",
+      "label": "Outside thread milling",
+      "description": "The manuals we have name this cycle and do not describe its words. See the cycle manual of the control."
+    },
+    {
+      "code": "M0",
+      "group": "program",
+      "review": "pending",
+      "label": "Program stop",
+      "description": "Stops the program until the operator starts it again."
+    },
+    {
+      "code": "M1",
+      "group": "program",
+      "review": "pending",
+      "label": "Stop on request",
+      "description": "Stops the program when the operator has chosen the conditional stop."
+    },
+    {
+      "code": "M2",
+      "group": "program",
+      "review": "pending",
+      "label": "End of program",
+      "description": "Ends the program, as M30."
+    },
+    {
+      "code": "M30",
+      "group": "program",
+      "review": "pending",
+      "label": "End of program",
+      "description": "Ends the program."
+    },
+    {
+      "code": "M17",
+      "group": "subprogram",
+      "review": "pending",
+      "label": "End of subroutine",
+      "description": "Ends a subroutine, as M29 and #RET."
+    },
+    {
+      "code": "M29",
+      "group": "subprogram",
+      "review": "pending",
+      "label": "End of subroutine",
+      "description": "Ends a subroutine, as M17 and #RET. On this control M29 has nothing to do with tapping."
+    },
+    {
+      "code": "M3",
+      "group": "spindle",
+      "modal": true,
+      "sets": {
+        "spindle": "on"
+      },
+      "review": "pending",
+      "label": "Spindle clockwise",
+      "description": "Starts the spindle clockwise. A point and a spindle name tie it to one spindle, as M3.S1. Without a name it is for the spindles whose S stands in the block, or for the master spindle."
+    },
+    {
+      "code": "M4",
+      "group": "spindle",
+      "modal": true,
+      "sets": {
+        "spindle": "on"
+      },
+      "review": "pending",
+      "label": "Spindle counter-clockwise",
+      "description": "Starts the spindle counter-clockwise. A point and a spindle name tie it to one spindle, as M3.S1. Without a name it is for the spindles whose S stands in the block, or for the master spindle."
+    },
+    {
+      "code": "M5",
+      "group": "spindle",
+      "modal": true,
+      "sets": {
+        "spindle": "off"
+      },
+      "review": "pending",
+      "label": "Spindle stop",
+      "description": "Stops the master spindle. A point and a spindle name tie it to one spindle, as M3.S1."
+    },
+    {
+      "code": "M19",
+      "group": "spindle",
+      "ownWords": [
+        "S"
+      ],
+      "review": "pending",
+      "label": "Spindle orientation",
+      "description": "Turns the spindle to an angle and holds it. S in this block is the angle and no speed. S.POS= gives the speed of this turn. A point and a spindle name tie it to one spindle, as M3.S1."
+    },
+    {
+      "code": "M6",
+      "group": "tool",
+      "review": "pending",
+      "label": "Tool change",
+      "description": "Puts the tool of the last T word into the spindle. On many machines a subroutine of the machine builder runs with it."
+    },
+    {
+      "code": "M8",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Function of the machine",
+      "description": "The programming manual names this number without saying what it switches. See the manual of the machine."
+    },
+    {
+      "code": "M9",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Function of the machine",
+      "description": "The programming manual names this number without saying what it switches. See the manual of the machine."
+    },
+    {
+      "code": "M41",
+      "group": "gear",
+      "review": "pending",
+      "label": "Gear 1",
+      "description": "Chooses gear 1 of the spindle. A point and a spindle name tie it to one spindle, as M3.S1."
+    },
+    {
+      "code": "M42",
+      "group": "gear",
+      "review": "pending",
+      "label": "Gear 2",
+      "description": "Chooses gear 2 of the spindle. A point and a spindle name tie it to one spindle, as M3.S1."
+    },
+    {
+      "code": "M43",
+      "group": "gear",
+      "review": "pending",
+      "label": "Gear 3",
+      "description": "Chooses gear 3 of the spindle. A point and a spindle name tie it to one spindle, as M3.S1."
+    },
+    {
+      "code": "M44",
+      "group": "gear",
+      "review": "pending",
+      "label": "Gear 4",
+      "description": "Chooses gear 4 of the spindle. A point and a spindle name tie it to one spindle, as M3.S1."
+    },
+    {
+      "code": "L",
+      "group": "subprogram",
+      "review": "pending",
+      "label": "Call a global subroutine",
+      "description": "Runs the subroutine in the file named behind it, with or without a folder."
+    },
+    {
+      "code": "LL",
+      "group": "subprogram",
+      "review": "pending",
+      "label": "Call a local subroutine",
+      "description": "Runs the subroutine of this name in the same file."
+    },
+    {
+      "code": "#CALL",
+      "group": "subprogram",
+      "review": "pending",
+      "label": "Call a subroutine",
+      "description": "Runs the subroutine named behind it. Without a folder a local one comes before a global one."
+    },
+    {
+      "code": "#PCALL",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Call a subroutine with values",
+      "description": "Runs the subroutine named behind it. The words that follow, as A12.3 or P10=6, are its values and no positions."
+    },
+    {
+      "code": "#MCALL",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Modal call of a subroutine",
+      "description": "Runs the subroutine named behind it, and again after every move, until #MDOFF or G80. The words that follow are its values."
+    },
+    {
+      "code": "#MDOFF",
+      "group": "subprogram",
+      "review": "pending",
+      "label": "Modal call off",
+      "description": "Ends #MCALL and a modal subroutine of the machine builder."
+    },
+    {
+      "code": "#PATH",
+      "group": "subprogram",
+      "review": "pending",
+      "label": "Folder of the subroutines",
+      "description": "Names the folder where the control looks first for global subroutines."
+    },
+    {
+      "code": "#RET",
+      "group": "subprogram",
+      "review": "pending",
+      "label": "End of subroutine",
+      "description": "Ends a subroutine, as M17 and M29."
+    },
+    {
+      "code": "#RETDSBLK",
+      "group": "subprogram",
+      "review": "pending",
+      "label": "End of subroutine, run as one block",
+      "description": "Ends a subroutine that #ESBLK runs as one block."
+    },
+    {
+      "code": "#REPOS",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Back to the old position",
+      "description": "At the end of an interruption subroutine: names the axes and spindles that go back. INT is the point of the interruption, INI the start of the interrupted block."
+    },
+    {
+      "code": "#ABORT",
+      "group": "program",
+      "review": "pending",
+      "label": "Where to go on after a cancel",
+      "description": "Names the block, label or program where the control goes on when the operator cancels the program. Renumber changes the block number with it."
+    },
+    {
+      "code": "#ABORT OFF",
+      "group": "program",
+      "review": "pending",
+      "label": "End of #ABORT",
+      "description": "After a cancel the program does not go on."
+    },
+    {
+      "code": "#EXEC",
+      "group": "subprogram",
+      "review": "pending",
+      "label": "Run a program",
+      "description": "Runs the program named in quotes, in this channel or in the channel whose number follows."
+    },
+    {
+      "code": "#EXBLK",
+      "group": "subprogram",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Run one block",
+      "description": "Runs the block in the brackets, in this channel or in the channel whose number follows. Its words do not belong to the program around it."
+    },
+    {
+      "code": "#RPT",
+      "group": "program",
+      "review": "pending",
+      "label": "Repeat a part of the program",
+      "description": "Runs the blocks between two labels or block numbers again, as often as the third number says, or once. Renumber changes the block numbers with it."
+    },
+    {
+      "code": "$GOTO",
+      "group": "program",
+      "review": "pending",
+      "label": "Jump",
+      "description": "Goes on at the block number or the label behind it. Renumber changes the block number with it."
+    },
+    {
+      "code": "$IF",
+      "group": "program",
+      "review": "pending",
+      "label": "Condition",
+      "description": "Runs the blocks up to $ENDIF only if the condition is met. With $GOTO in the same block it has no $ENDIF."
+    },
+    {
+      "code": "$ELSEIF",
+      "group": "program",
+      "review": "pending",
+      "label": "Next condition",
+      "description": "Asked when the conditions above it are not met."
+    },
+    {
+      "code": "$ELSE",
+      "group": "program",
+      "review": "pending",
+      "label": "Otherwise",
+      "description": "The blocks behind it run when no condition above is met."
+    },
+    {
+      "code": "$ENDIF",
+      "group": "program",
+      "review": "pending",
+      "label": "End of $IF",
+      "description": "Ends the blocks of $IF."
+    },
+    {
+      "code": "$SWITCH",
+      "group": "program",
+      "review": "pending",
+      "label": "Choice by a value",
+      "description": "Runs the $CASE that fits the value."
+    },
+    {
+      "code": "$CASE",
+      "group": "program",
+      "review": "pending",
+      "label": "One value of $SWITCH",
+      "description": "The blocks up to $BREAK run when the value fits."
+    },
+    {
+      "code": "$DEFAULT",
+      "group": "program",
+      "review": "pending",
+      "label": "All other values",
+      "description": "The blocks behind it run when no $CASE fits."
+    },
+    {
+      "code": "$BREAK",
+      "group": "program",
+      "review": "pending",
+      "label": "Leave the loop or the choice",
+      "description": "Goes on behind the end of the loop or of $SWITCH."
+    },
+    {
+      "code": "$ENDSWITCH",
+      "group": "program",
+      "review": "pending",
+      "label": "End of $SWITCH",
+      "description": "Ends the choice."
+    },
+    {
+      "code": "$FOR",
+      "group": "program",
+      "review": "pending",
+      "label": "Counting loop",
+      "description": "Runs the blocks up to $ENDFOR while the parameter counts from the start value to the end value. The third number is the step."
+    },
+    {
+      "code": "$CONTINUE",
+      "group": "program",
+      "review": "pending",
+      "label": "Next round",
+      "description": "Leaves out the rest of the loop and starts the next round."
+    },
+    {
+      "code": "$ENDFOR",
+      "group": "program",
+      "review": "pending",
+      "label": "End of $FOR",
+      "description": "Ends the counting loop."
+    },
+    {
+      "code": "$WHILE",
+      "group": "program",
+      "review": "pending",
+      "label": "Loop with a condition",
+      "description": "Runs the blocks up to $ENDWHILE as long as the condition is met."
+    },
+    {
+      "code": "$ENDWHILE",
+      "group": "program",
+      "review": "pending",
+      "label": "End of $WHILE",
+      "description": "Ends the loop."
+    },
+    {
+      "code": "$DO",
+      "group": "program",
+      "review": "pending",
+      "label": "Loop that runs at least once",
+      "description": "Runs the blocks up to $ENDDO."
+    },
+    {
+      "code": "$ENDDO",
+      "group": "program",
+      "review": "pending",
+      "label": "End of $DO",
+      "description": "Runs the loop again as long as the condition behind it is met."
+    },
+    {
+      "code": "#COMMENT BEGIN",
+      "group": "program",
+      "review": "pending",
+      "label": "Start of a comment",
+      "description": "Everything up to #COMMENT END is a comment, over as many lines as needed."
+    },
+    {
+      "code": "#COMMENT END",
+      "group": "program",
+      "review": "pending",
+      "label": "End of a comment",
+      "description": "Ends the comment that #COMMENT BEGIN has started."
+    },
+    {
+      "code": "#MSG",
+      "group": "program",
+      "review": "pending",
+      "label": "Message",
+      "description": "Shows a message to the operator. The program goes on."
+    },
+    {
+      "code": "#ERROR",
+      "group": "program",
+      "review": "pending",
+      "label": "Error",
+      "description": "Shows an error and stops the program."
+    },
+    {
+      "code": "#WARNING",
+      "group": "program",
+      "review": "pending",
+      "label": "Warning",
+      "description": "Shows a warning. The program goes on."
+    },
+    {
+      "code": "#WARNINGSTOP",
+      "group": "program",
+      "review": "pending",
+      "label": "Warning with a stop",
+      "description": "Shows a warning and stops the program until the operator goes on."
+    },
+    {
+      "code": "#DGWZ",
+      "group": "program",
+      "review": "pending",
+      "label": "Drawing area",
+      "description": "Sets the area the graphics of the control show."
+    },
+    {
+      "code": "#ESBLK",
+      "group": "program",
+      "review": "pending",
+      "label": "Start of a single block",
+      "description": "The control runs the blocks up to #DSBLK in one go, also in single-block mode."
+    },
+    {
+      "code": "#DSBLK",
+      "group": "program",
+      "review": "pending",
+      "label": "End of a single block",
+      "description": "Ends #ESBLK."
+    },
+    {
+      "code": "#DSTOP",
+      "group": "program",
+      "review": "pending",
+      "label": "Lock the stop key",
+      "description": "The stop key has no effect until #ESTOP."
+    },
+    {
+      "code": "#ESTOP",
+      "group": "program",
+      "review": "pending",
+      "label": "Free the stop key",
+      "description": "Ends #DSTOP."
+    },
+    {
+      "code": "#DFHOLD",
+      "group": "program",
+      "review": "pending",
+      "label": "Lock the feed hold",
+      "description": "Feed hold has no effect until #EFHOLD."
+    },
+    {
+      "code": "#EFHOLD",
+      "group": "program",
+      "review": "pending",
+      "label": "Free the feed hold",
+      "description": "Ends #DFHOLD."
+    },
+    {
+      "code": "#TIME",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Dwell",
+      "description": "Waits for the seconds behind it."
+    },
+    {
+      "code": "#FLUSH",
+      "group": "program",
+      "review": "pending",
+      "label": "Stop reading ahead",
+      "description": "The control finishes all blocks above before it reads on. Needed when a condition or a block skip must be judged at that moment."
+    },
+    {
+      "code": "#WAIT FOR",
+      "group": "program",
+      "review": "pending",
+      "label": "Wait for a condition",
+      "description": "Waits until the condition in the brackets is met."
+    },
+    {
+      "code": "#DEF",
+      "group": "macro",
+      "review": "pending",
+      "label": "Name for a text",
+      "description": "Gives a text a name. The name in quotes, alone or in a block, stands for that text from then on, also in later programs until power-off."
+    },
+    {
+      "code": "#INIT MACROTAB",
+      "group": "macro",
+      "review": "pending",
+      "label": "Empty the table of names",
+      "description": "Removes the names that #DEF has given."
+    },
+    {
+      "code": "#DELETE",
+      "group": "macro",
+      "review": "pending",
+      "label": "Remove variables",
+      "description": "Removes the named variables V.P and V.S."
+    },
+    {
+      "code": "#MEET",
+      "group": "program",
+      "review": "pending",
+      "label": "Meeting of channels",
+      "description": "Sets the mark in this channel and waits until the named channels have set it too."
+    },
+    {
+      "code": "#WAIT",
+      "group": "program",
+      "review": "pending",
+      "label": "Wait for a mark",
+      "description": "Waits until the channel named in the brackets has set the mark."
+    },
+    {
+      "code": "#SIGNAL",
+      "group": "program",
+      "review": "pending",
+      "label": "Set a mark",
+      "description": "Sets a mark another channel waits for with #WAIT. This channel does not wait."
+    },
+    {
+      "code": "#CLEAR",
+      "group": "program",
+      "review": "pending",
+      "label": "Remove marks",
+      "description": "Removes the marks in the brackets, or all marks of this channel."
+    },
+    {
+      "code": "#MCS",
+      "group": "nonmodal",
+      "axisWords": "machine",
+      "review": "pending",
+      "label": "Move in machine coordinates",
+      "description": "The positions in this block are machine coordinates. No offset, mirror image, rotation or scaling holds for it."
+    },
+    {
+      "code": "#MCS ON",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Machine coordinates on",
+      "description": "All positions from here on are machine coordinates, until #MCS OFF."
+    },
+    {
+      "code": "#MCS OFF",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Machine coordinates off",
+      "description": "Positions count from the work offset again."
+    },
+    {
+      "code": "#CS",
+      "group": "tilt",
+      "review": "pending",
+      "label": "Coordinate system of the working plane",
+      "description": "Works with a tilted coordinate system for the working plane. See #CS ON, OFF, DEF and NEW."
+    },
+    {
+      "code": "#CS ON",
+      "group": "tilt",
+      "frame": "open",
+      "review": "pending",
+      "label": "Tilted coordinates of the working plane on",
+      "description": "Switches a tilted coordinate system for the working plane on. MODE and the values behind it give the origin and the angles. It stays active after M30."
+    },
+    {
+      "code": "#CS OFF",
+      "group": "tilt",
+      "frame": "close",
+      "review": "pending",
+      "label": "Tilted coordinates of the working plane off",
+      "description": "Switches the last one off, or all of them with ALL."
+    },
+    {
+      "code": "#CS DEF",
+      "group": "tilt",
+      "review": "pending",
+      "label": "Define tilted coordinates of the working plane",
+      "description": "Stores the system under its number without switching it on."
+    },
+    {
+      "code": "#CS NEW",
+      "group": "tilt",
+      "frame": "open",
+      "review": "pending",
+      "label": "Drop the active system and start a new one for the working plane",
+      "description": "Switches the active systems off and this one on."
+    },
+    {
+      "code": "#ACS",
+      "group": "tilt",
+      "review": "pending",
+      "label": "Coordinate system of the fixture",
+      "description": "Works with a tilted coordinate system for the fixture. See #ACS ON, OFF, DEF and NEW."
+    },
+    {
+      "code": "#ACS ON",
+      "group": "tilt",
+      "frame": "open",
+      "review": "pending",
+      "label": "Tilted coordinates of the fixture on",
+      "description": "Switches a tilted coordinate system for the fixture on. MODE and the values behind it give the origin and the angles. It stays active after M30."
+    },
+    {
+      "code": "#ACS OFF",
+      "group": "tilt",
+      "frame": "close",
+      "review": "pending",
+      "label": "Tilted coordinates of the fixture off",
+      "description": "Switches the last one off, or all of them with ALL."
+    },
+    {
+      "code": "#ACS DEF",
+      "group": "tilt",
+      "review": "pending",
+      "label": "Define tilted coordinates of the fixture",
+      "description": "Stores the system under its number without switching it on."
+    },
+    {
+      "code": "#ACS NEW",
+      "group": "tilt",
+      "frame": "open",
+      "review": "pending",
+      "label": "Drop the active system and start a new one for the fixture",
+      "description": "Switches the active systems off and this one on."
+    },
+    {
+      "code": "#TOOL ORI",
+      "group": "tilt",
+      "review": "pending",
+      "label": "Tool square to the plane",
+      "description": "The next move also turns the rotary axes so that the tool stands square to the tilted plane."
+    },
+    {
+      "code": "#TOOL AX",
+      "group": "plane",
+      "review": "pending",
+      "label": "Tool axis",
+      "description": "Chooses the tool axis and its direction, as #TOOL AX [Z+]."
+    },
+    {
+      "code": "#KIN ID",
+      "group": "tcpm",
+      "review": "pending",
+      "label": "Choose the kinematics",
+      "description": "Chooses one of the kinematics that the machine builder has set up."
+    },
+    {
+      "code": "#RTCP",
+      "group": "tcpm",
+      "review": "pending",
+      "label": "Tool tip control",
+      "description": "Keeps the tool tip on the path while rotary axes move. See #RTCP ON and #RTCP OFF."
+    },
+    {
+      "code": "#RTCP ON",
+      "group": "tcpm",
+      "modal": true,
+      "sets": {
+        "tcp": "on"
+      },
+      "review": "pending",
+      "label": "Tool tip control on",
+      "description": "Keeps the tool tip on the path while rotary axes move. It stays active after M30 and after power-off."
+    },
+    {
+      "code": "#RTCP OFF",
+      "group": "tcpm",
+      "modal": true,
+      "sets": {
+        "tcp": "off"
+      },
+      "review": "pending",
+      "label": "Tool tip control off",
+      "description": "Ends the tool tip control."
+    },
+    {
+      "code": "#TLC",
+      "group": "tcpm",
+      "review": "pending",
+      "label": "Length difference for 5-axis programs",
+      "description": "For programs written for the tool base: corrects the difference between the calculated and the real tool length."
+    },
+    {
+      "code": "#TLC ON",
+      "group": "tcpm",
+      "review": "pending",
+      "label": "Length difference on",
+      "description": "The number in the brackets is the real length minus the calculated length."
+    },
+    {
+      "code": "#TLC OFF",
+      "group": "tcpm",
+      "review": "pending",
+      "label": "Length difference off",
+      "description": "Ends #TLC ON."
+    },
+    {
+      "code": "#SCALE",
+      "group": "scaling",
+      "frame": "open",
+      "review": "pending",
+      "label": "Scaling factor",
+      "description": "Scales all axes by the factor in the brackets. [0] or [1] ends it."
+    },
+    {
+      "code": "#ANGAX ON",
+      "group": "frame",
+      "frame": "open",
+      "review": "pending",
+      "label": "Inclined axis on",
+      "description": "Positions are written as if the inclined axis stood square. It stays active after M30."
+    },
+    {
+      "code": "#ANGAX OFF",
+      "group": "frame",
+      "frame": "close",
+      "review": "pending",
+      "label": "Inclined axis off",
+      "description": "Positions are those of the real axes again."
+    },
+    {
+      "code": "#ANGAX SUSP",
+      "group": "frame",
+      "review": "pending",
+      "label": "Pause the inclined axis",
+      "description": "For a move along the inclined axis itself, while #ANGAX ON is active."
+    },
+    {
+      "code": "#CAX",
+      "group": "cAxis",
+      "review": "pending",
+      "label": "Spindle as C axis",
+      "description": "Uses the spindle as a C axis. #CAX OFF ends it."
+    },
+    {
+      "code": "#CAX OFF",
+      "group": "cAxis",
+      "review": "pending",
+      "label": "C axis off",
+      "description": "The spindle turns as a spindle again."
+    },
+    {
+      "code": "#FACE",
+      "group": "cAxis",
+      "review": "pending",
+      "label": "Work on the face of the part",
+      "description": "Works on the face with the C axis. C is written in mm or inch. #FACE OFF ends it."
+    },
+    {
+      "code": "#FACE OFF",
+      "group": "cAxis",
+      "review": "pending",
+      "label": "Work on the face off",
+      "description": "Ends #FACE."
+    },
+    {
+      "code": "#CYL",
+      "group": "cAxis",
+      "review": "pending",
+      "label": "Work on the side of the part",
+      "description": "Works on the side of a cylinder with the C axis. The number in the brackets is the radius. #CYL OFF ends it."
+    },
+    {
+      "code": "#CYL OFF",
+      "group": "cAxis",
+      "review": "pending",
+      "label": "Work on the side off",
+      "description": "Ends #CYL."
+    },
+    {
+      "code": "#VIRTAX ON",
+      "group": "virtualAxis",
+      "review": "pending",
+      "label": "Virtual tool axis on",
+      "description": "Adds an axis along the tool, for moves by hand in that direction."
+    },
+    {
+      "code": "#VIRTAX OFF",
+      "group": "virtualAxis",
+      "review": "pending",
+      "label": "Virtual tool axis off",
+      "description": "Ends the virtual tool axis."
+    },
+    {
+      "code": "#SET AX",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Axes of the channel",
+      "description": "Says which axes the channel has, and in which order."
+    },
+    {
+      "code": "#CALL AX",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Add an axis",
+      "description": "Adds an axis to the channel."
+    },
+    {
+      "code": "#FREE AX",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Give an axis up",
+      "description": "Takes an axis out of the channel, or all with ALL."
+    },
+    {
+      "code": "#RENAME AX",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Rename an axis",
+      "description": "Gives an axis another name, so a word behind it may move another axis than its letter says."
+    },
+    {
+      "code": "#RENAME AX OFF",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Old names of the axes",
+      "description": "Ends #RENAME AX."
+    },
+    {
+      "code": "#SET SP",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Spindles of the channel",
+      "description": "Says which spindles the channel has."
+    },
+    {
+      "code": "#CALL SP",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Add a spindle",
+      "description": "Adds a spindle to the channel."
+    },
+    {
+      "code": "#FREE SP",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Give a spindle up",
+      "description": "Takes a spindle out of the channel, or all with ALL."
+    },
+    {
+      "code": "#RENAME SP",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Rename a spindle",
+      "description": "Gives a spindle another name."
+    },
+    {
+      "code": "#RENAME SP OFF",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Old names of the spindles",
+      "description": "Ends #RENAME SP."
+    },
+    {
+      "code": "#MASTER",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Master spindle",
+      "description": "Makes this spindle the master: words without a spindle name, G95 and G96 are for it."
+    },
+    {
+      "code": "#PARK",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Park an axis or a spindle",
+      "description": "The control no longer watches it. It stays parked after power-off."
+    },
+    {
+      "code": "#UNPARK",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "End the parking",
+      "description": "Ends #PARK."
+    },
+    {
+      "code": "#LINK",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Couple axes",
+      "description": "The second axis of each pair follows the first one."
+    },
+    {
+      "code": "#UNLINK",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "End the coupling of axes",
+      "description": "Ends #LINK."
+    },
+    {
+      "code": "#SERVO ON",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Close the loop",
+      "description": "The control holds the position of the axis or spindle in the brackets."
+    },
+    {
+      "code": "#SERVO OFF",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Open the loop",
+      "description": "Ends #SERVO ON."
+    },
+    {
+      "code": "#SYNC",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Synchronise spindles",
+      "description": "The second spindle in the brackets follows the first one, by its real position."
+    },
+    {
+      "code": "#TSYNC",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Synchronise spindles, by the calculated position",
+      "description": "The second spindle in the brackets follows the first one, by its calculated position."
+    },
+    {
+      "code": "#UNSYNC",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "End the synchronising of spindles",
+      "description": "Ends #SYNC and #TSYNC for the spindles in the brackets, or for all."
+    },
+    {
+      "code": "#AXIS",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Axes for moves by hand",
+      "description": "Names the axes of G201 and G202."
+    },
+    {
+      "code": "#SYNC POS",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Take over the position",
+      "description": "Takes over the position the axes have after moves by hand."
+    },
+    {
+      "code": "#CONTJOG",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Feed of moves by hand",
+      "description": "Sets the feed for moves by hand while a key is held."
+    },
+    {
+      "code": "#INCJOG",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Steps of moves by hand",
+      "description": "Sets the steps and their feeds for moves by hand."
+    },
+    {
+      "code": "#MPG",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Steps of the handwheel",
+      "description": "Sets the steps of the handwheel."
+    },
+    {
+      "code": "#SET OFFSET",
+      "group": "nonmodal",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Limits of moves by hand",
+      "description": "Sets how far the axes can be moved by hand while the program runs."
+    },
+    {
+      "code": "#MOVE",
+      "group": "motion",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Move of a single axis",
+      "description": "Moves one axis apart from the path, to the position in the brackets."
+    },
+    {
+      "code": "#MOVE ABS",
+      "group": "motion",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Move of a single axis to a position",
+      "description": "Moves one axis apart from the path, to the position in the brackets."
+    },
+    {
+      "code": "#MOVE ADD",
+      "group": "motion",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Move of a single axis by a distance",
+      "description": "Moves one axis apart from the path, by the distance in the brackets."
+    },
+    {
+      "code": "#MOVE INF",
+      "group": "motion",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Endless move of a single axis",
+      "description": "Moves one axis in the direction of the sign, up to its limit or until it is stopped."
+    },
+    {
+      "code": "#FOLLOW ON",
+      "group": "motion",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Axis follows another one",
+      "description": "The second axis in the brackets follows the first one, by its real position."
+    },
+    {
+      "code": "#TFOLLOW ON",
+      "group": "motion",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Axis follows another one, by the calculated position",
+      "description": "The second axis in the brackets follows the first one, by its calculated position."
+    },
+    {
+      "code": "#FOLLOW OFF",
+      "group": "motion",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "End of following",
+      "description": "Ends #FOLLOW ON and #TFOLLOW ON for the axis in the brackets."
+    },
+    {
+      "code": "#CAM ON",
+      "group": "motion",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Electronic cam on",
+      "description": "An axis follows a cam table, by the real position of the first axis."
+    },
+    {
+      "code": "#TCAM ON",
+      "group": "motion",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Electronic cam on, by the calculated position",
+      "description": "An axis follows a cam table, by the calculated position of the first axis."
+    },
+    {
+      "code": "#CAM OFF",
+      "group": "motion",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Electronic cam off",
+      "description": "The cam ends when its table has run through."
+    },
+    {
+      "code": "#CAM SELECT",
+      "group": "motion",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Load a cam",
+      "description": "Loads a cam from a file."
+    },
+    {
+      "code": "#CAM DESELECT",
+      "group": "motion",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Unload a cam",
+      "description": "Removes a cam that came from a file."
+    },
+    {
+      "code": "#POLY",
+      "group": "motion",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Curve by a formula",
+      "description": "Moves on a curve that is given by the numbers of a formula for each axis."
+    },
+    {
+      "code": "#SPLINE ON",
+      "group": "motion",
+      "review": "pending",
+      "label": "Smooth curve on",
+      "description": "Runs a smooth curve through the points that follow."
+    },
+    {
+      "code": "#SPLINE OFF",
+      "group": "motion",
+      "review": "pending",
+      "label": "Smooth curve off",
+      "description": "Ends #SPLINE ON."
+    },
+    {
+      "code": "#ASPLINE MODE",
+      "group": "motion",
+      "review": "pending",
+      "label": "Ends of the smooth curve",
+      "description": "Says how the smooth curve starts and ends."
+    },
+    {
+      "code": "#ASPLINE STARTTANG",
+      "group": "motion",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Start direction of the smooth curve",
+      "description": "The numbers are a direction and no positions."
+    },
+    {
+      "code": "#ASPLINE ENDTANG",
+      "group": "motion",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "End direction of the smooth curve",
+      "description": "The numbers are a direction and no positions."
+    },
+    {
+      "code": "#TANGCTRL ON",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Tangential control on",
+      "description": "Keeps a rotary axis at a fixed angle to the path, as G45."
+    },
+    {
+      "code": "#TANGCTRL OFF",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Tangential control off",
+      "description": "Ends the tangential control of the named axes, or of all."
+    },
+    {
+      "code": "#TANGCTRL SUSP",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Pause tangential control",
+      "description": "Pauses the tangential control, as G145."
+    },
+    {
+      "code": "#TANGCTRL RESUME",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Go on with tangential control",
+      "description": "Goes on after #TANGCTRL SUSP."
+    },
+    {
+      "code": "#SELECT PROBE",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Choose the probe",
+      "description": "Chooses the probe that is used from here on."
+    },
+    {
+      "code": "#PROBE",
+      "group": "cycle",
+      "axisWords": "data",
+      "verify": true,
+      "review": "pending",
+      "label": "Probing cycle",
+      "description": "The number behind it chooses the cycle, for example 1 to measure the tool and 8 to measure a hole. The manuals we have name these cycles and do not describe their words."
+    },
+    {
+      "code": "#ROTATEMZ1",
+      "group": "tool",
+      "review": "pending",
+      "label": "Turn the turret",
+      "description": "Turns the turret of magazine 1: P5 to place 5, +3 by three places. This can change the tool that is used, without a T word."
+    },
+    {
+      "code": "#ROTATEMZ2",
+      "group": "tool",
+      "review": "pending",
+      "label": "Turn the turret",
+      "description": "Turns the turret of magazine 2: P5 to place 5, +3 by three places. This can change the tool that is used, without a T word."
+    },
+    {
+      "code": "#ROTATEMZ3",
+      "group": "tool",
+      "review": "pending",
+      "label": "Turn the turret",
+      "description": "Turns the turret of magazine 3: P5 to place 5, +3 by three places. This can change the tool that is used, without a T word."
+    },
+    {
+      "code": "#ROTATEMZ4",
+      "group": "tool",
+      "review": "pending",
+      "label": "Turn the turret",
+      "description": "Turns the turret of magazine 4: P5 to place 5, +3 by three places. This can change the tool that is used, without a T word."
+    },
+    {
+      "code": "#HSC ON",
+      "group": "smoothness",
+      "review": "pending",
+      "label": "High-speed cutting on",
+      "description": "Smooths the path within the error in the brackets. With FAST it goes for speed."
+    },
+    {
+      "code": "#HSC OFF",
+      "group": "smoothness",
+      "review": "pending",
+      "label": "High-speed cutting off",
+      "description": "Ends #HSC ON."
+    },
+    {
+      "code": "#CD ON",
+      "group": "compensation",
+      "review": "pending",
+      "label": "Collision check of the contour on",
+      "description": "The control leaves out moves that would cut into the contour. The number in the brackets is how many blocks it looks ahead."
+    },
+    {
+      "code": "#CD OFF",
+      "group": "compensation",
+      "review": "pending",
+      "label": "Collision check of the contour off",
+      "description": "Ends #CD ON."
+    },
+    {
+      "code": "#ROUNDPAR",
+      "group": "pathmode",
+      "review": "pending",
+      "label": "Kind of corner rounding",
+      "description": "Says how G5 and G61 round a corner. The first number is the kind."
+    },
+    {
+      "code": "#SLOPE",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Kind of acceleration",
+      "description": "Says how the control speeds up and slows down, and whether G130 to G133 hold for rapid moves."
+    },
+    {
+      "code": "#TANGFEED RMIN",
+      "group": "feedmode",
+      "review": "pending",
+      "label": "Smallest radius for G196",
+      "description": "On arcs with a smaller radius than this the feed is not changed by G196."
+    },
+    {
+      "code": "#PWMOUT ON",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Pulsed laser on",
+      "description": "Switches the pulsed output for a laser on."
+    },
+    {
+      "code": "#PWMOUT OFF",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Pulsed laser off",
+      "description": "Ends #PWMOUT ON."
+    },
+    {
+      "code": "#SWTOUT ON",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Output with the feed moves on",
+      "description": "Switches an output on with the start of each feed move and off with each rapid move."
+    },
+    {
+      "code": "#SWTOUT OFF",
+      "group": "nonmodal",
+      "review": "pending",
+      "label": "Output with the feed moves off",
+      "description": "Ends #SWTOUT ON."
+    },
+    {
+      "code": "#LATHECY ON",
+      "group": "cycle",
+      "review": "pending",
+      "label": "Lathe cycles on a mill-turn machine",
+      "description": "From here on G81 and the numbers after it are the cycles of a lathe. gEdit has only the milling cycles."
+    },
+    {
+      "code": "#LATHECY OFF",
+      "group": "cycle",
+      "review": "pending",
+      "label": "Lathe cycles off",
+      "description": "Ends #LATHECY ON."
+    },
+    {
+      "code": "#MILLCY ON",
+      "group": "cycle",
+      "review": "pending",
+      "label": "Milling cycles on a mill-turn machine",
+      "description": "From here on G81 and the numbers after it are the cycles of a mill."
+    },
+    {
+      "code": "#MILLCY OFF",
+      "group": "cycle",
+      "review": "pending",
+      "label": "Milling cycles off",
+      "description": "Ends #MILLCY ON."
+    },
+    {
+      "code": "SIN",
+      "group": "macro",
+      "review": "pending",
+      "label": "Sine",
+      "description": "Sine of an angle in degrees. The value stands in square brackets."
+    },
+    {
+      "code": "COS",
+      "group": "macro",
+      "review": "pending",
+      "label": "Cosine",
+      "description": "Cosine of an angle in degrees. The value stands in square brackets."
+    },
+    {
+      "code": "TAN",
+      "group": "macro",
+      "review": "pending",
+      "label": "Tangent",
+      "description": "Tangent of an angle in degrees. The value stands in square brackets."
+    },
+    {
+      "code": "ASIN",
+      "group": "macro",
+      "review": "pending",
+      "label": "Angle of a sine",
+      "description": "Angle in degrees. The value stands in square brackets."
+    },
+    {
+      "code": "ACOS",
+      "group": "macro",
+      "review": "pending",
+      "label": "Angle of a cosine",
+      "description": "Angle in degrees. The value stands in square brackets."
+    },
+    {
+      "code": "ATAN",
+      "group": "macro",
+      "review": "pending",
+      "label": "Angle of a tangent",
+      "description": "Angle in degrees. The value stands in square brackets."
+    },
+    {
+      "code": "ARG",
+      "group": "macro",
+      "review": "pending",
+      "label": "Angle of a point",
+      "description": "Angle in degrees of the point with these two coordinates. The value stands in square brackets."
+    },
+    {
+      "code": "ABS",
+      "group": "macro",
+      "review": "pending",
+      "label": "Value without its sign",
+      "description": "Value without its sign. The value stands in square brackets."
+    },
+    {
+      "code": "SQR",
+      "group": "macro",
+      "review": "pending",
+      "label": "Square",
+      "description": "The value times itself. The value stands in square brackets."
+    },
+    {
+      "code": "SQRT",
+      "group": "macro",
+      "review": "pending",
+      "label": "Square root",
+      "description": "Square root of the value. The value stands in square brackets."
+    },
+    {
+      "code": "LOG",
+      "group": "macro",
+      "review": "pending",
+      "label": "Logarithm to base 10",
+      "description": "Logarithm to base 10. The value stands in square brackets."
+    },
+    {
+      "code": "LN",
+      "group": "macro",
+      "review": "pending",
+      "label": "Natural logarithm",
+      "description": "Natural logarithm. The value stands in square brackets."
+    },
+    {
+      "code": "EXP",
+      "group": "macro",
+      "review": "pending",
+      "label": "Power of e",
+      "description": "Power of e. The value stands in square brackets."
+    },
+    {
+      "code": "DEXP",
+      "group": "macro",
+      "review": "pending",
+      "label": "Power of 10",
+      "description": "Power of 10. The value stands in square brackets."
+    },
+    {
+      "code": "INT",
+      "group": "macro",
+      "review": "pending",
+      "label": "Whole part",
+      "description": "The whole part of a number. The value stands in square brackets."
+    },
+    {
+      "code": "FRACT",
+      "group": "macro",
+      "review": "pending",
+      "label": "Part behind the point",
+      "description": "The part behind the decimal point. The value stands in square brackets."
+    },
+    {
+      "code": "ROUND",
+      "group": "macro",
+      "review": "pending",
+      "label": "Rounded number",
+      "description": "Rounded to the next whole number. The value stands in square brackets."
+    },
+    {
+      "code": "FUP",
+      "group": "macro",
+      "review": "pending",
+      "label": "Rounded up",
+      "description": "Rounded up to a whole number. The value stands in square brackets."
+    },
+    {
+      "code": "EXIST",
+      "group": "macro",
+      "review": "pending",
+      "label": "Is there such a variable",
+      "description": "Says whether a variable or parameter exists. The value stands in square brackets."
+    },
+    {
+      "code": "TRUE",
+      "group": "macro",
+      "review": "pending",
+      "label": "Met",
+      "description": "The value of a condition that is met."
+    },
+    {
+      "code": "FALSE",
+      "group": "macro",
+      "review": "pending",
+      "label": "Not met",
+      "description": "The value of a condition that is not met."
+    },
+    {
+      "code": "MOD",
+      "group": "macro",
+      "review": "pending",
+      "label": "Remainder",
+      "description": "Remainder of a division."
+    },
+    {
+      "code": "INV",
+      "group": "macro",
+      "review": "pending",
+      "label": "All bits turned round",
+      "description": "Turns every bit of the value round."
+    }
+  ]
+}

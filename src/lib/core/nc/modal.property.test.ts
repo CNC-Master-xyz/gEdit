@@ -144,8 +144,10 @@ function fresh(
   let state: LineState | undefined;
   lines.forEach((line, i) => {
     const r = tokenizeLine(line, c.cp, state);
+    // D7.7: a line inside a comment over several lines is masked as a whole, as the index does it.
+    const inComment = state?.comment === true;
     state = r.state;
-    interp.update(r.tokens, i + 1, maskComments(line, c.cp));
+    interp.update(r.tokens, i + 1, maskComments(line, c.cp, inComment));
     states.push(interp.state());
     lineStates.push(state);
   });

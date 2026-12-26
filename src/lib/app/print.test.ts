@@ -371,8 +371,9 @@ describe('the colours of the page model are the editor grammar’s (Monarch simu
       const waived = new Map<string, number>();
       for (const { line, prev } of corpus(dialect)) {
         if (prev?.continuation === true) continue;
-        const roles = rolePerChar(dialect.grammar, line);
-        const mine = lineRoles(line, dialect.cp, undefined, dialect.db).roles;
+        const inComment = prev?.comment === true;
+        const roles = rolePerChar(dialect.grammar, line, inComment ? ['root', 'blockComment'] : undefined);
+        const mine = lineRoles(line, dialect.cp, inComment ? prev : undefined, dialect.db).roles;
         for (let i = 0; i < line.length; i++) {
           if (/\s/.test(line[i])) continue;
           characters += 1;

@@ -105,7 +105,7 @@ import { compileProfile } from '$lib/core/profiles/compile';
 import { t } from '$lib/i18n';
 import { contextBefore, continuationRisk, stateBefore } from './fragment';
 import { dataEntryRows } from './dataEntryRows';
-import { mainKeyOf, mainPrefixOf, mainReferencesOn, maskedOf, referencePreflight, scanProgram } from './references';
+import { mainKeyOf, mainPrefixOf, mainReferencesOn, maskedOf, numberingRefusal, referencePreflight, scanProgram, withTargetMarks } from './references';
 import { indexPrograms, possibleProgramsOf, targetProgramOf } from './programs';
 
 export { mainKeyOf, mainPrefixOf } from './references';
@@ -1067,7 +1067,7 @@ function mergeRows(skipped: Located[], references: Located[], limit: number): Lo
  * the program through the same compiled profile the run writes it with.
  */
 function scanFor(lines: string[], ctx: TransformContext, cp: CompiledProfile): ProgramScan {
-  return withMainBlocks(scanProgram(lines, cp === ctx.cp ? ctx : { ...ctx, cp }), cp);
+  return withTargetMarks(withMainBlocks(scanProgram(lines, cp === ctx.cp ? ctx : { ...ctx, cp }), cp), cp);
 }
 
 /**
@@ -1153,6 +1153,8 @@ const QUIET = 10;
 const DATA = 11;
 /** The block that closes the program and keeps its number (`numbering.keepEndNumber`, D7.4). */
 const LAST_BLOCK = 12;
+/** Inside a comment over several lines (D7.7, Fagor `#COMMENT BEGIN` … `#COMMENT END`): one row per comment. */
+const COMMENT = 13;
 
 /** What [`selectBlocks`] picked for a block. */
 const NUMBER = 1;
@@ -1164,7 +1166,7 @@ const DROP = 3;
 type Refusal = 'noMax' | 'doesNotFit' | 'noTrigger';
 
 interface Walk {
-  /** Per line, one of the codes above (`LEFT` … `LAST_BLOCK`). */
+  /** Per line, one of the codes above (`LEFT` … `COMMENT`). */
   codes: Uint8Array;
   /** The head of each `BLOCK` line, read once. */
   heads: (Head | undefined)[];
@@ -1172,6 +1174,8 @@ interface Walk {
   restarts: Uint8Array;
   /** The data entries of the scope, for the results table. */
   data: DataEntryRegions;
+  /** D7.7: the first line and the number of lines of each comment over several lines. */
+  comments: { first: number; count: number }[];
 }
 
 /**
@@ -1270,10 +1274,12 @@ function walkLines(lines: readonly string[], ctx: TransformContext, cp: Compiled
   // Lines at or behind this index belong to `skipLast`.
   const lastKept = length - settings.skipLast;
   const lastIndex = lines.length - 1;
+  const comments: Walk['comments'] = [];
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const continuation = state?.continuation === true;
+    const inComment = state?.comment === true;
     const { tokens, state: next } = tokenizeLine(line, cp, state);
     state = next;
 
@@ -1296,6 +1302,17 @@ function walkLines(lines: readonly string[], ctx: TransformContext, cp: Compiled
     if (settings.restartAtProgramStart && isProgramStart(maskedOf(line, tokens), cp)) restarts[i] = 1;
 
     const head = readHead(line, tokens);
+    // D7.7: a comment over several lines gets no numbers. Its first and last line are blocks; one
+    // that has a number already takes the next one like any other.
+    if (inComment || next.comment === true) {
+      const open = comments[comments.length - 1];
+      if (inComment && open !== undefined) open.count++;
+      else comments.push({ first: i, count: 1 });
+      if (head.number === null) {
+        codes[i] = COMMENT;
+        continue;
+      }
+    }
     const blank = head.restStart >= line.length && head.end === head.leadEnd;
     // The trailing empty element belongs to the final newline, not to a block: numbering
     // it would turn that newline into text (types.ts, rule 5).
@@ -1352,7 +1369,7 @@ function walkLines(lines: readonly string[], ctx: TransformContext, cp: Compiled
     codes[i] = BLOCK;
     heads[i] = head;
   }
-  return { codes, heads, restarts, data };
+  return { codes, heads, restarts, data, comments };
 }
 
 /**
@@ -1693,6 +1710,8 @@ function preflightOf(lines: string[], ctx: TransformContext): Msg | null {
   const cp = withAltPrefixes(ctx.cp, settings.altPrefixes);
   if (earlyRefusal(lines, settings, cp.profile.syntax.caseSensitive === true) !== null) return null;
   if (skipsEverything(lines, settings)) return null;
+  // D7.7: the run refuses the program and says why.
+  if (numberingRefusal(lines, cp === ctx.cp ? ctx : { ...ctx, cp }) !== null) return null;
 
   // A dialect that joins blocks across lines, run on a fragment whose incoming state is
   // unknown: the first lines could be the tail of a block above and must not be numbered.
@@ -1750,11 +1769,12 @@ function selectRun(
 
   // A main block keeps its number whatever `everyNth` says: without it the block is no
   // main block any more, and a block search can no longer start the program there (M9).
+  // So does a jump target written with its mark (D7.7, `N90:`): the mark says what it is for.
   const main = mainPrefixOf(cp);
   const referenced = referencedRows(scan, programs);
   const base = Math.max(0, Math.trunc(ctx.firstLine) - scan.firstLine);
   const keeps = (index: number): boolean =>
-    (main !== null && walk.heads[index]?.number?.address === main) || referenced(base + index);
+    (main !== null && walk.heads[index]?.number?.address === main) || walk.heads[index]?.number?.mark !== undefined || referenced(base + index);
   return { walk, ...selectBlocks(walk, settings.everyNth, keeps), triggerRow };
 }
 
@@ -1770,6 +1790,9 @@ function runRenumber(lines: string[], ctx: TransformContext): TransformResult {
   if (refused !== null) return untouched(lines, refused);
   // §6.6 rule 5: the first and last lines together cover the scope.
   if (skipsEverything(lines, settings)) return untouched(lines, { key: 'ncNumbering.renumber.nothing' });
+  // D7.7: a reference this profile's rules do not follow, and the like: nothing is written.
+  const unsure = numberingRefusal(lines, cp === ctx.cp ? ctx : { ...ctx, cp });
+  if (unsure !== null) return untouched(lines, { key: `ncNumbering.renumber.refused.${unsure.reason}`, params: { line: unsure.line, text: unsure.text } });
 
   // The references, over the whole document: a jump *above* the selection points into it
   // just as well, and the run's own walk only ever sees the selection (G8 M4). Read before
@@ -1853,9 +1876,11 @@ function runRenumber(lines: string[], ctx: TransformContext): TransformResult {
     const digits = settings.digits > 0 ? String(value).padStart(settings.digits, '0') : String(value);
     // A main block keeps its own prefix (`:20` becomes `:30`, never `N30`).
     const prefix = main !== null && head.number !== null && head.number.address === main ? main : prefixOut;
-    out[i] = rebuild(line, head, prefix + digits, settings.spacesAfter, settings.alignColumn);
+    // D7.7: the mark of a jump target stays (`N90:` becomes `N50:`), and no block gets one it had not.
+    const written = prefix + digits + (head.number?.mark ?? '');
+    out[i] = rebuild(line, head, written, settings.spacesAfter, settings.alignColumn);
     if (settings.alignColumn > 0 && !tabbed) tabbed = tabInHead(line, head);
-    if (head.number === null || head.number.text !== prefix + digits) changedAny = true;
+    if (head.number === null || head.number.text !== written) changedAny = true;
     newTextOf.set(i, digits);
     numbered++;
     value += step;
@@ -2009,7 +2034,7 @@ function runRenumber(lines: string[], ctx: TransformContext): TransformResult {
   let skippedCount = 0;
   for (let i = 0; i < codes.length; i++) {
     const code = codes[i];
-    if (code === LEFT || code === BLOCK || code === QUIET || code === DATA) continue;
+    if (code === LEFT || code === BLOCK || code === QUIET || code === DATA || code === COMMENT) continue;
     if (code !== WRAPPED) skippedCount++;
     if (skipped.length < SKIP_LIMIT) {
       skipped.push({ line: ctx.firstLine + i, message: reason[code], severity: code === WRAPPED ? 'warning' : 'info' });
@@ -2035,6 +2060,9 @@ function runRenumber(lines: string[], ctx: TransformContext): TransformResult {
     });
   }
   regions.push(...dataEntryRows(walk.data, lines, ctx));
+  for (const { first, count } of walk.comments) {
+    regions.push({ line: ctx.firstLine + first, message: t('ncNumbering.renumber.commentRow', { count }), severity: 'info' });
+  }
   regions.sort((a, b) => a.line - b.line);
 
   const rows = mergeRows(mergeRows(mergeRows(regions, skipped, SKIP_LIMIT), referenceRows, SKIP_LIMIT), duplicateRows, SKIP_LIMIT);
