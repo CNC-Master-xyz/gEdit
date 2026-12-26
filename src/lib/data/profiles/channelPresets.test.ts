@@ -4,9 +4,11 @@
 // documented default with its source and `verify: true` until the owner confirms it (D64).
 // A change here is a change of §8.9 first.
 
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { checkSyncMarks } from '$lib/core/channels/check';
-import { findMarks } from '$lib/core/channels/marks';
+import { findMarks, resolveDocument } from '$lib/core/channels/marks';
 import { findSections } from '$lib/core/channels/resolve';
 import { fileChannel, siblingNames, siblingsFromListing } from '$lib/core/channels/siblings';
 import { parseWaitCodes } from '$lib/core/channels/codes';
@@ -416,6 +418,41 @@ describe('channel presets (§8.9)', () => {
       expect(label).toMatch(/not tried on a machine/);
       expect(label).toMatch(/does not know that it switches X1 between diameter and radius/);
     });
+  });
+
+  it('D7.6: the patterns the guide gives for Citizen programs (dialects.md) find the groups and pair the ! waits', () => {
+    const guide = readFileSync(fileURLToPath(new URL('../../../../docs/user/dialects.md', import.meta.url)), 'utf8');
+    const field = (label: string): string => new RegExp(`^\\| ${label} \\| `, 'm').exec(guide)![0];
+    const pattern = (label: string): string => guide.slice(guide.indexOf(field(label)) + field(label).length).split('`')[1];
+    // The form can say "Every path"; the pattern for the group behind the `!` goes into the machines file.
+    const named = guide.split('`').find((code) => code.includes('(?<channels>'))!;
+    const settings = (partners: ChannelParams['syncMarks'][number]['partners']): ChannelParams => ({
+      layout: 'single-file',
+      list: [{ id: '1', name: '$1' }, { id: '2', name: '$2' }],
+      sectionStart: pattern('Advanced: a section starts at the line matching'),
+      sectionEnd: pattern('Advanced: a section ends at the line matching'),
+      syncMarks: [
+        {
+          id: 'queue',
+          label: 'waits',
+          match: { kind: 'regex', pattern: pattern('Advanced: these codes are found by a pattern') },
+          partners,
+        },
+      ],
+    });
+    const cp = cpOf('fanuc-lathe');
+    const check = (p: ChannelParams, two: string[]) => {
+      expect(validateChannels(p, 'channels', null)).toEqual([]);
+      const lines = ['O0345', '$0', '#016=1', '$1', 'M03 S1=2500', '!2 L1', 'G01 Z5. F0.05', '!2 L2', 'M02', '%', '$2', ...two, 'M02', '%'];
+      const found = resolveDocument('345.PRG', lines, cp, p);
+      expect(found.sections.map((s) => [s.channel.id, s.ranges[0].startLine])).toEqual([['1', 4], ['2', 11]]);
+      const marks = found.marks;
+      return checkSyncMarks({ '1': marks.filter((m) => m.channel === '1'), '2': marks.filter((m) => m.channel === '2') }, p).map((f) => [f.kind, f.line, f.mark]);
+    };
+    for (const p of [settings({ kind: 'all' }), settings({ kind: 'line', pattern: named, whenAbsent: { kind: 'all' } })]) {
+      expect(check(p, ['!1 L1', 'T2100', '!1L2 (WAIT)'])).toEqual([]);
+      expect(check(p, ['!1 L1', 'T2100', '(!1 L2)'])).toEqual([['missing', 8, '2']]);
+    }
   });
 
   it('D7.6: sinumerik-2channel-archive — the short names %_N_1_MPF and %_N_2_MPF start the channels too; a longer number is no channel', () => {

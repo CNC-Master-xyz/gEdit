@@ -1,10 +1,17 @@
 # Presets and small profiles (step D7.6): what they can rest on
 
-The note for step D7.6 of the [plan for more dialects](../more-dialects.md#d76-presets-and-small-profiles). It is a decision paper, not a syntax reference: each item ends in **do it like this**, **do less** or **do not do it**, with the data that would be written. Nothing of it is built.
+The note for step D7.6 of the [plan for more dialects](../more-dialects.md#d76-presets-and-small-profiles). It is a decision paper, not a syntax reference: each item ends in **do it like this**, **do less** or **do not do it**, with the data that would be written. It was written before anything was built.
 
 **(verify)** marks what the manuals leave open. Nothing here was tried on a machine, and no real program of any of these controls is available. All example lines are invented.
 
 **How the code statements were checked.** "Tried" means that the TypeScript core of this branch (tokenizer, detection, channels, Renumber) was run on invented lines. "Read" means the source was read only. The Rust crate was not built, so everything about the commands in it is *read* and has to be run by the second reader. No test suite was run.
+
+**Built on 2026-12-26** ([D7.6](../more-dialects.md#d76-presets-and-small-profiles)), and different from this paper in four places:
+
+- **Archive names (§2.3):** the pattern given there would no longer find `%_N_10_0_MPF`, which the shipped preset finds. The one built takes the short form for one digit only and keeps every long form.
+- **WFL (§2.2):** the pattern leaves out `EXTERN SYNC(INT)`, the declaration of the cycle.
+- **DMG MORI (§2.4):** the shipped preset is corrected too: a channel named by a word is not known, and no longer an unknown channel. The programming manual allows a channel name or a variable in that place.
+- **Mixed programs (§3.5):** a `G291` refuses the run only when a block stands behind it before the next `G290`; a `G291` above a selection counts.
 
 ## The decisions
 

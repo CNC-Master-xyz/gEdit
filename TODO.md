@@ -214,6 +214,17 @@ Dialect `heidenhain-iso` ([D7.4](docs/planning/more-dialects.md#d74-heidenhain-d
 - [ ] **How is a `G200` definition saved** in a file: one line, lines with `~`, or plain lines?
 - [ ] **D7 line:** which of the rest of D7 are wanted, and whether a first release with every position command refusing is worth shipping.
 
+## Presets (D7.6), still open
+
+Built on the branch `d7/presets` ([D7.6](docs/planning/more-dialects.md#d76-presets-and-small-profiles)); nothing was tried on a machine, and no real program of these builders was available.
+
+- [ ] **Your decision on Citizen:** ship a channel preset although the tool list is wrong for `T0300`, or leave it at the patterns in the guide? With the preset come two corrections: Renumber has to leave `$1` and `$2` alone, and Check Program must not take the `%` of the first group for the end of the file.
+- [ ] **A real Citizen file and a real Traub file**, as they leave the machine or the post. A few lines with invented numbers are enough.
+- [ ] **The programming manual of the Fagor 8070.** Without it there is no profile.
+- [ ] **DMG MORI:** the file names `1000.MPF` and `2000.MPF` come from training books. Are they what posts write?
+- [ ] **WFL:** is a warning wanted for the diameter switch inside `TLCH1`, or is the paragraph in the guide enough?
+- [ ] **Mixed Sinumerik programs:** Scale spindle speeds does not know the tapping cycles behind a `G291`: `G97 S500 M3` / `G291` / `G84 X0 Z-10. R2. F1.25` changes the speed of the tap. It should refuse such a program, or leave the speed.
+
 ## Hurco, parked
 
 - [ ] The `hurco-isnc` code file is written (branch `d7/hurco-isnc`) and cannot be registered without six core changes; BNC, the standard format, is not covered. Whether to go on is your decision ([D7.3](docs/planning/more-dialects.md#d73-brother-and-hurco-nc)).
