@@ -510,6 +510,28 @@ impl<'a, 'l> Reader<'a, 'l> {
         let mut line = 0;
         while line < self.lines.len() {
             let before = state;
+            let quiet = !before.is_some_and(|state| state.continuation)
+                && !data.as_ref().is_some_and(DataEntry::is_open);
+            if quiet && self.repeats(line, &plain, motion) {
+                // It writes no name, no code and no jump: only its place in the program counts.
+                ways.add(&[]);
+                state = Some(LineState {
+                    continuation: false,
+                });
+                self.main.push((number, number));
+                self.nodes.push(Node {
+                    line,
+                    count: 1,
+                    state: before,
+                    plain: !is_coded(self.lines[line]),
+                    ends: false,
+                    named: false,
+                    skipped: false,
+                    starts: false,
+                });
+                line += 1;
+                continue;
+            }
             let mut block: Vec<BlockLine<'a, 'l>> = Vec::new();
             let mut moves_only = true;
             loop {
@@ -576,6 +598,18 @@ impl<'a, 'l> Reader<'a, 'l> {
         let mut jumps = std::mem::take(&mut self.ways.unknown);
         jumps.retain(|lost| !self.misses(lost));
         self.ways.unknown = jumps;
+    }
+
+    /// Whether line `at` is a block of its own that only moves, without a number, and writes no
+    /// motion code but the one the block above it has.
+    fn repeats(&self, at: usize, plain: &[bool; 256], motion: Option<u8>) -> bool {
+        let text = self.lines[at];
+        let first = text.trim_start().bytes().next();
+        let bare = first.is_some_and(|b| b.is_ascii_alphabetic() && !b.eq_ignore_ascii_case(&b'n'));
+        bare && is_move(text, plain)
+            && (!is_coded(text) || (motion.is_some() && motion_of(text) == motion))
+            && !lex::continues_block(text, self.cp)
+            && !(self.lines.get(at + 1)).is_some_and(|below| lex::continues_block(below, self.cp))
     }
 
     /// Whether a jump names a block that its program does not have (`GOTO 900`, `CALL LBL 7`).
