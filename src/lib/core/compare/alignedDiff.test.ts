@@ -412,6 +412,16 @@ describe('word marks under the review options', () => {
   }
   const text = (line: string, spans: { start: number; end: number }[]) => spans.map((s) => line.slice(s.start, s.end));
 
+  it('marks a data number the options keep (Fanuc `G10 L52` … `G11`), and no block number', () => {
+    const lines = { a: ['N10 G10 L52', 'N1420 P1 R1', 'N20 G11', 'N30 G0 X0'], b: ['N5 G10 L52', 'N1421 P1 R1', 'N10 G11', 'N15 G0 X0'] };
+    const pairs = reader(DEFAULTS, lines);
+    expect(text(lines.a[0], pairs.marks(1, 1).original)).toEqual([]);
+    expect(text(lines.a[1], pairs.marks(2, 2).original)).toEqual(['N1420']);
+    expect(text(lines.b[1], pairs.marks(2, 2).modified)).toEqual(['N1421']);
+    expect(text(lines.a[2], pairs.marks(3, 3).original)).toEqual(['N20']);
+    expect(text(lines.a[3], pairs.marks(4, 4).original)).toEqual([]);
+  });
+
   it('marks the words that differ on the lines as written', () => {
     const lines = { a: ['N10 G1 X5.50 F100'], b: ['N20 G1 X5.5 F200'] };
     const marks = reader(NONE, lines).marks(1, 1);

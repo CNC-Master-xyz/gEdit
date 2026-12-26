@@ -64,6 +64,7 @@ import {
   type BlockKey,
   type ReferenceWord,
 } from '$lib/core/transforms/references';
+import { dataEntryOf, dataEntryStepOf } from '$lib/core/nc/dataEntry';
 import {
   COMPARE_FALLBACK,
   COMPARE_OPTION_KEYS,
@@ -236,6 +237,29 @@ function keptNumbers(lines: readonly string[], cp: CompiledProfile): KeptNumbers
   return { keep, computedAt: 0 };
 }
 
+/**
+ * The lines of a file that stand in a data entry (Fanuc `G10 L52` … `G11`), where the `N` is
+ * a parameter number: 1 per such line, null when there is none. A line is tokenized only when
+ * it can hold one of the two codes, or while a data entry is open.
+ */
+function dataLinesOf(lines: readonly string[], cp: CompiledProfile): Uint8Array | null {
+  const rule = dataEntryOf(cp);
+  if (rule === null) return null;
+  let data: Uint8Array | null = null;
+  let on = false;
+  for (let i = 0; i < lines.length; i++) {
+    const step = dataEntryStepOf(on, lines[i], cp, rule);
+    on = step.after;
+    if (step.inside) (data ??= new Uint8Array(lines.length))[i] = 1;
+  }
+  return data;
+}
+
+/** True when 1-based `line` of the file `ctx` was prepared for stands in a data entry. */
+export function isDataLine(ctx: NormalizeContext, line: number): boolean {
+  return ctx.dataLines !== null && ctx.dataLines[line - 1] === 1;
+}
+
 /** A list of profile patterns compiled with the profile's flags (and `extra`); a broken one is skipped. */
 function compiledList(patterns: unknown, cp: CompiledProfile, extra = ''): RegExp[] {
   if (!Array.isArray(patterns)) return [];
@@ -268,14 +292,21 @@ export function prepareNormalize(
   over?: NormalizeOverrides,
 ): NormalizeContext {
   const kept = keptNumbers(lines, cp);
-  return contextOf(cp, machine, kept, over);
+  return contextOf(cp, machine, kept, dataLinesOf(lines, cp), over);
 }
 
-function contextOf(cp: CompiledProfile, machine: SideMachine, kept: KeptNumbers, over?: NormalizeOverrides): NormalizeContext {
+function contextOf(
+  cp: CompiledProfile,
+  machine: SideMachine,
+  kept: KeptNumbers,
+  dataLines: Uint8Array | null,
+  over?: NormalizeOverrides,
+): NormalizeContext {
   const own = pointSignificant(cp.profile, machine);
   return {
     pointSignificant: typeof over?.pointSignificant === 'boolean' ? over.pointSignificant : own,
     keepBlockNumbers: kept.keep,
+    dataLines,
     keepComments: keepCommentPatterns(cp),
     cycleNames: cycleNamePatterns(cp),
   };
@@ -402,12 +433,18 @@ function collapseBlanks(text: string, strings: boolean): string {
   return parts.join('"');
 }
 
-/** The value of a word as the number format writes it, or null to leave the word alone. */
+/**
+ * The value of a word as the number format writes it, or null to leave the word alone.
+ * `data`: the line stands in a data entry, where a value is not a quantity the machine's
+ * number input reads: `R10.` is not `R10` there on any machine (a Fanuc parameter takes no
+ * decimal point at all).
+ */
 function formattedValue(
   token: NcToken,
   previous: NcToken | null,
   rules: NumberRules,
   ctx: NormalizeContext,
+  data: boolean,
 ): string | null {
   const lit = token.value;
   if (!lit) return null;
@@ -419,7 +456,7 @@ function formattedValue(
   }
   if (address === rules.tool) return null;
   if (CODE_LETTERS.has(address)) return codeNumber(lit);
-  if (rules.values.has(address)) return canonicalNumber(lit, ctx.pointSignificant);
+  if (rules.values.has(address)) return canonicalNumber(lit, data || ctx.pointSignificant);
   // Any other address keeps its point whatever the machine: a dwell `P`, a cycle `Q`, an
   // offset `H`/`D` take no point under calculator input either, so `P1000.` is not `P1000`
   // (review NC-2). Trailing zeros still go (`P1000.0` = `P1000.`).
@@ -431,7 +468,7 @@ function formattedValue(
  * True when `token` is a block number the options drop. On a dialect whose programs name
  * things (`syntax.names`), a number written against a letter stays: `N30XNOW=62` may be
  * read as something else than `N30 XNOW=62`, and dropping the number would make the two
- * look alike.
+ * look alike. The caller asks this for no line of a data entry: its `N` is data.
  */
 function dropsBlockNumber(
   token: NcToken,
@@ -523,6 +560,7 @@ function renderLine(
   cp: CompiledProfile,
   o: CompareOptions,
   ctx: NormalizeContext,
+  data: boolean,
   trace?: (index: number, text: string | null) => void,
 ): string | null {
   const rules = rulesOf(cp);
@@ -563,7 +601,7 @@ function renderLine(
         trace?.(index, null);
         continue;
       }
-    } else if (kind === 'blockNumber' && dropsBlockNumber(token, tokens[index + 1], o, ctx, rules)) {
+    } else if (kind === 'blockNumber' && !data && dropsBlockNumber(token, tokens[index + 1], o, ctx, rules)) {
       dropped = droppedLast = true;
       trace?.(index, null);
       continue;
@@ -584,7 +622,7 @@ function renderLine(
       continue;
     }
     if (kind === 'word' && o.ignoreNumberFormat) {
-      const value = formattedValue(token, previous, rules, ctx);
+      const value = formattedValue(token, previous, rules, ctx, data);
       if (value !== null && token.valueText !== undefined && value !== token.valueText) {
         const pointsWith = token.address !== undefined && rules.references.has(token.address);
         if (pointsWith) references ??= referenceEnds(tokens, line, cp, rules);
@@ -607,16 +645,20 @@ function renderLine(
   return out;
 }
 
-/** One line; `prev` is the state after the line before it (Klartext continuations). */
+/**
+ * One line; `prev` is the state after the line before it (Klartext continuations), and `data`
+ * is `isDataLine` of it (the line stands in a Fanuc data entry and keeps its `N`).
+ */
 export function normalizeLine(
   line: string,
   cp: CompiledProfile,
   o: CompareOptions,
   ctx: NormalizeContext,
   prev?: LineState,
+  data = false,
 ): NormalizedLine {
   const { tokens, state } = tokenizeLine(line, cp, prev);
-  return { text: renderLine(line, tokens, cp, o, ctx), state };
+  return { text: renderLine(line, tokens, cp, o, ctx, data), state };
 }
 
 /**
@@ -626,7 +668,7 @@ export function normalizeLine(
  * `start`/`end` still the offsets in the line **as written**. Changes no rule: it is
  * `normalizeLine` with a record of what became of each token. The aligned diff compares
  * these words, so that a block number or `X5.0` against `X5` that the options ignore is not
- * marked, and draws the marks on the original text.
+ * marked, and draws the marks on the original text. `data` is `isDataLine` of the line.
  */
 export function normalizedWords(
   line: string,
@@ -634,10 +676,11 @@ export function normalizedWords(
   o: CompareOptions,
   ctx: NormalizeContext,
   prev?: LineState,
+  data = false,
 ): { words: NcToken[]; state: LineState } {
   const { tokens, state } = tokenizeLine(line, cp, prev);
   const written: (string | null)[] = new Array(tokens.length).fill(null);
-  renderLine(line, tokens, cp, o, ctx, (index, text) => {
+  renderLine(line, tokens, cp, o, ctx, data, (index, text) => {
     written[index] = text;
   });
   const words: NcToken[] = [];
@@ -692,7 +735,7 @@ export function normalizeLines(
   if (o.ignoreNumberFormat && pointUnsettled(cp.profile, machine)) {
     notes.push({ key: COMPARE_NOTE_KEYS.pointWithoutMachine });
   }
-  const ctx = contextOf(cp, machine, kept, over);
+  const ctx = contextOf(cp, machine, kept, dataLinesOf(lines, cp), over);
 
   const out: string[] = [];
   const map: number[] = [];
@@ -700,7 +743,7 @@ export function normalizeLines(
   for (let i = 0; i < lines.length; i++) {
     const { tokens, state: next } = tokenizeLine(lines[i], cp, state);
     state = next;
-    const text = renderLine(lines[i], tokens, cp, o, ctx);
+    const text = renderLine(lines[i], tokens, cp, o, ctx, isDataLine(ctx, i + 1));
     if (text === null) continue;
     out.push(text);
     map.push(i + 1);
