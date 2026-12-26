@@ -585,6 +585,21 @@ describe('the templates', () => {
     }
   });
 
+  // The control has no tilted working plane, and a child database cannot drop a template of its
+  // parent: the id `tilted-plane` carries a mirror here. The Insert panel and the quick pick show
+  // the label and the group (the palette's command title: contrib/templates.test.ts).
+  it('the template with the parent id `tilted-plane` is titled and grouped as a mirror', () => {
+    const t = template('tilted-plane');
+    const parent = loadTemplates(fanucJson.templates).find((x) => x.id === 'tilted-plane')!;
+    expect(parent.label).toMatch(/tilted/i);
+    expect(t.label).toBe('Mirror a contour (G51.1, G50.1)');
+    expect(t.group).toBe('Coordinates');
+    expect(JSON.stringify(t).replace('"tilted-plane"', '""')).not.toMatch(/tilt/i);
+    // One template of that id in what a Brother program sees, and it is this one.
+    expect(TEMPLATES.filter((x) => x.id === 'tilted-plane').map((x) => x.label)).toEqual([t.label]);
+    expect(render(t)).toMatch(/G51\.1[\s\S]*G50\.1/);
+  });
+
   it('no lone G49 and no G50 in a start-up line, and one M code per block', () => {
     for (const t of TEMPLATES) {
       const text = render(t);

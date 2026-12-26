@@ -18,10 +18,14 @@
 //
 // A command's title is the template's label: data, shown as text and never translated (AD-14).
 // `t()` returns a key it does not know unchanged, which is how a block's name worked before.
+// Where several databases hold an id, the first one names the command, except for the ids of
+// `NAMED_BY_THE_PROGRAM`.
 
 import FilePlus from 'lucide-svelte/icons/file-plus';
+import { get, readable, type Readable } from 'svelte/store';
 import { asIcon } from '$lib/app/icons';
 import { commands } from '$lib/app/registry/commands';
+import { docs } from '$lib/stores/documents';
 import { templates } from '$lib/app/templateService';
 import { codes } from '$lib/stores/codes';
 import { modals } from '$lib/app/modals';
@@ -32,6 +36,13 @@ import type { TemplateDef } from '$lib/core/templates';
 import type { CommandContext, CommandDef, Contribution, Disposable, QuickPickItem, TemplateService } from '$lib/app/types';
 
 const icon = asIcon(FilePlus);
+
+/**
+ * Ids that stand for another function on some controls, so the command takes the label of the
+ * active program's template. A child database cannot drop a template of its parent, only replace
+ * it under its id: `tilted-plane` writes a mirror on Brother and drills along the tool on Haas.
+ */
+const NAMED_BY_THE_PROGRAM: readonly string[] = ['tilted-plane'];
 
 /** The template ids of every loaded database with the label of the first database that has one. */
 export function loadedTemplateIds(): Map<string, string> {
@@ -86,11 +97,22 @@ function commandFor(id: string, label: string): CommandDef {
   };
 }
 
-/** Keeps the registry in step with the ids of the loaded databases. Returns the disposer of everything it registered. */
-export function keepCommandsInStep(source: Pick<TemplateService, 'changed'>, ids: () => Map<string, string> = loadedTemplateIds): Disposable {
+/**
+ * Keeps the registry in step with the ids of the loaded databases. Returns the disposer of everything it registered.
+ * `active` is the document the titles of `NAMED_BY_THE_PROGRAM` follow.
+ */
+export function keepCommandsInStep(
+  source: Pick<TemplateService, 'changed' | 'list'>,
+  ids: () => Map<string, string> = loadedTemplateIds,
+  active: Readable<string | null> = readable(null),
+): Disposable {
   const registered = new Map<string, { label: string; dispose: Disposable }>();
   const sync = (): void => {
-    const wanted = ids();
+    const wanted = new Map(ids());
+    const docId = get(active);
+    if (docId !== null) {
+      for (const tpl of source.list(docId)) if (NAMED_BY_THE_PROGRAM.includes(tpl.id) && wanted.has(tpl.id)) wanted.set(tpl.id, tpl.label);
+    }
     for (const [id, entry] of registered) {
       const label = wanted.get(id);
       if (label === entry.label) continue;
@@ -103,8 +125,10 @@ export function keepCommandsInStep(source: Pick<TemplateService, 'changed'>, ids
     }
   };
   const stop = source.changed.subscribe(sync);
+  const stopActive = active.subscribe(sync);
   return () => {
     stop();
+    stopActive();
     for (const entry of registered.values()) entry.dispose();
     registered.clear();
   };
@@ -122,5 +146,5 @@ export default {
       run: (c) => pickAndInsert(c.activeDocId),
     },
   ],
-  activate: () => keepCommandsInStep(templates),
+  activate: () => keepCommandsInStep(templates, loadedTemplateIds, docs.activeId),
 } satisfies Contribution;

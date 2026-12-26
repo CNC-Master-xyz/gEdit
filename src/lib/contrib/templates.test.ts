@@ -2,7 +2,7 @@
 // loaded databases, kept in step with the service; the palette's quick pick; and no ribbon
 // entry at all (the templates are inserted from the Insert panel and the palette).
 
-import { readable, writable } from 'svelte/store';
+import { readable, writable, type Writable } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadTemplates, templateCommandId, type TemplateDef } from '$lib/core/templates';
 import { commands } from '$lib/app/registry/commands';
@@ -18,7 +18,15 @@ const fake = vi.hoisted(() => ({
   pickAnswer: undefined as string | undefined,
   shown: [] as { text: string; error: boolean }[],
   changed: null as unknown,
+  activeId: null as unknown,
 }));
+
+vi.mock('$lib/stores/documents', async (original) => {
+  const actual = await original<typeof import('$lib/stores/documents')>();
+  const { writable } = await import('svelte/store');
+  fake.activeId = writable<string | null>(null);
+  return { ...actual, docs: { ...actual.docs, activeId: fake.activeId } };
+});
 
 vi.mock('$lib/app/templateService', async (original) => {
   const actual = await original<typeof import('$lib/app/templateService')>();
@@ -108,6 +116,42 @@ describe('one command per template id', () => {
     expect(drill.enabled?.({ activeDocId: 'unknown' } as never)).toBe(false);
     await drill.run({} as never);
     expect(fake.inserted).toEqual(['drill']);
+  });
+
+  // One id can stand for another function on some controls (D7.3): `tilted-plane` is a mirror on
+  // Brother, and the palette must not offer it as the tilted plane of the database listed first.
+  it('names `tilted-plane` after the active program\'s own template, and follows the tab switched to', async () => {
+    const tilt = 'Tilted working plane (G68.2, G53.1)';
+    const mirror = 'Mirror a contour (G51.1, G50.1)';
+    fake.lists.brother = defs([
+      { id: 'tilted-plane', label: mirror, group: 'Coordinates', body: 'x' },
+      { id: 'drill', label: 'Drilling of this program', group: 'Drilling', body: 'x' },
+    ]);
+    fake.lists.fanuc = defs([{ id: 'tilted-plane', label: tilt, group: 'Coordinates', body: 'x' }]);
+    const active = writable<string | null>('brother');
+    dispose = keepCommandsInStep(templates, () => new Map([['tilted-plane', tilt], ['drill', 'Drilling (G81)']]), active);
+    const title = (id: string) => commands.get(templateCommandId(id))!.title;
+    expect(title('tilted-plane')).toBe(mirror);
+    // Every other id keeps the name of the database listed first.
+    expect(title('drill')).toBe('Drilling (G81)');
+    active.set('fanuc');
+    expect(title('tilted-plane')).toBe(tilt);
+    active.set('brother');
+    expect(title('tilted-plane')).toBe(mirror);
+    active.set(null);
+    expect(title('tilted-plane')).toBe(tilt);
+  });
+
+  it('takes the active tab of the document store when the contribution is activated', () => {
+    fake.lists.brother = defs([{ id: 'tilted-plane', label: 'Mirror of this program', group: 'Coordinates', body: 'x' }]);
+    const active = fake.activeId as Writable<string | null>;
+    dispose = contrib.activate();
+    const title = () => commands.get(templateCommandId('tilted-plane'))!.title;
+    const without = title();
+    active.set('brother');
+    expect(title()).toBe('Mirror of this program');
+    active.set(null);
+    expect(title()).toBe(without);
   });
 
   it('registers again when the ids or a label change, and unregisters everything when it is disposed', () => {
