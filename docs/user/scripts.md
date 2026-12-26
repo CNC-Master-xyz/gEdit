@@ -1258,6 +1258,12 @@ per refused block, with the block as written and the reason in plain words.
   Klartext cycle 19 or `PLANE SPATIAL`, `PROJECTED` or `EULER` with every angle at zero, and a `CYCL DEF 19.1` that names no angle.
   A Fanuc mirror ends axis by axis: `G50.1 X0.` after `G51.1 X0. Y0.` leaves the mirror in `Y`,
   so the frame ends only when each mirrored axis is named, or with `G50.1` alone.
+- **A block the program also reaches in another way** (`other-way`): a jump, the next pass of a
+  loop, a call or a block that may be skipped (`/`) brings the program there with another distance
+  mode, plane, unit, diameter reading or cycle. When it comes there inside a frame (a jump over
+  the `G13.1`) or with a turned rotary axis (`B` turned at the end of a loop), the row gives that
+  reason. Each row names the line the program comes from. This holds for a selection too: the
+  lines above and below it are read.
 - **A rotary axis without tool centre point control**, see the next section.
 - **A cycle it has no role for**: every Okuma cycle (but the change points `XA=`, `XB=`, `ZA=`, `ZB=` of the LAP code `G84`: they move with their axis, `X` as a diameter, while the mode is known to be absolute) and every lathe cycle but the Fanuc
   drilling cycles `G83` to `G89` (their `Z`, and `X` for `G87` to `G89`, move with a shift; the
@@ -1310,6 +1316,8 @@ per refused block, with the block as written and the reason in plain words.
 - **A code the database does not know** under the move letter (a `G` code), in a block it
   would otherwise change: it may be a machine position or a frame. A code it does not know
   in a block with nothing to change is listed once, as a note, with the number of blocks.
+  A code it does not know above a selection does not stop the run; the first changed block
+  then carries a warning that names the code and its line.
 
 Words it leaves inside a block it does change are listed too, at information level: an
 **incremental** word (`G91`, a lathe `U`/`W`, a Klartext `IZ`); a **variable** or an
@@ -1809,6 +1817,28 @@ known, and only the selected lines change. A selection is refused when:
 A selection from **line 1** is a selection too: its end is judged like any other. One that
 starts lower needs the lines above it, and all three commands refuse a run whose lines above
 were not sent (`selection-unprimed`): run it on the whole program.
+
+**A code gEdit does not know above the selection** (`unknown-code`) refuses the selection, as it
+refuses the whole program when it stands in it: the code may still be in force. The row stands on
+the first block that would change and names the code and its line. A `G` with a variable (`G#10`)
+is such a code too. A selection above the code still runs, unless the program jumps back to it
+from below the code. Mirror and rotate treat a word they cannot place in a move above the selection
+the same way (`word-unknown`, `G0 B30.` on a lathe), until it goes back to 0.
+
+**A shift of the zero point above the selection** (`G52 X10. Y10.`, `G92`, a lathe `G50 X… Z…`)
+does not stop a selection. Rotate and mirror add a warning that names the block and its line: the
+centre and the mirror line you type count from the shifted zero point there. `G52 X0. Y0.` ends
+it.
+
+**Every way to the selection counts.** The lines below a selection are read too. When a jump, a
+loop, a call or a block that may be skipped (`/`) brings the program to a selected block with
+another state than the lines above it, the selection is refused and the row names the line the
+program comes from: with a frame that is still on, another distance mode, plane, unit or cycle
+(`jump`), with a rotary axis turned at the end of a loop (`rotary-turned`, `rotary-word`), or with
+the tool somewhere else (`selection-start`). A jump with a computed target (`GOTO#1`) can go to
+any block with a number, so a block below such a number is refused when something was not in force
+yet at the jump. When more than 50,000 lines stand below the selection they are not sent, and a
+jump back from there is not seen.
 
 **The first move of a selection** starts where the lines above leave the tool, and that
 point is not moved with the selection. Rotate and mirror therefore refuse a first move that

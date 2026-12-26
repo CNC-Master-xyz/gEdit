@@ -1,0 +1,919 @@
+//! Translate, Mirror, Rotate and Address Arithmetic ask what is in force at a block, not only what
+//! the lines of the run say: a code above a selection that gEdit does not know, a rotary axis at an
+//! angle nobody knows, and every other way the program comes to the block (a jump, the next pass of
+//! a loop, a call, a block that may be skipped).
+//!
+//! Each program of the first part was changed without a word before. The programs of the last part
+//! are plain ones with jumps, loops and calls, and must go on being changed.
+
+use std::path::{Path, PathBuf};
+
+use gedit_nc::commands;
+use gedit_nc::json::{Json, Obj};
+
+const MILL: &str = "fanuc-gcode/defaults";
+const LATHE: &str = "fanuc-lathe/defaults";
+const MAZAK: &str = "mazak/defaults";
+const SERIES_T: &str = "mazak-t/defaults";
+const KLARTEXT: &str = "heidenhain-klartext/defaults";
+const SINUMERIK: &str = "sinumerik-mill/defaults";
+
+fn load(path: &Path) -> Json {
+    let text =
+        std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {}", path.display(), e));
+    Json::parse(&text).unwrap_or_else(|e| panic!("{}: {}", path.display(), e))
+}
+
+fn object(members: Vec<(&str, Json)>) -> Json {
+    let mut out = Obj::new();
+    for (key, value) in members {
+        out.insert(key, value);
+    }
+    Json::Obj(out)
+}
+
+fn words(members: &[(&str, &str)]) -> Json {
+    object(
+        members
+            .iter()
+            .map(|(key, value)| (*key, Json::from(*value)))
+            .collect(),
+    )
+}
+
+/// The commands of the tests, by a short name: X plus 1 but for `translate z` and `add z`.
+fn command(name: &str) -> (&'static str, Json) {
+    let add = |axis: &str| {
+        let mut form = words(&[("operation", "add"), ("operand", "1"), ("decimals", "keep")]);
+        if let Json::Obj(form) = &mut form {
+            form.insert("addresses", Json::Arr(vec![Json::from(axis)]));
+        }
+        ("address_arithmetic", form)
+    };
+    match name {
+        "translate" => ("translate", words(&[("dx", "1"), ("dy", ""), ("dz", "")])),
+        "translate z" => ("translate", words(&[("dx", ""), ("dy", ""), ("dz", "1")])),
+        "mirror" => (
+            "mirror",
+            words(&[
+                ("about", "auto"),
+                ("px", "0"),
+                ("py", "0"),
+                ("z0", "0"),
+                ("angle", "0"),
+            ]),
+        ),
+        "rotate" => (
+            "rotate",
+            words(&[("cx", "0"), ("cy", "0"), ("angle", "90")]),
+        ),
+        "add" => add("X"),
+        "add z" => add("Z"),
+        _ => panic!("no command {name}"),
+    }
+}
+
+struct Answer {
+    /// `line: text` of every line that changed.
+    changed: Vec<String>,
+    /// `(line, reason, message)`.
+    findings: Vec<(i64, String, String)>,
+}
+
+fn run(entry: &str, name: &str, program: &[&str], selection: Option<(usize, usize)>) -> Answer {
+    let resolved =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/resolved");
+    let effective = load(&resolved.join(format!("effective/{entry}.json")));
+    let codes = effective.get("codes").as_str().expect("codes");
+    let codes = load(&resolved.join(format!("codes/{codes}.json")));
+    let texts = |lines: &[&str]| Json::Arr(lines.iter().map(|line| Json::from(*line)).collect());
+    let (from, to) = selection.unwrap_or((1, program.len()));
+    let mut input = vec![
+        ("startLine", Json::Int(from as i64)),
+        ("endLine", Json::Int(to as i64)),
+    ];
+    if selection.is_some() {
+        input.push(("scope", Json::from("selection")));
+        if from > 1 {
+            input.push(("precedingLines", texts(&program[..from - 1])));
+        }
+        input.push(("followingLines", texts(&program[to..])));
+    } else {
+        input.push(("scope", Json::from("document")));
+    }
+    let (command, params) = command(name);
+    let context = object(vec![
+        ("contract", Json::Int(2)),
+        ("input", object(input)),
+        ("params", params),
+        ("profile", effective.get("profile").clone()),
+        ("codes", codes.get("codes").clone()),
+        ("machine", effective.get("machine").clone()),
+    ]);
+    let lines: Vec<String> = program[from - 1..to]
+        .iter()
+        .map(|l| l.to_string())
+        .collect();
+    let outcome = commands::run(command, &context, &lines).expect("a command");
+    assert_eq!(outcome.code, 0, "{name}: {}", outcome.stderr);
+    let result = Json::parse(&outcome.stdout).expect("a result");
+    let text = result.get("text").as_str().expect("a text");
+    let changed = lines.iter().zip(text.split('\n')).enumerate();
+    let changed = changed.filter(|(_, (old, new))| old != new);
+    let findings = result.get("findings").items().iter().map(|finding| {
+        (
+            finding.get("line").as_int().expect("a line"),
+            finding.get("reason").as_str().unwrap_or("").to_string(),
+            finding.get("message").as_str().unwrap_or("").to_string(),
+        )
+    });
+    Answer {
+        changed: changed
+            .map(|(at, (_, new))| format!("{}: {}", from + at, new))
+            .collect(),
+        findings: findings.collect(),
+    }
+}
+
+/// A run that leaves `line` as written for `reason`, with `said` in the finding.
+#[track_caller]
+fn leaves(
+    entry: &str,
+    name: &str,
+    program: &[&str],
+    selection: Option<(usize, usize)>,
+    (line, reason, said): (i64, &str, &str),
+) {
+    let answer = run(entry, name, program, selection);
+    let what = format!("{entry} {name} {selection:?}");
+    let same = format!("{line}: ");
+    assert!(
+        !answer.changed.iter().any(|text| text.starts_with(&same)),
+        "{what} changed {:?}",
+        answer.changed
+    );
+    if !name.starts_with("add") {
+        assert!(answer.changed.is_empty(), "{what}: {:?}", answer.changed);
+    }
+    assert!(
+        answer
+            .findings
+            .iter()
+            .any(|(at, why, message)| *at == line && why == reason && message.contains(said)),
+        "{what}: no {reason} on line {line} with {said:?} in {:?}",
+        answer.findings
+    );
+}
+
+/// A run that changes these lines and lists nothing on them.
+#[track_caller]
+fn changes(
+    entry: &str,
+    name: &str,
+    program: &[&str],
+    selection: Option<(usize, usize)>,
+    lines: &[&str],
+) {
+    let answer = run(entry, name, program, selection);
+    let what = format!("{entry} {name} {selection:?}: {:?}", answer.findings);
+    assert_eq!(answer.changed, lines, "{what}");
+}
+
+// -- a code gEdit does not know, above the selection -----------------------------
+
+const UNKNOWN: [&str; 6] = [
+    "O1",
+    "G0 X60. Z5.",
+    "G88.9",
+    "G0 X20. Z3.",
+    "G1 Z-10. F0.2",
+    "M30",
+];
+
+#[test]
+fn a_code_nobody_knows_above_the_selection_refuses_it() {
+    for name in ["translate", "mirror"] {
+        for selection in [(4, 5), (4, 4), (4, 6)] {
+            leaves(
+                LATHE,
+                name,
+                &UNKNOWN,
+                Some(selection),
+                (4, "unknown-code", "G88.9 (line 3) is a code the database"),
+            );
+        }
+        // A selection above it, or with nothing to change, is no matter of that code.
+        leaves(LATHE, name, &UNKNOWN, None, (3, "unknown-code", "G88.9"));
+    }
+    changes(
+        LATHE,
+        "translate",
+        &UNKNOWN,
+        Some((2, 2)),
+        &["2: G0 X61. Z5."],
+    );
+    assert!(run(LATHE, "translate", &UNKNOWN, Some((6, 6)))
+        .findings
+        .is_empty());
+
+    let mill = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z5.",
+        "G88.9",
+        "G0 X20. Y3.",
+        "G1 X10. Y4. F200.",
+        "M30",
+    ];
+    for name in ["translate", "mirror", "rotate"] {
+        leaves(
+            MILL,
+            name,
+            &mill,
+            Some((4, 5)),
+            (4, "unknown-code", "(line 3)"),
+        );
+    }
+    // The codes the paper of the series T names as missing are missing there as well.
+    for code in ["G110", "G68.5 X0. Z0. B30."] {
+        let program = ["O1", "G0 X60. Z5.", code, "G0 X20. Z3.", "M30"];
+        let answer = run(SERIES_T, "translate", &program, Some((4, 4)));
+        assert!(answer.changed.is_empty(), "{code}: {:?}", answer.changed);
+        assert!(!answer.findings.is_empty(), "{code}");
+    }
+}
+
+#[test]
+fn address_arithmetic_warns_of_a_code_nobody_knows_above_the_selection() {
+    let answer = run(LATHE, "add", &UNKNOWN, Some((4, 5)));
+    assert_eq!(answer.changed, ["4: G0 X21. Z3."]);
+    assert_eq!(answer.findings.len(), 1, "{:?}", answer.findings);
+    let (line, reason, message) = &answer.findings[0];
+    assert_eq!((*line, reason.as_str()), (4, "unknown-code-note"));
+    assert!(message.contains("G88.9 (line 3)"), "{message}");
+    // Nothing changed, nothing to check.
+    assert!(run(LATHE, "add", &UNKNOWN, Some((5, 5)))
+        .findings
+        .is_empty());
+}
+
+#[test]
+fn a_code_nobody_knows_below_the_selection_counts_where_the_program_comes_back() {
+    let program = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z5.",
+        "N10 G0 X20. Y3.",
+        "G88.9",
+        "IF[#1LT3]GOTO10",
+        "M30",
+    ];
+    for name in ["translate", "mirror", "rotate"] {
+        leaves(
+            MILL,
+            name,
+            &program,
+            Some((3, 3)),
+            (3, "unknown-code", "G88.9 (line 4)"),
+        );
+    }
+    let answer = run(MILL, "add", &program, Some((3, 3)));
+    assert_eq!(answer.findings.len(), 1, "{:?}", answer.findings);
+    assert_eq!(answer.findings[0].1, "unknown-code-note");
+}
+
+#[test]
+fn a_code_with_a_variable_number_is_not_known() {
+    let program = ["O1", "G17 G90 G0 X0. Y0. Z5.", "G#10", "G0 X20. Y1.", "M30"];
+    for name in ["translate", "mirror", "rotate"] {
+        leaves(MILL, name, &program, None, (3, "unknown-code", "G#10"));
+        leaves(
+            MILL,
+            name,
+            &program,
+            Some((4, 4)),
+            (4, "unknown-code", "G#10 (line 3)"),
+        );
+    }
+}
+
+// -- a rotary axis at an angle nobody knows ---------------------------------------
+
+#[test]
+fn a_rotary_axis_with_a_variable_refuses_like_a_turned_one() {
+    for entry in [MILL, MAZAK, SERIES_T] {
+        // A turning program is absolute without a word.
+        let start = if entry == SERIES_T { "G99" } else { "G90" };
+        for angle in ["B#1", "B[#1*30.]", "B30."] {
+            let turn = format!("G0 {angle}");
+            let program = [start, "G0 X60. Z5.", &turn, "G0 X20. Z3.", "M30"];
+            for selection in [None, Some((4, 4))] {
+                leaves(
+                    entry,
+                    "translate",
+                    &program,
+                    selection,
+                    (4, "rotary-turned", ""),
+                );
+                leaves(
+                    entry,
+                    "add",
+                    &program,
+                    selection,
+                    (4, "rotary-without-tcp", ""),
+                );
+            }
+        }
+        // Turned back, it is known again.
+        let program = [
+            start,
+            "G0 X60. Z5. B0.",
+            "G0 B#1",
+            "G0 B0.",
+            "G0 X20. Z3.",
+            "M30",
+        ];
+        changes(
+            entry,
+            "translate",
+            &program,
+            Some((5, 5)),
+            &["5: G0 X21. Z3."],
+        );
+    }
+    let program = [
+        "O1",
+        "G17 G90 G0 X60. Y5. Z5.",
+        "G0 B#1",
+        "G0 X20. Y3. Z3.",
+        "M30",
+    ];
+    for entry in [MILL, MAZAK] {
+        for name in ["mirror", "rotate"] {
+            leaves(entry, name, &program, Some((4, 4)), (4, "rotary-word", ""));
+        }
+    }
+    let program = [
+        "N10 G17 G90 G0 X60 Y5 Z5",
+        "N20 G0 B=R1",
+        "N30 G0 X20 Y3 Z3",
+        "N40 M30",
+    ];
+    leaves(
+        SINUMERIK,
+        "translate",
+        &program,
+        Some((3, 3)),
+        (3, "rotary-turned", ""),
+    );
+}
+
+#[test]
+fn a_mirror_below_an_axis_nobody_can_place_is_refused() {
+    for angle in ["B30.", "B#1"] {
+        let turn = format!("G0 {angle}");
+        let program = ["O1", "G0 X60. Z5.", &turn, "G0 X20. Z3.", "M30"];
+        leaves(LATHE, "mirror", &program, None, (3, "word-unknown", ""));
+        let said = format!("{angle} (line 3) is a word gEdit cannot place");
+        leaves(
+            LATHE,
+            "mirror",
+            &program,
+            Some((4, 4)),
+            (4, "word-unknown", &said),
+        );
+        let back = ["O1", "G0 X60. Z5.", &turn, "G0 B0.", "G0 X20. Z3.", "M30"];
+        assert_eq!(
+            run(LATHE, "mirror", &back, Some((5, 5))).changed,
+            ["5: G0 X20. Z-3."]
+        );
+    }
+}
+
+#[test]
+fn a_tilt_at_the_end_of_a_loop_refuses_the_next_pass() {
+    for turn in ["G0 B[#1*30.]", "G0 B30."] {
+        let program = [
+            "O1",
+            "G17 G90 G0 X0. Y0. Z50. B0.",
+            "#1=0",
+            "WHILE[#1LT3]DO1",
+            "G0 X20. Y1. Z3.",
+            "#1=#1+1",
+            turn,
+            "END1",
+            "M30",
+        ];
+        for selection in [None, Some((5, 5))] {
+            let said = (5, "rotary-turned", "come to this block from line 8 (END1)");
+            leaves(MILL, "translate", &program, selection, said);
+            let said = (5, "rotary-without-tcp", "from line 8 (END1)");
+            leaves(MILL, "add", &program, selection, said);
+        }
+        for name in ["mirror", "rotate"] {
+            leaves(
+                MILL,
+                name,
+                &program,
+                Some((5, 5)),
+                (5, "rotary-word", "line 8 (END1)"),
+            );
+        }
+    }
+    // The same over a jump back to a block number.
+    let program = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z50. B0.",
+        "N10 G0 X20. Y1. Z3.",
+        "G0 B[#1*30.]",
+        "IF[#1LT3]GOTO10",
+        "M30",
+    ];
+    leaves(
+        MILL,
+        "translate",
+        &program,
+        None,
+        (3, "rotary-turned", "line 5 (IF[#1LT3]GOTO10)"),
+    );
+    leaves(
+        MILL,
+        "add",
+        &program,
+        None,
+        (3, "rotary-without-tcp", "line 5"),
+    );
+}
+
+#[test]
+fn a_loop_that_turns_the_axis_back_is_changed() {
+    let program = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z50. B0.",
+        "WHILE[#1LT3]DO1",
+        "G0 X20. Y1. Z3.",
+        "#1=#1+1",
+        "G0 B#1",
+        "G0 B0.",
+        "END1",
+        "M30",
+    ];
+    let lines = ["2: G17 G90 G0 X1. Y0. Z50. B0.", "4: G0 X21. Y1. Z3."];
+    changes(MILL, "translate", &program, None, &lines);
+    changes(MILL, "add", &program, None, &lines);
+}
+
+// -- another way to the block -------------------------------------------------------
+
+#[test]
+fn a_jump_over_the_end_of_a_frame_leaves_the_block() {
+    let program = |on: &'static str, off: &'static str| {
+        [
+            "O1",
+            "G0 X60. Z5.",
+            on,
+            "G0 X20. Z3.",
+            "IF[#1EQ1]GOTO9",
+            off,
+            "N9 G0 X30. Z3.",
+            "M30",
+        ]
+    };
+    for (entry, on, off) in [
+        (LATHE, "G12.1", "G13.1"),
+        (SERIES_T, "G12.1", "G13.1"),
+        (SERIES_T, "G122.1", "G123.1"),
+        (SERIES_T, "G7.1 C50.", "G7.1 C0"),
+    ] {
+        let program = program(on, off);
+        for selection in [None, Some((7, 7)), Some((6, 8))] {
+            leaves(
+                entry,
+                "add",
+                &program,
+                selection,
+                (7, "frame", "from line 5 (IF[#1EQ1]GOTO9)"),
+            );
+            leaves(entry, "translate", &program, selection, (7, "jump", ""));
+        }
+        let answer = run(entry, "add", &program, None);
+        assert_eq!(answer.changed, ["2: G0 X61. Z5."], "{on}");
+    }
+    // Behind the block where both ways have ended the frame everything is changed again.
+    let program = [
+        "O1",
+        "G0 X60. Z5.",
+        "G12.1",
+        "IF[#1EQ1]GOTO9",
+        "G13.1",
+        "N9 G13.1",
+        "G0 X30. Z3.",
+        "M30",
+    ];
+    changes(
+        LATHE,
+        "add",
+        &program,
+        None,
+        &["2: G0 X61. Z5.", "7: G0 X31. Z3."],
+    );
+    changes(
+        LATHE,
+        "translate",
+        &program,
+        Some((7, 7)),
+        &["7: G0 X31. Z3."],
+    );
+}
+
+#[test]
+fn a_frame_a_skipped_block_may_leave_open_leaves_the_block() {
+    let program = ["O1", "G0 X60. Z5.", "G12.1", "/G13.1", "G0 X30. Z3.", "M30"];
+    leaves(
+        LATHE,
+        "add",
+        &program,
+        None,
+        (5, "frame", "from line 4 (/G13.1)"),
+    );
+    leaves(LATHE, "add", &program, Some((5, 5)), (5, "frame", ""));
+    leaves(
+        LATHE,
+        "translate",
+        &program,
+        Some((5, 5)),
+        (5, "jump", "line 4 (/G13.1)"),
+    );
+}
+
+#[test]
+fn a_called_part_is_judged_with_what_the_call_brings() {
+    let program = [
+        "BEGIN PGM A MM",
+        "L X+0 Y+0 Z+5 R0 FMAX",
+        "LBL 1",
+        "L X+10 Y+10 R0 FMAX",
+        "LBL 0",
+        "CYCL DEF 10.0 ROTATION",
+        "CYCL DEF 10.1 ROT+30",
+        "CALL LBL 1",
+        "CYCL DEF 10.0 ROTATION",
+        "CYCL DEF 10.1 ROT+0",
+        "L Z+100 R0 FMAX M30",
+        "END PGM A MM",
+    ];
+    for selection in [None, Some((4, 4))] {
+        leaves(
+            KLARTEXT,
+            "add",
+            &program,
+            selection,
+            (4, "frame", "line 8 (CALL LBL 1)"),
+        );
+    }
+    leaves(
+        KLARTEXT,
+        "translate",
+        &program,
+        Some((4, 4)),
+        (4, "jump", "line 8 (CALL LBL 1)"),
+    );
+
+    // The distance mode a called program leaves on is the one behind the call.
+    let program = [
+        "O1",
+        "G90 G0 X0. Y0. Z5.",
+        "M98 P2",
+        "G0 X20. Y3.",
+        "M30",
+        "O2",
+        "G91 G0 X5.",
+        "M99",
+    ];
+    leaves(
+        MILL,
+        "add",
+        &program,
+        None,
+        (4, "other-way", "the distance mode is incremental"),
+    );
+    leaves(
+        MILL,
+        "add",
+        &program,
+        Some((4, 4)),
+        (4, "other-way", "line 3 (M98 P2)"),
+    );
+}
+
+#[test]
+fn a_jump_without_a_known_target_refuses_the_selection() {
+    let program = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z5.",
+        "GOTO#1",
+        "G91",
+        "N10 G90 G0 X20. Y1.",
+        "N20 G1 X30. Y3. F100.",
+        "M30",
+    ];
+    for name in ["translate", "mirror", "rotate"] {
+        for selection in [(5, 5), (5, 6), (6, 6)] {
+            let answer = run(MILL, name, &program, Some(selection));
+            assert!(answer.changed.is_empty(), "{name}: {:?}", answer.changed);
+            assert!(!answer.findings.is_empty(), "{name}");
+        }
+        leaves(
+            MILL,
+            name,
+            &program,
+            Some((6, 6)),
+            (6, "jump", "GOTO#1 (line 3) does not say"),
+        );
+    }
+    let program = [
+        "O1",
+        "G0 X60. Z5.",
+        "G12.1",
+        "GOTO#1",
+        "G13.1",
+        "N9 G0 X30. Z3.",
+        "M30",
+    ];
+    leaves(
+        LATHE,
+        "add",
+        &program,
+        None,
+        (6, "frame", "line 4 (GOTO#1)"),
+    );
+}
+
+#[test]
+fn a_tool_that_comes_from_somewhere_else_is_not_where_the_lines_above_leave_it() {
+    // Z5. on the first pass, Z50. on the next: no Z can be added to the first move.
+    let program = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z5.",
+        "WHILE[#1LT3]DO1",
+        "G0 X20. Y1.",
+        "G1 Z-1. F100.",
+        "G0 Z50.",
+        "#1=#1+1",
+        "END1",
+        "M30",
+    ];
+    leaves(
+        MILL,
+        "translate z",
+        &program,
+        Some((4, 5)),
+        (
+            4,
+            "selection-start",
+            "come to the selection from line 8 (END1)",
+        ),
+    );
+    // Rotated, `X5.` alone needs the Y the tool comes with: 0. on the first pass, 20. on the next.
+    let program = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z5.",
+        "N10 G1 X5. F100.",
+        "X6. Y20.",
+        "#1=#1+1",
+        "IF[#1LT3]GOTO10",
+        "M30",
+    ];
+    leaves(
+        MILL,
+        "rotate",
+        &program,
+        Some((3, 3)),
+        (3, "position-unknown", ""),
+    );
+    leaves(MILL, "rotate", &program, None, (6, "position-unknown", ""));
+    // Written in every pass, the start of the incremental move is known. Not where `/` can skip it.
+    let program = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z5.",
+        "N10 G0 X10. Y10.",
+        "G1 X20. F100.",
+        "IF[#1LT3]GOTO10",
+        "M30",
+    ];
+    changes(
+        MILL,
+        "rotate",
+        &program,
+        None,
+        &["3: N10 G0 X-10. Y10.", "4: G1 X-10. Y20. F100."],
+    );
+    let mut skipped = program;
+    skipped[2] = "/N10 G0 X10. Y10.";
+    leaves(MILL, "rotate", &skipped, None, (5, "position-unknown", ""));
+    // The jump into the middle of the selection comes from a point that is not moved.
+    let program = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z5.",
+        "G1 X5. Y1. F100.",
+        "N10 G1 Y20.",
+        "G0 X90.",
+        "IF[#1LT3]GOTO10",
+        "M30",
+    ];
+    leaves(
+        MILL,
+        "translate",
+        &program,
+        Some((3, 4)),
+        (4, "selection-start", "line 6"),
+    );
+}
+
+#[test]
+fn a_mirror_reads_the_arc_and_the_side_of_every_way() {
+    let program = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z5.",
+        "G2 X5. Y5. R5. F100.",
+        "N10 X9. Y1. R5.",
+        "G0 X0. Y0.",
+        "G3 X5. Y5. R5.",
+        "IF[#1LT3]GOTO10",
+        "M30",
+    ];
+    leaves(
+        MILL,
+        "mirror",
+        &program,
+        Some((3, 5)),
+        (4, "selection-start", ""),
+    );
+}
+
+#[test]
+fn a_shift_above_the_selection_is_named_by_mirror_and_rotate() {
+    let program = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z5.",
+        "G52 X10. Y10.",
+        "G0 X20. Y1.",
+        "G52 X0. Y0.",
+        "G0 X30. Y1.",
+        "M30",
+    ];
+    for name in ["mirror", "rotate"] {
+        let answer = run(MILL, name, &program, Some((4, 4)));
+        assert_eq!(answer.changed.len(), 1);
+        let shift = |(_, reason, message): &(i64, String, String)| {
+            reason == "shift-above" && message.starts_with("G52 X10. Y10. (line 3)")
+        };
+        assert!(answer.findings.iter().any(shift), "{:?}", answer.findings);
+        // Taken back, it says nothing.
+        let answer = run(MILL, name, &program, Some((6, 6)));
+        assert!(!answer
+            .findings
+            .iter()
+            .any(|(_, reason, _)| reason == "shift-above"));
+    }
+}
+
+// -- what goes on being changed ---------------------------------------------------------
+
+#[test]
+fn plain_programs_with_ways_of_their_own_are_changed() {
+    // A loop with the same in force on every pass.
+    let program = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z5.",
+        "WHILE[#1LT3]DO1",
+        "G0 X20. Y1. Z3.",
+        "G1 X30. Y2. F100.",
+        "#1=#1+1",
+        "END1",
+        "M30",
+    ];
+    let lines = ["4: G0 X21. Y1. Z3.", "5: G1 X31. Y2. F100."];
+    changes(MILL, "translate", &program, Some((4, 5)), &lines);
+    changes(MILL, "add", &program, Some((4, 5)), &lines);
+    let turned = ["4: G0 X-1. Y20. Z3.", "5: G1 X-2. Y30. F100."];
+    changes(MILL, "rotate", &program, Some((4, 5)), &turned);
+
+    // A jump to a block that is not there: the control stops with an alarm, no block is reached.
+    let program = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z5.",
+        "IF[#1GT3]GOTO900",
+        "N10 G0 X20. Y1.",
+        "M30",
+    ];
+    changes(
+        MILL,
+        "translate",
+        &program,
+        Some((4, 4)),
+        &["4: N10 G0 X21. Y1."],
+    );
+    let program = [
+        "BEGIN PGM A MM",
+        "L X+0 Y+0 Z+5 R0 FMAX",
+        "CALL LBL 7",
+        "LBL 71",
+        "L X+10 Y+10 R0 FMAX",
+        "LBL 0",
+        "END PGM A MM",
+    ];
+    let lines = ["5: L X+11 Y+10 R0 FMAX"];
+    changes(KLARTEXT, "translate", &program, Some((5, 5)), &lines);
+
+    // Hole positions in a program that is called with the cycle in force.
+    let program = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z5.",
+        "G81 X0. Y0. Z-10. R2. F100.",
+        "M98 P2",
+        "G80",
+        "M30",
+        "O2",
+        "G90 X10. Y10.",
+        "X20. Y10.",
+        "M99",
+    ];
+    let lines = ["8: G90 X11. Y10.", "9: X21. Y10."];
+    changes(MILL, "translate", &program, Some((8, 9)), &lines);
+    changes(MILL, "add", &program, Some((8, 9)), &lines);
+
+    // A pattern called with one cycle after the other.
+    let program = [
+        "BEGIN PGM A MM",
+        "TOOL CALL 1 Z S1000",
+        "L X+0 Y+0 Z+50 R0 FMAX M3",
+        "CYCL DEF 7.0 DATUM SHIFT",
+        "CALL LBL 1",
+        "TOOL CALL 2 Z S500",
+        "L Z+50 R0 FMAX M3",
+        "CALL LBL 1",
+        "L Z+100 R0 FMAX M30",
+        "LBL 1",
+        "L X+10 Y+10 R0 FMAX M99",
+        "L X+20 Y+10 R0 FMAX M99",
+        "LBL 0",
+        "END PGM A MM",
+    ];
+    let lines = ["11: L X+11 Y+10 R0 FMAX M99", "12: L X+21 Y+10 R0 FMAX M99"];
+    let program: Vec<&str> = program
+        .into_iter()
+        .filter(|line| !line.contains("DATUM"))
+        .collect();
+    let lines = lines.map(|line| {
+        let (number, text) = line.split_once(": ").expect("a line");
+        format!("{}: {}", number.parse::<i64>().expect("a number") - 1, text)
+    });
+    let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+    changes(KLARTEXT, "translate", &program, Some((10, 11)), &lines);
+
+    // A skipped stop, a machine code nobody described, a jump past a block without a mode.
+    let program = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z5.",
+        "/M1",
+        "M888",
+        "IF[#1EQ1]GOTO9",
+        "G0 X50. Y5.",
+        "N9 G0 X20. Y1. Z3.",
+        "M30",
+    ];
+    changes(
+        MILL,
+        "translate",
+        &program,
+        Some((7, 7)),
+        &["7: N9 G0 X21. Y1. Z3."],
+    );
+    changes(
+        MILL,
+        "add",
+        &program,
+        None,
+        &[
+            "2: G17 G90 G0 X1. Y0. Z5.",
+            "6: G0 X51. Y5.",
+            "7: N9 G0 X21. Y1. Z3.",
+        ],
+    );
+}
+
+#[test]
+fn a_program_with_too_many_ways_ends_and_says_so() {
+    // Every jump goes to a number, and every block between them changes the state.
+    let mut lines: Vec<String> = vec!["O1".to_string(), "G17 G90 G0 X0. Y0. Z5.".to_string()];
+    for at in 0..400 {
+        lines.push(format!("N{} G0 X1. Y1.", 10 + at));
+        lines.push(["G90", "G91", "G18", "G17", "G20", "G21", "G43.4", "G49"][at % 8].to_string());
+        lines.push(format!("IF[#1EQ{at}]GOTO{}", 10 + (at * 37) % 400));
+    }
+    lines.push("M30".to_string());
+    let program: Vec<&str> = lines.iter().map(String::as_str).collect();
+    for name in ["translate", "add"] {
+        let answer = run(MILL, name, &program, None);
+        assert!(!answer.findings.is_empty());
+    }
+}
