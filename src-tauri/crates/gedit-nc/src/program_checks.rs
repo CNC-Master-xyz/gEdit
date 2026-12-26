@@ -4231,10 +4231,21 @@ impl Document {
             self.on_tape(run, number);
             return;
         }
+        // Where the end names the program too, its name is read off the line as written: the
+        // mask writes `_` for the letters of a name (`%PART`), and keeps the length of the line.
+        let written: Vec<char> = if run.end_record {
+            text.chars()
+                .zip(masked)
+                .map(|(raw, mask)| if *mask == '_' { raw } else { *mask })
+                .collect()
+        } else {
+            masked.to_vec()
+        };
+        let names = written.as_slice();
         let start = run.program_start.iter().find_map(|regex| {
             regex
                 .search(masked)
-                .map(|found| named_group(regex, masked, &found, "name"))
+                .map(|found| named_group(regex, names, &found, "name"))
         });
         if has_code && self.whole && !self.after_tape_reported {
             if let Some(closed) = self.tape_closed {
@@ -4255,7 +4266,7 @@ impl Document {
         if let Some(name) = start {
             self.on_start(run, number, stripped, name);
         } else if has_code {
-            self.on_code(run, number, text, masked, tokens);
+            self.on_code(run, number, text, masked, names, tokens);
         }
         let has_labels = run.has_labels;
         let program = self.current();
@@ -4373,6 +4384,7 @@ impl Document {
         number: i64,
         text: &str,
         masked: &[char],
+        names: &[char],
         tokens: &[Token],
     ) {
         self.follow_end(run, masked, tokens);
@@ -4431,7 +4443,7 @@ impl Document {
             if run.end_record && whole {
                 // M12.5 decision 9: the closing record names the program as its start does
                 // (`END PGM T MM` closes `BEGIN PGM T MM`).
-                let after: String = masked[hard.end()..].iter().collect();
+                let after: String = names[hard.end()..].iter().collect();
                 if let Some(closing) = py_split(&after).first() {
                     if upper(closing) != upper(&name) {
                         run.add(
