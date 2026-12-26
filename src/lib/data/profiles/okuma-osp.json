@@ -65,7 +65,7 @@
     "variables": "V\\d+",
     "systemVariables": "V[A-Z][A-Z0-9]{3}|VTL[A-Z]",
     "assignment": "[A-Z][A-Z0-9]{0,3}(?=\\s*=(?!=))",
-    "extendedAddresses": "[ADFIKLRSTUWXZ][AB]|BC|BR|QA|CL|C[PQR]|S[XYZ]|T[LDS]",
+    "extendedAddresses": "[ADFIKLRSTUWXZ][AB]|BC|BR|QA|CL|C[PQR]|S[XYZ]|T[CDGLPS]|T[DS]G|TDS|MT[MS]?|MGS?|O[FGS]|B[AT]|HP|ATP|AHP",
     "header": "^\\$[^%]*%",
     "continuationStart": "^[ \\t]*\\$(?![^\\r\\n]*%)",
     "names": "[A-Z]{2}[A-Z0-9]*",
@@ -92,6 +92,7 @@
       "OR",
       "EOR",
       "NOT",
+      "TLID",
       "NOEX",
       "DRAW",
       "CLEAR"

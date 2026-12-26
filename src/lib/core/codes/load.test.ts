@@ -893,7 +893,7 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
     // Wave Y data batch: G17, G18 and G19 held in force (modal), G18 at power-on.
     // Control help round: the driven-tool tapping and deep-hole descriptions, the keyway label
     // G190, the left-hand tapping G298, and the M codes for waits, overrides, barriers and cycle options.
-    expect(marked('okuma')).toEqual(['G2', 'G3', 'G17', 'G18', 'G19', 'G20', 'G21', 'G24', 'G25', 'G31', 'G32', 'G33', 'G41', 'G42', 'G75', 'G76', 'G84', 'G85', 'G86', 'G93', 'G102', 'G103', 'G119', 'G132', 'G133', 'G178', 'G179', 'G183', 'G190', 'G224', 'G298', 'G313', 'G314', 'M20', 'M21', 'M57', 'M58', 'M59', 'M63', 'M85', 'M86', 'M87', 'M100', 'M136', 'M140', 'M141', 'M160', 'M161', 'M162', 'M163', 'M164', 'M165', 'GOTO', 'IF']);
+    expect(marked('okuma')).toEqual(['G2', 'G3', 'G17', 'G18', 'G19', 'G20', 'G21', 'G24', 'G25', 'G31', 'G32', 'G33', 'G41', 'G42', 'G75', 'G76', 'G84', 'G85', 'G86', 'G93', 'G102', 'G103', 'G119', 'G132', 'G133', 'G171', 'G178', 'G179', 'G183', 'G190', 'G224', 'G298', 'G313', 'G314', 'M6', 'M20', 'M21', 'M57', 'M58', 'M59', 'M63', 'M85', 'M86', 'M87', 'M100', 'M136', 'M140', 'M141', 'M160', 'M161', 'M162', 'M163', 'M164', 'M165', 'M228', 'M321', 'M323', 'M421', 'M423', 'M652', 'GOTO', 'IF', 'TLID']);
     // The Sinumerik and Klartext codes (package A7-S); SLOT2, CYCLE72, ADIS and ADISPOS were
     // added from the manuals afterwards (owner decision 2026-10-12) and carry the same mark,
     // as does CYCLE62, whose description now names CYCLE72 next to the turning cycles.
@@ -1390,7 +1390,7 @@ describe('P4b follow-ups (v1.2.0)', () => {
     // The position patterns run the modal drilling cycle at points of their own, like a call: the
     // transforms refuse them, and Expand Drilling Cycles refuses one under MCALL.
     expect(calls(sinumerik.db)).toEqual(['HOLES1', 'HOLES2', 'CYCLE801', 'CALL', 'PCALL', 'EXTCALL']);
-    expect(calls(okuma.db)).toEqual(['CALL', 'MODIN']);
+    expect(calls(okuma.db)).toEqual(['G171', 'CALL', 'MODIN']);
     // A cycle entry is never a call: Expand Drilling Cycles reads CYCL CALL and M99 itself.
     for (const db of [fanuc.db, heidenhain.db, sinumerik.db, okuma.db]) {
       expect(db.codes.filter((e) => e.call === true && e.sets?.cycle !== undefined).map((e) => e.code), db.dialect).toEqual([]);

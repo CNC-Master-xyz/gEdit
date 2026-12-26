@@ -179,6 +179,8 @@ describe('the shipped Okuma database', () => {
       // (its Section 5 and its M-code table).
       'M20', 'M21', 'M57', 'M58', 'M59', 'M63', 'M86', 'M87', 'M136', 'M140', 'M141',
       ...range(160, 165, 'M'),
+      // A lathe with a tool changer (okuma-p300s-additions.md).
+      'M228', 'M321', 'M323', 'M421', 'M423', 'M652',
     ];
     const codes = new Set(ENTRIES.map((e) => e.code));
     expect(expected.filter((code) => !codes.has(code))).toEqual([]);
@@ -442,6 +444,8 @@ const PARAM_UNITS: Record<string, Record<string, Unit>> = {
   // B1: the number of a home or tool-change position stored in the machine's parameters.
   G20: { HP: 'count' },
   G21: { HP: 'count' },
+  G24: { HP: 'count' },
+  G171: { ATP: 'count', AHP: 'count' },
   // M9 (WP9.5a): the F of every thread code is its lead, a feed per revolution whatever the
   // feed mode says; a tap's F (G77, G78, G184) is not, it follows the feed unit in force.
   // NC-6: the lead change E and the phase shift C of the fixed thread cycles.
@@ -601,10 +605,10 @@ describe('what is confirmed and what is not', () => {
   });
 });
 
-describe('B1: the lathe codes added from the manuals', () => {
-  /** The owner's review mark of a B1 entry (`CodeEntry.review`, schema of package A7-F). */
-  const reviewOf = (e: CodeEntry): unknown => (e as { review?: unknown }).review;
+/** The owner's review mark of a B1 entry (`CodeEntry.review`, schema of package A7-F). */
+const reviewOf = (e: CodeEntry): unknown => (e as { review?: unknown }).review;
 
+describe('B1: the lathe codes added from the manuals', () => {
   it('reads G20 and G21 as moves to positions in machine coordinates, numbered by HP', () => {
     // Like Fanuc G28/G30/G53: their positions are not in the program's frame, so extents
     // list such a block apart and address arithmetic leaves it as written.
@@ -669,8 +673,10 @@ describe('B1: the lathe codes added from the manuals', () => {
       // Wave Y data batch: G17, G18 and G19 held in force (modal), G18 at power-on.
       // Control help round: the M codes are new, G178/G179 say how F is worked out, and
       // G183 has the meaning of its L; G190 cuts on the side too, and G298 is new.
-      'G2', 'G3', 'G17', 'G18', 'G19', 'G20', 'G21', 'G24', 'G25', 'G31', 'G32', 'G33', 'G41', 'G42', 'G75', 'G76', 'G84', 'G85', 'G86', 'G93', 'G102', 'G103', 'G119', 'G132', 'G133', 'G178', 'G179', 'G183', 'G190', 'G224', 'G298', 'G313', 'G314', 'GOTO', 'IF',
-      'M20', 'M21', 'M57', 'M58', 'M59', 'M63', 'M85', 'M86', 'M87', 'M100', 'M136', 'M140', 'M141', ...range(160, 165, 'M'),
+      // The lathe with a tool changer: G171, the M codes from M228 and TLID are new; G21, G24 and M6 say more.
+      'G2', 'G3', 'G17', 'G18', 'G19', 'G20', 'G21', 'G24', 'G25', 'G31', 'G32', 'G33', 'G41', 'G42', 'G75', 'G76', 'G84', 'G85', 'G86', 'G93', 'G102', 'G103', 'G119', 'G132', 'G133', 'G171', 'G178', 'G179', 'G183', 'G190', 'G224', 'G298', 'G313', 'G314', 'GOTO', 'IF',
+      'M6', 'M20', 'M21', 'M57', 'M58', 'M59', 'M63', 'M85', 'M86', 'M87', 'M100', 'M136', 'M140', 'M141', ...range(160, 165, 'M'),
+      'M228', 'M321', 'M323', 'M421', 'M423', 'M652', 'TLID',
     ]);
     for (const e of ENTRIES.filter((row) => reviewOf(row) !== undefined)) expect(reviewOf(e), e.code).toBe('pending');
   });
@@ -840,6 +846,42 @@ describe('control help round: the entries added from the manuals', () => {
 
   it('says that G190 cuts on the face and on the side', () => {
     expect(entry('G190').label).toMatch(/face or the side/);
+  });
+});
+
+describe('the words of a lathe with a tool changer (okuma-p300s-additions.md)', () => {
+  const WORDS = ['MT', 'MTM', 'MTS', 'MG', 'MGS', 'TC', 'TL', 'TD', 'TDG', 'TG', 'TS', 'TSG', 'OG', 'HP'];
+
+  it('marks every new entry for the review of the owner', () => {
+    for (const code of ['M228', 'M321', 'M323', 'M421', 'M423', 'M652', 'G171', 'TLID', 'M6', 'G21', 'G24']) {
+      expect(reviewOf(entry(code)), code).toBe('pending');
+    }
+    for (const word of WORDS) expect(db.addresses[word].review, word).toBe('pending');
+  });
+
+  it('says of every word that prepares or moves a tool that it changes none', () => {
+    expect(db.addresses.MT.description).toMatch(/changes nothing yet/);
+    for (const word of ['MTM', 'MTS', 'MG', 'MGS', 'TC']) expect(db.addresses[word].description, word).toMatch(/It changes no tool\./);
+    for (const word of ['TDG', 'TG', 'TSG']) expect(db.addresses[word].description, word).toMatch(/not in the program/);
+  });
+
+  it('reads G171 as a macro call whose words are data', () => {
+    // The turret stands elsewhere after it, so a position from before it must not be used.
+    expect(entry('G171')).toMatchObject({ call: true, wordsAreData: true });
+    expect(entry('G171').params?.map((p) => [p.address, p.min, p.max])).toEqual([['ATP', 1, 12], ['AHP', 1, 5]]);
+    expect(entry('G171').description).toMatch(/depends on the machine/);
+  });
+
+  it('knows the HP of G24, up to 6, and leaves G21 at 5', () => {
+    expect(entry('G24').params?.map((p) => [p.address, p.min, p.max])).toEqual([['HP', 1, 6]]);
+    expect(entry('G21').params?.map((p) => [p.address, p.min, p.max])).toEqual([['HP', 1, 5]]);
+  });
+
+  it('gives the tool change codes no state', () => {
+    for (const code of ['M228', 'M321', 'M323', 'M421', 'M423']) {
+      expect(entry(code).group, code).toBe('tool');
+      expect(entry(code).modal, code).toBeUndefined();
+    }
   });
 });
 

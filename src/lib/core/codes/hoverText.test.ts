@@ -346,11 +346,36 @@ describe('hoverText: a local variable among the assignment words (`syntax.extend
 
   it('keeps an address of the control an address, and an option address the database lacks undescribed', () => {
     expect(okumaHover('N40 SB=1200 M13', 'SB=')).toContain('**SB** — Driven\\-tool speed');
-    // `TL` is one of the control's own addresses (the profile lists it) that the database has
+    // `TP` is one of the control's own addresses (the profile lists it) that the database has
     // no entry for yet: that is "not described", never a variable.
-    const text = okumaHover('N50 TL=2', 'TL') as string;
+    const text = okumaHover('N50 T010101 TP=1', 'TP') as string;
     expect(text).toContain('does not describe this word yet');
     expect(text).not.toContain('Variable');
+  });
+
+  it('describes the words of a tool changer and calls none of them a variable', () => {
+    for (const [line, name, label] of [
+      ['MT=0501', 'MT', 'Next tool'],
+      ['MTM=5', 'MTM', 'Tool to the main magazine'],
+      ['MTS=5', 'MTS', 'Tool to the sub magazine'],
+      ['MG=12', 'MG', 'Pot of the main magazine'],
+      ['MGS=12', 'MGS', 'Pot of the sub magazine'],
+      ['TC=1', 'TC', 'Turret to the tool change position'],
+      ['TL=050505', 'TL', 'Tool call'],
+      ['TD=010005 M423', 'TD', 'Tool change and call'],
+      ['TDG=010012 M423', 'TDG', 'Tool change and call'],
+      ['TG=05 OG=1', 'TG', 'Tool call'],
+      ['TS=020007', 'TS', 'Turret to a mounted tool'],
+      ['TSG=020007', 'TSG', 'Turret to a mounted tool'],
+      ['TG=05 OG=1', 'OG', 'Offset group'],
+    ] as const) {
+      const text = okumaHover(line, name) as string;
+      expect(text, `${name} in ${line}`).toContain(`**${name}** — ${label}`);
+      expect(text, name).not.toContain('Variable');
+    }
+    // Known to be the control's own, and not described: never a variable of the program.
+    for (const name of ['BT', 'BA', 'OF', 'OS', 'TP']) expect(okumaHover(`${name}=1`, name), name).toContain('does not describe this word yet');
+    expect(okumaHover('TDS=1', 'TDS')).toBeNull();
   });
 
   it('describes the same words as before on a profile that lists no addresses', () => {

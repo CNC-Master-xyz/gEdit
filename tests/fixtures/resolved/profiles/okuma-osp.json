@@ -487,7 +487,7 @@
     "continuationStart": "^[ \\t]*\\$(?![^\\r\\n]*%)",
     "decimalPointSignificant": false,
     "decimalSeparator": ".",
-    "extendedAddresses": "[ADFIKLRSTUWXZ][AB]|BC|BR|QA|CL|C[PQR]|S[XYZ]|T[LDS]",
+    "extendedAddresses": "[ADFIKLRSTUWXZ][AB]|BC|BR|QA|CL|C[PQR]|S[XYZ]|T[CDGLPS]|T[DS]G|TDS|MT[MS]?|MGS?|O[FGS]|B[AT]|HP|ATP|AHP",
     "header": "^\\$[^%]*%",
     "keywords": [
       "GOTO",
@@ -512,6 +512,7 @@
       "OR",
       "EOR",
       "NOT",
+      "TLID",
       "NOEX",
       "DRAW",
       "CLEAR"

@@ -280,6 +280,7 @@
       { "code": "G168", "declared": {"wordsAreData": true}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
       { "code": "G169", "declared": {"wordsAreData": true}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
       { "code": "G170", "declared": {"wordsAreData": true}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
+      { "code": "G171", "declared": {"wordsAreData": true, "call": true}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
       { "code": "CALL", "declared": {"call": true}, "reads": {"axisWords": null, "frame": null, "speedLimitBound": null, "tcp": null} },
       { "code": "MODIN", "declared": {"call": true}, "reads": {"axisWords": null, "frame": null, "speedLimitBound": null, "tcp": null} },
       { "code": "GOTO", "declared": {"flow": "jump"}, "reads": {"axisWords": null, "frame": null, "speedLimitBound": null, "tcp": null} },

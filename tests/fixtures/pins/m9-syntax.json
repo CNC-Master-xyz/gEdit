@@ -8,7 +8,8 @@
     "Owner answers of 2026-10-08 (plan section 7.16 #172, #175): Klartext gains symbolAddresses ['#'] (the datum-table row of cycle 7), and removeSpaces is 'refuse' on the two Sinumerik profiles and 'keepAroundLongAddresses' on Okuma: named pin changes.",
     "M12.5 WP-RP2 (plan section 7.16 #179, decision 7): the syntax members freeText, colonWords and tapeMarker (Klartext), callTargets, the keywords NOEX, DRAW, CLEAR and the system variables VTL... (Okuma), labelAfter, declareAfter and the keywords SBLOF, SBLON, DISPLOF, DISPLON, NORM, KONT, KONTC, KONTT (Sinumerik, and so Sinumerik milling), plainTextRun (Fanuc, and so the lathe): named pin changes, written by the work package for its gates and to be checked by the integration.",
     "M12.5 integration (plan section 7.16 #185): the Sinumerik header accepts a leading semicolon, so a commented archive header names the program in the map; and the jump-target label is not read when the name is an R parameter (a tokenizer rule, no pinned member): named pin change.",
-    "D7.1 (docs/planning/more-dialects.md): okuma-osp-mill, a child of okuma-osp, is pinned as built: common variables VC1 on, system variables without VC, the numbered block skip, the & continuation line, the hole pattern and area words as keywords, and no LAP words."
+    "D7.1 (docs/planning/more-dialects.md): okuma-osp-mill, a child of okuma-osp, is pinned as built: common variables VC1 on, system variables without VC, the numbered block skip, the & continuation line, the hole pattern and area words as keywords, and no LAP words.",
+    "OSP-P300S tool changer words (docs/planning/syntax/okuma-p300s-additions.md): okuma-osp gains the addresses of a lathe with a tool changer in extendedAddresses and the keyword TLID: named pin change. The machining centre has its own members and does not change."
   ],
   "milestone": "M9",
   "pinned": {
@@ -930,7 +931,7 @@
         "continuationStart": "^[ \\t]*\\$(?![^\\r\\n]*%)",
         "decimalPointSignificant": false,
         "decimalSeparator": ".",
-        "extendedAddresses": "[ADFIKLRSTUWXZ][AB]|BC|BR|QA|CL|C[PQR]|S[XYZ]|T[LDS]",
+        "extendedAddresses": "[ADFIKLRSTUWXZ][AB]|BC|BR|QA|CL|C[PQR]|S[XYZ]|T[CDGLPS]|T[DS]G|TDS|MT[MS]?|MGS?|O[FGS]|B[AT]|HP|ATP|AHP",
         "header": "^\\$[^%]*%",
         "keywords": [
           "GOTO",
@@ -955,6 +956,7 @@
           "OR",
           "EOR",
           "NOT",
+          "TLID",
           "NOEX",
           "DRAW",
           "CLEAR"
