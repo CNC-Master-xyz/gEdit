@@ -514,6 +514,43 @@
             ]
           },
           "verify": true
+        },
+        {
+          "id": "sinumerik-wfl-sync",
+          "label": "WFL Millturn, two channels, one program per channel (tie the files together by hand): the builder's cycle SYNC(n) waits for the same number (0 to 99) in the other channel. From the builder's programming manual, not tried on a machine. Only the waits: gEdit does not read the tool change TLCH1 and does not know that it switches X1 between diameter and radius",
+          "source": "WFL Millturn programming manual, Sinumerik 840D: chapter 15 section 7, SYNC (07/2004) p. 11-12; chapter 21, sample for a machine with two spindles (07/2003) p. 27-30 and 44-45; chapter 10, TLCH1, p. 5",
+          "value": {
+            "layout": "multi-file",
+            "list": [
+              {
+                "id": "1",
+                "name": "Channel 1"
+              },
+              {
+                "id": "2",
+                "name": "Channel 2"
+              }
+            ],
+            "stopsAndEndsWait": false,
+            "syncMarks": [
+              {
+                "id": "sync",
+                "label": "SYNC(n): both channels need the same number",
+                "markValues": {
+                  "max": 99,
+                  "min": 0
+                },
+                "match": {
+                  "kind": "regex",
+                  "pattern": "\\bSYNC\\s*\\(\\s*(?!INT\\b)(?<mark>\\w+)\\s*\\)"
+                },
+                "partners": {
+                  "kind": "all"
+                }
+              }
+            ]
+          },
+          "verify": true
         }
       ],
       "waitLetters": [

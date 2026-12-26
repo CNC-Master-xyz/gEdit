@@ -8,6 +8,7 @@ What changed in each release of gEdit, written for the person who edits NC progr
 
 The built-in help of every control now covers more: 111 templates instead of 50, and 69 new codes and cycles that the hover text, the inspector and Edit Cycle explain. All of it is written from the control manuals and marked *review pending*: nothing was tried on a control, so check what a template writes against your own.
 - **Sinumerik, a channel preset for DMG MORI structure programs**: `1000.MPF` is channel 1 and `2000.MPF` channel 2 in the folder of one workpiece, and the waits name the channels as `WAIT_K1` and `WAIT_K2`, so Check Wait Codes and the channel view compare them. It rests on the training books of the builder, not on a machine: the books say that the numbers can differ with other equipment.
+- **Sinumerik, a channel preset for WFL Millturn**: the cycle `SYNC(n)`, `n` from 0 to 99, waits for the same number in the other channel, so Check Wait Codes finds a wait that is missing or comes in another order. It rests on the programming manual of the builder, not on a machine, and covers the waits only: gEdit does not know that the tool change `TLCH1` switches `X1` between diameter and radius.
 
 ### Added
 

@@ -16,7 +16,7 @@ import { presetBlock, ready } from './m12-common.js'
 
 // Manual check D2-7 (2026-10-25): the Nakamura-Tome and Star presets follow.
 const LATHE_PRESETS = ['fanuc-2path', 'fanuc-2path-digits', 'fanuc-3path-digits', 'fanuc-3path-bitmask', 'fanuc-2path-nop', 'fanuc-3path-digits-nop12', 'fanuc-2head-m100', 'fanuc-nakamura-2unit', 'fanuc-nakamura-3unit-digits', 'fanuc-star-2head']
-const SINUMERIK_PRESETS = ['sinumerik-2channel', 'sinumerik-2channel-archive', 'sinumerik-2channel-c', 'sinumerik-tagged', 'sinumerik-dmg-structure']
+const SINUMERIK_PRESETS = ['sinumerik-2channel', 'sinumerik-2channel-archive', 'sinumerik-2channel-c', 'sinumerik-tagged', 'sinumerik-dmg-structure', 'sinumerik-wfl-sync']
 
 scenario('rp-presets', { timeout: 420 }, async (h) => {
   await ready(h)
