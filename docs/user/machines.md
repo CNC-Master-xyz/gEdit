@@ -536,8 +536,9 @@ applies only when the dialect already fits; for a whole folder of such programs 
 | **Channels** | *Two turrets in one file* for programs with `G109 L1` and `G109 L2`: each turret gets its own rows in the tool list, and Check Wait Codes compares the waits `M950` to `M997` and the `P` words that stand alone in a block |
 
 Fanuc lathe machines are offered for these programs too, and your default Fanuc lathe machine is
-used when this dialect has no default of its own. Its number reading and its *Counter spindle*
-then count, so give the Mazak a configuration of its own.
+used when this dialect has no default of its own. Its number reading, its *Counter spindle*, its unit,
+its diameter setting and its power-on codes then count: with a machine that starts in `G98`, every feed
+of the Mazak program is read per minute. So give the Mazak a configuration of its own.
 
 ## The Fanuc lathe
 

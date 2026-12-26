@@ -352,6 +352,9 @@
       "code": "G7.1",
       "description": "Wraps the path of the C axis around a cylinder, so that a contour on the unrolled surface can be written as a flat one. The C word of the code carries the radius of the cylinder and starts the mode; C0 ends it. In between, arcs need R, and rapid moves, G50 and drilling cycles are not allowed. The positions are on the unrolled surface, so gEdit leaves them alone.",
       "frame": "open",
+      "frameEndsGroups": [
+        "radiusX"
+      ],
       "frameZeroWords": [
         "C"
       ],
@@ -413,6 +416,9 @@
       "code": "G12.1",
       "description": "Turns moves programmed on a flat plane, X and C, into moves of the X axis and the turning C axis, to mill a flat face in milling mode. C is a length here, not an angle. G13.1 ends it. The positions are on that plane, so gEdit leaves them alone. The short form G112 is something else on this control.",
       "frame": "open",
+      "frameEndsGroups": [
+        "radiusX"
+      ],
       "group": "polar",
       "label": "Polar coordinate interpolation on",
       "review": "pending"
@@ -422,6 +428,9 @@
       "code": "G13.1",
       "description": "Ends the polar coordinate interpolation of G12.1. In force at power-on. The short form G113 is something else on this control.",
       "frame": "close",
+      "frameEndsGroups": [
+        "polarInput"
+      ],
       "group": "polar",
       "label": "Polar coordinate interpolation off",
       "review": "pending"
@@ -647,7 +656,7 @@
       "conflicts": [
         "radiusComp"
       ],
-      "description": "A straight feed move for this block only that stops as soon as a signal arrives, for example from a probe or from pressing a part against a stop; the program goes on with the next block. F counts for this block only, so Scale Feed leaves it as it is; without it a parameter gives the feed. Nose radius compensation has to be off.",
+      "description": "A straight feed move for this block only that stops as soon as a signal arrives, for example from a probe or from pressing a part against a stop; the program goes on with the next block. F counts for this block only, so Scale Feed leaves it as it is. Without it the move runs at the feed per minute written before, and the control stops with an alarm when there is none. Nose radius compensation has to be off.",
       "group": "motion",
       "label": "Move until a signal comes",
       "mayStopShort": true,
@@ -3435,6 +3444,9 @@
       "code": "G69.5",
       "description": "Ends the inclined plane of G68.5. In force at power-on.",
       "frame": "close",
+      "frameEndsGroups": [
+        "radiusX"
+      ],
       "group": "frame",
       "label": "Three-dimensional coordinate conversion off",
       "review": "pending"

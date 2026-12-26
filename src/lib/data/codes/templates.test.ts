@@ -129,12 +129,13 @@ const READ_AS_PARENT: Record<string, { parent: string; templates: string[] }> = 
     ],
   },
   'mazak-t': {
-    // Only the tool change of the upper turret (`T001T000M6`) and the parts of the two turrets
-    // (`G109`, `M950`) hold a marker line.
+    // Only the tool change of the upper turret (`T001T000M6`) holds a marker line; `G109` of the
+    // two turrets stands in the G code list of series M as well.
     parent: 'fanuc-lathe',
     templates: [
       'face-drill', 'face-grooving', 'face-tapping', 'grooving', 'side-drill', 'side-tapping',
       'subprogram-call', 'threading', 'threading-passes', 'tool-end', 'tool-start-lower',
+      'two-turrets',
     ],
   },
 };

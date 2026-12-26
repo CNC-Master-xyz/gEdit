@@ -286,6 +286,22 @@ describe('what the commands refuse or leave', () => {
     }
   });
 
+  it('codes that end the frame of another group too (MX 48, 50), and no other', () => {
+    const own = marked((e) => e.frameEndsGroups !== undefined);
+    expect(Object.fromEntries(own.map((code) => [code, entry(code).frameEndsGroups]))).toEqual({
+      'G12.1': [entry('G122.1').group],
+      'G13.1': [entry('G122').group],
+      'G69.5': [entry('G122.1').group],
+      'G7.1': [entry('G122.1').group],
+    });
+  });
+
+  it('G31 without F runs at the feed written before, not at one from a parameter (MX 453)', () => {
+    expect(entry('G31').description).toMatch(/feed per minute written before/);
+    expect(entry('G31').description).toMatch(/alarm/);
+    expect(entry('G31').description).not.toMatch(/parameter/);
+  });
+
   it('a parameter decides which zero points hold before the first G52.5 (MX 424)', () => {
     expect(marked((e) => e.frameFromStart === true)).toEqual(['G52.5']);
     expect(entry('G52.5').description).toMatch(/F114 bit 6/);

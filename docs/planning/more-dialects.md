@@ -401,7 +401,10 @@ as the paper proves:
   that move positions. What went into the crate: the thread rule (`thread_words.rs`), which
   spindle the `S` belongs to for the time estimate (`spindles.rs`), `program.partStart`, a dwell
   in spindle turns, `A` of `G70` to `G72` as a call. Not in it: a mark that tells Scale Spindle
-  Speeds which spindle an `S` is for. **Nothing was tried on a machine or on a real program, and
+  Speeds which spindle an `S` is for. A second reading (2026-12-26) took `G109` out of the marks
+  that choose the dialect, because series M has it too (p. 36), and made a code of series M rule
+  the dialect out; a speed that a tap or a thread may run at now stays wherever two spindles or
+  two parts leave it open. **Nothing was tried on a machine or on a real program, and
   the facts come from H740PB0031E, not from the class book.** The limits are in
   [the user guide](../user/dialects.md#what-the-commands-do-on-mazak-series-t), the open points in
   [TODO.md](../../TODO.md) under *Mazak series T, still open*.

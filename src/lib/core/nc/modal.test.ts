@@ -722,6 +722,17 @@ describe('Mazak series T: the zero points at the start, and words for another si
     expect(frame(['G52.5', 'G0 X40.', 'G52.5'])).toBeNull();
   });
 
+  it('a code that ends another frame closes that one too, and no more', () => {
+    // MX 48: G13.1 ends G122. MX 50: G12.1, G7.1 and G69.5 end G122.1. G123.1 ends its own.
+    expect(frame(['G12.1', 'G122', 'G13.1'])).toBeNull();
+    expect(frame(['G122.1', 'G12.1', 'G13.1'])).toBeNull();
+    expect(frame(['G122.1', 'G69.5'])).toBeNull();
+    expect(frame(['G122.1', 'G13.1'])).toBe('G122.1');
+    expect(frame(['G122.1', 'G123'])).toBe('G122.1');
+    expect(frame(['G68.5', 'G13.1'])).toBe('G68.5');
+    expect(frame(['G122', 'G69.5'])).toBe('G122');
+  });
+
   it('S and F of G112, G65 and M998 are not the ones in force', () => {
     for (const other of ['G112 M203 S1000', 'G65 P9010 S1000 F3.', 'M998 S2000']) {
       const s = last(T, ['G97 S400 M3', 'G1 X40. F0.2', other]);

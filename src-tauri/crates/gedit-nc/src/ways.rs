@@ -71,6 +71,21 @@ impl Ways {
         out
     }
 
+    /// The program parts of the turrets start at the blocks `starts` (`program.partStart`). What
+    /// stands above the first one counts for each of them, so a part also follows that text and
+    /// every part before it. The written order stays a way.
+    pub fn add_parts(&mut self, starts: &[usize]) {
+        for (place, start) in starts.iter().enumerate().skip(1) {
+            for end in starts[..place].iter().filter_map(|at| at.checked_sub(1)) {
+                self.extra.entry(*start).or_default().push(Way {
+                    node: end,
+                    after: true,
+                    call: false,
+                });
+            }
+        }
+    }
+
     /// The programs the block calls that stand in this text.
     pub fn calls(&self, node: usize) -> &[Body] {
         self.calls.get(&node).map_or(&[], Vec::as_slice)

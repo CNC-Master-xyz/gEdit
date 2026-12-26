@@ -401,7 +401,7 @@ Measured with the shipped rules on five short pieces: four opened as *Fanuc lath
 
 | Marker | Example | Strength |
 |---|---|---|
-| `G109 L1` or `L2` as a block | `G109 L1` | strong. Two-turret machines only. Earlier Mazak controls have it too ([syntax-mazak.md](syntax-mazak.md) §11) |
+| `G109 L1` or `L2` as a block | `G109 L1` | **no marker**: the lists of both series have it (MX 36), and earlier Mazak controls too ([syntax-mazak.md](syntax-mazak.md) §11). First called strong here; the second reading of the build showed a series M program that then opened as series T |
 | `G53.5` or `G52.5` as a block | `G53.5` | strong: both are series T only (MX 36), and the Fanuc list has neither |
 | Two `T` words, `M6` and `D` in one block | `T001T000M6 D001` | strong. `D` in this place is series T only (MX 139). Without the `D` it is not: Fanuc machines write two `T` words with `M6` |
 | `G122.1` or `G123.1` as a block | `G122.1` | strong, rare |
@@ -414,7 +414,7 @@ None of them stands in any fixture under `tests/fixtures/nc/`, so they would mov
 
 - **From Mazak milling** the file differs clearly: `G96`, `G50 S`, `U`/`W`, `G71` with `P`/`Q`.
 - **From a Fanuc lathe** a plain turning program does **not** differ. Without a marker it must stay *Fanuc lathe*, and the user sets the dialect by hand or through the machine. That is also what a Haas or Mazak milling file does today.
-- **From an e-series or j-series file:** `G270`-`G294` and `G10.9` are series M and should count against this dialect.
+- **From a series M file:** a code that only the series M column has (MX 34-37: `G10.9`, `G270`-`G294`, `G43`, `G81`, `G91`, `G95` and others) rules this dialect out. `G90` does not: a series T sample of a Mazak document writes `G90 G0`.
 
 ---
 

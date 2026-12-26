@@ -71,6 +71,10 @@ function declaredOf(entry: CodeEntry): Record<string, unknown> {
   if (entry.frameZeroWords !== undefined) out.frameZeroWords = entry.frameZeroWords;
   // M12.5 (B-3): a block of the tilt that writes no angle at all, with this sub-block, ends it.
   if (entry.frameEmptyCloses !== undefined) out.frameEmptyCloses = entry.frameEmptyCloses;
+  // D7.7 (Mazak series T): a frame that may be in force from the start, and a code that ends the
+  // frame of another group as well.
+  if (entry.frameFromStart !== undefined) out.frameFromStart = entry.frameFromStart;
+  if (entry.frameEndsGroups !== undefined) out.frameEndsGroups = entry.frameEndsGroups;
   // M10 review: the pole (NC-2), a program call (NC-6) and a coordinate shift (NC-7).
   if (entry.pole !== undefined) out.pole = entry.pole;
   if (entry.call !== undefined) out.call = entry.call;

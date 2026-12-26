@@ -2095,6 +2095,12 @@ impl<'a> ModalInterpreter<'a> {
     /// `open` code written again moves to the end; a `close` ends the open frames of its own
     /// group. `frameWithoutValues: 'close'`: written without values the code closes instead.
     fn apply_frame(&mut self, entry: &Json, code: &str, group: Option<&str>, line: i64) {
+        // `frameEndsGroups` (Mazak series T): `G13.1` ends the polar input of `G122` as well.
+        for ended in entry.get("frameEndsGroups").items() {
+            self.close_group(ended.as_str());
+            self.groups
+                .retain(|(name, _)| Some(name.as_str()) != ended.as_str());
+        }
         let zero_words = zero_words_of(entry);
         if !zero_words.is_empty() {
             self.apply_zero_frame(&zero_words, code, group, line);

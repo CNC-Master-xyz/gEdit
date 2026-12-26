@@ -24,6 +24,7 @@ use crate::machine;
 use crate::modal::{self, RotaryState};
 use crate::path::{self, OrdMap, PathTracker, Step};
 use crate::re::Regex;
+use crate::thread_words;
 
 // ---------------------------------------------------------------------------
 // Tolerances and rounding (Q4-4)
@@ -3647,6 +3648,9 @@ fn contour_in_scope(block: &Block, found: &(String, String)) -> bool {
     first[0] <= last[0]
 }
 
+/// Words that mean the same beside every cycle: none of them has a direction.
+const PLAIN_WORDS: [&str; 9] = ["N", "G", "M", "S", "T", "F", "E", "O", "L"];
+
 /// The words of a lathe roughing cycle block that the Z mirror changes the sign of, or
 /// `None` when one cannot be judged (`contour_flips`).
 pub fn contour_flips<'a>(
@@ -3681,6 +3685,24 @@ pub fn contour_flips<'a>(
         Op::LatheZMirror(mirror) => lathe_mirror_axes(mirror),
         _ => &[],
     };
+    let param_of = |address: &str| {
+        let is = |p: &&&Json| modal::py_str(p.get("address")).to_uppercase() == address;
+        declared.iter().find(is)
+    };
+    if !turned.is_empty() && thread_words::kept_by(&block.tracker.entries) {
+        // Mazak series T: `G71 P Q I K D F` in one line (MX, PDF page 31). No page says what I, K
+        // and D do, and an allowance along Z would have to turn.
+        let unread = block.tokens.iter().any(|token| {
+            let address = token.address.as_deref().unwrap_or("").to_uppercase();
+            token.kind == Kind::Word
+                && address.chars().count() == 1
+                && !PLAIN_WORDS.contains(&address.as_str())
+                && param_of(&address).is_none()
+        });
+        if unread {
+            return None;
+        }
+    }
     let mut out = Vec::new();
     for role in roles {
         let address = role.token.address.as_deref().unwrap_or("").to_uppercase();
@@ -3691,10 +3713,7 @@ pub fn contour_flips<'a>(
             Some(axis) if turned.contains(&axis.as_str()) => {}
             _ => continue,
         }
-        let param = declared
-            .iter()
-            .find(|p| modal::py_str(p.get("address")).to_uppercase() == address);
-        let param = param?;
+        let param = param_of(&address)?;
         let low = match param.get("min") {
             Json::Int(low) => Some(*low as f64),
             Json::Float(low) => Some(*low),
@@ -4854,6 +4873,9 @@ pub fn refusals_in<'a>(
                         }
                     }
                 }
+                if tracker.unread_turns.contains(rotary) {
+                    add("rotary-word", &format!("{rotary} (not known)"));
+                }
             }
         }
     }
@@ -4879,6 +4901,9 @@ pub fn refusals_in<'a>(
                     if nonzero_at(positions, &rotary) {
                         add("rotary-turned", &rotary);
                     }
+                }
+                if tracker.unread_turns.contains(&rotary) {
+                    add("rotary-turned", &format!("{rotary}, not known"));
                 }
             }
         }

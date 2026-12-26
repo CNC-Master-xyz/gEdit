@@ -5,7 +5,7 @@
 // What is held here decides what a machinist sees first:
 //
 //   1. **Mazak or Fanuc?** Only a block that a Fanuc lathe and a Mazak in series M do not write
-//      picks this dialect. Every other program scores the same on both and the tie goes to Fanuc.
+//      picks this dialect, and a code that only series M has rules it out (MX 34-37). Every other program scores the same on both and the tie goes to Fanuc.
 //   2. **Which tool?** `T001T002M6` is tool 1 of the upper turret with tool 2 waiting, `T0101` is
 //      tool 1 of the lower turret.
 //   3. **Which part of the file runs?** What stands behind the first `M30` belongs to the other
@@ -98,8 +98,9 @@ describe('the profile file', () => {
   it('keeps each marker at a small weight and every other rule of the parent', () => {
     expect(mazakT.profile.detect.priority).toBe(-1);
     const { content } = mazakT.profile.detect;
-    expect(content.filter((rule) => rule.weight === MARKER)).toHaveLength(5);
+    expect(content.filter((rule) => rule.weight === MARKER)).toHaveLength(4);
     expect(content.filter((rule) => rule.weight !== MARKER)).toEqual(lathe.profile.detect.content);
+    expect(mazakT.profile.detect.vetoes).toHaveLength(2);
     expect(mazakT.profile.detect.extensions).toEqual(lathe.profile.detect.extensions);
   });
 
@@ -169,8 +170,6 @@ describe('the profile file', () => {
 
 describe('which programs open with it', () => {
   it.each([
-    ['G109 L1'], // MX 459
-    ['N20 G109L2'],
     ['G53.5'], // MX 425-427
     ['G52.5'],
     ['G122.1'], // MX 49
@@ -190,6 +189,9 @@ describe('which programs open with it', () => {
   });
 
   it.each([
+    ['G109 L1', 'a turret of either series: MX 36'],
+    ['N20 G109L2', 'the same'],
+    ['G65 P9010 T1 T2 M6 D1', 'arguments of a macro'],
     ['G109', 'a macro number of a builder'],
     ['G109 L3', 'no such part'],
     ['G109 X10.', 'a macro number of a builder'],
@@ -219,6 +221,32 @@ describe('which programs open with it', () => {
     for (const fallback of ['fanuc-gcode', LATHE]) expect(pick(text, '/work/prog.nc', fallback)).toBe(detectProfile(WITHOUT, '/work/prog.nc', text, fallback));
   });
 
+  // The lists of both series stand side by side in MX 34-37. The first program is the one the second
+  // reading of this dialect was done with: it opened as series T, and its left-hand tap was scaled.
+  const SERIES_M: [string, string[]][] = [
+    ['a drilling program of the upper turret', ['O20 (UPPER TURRET)', 'G109 L1', 'G90 G94 G17 G21 G40 G80', 'T01 T02 M6', 'S500 M3', 'G54 G0 X10. Y10.', 'G43 Z50. H1', 'G74 Z-15. R2. F500.', 'X30.', 'G80', 'G0 Z100.', 'M30']],
+    ['the same without its length offset', ['O21', 'G109 L1', 'G90 G94 G17 G21 G40 G80', 'S500 M3', 'G0 X10. Y10.', 'Z50.', 'G74 Z-15. R2. F500.', 'X30.', 'G80', 'G0 Z100.', 'M30']],
+    ['a turning program of both turrets', ['O22', 'G109 L1', 'G90 G18 G95', 'G10.9 X1', 'T001 T002 M6', 'G92 S2500', 'G96 S180 M3', 'G271 U2. R1.', 'G271 P10 Q20 U0.4 W0.1 F0.25', 'N10 G0 X20.', 'N20 G1 X60. F0.1', 'M30', 'G109 L2', 'G292 X58. Z-20. F1.5', 'M30']],
+    ['a tool change with an offset word', ['O23', 'G90 G17 G21', 'T1 T2 M6 D1', 'S2000 M3', 'G43 Z50. H1', 'G81 X10. Y10. Z-5. R2. F500.', 'G80', 'M30']],
+  ];
+  it.each(SERIES_M)('a series M program is not taken over: %s', (_, lines) => {
+    const text = lines.join('\n');
+    for (const path of ['/work/a.nc', '/work/a.eia', null])
+      for (const fallback of ['fanuc-gcode', LATHE, MILL]) expect(pick(text, path, fallback)).toBe(detectProfile(WITHOUT, path, text, fallback));
+  });
+
+  it.each(['G10.9 X1', 'G270 P10 Q20', 'G284.2 Z-15. R2. F0.75', 'N10 G288 Z10. X20. F1.', 'G292 X20. F1.5', 'G33 Z-20. F1.', 'G43 H1 Z50.', 'G91 G28 X0. Z0.', 'G95', 'G81 Z-5. R2. F100.', 'G54.2 P1', 'G51.1 X0.'])(
+    '%s stands in the list of series M only and rules it out',
+    (line) => {
+      expect(score(mazakT, [line, 'G53.5', 'T001T002M6 D001'].join('\n'))).toBe(0);
+      expect(score(mazakT, [`(${line})`, 'G53.5'].join('\n'))).toBeGreaterThan(0);
+    },
+  );
+
+  it.each(['G90 G0', 'G43.4', 'G43.5', 'G50 S2000', 'G50.2', 'G34 Z-10. F1.', 'G85 Z-5. F0.1', 'G89 X20. F0.1', 'G71 U2. R1.', 'G92 X20. Z-5. F1.', 'G234.1', 'G68.5 X0 Z0', 'G5 P2', 'G28 U0 W0', 'G9', 'G114.3'])('%s stands in series T too and rules nothing out', (line) => {
+    expect(score(mazakT, [line, 'G53.5'].join('\n'))).toBeGreaterThanOrEqual(MARKER);
+  });
+
   it('picks its own programs, by content alone too, and leaves one without a marker to the Fanuc lathe', () => {
     for (const rel of FIXTURES) {
       const expected = rel.includes('no-marker') ? LATHE : ID;
@@ -227,14 +255,16 @@ describe('which programs open with it', () => {
     }
   });
 
-  it('scores every other program of the repository exactly as the Fanuc lathe does, and opens each as before', () => {
+  it('scores every other program of the repository as the Fanuc lathe does or not at all, and opens each as before', () => {
     const others = listFixtures('nc').filter((rel) => !rel.startsWith('nc/mazak-t/') && openFixture(rel).refused === null);
     expect(others.filter((rel) => /^nc\/(?:fanuc-lathe|mazak|haas|brother|okuma)\//.test(rel)).length).toBeGreaterThanOrEqual(8);
     for (const rel of others) {
       const text = read(rel);
       const path = `/work/${rel}`;
       expect(text.split('\n').filter((line) => markerOf(line) > 0), rel).toEqual([]);
-      expect(score(mazakT, text, path), rel).toBe(score(lathe, text, path));
+      // A code of series M in it rules this dialect out.
+      const own = score(mazakT, text, path);
+      if (own !== 0) expect(own, rel).toBe(score(lathe, text, path));
       for (const fallback of ['fanuc-gcode', LATHE]) expect(pick(text, path, fallback), rel).toBe(detectProfile(WITHOUT, path, text, fallback));
     }
   });
@@ -329,8 +359,9 @@ describe('the words', () => {
   it('lists both kinds of part ends and the start of the other turret', () => {
     expect(mazakT.profile.program.partStart).toBeDefined();
     const start = new RegExp(mazakT.profile.program.partStart ?? '');
-    expect(['G109 L1', 'N150 G109L2', 'G0109 L02'].map((line) => start.test(line))).toEqual([true, true, true]);
-    expect(['G109', 'G109 L3', 'G1090 L1'].map((line) => start.test(line))).toEqual([false, false, false]);
+    // MX 459: a point or a minus sign behind L is ignored.
+    expect(['G109 L1', 'N150 G109L2', 'G0109 L02', 'G109 L2.', 'G109 L-1', 'G109 L1.0'].map((line) => start.test(line))).toEqual([true, true, true, true, true, true]);
+    expect(['G109', 'G109 L3', 'G1090 L1', 'G109 L1.5'].map((line) => start.test(line))).toEqual([false, false, false, false]);
   });
 });
 

@@ -862,6 +862,11 @@ export class ModalInterpreter {
 
   /** Rule 13 (P10): the coordinate frames a code opens and closes. */
   private applyFrame(entry: CodeEntry, code: string, group: string | null, line: number): void {
+    // `frameEndsGroups` (Mazak series T): `G13.1` ends the polar input of `G122` as well.
+    for (const ended of entry.frameEndsGroups ?? []) {
+      this.s.frames = this.s.frames.filter((f) => f.group !== ended);
+      delete this.s.groups[ended];
+    }
     const zeroWords = this.hasZeroFrames ? zeroWordsOf(entry) : [];
     if (zeroWords.length > 0) {
       this.applyZeroFrame(entry, zeroWords, code, group, line);

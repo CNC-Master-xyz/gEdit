@@ -18,9 +18,10 @@ use crate::lex::{
 };
 use crate::machine::{self, Reading};
 use crate::modal::{self, py_str, ModalInterpreter};
-use crate::re::{Flags, Match, Regex};
+use crate::re::{Match, Regex};
 use crate::run::{self, Scope};
 use crate::script::{self, Outcome};
+use crate::tap_words;
 use crate::unread;
 
 const TITLE: &str = "Program checks";
@@ -666,6 +667,8 @@ struct Run<'a> {
     /// `program.partStart`: a line that starts the part of another turret (Mazak `G109 L2`). The
     /// blocks behind the end of the part before it run.
     part_start: Option<Regex>,
+    /// A part of a turret has started: the other part can start and stop the spindle of this one.
+    in_part: bool,
     /// `syntax.maxLoopNumber`: the highest number of `DO` and `END`.
     max_loop_number: i64,
     main_needs_end: bool,
@@ -859,7 +862,8 @@ impl<'a> Run<'a> {
             needs_last_block: profile.get("program").get("endRecord").is_true()
                 && profile.get("numbering").get("keepEndNumber").is_true(),
             calls_after_end: profile.get("program").get("callsAfterEnd").is_true(),
-            part_start: part_start_of(profile),
+            part_start: tap_words::part_start_of(profile),
+            in_part: false,
             max_loop_number: syntax.get("maxLoopNumber").as_int().unwrap_or(DO_NUMBERS),
             main_needs_end: false,
             subprogram_file: false,
@@ -1259,6 +1263,7 @@ impl<'a> Run<'a> {
         self.flush_never();
         let known = self.from_start;
         self.running = HashSet::new();
+        self.in_part = false;
         self.spindle_known = known;
         self.spindle_ever = false;
         self.stop = (StopKind::Never, 0, String::new());
@@ -1896,6 +1901,8 @@ impl Facts {
         let group = entry.get("group").as_str();
         let cycle = sets.get("cycle").as_str();
         let spindle = match on_off(sets.get("spindle")) {
+            // Mazak series T: the second turning spindle runs and stops on its own.
+            on if group == Some("spindle2") => Some(("second", on == Some(true))),
             Some(on) => Some(("main", on)),
             None => on_off(sets.get("toolSpindle")).map(|on| ("tool", on)),
         };
@@ -3503,7 +3510,13 @@ fn spindle_cut_checks(
         run.stop = (StopKind::ToolChange, block.line, shown(&block.text()));
         run.stop_reported = false;
     }
-    for w in busy {
+    // `G112 M5`: the spindle codes of the block are for the other turret.
+    let other_side = |w: &&Written| {
+        w.entry
+            .is_some_and(|entry| modal::rates_for(entry) == Some("other-side"))
+    };
+    let here = !block.written.iter().any(|w| other_side(&w));
+    for w in busy.iter().filter(|_| here) {
         if let Some((key, on)) = facts(w).spindle {
             spindle_event(
                 run,
@@ -3565,7 +3578,7 @@ fn spindle_cut_checks(
             spindle_event(run, key, on, block.token_lines[i], &t.text);
         }
     }
-    if !cut || !emit {
+    if !cut || !emit || run.in_part {
         return;
     }
     if running_before || !run.running.is_empty() {
@@ -4433,6 +4446,11 @@ impl Document {
         tokens: &[Token],
     ) {
         self.follow_end(run, masked, tokens);
+        let starts_part = run
+            .part_start
+            .as_ref()
+            .is_some_and(|start| start.search(masked).is_some());
+        run.in_part = run.in_part || starts_part;
         let whole = self.whole;
         let program = self.current();
         let hard = run
@@ -4449,13 +4467,7 @@ impl Document {
                 })
         });
         let stripped = py_strip(text);
-        if program.hard_end.is_some()
-            && program.after_end.is_none()
-            && run
-                .part_start
-                .as_ref()
-                .is_some_and(|start| start.search(masked).is_some())
-        {
+        if program.hard_end.is_some() && program.after_end.is_none() && starts_part {
             // The part of the other turret starts here and has an end of its own. A block before
             // it that never runs keeps its finding.
             program.hard_end = None;
@@ -4880,16 +4892,6 @@ fn loop_numbers(highest: i64) -> String {
     }
     let numbers: Vec<String> = (1..=highest).map(|n| n.to_string()).collect();
     listing(&numbers)
-}
-
-/// `program.partStart` as a pattern; one that cannot be read starts no part.
-fn part_start_of(profile: &Json) -> Option<Regex> {
-    let written = profile.get("program").get("partStart").as_str()?;
-    let flags = Flags {
-        ignore_case: true,
-        ecma: true,
-    };
-    Regex::new(written, flags).ok()
 }
 
 fn check_after_end(run: &mut Run, program: &Program) {

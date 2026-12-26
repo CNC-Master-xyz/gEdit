@@ -595,6 +595,9 @@
       "group": "cylindrical",
       "axisWords": "data",
       "frame": "open",
+      "frameEndsGroups": [
+        "radiusX"
+      ],
       "frameZeroWords": [
         "C"
       ],
@@ -658,6 +661,9 @@
       "group": "polar",
       "axisWords": "data",
       "frame": "open",
+      "frameEndsGroups": [
+        "radiusX"
+      ],
       "alone": true,
       "review": "pending",
       "label": "Polar coordinate interpolation on",
@@ -667,6 +673,9 @@
       "code": "G13.1",
       "group": "polar",
       "frame": "close",
+      "frameEndsGroups": [
+        "polarInput"
+      ],
       "alone": true,
       "review": "pending",
       "label": "Polar coordinate interpolation off",
@@ -864,7 +873,7 @@
       "mayStopShort": true,
       "review": "pending",
       "label": "Move until a signal comes",
-      "description": "A straight feed move for this block only that stops as soon as a signal arrives, for example from a probe or from pressing a part against a stop; the program goes on with the next block. F counts for this block only, so Scale Feed leaves it as it is; without it a parameter gives the feed. Nose radius compensation has to be off."
+      "description": "A straight feed move for this block only that stops as soon as a signal arrives, for example from a probe or from pressing a part against a stop; the program goes on with the next block. F counts for this block only, so Scale Feed leaves it as it is. Without it the move runs at the feed per minute written before, and the control stops with an alarm when there is none. Nose radius compensation has to be off."
     },
     {
       "code": "G31.1",
@@ -1626,6 +1635,9 @@
       "code": "G69.5",
       "group": "frame",
       "frame": "close",
+      "frameEndsGroups": [
+        "radiusX"
+      ],
       "review": "pending",
       "label": "Three-dimensional coordinate conversion off",
       "description": "Ends the inclined plane of G68.5. In force at power-on."

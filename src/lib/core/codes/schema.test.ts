@@ -145,6 +145,8 @@ const CASES: Case[] = [
   { name: 'a frame by axis whose axis words are positions', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { frame: 'open', axisWords: undefined, frameByAxis: true }) },
   { name: 'an unread frame that does not open one', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { frame: 'close', frameUnread: true }) },
   { name: 'a start frame that opens one', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { frame: 'open', group: 'x', frameFromStart: true }) },
+  { name: 'other frames ended by a code without one', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { frame: undefined, frameEndsGroups: ['x'] }) },
+  { name: 'other frames as text', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { frame: 'close', group: 'y', frameEndsGroups: 'x' }) },
   { name: 'a start frame without a group', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { frame: 'close', group: undefined, frameFromStart: true }) },
   { name: 'rates for something gEdit does not know', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { wordsAreData: true, ratesFor: 'other' }) },
   { name: 'rates for a macro in a block whose words are no data', rule: 'schema', patch: (f) => void Object.assign(entry(f, 'M302'), { wordsAreData: undefined, ratesFor: 'macro' }) },
@@ -490,7 +492,7 @@ describe('schemas/codes.schema.json (P4.39b)', () => {
   it('describes every member of the types, also those no file writes (rule 5b)', () => {
     const ENTRY = [
       'code', 'blocks', 'aliases', 'group', 'modal', 'pitchFeed', 'pitchFeedAmbiguous', 'tappingElsewhere', 'label', 'description',
-      'params', 'verify', 'review', 'sets', 'fNotFeed', 'tapping', 'wordsAreData', 'axisWords', 'mayStopShort', 'keepsCycle', 'returnLevel', 'frame', 'frameUnread', 'frameFromStart', 'ratesFor', 'frameByAxis', 'frameWithoutValues',
+      'params', 'verify', 'review', 'sets', 'fNotFeed', 'tapping', 'wordsAreData', 'axisWords', 'mayStopShort', 'keepsCycle', 'returnLevel', 'frame', 'frameUnread', 'frameFromStart', 'frameEndsGroups', 'ratesFor', 'frameByAxis', 'frameWithoutValues',
       'frameZeroWords', 'frameEmptyCloses', 'conflicts', 'alone', 'requires', 'ownWords', 'contour', 'pole', 'call', 'blockFeed',
       'shift', 'shiftZeroIsNone', 'frameIdentity', 'flow', 'blank', 'positionsRotary', 'expand', 'dwell', 'orient', 'machineType', 'replace',
       'usedBy',

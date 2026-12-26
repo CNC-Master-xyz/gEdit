@@ -248,8 +248,10 @@ describe('a program of numbered blocks and G96/G97 only', () => {
     // M12.5: Okuma scores a numbered block as the other ISO profiles do, so it ties
     // the two as well; its priority (-1, as Sinumerik's) leaves the program to the lathe.
     for (const id of IDS.filter((other) => other !== LATHE && other !== SINUMERIK)) {
-      // D7.7: Mazak series T scores what its parent scores and stands behind it (priority -1).
-      if (id === 'okuma-osp' || id === 'mazak-t') expect(s.get(id)!, id).toBe(s.get(LATHE)!);
+      // D7.7: Mazak series T scores what its parent scores, or nothing where a code of series M
+      // stands in the program, as here (`G95`).
+      if (id === 'mazak-t') expect(s.get(id)!, id).toBe(0);
+      else if (id === 'okuma-osp') expect(s.get(id)!, id).toBe(s.get(LATHE)!);
       else expect(s.get(id)!, id).toBeLessThan(s.get(LATHE)!);
     }
   });

@@ -759,6 +759,12 @@ export interface CodeEntry {
    */
   frameFromStart?: boolean;
   /**
+   * The groups whose open frames this code ends besides its own (Mazak series T: `G13.1` ends the
+   * polar input of `G122` too, `G12.1`, `G7.1` and `G69.5` end the radius reading of `G122.1`). Only
+   * with `frame`. Read by both modal interpreters.
+   */
+  frameEndsGroups?: string[];
+  /**
    * Only with `wordsAreData`: what the `S`, `F` and `T` of the block are for, because they are not
    * for the tool in use. `'other-side'` is the other turret or headstock (Mazak series T `G112`),
    * `'macro'` the arguments of a macro (`G65`), `'next-program'` a program number (`M998 S2000`).

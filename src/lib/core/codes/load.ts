@@ -611,6 +611,13 @@ function readEntry(
     if (entry.frame === 'close' && entry.group !== undefined) entry.frameFromStart = true;
     else report({ path: `${path}.frameFromStart`, message: `frameFromStart of ${entry.code} needs frame "close" and a group` });
   }
+  if (raw.frameEndsGroups !== undefined) {
+    const groups = Array.isArray(raw.frameEndsGroups) ? raw.frameEndsGroups : [];
+    const names = groups.filter((name): name is string => typeof name === 'string' && name.trim() !== '');
+    if (names.length === 0 || names.length !== groups.length) report({ path: `${path}.frameEndsGroups`, message: 'has to be a list of group names' });
+    else if (entry.frame === undefined) report({ path: `${path}.frameEndsGroups`, message: `frameEndsGroups of ${entry.code} needs frame` });
+    else entry.frameEndsGroups = names;
+  }
   // The frame opened axis by axis (Fanuc `G51.1 X0. Y0.`): the closing code ends it only for the
   // axes it names, so the axis words of the block have to be data.
   if (flag(raw.frameByAxis, `${path}.frameByAxis`, report)) {

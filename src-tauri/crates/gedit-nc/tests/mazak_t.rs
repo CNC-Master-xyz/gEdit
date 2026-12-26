@@ -518,7 +518,14 @@ fn the_code_that_ends_a_frame_ends_that_one_only() {
             }
             let program = [other, open, close, line];
             let answer = Series::new().part("translate", Z1, &program, Some((4, 4)));
-            assert_eq!(answer.text(), answer.before, "{close} ended {other}");
+            // MX 48, 50: these three pairs, and no other, end with a code of another frame.
+            let ends = match other {
+                "G122" => close == "G13.1",
+                "G122.1" => ["G13.1", "G7.1 C0", "G69.5"].contains(&close),
+                _ => false,
+            };
+            let moved = answer.text() != answer.before;
+            assert_eq!(moved, ends, "{other} / {open} / {close}");
         }
     }
 }
@@ -874,4 +881,327 @@ fn loops_inside_each_other_are_still_checked() {
         rows.contains(&"5 DO20: no END20 follows in the program".to_string()),
         "{rows:?}"
     );
+}
+
+/// The tail of a program that taps with the milling spindle.
+const TAP: [&str; 4] = ["G0 X30. Z5. C0.", "G84 Z-20. R2. F1500. M203", "G80", "M30"];
+
+#[test]
+fn every_speed_a_tap_could_run_at_stays_with_several_spindles() {
+    let programs: [(&[&str], &[&str], &[i64]); 5] = [
+        (&["G98 G97 S1000 M203", "S200 M303"], &TAP, &[1, 2]),
+        (&["G98 G97 M203 S400", "S1000 M303"], &TAP, &[1, 2]),
+        // The S in a line of its own may be for either.
+        (&["G98 G97 S900 M203", "S500", "M303"], &TAP, &[1, 2]),
+        (
+            &["G99 G97 S800 M3", "S1500 M303", "G0 X30. Z5."],
+            &["G92 X29.4 Z-20. F1.5", "G0 X50.", "M30"],
+            &[1, 2],
+        ),
+        (
+            &["G99 G97 S800 M3", "S3000 M203", "M205", "G0 X30. Z5."],
+            &["G32 Z-20. F1.5", "G0 X50.", "M30"],
+            &[1, 2],
+        ),
+    ];
+    for (head, tail, kept) in programs {
+        let program: Vec<&str> = head.iter().chain(tail).copied().collect();
+        let answer = Series::new().run("scale_speed", HALF, &program);
+        assert_eq!(answer.text(), answer.before, "{program:?}");
+        let findings = answer.payload.get("findings").items().iter();
+        let lines: Vec<i64> = findings.filter_map(|f| f.get("line").as_int()).collect();
+        assert_eq!(lines, kept, "{program:?}");
+        let text = answer.messages();
+        assert_eq!(
+            text.matches(" may be the speed of ").count(),
+            kept.len(),
+            "{text}"
+        );
+        assert!(!text.contains("is the speed"), "{text}");
+    }
+}
+
+#[test]
+fn a_speed_no_tap_can_run_at_is_scaled_with_several_spindles_too() {
+    // Before the last S of each spindle, and behind the thread.
+    let program = [
+        "G99 G97 S700 M3",
+        "G1 X40. F0.2",
+        "S800 M3",
+        "S3000 M203",
+        "G32 Z-20. F1.5",
+        "G0 X50.",
+        "S600 M3",
+        "M30",
+    ];
+    let answer = Series::new().run("scale_speed", HALF, &program);
+    assert_eq!(
+        answer.text(),
+        changed(&program, &[(1, "G99 G97 S350 M3"), (7, "S300 M3")])
+    );
+    // One spindle in the program: the finding still names the one speed the thread runs at.
+    let program = ["G99 G97 S800 M3", "G0 X30. Z5.", "G32 Z-20. F1.5", "M30"];
+    let answer = Series::new().run("scale_speed", HALF, &program);
+    assert_eq!(answer.text(), answer.before);
+    assert!(answer
+        .messages()
+        .contains("S800 is the speed in force when"));
+}
+
+#[test]
+fn every_speed_of_the_other_turret_stays_when_one_part_cuts_a_thread() {
+    // MX 481-482: both turrets on one spindle. In the first program the S stands below the tap.
+    let below = [
+        "G109 L1",
+        "T001T000M6 D001",
+        "G98 G97",
+        "G84 Z-20. R2. F600. M3",
+        "G80",
+        "M30",
+        "G109 L2",
+        "M302",
+        "M303 S400",
+        "M305",
+        "M30",
+    ];
+    let above = [
+        "G50 S3000",
+        "S900",
+        "G109 L2",
+        "G99 G97 G0 X34. Z5.",
+        "G92 X29.4 Z-20. F1.5",
+        "M30",
+        "G109 L1",
+        "M3 S800",
+        "G96 S150",
+        "M30",
+    ];
+    let answer = Series::new().run("scale_speed", HALF, &below);
+    assert_eq!(answer.text(), answer.before);
+    assert!(answer
+        .messages()
+        .starts_with("9 S400 may be the speed of the tapping block on line 4"));
+    let answer = Series::new().part("scale_speed", HALF, &below, Some((7, 11)));
+    assert_eq!(answer.text(), answer.before);
+    let answer = Series::new().run("scale_speed", HALF, &above);
+    assert_eq!(answer.text(), answer.before);
+    let text = answer.messages();
+    for word in ["2 S900 may be", "8 S800 may be", "9 S150 may be"] {
+        assert!(text.contains(word), "{word}: {text}");
+    }
+    // Two parts without a tap or a thread: every speed is scaled.
+    let plain = ["G109 L1", "G97 S500 M3", "M30", "G109 L2", "S400 M3", "M30"];
+    let answer = Series::new().run("scale_speed", HALF, &plain);
+    let half = [(2, "G97 S250 M3"), (5, "S200 M3")];
+    assert_eq!(answer.text(), changed(&plain, &half));
+}
+
+#[test]
+fn the_feed_above_both_parts_is_the_feed_of_a_thread_in_the_second() {
+    // The part L2 follows the lines above the first G109, not the part L1 (MX 459).
+    let program = [
+        "G99 F1.5",
+        "G109 L1",
+        "G1 X40. F0.3",
+        "M30",
+        "G109 L2",
+        "G32 Z-20.",
+        "M30",
+    ];
+    let answer = Series::new().run("scale_feed", HALF, &program);
+    assert_eq!(answer.text()[0], program[0]);
+}
+
+#[test]
+fn address_arithmetic_leaves_the_lead_a_block_writes_itself() {
+    // F is the lead: MX 96-98, 100-102, 116, 262. G63 fixes speed and feed for a tap: MX 131.
+    let half = |word: &str| {
+        format!(r#"{{"operation": "multiply", "operand": 0.5, "addresses": ["{word}"]}}"#)
+    };
+    let programs: [(&[&str], &str, &[&str]); 5] = [
+        (&["G99 G32 Z-10. F1.5"], "F", &["1 thread-lead"]),
+        (
+            &["G99 G92 X29.6 Z-10. F2.", "X29. F1.5"],
+            "F",
+            &["1 thread-lead", "2 thread-lead"],
+        ),
+        (&["G99 G34 Z-10. F1.5 K0.1"], "F", &["1 thread-lead"]),
+        (&["G99 G34 Z-10. F1.5 K0.1"], "K", &["1 thread-lead"]),
+        (&["G98 G63", "G1 Z-10. F1000."], "F", &["2 tap-feed"]),
+    ];
+    for (program, word, kept) in programs {
+        let answer = Series::new().run("address_arithmetic", &half(word), program);
+        assert_eq!(answer.text(), answer.before, "{program:?} {word}");
+        assert_eq!(answer.findings(), kept, "{program:?} {word}");
+    }
+    let program = ["G99 G32 Z-10. F1.5", "G1 X40. F0.2"];
+    let answer = Series::new().run("address_arithmetic", &half("F"), &program);
+    assert_eq!(answer.text(), changed(&program, &[(2, "G1 X40. F0.1")]));
+}
+
+#[test]
+fn a_b_with_a_variable_refuses_like_one_that_is_turned() {
+    for turn in ["G0 B30.", "G0 B#1", "G0 B[#1-10.]", "G53 B#1", "G0 V1. B#1"] {
+        let program = ["G0 X30. Z5.", turn, "G0 X20. Z3.", "G1 Z-10. F0.2"];
+        for command in ["translate", "mirror"] {
+            let params = if command == "mirror" { "{}" } else { Z1 };
+            for selected in [None, Some((3, 4))] {
+                let answer = Series::new().part(command, params, &program, selected);
+                assert_eq!(
+                    answer.text(),
+                    answer.before,
+                    "{command} {turn} {selected:?}"
+                );
+                let lines = answer.findings();
+                for line in ["3 rotary-", "4 rotary-"] {
+                    assert!(
+                        lines.iter().any(|found| found.starts_with(line)),
+                        "{command} {turn} {selected:?}: {lines:?}"
+                    );
+                }
+            }
+        }
+    }
+    // Back at 0 it stops nothing, and the way home of C is no turn.
+    let program = ["G0 B#1", "G0 B0.", "G28 H0.", "G0 X20. Z3."];
+    for (command, params, line) in [
+        ("translate", Z1, "G0 X20. Z4."),
+        ("mirror", "{}", "G0 X20. Z-3."),
+    ] {
+        let answer = Series::new().part(command, params, &program, Some((4, 4)));
+        assert_eq!(answer.text(), [line], "{command}");
+    }
+}
+
+#[test]
+fn a_one_line_roughing_cycle_with_words_no_page_explains_is_not_mirrored() {
+    // MX 31 prints the form; what I, K and D do is on no page.
+    let cycle = |words: &str| format!("N102 G71 P210 Q220 {words} F0.3 S150");
+    for (words, reason) in [
+        ("I0.2 K0.2 D0.5", "roughing-cycle"),
+        ("K0.2", "roughing-cycle"),
+        ("U0.4 W0.1 D0.5", "word-unknown"),
+    ] {
+        let line = cycle(words);
+        let program = [
+            "G0 X100. Z5.",
+            line.as_str(),
+            "N210 G1 X20. Z0",
+            "Z-10.",
+            "N220 X60.",
+            "G70 P210 Q220",
+        ];
+        let answer = Series::new().run("mirror", "{}", &program);
+        answer.refused(&[&format!("2 {reason}")]);
+    }
+    let line = cycle("U0.4 W0.1");
+    let program = [
+        "G0 X100. Z5.",
+        "G71 U2. R1.",
+        line.as_str(),
+        "N210 G1 X20. Z0",
+        "Z-10.",
+        "N220 X60.",
+        "G70 P210 Q220",
+    ];
+    let answer = Series::new().run("mirror", "{}", &program);
+    assert_eq!(answer.text()[2], cycle("U0.4 W-0.1"));
+}
+
+#[test]
+fn a_frame_that_another_code_ends_lets_the_rest_go() {
+    // MX 48: G13.1 ends G122 too. MX 50: G12.1, G7.1 and G69.5 end G122.1.
+    for head in [
+        &["G12.1", "G122", "G1 X20. F100", "G13.1"][..],
+        &["G122.1", "G12.1", "G1 X20. F100", "G13.1"],
+        &["G122.1", "G1 X20. F100", "G69.5"],
+    ] {
+        let program: Vec<&str> = head.iter().chain(&["G0 X60. Z5."]).copied().collect();
+        let last = program.len();
+        for (command, params, line) in [
+            ("translate", Z1, "G0 X60. Z6."),
+            ("address_arithmetic", ADD_Z, "G0 X60. Z6."),
+            ("mirror", "{}", "G0 X60. Z-5."),
+        ] {
+            let answer = Series::new().part(command, params, &program, Some((last, last)));
+            assert_eq!(answer.text(), [line], "{command} {head:?}");
+        }
+        let extents = Series::new().run("extents", "{}", &program);
+        let z = extents.rows(&["axisId", "min", "unresolved"]);
+        assert!(z.contains(&"Z 5 0".to_string()), "{head:?}: {z:?}");
+    }
+}
+
+#[test]
+fn a_zero_point_set_in_the_middle_is_not_mirrored_across() {
+    // The second reading's program: both halves were turned about their own zero.
+    let program = [
+        "G54 G0 X50. Z5.",
+        "G1 Z-10. F0.2",
+        "G53.5",
+        "G0 X50. Z5.",
+        "G1 Z-10.",
+    ];
+    for (command, params) in [
+        ("translate", Z1),
+        ("mirror", "{}"),
+        ("address_arithmetic", ADD_Z),
+    ] {
+        let answer = Series::new().run(command, params, &program);
+        assert_eq!(answer.text()[2..], program[2..], "{command}");
+        assert_eq!(
+            answer.findings(),
+            ["3 frame", "4 frame", "5 frame"],
+            "{command}"
+        );
+    }
+}
+
+/// The lines Check Program reports for a cut while the spindle is stopped.
+fn stopped_cuts(program: &[&str]) -> Vec<String> {
+    let rows = Series::new().run("program_checks", "{}", program);
+    let rows = rows.rows(&["checkId", "line"]);
+    let spindle = rows.iter().filter(|row| row.starts_with("spindle"));
+    spindle.cloned().collect()
+}
+
+#[test]
+fn a_cut_is_stopped_only_while_no_spindle_runs() {
+    // MX 478-482: M5 stops spindle 1, M305 spindle 2.
+    let program = [
+        "G97 G99 S500 M3",
+        "G1 Z-5. F0.2",
+        "S600 M303",
+        "M5",
+        "G1 Z-20.",
+        "M305",
+        "G1 Z-22.",
+    ];
+    assert_eq!(stopped_cuts(&program), ["spindleOff 7"]);
+    let program = ["G97 G99 S600 M303", "G1 Z-20. F0.2", "M305", "G1 Z-30."];
+    assert_eq!(stopped_cuts(&program), ["spindleOff 4"]);
+    // The M5 for the other turret stops nothing here.
+    let program = ["G97 G99 S600 M3", "G112 M5", "G1 Z-30. F0.2"];
+    assert_eq!(stopped_cuts(&program), [""; 0]);
+    // Both turrets on one spindle: the other part starts it.
+    let program = [
+        "G109 L1",
+        "S600 M3",
+        "M5",
+        "M30",
+        "G109 L2",
+        "G1 Z-30. F0.2",
+        "M30",
+    ];
+    assert_eq!(stopped_cuts(&program), [""; 0]);
+}
+
+#[test]
+fn a_point_or_a_minus_behind_the_l_of_g109_changes_nothing() {
+    // MX 459, note 1.
+    for (one, two) in [("G109 L1.", "G109 L2."), ("G109 L-1", "G109 L-2")] {
+        let program = [one, "G0 X30.", "M30", two, "G0 X40.", "M30"];
+        let rows = Series::new().run("program_checks", "{}", &program);
+        assert_eq!(rows.rows(&["line", "message"]), [""; 0], "{two}");
+    }
 }

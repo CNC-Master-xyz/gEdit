@@ -27,6 +27,46 @@ pub fn kept_by(codes: &CodeEntries) -> bool {
     codes.json().iter().any(series_t)
 }
 
+/// Why gEdit cannot tell which speed of the program a tap or a thread runs at.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unsettled {
+    /// The program starts more than one spindle, and all share the word `S` (MX, PDF pages 462, 478).
+    Spindles,
+    /// The other turret has a part of its own in the same file, and both can work on one spindle
+    /// (MX, PDF pages 481-482).
+    Parts,
+}
+
+/// Why a speed stays that a tap or a thread may run at. It names no speed as the one that does.
+pub fn unsettled_text(word: &str, code: &str, line: i64, why: Unsettled) -> String {
+    let reason = match why {
+        Unsettled::Spindles => {
+            "the program starts more than one spindle, and they share the word S"
+        }
+        Unsettled::Parts => {
+            "the file has a part for each turret, and both can work on the same spindle"
+        }
+    };
+    let kind = if names(code) { "threading" } else { "tapping" };
+    format!(
+        "{} may be the speed of the {} block on line {} ({}): {}. gEdit cannot tell which S it runs \
+         at, so every speed it could be is left as written. Change them by hand where no tap and no \
+         thread runs at them.",
+        word, kind, line, code, reason
+    )
+}
+
+/// The lead or the tapping feed a block writes itself, for a command that changes numbers.
+pub fn own_lead_text(code: &str) -> String {
+    if names(code) {
+        format!("the lead of the thread ({code}), so it is left as written")
+    } else {
+        format!(
+            "the feed of a tap ({code}), which follows from its speed and its pitch, so it is left as written"
+        )
+    }
+}
+
 /// Whether the text could hold one of the threading codes.
 pub fn names(code: &str) -> bool {
     THREADS.contains(&code)
