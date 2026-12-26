@@ -980,3 +980,31 @@ fn scale_spindle_speeds_leaves_the_tap_of_a_fixture() {
     let findings = answer.get("findings").dump();
     assert!(findings.contains(r#""line": 14"#), "{findings}");
 }
+
+/// A part or a program called above the cycle call may define the cycle: `M99` calls the one
+/// defined last while the program runs, not the one above it in the text (530a p. 303-304).
+#[test]
+fn a_cycle_call_behind_a_call_is_no_error() {
+    let undefined = |body: &[&str]| -> Vec<String> {
+        let mut program = vec!["%P G71 *", "N10 T4 G17 S1000 M3 *"];
+        program.extend(body);
+        program.push("N99999999 %P G71 *");
+        let found = checked(&program).into_iter().map(|(at, _)| at);
+        found.filter(|at| at.ends_with(" cycleUndefined")).collect()
+    };
+    let none = [] as [&str; 0];
+    let run_it = "N30 G00 X+1 M99 *";
+    let part = [
+        "N40 M30 *",
+        "N50 G98 L1 *",
+        "N60 G200 Q200=2 *",
+        "N70 G98 L0 *",
+    ];
+    let label = [&["N20 L1,0 *", run_it][..], &part].concat();
+    assert_eq!(undefined(&label), none);
+    assert_eq!(undefined(&["N20 %CYCDEF *", run_it]), none);
+    // Nothing called above it: an error, as before.
+    assert_eq!(undefined(&[run_it]), ["3 cycleUndefined"]);
+    assert_eq!(undefined(&["N20 G00 X+0 *", run_it]), ["4 cycleUndefined"]);
+    assert_eq!(undefined(&[run_it, "N40 %CYCDEF *"]), ["3 cycleUndefined"]);
+}

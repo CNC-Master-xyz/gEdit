@@ -1402,3 +1402,56 @@ fn the_name_of_a_cycle_parameter_is_no_tool_description() {
         [("T5", ""), ("T6", "D12 CUTTER"), ("T7", "D8 DRILL")]
     );
 }
+
+/// `line severity check` of every row of Check Program, on a Klartext program that writes `body`
+/// between a tool call and a cycle call by `M99`.
+fn klartext_checked(body: &[&str], below: &[&str]) -> Vec<String> {
+    let mut program = vec!["0 BEGIN PGM P MM", "1 TOOL CALL 5 Z S300 M3"];
+    program.extend(body);
+    program.push("3 L X+10 Y+0 R0 FMAX M99");
+    program.push("4 M30");
+    program.extend(below);
+    program.push("9 END PGM P MM");
+    let answer = run("program_checks", KLARTEXT, &[], &program, None);
+    answer
+        .payload
+        .get("rows")
+        .items()
+        .iter()
+        .map(|row| {
+            let text = |key: &str| row.get(key).as_str().unwrap_or("").to_string();
+            let line = row.get("line").dump();
+            format!("{line} {} {}", text("severity"), text("checkId"))
+        })
+        .collect()
+}
+
+/// A part or a program called above the cycle call may define the cycle: `M99` calls the one
+/// defined last while the program runs, not the one above it in the text.
+#[test]
+fn a_cycle_call_behind_a_klartext_call_is_no_error() {
+    let drill = [
+        "5 LBL 1",
+        "6 CYCL DEF 200 DRILLING ~",
+        "   Q200=2",
+        "7 LBL 0",
+    ];
+    assert_eq!(klartext_checked(&["2 CALL LBL 1"], &drill), [] as [&str; 0]);
+    assert_eq!(
+        klartext_checked(&["2 CALL PGM CYCDEF.H"], &[]),
+        [] as [&str; 0]
+    );
+    // Nothing called: no line that runs before the call defines a cycle.
+    for body in [
+        &[][..],
+        &["2 L X+0 Y+0 R0 FMAX"],
+        &["2 L X+0 R0 FMAX ; CALL LBL 1"],
+    ] {
+        let line = 3 + body.len();
+        assert_eq!(
+            klartext_checked(body, &[]),
+            [format!("{line} error cycleUndefined")],
+            "{body:?}"
+        );
+    }
+}

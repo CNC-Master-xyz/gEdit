@@ -2418,7 +2418,7 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
         rigid_tapping(run, block, &busy, &words, moves, emit, tool_called);
     }
 
-    // -- a call while no cycle is defined (Klartext) ------------------------
+    // -- a call while no cycle is defined (Heidenhain) ----------------------
     if run.has_defined {
         for w in &busy {
             let f = facts(w);
@@ -2437,6 +2437,18 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
             } else if f.defines {
                 run.defined_seen = true;
                 run.defined_known = true;
+            }
+        }
+        // A label or a program called here may define the cycle, and its blocks run before the
+        // ones below: from here on nobody knows whether a cycle is defined.
+        if run.defined_known && !run.defined_seen {
+            let call = |line: &BlockLine| {
+                run.call_patterns
+                    .iter()
+                    .any(|r| r.search(&line.masked).is_some())
+            };
+            if block.lines.iter().any(call) {
+                run.defined_known = false;
             }
         }
     }
