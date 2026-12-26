@@ -5,12 +5,12 @@ then D7.2) and said to go on without waiting for answers, so the three decisions
 prelude stand as proposed until the owner changes them. D7.0 is done. D7.1 is
 on `dev` since 2026-12-26 (pull request #4) and D7.2 (Haas and Mazak) since 2026-12-26 (pull
 request #5); the owner's review of both is open ([D7.1](#d71-okuma-osp-machining-centre),
-[D7.2](#d72-haas-milling-and-mazak-eiaiso)). D7.3 (Brother) has pull request #6 open against
-`dev` (not landed), and Hurco is parked ([D7.3](#d73-brother-and-hurco-nc)). D7.4 (Heidenhain
-DIN/ISO, a first version) has pull request #7 open against `dev` (not landed;
-[D7.4](#d74-heidenhain-diniso)). D7.6 is built on its own branch and not landed: two channel
-presets, a correction and the Sinumerik ISO dialect; the rest of it was decided against
-([D7.6](#d76-presets-and-small-profiles)).
+[D7.2](#d72-haas-milling-and-mazak-eiaiso)). D7.3 (Brother) is on `dev` since 2026-12-26
+(pull request #6), and Hurco is parked ([D7.3](#d73-brother-and-hurco-nc)). D7.4 (Heidenhain
+DIN/ISO, a first version) is on `dev` since 2026-12-26 (pull request #7;
+[D7.4](#d74-heidenhain-diniso)). D7.6 has pull request #8 open against `dev` (not landed): two
+channel presets, a correction and the Sinumerik ISO dialect; the rest of it was decided against
+([D7.6](#d76-presets-and-small-profiles)). D7.5 (Philips MillPlus IT) waits for the owner's word.
 Each finished part is committed to `dev`. This plan is step **D7** of
 [part D of the finish plan](v1.2-finish.md#d-after-v120).
 
@@ -227,8 +227,9 @@ fixtures and tests; the user guide, the coverage page, the review pages and the 
 merged into the branch, among them fixes that also apply to shipped dialects (the changelog
 names them).
 
-**Before Brother lands:** pull request #6 is open against `dev` with its checks; what remains
-is the owner's review of the code entries and the templates. What is still open is in [TODO.md](../../TODO.md) under *Brother,
+**Landed** on `dev` through pull request #6 on 2026-12-26 (nine of its ten checks passed; the
+macOS debug bundle job never got a runner). **Still open:** the owner's review of the code
+entries and the templates. What is still open is in [TODO.md](../../TODO.md) under *Brother,
 still open*. Nothing was tried on a machine, and no program written by a CAM system for this
 control was available.
 
@@ -275,7 +276,7 @@ has no Hurco dialect and what to watch.
   Mirror, Address Arithmetic, Expand Drilling Cycles, Scale Feed Rates, Extents, Statistics
   and Time and the Backplot refuse the program. A wrong transformation would look right.
 
-**Done** (on the branch `d7/heidenhain-iso`, pull request #7 against `dev`, not landed): the syntax note; the grammar, the
+**Landed** on `dev` through pull request #7 on 2026-12-26, all ten checks passed. **Done:** the syntax note; the grammar, the
 wrong-dialect warning, the print colours and detection; the profile `heidenhain-iso` and the
 code file (423 entries, 105 addresses, no templates; every entry review pending); colouring, code
 help, program map, tool list, renumbering, part of Check Program and Scale Spindle Speeds; fixtures
@@ -284,8 +285,8 @@ faults found in Klartext on the way are fixed (the changelog names them). Writte
 manuals of the TNC 426/430 to TNC 640: nothing was tried on a control, no real program of the
 format was available, and nothing is claimed for the TNC7.
 
-**Remains before landing:** (the second reading is done, its findings are fixed or listed) the full gate
-on pull request #7 and the owner's review. Open items are in [TODO.md](../../TODO.md) under
+**Still open:** the owner's review (the second reading is done, its findings are fixed or
+listed). Open items are in [TODO.md](../../TODO.md) under
 *Heidenhain DIN/ISO, still open*.
 
 **The second step,** which should wait until a real program was seen: scale feed, label checks,
