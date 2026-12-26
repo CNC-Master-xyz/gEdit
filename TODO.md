@@ -242,7 +242,7 @@ Dialect `heidenhain-iso` ([D7.4](docs/planning/more-dialects.md#d74-heidenhain-d
 
 ## Presets (D7.6), still open
 
-Pull request #8 against `dev`, not landed ([D7.6](docs/planning/more-dialects.md#d76-presets-and-small-profiles)); nothing was tried on a machine, and no real program of these builders was available.
+On `dev` since 2026-12-26 (pull request #8; [D7.6](docs/planning/more-dialects.md#d76-presets-and-small-profiles)); nothing was tried on a machine, and no real program of these builders was available.
 
 - [ ] **Citizen, Renumber:** on a machine set up by hand with the patterns of the guide, Renumber numbers the group lines (`N10 $1`, `N70 $2`), and then no group is found. The guide says it. A fix needs a way for a machine to say that its section lines take no number. (No Citizen preset: decided 2026-12-26.)
 - [ ] **A real Citizen file and a real Traub file**, as they leave the machine or the post. A few lines with invented numbers are enough.
@@ -263,7 +263,7 @@ Pull request #8 against `dev`, not landed ([D7.6](docs/planning/more-dialects.md
 One milestone at a time, each when the owner says so: [part D of the finish plan](docs/planning/v1.2-finish.md#d-after-v120).
 
 - D1 NC correctness, D2 speed, D3 code leftovers, then the rest of part D.
-- D7 more dialects: [the plan](docs/planning/more-dialects.md) is started on the owner's word (2026-12-25). D7.1 (Okuma machining centre) is on `dev` (pull request #4, 2026-12-26); your review of its 436 code entries and 31 templates is open ([D7.1](docs/planning/more-dialects.md#d71-okuma-osp-machining-centre)). D7.2 (Haas and Mazak milling) is on `dev` (pull request #5, 2026-12-26); your review of its 274 code entries and 73 templates is open ([D7.2](docs/planning/more-dialects.md#d72-haas-milling-and-mazak-eiaiso)), and its open points are under *Haas and Mazak, still open*. D7.3: Brother is on `dev` (pull request #6, 2026-12-26; *Brother, still open*); Hurco is parked (*Hurco, parked*). D7.4: Heidenhain DIN/ISO, a first version, is on `dev` (pull request #7, 2026-12-26; *Heidenhain DIN/ISO, still open*). D7.5 (Philips MillPlus IT) waits for your word. D7.6: channel presets and the Sinumerik ISO dialect have pull request #8 open, not landed (*Presets (D7.6), still open*).
+- D7 more dialects: [the plan](docs/planning/more-dialects.md) is started on the owner's word (2026-12-25). D7.1 (Okuma machining centre) is on `dev` (pull request #4, 2026-12-26); your review of its 436 code entries and 31 templates is open ([D7.1](docs/planning/more-dialects.md#d71-okuma-osp-machining-centre)). D7.2 (Haas and Mazak milling) is on `dev` (pull request #5, 2026-12-26); your review of its 274 code entries and 73 templates is open ([D7.2](docs/planning/more-dialects.md#d72-haas-milling-and-mazak-eiaiso)), and its open points are under *Haas and Mazak, still open*. D7.3: Brother is on `dev` (pull request #6, 2026-12-26; *Brother, still open*); Hurco is parked (*Hurco, parked*). D7.4: Heidenhain DIN/ISO, a first version, is on `dev` (pull request #7, 2026-12-26; *Heidenhain DIN/ISO, still open*). D7.5 (Philips MillPlus IT) waits for your word. D7.6: channel presets and the Sinumerik ISO dialect are on `dev` (pull request #8, 2026-12-26; *Presets (D7.6), still open*).
 - Not planned: [the roadmap](docs/planning/roadmap.md#not-planned). Native menus on Windows and Linux are in it.
 
 ## Wave Y — later (left over from Wave X)

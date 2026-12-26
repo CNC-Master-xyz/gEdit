@@ -8,7 +8,7 @@ request #5); the owner's review of both is open ([D7.1](#d71-okuma-osp-machining
 [D7.2](#d72-haas-milling-and-mazak-eiaiso)). D7.3 (Brother) is on `dev` since 2026-12-26
 (pull request #6), and Hurco is parked ([D7.3](#d73-brother-and-hurco-nc)). D7.4 (Heidenhain
 DIN/ISO, a first version) is on `dev` since 2026-12-26 (pull request #7;
-[D7.4](#d74-heidenhain-diniso)). D7.6 has pull request #8 open against `dev` (not landed): two
+[D7.4](#d74-heidenhain-diniso)). D7.6 is on `dev` since 2026-12-26 (pull request #8): two
 channel presets, a correction and the Sinumerik ISO dialect; the rest of it was decided against
 ([D7.6](#d76-presets-and-small-profiles)). D7.5 (Philips MillPlus IT) waits for the owner's word.
 Each finished part is committed to `dev`. This plan is step **D7** of
