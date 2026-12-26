@@ -1,0 +1,16 @@
+{
+  "comment": "Written for gEdit (synthetic, not for a machine). Where a Sinumerik program switches the control to its ISO dialect with G291: the line and the word as written, or null when it does not, or when no block stands behind the switch before G290. Read by src/lib/core/profiles/isoSwitch.test.ts and by tests/sinumerik_iso.rs of the gedit-nc crate, so the app and the built-in commands refuse the same programs.",
+  "cases": [
+    { "name": "a mixed program", "lines": ["N10 G290", "N20 G54", "N30 G291", "N40 G01 X10. F200", "N50 G290", "N60 M30"], "line": 3, "code": "G291" },
+    { "name": "the first of two switches with a block behind it", "lines": ["G291", "; NOTHING", "N10 G290", "G0 X1", "G291", "G291", "G00 X2.", "G291", "G00 X3."], "line": 5, "code": "G291" },
+    { "name": "small letters, a comment behind it, a block skip", "lines": ["g54", "/ n20 g291 ; iso mode", "", "n30 x10."], "line": 2, "code": "g291" },
+    { "name": "a comment of the ISO dialect behind it", "lines": ["G291", "(TOOL 1 X20.)", "G290"], "line": 1, "code": "G291" },
+    { "name": "no block behind the switch", "lines": ["N10 G54", "N20 G291", "N30 G290", "N40 G1 X10 F200"], "line": null },
+    { "name": "the switch at the end", "lines": ["N10 G1 X10 F200", "N20 G291", ""], "line": null },
+    { "name": "no switch: only back to the Siemens language", "lines": ["N10 G290", "N20 G1 X10 F200"], "line": null },
+    { "name": "no switch: a comment", "lines": ["; G291", "N10 G1 X10 ; G291"], "line": null },
+    { "name": "no switch: a message", "lines": ["MSG(\"G291\")", "N291 G1 X291"], "line": null },
+    { "name": "no switch: other numbers", "lines": ["G2910", "R291=5", "G29 X1", "N10 G1 X10.291"], "line": null },
+    { "name": "no switch: an empty program", "lines": [""], "line": null }
+  ]
+}

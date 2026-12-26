@@ -712,6 +712,8 @@ struct Run<'a> {
     travel: HashMap<String, (Decimal, Decimal)>,
     check_speeds: bool,
     check_travel: bool,
+    /// Why the travel is not checked, for the note at the end ([`run::program_refusal`]).
+    travel_unread: Option<String>,
     has_surface: bool,
     has_rpm: bool,
     twins: HashSet<String>,
@@ -904,6 +906,7 @@ impl<'a> Run<'a> {
             travel: HashMap::new(),
             check_speeds: false,
             check_travel: false,
+            travel_unread: None,
             has_surface: false,
             has_rpm: false,
             twins: HashSet::new(),
@@ -1204,8 +1207,7 @@ impl<'a> Run<'a> {
             }
         }
         self.check_speeds = self.has_limits && self.on(SPEED_LIMIT);
-        self.check_travel =
-            self.has_limits && self.on(TRAVEL_LIMIT) && !run::positions_unread(self.profile);
+        self.check_travel = self.has_limits && self.on(TRAVEL_LIMIT);
         let entries = &self.interp.entries;
         self.has_surface = self
             .codes
@@ -5224,15 +5226,13 @@ fn finish(run: &mut Run) {
         };
         run.note("travel-missing", line, text, "info");
     }
-    if run.on(TRAVEL_LIMIT) && !run.travel.is_empty() {
-        if let Some(unread) = run::positions_refusal(run.profile) {
-            run.note(
-                "travel-unread",
-                run.first,
-                format!("Travel is not checked: {}", unread),
-                "info",
-            );
-        }
+    if let Some(unread) = run.travel_unread.take() {
+        run.note(
+            "travel-unread",
+            run.first,
+            format!("Travel is not checked: {}", unread),
+            "info",
+        );
     }
     if run.check_travel
         && !run.travel.is_empty()
@@ -5351,6 +5351,12 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         Err(outcome) => return outcome,
     };
     let mut run = Run::new(context, &setup.cp, Rc::clone(&setup.codes), setup.scope);
+    if run.check_travel {
+        // The one check that needs the positions: left out, and said, where they are not read.
+        let unread = run::program_refusal(context, lines);
+        run.check_travel = unread.is_none();
+        run.travel_unread = unread.filter(|_| !run.travel.is_empty());
+    }
     walk(&mut run, lines);
 
     let mut found = std::mem::take(&mut run.rows);

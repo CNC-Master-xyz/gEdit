@@ -26,7 +26,8 @@ pub struct Command {
     pub header: &'static str,
     /// The command computes or changes positions (or, Scale Feed Rates, the feeds of moves it
     /// has to follow), so it refuses a profile whose positions are not read
-    /// (`syntax.positionsUnread`). The app keeps the same list, to refuse before the form
+    /// (`syntax.positionsUnread`) and a program that switches to another dialect
+    /// ([`run::program_refusal`]). The app keeps the same list, to refuse before the form
     /// (`POSITION_COMMANDS` in `core/profiles/positionsUnread.ts`).
     pub positions: bool,
     run: fn(&Json, &[String]) -> Outcome,
@@ -124,7 +125,7 @@ pub fn command(name: &str) -> Option<&'static Command> {
 pub fn run(name: &str, context: &Json, lines: &[String]) -> Option<Outcome> {
     let command = command(name)?;
     if command.positions {
-        if let Some(refusal) = run::profile_of(context).and_then(run::positions_refusal) {
+        if let Some(refusal) = run::program_refusal(context, lines) {
             return Some(Outcome::refused(&refusal));
         }
     }

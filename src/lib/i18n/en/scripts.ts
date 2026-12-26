@@ -188,6 +188,8 @@ export default {
   outputCut_other: '… {count} more characters, not shown here.',
   // D7.4, core/profiles/positionsUnread.ts; not in SCRIPT_STATUS_KEYS either.
   positionsUnread: '{script} did not run: gEdit does not read the positions of {profile} programs yet',
+  // D7.6, core/profiles/isoSwitch.ts: the same for a program that switches to the ISO dialect.
+  isoSwitch: '{script} did not run: {code} in line {line} switches this program to the ISO dialect, and gEdit reads its positions in the Siemens language only',
   // R1, core/profiles/contradiction.ts: a script whose result replaces text, on a program
   // that says it is another dialect's. Not in SCRIPT_STATUS_KEYS: the guard's own module
   // emits it, as `readOnly` does for the lock.

@@ -544,6 +544,78 @@ pub fn positions_refusal(profile: &Json) -> Option<String> {
     })
 }
 
+/// The first word that switches the control to its ISO dialect (an entry with `sets.language:
+/// "iso"`, the Siemens `G291`) and has a block behind it before the control is back in its own
+/// language: its text and its document line. `lines` are the input; the lines above a selection
+/// count too, because the control reads the selection in the mode they left. `None` on every
+/// dialect whose database has no such code.
+fn iso_switch(context: &Json, lines: &[String]) -> Option<(String, i64)> {
+    let entries = entries_of(context);
+    let codes_to = |language: &str| -> Vec<String> {
+        entries
+            .iter()
+            .filter(|entry| entry.sets.get("language").as_str() == Some(language))
+            .filter_map(|entry| entry.json.get("code").as_str().map(lex::normalize_code))
+            .collect()
+    };
+    let (iso, native) = (codes_to("iso"), codes_to("native"));
+    // The number of each code: a line without one is not read word by word.
+    let numbers: Vec<&str> = iso
+        .iter()
+        .map(|code| code.trim_start_matches(|c: char| !c.is_ascii_digit()))
+        .collect();
+    let may_switch = |line: &String| numbers.iter().any(|number| line.contains(number));
+    let scope = scope_of(context);
+    if !lines.iter().chain(&scope.preceding).any(may_switch) {
+        return None;
+    }
+    let cp = lex::compile_profile(profile_of(context)?).ok()?;
+    let above = scope.preceding.iter().zip(1..);
+    let mut switched: Option<(String, i64)> = None;
+    for (line, number) in above.chain(lines.iter().zip(scope.first..)) {
+        if switched.is_none() && !may_switch(line) {
+            continue;
+        }
+        let (tokens, _) = lex::tokenize_line(line, &cp, None);
+        for token in tokens {
+            if matches!(
+                token.kind,
+                Kind::BlockNumber | Kind::Skip | Kind::Comment | Kind::Whitespace
+            ) {
+                continue;
+            }
+            let code = match token.kind {
+                Kind::Word => lex::normalize_code(&token.text),
+                _ => String::new(),
+            };
+            if iso.contains(&code) {
+                switched = switched.or(Some((token.text, number)));
+            } else if native.contains(&code) {
+                switched = None;
+            } else if switched.is_some() {
+                return switched;
+            }
+        }
+    }
+    None
+}
+
+/// Why a command that needs the positions does not run over this program, or `None` when it may.
+/// A program that switches to the ISO dialect (`G291`) is refused as a whole: the blocks behind
+/// the switch are Fanuc-style code, whose words, codes and comments this profile reads as
+/// something else (`G04 X2.` is a dwell there, `( … )` a comment). A program changed only up to
+/// the switch would be worse than one left alone. The app says it before the form
+/// (`core/profiles/isoSwitch.ts`); the shared cases are in `tests/fixtures/iso-switch.json`.
+pub fn program_refusal(context: &Json, lines: &[String]) -> Option<String> {
+    if let Some(refusal) = profile_of(context).and_then(positions_refusal) {
+        return Some(refusal);
+    }
+    let (code, line) = iso_switch(context, lines)?;
+    Some(format!(
+        "{code} in line {line} switches this program to the ISO dialect, and gEdit reads its positions in the Siemens language only."
+    ))
+}
+
 /// The checks every command makes before it reads a block. `make` builds the form from
 /// `(values, profile, context)` or answers the plain text of what is wrong. A failure is the
 /// refusal on stderr, with the command's name `script`.

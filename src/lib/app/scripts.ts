@@ -44,6 +44,7 @@ import { modals as appModals } from '$lib/app/modals';
 import { status as appStatus } from '$lib/app/status';
 import { lockRefusal } from '$lib/app/readOnlyLock';
 import { contradictionRefusal, guardsScriptOutput } from '$lib/core/profiles/contradiction';
+import { isoSwitchRefusal } from '$lib/core/profiles/isoSwitch';
 import { positionsRefusal } from '$lib/core/profiles/positionsUnread';
 import { initialValues } from '$lib/core/forms/values';
 import { validateFields } from '$lib/core/forms/validate';
@@ -539,6 +540,14 @@ export function createScriptService(deps: ScriptDeps): ScriptService {
     // header), so both are read before the form can take the focus.
     const selection = deps.editor.selectionLines();
     const cursor = deps.editor.cursor() ?? { line: 1, column: 1 };
+
+    // D7.6: a program that switches to another dialect above or in the lines the command gets.
+    const last = transformScope(deps.editor.getLineCount(docId), selection).endLine;
+    const switched = isoSwitchRefusal(() => read(1, last), effective.cp, effective.codes, scriptId, label);
+    if (switched !== null) {
+      say(switched, { error: true });
+      return;
+    }
 
     // 2. The parameter form. A script with no parameters runs immediately.
     const fields = entry.meta?.params ?? [];
