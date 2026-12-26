@@ -1,0 +1,45 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`which programs open with it > holds the scores the report states 1`] = `
+{
+  "nc/heidenhain-iso/i01-plate.i": {
+    "brother": 69,
+    "fanuc-gcode": 69,
+    "fanuc-lathe": 69,
+    "haas": 69,
+    "heidenhain-iso": 10309,
+    "heidenhain-klartext": 0,
+    "mazak": 69,
+    "okuma-osp": 69,
+    "okuma-osp-mill": 69,
+    "sinumerik": 49,
+    "sinumerik-mill": 72,
+  },
+  "nc/heidenhain-iso/i02-inch.i": {
+    "brother": 18,
+    "fanuc-gcode": 18,
+    "fanuc-lathe": 18,
+    "haas": 18,
+    "heidenhain-iso": 10047,
+    "heidenhain-klartext": 0,
+    "mazak": 18,
+    "okuma-osp": 18,
+    "okuma-osp-mill": 18,
+    "sinumerik": 11,
+    "sinumerik-mill": 20,
+  },
+  "nc/heidenhain-iso/i03-older-cycles.i": {
+    "brother": 27,
+    "fanuc-gcode": 27,
+    "fanuc-lathe": 27,
+    "haas": 27,
+    "heidenhain-iso": 5085,
+    "heidenhain-klartext": 0,
+    "mazak": 27,
+    "okuma-osp": 27,
+    "okuma-osp-mill": 27,
+    "sinumerik": 20,
+    "sinumerik-mill": 31,
+  },
+}
+`;
