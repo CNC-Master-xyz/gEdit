@@ -389,7 +389,8 @@
         "programNames": "<[A-Za-z0-9+\\-_.]+>",
         "plainTextRun": 3,
         "maxWordDigits": 9,
-        "maxMCodes": 4
+        "maxMCodes": 4,
+        "maxLoopNumber": 127
       },
       "callRules": [
         "(?<![A-Z])(?<text>M0*98\\s*(?:[PH]\\d+|<[A-Za-z0-9+\\-_.]+>)(?:\\s*H\\d+)?(?:\\s*L\\d+)?|G0*(?:65|66(?:\\.1)?)\\s*(?:P\\d+|<[A-Za-z0-9+\\-_.]+>))"
@@ -475,7 +476,8 @@
           "series-15",
           "both"
         ],
-        "maxMCodes": 4
+        "maxMCodes": 4,
+        "maxLoopNumber": 127
       },
       "callRules": [
         "(?<![A-Z])(?<text>M0*98\\s*(?:[PQ]\\d+|<[A-Za-z0-9+\\-_.]+>)(?:\\s*Q\\d+)?(?:\\s*L\\d+)?|G0*(?:65|66(?:\\.1)?)\\s*(?:P\\d+|<[A-Za-z0-9+\\-_.]+>))",

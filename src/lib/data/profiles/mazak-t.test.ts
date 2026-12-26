@@ -100,7 +100,7 @@ describe('the profile file', () => {
     const { content } = mazakT.profile.detect;
     expect(content.filter((rule) => rule.weight === MARKER)).toHaveLength(4);
     expect(content.filter((rule) => rule.weight !== MARKER)).toEqual(lathe.profile.detect.content);
-    expect(mazakT.profile.detect.vetoes).toHaveLength(2);
+    expect(mazakT.profile.detect.vetoes).toHaveLength(1);
     expect(mazakT.profile.detect.extensions).toEqual(lathe.profile.detect.extensions);
   });
 
