@@ -187,13 +187,22 @@ Dialect `brother` ([D7.3](docs/planning/more-dialects.md#d73-brother-and-hurco-n
 
 Dialect `heidenhain-iso` ([D7.4](docs/planning/more-dialects.md#d74-heidenhain-diniso)), a first version with positions not read; nothing was tried on a control, and no real program of the format was available. A `/` separates blocks.
 
-- [ ] **Before it lands:** a second reading against the manuals, the full gate on a pull request and your review of the code entries.
+- [ ] **Before it lands:** the full gate on a pull request and your review of the code entries. The second reading is done and its findings are fixed or listed here.
 - [ ] **Labels are not checked:** `L4,0` with no `G98 L4`, `G98 L4` set twice, a call of `L0`.
 - [ ] **Jumps by `D09` to `D12`** are not followed or checked: `D09 P01 +Q1 P02 +0 P03 9` with no `G98 L9`.
-- [ ] **Block skip:** the place of `/` (before or behind the number) is not known.
+- [ ] **Not settled by any manual; one look at a control or its programming station answers them:** the place of `/` (before or behind the number); whether capital and small letters differ in the names of files, tables and labels; whether `S1500,` or `S450.` is read; whether `L1` without a count is a call; whether `% NAME G71` may have the blank; whether `SQ10` without a blank is the square; whether `%:PGM:` takes a name without quotes.
+- [ ] **Names without quotes** are kept as one text. In a kind of block gEdit does not know, a name between words that all read as words (`ABC S500`) is still taken for a speed.
 - [x] **A program without its last block** is reported, also when it has an `M2` or `M30`.
 - [ ] **Klartext: a program without `END PGM`** is not reported when it has an `M30`.
-- [ ] **Words that are split:** `FUNCTION COUNT INC` (read as `I`, `N`, `C`), `RESET`, `ANGLE`, `REPEAT`, `TARGET`, `D-TIME`, `F-TIME`; `SQ` without a blank in a formula (`Q3=SQ10+SQ20`) and a speed by Q parameter (`T4 G17 SQ5`: empty in the tool list).
+- [ ] **Words that are split:** `FUNCTION COUNT INC` (read as `I`, `N`, `C`), `RESET`, `ANGLE`, `REPEAT`, `TARGET`; the hover calls the distance `D5` of a free contour a square root; a speed by Q parameter (`T4 G17 SQ5`) is empty in the tool list.
+- [ ] **Turning mode:** `FUNCTION MODE TURN`, `FUNCTION MODE MILL` and `FUNCTION TURNDATA` are not read; a cutting speed (`VC:100`), `SMAX` and the speeds in cycles (`Q427`) are neither scaled nor listed.
+- [ ] **Inspector:** `G01` stays shown after `G79:G01 X+3`, the radius compensation after `G73`, and the feed of an inch program as inch/min (most manuals say tenths, the one of the TNC 426 does not; Klartext too).
+- [ ] **A tool call while `M128` is on** is not reported by Check Program.
+- [ ] **Tool List:** the `S500` in the name of a block gEdit does not know (`FUNCTION FILE COPY …`) is counted as a speed.
+- [ ] **Edit Cycle** has no form for `G220`, `G221`, `G224`, `G120`, `G270`, `G247`, `G418`, `G800`; a comment line between two value lines hides the values below it (Klartext too).
+- [ ] **Search by word:** `L4` does not find the call `L4,3`; `%NAME` and `P02 -10` cannot be searched as words.
+- [ ] **Detection:** a line `%MPF100 G71` in a Sinumerik piece opens it as DIN/ISO; a short Fanuc piece without `O…` gets no warning under this dialect.
+- [ ] **Decimals:** half of `S3000,5` is written `S1500,` (Klartext too).
 - [ ] **Polar moves** (`G10` to `G16`) get no motion colour.
 - [ ] **File associations:** `.i` (and `.h`) are not among the installer's file types.
 - [ ] **`M` codes on an older control:** four are allowed; an iTNC 530 (and probably a TNC 426/430) takes two: `N10 M3 M8 M91 *` is not reported.

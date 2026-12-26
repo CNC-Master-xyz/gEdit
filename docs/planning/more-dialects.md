@@ -274,14 +274,14 @@ has no Hurco dialect and what to watch.
 
 **Done** (on the branch `d7/heidenhain-iso`, not landed): the syntax note; the grammar, the
 wrong-dialect warning, the print colours and detection; the profile `heidenhain-iso` and the
-code file (405 entries, 68 addresses, no templates; every entry review pending); colouring, code
+code file (423 entries, 105 addresses, no templates; every entry review pending); colouring, code
 help, program map, tool list, renumbering, part of Check Program and Scale Spindle Speeds; fixtures
 and tests; the user guide, the coverage page, the review pages and the changelog entry. Three
 faults found in Klartext on the way are fixed (the changelog names them). Written from the
 manuals of the TNC 426/430 to TNC 640: nothing was tried on a control, no real program of the
 format was available, and nothing is claimed for the TNC7.
 
-**Remains before landing:** a second reading of the new content against the manuals, the full gate
+**Remains before landing:** (the second reading is done, its findings are fixed or listed) the full gate
 on a pull request and the owner's review. Open items are in [TODO.md](../../TODO.md) under
 *Heidenhain DIN/ISO, still open*.
 

@@ -598,8 +598,9 @@ The form shows them as advanced settings.
 
 | Member | |
 |---|---|
-| `syntax.longAddresses` | Addresses of more than one character in a program whose words are packed (`DR`, `DR2`, `MB`, `P01`), so that `MB40` is read as the one word `MB` with the value 40, not as `M` and a `B` axis at 40. At most 200, each a letter followed by letters or digits, 2 to 12 characters. Only used when words are not separated by blanks |
+| `syntax.longAddresses` | Addresses of more than one character in a program whose words are packed (`DR`, `DR2`, `MB`, `P01`), so that `MB40` is read as the one word `MB` with the value 40, not as `M` and a `B` axis at 40. At most 200, each a letter followed by letters or digits, 2 to 12 characters, and a `_` may stand at the end (`SRC_`). Only used when words are not separated by blanks |
 | `syntax.blockEnd` | One character that may close a block, `*` on Heidenhain DIN/ISO; no letter, digit or blank. At the end of a line it is no part of the value before it |
+| `syntax.keepUnreadBlocks` | `true` when a program writes names without quotes in blocks gEdit does not read. Scale Spindle Speeds, Insert Spaces and Convert Case then leave a block with unread text as written and list it, and Check Program counts no words in it |
 | `syntax.positionsUnread` | `true` when gEdit reads the words of this kind of program but not the positions they give. Translate, Rotate, Mirror, Address Arithmetic, Expand Drilling Cycles, Scale Feed Rates, Extents, Statistics and Time and the Backplot then refuse the program and say why |
 | `numbering.keepEndNumber` | `true`: the block that closes the program (`program.end`) keeps its number when the blocks are renumbered, for a control that knows its last block by the number |
 

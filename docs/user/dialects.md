@@ -958,11 +958,23 @@ code help. The ones that would hurt a Fanuc reader most:
 | | |
 |---|---|
 | **Reading** | Highlighting, code help, the inspector and the program map |
-| **Tool List** | Every `T` call, with its speed. The `T` of `G99`, `G51`, `G62` and `M124` is no tool call, so a tool only preselected with `G51` gets no entry |
+| **Tool List** | Every `T` call, with its speed, also behind a `/` and as `TOOL CALL "NAME"` in turning mode. The `T` of `G99`, `G51`, `G62` and `M124` is no tool call, so a tool only preselected with `G51` gets no entry; neither is a `T` in the name of a file or a table, in a text, or in an operand of the PLC (`D20: WAIT FOR T10==1`) |
 | **Renumber** | Numbers the blocks. The last block keeps its number (`N99999999` with its name), and Results says so. It starts at 10 in steps of 10 and stops above 99999998. Labels carry the jumps, so no number is pointed at |
 | **Check Program** | Part of it: program frame (also a missing last block, or one naming another program), words and `M` codes in a block, `M91`/`M92` while `M128` is on, a cycle call with no cycle defined, a modal call (`M89`) left on, spindle, stops, brackets, lower case and others. A check that needs a position or a machine setting does not run |
-| **Scale Spindle Speeds** | The `S` of the `T` block and of speed-only blocks. The speed a tapping cycle runs at is left and listed. The angle in `G36 S45` is no speed. Under `M89`, a block with an `R` or `H` word counts as a position, so a speed may be left unscaled, with a finding |
+| **Scale Spindle Speeds** | The `S` of the `T` block and of speed-only blocks. The speed a tapping cycle runs at is left and listed. The angle in `G36 S45` is no speed. Under `M89`, a block with an `R` or `H` word counts as a position, so a speed may be left unscaled, with a finding. A speed is also left, with a finding, in a block that holds text gEdit does not read. When a cycle call follows the call of another program and this program defines no cycle, a finding says that the other program may define a tap |
+| **Insert Spaces** | Puts a blank between packed words: `N10G00X+0Y+0*`. Names and paths stay in one piece |
 | **Text commands** | Compare (also review mode), Remove Comments, Convert Case, Remove Empty Lines, Block Skip, print and search |
+
+**Names and paths.** This format writes many names without quotes: `D26: TABOPEN TNC:\DIR\S500.TAB`,
+`G60 P01 S500.I`, `%:TAB: S500`, `D20: APITOOL[0].S500==1`. gEdit reads such a name, a path or an
+operand of the PLC as one piece of text. No command changes it: not the `S500` in it, not its
+case, and no blank goes into it. Compare takes `T1.TAB` and `T01.TAB` for two names.
+
+gEdit does not know every kind of block. In a block with words it does not read, one of them may
+be a name; Scale Spindle Speeds, Insert Spaces and Convert Case then leave the whole block as
+written and list it in Results. In such a block the Tool List may still show an `S` that belongs
+to a name as a speed. **One gap is left:** in a kind of block gEdit does not know, a name such as `S500`
+is taken for a speed when everything else in the block also reads as words (`ABC S500`).
 
 gEdit has **no machine configuration** for this dialect: nothing about the reading of numbers
 needs to be set, as a number without a decimal point is whole millimetres (or degrees).
@@ -978,8 +990,8 @@ This is deliberate. In this language `G90` and `G91` act from where they stand, 
 can mix both; a circle centre stands in a block of its own and stays in force; `R` and `H`
 are polar words under some codes; and several arcs take their direction from the last one. A
 command that read such a block the Fanuc or Klartext way would write a result that looks
-right and is wrong. The hover and the inspector therefore say nothing about where an axis
-word goes or which coordinate frame it is in.
+right and is wrong. The hover and the inspector therefore say nothing about the point an axis
+word leads to. The inspector does name machine coordinates (`M91`, `M92`) where the block has them.
 
 Two cleanups refuse for another reason: **Remove Block Numbers** (the control wants every block
 numbered) and **Remove Spaces** (Klartext words and cycle names inside a block need theirs).
@@ -988,19 +1000,21 @@ A script of yours that lists dialects in `profiles` needs `heidenhain-iso` added
 
 ### Code help and cycles
 
-gEdit knows about 405 codes and 68 addresses for this dialect. The 36 cycles that
+gEdit knows about 423 codes and 105 addresses for this dialect. The 36 cycles that
 Klartext also has (from `G200` on with the same number, the contour cycles 20 to 25 as `G120`
 to `G125`) have the same words as there, each checked against a manual page of its cycle.
 102 entries, mostly probing, turning and grinding, have a name and one sentence only:
-gEdit has no help for their words yet. 11 entries are not checked and the hover leaves
-them out, `G55` and `D25` among them. Every entry is marked *review pending*. Where a code
+gEdit has no help for their words yet. 10 entries are not checked and the hover leaves
+them out, `D25` and `FMAXT` among them. Every entry is marked *review pending*. Where a code
 differs between the control generations, one help text covers them.
 
 A cycle definition may stand in one block that ends in `*`, on lines joined by `~`, or on a
 first line followed by one `Q` line each. gEdit reads all three as one block for the hover,
 the inspector and the tool list. **Edit Cycle** changes values that are written; it does not
 add or remove a parameter and does not insert a new cycle in this dialect yet, because the
-manuals do not say how a file writes such a definition. There are **no templates**.
+manuals do not say how a file writes such a definition. It has no form for the point patterns
+(`G220`, `G221`, `G224`), the contour data `G120` and `G270`, `G247`, `G418` and `G800`, and a comment
+line between two value lines hides the values below it. There are **no templates**.
 
 ### Heidenhain DIN/ISO: not read yet
 
@@ -1018,11 +1032,29 @@ Check these by hand.
   without a colour.
 - **Polar moves** (`G10` to `G16` with `R` and `H`) get no motion colour.
 - **Some words are split.** `FUNCTION COUNT INC` is read as `I`, `N` and `C`; `RESET`, `ANGLE`,
-  `REPEAT` and `TARGET` are unknown text; `D-TIME` and `F-TIME` are read as `D`, `F` and `TIME`.
-  The hover has no help on them.
-- **`SQ` without a blank.** In `Q3=SQ10+SQ20` the `SQ` words are read as speeds. A speed given
-  by a Q parameter (`T4 G17 SQ5`) is empty in the tool list, and Scale Spindle Speeds leaves
-  it with a finding.
+  `REPEAT` and `TARGET` are unknown text. The hover has no help on them, and in an `FK` block it
+  calls the distance `D5` a square root.
+- **`SQ` without a blank.** Behind `=` or a sign of a calculation (`Q3=SQ10+SQ20`) `SQ` is read as
+  the square. Elsewhere it is a speed given by a Q parameter (`T4 G17 SQ5`): empty in the tool
+  list, and Scale Spindle Speeds leaves it with a finding. The manuals do not say whether the
+  control takes the square without a blank.
+- **Turning mode.** `FUNCTION MODE TURN`, `FUNCTION MODE MILL` and `FUNCTION TURNDATA` are not read.
+  A cutting speed (`VC:100`) and a speed limit there, or the speeds inside a cycle (`Q427`), are
+  neither scaled nor listed.
+- **Capital and small letters in names.** No manual says whether the control tells them apart in
+  the names of files, tables and labels, so gEdit never changes them.
+- **A label call without a count** (`L1` in place of `L1,0`) is printed in no manual. gEdit reads it
+  as a call.
+- **A blank behind the `%`** (`% PART G71`) is printed in no manual either. gEdit reads the block as the
+  first one of the program.
+- **Decimals of a scaled speed.** Half of `S3000,5` is written as `S1500,` with the comma but nothing
+  behind it. Whether the control reads that is not known; run the command with two decimals, or
+  correct it by hand.
+- **Feed in inch programs.** The inspector shows `F100` under `G70` as 100 inch/min. Most of the manuals
+  say tenths of an inch per minute, the one of the TNC 426 says inches per minute.
+- **After `G79:G01 X+3 F500`** the inspector shows `G01` as still in force, and after `G73` it still shows the
+  radius compensation, which `G73` ends. Check Program reads `G73` correctly.
+- **A tool call while `M128` is on** is not reported, although the control wants `M128` off first.
 - **Templates:** none ship.
 
 ## The Okuma OSP lathe profile

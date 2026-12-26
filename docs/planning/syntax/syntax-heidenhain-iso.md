@@ -539,7 +539,7 @@ These are the codes where the file is easiest to misread. In the code file they 
 - `G04 F0,8` dwell, up to 3600 s `[530a 478]`; `G36 S45` spindle angle `[530a 480]`; `G39 P01 7` makes a program a cycle, called with `G79`/`M99` `[530a 479–480]`; `G62 T0,03` tolerance, newer controls with a filter mode and a rotary tolerance `[426 256; 530a 481–483]`.
 - `G220`, `G221` hole patterns: they call the active cycle themselves `[530a 303, 396]`.
 - `G230`–`G233`, `G60` face and data milling. `G60` and `G230`/`G231` are not on the TNC 640 `[640 575–576]`.
-- Probing has the Klartext numbers: `G400`–`G405`, `G408`–`G419`, `G420`–`G427`, `G430`, `G431`, `G440`…, `G450`…, `G460`…, `G480`…; plus `G55` for cycle 0 `[530c 651–652; 640 590–592]`. `G440` (axis shift) is listed for the iTNC 530 only, `G441` (fast probing) for both. No manual we have shows the block form of `G55`.
+- Probing has the Klartext numbers: `G400`–`G405`, `G408`–`G419`, `G420`–`G427`, `G430`, `G431`, `G440`…, `G450`…, `G460`…, `G480`…; plus `G55` for cycle 0 `[530c 651–652; 640 590–592]`. `G440` (axis shift) is listed for the iTNC 530 only, `G441` (fast probing) for both. The block form of `G55` is printed for the TNC 426 only: the number of the result parameter behind `P01`, the axis and the direction behind `P02`, then the position to probe `[426 325–326]`.
 
 ### 5.8 What can be derived from the Klartext code file, and what cannot
 
@@ -868,7 +868,7 @@ No real program was read. Unlike Klartext, Okuma and Sinumerik, this dialect wou
 |---|---|---|
 | Last block | six nines `[426 75; 530a 459]` | eight nines `[530a 357; 640 92]` |
 | `%` in the last block | with `[640 54, 92]` | without `[640 55–56; 530c 53]` |
-| Inch feed | inch/min `[426 94]` | tenths of an inch per minute `[640 124]` |
+| Inch feed | inch/min `[426 94]` | tenths of an inch per minute `[530a 192, 647; 640 124, 360]` |
 | `M136` | micrometres `[426 387]` | millimetres `[530c 339; 640 574]` |
 | `G00` | counts for its block `[640 124]` | stays in force `[640 149, 165–167; 530c 166]` |
 | `G53` | number behind `#` `[426 241, 388]` | number behind `P01` `[530a 461]` |
@@ -878,4 +878,4 @@ No real program was read. Unlike Klartext, Okuma and Sinumerik, this dialect wou
 | Nesting depth, TNC 640 | 19 `[640 256]` | 20 `[640 570]` |
 | Mirror changes the milling direction of a cycle | no `[426 244]` | both answers on one page: no, and yes for the cycles from 200 on except `G208` `[530a 466]` |
 
-**No answer in any manual we have:** the file form of a cycle definition and of `~`; the place of `/`; the order of the words; the longest block; whether small letters are read; the encoding; whether the name in the header must equal the file name; the block form of `G55`; whether `PATTERN DEF`, `GLOBAL DEF` and `TRANS DATUM` may stand in a DIN/ISO program; anything about the TNC7.
+**No answer in any manual we have:** the file form of a cycle definition and of `~`; the place of `/`; the order of the words; the longest block; whether small letters are read; the encoding; whether the name in the header must equal the file name; whether `% NAME` may have a blank; whether a call `L1` needs its count; whether `SQ10` without a blank is the square; whether a number may end in a comma (`S1500,`); whether capital and small letters differ in names; the block form of `G: :` `[640 251–252]`; whether `PATTERN DEF`, `GLOBAL DEF` and `TRANS DATUM` may stand in a DIN/ISO program; anything about the TNC7.

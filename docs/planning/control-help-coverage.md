@@ -28,11 +28,11 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 | Fanuc lathe, system A | 175 | 6 | 19 (17) | 8 | 15 |
 | Fanuc lathe, system B | 177 | 4 | 19 (17) | 2 of its own | 6 of its own |
 | Heidenhain Klartext | 159 | 11 | 45 (37) | 10 | 29 |
-| Heidenhain DIN/ISO, first version | 405 | 405 | 172 (66) | 0 | 0 |
+| Heidenhain DIN/ISO, first version | 423 | 423 | 172 (67) | 0 | 0 |
 | Okuma OSP lathe | 196 | 18 | 32 (23) | 8 | 16 |
 | Okuma OSP machining centre | 436 | 436 | 39 (26) | 0 | 31 |
 | Sinumerik, turning and milling | 372 | 16 | 41 (37) | 11, and 1 program start for milling | 24, and 1 |
-| **Together** | | **1459** | | **50** | **244** |
+| **Together** | | **1477** | | **50** | **244** |
 
 "Cycles" are the code entries of the group `cycle` (and Okuma's LAP codes); "with a form" means
 the entry lists its words, so Edit Cycle and the hover can explain each one. The lathe sets
@@ -177,9 +177,9 @@ entry: their contour lies on the unrolled surface, and nothing yet tells the tra
 Sources: the German DIN/ISO programming manuals of the TNC 426/430, iTNC 530, TNC 620 and
 TNC 640, with the TNC 640 cycle and probing manuals ([the syntax
 note](syntax/syntax-heidenhain-iso.md)). The dialect ships in a **first version**: gEdit reads
-the program and not its positions. 405 entries and 68 addresses in a code file of its own, no
+the program and not its positions. 423 entries and 105 addresses in a code file of its own, no
 templates. 36 cycles are derived from the Klartext entries and checked against a page each;
-102 entries (mostly probing, turning and grinding) have a name and one sentence only; 11 are
+102 entries (mostly probing, turning and grinding) have a name and one sentence only; 10 are
 marked not verified. Everything is review pending; nothing was tried on a control or on a real
 program.
 

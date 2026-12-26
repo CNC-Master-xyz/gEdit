@@ -468,7 +468,8 @@ list has no such column. On a Fanuc mill, `T0` followed by `M6` is an unload —
 even when the two are on separate lines.
 
 On Heidenhain DIN/ISO every `T` word is a call, with no `M6`, except in a tool definition
-(`G99`), a preselection (`G51`), `G62` and `M124`.
+(`G99`), a preselection (`G51`), `G62` and `M124`. `TOOL CALL "NAME"` in turning mode is a call too. A `T` in
+the name of a file or a table, in a text or in an operand of the PLC is no tool.
 
 On an Okuma machining centre the tool is the `T` in the `M06` block, or the last one before it;
 a `T` alone only prepares the next tool.
