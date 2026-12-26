@@ -77,6 +77,7 @@ Wrong reports of the built-in commands, fixed:
 - **Extents on a back boring cycle** (Fanuc and Mazak `G87`, Haas and Mazak `G77`): the `R` point below the part, where the tool goes first, was missing from the Z range. It is now counted.
 - **Expand Drilling Cycles after a repeat count of 0 with a position** (`G81 X10. Y5. … K0`): the row of the next block said only that Y is not known. It now names the `K0` and its line.
 - **Address Arithmetic and the stroke limit `G22`** (Fanuc, Haas, Mazak): the list called it a macro call that runs after every position. It now says that the code stays in force and its words may be positions.
+- **Address Arithmetic on an angle chosen together with an axis** (Haas `M19 R90.`, Okuma mill `M19 RS=90`, Okuma lathe `G33 … A30.`): multiplying X and R by 2 also doubled the angle. The angle is now left and listed; choose its letter alone to calculate it.
 
 ## v1.2.0 (2026-12-08)
 

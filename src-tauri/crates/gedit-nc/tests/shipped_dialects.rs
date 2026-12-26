@@ -1243,3 +1243,34 @@ fn a_code_that_calls_nothing_is_no_macro_call() {
         }
     }
 }
+
+#[test]
+fn a_spindle_angle_is_not_calculated_with_an_axis() {
+    // R of `M19` is the angle the spindle stops at (Haas 96-0107, 2006, p. 169). Multiplied
+    // together with X it turned the spindle elsewhere; so did RS on an Okuma mill.
+    let double = |dialect: &str, addresses: &[&str], program: &[&str]| {
+        let addresses = Json::Arr(addresses.iter().map(|a| Json::from(*a)).collect());
+        let params = [
+            ("operation", Json::from("multiply")),
+            ("operand", Json::Int(2)),
+            ("addresses", addresses),
+        ];
+        run("address_arithmetic", dialect, &params, program, None)
+    };
+    for (dialect, letter, block, changed) in [
+        (HAAS, "R", "M19 R90. X10.", "M19 R90. X20."),
+        ("okuma-osp-mill", "RS", "M19 RS=90 X10.", "M19 RS=90 X20."),
+    ] {
+        let answer = double(dialect, &["X", letter], &["G90 G17", block]);
+        assert_eq!(
+            answer.text(),
+            format!("G90 G17\n{}", changed),
+            "{}",
+            dialect
+        );
+        assert_eq!(answer.findings(), ["2 angle"], "{}", dialect);
+    }
+    // Chosen alone, the angle is what the run is asked for.
+    let answer = double(HAAS, &["R"], &["G90 G17", "M19 R45."]);
+    assert_eq!(answer.text(), "G90 G17\nM19 R90.");
+}
