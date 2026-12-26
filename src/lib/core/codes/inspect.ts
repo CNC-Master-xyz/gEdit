@@ -48,6 +48,7 @@ import { valueOf } from '$lib/core/machines/numbers';
 import type { EffectiveMachine, ParamSource, Reading, ResolvedClass } from '$lib/core/machines/types';
 import { parseNumber } from '$lib/core/nc/numbers';
 import type { RewriteHow } from '$lib/core/nc/rewriteWord';
+import { closesBlock } from '$lib/core/nc/blockEnd';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import { positionsUnread } from '$lib/core/profiles/positionsUnread';
 import type { CompiledProfile, NumberFormatOptions, Profile } from '$lib/core/profiles/types';
@@ -368,17 +369,24 @@ export function splitFeedKeyword(
   return isFeedKeyword(token, profile, db) ? { token, first, last } : null;
 }
 
+/** Whether the token at `after` calculates with the value before it (`Q1=2*3`); the end of the block does not (`Q1=2 *`). */
+function computesOn(tokens: readonly NcToken[], after: number, profile: Profile): boolean {
+  if (after < 0 || closesBlock(tokens, after, profile)) return false;
+  return tokens[after].kind === 'operator' || tokens[after].kind === 'expression';
+}
+
 /**
  * A variable set to one plain number (`Q200=2`, `#1=5`, `Q201 = -15`), as one word token
- * from the variable to the number; null for anything else (`Q1=Q2+1`). With `feeds`, a
- * cycle's feed parameter written as a word (`Q206=FAUTO`, `Q206=FMAX`, `Q206=FU0.2`) is one
- * too: the token carries the word as written and no number.
+ * from the variable to the number; null for anything else (`Q1=Q2+1`). A cycle's feed
+ * parameter written as a word (`Q206=FAUTO`, `Q206=FMAX`, `Q206=FU0.2`) is one too: the token
+ * carries the word as written and no number.
  */
 function assignmentAt(
   tokens: readonly NcToken[],
   i: number,
   text: string,
-  feeds?: { profile: Profile; db: CodeDb },
+  profile: Profile,
+  db: CodeDb,
 ): { token: NcToken; last: number } | null {
   const variable = tokens[i];
   if (variable.kind !== 'variable') return null;
@@ -386,24 +394,24 @@ function assignmentAt(
   if (op < 0 || tokens[op].kind !== 'operator' || tokens[op].text !== '=') return null;
   let num = nextContent(tokens, op);
   if (num < 0) return null;
-  if (feeds && tokens[num].kind === 'operator' && (tokens[num].text === '+' || tokens[num].text === '-')) {
+  if (tokens[num].kind === 'operator' && (tokens[num].text === '+' || tokens[num].text === '-')) {
     const signed = nextContent(tokens, num);
-    if (signed >= 0 && isFeedKeyword(tokens[signed], feeds.profile, feeds.db)) num = signed;
+    if (signed >= 0 && isFeedKeyword(tokens[signed], profile, db)) num = signed;
   }
   const value = tokens[num];
-  if (feeds && value.address !== undefined && (value.kind === 'keyword' || value.kind === 'word') && isFeedKeyword(value, feeds.profile, feeds.db)) {
+  if (value.address !== undefined && (value.kind === 'keyword' || value.kind === 'word') && isFeedKeyword(value, profile, db)) {
     const after = nextContent(tokens, num);
-    if (after >= 0 && (tokens[after].kind === 'operator' || tokens[after].kind === 'expression')) return null;
+    if (computesOn(tokens, after, profile)) return null;
     const written = text.slice(tokens[nextContent(tokens, op)].start, value.end);
     return {
       token: { kind: 'word', start: variable.start, end: value.end, text: text.slice(variable.start, value.end), address: variable.text, valueText: written, value: null },
       last: num,
     };
   }
-  if (feeds && value.kind === 'word' && value.address !== undefined && value.value && isFeedWord(feeds.profile, value.address)) {
+  if (value.kind === 'word' && value.address !== undefined && value.value && isFeedWord(profile, value.address)) {
     // `Q206=FU0.2`, `Q206=FZ0.05`: a feed word with its own unit, written whole.
     const after = nextContent(tokens, num);
-    if (after >= 0 && (tokens[after].kind === 'operator' || tokens[after].kind === 'expression')) return null;
+    if (computesOn(tokens, after, profile)) return null;
     return {
       token: { kind: 'word', start: variable.start, end: value.end, text: text.slice(variable.start, value.end), address: variable.text, valueText: value.text, value: null },
       last: num,
@@ -411,7 +419,7 @@ function assignmentAt(
   }
   if (value.kind !== 'word' || value.address !== undefined || !value.value) return null;
   const after = nextContent(tokens, num);
-  if (after >= 0 && (tokens[after].kind === 'operator' || tokens[after].kind === 'expression')) return null;
+  if (computesOn(tokens, after, profile)) return null;
   return {
     token: {
       kind: 'word',
@@ -500,7 +508,7 @@ function paramsWritten(
     tokens.forEach((token, i) => {
       let word: NcToken | null = null;
       if (token.kind === 'word' && token.address !== undefined && token.valueText !== undefined) word = token;
-      else if (token.kind === 'variable') word = assignmentAt(tokens, i, text, { profile, db })?.token ?? null;
+      else if (token.kind === 'variable') word = assignmentAt(tokens, i, text, profile, db)?.token ?? null;
       if (!word || word.address === undefined) return;
       const key = upper(word.address);
       if (!found.has(key)) found.set(key, { written: word.valueText ?? '', line });
@@ -938,7 +946,7 @@ export function inspectBlock(
           return;
         }
         case 'variable': {
-          const assignment = assignmentAt(tokens, i, text, { profile, db });
+          const assignment = assignmentAt(tokens, i, text, profile, db);
           if (assignment) {
             for (let j = i + 1; j <= assignment.last; j++) consumed.add(j);
             const param = paramOfBlock(cycleEntry, token.text, cycleBlock);

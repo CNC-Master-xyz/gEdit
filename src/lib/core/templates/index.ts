@@ -38,7 +38,7 @@ export {
   FORMULA_READABLE,
   type ParsedFormula,
 } from './formula';
-export { applyCycleForm, cycleEntries, cycleFormAt, cycleFormFor, cycleFormReadings, CYCLE_FORM_REFUSALS, CYCLE_FORM_WHOLE } from './cycleForm';
+export { applyCycleForm, cycleEntries, cycleFormAt, cycleFormFor, cycleFormReadings, CYCLE_FORM_REFUSALS, CYCLE_FORM_WHOLE, writesDefinitions } from './cycleForm';
 export { draftToTemplate, templateFromSelection } from './fromSelection';
 
 /**

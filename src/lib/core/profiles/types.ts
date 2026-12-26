@@ -686,6 +686,13 @@ export interface Profile {
      */
     longAddresses?: string[];
     /**
+     * D7.4 (syntax-heidenhain-iso §2.3): the character that may close a block (Heidenhain
+     * DIN/ISO `*`). It is an operator token as everywhere; as the last one of its line, before a
+     * comment or a continuation mark, it ends the block and is no part of the value before it:
+     * `Q201=-20 *` sets Q201 to -20. In the middle of a line it stays an operator (`Q2 * 3`).
+     */
+    blockEnd?: string;
+    /**
      * D7.4 (syntax-heidenhain-iso §10.1). True: gEdit reads the words of this dialect but not
      * where they put the tool (its rules for incremental words, centres, polar coordinates or
      * calls are not built). Every command that changes or computes positions, the Backplot and
