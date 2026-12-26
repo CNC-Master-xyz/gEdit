@@ -79,6 +79,14 @@ export interface NumberingOptions {
   /** Only renumber lines that already carry a block number. */
   onlyNumbered?: boolean;
   /**
+   * D7.4: the block that closes the program (a line that matches `program.end` outside its
+   * comments) keeps its number: the control knows it by it (Heidenhain DIN/ISO
+   * `N99999999 %NAME G71 *`). A numbered line below it gets none from Enter.
+   * With `program.endRecord`, Check Program reports a program that ends without this block, also
+   * where an `M2` or `M30` stands in it.
+   */
+  keepEndNumber?: boolean;
+  /**
    * P4d (plan §6.6 rule 1): pick the largest whole increment that keeps the last numbered
    * block at or below `max`; `step` is then not used. Needs a `max`.
    */
@@ -306,7 +314,7 @@ export interface Profile {
    * two-letter addresses with `=`; Sinumerik comments with `;`, keeps `( … )` for call
    * arguments and strings, and labels a block with `NAME:`.
    */
-  grammar: 'iso' | 'klartext' | 'okuma' | 'sinumerik';
+  grammar: 'iso' | 'heidenhain-iso' | 'klartext' | 'okuma' | 'sinumerik';
   /** Id of the code database this profile reads (`data/codes/<codes>.json`). */
   codes: string;
   files: {
@@ -666,6 +674,40 @@ export interface Profile {
      * their own readings. The grammar (the colours) does not read it.
      */
     extraAxisNames?: string[];
+    /**
+     * D7.4 (syntax-heidenhain-iso §9.2, row 3). The addresses of more than one character that a
+     * dialect with packed words writes (`DR`, `DR2`, `MB`, `SPB`, `P1X`, `IX`, `P01`): a letter,
+     * then letters or digits, 2 to 12 characters. Both tokenizers read such an address, longest
+     * first, as **one** `word` where a word can start (never behind a letter), so `MB40` is `MB`
+     * with 40 and holds no B axis word. The value may stand behind blanks (`P01 +2`), may be a
+     * sign alone (`DR-`) and may be missing (`P05 X+80`: `P05`, then the word `X+80`). An address
+     * that is only the start of a longer run of letters is none, and one that ends in a digit
+     * takes no unsigned number directly behind it (`DR20` is `DR` with 20, not `DR2` with 0).
+     * With `incrementalPrefix`, `IX+10` is still an incremental X. Read only where words are
+     * packed (`wordSeparatorRequired: false`); absent: one letter is one address.
+     */
+    longAddresses?: string[];
+    /**
+     * D7.4 (syntax-heidenhain-iso §2.3): the character that may close a block (Heidenhain
+     * DIN/ISO `*`). It is an operator token as everywhere; as the last one of its line, before a
+     * comment or a continuation mark, it ends the block and is no part of the value before it:
+     * `Q201=-20 *` sets Q201 to -20. In the middle of a line it stays an operator (`Q2 * 3`).
+     */
+    blockEnd?: string;
+    /**
+     * D7.4 (syntax-heidenhain-iso §10.1). True: gEdit reads the words of this dialect but not
+     * where they put the tool (its rules for incremental words, centres, polar coordinates or
+     * calls are not built). Every command that changes or computes positions, the Backplot and
+     * every view that shows a computed position then refuse the whole program and say so.
+     */
+    positionsUnread?: boolean;
+    /**
+     * D7.4. True: gEdit does not read every kind of block of this dialect, and a name without
+     * quotes in such a block would be taken for words. Scale Spindle Speeds, Insert Spaces and
+     * Upper / Lower Case leave a block that holds unread text (`core/nc/unreadText.ts`) as written
+     * and list it, and Check Program counts no words in it.
+     */
+    keepUnreadBlocks?: boolean;
   };
   addresses: {
     tool?: string;

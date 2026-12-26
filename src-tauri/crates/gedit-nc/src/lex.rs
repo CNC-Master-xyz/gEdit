@@ -174,6 +174,9 @@ struct KeywordEntry {
     parts: Vec<Vec<char>>,
     /// A one-letter keyword (`L`, `C`) needs whitespace or the line end behind it.
     single: bool,
+    /// [`is_address_and_variable`]: with a digit directly behind it, it is a word (`SQ5`),
+    /// except behind an operator, where a formula goes on (`Q3=SQ10+SQ20`).
+    address_and_variable: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -233,8 +236,21 @@ struct LexSpec {
     label_after: HashSet<String>,
     declare_after: HashSet<String>,
     plain_text_run: usize,
-    extra_axes: HashMap<String, String>,
-    extra_axis_leads: HashSet<char>,
+    /// `syntax.longAddresses` and `syntax.extraAxisNames`, longest first.
+    long_names: Vec<LongName>,
+    /// The first characters of the long names, both cases unless case sensitive.
+    long_name_leads: HashSet<char>,
+}
+
+/// A name of more than one character a word may start with.
+#[derive(Clone, Debug)]
+struct LongName {
+    /// As the line is compared: upper case unless the profile is case sensitive.
+    key: Vec<char>,
+    /// As listed in the profile.
+    name: String,
+    /// An extra axis of the machine: its value has to be a number written straight behind it.
+    axis: bool,
 }
 
 /// The compiled patterns of a profile, under the names the Python side files them
@@ -501,6 +517,43 @@ fn literal_lead(pattern: &Json) -> Option<char> {
     }
 }
 
+/// True for a keyword that is an address of the profile with the letters of a variable behind
+/// it, so that a digit directly behind it makes it that word: Heidenhain DIN/ISO `SQ5` is the
+/// speed in Q5, `SQ 5` the square of 5, and so is `SQ5` behind an operator. Packed profiles only (`isAddressAndVariable` in
+/// `core/nc/tokenizer.ts`).
+fn is_address_and_variable(keyword: &str, profile: &Json, patterns: &Patterns) -> bool {
+    let (Some(first), Some(variables)) = (keyword.chars().next(), patterns.variables.as_ref())
+    else {
+        return false;
+    };
+    if profile.get("syntax").get("wordSeparatorRequired").is_true() {
+        return false;
+    }
+    let addresses = profile.get("addresses");
+    let is_first = |address: &Json| {
+        address
+            .as_str()
+            .is_some_and(|text| text.to_uppercase() == first.to_uppercase().to_string())
+    };
+    let known = ["tool", "feed", "spindle"]
+        .iter()
+        .any(|key| is_first(addresses.get(key)))
+        || ["axes", "arcCenter"]
+            .iter()
+            .any(|key| addresses.get(key).items().iter().any(is_first));
+    if !known {
+        return false;
+    }
+    let mut rest: Vec<char> = keyword.chars().skip(1).collect();
+    if rest.is_empty() {
+        return false;
+    }
+    rest.push('1');
+    variables
+        .search(&rest)
+        .is_some_and(|found| found.start() == 0 && found.end() == rest.len())
+}
+
 fn build_spec(profile: &Json, patterns: &Patterns, compiled_keywords: &[String]) -> LexSpec {
     let syntax = profile.get("syntax");
     let case_sensitive = syntax.get("caseSensitive").is_true();
@@ -530,6 +583,7 @@ fn build_spec(profile: &Json, patterns: &Patterns, compiled_keywords: &[String])
             canonical: parts.join(" "),
             parts: parts.iter().map(|part| part.chars().collect()).collect(),
             single: keyword.chars().count() == 1,
+            address_and_variable: is_address_and_variable(keyword, profile, patterns),
         };
         keywords
             .entry(to_upper(keyword.chars().next().unwrap()))
@@ -658,27 +712,45 @@ fn build_spec(profile: &Json, patterns: &Patterns, compiled_keywords: &[String])
     }
     let leading_integer = block_number.get("mode").as_str() == Some("leading-integer");
 
-    let mut extra_axes: HashMap<String, String> = HashMap::new();
-    let mut extra_axis_leads: HashSet<char> = HashSet::new();
-    for name in syntax.get("extraAxisNames").items() {
-        let name = match name.as_str() {
-            Some(name) if !name.is_empty() && name.chars().all(is_letter) => name,
-            _ => continue,
-        };
-        let key = fold(name.to_string(), case_sensitive);
-        if extra_axes.contains_key(&key) {
-            continue;
+    let packed = !syntax.get("wordSeparatorRequired").is_true();
+    let mut long_names: Vec<LongName> = Vec::new();
+    let is_long_address = |name: &str| {
+        let bare = name.strip_suffix('_').unwrap_or(name);
+        bare.chars().count() > 1
+            && bare.starts_with(is_letter)
+            && bare.chars().all(|c| is_letter(c) || is_digit(c))
+    };
+    let is_axis_name = |name: &str| !name.is_empty() && name.chars().all(is_letter);
+    let mut add_long_names = |list: &Json, shape: &dyn Fn(&str) -> bool, axis: bool| {
+        for name in list.items().iter().filter_map(Json::as_str) {
+            if !shape(name) {
+                continue;
+            }
+            let key: Vec<char> = fold(name.to_string(), case_sensitive).chars().collect();
+            if long_names.iter().all(|known| known.key != key) {
+                long_names.push(LongName {
+                    key,
+                    name: name.to_string(),
+                    axis,
+                });
+            }
         }
-        let lead = key.chars().next().unwrap();
-        extra_axis_leads.insert(lead);
+    };
+    if packed {
+        add_long_names(syntax.get("longAddresses"), &is_long_address, false);
+    }
+    add_long_names(syntax.get("extraAxisNames"), &is_axis_name, true);
+    long_names.sort_by_key(|long| std::cmp::Reverse(long.key.len()));
+    let mut long_name_leads: HashSet<char> = HashSet::new();
+    for long in &long_names {
+        long_name_leads.insert(long.key[0]);
         if !case_sensitive {
-            extra_axis_leads.insert(lead.to_ascii_lowercase());
+            long_name_leads.insert(long.key[0].to_ascii_lowercase());
         }
-        extra_axes.insert(key, name.to_string());
     }
 
     LexSpec {
-        packed: !syntax.get("wordSeparatorRequired").is_true(),
+        packed,
         case_sensitive,
         strings,
         leading_integer,
@@ -748,8 +820,8 @@ fn build_spec(profile: &Json, patterns: &Patterns, compiled_keywords: &[String])
             _ => 0,
         },
         comments,
-        extra_axes,
-        extra_axis_leads,
+        long_names,
+        long_name_leads,
     }
 }
 
@@ -872,36 +944,63 @@ fn letters_end_at(line: &[char], p: usize, limit: usize) -> usize {
     i
 }
 
-/// P4h: the name of an extra axis of the machine at `p` as listed and where its letters end
-/// (`_extra_axis_at`).
-fn extra_axis_at<'s>(
+struct LongNameRead<'s> {
+    long: &'s LongName,
+    end: usize,
+    value: Option<ValueRead>,
+}
+
+/// The long name at `p` (`longNameAt` in `tokenizer.ts`) with the value behind it: an extra
+/// axis of the machine (P4h) with a number straight behind it, or a long address of a packed
+/// dialect (D7.4), whose value may stand behind blanks, be a sign alone or be missing. The
+/// longest name that fits wins; none starts behind a letter or `_`. A long address is not the
+/// start of a longer run of letters, and one that ends in a digit takes no unsigned number
+/// directly behind it (`DR20` is `DR` with 20).
+fn long_name_at<'s>(
     line: &[char],
     p: usize,
     limit: usize,
     spec: &'s LexSpec,
-) -> Option<(&'s str, usize)> {
+) -> Option<LongNameRead<'s>> {
     if p > 0 {
         let before = line[p - 1];
         if is_letter(before) || before == '_' {
             return None;
         }
     }
-    let end = letters_end_at(line, p, limit);
-    let run = fold(text_of(line, p, end), spec.case_sensitive);
-    let name = spec.extra_axes.get(&run)?;
-    if end >= limit {
-        return None;
-    }
-    let is_point = |c: char| c == spec.decimal_point || spec.decimal_point_alt == Some(c);
-    let first = line[end];
-    if is_digit(first) || is_point(first) {
-        return Some((name, end));
-    }
-    if (first == '+' || first == '-') && end + 1 < limit {
-        let next = line[end + 1];
-        if is_digit(next) || is_point(next) {
-            return Some((name, end));
+    let starts_number = |at: usize| {
+        at < limit
+            && (is_digit(line[at])
+                || line[at] == spec.decimal_point
+                || spec.decimal_point_alt == Some(line[at]))
+    };
+    for long in &spec.long_names {
+        let end = p + long.key.len();
+        if end > limit || !match_literal(line, p, &long.key, spec.case_sensitive) {
+            continue;
         }
+        let next = (end < limit).then(|| line[end]);
+        if long.axis {
+            let signed = matches!(next, Some('+' | '-'));
+            if !starts_number(end) && !(signed && starts_number(end + 1)) {
+                continue;
+            }
+            if let Some(value) = read_value(line, end, limit, spec, false) {
+                let value = Some(value);
+                return Some(LongNameRead { long, end, value });
+            }
+            continue;
+        }
+        let numbered = is_digit(line[end - 1]);
+        if numbered && starts_number(end) {
+            continue;
+        }
+        let q = skip_space(line, end, limit);
+        let value = read_value(line, q, limit, spec, q == end);
+        if value.is_none() && !numbered && next.is_some_and(is_identifier_start) {
+            continue;
+        }
+        return Some(LongNameRead { long, end, value });
     }
     None
 }
@@ -2050,6 +2149,18 @@ pub fn tokenize_chars(
                 keyword = None;
             }
         }
+        if keyword.is_some_and(|(end, entry)| {
+            entry.address_and_variable
+                && end < limit
+                && is_digit(line[end])
+                && !tokens
+                    .iter()
+                    .rev()
+                    .find(|t| t.kind != Kind::Whitespace)
+                    .is_some_and(|t| t.kind == Kind::Operator)
+        }) {
+            keyword = None;
+        }
         if let Some((keyword_end, entry)) = keyword {
             let mut end = keyword_end;
             // `DEF` declares only where it opens the block (behind its number, skip marks or label).
@@ -2231,17 +2342,24 @@ pub fn tokenize_chars(
             }
         }
 
-        // P4h: an extra axis of the machine with its value (`AA90`).
-        if spec.extra_axis_leads.contains(&code) {
-            if let Some((name, letters_end)) = extra_axis_at(line, p, limit, spec) {
-                if let Some(value) = read_value(line, letters_end, limit, spec, false) {
-                    let at = push(&mut tokens, Kind::Word, line, p, value.end);
-                    tokens[at].address = Some(name.to_string());
-                    tokens[at].value_text = Some(value.text);
-                    tokens[at].value = value.value;
-                    p = value.end;
-                    continue;
+        // P4h: an extra axis of the machine with its value (`AA90`); D7.4: a long address of a
+        // packed dialect (`MB40`).
+        if spec.long_name_leads.contains(&code) {
+            if let Some(found) = long_name_at(line, p, limit, spec) {
+                let end = found.value.as_ref().map_or(found.end, |value| value.end);
+                let at = push(&mut tokens, Kind::Word, line, p, end);
+                if found.long.axis {
+                    tokens[at].address = Some(found.long.name.clone());
+                    if let Some(value) = found.value {
+                        tokens[at].value_text = Some(value.text);
+                        tokens[at].value = value.value;
+                    }
+                } else {
+                    let address = text_of(line, p, found.end);
+                    describe_word(&mut tokens[at], address, spec, found.value);
                 }
+                p = end;
+                continue;
             }
         }
 

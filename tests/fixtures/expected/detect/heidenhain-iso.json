@@ -1,0 +1,14 @@
+{
+  "note": [
+    "Expected profile detection for tests/fixtures/nc/heidenhain-iso (plan D7.4). One file per folder under",
+    "tests/fixtures/nc, read by src/lib/core/profiles/detect.test.ts; the margin over the best profile of",
+    "another dialect is asserted and printed by src/lib/data/profiles/fanucLathe.test.ts, and what the markers",
+    "decide by src/lib/data/profiles/heidenhain-iso.test.ts.",
+    "The first line (`%NAME G71 *`) decides alone, whatever the rest of the program holds; `.i` weighs 20."
+  ],
+  "fixtures": {
+    "nc/heidenhain-iso/i01-plate.i": "heidenhain-iso",
+    "nc/heidenhain-iso/i02-inch.i": "heidenhain-iso",
+    "nc/heidenhain-iso/i03-older-cycles.i": "heidenhain-iso"
+  }
+}

@@ -155,6 +155,7 @@ describe('resolveProfiles', () => {
       ['brother', 'fanuc-gcode'],
       ['fanuc-lathe', 'fanuc-gcode'],
       ['heidenhain-klartext'],
+      ['heidenhain-iso'],
       ['okuma-osp'],
       ['okuma-osp-mill', 'okuma-osp'],
       ['sinumerik'],

@@ -2,7 +2,7 @@
 //
 // For each committed NC fixture: the profile detection picks, its score, the runner-up and
 // the margin over it, and the **family margin** — the margin over the best profile of
-// another grammar (`Profile.grammar`: iso, klartext, okuma, sinumerik). The family margin is
+// another grammar (`Profile.grammar`: iso, heidenhain-iso, klartext, okuma, sinumerik). The family margin is
 // what the "dialect uncertain" signal reads (§7.18); the plain margin is what tells a mill
 // from a lathe of the same control. A detection work package prints the table before and
 // after its change (`GEDIT_MARGIN_TABLE=<file> npx vitest run tests/unit/detectMargins.test.ts`)

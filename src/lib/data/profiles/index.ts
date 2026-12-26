@@ -21,6 +21,7 @@ import brother from './brother.json';
 import fanucGcode from './fanuc-gcode.json';
 import fanucLathe from './fanuc-lathe.json';
 import haas from './haas.json';
+import heidenhainIso from './heidenhain-iso.json';
 import heidenhainKlartext from './heidenhain-klartext.json';
 import mazak from './mazak.json';
 import okumaOsp from './okuma-osp.json';
@@ -39,6 +40,9 @@ export const BUILTIN_PROFILE_SOURCES: readonly ProfileSource[] = [
   { raw: brother, origin: 'builtin' },
   { raw: fanucLathe, origin: 'builtin' },
   { raw: heidenhainKlartext, origin: 'builtin' },
+  // D7.4: the G-code language of the same controls. It stands alone: neither Fanuc's profile nor
+  // the Klartext one is its parent.
+  { raw: heidenhainIso, origin: 'builtin' },
   { raw: okumaOsp, origin: 'builtin' },
   // D7.1: the machining-centre child of the lathe profile, with a code database of its own
   // (`okuma-mill`): the same numbers mean other things on the two controls.

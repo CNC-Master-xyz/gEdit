@@ -64,6 +64,8 @@ const EXPECTED: Record<string, string[][]> = {
   haas: HAAS,
   brother: BROTHER,
   heidenhain: [],
+  // D7.4: a program is called by its name (`%SUB`), which is no parameter of a code.
+  'heidenhain-iso': [],
   mazak: MAZAK,
   okuma: [],
   'okuma-mill': [['MODIN', 'O', 'plain']],

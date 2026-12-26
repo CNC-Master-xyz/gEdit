@@ -54,6 +54,8 @@
 //     writes it) indented like the block's other Q lines and inserted in the database's order;
 //     a cleared optional parameter removes its line; the `~` continuation marks stay right
 //     (every line of the block but the last ends with one).
+//     A profile without a continuation mark (D7.4, Heidenhain DIN/ISO): only values that are
+//     written change; adding, clearing and inserting are refused (`refused.definitionForm`).
 //  6. **Sinumerik by position**: the argument at the parameter's index is rewritten; a new value
 //     beyond the written arguments extends the list with empty arguments; an argument cleared at
 //     the end of the list is dropped with its comma; nothing else changes.
@@ -127,6 +129,8 @@ export const CYCLE_FORM_REFUSALS = {
   noWord: { key: 'cycleForm.refused.noWord' },
   /** P3b fix NC (SK-01): a modal cycle is still on at the cursor (`params.code`, `line`, `cancel`). */
   insideCycle: { key: 'cycleForm.refused.insideCycle' },
+  /** D7.4: the profile does not say how the file writes a cycle definition over several lines (`writesDefinitions`). */
+  definitionForm: { key: 'cycleForm.refused.definitionForm' },
 } as const satisfies Record<string, Msg>;
 
 /** The key of an error that belongs to the whole form, not to one field (rule 8). */
@@ -194,6 +198,16 @@ function layoutOf(entry: CodeEntry, view: InspectView): Layout {
   if (entry.sets?.cycle === 'define') return 'klartext';
   const probe = tokenizeLine(`${entry.code}(1)`, view.cp).tokens[0];
   return probe?.kind === 'call' && upper(probe.address) === upper(entry.code) ? 'call' : 'words';
+}
+
+/**
+ * D7.4: whether gEdit writes parameters into a cycle definition of this dialect (`sets.cycle:
+ * 'define'`, one parameter per line). It joins the lines with the profile's mark (Klartext `~`);
+ * where the profile has none (Heidenhain DIN/ISO: no manual settles the file's form), a value is
+ * changed where it stands, and nothing is added, taken out with its line, or inserted new.
+ */
+export function writesDefinitions(profile: Profile): boolean {
+  return (profile.syntax?.continuationMark ?? '') !== '';
 }
 
 interface BlockText {
@@ -759,7 +773,9 @@ function editKlartext(r: Reading, changes: readonly Change[], view: InspectView,
   for (const change of changes) {
     const row = r.rows.get(upper(change.param.address));
     if (!row) {
-      if (change.typed !== '') added.push(change);
+      if (change.typed === '') continue;
+      if (writesDefinitions(view.profile)) added.push(change);
+      else errors[change.param.address] = CYCLE_FORM_REFUSALS.definitionForm;
       continue;
     }
     const lineIndex = row.line - r.block.first;
@@ -769,7 +785,10 @@ function editKlartext(r: Reading, changes: readonly Change[], view: InspectView,
       const others = r.block.tokens[lineIndex].filter(
         (t) => t.end <= row.token.start || t.start >= row.token.end,
       ).filter((t) => t.kind !== 'whitespace' && t.kind !== 'comment' && t.kind !== 'continuation');
-      if (others.length === 0 && lineIndex > 0) removeLines.add(lineIndex);
+      if (others.length === 0 && lineIndex > 0) {
+        if (!writesDefinitions(view.profile)) errors[change.param.address] = CYCLE_FORM_REFUSALS.definitionForm;
+        else removeLines.add(lineIndex);
+      }
       else patches.push({ line: lineIndex, ...removalOf(line, row.token), text: '' });
       continue;
     }
@@ -970,6 +989,9 @@ function insertCycle(form: CycleForm, values: Record<string, unknown>, input: In
   if (Object.keys(errors).length > 0) return { ok: false, errors };
 
   const layout = layoutOf(entry, view);
+  if (layout === 'klartext' && !writesDefinitions(view.profile)) {
+    return { ok: false, errors: { [CYCLE_FORM_WHOLE]: CYCLE_FORM_REFUSALS.definitionForm } };
+  }
   const number = blockNumberText(env, view.profile);
   const compose = (items: readonly { param: CodeParam; text: string }[]): string[] => {
     if (layout === 'klartext') {

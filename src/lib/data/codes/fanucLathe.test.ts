@@ -155,6 +155,7 @@ describe('the shipped Fanuc databases', () => {
       'fanuc-lathe-b',
       'haas',
       'heidenhain',
+      'heidenhain-iso',
       'mazak',
       'okuma',
       'okuma-mill',

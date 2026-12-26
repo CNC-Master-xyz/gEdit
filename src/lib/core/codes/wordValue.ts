@@ -22,7 +22,9 @@
 //   3. Diameter or radius (AD-19 rule 11) for a word of `addresses.diameter`:
 //      `diameterReading`, never the diameter mode alone.
 //   4. Incremental: an address of `addresses.incremental` (`U`, `W`), a Klartext `I` prefix,
-//      or a distance mode `incremental` for an axis word.
+//      or a distance mode `incremental` for an axis word. Not the mode where the positions are
+//      not read (`syntax.positionsUnread`): `G90 X45 G91 Y-8` has both modes in one block,
+//      and the state keeps the last.
 //   3–4 do not apply to a word the block's code declares as a parameter of its own while
 //      it makes the axis words data (`axisWords: 'data'`): `G71 U2.` is a depth of cut and
 //      `G04 U1.5` a dwell time, neither a move nor a diameter. Such a word has no diameter
@@ -42,6 +44,7 @@
 import { numberClassOf, resolveValue } from '$lib/core/machines/numbers';
 import type { EffectiveMachine, ParamSource, Reading, ResolvedClass } from '$lib/core/machines/types';
 import type { ModalState, ModalValue, NcToken } from '$lib/core/nc/types';
+import { positionsUnread } from '$lib/core/profiles/positionsUnread';
 import type { Profile } from '$lib/core/profiles/types';
 import { cycleBlockOf, declaresBlocks, type CycleBlock } from './blocks';
 import { axisWordsOf, isAssignmentWord, lookupCode } from './lookup';
@@ -421,7 +424,7 @@ export function readWord(
     !dataParam &&
     (incrementalAxisOf(profile, address) !== null ||
       token.incremental === true ||
-      (after.distance === 'incremental' && isAxisWord(profile, address)));
+      (!positionsUnread(profile) && after.distance === 'incremental' && isAxisWord(profile, address)));
 
   const lead =
     feedWord &&

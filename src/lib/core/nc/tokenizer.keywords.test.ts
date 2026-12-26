@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { BUILTIN_PROFILE_JSON } from '$lib/data/profiles';
+import { isAddressAndVariable } from '$lib/core/profiles/addressKeyword';
 import { compileProfile } from '$lib/core/profiles/compile';
 import { validateProfile } from '$lib/core/profiles/validate';
 import type { CompiledProfile } from '$lib/core/profiles/types';
@@ -119,9 +120,16 @@ const FIXTURE_LINES = (() => {
   return all;
 })();
 
+describe('a keyword that can be an address with a variable behind it', () => {
+  it('is only SQ of Heidenhain DIN/ISO, so no other dialect reads a keyword differently', () => {
+    const found = PROFILES.flatMap(({ id, cp }) => cp.keywords.filter((keyword) => isAddressAndVariable(keyword, cp.profile)).map((keyword) => `${id} ${keyword}`));
+    expect(found).toEqual(['heidenhain-iso SQ']);
+  });
+});
+
 describe('matchKeyword', () => {
-  it('has all ten built-in profiles to check', () => {
-    expect(PROFILES.map((p) => p.id).sort()).toEqual(['brother', 'fanuc-gcode', 'fanuc-lathe', 'haas', 'heidenhain-klartext', 'mazak', 'okuma-osp', 'okuma-osp-mill', 'sinumerik', 'sinumerik-mill']);
+  it('has all eleven built-in profiles to check', () => {
+    expect(PROFILES.map((p) => p.id).sort()).toEqual(['brother', 'fanuc-gcode', 'fanuc-lathe', 'haas', 'heidenhain-iso', 'heidenhain-klartext', 'mazak', 'okuma-osp', 'okuma-osp-mill', 'sinumerik', 'sinumerik-mill']);
     expect(FIXTURE_LINES.length).toBeGreaterThan(1000);
   });
 

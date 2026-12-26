@@ -12,6 +12,7 @@ commands on the Tools tab, which need no Python either — see [Scripts](scripts
 - **Renumber Blocks…** and **Remove Block Numbers** (NC tab) rewrite the jumps, subprogram calls and cycle references whose target block they can prove, and ask before they leave one behind.
 - The cleanups: insert or remove spaces, remove empty lines, remove comments (the program name stays), convert case.
 - **Insert / Remove Block Skip** marks a selection with the skip mark, at a level where the control has several. **Select Tool Segment** (`Cmd/Ctrl+F7`) selects all the lines of a tool.
+- On **Heidenhain DIN/ISO** Renumber keeps the number of the last block, and Remove Block Numbers and Remove Spaces refuse. The commands that change or compute positions refuse too ([details](dialects.md#what-refuses-and-why)).
 - Each runs on the selection or the whole program, is **one undo step**, and lists in the Results panel every line it refused to touch and why.
 - They work without Python.
 
@@ -378,10 +379,16 @@ is not reported as a double block number.
   code of this kind, add it to a [profile](profiles.md) of your own
   ([the setting](profiles.md#data-entry-where-n-is-not-a-block-number)).
 
+**On Heidenhain DIN/ISO the last block keeps its number.** The control knows the end of the
+program by it (`N99999999 %NAME G71 *`, six nines on the TNC 426), so Renumber leaves it alone
+and says so in Results. It is not counted for **Number every Nth block** or **Fit the
+increment to the maximum**. Jumps go to labels, so no number is pointed at.
+
 ### Remove Block Numbers
 
 Takes the numbers off. Available only where the dialect does not insist on them, so it is
-offered on Fanuc, Okuma and Sinumerik and refused on Klartext with the reason.
+offered on Fanuc, Okuma and Sinumerik and refused on Klartext and Heidenhain DIN/ISO with the
+reason.
 
 | Option | What it does |
 |---|---|
@@ -427,7 +434,8 @@ command changes nothing and says so ("Nothing to do: the words are already separ
 ### Remove Spaces
 
 The other direction, and the dangerous one, because a space that carried meaning cannot
-come back. Not available on Klartext, which needs its spaces, nor on Sinumerik (milling and
+come back. Not available on Klartext, which needs its spaces, nor on Heidenhain DIN/ISO, whose
+Klartext words inside a block need theirs, nor on Sinumerik (milling and
 turning), whose names, keywords and addresses of more than one letter need theirs.
 
 A space is removed only when joining the two sides gives back exactly the same words.
@@ -517,9 +525,9 @@ says so; change such a name by hand if you want it in capitals.
 | **Convert to** | **UPPER CASE** (the default) or **lower case** |
 | **Leave comments as they are** | On by default. Tool names and other text in quotes in the code are always left alone |
 
-It runs on all ten shipped dialects; a profile that declares upper and lower case to be
+It runs on all eleven shipped dialects; a profile that declares upper and lower case to be
 different code refuses it. **Lower case asks first** on every profile that asks for upper
-case while you type, which is all ten shipped ones and every profile of yours that starts
+case while you type, which is all eleven shipped ones and every profile of yours that starts
 from one of them and keeps that option: a control that expects upper case may refuse a
 program written any other way when it is loaded, so the question is *"… expects programs in
 upper case … Convert to lower case anyway?"*. Say yes and the program is converted; say no

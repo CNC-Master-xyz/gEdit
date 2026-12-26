@@ -4,9 +4,10 @@
 // lathe-only G50. The fanuc-lathe calculator preset names G76 P (second block) among the
 // words read in microns (NC-8).
 //
-// The arc check is a small reader of its own, enough for the eight samples: absolute X/Y/Z,
+// The arc check is a small reader of its own, enough for the ten samples: absolute X/Y/Z,
 // G2/G3 (G02/G03) with I/J/K from the start point (radius values on a lathe) or I=AC(..) as an
-// absolute centre (a diameter on a lathe, the samples turn with DIAMON), and Heidenhain CC/C.
+// absolute centre (a diameter on a lathe, the samples turn with DIAMON), and the Heidenhain centre
+// in a block of its own before the arc (Klartext CC/C, DIN/ISO I and J).
 // Facts: Okuma `IF [V1 EQ 10] N2000`, operators LT LE EQ NE GT GE with a space on each side
 // (OSP-P300 programming manual LG33-019-R22 p.424-425 and p.450); Siemens I=AC(..) is a
 // diameter under DIAMON, an incremental I a radius (840D sl NC programming SW4.92 p.169).
@@ -26,14 +27,16 @@ const CENTRE_OF = { I: 'X', J: 'Y', K: 'Z' } as const;
 function arcsOf(name: string, template: string): Arc[] {
   const lathe = name.endsWith('-lathe');
   const klartext = name.startsWith('klartext-');
+  const dinIso = name.startsWith('heidenhain-iso-');
+  const ownCentre = klartext || dinIso;
   // A diameter on a lathe (X), except in the Heidenhain samples, which write plain coordinates.
-  const scale = (axis: string): number => (lathe && !klartext && axis === 'X' ? 0.5 : 1);
+  const scale = (axis: string): number => (lathe && !ownCentre && axis === 'X' ? 0.5 : 1);
   const pos: Point = { X: 0, Y: 0, Z: 0 };
-  let klartextCentre: Point | null = null;
+  let centreBefore: Point | null = null;
   const arcs: Arc[] = [];
   for (const raw of template.split('\n')) {
     const line = raw.replace(/\{note:[^}]*\}|\{n\d+\}|\{skip\}/g, ' ').trim();
-    if (line === '' || /^\d*\s*BLK FORM/.test(line)) continue;
+    if (line === '' || /^\d*\s*(?:BLK FORM|G3[01](?!\d))/.test(line)) continue; // the stock is no move
     const words = new Map<string, { value: number; absolute: boolean }>();
     for (const m of line.matchAll(/(?<![A-Z_])([XYZIJK])\s*(?:=\s*AC\(\s*([-+]?[\d.]+)\s*\)|([-+]?(?:\d+\.?\d*|\.\d+)))/g)) {
       const [, letter, ac, plain] = m;
@@ -45,17 +48,17 @@ function arcsOf(name: string, template: string): Arc[] {
       const word = words.get(axis);
       if (word) end[axis] = word.value * scale(axis);
     }
-    if (klartext && /^\d+\s+CC\b/.test(line)) {
-      klartextCentre = { ...pos };
+    if (klartext ? /^\d+\s+CC\b/.test(line) : dinIso && /^[IJK][-+\d]/.test(line)) {
+      centreBefore = { ...pos };
       for (const axis of AXES) {
-        const word = words.get(axis);
-        if (word) klartextCentre[axis] = word.value;
+        const word = words.get(axis) ?? (dinIso ? words.get({ X: 'I', Y: 'J', Z: 'K' }[axis]) : undefined);
+        if (word) centreBefore[axis] = word.value;
       }
-      continue; // CC sets the centre and does not move the tool.
+      continue; // the block sets the centre and does not move the tool.
     }
-    if (klartext && /^\d+\s+C\b/.test(line)) {
-      expect(klartextCentre, `${name}: C without CC`).not.toBeNull();
-      arcs.push({ line, start, end, centre: { ...(klartextCentre as Point) } });
+    if (klartext ? /^\d+\s+C\b/.test(line) : dinIso && /(?<![A-Z0-9.])G0?[23](?![0-9.])/.test(line)) {
+      expect(centreBefore, `${name}: an arc without its centre`).not.toBeNull();
+      arcs.push({ line, start, end, centre: { ...(centreBefore as Point) } });
     } else if (!klartext && /(?<![A-Z0-9.])G0?[23](?![0-9.])/.test(line)) {
       const centre = { ...start };
       for (const [letter, axis] of Object.entries(CENTRE_OF)) {

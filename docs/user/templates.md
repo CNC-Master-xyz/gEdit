@@ -310,6 +310,9 @@ in the text.*
 
 **By dialect.**
 
+- **Heidenhain DIN/ISO:** only values that are written can be changed. A parameter cannot be
+  added or removed, and no new cycle can be inserted
+  ([why](dialects.md#code-help-and-cycles)).
 - **Heidenhain Klartext:** a cycle is a block over several lines. A `Q` line is changed after
   the `=` only (`Q201=-15` to `Q201=-16.5`). A depth (`Q201`, and `Q344` of cycle 240) has to
   be negative or zero: a positive one reverses the cycle, and the form refuses it (*The largest
@@ -626,7 +629,8 @@ of it, and a template of yours does not need it.
 
 ## What ships
 
-gEdit ships 244 built-in templates, every one marked *Review pending*. The names are as the
+gEdit ships 244 built-in templates, every one marked *Review pending*. Heidenhain DIN/ISO has
+none. The names are as the
 Insert panel shows them. Bold are the ones shown first in their group, the others follow them.
 The panel files them under the headings *Program*, *Tool change*, *Drilling*, *Tapping*,
 *Threading*, *Turning*, *Milling*, *Patterns* (holes on a line or a circle), *Moves*,

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { AUTONUMBER_LOOKAHEAD, decideAutoNumber, type AutoNumberAnswer } from './autoNumber';
 import { MAX_RENUMBER_LINES, type LineReader } from './blockNumbering';
 import { compileProfile } from '$lib/core/profiles/compile';
+import heidenhainIsoJson from '$lib/data/profiles/heidenhain-iso.json';
 import type { CompiledProfile, Profile } from '$lib/core/profiles/types';
 import { cpOf, profileOf } from '../../../../tests/unit/helpers/profiles';
 
@@ -223,5 +224,20 @@ describe('channel panes (rule 3)', () => {
 
   it('consecutive numbering is inPane: the blocks below belong to the other channels too', () => {
     expect(enter(linesOf('klartext-plate.h'), 9, KLARTEXT, { inPane: true })).toEqual({ kind: 'none', reason: 'inPane' });
+  });
+});
+
+describe('the block that closes the program and keeps its number (numbering.keepEndNumber, D7.4)', () => {
+  const iso = heidenhainIsoJson as unknown as Profile;
+  const lines = ['%A G71 *', 'N10 G90 *', 'N20 M30 *', 'N99999999 %A G71 *'];
+
+  it('gives no number to a line below it', () => {
+    expect(enter(lines, 4, compileProfile(iso))).toEqual({ kind: 'plain' });
+    const without = compileProfile({ ...iso, numbering: { ...iso.numbering, max: 100000050, keepEndNumber: false } });
+    expect(enter(lines, 4, without)).toEqual(numbered('N100000009 ', 100000009));
+  });
+
+  it('is only the ceiling of the numbers above it', () => {
+    expect(enter(lines, 3, compileProfile(iso))).toEqual(numbered('N30 ', 30));
   });
 });

@@ -126,6 +126,13 @@ const LETTERS = /^[A-Za-z]+$/;
 export const EXTRA_AXIS_NAME = /^[A-Za-z]{2,8}$/;
 /** P4h (§6.10 rule 13): the most extra axis names a profile or a machine may list. */
 export const MAX_EXTRA_AXES = 16;
+
+/** D7.4: an address of `syntax.longAddresses`: a letter, then letters or digits (`DR2`, `P1X`), at most with a `_` behind them (`SRC_`). */
+export const LONG_ADDRESS = /^[A-Za-z](?:[A-Za-z0-9]{1,11}|[A-Za-z0-9]{1,10}_)$/;
+/** The character that closes a block (`syntax.blockEnd`, D7.4). */
+export const BLOCK_END = /^[^\sA-Za-z0-9]$/;
+/** D7.4: the most addresses `syntax.longAddresses` lists. */
+export const MAX_LONG_ADDRESSES = 200;
 /** P4h (§6.10 rule 9; Q4-19): the bounds of `editing.tabWidth` and `editing.rulers`. */
 export const MAX_TAB_WIDTH = 16;
 export const MAX_RULERS = 8;
@@ -759,7 +766,13 @@ function checkSyntax(value: unknown, p: Problems): void {
   }
   optStrArr(syntax.cycleRAbsoluteWith, 'syntax.cycleRAbsoluteWith', p, { min: 1, allow: /^[a-z0-9][a-z0-9-]*$/ });
   // P4h (§6.10 rule 13; T123): the machine's axis names read with the value packed behind.
-  checkExtraAxisNames(syntax.extraAxisNames, p);
+  checkNameList(syntax.extraAxisNames, 'syntax.extraAxisNames', EXTRA_AXIS_NAME, MAX_EXTRA_AXES, p);
+  // D7.4: the long addresses of packed text, and a dialect whose positions gEdit does not read.
+  checkNameList(syntax.longAddresses, 'syntax.longAddresses', LONG_ADDRESS, MAX_LONG_ADDRESSES, p);
+  optBool(syntax.positionsUnread, 'syntax.positionsUnread', p);
+  optBool(syntax.keepUnreadBlocks, 'syntax.keepUnreadBlocks', p);
+  // D7.4: the character that closes a block (`*`).
+  optStr(syntax.blockEnd, 'syntax.blockEnd', p, BLOCK_END);
   optPattern(syntax.header, 'syntax.header', p);
   // M8 integration (§7.16): the names a program gives itself, one token each.
   optPattern(syntax.names, 'syntax.names', p);
@@ -801,16 +814,16 @@ function checkSyntax(value: unknown, p: Problems): void {
   checkTextFields(syntax, caseSensitive, p);
 }
 
-/** P4h (§6.10 rule 13): `syntax.extraAxisNames`, letters only, no name twice (ignoring case). */
-function checkExtraAxisNames(value: unknown, p: Problems): void {
+/** `syntax.extraAxisNames` (P4h, §6.10 rule 13) and `syntax.longAddresses` (D7.4): no name twice (ignoring case). */
+function checkNameList(value: unknown, path: string, allow: RegExp, cap: number, p: Problems): void {
   if (value === undefined) return;
   const before = p.list.length;
-  strArr(value, 'syntax.extraAxisNames', p, { allow: EXTRA_AXIS_NAME, cap: MAX_EXTRA_AXES });
+  strArr(value, path, p, { allow, cap });
   if (p.list.length !== before || !Array.isArray(value)) return;
   const seen = new Set<string>();
   value.forEach((name, i) => {
     const key = String(name).toUpperCase();
-    if (seen.has(key)) p.add(`syntax.extraAxisNames[${i}]`, `"${String(name)}" is already listed`);
+    if (seen.has(key)) p.add(`${path}[${i}]`, `"${String(name)}" is already listed`);
     seen.add(key);
   });
 }
@@ -1077,6 +1090,7 @@ function checkNumbering(value: unknown, p: Problems, at = 'numbering', complete 
   optBool(numbering.skipEmpty, `${at}.skipEmpty`, p);
   optBool(numbering.restartAtProgramStart, `${at}.restartAtProgramStart`, p);
   optBool(numbering.onlyNumbered, `${at}.onlyNumbered`, p);
+  optBool(numbering.keepEndNumber, `${at}.keepEndNumber`, p);
   // P4d (plan §6.6 rules 1–6): the advanced options, each optional; a profile that leaves
   // them out renumbers exactly as before.
   optBool(numbering.fitToMax, `${at}.fitToMax`, p);
@@ -1601,7 +1615,7 @@ export function validateProfile(raw: unknown, o: ProfileValidationOptions = {}):
   str(root.name, 'name', p, undefined, MAX_NAME_LENGTH);
   str(root.shortName, 'shortName', p, undefined, MAX_SHORT_NAME_LENGTH);
   num(root.version, 'version', p, { int: true, min: 1 });
-  enumOf(root.grammar, 'grammar', p, ['iso', 'klartext', 'okuma', 'sinumerik'] as const);
+  enumOf(root.grammar, 'grammar', p, ['iso', 'heidenhain-iso', 'klartext', 'okuma', 'sinumerik'] as const);
   const own = str(root.codes, 'codes', p, PROFILE_ID);
   // The database a profile names has to exist (CODE-13): an unknown name, `constructor` included,
   // is refused here, whatever else the caller can tell about it. `codeDbs` is the list of ids.

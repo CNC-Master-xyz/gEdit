@@ -17,6 +17,7 @@ import { EXPAND_ROLES, schemaFor } from '$lib/core/codes/expand';
 import type { CodeDbProblem } from '$lib/core/codes/load';
 import { lookupCode, normalizeCode } from '$lib/core/codes/lookup';
 import { resolveCodeDbFiles, resolveCodeDbs } from '$lib/core/codes/resolve';
+import { databasesWithoutPositions } from '../../../../tests/unit/helpers/positionsUnread';
 import type { CodeDb, CodeEntry, CodeExpand, ExpandRole, ExpandSchema, ExpandStep } from '$lib/core/codes/types';
 
 const problems: string[] = [];
@@ -39,6 +40,8 @@ const WITH_SCHEMA: Record<string, string[]> = {
   // D7.3: the Brother cycles whose main words (X, Y, Z, R, Q, F, K) are complete; the rest is refused.
   brother: ['G73', 'G81', 'G82', 'G83'],
   heidenhain: ['CYCL DEF 200', 'CYCL DEF 201'],
+  // D7.4: none, because `syntax.positionsUnread` refuses the expansion of the whole program (test below).
+  'heidenhain-iso': [],
   mazak: [],
   okuma: [],
   // D7.1: the return level is G71 with M52, M53 or M54, which no reader follows, so no cycle has a schema.
@@ -103,6 +106,12 @@ describe('P4.6: the expansion schemas of the shipped databases', () => {
     // And the JSON says the same: the loader dropped no schema it was given.
     const written = FILES[dialect].codes.filter((e) => e.expand !== undefined).map((e) => String(e.code));
     expect(written).toEqual(WITH_SCHEMA[dialect]);
+  });
+
+  // Klartext has a schema for the same two cycles (G200, G201). When the positions of DIN/ISO are read,
+  // its profile drops the switch, this fails, and the list above asks for them.
+  it('leaves DIN/ISO out only while its profile says that its positions are not read', () => {
+    expect(databasesWithoutPositions()).toEqual(['heidenhain-iso']);
   });
 
   it.each(DIALECTS)('%s: every schema and every role survives the loader as written', (dialect) => {

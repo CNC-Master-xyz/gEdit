@@ -188,6 +188,8 @@ interface Harness {
   channelSet: ChannelSet | null;
   /** The machine chosen for the document (P4.8); null = none. */
   machine: MachineConfig | null;
+  /** `syntax.positionsUnread` of the document's profile (D7.4). */
+  positionsUnread: boolean;
 }
 
 function noChannelSet(): ChannelSet {
@@ -235,6 +237,7 @@ function harness(o: { profileId?: string; entries?: ScriptEntry[] } = {}): Harne
     desktop: true,
     channelSet: null,
     machine: null,
+    positionsUnread: false,
   };
 
   h.service = createScriptService({
@@ -251,7 +254,8 @@ function harness(o: { profileId?: string; entries?: ScriptEntry[] } = {}): Harne
     machines: {
       effective: (id) => {
         const profileId = docs.get(id)?.profileId ?? 'fanuc-gcode';
-        const profile = profiles.profile(profileId);
+        const own = profiles.profile(profileId);
+        const profile = h.positionsUnread ? { ...own, syntax: { ...own.syntax, positionsUnread: true } } : own;
         return {
           profile,
           cp: profiles.compiled(profileId),
@@ -511,6 +515,24 @@ describe('ScriptService.run: the refusals before anything starts', () => {
     const h = await ready();
     await h.service.run('bundled:scale_feed.py');
     expect(h.probes).toBe(0);
+  });
+
+  it('refuses a command that needs the positions where the dialect does not read them, before the form', async () => {
+    const h = await ready({
+      entries: ['translate', 'tool_list'].map((name) => entry(`bundled:${name}.py`, { builtIn: true, meta: meta({ params: PERCENT }) })),
+    });
+    h.positionsUnread = true;
+    await h.service.run('bundled:translate.py');
+    expect(lastStatus(h)).toMatchObject({ error: true, text: expect.stringContaining('scripts.positionsUnread') });
+    expect(h.forms).toHaveLength(0);
+    expect(h.requests).toHaveLength(0);
+    // Another command of the same program still opens its form.
+    await h.service.run('bundled:tool_list.py');
+    expect(h.forms).toHaveLength(1);
+    // And so does the refused one on a dialect whose positions are read.
+    h.positionsUnread = false;
+    await h.service.run('bundled:translate.py');
+    expect(h.forms).toHaveLength(2);
   });
 
   it('refuses a header that asks for no input and wants to replace it, before the form', async () => {

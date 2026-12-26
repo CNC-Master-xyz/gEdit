@@ -162,6 +162,11 @@ export function lookupWord(db: CodeDb, token: NcToken): CodeLookup | null {
   if (token.kind !== 'word') return null;
 
   const address = token.address ?? '';
+  // An address the database lists with the incremental prefix in front of it is that address
+  // and no other one measured incrementally: Heidenhain DIN/ISO `ID210` is a group of system
+  // data and no `D210`.
+  const own = token.incremental ? lookupAddress(db, token.text.charAt(0) + address) : undefined;
+  if (own) return { entry: null, address: own };
   const extended = isAssignmentWord(token) ? EXTENDED_ADDRESS.exec(address) : null;
   const base = extended ? extended[1] : address;
   const entry = lookupCode(db, base + (token.valueText ?? ''));

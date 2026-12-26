@@ -1285,3 +1285,236 @@ fn a_spindle_angle_is_not_calculated_with_an_axis() {
     let answer = double(HAAS, &["R"], &["G90 G17", "M19 R45."]);
     assert_eq!(answer.text(), "G90 G17\nM19 R90.");
 }
+
+/// The speeds of a Klartext program after Scale Spindle Speeds at 200 per cent.
+fn klartext_speeds_doubled(program: &[&str]) -> Vec<String> {
+    run(
+        "scale_speed",
+        KLARTEXT,
+        &[("percent", Json::Int(200))],
+        program,
+        None,
+    )
+    .text()
+    .split('\n')
+    .filter_map(|line| line.split_once(" S").map(|(_, speed)| speed.to_string()))
+    .collect()
+}
+
+/// A called program part may run the defined cycle, also when another cycle is defined between
+/// the call and the part in the text.
+#[test]
+fn the_speed_of_a_tap_that_a_called_program_part_runs_is_not_scaled() {
+    let speeds = |call: &str| {
+        klartext_speeds_doubled(&[
+            "0 BEGIN PGM P MM",
+            "1 TOOL CALL 5 Z S300",
+            "2 CYCL DEF 207 TAP.-RIGID NEW ~",
+            "   Q200=2 ~",
+            "   Q239=+1",
+            "3 TOOL CALL S500",
+            call,
+            "5 CYCL DEF 200 DRILLING ~",
+            "   Q200=2",
+            "6 TOOL CALL 6 Z S700",
+            "7 CALL LBL 1",
+            "8 L Z+100 R0 FMAX M2",
+            "9 LBL 1",
+            "10 L X+0 Y+0 R0 FMAX M99",
+            "11 LBL 0",
+            "12 END PGM P MM",
+        ])
+    };
+    assert_eq!(speeds("4 CALL LBL 1"), ["300", "500", "1400"]);
+    assert_eq!(speeds("4 CALL PGM HOLES.H"), ["300", "500", "1400"]);
+    assert_eq!(
+        speeds("4 L X+10 R0 FMAX ; CALL LBL 1"),
+        ["300", "1000", "1400"]
+    );
+}
+
+/// `M89` runs the defined cycle again at every position that follows, until `M99` or the next
+/// definition. A speed written between two of them is the speed of the next tap.
+#[test]
+fn the_speed_of_a_tap_that_m89_repeats_is_not_scaled() {
+    let program = [
+        "0 BEGIN PGM P MM",
+        "1 TOOL CALL 5 Z S300",
+        "2 CYCL DEF 207 TAP.-RIGID NEW ~",
+        "   Q200=2 ~",
+        "   Q201=-20 ~",
+        "   Q239=+1 ~",
+        "   Q203=+0 ~",
+        "   Q204=+50",
+        "3 L X+0 Y+0 R0 FMAX M89",
+        "4 TOOL CALL S500",
+        "5 L X+10 R0 FMAX",
+        "6 TOOL CALL S600",
+        "7 LP PR+10 PA+20 R0 FMAX",
+        "8 L X+20 R0 FMAX M99",
+        // Block 11 taps with this one.
+        "9 TOOL CALL S900",
+        "10 L X+1 R0 F500",
+        "11 L X+0 R0 FMAX M89",
+        // The tool axis is no position, so this speed is the next tool's.
+        "12 TOOL CALL 6 Z S2000",
+        "13 CYCL DEF 200 DRILLING ~",
+        "   Q200=2",
+        "14 TOOL CALL S1000",
+        "15 L X+5 R0 FMAX",
+        "16 END PGM P MM",
+    ];
+    assert_eq!(
+        klartext_speeds_doubled(&program),
+        ["300", "500", "600", "900", "4000", "2000"]
+    );
+}
+
+/// The control writes the name of a cycle parameter behind its value. In the lines before or
+/// after a tool call it is no description of the tool.
+#[test]
+fn the_name_of_a_cycle_parameter_is_no_tool_description() {
+    let program = [
+        "0 BEGIN PGM P MM",
+        "1 TOOL CALL 5 Z S300",
+        "2 CYCL DEF 200 DRILLING ~",
+        "   Q200=2 ;SET-UP CLEARANCE ~",
+        "   Q201=-20 ;DEPTH",
+        "3 L X+0 Y+0 R0 FMAX M99",
+        "4 TOOL CALL 6 Z S400",
+        "5 ; D12 CUTTER",
+        "6 TOOL CALL 7 Z S500 ; D8 DRILL",
+        "7 END PGM P MM",
+    ];
+    let answer = run("tool_list", KLARTEXT, &[], &program, None);
+    let tools: Vec<(&str, &str)> = answer
+        .payload
+        .get("rows")
+        .items()
+        .iter()
+        .map(|row| {
+            let text = |key: &str| row.get(key).as_str().unwrap_or("");
+            (text("tool"), text("description"))
+        })
+        .collect();
+    assert_eq!(
+        tools,
+        [("T5", ""), ("T6", "D12 CUTTER"), ("T7", "D8 DRILL")]
+    );
+}
+
+/// A tool given by a Q parameter is a tool change. The advice about a missing one and about a
+/// lathe profile is for a program with tool words and no change at all.
+#[test]
+fn a_klartext_tool_given_by_a_parameter_needs_no_other_profile() {
+    let program = [
+        "0 BEGIN PGM P MM",
+        "1 TOOL CALL Q5 Z S1000",
+        "2 L X+1 R0 F100",
+        "3 END PGM P MM",
+    ];
+    let answer = run("tool_list", KLARTEXT, &[], &program, None);
+    let messages: Vec<&str> = answer
+        .payload
+        .get("findings")
+        .items()
+        .iter()
+        .map(|finding| finding.get("message").as_str().unwrap_or(""))
+        .collect();
+    assert_eq!(messages.len(), 1, "{messages:?}");
+    assert!(messages[0].contains("TOOL CALL Q5"), "{messages:?}");
+    // The tool words of a turning program under a milling profile still get it.
+    let turning = ["T0101", "G1 X10. F0.2"];
+    let answer = run("tool_list", FANUC, &[], &turning, None);
+    let payload = answer.payload.dump();
+    assert!(payload.contains("lathe profile"), "{payload}");
+}
+
+/// `line severity check` of every row of Check Program, on a Klartext program that writes `body`
+/// between a tool call and a cycle call by `M99`.
+fn klartext_checked(body: &[&str], below: &[&str]) -> Vec<String> {
+    let mut program = vec!["0 BEGIN PGM P MM", "1 TOOL CALL 5 Z S300 M3"];
+    program.extend(body);
+    program.push("3 L X+10 Y+0 R0 FMAX M99");
+    program.push("4 M30");
+    program.extend(below);
+    program.push("9 END PGM P MM");
+    let answer = run("program_checks", KLARTEXT, &[], &program, None);
+    answer
+        .payload
+        .get("rows")
+        .items()
+        .iter()
+        .map(|row| {
+            let text = |key: &str| row.get(key).as_str().unwrap_or("").to_string();
+            let line = row.get("line").dump();
+            format!("{line} {} {}", text("severity"), text("checkId"))
+        })
+        .collect()
+}
+
+/// A part or a program called above the cycle call may define the cycle: `M99` calls the one
+/// defined last while the program runs, not the one above it in the text.
+#[test]
+fn a_cycle_call_behind_a_klartext_call_is_no_error() {
+    let drill = [
+        "5 LBL 1",
+        "6 CYCL DEF 200 DRILLING ~",
+        "   Q200=2",
+        "7 LBL 0",
+    ];
+    assert_eq!(klartext_checked(&["2 CALL LBL 1"], &drill), [] as [&str; 0]);
+    assert_eq!(
+        klartext_checked(&["2 CALL PGM CYCDEF.H"], &[]),
+        [] as [&str; 0]
+    );
+    // Nothing called: no line that runs before the call defines a cycle.
+    for body in [
+        &[][..],
+        &["2 L X+0 Y+0 R0 FMAX"],
+        &["2 L X+0 R0 FMAX ; CALL LBL 1"],
+    ] {
+        let line = 3 + body.len();
+        assert_eq!(
+            klartext_checked(body, &[]),
+            [format!("{line} error cycleUndefined")],
+            "{body:?}"
+        );
+    }
+}
+
+/// A program called above a cycle call may define a tap, and this run does not read it: a speed
+/// changed here gets a warning when no line of this program defines a cycle.
+#[test]
+fn a_speed_changed_before_a_cycle_of_a_called_klartext_program_gets_a_warning() {
+    let answer = |body: &[&str]| {
+        let mut program = vec!["0 BEGIN PGM P MM", "1 TOOL CALL 5 Z S300"];
+        program.extend(body);
+        program.push("9 END PGM P MM");
+        let percent = [("percent", Json::Int(50))];
+        run("scale_speed", KLARTEXT, &percent, &program, None).findings()
+    };
+    let call = "2 CALL PGM TAPDEF.H";
+    for run_it in ["3 L X+1 R0 FMAX M99", "3 L X+1 R0 FMAX M89", "3 CYCL CALL"] {
+        let findings = answer(&[call, run_it]);
+        assert_eq!(findings.len(), 1, "{run_it}: {findings:?}");
+    }
+    let none = [] as [&str; 0];
+    assert_eq!(
+        answer(&["2 L X+1 R0 FMAX M99", "3 CALL PGM TAPDEF.H"]),
+        none
+    );
+    assert_eq!(answer(&[call, "3 L X+1 R0 FMAX"]), none);
+    // The cycle stands in this program, and it is no tap.
+    let drill = "5 CYCL DEF 200 DRILLING Q200=2";
+    assert_eq!(
+        answer(&[
+            "2 CALL LBL 1",
+            "3 L X+1 R0 FMAX M99",
+            "4 LBL 1",
+            drill,
+            "6 LBL 0"
+        ]),
+        none
+    );
+}

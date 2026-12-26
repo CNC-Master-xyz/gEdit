@@ -102,9 +102,9 @@ function meta(patch: Partial<NewDocMeta> = {}): NewDocMeta {
   };
 }
 
-function rig(o: { lines: string[]; line: number; profile?: string; doc?: Partial<NewDocMeta>; numberInput?: string }): Rig {
+function rig(o: { lines: string[]; line: number; profile?: string; doc?: Partial<NewDocMeta>; numberInput?: string; view?: EffectiveProfile }): Rig {
   const profile = o.profile ?? 'fanuc-gcode';
-  const view = effectiveOf(profile, o.numberInput);
+  const view = o.view ?? effectiveOf(profile, o.numberInput);
   const r = {} as Rig;
   r.lines = [...o.lines];
   r.forms = [];
@@ -329,6 +329,16 @@ describe('Edit Cycle on a line with no cycle', () => {
     expect(r.lines[12]).toBe('   Q211=0.2 ;DWELL AT THE HOLE BOTTOM');
     expect(r.lines.slice(13)).toEqual(['5 L X-30 Y-20 R0 FMAX M8', '6 CYCL CALL', '7 END PGM H01_3TOOLS MM']);
     expect(r.model.stack).toEqual(['stack', 'edit', 'stack']);
+  });
+
+  it('D7.4: offers no new cycle where the profile does not say how a definition goes on over lines', async () => {
+    const klartext = effectiveOf('heidenhain-klartext');
+    const profile = { ...klartext.profile, syntax: { ...klartext.profile.syntax, continuationMark: undefined } };
+    const view = { ...klartext, profile, cp: compileProfile(profile) };
+    const r = rig({ lines: ['0 BEGIN PGM P MM', '1 L Z+100 R0 FMAX M3'], line: 2, profile: 'heidenhain-klartext', view });
+    expect(await r.editor.editCycle()).toBe('refused');
+    expect(r.picks).toEqual([]);
+    expect(r.statuses.pop()).toEqual({ text: t('cycleForm.refused.definitionForm'), error: true });
   });
 });
 

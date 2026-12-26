@@ -1,0 +1,354 @@
+{
+  "about": "Every way a Heidenhain DIN/ISO block names a file, a table, a path, a cycle or an operand of the PLC, with letters in the name that look like words. `page`: the manual page that shows the form (document as in docs/planning/syntax/syntax-heidenhain-iso.md); without it the form is not shown for this format and is here because a command must not change it either. `name`: the part gEdit keeps as one text; without it gEdit does not know the form, leaves the block as written and lists it. `listed`: the name is kept as text, and the block is listed too because of a word in front of the name that this format does not print. Read by the TypeScript and the Rust tests. All blocks are made up.",
+  "forms": [
+    {
+      "form": "D26: TABOPEN with a path",
+      "page": "620a 332",
+      "block": "D26: TABOPEN TNC:\\DIR\\S500T5M1.TAB",
+      "name": "TNC:\\DIR\\S500T5M1.TAB"
+    },
+    {
+      "form": "D26: TABOPEN without blanks",
+      "page": "620a 332",
+      "block": "D26:TABOPEN TNC:\\S500\\T5M1.TAB",
+      "name": "TNC:\\S500\\T5M1.TAB"
+    },
+    {
+      "form": "D26 with a path",
+      "page": "640 362",
+      "block": "D26 TNC:\\S500\\T5.TAB",
+      "name": "TNC:\\S500\\T5.TAB"
+    },
+    {
+      "form": "D26 with a name",
+      "block": "D26 S500T5.TAB",
+      "name": "S500T5.TAB"
+    },
+    {
+      "form": "D26 with P01",
+      "block": "D26 P01 TNC:\\T5\\S500.TAB",
+      "name": "TNC:\\T5\\S500.TAB"
+    },
+    {
+      "form": "D16 P01 with two paths",
+      "page": "640 293",
+      "block": "D16 P01 TNC:\\S500\\T5.A/ TNC:\\S500M1.TXT",
+      "name": "TNC:\\S500\\T5.A/ TNC:\\S500M1.TXT"
+    },
+    {
+      "form": "D16 P01 to the screen",
+      "page": "640 294",
+      "block": "D16 P01 TNC:\\S500\\T5.A/SCREEN:",
+      "name": "TNC:\\S500\\T5.A/SCREEN:"
+    },
+    {
+      "form": "D16 P01 to the printer",
+      "page": "640 295",
+      "block": "D16 P01 TNC:\\S500\\T5.A/PRINTER:\\S500",
+      "name": "TNC:\\S500\\T5.A/PRINTER:\\S500"
+    },
+    {
+      "form": "D16 P01 with relative paths",
+      "page": "640 293",
+      "block": "D16 P01 ..\\S500 \\T5S500.A/ ..\\S500T5.TXT",
+      "name": "..\\S500 \\T5S500.A/ ..\\S500T5.TXT"
+    },
+    {
+      "form": "D16 P01 with a name that begins with a digit",
+      "block": "D16 P01 50S500.A/ 1T5.TXT",
+      "name": "50S500.A/ 1T5.TXT"
+    },
+    {
+      "form": "D16 P01 with a parameter in the path",
+      "page": "640 294",
+      "block": "D16 P01 TNC:\\S500\\T5.A/ TNC:\\:'QS1'S500.TXT",
+      "name": "TNC:\\S500\\T5.A/ TNC:\\:'QS1'S500.TXT"
+    },
+    {
+      "form": "D16 without P01",
+      "block": "D16 TNC:\\S500\\T5.A/ TNC:\\S500.TXT",
+      "name": "TNC:\\S500\\T5.A/ TNC:\\S500.TXT"
+    },
+    {
+      "form": "D16: F-PRINT",
+      "block": "D16: F-PRINT TNC:\\S500\\T5.A/ TNC:\\S500.TXT",
+      "name": "TNC:\\S500\\T5.A/ TNC:\\S500.TXT",
+      "listed": true
+    },
+    {
+      "form": "D20 with an array of the PLC",
+      "page": "620a 260-261",
+      "block": "D20: WAIT FOR APISPIN[0].NN_S500==1",
+      "name": "WAIT FOR APISPIN[0].NN_S500==1"
+    },
+    {
+      "form": "D20 with a tool operand of the PLC",
+      "block": "D20: APITOOL[0].S500==1",
+      "name": "APITOOL[0].S500==1"
+    },
+    {
+      "form": "D20 with a marker of the PLC",
+      "page": "620a 260",
+      "block": "D20: WAIT FOR M1==1",
+      "name": "WAIT FOR M1==1"
+    },
+    {
+      "form": "D20 with a timer of the PLC",
+      "page": "620a 260",
+      "block": "D20: WAIT FOR T10==1",
+      "name": "WAIT FOR T10==1"
+    },
+    {
+      "form": "D20 with P01",
+      "block": "D20 P01 S500==1",
+      "name": "P01 S500==1"
+    },
+    {
+      "form": "D20 SYNC",
+      "page": "640 297",
+      "block": "D20 SYNC",
+      "name": "SYNC"
+    },
+    {
+      "form": "G39 with a name",
+      "page": "530a 479",
+      "block": "G39 P01 S500T5.H",
+      "name": "S500T5.H"
+    },
+    {
+      "form": "G39 with a path",
+      "page": "530a 479",
+      "block": "G39 P01 \\KLAR35\\S500\\T5.I",
+      "name": "\\KLAR35\\S500\\T5.I"
+    },
+    {
+      "form": "G39 with a relative path",
+      "page": "640 253",
+      "block": "G39 P01 ..\\S500\\T5M1.H",
+      "name": "..\\S500\\T5M1.H"
+    },
+    {
+      "form": "G39 with a name that begins with a digit",
+      "block": "G39 P01 50S500.I",
+      "name": "50S500.I"
+    },
+    {
+      "form": "G60 with a name",
+      "page": "426 233",
+      "block": "G60 P01 S500T5.I P02 X+0 P03 Y+0",
+      "name": "S500T5.I"
+    },
+    {
+      "form": "G60 with a name, second form",
+      "page": "530a 445-446",
+      "block": "G60 P01 PART_S500.I P01 X+0 P02 Y+0",
+      "name": "PART_S500.I"
+    },
+    {
+      "form": "G60 with a path",
+      "block": "G60 P01 TNC:\\S500\\T5M1.PNT P02 X+0",
+      "name": "TNC:\\S500\\T5M1.PNT"
+    },
+    {
+      "form": "G60 with a relative path",
+      "block": "G60 P01 ..\\DIR \\S500T5.I P02 X+0",
+      "name": "..\\DIR \\S500T5.I"
+    },
+    {
+      "form": "G60 with a name without an ending",
+      "block": "G60 P01 S500 P02 X+0",
+      "name": "S500"
+    },
+    {
+      "form": "%:TAB: with a name",
+      "page": "426 243",
+      "block": "%:TAB: S500T5",
+      "name": "S500T5"
+    },
+    {
+      "form": "%:TAB: without a blank",
+      "page": "426 243",
+      "block": "%:TAB:T5S500.D",
+      "name": "T5S500.D"
+    },
+    {
+      "form": "%:TAB: with a path",
+      "block": "%:TAB: TNC:\\T5\\S500.D",
+      "name": "TNC:\\T5\\S500.D"
+    },
+    {
+      "form": "%:PAT: with a name",
+      "block": "%:PAT: S500T5.PNT",
+      "name": "S500T5.PNT"
+    },
+    {
+      "form": "%:CNT: with a name",
+      "block": "%:CNT: S500T5.H",
+      "name": "S500T5.H"
+    },
+    {
+      "form": "%:CNT with one colon",
+      "block": "%:CNT S500T5.H",
+      "name": "S500T5.H"
+    },
+    {
+      "form": "%:PGM: with a name",
+      "block": "%:PGM: S500T5.I",
+      "name": "S500T5.I"
+    },
+    {
+      "form": "%:PGM: without a blank",
+      "block": "%:PGM:S500T5.I",
+      "name": "S500T5.I"
+    },
+    {
+      "form": "%:PGM: with a name in quotes",
+      "page": "640 255",
+      "block": "%:PGM: \"TNC:\\S500T5.I\"",
+      "name": "\"TNC:\\S500T5.I\""
+    },
+    {
+      "form": "program call by name",
+      "page": "640 253",
+      "block": "%S500T5M1",
+      "name": "%S500T5M1"
+    },
+    {
+      "form": "program call by path",
+      "page": "640 253",
+      "block": "%TNC:\\S500\\T5M1.H",
+      "name": "%TNC:\\S500\\T5M1.H"
+    },
+    {
+      "form": "program call by a relative path",
+      "page": "640 253",
+      "block": "%..\\S500 \\T5M1.H",
+      "name": "%..\\S500 \\T5M1.H"
+    },
+    {
+      "form": "cycle chosen by name",
+      "block": "G: S500T5.H :",
+      "name": "S500T5.H"
+    },
+    {
+      "form": "dialog name with a point",
+      "page": "530a 333",
+      "block": "G200 GEW.-S500 Q200=2",
+      "name": "GEW.-S500"
+    },
+    {
+      "form": "dialog name that begins like a word",
+      "block": "G225 S500 GRAVUR Q200=2",
+      "name": "S500 GRAVUR"
+    },
+    {
+      "form": "SEL CORR-TABLE",
+      "block": "SEL CORR-TABLE TCS TNC:\\T5\\S500.TCO",
+      "name": "TNC:\\T5\\S500.TCO"
+    },
+    {
+      "form": "SEL CORR-TABLE with a name",
+      "block": "SEL CORR-TABLE WPL S500T5",
+      "name": "S500T5"
+    },
+    {
+      "form": "DECLARE CONTOUR without quotes",
+      "block": "DECLARE CONTOUR QC1 = S500T5.H",
+      "name": "S500T5.H"
+    },
+    {
+      "form": "DECLARE CONTOUR",
+      "page": "530a 434",
+      "block": "DECLARE CONTOUR QC1 = \"S500T5.H\"",
+      "name": "\"S500T5.H\""
+    },
+    {
+      "form": "DECLARE STRING",
+      "page": "530a 553",
+      "block": "DECLARE STRING QS1 = \"S500 T5 M1\"",
+      "name": "\"S500 T5 M1\""
+    },
+    {
+      "form": "text in a formula",
+      "block": "QS1 = \"M0 T5 S500\" || QS2",
+      "name": "\"M0 T5 S500\""
+    },
+    {
+      "form": "D27 with a column name",
+      "page": "640 363",
+      "block": "D27: TABWRITE 5/\"T5,S500\" = Q5",
+      "name": "\"T5,S500\""
+    },
+    {
+      "form": "D28 with a column name",
+      "page": "640 364",
+      "block": "D28: TABREAD Q10 = 6/\"S500,D\"",
+      "name": "\"S500,D\""
+    },
+    {
+      "form": "D38 with a text",
+      "page": "640 299",
+      "block": "D38 /\"S500 T5 %f\" P02 +Q1 P02 +Q23",
+      "name": "\"S500 T5 %f\""
+    },
+    {
+      "form": "label with a name",
+      "page": "640 257",
+      "block": "G98 L \"S500T5\"",
+      "name": "\"S500T5\""
+    },
+    {
+      "form": "CALL PGM",
+      "block": "CALL PGM TNC:\\S500\\T5.H",
+      "name": "TNC:\\S500\\T5.H",
+      "listed": true
+    },
+    {
+      "form": "SEL PGM",
+      "block": "SEL PGM TNC:\\S500\\T5.H",
+      "name": "TNC:\\S500\\T5.H",
+      "listed": true
+    },
+    {
+      "form": "Klartext FN 16:",
+      "block": "FN 16: F-PRINT TNC:\\S500\\T5X1.A/ S500.TXT"
+    },
+    {
+      "form": "Klartext FN 26:",
+      "block": "FN 26: TABOPEN TNC:\\S500\\T5X1.TAB"
+    },
+    {
+      "form": "FUNCTION FILE COPY",
+      "block": "FUNCTION FILE COPY TNC:\\S500X1.H TO TNC:\\S500\\S1.H"
+    },
+    {
+      "form": "OPEN FILE",
+      "block": "OPEN FILE TNC:\\S500X1.H"
+    },
+    {
+      "form": "OPEN FILE with a name",
+      "block": "OPEN FILE S500X1.H"
+    },
+    {
+      "form": "name with a line in it",
+      "page": "640 489",
+      "block": "UDC TYPE_S500X1 R1"
+    },
+    {
+      "form": "FUNCTION MODE TURN without quotes",
+      "block": "FUNCTION MODE TURN S500X1"
+    },
+    {
+      "form": "unknown word with a point",
+      "block": "SEL XY S500X1.H"
+    },
+    {
+      "form": "name with a sign",
+      "block": "SET A-S500X1"
+    },
+    {
+      "form": "name with a digit in front",
+      "block": "SET 50S500X1"
+    }
+  ]
+}

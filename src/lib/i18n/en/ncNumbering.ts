@@ -115,6 +115,7 @@ export default {
     skippedStopped: 'Skipped: numbering stopped at the maximum.',
     skippedProgramMarker: 'Skipped: this is a program marker, not a block.',
     skippedContinued: 'Skipped: this line continues the block above it.',
+    skippedLastBlock: 'Skipped: this block closes the program and keeps its number.',
     skippedContaining: 'Skipped: the line contains one of the texts to skip.',
     /** P4d (§6.6 rules 5 and 6): one row per region an option leaves alone. */
     skippedFirstRow_one: 'The first line keeps its text (skip the first lines).',

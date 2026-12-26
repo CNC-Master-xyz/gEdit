@@ -1042,6 +1042,7 @@
     "step": 10,
     "mode": "free",
     "onlyNumbered": false,
+    "keepEndNumber": true,
     "fitToMax": false,
     "alignColumn": 8,
     "everyNth": 1,
@@ -1195,6 +1196,13 @@
       "AA",
       "QQ"
     ],
+    "longAddresses": [
+      "DR",
+      "DR2"
+    ],
+    "positionsUnread": false,
+    "keepUnreadBlocks": false,
+    "blockEnd": "*",
     "header": "^%_N_\\w+_(MPF|SPF)",
     "names": "[A-Z_]{2}[A-Z0-9_]*",
     "assignmentIndex": false,

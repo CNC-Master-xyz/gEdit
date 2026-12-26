@@ -2,7 +2,8 @@
 //
 // A grammar is generated from the profile, not hand-written per dialect. `profile.grammar`
 // picks the shape — `iso` for word-address code (`syntax-fanuc.md` §3.8), `klartext` for
-// the conversational block (`syntax-heidenhain.md` §3.2) — and everything inside it comes
+// the conversational block (`syntax-heidenhain.md` §3.2), `heidenhain-iso` for the G-code
+// language of the same controls (`syntax-heidenhain-iso.md`) — and everything inside it comes
 // from the profile and the code database: the comment delimiters, the block-number prefix,
 // the skip mark, the continuation, the variable pattern, the keywords, the axis, arc,
 // feed, spindle and tool addresses, and the remaining address letters of the dialect.
@@ -25,6 +26,7 @@
 
 import type { CodeDb } from '$lib/core/codes/types';
 import type { Profile } from '$lib/core/profiles/types';
+import { heidenhainIsoRules } from './heidenhainIso';
 import { isoRules } from './iso';
 import { klartextRules } from './klartext';
 import { okumaRules } from './okuma';
@@ -52,6 +54,8 @@ export type { GrammarAction, GrammarEntry, GrammarRule, GrammarStep, MonarchGram
  */
 function rulesFor(p: Profile, db: CodeDb): GrammarRule[] {
   switch (p?.grammar) {
+    case 'heidenhain-iso':
+      return heidenhainIsoRules(p, db);
     case 'klartext':
       return klartextRules(p, db);
     case 'okuma':

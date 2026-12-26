@@ -32,6 +32,8 @@
 //    Okuma `CALL Oabcd` target, a file header) is left as written, and the results panel
 //    says how many (owner decision of B1). The control may tell `<mac_f1>` from `<MAC_F1>`,
 //    and a call converted without the program it calls would point at nothing.
+//  - Where the profile sets `syntax.keepUnreadBlocks` (Heidenhain DIN/ISO), a block that holds
+//    text gEdit does not read is left as written and listed: the text may be a file name.
 //
 // **Lower case on a control that only reads upper case.** Where the profile sets
 // `editing.forceUppercase`, the control refuses a program written any other way —
@@ -49,6 +51,7 @@ import type { Located, Msg } from '$lib/app/types';
 import type { FieldSpec } from '$lib/core/forms/types';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import type { LineState, NcToken } from '$lib/core/nc/types';
+import { hasUnreadText, keepsUnreadBlocks } from '$lib/core/nc/unreadText';
 import type { CompiledProfile } from '$lib/core/profiles/types';
 import { t } from '$lib/i18n';
 import { stateBefore } from './fragment';
@@ -170,6 +173,7 @@ export const convertCase: TransformDef = {
     // The state `lines[0]` begins in: a selection that starts inside a Klartext `~`
     // block must not read the block's tail as a block of its own (`fragment.ts`).
     let state: LineState | undefined = stateBefore(ctx);
+    const keepUnread = keepsUnreadBlocks(ctx.cp);
     let changed = 0;
 
     for (let i = 0; i < lines.length; i++) {
@@ -215,6 +219,11 @@ export const convertCase: TransformDef = {
       if (lengthChanged) skipped.push({ line: ctx.firstLine + i, message: unconverted, severity: 'info' });
       if (patches.length === 0) {
         out[i] = line;
+        continue;
+      }
+      if (keepUnread && hasUnreadText(tokens, ctx.cp)) {
+        out[i] = line;
+        skipped.push({ line: ctx.firstLine + i, message: t('ncCleanup.unreadBlock'), severity: 'warning' });
         continue;
       }
 

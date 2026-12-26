@@ -49,6 +49,7 @@ describe('the profile list', () => {
       'brother',
       'fanuc-lathe',
       'heidenhain-klartext',
+      'heidenhain-iso',
       'okuma-osp',
       'okuma-osp-mill',
       'sinumerik',
@@ -203,7 +204,7 @@ describe('dialog filters', () => {
     expect(withFilters.openFilters()).toEqual([
       {
         name: t('profiles.filterNc'),
-        extensions: [...FANUC_EXTENSIONS, 'h', ...OKUMA_EXTENSIONS, ...SINUMERIK_EXTENSIONS],
+        extensions: [...FANUC_EXTENSIONS, 'h', 'i', ...OKUMA_EXTENSIONS, ...SINUMERIK_EXTENSIONS],
       },
       { name: t('profiles.filterAll'), extensions: ['*'] },
     ]);
@@ -217,6 +218,7 @@ describe('dialog filters', () => {
       { name: 'Mazak EIA/ISO', extensions: FANUC_EXTENSIONS },
       { name: 'Brother G-Code', extensions: FANUC_EXTENSIONS },
       { name: 'Fanuc lathe G-Code', extensions: FANUC_EXTENSIONS },
+      { name: 'Heidenhain DIN/ISO', extensions: ['i'] },
       { name: 'Okuma OSP', extensions: OKUMA_EXTENSIONS },
       { name: 'Okuma OSP milling', extensions: OKUMA_EXTENSIONS },
       { name: 'Sinumerik', extensions: SINUMERIK_EXTENSIONS },
@@ -233,6 +235,7 @@ describe('dialog filters', () => {
       'Brother G-Code',
       'Fanuc lathe G-Code',
       'Heidenhain Klartext',
+      'Heidenhain DIN/ISO',
       'Okuma OSP',
       'Okuma OSP milling',
       'Sinumerik',

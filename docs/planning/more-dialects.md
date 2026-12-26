@@ -5,13 +5,14 @@ then D7.2) and said to go on without waiting for answers, so the three decisions
 prelude stand as proposed until the owner changes them. D7.0 is done. D7.1 is
 on `dev` since 2026-12-26 (pull request #4) and D7.2 (Haas and Mazak) since 2026-12-26 (pull
 request #5); the owner's review of both is open ([D7.1](#d71-okuma-osp-machining-centre),
-[D7.2](#d72-haas-milling-and-mazak-eiaiso)). D7.3 is under way on its own branch: Brother is
-registered there with its command changes (not landed), and Hurco is parked ([D7.3](#d73-brother-and-hurco-nc)). Each
-finished part is committed to `dev`. This plan is step **D7** of
+[D7.2](#d72-haas-milling-and-mazak-eiaiso)). D7.3 (Brother) has pull request #6 open against
+`dev` (not landed), and Hurco is parked ([D7.3](#d73-brother-and-hurco-nc)). D7.4 (Heidenhain
+DIN/ISO, a first version) is built on its own branch and not landed ([D7.4](#d74-heidenhain-diniso)).
+Each finished part is committed to `dev`. This plan is step **D7** of
 [part D of the finish plan](v1.2-finish.md#d-after-v120).
 
-gEdit reads nine dialects on `dev`, those of D7.1 and D7.2 included, and ten with the Brother
-dialect of D7.3. The manuals knowledge base holds enough for more controls
+gEdit reads nine dialects on `dev`, those of D7.1 and D7.2 included, ten with the Brother
+dialect of D7.3 and eleven with the Heidenhain DIN/ISO dialect of D7.4. The manuals knowledge base holds enough for more controls
 and a set of machine presets. Which manuals are there, with pages, is on
 [the control help coverage page](control-help-coverage.md#controls-in-the-knowledge-base-that-gedit-has-no-profile-for);
 this page says in what order to build them, what each one costs and what has to be decided
@@ -25,7 +26,7 @@ first.
 | D7.1 | Okuma OSP machining centre | A child of the Okuma profile with a code file of its own (roadmap R9) | L | Three milling programs in the public fixtures |
 | D7.2 | Haas milling, Mazak EIA/ISO | Two children of the Fanuc mill profile | M each | None were available |
 | D7.3 | Brother, Hurco NC | Brother: a child of the Fanuc mill profile. Hurco: parked | M each | None known |
-| D7.4 | Heidenhain DIN/ISO | A profile of its own, probably a fifth syntax family | L | None known |
+| D7.4 | Heidenhain DIN/ISO | A profile of its own, a fifth syntax family; first version, positions not read | L | None known |
 | D7.5 | Philips MillPlus IT | A profile with a code file of its own | L | None known |
 | D7.6 | Citizen, Traub; WFL, Index, DMG MORI; the Sinumerik ISO dialect; Fagor 8070 | Channel presets, machine presets and two small profiles | S to M each | None known |
 
@@ -223,8 +224,8 @@ fixtures and tests; the user guide, the coverage page, the review pages and the 
 merged into the branch, among them fixes that also apply to shipped dialects (the changelog
 names them).
 
-**Before Brother lands:** the full gate on a pull request and the owner's review of the code
-entries and the templates. What is still open is in [TODO.md](../../TODO.md) under *Brother,
+**Before Brother lands:** pull request #6 is open against `dev` with its checks; what remains
+is the owner's review of the code entries and the templates. What is still open is in [TODO.md](../../TODO.md) under *Brother,
 still open*. Nothing was tried on a machine, and no program written by a CAM system for this
 control was available.
 
@@ -259,6 +260,41 @@ has no Hurco dialect and what to watch.
   same and only their spelling differs, so the entries are derived and not written twice.
 - **Detection:** the header line decides alone, like `BEGIN PGM` does for Klartext; the
   extension `.i` counts.
+
+**Decided** ([syntax note](syntax/syntax-heidenhain-iso.md), sections 9 and 10):
+
+- A **syntax family of its own** in the editor (`heidenhain-iso`), read by the **existing
+  lexer** with options: long addresses, a block-end character, unread positions and a last
+  block that keeps its number. No second lexer.
+- **One profile** for all the control generations, without `extends`; a code file of its own
+  whose shared cycles are held to the Klartext file by a test.
+- **A first version with positions not read** (`syntax.positionsUnread`): Translate, Rotate,
+  Mirror, Address Arithmetic, Expand Drilling Cycles, Scale Feed Rates, Extents, Statistics
+  and Time and the Backplot refuse the program. A wrong transformation would look right.
+
+**Done** (on the branch `d7/heidenhain-iso`, not landed): the syntax note; the grammar, the
+wrong-dialect warning, the print colours and detection; the profile `heidenhain-iso` and the
+code file (423 entries, 105 addresses, no templates; every entry review pending); colouring, code
+help, program map, tool list, renumbering, part of Check Program and Scale Spindle Speeds; fixtures
+and tests; the user guide, the coverage page, the review pages and the changelog entry. Three
+faults found in Klartext on the way are fixed (the changelog names them). Written from the
+manuals of the TNC 426/430 to TNC 640: nothing was tried on a control, no real program of the
+format was available, and nothing is claimed for the TNC7.
+
+**Remains before landing:** (the second reading is done, its findings are fixed or listed) the full gate
+on a pull request and the owner's review. Open items are in [TODO.md](../../TODO.md) under
+*Heidenhain DIN/ISO, still open*.
+
+**The second step,** which should wait until a real program was seen: scale feed, label checks,
+then the path (centre in its own block, `G90`/`G91` within a block, polar blocks and the other
+arc forms) with extents and the backplot, and only then translate, rotate and mirror.
+
+**Questions for the owner** (syntax note, section 10.3): does anyone still use this format, and
+can one real `.I` file be had; how is a `G200` definition saved in a file (one line, lines
+with `~` or plain lines); one profile for all generations (built that way); inch feed in inch/min
+or in tenths (open for Klartext too); is a first release worth shipping while every position
+command refuses; is `TNC DIN/ISO` the right short name; can an English and a TNC7 manual be
+added to the knowledge base.
 
 ### D7.5 Philips MillPlus IT
 

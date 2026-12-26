@@ -674,10 +674,10 @@ describe('unifiedDiff', () => {
 describe('ignoreCycleNames (the owner\'s answer M11-1, 2026-10-07; §7.16 #148)', () => {
   const NAMES: Partial<CompareOptions> = { ignoreCycleNames: true };
 
-  it('is off by default, offered for Klartext only', () => {
+  it('is off by default, offered for the two Heidenhain languages only', () => {
     expect(compareDefaults(PROFILES.klartext).ignoreCycleNames).toBe(false);
     for (const key of Object.keys(PROFILES) as ProfileKey[]) {
-      expect(offeredOptions(PROFILES[key]).includes('ignoreCycleNames'), key).toBe(key === 'klartext');
+      expect(offeredOptions(PROFILES[key]).includes('ignoreCycleNames'), key).toBe(key === 'klartext' || key === 'dinIso');
     }
   });
 

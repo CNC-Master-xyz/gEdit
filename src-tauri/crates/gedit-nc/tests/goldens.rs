@@ -116,6 +116,51 @@ fn every_golden_line_tokenizes_the_way_typescript_does() {
     }
 }
 
+/// `json` with `value` at `key`.
+fn with(json: &Json, key: &str, value: Json) -> Json {
+    let mut out = Obj::new();
+    for (name, old) in json.as_obj().expect("an object").iter() {
+        if name != key {
+            out.insert(name, old.clone());
+        }
+    }
+    out.insert(key, value);
+    Json::Obj(out)
+}
+
+/// `syntax.extraAxisNames`, as `tokenizer.test.ts` holds it to the same file.
+#[test]
+fn every_line_with_extra_axes_tokenizes_the_way_typescript_does() {
+    let golden = load(&fixtures().join("tokens/sinumerik-extra-axes.json"));
+    assert!(golden.get("lines").items().len() >= 20);
+    for id in golden.get("profiles").items() {
+        let id = id.as_str().expect("a profile id");
+        let shipped = load(&fixtures().join(format!("resolved/profiles/{}.json", id)));
+        let names = golden.get("extraAxisNames").clone();
+        let syntax = with(shipped.get("syntax"), "extraAxisNames", names);
+        let extended = with(&shipped, "syntax", syntax);
+        for (profile, member) in [(&extended, "tokens"), (&shipped, "plain")] {
+            let cp = lex::compile_profile(profile).expect(id);
+            for entry in golden.get("lines").items() {
+                let line = entry.get("line").as_str().expect("line");
+                let (tokens, _) = lex::tokenize_line(line, &cp, None);
+                let actual: Vec<&Token> = tokens
+                    .iter()
+                    .filter(|token| token.kind != Kind::Whitespace)
+                    .collect();
+                let wanted = entry.get(member).items();
+                let at = format!("{} {} {:?}: {:?}", id, member, line, actual);
+                assert_eq!(actual.len(), wanted.len(), "{}", at);
+                for (got, want) in actual.iter().zip(wanted) {
+                    for (key, value) in want.as_obj().expect("a token object").iter() {
+                        assert_eq!(&field(got, key), value, "{}: {}", key, at);
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// A fixture's `original`, comma or point.
 fn parse_original(text: &str) -> Option<NumericLiteral> {
     lex::lenient_number(text)

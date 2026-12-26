@@ -152,14 +152,15 @@ scenario('m6-machines-manage-1', { timeout: 420, vars: { HOME: HOME_1 } }, async
   // intentional change of plan §5 M8), and so does the Sinumerik milling profile of M9 (its
   // diameter setting), the Okuma machining centre of D7.1, the Haas and Mazak milling dialects
   // of D7.2 and Brother of D7.3, so nine are offered — exactly the ones whose registry entry says
-  // so, and still not Klartext.
+  // so, and still not Klartext, nor the DIN/ISO of the same controls (D7.4), which needs none either.
   const withParams = ctx.profiles.list().filter((info) => info.hasMachineParams).map((info) => info.name)
   h.check(
-    'only the dialects that declare machine parameters are offered — Klartext is not one',
+    'only the dialects that declare machine parameters are offered — Klartext and Heidenhain DIN/ISO are not',
     dialects.length === 9 &&
       JSON.stringify([...dialects].sort()) === JSON.stringify([...withParams].sort()) &&
       ['fanuc-gcode', 'fanuc-lathe', 'haas', 'mazak', 'brother', 'okuma-osp', 'okuma-osp-mill', 'sinumerik', 'sinumerik-mill'].every((id) => dialects.includes(ctx.profiles.get(id)?.name)) &&
-      !dialects.includes(ctx.profiles.get('heidenhain-klartext')?.name),
+      !dialects.includes(ctx.profiles.get('heidenhain-klartext')?.name) &&
+      !dialects.includes(ctx.profiles.get('heidenhain-iso')?.name),
     { offered: dialects, declaring: withParams },
   )
 

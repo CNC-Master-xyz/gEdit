@@ -1,0 +1,364 @@
+// The Heidenhain DIN/ISO code database (step D7.4 of docs/planning/more-dialects.md), written ahead
+// of its profile: the file is read directly, because it is not registered in `index.ts` yet.
+// Facts: docs/planning/syntax/syntax-heidenhain-iso.md, whose document keys the page notes use
+// (426 = TNC 426/430, 530a = iTNC 530, 640 = TNC 640 programming, 640z = TNC 640 cycles).
+//
+// The file extends nothing. On this control most G numbers mean something else than on a Fanuc
+// control, and a child of the Klartext file could not renumber its cycles and would bring all its
+// blocks and templates along. The cycles both formats share are held to the Klartext file here.
+//
+// It is code help and classification only: gEdit does not read positions of this format yet, so no
+// entry carries a mark that tells a position command how to move, expand or resolve a block.
+
+import { describe, expect, it } from 'vitest';
+import raw from '$lib/data/codes/heidenhain-iso.json';
+import klartextJson from '$lib/data/codes/heidenhain.json';
+import profileJson from '$lib/data/profiles/heidenhain-iso.json';
+import { axisWordsOf, frameOf, lookupCode } from '$lib/core/codes/lookup';
+import { compileProfile } from '$lib/core/profiles/compile';
+import { tokenizeLine } from '$lib/core/nc/tokenizer';
+import type { Profile } from '$lib/core/profiles/types';
+import { loadCodeDb, type CodeDbProblem } from '$lib/core/codes/load';
+import type { CodeEntry, CodeParam } from '$lib/core/codes/types';
+import { t } from '$lib/i18n';
+import codesSchema from '../../../../schemas/codes.schema.json';
+import { testValidator } from '../../../../tests/unit/helpers/jsonSchema';
+
+const problems: CodeDbProblem[] = [];
+const db = loadCodeDb(raw, (p) => problems.push(p));
+const cp = compileProfile(profileJson as unknown as Profile);
+const klartext = loadCodeDb(klartextJson, () => {});
+const entry = (code: string): CodeEntry => {
+  const found = lookupCode(db, code);
+  if (!found) throw new Error(`no entry ${code}`);
+  return found;
+};
+const source = (code: string): CodeEntry => {
+  const found = lookupCode(klartext, code);
+  if (!found) throw new Error(`no Klartext entry ${code}`);
+  return found;
+};
+const param = (code: string, address: string): CodeParam | undefined => entry(code).params?.find((p) => p.address === address);
+const codesWith = (predicate: (e: CodeEntry) => boolean): string[] => db.codes.filter(predicate).map((e) => e.code);
+const sorted = (codes: string[]): string[] => [...codes].sort();
+const RAW = raw.codes as unknown as Record<string, unknown>[];
+
+/** Same number in both formats (640z: every heading prints "Zyklus n, DIN/ISO: Gn"). */
+const SAME = [200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 220, 221, 225, 232, 233, 240, 241, 247, 251, 252, 253, 254, 256, 257, 258, 262, 263, 264, 265, 267];
+/** SL cycles with a new number: 20 is G120 (640z 273, 276, 277, 283, 284, 289; 426 217-222). */
+const MOVED: Record<number, string> = { 20: 'G120', 21: 'G121', 22: 'G122', 23: 'G123', 24: 'G124', 25: 'G125' };
+const DERIVED: [string, string][] = [...SAME.map((n): [string, string] => [`G${n}`, `CYCL DEF ${n}`]), ...Object.entries(MOVED).map(([n, g]): [string, string] => [g, `CYCL DEF ${n}`])];
+
+/** The cycles whose words were written by hand from a manual page. */
+const BY_HAND = [
+  'G55', 'G56', 'G57', 'G58', 'G59', 'G60', 'G74', 'G75', 'G76', 'G77', 'G78', 'G83', 'G84', 'G85', 'G86', 'G39', 'G37', 'G62',
+  'G127', 'G128', 'G129', 'G139', 'G210', 'G211', 'G212', 'G213', 'G214', 'G215', 'G224', 'G230', 'G231', 'G270',
+];
+
+/** Words an older generation does not have, so the hover must not call them required. */
+const NOT_REQUIRED: Record<string, string[]> = {
+  G200: ['Q211'], G202: ['Q336'], G203: ['Q256'], G205: ['Q379'], G208: ['Q342', 'Q351'],
+  G233: ['Q367'], G256: ['Q437'],
+  G262: ['Q512'], G263: ['Q512'], G264: ['Q512'], G267: ['Q512'],
+};
+
+/**
+ * The words the profile reads as one keyword, beside the path, PLANE, TCPM and stock words: the
+ * page that shows each in a block of this format, or, for a word not verified, the page that names it.
+ * 620a = TNC 620 (734980-02), 640z 58 = the feed words of the cycles.
+ */
+const KEYWORDS: Record<string, string> = {
+  FMAX: '530a 319', FAUTO: '530b 396, 530c 428, 620a 353, 640 395; 640z 58', FMAXT: '640 570; 620a 522',
+  'FUNCTION FEED': '640 367-368', 'FUNCTION DWELL': '640 369', 'FUNCTION COUNT': '640 354',
+  'FUNCTION S-PULSE': '640 365-366', 'FUNCTION LIFTOFF': '640 371-372', TCS: '640 371-372',
+  'FUNCTION PROG PATH': '640 420, 422', 'SEL CORR-TABLE': '640 351', 'FUNCTION CORRDATA': '640 351',
+  'DECLARE CONTOUR': '530a 434, 439',
+  'IS UNDEFINED': '640 279', 'IS DEFINED': '640 279', 'SET UNDEFINED': '640 274',
+  'CLSD+': '640 183', 'CLSD-': '640 183', FSELECT: '640 186', REF: '426 240; 530a 460',
+  // 640 255 shows no whole block, but the spelling %:PGM:, which only this format has.
+  PAT: '426 184; 530a 307', PGM: '640 255', TAB: '426 243', CNT: '530a 434, 440',
+  // The parts of FUNCTION FEED, FUNCTION S-PULSE and BLK FORM ROTATION, whole: `F-TIME5` is no feed.
+  'D-TIME': '640 367', 'F-TIME': '640 367', 'P-TIME': '640 365', DIM_R: '640 95', DIM_D: '640 94', WPL: '640 351',
+  // The name of a function behind its number: `D26: TABOPEN`.
+  SYSREAD: '620a 259', TABOPEN: '620a 332', TABWRITE: '620a 333', TABREAD: '620a 334',
+  // The functions for texts.
+  SUBSTR: '530a 555; 640 309-310', TOCHAR: '530a 553-554; 640 309-310', TONUMB: '530a 558; 640 312-313', INSTR: '530a 559; 640 312-313',
+  STRLEN: '530a 560-561; 640 314-315', STRCOMP: '530a 560-561; 640 314-315', SYSSTR: '530a 556-557', CFGREAD: '620a 286; 640 317',
+  // One formula line for each function.
+  SQ: '426 278; 640 302', SQRT: '426 278; 640 302', SIN: '426 278; 640 302', COS: '426 278; 640 302', TAN: '426 278; 640 302', ASIN: '426 278; 640 302', ACOS: '426 278; 640 302',
+  ATAN: '426 278; 640 303', LN: '426 278; 640 303', LOG: '426 278; 640 303', EXP: '426 278; 640 303', NEG: '426 278; 640 303', INT: '426 278; 640 303',
+  ABS: '426 278; 640 303', FRAC: '426 278; 640 303', SGN: '426 279; 530a 548; 640 303', PI: '426 278; 640 303',
+};
+const FORMULA = ['SQ', 'SQRT', 'SIN', 'COS', 'TAN', 'ASIN', 'ACOS', 'ATAN', 'LN', 'LOG', 'EXP', 'NEG', 'INT', 'ABS', 'FRAC', 'SGN', 'PI'];
+
+/** Note §4.8: the codes a Fanuc programmer reads wrongly. */
+const DIFFERENT = [
+  'G5', 'G6', 'G7', 'G10', 'G11', 'G12', 'G13', 'G15', 'G16', 'G20', 'G28', 'G29', 'G30', 'G31', 'G43', 'G44', 'G50', 'G51', 'G53', 'G54', 'G55',
+  'G56', 'G57', 'G58', 'G59', 'G60', 'G62', 'G73', 'G74', 'G76', 'G80', 'G83', 'G84', 'G85', 'G86', 'G98', 'G99', 'M6', 'M89', 'M97', 'M98', 'M99',
+];
+
+/** Marks that tell a position command how to act on a block: none of them may be in this file. */
+const ENTRY_MARKS = [
+  'expand', 'dwell', 'pole', 'shift', 'shiftZeroIsNone', 'frameZeroWords', 'frameIdentity', 'frameEmptyCloses', 'frameWithoutValues', 'frameByAxis', 'positionsRotary',
+  'usedBy', 'blank', 'flow', 'call', 'orient', 'returnLevel', 'keepsCycle', 'wordsAreData', 'contour',
+];
+const PARAM_MARKS = [
+  'position', 'expandRole', 'lengthAlong', 'inPlane', 'turnsRotary', 'axis', 'twin', 'keepsRotary', 'frameZero', 'frameCloses', 'machineValue', 'toolOffsetValues', 'programNumber', 'signOf', 'arcCount', 'lengthInForce',
+];
+const SET_MARKS = ['arcDirection', 'compSide', 'cycleReturn', 'planeFromAxisWord'];
+
+describe('the file', () => {
+  it('loads without a problem, fits the schema and stands alone', () => {
+    expect(problems).toEqual([]);
+    expect(db.dialect).toBe('heidenhain-iso');
+    expect('extends' in raw).toBe(false);
+    const validate = testValidator().compile(codesSchema);
+    validate(raw);
+    expect(validate.errors ?? []).toEqual([]);
+  });
+
+  it('has no templates: which file form to write is still open', () => {
+    expect('templates' in raw).toBe(false);
+  });
+
+  it('names each code once, with a label and a help text, and waits for the review of the owner', () => {
+    expect(new Set(db.codes.map((e) => e.code)).size).toBe(db.codes.length);
+    for (const e of db.codes) {
+      expect(e.label.length, e.code).toBeGreaterThan(0);
+      expect((e.description ?? '').length, e.code).toBeGreaterThan(0);
+      expect(e.review, e.code).toBe('pending');
+    }
+  });
+
+  it('marks what no manual page settles as not verified', () => {
+    // D25 stands in one comparison table (640 570);
+    // 640 150 names the polar approach forms and shows no block of them in this format. The last
+    // four are named in a DIN/ISO manual and shown in no block of this format (pages in KEYWORDS).
+    expect(codesWith((e) => e.verify === true)).toEqual([
+      'D25', 'APPR PLT', 'APPR PLN', 'APPR PCT', 'APPR PLCT', 'DEP PLCT',
+      'FMAXT', 'FUNCTION PROG PATH', 'SEL CORR-TABLE', 'FUNCTION CORRDATA',
+    ]);
+  });
+
+  it('gives every group a name the hover can show', () => {
+    for (const e of db.codes) {
+      expect(e.group, e.code).toBeDefined();
+      expect(t(`assistant.group.${e.group}`), `${e.code} ${e.group}`).not.toBe(`assistant.group.${e.group}`);
+    }
+  });
+
+  it('writes its help in the words of this format, and claims nothing for a control without a manual', () => {
+    const texts = [
+      ...db.codes.flatMap((e) => [[e.code, e.label], [e.code, e.description ?? ''], ...(e.params ?? []).map((p) => [`${e.code} ${p.address}`, p.label])]),
+      ...Object.entries(db.addresses).flatMap(([k, a]) => [[k, a.label], [k, a.description ?? '']]),
+    ];
+    for (const [where, text] of texts) {
+      expect(text, where).not.toMatch(/CYCL (DEF|CALL)|TOOL CALL|sub-block|\bLBL\b|\bCC\b|\bcycles? \d|\bR[LR0]\b(?! )|TNC ?7\b/);
+    }
+  });
+
+  it('has no entry for a word that is an address here, so G98 L is not read as a second code', () => {
+    for (const code of ['L', 'T', '%', 'G21', 'G92', 'G94', 'G95', 'G96', 'G97', 'D17', 'G226']) expect(lookupCode(db, code), code).toBeNull();
+    for (const address of ['L', 'T', '%', '#', 'I', 'J', 'K', 'H', 'P', 'Q', 'QS', 'DL', 'DR', 'LA', 'SPA', 'P1X']) expect(db.addresses[address], address).toBeDefined();
+  });
+});
+
+describe('cycles taken over from the Klartext file', () => {
+  it.each(DERIVED)('%s has the words of %s', (code, from) => {
+    const own = entry(code);
+    const src = source(from);
+    expect(own.group).toBe(src.group);
+    expect(own.sets?.cycle).toBe(src.sets?.cycle);
+    expect([own.tapping, own.pitchFeed]).toEqual([src.tapping, src.pitchFeed]);
+    const words = (e: CodeEntry) => (e.params ?? []).map((p) => [p.address, p.unit, p.min, p.max]);
+    expect(words(own)).toEqual(words(src));
+    expect(words(own).length).toBeGreaterThan(0);
+    const freed = (src.params ?? []).filter((p) => p.required && !param(code, p.address)?.required).map((p) => p.address);
+    expect(sorted(freed)).toEqual(NOT_REQUIRED[code] ?? []);
+    const added = (own.params ?? []).filter((p) => p.required && !src.params?.find((s) => s.address === p.address)?.required);
+    expect(added).toEqual([]);
+  });
+
+  it('takes every Klartext cycle from 200 up, and the ones written by hand are these', () => {
+    const numbers = klartext.codes.flatMap((e) => /^CYCL DEF (\d+)$/.exec(e.code)?.[1] ?? []).map(Number);
+    expect(numbers.filter((n) => n >= 200).sort((a, b) => a - b)).toEqual(SAME);
+    const derived = new Set(DERIVED.map(([g]) => g));
+    const others = codesWith((e) => e.group === 'cycle' && /^G\d/.test(e.code) && !derived.has(e.code) && (e.params?.length ?? 0) > 0);
+    expect(sorted(others)).toEqual(sorted(BY_HAND));
+  });
+
+  it('has no entry that stands for the axis scaling of cycle 26, which this format does not have', () => {
+    // 640z 237: the heading of cycle 26 names no DIN/ISO code, as the ones around it do.
+    expect(codesWith((e) => e.group === 'scaling')).toEqual(['G72']);
+  });
+});
+
+describe('what the marks may say', () => {
+  it('carries no mark a position command acts on', () => {
+    for (const e of RAW) {
+      for (const mark of ENTRY_MARKS) expect(e, `${e.code}`).not.toHaveProperty(mark);
+      for (const mark of SET_MARKS) expect((e.sets ?? {}) as object, `${e.code} sets`).not.toHaveProperty(mark);
+      for (const p of (e.params ?? []) as object[]) for (const mark of PARAM_MARKS) expect(p, `${e.code} params`).not.toHaveProperty(mark);
+    }
+  });
+
+  it('ends a frame with PLANE RESET only; the codes that open one end it by a value', () => {
+    expect(codesWith((e) => frameOf(e) === 'close')).toEqual(['PLANE RESET']);
+    expect(codesWith((e) => frameOf(e) === 'open' && !e.code.startsWith('PLANE'))).toEqual(['G28', 'G72', 'G73', 'G80']);
+  });
+
+  it('knows which words are no feed, no speed and no tool call', () => {
+    // 426 254: G04 F is a time. 426 246: G72 F a factor. 640 231: M103 F a percentage. 426 255: G36 S an angle.
+    expect(entry('G04').fNotFeed).toBe(true);
+    expect(param('G4', 'F')?.unit).toBe('dwell');
+    for (const code of ['G72', 'M103', 'M128', 'M140', 'G80']) expect(entry(code).ownWords, code).toEqual(['F']);
+    expect(entry('G36').ownWords).toEqual(['S']);
+    // 426 96, 104, 256: the T of G99, G51 and G62 changes no tool.
+    for (const code of ['G99', 'G51', 'G62']) expect(entry(code).ownWords, code).toContain('T');
+    // 640 158, 159: the feed of a chamfer or a rounding counts for its block only.
+    // 530a 304: so does the feed of G79:G01.
+    expect(codesWith((e) => e.blockFeed === true)).toEqual(['G24', 'G25', 'G79']);
+  });
+
+  it('keeps speed and feed of a tap together', () => {
+    // 426 175 (G84), 178 (G85), 176 (G206), 179 (G207); 640z 141 (G209).
+    expect(codesWith((e) => e.tapping === true)).toEqual(['G84', 'G85', 'G206', 'G207', 'G209']);
+    // 426 181: G86 cuts a thread, it does not tap.
+    expect(codesWith((e) => e.pitchFeed === true)).toEqual(['G84', 'G85', 'G86', 'G206', 'G207', 'G209']);
+  });
+
+  it('tells the cycles that wait for a call from the calls and from those that act at once', () => {
+    // 530a 300-304; 640z 254, 257, 260: G220, G221 and G224 run the last cycle themselves.
+    expect(codesWith((e) => e.sets?.cycle === 'call')).toEqual(['G79', 'G220', 'G221', 'G224', 'M99']);
+    expect(codesWith((e) => e.sets?.cycle === 'call-modal')).toEqual(['M89']);
+    for (const code of ['G4', 'G28', 'G36', 'G37', 'G53', 'G54', 'G55', 'G62', 'G72', 'G73', 'G80', 'G120', 'G247', 'G270', 'G271', 'G285', 'G400', 'G431', 'G480']) expect(entry(code).sets?.cycle, code).toBeUndefined();
+    for (const code of ['G39', 'G56', 'G60', 'G74', 'G77', 'G83', 'G84', 'G85', 'G86', 'G121', 'G125', 'G127', 'G200', 'G230', 'G272']) expect(entry(code).sets?.cycle, code).toBe('define');
+  });
+});
+
+describe('codes that mean something else than on a Fanuc control', () => {
+  it.each(DIFFERENT)('%s has an entry', (code) => {
+    expect(entry(code).label.length).toBeGreaterThan(0);
+  });
+
+  it('G53 to G59 are no work offsets', () => {
+    // 426 240-243 (G53, G54), 640m 177 (G55), 426 209-212 (G56 to G59).
+    expect(codesWith((e) => e.group === 'offset')).toEqual(['G53', 'G54', 'G247']);
+    expect(axisWordsOf(entry('G53'))).toBeNull();
+    expect(axisWordsOf(entry('G54'))).toBe('data');
+    for (const code of ['G55', 'G56', 'G57', 'G58', 'G59']) expect(entry(code).group, code).toBe('cycle');
+    // 426 139: machine coordinates are M91 and M92.
+    expect(codesWith((e) => axisWordsOf(e) === 'machine')).toEqual(['M91', 'M92']);
+  });
+
+  it('G28 mirrors, G72 scales, G73 turns and G80 tilts', () => {
+    // 426 244, 246, 245, 247-251. G73 cancels the radius compensation (426 245, 530a 468).
+    expect(['G28', 'G72', 'G73', 'G80'].map((c) => entry(c).group)).toEqual(['mirror', 'scaling', 'rotation', 'tilt']);
+    expect([entry('G73').sets, entry('G80').sets]).toEqual([{ radiusComp: 'off' }, undefined]);
+  });
+
+  it('G43 and G44 are radius compensation, and there is no length offset code', () => {
+    // 426 107.
+    for (const code of ['G41', 'G42', 'G43', 'G44']) expect(entry(code).sets, code).toEqual({ radiusComp: 'on' });
+    expect(entry('G40').sets).toEqual({ radiusComp: 'off' });
+    expect(codesWith((e) => e.sets?.lengthComp !== undefined)).toEqual([]);
+  });
+
+  it('G70 and G71 are the units, G98 a label and G99 a tool definition', () => {
+    // 426 388; 426 258; 426 96.
+    expect(codesWith((e) => e.sets?.units !== undefined)).toEqual(['G70', 'G71']);
+    expect([entry('G70').sets?.units, entry('G71').sets?.units]).toEqual(['inch', 'mm']);
+    expect([entry('G98').group, entry('G99').group]).toEqual(['subprogram', 'tool']);
+    expect([entry('G98').modal, entry('G99').modal]).toEqual([undefined, undefined]);
+  });
+
+  it('M98 and M99 are no subprogram codes', () => {
+    // 426 146 (M98), 159 (M99).
+    expect(entry('M98').group).toBe('program');
+    expect(entry('M99').group).toBe('cycle');
+  });
+});
+
+describe('the keywords of the profile', () => {
+  const keywords: string[] = profileJson.syntax.keywords;
+
+  it('describes each of them', () => {
+    expect(keywords.filter((keyword) => lookupCode(db, keyword) === null)).toEqual([]);
+  });
+
+  it('has no BLK FORM alone: the box is written with G30 and G31', () => {
+    // 640 93, 96. Only BLK FORM CYLINDER (640 94) and BLK FORM ROTATION (640 95) stand in a block.
+    expect(keywords.filter((keyword) => keyword.startsWith('BLK FORM'))).toEqual(['BLK FORM CYLINDER', 'BLK FORM ROTATION']);
+    expect(lookupCode(db, 'BLK FORM')).toBeNull();
+  });
+
+  it('says of FAUTO which manuals name it, and that none prints a block with it', () => {
+    expect(entry('FAUTO').verify).toBeUndefined();
+    expect(entry('FAUTO').description).toContain('The manuals of the iTNC 530, TNC 620 and TNC 640 name the word for this format; none of them prints an example block.');
+  });
+
+  it('reads the direction of FUNCTION LIFTOFF as data, not as a target', () => {
+    // 640 371: the X, Y and Z of the block are the parts of a vector.
+    expect(axisWordsOf(entry('FUNCTION LIFTOFF'))).toBe('data');
+  });
+
+  it('says how many M codes a block may have on the two generations', () => {
+    // 640 224: four. 530e 296-297: two. The profile, and so Check Program, counts to four.
+    expect(profileJson.syntax.maxMCodes).toBe(4);
+    expect(db.addresses.M.description).toMatch(/TNC 640 takes up to four .* the iTNC 530 only two/);
+  });
+
+  it('knows a manual page for each of the words added for it', () => {
+    expect(codesWith((e) => e.code in KEYWORDS).sort()).toEqual(Object.keys(KEYWORDS).sort());
+    for (const keyword of Object.keys(KEYWORDS)) expect(keywords, keyword).toContain(keyword);
+  });
+
+  it('says of a formula function that it stands in a formula only', () => {
+    for (const code of FORMULA) {
+      expect(entry(code).group, code).toBe('parameter');
+      expect(entry(code).description, code).toContain(`Used only in a formula, such as Q1 = ${code}`);
+    }
+  });
+
+  it('takes none of them for a move, a cycle or a code that stays in force', () => {
+    // A cycle group would count as a defined cycle: `G79 PAT` calls one, it defines none.
+    for (const code of Object.keys(KEYWORDS)) {
+      expect([entry(code).sets, entry(code).modal], code).toEqual([undefined, undefined]);
+      expect(entry(code).group, code).not.toBe('cycle');
+    }
+    // 640 367: F-TIME is a time, no feed. It is a word of its own, so the block has no F.
+    const words = tokenizeLine('N10 FUNCTION FEED DWELL D-TIME0.5 F-TIME5 *', cp).tokens.filter((t) => t.kind === 'keyword').map((t) => t.address);
+    expect(words).toEqual(['FUNCTION FEED', 'D-TIME', 'F-TIME']);
+  });
+});
+
+describe('groups and modality', () => {
+  it('moves: what stays in force and what counts for its block', () => {
+    // 640 587, where a star marks the blockwise codes; 426 388.
+    for (const code of ['G0', 'G1', 'G2', 'G3', 'G5', 'G6', 'G10', 'G11', 'G12', 'G13', 'G15', 'G16']) {
+      expect([entry(code).group, entry(code).modal], code).toEqual(['motion', true]);
+    }
+    for (const code of ['G4', 'G7', 'G24', 'G25', 'G26', 'G27', 'G29', 'G39', 'G51', 'G79', 'G98', 'G99']) expect(entry(code).modal, code).toBeUndefined();
+    // 426 94, 131: G00 and G10 are the rapid moves.
+    expect(codesWith((e) => e.sets?.motion === 'rapid')).toEqual(['G0', 'G10']);
+  });
+
+  it('the tool axis stands for the working plane', () => {
+    // 640 587-592.
+    expect(['G17', 'G18', 'G19'].map((c) => entry(c).sets?.plane)).toEqual(['XY', 'ZX', 'YZ']);
+    // 426 388: the fourth axis as the tool axis; no page says which plane is left.
+    expect([entry('G20').group, entry('G20').sets]).toEqual(['plane', undefined]);
+  });
+
+  it('dimensions, spindle, feed mode and tool centre point', () => {
+    expect([entry('G90').sets?.distance, entry('G91').sets?.distance]).toEqual(['absolute', 'incremental']);
+    expect(codesWith((e) => e.sets?.spindle === 'on')).toEqual(['M3', 'M4', 'M13', 'M14']);
+    expect(codesWith((e) => e.sets?.spindle === 'off')).toEqual(['M5']);
+    // 640 232; 426 147.
+    expect([entry('M136').sets?.feedUnit, entry('M137').sets?.feedUnit]).toEqual(['per-rev', 'per-minute']);
+    // 640 406-409, 415-420.
+    expect(codesWith((e) => e.sets?.tcp !== undefined)).toEqual(['M128', 'M129', 'FUNCTION TCPM', 'FUNCTION RESET TCPM']);
+    // 426 139: M91 and M92 count for their block.
+    expect([entry('M91').modal, entry('M92').modal]).toEqual([undefined, undefined]);
+  });
+});

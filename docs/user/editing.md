@@ -89,7 +89,9 @@ editor's own, without a message. This also holds when:
   numbered**. When the cursor is on a continuation line, the number comes from the block's
   first line. The same holds when the next line continues this block by its own first mark
   (Okuma `$`): a numbered line in between would take it over;
-- the line is the Klartext `END PGM` line: a block after it is outside the program.
+- the line is the Klartext `END PGM` line: a block after it is outside the program;
+- the line is the last block of a Heidenhain DIN/ISO program (`N99999999 %NAME G71 *`), for
+  the same reason.
 
 **With the suggestion list open.** Enter numbers the line as usual, unless Enter would
 accept a suggestion. That depends on the editor's *accept suggestion on Enter* option: with

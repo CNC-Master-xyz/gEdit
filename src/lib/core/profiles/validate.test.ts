@@ -1133,6 +1133,25 @@ describe('P4h members', () => {
     expect(pathsOf((p) => (syntaxOf(p).extraAxisNames = many))).toEqual(['syntax.extraAxisNames']);
   });
 
+  it('reads syntax.longAddresses as different addresses of 2 to 12 characters, and syntax.positionsUnread as a switch', () => {
+    expect(pathsOf((p) => (syntaxOf(p).longAddresses = ['DR', 'DR2', 'P1X', 'P01']))).toEqual([]);
+    expect(pathsOf((p) => (syntaxOf(p).longAddresses = 'DR'))).toEqual(['syntax.longAddresses']);
+    expect(pathsOf((p) => (syntaxOf(p).longAddresses = ['D', '2D', 'DR-']))).toEqual([
+      'syntax.longAddresses[0]',
+      'syntax.longAddresses[1]',
+      'syntax.longAddresses[2]',
+    ]);
+    expect(pathsOf((p) => (syntaxOf(p).longAddresses = ['DR', 'dr']))).toEqual(['syntax.longAddresses[1]']);
+    expect(pathsOf((p) => (syntaxOf(p).positionsUnread = true))).toEqual([]);
+    expect(pathsOf((p) => (syntaxOf(p).positionsUnread = 'yes'))).toEqual(['syntax.positionsUnread']);
+    expect(pathsOf((p) => (syntaxOf(p).keepUnreadBlocks = true))).toEqual([]);
+    expect(pathsOf((p) => (syntaxOf(p).keepUnreadBlocks = 'yes'))).toEqual(['syntax.keepUnreadBlocks']);
+    expect(pathsOf((p) => (syntaxOf(p).longAddresses = ['SRC_', '_SRC', 'S_C']))).toEqual(['syntax.longAddresses[1]', 'syntax.longAddresses[2]']);
+    expect(pathsOf((p) => (syntaxOf(p).blockEnd = '*'))).toEqual([]);
+    expect(pathsOf((p) => (syntaxOf(p).blockEnd = 'E'))).toEqual(['syntax.blockEnd']);
+    expect(pathsOf((p) => (syntaxOf(p).blockEnd = ''))).toEqual(['syntax.blockEnd']);
+  });
+
   it('reads machineParams.extraAxes and machineParams.builderCodes as offers', () => {
     const decl = (p: Record<string, unknown>): Record<string, unknown> => p.machineParams as Record<string, unknown>;
     expect(pathsOf((p) => (decl(p).extraAxes = { source: 'a manual', verify: true }))).toEqual([]);

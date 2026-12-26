@@ -47,6 +47,7 @@ describe('built-in code databases', () => {
       'fanuc-lathe-b',
       'haas',
       'heidenhain',
+      'heidenhain-iso',
       'mazak',
       'okuma',
       'okuma-mill',
@@ -1394,10 +1395,17 @@ describe('P4b follow-ups (v1.2.0)', () => {
     for (const db of [fanuc.db, heidenhain.db, sinumerik.db, okuma.db]) {
       expect(db.codes.filter((e) => e.call === true && e.sets?.cycle !== undefined).map((e) => e.code), db.dialect).toEqual([]);
     }
+    const BLOCK_FEED: Record<string, string[]> = {
+      // Wave Y (T163): RND and CHF, whose feed applies to the rounding or the chamfer only.
+      heidenhain: ['RND', 'CHF', 'CYCL CALL POS'],
+      // D7.4: G24 and G25, the same two (TNC 640 DIN/ISO programming manual p. 158, 159: after the block
+      // the feed programmed before it is in force again). G79: the feed of `G79:G01 … F500` counts for
+      // the move to the point only (iTNC 530 DIN/ISO manual 340490-04 p. 304).
+      'heidenhain-iso': ['G24', 'G25', 'G79'],
+    };
     for (const raw of Object.values(BUILTIN_CODE_DB_JSON)) {
       const db = load(raw).db;
-      // Wave Y (T163): RND and CHF, whose feed applies to the rounding or the chamfer only.
-      expect(db.codes.filter((e) => e.blockFeed === true).map((e) => e.code), db.dialect).toEqual(db.dialect === 'heidenhain' ? ['RND', 'CHF', 'CYCL CALL POS'] : []);
+      expect(db.codes.filter((e) => e.blockFeed === true).map((e) => e.code), db.dialect).toEqual(BLOCK_FEED[db.dialect] ?? []);
     }
   });
 });

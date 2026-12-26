@@ -1,0 +1,13 @@
+{
+  "profile": "heidenhain-iso",
+  "items": [
+    {"kind":"program","line":1,"text":"%BLOCK_I03 G71","endLine":29},
+    {"kind":"comment","line":2,"text":"WRITTEN FOR GEDIT - SYNTHETIC TEST PROGRAM, NOT FOR A MACHINE"},
+    {"kind":"tool","line":6,"text":"T3","tool":"3","endLine":13},
+      {"kind":"stop","line":13,"text":"G38"},
+    {"kind":"tool","line":14,"text":"T4","tool":"4","endLine":20},
+    {"kind":"tool","line":21,"text":"T5","tool":"5","endLine":29},
+      {"kind":"end","line":27,"text":"M2"},
+      {"kind":"end","line":28,"text":"N99999999"}
+  ]
+}

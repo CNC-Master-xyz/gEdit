@@ -5,8 +5,10 @@
 // rule by rule, and with goldens under `tests/fixtures/transforms/renumber/opt-*` on Fanuc
 // mill and lathe, Okuma and Sinumerik (read by `renumber.test.ts`).
 
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import fanucJson from '$lib/data/profiles/fanuc-gcode.json';
+import heidenhainIsoJson from '$lib/data/profiles/heidenhain-iso.json';
 import { compileProfile } from '$lib/core/profiles/compile';
 import { validateProfile } from '$lib/core/profiles/validate';
 import { hasKey, t } from '$lib/i18n';
@@ -594,5 +596,58 @@ describe('TransformResult.renumbered (§6.6 rule 11)', () => {
     // Spacing alone is no changed number.
     expect(run(FANUC, ['O1000', 'N10 G0 X0', 'N20 M30'], { alignColumn: 8 }).renumbered).toBeUndefined();
     expect(run(KLARTEXT, ['0 BEGIN PGM T MM', '5 L Z+100 R0 FMAX', '9 END PGM T MM'], {}).renumbered).toBeUndefined();
+  });
+});
+
+// D7.4: a Heidenhain DIN/ISO control closes a program with block N99999999 (N999999 on the
+// TNC 426), which repeats the frame of the first line; docs/planning/syntax/syntax-heidenhain-iso.md
+// section 3.1, from the DIN/ISO manuals of the TNC 640 (p. 92-93) and the TNC 426 (p. 73-75).
+describe('the block that closes the program keeps its number (numbering.keepEndNumber)', () => {
+  const ISO = heidenhainIsoJson as unknown as Profile;
+  const iso = compileProfile(ISO);
+  const without = compileProfile({ ...ISO, numbering: { ...ISO.numbering, keepEndNumber: false } });
+
+  it.each(['N99999999 %PART G71 *', 'N999999 %PART G71 *', 'N99999999 PART G71 *'])('%s', (last) => {
+    const lines = ['%PART G71 *', 'N1 G30 G17 X+0 Y+0 Z-20 *', 'N2 T4 G17 S3000 *', last];
+    const result = run(iso, lines, {});
+    expect(result.lines).toEqual(['%PART G71 *', 'N10 G30 G17 X+0 Y+0 Z-20 *', 'N20 T4 G17 S3000 *', last]);
+    expect(result.skipped.map((row) => [row.line, row.message, row.severity])).toEqual([
+      [1, t('ncNumbering.renumber.skippedProgramMarker'), 'info'],
+      [4, t('ncNumbering.renumber.skippedLastBlock'), 'info'],
+    ]);
+    expect(run(without, lines, {}).lines[3]).toBe(last.replace(/^N\d+/, 'N30'));
+  });
+
+  it('numbers a program call and a formula with % as any block', () => {
+    const lines = ['%PART G71 *', 'N1 %PLATE *', 'N2 D00 Q1 P01 +5 *', 'N3 Q2 = 7 % 3 *', 'N4 %:PGM: "TNC:\\SUB.I" *', 'N99999999 %PART G71 *'];
+    expect(run(iso, lines, {}).lines).toEqual([
+      '%PART G71 *',
+      'N10 %PLATE *',
+      'N20 D00 Q1 P01 +5 *',
+      'N30 Q2 = 7 % 3 *',
+      'N40 %:PGM: "TNC:\\SUB.I" *',
+      'N99999999 %PART G71 *',
+    ]);
+  });
+
+  it('starts again in the next program of the file', () => {
+    const lines = ['%A G71 *', 'N1 G90 *', 'N99999999 %A G71 *', '%B G71 *', 'N1 G90 *', 'N2 M30 *', 'N99999999 %B G71 *'];
+    expect(run(iso, lines, {}).lines).toEqual([
+      '%A G71 *', 'N10 G90 *', 'N99999999 %A G71 *', '%B G71 *', 'N10 G90 *', 'N20 M30 *', 'N99999999 %B G71 *',
+    ]);
+  });
+
+  it('does not count the block for Every nth block and Fit to the maximum', () => {
+    const lines = ['%A G71 *', 'N1 G90 *', 'N2 G40 *', 'N3 M30 *', 'N99999999 %A G71 *'];
+    expect(run(iso, lines, { everyNth: 2 }).lines).toEqual(['%A G71 *', 'N10 G90 *', 'G40 *', 'N20 M30 *', 'N99999999 %A G71 *']);
+    // Three blocks from 10 to 50: a step of 20. With the last block counted it would be 13.
+    expect(run(iso, lines, { fitToMax: true, max: 50 }).lines).toEqual([
+      '%A G71 *', 'N10 G90 *', 'N30 G40 *', 'N50 M30 *', 'N99999999 %A G71 *',
+    ]);
+  });
+
+  it('numbers the lines that continue a cycle not at all', () => {
+    const lines = ['%A G71 *', 'N1 G200 DRILLING', 'Q200=2', 'Q201=-20 *', 'N2 M30 *', 'N99999999 %A G71 *'];
+    expect(run(iso, lines, {}).lines).toEqual(['%A G71 *', 'N10 G200 DRILLING', 'Q200=2', 'Q201=-20 *', 'N20 M30 *', 'N99999999 %A G71 *']);
   });
 });

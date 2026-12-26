@@ -69,7 +69,7 @@ describe('the bundle', () => {
 
   it('every built-in profile extension that is registered is one the profiles claim', () => {
     const claimed = new Set<string>();
-    for (const file of ['brother', 'fanuc-gcode', 'fanuc-lathe', 'haas', 'heidenhain-klartext', 'mazak', 'okuma-osp', 'okuma-osp-mill', 'sinumerik', 'sinumerik-mill']) {
+    for (const file of ['brother', 'fanuc-gcode', 'fanuc-lathe', 'haas', 'heidenhain-iso', 'heidenhain-klartext', 'mazak', 'okuma-osp', 'okuma-osp-mill', 'sinumerik', 'sinumerik-mill']) {
       let profile: any;
       try {
         profile = json(`src/lib/data/profiles/${file}.json`);

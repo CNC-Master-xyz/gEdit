@@ -528,6 +528,22 @@ impl<P> Setup<'_, P> {
     }
 }
 
+/// `syntax.positionsUnread`: gEdit does not read the positions of this dialect's programs.
+pub fn positions_unread(profile: &Json) -> bool {
+    profile.get("syntax").get("positionsUnread").is_true()
+}
+
+/// Why a command that needs the positions does not run under `profile`, or `None` when it may.
+pub fn positions_refusal(profile: &Json) -> Option<String> {
+    positions_unread(profile).then(|| {
+        let name = or_json(profile.get("name"), profile.get("id"));
+        format!(
+            "gEdit does not read the positions of {} programs yet.",
+            name.as_str().unwrap_or("these")
+        )
+    })
+}
+
 /// The checks every command makes before it reads a block. `make` builds the form from
 /// `(values, profile, context)` or answers the plain text of what is wrong. A failure is the
 /// refusal on stderr, with the command's name `script`.

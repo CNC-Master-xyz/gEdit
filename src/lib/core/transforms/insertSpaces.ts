@@ -26,6 +26,10 @@
 // it was and listed in the results panel. Inserting a space is about as safe as an NC
 // edit gets, but "about as safe" is not a thing a transform may rely on.
 //
+// **A block with text gEdit does not read** (`syntax.keepUnreadBlocks`, Heidenhain DIN/ISO): a file
+// name without quotes in it would be torn apart letter by letter, and a control reads another name
+// then. The block is kept and listed.
+//
 // **A dialect that already separates its words inserts nothing at all.** The guard above
 // cannot catch that case, because the extra space is *legal* — the line reads back with
 // the same tokens. Klartext `3 LBL0` came back as `3 LBL 0` and `REP5` as `REP 5`: the
@@ -37,6 +41,7 @@
 import type { Located, Msg } from '$lib/app/types';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import type { LineState, NcToken, TokenKind } from '$lib/core/nc/types';
+import { hasUnreadText, keepsUnreadBlocks } from '$lib/core/nc/unreadText';
 import type { CompiledProfile } from '$lib/core/profiles/types';
 import { t } from '$lib/i18n';
 import { stateBefore } from './fragment';
@@ -114,6 +119,7 @@ export const insertSpaces: TransformDef = {
       return { lines: lines.slice(), summary: { key: 'ncCleanup.insertSpaces.summaryNone' }, skipped: [], warnings: [] };
     }
 
+    const keepUnread = keepsUnreadBlocks(ctx.cp);
     const out: string[] = new Array<string>(lines.length);
     const skipped: Located[] = [];
     // The state `lines[0]` begins in: a selection that starts inside a Klartext `~`
@@ -136,6 +142,11 @@ export const insertSpaces: TransformDef = {
       }
       if (offsets.length === 0) {
         out[i] = line;
+        continue;
+      }
+      if (keepUnread && hasUnreadText(tokens, ctx.cp)) {
+        out[i] = line;
+        skipped.push({ line: ctx.firstLine + i, message: t('ncCleanup.unreadBlock'), severity: 'warning' });
         continue;
       }
 

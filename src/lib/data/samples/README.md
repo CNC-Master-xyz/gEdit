@@ -12,5 +12,5 @@ changes the preview:
 - `{note:TEXT}` a comment holding TEXT, in the draft's comment marks;
 - `{skip}` the draft's block skip mark.
 
-The file name is `<grammar>-<machine type>.nc`; there is one for each of the four grammars (`iso`,
-`klartext`, `okuma`, `sinumerik`) and the two machine types (`mill`, `lathe`).
+The file name is `<grammar>-<machine type>.nc`; there is one for each of the five grammars (`iso`,
+`heidenhain-iso`, `klartext`, `okuma`, `sinumerik`) and the two machine types (`mill`, `lathe`).

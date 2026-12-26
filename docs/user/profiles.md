@@ -1,12 +1,12 @@
 # Your own profiles and code files
 
-The ten [dialect profiles](dialects.md) that come with gEdit cover the controls. They do
+The eleven [dialect profiles](dialects.md) that come with gEdit cover the controls. They do
 not cover **your shop**: the folder where lathe 2's programs land, the step your post
 numbers in, the M codes your machine builder added to a control, the way you want a
 dialect to behave while you type. For that you can write two kinds of small files of your
 own:
 
-- a **profile**, which starts from one of the ten (or from another profile of yours) and
+- a **profile**, which starts from one of the eleven (or from another profile of yours) and
   changes only what differs;
 - a **code file**, which adds your own G and M codes, with a short description each, to the
   hover help and the completion list.
@@ -17,7 +17,7 @@ can copy them to another computer.
 
 ## In brief
 
-- A **profile** starts from one of the ten dialects (or from another profile of yours) and changes only what differs: the folder or extension its programs come in, the numbering step, the typing options, colours.
+- A **profile** starts from one of the eleven dialects (or from another profile of yours) and changes only what differs: the folder or extension its programs come in, the numbering step, the typing options, colours.
 - A **code file** adds your own G and M codes, with a description each, to the hover and the completion. It can hold your templates too.
 - A profile describes how a program is **written**. How a control **reads** it (what `X50` is worth, the G-code system) belongs in a [machine configuration](machines.md).
 - Manage them on **Settings ▸ Profiles**: new, edit in a form with a live preview, import, export, and **Test Profile on Document**, which shows what every rule finds in the open program.
@@ -116,7 +116,7 @@ lists three things:
   quieter line and is not counted as a problem. A row lists at most 50 problems and 50 notes,
   and says how many more there are.
 - **Your code files** — the same for `codes/`.
-- **Built-in profiles** — the ten, for reference. Their rows only offer **New profile from
+- **Built-in profiles** — the eleven, for reference. Their rows only offer **New profile from
   this…**.
 
 | Button | What it does |
@@ -177,7 +177,7 @@ finished profile:
 | `id` | The profile's identity. Lower case, no spaces, **different from the id of every built-in profile** and from that of every other profile of yours. It is what a [machine configuration](machines.md) refers to, so do not change it later |
 | `name`, `shortName` | What the dialect picker calls the profile, and what the status bar shows (`Lathe 2`). Both are yours to choose, and a profile that starts from another must give its own — it cannot inherit them |
 | `version` | Leave it at `1` |
-| `extends` | The profile this one starts from: one of the ten (`fanuc-gcode`, `haas`, `mazak`, `brother`, `fanuc-lathe`, `heidenhain-klartext`, `okuma-osp`, `okuma-osp-mill`, `sinumerik`, `sinumerik-mill`) or another file of yours. A chain may be four profiles long |
+| `extends` | The profile this one starts from: one of the eleven (`fanuc-gcode`, `haas`, `mazak`, `brother`, `fanuc-lathe`, `heidenhain-klartext`, `heidenhain-iso`, `okuma-osp`, `okuma-osp-mill`, `sinumerik`, `sinumerik-mill`) or another file of yours. A chain may be four profiles long |
 | `codes` | Which set of G and M codes the hover and the completion read. Left out, the profile uses its parent's. Here it names the code file `shop-lathe` from the [next section](#a-set-of-your-own-with-an-m-code-table) |
 | `detect` | How a program comes to be read with this profile: [below](#when-your-profile-is-used) |
 | `numbering` | The renumbering defaults: here the first block is `N5` and the step 5. Everything not written here stays as the parent has it (skipped lines, the limit, jumps that follow a renumber) |
@@ -288,7 +288,7 @@ whether it carries the group the field needs). The rarely used fields are behind
   not save.
 - **Live preview.** To the right of the fields a small read-only editor shows a short sample
   program written for this editor, of the profile's dialect and machine type (milling or turning;
-  one for each of ISO, Klartext, Okuma and Sinumerik). It is coloured with the profile **as you are
+  one for each of ISO, Heidenhain DIN/ISO, Klartext, Okuma and Sinumerik). It is coloured with the profile **as you are
   changing it**: change the comment mark, a block-number letter or a colour and the sample follows
   within a third of a second. The sample writes its comment, block numbers and block skip the
   way the profile does. If what you typed is not valid, the preview keeps the last version that
@@ -353,7 +353,7 @@ list of entries.
 
 | The file is called | It is | |
 |---|---|---|
-| The name of a built-in set — `fanuc`, `haas`, `mazak`, `brother`, `fanuc-lathe`, `fanuc-lathe-b`, `okuma`, `okuma-mill`, `sinumerik`, `heidenhain` | An **addition** to that set | Its entries are laid over the built-in ones, for the profile that reads the set and for every profile that starts from it. It does not say `extends` |
+| The name of a built-in set — `fanuc`, `haas`, `mazak`, `brother`, `fanuc-lathe`, `fanuc-lathe-b`, `okuma`, `okuma-mill`, `sinumerik`, `heidenhain`, `heidenhain-iso` | An **addition** to that set | Its entries are laid over the built-in ones, for the profile that reads the set and for every profile that starts from it. It does not say `extends` |
 | Any other name (`shop-lathe`) | A **set of its own** | It starts from the set named in `extends` (which it must say) and adds its own entries. A profile uses it by naming it in `codes` |
 
 In both, **`dialect` must be the file name without `.json`**. gEdit offers the right
@@ -590,6 +590,20 @@ in between (picking the one it already sits on counts: it stays there, and gEdit
 **kept**; it is listed as unusable on the Machines page and works again when the profile is
 back.
 
+## Packed words, the end of a block and unread positions
+
+Some members of a profile exist for dialects such as
+[Heidenhain DIN/ISO](dialects.md#heidenhain-diniso), and a profile of yours can use them too.
+The form shows them as advanced settings.
+
+| Member | |
+|---|---|
+| `syntax.longAddresses` | Addresses of more than one character in a program whose words are packed (`DR`, `DR2`, `MB`, `P01`), so that `MB40` is read as the one word `MB` with the value 40, not as `M` and a `B` axis at 40. At most 200, each a letter followed by letters or digits, 2 to 12 characters, and a `_` may stand at the end (`SRC_`). Only used when words are not separated by blanks |
+| `syntax.blockEnd` | One character that may close a block, `*` on Heidenhain DIN/ISO; no letter, digit or blank. At the end of a line it is no part of the value before it |
+| `syntax.keepUnreadBlocks` | `true` when a program writes names without quotes in blocks gEdit does not read. Scale Spindle Speeds, Insert Spaces and Convert Case then leave a block with unread text as written and list it, and Check Program counts no words in it |
+| `syntax.positionsUnread` | `true` when gEdit reads the words of this kind of program but not the positions they give. Translate, Rotate, Mirror, Address Arithmetic, Expand Drilling Cycles, Scale Feed Rates, Extents, Statistics and Time and the Backplot then refuse the program and say why |
+| `numbering.keepEndNumber` | `true`: the block that closes the program (`program.end`) keeps its number when the blocks are renumbered, for a control that knows its last block by the number |
+
 ## Data entry: where N is not a block number
 
 On a Fanuc control the lines between `G10 L52` and `G11` write parameters, and `N` is the
@@ -701,7 +715,7 @@ it: the machine arrives, but it cannot be used until the profile is there.
 
 - It is **data**. It describes how a program is written; it cannot run code. A computation
   over a program is a [script](scripts.md).
-- It starts from one of the ten dialects. It can change how that dialect's lines are
+- It starts from one of the eleven dialects. It can change how that dialect's lines are
   recognised, numbered and explained, but a control gEdit knows nothing about is still read
   by the closest dialect ([Other controls](dialects.md#other-controls)).
 - It describes the **program**, not the machine. Number reading, G-code systems and

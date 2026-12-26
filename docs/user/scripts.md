@@ -204,6 +204,14 @@ A script of yours with the same file name as one of them (a `tool_list.py`, say)
 your own script: it is listed on the **Scripts** tab beside the built-in command on the
 **Tools** tab, and neither replaces the other.
 
+**Commands that need positions.** On a dialect whose positions gEdit does not read
+([Heidenhain DIN/ISO](dialects.md#heidenhain-diniso), or a profile of yours that says
+`syntax.positionsUnread`), Scale feed rates, Expand Drilling Cycles, Extents, Statistics and
+Time, Address arithmetic, Translate, Rotate, Mirror and the Backplot refuse the whole program,
+before any form opens: *gEdit does not read the positions of Heidenhain DIN/ISO programs
+yet.* (The message names your dialect, and in the app also the command that did not run.) This
+holds wherever the command is started from, and for `gedit-nc run`.
+
 `Settings ▸ Scripts ▸ Show the built-in commands` decides whether the built-in
 commands are listed at all. Turned off, the Tools tab has no group of them and the palette
 and the picker do not offer them; turn it on again to have them back.
@@ -371,7 +379,7 @@ by the thread's pitch, so scaling one without the other cuts a different thread.
 every speed word of a tapping block — a tapping code of the block itself, a modal tapping
 cycle in force (Fanuc `G84`, Sinumerik `G331`…), a tapping mode in force (Fanuc `G63` until
 `G61`/`G62`/`G64`), a modal call of a tapping cycle while it repeats (`MCALL CYCLE840`), or a
-tapping cycle a keyword defines (Klartext `CYCL DEF 207`) while a call of the database's
+tapping cycle a keyword or word defines (Klartext `CYCL DEF 207`, DIN/ISO `G207`) while a call of the database's
 `cycle` group that starts nothing runs it (`CYCL CALL`, `M99`, `M89`; a later `CYCL DEF`
 under the same keyword, such as another parameter set of 207, does not end it) — plus, for a
 tapping block with no speed word of its own, the speed word written last before it, of
@@ -459,6 +467,10 @@ no tool. A six-digit Okuma `T010203` is nose-radius set 01, station 02 and offse
 list has no such column. On a Fanuc mill, `T0` followed by `M6` is an unload — no tool T0 —
 even when the two are on separate lines.
 
+On Heidenhain DIN/ISO every `T` word is a call, with no `M6`, except in a tool definition
+(`G99`), a preselection (`G51`), `G62` and `M124`. `TOOL CALL "NAME"` in turning mode is a call too. A `T` in
+the name of a file or a table, in a text or in an operand of the PLC is no tool.
+
 On an Okuma machining centre the tool is the `T` in the `M06` block, or the last one before it;
 a `T` alone only prepares the next tool.
 
@@ -544,7 +556,7 @@ data the dialect does not have is not run; the general checks run on every diale
 
 | Check | Severity | What it finds |
 |---|---|---|
-| **Program frame** | error, warning | A program that runs into the next start marker or the closing `%` with no end code; code after the end or after the closing `%`, which never runs; the end written twice; a tape with only one `%`. Also a file that stops short: a Klartext program with no `END PGM`, or with an `END PGM` that names another program than its `BEGIN PGM`; a Sinumerik main program (`.MPF`, or no header) that has no `M30`, `M2`, `M17` or `RET` anywhere. One row, on the last line. A Sinumerik subprogram (`.SPF`, `_SPF` or `PROC`, or a file whose first line is a commented subprogram header `;%_N_<name>_SPF`) is not judged, because it may end at its last block; nor is an untitled document, a main program whose last block is an unconditional jump (`GOTOB`, `GOTOF`, `GOTO`), or the data section of an archive (`%_N_<n>_<m>_MPF`, `<m>` not 0) On Brother, a list of `M98 P…` calls behind `M30` is allowed. |
+| **Program frame** | error, warning | A program that runs into the next start marker or the closing `%` with no end code; code after the end or after the closing `%`, which never runs; the end written twice; a tape with only one `%`. Also a file that stops short: a Klartext program with no `END PGM`, or with an `END PGM` that names another program than its `BEGIN PGM`; a Sinumerik main program (`.MPF`, or no header) that has no `M30`, `M2`, `M17` or `RET` anywhere. One row, on the last line. A Sinumerik subprogram (`.SPF`, `_SPF` or `PROC`, or a file whose first line is a commented subprogram header `;%_N_<name>_SPF`) is not judged, because it may end at its last block; nor is an untitled document, a main program whose last block is an unconditional jump (`GOTOB`, `GOTOF`, `GOTO`), or the data section of an archive (`%_N_<n>_<m>_MPF`, `<m>` not 0) On Brother, a list of `M98 P…` calls behind `M30` is allowed. On Heidenhain DIN/ISO: a program with no last block (`N99999999 %NAME G71 *`), also when it has an `M2` or `M30`, or whose last block names another program. |
 | **Spindle** | warning | A cut while the spindle is stopped (the row names the code that stopped it; a Klartext `L` with no coordinate word is no cut, and the words of a cycle definition written behind a bare `L`, such as `L CYCL DEF 32.1 T0.05`, are not read as a move), or a cut before the program starts a spindle. The second is reported only in a program that starts a spindle somewhere, because a subprogram runs under its caller's spindle |
 | **Spindle after tool change** | warning | The first cut after a tool change with no spindle start in between. Only on a machining centre, whose tool change stops the spindle; a turret does not |
 | **Tool change in a cycle** | warning | A tool change while a modal cycle, or a modal call such as `MCALL` or Klartext `M89`, is in force |
@@ -794,6 +806,7 @@ that stopped it is listed with its line and its reason.
 | **Mazak EIA/ISO** | none |
 | **Brother** | `G73`, `G83` (with `X`, `Y`, `Z`, `R`, `Q`, `F`, `K` only), `G81` (`X`, `Y`, `Z`, `R`, `F`, `K`), `G82` (the same and `P`) |
 | **Heidenhain Klartext** | cycles `200` (drilling) and `201` (reaming), called with `M99`, `CYCL CALL` or `CYCL CALL POS` |
+| **Heidenhain DIN/ISO** | none: the command [refuses](#the-built-in-commands) |
 | **Sinumerik** | `CYCLE81`, `CYCLE82`, `CYCLE83` (with `VARI=1`), `CYCLE85`, `CYCLE86`, `CYCLE89`, also under `MCALL` |
 
 **What it writes.** On Fanuc, a cycle block and every block that runs the cycle again
@@ -2032,7 +2045,7 @@ never has to.
 | `envelope` | `true` if stdout is a JSON object with the text, a message and findings ([The output](#the-output)) |
 | `[[params]]` | One block for each question the form asks ([Parameters](#parameters)) |
 
-`profiles` lists dialect ids — `fanuc-gcode`, `haas`, `mazak`, `brother`, `fanuc-lathe`, `heidenhain-klartext`,
+`profiles` lists dialect ids — `fanuc-gcode`, `haas`, `mazak`, `brother`, `fanuc-lathe`, `heidenhain-klartext`, `heidenhain-iso`,
 `okuma-osp`, `okuma-osp-mill`, `sinumerik`, `sinumerik-mill` — compared exactly: a script for `fanuc-gcode` is
 not offered on `fanuc-lathe`, `haas`, `mazak` or `brother`, and one for `sinumerik` is not offered on `sinumerik-mill`. An
 empty list means every dialect, and an id gEdit does not know is not reported.
@@ -2168,6 +2181,11 @@ everything, and for a selection that starts on line 1; both are **absent** when 
 50,000 lines or about 4 MB of text would have to be sent. A script that needs them and finds
 them missing should say so rather than guess. `followingLines` is `[]` for a selection that
 ends at the end of the document.
+
+`profile` is the dialect profile as gEdit reads it. A script that moves or computes positions
+should stop when `profile["syntax"].get("positionsUnread")` is true: gEdit does not read the
+positions of that dialect (Heidenhain DIN/ISO), and it cannot call a built-in command to do
+it for you.
 
 Also set for you: `PYTHONUTF8=1` and `PYTHONIOENCODING=utf-8` (so comments with umlauts
 survive on Windows), and `PYTHONDONTWRITEBYTECODE=1`, which keeps `__pycache__` out of your

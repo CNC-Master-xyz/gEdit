@@ -19,6 +19,9 @@
 //
 // D7.1: `okuma-mill` stands on its own and does not extend `okuma`: on the machining centre the
 // same numbers mean other things (G54 to G59 are tool lengths, G81 to G89 are drilling cycles).
+//
+// D7.4: `heidenhain-iso` stands on its own too. It has no templates and no marks for moving or
+// resolving positions, because gEdit does not read the positions of that format yet.
 
 import brother from './brother.json';
 import fanuc from './fanuc.json';
@@ -26,6 +29,7 @@ import fanucLathe from './fanuc-lathe.json';
 import fanucLatheB from './fanuc-lathe-b.json';
 import haas from './haas.json';
 import heidenhain from './heidenhain.json';
+import heidenhainIso from './heidenhain-iso.json';
 import mazak from './mazak.json';
 import okuma from './okuma.json';
 import okumaMill from './okuma-mill.json';
@@ -41,6 +45,7 @@ export const BUILTIN_CODE_DB_JSON: Readonly<Record<string, unknown>> = {
   'fanuc-lathe': fanucLathe,
   'fanuc-lathe-b': fanucLatheB,
   heidenhain,
+  'heidenhain-iso': heidenhainIso,
   okuma,
   'okuma-mill': okumaMill,
   sinumerik,

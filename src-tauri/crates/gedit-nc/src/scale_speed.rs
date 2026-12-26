@@ -15,8 +15,10 @@ use crate::decimal::{Context, Decimal};
 use crate::json::Json;
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::modal::{self, py_str, FeedModeTracker};
+use crate::re::Regex;
 use crate::run::{self, count_text, lower_first, thousands, Decimals, Finding, Findings};
 use crate::script::{self, Outcome};
+use crate::unread;
 use crate::word_marks::{set_spindle_word, Angle};
 
 /// The command's name in its errors.
@@ -102,6 +104,9 @@ struct Params {
     main_spindle: Option<String>,
     /// Words whose value is a cutting speed of their own ([`Params::use_codes`]).
     surface_words: HashSet<String>,
+    /// `syntax.keepUnreadBlocks`: the axis letters, for [`unread::has_unread_text`];
+    /// `None` on every dialect that does not set it.
+    unread_axes: Option<HashSet<String>>,
 }
 
 fn decimal_of_param(text: &Option<String>) -> Result<Option<Decimal>, String> {
@@ -185,6 +190,7 @@ impl Params {
                 .filter(|main| !main.is_empty())
                 .map(str::to_string),
             surface_words: HashSet::new(),
+            unread_axes: unread::axes_of(profile),
         })
     }
 
@@ -232,6 +238,8 @@ struct Counts {
     tap: i64,
     tap_elsewhere: i64,
     data: i64,
+    /// Words of a block that holds text gEdit does not read (`syntax.keepUnreadBlocks`).
+    unread: i64,
     skipped: HashMap<&'static str, i64>,
 }
 
@@ -657,6 +665,61 @@ fn list_call_speeds(
     }
 }
 
+/// `(line of the cycle call, its code)`: the first cycle call that runs a cycle no line of this
+/// program defines, behind a call of another program. That program may define a tap, and a speed
+/// changed here is the speed it runs at. `None` where cycles are not defined apart from their call.
+fn call_of_unseen_cycle(
+    lines: &[String],
+    cp: &CompiledProfile,
+    codes: &Rc<CodeEntries>,
+    preceding: Option<&[String]>,
+    base_line: i64,
+) -> Option<(i64, String)> {
+    if !codes
+        .iter()
+        .any(|entry| entry.sets.text("cycle") == Some("define"))
+    {
+        return None;
+    }
+    let calls: Vec<&Regex> = cp
+        .patterns
+        .outline
+        .iter()
+        .filter(|(kind, _)| kind.as_str() == Some("subprogram-call"))
+        .map(|(_, regex)| regex)
+        .collect();
+    let above = preceding.unwrap_or(&[]);
+    let all: Vec<&str> = above.iter().chain(lines).map(String::as_str).collect();
+    let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes));
+    let mut called = false;
+    let mut found: Option<(i64, String)> = None;
+    let mut reader = BlockReader::new(cp, None);
+    let mut walk = reader.blocks(&all, 0);
+    while let Some(mut block) = walk.next_block() {
+        for line in block.iter_mut() {
+            block::read_line(&mut tracker, line, true, true);
+            for (entry, _) in &line.written {
+                match codes.of(entry).sets.text("cycle") {
+                    // One definition in the text is enough: the file is read, taps included.
+                    Some("define") => return None,
+                    Some("call" | "call-modal") if called && found.is_none() => {
+                        let number = base_line + line.index as i64 - above.len() as i64;
+                        let code = entry.get("code").as_str().unwrap_or("").to_string();
+                        found = Some((number, code));
+                    }
+                    _ => {}
+                }
+            }
+            if !called {
+                let text: Vec<char> = all[line.index].chars().collect();
+                let masked: Vec<char> = lex::mask_chars(&text, cp).chars().collect();
+                called = calls.iter().any(|call| call.search(&masked).is_some());
+            }
+        }
+    }
+    found
+}
+
 /// How a tap's speed was found: a word of the tapping block, or the speed in force.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum How {
@@ -791,6 +854,17 @@ fn moves_axis(tokens: &[Token], axes: &HashSet<String>) -> bool {
     })
 }
 
+/// Whether the line writes a position, with its value: a word of `addresses`, or a polar one
+/// (`PR+10`, `PA+30`). The `Z` of `TOOL CALL 5 Z` is none.
+fn writes_position(tokens: &[Token], addresses: &HashSet<String>) -> bool {
+    tokens.iter().any(|token| {
+        let address = upper(token.address.as_deref().unwrap_or(""));
+        token.kind == Kind::Word
+            && !token.value_text.as_deref().unwrap_or("").is_empty()
+            && (addresses.contains(&address) || address == "PR" || address == "PA")
+    })
+}
+
 /// Whether `code` is another definition under the keyword that defined `armed`
 /// (`CYCL DEF 7` after `CYCL DEF 207`).
 fn another_definition(code: &str, armed: &str) -> bool {
@@ -858,12 +932,28 @@ fn tap_speeds(
     }
     let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes));
     block::power_on_state(&mut tracker, cp);
+    let calls: Vec<&Regex> = cp
+        .patterns
+        .outline
+        .iter()
+        .filter(|(kind, _)| kind.as_str() == Some("subprogram-call"))
+        .map(|(_, regex)| regex)
+        .collect();
     let axes = axis_letters(&cp.profile);
+    let mut positions = axes.clone();
+    if run::positions_unread(&cp.profile) {
+        // Heidenhain DIN/ISO writes a polar position with these; whether they are one here is
+        // not known, and a tap under `M89` runs at it.
+        positions.extend(["R", "H"].map(str::to_string));
+    }
     let first = above.len() as i64;
     // `(index, value start)` of the speed word written last, whichever spindle it names.
     let mut last: Option<(i64, usize)> = None;
-    // `(code, line)` of a tapping cycle a keyword defined, until another cycle is.
+    // `(code, line)` of a tapping cycle a keyword (`CYCL DEF 207`) or a word that only defines
+    // (`G207`) has defined, until another cycle is.
     let mut armed: Option<(String, i64)> = None;
+    // Whether a modal call (`M89`) runs the armed cycle at every position that follows.
+    let mut at_positions = false;
     // `(code, line)` while a modal call of a tapping call repeats.
     let mut repeat: Option<(String, i64)> = None;
     let mut angle: Angle = None;
@@ -878,6 +968,8 @@ fn tap_speeds(
         let mut runs = false;
         // Whether the block writes a tapping code or moves an axis.
         let mut acts = false;
+        let mut position = false;
+        let at_position = at_positions;
         for line in block.iter_mut() {
             block::read_line(&mut tracker, line, true, true);
             flags.add(&tracker, line);
@@ -887,9 +979,11 @@ fn tap_speeds(
                 let code = entry.get("code").as_str().unwrap_or("");
                 let cycle = codes.of(entry).sets.text("cycle");
                 if matches!(cycle, Some("start") | Some("define")) {
-                    let defined =
-                        *kind == Kind::Keyword && !codes.of(entry).modal && codes.of(entry).tapping;
+                    let defined = (*kind == Kind::Keyword || cycle == Some("define"))
+                        && !codes.of(entry).modal
+                        && codes.of(entry).tapping;
                     armed = defined.then(|| (code.to_string(), number));
+                    at_positions = false;
                 } else if entry.get("group").as_str() == Some("cycle") {
                     // Another definition under the keyword that defined the armed cycle is
                     // active on definition: it calls nothing.
@@ -898,7 +992,16 @@ fn tap_speeds(
                             continue;
                         }
                     }
+                    // A cycle word that calls nothing: `G62` sets a tolerance, `G420` measures.
+                    if *kind == Kind::Word && cycle.is_none() {
+                        continue;
+                    }
                     runs = true;
+                    match cycle {
+                        Some("call-modal") => at_positions = true,
+                        Some("call") => at_positions = false,
+                        _ => {}
+                    }
                 }
             }
             let keywords = line.written.iter().any(|(entry, kind)| {
@@ -920,12 +1023,21 @@ fn tap_speeds(
                         (code, number)
                     });
             }
+            // What a called program or program part does is not followed: it may run the cycle.
+            if armed.is_some() && !runs && !calls.is_empty() {
+                let text: Vec<char> = all[line.index].chars().collect();
+                let masked: Vec<char> = lex::mask_chars(&text, cp).chars().collect();
+                runs = calls.iter().any(|call| call.search(&masked).is_some());
+            }
+            position = position || writes_position(&line.tokens, &positions);
             acts =
                 acts || moves_axis(&line.tokens, &axes)
                     || line.written.iter().any(|(entry, _)| {
                         codes.of(entry).tapping || codes.of(entry).tapping_elsewhere
                     });
         }
+
+        runs = runs || (at_position && at_positions && position && flags.data_code.is_none());
 
         let number = base_line + block[0].index as i64 - first;
         let mut code: Option<String> = if acts {
@@ -1656,7 +1768,44 @@ fn walk(
             let tokens = &line.tokens;
             let number = base_line + index;
             let mut edits: Vec<(usize, usize, String)> = Vec::new();
+            let unread_text = params
+                .unread_axes
+                .as_ref()
+                .is_some_and(|axes| unread::has_unread_text(tokens, axes));
             for word in speed_words(tokens, params) {
+                // A dialect that is read in part: an `S` in text gEdit does not read, in a formula
+                // or behind the code of a cycle may be a piece of a name. It is left and said; a
+                // lone `S` with no value is a letter of that text and nothing to say.
+                if params.unread_axes.is_some() {
+                    let reason = if unread_text {
+                        Some("gEdit does not read every word of this block, so it may be part of a name")
+                    } else if unread::is_behind_operator(tokens, word.value) {
+                        Some("it stands in a formula")
+                    } else if code_with(&line.entries, |entry| {
+                        codes.of(entry).sets.text("cycle") == Some("define")
+                    })
+                    .is_some()
+                    {
+                        Some(
+                            "it stands in the definition of a cycle, so it may be part of the name",
+                        )
+                    } else {
+                        None
+                    };
+                    if let Some(reason) = reason {
+                        let value = &tokens[word.value];
+                        if value.value_text.as_deref().unwrap_or("").is_empty() {
+                            continue;
+                        }
+                        counts.unread += 1;
+                        findings.add(
+                            number,
+                            "warning",
+                            format!("{} is left as written: {}.", word.name, reason),
+                        );
+                        continue;
+                    }
+                }
                 // A word a code of the block owns (`ownWords`, `M19 S90`) is that code's
                 // value, not a speed: it is left as written and said.
                 if let Some(owner) = flags.own_word_of(line.index, word.value) {
@@ -1850,6 +1999,22 @@ fn walk(
         }
     }
 
+    if counts.changed > 0 {
+        let above = primed.then_some(preceding);
+        if let Some((line, code)) = call_of_unseen_cycle(lines, cp, codes, above, base_line) {
+            findings.add(
+                line,
+                "warning",
+                format!(
+                    "{} calls a cycle that this program does not define, so a program called \
+                     above may define it, and this run does not read that program. If it is a \
+                     tapping cycle, its feed was written for the old speed: check it by hand.",
+                    code
+                ),
+            );
+        }
+    }
+
     if counts.whole > 0 {
         let decimals = match params.decimals {
             Decimals::Count(count) => count,
@@ -1996,6 +2161,13 @@ fn summary(counts: &Counts, findings: &Findings, params: &Params) -> String {
                 "argument or data word",
                 Some("arguments and data words")
             )
+        ));
+    }
+
+    if counts.unread > 0 {
+        parts.push(format!(
+            "{} left as written because gEdit does not read the whole block",
+            count_text(counts.unread, "word", None)
         ));
     }
 

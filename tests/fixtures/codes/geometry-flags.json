@@ -25,6 +25,7 @@
       { "code": "RL", "compSide": "left" },
       { "code": "RR", "compSide": "right" }
     ],
+    "heidenhain-iso": [],
     "mazak": [
       { "code": "G2", "arcDirection": "cw" },
       { "code": "G3", "arcDirection": "ccw" },
@@ -132,6 +133,7 @@
       },
       "comp": {}
     },
+    "heidenhain-iso": { "arc": {}, "comp": {} },
     "mazak": {
       "arc": {},
       "comp": {
@@ -193,6 +195,7 @@
     "mazak": {},
     "brother": {},
     "heidenhain-klartext": { "DR+": "ccw", "DR-": "cw" },
+    "heidenhain-iso": {},
     "okuma-osp": {},
     "okuma-osp-mill": {},
     "sinumerik": {},

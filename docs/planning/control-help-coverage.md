@@ -7,7 +7,8 @@ round that took the built-in templates from 50 to 111 and added 69 code entries.
 machining-centre dialect ([step D7.1](more-dialects.md#d71-okuma-osp-machining-centre)) was added
 later, with a code database of 436 entries and 31 templates. The Haas and Mazak EIA/ISO milling
 dialects ([step D7.2](more-dialects.md#d72-haas-milling-and-mazak-eiaiso)) followed, and then
-Brother ([step D7.3](more-dialects.md#d73-brother-and-hurco-nc)).
+Brother ([step D7.3](more-dialects.md#d73-brother-and-hurco-nc)). Heidenhain DIN/ISO
+([step D7.4](more-dialects.md#d74-heidenhain-diniso)) was added after it, in a first version.
 
 The source is the manuals knowledge base: about 1,300 control and machine manuals, German and
 English, searched and read page by page. Nothing in gEdit is copied from a manual: code numbers,
@@ -27,10 +28,11 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 | Fanuc lathe, system A | 175 | 6 | 19 (17) | 8 | 15 |
 | Fanuc lathe, system B | 177 | 4 | 19 (17) | 2 of its own | 6 of its own |
 | Heidenhain Klartext | 159 | 11 | 45 (37) | 10 | 29 |
+| Heidenhain DIN/ISO, first version | 423 | 423 | 172 (67) | 0 | 0 |
 | Okuma OSP lathe | 196 | 18 | 32 (23) | 8 | 16 |
 | Okuma OSP machining centre | 436 | 436 | 39 (26) | 0 | 31 |
 | Sinumerik, turning and milling | 372 | 16 | 41 (37) | 11, and 1 program start for milling | 24, and 1 |
-| **Together** | | **1054** | | **50** | **244** |
+| **Together** | | **1477** | | **50** | **244** |
 
 "Cycles" are the code entries of the group `cycle` (and Okuma's LAP codes); "with a form" means
 the entry lists its words, so Edit Cycle and the hover can explain each one. The lathe sets
@@ -170,6 +172,21 @@ Gaps: `PATTERN DEF` with `CYCL CALL PAT`, a contour pocket (14 with 20 to 24), c
 (`M128`, `FUNCTION TCPM`). The cylinder surface cycles need a new flag before they can have an
 entry: their contour lies on the unrolled surface, and nothing yet tells the transformations so.
 
+## Heidenhain DIN/ISO
+
+Sources: the German DIN/ISO programming manuals of the TNC 426/430, iTNC 530, TNC 620 and
+TNC 640, with the TNC 640 cycle and probing manuals ([the syntax
+note](syntax/syntax-heidenhain-iso.md)). The dialect ships in a **first version**: gEdit reads
+the program and not its positions. 423 entries and 105 addresses in a code file of its own, no
+templates. 36 cycles are derived from the Klartext entries and checked against a page each;
+102 entries (mostly probing, turning and grinding) have a name and one sentence only; 10 are
+marked not verified. Everything is review pending; nothing was tried on a control or on a real
+program.
+
+Gaps: nothing for the TNC7; turning and grinding codes beyond their names; how a cycle
+definition over several lines stands in a file (so no templates, and Edit Cycle only changes
+written values).
+
 ## Okuma OSP lathe
 
 Manuals read: OSP-P300 programming manual (LG33-019-R22, 2020), OSP-P200 lathe programming manual
@@ -299,7 +316,6 @@ there is enough to start from, not that the manual answers every question.
 
 | Control | Manuals there | What it would give |
 |---|---|---|
-| Heidenhain DIN/ISO (`.i` files) | DIN/ISO programming manuals for TNC 426/430, TNC 620, TNC 640 and iTNC 530 (nine manuals) | The ISO form of the Klartext controls, as a profile of its own: the program opens with `%NAME G71 *`, every block ends in `*`, and it closes with `N99999999 %NAME G71 *` (TNC 640, p. 93). No shipped profile reads that structure (the open question on `.I` files in [syntax-heidenhain](syntax/syntax-heidenhain.md)) |
 | Hurco WinMax and Ultimax NC | NC programming manuals for Ultimax 4 (159 p.) and WinMax (204 to 278 p., German and English), and the owner's post-processor notes | **Parked** ([step D7.3](more-dialects.md#d73-brother-and-hurco-nc), [syntax note](syntax/syntax-hurco.md)). Two text formats, not the conversational screens: ISNC (optional, close to Fanuc) has a written code file that needs core changes before it can be registered; BNC (standard) is another language, and the Ultimax 4 manual covers only BNC. No manual newer than 2011 and none for ISNC on an Ultimax 4 |
 | Philips MillPlus IT | Programming manuals for V410–V500 (709 p.), V520 (650 p.) and V600 (537 p.) | A dialect of its own for the older milling machines that carry it: a cycle is defined and then called with `G79` (V520, p. 192) |
 | Sinumerik ISO dialect | ISO milling (2009, 2012) and ISO turning (2012) manuals for 840D sl / 828D | Fanuc-style programs on a Sinumerik; `G290` and `G291` switch between the two languages (ISO milling, p. 7). Small: the user guide already sends such a program to a Fanuc profile |

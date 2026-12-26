@@ -21,6 +21,7 @@ use crate::modal::{self, py_str, ModalInterpreter};
 use crate::re::{Match, Regex};
 use crate::run::{self, Scope};
 use crate::script::{self, Outcome};
+use crate::unread;
 
 const TITLE: &str = "Program checks";
 
@@ -651,9 +652,14 @@ struct Run<'a> {
     max_line: Option<i64>,
     max_digits: Option<i64>,
     max_m: Option<i64>,
+    /// `syntax.keepUnreadBlocks`, as [`unread::axes_of`] reads it.
+    unread_axes: Option<HashSet<String>>,
     sequence_names: bool,
     has_labels: bool,
     end_record: bool,
+    /// `numbering.keepEndNumber` with `program.endRecord` (Heidenhain DIN/ISO): the block that names
+    /// the program again is looked for even behind an `M2` or `M30`.
+    needs_last_block: bool,
     /// `program.callsAfterEnd`: calls with a program number behind the end only list the
     /// programs a variable can call (Brother).
     calls_after_end: bool,
@@ -836,12 +842,15 @@ impl<'a> Run<'a> {
             max_line: py_int(syntax.get("maxLineLength")),
             max_digits: py_int(syntax.get("maxWordDigits")),
             max_m: py_int(syntax.get("maxMCodes")),
+            unread_axes: unread::axes_of(profile),
             sequence_names: syntax.get("sequenceNames").is_true(),
             has_labels: syntax
                 .get("labels")
                 .as_str()
                 .is_some_and(|text| !text.is_empty()),
             end_record: profile.get("program").get("endRecord").is_true(),
+            needs_last_block: profile.get("program").get("endRecord").is_true()
+                && profile.get("numbering").get("keepEndNumber").is_true(),
             calls_after_end: profile.get("program").get("callsAfterEnd").is_true(),
             main_needs_end: false,
             subprogram_file: false,
@@ -1195,7 +1204,8 @@ impl<'a> Run<'a> {
             }
         }
         self.check_speeds = self.has_limits && self.on(SPEED_LIMIT);
-        self.check_travel = self.has_limits && self.on(TRAVEL_LIMIT);
+        self.check_travel =
+            self.has_limits && self.on(TRAVEL_LIMIT) && !run::positions_unread(self.profile);
         let entries = &self.interp.entries;
         self.has_surface = self
             .codes
@@ -1499,12 +1509,16 @@ fn line_checks(
     place: Place,
 ) {
     if run.on(STOPS) && !run.stop_patterns.is_empty() {
-        let found = run
-            .stop_patterns
-            .iter()
-            .find_map(|regex| regex.search(masked_chars));
-        if let Some(found) = found {
-            let whole = match_text(masked_chars, &found);
+        // A pattern that reads the block from its start names the code by its `text` group, as the
+        // map does.
+        let found = run.stop_patterns.iter().find_map(|regex| {
+            let found = regex.search(masked_chars)?;
+            Some(match named_group(regex, masked_chars, &found, "text") {
+                Some(code) if !code.is_empty() => code,
+                _ => match_text(masked_chars, &found),
+            })
+        });
+        if let Some(whole) = found {
             let written = py_strip(&whole);
             let label = run.interp.entry(written).map(|entry| entry.get("label"));
             let label = match label {
@@ -2404,7 +2418,7 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
         rigid_tapping(run, block, &busy, &words, moves, emit, tool_called);
     }
 
-    // -- a call while no cycle is defined (Klartext) ------------------------
+    // -- a call while no cycle is defined (Heidenhain) ----------------------
     if run.has_defined {
         for w in &busy {
             let f = facts(w);
@@ -2423,6 +2437,18 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
             } else if f.defines {
                 run.defined_seen = true;
                 run.defined_known = true;
+            }
+        }
+        // A label or a program called here may define the cycle, and its blocks run before the
+        // ones below: from here on nobody knows whether a cycle is defined.
+        if run.defined_known && !run.defined_seen {
+            let call = |line: &BlockLine| {
+                run.call_patterns
+                    .iter()
+                    .any(|r| r.search(&line.masked).is_some())
+            };
+            if block.lines.iter().any(call) {
+                run.defined_known = false;
             }
         }
     }
@@ -3268,9 +3294,20 @@ fn check_block_words(run: &mut Run, block: &Block, words: &[usize]) {
     {
         return;
     }
+    // Text gEdit does not read may hold any letter, and in a formula no word of a block stands.
+    if run
+        .unread_axes
+        .as_ref()
+        .is_some_and(|axes| unread::has_unread_text(&block.tokens, axes))
+    {
+        return;
+    }
     let (mut speed, mut tool, mut m_count) = (0i64, 0i64, 0i64);
     for i in words {
         let t = &block.tokens[*i];
+        if run.unread_axes.is_some() && unread::is_behind_operator(&block.tokens, *i) {
+            continue;
+        }
         let address = upper(address_of(t));
         if address.is_empty() || t.index.is_some() || t.text.contains('=') {
             continue;
@@ -4230,10 +4267,21 @@ impl Document {
             self.on_tape(run, number);
             return;
         }
+        // Where the end names the program too, its name is read off the line as written: the
+        // mask writes `_` for the letters of a name (`%PART`), and keeps the length of the line.
+        let written: Vec<char> = if run.end_record {
+            text.chars()
+                .zip(masked)
+                .map(|(raw, mask)| if *mask == '_' { raw } else { *mask })
+                .collect()
+        } else {
+            masked.to_vec()
+        };
+        let names = written.as_slice();
         let start = run.program_start.iter().find_map(|regex| {
             regex
                 .search(masked)
-                .map(|found| named_group(regex, masked, &found, "name"))
+                .map(|found| named_group(regex, names, &found, "name"))
         });
         if has_code && self.whole && !self.after_tape_reported {
             if let Some(closed) = self.tape_closed {
@@ -4254,7 +4302,7 @@ impl Document {
         if let Some(name) = start {
             self.on_start(run, number, stripped, name);
         } else if has_code {
-            self.on_code(run, number, text, masked, tokens);
+            self.on_code(run, number, text, masked, names, tokens);
         }
         let has_labels = run.has_labels;
         let program = self.current();
@@ -4372,6 +4420,7 @@ impl Document {
         number: i64,
         text: &str,
         masked: &[char],
+        names: &[char],
         tokens: &[Token],
     ) {
         self.follow_end(run, masked, tokens);
@@ -4430,7 +4479,7 @@ impl Document {
             if run.end_record && whole {
                 // M12.5 decision 9: the closing record names the program as its start does
                 // (`END PGM T MM` closes `BEGIN PGM T MM`).
-                let after: String = masked[hard.end()..].iter().collect();
+                let after: String = names[hard.end()..].iter().collect();
                 if let Some(closing) = py_split(&after).first() {
                     if upper(closing) != upper(&name) {
                         run.add(
@@ -4504,10 +4553,27 @@ impl Document {
         let many = self.programs.len() > 1;
         let first_text = self.first_text.clone();
         let program = self.current();
+        let start = program.start_text.clone();
+        if program.any_end && run.needs_last_block && program.hard_end.is_none() {
+            // Behind M2 or M30 stand the subprograms, and then the last block. The control stops
+            // with an error where another program calls one without it (TNC 640 DIN/ISO p. 253).
+            if let Some(start) = start {
+                run.add(
+                    PROGRAM_FRAME,
+                    last_text,
+                    "warning",
+                    format!(
+                        "the file ends here, and the last block of the program {} (line {}) is missing: the block that repeats its name; the file may be cut short, and a program that calls this one stops with an error",
+                        shown(&start),
+                        program.line
+                    ),
+                );
+            }
+            return;
+        }
         if program.code_lines == 0 || program.any_end {
             return;
         }
-        let start = program.start_text.clone();
         if run.end_record {
             if let Some(start) = start {
                 run.add(
@@ -5157,6 +5223,16 @@ fn finish(run: &mut Run) {
             )
         };
         run.note("travel-missing", line, text, "info");
+    }
+    if run.on(TRAVEL_LIMIT) && !run.travel.is_empty() {
+        if let Some(unread) = run::positions_refusal(run.profile) {
+            run.note(
+                "travel-unread",
+                run.first,
+                format!("Travel is not checked: {}", unread),
+                "info",
+            );
+        }
     }
     if run.check_travel
         && !run.travel.is_empty()

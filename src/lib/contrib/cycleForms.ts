@@ -45,8 +45,10 @@ import {
   cycleFormAt,
   cycleFormFor,
   cycleFormReadings,
+  CYCLE_FORM_REFUSALS,
   CYCLE_FORM_WHOLE,
   TEMPLATE_TEST_IDS,
+  writesDefinitions,
   type CycleForm,
 } from '$lib/core/templates';
 import { cancelOf } from '$lib/core/templates/cycleForm';
@@ -146,7 +148,13 @@ export function createCycleEditor(deps: CycleEditDeps): { editCycle(): Promise<C
     let form: CycleForm;
     const found = cycleFormAt(input, view, stateAfter());
     if (found === null) {
-      const entries = cycleEntries(view.db, view.profile.machineType);
+      const all = cycleEntries(view.db, view.profile.machineType);
+      // A definition this dialect's profile does not say how to write is not offered.
+      const entries = writesDefinitions(view.profile) ? all : all.filter((entry) => entry.sets?.cycle !== 'define');
+      if (entries.length === 0 && all.length > 0) {
+        sayMsg(CYCLE_FORM_REFUSALS.definitionForm, true);
+        return 'refused';
+      }
       if (entries.length === 0) {
         say(t('cycleForm.noCycles'), true);
         return 'refused';

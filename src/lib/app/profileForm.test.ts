@@ -118,7 +118,7 @@ describe('formSections', () => {
     expect(fieldAt(list, 'syntax.strings').kind).toBe('bool');
     expect(fieldAt(list, 'syntax.maxLineLength').kind).toBe('integer');
     expect(fieldAt(list, 'machineType').kind).toBe('choice');
-    expect(fieldAt(list, 'grammar').choices).toEqual(['iso', 'klartext', 'okuma', 'sinumerik']);
+    expect(fieldAt(list, 'grammar').choices).toEqual(['iso', 'heidenhain-iso', 'klartext', 'okuma', 'sinumerik']);
     expect(fieldAt(list, 'colors').kind).toBe('colors');
     expect(fieldAt(list, 'editing.tabWidth')).toMatchObject({ kind: 'integer', min: 1, max: 16 });
   });
@@ -385,6 +385,8 @@ describe('sampleProgram', () => {
   const combos = [
     ['iso', 'mill'],
     ['iso', 'lathe'],
+    ['heidenhain-iso', 'mill'],
+    ['heidenhain-iso', 'lathe'],
     ['klartext', 'mill'],
     ['klartext', 'lathe'],
     ['okuma', 'mill'],

@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-396 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 436 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file and the 275 of the [Brother](#brother-milling-added-with-d73) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+396 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 436 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 
@@ -23,7 +23,8 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Haas milling | `haas.json` | 148 |
 | Mazak EIA/ISO milling | `mazak.json` | 126 |
 | Brother milling | `brother.json` | 275 |
-| **Total** | | **1381** |
+| Heidenhain DIN/ISO | `heidenhain-iso.json` | 423 |
+| **Total** | | **1804** |
 
 The 244 templates have their own page: [templates.md](templates.md).
 
@@ -692,3 +693,22 @@ from the CNC-C00 manuals of 2012 to 2014. Registered on the branch of step D7.3,
 | [ ] | Removed Fanuc codes (52) | 52 | syntax note §3, §4 | That your control answers each with an alarm, among them `G20`, `G21`, `G43.4`, `G68.2`, `M29`. `M7` is removed because it does not switch coolant here, although the control accepts it. |
 | [ ] | Marks that make the commands refuse or leave blocks | (of the above) | [dialect limits](../../user/dialects.md#what-the-commands-do-on-brother) | That none refuses or moves a block your programs need. |
 | [ ] | Entries marked not verified | 2 | syntax note §11 | `G376` (the letter of the start angle cannot be read) and `M497` (the manuals contradict each other). |
+
+## Heidenhain DIN/ISO: added with D7.4
+
+File `heidenhain-iso.json`: 423 entries and 105 addresses, every entry `"review": "pending"`
+(counted in the file), 10 of them also marked not verified. No templates. The manual pages are
+in [the syntax note](../syntax/syntax-heidenhain-iso.md), by section; the code file names none.
+Written from the DIN/ISO manuals of the TNC 426/430 to TNC 640, not tried on a control or on a
+real program.
+
+| Done | Entries | Count | Source | What to check |
+|---|---|---|---|---|
+| [ ] | G codes | 217 | syntax note §4, §5 | Label, description, group and words. 102 of them have a name and one sentence only. |
+| [ ] | M codes | 67 | syntax note §4.9 | Label and description. |
+| [ ] | `D` functions | 29 | syntax note §6.3 | Label, description and words. |
+| [ ] | Klartext words and other entries | 110 | syntax note §4.6, §6 | Label, description and words. |
+| [ ] | Address texts | 105 | syntax note §3.1 | The meaning of each letter; many mean something else than on Fanuc. |
+| [ ] | Marks that make the commands read or leave a block | (of the above) | [what is read](../../user/dialects.md#heidenhain-diniso) | Tapping cycles (their speed is left), tool words that are no tool call, and cycle calls. |
+| [ ] | Entries marked not verified | 10 | syntax note §11 | `D25`, the polar `APPR` and `DEP` forms, `FMAXT`, `FUNCTION PROG PATH`, `SEL CORR-TABLE` and `FUNCTION CORRDATA`. |
+

@@ -381,6 +381,7 @@ describe('decisive headers', () => {
       [';$PATH=/_N_WKS_DIR/_N_PLATE_WPD', SINUMERIK_MILL],
       [';%_N_PLATE_MPF', SINUMERIK_MILL],
       ['$PLATE.MIN%', OKUMA],
+      ['%PLATE G71 *', 'heidenhain-iso'],
     ];
     for (const [header, expected] of cases) {
       const text = [header, ...millPage(MAX_SNIFF_LINES - 1)].join('\n');
@@ -399,11 +400,13 @@ describe('decisive headers', () => {
         if (rule.weight < CERTAIN_WEIGHT) expect(rule.weight * MAX_SNIFF_LINES, rule.re.source).toBeLessThan(DECISIVE_WEIGHT);
       }
     }
-    expect([...headers.values()].every((weight) => weight === DECISIVE_WEIGHT)).toBe(true);
+    // D7.4: the first line of Heidenhain DIN/ISO weighs more (detect.ts says why; the profile's test
+    // holds it above a page of any other rule).
+    expect([...headers].filter(([, weight]) => weight !== DECISIVE_WEIGHT).map(([key, weight]) => [key.split(' ')[0], weight])).toEqual([['heidenhain-iso', 200_000]]);
     // M9 (WP9.1): the Sinumerik milling profile carries the same two headers as the turning one, and
     // D7.1: the Okuma machining-centre profile the lathe's.
     expect([...headers.keys()].map((key) => key.split(' ')[0]).sort()).toEqual([
-      KLARTEXT, OKUMA, 'okuma-osp-mill', SINUMERIK, SINUMERIK, 'sinumerik-mill', 'sinumerik-mill',
+      'heidenhain-iso', KLARTEXT, OKUMA, 'okuma-osp-mill', SINUMERIK, SINUMERIK, 'sinumerik-mill', 'sinumerik-mill',
     ]);
   });
 
@@ -800,6 +803,29 @@ describe('a plain Fanuc program stays Fanuc beside its children', () => {
       expect(marked).toEqual([]);
       expect(detectProfile(BUILTINS, `/work/${rel}`, opened.text, id)).toBe(FANUC);
     });
+  });
+});
+
+// D7.4: Heidenhain DIN/ISO writes numbered G-code blocks as Fanuc, Siemens and Okuma do. No program of
+// another dialect is taken by it, even with its profile in use and with nothing said by the file name.
+describe('a program of another dialect does not become Heidenhain DIN/ISO', () => {
+  const own = BUILTINS.find((cp) => cp.profile.id === 'heidenhain-iso')!;
+  const markers = own.re.detectContent.filter((rule) => rule.weight >= CERTAIN_WEIGHT);
+
+  it.each([
+    [FANUC, 'nc/fanuc/f01-mill-3tools.nc'],
+    ['fanuc-lathe', 'nc/fanuc-lathe/l01-turning-a.nc'],
+    [KLARTEXT, 'nc/heidenhain/h01-3tools.h'],
+    [SINUMERIK, 'nc/sinumerik/s01-shaft.MPF'],
+    [SINUMERIK_MILL, 'nc/sinumerik-mill/m01-plate.MPF'],
+    [OKUMA, 'nc/okuma/o01-flange.MIN'],
+    [OKUMA, 'nc/okuma/o07-no-header.MIN'],
+    ['okuma-osp-mill', 'nc/okuma-osp-mill/k01-bracket.MIN'],
+  ])('%s: %s', (id, rel) => {
+    const opened = openFixture(rel);
+    if (opened.refused !== null) throw new Error(`${rel} was refused: ${opened.refused}`);
+    expect(opened.text.split('\n').filter((line) => markers.some((rule) => rule.re.test(line.trim())))).toEqual([]);
+    for (const path of [`/work/${rel}`, null]) expect(detectProfile(BUILTINS, path, opened.text, 'heidenhain-iso'), String(path)).toBe(id);
   });
 });
 
