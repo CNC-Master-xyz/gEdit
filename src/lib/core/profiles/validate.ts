@@ -126,6 +126,11 @@ const LETTERS = /^[A-Za-z]+$/;
 export const EXTRA_AXIS_NAME = /^[A-Za-z]{2,8}$/;
 /** P4h (§6.10 rule 13): the most extra axis names a profile or a machine may list. */
 export const MAX_EXTRA_AXES = 16;
+
+/** D7.4: an address of `syntax.longAddresses`: a letter, then letters or digits (`DR2`, `P1X`). */
+export const LONG_ADDRESS = /^[A-Za-z][A-Za-z0-9]{1,11}$/;
+/** D7.4: the most addresses `syntax.longAddresses` lists. */
+export const MAX_LONG_ADDRESSES = 200;
 /** P4h (§6.10 rule 9; Q4-19): the bounds of `editing.tabWidth` and `editing.rulers`. */
 export const MAX_TAB_WIDTH = 16;
 export const MAX_RULERS = 8;
@@ -759,7 +764,10 @@ function checkSyntax(value: unknown, p: Problems): void {
   }
   optStrArr(syntax.cycleRAbsoluteWith, 'syntax.cycleRAbsoluteWith', p, { min: 1, allow: /^[a-z0-9][a-z0-9-]*$/ });
   // P4h (§6.10 rule 13; T123): the machine's axis names read with the value packed behind.
-  checkExtraAxisNames(syntax.extraAxisNames, p);
+  checkNameList(syntax.extraAxisNames, 'syntax.extraAxisNames', EXTRA_AXIS_NAME, MAX_EXTRA_AXES, p);
+  // D7.4: the long addresses of packed text, and a dialect whose positions gEdit does not read.
+  checkNameList(syntax.longAddresses, 'syntax.longAddresses', LONG_ADDRESS, MAX_LONG_ADDRESSES, p);
+  optBool(syntax.positionsUnread, 'syntax.positionsUnread', p);
   optPattern(syntax.header, 'syntax.header', p);
   // M8 integration (§7.16): the names a program gives itself, one token each.
   optPattern(syntax.names, 'syntax.names', p);
@@ -801,16 +809,16 @@ function checkSyntax(value: unknown, p: Problems): void {
   checkTextFields(syntax, caseSensitive, p);
 }
 
-/** P4h (§6.10 rule 13): `syntax.extraAxisNames`, letters only, no name twice (ignoring case). */
-function checkExtraAxisNames(value: unknown, p: Problems): void {
+/** `syntax.extraAxisNames` (P4h, §6.10 rule 13) and `syntax.longAddresses` (D7.4): no name twice (ignoring case). */
+function checkNameList(value: unknown, path: string, allow: RegExp, cap: number, p: Problems): void {
   if (value === undefined) return;
   const before = p.list.length;
-  strArr(value, 'syntax.extraAxisNames', p, { allow: EXTRA_AXIS_NAME, cap: MAX_EXTRA_AXES });
+  strArr(value, path, p, { allow, cap });
   if (p.list.length !== before || !Array.isArray(value)) return;
   const seen = new Set<string>();
   value.forEach((name, i) => {
     const key = String(name).toUpperCase();
-    if (seen.has(key)) p.add(`syntax.extraAxisNames[${i}]`, `"${String(name)}" is already listed`);
+    if (seen.has(key)) p.add(`${path}[${i}]`, `"${String(name)}" is already listed`);
     seen.add(key);
   });
 }

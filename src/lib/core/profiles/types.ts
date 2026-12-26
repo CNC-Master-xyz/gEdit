@@ -666,6 +666,26 @@ export interface Profile {
      * their own readings. The grammar (the colours) does not read it.
      */
     extraAxisNames?: string[];
+    /**
+     * D7.4 (syntax-heidenhain-iso §9.2, row 3). The addresses of more than one character that a
+     * dialect with packed words writes (`DR`, `DR2`, `MB`, `SPB`, `P1X`, `IX`, `P01`): a letter,
+     * then letters or digits, 2 to 12 characters. Both tokenizers read such an address, longest
+     * first, as **one** `word` where a word can start (never behind a letter), so `MB40` is `MB`
+     * with 40 and holds no B axis word. The value may stand behind blanks (`P01 +2`), may be a
+     * sign alone (`DR-`) and may be missing (`P05 X+80`: `P05`, then the word `X+80`). An address
+     * that is only the start of a longer run of letters is none, and one that ends in a digit
+     * takes no unsigned number directly behind it (`DR20` is `DR` with 20, not `DR2` with 0).
+     * With `incrementalPrefix`, `IX+10` is still an incremental X. Read only where words are
+     * packed (`wordSeparatorRequired: false`); absent: one letter is one address.
+     */
+    longAddresses?: string[];
+    /**
+     * D7.4 (syntax-heidenhain-iso §10.1). True: gEdit reads the words of this dialect but not
+     * where they put the tool (its rules for incremental words, centres, polar coordinates or
+     * calls are not built). Every command that changes or computes positions, the Backplot and
+     * every view that shows a computed position then refuse the whole program and say so.
+     */
+    positionsUnread?: boolean;
   };
   addresses: {
     tool?: string;

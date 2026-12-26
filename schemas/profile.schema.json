@@ -599,6 +599,25 @@
           "x-gedit-kind": "text-list",
           "x-gedit-advanced": true
         },
+        "longAddresses": {
+          "title": "Long addresses",
+          "description": "Addresses of more than one character in a program whose words are packed, for example DR, DR2, MB or P01. gEdit then reads MB40 as the one word MB with the value 40, not as M and a B axis at 40. Only used when words are not separated by blanks.",
+          "type": "array",
+          "maxItems": 200,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9]{1,11}$"
+          },
+          "x-gedit-kind": "text-list",
+          "x-gedit-advanced": true
+        },
+        "positionsUnread": {
+          "title": "Positions are not read",
+          "description": "True when gEdit reads the words of this kind of program but not the positions they give. Translate, Rotate, Mirror, Address Arithmetic, Expand Drilling Cycles, Scale Feed Rates, Extents, Statistics and Time and the Backplot then refuse the program and say why.",
+          "type": "boolean",
+          "x-gedit-advanced": true
+        },
         "header": {
           "title": "File header",
           "description": "Matches a header on the first line of the file, for example \"^%_N_\\w+_(MPF|SPF)\" on Siemens.",

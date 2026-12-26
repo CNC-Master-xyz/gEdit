@@ -31,7 +31,9 @@ import { NON_NC_EXTENSIONS } from './ncDocument';
 import { resolveProfiles } from './resolve';
 import {
   EXTRA_AXIS_NAME,
+  LONG_ADDRESS,
   MAX_EXTRA_AXES,
+  MAX_LONG_ADDRESSES,
   MAX_FOLDER_LENGTH,
   MAX_NAME_LENGTH,
   MAX_PATTERN_LENGTH,
@@ -308,6 +310,15 @@ const BROKEN: BrokenCase[] = [
   { name: 'an extra axis name twice', base: mill, patch: (p) => (syntaxOf(p).extraAxisNames = ['AA', 'AA']) },
   { name: 'an extra axis name twice apart from case', base: mill, patch: (p) => (syntaxOf(p).extraAxisNames = ['AA', 'aa']), vo: 'unique-ignoring-case' },
   { name: '17 extra axis names', base: mill, patch: (p) => (syntaxOf(p).extraAxisNames = many(MAX_EXTRA_AXES + 1, (i) => `A${String.fromCharCode(65 + i)}`)) },
+  { name: 'long addresses as one text', base: mill, patch: (p) => (syntaxOf(p).longAddresses = 'DR') },
+  { name: 'a long address of one letter', base: mill, patch: (p) => (syntaxOf(p).longAddresses = ['D']) },
+  { name: 'a long address that starts with a digit', base: mill, patch: (p) => (syntaxOf(p).longAddresses = ['1X']) },
+  { name: 'a long address with a sign', base: mill, patch: (p) => (syntaxOf(p).longAddresses = ['DR+']) },
+  { name: 'a long address of 13 characters', base: mill, patch: (p) => (syntaxOf(p).longAddresses = ['ABCDEFGHIJKLM']) },
+  { name: 'a long address twice', base: mill, patch: (p) => (syntaxOf(p).longAddresses = ['DR', 'DR']) },
+  { name: 'a long address twice apart from case', base: mill, patch: (p) => (syntaxOf(p).longAddresses = ['DR', 'dr']), vo: 'unique-ignoring-case' },
+  { name: '201 long addresses', base: mill, patch: (p) => (syntaxOf(p).longAddresses = many(MAX_LONG_ADDRESSES + 1, (i) => `P${100 + i}`)) },
+  { name: 'positions unread as a text', base: mill, patch: (p) => (syntaxOf(p).positionsUnread = 'yes') },
   { name: 'a program name pattern that matches nothing', base: mill, patch: (p) => (syntaxOf(p).programNames = '<?[A-Z]*>?'), vo: 'pattern-empty-match' },
   { name: 'a decimal separator ";"', base: mill, patch: (p) => (syntaxOf(p).decimalSeparator = ';') },
   { name: 'no decimal separator', base: mill, patch: (p) => delete syntaxOf(p).decimalSeparator },
@@ -522,6 +533,9 @@ const ACCEPTED: { name: string; base: () => Json; patch: (p: Json) => void }[] =
   { name: 'empty colours', base: mill, patch: (p) => (p.colors = {}) },
   { name: 'colours of the light theme only, every role', base: mill, patch: (p) => (p.colors = { light: {} }) },
   { name: 'sixteen extra axis names', base: mill, patch: (p) => (syntaxOf(p).extraAxisNames = many(16, (i) => `QQ${String.fromCharCode(65 + i)}`)) },
+  { name: 'long addresses with digits', base: mill, patch: (p) => (syntaxOf(p).longAddresses = ['DR', 'DR2', 'P1X', 'P01', 'ABCDEFGHIJKL']) },
+  { name: '200 long addresses', base: mill, patch: (p) => (syntaxOf(p).longAddresses = many(200, (i) => `P${100 + i}`)) },
+  { name: 'positions unread', base: mill, patch: (p) => (syntaxOf(p).positionsUnread = true) },
   { name: 'an empty start text', base: mill, patch: (p) => (obj(p, 'numbering').startTrigger = '') },
   { name: 'a start text of 200 characters', base: mill, patch: (p) => (obj(p, 'numbering').startTrigger = 'x'.repeat(200)) },
   { name: 'a line comment', base: mill, patch: (p) => (syntaxOf(p).comments = [{ start: ';', end: null }]) },
@@ -675,7 +689,7 @@ const MEMBER_LISTS: [string, readonly string[]][] = [
     'maxWordDigits', 'maxMCodes', 'sequenceNames', 'sequenceNameLength', 'assignment', 'labels', 'calls', 'systemVariables', 'systemVariableNumbers',
     'incrementTravelsShift', 'tcpTableCoordinates', 'tcpTableSetting', 'cycleRAbsoluteWith', 'header', 'names', 'decimalSeparatorAlt', 'programNames',
     'assignmentIndex', 'extendedAddresses', 'exponentMarker', 'symbolAddresses', 'removeSpaces', 'freeText', 'colonWords', 'callTargets',
-    'labelAfter', 'declareAfter', 'plainTextRun', 'tapeMarker', 'extraAxisNames',
+    'labelAfter', 'declareAfter', 'plainTextRun', 'tapeMarker', 'extraAxisNames', 'longAddresses', 'positionsUnread',
   ])],
   ['syntax.blockSkip', members<NonNullable<Profile['syntax']['blockSkip']>>()(['chars', 'position', 'levels', 'plainLevel'])],
   ['syntax.blockNumber', members<Profile['syntax']['blockNumber']>()(['mode', 'prefix', 'altPrefixes', 'mandatory', 'mainPrefix', 'dataEntry'])],
@@ -747,6 +761,8 @@ const NOT_IN_A_BUILTIN = [
   'colors.dark',
   'colors.light',
   'syntax.extraAxisNames',
+  'syntax.longAddresses',
+  'syntax.positionsUnread',
   'machineParams.extraAxes.source',
   'machineParams.extraAxes.verify',
   'machineParams.builderCodes.letters',
@@ -1013,6 +1029,8 @@ describe('schemas/profile.schema.json (P4.39a)', () => {
     expect(first<number>('editing.rulers', 'maxItems')).toBe(MAX_RULERS);
     expect(first<number>('syntax.extraAxisNames', 'maxItems')).toBe(MAX_EXTRA_AXES);
     expect(new RegExp((expand(first<SchemaNode>('syntax.extraAxisNames', 'items')).find((n) => 'pattern' in n) as Json).pattern as string).source).toBe(EXTRA_AXIS_NAME.source);
+    expect(first<number>('syntax.longAddresses', 'maxItems')).toBe(MAX_LONG_ADDRESSES);
+    expect(new RegExp((expand(first<SchemaNode>('syntax.longAddresses', 'items')).find((n) => 'pattern' in n) as Json).pattern as string).source).toBe(LONG_ADDRESS.source);
     expect(DEFS.pattern.maxLength).toBe(MAX_PATTERN_LENGTH);
     expect(DEFS.patternList.maxItems).toBe(MAX_PATTERN_LIST);
     expect(JSON.stringify(at('editing.rulers'))).toContain(`"maximum":${MAX_RULER_COLUMN}`);
