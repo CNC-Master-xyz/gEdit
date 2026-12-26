@@ -36,6 +36,11 @@
       "description": "Height of the thread profile, written as a diameter, in the multi-pass thread cycles.",
       "label": "Thread height"
     },
+    "HP": {
+      "description": "In a block with G20, G21 or G24: which of the positions set in the machine's parameters the axes move to. It is always written with an equals sign.",
+      "label": "Number of a machine position",
+      "review": "pending"
+    },
     "I": {
       "description": "Distance from the start point to the arc centre across the turning axis, signed and always incremental. In the cycles it is a taper, a shift between passes or an approach distance instead.",
       "label": "Arc centre on X, or a shift"
@@ -56,6 +61,31 @@
       "description": "Switches a machine function such as the spindle, the coolant or the gear range. Numbers this database does not describe are set up by the machine builder and are not errors.",
       "label": "Machine function"
     },
+    "MG": {
+      "description": "Turns the main magazine to that pot. It changes no tool. It is always written with an equals sign.",
+      "label": "Pot of the main magazine",
+      "review": "pending"
+    },
+    "MGS": {
+      "description": "Turns the sub magazine to that pot. It changes no tool. It is always written with an equals sign.",
+      "label": "Pot of the sub magazine",
+      "review": "pending"
+    },
+    "MT": {
+      "description": "Prepares the next tool of a lathe with a tool changer. The last two digits are the turret and the digits in front of them the tool: MT=0501 and MT=000501 both prepare tool 5. It changes nothing yet. MT=1 beside TG= or TDG= prepares a tool of that group. It is always written with an equals sign.",
+      "label": "Next tool, or turret number",
+      "review": "pending"
+    },
+    "MTM": {
+      "description": "Brings the tool from the sub magazine to the main magazine and marks it as a tool of the main magazine. MTM=0 beside TDG= or TG= does it for a tool group. It changes no tool. It is always written with an equals sign.",
+      "label": "Tool to the main magazine",
+      "review": "pending"
+    },
+    "MTS": {
+      "description": "Takes the tool from the main magazine back to the sub magazine. It changes no tool. It is always written with an equals sign.",
+      "label": "Tool to the sub magazine",
+      "review": "pending"
+    },
     "N": {
       "description": "Name of the block: digits, or a name that starts with a letter, up to four characters. A space has to follow it, and leading zeros count, so N0123 and N123 are two names.",
       "label": "Sequence number or name"
@@ -63,6 +93,11 @@
     "O": {
       "description": "Name of the program, up to four characters. Names are compared as text, so O0123 and O123 are two different programs.",
       "label": "Program name"
+    },
+    "OG": {
+      "description": "1, 2 or 3: which offset of the tools of a group TG= takes. It is always written with an equals sign.",
+      "label": "Offset group",
+      "review": "pending"
     },
     "P": {
       "description": "Synchronization code between the two turrets of a two-turret machine.",
@@ -91,6 +126,41 @@
     "T": {
       "description": "Four digits are the station and the offset number; six digits put the nose radius compensation number in front of them, so T020305 is station 03 with offset 05. The turret indexes before the axes of the same block move.",
       "label": "Turret station, offset and nose radius"
+    },
+    "TC": {
+      "description": "TC=1 turns the turret to the place where the tool changer can take the tool. It changes no tool. It is always written with an equals sign.",
+      "label": "Turret to the tool change position",
+      "review": "pending"
+    },
+    "TD": {
+      "description": "The last four digits are the tool and the two in front of them its posture, a stored tool angle: TD=010005 is tool 5 in posture 1. With M323/M423 the tool is changed and turned to the cutting position, with M321/M421 only changed. TD=0 puts the tool away. For a machine that works with TD (a setting of the machine). It is always written with an equals sign.",
+      "label": "Tool change and call, by tool number",
+      "review": "pending"
+    },
+    "TDG": {
+      "description": "Like TD=, with a group of tool life management in the last four digits: the control takes a tool of that group. Which one is not in the program. TDG= with MT=1 only prepares the tool. It is always written with an equals sign.",
+      "label": "Tool change and call, by tool group",
+      "review": "pending"
+    },
+    "TG": {
+      "description": "Like TL=, with a group of tool life management: the control takes a tool of that group. Which one is not in the program. OG= says which offset. TG= with MT=1 only prepares the tool. It is always written with an equals sign.",
+      "label": "Tool call with offset, by tool group",
+      "review": "pending"
+    },
+    "TL": {
+      "description": "Turns the turret to the cutting position of the tool and takes its offset, on a lathe with a tool changer that works with TL (a setting of the machine). Six digits are nose radius number, tool and offset with two digits each; on a machine with 200 or more offsets they are tool and offset with three digits each. MT= and M06 or M321/M421 in front of it bring the tool. It is always written with an equals sign.",
+      "label": "Tool call with offset, by tool number",
+      "review": "pending"
+    },
+    "TS": {
+      "description": "Turns the turret to a tool that is mounted already and takes its offset. The digits are those of TD=: posture and tool. For a machine that works with TD (a setting of the machine). It is always written with an equals sign.",
+      "label": "Turret to a mounted tool, by tool number",
+      "review": "pending"
+    },
+    "TSG": {
+      "description": "Like TS=, with a group of tool life management in the last four digits. Which tool of the group it is, is not in the program. It is always written with an equals sign.",
+      "label": "Turret to a mounted tool, by tool group",
+      "review": "pending"
     },
     "U": {
       "description": "Material left on the diameter for the finishing pass. It is an allowance, not an incremental move: this control writes incremental moves with G91.",
@@ -326,7 +396,7 @@
     {
       "axisWords": "machine",
       "code": "G21",
-      "description": "Moves the turret to a tool-change or return position whose place is set in the machine's parameters, in machine coordinates and not in the program's. HP says which position: HP4 and HP5 are return positions. It is not the metric switch it is on other controls.",
+      "description": "Moves the turret to a tool-change or return position whose place is set in the machine's parameters, in machine coordinates and not in the program's. HP says which position: on lathes with a tool changer HP=1 is the tool change position, HP=4 the return position after the change; HP=5 is a return position too. It is not the metric switch it is on other controls.",
       "group": "nonmodal",
       "label": "Tool-change home position return",
       "params": [
@@ -343,9 +413,18 @@
     {
       "axisWords": "machine",
       "code": "G24",
-      "description": "Moves the turret to the tool-change home position set in the machine's parameters, in machine coordinates and not in the program's, at rapid with each axis on its own (no straight line). An option; one of the home position commands with G20, G21 and G25.",
+      "description": "Moves the turret to the tool-change home position set in the machine's parameters, in machine coordinates and not in the program's, at rapid with each axis on its own (no straight line). An option; one of the home position commands with G20, G21 and G25. HP says which position.",
       "group": "nonmodal",
       "label": "Move to the tool-change home position, axes one by one",
+      "params": [
+        {
+          "address": "HP",
+          "label": "Number of the tool-change position, set in the machine's parameters",
+          "max": 6,
+          "min": 1,
+          "unit": "count"
+        }
+      ],
       "review": "pending",
       "sets": {
         "motion": "rapid"
@@ -1931,6 +2010,31 @@
       "wordsAreData": true
     },
     {
+      "call": true,
+      "code": "G171",
+      "description": "A macro of the machine builder on lathes with a tool changer. ATP=1 turns the turret and moves to the tool change position; AHP=4 moves to the return position. Where these places are, and what else the macro does, depends on the machine.",
+      "group": "nonmodal",
+      "label": "Turret to the tool change or return position",
+      "params": [
+        {
+          "address": "ATP",
+          "label": "Number of the tool change position; 1 in the examples of the manual",
+          "max": 12,
+          "min": 1,
+          "unit": "count"
+        },
+        {
+          "address": "AHP",
+          "label": "Number of the position to return to; 4 in the examples of the manual",
+          "max": 5,
+          "min": 1,
+          "unit": "count"
+        }
+      ],
+      "review": "pending",
+      "wordsAreData": true
+    },
+    {
       "code": "G178",
       "description": "Taps with the driven tool, its turn tied to the feed, until G180 cancels it. The feed carries the pitch, so it may never be scaled. The driven-tool speed SB= has to be set before it. In feed per minute (G94) F is the pitch times SB; in feed per revolution (G95) F is the pitch.",
       "group": "cycle",
@@ -2590,9 +2694,10 @@
     },
     {
       "code": "M6",
-      "description": "Changes the tool on a machine with a tool changer. A turret indexes on the T word alone and needs no M6.",
+      "description": "Changes the tool on a machine with a tool changer: it puts the tool that MT= has prepared into the turret. TL= or TG= behind it calls the tool with its offset. A turret indexes on the T word alone and needs no M6.",
       "group": "tool",
-      "label": "Tool change"
+      "label": "Tool change",
+      "review": "pending"
     },
     {
       "code": "M8",
@@ -2927,6 +3032,47 @@
       "review": "pending"
     },
     {
+      "code": "M228",
+      "description": "Takes the tool that MT= has prepared back to its place in the magazine.",
+      "group": "tool",
+      "label": "Put the prepared tool back",
+      "review": "pending"
+    },
+    {
+      "code": "M321",
+      "description": "Moves to the tool change position and changes to the prepared tool. In a block with TD= it changes to the tool of that word. It does not turn the tool to the cutting position: TL=, TG= or TS= does that behind it. Which of the two numbers a machine uses, M321 or M421, is one of its settings.",
+      "group": "tool",
+      "label": "Tool change macro",
+      "review": "pending"
+    },
+    {
+      "code": "M323",
+      "description": "Written in one block with TD= or TDG=: changes the tool and turns it to its cutting position. Which of the two numbers a machine uses, M323 or M423, is one of its settings.",
+      "group": "tool",
+      "label": "Tool change with posture",
+      "review": "pending"
+    },
+    {
+      "code": "M421",
+      "description": "Moves to the tool change position and changes to the prepared tool. In a block with TD= it changes to the tool of that word. It does not turn the tool to the cutting position: TL=, TG= or TS= does that behind it. Which of the two numbers a machine uses, M421 or M321, is one of its settings.",
+      "group": "tool",
+      "label": "Tool change macro",
+      "review": "pending"
+    },
+    {
+      "code": "M423",
+      "description": "Written in one block with TD= or TDG=: changes the tool and turns it to its cutting position. Which of the two numbers a machine uses, M423 or M323, is one of its settings.",
+      "group": "tool",
+      "label": "Tool change with posture",
+      "review": "pending"
+    },
+    {
+      "code": "M652",
+      "description": "Removes the main magazine mark from every tool. Only on machines with a sub magazine.",
+      "label": "Clear the main magazine marks",
+      "review": "pending"
+    },
+    {
       "call": true,
       "code": "CALL",
       "description": "Runs the named program and comes back. Q repeats the call, and names written with an equals sign hand values over to the subprogram; RTS clears them again.",
@@ -3007,6 +3153,12 @@
       "code": "NOEX",
       "description": "Stands at the start of a block that only sets variables: the control works it out without stopping after it in single-block mode, which speeds up a program check. The result is the same with or without it.",
       "label": "Calculate without single-block stops"
+    },
+    {
+      "code": "TLID",
+      "description": "Stands in the first block or in the block before M02. Each time it runs, the control counts the parts and the cutting time and marks a tool whose life is over. Without it the control does not choose a replacement tool from the group by itself.",
+      "label": "Statement of tool life management",
+      "review": "pending"
     },
     {
       "code": "DRAW",

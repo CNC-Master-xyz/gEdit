@@ -1,0 +1,9 @@
+{
+  "profile": "okuma-osp",
+  "machine": {
+    "variants": {
+      "toolWord": "offset3"
+    }
+  },
+  "machineName": "Lathe 1"
+}

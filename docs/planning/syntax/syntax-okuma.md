@@ -381,7 +381,7 @@ Examples (own):
 - `T010101`: nose radius set 1, tool 1, offset 1.
 - `T020305`: nose radius set 2, tool 3, offset 5.
 
-The manual gives the 6-digit order as "nose radius number, tool number, offset number", and the P300 manual confirms it. **Which form a machine uses is its equipment:** 4 digits where nose-radius compensation is not fitted, 6 where it is. Offset sets hold 32, 64 or 96 entries, or 200, 500 or 999 on some machines. With the **32/64/96 sets** (two-digit offsets) a three-digit word `T100` belongs here: it indexes turret 1 (station = the first digit, offset = the last two), as `T0100` does (the control manual, p.75; owner decision D3-2, 2026-10-25, manual-check fix round); the profile reads 3, 4 and 6 digits, `T012` (station 0) is no tool, and a word of 1, 2 or 5 digits is not read. With the **200/500/999 sets** the offset part has **three** digits: the plain form becomes station + 3 digits (`T2000` is station 2); that is the *Three-digit offsets* setting (3, 4, 5 or 7 digits), and the six-digit form does not exist there. Multi-tasking machines write tool words of their own (`TL=`, `TD=` with `M323`/`M423`, `TG=`): they are not read as tool changes yet. The owner's turning post writes 6 digits. How many offsets a user's lathe has is a machine fact (a tool-word parameter, like D49 for the Fanuc lathe).
+The manual gives the 6-digit order as "nose radius number, tool number, offset number", and the P300 manual confirms it. **Which form a machine uses is its equipment:** 4 digits where nose-radius compensation is not fitted, 6 where it is. Offset sets hold 32, 64 or 96 entries, or 200, 500 or 999 on some machines. With the **32/64/96 sets** (two-digit offsets) a three-digit word `T100` belongs here: it indexes turret 1 (station = the first digit, offset = the last two), as `T0100` does (the control manual, p.75; owner decision D3-2, 2026-10-25, manual-check fix round); the profile reads 3, 4 and 6 digits, `T012` (station 0) is no tool, and a word of 1, 2 or 5 digits is not read. With the **200/500/999 sets** the offset part has **three** digits: the plain form becomes station + 3 digits (`T2000` is station 2); that is the *Three-digit offsets* setting (3, 4, 5 or 7 digits), and the six-digit form does not exist there. Lathes with a tool changer write tool words of their own (`TL=`, `TD=` with `M323`/`M423`, `TS=`, `TG=`): since 2026-12-26 they are read as tool calls, see [okuma-p300s-additions.md](okuma-p300s-additions.md). The owner's turning post writes 6 digits. How many offsets a user's lathe has is a machine fact (a tool-word parameter, like D49 for the Fanuc lathe).
 
 ### 5.2 Behaviour
 
@@ -395,7 +395,7 @@ The manual gives the 6-digit order as "nose radius number, tool number, offset n
 2. For each `T` word with 4 or 6 digits, extract the tool number (`tt`).
 3. Emit a tool change when `tt` differs from the current tool, or for the first `T` in the program. Skip `T` words in cycle blocks (`G71`–`G78`, `G180`–`G189` lines).
 4. `tt = 00` is "no tool / cancel" **(verify)**. Do not list it.
-5. On ATC machines, `M06` with the last `T` is the change; use the same logic as Fanuc mills.
+5. On a lathe with a tool changer, `MT=` (tool, then two digits for the turret) prepares the next tool and `M06`, `M321` or `M421` puts it into the turret. The tool is called by the word that brings it to the cutting position: `TL=`, `TD=` or `TS=`, or `TG=`, `TDG=` or `TSG=` for a tool group. The logic of a Fanuc mill (the last `T` before `M06`) does not fit. (Corrected 2026-12-26 from the OSP-P300S manuals, [okuma-p300s-additions.md](okuma-p300s-additions.md).)
 6. Label: the tool number plus the comment on the same block or the nearest preceding comment line. CAM posts usually write an operation comment before the index move.
 7. Live tool active: `SB=` + `M13`/`M14` after the `T`. The map can tag the tool as "live" when `M110`/`SB=` follows before the next `T`.
 
@@ -599,7 +599,7 @@ Severity: **E** = likely error, **W** = warning, **I** = info.
 11. Can a `.SUB` file hold several `O` programs, and how does the control resolve a `CALL O…` across files?
 12. Okuma milling (OSP "M") needs its own profile: different G-codes, work offsets and tool change. Sample programs now exist (four of the owner's five Okuma programs, aggregate: `G15 H` at the start, `T… M6` with a pre-select, `G56 H` length offsets, `G41 D`, arcs with `R`, drilling cycles with `R`/`P`/`Q`, `G169`/`G170` around 5-axis moves, five-digit block numbers). What is missing is a programming manual for the machining-centre control.
 13. New: on the machining centre, what `G16 H0`, `G71 Z`, `M54`, the `P` of the drilling cycles and `G169`/`G170` do, and whether five-digit `N` is accepted.
-14. New: does the owner have a B-axis multi-tasking turning centre (tool words `TL=`/`TD=`, `G127` tilted machining, `G303` 3D frames)?
+14. New: does the owner have a B-axis multi-tasking turning centre (tool words `TL=`/`TD=`, read since 2026-12-26, `G127` tilted machining, `G303` 3D frames)?
 
 ---
 
