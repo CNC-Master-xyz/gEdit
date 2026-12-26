@@ -262,7 +262,8 @@ describe('a wait code after a macro call (T172)', () => {
     // Okuma's G65 is a corner control, not a call: no flag, no call code. Merge seam (v12/wave): P4b flags
     // Okuma's CALL and MODIN (programs run with the words of their block), so those two are listed; being
     // keywords, not a letter and a number, they hide no wait word (the test below with `G65 M901`).
-    expect(macroCallCodes(okumaCodes)).toEqual(['CALL', 'MODIN']);
+    // G171 is the macro that moves the turret of a lathe with a tool changer.
+    expect(macroCallCodes(okumaCodes)).toEqual(['G171', 'CALL', 'MODIN']);
     expect(macroCallCodes(okumaCodes)).not.toContain('G65');
     expect(macroCallCodes(null)).toEqual([]);
   });

@@ -969,7 +969,7 @@ export interface CodeDb {
   dialect: string;
   version: number;
   /** Address letter → what it means, e.g. `X`, `F`, `S`. */
-  addresses: Record<string, { label: string; description?: string }>;
+  addresses: Record<string, { label: string; description?: string; /** As [`CodeEntry.review`]. */ review?: 'pending' }>;
   codes: CodeEntry[];
   /**
    * Phase 3 (P3b prelude; Phase 2 plan §7.8, AD-28; Phase 3 plan §6.11). The templates of the
