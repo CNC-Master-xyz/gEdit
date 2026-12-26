@@ -368,7 +368,7 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     expect(codesWith('okuma', (e) => e.frame === 'open')).toEqual(['G137', 'G138']);
     expect(codesWith('okuma', (e) => e.frame === 'close')).toEqual(['G136']);
     expect(codesWith('okuma', (e) => e.wordsAreData === true)).toEqual(
-      ['G161', 'G162', 'G163', 'G164', 'G165', 'G166', 'G167', 'G168', 'G169', 'G170'],
+      ['G161', 'G162', 'G163', 'G164', 'G165', 'G166', 'G167', 'G168', 'G169', 'G170', 'G171'],
     );
     expect(lookupCode(LOADED.okuma, 'CALRG')).not.toBeNull();
   });

@@ -1024,6 +1024,7 @@ describe('a tool number that is a variable', () => {
     ['Fanuc mill, preselected', 'fanuc-gcode', ['T1 M6', 'T#5', 'M6', 'M6 T[#1+1]'], [[1, 'T1', '1'], [3, 'T#5', undefined], [4, 'T[#1+1]', undefined]]],
     ['Fanuc lathe', 'fanuc-lathe', ['T0101', 'T#5'], [[1, 'T1', '01'], [2, 'T#5', undefined]]],
     ['Okuma', 'okuma-osp', ['T010101', 'T=V5'], [[1, 'T1', '01'], [2, 'T=V5', undefined]]],
+    ['Okuma, a tool group and a variable', 'okuma-osp', ['T0101', 'TDG=010012 M423', 'TL=V5', 'TG=05 OG=1'], [[1, 'T1', '01'], [2, 'TDG=010012', undefined], [3, 'TL=V5', undefined], [4, 'TG=05', undefined]]],
     ['Sinumerik mill', 'sinumerik-mill', ['T1 M6', 'T2', 'T=R5 M6', 'T="ROUGH_"<<R1 M6'], [[1, 'T1', '1'], [3, 'T=R5', undefined], [4, 'T="ROUGH_"<<R1', undefined]]],
     ['Sinumerik turning', 'sinumerik', ['T1', 'T=R5', 'T1=R6'], [[1, 'T1', '1'], [2, 'T=R5', undefined], [3, 'T1=R6', undefined]]],
     ['Klartext', 'heidenhain-klartext', ['1 TOOL CALL 1 Z S1000', '2 TOOL CALL Q5 Z S2000', '3 TOOL CALL S500', '4 TOOL CALL QL2'], [[1, 'T1', '1'], [2, 'TOOL CALL Q5', undefined], [4, 'TOOL CALL QL2', undefined]]],

@@ -56,7 +56,7 @@ exports[`the okuma grammar > is stable 1`] = `
     ],
   ],
   [
-    "(?:PSELECT|MODOUT|CLEAR|MODIN|WRITE|CALL|DRAW|GOTO|NOEX|READ|AND|END|EOR|GET|NOT|PUT|RTS|EQ|GE|GT|IF|LE|LT|NE|OR)(?![A-Za-z])",
+    "(?:PSELECT|MODOUT|CLEAR|MODIN|WRITE|CALL|DRAW|GOTO|NOEX|READ|TLID|AND|END|EOR|GET|NOT|PUT|RTS|EQ|GE|GT|IF|LE|LT|NE|OR)(?![A-Za-z])",
     "keyword",
   ],
   [
@@ -80,7 +80,7 @@ exports[`the okuma grammar > is stable 1`] = `
     "keyword",
   ],
   [
-    "(?:[ADFIKLRSTUWXZ][AB]|BC|BR|QA|CL|C[PQR]|S[XYZ]|T[LDS])(?=\\s*=(?!=))",
+    "(?:[ADFIKLRSTUWXZ][AB]|BC|BR|QA|CL|C[PQR]|S[XYZ]|T[CDGLPS]|T[DS]G|TDS|MT[MS]?|MGS?|O[FGS]|B[AT]|HP|ATP|AHP)(?=\\s*=(?!=))",
     "keyword",
   ],
   [
@@ -136,7 +136,7 @@ exports[`the okuma grammar > is stable 1`] = `
     "spindle",
   ],
   [
-    "(?:DA|SA|SB|A|B|D|E|H|J|L|O|P|Q|R|U|W)\\s*[+-]?(?:\\d+\\.?\\d*|\\.\\d+)",
+    "(?:MGS|MTM|MTS|TDG|TSG|DA|HP|MG|MT|OG|SA|SB|TC|TD|TG|TL|TS|A|B|D|E|H|J|L|O|P|Q|R|U|W)\\s*[+-]?(?:\\d+\\.?\\d*|\\.\\d+)",
     "number",
   ],
   [

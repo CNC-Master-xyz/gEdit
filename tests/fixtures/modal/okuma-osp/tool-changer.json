@@ -1,0 +1,20 @@
+{
+  "about": "The tool words of a lathe with a tool changer: TD=, TS= and TL= call a tool, a group call loads a tool the program does not name, MT= and the magazine words call none.",
+  "input": "../../scripts/tool_list/okuma-tool-changer/input.nc",
+  "states": [
+    { "line": 5, "after": { "tool": "01", "block": { "toolChange": true } } },
+    { "line": 10, "after": { "tool": "01", "block": { "toolChange": false } } },
+    { "line": 11, "after": { "tool": "0005", "block": { "toolChange": true } } },
+    { "line": 14, "about": "Written without a space: the last four of eight digits.", "after": { "tool": "0123", "block": { "toolChange": true } } },
+    { "line": 18, "after": { "tool": "0009", "block": { "toolChange": true } } },
+    { "line": 22, "after": { "tool": "0009", "block": { "toolChange": false } } },
+    { "line": 25, "after": { "tool": "07", "block": { "toolChange": true } } },
+    { "line": 30, "after": { "tool": "08", "block": { "toolChange": true } } },
+    { "line": 33, "about": "A tool group: a change, and no tool number.", "after": { "tool": "", "block": { "toolChange": true } } },
+    { "line": 40, "after": { "tool": "", "block": { "toolChange": true } } },
+    { "line": 45, "after": { "tool": "02", "block": { "toolChange": true } } },
+    { "line": 49, "about": "MTM= in the block: the word moves a tool in the magazine.", "after": { "tool": "02", "block": { "toolChange": false } } },
+    { "line": 58, "about": "TD=0 puts the tool away and names none.", "after": { "tool": "02", "block": { "toolChange": false } } },
+    { "line": 61, "after": { "tool": "02" } }
+  ]
+}

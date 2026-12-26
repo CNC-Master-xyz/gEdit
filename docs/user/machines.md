@@ -711,8 +711,12 @@ as a tool change. So an Okuma `T010101` in a program for such a machine is no to
 the program map or the tool list, and [Check Program](scripts.md#program-checks) warns about
 it in its *Tool word* check ("not a tool word this machine's tool-word format describes").
 
-**Known limits of the lathe's Okuma tool word.** The multitask forms `TL=`, `TG=` and `TD=`
-with `M323` or `M423` are not read as tool changes. A milling program uses the
+**The setting also splits `TL=`**, the tool call of a lathe with a tool changer. It has six
+digits either way: `TL=012112` is tool 21 with offset 12 under two-digit offsets, and tool 12
+with offset 112 under three-digit offsets. gEdit cannot see from the program which one is
+meant, so set this for a machine with 200 or more offsets. `TD=` and `TS=` do not depend on
+it: their last four digits are the tool. The other tool words of such a lathe are in
+[dialects.md](dialects.md#the-okuma-osp-lathe-profile). A milling program uses the
 [machining-centre dialect](dialects.md#the-okuma-osp-machining-centre-profile), where `T`
 prepares the next tool and `M06` changes it; it has no tool-word setting.
 
