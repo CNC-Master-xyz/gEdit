@@ -682,7 +682,7 @@ differ between control generations; where they do, the description says so.
 File `brother.json`: 275 entries (204 new, 71 replacing a Fanuc entry), every one
 `"review": "pending"` (counted in the file). The manual pages are in
 [the syntax note](../syntax/syntax-brother.md), by section; the code file names none. Written
-from the CNC-C00 manuals of 2012 to 2014. Not registered yet at the time of writing.
+from the CNC-C00 manuals of 2012 to 2014. Registered on the branch of step D7.3, not landed.
 
 | Done | Entries | Count | Source | What to check |
 |---|---|---|---|---|

@@ -6,7 +6,7 @@ prelude stand as proposed until the owner changes them. D7.0 is done. D7.1 is
 on `dev` since 2026-12-26 (pull request #4) and D7.2 (Haas and Mazak) since 2026-12-26 (pull
 request #5); the owner's review of both is open ([D7.1](#d71-okuma-osp-machining-centre),
 [D7.2](#d72-haas-milling-and-mazak-eiaiso)). D7.3 is under way on its own branch: Brother is
-written and being registered, and Hurco is parked ([D7.3](#d73-brother-and-hurco-nc)). Each
+registered there with its command changes (not landed), and Hurco is parked ([D7.3](#d73-brother-and-hurco-nc)). Each
 finished part is committed to `dev`. This plan is step **D7** of
 [part D of the finish plan](v1.2-finish.md#d-after-v120).
 
@@ -219,11 +219,14 @@ note](syntax/syntax-brother.md); the profile `brother` with seven markers; the c
 pending), read a second time against the manuals and the findings applied as far as data can;
 fixtures and tests; the user guide, the coverage page, the review pages and the changelog entry.
 
-**Before Brother lands:** the registration of the profile and the code file (test lists,
-goldens, the dialect picker); the command changes (the list is in [TODO.md](../../TODO.md)
-under *Brother, still open*); the full gate on a pull request; the owner's review of the code
-entries and the templates. Nothing was tried on a machine, and no program written by a CAM
-system for this control was available.
+**Since then:** the profile and the code file are registered, and the command changes are
+merged into the branch, among them fixes that also apply to shipped dialects (the changelog
+names them).
+
+**Before Brother lands:** the full gate on a pull request and the owner's review of the code
+entries and the templates. What is still open is in [TODO.md](../../TODO.md) under *Brother,
+still open*. Nothing was tried on a machine, and no program written by a CAM system for this
+control was available.
 
 **Hurco, parked.** The ISNC code file is written and read a second time (branch `d7/hurco-isnc`;
 the [syntax note](syntax/syntax-hurco.md)), and it cannot be registered: without changes to the
