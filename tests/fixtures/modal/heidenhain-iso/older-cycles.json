@@ -1,0 +1,19 @@
+{
+  "about": "Heidenhain DIN/ISO: the cycles with P01, P02 and so on are defined once and called by M99 or G79; the feed of the definition is the cycle's own; the F of the dwell G04 is a time.",
+  "input": "../../nc/heidenhain-iso/i03-older-cycles.i",
+  "states": [
+    {"line": 5, "after": {"tool": null}},
+    {"line": 6, "after": {"tool": "3", "speed": "1800", "block": {"toolChange": true}}},
+    {"line": 8, "after": {"definedCycle": "G83", "block": {"cycle": null}}},
+    {"line": 9, "after": {"block": {"cycle": null}}},
+    {"line": 10, "after": {"block": {"cycle": "G83"}}},
+    {"line": 11, "after": {"block": {"cycle": "G83"}}},
+    {"line": 14, "after": {"tool": "4", "speed": "250"}},
+    {"line": 16, "after": {"definedCycle": "G85"}},
+    {"line": 17, "after": {"block": {"cycle": null}}},
+    {"line": 19, "after": {"block": {"cycle": "G85"}}},
+    {"line": 23, "after": {"definedCycle": "G74"}},
+    {"line": 25, "after": {"block": {"cycle": "G74"}}},
+    {"line": 26, "after": {"feed": null}}
+  ]
+}

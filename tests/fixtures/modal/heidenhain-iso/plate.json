@@ -1,0 +1,28 @@
+{
+  "about": "Heidenhain DIN/ISO: G71 of the first line sets the unit; the T of G99 defines a tool and calls none, the T block does; each T block sets its own speed; G24 and G25 keep the motion and the feed in force; a cycle definition runs nothing until M99 or G79 calls it, and stays defined, in each of the three forms a file may write; a feed inside the definition is no feed of the moves.",
+  "input": "../../nc/heidenhain-iso/i01-plate.i",
+  "states": [
+    {"line": 1, "after": {"groups": {"units": "G71"}, "tool": null, "distance": "unknown"}},
+    {"line": 5, "after": {"groups": {"distance": "G90", "plane": "G17"}, "tool": null}},
+    {"line": 6, "after": {"tool": null, "block": {"toolChange": false}}},
+    {"line": 7, "after": {"tool": null}},
+    {"line": 12, "after": {"tool": "1", "speed": "3200", "block": {"toolChange": true}}},
+    {"line": 13, "after": {"groups": {"motion": "G0", "compensation": "G40", "spindle": "M3"}, "block": {"toolChange": false}}},
+    {"line": 20, "after": {"groups": {"motion": "G1", "compensation": "G41"}, "feed": "600"}},
+    {"line": 22, "after": {"groups": {"motion": "G1", "compensation": "G41"}, "feed": "600"}},
+    {"line": 24, "after": {"groups": {"motion": "G1"}, "feed": "600"}},
+    {"line": 30, "after": {"groups": {"compensation": "G40"}}},
+    {"line": 37, "after": {"groups": {"motion": "G13"}, "feed": "400"}},
+    {"line": 50, "after": {"tool": "2", "speed": "2500", "block": {"toolChange": true}}},
+    {"line": 52, "after": {"definedCycle": "G200", "feed": "400", "block": {"cycle": null}}},
+    {"line": 53, "after": {"definedCycle": "G200", "block": {"cycle": "G200"}}},
+    {"line": 54, "after": {"block": {"cycle": "G200"}}},
+    {"line": 58, "after": {"definedCycle": "G200", "feed": "400"}},
+    {"line": 62, "after": {"block": {"cycle": null}}},
+    {"line": 63, "after": {"block": {"cycle": null}}},
+    {"line": 64, "after": {"block": {"cycle": "G200"}}},
+    {"line": 68, "after": {"definedCycle": "G200", "feed": "400"}},
+    {"line": 73, "after": {"groups": {"motion": "G1"}, "feed": "500", "block": {"cycle": "G200"}}},
+    {"line": 79, "after": {"groups": {"motion": "G0", "coolant": "M9"}, "definedCycle": "G200", "block": {"cycle": null}}}
+  ]
+}

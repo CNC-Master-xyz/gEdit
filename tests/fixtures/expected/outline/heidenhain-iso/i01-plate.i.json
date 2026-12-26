@@ -1,0 +1,23 @@
+{
+  "profile": "heidenhain-iso",
+  "items": [
+    {"kind":"program","line":1,"text":"%PLATE_I01 G71","endLine":85},
+    {"kind":"comment","line":2,"text":"WRITTEN FOR GEDIT - SYNTHETIC TEST PROGRAM, NOT FOR A MACHINE"},
+    {"kind":"section","line":3,"text":"STOCK AND TOOLS","endLine":10},
+    {"kind":"section","line":11,"text":"OUTER CONTOUR IN THREE PASSES","endLine":11},
+    {"kind":"tool","line":12,"text":"T1 — OUTER CONTOUR IN THREE PASSES","tool":"1","endLine":49},
+      {"kind":"label","line":16,"text":"G98 L1"},
+      {"kind":"subprogram-call","line":30,"text":"L1,2"},
+      {"kind":"section","line":32,"text":"RING POCKET, POLAR","endLine":40},
+      {"kind":"section","line":41,"text":"THE SAME CENTRE WITH X AND Y","endLine":48},
+      {"kind":"label","line":47,"text":"G98 L2"},
+      {"kind":"section","line":49,"text":"HOLES","endLine":49},
+    {"kind":"tool","line":50,"text":"T2 — HOLES","tool":"2","endLine":85},
+      {"kind":"section","line":74,"text":"A SECOND PART WITH THE DATUM SHIFTED","endLine":85},
+      {"kind":"subprogram-call","line":76,"text":"%SUB_I01"},
+      {"kind":"subprogram-call","line":78,"text":"L3,0"},
+      {"kind":"end","line":79,"text":"M2"},
+      {"kind":"label","line":80,"text":"G98 L3"},
+      {"kind":"end","line":84,"text":"N99999999"}
+  ]
+}

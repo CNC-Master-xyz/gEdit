@@ -1,0 +1,11 @@
+{
+  "profile": "heidenhain-iso",
+  "items": [
+    {"kind":"program","line":1,"text":"%COVER_I02 G70","endLine":21},
+    {"kind":"comment","line":2,"text":"WRITTEN FOR GEDIT - SYNTHETIC TEST PROGRAM, NOT FOR A MACHINE"},
+    {"kind":"tool","line":5,"text":"MILL_0.5 — WRITTEN FOR GEDIT - SYNTHETIC TEST PROGRAM, NOT FOR A MACHINE","tool":"\"MILL_0.5\"","endLine":21},
+      {"kind":"stop","line":18,"text":"M1"},
+      {"kind":"end","line":19,"text":"M30"},
+      {"kind":"end","line":20,"text":"N999999"}
+  ]
+}

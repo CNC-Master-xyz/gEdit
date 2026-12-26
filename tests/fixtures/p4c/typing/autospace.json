@@ -954,6 +954,69 @@
    "previousLine": null,
    "space": false,
    "why": "inside a comment"
+  },
+  {
+   "profile": "heidenhain-iso",
+   "before": "N10 G00 G40",
+   "ch": "X",
+   "after": "",
+   "previousLine": null,
+   "space": true,
+   "why": "a coordinate behind a G code"
+  },
+  {
+   "profile": "heidenhain-iso",
+   "before": "T4 G17",
+   "ch": "S",
+   "after": "",
+   "previousLine": null,
+   "space": true,
+   "why": "the speed of the tool call"
+  },
+  {
+   "profile": "heidenhain-iso",
+   "before": "N10 G01 X+10,5",
+   "ch": "Y",
+   "after": "",
+   "previousLine": null,
+   "space": true,
+   "why": "behind a value with a decimal comma"
+  },
+  {
+   "profile": "heidenhain-iso",
+   "before": "N10 I",
+   "ch": "X",
+   "after": "",
+   "previousLine": null,
+   "space": false,
+   "why": "the I of an incremental word"
+  },
+  {
+   "profile": "heidenhain-iso",
+   "before": "N10 G98",
+   "ch": "L",
+   "after": "",
+   "previousLine": null,
+   "space": true,
+   "why": "the number of a label"
+  },
+  {
+   "profile": "heidenhain-iso",
+   "before": "T4 G17 S900 D",
+   "ch": "L",
+   "after": "",
+   "previousLine": null,
+   "space": false,
+   "why": "inside the long address DL"
+  },
+  {
+   "profile": "heidenhain-iso",
+   "before": "N20 G01 X+0 ;PLATE",
+   "ch": "X",
+   "after": "",
+   "previousLine": null,
+   "space": false,
+   "why": "inside a comment"
   }
  ]
 }

@@ -139,6 +139,17 @@ change. They open with `sinumerik-mill`, and with its margin over the turning pr
 | `h06-same-tool-speed.h` | The tool in the spindle called again only for a new speed: `TOOL CALL 4 S4000` after `TOOL CALL 4 Z`, the same with a named tool `"DRILL_8"`, and `TOOL CALL 12 S1900` after `TOOL CALL 12.1` (another tool) then `TOOL CALL 12 S2000` (speed only). |
 | `detect-heidenhain.txt` | A complete program in a `.txt` file. |
 
+## `nc/heidenhain-iso/`: Heidenhain DIN/ISO programs
+
+Plan step D7.4. Written for gEdit from [the syntax note](../../docs/planning/syntax/syntax-heidenhain-iso.md);
+not run on a machine or a programming station. Expected detection is in `expected/detect/heidenhain-iso.json`.
+
+| File | What it holds |
+|---|---|
+| `i01-plate.i` | A two-tool program in millimetres: tool definitions with `G99`, a contour repeated by a label (`G98 L1`, `L1,2`), `G24` and `G25`, a ring pocket in polar coordinates and the same one with `X` and `Y`, a jump by `D09`, cycle `G200` in the three forms a file may write (one block, a line per value, lines joined by `~`) with `M99` and `G79` calls, a datum shift with `G54`, a call of another program, a subprogram behind `M2`, and the last block with the program name. |
+| `i02-inch.i` | An inch program (`G70`): a tool called by its name, blocks packed without blanks, values such as `X+.25`, a contour with `R` arcs, block skip in front of the block number, and the shorter last block `N999999` of the older controls. |
+| `i03-older-cycles.i` | The cycles with `P01`, `P02` and so on: `G83`, tapping `G85` and the slot `G74`, called with `M99` and `G79`, the stop `G38`, the dwell `G04 F`, and the last block with the name but without its `%`. |
+
 ## `nc/okuma/`: Okuma OSP turning programs
 
 Since R1 the `.min`/`.sub`/`.ssb` extensions weigh 20, not decisively: they no longer decide
@@ -435,6 +446,7 @@ walks `nc/` only, so these files are checked by the tests that read them.
 | `tokens/fanuc-gcode.json` | `src/lib/core/nc/tokenizer.test.ts` and the crate's `tests/goldens.rs` | 90 golden lines, 268 tokens. Each entry is `{ line, tokens }` plus an optional `prev` (the incoming `LineState`, default not-a-continuation) and an optional `state` (the expected outgoing one). An entry is compared on the fields it lists; whitespace tokens are left out. |
 | `tokens/fanuc-lathe.json` | the same | 81 golden lines, 224 tokens, same format, written for turning: every `T` spelling, `U`/`W` words, the two-block cycles, `G4U2`, `C90000` and `E1.5`. |
 | `tokens/heidenhain-klartext.json` | the same | 88 golden lines, 433 tokens, same format. |
+| `tokens/heidenhain-iso.json` | the same | 75 golden lines, written for gEdit (D7.4): program names behind `%`, the star that ends a block, `*` in a formula and in a heading, labels and their calls, `D` functions with `P01`, tool calls by number, name and parameter, long addresses (`DL`, `PDX`, `CCPA`), incremental words, cycle definitions in the three file forms, decimal commas and strings. |
 | `tokens/okuma-osp.json` | the same | 118 golden lines, 279 tokens, same format: comments, block skips, sequence numbers and names (`NLAP1`), four- and six-digit `T` words, the cycles and macro keywords, `SB=`, the `$…%` header, `X=V1+V2`, and a no-break space before `=`. |
 | `tokens/okuma-osp-mill.json` | the same | 82 golden lines, 291 tokens, same format, written for gEdit (D7.1): tool numbers of one to four digits with `M6`, `G56 H1`, `G16 H0`, the drilling cycles with `R` and `M54`, `VC1` variables, the system variables, the numbered block skip `/2`, the `$` and `&` continuation lines, hole patterns and the local variables of a call. |
 | `tokens/haas.json` | the same | 72 golden lines, 265 tokens, same format, written for gEdit (D7.2): the work offsets `G154 P`, the pockets `G12`, `G13` and `G150`, engraving with `G47`, the hole patterns, `M97`, `M96`, `M95` and `M109` with their parentheses, variables, `IF … GOTO`, `WHILE`, `DPRNT` and the block skip. |
