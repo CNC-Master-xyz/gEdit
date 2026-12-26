@@ -791,6 +791,17 @@ fn moves_axis(tokens: &[Token], axes: &HashSet<String>) -> bool {
     })
 }
 
+/// Whether the line writes a position, with its value: of an axis (`X+20`), or polar (`PR+10`,
+/// `PA+30`). The `Z` of `TOOL CALL 5 Z` is none.
+fn writes_position(tokens: &[Token], axes: &HashSet<String>) -> bool {
+    tokens.iter().any(|token| {
+        let address = upper(token.address.as_deref().unwrap_or(""));
+        token.kind == Kind::Word
+            && !token.value_text.as_deref().unwrap_or("").is_empty()
+            && (axes.contains(&address) || address == "PR" || address == "PA")
+    })
+}
+
 /// Whether `code` is another definition under the keyword that defined `armed`
 /// (`CYCL DEF 7` after `CYCL DEF 207`).
 fn another_definition(code: &str, armed: &str) -> bool {
@@ -864,6 +875,8 @@ fn tap_speeds(
     let mut last: Option<(i64, usize)> = None;
     // `(code, line)` of a tapping cycle a keyword defined, until another cycle is.
     let mut armed: Option<(String, i64)> = None;
+    // Whether a modal call (`M89`) runs the armed cycle at every position that follows.
+    let mut at_positions = false;
     // `(code, line)` while a modal call of a tapping call repeats.
     let mut repeat: Option<(String, i64)> = None;
     let mut angle: Angle = None;
@@ -878,6 +891,8 @@ fn tap_speeds(
         let mut runs = false;
         // Whether the block writes a tapping code or moves an axis.
         let mut acts = false;
+        let mut position = false;
+        let at_position = at_positions;
         for line in block.iter_mut() {
             block::read_line(&mut tracker, line, true, true);
             flags.add(&tracker, line);
@@ -890,6 +905,7 @@ fn tap_speeds(
                     let defined =
                         *kind == Kind::Keyword && !codes.of(entry).modal && codes.of(entry).tapping;
                     armed = defined.then(|| (code.to_string(), number));
+                    at_positions = false;
                 } else if entry.get("group").as_str() == Some("cycle") {
                     // Another definition under the keyword that defined the armed cycle is
                     // active on definition: it calls nothing.
@@ -899,6 +915,11 @@ fn tap_speeds(
                         }
                     }
                     runs = true;
+                    match cycle {
+                        Some("call-modal") => at_positions = true,
+                        Some("call") => at_positions = false,
+                        _ => {}
+                    }
                 }
             }
             let keywords = line.written.iter().any(|(entry, kind)| {
@@ -920,12 +941,15 @@ fn tap_speeds(
                         (code, number)
                     });
             }
+            position = position || writes_position(&line.tokens, &axes);
             acts =
                 acts || moves_axis(&line.tokens, &axes)
                     || line.written.iter().any(|(entry, _)| {
                         codes.of(entry).tapping || codes.of(entry).tapping_elsewhere
                     });
         }
+
+        runs = runs || (at_position && at_positions && position && flags.data_code.is_none());
 
         let number = base_line + block[0].index as i64 - first;
         let mut code: Option<String> = if acts {

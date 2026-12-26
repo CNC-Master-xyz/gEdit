@@ -1285,3 +1285,49 @@ fn a_spindle_angle_is_not_calculated_with_an_axis() {
     let answer = double(HAAS, &["R"], &["G90 G17", "M19 R45."]);
     assert_eq!(answer.text(), "G90 G17\nM19 R90.");
 }
+
+/// `M89` runs the defined cycle again at every position that follows, until `M99` or the next
+/// definition. A speed written between two of them is the speed of the next tap.
+#[test]
+fn the_speed_of_a_tap_that_m89_repeats_is_not_scaled() {
+    let program = [
+        "0 BEGIN PGM P MM",
+        "1 TOOL CALL 5 Z S300",
+        "2 CYCL DEF 207 TAP.-RIGID NEW ~",
+        "   Q200=2 ~",
+        "   Q201=-20 ~",
+        "   Q239=+1 ~",
+        "   Q203=+0 ~",
+        "   Q204=+50",
+        "3 L X+0 Y+0 R0 FMAX M89",
+        "4 TOOL CALL S500",
+        "5 L X+10 R0 FMAX",
+        "6 TOOL CALL S600",
+        "7 LP PR+10 PA+20 R0 FMAX",
+        "8 L X+20 R0 FMAX M99",
+        // Block 11 taps with this one.
+        "9 TOOL CALL S900",
+        "10 L X+1 R0 F500",
+        "11 L X+0 R0 FMAX M89",
+        // The tool axis is no position, so this speed is the next tool's.
+        "12 TOOL CALL 6 Z S2000",
+        "13 CYCL DEF 200 DRILLING ~",
+        "   Q200=2",
+        "14 TOOL CALL S1000",
+        "15 L X+5 R0 FMAX",
+        "16 END PGM P MM",
+    ];
+    let answer = run(
+        "scale_speed",
+        KLARTEXT,
+        &[("percent", Json::Int(200))],
+        &program,
+        None,
+    );
+    let speeds: Vec<&str> = answer
+        .text()
+        .split('\n')
+        .filter_map(|line| line.split_once(" S").map(|(_, speed)| speed))
+        .collect();
+    assert_eq!(speeds, ["300", "500", "600", "900", "4000", "2000"]);
+}
