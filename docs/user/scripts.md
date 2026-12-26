@@ -1836,8 +1836,8 @@ another state than the lines above it, the selection is refused and the row name
 program comes from: with a frame that is still on, another distance mode, plane, unit or cycle
 (`jump`), with a rotary axis turned at the end of a loop (`rotary-turned`, `rotary-word`), or with
 the tool somewhere else (`selection-start`). A jump with a computed target (`GOTO#1`) can go to
-any block with a number, so a block below such a number is refused when something was not in force
-yet at the jump. When more than 50,000 lines stand below the selection they are not sent, and a
+any block, so a selection in such a program is refused. A jump to a block number or a Klartext
+label that the program does not have counts as no way: the control stops there. When more than 50,000 lines stand below the selection they are not sent, and a
 jump back from there is not seen.
 
 **The first move of a selection** starts where the lines above leave the tool, and that
