@@ -124,7 +124,7 @@
     },
     "M": {
       "label": "Miscellaneous function",
-      "description": "Switches a machine function such as spindle or coolant."
+      "description": "Switches a machine function such as spindle or coolant. The TNC 640 takes up to four of them in one block, the iTNC 530 only two; Check Program counts up to four."
     },
     "G": {
       "label": "G function",
@@ -157,6 +157,14 @@
     "DIST": {
       "label": "Distance",
       "description": "In a PLANE function with MOVE: distance of the turning point from the tool tip. In BLK FORM CYLINDER: distance of the datum from the end of the stock."
+    },
+    "SCALE": {
+      "label": "Change of the speed",
+      "description": "In FUNCTION S-PULSE: how far the spindle speed swings away from its value, in per cent."
+    },
+    "REV": {
+      "label": "Turns of the spindle",
+      "description": "In FUNCTION DWELL: how many turns the spindle makes while the feed waits."
     },
     "SPA": {
       "label": "Spatial angle about X",
@@ -8452,10 +8460,9 @@
     {
       "code": "FAUTO",
       "group": "feedmode",
-      "verify": true,
       "review": "pending",
       "label": "Feed from the tool call",
-      "description": "Takes the feed that stands in the tool call. A cycle feed takes it, and so does the feed with which a PLANE function turns the rotary axes. A cycle keeps the feed that was in force when it was defined."
+      "description": "Takes the feed that stands in the tool call. A cycle feed takes it, and so does the feed with which a PLANE function turns the rotary axes. A cycle keeps the feed that was in force when it was defined. The manuals of the iTNC 530, TNC 620 and TNC 640 name the word for this format; none of them prints an example block."
     },
     {
       "code": "FMAXT",
@@ -8497,6 +8504,49 @@
           "unit": "dwell"
         }
       ]
+    },
+    {
+      "code": "FUNCTION S-PULSE",
+      "group": "spindle",
+      "review": "pending",
+      "label": "Pulsing spindle speed",
+      "description": "Makes the spindle speed swing up and down around the programmed value, so that the machine does not start to vibrate at a constant speed. P-TIME is the length of one swing, SCALE how far the speed moves away from its value. A speed limit is never exceeded. FUNCTION S-PULSE RESET ends it. The machine maker decides how it works. On the TNC 620 and TNC 640.",
+      "params": [
+        {
+          "address": "TIME",
+          "label": "Behind P-: length of one swing in seconds",
+          "min": 0,
+          "unit": "dwell"
+        },
+        {
+          "address": "SCALE",
+          "label": "Change of the speed in per cent",
+          "min": 0,
+          "unit": "count"
+        }
+      ]
+    },
+    {
+      "code": "FUNCTION LIFTOFF",
+      "group": "program",
+      "axisWords": "data",
+      "review": "pending",
+      "label": "Lift off at a stop, with a direction",
+      "description": "Moves the tool up to 2 mm off the contour when the program is stopped, when the control stops it, or when the power fails. TCS with X, Y and Z gives the direction as a vector in the tool system; ANGLE TCS with SPB gives it as an angle between Z and X, and 0 lifts along the tool axis. FUNCTION LIFTOFF RESET, M149 or the end of the program ends it. The tool table has to allow it for the tool, and the machine maker has to enable it. On the TNC 640.",
+      "params": [
+        {
+          "address": "SPB",
+          "label": "Angle of the direction, behind ANGLE TCS",
+          "unit": "angle"
+        }
+      ]
+    },
+    {
+      "code": "TCS",
+      "group": "program",
+      "review": "pending",
+      "label": "Tool coordinate system",
+      "description": "In a FUNCTION LIFTOFF block: the direction that follows is given in the coordinate system of the tool. On the TNC 640."
     },
     {
       "code": "FUNCTION COUNT",
@@ -8612,6 +8662,13 @@
       "review": "pending",
       "label": "Contour program",
       "description": "%:CNT: with a name chooses the program that holds the contour formula. It stands before the SL cycles and replaces G37. On the iTNC 530 and TNC 640."
+    },
+    {
+      "code": "SQ",
+      "group": "parameter",
+      "review": "pending",
+      "label": "Square",
+      "description": "The value behind it times itself. Used only in a formula, such as Q1 = SQ Q2."
     },
     {
       "code": "SQRT",

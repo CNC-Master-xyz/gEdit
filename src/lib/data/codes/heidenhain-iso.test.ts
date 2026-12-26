@@ -64,8 +64,9 @@ const NOT_REQUIRED: Record<string, string[]> = {
  * 620a = TNC 620 (734980-02), 640z 58 = the feed words of the cycles.
  */
 const KEYWORDS: Record<string, string> = {
-  FMAX: '530a 319', FAUTO: '640 395; 640z 58', FMAXT: '640 570; 620a 522',
+  FMAX: '530a 319', FAUTO: '530b 396, 530c 428, 620a 353, 640 395; 640z 58', FMAXT: '640 570; 620a 522',
   'FUNCTION FEED': '640 367-368', 'FUNCTION DWELL': '640 369', 'FUNCTION COUNT': '640 354',
+  'FUNCTION S-PULSE': '640 365-366', 'FUNCTION LIFTOFF': '640 371-372', TCS: '640 371-372',
   'FUNCTION PROG PATH': '640 420, 422', 'SEL CORR-TABLE': '640 351', 'FUNCTION CORRDATA': '640 351',
   'DECLARE CONTOUR': '530a 434, 439',
   'IS UNDEFINED': '640 279', 'IS DEFINED': '640 279', 'SET UNDEFINED': '640 274',
@@ -73,18 +74,11 @@ const KEYWORDS: Record<string, string> = {
   // 640 255 shows no whole block, but the spelling %:PGM:, which only this format has.
   PAT: '426 184; 530a 307', PGM: '640 255', TAB: '426 243', CNT: '530a 434, 440',
   // One formula line for each function.
-  SQRT: '426 278; 640 302', SIN: '426 278; 640 302', COS: '426 278; 640 302', TAN: '426 278; 640 302', ASIN: '426 278; 640 302', ACOS: '426 278; 640 302',
+  SQ: '426 278; 640 302', SQRT: '426 278; 640 302', SIN: '426 278; 640 302', COS: '426 278; 640 302', TAN: '426 278; 640 302', ASIN: '426 278; 640 302', ACOS: '426 278; 640 302',
   ATAN: '426 278; 640 303', LN: '426 278; 640 303', LOG: '426 278; 640 303', EXP: '426 278; 640 303', NEG: '426 278; 640 303', INT: '426 278; 640 303',
   ABS: '426 278; 640 303', FRAC: '426 278; 640 303', SGN: '426 279; 530a 548; 640 303', PI: '426 278; 640 303',
 };
-const FORMULA = ['SQRT', 'SIN', 'COS', 'TAN', 'ASIN', 'ACOS', 'ATAN', 'LN', 'LOG', 'EXP', 'NEG', 'INT', 'ABS', 'FRAC', 'SGN', 'PI'];
-
-/** To be removed from the profile: words of its keyword list that are no word of this format. */
-const REMOVE_FROM_PROFILE: Record<string, string> = {
-  // 640 93, 96: the box is G30 and G31. No DIN/ISO manual prints a block with BLK FORM alone; only
-  // BLK FORM CYLINDER (640 94) and BLK FORM ROTATION (640 95) exist, keywords with entries of their own.
-  'BLK FORM': 'the box is written with G30 and G31 (640 93)',
-};
+const FORMULA = ['SQ', 'SQRT', 'SIN', 'COS', 'TAN', 'ASIN', 'ACOS', 'ATAN', 'LN', 'LOG', 'EXP', 'NEG', 'INT', 'ABS', 'FRAC', 'SGN', 'PI'];
 
 /** Note §4.8: the codes a Fanuc programmer reads wrongly. */
 const DIFFERENT = [
@@ -128,10 +122,10 @@ describe('the file', () => {
   it('marks what no manual page settles as not verified', () => {
     // 640m 178 prints G55 in its Klartext form only; D25 stands in one comparison table (640 570);
     // 640 150 names the polar approach forms and shows no block of them in this format. The last
-    // five are named in a DIN/ISO manual and shown in no block of this format (pages in KEYWORDS).
+    // four are named in a DIN/ISO manual and shown in no block of this format (pages in KEYWORDS).
     expect(codesWith((e) => e.verify === true)).toEqual([
       'G55', 'D25', 'APPR PLT', 'APPR PLN', 'APPR PCT', 'APPR PLCT', 'DEP PLCT',
-      'FAUTO', 'FMAXT', 'FUNCTION PROG PATH', 'SEL CORR-TABLE', 'FUNCTION CORRDATA',
+      'FMAXT', 'FUNCTION PROG PATH', 'SEL CORR-TABLE', 'FUNCTION CORRDATA',
     ]);
   });
 
@@ -276,12 +270,30 @@ describe('codes that mean something else than on a Fanuc control', () => {
 describe('the keywords of the profile', () => {
   const keywords: string[] = profileJson.syntax.keywords;
 
-  it('describes each of them, except the ones to be removed from the profile', () => {
-    // The rule of "describes every keyword its profile tokenizes" in `load.test.ts`, which reads
-    // this file only once it is registered. A word taken out of the profile leaves the list here.
-    const missing = keywords.filter((keyword) => lookupCode(db, keyword) === null);
-    expect(missing).toEqual(Object.keys(REMOVE_FROM_PROFILE).filter((keyword) => keywords.includes(keyword)));
-    for (const keyword of Object.keys(REMOVE_FROM_PROFILE)) expect(lookupCode(db, keyword), keyword).toBeNull();
+  it('describes each of them', () => {
+    expect(keywords.filter((keyword) => lookupCode(db, keyword) === null)).toEqual([]);
+  });
+
+  it('has no BLK FORM alone: the box is written with G30 and G31', () => {
+    // 640 93, 96. Only BLK FORM CYLINDER (640 94) and BLK FORM ROTATION (640 95) stand in a block.
+    expect(keywords.filter((keyword) => keyword.startsWith('BLK FORM'))).toEqual(['BLK FORM CYLINDER', 'BLK FORM ROTATION']);
+    expect(lookupCode(db, 'BLK FORM')).toBeNull();
+  });
+
+  it('says of FAUTO which manuals name it, and that none prints a block with it', () => {
+    expect(entry('FAUTO').verify).toBeUndefined();
+    expect(entry('FAUTO').description).toContain('The manuals of the iTNC 530, TNC 620 and TNC 640 name the word for this format; none of them prints an example block.');
+  });
+
+  it('reads the direction of FUNCTION LIFTOFF as data, not as a target', () => {
+    // 640 371: the X, Y and Z of the block are the parts of a vector.
+    expect(axisWordsOf(entry('FUNCTION LIFTOFF'))).toBe('data');
+  });
+
+  it('says how many M codes a block may have on the two generations', () => {
+    // 640 224: four. 530e 296-297: two. The profile, and so Check Program, counts to four.
+    expect(profileJson.syntax.maxMCodes).toBe(4);
+    expect(db.addresses.M.description).toMatch(/TNC 640 takes up to four .* the iTNC 530 only two/);
   });
 
   it('knows a manual page for each of the words added for it', () => {
