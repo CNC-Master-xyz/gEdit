@@ -165,6 +165,19 @@ Dialect `okuma-osp-mill` ([D7.1](docs/planning/more-dialects.md#d71-okuma-osp-ma
 - [ ] **Extents under an unknown system:** `G15 H=VC1` / `G0 X10`; the row says "coordinate frame of G15".
 - [ ] **Three places track the spindle position themselves** (Scale Spindle Speed twice, Tool list, through `word_marks::set_spindle_word`) beside the modal interpreter. One reading would be enough.
 
+## Okuma OSP-P300S, still open
+
+Tool words of a lathe with a tool changer, in `okuma-osp` ([the paper](docs/planning/syntax/okuma-p300s-additions.md#6-what-was-built)); written from the manuals, nothing was tried on a machine or with a real program.
+
+- [ ] **`TL=` on a machine with 200 or more offsets:** without a machine `TL=012112` is read as tool 21, not tool 12. The program does not show which is meant. Should the tool list say once that it assumed two-digit offsets?
+- [ ] **`TD=` alone in its block:** counted as a call, after three examples of the operation manual; another page of it says the control stops with an alarm.
+- [ ] **`MTM=0 TD=03`:** not counted as a call. Is it a misprint for `TG=` in the manual?
+- [ ] **`G21 HP=6`:** is it allowed? The code file stops at 5.
+- [ ] **`TD=010005M423` without a space:** the tool is read, the `M423` has no colour and no help.
+- [ ] **`TD=0`:** feeds behind it, before the next call, stay with the tool before, as after a plain `T0000`.
+- [ ] **Words without a help text:** `BT=`, `BA=`, `OF=`, `OS=`, `TDS=`, `TP=`.
+- [ ] **Review of the 22 new and 3 changed entries** by someone who runs such a machine.
+
 ## Haas and Mazak, still open
 
 Dialects `haas` and `mazak` ([D7.2](docs/planning/more-dialects.md#d72-haas-milling-and-mazak-eiaiso)); nothing was tried on a machine, and no program written by a CAM system for these controls was available. A `/` separates blocks.
