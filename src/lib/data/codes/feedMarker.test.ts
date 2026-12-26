@@ -70,6 +70,8 @@ const NOT_A_FEED: Record<string, string> = {
   ...Object.fromEntries(['G81', 'G82', 'G86', 'G181', 'G182', 'G186'].flatMap((code) => [[`brother ${code} W`, 'a distance'], [`brother ${code} V`, 'a distance']])),
   // Brother G210: a number that picks a time constant of the high-accuracy mode.
   'brother G210 X': 'a choice of time constant, not a feed value',
+  // D7.4: after M103 the F is the share of the last feed used when plunging (TNC 640 DIN/ISO p. 231).
+  'heidenhain-iso M103 F': 'a percentage, it follows the feed',
 };
 
 const FEED_LABEL = /\bfeed/i;
@@ -119,6 +121,8 @@ describe('the feed marker (T210)', () => {
       mazak: 21,
       // D7.3: the Brother cycle, move and measuring feeds, with the second feeds E and L of the cycles.
       brother: 45,
+      // D7.4: the cycle feeds, the feeds of G24, G25 and G26, and the approach feeds.
+      'heidenhain-iso': 146,
       okuma: 12,
       // D7.1: the machining centre's own file (cycles, area machining, coordinate pattern calls).
       'okuma-mill': 27,

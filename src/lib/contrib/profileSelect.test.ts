@@ -92,6 +92,15 @@ describe('the picker entries', () => {
     ]);
   });
 
+  // D7.4: two languages of one maker, neither built on the other.
+  it('keep Heidenhain Klartext and DIN/ISO side by side under their full names', () => {
+    const names: Record<string, string> = { 'heidenhain-klartext': 'Heidenhain Klartext', 'heidenhain-iso': 'Heidenhain DIN/ISO' };
+    expect(pickerEntries([info('fanuc-gcode'), info('heidenhain-klartext'), info('heidenhain-iso'), info('okuma-osp')], (id) => names[id] ?? NAMES[id] ?? id).slice(1, 3)).toEqual([
+      { id: 'heidenhain-klartext', label: 'Heidenhain Klartext' },
+      { id: 'heidenhain-iso', label: 'Heidenhain DIN/ISO' },
+    ]);
+  });
+
   it('leave a profile with no relatives exactly as it is called', () => {
     expect(pickerEntries([info('heidenhain-klartext')], nameOf)).toEqual([
       { id: 'heidenhain-klartext', label: 'Heidenhain Klartext' },

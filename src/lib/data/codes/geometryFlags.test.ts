@@ -26,6 +26,7 @@ import { arcDirectionOf, compSideOf, lookupCode } from '$lib/core/codes/lookup';
 import { resolveCodeDbs } from '$lib/core/codes/resolve';
 import type { CodeDb, CodeEntry } from '$lib/core/codes/types';
 import { FIXTURES_DIR } from '../../../../tests/unit/helpers/fixtures';
+import { databasesWithoutPositions } from '../../../../tests/unit/helpers/positionsUnread';
 
 interface Row {
   code: string;
@@ -43,6 +44,13 @@ const LOADED: Record<string, CodeDb> = resolveCodeDbs(BUILTIN_CODE_DB_JSON);
 const OWN = BUILTIN_CODE_DB_JSON as Record<string, { codes: CodeEntry[] }>;
 const DIALECTS = Object.keys(OWN);
 
+/**
+ * D7.4: the databases whose dialect is read without its positions. A mirror refuses such a program as
+ * a whole, so their arcs and their radius compensation carry no side. The list is pinned below: a
+ * profile that drops `syntax.positionsUnread` leaves it, and then every rule of this file holds.
+ */
+const UNREAD = new Set(databasesWithoutPositions());
+
 const OTHER = { cw: 'ccw', ccw: 'cw', left: 'right', right: 'left' } as const;
 
 function rowOf(entry: CodeEntry): Row | null {
@@ -56,6 +64,11 @@ describe('the arc direction and the compensation side in the shipped databases',
   it('has one list per database file', () => {
     expect(Object.keys(GOLDEN.databases).sort()).toEqual([...DIALECTS].sort());
     expect(Object.keys(GOLDEN.unflagged).sort()).toEqual([...DIALECTS].sort());
+  });
+
+  it('asks no side of DIN/ISO while its profile says that its positions are not read, and it has none', () => {
+    expect([...UNREAD]).toEqual(['heidenhain-iso']);
+    for (const dialect of UNREAD) expect([GOLDEN.databases[dialect], GOLDEN.unflagged[dialect]], dialect).toEqual([[], { arc: {}, comp: {} }]);
   });
 
   it.each(DIALECTS)('%s declares exactly the flags the golden lists, in file order', (dialect) => {
@@ -89,7 +102,7 @@ describe('the arc direction and the compensation side in the shipped databases',
     }
   });
 
-  it.each(DIALECTS)('%s: every arc code and every compensation that is on is flagged or says why not', (dialect) => {
+  it.each(DIALECTS.filter((dialect) => !UNREAD.has(dialect)))('%s: every arc code and every compensation that is on is flagged or says why not', (dialect) => {
     const unflagged = GOLDEN.unflagged[dialect];
     const missing: string[] = [];
     for (const entry of LOADED[dialect].codes) {
@@ -112,7 +125,7 @@ describe('the arc direction and the compensation side in the shipped databases',
   it('keeps G2 clockwise and G3 counter-clockwise wherever they are arcs', () => {
     // The ISO meaning the extents' vocabulary table carried before P4a (`ARC_CODES`): the
     // flags must say the same, or the extents results would move when P4.1 reads the flags.
-    for (const dialect of DIALECTS) {
+    for (const dialect of DIALECTS.filter((name) => !UNREAD.has(name))) {
       for (const [code, want] of [
         ['G2', 'cw'],
         ['G3', 'ccw'],

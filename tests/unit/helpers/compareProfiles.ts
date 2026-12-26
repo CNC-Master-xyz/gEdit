@@ -19,6 +19,7 @@ export const PROFILES = {
   mazak: profile('mazak'),
   brother: profile('brother'),
   klartext: profile('heidenhain-klartext'),
+  dinIso: profile('heidenhain-iso'),
   okuma: profile('okuma-osp'),
   okumaMill: profile('okuma-osp-mill'),
   sinumerik: profile('sinumerik'),

@@ -194,6 +194,7 @@ describe('resolveCodeDbs', () => {
       'fanuc-lathe-b',
       'haas',
       'heidenhain',
+      'heidenhain-iso',
       'mazak',
       'okuma',
       'okuma-mill',

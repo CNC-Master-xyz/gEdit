@@ -1,5 +1,4 @@
-// The Heidenhain DIN/ISO profile (step D7.4 of docs/planning/more-dialects.md), written ahead of
-// its registration: this test resolves it with a registry of its own. Facts:
+// The Heidenhain DIN/ISO profile (step D7.4 of docs/planning/more-dialects.md). Facts:
 // docs/planning/syntax/syntax-heidenhain-iso.md.
 //
 // What is held here decides what a machinist sees first:
@@ -16,7 +15,6 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import profileSchema from '../../../../schemas/profile.schema.json';
 import machinesSchema from '../../../../schemas/machines.schema.json';
-import codesJson from '$lib/data/codes/heidenhain-iso.json';
 import profileJson from '$lib/data/profiles/heidenhain-iso.json';
 import { BUILTIN_CODE_DB_JSON } from '$lib/data/codes';
 import { BUILTIN_PROFILE_SOURCES } from '$lib/data/profiles';
@@ -26,7 +24,7 @@ import { noMachine } from '$lib/core/machines/effective';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import type { LineState } from '$lib/core/nc/types';
 import { compileProfile } from '$lib/core/profiles/compile';
-import { CERTAIN_WEIGHT, detectProfile, detectResult, detectScores } from '$lib/core/profiles/detect';
+import { CERTAIN_WEIGHT, DECISIVE_WEIGHT, detectProfile, detectResult, detectScores, MAX_SNIFF_LINES } from '$lib/core/profiles/detect';
 import { OutlineIndex } from '$lib/core/profiles/outline';
 import { resolveProfiles } from '$lib/core/profiles/resolve';
 import { validateProfile } from '$lib/core/profiles/validate';
@@ -39,17 +37,13 @@ import { testValidator } from '../../../../tests/unit/helpers/jsonSchema';
 
 const ID = 'heidenhain-iso';
 const FANUC = 'fanuc-gcode';
+/** The weight of the first line: more than a full page of any other rule (`DECISIVE_WEIGHT` in detect.ts). */
+const HEADER = 200_000;
 const OWN = ['i01-plate.i', 'i02-inch.i', 'i03-older-cycles.i'].map((name) => `nc/heidenhain-iso/${name}`);
 
-// Once the index files name the dialect, the two filters take it out and put the same files back.
-const CODE_FILES: Record<string, unknown> = { ...BUILTIN_CODE_DB_JSON, [ID]: codesJson };
-const SOURCES = [
-  ...BUILTIN_PROFILE_SOURCES.filter((source) => (source.raw as { id?: string }).id !== ID),
-  { raw: profileJson as unknown, origin: 'builtin' as const },
-];
 const codeProblems: string[] = [];
-const DB = resolveCodeDbs(CODE_FILES, (dialect, p) => codeProblems.push(`${dialect} ${p.path}: ${p.message}`))[ID];
-const RESOLVED = resolveProfiles(SOURCES);
+const DB = resolveCodeDbs(BUILTIN_CODE_DB_JSON, (dialect, p) => codeProblems.push(`${dialect} ${p.path}: ${p.message}`))[ID];
+const RESOLVED = resolveProfiles(BUILTIN_PROFILE_SOURCES);
 const PROFILES: CompiledProfile[] = RESOLVED.resolved.map((entry) => {
   const checked = validateProfile(entry.profile);
   if (!checked.ok) throw new Error(checked.errors.join('; '));
@@ -122,7 +116,7 @@ describe('the profile file', () => {
     expect(RESOLVED.problems).toEqual([]);
     expect(codeProblems).toEqual([]);
     expect(PROFILES).toHaveLength(11);
-    const checked = validateProfile(profileJson, { modalGroups: modalGroupsOf(CODE_FILES, ID) });
+    const checked = validateProfile(profileJson, { modalGroups: modalGroupsOf(BUILTIN_CODE_DB_JSON, ID) });
     expect(checked.ok ? [] : checked.errors).toEqual([]);
     const ajv = testValidator();
     ajv.addSchema(machinesSchema);
@@ -164,7 +158,7 @@ describe('which programs open with it', () => {
     for (const rel of OWN) {
       const text = read(rel);
       const scores = scoresOf(text);
-      expect(scores[ID], rel).toBeGreaterThan(5000);
+      expect(scores[ID], rel).toBeGreaterThan(HEADER);
       for (const cp of others) expect(scores[cp.profile.id], `${rel} as ${cp.profile.id}`).toBeLessThan(100);
       for (const path of [null, '/work/p.i', '/work/p.nc', '/work/p.h', '/work/p.min', '/work/p.mpf']) expect(pick(text, path), `${rel} ${path}`).toBe(ID);
       expect(detectResult(PROFILES, null, text, FANUC)).toMatchObject({ certain: true, uncertain: false });
@@ -191,7 +185,7 @@ describe('which programs open with it', () => {
   });
 
   it('takes the header in each form, and no other % line', () => {
-    for (const line of ['%PLATE G71 *', '%PLATE G70*', '% PLATE-7 G71 *', '%7 G71', '%PLATE G71 G50 *', '%PLATE G71 * ;NOTE', 'N10 %PLATE G71 *']) expect(strong(line), line).toContain(5000);
+    for (const line of ['%PLATE G71 *', '%PLATE G70*', '% PLATE-7 G71 *', '%7 G71', '%PLATE G71 G50 *', '%PLATE G71 * ;NOTE', 'N10 %PLATE G71 *']) expect(strong(line), line).toContain(HEADER);
     for (const line of ['%', '%PM', '%1', '%PLATE', '%_N_PLATE_MPF', '%_N_PLATE G71', '$PLATE.MIN%', '%PLATEG71*', '%PLATE G17', '%PLATE G710', '%(PLATE) G71', ';%PLATE G71 *', 'O1000 (%PLATE G71)']) {
       expect(strong(line), line).toEqual([]);
     }
@@ -242,9 +236,23 @@ describe('which programs open with it', () => {
     // As the control writes them, with a sign, they are no Okuma line at all.
     expect(score(compiled('okuma-osp'), arcs(100, 'G15 H+30'))).toBeLessThan(300);
     expect(pick(arcs(300, 'G15 H+30'))).toBe(ID);
-    expect(pick(arcs(12, 'G15 H30'))).toBe(ID);
-    // The known limit: thirteen without a sign outweigh the first line (400 points each on Okuma).
-    expect(pick(arcs(14, 'G15 H30'))).toMatch(/^okuma/);
+    // Without a sign they are certain Okuma syntax, 400 points each: the first line still decides.
+    for (const count of [14, 50, 500]) {
+      for (const words of ['G15 H30', 'G16 H30', 'G15 H30 Z100 H0']) expect(pick(arcs(count, words), '/work/ring.min'), `${count} ${words}`).toBe(ID);
+    }
+    // So does the last block alone, when it is among the lines that are read.
+    const body = arcs(50, 'G15 H30').split('\n').slice(1);
+    expect(pick([...body, 'N99999999 %RING G71 *'].join('\n'))).toBe(ID);
+    // The known limit: a piece with neither block opens as Okuma from the first such arc on.
+    expect(pick(arcs(1, 'G15 H30').split('\n').slice(1).join('\n'))).toMatch(/^okuma/);
+    expect(pick(body.join('\n'))).toMatch(/^okuma/);
+  });
+
+  it('has a first line that a full page of any rule of another dialect cannot outweigh', () => {
+    const strongest = Math.max(...others.flatMap((cp) => cp.re.detectContent.map((rule) => rule.weight)).filter((weight) => weight < DECISIVE_WEIGHT));
+    expect(strongest * MAX_SNIFF_LINES).toBeLessThan(HEADER);
+    // The headers of the others are vetoes here, so none of them has to be outweighed.
+    for (const header of ['0 BEGIN PGM A MM', '%_N_A_MPF', '$A.MIN%']) expect(score(own, `%A G71 *\n${header}`), header).toBe(0);
   });
 
   it('steps back for a program that states another dialect, even as .i', () => {

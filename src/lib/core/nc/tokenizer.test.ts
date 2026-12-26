@@ -41,6 +41,10 @@ const haas = compileProfile(
 const mazak = compileProfile(
   (BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'mazak') ?? {}) as Profile,
 );
+// D7.4: the G-code language of the TNC controls.
+const dinIso = compileProfile(
+  (BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'heidenhain-iso') ?? {}) as Profile,
+);
 // D7.3: the Brother milling child.
 const brother = compileProfile(
   (BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'brother') ?? {}) as Profile,
@@ -85,6 +89,7 @@ describe.each([
   // same way. WP6.2 replaces this golden with lathe lines (`T0101`, `U`/`W`, `G96 S`).
   ['fanuc-lathe', lathe],
   ['heidenhain-klartext', klartext],
+  ['heidenhain-iso', dinIso],
   // M8: the two turning dialects. Their goldens are also what the Rust crate's `lex.rs` is held to
   // (WP8.6), and the two above them are the regression gate for the opt-in fields of
   // AD-24: every one of those is off on the Fanuc and Klartext profiles, so their lines
@@ -911,6 +916,7 @@ describe('the new fields are opt-in', () => {
   it.each([
     ['fanuc-gcode', fanuc],
     ['heidenhain-klartext', klartext],
+  ['heidenhain-iso', dinIso],
   ])('%s declares none of them and its spec stays as it was', (_id, cp: CompiledProfile) => {
     expect(cp.profile.syntax.sequenceNames).toBeUndefined();
     expect(cp.profile.syntax.labels).toBeUndefined();

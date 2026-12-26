@@ -12,21 +12,13 @@ import { resolveCodeDbs } from '$lib/core/codes/resolve';
 import { unionCodeDb, variantDialects } from '$lib/monaco/languages';
 import { BUILTIN_CODE_DB_JSON } from '$lib/data/codes';
 import { BUILTIN_PROFILE_JSON } from '$lib/data/profiles';
-import heidenhainIsoCodes from '$lib/data/codes/heidenhain-iso.json';
-import heidenhainIsoProfile from '$lib/data/profiles/heidenhain-iso.json';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import { listFixtures, openFixture } from '../../../../tests/unit/helpers/fixtures';
 import type { CodeDb } from '$lib/core/codes/types';
 import type { CompiledProfile, Profile } from '$lib/core/profiles/types';
 import type { LineState } from '$lib/core/nc/types';
 
-// D7.4: Heidenhain DIN/ISO is held to its tokenizer before it is registered. Once the index files
-// name it, both lists below are the built-in ones alone.
-const PROFILE_JSON: readonly unknown[] = [
-  ...BUILTIN_PROFILE_JSON.filter((raw) => (raw as { id?: string }).id !== 'heidenhain-iso'),
-  heidenhainIsoProfile,
-];
-const RESOLVED = resolveCodeDbs({ ...BUILTIN_CODE_DB_JSON, 'heidenhain-iso': heidenhainIsoCodes });
+const RESOLVED = resolveCodeDbs(BUILTIN_CODE_DB_JSON);
 
 export interface Dialect {
   id: string;
@@ -88,6 +80,10 @@ export const DIALECTS: Dialect[] = (
         'N10 D09 P01 +Q8 P02 +0 P03 "END" *',
         'N10 X+Q10 Y-Q11 F Q12 S QL3 T QS5 *',
         'N10 Q1 = ( Q2 + 3,5 ) * SIN -30 / ( Q3 % 7 ) ^ 2 *',
+        'N10 Q3 = SQRT ( SQ Q1 + SQ 5 ) *',
+        'N10 T4 G17 SQ5 *',
+        'N10 FUNCTION S-PULSE P-TIME10 SCALE5*',
+        'N10 FUNCTION LIFTOFF TCS X+0 Y+0.5 Z+0.5 *',
         'N10 %:PGM: "TNC:\\SUB.I" *',
         'N10 %:TAB: "ZERO.D" *',
         'N10 / %SUB *',
@@ -175,7 +171,7 @@ export const DIALECTS: Dialect[] = (
     ['sinumerik-mill', ['nc/sinumerik-mill', 'nc/owner-public/sinumerik-mill'], ['GOTOF SKIPSIM', 'DEF INT A,B', 'TRAORI']],
   ] as [string, string[], string[]][]
 ).map(([id, fixtures, extra]) => {
-  const raw = PROFILE_JSON.find((entry) => (entry as { id?: string }).id === id);
+  const raw = BUILTIN_PROFILE_JSON.find((entry) => (entry as { id?: string }).id === id);
   if (!raw) throw new Error(`no built-in profile ${id}`);
   const checked = validateProfile(raw);
   if (!checked.ok) throw new Error(`${id} does not validate: ${checked.errors.join('; ')}`);

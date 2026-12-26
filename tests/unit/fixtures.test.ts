@@ -118,8 +118,8 @@ describe('provenance', () => {
     // no marker, and putting one in would change the bytes it is committed for. Its
     // README line is what says where it came from and that they allowed it.
     if (rel.startsWith(OWNER_PUBLIC)) return;
-    // First line, or the block after BEGIN PGM in Klartext programs.
+    // First line, or the block after BEGIN PGM in Klartext programs and after `%NAME G71 *` in DIN/ISO.
     const head = roughText(bytes).replace(/^\0+/, '').split(/\r\n|\r|\n/, 2);
-    expect(head.some((line) => /^(?:\d+ ; |; |\()WRITTEN FOR GEDIT\b/.test(line)), head.join(' | ')).toBe(true);
+    expect(head.some((line) => /^(?:\d+ ; |N10 ;|; |\()WRITTEN FOR GEDIT\b/.test(line)), head.join(' | ')).toBe(true);
   });
 });

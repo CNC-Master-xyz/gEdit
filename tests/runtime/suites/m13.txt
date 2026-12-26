@@ -9,12 +9,12 @@
 # tab after Machines, and m6-machines-manage / m6-machines-broken list the Import and Export buttons of
 # the Machines page.
 
-# The ten built-in profiles type capitals outside comments, strings and kept text, never join two blocks
+# The eleven built-in profiles type capitals outside comments, strings and kept text, never join two blocks
 # with Backspace or Delete (an empty line stays deletable), the session toggle, and Convert Case to lower
 # case asking first.
 m13-typing
 
-# Settings > Profiles: the ten built-ins, a code file and a profile made "from" one, edited and saved
+# Settings > Profiles: the eleven built-ins, a code file and a profile made "from" one, edited and saved
 # (a save reloads), a program in the profile's folder with the code file's hover, Test on document, a
 # broken file as a row with its JSON path, Reload, Export, Import and Remove.
 m13-user-profile

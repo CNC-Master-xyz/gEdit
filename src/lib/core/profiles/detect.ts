@@ -62,6 +62,11 @@ export const MAX_SNIFF_LINES = 400;
  * offsets at 400. A page of ordinary lines never does: every rule below
  * `CERTAIN_WEIGHT` scores at most 8 a line, and 400 lines of that stay under 5000
  * (`detect.test.ts` holds the built-ins to it).
+ *
+ * One header weighs more: the first line of Heidenhain DIN/ISO (`%NAME G71 *`). Its polar arcs,
+ * written without a sign (`G15 H30`), look like the certain Okuma work coordinate system, and a
+ * program can hold hundreds of them. That header therefore outweighs a page of any other rule;
+ * the vetoes of that profile still give the file away when another dialect's own start is in it.
  */
 export const DECISIVE_WEIGHT = 5000;
 

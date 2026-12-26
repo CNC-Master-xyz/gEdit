@@ -22,6 +22,7 @@ import { lookupCode, positionOf } from '$lib/core/codes/lookup';
 import { resolveCodeDbs } from '$lib/core/codes/resolve';
 import type { CodeDb, CodeEntry, CodeParam } from '$lib/core/codes/types';
 import { FIXTURES_DIR } from '../../../../tests/unit/helpers/fixtures';
+import { databasesWithoutPositions } from '../../../../tests/unit/helpers/positionsUnread';
 
 type Role = ReturnType<typeof positionOf>;
 interface Row {
@@ -77,6 +78,14 @@ describe('the R8 roles of the shipped databases', () => {
 
   it.each(DIALECTS)('%s declares exactly the roles the golden lists, in file order', (dialect) => {
     expect(rowsOf(dialect)).toEqual(GOLDEN.databases[dialect]);
+  });
+
+  // D7.4: address arithmetic and the shifts refuse a DIN/ISO program as a whole, so its cycles have no
+  // roles. When its positions are read, its profile drops `syntax.positionsUnread` and this fails:
+  // then the roles have to be written (Klartext has them for the same cycles).
+  it('leaves DIN/ISO without roles only while its profile says that its positions are not read', () => {
+    expect(databasesWithoutPositions()).toEqual(['heidenhain-iso']);
+    expect(rowsOf('heidenhain-iso')).toEqual([]);
   });
 
   it.each(DIALECTS)('%s: the reader gives the roles the golden lists, through the loader', (dialect) => {

@@ -243,6 +243,8 @@ describe('the arc flag in the code databases', () => {
     sinumerik: ['CIP', 'CT', 'G2', 'G3'],
     // BL-templates-data (T155): the milling database extends `sinumerik` and inherits its arcs.
     'sinumerik-mill': ['CIP', 'CT', 'G2', 'G3'],
+    // D7.4: the colour of a line needs the word "arc" only; the direction is not marked (geometryFlags.test.ts).
+    'heidenhain-iso': ['APPR CT', 'APPR LCT', 'APPR PCT', 'APPR PLCT', 'DEP CT', 'DEP LCT', 'DEP PLCT', 'FC', 'FCT', 'G12', 'G13', 'G15', 'G16', 'G2', 'G3', 'G5', 'G6'],
     heidenhain: ['APPR CT', 'APPR LCT', 'APPR PCT', 'APPR PLCT', 'C', 'CP', 'CR', 'CT', 'CTP', 'DEP CT', 'DEP LCT', 'DEP PLCT'],
   };
 

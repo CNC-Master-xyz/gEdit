@@ -83,12 +83,15 @@ describe('T093: Klartext cycle 20 CONTOUR DATA', () => {
     expect(entry('heidenhain', 'CYCL DEF 20')?.usedBy).toEqual(['CYCL DEF 21', 'CYCL DEF 22', 'CYCL DEF 23', 'CYCL DEF 24']);
     // Cycle 25 has its own surface and clearance height and needs no cycle 20.
     expect(entry('heidenhain', 'CYCL DEF 20')?.usedBy).not.toContain('CYCL DEF 25');
-    // The only DEF-active cycle with parameters in any database: the schema is cycle 20's. The
+    // The only DEF-active cycle with parameters in any database but DIN/ISO: the schema is cycle 20's. The
     // Sinumerik position patterns have the same shape but are calls, and nothing reads their values.
     const defActive = Object.entries(RAW).flatMap(([dialect, db]) =>
       db.codes.filter((e) => e.group === 'cycle' && !e.call && !e.sets?.cycle && (e.params ?? []).length > 0).map((e) => `${dialect} ${e.code}`),
     );
-    expect(defActive).toEqual(['heidenhain CYCL DEF 20']);
+    // D7.4: the DIN/ISO cycles that act from their definition on and are never called, by their help
+    // texts and the cycle manual of the TNC 640: G37 lists the contour labels, G62 sets the tolerance, G120
+    // holds the values of the SL cycles G121 to G124 (cycle 20 there), G270 those of G125.
+    expect(defActive).toEqual(['heidenhain CYCL DEF 20', 'heidenhain-iso G37', 'heidenhain-iso G62', 'heidenhain-iso G120', 'heidenhain-iso G270']);
   });
 });
 

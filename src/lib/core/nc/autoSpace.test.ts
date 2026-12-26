@@ -36,7 +36,7 @@ const site = (before: string, after = '', previousLine: string | null = null): T
 describe('the goldens (X26)', () => {
   it('cover every built-in profile, each with a space and a no-space row', () => {
     const ids = BUILTIN_PROFILE_JSON.map((p) => (p as { id: string }).id).sort();
-    expect(ids).toEqual(['brother', 'fanuc-gcode', 'fanuc-lathe', 'haas', 'heidenhain-klartext', 'mazak', 'okuma-osp', 'okuma-osp-mill', 'sinumerik', 'sinumerik-mill']);
+    expect(ids).toEqual(['brother', 'fanuc-gcode', 'fanuc-lathe', 'haas', 'heidenhain-iso', 'heidenhain-klartext', 'mazak', 'okuma-osp', 'okuma-osp-mill', 'sinumerik', 'sinumerik-mill']);
     for (const id of ids) {
       expect(ROWS.some((r) => r.profile === id && r.space), id).toBe(true);
       expect(ROWS.some((r) => r.profile === id && !r.space), id).toBe(true);

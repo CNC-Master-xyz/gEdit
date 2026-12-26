@@ -25,6 +25,7 @@ const okumaMill = compileProfile(
 );
 const haas = compileProfile((BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'haas') ?? {}) as Profile);
 const mazak = compileProfile((BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'mazak') ?? {}) as Profile);
+const dinIso = compileProfile((BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'heidenhain-iso') ?? {}) as Profile);
 const brother = compileProfile((BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'brother') ?? {}) as Profile);
 
 describe('performance', () => {
@@ -92,6 +93,22 @@ describe('performance', () => {
     'N%N% CALL O2100 Q1 DEEP=3 WIDE=20',
     '',
   ];
+  // D7.4: names of several letters are looked up at every word, and a block ends in a star.
+  const DIN_ISO_SOURCE = [
+    'N%N% G00 G40 G90 X+50,123 Y-40,5 Z+10 M3 *',
+    'N%N% T1 G17 S3200 DL+0 DR+0,1 *',
+    'N%N% G200 DRILLING ~',
+    'Q200=2 ;CLEARANCE ~',
+    'Q201=-15 ;DEPTH',
+    'N%N% I+50 J+40 *',
+    'N%N% G13 H+180 F400 *',
+    'N%N% G98 L1 *',
+    'N%N% D02 Q5 P01 +Q5 P02 +4 *',
+    'N%N% Q3 = SQRT ( SQ Q1 + SQ Q2 ) *',
+    'N%N% PLANE SPATIAL SPA+0 SPB+30 SPC+0 TURN MB MAX FMAX *',
+    'N%N% * - ROUGHING',
+    '',
+  ];
   const SINUMERIK_SOURCE = [
     'N%N% G18 G95 G90',
     'N%N% T="DRILL_D8" D1',
@@ -116,6 +133,7 @@ describe('performance', () => {
     ['haas', haas, FANUC_SOURCE],
     ['mazak', mazak, FANUC_SOURCE],
     ['brother', brother, FANUC_SOURCE],
+    ['heidenhain-iso', dinIso, DIN_ISO_SOURCE],
     ['sinumerik', sinumerik, SINUMERIK_SOURCE],
     ['sinumerik-mill', sinumerikMill, SINUMERIK_SOURCE],
   ])('tokenizes 300k lines of %s in well under a second', (_id, cp: CompiledProfile, source: string[]) => {

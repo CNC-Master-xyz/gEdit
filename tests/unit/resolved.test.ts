@@ -434,6 +434,7 @@ describe('the resolved fixtures', () => {
       'brother',
       'fanuc-lathe',
       'heidenhain-klartext',
+      'heidenhain-iso',
       'okuma-osp',
       'okuma-osp-mill',
       'sinumerik',

@@ -79,6 +79,14 @@ const PROFILE_DBS: { profile: string; db: string }[] = [
   { profile: 'sinumerik-mill', db: 'sinumerik-mill' },
 ];
 
+/**
+ * D7.4: databases that ship no template, with the reason. Heidenhain DIN/ISO: the manuals show how a
+ * cycle definition is typed in, not how the file writes it (one line, lines joined by `~`, or a line per
+ * value), so a template could write a form the control does not take.
+ */
+const WITHOUT_TEMPLATES: Record<string, string> = { 'heidenhain-iso': 'the file form of a cycle definition is not settled' };
+const WITH_TEMPLATES = (db: string): boolean => !(db in WITHOUT_TEMPLATES);
+
 /** Profiles that read a database's own templates through a child database (`extends`): the goldens of these templates may render with them. */
 const THROUGH_CHILD: Record<string, string[]> = { sinumerik: ['sinumerik-mill'] };
 
@@ -183,7 +191,13 @@ describe('the built-in templates load', () => {
     expect(PROBLEMS).toEqual([]);
   });
 
-  it.each(Object.keys(FILES))('%s: every template of the file passes the loader as it is', (db) => {
+  it('only Heidenhain DIN/ISO ships none, and no inherited one either', () => {
+    expect(Object.keys(FILES).filter((db) => (DBS[db].templates ?? []).length === 0)).toEqual(['heidenhain-iso']);
+    expect(Object.keys(WITHOUT_TEMPLATES)).toEqual(['heidenhain-iso']);
+    expect(FILES['heidenhain-iso'].templates).toBeUndefined();
+  });
+
+  it.each(Object.keys(FILES).filter(WITH_TEMPLATES))('%s: every template of the file passes the loader as it is', (db) => {
     const problems: TemplateProblem[] = [];
     const loaded = loadTemplates(FILES[db].templates, (p) => problems.push(p));
     expect(problems).toEqual([]);

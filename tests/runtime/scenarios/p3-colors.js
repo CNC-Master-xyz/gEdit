@@ -45,6 +45,7 @@ const GOLDENS = [
   ['sinumerik-mill', 'five-axis', 'MPF'],
   ['heidenhain-klartext', 'cycles', 'H'],
   ['heidenhain-klartext', 'path-functions', 'H'],
+  ['heidenhain-iso', 'basics', 'I'],
 ]
 
 /** The machine name of a golden's machine block. @param {string} profile @param {string} name */
