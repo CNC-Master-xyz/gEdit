@@ -520,7 +520,7 @@ exports[`generateGrammar > fagor-8065: is stable 1`] = `
         ],
       ],
       [
-        "^(\\s*)([/])(\\s*)(N\\s*\\d+(?:\\s*:)?)(\\s*)(\\[[A-Za-z0-9]+\\])(\\s*)(#(?!(?:MCS|ABORT|RPT|DEF|CALL|PCALL|MCALL|ROTATEMZ\\d)(?![A-Z0-9_]))[A-Z][A-Z0-9_]*(?:\\s+(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_]))?\\s+)((?!(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_])|P\\d|V\\.)[A-Z][^\\s(;"\\x5b]*)",
+        "^(\\s*)([/])(\\s*)(N\\s*\\d+(?:\\s*:)?)(\\s*)(\\[[A-Za-z0-9]+\\])(\\s*)(#(?!(?:MCS|ABORT|RPT|DEF|CALL|PCALL|MCALL|ROTATEMZ\\d)(?![A-Z0-9_]))[A-Z][A-Z0-9_]*(?:\\s+(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_]))?\\s+)((?!(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_])|(?:A(?:B|D)?|B(?:E(?:G(?:I)?)?)?|D(?:E(?:S(?:E(?:L(?:E(?:C)?)?)?)?)?)?|E(?:N(?:D(?:T(?:A(?:N)?)?)?)?)?|F(?:O)?|I(?:N)?|M(?:A(?:C(?:R(?:O(?:T(?:A)?)?)?)?)?|O(?:D)?)?|N(?:E)?|O(?:F(?:F(?:S(?:E)?)?)?|R)?|P(?:O|R(?:O(?:B)?)?)?|R(?:E(?:S(?:U(?:M)?)?)?|M(?:I)?)?|S(?:E(?:L(?:E(?:C)?)?)?|T(?:A(?:R(?:T(?:T(?:A(?:N)?)?)?)?)?)?|U(?:S)?)?)$|P\\d|V\\.)[A-Z][^\\s(;"\\x5b]+)",
         [
           "",
           "skip",
@@ -534,7 +534,7 @@ exports[`generateGrammar > fagor-8065: is stable 1`] = `
         ],
       ],
       [
-        "^(\\s*)([/])(\\s*)(N\\s*\\d+(?:\\s*:)?)(\\s*)(#(?!(?:MCS|ABORT|RPT|DEF|CALL|PCALL|MCALL|ROTATEMZ\\d)(?![A-Z0-9_]))[A-Z][A-Z0-9_]*(?:\\s+(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_]))?\\s+)((?!(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_])|P\\d|V\\.)[A-Z][^\\s(;"\\x5b]*)",
+        "^(\\s*)([/])(\\s*)(N\\s*\\d+(?:\\s*:)?)(\\s*)(#(?!(?:MCS|ABORT|RPT|DEF|CALL|PCALL|MCALL|ROTATEMZ\\d)(?![A-Z0-9_]))[A-Z][A-Z0-9_]*(?:\\s+(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_]))?\\s+)((?!(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_])|(?:A(?:B|D)?|B(?:E(?:G(?:I)?)?)?|D(?:E(?:S(?:E(?:L(?:E(?:C)?)?)?)?)?)?|E(?:N(?:D(?:T(?:A(?:N)?)?)?)?)?|F(?:O)?|I(?:N)?|M(?:A(?:C(?:R(?:O(?:T(?:A)?)?)?)?)?|O(?:D)?)?|N(?:E)?|O(?:F(?:F(?:S(?:E)?)?)?|R)?|P(?:O|R(?:O(?:B)?)?)?|R(?:E(?:S(?:U(?:M)?)?)?|M(?:I)?)?|S(?:E(?:L(?:E(?:C)?)?)?|T(?:A(?:R(?:T(?:T(?:A(?:N)?)?)?)?)?)?|U(?:S)?)?)$|P\\d|V\\.)[A-Z][^\\s(;"\\x5b]+)",
         [
           "",
           "skip",
@@ -546,7 +546,7 @@ exports[`generateGrammar > fagor-8065: is stable 1`] = `
         ],
       ],
       [
-        "^(\\s*)([/])(\\s*)(\\[[A-Za-z0-9]+\\])(\\s*)(#(?!(?:MCS|ABORT|RPT|DEF|CALL|PCALL|MCALL|ROTATEMZ\\d)(?![A-Z0-9_]))[A-Z][A-Z0-9_]*(?:\\s+(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_]))?\\s+)((?!(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_])|P\\d|V\\.)[A-Z][^\\s(;"\\x5b]*)",
+        "^(\\s*)([/])(\\s*)(\\[[A-Za-z0-9]+\\])(\\s*)(#(?!(?:MCS|ABORT|RPT|DEF|CALL|PCALL|MCALL|ROTATEMZ\\d)(?![A-Z0-9_]))[A-Z][A-Z0-9_]*(?:\\s+(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_]))?\\s+)((?!(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_])|(?:A(?:B|D)?|B(?:E(?:G(?:I)?)?)?|D(?:E(?:S(?:E(?:L(?:E(?:C)?)?)?)?)?)?|E(?:N(?:D(?:T(?:A(?:N)?)?)?)?)?|F(?:O)?|I(?:N)?|M(?:A(?:C(?:R(?:O(?:T(?:A)?)?)?)?)?|O(?:D)?)?|N(?:E)?|O(?:F(?:F(?:S(?:E)?)?)?|R)?|P(?:O|R(?:O(?:B)?)?)?|R(?:E(?:S(?:U(?:M)?)?)?|M(?:I)?)?|S(?:E(?:L(?:E(?:C)?)?)?|T(?:A(?:R(?:T(?:T(?:A(?:N)?)?)?)?)?)?|U(?:S)?)?)$|P\\d|V\\.)[A-Z][^\\s(;"\\x5b]+)",
         [
           "",
           "skip",
@@ -558,7 +558,7 @@ exports[`generateGrammar > fagor-8065: is stable 1`] = `
         ],
       ],
       [
-        "^(\\s*)([/])(\\s*)(#(?!(?:MCS|ABORT|RPT|DEF|CALL|PCALL|MCALL|ROTATEMZ\\d)(?![A-Z0-9_]))[A-Z][A-Z0-9_]*(?:\\s+(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_]))?\\s+)((?!(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_])|P\\d|V\\.)[A-Z][^\\s(;"\\x5b]*)",
+        "^(\\s*)([/])(\\s*)(#(?!(?:MCS|ABORT|RPT|DEF|CALL|PCALL|MCALL|ROTATEMZ\\d)(?![A-Z0-9_]))[A-Z][A-Z0-9_]*(?:\\s+(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_]))?\\s+)((?!(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_])|(?:A(?:B|D)?|B(?:E(?:G(?:I)?)?)?|D(?:E(?:S(?:E(?:L(?:E(?:C)?)?)?)?)?)?|E(?:N(?:D(?:T(?:A(?:N)?)?)?)?)?|F(?:O)?|I(?:N)?|M(?:A(?:C(?:R(?:O(?:T(?:A)?)?)?)?)?|O(?:D)?)?|N(?:E)?|O(?:F(?:F(?:S(?:E)?)?)?|R)?|P(?:O|R(?:O(?:B)?)?)?|R(?:E(?:S(?:U(?:M)?)?)?|M(?:I)?)?|S(?:E(?:L(?:E(?:C)?)?)?|T(?:A(?:R(?:T(?:T(?:A(?:N)?)?)?)?)?)?|U(?:S)?)?)$|P\\d|V\\.)[A-Z][^\\s(;"\\x5b]+)",
         [
           "",
           "skip",
@@ -568,7 +568,7 @@ exports[`generateGrammar > fagor-8065: is stable 1`] = `
         ],
       ],
       [
-        "^(\\s*)(N\\s*\\d+(?:\\s*:)?)(\\s*)(\\[[A-Za-z0-9]+\\])(\\s*)(#(?!(?:MCS|ABORT|RPT|DEF|CALL|PCALL|MCALL|ROTATEMZ\\d)(?![A-Z0-9_]))[A-Z][A-Z0-9_]*(?:\\s+(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_]))?\\s+)((?!(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_])|P\\d|V\\.)[A-Z][^\\s(;"\\x5b]*)",
+        "^(\\s*)(N\\s*\\d+(?:\\s*:)?)(\\s*)(\\[[A-Za-z0-9]+\\])(\\s*)(#(?!(?:MCS|ABORT|RPT|DEF|CALL|PCALL|MCALL|ROTATEMZ\\d)(?![A-Z0-9_]))[A-Z][A-Z0-9_]*(?:\\s+(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_]))?\\s+)((?!(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_])|(?:A(?:B|D)?|B(?:E(?:G(?:I)?)?)?|D(?:E(?:S(?:E(?:L(?:E(?:C)?)?)?)?)?)?|E(?:N(?:D(?:T(?:A(?:N)?)?)?)?)?|F(?:O)?|I(?:N)?|M(?:A(?:C(?:R(?:O(?:T(?:A)?)?)?)?)?|O(?:D)?)?|N(?:E)?|O(?:F(?:F(?:S(?:E)?)?)?|R)?|P(?:O|R(?:O(?:B)?)?)?|R(?:E(?:S(?:U(?:M)?)?)?|M(?:I)?)?|S(?:E(?:L(?:E(?:C)?)?)?|T(?:A(?:R(?:T(?:T(?:A(?:N)?)?)?)?)?)?|U(?:S)?)?)$|P\\d|V\\.)[A-Z][^\\s(;"\\x5b]+)",
         [
           "",
           "blockNumber",
@@ -580,7 +580,7 @@ exports[`generateGrammar > fagor-8065: is stable 1`] = `
         ],
       ],
       [
-        "^(\\s*)(N\\s*\\d+(?:\\s*:)?)(\\s*)(#(?!(?:MCS|ABORT|RPT|DEF|CALL|PCALL|MCALL|ROTATEMZ\\d)(?![A-Z0-9_]))[A-Z][A-Z0-9_]*(?:\\s+(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_]))?\\s+)((?!(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_])|P\\d|V\\.)[A-Z][^\\s(;"\\x5b]*)",
+        "^(\\s*)(N\\s*\\d+(?:\\s*:)?)(\\s*)(#(?!(?:MCS|ABORT|RPT|DEF|CALL|PCALL|MCALL|ROTATEMZ\\d)(?![A-Z0-9_]))[A-Z][A-Z0-9_]*(?:\\s+(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_]))?\\s+)((?!(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_])|(?:A(?:B|D)?|B(?:E(?:G(?:I)?)?)?|D(?:E(?:S(?:E(?:L(?:E(?:C)?)?)?)?)?)?|E(?:N(?:D(?:T(?:A(?:N)?)?)?)?)?|F(?:O)?|I(?:N)?|M(?:A(?:C(?:R(?:O(?:T(?:A)?)?)?)?)?|O(?:D)?)?|N(?:E)?|O(?:F(?:F(?:S(?:E)?)?)?|R)?|P(?:O|R(?:O(?:B)?)?)?|R(?:E(?:S(?:U(?:M)?)?)?|M(?:I)?)?|S(?:E(?:L(?:E(?:C)?)?)?|T(?:A(?:R(?:T(?:T(?:A(?:N)?)?)?)?)?)?|U(?:S)?)?)$|P\\d|V\\.)[A-Z][^\\s(;"\\x5b]+)",
         [
           "",
           "blockNumber",
@@ -590,7 +590,7 @@ exports[`generateGrammar > fagor-8065: is stable 1`] = `
         ],
       ],
       [
-        "^(\\s*)(\\[[A-Za-z0-9]+\\])(\\s*)(#(?!(?:MCS|ABORT|RPT|DEF|CALL|PCALL|MCALL|ROTATEMZ\\d)(?![A-Z0-9_]))[A-Z][A-Z0-9_]*(?:\\s+(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_]))?\\s+)((?!(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_])|P\\d|V\\.)[A-Z][^\\s(;"\\x5b]*)",
+        "^(\\s*)(\\[[A-Za-z0-9]+\\])(\\s*)(#(?!(?:MCS|ABORT|RPT|DEF|CALL|PCALL|MCALL|ROTATEMZ\\d)(?![A-Z0-9_]))[A-Z][A-Z0-9_]*(?:\\s+(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_]))?\\s+)((?!(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_])|(?:A(?:B|D)?|B(?:E(?:G(?:I)?)?)?|D(?:E(?:S(?:E(?:L(?:E(?:C)?)?)?)?)?)?|E(?:N(?:D(?:T(?:A(?:N)?)?)?)?)?|F(?:O)?|I(?:N)?|M(?:A(?:C(?:R(?:O(?:T(?:A)?)?)?)?)?|O(?:D)?)?|N(?:E)?|O(?:F(?:F(?:S(?:E)?)?)?|R)?|P(?:O|R(?:O(?:B)?)?)?|R(?:E(?:S(?:U(?:M)?)?)?|M(?:I)?)?|S(?:E(?:L(?:E(?:C)?)?)?|T(?:A(?:R(?:T(?:T(?:A(?:N)?)?)?)?)?)?|U(?:S)?)?)$|P\\d|V\\.)[A-Z][^\\s(;"\\x5b]+)",
         [
           "",
           "section",
@@ -600,7 +600,7 @@ exports[`generateGrammar > fagor-8065: is stable 1`] = `
         ],
       ],
       [
-        "^(\\s*)(#(?!(?:MCS|ABORT|RPT|DEF|CALL|PCALL|MCALL|ROTATEMZ\\d)(?![A-Z0-9_]))[A-Z][A-Z0-9_]*(?:\\s+(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_]))?\\s+)((?!(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_])|P\\d|V\\.)[A-Z][^\\s(;"\\x5b]*)",
+        "^(\\s*)(#(?!(?:MCS|ABORT|RPT|DEF|CALL|PCALL|MCALL|ROTATEMZ\\d)(?![A-Z0-9_]))[A-Z][A-Z0-9_]*(?:\\s+(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_]))?\\s+)((?!(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_])|(?:A(?:B|D)?|B(?:E(?:G(?:I)?)?)?|D(?:E(?:S(?:E(?:L(?:E(?:C)?)?)?)?)?)?|E(?:N(?:D(?:T(?:A(?:N)?)?)?)?)?|F(?:O)?|I(?:N)?|M(?:A(?:C(?:R(?:O(?:T(?:A)?)?)?)?)?|O(?:D)?)?|N(?:E)?|O(?:F(?:F(?:S(?:E)?)?)?|R)?|P(?:O|R(?:O(?:B)?)?)?|R(?:E(?:S(?:U(?:M)?)?)?|M(?:I)?)?|S(?:E(?:L(?:E(?:C)?)?)?|T(?:A(?:R(?:T(?:T(?:A(?:N)?)?)?)?)?)?|U(?:S)?)?)$|P\\d|V\\.)[A-Z][^\\s(;"\\x5b]+)",
         [
           "",
           "keyword",
@@ -747,7 +747,7 @@ exports[`generateGrammar > fagor-8065: is stable 1`] = `
         "gcode",
       ],
       [
-        "M\\s*\\d+\\.(?:(?:POS|NEG)(?:\\.S\\d?)?|S\\d?)(?![A-Z0-9_])",
+        "M\\s*\\d+\\.(?:(?:POS|NEG)(?:\\.S\\d(?!\\d)|\\.S(?![A-Z0-9_])|(?![A-Z0-9_.]))|S\\d(?!\\d)|S(?![A-Z0-9_]))",
         "mcode",
       ],
       [

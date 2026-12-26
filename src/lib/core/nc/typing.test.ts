@@ -23,6 +23,7 @@ const okuma = profile('okuma-osp');
 const sinumerik = profile('sinumerik');
 const mill = profile('sinumerik-mill');
 const klartext = profile('heidenhain-klartext');
+const fagor = profile('fagor-8065');
 
 /** A site from `before|after` and the optional line above. */
 function site(marked: string, previousLine: string | null = null): TypingSite {
@@ -374,6 +375,26 @@ describe('wouldJoinBlocks', () => {
 
   it('refuses nothing while the editor says a composition is running', () => {
     expect(wouldJoinBlocks(key('Backspace'), [sel(5, 1, 10)], 20, true)).toBe(false);
+  });
+});
+
+describe('Fagor (D7.7)', () => {
+  it('writes capitals in code and in the words of a statement', () => {
+    expect(typeLtr(fagor, '|', 'n10 g1 x10 m3.s1')).toBe('N10 G1 X10 M3.S1');
+    expect(typeLtr(fagor, '|', '$if p1>2 $goto n90')).toBe('$IF P1>2 $GOTO N90');
+    expect(typeLtr(fagor, '|', '#cs on [1]')).toBe('#CS ON [1]');
+  });
+
+  it('leaves comments, texts and the name behind a call as typed', () => {
+    expect(typeLtr(fagor, '|', 'g0 (rough pass) x5 ; side m3')).toBe('G0 (rough pass) X5 ; side m3');
+    expect(typeLtr(fagor, '|', '#msg ["tool worn", p1]')).toBe('#MSG ["tool worn", P1]');
+    expect(typeLtr(fagor, 'LL |', 'slot_x5')).toBe('LL slot_x5');
+  });
+
+  it('leaves the lines of a comment over several lines as typed', () => {
+    const inside = { ...site('set up by |'), inComment: true };
+    expect(decideUppercase(key('x'), [inside], fagor, true).kind).toBe('pass');
+    expect(decideUppercase(key('x'), [site('X10 |')], fagor, true)).toMatchObject({ kind: 'type', text: 'X' });
   });
 });
 

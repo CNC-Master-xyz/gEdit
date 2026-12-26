@@ -800,6 +800,9 @@
       "code": "G174",
       "group": "offset",
       "axisWords": "data",
+      "ownWords": [
+        "S"
+      ],
       "review": "pending",
       "label": "Set the machine coordinate",
       "description": "Gives an axis or a spindle this machine coordinate, without a move."
@@ -1079,6 +1082,10 @@
       "code": "G180",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1087,6 +1094,10 @@
       "code": "G181",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1095,6 +1106,10 @@
       "code": "G182",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1103,6 +1118,10 @@
       "code": "G183",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1111,6 +1130,10 @@
       "code": "G184",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1119,6 +1142,10 @@
       "code": "G185",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1127,6 +1154,10 @@
       "code": "G186",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1135,6 +1166,10 @@
       "code": "G187",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1143,6 +1178,10 @@
       "code": "G188",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1151,6 +1190,10 @@
       "code": "G189",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1159,6 +1202,10 @@
       "code": "G380",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1167,6 +1214,10 @@
       "code": "G381",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1175,6 +1226,10 @@
       "code": "G382",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1183,6 +1238,10 @@
       "code": "G383",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1191,6 +1250,10 @@
       "code": "G384",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1199,6 +1262,10 @@
       "code": "G385",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1207,6 +1274,10 @@
       "code": "G386",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1215,6 +1286,10 @@
       "code": "G387",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1223,6 +1298,10 @@
       "code": "G388",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1231,6 +1310,10 @@
       "code": "G389",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1239,6 +1322,10 @@
       "code": "G390",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1247,6 +1334,10 @@
       "code": "G391",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1255,6 +1346,10 @@
       "code": "G392",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1263,6 +1358,10 @@
       "code": "G393",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1271,6 +1370,10 @@
       "code": "G394",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1279,6 +1382,10 @@
       "code": "G395",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1287,6 +1394,10 @@
       "code": "G396",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1295,6 +1406,10 @@
       "code": "G397",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1303,6 +1418,10 @@
       "code": "G398",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1311,6 +1430,10 @@
       "code": "G399",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Subroutine of the machine builder",
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual."
@@ -1752,6 +1875,9 @@
       "code": "G160",
       "group": "cycle",
       "axisWords": "data",
+      "ownWords": [
+        "S"
+      ],
       "review": "pending",
       "label": "Points on a line",
       "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
@@ -1819,6 +1945,9 @@
       "code": "G161",
       "group": "cycle",
       "axisWords": "data",
+      "ownWords": [
+        "S"
+      ],
       "review": "pending",
       "label": "Points on a rectangle",
       "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
@@ -1903,6 +2032,9 @@
       "code": "G162",
       "group": "cycle",
       "axisWords": "data",
+      "ownWords": [
+        "S"
+      ],
       "review": "pending",
       "label": "Points on a grid",
       "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
@@ -1987,6 +2119,9 @@
       "code": "G163",
       "group": "cycle",
       "axisWords": "data",
+      "ownWords": [
+        "S"
+      ],
       "review": "pending",
       "label": "Points on a full circle",
       "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
@@ -2059,6 +2194,9 @@
       "code": "G164",
       "group": "cycle",
       "axisWords": "data",
+      "ownWords": [
+        "S"
+      ],
       "review": "pending",
       "label": "Points on an arc",
       "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
@@ -2135,6 +2273,9 @@
       "code": "G165",
       "group": "cycle",
       "axisWords": "data",
+      "ownWords": [
+        "S"
+      ],
       "review": "pending",
       "label": "Point on an arc by its chord",
       "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
@@ -2365,6 +2506,10 @@
       "code": "#PCALL",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Call a subroutine with values",
       "description": "Runs the subroutine named behind it. The words that follow, as A12.3 or P10=6, are its values and no positions."
@@ -2373,6 +2518,10 @@
       "code": "#MCALL",
       "group": "subprogram",
       "axisWords": "data",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending",
       "label": "Modal call of a subroutine",
       "description": "Runs the subroutine named behind it, and again after every move, until #MDOFF or G80. The words that follow are its values."

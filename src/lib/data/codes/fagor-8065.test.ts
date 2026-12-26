@@ -11,6 +11,8 @@ import { loadCodeDb, type CodeDbProblem } from '$lib/core/codes/load';
 import type { CodeEntry } from '$lib/core/codes/types';
 import { t } from '$lib/i18n';
 import codesSchema from '../../../../schemas/codes.schema.json';
+import { applyCycleForm, cycleFormAt } from '$lib/core/templates';
+import { contextAt, openDoc } from '../../../../tests/unit/helpers/hoverDoc';
 import { testValidator } from '../../../../tests/unit/helpers/jsonSchema';
 
 const problems: CodeDbProblem[] = [];
@@ -92,5 +94,28 @@ describe('what a code decides', () => {
       expect((e.sets as Record<string, unknown> | undefined)?.compSide, String(e.code)).toBeUndefined();
       for (const param of (e.params ?? []) as Record<string, unknown>[]) expect(param.position ?? param.lengthAlong, `${String(e.code)} ${String(param.address)}`).toBeUndefined();
     }
+  });
+});
+
+describe('Edit Cycle', () => {
+  const edit = (block: string, key: string, value: string) => {
+    const lines = ['%PART', 'N20 T1 D1 M6', block];
+    const doc = openDoc('fagor-8065', lines.join('\n'));
+    const view = { profile: doc.profile, cp: doc.cp, db, machine: doc.machine };
+    const input = { line: 3, lineCount: 3, getLine: (n: number) => lines[n - 1] ?? '' };
+    const { after } = contextAt(doc, 3);
+    const found = cycleFormAt(input, view, after);
+    if (found?.ok !== true) throw new Error(`no form: ${block}`);
+    return applyCycleForm(found.form, { ...found.form.values, [key]: value }, input, view, after);
+  };
+
+  it('changes a word of the cycle and leaves the words of the block and the comment', () => {
+    expect(edit('N30 X10 G84 G99 Z2 I-8 K1 R0 NR3 F500 (M6)', 'I', '-12')).toMatchObject({ ok: true, lines: ['N30 X10 G84 G99 Z2 I-12 K1 R0 NR3 F500 (M6)'] });
+    expect(edit('N30 G83 Z2 I-3 J4', 'J', '6')).toMatchObject({ ok: true, lines: ['N30 G83 Z2 I-3 J6'] });
+  });
+
+  it('leaves a calculated value alone', () => {
+    expect(edit('N30 G81 Z2 I[P1*2]', 'I', '-12')).toMatchObject({ ok: false });
+    expect(edit('N30 G81 Z2 I[P1*2]', 'Z', '3')).toMatchObject({ ok: true, lines: ['N30 G81 Z3 I[P1*2]'] });
   });
 });

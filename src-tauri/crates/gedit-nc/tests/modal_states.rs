@@ -116,9 +116,11 @@ fn walk(profile: &Json, codes: &[Json], lines: &[String]) -> Vec<Json> {
     let mut state = None;
     let mut out = Vec::with_capacity(lines.len());
     for (at, line) in lines.iter().enumerate() {
+        let commented = state.is_some_and(|state: lex::LineState| state.comment);
         let (tokens, next) = lex::tokenize_line(line, &cp, state);
         state = Some(next);
-        interp.update(&tokens, at as i64 + 1, &lex::mask_comments(line, &cp), None);
+        let masked = lex::mask_comments_in(line, &cp, commented);
+        interp.update(&tokens, at as i64 + 1, &masked, None);
         out.push(render(&interp.state()));
     }
     out

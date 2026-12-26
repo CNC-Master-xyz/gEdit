@@ -921,6 +921,25 @@ enum Owner {
     Other(usize),
 }
 
+/// D7.7: which of `lines` stand in a comment over several lines, one that opened above the
+/// selection included. Empty where the dialect has no such comment.
+fn commented_lines(lines: &[&str], preceding: Option<&[&str]>, cp: &CompiledProfile) -> Vec<bool> {
+    if !lex::has_block_comments(cp) {
+        return Vec::new();
+    }
+    let above = preceding.unwrap_or(&[]);
+    let mut inside = false;
+    let mut found = Vec::with_capacity(lines.len());
+    for (i, line) in above.iter().chain(lines).enumerate() {
+        if i >= above.len() {
+            found.push(inside);
+        }
+        let chars: Vec<char> = line.chars().collect();
+        inside = lex::comment_step_of(&chars, cp).unwrap_or(inside);
+    }
+    found
+}
+
 /// Walks the program once. Answers the rows in order of first use, the findings, how many
 /// tool changes carried no tool number at all, and how many tool words were seen anywhere.
 #[allow(clippy::too_many_arguments)]
@@ -934,7 +953,29 @@ fn build(
     line_numbers: Option<&[i64]>,
     listed_in: Option<&[&str]>,
 ) -> Built {
-    let marks: Vec<Option<Mark>> = lines.iter().map(|line| classify(line, cp, spec)).collect();
+    // D7.7: nothing in a comment over several lines says anything about a tool.
+    let commented = commented_lines(lines, preceding, cp);
+    let closes = |line: &str| {
+        let chars: Vec<char> = line.chars().collect();
+        lex::comment_step_of(&chars, cp) == Some(false)
+    };
+    let in_comment = |i: usize| commented.get(i).copied().unwrap_or(false);
+    let marks: Vec<Option<Mark>> = lines
+        .iter()
+        .enumerate()
+        .map(|(i, line)| {
+            if in_comment(i) && !closes(line) {
+                return None;
+            }
+            let chars: Vec<char> = line.chars().collect();
+            match lex::comment_step_of(&chars, cp) {
+                None => classify(line, cp, spec),
+                // The statement that opens or closes the comment is no comment of the program.
+                Some(true) => None,
+                Some(false) => classify(&lex::mask_chars(&chars, cp), cp, spec),
+            }
+        })
+        .collect();
 
     let mut rows: Vec<Row> = Vec::new();
     let mut by_key: HashMap<String, usize> = HashMap::new();
@@ -982,6 +1023,7 @@ fn build(
         let mut above = FeedModeTracker::with_entries(Rc::clone(codes));
         let mut above_state: Option<LineState> = None;
         for text in preceding {
+            let commented = above_state.is_some_and(|state| state.comment);
             let (above_tokens, next) = lex::tokenize_line(text, cp, above_state);
             above_state = Some(next);
             above.update(&above_tokens, lex::continues_block(text, cp));
@@ -993,7 +1035,7 @@ fn build(
                 written.iter().map(|(entry, _)| *entry),
                 0,
             );
-            if modal::program_start_of(text, cp).is_some() {
+            if !commented && modal::program_start_of(text, cp).is_some() {
                 programs += 1;
             }
         }
@@ -1041,7 +1083,7 @@ fn build(
                 block_line.written.iter().map(|(entry, _)| *entry),
                 number_line,
             );
-            if let Some(start) = modal::program_start_of(line, cp) {
+            if let Some(start) = modal::program_start_of(line, cp).filter(|_| !in_comment(i)) {
                 programs += 1;
                 if programs > 1 {
                     // M13 (NC-4): a program after the first runs with the tool of whatever

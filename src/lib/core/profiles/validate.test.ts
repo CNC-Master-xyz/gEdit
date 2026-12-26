@@ -1162,6 +1162,35 @@ describe('P4h members', () => {
     expect(pathsOf((p) => (syntaxOf(p).blockEnd = ''))).toEqual(['syntax.blockEnd']);
   });
 
+  it('reads the members that Fagor brought (D7.7)', () => {
+    const ok = (change: (p: Record<string, unknown>) => unknown): void => expect(pathsOf(change)).toEqual([]);
+    const bad = (path: string, change: (p: Record<string, unknown>) => unknown): void => expect(pathsOf(change)).toEqual([path]);
+    ok((p) => (syntaxOf(p).blockComment = { start: '#COMMENT BEGIN', end: '#COMMENT END' }));
+    bad('syntax.blockComment.end', (p) => (syntaxOf(p).blockComment = { start: '#COMMENT BEGIN' }));
+    bad('syntax.blockComment.start', (p) => (syntaxOf(p).blockComment = { start: 'X*', end: '#COMMENT END' }));
+    ok((p) => (syntaxOf(p).statements = '[#$][A-Z]+'));
+    bad('syntax.statements', (p) => (syntaxOf(p).statements = '[#$]*'));
+    ok((p) => (syntaxOf(p).codeSuffix = { address: 'M', pattern: '\\.S\\d' }));
+    bad('syntax.codeSuffix.address', (p) => (syntaxOf(p).codeSuffix = { address: 'MM', pattern: '\\.S\\d' }));
+    bad('syntax.codeSuffix.pattern', (p) => (syntaxOf(p).codeSuffix = { address: 'M', pattern: 'S\\d' }));
+    ok((p) => (syntaxOf(p).macros = '"(?<name>[A-Z]+)"='));
+    bad('syntax.macros', (p) => (syntaxOf(p).macros = '"[A-Z]+"='));
+    ok((p) => (syntaxOf(p).stringEscape = '\\'));
+    for (const value of ['A', '"', '', '\\\\']) bad('syntax.stringEscape', (p) => (syntaxOf(p).stringEscape = value));
+    for (const name of ['speedsUnread', 'keepNameCase']) {
+      ok((p) => (syntaxOf(p)[name] = true));
+      bad(`syntax.${name}`, (p) => (syntaxOf(p)[name] = 'yes'));
+    }
+    const number = (mark: unknown) => (p: Record<string, unknown>) => Object.assign(syntaxOf(p).blockNumber as object, { targetMark: mark });
+    ok(number(':'));
+    for (const mark of ['A', '(', '-', '::']) bad('syntax.blockNumber.targetMark', number(mark));
+    const numbering = (p: Record<string, unknown>) => p.numbering as Record<string, unknown>;
+    ok((p) => (numbering(p).refuse = ['GOTO\\s*#']));
+    bad('numbering.refuse[0]', (p) => (numbering(p).refuse = ['(']));
+    ok((p) => (numbering(p).references = [{ trigger: 'RPT', addresses: ['N'], inBrackets: true }]));
+    bad('numbering.references[0].inBrackets', (p) => (numbering(p).references = [{ trigger: 'RPT', addresses: ['N'], inBrackets: 1 }]));
+  });
+
   it('reads machineParams.extraAxes and machineParams.builderCodes as offers', () => {
     const decl = (p: Record<string, unknown>): Record<string, unknown> => p.machineParams as Record<string, unknown>;
     expect(pathsOf((p) => (decl(p).extraAxes = { source: 'a manual', verify: true }))).toEqual([]);

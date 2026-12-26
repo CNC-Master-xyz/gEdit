@@ -4,7 +4,7 @@
 // and asks before Convert Case writes lower case; `edit.toggleForceUppercase` switches the first for the
 // session. Real key presses throughout, because the point is the keydown hook of the live editor.
 //
-//   A. every one of the eleven built-in profiles: lower-case letters in code become capitals, the same letters
+//   A. every one of the twelve built-in profiles: lower-case letters in code become capitals, the same letters
 //      inside a comment, a string or a kept text stay as typed (Fanuc/Okuma `( )`, Sinumerik and Klartext
 //      `;`, Sinumerik `MSG("…")` and `T="…"`), and one undo takes a capital back with nothing left behind.
 //   B. what is not a keystroke is not touched: `insertText` (paste and input methods) leaves lower case.
@@ -34,6 +34,7 @@ const CASES = [
   { profile: 'sinumerik', typed: 'g1 x10. ; side note\nmsg("hello world")\nt="rough" d1\nt2 d1', want: 'G1 X10. ; side note\nMSG("hello world")\nT="rough" D1\nT2 D1', kept: 'a ; comment, MSG("…") and T="…"' },
   { profile: 'sinumerik-mill', typed: 'g1 x10. ; side note\nmsg("hello world")', want: 'G1 X10. ; side note\nMSG("hello world")', kept: 'a ; comment and MSG("…")' },
   { profile: 'heidenhain-iso', typed: 'n10 t"mill_d10" g17 s4000 * ;side note m3', want: 'N10 T"mill_d10" G17 S4000 * ;side note m3', kept: 'a tool name in quotes and a ; comment' },
+  { profile: 'fagor-8065', typed: 'n10 g1 x10 f500 (first pass) m3.s1 ; side note\n#msg ["tool worn"]', want: 'N10 G1 X10 F500 (first pass) M3.S1 ; side note\n#MSG ["tool worn"]', kept: 'a comment in ( ), a ; comment and a text in quotes' },
   { profile: 'heidenhain-klartext', typed: 'l x+10 y+5 fmax ; side note m3', want: 'L X+10 Y+5 FMAX ; side note m3', kept: 'a ; comment (the whole rest of the line)' },
 ]
 
@@ -59,7 +60,7 @@ scenario('m13-typing', { timeout: 420 }, async (h) => {
   await ready(h)
   const text = (/** @type {string} */ id) => ctx.editor.getText(id).replace(/\n$/, '')
 
-  // ============================================================ A. the eleven built-in profiles
+  // ============================================================ A. the twelve built-in profiles
   for (const c of CASES) {
     const profile = ctx.profiles.profile(c.profile)
     h.check(`${c.profile}: the profile carries both flags (AD-30)`, profile.editing?.forceUppercase === true && profile.editing?.preventLineJoin === true, profile.editing)

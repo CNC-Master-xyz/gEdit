@@ -618,6 +618,23 @@ pub fn positions_refusal(profile: &Json) -> Option<String> {
     })
 }
 
+/// Why a command that changes spindle speeds does not run under `profile`, or `None` when it may
+/// (`syntax.speedsUnread`, D7.7: a dialect where `S` is not always a speed and gEdit does not
+/// tell the two apart yet).
+pub fn speeds_refusal(profile: &Json) -> Option<String> {
+    profile
+        .get("syntax")
+        .get("speedsUnread")
+        .is_true()
+        .then(|| {
+            let name = or_json(profile.get("name"), profile.get("id"));
+            format!(
+                "gEdit does not read the spindle speeds of {} programs yet.",
+                name.as_str().unwrap_or("these")
+            )
+        })
+}
+
 /// One part of a program in the ISO dialect of a Siemens control. The lines are the document's.
 struct IsoPart {
     /// The word that says so, as written, and its line: the `G291` above the part, or (`above`)

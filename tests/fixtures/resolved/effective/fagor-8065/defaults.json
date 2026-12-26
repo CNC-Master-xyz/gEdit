@@ -231,7 +231,7 @@
       },
       "codeSuffix": {
         "address": "M",
-        "pattern": "\\.(?:(?:POS|NEG)(?:\\.S\\d?)?|S\\d?)(?![A-Z0-9_])"
+        "pattern": "\\.(?:(?:POS|NEG)(?:\\.S\\d(?!\\d)|\\.S(?![A-Z0-9_])|(?![A-Z0-9_.]))|S\\d(?!\\d)|S(?![A-Z0-9_]))"
       },
       "comments": [
         {
@@ -247,7 +247,7 @@
       "decimalSeparator": ".",
       "freeText": [
         "(?:LL|L|#CALL|#PCALL|#MCALL)\\s+(?<text>(?!(?:AX|SP)(?![A-Z0-9_.\\\\]))[^\\s(;\"\\[][^\\s(;\"]*)",
-        "#(?!(?:MCS|ABORT|RPT|DEF|CALL|PCALL|MCALL|ROTATEMZ\\d)(?![A-Z0-9_]))[A-Z][A-Z0-9_]*(?:\\s+(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_]))?\\s+(?<text>(?!(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_])|P\\d|V\\.)[A-Z][^\\s(;\"\\[]*)",
+        "#(?!(?:MCS|ABORT|RPT|DEF|CALL|PCALL|MCALL|ROTATEMZ\\d)(?![A-Z0-9_]))[A-Z][A-Z0-9_]*(?:\\s+(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_]))?\\s+(?<text>(?!(?:ON|OFF|SUSP|RESUME|AX|SP|NEW|DEF|DESELECT|SELECT|MODE|STARTTANG|ENDTANG|ABS|ADD|INF|ID|ORI|POS|OFFSET|FOR|MACROTAB|PROBE|RMIN|BEGIN|END)(?![A-Z0-9_])|(?:A(?:B|D)?|B(?:E(?:G(?:I)?)?)?|D(?:E(?:S(?:E(?:L(?:E(?:C)?)?)?)?)?)?|E(?:N(?:D(?:T(?:A(?:N)?)?)?)?)?|F(?:O)?|I(?:N)?|M(?:A(?:C(?:R(?:O(?:T(?:A)?)?)?)?)?|O(?:D)?)?|N(?:E)?|O(?:F(?:F(?:S(?:E)?)?)?|R)?|P(?:O|R(?:O(?:B)?)?)?|R(?:E(?:S(?:U(?:M)?)?)?|M(?:I)?)?|S(?:E(?:L(?:E(?:C)?)?)?|T(?:A(?:R(?:T(?:T(?:A(?:N)?)?)?)?)?)?|U(?:S)?)?)$|P\\d|V\\.)[A-Z][^\\s(;\"\\[]+)",
         "(?:\\([^)]*\\)|\\[[^\\]]*\\]|[^(;\"\\[])*?(?:(?<=[\\s\\])])LL|#[PM]?CALL)\\s+(?<text>(?!(?:AX|SP)(?![A-Z0-9_.\\\\]))[^\\s(;\"\\[][^\\s(;\"]*)"
       ],
       "keepNameCase": true,

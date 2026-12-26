@@ -26,6 +26,7 @@ const okumaMill = compileProfile(
 const haas = compileProfile((BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'haas') ?? {}) as Profile);
 const mazak = compileProfile((BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'mazak') ?? {}) as Profile);
 const dinIso = compileProfile((BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'heidenhain-iso') ?? {}) as Profile);
+const fagor = compileProfile((BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'fagor-8065') ?? {}) as Profile);
 const brother = compileProfile((BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'brother') ?? {}) as Profile);
 
 describe('performance', () => {
@@ -47,6 +48,22 @@ describe('performance', () => {
     'N%N%G0Z25.M9',
     '/1 /3 N%N% #102=SQRT[#1*#1+#2*#2]+FIX[#3]',
     'DPRNT[X#1[53]]',
+    '',
+  ];
+  const FAGOR_SOURCE = [
+    'N%N% G0 G90 X0 Y0',
+    'N%N%T1D1M6',
+    'N%N%: S1000 M3.S1 F900 ; SIDE',
+    'N%N% G1 X[P1*2] Y-40.5 F1200',
+    'N%N% G98 G81 Z2 I-5 F200',
+    'N%N% $IF P1<5 $GOTO N10',
+    'N%N% #CS ON [1] [MODE 1,0,0,20,30,0,0]',
+    '#MSG ["PART %d", P1]',
+    '[LOOP] V.P.DEPTH=V.P.DEPTH-1.5 X2=40',
+    'LL SLOT_1',
+    '#COMMENT BEGIN',
+    'T9 M6 (OLD',
+    '#COMMENT END',
     '',
   ];
   const KLARTEXT_SOURCE = [
@@ -134,6 +151,7 @@ describe('performance', () => {
     ['mazak', mazak, FANUC_SOURCE],
     ['brother', brother, FANUC_SOURCE],
     ['heidenhain-iso', dinIso, DIN_ISO_SOURCE],
+    ['fagor-8065', fagor, FAGOR_SOURCE],
     ['sinumerik', sinumerik, SINUMERIK_SOURCE],
     ['sinumerik-mill', sinumerikMill, SINUMERIK_SOURCE],
   ])('tokenizes 300k lines of %s in well under a second', (_id, cp: CompiledProfile, source: string[]) => {

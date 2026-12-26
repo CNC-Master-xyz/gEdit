@@ -323,7 +323,8 @@ export function isoPartAt(lines: () => readonly string[], at: number, cp: Compil
  */
 export const SPEED_COMMANDS: readonly string[] = ['scale_speed'];
 
-const needsSpeeds = (id: string): boolean => SPEED_COMMANDS.some((name) => id === `bundled:${name}.py`);
+/** Whether the script `id` is a built-in command that changes speeds. */
+export const needsSpeeds = (id: string): boolean => SPEED_COMMANDS.some((name) => id === `bundled:${name}.py`);
 
 /** The key of a refusal: the text names the code the part stands below (`G291`) or above (`G290`). */
 const keyOf = (key: string, part: IsoPart): string => (part.above ? `${key}Above` : key);

@@ -95,12 +95,19 @@ pub struct Token {
     pub value: Option<NumericLiteral>,
     pub incremental: bool,
     pub index: Option<String>,
+    /// D7.7 (`syntax.blockNumber.targetMark`): what stands behind the digits of a block number
+    /// that is a jump target, blanks in front of the mark included (`:` for `N90:`).
+    pub mark: Option<String>,
 }
 
-/// What one line hands to the next: Klartext's `~` continuation, and nothing else.
+/// What one line hands to the next: Klartext's `~` continuation, and D7.7 whether the line
+/// stands in a comment over several lines.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct LineState {
     pub continuation: bool,
+    /// D7.7 (`syntax.blockComment`): the line stands in a comment over several lines (Fagor
+    /// `#COMMENT BEGIN` ... `#COMMENT END`).
+    pub comment: bool,
 }
 
 // ---------------------------------------------------------------------------
@@ -240,6 +247,16 @@ struct LexSpec {
     long_names: Vec<LongName>,
     /// The first characters of the long names, both cases unless case sensitive.
     long_name_leads: HashSet<char>,
+    /// D7.7 `syntax.blockComment`: the statements that open and close a comment over several lines.
+    block_comment: Option<(Regex, Regex)>,
+    /// D7.7 `syntax.statements`; asked only at a character that is no letter, digit or blank.
+    statements: Option<Regex>,
+    /// D7.7 `syntax.codeSuffix`: its letter in upper case, and the pattern from the point on.
+    code_suffix: Option<(char, Regex)>,
+    /// D7.7 `syntax.stringEscape`.
+    string_escape: Option<char>,
+    /// D7.7 `syntax.blockNumber.targetMark`.
+    target_mark: Option<char>,
 }
 
 /// A name of more than one character a word may start with.
@@ -271,6 +288,12 @@ pub struct Patterns {
     pub names: Option<Regex>,
     pub program_names: Option<Regex>,
     pub free_text: Vec<Regex>,
+    /// D7.7 `syntax.blockComment`: `(start, end)`.
+    pub block_comment: Option<(Regex, Regex)>,
+    /// D7.7 `syntax.statements`.
+    pub statements: Option<Regex>,
+    /// D7.7 `syntax.codeSuffix.pattern`.
+    pub code_suffix: Option<Regex>,
     pub call_targets: Option<Regex>,
     pub tool_trigger: Option<Regex>,
     /// `toolCall.next`: the word of a tool change that selects the tool after this one.
@@ -466,6 +489,28 @@ pub fn compile_profile(profile: &Json) -> Result<CompiledProfile, String> {
     patterns.program_names =
         compile_optional(syntax.get("programNames"), "syntax.programNames", flags)?;
     patterns.free_text = compile_list(syntax.get("freeText"), "syntax.freeText", flags)?;
+    patterns.block_comment = if syntax.get("blockComment").is_null() {
+        None
+    } else {
+        let mark = |side: &str| {
+            compile_pattern(
+                syntax.get("blockComment").get(side),
+                &format!("syntax.blockComment.{}", side),
+                flags,
+            )
+        };
+        Some((mark("start")?, mark("end")?))
+    };
+    patterns.statements = compile_optional(syntax.get("statements"), "syntax.statements", flags)?;
+    patterns.code_suffix = if syntax.get("codeSuffix").is_null() {
+        None
+    } else {
+        Some(compile_pattern(
+            syntax.get("codeSuffix").get("pattern"),
+            "syntax.codeSuffix.pattern",
+            flags,
+        )?)
+    };
     patterns.call_targets = if syntax.get("callTargets").is_null() {
         None
     } else {
@@ -749,7 +794,27 @@ fn build_spec(profile: &Json, patterns: &Patterns, compiled_keywords: &[String])
         }
     }
 
+    let single_char = |value: &Json| match value.as_str() {
+        Some(text) if text.chars().count() == 1 => text.chars().next(),
+        _ => None,
+    };
+
     LexSpec {
+        block_comment: patterns.block_comment.clone(),
+        statements: patterns.statements.clone(),
+        code_suffix: match (
+            single_char(syntax.get("codeSuffix").get("address")),
+            &patterns.code_suffix,
+        ) {
+            (Some(address), Some(pattern)) => Some((to_upper(address), pattern.clone())),
+            _ => None,
+        },
+        string_escape: if strings {
+            single_char(syntax.get("stringEscape"))
+        } else {
+            None
+        },
+        target_mark: single_char(block_number.get("targetMark")),
         packed,
         case_sensitive,
         strings,
@@ -829,6 +894,15 @@ fn build_spec(profile: &Json, patterns: &Patterns, compiled_keywords: &[String])
 // Tokenizing
 // ---------------------------------------------------------------------------
 
+/// Where `regex` matches at `p`: the end of the match, or `p` when it matches nothing there or
+/// runs past `limit`.
+fn match_end_at(regex: &Regex, line: &[char], p: usize, limit: usize) -> usize {
+    match regex.match_at(line, p) {
+        Some(m) if m.end() > p && m.end() <= limit => m.end(),
+        _ => p,
+    }
+}
+
 /// Compares `literal` against the line at `p`, honouring the profile's case rule.
 fn match_literal(line: &[char], p: usize, literal: &[char], case_sensitive: bool) -> bool {
     if p + literal.len() > line.len() {
@@ -883,11 +957,17 @@ fn comment_end_at(
 }
 
 /// Where the string that starts at `p` ends (exclusive); an unclosed one runs to `limit`.
-fn string_end_at(line: &[char], p: usize, limit: usize) -> usize {
+fn string_end_at(line: &[char], p: usize, limit: usize, spec: &LexSpec) -> usize {
     for (i, c) in line.iter().enumerate().take(limit).skip(p + 1) {
-        if *c == '"' {
-            return i + 1;
+        if *c != '"' {
+            continue;
         }
+        // D7.7 `syntax.stringEscape`: `"TOOL \"T1\" IS WORN"`. The last quote mark of the line
+        // closes the string whatever stands in front of it, because a path may end in a backslash.
+        if spec.string_escape == Some(line[i - 1]) && line[i + 1..].contains(&'"') {
+            continue;
+        }
+        return i + 1;
     }
     limit
 }
@@ -1233,7 +1313,7 @@ fn arguments_end_at(line: &[char], p: usize, limit: usize, spec: &LexSpec) -> us
     while i < limit {
         let c = line[i];
         if spec.strings && c == '"' {
-            i = string_end_at(line, i, limit);
+            i = string_end_at(line, i, limit, spec);
             continue;
         }
         if i > p && comment_at(line, i, spec).is_some() {
@@ -1253,17 +1333,25 @@ fn arguments_end_at(line: &[char], p: usize, limit: usize, spec: &LexSpec) -> us
 }
 
 /// Where the bracket expression that starts at `p` ends (exclusive); brackets may nest.
-fn expression_end_at(line: &[char], p: usize, limit: usize) -> usize {
+fn expression_end_at(line: &[char], p: usize, limit: usize, spec: &LexSpec) -> usize {
     let mut depth = 0i64;
-    for (i, c) in line.iter().enumerate().take(limit).skip(p) {
-        if *c == '[' {
+    let mut i = p;
+    while i < limit {
+        let c = line[i];
+        // D7.7: with `syntax.stringEscape` a bracket in a text is text (Fagor `#MSG ["PART 1]"]`).
+        if c == '"' && spec.string_escape.is_some() {
+            i = string_end_at(line, i, limit, spec);
+            continue;
+        }
+        if c == '[' {
             depth += 1;
-        } else if *c == ']' {
+        } else if c == ']' {
             depth -= 1;
             if depth == 0 {
                 return i + 1;
             }
         }
+        i += 1;
     }
     limit
 }
@@ -1384,7 +1472,7 @@ fn read_value(
     }
 
     if start < limit && line[start] == '[' {
-        let end = expression_end_at(line, start, limit);
+        let end = expression_end_at(line, start, limit, spec);
         return Some(ValueRead {
             end,
             text: text_of(line, p, end),
@@ -1425,10 +1513,10 @@ fn assigned_value_end_at(line: &[char], r: usize, limit: usize, spec: &LexSpec) 
     }
     let c = line[r];
     if spec.strings && c == '"' {
-        return string_end_at(line, r, limit);
+        return string_end_at(line, r, limit, spec);
     }
     if c == '[' {
-        return expression_end_at(line, r, limit);
+        return expression_end_at(line, r, limit, spec);
     }
     if spec.calls {
         let name_end = identifier_end_at(line, r, limit);
@@ -1450,8 +1538,10 @@ fn assigned_value_end_at(line: &[char], r: usize, limit: usize, spec: &LexSpec) 
 
 struct BlockNumberScan {
     start: usize,
+    /// Behind the digits, or behind the target mark when there is one.
     end: usize,
     digits_start: usize,
+    digits_end: usize,
     prefix: Vec<char>,
 }
 
@@ -1485,6 +1575,7 @@ fn scan_block_number(
             start: p,
             end: i,
             digits_start: p,
+            digits_end: i,
             prefix: Vec::new(),
         });
     }
@@ -1504,10 +1595,15 @@ fn scan_block_number(
         if i == digits_start {
             continue;
         }
+        // D7.7: `N90:` is a jump target; the mark belongs to the number.
+        let mark = skip_space(line, i, limit);
+        let marked =
+            spec.target_mark.is_some() && mark < limit && Some(line[mark]) == spec.target_mark;
         return Some(BlockNumberScan {
             start: p,
-            end: i,
+            end: if marked { mark + 1 } else { i },
             digits_start,
+            digits_end: i,
             prefix: prefix.clone(),
         });
     }
@@ -1738,7 +1834,7 @@ fn indexed_assignment_at(
     if name_end - p > MAX_INDEXED_NAME {
         return None;
     }
-    let close = expression_end_at(line, name_end, limit);
+    let close = expression_end_at(line, name_end, limit, spec);
     if close <= name_end + 1 || line[close - 1] != ']' {
         return None;
     }
@@ -1809,6 +1905,7 @@ fn push(tokens: &mut Vec<Token>, kind: Kind, line: &[char], start: usize, end: u
         value: None,
         incremental: false,
         index: None,
+        mark: None,
     });
     tokens.len() - 1
 }
@@ -1924,6 +2021,28 @@ pub fn tokenize_chars(
         }
     }
 
+    // D7.7: inside a comment over several lines a line is a comment, unless it closes it.
+    let in_comment = prev_state.is_some_and(|state| state.comment) && spec.block_comment.is_some();
+    if in_comment && !closes_comment(line, spec) {
+        let start = push_space(&mut tokens, line, 0, line.len());
+        let mut end = line.len();
+        while end > start && is_space(line[end - 1]) {
+            end -= 1;
+        }
+        if end > start {
+            push(&mut tokens, Kind::Comment, line, start, end);
+        }
+        push_space(&mut tokens, line, end, line.len());
+        return (
+            tokens,
+            LineState {
+                continuation: false,
+                comment: true,
+            },
+        );
+    }
+    let mut opens_comment = false;
+
     let mut p = push_space(&mut tokens, line, 0, limit);
     // A line that continues the one above carries no block number and no program marker.
     let mut at_head = !prev_state.is_some_and(|state| state.continuation);
@@ -1985,7 +2104,10 @@ pub fn tokenize_chars(
                     at_head = false;
                 } else if let Some(block) = block {
                     let at = push(&mut tokens, Kind::BlockNumber, line, block.start, block.end);
-                    let digits = text_of(line, block.digits_start, block.end);
+                    let digits = text_of(line, block.digits_start, block.digits_end);
+                    if block.digits_end < block.end {
+                        tokens[at].mark = Some(text_of(line, block.digits_end, block.end));
+                    }
                     if !block.prefix.is_empty() {
                         tokens[at].address =
                             Some(fold(block.prefix.iter().collect(), spec.case_sensitive));
@@ -2033,6 +2155,26 @@ pub fn tokenize_chars(
             }
             push(&mut tokens, Kind::Comment, line, p, end);
             p = end;
+        }
+    }
+
+    // D7.7 `syntax.blockComment`: the statement that opens the comment is one with all that follows
+    // it on the line (it stands alone in its block); the one that closes it is a comment by itself.
+    if let Some((opening, closing)) = &spec.block_comment {
+        if p < limit {
+            let end = match_end_at(closing, line, p, limit);
+            if end > p {
+                push(&mut tokens, Kind::Comment, line, p, end);
+                p = end;
+            } else if match_end_at(opening, line, p, limit) > p {
+                let mut last = limit;
+                while last > p && is_space(line[last - 1]) {
+                    last -= 1;
+                }
+                push(&mut tokens, Kind::Comment, line, p, last);
+                p = last;
+                opens_comment = true;
+            }
         }
     }
 
@@ -2112,7 +2254,7 @@ pub fn tokenize_chars(
         }
 
         if spec.strings && code == '"' {
-            let end = string_end_at(line, p, limit);
+            let end = string_end_at(line, p, limit, spec);
             push(&mut tokens, Kind::String, line, p, end);
             p = end;
             continue;
@@ -2196,6 +2338,19 @@ pub fn tokenize_chars(
                 p = target_behind_keyword(&mut tokens, line, p, limit, spec, &entry.canonical);
             }
             continue;
+        }
+
+        // D7.7 `syntax.statements`: `#MSG`, `$ENDIF`, whatever the name behind the sign.
+        if let Some(statements) = &spec.statements {
+            if !is_letter(code) && !is_digit(code) {
+                let end = match_end_at(statements, line, p, limit);
+                if end > p {
+                    let at = push(&mut tokens, Kind::Keyword, line, p, end);
+                    tokens[at].address = Some(fold(text_of(line, p, end), spec.case_sensitive));
+                    p = end;
+                    continue;
+                }
+            }
         }
 
         // M12.5 `syntax.declareAfter`: on a `DEF` block, the name behind a type keyword or
@@ -2364,7 +2519,7 @@ pub fn tokenize_chars(
         }
 
         if code == '[' {
-            let end = expression_end_at(line, p, limit);
+            let end = expression_end_at(line, p, limit, spec);
             push(&mut tokens, Kind::Expression, line, p, end);
             p = end;
             continue;
@@ -2412,16 +2567,55 @@ pub fn tokenize_chars(
                     continue;
                 }
             }
-            // One letter is the address; `,R` and `,C` take the comma with them.
+            // One letter is the address; `,R` and `,C` take the comma with them. Not where the
+            // control has statements of its own (`syntax.statements`): a comma parts their values
+            // (`$FOR P1=1,P3,1`).
             let address_end = if is_letter(code) {
                 Some(p + 1)
-            } else if code == ',' && p + 1 < limit && is_letter(line[p + 1]) {
+            } else if code == ','
+                && spec.statements.is_none()
+                && p + 1 < limit
+                && is_letter(line[p + 1])
+            {
                 Some(p + 2)
             } else {
                 None
             };
             if let Some(address_end) = address_end {
                 let q = skip_space(line, address_end, limit);
+                // D7.7 `syntax.codeSuffix`: in `M3.S1` the point ties the spindle to the M
+                // function; it is no decimal point, and `S1` is no speed.
+                if let Some((address, pattern)) = &spec.code_suffix {
+                    if to_upper(code) == *address {
+                        let mut digits = q;
+                        while digits < limit && is_digit(line[digits]) {
+                            digits += 1;
+                        }
+                        let end = if digits > q {
+                            match_end_at(pattern, line, digits, limit)
+                        } else {
+                            digits
+                        };
+                        if end > digits {
+                            let at = push(&mut tokens, Kind::Word, line, p, end);
+                            let text = text_of(line, q, digits);
+                            let value = parse_number(&text);
+                            describe_word(
+                                &mut tokens[at],
+                                text_of(line, p, address_end),
+                                spec,
+                                Some(ValueRead {
+                                    end: digits,
+                                    text,
+                                    value,
+                                }),
+                            );
+                            tokens[at].index = Some(text_of(line, digits + 1, end));
+                            p = end;
+                            continue;
+                        }
+                    }
+                }
                 let value = read_value(line, q, limit, spec, false);
                 let end = value.as_ref().map_or(address_end, |value| value.end);
                 let at = push(&mut tokens, Kind::Word, line, p, end);
@@ -2551,8 +2745,103 @@ pub fn tokenize_chars(
         tokens,
         LineState {
             continuation: continuation_start.is_some(),
+            comment: opens_comment,
         },
     )
+}
+
+/// Where the words of the block on `line` begin, behind skip marks, block number and label: the
+/// position [`tokenize_chars`] has reached there. Of a line that is not the tail of another one.
+fn block_start_of(line: &[char], spec: &LexSpec) -> usize {
+    let mut limit = line.len();
+    if let Some(m) = spec.continuation.as_ref().and_then(|re| re.search(line)) {
+        limit = m.start();
+    }
+    let skips_at = |from: usize| -> usize {
+        let mut at = from;
+        loop {
+            let end = scan_skip(line, at, limit, spec);
+            if end == at {
+                return at;
+            }
+            at = skip_space(line, end, limit);
+            if !spec.skip.as_ref().is_some_and(|skip| skip.levels) {
+                return at;
+            }
+        }
+    };
+
+    let mut p = skip_space(line, 0, limit);
+    if p == 0 {
+        if let Some(m) = spec.header.as_ref().and_then(|re| re.match_at(line, 0)) {
+            let end = m.end().min(limit);
+            if end > 0 {
+                return skip_space(line, end, limit);
+            }
+        }
+    }
+    if spec.skip.as_ref().is_some_and(|skip| skip.before) {
+        p = skips_at(p);
+    }
+    let label = label_span_of(line, spec);
+    if let Some(found) = label.as_ref().filter(|found| found.start == p) {
+        return skip_space(line, found.end, limit);
+    }
+    let end = match scan_sequence_name(line, p, limit, spec) {
+        Some(named) => named.end,
+        None => match scan_block_number(line, p, limit, spec) {
+            Some(block) => block.end,
+            None => return p,
+        },
+    };
+    p = skip_space(line, end, limit);
+    if spec.skip.as_ref().is_some_and(|skip| skip.after) {
+        p = skips_at(p);
+    }
+    match label {
+        Some(found) if found.start == p => skip_space(line, found.end, limit),
+        _ => p,
+    }
+}
+
+/// D7.7: whether `line` closes a comment over several lines (`syntax.blockComment.end`).
+fn closes_comment(line: &[char], spec: &LexSpec) -> bool {
+    match &spec.block_comment {
+        Some((_, closing)) => {
+            let at = block_start_of(line, spec);
+            match_end_at(closing, line, at, line.len()) > at
+        }
+        None => false,
+    }
+}
+
+/// D7.7: what `line` does to a comment over several lines (`syntax.blockComment`): `Some(true)`
+/// where it opens one, `Some(false)` where it closes one, `None` where it holds neither statement
+/// or the dialect has no such comment (`commentStepOf` in `tokenizer.ts`).
+pub fn comment_step_of(line: &[char], cp: &CompiledProfile) -> Option<bool> {
+    let (opening, closing) = cp.spec.block_comment.as_ref()?;
+    let at = block_start_of(line, &cp.spec);
+    if match_end_at(closing, line, at, line.len()) > at {
+        return Some(false);
+    }
+    (match_end_at(opening, line, at, line.len()) > at).then_some(true)
+}
+
+/// D7.7: whether this dialect has a comment over several lines at all (`syntax.blockComment`).
+pub fn has_block_comments(cp: &CompiledProfile) -> bool {
+    cp.spec.block_comment.is_some()
+}
+
+/// Where the string that starts at `p` ends (exclusive), and whether a quote mark closes it.
+pub fn string_at(line: &[char], p: usize, cp: &CompiledProfile) -> (usize, bool) {
+    let end = string_end_at(line, p, line.len(), &cp.spec);
+    (end, end > p + 1 && line[end - 1] == '"')
+}
+
+/// D7.7: whether a name in brackets (`[HOLES]`) is a label of this dialect.
+pub fn has_bracket_labels(cp: &CompiledProfile) -> bool {
+    let line = ['[', 'A', ']'];
+    label_span_of(&line, &cp.spec).is_some_and(|found| found.start == 0 && found.end == line.len())
 }
 
 /// True when `line` belongs to the block **above** it by a marker at its start
@@ -2575,7 +2864,10 @@ pub struct BlockNumber {
     /// reader that needs the number parses the digits, which may be more than a `u64` holds.
     pub text: String,
     pub start: usize,
+    /// Behind the digits, and behind the target mark when there is one (`mark`).
     pub end: usize,
+    /// D7.7: [`Token::mark`] of the block number (`:` for `N90:`).
+    pub mark: Option<String>,
 }
 
 /// The block number of a line, or `None`. Mirrors `block_number_of`.
@@ -2603,9 +2895,10 @@ pub fn block_number_of(line: &str, cp: &CompiledProfile) -> Option<BlockNumber> 
 
     let block = scan_block_number(line, p, limit, spec)?;
     Some(BlockNumber {
-        text: text_of(line, block.digits_start, block.end),
+        text: text_of(line, block.digits_start, block.digits_end),
         start: block.start,
         end: block.end,
+        mark: (block.digits_end < block.end).then(|| text_of(line, block.digits_end, block.end)),
     })
 }
 
@@ -2629,7 +2922,7 @@ fn expression_holds_lead(line: &[char], start: usize, limit: usize, spec: &LexSp
             Some(leads) => leads,
             None => return true,
         };
-        let end = expression_end_at(line, open, limit);
+        let end = expression_end_at(line, open, limit, spec);
         // The search runs over the rest of the line, as the Python one does.
         if let Some(found) = (open + 1..line.len()).find(|i| leads.contains(&line[*i])) {
             if found < end {
@@ -2646,11 +2939,15 @@ fn expression_holds_lead(line: &[char], start: usize, limit: usize, spec: &LexSp
 }
 
 /// The mask written from the tokens of the line (`_mask_by_tokens`).
-fn mask_by_tokens(line: &[char], cp: &CompiledProfile, limit: usize) -> String {
+fn mask_by_tokens(line: &[char], cp: &CompiledProfile, limit: usize, in_comment: bool) -> String {
     let spec = &cp.spec;
     let mut masked = String::new();
     let mut copied = 0;
-    for token in tokenize_chars(line, cp, None).0 {
+    let state = in_comment.then_some(LineState {
+        continuation: false,
+        comment: true,
+    });
+    for token in tokenize_chars(line, cp, state).0 {
         if token.kind == Kind::Comment {
             masked.extend(&line[copied..token.start]);
             masked.extend(std::iter::repeat_n(' ', token.end - token.start));
@@ -2677,13 +2974,28 @@ fn mask_by_tokens(line: &[char], cp: &CompiledProfile, limit: usize) -> String {
 /// comment is never a tool change. Strings stay as they are; a program name
 /// (`syntax.programNames`) has each letter and digit turned into `_`.
 pub fn mask_comments(line: &str, cp: &CompiledProfile) -> String {
+    mask_comments_in(line, cp, false)
+}
+
+/// [`mask_comments`] of a line that may stand in a comment over several lines (D7.7,
+/// [`LineState::comment`]).
+pub fn mask_comments_in(line: &str, cp: &CompiledProfile, in_comment: bool) -> String {
     let chars: Vec<char> = line.chars().collect();
-    mask_chars(&chars, cp)
+    mask_chars_in(&chars, cp, in_comment)
 }
 
 /// [`mask_comments`] for a line that is already a slice of characters.
 pub fn mask_chars(line: &[char], cp: &CompiledProfile) -> String {
+    mask_chars_in(line, cp, false)
+}
+
+/// [`mask_comments_in`] for a line that is already a slice of characters.
+pub fn mask_chars_in(line: &[char], cp: &CompiledProfile, in_comment: bool) -> String {
     let spec = &cp.spec;
+    // D7.7: the tokenizer decides what a comment over several lines covers.
+    if spec.block_comment.is_some() && (in_comment || comment_step_of(line, cp).is_some()) {
+        return mask_by_tokens(line, cp, line.len(), in_comment);
+    }
 
     let mut limit = line.len();
     if let Some(continuation) = &spec.continuation {
@@ -2739,7 +3051,7 @@ pub fn mask_chars(line: &[char], cp: &CompiledProfile) -> String {
     // A bracket expression is read whole by the tokenizer, an unclosed one to the line end
     // (B1): where one holds a comment marker, a quote or a name lead, the tokens decide.
     if p < limit && expression_holds_lead(line, p, limit, spec) {
-        return mask_by_tokens(line, cp, limit);
+        return mask_by_tokens(line, cp, limit, false);
     }
 
     while p < limit {
@@ -2747,11 +3059,7 @@ pub fn mask_chars(line: &[char], cp: &CompiledProfile) -> String {
         // Only in a dialect that has strings. A string is code, not text: skip it whole so
         // it cannot open a comment.
         if spec.strings && c == '"' {
-            let mut end = p + 1;
-            while end < limit && line[end] != '"' {
-                end += 1;
-            }
-            p = if end < limit { end + 1 } else { limit };
+            p = string_end_at(line, p, limit, spec);
             continue;
         }
         let marker = match comment_at(line, p, spec) {

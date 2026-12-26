@@ -800,6 +800,9 @@
       "description": "Gives an axis or a spindle this machine coordinate, without a move.",
       "group": "offset",
       "label": "Set the machine coordinate",
+      "ownWords": [
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1079,6 +1082,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1087,6 +1094,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1095,6 +1106,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1103,6 +1118,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1111,6 +1130,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1119,6 +1142,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1127,6 +1154,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1135,6 +1166,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1143,6 +1178,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1151,6 +1190,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1159,6 +1202,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1167,6 +1214,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1175,6 +1226,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1183,6 +1238,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1191,6 +1250,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1199,6 +1262,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1207,6 +1274,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1215,6 +1286,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1223,6 +1298,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1231,6 +1310,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1239,6 +1322,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1247,6 +1334,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1255,6 +1346,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1263,6 +1358,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1271,6 +1370,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1279,6 +1382,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1287,6 +1394,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1295,6 +1406,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1303,6 +1418,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1311,6 +1430,10 @@
       "description": "Runs a subroutine that the machine builder has written. The words behind it are its arguments and no positions. See the machine manual.",
       "group": "subprogram",
       "label": "Subroutine of the machine builder",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -1752,6 +1875,9 @@
       "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
       "group": "cycle",
       "label": "Points on a line",
+      "ownWords": [
+        "S"
+      ],
       "params": [
         {
           "address": "A",
@@ -1819,6 +1945,9 @@
       "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
       "group": "cycle",
       "label": "Points on a rectangle",
+      "ownWords": [
+        "S"
+      ],
       "params": [
         {
           "address": "A",
@@ -1903,6 +2032,9 @@
       "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
       "group": "cycle",
       "label": "Points on a grid",
+      "ownWords": [
+        "S"
+      ],
       "params": [
         {
           "address": "A",
@@ -1987,6 +2119,9 @@
       "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
       "group": "cycle",
       "label": "Points on a full circle",
+      "ownWords": [
+        "S"
+      ],
       "params": [
         {
           "address": "X",
@@ -2059,6 +2194,9 @@
       "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
       "group": "cycle",
       "label": "Points on an arc",
+      "ownWords": [
+        "S"
+      ],
       "params": [
         {
           "address": "X",
@@ -2135,6 +2273,9 @@
       "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
       "group": "cycle",
       "label": "Point on an arc by its chord",
+      "ownWords": [
+        "S"
+      ],
       "params": [
         {
           "address": "X",
@@ -2365,6 +2506,10 @@
       "description": "Runs the subroutine named behind it. The words that follow, as A12.3 or P10=6, are its values and no positions.",
       "group": "subprogram",
       "label": "Call a subroutine with values",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {
@@ -2373,6 +2518,10 @@
       "description": "Runs the subroutine named behind it, and again after every move, until #MDOFF or G80. The words that follow are its values.",
       "group": "subprogram",
       "label": "Modal call of a subroutine",
+      "ownWords": [
+        "F",
+        "S"
+      ],
       "review": "pending"
     },
     {

@@ -46,6 +46,7 @@ const GOLDENS = [
   ['heidenhain-klartext', 'cycles', 'H'],
   ['heidenhain-klartext', 'path-functions', 'H'],
   ['heidenhain-iso', 'basics', 'I'],
+  ['fagor-8065', 'basics', 'nc'],
 ]
 
 /** The machine name of a golden's machine block. @param {string} profile @param {string} name */

@@ -50,6 +50,7 @@ fn field(token: &Token, key: &str) -> Json {
         "valueText" => optional(&token.value_text),
         "incremental" => Json::Bool(token.incremental),
         "index" => optional(&token.index),
+        "mark" => optional(&token.mark),
         other => panic!("a golden field this test does not know: {}", other),
     }
 }
@@ -68,6 +69,7 @@ fn every_golden_line_tokenizes_the_way_typescript_does() {
             let line = entry.get("line").as_str().expect("line");
             let previous = entry.get("prev").as_obj().map(|prev| LineState {
                 continuation: prev.get("continuation").is_some_and(Json::is_true),
+                comment: prev.get("comment").is_some_and(Json::is_true),
             });
             let (tokens, state) = lex::tokenize_line(line, &cp, previous);
             let at = format!("{} line {} {:?}: {:?}", id, number + 1, line, tokens);
@@ -99,16 +101,20 @@ fn every_golden_line_tokenizes_the_way_typescript_does() {
                     assert_eq!(&field(got, key), value, "{}: {}", key, at);
                 }
                 // A golden spells out every one of these the token carries.
-                for key in ["address", "valueText", "incremental", "index"] {
+                for key in ["address", "valueText", "incremental", "index", "mark"] {
                     let value = field(got, key);
                     if !value.is_null() && !value.is_false() {
                         assert!(want.contains_key(key), "{} is not spelled out: {}", key, at);
                     }
                 }
             }
+            let wanted = entry.get("state");
             assert_eq!(
-                state.continuation,
-                entry.get("state").get("continuation").is_true(),
+                (state.continuation, state.comment),
+                (
+                    wanted.get("continuation").is_true(),
+                    wanted.get("comment").is_true()
+                ),
                 "{}",
                 at
             );
