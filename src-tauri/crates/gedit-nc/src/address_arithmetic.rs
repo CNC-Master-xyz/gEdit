@@ -5256,7 +5256,11 @@ impl<'a> Run<'a> {
             let reason = if thread { "thread-lead" } else { "tap-feed" };
             return Some((reason, thread_words::own_lead_text(code)));
         }
-        self.feed_in_force(place).map(|why| ("tap-feed", why))
+        let own = |mark: &&tap_words::Mark| mark.how == How::Block;
+        let mark = self.tap_feeds.marks.get(&place).filter(own);
+        let thread = mark.is_some_and(|mark| thread_words::names(&mark.code));
+        let reason = if thread { "thread-lead" } else { "tap-feed" };
+        self.feed_in_force(place).map(|why| (reason, why))
     }
 
     /// Why a feed that stands above a tap or a thread is the one it runs at, or `None`.
@@ -5272,12 +5276,40 @@ impl<'a> Run<'a> {
             });
         };
         let (code, line) = (&mark.code, mark.line);
-        if mark.how == How::InForce && thread_words::names(code) {
-            return Some(format!(
-                "the feed in force when the threading block in line {line} ({code}) runs, which writes no lead of its own; it may be the lead of the thread, {keeps}"
-            ));
+        match mark.how {
+            How::Back(defined) => {
+                return Some(format!(
+                    "the feed in force where the program ends or comes back (line {line}), with {code} of line {defined} still active; a program that calls this one can tap at this feed, {keeps}"
+                ));
+            }
+            How::Near(defined) => {
+                return Some(format!(
+                    "the feed in force in line {line}, with {code} of line {defined} still active; gEdit cannot tell whether that line taps, {keeps}"
+                ));
+            }
+            How::Lost => {
+                return Some(format!(
+                    "gEdit could not follow this program to the end: its skip marks, jumps and calls give too many ways through it. A tap may run at this feed, {keeps}"
+                ));
+            }
+            _ => {}
         }
-        let runs = format!("the feed in force when the tapping block in line {line} ({code}) runs");
+        let (when, asks) = if mark.sure {
+            ("runs", "asks")
+        } else {
+            ("can run", "can ask")
+        };
+        if thread_words::names(code) {
+            return Some(if mark.how == How::Block {
+                thread_words::own_lead_text(code)
+            } else {
+                format!(
+                    "the feed in force when the threading block in line {line} ({code}) {when}, which writes no lead of its own; it may be the lead of the thread, {keeps}"
+                )
+            });
+        }
+        let runs =
+            format!("the feed in force when the tapping block in line {line} ({code}) {when}");
         Some(match (mark.how, mark.source) {
             (How::Jump, _) => format!(
                 "the feed in force at {code} in line {line}; gEdit cannot tell where that goes, and a tap that writes no F may run at this feed, {keeps}"
@@ -5290,7 +5322,7 @@ impl<'a> Run<'a> {
                 "{runs}, which writes no F of its own; gEdit does not know which feed {code} takes then, {keeps}"
             ),
             (_, Source::ToolCall) => format!(
-                "the feed of the tool call, which the tapping cycle {code} in line {line} asks for (AUTO), {keeps}"
+                "the feed of the tool call, which the tapping cycle {code} in line {line} {asks} for (AUTO), {keeps}"
             ),
             (_, Source::Elsewhere) => format!(
                 "{runs}, which writes no F of its own; on another kind of machine {code} taps, {keeps}"

@@ -386,12 +386,13 @@ scaled. What a tap takes when it writes no `F` comes from the control's manual:
 | The tap | The feed in force |
 |---|---|
 | Fanuc `G74`, `G84` on a mill, `G84`, `G88` on a lathe; Okuma mill `G74`, `G84`; Sinumerik `G63`, `CYCLE840` | is the tap's feed, left as written |
-| Klartext `CYCL DEF 206` with `Q206=AUTO` | is not used: the `F` of the `TOOL CALL` is the tap's feed and is left |
-| Klartext `CYCL DEF 207` (`Q239`), Sinumerik `CYCLE84`, `G331`, `G332`, Brother `G77`, `G78`: the pitch stands in the cycle | is not used, scaled like any other |
+| Klartext `CYCL DEF 206` with `Q206=AUTO` | is not used: the `F` of the `TOOL CALL` is the tap's feed and is left, also when the cycle is defined in a label and runs behind the call |
+| Klartext `CYCL DEF 2`, the older tapping cycle with a compensating chuck | is not used: the `F` in sub-block 2.4 is the tap's feed and is left |
+| Klartext `CYCL DEF 207` (`Q239`), `CYCL DEF 17` and `CYCL DEF 18` (the pitch in sub-block 17.3 or 18.2), Sinumerik `CYCLE84`, `G331`, `G332`, Brother `G77`, `G78`: the pitch stands in the cycle | is not used, scaled like any other |
 | the taps of Haas, Mazak (milling and series T) and the Okuma lathe, Brother `G74`, `G84`, Okuma mill `G272` to `G284`, Fanuc `G63`, `G84.2`, `G84.3` | gEdit does not know: left as written, and the finding says so |
 
-The way to the tap is the one described [under the speeds](#scale-spindle-speeds): jumps and
-subprogram calls are followed.
+The way to the tap is the one described [under the speeds](#scale-spindle-speeds): jumps, calls and
+the active cycle are followed.
 
 ### Scale spindle speeds
 
@@ -403,8 +404,8 @@ by the thread's pitch, so scaling one without the other cuts a different thread.
 every speed word of a tapping block — a tapping code of the block itself, a modal tapping
 cycle in force (Fanuc `G84`, Sinumerik `G331`…), a tapping mode in force (Fanuc `G63` until
 `G61`/`G62`/`G64`), a modal call of a tapping cycle while it repeats (`MCALL CYCLE840`), or a
-tapping cycle a keyword or word defines (Klartext `CYCL DEF 207`, DIN/ISO `G207`) while a call of the database's
-`cycle` group that starts nothing runs it (`CYCL CALL`, `M99`, `M89`; a later `CYCL DEF`
+tapping cycle a keyword or word defines (Klartext `CYCL DEF 207` and the older 2, 17 and 18,
+DIN/ISO `G207`) while a call of the database's `cycle` group that starts nothing runs it (`CYCL CALL`, `M99`, `M89`; a later `CYCL DEF`
 under the same keyword, such as another parameter set of 207, does not end it) — plus, for a
 tapping block with no speed word of its own, the speed in force there. The run counts these speeds and reports "N tapping speeds left as
 written"; threading keeps the old behaviour, scaled with a warning, because it is not a tap
@@ -486,19 +487,50 @@ selection is cut at a speed the run changed, the warning stands on the line of t
 
 **Jumps and subprogram calls are followed**, for the speeds and for the feeds. With `S500 M3` /
 `GOTO100` / `S900` and the tap at `N100`, the tap can run at `S500`, so `S500` is left as written.
-The speed at a call of a subprogram with a tap is left too, wherever the subprogram stands in the
-file. When gEdit cannot tell where a jump goes (`GOTO#1`, a computed label, a block number that
-is not in the file), the tap may be there: the speed in force at the jump is left as written,
-with a warning that names the jump. A condition is not worked out: both ways count, and the
-written order always counts as a way. So now and then a speed is left that no tap runs at; the
-finding names the tap, and you can change it by hand. A program in **another file** is not read:
-if it taps without a speed of its own, check the speed at the call yourself.
+Both the value and the active cycle are followed along the ways the program can take:
+
+- a tap in a subprogram or a label, called with or without a repeat count (`M98 P100`,
+  `CALL LBL 1 REP 3`, `TAPSUB P3`), and every return of it. With a count, an `S` or `F` at the end of
+  the subprogram is the one the tap runs at in the next pass
+- a cycle that is called in the main program and taps at the positions of a subprogram, or the
+  other way round
+- a modal call of your own subprogram (`G66 P9010`, `MCALL TAPSUB`, `MODIN OTAP`): it runs at the
+  positions behind the call, so an `S` or `F` written there is the one that counts. When a
+  subprogram switches the modal call on and returns without switching it off, the values behind its
+  call are left as well
+- the Klartext pattern cycles `CYCL DEF 220`, `221` and `224` (DIN/ISO `G220`, `G221`, `G224`): they
+  run the cycle defined before them on their own, without `CYCL CALL` or `M99`
+- loops, `REPEAT`, `REPEATB`, `CALL BLOCK`, `RET("LABEL")`, a skipped block, and an `M99` that
+  starts the main program again
+
+When a drill and a tap share one hole pattern in a subprogram, the drill's speed and feed are scaled
+and the tap's are left: at the positions, each tool runs with its own cycle.
+
+**When another program may run the tap.** A program that ends without `M30` or `M2`, or comes back
+with `M17` or `RET`, may be called by another one. If a cycle such as `CYCL DEF 207` is still defined
+there, or an `MCALL` is still on, the caller can tap at the speed in force there. That speed is left
+as written, and the finding says so. The manuals we read do not say whether the cycle is still
+defined behind the return. A `G84` that is still on at an `M99` is not covered: check the speed
+between the `G84` and the `M99` yourself. A label or a subprogram behind the program end of the same
+file goes back to its call (`LBL 0`, `M99`, `RET`, `RTS`), and only what runs behind that call counts.
+
+**When gEdit cannot tell where a jump or a call goes** (`GOTO#1`, `M98 P#1`, `CALL NAME1`, a computed
+label, a block number that is not in the file), a tap may be there. The speed or feed in force at it
+is left as written when the file has a tap that it can reach, directly or through a further call,
+and the finding names the jump or the call. A condition is not worked out: both ways count. So now
+and then a value is left that no tap runs at. The finding says "is the speed in force" when the
+program runs straight on to the tap, and "can be the speed in force" when the way there goes through
+a jump, a call, a condition or a skipped block. You can change such a value by hand. A program in
+**another file** is not read: if it taps without a speed of its own, check the speed at the call
+yourself. A program with so many jumps, calls and skipped blocks that gEdit cannot follow it to the end
+keeps the values it could not judge, and the finding says that.
 
 **Which spindle taps.** A tap runs at the speed of the master spindle. Where the program names
 it (`SETMS(2)` on a Sinumerik), the speed of that spindle is left and the others are scaled as
-usual. Where it does not, and more than one spindle has a speed (`S500 M3` / `S2=1000 M2=3` /
-`CYCLE84(…)`, or a second `S1000 P2` on a Fanuc control), each of these speeds is left as
-written and the finding says why. A plain `S` with an `M` code of the machine builder
+usual. The `SETMS` is followed along the same ways: when it stands in an `IF`, the tap can run with
+either spindle, and both speeds are left. Where the program does not name it, and more than one
+spindle has a speed (`S500 M3` / `S2=1000 M2=3` / `CYCLE84(…)`, or a second `S1000 P2` on a Fanuc
+control), each of these speeds is left as written and the finding says why. A plain `S` with an `M` code of the machine builder
 (`S1000 M203`) counts as the speed in force from there on: the tap below runs at it, and an `S`
 above it is scaled. On an Okuma lathe `G77`, `G78`, `G107` and `G108` tap with the main spindle
 and its `S`, and `G178`, `G179`, `G184` and `G298` with the driven tool and its `SB=`.
