@@ -3,14 +3,15 @@
 Status: **started on the owner's word on 2026-12-25.** The owner confirmed the order (D7.1,
 then D7.2) and said to go on without waiting for answers, so the three decisions of the
 prelude stand as proposed until the owner changes them. D7.0 is done. D7.1 is
-on `dev` since 2026-12-26 (pull request #4); the owner's review is open
-([what is open](#d71-okuma-osp-machining-centre)). D7.2 (Haas and Mazak) is built on its own
-branch, registration and command changes included, and has not landed: the full gate on a pull
-request and the owner's review remain ([what is open](#d72-haas-milling-and-mazak-eiaiso)). Each
+on `dev` since 2026-12-26 (pull request #4) and D7.2 (Haas and Mazak) since 2026-12-26 (pull
+request #5); the owner's review of both is open ([D7.1](#d71-okuma-osp-machining-centre),
+[D7.2](#d72-haas-milling-and-mazak-eiaiso)). D7.3 is under way on its own branch: Brother is
+written and being registered, and Hurco is parked ([D7.3](#d73-brother-and-hurco-nc)). Each
 finished part is committed to `dev`. This plan is step **D7** of
 [part D of the finish plan](v1.2-finish.md#d-after-v120).
 
-gEdit reads nine dialects, those of D7.1 and D7.2 included. The manuals knowledge base holds enough for more controls
+gEdit reads nine dialects on `dev`, those of D7.1 and D7.2 included, and ten with the Brother
+dialect of D7.3. The manuals knowledge base holds enough for more controls
 and a set of machine presets. Which manuals are there, with pages, is on
 [the control help coverage page](control-help-coverage.md#controls-in-the-knowledge-base-that-gedit-has-no-profile-for);
 this page says in what order to build them, what each one costs and what has to be decided
@@ -23,7 +24,7 @@ first.
 | D7.0 | (all) | The prelude: three decisions and the shared rules | S | |
 | D7.1 | Okuma OSP machining centre | A child of the Okuma profile with a code file of its own (roadmap R9) | L | Three milling programs in the public fixtures |
 | D7.2 | Haas milling, Mazak EIA/ISO | Two children of the Fanuc mill profile | M each | None were available |
-| D7.3 | Brother, Hurco NC | Two more children of the Fanuc mill profile | M each | None known |
+| D7.3 | Brother, Hurco NC | Brother: a child of the Fanuc mill profile. Hurco: parked | M each | None known |
 | D7.4 | Heidenhain DIN/ISO | A profile of its own, probably a fifth syntax family | L | None known |
 | D7.5 | Philips MillPlus IT | A profile with a code file of its own | L | None known |
 | D7.6 | Citizen, Traub; WFL, Index, DMG MORI; the Sinumerik ISO dialect; Fagor 8070 | Channel presets, machine presets and two small profiles | S to M each | None known |
@@ -170,10 +171,8 @@ patterns in Extents, jump targets reached by number, counts in Address Arithmeti
 at a local subprogram, the times of `M101` and `M102`, the words of a code that stands alone, and
 the setting named under tool centre point control.
 
-**Before the dialects land:**
-
-- The full gate on a pull request.
-- The owner's review of the 274 code entries and 73 templates.
+**Landed** on `dev` through pull request #5 on 2026-12-26. **Still open:** the owner's review of
+the 274 code entries and 73 templates.
 
 **Still open in the commands** (what a user sees is in the user guide,
 [Haas](../user/dialects.md#what-the-commands-do-on-haas) and
@@ -200,14 +199,50 @@ the setting named under tool centre point control.
 
 ### D7.3 Brother and Hurco NC
 
-- **From:** the Brother NC programming manuals for CNC-A00, B00 and C00; the Hurco NC
-  programming manuals for Ultimax 4 and WinMax.
-- **Brother:** one child of `fanuc-gcode`. The three control generations are compared in the
-  syntax note first; if they differ in what a CAM program writes, the newest (C00) is the
-  profile and the differences become machine settings.
-- **Hurco:** two text dialects. ISNC is close to Fanuc and becomes a child of `fanuc-gcode`.
-  BNC is Hurco's own format; the syntax note decides whether it is a second child or left
-  out. The conversational programs stay out.
+- **From:** the Brother NC programming manuals for CNC-C00 (with what the A00 and B00 papers
+  add); the Hurco WinMax NC programming manuals. The A00 and B00 manuals are mostly unreadable
+  in the knowledge base (of the A00 programming manual only the last pages have text; the first
+  chapters of the B00 manuals have none). The Hurco Ultimax 4 manual covers only the BNC
+  format, so it is no source for ISNC.
+- **Brother:** one child of `fanuc-gcode` for CNC-C00, the newest control the manuals describe
+  in full. C00 has nearly everything found on A00 and B00; what differs is help text. The
+  markers are forms of a block: `G100` alone is **no** marker (other controls write it for other
+  things), it counts with `T`, with `G43` and `H`, or with a move, a position, a speed and
+  `M3`/`M4`.
+- **Hurco:** two text formats, ISNC (Hurco's option, close to Fanuc) and BNC (Hurco's own, the
+  standard equipment). Only ISNC can be a child of `fanuc-gcode`; BNC is left out.
+  Conversational programs stay out.
+
+**Brother, done** (on the branch `d7/brother-hurco`, not landed): the [syntax
+note](syntax/syntax-brother.md); the profile `brother` with seven markers; the code file
+`brother` (204 entries new, 71 replaced, 52 removed, 29 templates of its own, every one review
+pending), read a second time against the manuals and the findings applied as far as data can;
+fixtures and tests; the user guide, the coverage page, the review pages and the changelog entry.
+
+**Before Brother lands:** the registration of the profile and the code file (test lists,
+goldens, the dialect picker); the command changes (the list is in [TODO.md](../../TODO.md)
+under *Brother, still open*); the full gate on a pull request; the owner's review of the code
+entries and the templates. Nothing was tried on a machine, and no program written by a CAM
+system for this control was available.
+
+**Hurco, parked.** The ISNC code file is written and read a second time (branch `d7/hurco-isnc`;
+the [syntax note](syntax/syntax-hurco.md)), and it cannot be registered: without changes to the
+core, commands would change programs wrongly and silently. Six changes block it:
+
+1. **Repeats:** `K` and `L` as repeat words, in the cycle block and in lines below it, with the
+   step under `G90` too.
+2. **The arc centre stays in force:** an arc block without `I`, `J`, `K` takes them from the last
+   arc block.
+3. **The radius stays in force:** an `R` of an earlier arc is not multiplied on its own.
+4. **A plane code beside `G43` or `G44`** does not change the plane.
+5. **The tool direction** in `I`, `J`, `K` under tool centre point control is no arc centre.
+6. **Jumps with a minus sign** (`GOTO -n`, a negative `P`) are jumps to block `n`.
+
+ISNC is the optional format and BNC the standard equipment, so the dialect would not cover the
+programs a Hurco shop normally writes, and the CAM samples found were BNC. Whether to build the
+six changes, and whether a BNC profile is ever wanted (it needs core work of its own: absolute
+arc centres, positive cycle depths), is **the owner's decision**. The user guide says that gEdit
+has no Hurco dialect and what to watch.
 
 ### D7.4 Heidenhain DIN/ISO
 

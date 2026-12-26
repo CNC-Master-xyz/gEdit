@@ -586,7 +586,7 @@ At least two different ones in a program.
 
 | Marker | Hits | Doubt |
 |---|---|---|
-| `G100` with `S` and `M3`/`M4` | 0 | nothing found against it in the manuals; an Okuma lathe block may carry `S` and `M3` with any code |
+| `G100` with `S` and `M3`/`M4` | 0 | **not enough on its own:** on some lathes of another builder (Nakamura-Tome) `G100 S.. M3` is a spindle macro; an Okuma lathe block may carry `S` and `M3` with any code. The profile's marker asks for `G0`/`G1`, `X` and `Y` as well |
 | `G173` / `G183` with `R` and `Q` or `W V` | 0 | Okuma lathe `G183` is a deep-hole cycle with `D L` |
 | `G181` `G182` `G185` `G186` `G189` with `R`, `I`, `J` | 0 (any of `G181`–`G189` bare: 9, Okuma) | driven-tool cycles of the Okuma lathe |
 | `G102` `G103` with `I K` or `X Z R`; `G202` `G203` with `J K` or `Y Z R` | `G102`/`G103`: 12, Okuma lathe / `G202`/`G203`: 0 | Okuma contour with the C axis; `G202`/`G203` are free, but a wrong pick by a shop macro is possible |

@@ -371,7 +371,7 @@ The 31: `G1 G2 G3 G4 G10 G31 G43.4 G50 G51 G52 G53 G54 G54.1 G65 G66 G68 G92` an
 
 ### 7.3 Tool centre point: `M128`, `M129`, `G43.4`, `G41.2`
 
-- `M128` on, `M129` off. Positions are those of the **tool tip in the coordinate system of the workpiece, wherever the rotary axes stand** (W 185). In gEdit's terms: `M128` is the TCP switch, not `G43.4`, and the coordinates do not turn with the table.
+- `M128` on, `M129` off. Positions are those of the **tool tip in the coordinate system of the workpiece, wherever the rotary axes stand** (W 185). In gEdit's terms: `M128` is the TCP switch, not `G43.4`, and the coordinates turn with the table (`syntax.tcpTableCoordinates`), as the second reading found against W 185-186.
 - Input as `X Y Z B C` (modal) or `X Y Z I J K` = tool vector, not modal, 6 decimals (W 185-187). Under `M128` with `G01`, `I J K` are **not** an arc centre.
 - `G43.4 [Q0|Q1]` only chooses how the axes interpolate between two points (W 100).
 - `G41.2 D_ R_` needs `M128`: `D` = register of the tool radius, `R` = register of the corner radius. The moves are `G01 X_ Y_ Z_ I_ J_ K_ U_ V_ W_`: contact point, tool vector, surface normal. Off with `G40` (W 187-189). `U V W` are then numbers, not axes.
