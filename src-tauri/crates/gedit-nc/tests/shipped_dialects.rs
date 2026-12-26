@@ -990,3 +990,131 @@ fn a_feed_counted_in_steps_gets_no_decimal_point() {
         "G90 G21 G94 G17 G54\nG1 X10 F955001.0"
     );
 }
+
+// ---------------------------------------------------------------------------
+// Expand: more than one way to a cycle block
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_cycle_that_a_jump_can_reach_is_not_expanded_from_the_line_above() {
+    // The line above the target is not where the jump comes from: the return level written
+    // between the holes was that of the line above.
+    let cycle = "N100 G98 G81 X10. Y5. Z-10. R2. F300.";
+    for dialect in [FANUC, HAAS] {
+        let program = |level: &'static str, rest: &[&'static str]| {
+            let mut out = vec!["G90 G21 G17 G54", "G0 X0. Y0. Z100.", level];
+            out.extend(rest);
+            out.extend(["G80", "M30"]);
+            out
+        };
+        let goto = program("GOTO 100", &["G0 Z5.", cycle, "X20."]);
+        expand(dialect, &goto, None).refused(&["5 start-unknown", "6 start-unknown"]);
+        let call = if dialect == HAAS {
+            "M97 P100"
+        } else {
+            "M98 Q100"
+        };
+        let called = program(call, &["G0 Z5.", cycle]);
+        expand(dialect, &called, None).refused(&["5 start-unknown"]);
+        // A block that can be skipped is the same: with `/` on, the tool stands at Z100.
+        let skipped = program("/G0 Z5.", &[cycle]);
+        expand(dialect, &skipped, None).refused(&["4 start-unknown"]);
+        // Skipped, it does not end the cycle, and `X20.` drills.
+        let ending = program(cycle, &["/G0 X50.", "X20."]);
+        expand(dialect, &ending, None).refused(&["4 block-skip"]);
+        // From further down, by a jump and by a loop.
+        let back = program(cycle, &["G80", "G0 Z5.", "IF [#1 LT 5] GOTO 100"]);
+        expand(dialect, &back, None).refused(&["3 start-unknown"]);
+        let looped = program("WHILE [#1 LT 5] DO1", &[cycle, "G80", "G0 Z5.", "END1"]);
+        expand(dialect, &looped, None).refused(&["4 start-unknown"]);
+        // Another distance mode on the way of the jump.
+        let mode = program("IF [#1 EQ 1] GOTO 100", &["G91", cycle]);
+        expand(dialect, &mode, None).refused(&["5 start-unknown"]);
+
+        // The level written again, or the same on every way: expanded.
+        for program in [
+            program(
+                "GOTO 100",
+                &["G0 Z5.", "N100 G0 Z50.", "G98 G81 X10. Y5. Z-10. R2. F300."],
+            ),
+            program("IF [#1 EQ 1] GOTO 100", &["M8", cycle, "X20."]),
+            program("/M8", &[cycle]),
+            program(
+                "WHILE [#1 LT 5] DO1",
+                &[cycle, "X20.", "G80", "#1 = #1 + 1", "END1"],
+            ),
+        ] {
+            let answer = expand(dialect, &program, None);
+            assert!(answer.findings().is_empty(), "{}", answer.payload.dump());
+            assert!(!answer.text().contains("G81"), "{}", answer.text());
+        }
+        // A position the tool may not stand at is written out.
+        let same = program("IF [#1 EQ 1] GOTO 100", &["X10. Y5.", cycle]);
+        let answer = expand(dialect, &same, None);
+        assert!(
+            answer.text().contains("\nN100 G98 X10. Y5.\nZ2.\n"),
+            "{}",
+            answer.text()
+        );
+    }
+}
+
+#[test]
+fn a_cycle_after_a_jump_target_needs_its_level_in_the_other_dialects() {
+    let sinumerik = [
+        "G90 G17 G54 G71",
+        "G0 X0 Y0 Z100 F100",
+        "GOTOF HOLES",
+        "G0 Z5",
+        "HOLES:",
+        "MCALL CYCLE81(5,0,2,-10,0)",
+        "X10 Y5",
+        "MCALL",
+        "M30",
+    ];
+    expand(SINUMERIK, &sinumerik, None).refused(&["7 start-unknown"]);
+    let klartext = drilling(&[
+        "4 FN 9: IF +Q1 EQU +0 GOTO LBL 1",
+        "5 L Z+5 R0 FMAX",
+        "6 LBL 1",
+        "7 L X+10 Y+10 R0 FMAX M99",
+        "8 END PGM A MM",
+    ]);
+    expand(KLARTEXT, &klartext, None).refused(&["15 start-unknown"]);
+}
+
+#[test]
+fn a_mode_a_cycle_leaves_to_write_back_is_not_lost_at_a_jump() {
+    // `N100 X7.` cuts at G1: the cycle written out leaves G0, and the jump passes the block
+    // that got the G1 back. The move was a rapid.
+    let program = |rest: &[&'static str]| {
+        let mut out = vec!["G90 G21 G17 G54", "G0 X0. Y0. Z50."];
+        out.extend(rest);
+        out.push("M30");
+        out
+    };
+    let cycle = "G98 G81 X10. Y5. Z-10. R2. F300.";
+    let jump = "IF [#1 EQ 1] GOTO 100";
+    let out = program(&["G1 X1. F100.", cycle, "G80", jump, "X5.", "N100 X7."]);
+    expand(FANUC, &out, None).refused(&["4 param-unknown"]);
+    // The way of the jump is at G0, the other one at G1.
+    let into = program(&[jump, "G1 X1. F100.", cycle, "G80", "N100 X7."]);
+    expand(FANUC, &into, None).refused(&["5 param-unknown"]);
+    let written = program(&[jump, "G1 X1. F100.", cycle, "G80", "N100 G0 X7."]);
+    let answer = expand(FANUC, &written, None);
+    assert!(answer.findings().is_empty(), "{}", answer.payload.dump());
+}
+
+#[test]
+fn a_jump_back_from_below_the_selection_reaches_a_cycle_in_it() {
+    let program = [
+        "G90 G21 G17 G54",
+        "G0 X0. Y0. Z100.",
+        "N100 G98 G81 X10. Y5. Z-10. R2. F300.",
+        "G80",
+        "G0 Z5.",
+        "IF [#1 LT 5] GOTO 100",
+        "M30",
+    ];
+    expand(FANUC, &program, Some((3, 4))).refused(&["3 start-unknown"]);
+}

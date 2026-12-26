@@ -375,6 +375,66 @@ pub struct FlowEvent {
     pub line: i64,
     pub axes: Vec<String>,
     pub detail: String,
+    /// What else differs there ([`Ways`]).
+    pub ways: Ways,
+}
+
+/// The modes a drilling cycle is written out from, as [`Ways::modes`] names them.
+pub const WAY_MODES: [&str; 6] = [
+    "distance mode",
+    "unit",
+    "plane",
+    "drilling cycle",
+    "return level",
+    "radius compensation",
+];
+type WayModes = [String; WAY_MODES.len()];
+/// The place of the drilling cycle in [`WAY_MODES`].
+pub const CYCLE_MODE: usize = 3;
+/// The place of the return level in [`WAY_MODES`].
+pub const RETURN_MODE: usize = 4;
+
+/// What the drilling cycles say after a line ([`PathTracker::set_drill`]).
+#[derive(Clone, Debug, Default)]
+struct Drill {
+    level: Option<Decimal>,
+    data: String,
+    /// Where the tool stood before a block that can be skipped.
+    skipped: Option<Stand>,
+}
+
+/// Where the tool stands at one point of the walk and what is in force, while the ways to a
+/// block are followed.
+#[derive(Clone, Debug)]
+struct Stand {
+    /// The level on the tool axis.
+    level: Option<Decimal>,
+    modes: WayModes,
+    motion: Option<String>,
+    feed: Option<String>,
+}
+
+/// What two ways to a block (a jump, a loop, a block that can be skipped) do not share, for a
+/// command that writes moves from the level the tool stands at ([`PathTracker::follow_ways`]).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Ways {
+    /// Another motion code is in force on another way than the line above.
+    pub motion: bool,
+    /// Another feed is.
+    pub feed: bool,
+    /// The tool does not stand at the same level on every way.
+    pub level: bool,
+    /// The modes that differ, as places in [`WAY_MODES`].
+    pub modes: BTreeSet<usize>,
+}
+
+impl Ways {
+    pub fn add(&mut self, other: &Ways) {
+        self.motion |= other.motion;
+        self.feed |= other.feed;
+        self.level |= other.level;
+        self.modes.extend(&other.modes);
+    }
 }
 
 /// The axes outside the plane that move with an arc: axis -> (start, end).
@@ -464,6 +524,10 @@ pub struct Step<'a> {
     pub unwritten: AxisSet,
     pub levels: AxisSet,
     pub flow: Vec<FlowEvent>,
+    /// Empty unless [`PathTracker::follow_ways`] is on.
+    pub ways: Ways,
+    /// The block jumps, loops or branches: the program can go on elsewhere than below it.
+    pub parts: bool,
 }
 
 impl<'a> Step<'a> {
@@ -494,6 +558,8 @@ impl<'a> Step<'a> {
             unwritten: none.clone(),
             levels: none,
             flow: Vec::new(),
+            ways: Ways::default(),
+            parts: false,
         }
     }
 
@@ -1284,6 +1350,8 @@ struct Snap {
     unsure: BTreeSet<String>,
     unwritten: BTreeSet<String>,
     levels: AxisSet,
+    at: Option<Stand>,
+    ways: Ways,
 }
 
 /// What the straight walk does not see (`_Flow`): the axes not known because a jump, a loop
@@ -1314,6 +1382,9 @@ pub struct Flow<'a> {
     events: Vec<FlowEvent>,
     skip: Option<Snap>,
     carry: Vec<(&'a Json, String, Kind)>,
+    ways: Ways,
+    /// The modes and the line they have been in force since.
+    mode_lines: Vec<(i64, WayModes)>,
 }
 
 /// A rule of [`Flow::locals`].
@@ -1413,6 +1484,8 @@ impl<'a> Flow<'a> {
             events: Vec::new(),
             skip: None,
             carry: Vec::new(),
+            ways: Ways::default(),
+            mode_lines: Vec::new(),
         };
         flow.reset(axes);
         flow
@@ -1432,6 +1505,8 @@ impl<'a> Flow<'a> {
         self.events.clear();
         self.skip = None;
         self.carry.clear();
+        self.ways = Ways::default();
+        self.mode_lines.clear();
     }
 
     /// The fingerprint in force before `line` (from the log of changes).
@@ -1668,12 +1743,20 @@ pub struct PathTracker<'a> {
     open_define: Option<(String, BTreeSet<String>, BTreeSet<String>)>,
     /// What the straight walk does not see.
     pub flow: Flow<'a>,
+    /// The level a cycle left the tool at (where `pos` has none) and its data, kept by
+    /// [`crate::cycles::holes_of`]; `None` while [`Step::ways`] is not asked for.
+    drill: Option<Drill>,
     /// State other modules keep for the length of one walk, by a name of their own.
     pub ext: HashMap<&'static str, Box<dyn Any>>,
 }
 
 fn entry_id(entry: &Json) -> usize {
     entry as *const Json as usize
+}
+
+/// The places in [`WAY_MODES`] where two states differ.
+fn differing(a: &WayModes, b: &WayModes) -> BTreeSet<usize> {
+    (0..a.len()).filter(|i| a[*i] != b[*i]).collect()
 }
 
 impl<'a> PathTracker<'a> {
@@ -1767,8 +1850,121 @@ impl<'a> PathTracker<'a> {
             cycle_levels: BTreeMap::new(),
             open_define: None,
             flow: flow_state,
+            drill: None,
             ext: HashMap::new(),
         }
+    }
+
+    /// Answers [`Step::ways`] from here on. [`crate::cycles::holes_of`] has to be asked for
+    /// every line.
+    pub fn follow_ways(&mut self) {
+        self.drill = Some(Drill::default());
+    }
+
+    pub fn follows_ways(&self) -> bool {
+        self.drill.is_some()
+    }
+
+    /// After a line: the tool axis level and the cycle data in force, as the drilling cycles
+    /// know them. `fresh`: all of the data comes from this line. `certain`: the cycle of the
+    /// line ran from a level it knew.
+    pub fn set_drill(&mut self, level: Option<&Decimal>, data: String, fresh: bool, certain: bool) {
+        let Some(held) = &mut self.drill else {
+            return;
+        };
+        held.level = level.cloned();
+        held.data = data;
+        let skipped = held.skipped.take();
+        if certain {
+            self.flow.ways.level = false;
+        }
+        if fresh {
+            self.flow.ways.modes.remove(&CYCLE_MODE);
+        }
+        if let (Some(here), Some(there)) = (self.here(), skipped) {
+            self.flow.ways.level |= here.level != there.level;
+            self.flow
+                .ways
+                .modes
+                .extend(differing(&here.modes, &there.modes));
+            self.flow.ways.motion |= here.motion != there.motion;
+            self.flow.ways.feed |= here.feed != there.feed;
+        }
+    }
+
+    /// Another way comes to the line that is walked next: `axes` and `ways` say what does not
+    /// hold on it (a jump back from further down, seen in an earlier walk).
+    pub fn enter(&mut self, axes: &BTreeSet<String>, ways: &Ways) {
+        let mut unsure = (*self.flow.unsure).clone();
+        unsure.extend(axes.iter().cloned());
+        self.flow.unsure = Rc::new(unsure);
+        self.flow.ways.add(ways);
+    }
+
+    /// Whether `text` may send the program to another of its blocks.
+    pub fn may_jump(&self, text: &str) -> bool {
+        let upper_text = upper(text);
+        if self.flow.heads.iter().any(|head| upper_text.contains(head)) {
+            return true;
+        }
+        let chars: Vec<char> = text.chars().collect();
+        let locals = &self.flow.locals;
+        locals.iter().any(|r| r.trigger.search(&chars).is_some())
+    }
+
+    fn here(&self) -> Option<Stand> {
+        let held = self.drill.as_ref()?;
+        let level = match position(&self.pos, "Z") {
+            Some(level) => Some(level.clone()),
+            None if self.levels.contains("Z") => held.level.clone(),
+            None => None,
+        };
+        let interp = &self.interp;
+        Some(Stand {
+            level,
+            modes: self.way_modes(),
+            motion: interp.group_code("motion").map(str::to_string),
+            feed: interp.feed().map(|feed| feed.value_text.clone()),
+        })
+    }
+
+    fn way_modes(&self) -> WayModes {
+        let interp = &self.interp;
+        let of_group = |key: &str| {
+            interp
+                .groups()
+                .iter()
+                .filter_map(|(_, value)| interp.code_entry(&value.code))
+                .find_map(|read| read.sets.text(key))
+                .unwrap_or("")
+                .to_string()
+        };
+        [
+            interp.distance().to_string(),
+            interp.units().value.clone(),
+            interp.plane().to_string(),
+            self.drill.as_ref().map_or(String::new(), |held| {
+                match interp.active_cycle_at().or(interp.defined_cycle()) {
+                    Some(cycle) => format!("{} {} {}", cycle.code, cycle.line, held.data),
+                    None => held.data.clone(),
+                }
+            }),
+            of_group("cycleReturn"),
+            of_group("radiusComp"),
+        ]
+    }
+
+    /// Joins the way of `a` to the one the walk is on.
+    fn join_ways(&mut self, a: &Snap) -> Ways {
+        let mut out = a.ways.clone();
+        if let (Some(here), Some(there)) = (self.here(), &a.at) {
+            out.motion |= here.motion != there.motion;
+            out.feed |= here.feed != there.feed;
+            out.level |= here.level.is_none() || here.level != there.level;
+            out.modes.extend(differing(&here.modes, &there.modes));
+        }
+        self.flow.ways.add(&out);
+        out
     }
 
     /// Takes the state another module keeps on the tracker under `name` out of it.
@@ -4064,6 +4260,8 @@ impl<'a> PathTracker<'a> {
             unsure: unsure.clone(),
             unwritten: unwritten.clone(),
             levels: self.levels.clone(),
+            at: self.here(),
+            ways: self.flow.ways.clone(),
         }
     }
 
@@ -4118,6 +4316,7 @@ impl<'a> PathTracker<'a> {
                 let diff = self.differ(&jump, &unsure);
                 unsure.extend(diff);
                 self.merge_levels(&jump);
+                self.join_ways(&jump);
                 unwritten.extend(jump.unwritten.iter().cloned());
                 if jump.fp != fp {
                     self.flow.events.push(FlowEvent {
@@ -4125,6 +4324,7 @@ impl<'a> PathTracker<'a> {
                         line: jump.line,
                         axes: Vec::new(),
                         detail: name.clone(),
+                        ways: Ways::default(),
                     });
                 }
             }
@@ -4246,6 +4446,9 @@ impl<'a> PathTracker<'a> {
     fn flow_after(&mut self, step: &mut Step<'a>, line: i64) {
         step.unsure = self.flow.unsure.clone();
         step.unwritten = self.flow.unwritten.clone();
+        if self.drill.is_some() {
+            self.ways_after(step, line);
+        }
         let mut events = std::mem::take(&mut self.flow.events);
         let before_unsure = self.flow.unsure.clone();
         let mut unsure = (*self.flow.unsure).clone();
@@ -4333,12 +4536,23 @@ impl<'a> PathTracker<'a> {
             unsure.extend(diff);
             self.merge_levels(&skipped);
             unwritten.extend(skipped.unwritten.iter().cloned());
+            if let Some(held) = &mut self.drill {
+                // Cycle data that can be skipped is refused where it stands.
+                let data = |(entry, _, _): &(&Json, String, Kind)| {
+                    !self.entries.of(entry).sets.get("cycle").is_null()
+                };
+                held.skipped = skipped
+                    .at
+                    .clone()
+                    .filter(|_| !step.entries.iter().any(data));
+            }
             if skipped.fp != self.interp.fingerprint() {
                 events.push(FlowEvent {
                     kind: "modal",
                     line,
                     axes: Vec::new(),
                     detail: "/".to_string(),
+                    ways: Ways::default(),
                 });
             }
         }
@@ -4349,6 +4563,7 @@ impl<'a> PathTracker<'a> {
             .filter(|flow| FLOWS.contains(flow))
             .collect();
         let locals = self.flow.local_targets(&step.tokens, &step.masked);
+        step.parts = flows.iter().any(|flow| *flow != "label") || !locals.is_empty();
         if !flows.is_empty() || !locals.is_empty() {
             self.flow.recording = true;
             let calls = step
@@ -4381,6 +4596,83 @@ impl<'a> PathTracker<'a> {
         step.flow = events;
     }
 
+    /// What of the ways to the block holds after it, and what the block itself starts from
+    /// ([`Step::ways`]).
+    fn ways_after(&mut self, step: &mut Step<'a>, line: i64) {
+        step.ways = self.flow.ways.clone();
+        self.flow.ways.motion = false;
+        self.flow.ways.feed = false;
+        if (step.kind == "move" || step.kind == "frame")
+            && step.cycle.is_none()
+            && step
+                .reads
+                .iter()
+                .any(|r| r.axis == "Z" && r.incremental == Some(false) && r.value.is_some())
+        {
+            self.flow.ways.level = false;
+        }
+        if !step.entries.is_empty() {
+            if !self.flow.ways.modes.is_empty() {
+                let keys = [
+                    "distance",
+                    "units",
+                    "plane",
+                    "",
+                    "cycleReturn",
+                    "radiusComp",
+                ];
+                for (entry, _, _) in &step.entries {
+                    let sets = self.entries.of(entry).sets;
+                    self.flow
+                        .ways
+                        .modes
+                        .retain(|mode| keys[*mode].is_empty() || sets.get(keys[*mode]).is_null());
+                }
+                let interp = &self.interp;
+                let defines = step.entries.iter().any(|(entry, _, _)| {
+                    let sets = self.entries.of(entry).sets;
+                    matches!(
+                        sets.text("cycle"),
+                        Some("define" | "call" | "call-modal" | "call-modal-next")
+                    )
+                });
+                if defines || (interp.active_cycle().is_none() && interp.defined_cycle().is_none())
+                {
+                    self.flow.ways.modes.remove(&CYCLE_MODE);
+                }
+            }
+            if self.flow.jumps || !self.flow.locals.is_empty() {
+                let modes = self.way_modes();
+                let log = &mut self.flow.mode_lines;
+                if log.last().is_none_or(|(_, last)| *last != modes) {
+                    log.push((line, modes));
+                }
+            }
+        }
+        // The block's own codes count for the block.
+        let kept = &self.flow.ways.modes;
+        step.ways.modes.retain(|mode| kept.contains(mode));
+    }
+
+    /// The ways to the block `at` further up, reached again from here by its number.
+    fn ways_back(&self, at: i64) -> Ways {
+        if self.drill.is_none() {
+            return Ways::default();
+        }
+        let here = self.way_modes();
+        let log = &self.flow.mode_lines;
+        let there = log.iter().rev().find(|(line, _)| *line < at);
+        Ways {
+            motion: true,
+            feed: true,
+            level: true,
+            modes: match there {
+                Some((_, there)) => differing(&here, there),
+                None => (0..WAY_MODES.len()).collect(),
+            },
+        }
+    }
+
     /// The blocks from `start` run again from here (`back` of `_Flow.flow_codes`).
     #[allow(clippy::too_many_arguments)]
     fn flow_back(
@@ -4393,11 +4685,13 @@ impl<'a> PathTracker<'a> {
         unsure: &mut BTreeSet<String>,
     ) {
         let diff = self.differ(to, unsure);
+        let ways = self.join_ways(to);
         events.push(FlowEvent {
             kind: "reentry",
             line: start,
             axes: diff.iter().cloned().collect(),
             detail: name.to_string(),
+            ways,
         });
         if to.fp != *fp {
             events.push(FlowEvent {
@@ -4405,6 +4699,7 @@ impl<'a> PathTracker<'a> {
                 line: to.line,
                 axes: Vec::new(),
                 detail: name.to_string(),
+                ways: Ways::default(),
             });
         }
         unsure.extend(diff);
@@ -4437,6 +4732,7 @@ impl<'a> PathTracker<'a> {
             line: 0,
             axes: Vec::new(),
             detail: detail.to_string(),
+            ways: Ways::default(),
         };
         if flows.contains(&"jump") || !locals.is_empty() {
             let mut targets = self.flow.targets(tokens);
@@ -4462,6 +4758,7 @@ impl<'a> PathTracker<'a> {
                     .collect();
                 here.unsure.extend(known);
                 here.unsure.insert("pole".to_string());
+                here.ways.level = true;
             }
             let here = Rc::new(here);
             for name in &targets {
@@ -4477,11 +4774,13 @@ impl<'a> PathTracker<'a> {
                         let mut everything: BTreeSet<String> =
                             self.axes.order.iter().cloned().collect();
                         everything.insert("pole".to_string());
+                        let ways = self.ways_back(at);
                         events.push(FlowEvent {
                             kind: "reentry",
                             line: at,
                             axes: everything.iter().cloned().collect(),
                             detail: name.clone(),
+                            ways,
                         });
                         if self.flow.fp_before(at) != Some(&fp) {
                             events.push(FlowEvent {
@@ -4489,6 +4788,7 @@ impl<'a> PathTracker<'a> {
                                 line: at,
                                 axes: Vec::new(),
                                 detail: name.clone(),
+                                ways: Ways::default(),
                             });
                         }
                         unsure.extend(everything);
@@ -4515,12 +4815,14 @@ impl<'a> PathTracker<'a> {
                     unsure.extend(diff);
                     unwritten.extend(opened.unwritten.iter().cloned());
                     self.merge_levels(&opened);
+                    self.join_ways(&opened);
                     if opened.fp != fp {
                         events.push(FlowEvent {
                             kind: "modal",
                             line: opened.line,
                             axes: Vec::new(),
                             detail: written.clone(),
+                            ways: Ways::default(),
                         });
                     }
                     self.flow.stack.push(("else", end));
@@ -4538,12 +4840,14 @@ impl<'a> PathTracker<'a> {
                     unsure.extend(diff);
                     unwritten.extend(opened.unwritten.iter().cloned());
                     self.merge_levels(&opened);
+                    self.join_ways(&opened);
                     if opened.fp != fp {
                         events.push(FlowEvent {
                             kind: "modal",
                             line: opened.line,
                             axes: Vec::new(),
                             detail: written.clone(),
+                            ways: Ways::default(),
                         });
                     }
                 }

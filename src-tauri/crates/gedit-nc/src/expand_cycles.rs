@@ -16,7 +16,7 @@ use crate::json::{py_repr, Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::machine;
 use crate::modal::{self, py_str};
-use crate::path::{PathTracker, Step};
+use crate::path::{PathTracker, Step, Ways};
 use crate::run::{
     self, count_text, decimal_value, entry_params, machine_note, prepare, quote, splice, trim,
     unprimed_envelope, Findings,
@@ -332,6 +332,9 @@ struct OutState {
     feed: Option<Decimal>,
 }
 
+/// What a jump back leaves unknown at its target.
+type Entered = (BTreeSet<String>, Ways);
+
 struct Writer<'a> {
     context: &'a Json,
     cp: &'a CompiledProfile,
@@ -355,6 +358,9 @@ struct Writer<'a> {
     /// place in `lines`).
     pending_motion: Option<usize>,
     pending_feed: Option<usize>,
+    /// The last block that another motion code, and another feed, can be in force at when the
+    /// program comes there by another way.
+    meeting: (Option<i64>, Option<i64>),
     /// `MCALL CYCLE...` lines by number: the places of the tokens that leave when a block
     /// expands it.
     mcall_lines: BTreeMap<i64, Vec<usize>>,
@@ -376,6 +382,11 @@ struct Writer<'a> {
     dwells: Vec<&'a Json>,
     orients: Vec<&'a Json>,
     stops: BTreeMap<String, Vec<&'a Json>>,
+    /// The blocks another block further down goes back to, and what does not hold there on
+    /// that way.
+    entered: BTreeMap<i64, Entered>,
+    /// The same, as this walk sees them.
+    seen: BTreeMap<i64, Entered>,
     /// An error Python would have raised as an exception.
     error: Option<String>,
 }
@@ -387,7 +398,8 @@ impl<'a> Writer<'a> {
         entries: Rc<CodeEntries<'a>>,
         params: &Params,
     ) -> Writer<'a> {
-        let tracker = PathTracker::with_entries(context, cp, entries, false, true);
+        let mut tracker = PathTracker::with_entries(context, cp, entries, false, true);
+        tracker.follow_ways();
         let profile = tracker.profile;
         let addresses = profile.get("addresses");
         let feed = addresses.get("feed");
@@ -443,6 +455,7 @@ impl<'a> Writer<'a> {
             style_spindle: None,
             pending_motion: None,
             pending_feed: None,
+            meeting: (None, None),
             mcall_lines: BTreeMap::new(),
             mcall_used: BTreeSet::new(),
             cycles: 0,
@@ -460,19 +473,29 @@ impl<'a> Writer<'a> {
             dwells,
             orients,
             stops,
+            entered: BTreeMap::new(),
+            seen: BTreeMap::new(),
             error: None,
         }
     }
 
     // -- the walk ---------------------------------------------------------------------
 
-    fn walk(&mut self, preceding: &[String], lines: &[String], base_line: i64) {
+    fn walk(
+        &mut self,
+        preceding: &[String],
+        lines: &[String],
+        following: &[String],
+        base_line: i64,
+    ) {
         let mut state: Option<LineState> = None;
         self.base_line = base_line;
         let first = base_line - preceding.len() as i64;
         for (offset, text) in preceding.iter().enumerate() {
+            self.enter(first + offset as i64);
             let (next, step) = self.tracker.line(text, first + offset as i64, state, false);
             state = Some(next);
+            self.note_ways(&step);
             let pecks = self.pecks_for(&step);
             cycles::holes_of(&step, &mut self.tracker, &pecks, self.context);
             self.follow(&step);
@@ -484,8 +507,10 @@ impl<'a> Writer<'a> {
             self.before_motion = self.in_motion();
             self.before_feed = self.in_feed();
             self.before_cycle = self.tracker.interp.active_cycle().map(str::to_string);
+            self.enter(number);
             let (next, step) = self.tracker.line(text, number, state, true);
             state = Some(next);
+            self.note_ways(&step);
             let step = Rc::new(step);
             let masked: Vec<char> = step.masked.chars().collect();
             let end_pgm = self
@@ -553,6 +578,55 @@ impl<'a> Writer<'a> {
         if self.is_selection {
             self.selection_end();
         }
+        // Below a selection only the jumps back into it matter.
+        let below = following
+            .iter()
+            .rposition(|text| self.tracker.may_jump(text))
+            .map_or(0, |last| last + 1);
+        for (offset, text) in following[..below].iter().enumerate() {
+            let number = base_line + (lines.len() + offset) as i64;
+            self.enter(number);
+            let (next, step) = self.tracker.line(text, number, state, false);
+            state = Some(next);
+            self.note_ways(&step);
+            let pecks = self.pecks_for(&step);
+            cycles::holes_of(&step, &mut self.tracker, &pecks, self.context);
+            self.leave(&step);
+        }
+    }
+
+    /// A block further down goes back to the line `number`, which is read next.
+    fn enter(&mut self, number: i64) {
+        if let Some((axes, ways)) = self.entered.get(&number) {
+            self.tracker.enter(axes, ways);
+        }
+    }
+
+    /// Another way than the line above comes to the block of `step`: the motion code and the
+    /// feed above it may not be in force there. And the jumps back the block makes.
+    fn note_ways(&mut self, step: &Step<'a>) {
+        if step.ways.motion {
+            self.out_motion = None;
+            self.out_motion_known = false;
+            self.meeting.0 = Some(step.line);
+        }
+        if step.ways.feed {
+            self.out_feed = None;
+            self.out_feed_known = false;
+            self.meeting.1 = Some(step.line);
+        }
+        for event in step.flow.iter().filter(|event| event.kind == "reentry") {
+            let (axes, ways) = self.seen.entry(event.line).or_default();
+            axes.extend(event.axes.iter().cloned());
+            ways.add(&event.ways);
+        }
+    }
+
+    fn forget_modes(&mut self) {
+        self.out_motion = None;
+        self.out_motion_known = false;
+        self.out_feed = None;
+        self.out_feed_known = false;
     }
 
     /// What the block of `step` makes unsure for the blocks below it: the positions after a
@@ -561,10 +635,7 @@ impl<'a> Writer<'a> {
     /// written moves carry theirs.
     fn leave(&mut self, step: &Step<'a>) {
         if geom::forget_after_call(step, &mut self.tracker) {
-            self.out_motion = None;
-            self.out_motion_known = false;
-            self.out_feed = None;
-            self.out_feed_known = false;
+            self.forget_modes();
         }
         if self.tracker.interp.block_flags().tool_change {
             // The change moves the axes to where the machine puts them. Without this the first
@@ -608,7 +679,12 @@ impl<'a> Writer<'a> {
 
     /// A line that, skipped, changes a cycle the run writes out.
     fn skipped_cycle_data(&self, step: &Step<'a>) -> bool {
-        let in_force = self.before_cycle.is_some() || self.tracker.interp.active_cycle().is_some();
+        let still = self.tracker.interp.active_cycle().is_some();
+        if self.before_cycle.is_some() && !still {
+            // A motion code ends the cycle, and the next position drills when it is skipped.
+            return true;
+        }
+        let in_force = self.before_cycle.is_some() || still;
         for (entry, _, _) in &step.entries {
             let sets = self.tracker.entries.of(entry).sets;
             let cycle = sets.get("cycle");
@@ -794,6 +870,9 @@ impl<'a> Writer<'a> {
         if self.pending_motion.is_none() && self.pending_feed.is_none() {
             return out;
         }
+        if step.parts {
+            self.restore_apart(li, step);
+        }
         if !matches!(step.kind, "move" | "frame" | "machine" | "unknown-code") {
             return out;
         }
@@ -854,7 +933,14 @@ impl<'a> Writer<'a> {
         let sep = separator(step);
         if let Some(cycle) = self.pending_motion {
             let wanted = self.in_motion();
-            if !self.writes_motion(step) {
+            let met = self
+                .meeting
+                .0
+                .filter(|line| *line > self.lines[cycle].number);
+            if self.writes_motion(step) {
+            } else if let Some(line) = met {
+                self.refuse_restore(cycle, "motion code", "jump target", line);
+            } else {
                 match wanted {
                     None => self.refuse_at(
                         cycle,
@@ -877,7 +963,14 @@ impl<'a> Writer<'a> {
         if let Some(cycle) = self.pending_feed {
             if !self.is_rapid(step) {
                 let wanted = self.in_feed();
-                if !self.writes_feed(step) {
+                let met = self
+                    .meeting
+                    .1
+                    .filter(|line| *line > self.lines[cycle].number);
+                if self.writes_feed(step) {
+                } else if let Some(line) = met {
+                    self.refuse_restore(cycle, "feed", "jump target", line);
+                } else {
                     let value = wanted.as_deref().and_then(lex::decimal_of_text);
                     match value {
                         None => {
@@ -910,6 +1003,31 @@ impl<'a> Writer<'a> {
             }
         }
         out
+    }
+
+    /// The motion code or the feed in force before a cycle is still to be written back where
+    /// the block of `step` can send the program elsewhere: there nothing writes it.
+    fn restore_apart(&mut self, li: usize, step: &Step<'a>) {
+        let line = self.lines[li].number;
+        if !self.writes_motion(step) && self.in_motion() != self.out_motion {
+            if let Some(cycle) = self.pending_motion.take() {
+                self.refuse_restore(cycle, "motion code", "jump", line);
+            }
+        }
+        let wanted = self.in_feed().as_deref().and_then(lex::decimal_of_text);
+        if !self.writes_feed(step) && opt_ne(&wanted, &self.out_feed) {
+            if let Some(cycle) = self.pending_feed.take() {
+                self.refuse_restore(cycle, "feed", "jump", line);
+            }
+        }
+    }
+
+    fn refuse_restore(&mut self, cycle: usize, what: &str, place: &str, line: i64) {
+        let detail = format!(
+            "the {} in force before the cycle, not written again before the {} on line {}",
+            what, place, line
+        );
+        self.refuse_at(cycle, "param-unknown", &detail);
     }
 
     // -- a block that runs a cycle ---------------------------------------------------------
@@ -1020,7 +1138,12 @@ impl<'a> Writer<'a> {
         let mut lines_of_holes: Vec<Vec<String>> = Vec::new();
         let mut cur: BTreeMap<String, Option<Decimal>> = BTreeMap::new();
         for axis in ["X", "Y"] {
-            let before = crate::path::position(&step.before, axis).cloned();
+            // Where another way to the block comes from elsewhere, an absolute word is written
+            // even when it says where the line above left the tool.
+            let elsewhere = !read.incremental && step.unsure.contains(axis);
+            let before = crate::path::position(&step.before, axis)
+                .filter(|_| !elsewhere)
+                .cloned();
             cur.insert(
                 axis.to_string(),
                 convert(
@@ -2084,9 +2207,26 @@ fn main(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
             "written out",
         ));
     }
-    let mut writer = Writer::new(context, &setup.cp, Rc::clone(&setup.codes), &setup.params);
-    writer.is_selection = scope.selection;
-    writer.walk(&scope.preceding, setup.lines, scope.first);
+    let following = run::following_lines(context).unwrap_or_default();
+    let mut entered = BTreeMap::new();
+    let mut writer = loop {
+        let mut writer = Writer::new(context, &setup.cp, Rc::clone(&setup.codes), &setup.params);
+        writer.is_selection = scope.selection;
+        writer.entered = entered;
+        writer.walk(&scope.preceding, setup.lines, &following, scope.first);
+        // A block further down that goes back changes what is known at its target: walk again
+        // with that. Each walk only adds to it.
+        let mut all = writer.entered.clone();
+        for (line, (axes, ways)) in &writer.seen {
+            let (known, known_ways) = all.entry(*line).or_default();
+            known.extend(axes.iter().cloned());
+            known_ways.add(ways);
+        }
+        if writer.error.is_some() || all == writer.entered {
+            break writer;
+        }
+        entered = all;
+    };
     if let Some(error) = writer.error.take() {
         return Err(error);
     }

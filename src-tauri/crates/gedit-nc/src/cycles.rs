@@ -29,7 +29,7 @@ use crate::decimal::{Context, Decimal, Rounding};
 use crate::json::Json;
 use crate::lex::{self, Kind, Token};
 use crate::modal::{self, GroupValue, ModalInterpreter};
-use crate::path::{self, OrdMap, PathTracker, Positions, Step};
+use crate::path::{self, OrdMap, PathTracker, Positions, Step, CYCLE_MODE, RETURN_MODE};
 
 // ---------------------------------------------------------------------------
 // The vocabulary (the same lists as src/lib/core/codes/expand.ts)
@@ -1511,6 +1511,16 @@ fn after(
         }
         after_line(memory, step, tracker, position(&after, TOOL_AXIS).cloned());
     }
+    if tracker.follows_ways() {
+        let words = memory.words.iter();
+        let data: Vec<String> = words
+            .map(|(address, (token, line, _))| format!("{} {} {}", address, text_of(token), line))
+            .collect();
+        let fresh =
+            !memory.words.is_empty() && memory.words.iter().all(|(_, kept)| kept.1 == step.line);
+        let certain = ran && result.1.is_empty() && !result.0.is_empty();
+        tracker.set_drill(memory.z.as_ref(), data.join(" "), fresh, certain);
+    }
     if tracker.interp.active_cycle().is_none() {
         // The cycle is cancelled (`G80`, a motion code): its drilling data with it.
         memory.words.clear();
@@ -1703,6 +1713,16 @@ impl<'t, 'a> Block<'t, 'a> {
                 detail: detail.clone(),
             })
             .collect()
+    }
+
+    /// Where the tool stands before the block on an axis of the plane; `None` where a jump, a
+    /// loop or a block that can be skipped leaves it elsewhere. A block that writes increments
+    /// moves by them wherever it starts.
+    fn before(&self, axis: &str, incremental: bool) -> Option<&'t Decimal> {
+        if self.tracker.follows_ways() && !incremental && self.step.unsure.contains(axis) {
+            return None;
+        }
+        position(&self.step.before, axis)
     }
 
     /// A tracker position (report units) in the block's units.
@@ -2049,6 +2069,22 @@ impl<'t, 'a> Block<'t, 'a> {
             let surface = values.get("surface").cloned().expect("a surface");
             values.insert("surface", add(&surface, &shift));
         }
+        if let Some(mode) = self.step.ways.modes.iter().copied().find(|mode| {
+            let data = &self.memory.words;
+            match *mode {
+                CYCLE_MODE => data.is_empty() || data.iter().any(|(_, kept)| kept.1 != step.line),
+                RETURN_MODE => is(schema.get("returnBy"), "code"),
+                _ => true,
+            }
+        }) {
+            self.refuse(
+                "start-unknown",
+                format!(
+                    "the {} is not the same on every way to this block",
+                    path::WAY_MODES[mode]
+                ),
+            );
+        }
         let return_mode = self.return_mode(schema);
         if !self.found.is_empty() {
             return Ok(Vec::new());
@@ -2060,13 +2096,12 @@ impl<'t, 'a> Block<'t, 'a> {
         }
         let mut holes = Vec::new();
         let mut z = Some(start_z);
-        let before = step.before.clone();
         let mut here: OrdMap<Option<Decimal>> = OrdMap::new();
         for axis in PLANE_AXES {
             // A cycle written as words or called at a point moves to its hole; any other runs
             // where the block's own move left the tool.
             let value = if form == "word" || approach.is_some() {
-                self.plane(position(&before, axis), axis)
+                self.plane(self.before(axis, incremental), axis)
             } else {
                 positions.first().and_then(|p| p.0.get(axis).cloned())
             };
@@ -2663,6 +2698,9 @@ impl<'t, 'a> Block<'t, 'a> {
 
     /// Where the tool stands on the tool axis when the block starts (block units).
     fn tool_level(&self) -> Option<Decimal> {
+        if self.step.ways.level {
+            return None;
+        }
         let mut value = position(&self.step.before, TOOL_AXIS).cloned();
         if value.is_none() && self.step.levels.contains(TOOL_AXIS) {
             value = self.memory.z.clone();
@@ -2762,7 +2800,7 @@ impl<'t, 'a> Block<'t, 'a> {
             let mut step_by: OrdMap<Decimal> = OrdMap::new();
             for axis in PLANE_AXES {
                 let read = read_of(axis);
-                let base = self.plane(position(&step.before, axis), axis);
+                let base = self.plane(self.before(axis, incremental), axis);
                 match read {
                     Some(read) if plane_words.contains(&read.token) => {
                         let value = match &read.value {
