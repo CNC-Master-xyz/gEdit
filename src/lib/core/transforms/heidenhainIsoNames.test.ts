@@ -110,7 +110,7 @@ describe('Heidenhain DIN/ISO names without quotes', () => {
   });
 
   it('Compare tells the names of two files apart', () => {
-    const read = (line: string): string => normalizeLines([line], cp, compareDefaults(cp)).text;
+    const read = (line: string): string => normalizeLines([line], cp, compareDefaults(cp.profile)).text;
     const same = (a: string, b: string): boolean => read(a) === read(b);
     // The same number written in two ways is equal, two names never are (B6 of the second read).
     expect(same('N20 X+10.0 *', 'N20 X+10 *')).toBe(true);

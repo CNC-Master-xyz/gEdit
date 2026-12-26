@@ -206,6 +206,32 @@ describe('Heidenhain DIN/ISO: what gEdit writes of a cycle', () => {
     });
   });
 
+  it('Edit Cycle leaves the name in a cycle block as written', () => {
+    // 530a 333, 336: the control writes the name of the cycle behind its number, also with a point.
+    for (const [block, key, was, now] of [
+      ['N10 G200 GEW.-S500 Q200=2 Q201=-20 *', 'Q201', 'Q201=-20', 'Q201=-15'],
+      ['N10 G200 S500 T5 Q200=2 Q201=-20 *', 'Q201', 'Q201=-20', 'Q201=-15'],
+      ['N10 G56 P01 +2 P02 -20 P03 5 P04 80 P05 +0 P06 500 *', 'P02', 'P02 -20', 'P02 -15'],
+    ]) {
+      const doc = open(['%P G71 *', block, 'N20 G79 *']);
+      const view = { profile: doc.profile, cp: doc.cp, db, machine: doc.machine };
+      const input = { line: 2, lineCount: 3, getLine: (n: number) => doc.lines[n - 1] ?? '' };
+      const found = cycleFormAt(input, view, contextAt(doc, 2).after);
+      if (found?.ok !== true) throw new Error(`no form: ${block}`);
+      const result = applyCycleForm(found.form, { ...found.form.values, [key]: '-15' }, input, view, contextAt(doc, 2).after);
+      expect(result).toEqual({ ok: true, first: 2, last: 2, lines: [block.replace(was, now)] });
+    }
+    // The name of a file cannot be written by the form: whatever is typed is refused.
+    const block = 'N10 G39 P01 TNC:\\S500\\T5.H *';
+    const doc = open(['%P G71 *', block]);
+    const view = { profile: doc.profile, cp: doc.cp, db, machine: doc.machine };
+    const input = { line: 2, lineCount: 2, getLine: (n: number) => doc.lines[n - 1] ?? '' };
+    const found = cycleFormAt(input, view, contextAt(doc, 2).after);
+    if (found?.ok !== true) throw new Error('no form');
+    expect(applyCycleForm(found.form, found.form.values, input, view, contextAt(doc, 2).after)).toMatchObject({ ok: true, lines: [block] });
+    for (const typed of ['OTHER.H', '5']) expect(applyCycleForm(found.form, { P01: typed }, input, view, contextAt(doc, 2).after).ok, typed).toBe(false);
+  });
+
   it('Edit Cycle writes no new cycle', () => {
     const doc = open(['%P G71 *', 'N10 G90 *']);
     const view = { profile: doc.profile, cp: doc.cp, db, machine: doc.machine };

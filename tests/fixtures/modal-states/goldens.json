@@ -627,7 +627,7 @@
 {},
 {},
 {"groups": {"feedmode": "=M137", "units": "G71", "plane": "G17", "distance": "G90", "motion": "G1", "compensation": "G40", "spindle": "M3", "coolant": "M8"}, "block": {"cycle": "G200", "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": {"valueText": "500", "line": 73, "variable": false}},
-{"block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}},
+{"block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": {"valueText": "400", "line": 45, "variable": false}},
 {},
 {},
 {},
