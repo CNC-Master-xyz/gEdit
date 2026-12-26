@@ -410,8 +410,9 @@ On a **Sinumerik program that switches to the ISO dialect** (`G291`) the command
 *G291 in line 20 switches this program to the ISO dialect, and gEdit reads its speeds in the
 Siemens language only.* The `G84` behind the switch is no code of the Siemens language, so the
 command would not see the tap. As with the commands that need positions, a selection above the
-`G291` still runs. Then look below the selection for a tap that uses the last speed in it. The
-command also refuses a program with an ISO part above its first `G290`.
+`G291` still runs. A speed in it that is still in force at the `G291` is left as written, with a
+warning, because a tap in the ISO part may run at it; a speed that another one replaces before
+the `G291` is scaled. The command also refuses a program with an ISO part above its first `G290`.
 
 **Constant surface speeds** (`G96`) are a three-way choice like the per-revolution feeds:
 **Also scale constant surface speeds**, automatically, yes or no. Under `G96` the `S` word
@@ -462,13 +463,18 @@ does not compare it with the top speed.
 A value written with a Klartext decimal comma is scaled and written back with its comma,
 like a feed.
 
-Defaults to whole numbers, which is what nearly every control wants. A selection is primed
-from the lines above it in exactly the same way, and warns in exactly the same case. If a
-selection ends with a speed that is still in force at its last line and was itself scaled,
-an **info** note on that line says so: the lines below the selection were not read, so a
-tapping or threading block further down that runs at this speed may have had its lead
-written for the old one. Run the command on the whole program, or check those blocks by
-hand, when this note appears.
+Defaults to whole numbers, which is what nearly every control wants.
+
+**With a selection, the whole program is still read**: the selection only says
+which lines may change. Select the line `S500 M3` alone, and when a tap below the selection runs at
+that speed, it is left as written and listed with the line of the tap, exactly as in a run over the
+whole program. When another `S` replaces it before the tap, it is scaled. When a thread below the
+selection is cut at a speed the run changed, the warning stands on the line of the thread.
+
+**The lines are read in the order they are written.** A jump (`GOTO`) is not followed, and neither
+is a call to a subprogram that stands above: when a tap is reached only that way and another `S`
+stands between, or the tap stands above the speed, the command does not see that the two belong
+together, with or without a selection. Check such programs by hand.
 
 ### Tool list
 
@@ -2198,8 +2204,8 @@ default set). Test `id`, not `choice`.
 out the modal state — feed mode, the active cycle, constant surface speed — that a selection
 is really written in. `input.followingLines` is the lines below `endLine`. Both are for a
 selection only. `precedingLines` is **absent** for a whole-document run, which already sees
-everything, and for a selection that starts on line 1; both are **absent** when more than
-50,000 lines or about 4 MB of text would have to be sent. A script that needs them and finds
+everything, and for a selection that starts on line 1; for your own scripts both are **absent**
+when more than 50,000 lines or about 4 MB of text would have to be sent. A script that needs them and finds
 them missing should say so rather than guess. `followingLines` is `[]` for a selection that
 ends at the end of the document.
 

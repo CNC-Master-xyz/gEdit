@@ -326,6 +326,80 @@ pub fn following_lines(context: &Json) -> Option<Vec<String>> {
         .collect()
 }
 
+/// The input with the lines around it. A command that has to know what the program does with a
+/// value reads the whole program; a selection only limits the lines it may change.
+#[derive(Clone, Debug)]
+pub struct Program<'l> {
+    /// The lines above a selection, the input and the lines below, as far as gEdit reads them.
+    pub lines: Vec<&'l str>,
+    /// The places of the input lines in `lines`.
+    pub input: std::ops::Range<usize>,
+    /// The document line of `lines[0]`.
+    pub first: i64,
+    /// A selection whose lines below were not sent.
+    pub below_missing: bool,
+    /// Where the reading ended below a selection: a part in the ISO dialect of a Siemens control.
+    pub iso: Option<IsoBelow>,
+}
+
+/// The first part in the ISO dialect below a selection: the `G291` above it, or (`above`) the
+/// first `G290` of its program, below it.
+#[derive(Clone, Debug)]
+pub struct IsoBelow {
+    pub code: String,
+    pub line: i64,
+    pub above: bool,
+}
+
+impl Program<'_> {
+    /// The document line of `lines[index]`.
+    pub fn number(&self, index: usize) -> i64 {
+        self.first + index as i64
+    }
+}
+
+/// The program around `lines`, the input of a run with `scope`; `below` are its
+/// [`following_lines`].
+pub fn whole_program<'l>(
+    context: &Json,
+    scope: &'l Scope,
+    lines: &'l [String],
+    below: Option<&'l [String]>,
+) -> Program<'l> {
+    let above = scope.preceding.len();
+    let input = above..above + lines.len();
+    let all = scope.preceding.iter().chain(lines);
+    let all: Vec<&String> = all.chain(below.unwrap_or(&[])).collect();
+    let first = scope.first - above as i64;
+    let mut iso = None;
+    let mut read = all.len();
+    if scope.selection {
+        let (parts, _) = iso_parts(context, &all);
+        for part in parts {
+            // The first line with something of the ISO dialect in it, counted from 0.
+            let Some(block) = part.block.map(|block| (block - 1) as usize) else {
+                continue;
+            };
+            if block >= input.end {
+                read = block;
+                iso = Some(IsoBelow {
+                    code: part.code,
+                    line: part.line - 1 + first,
+                    above: part.above,
+                });
+                break;
+            }
+        }
+    }
+    Program {
+        lines: all[..read].iter().map(|line| line.as_str()).collect(),
+        input,
+        first,
+        below_missing: scope.selection && below.is_none(),
+        iso,
+    }
+}
+
 // -- the channels ----------------------------------------------------------------
 
 /// What a grouped report calls the lines outside every channel.

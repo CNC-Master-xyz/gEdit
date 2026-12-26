@@ -16,7 +16,9 @@ use crate::json::Json;
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::modal::{self, py_str, FeedModeTracker};
 use crate::re::Regex;
-use crate::run::{self, count_text, lower_first, thousands, Decimals, Finding, Findings};
+use crate::run::{
+    self, count_text, lower_first, thousands, Decimals, Finding, Findings, IsoBelow, Program,
+};
 use crate::script::{self, Outcome};
 use crate::unread;
 use crate::word_marks::{set_spindle_word, Angle};
@@ -237,6 +239,8 @@ struct Counts {
     angle: i64,
     tap: i64,
     tap_elsewhere: i64,
+    /// Speeds in force where an ISO part starts below the selection.
+    before_iso: i64,
     data: i64,
     /// Words of a block that holds text gEdit does not read (`syntax.keepUnreadBlocks`).
     unread: i64,
@@ -665,15 +669,14 @@ fn list_call_speeds(
     }
 }
 
-/// `(line of the cycle call, its code)`: the first cycle call that runs a cycle no line of this
-/// program defines, behind a call of another program. That program may define a tap, and a speed
-/// changed here is the speed it runs at. `None` where cycles are not defined apart from their call.
+/// `(line of the cycle call, its code)`: the first cycle call (from a selection on, where there is
+/// one) that runs a cycle no line of this program defines, behind a call of another program. That
+/// program may define a tap, and a speed changed here is the speed it runs at. `None` where cycles
+/// are not defined apart from their call.
 fn call_of_unseen_cycle(
-    lines: &[String],
+    program: &Program,
     cp: &CompiledProfile,
     codes: &Rc<CodeEntries>,
-    preceding: Option<&[String]>,
-    base_line: i64,
 ) -> Option<(i64, String)> {
     if !codes
         .iter()
@@ -688,13 +691,14 @@ fn call_of_unseen_cycle(
         .filter(|(kind, _)| kind.as_str() == Some("subprogram-call"))
         .map(|(_, regex)| regex)
         .collect();
-    let above = preceding.unwrap_or(&[]);
-    let all: Vec<&str> = above.iter().chain(lines).map(String::as_str).collect();
+    let all = &program.lines;
     let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes));
     let mut called = false;
     let mut found: Option<(i64, String)> = None;
+    // The one found stands above the selection: one in it or below it is the one to name.
+    let mut above = false;
     let mut reader = BlockReader::new(cp, None);
-    let mut walk = reader.blocks(&all, 0);
+    let mut walk = reader.blocks(all, 0);
     while let Some(mut block) = walk.next_block() {
         for line in block.iter_mut() {
             block::read_line(&mut tracker, line, true, true);
@@ -702,8 +706,13 @@ fn call_of_unseen_cycle(
                 match codes.of(entry).sets.text("cycle") {
                     // One definition in the text is enough: the file is read, taps included.
                     Some("define") => return None,
-                    Some("call" | "call-modal") if called && found.is_none() => {
-                        let number = base_line + line.index as i64 - above.len() as i64;
+                    Some("call" | "call-modal")
+                        if called
+                            && (found.is_none()
+                                || (above && line.index >= program.input.start)) =>
+                    {
+                        above = line.index < program.input.start;
+                        let number = program.number(line.index);
                         let code = entry.get("code").as_str().unwrap_or("").to_string();
                         found = Some((number, code));
                     }
@@ -727,8 +736,19 @@ enum How {
     InForce,
 }
 
-/// `(line index, value start)` of a speed word -> `(code, line, how)`.
-type TapMarks = HashMap<(i64, usize), (String, i64, How)>;
+/// The place of a speed word: its line in [`Program::lines`] and the start of its value.
+type Place = (usize, usize);
+
+/// What the program does with its speeds.
+#[derive(Default)]
+struct Taps {
+    /// A speed word a tap runs at -> `(code, line, how)`.
+    marks: HashMap<Place, (String, i64, How)>,
+    /// The lines (places in [`Program::lines`]) of the tapping blocks.
+    blocks: HashSet<usize>,
+    /// The speed in force where the reading ends at an ISO part ([`Program::iso`]).
+    at_iso: Option<Place>,
+}
 
 /// One piece of a way the text could write a tapping code.
 enum Piece {
@@ -906,29 +926,24 @@ fn another_definition(code: &str, armed: &str) -> bool {
     code == prefix || code.starts_with(&format!("{} ", prefix))
 }
 
-/// The speed words of this run that are the speed of a tap, and the tapping blocks: the
-/// marks for the selection's own lines and the index of every selected line that is a
-/// tapping block, with its code.
+/// The speeds the taps of the program run at, and the tapping blocks. The whole program is read:
+/// a tap below a selection runs at a speed in it.
 fn tap_speeds(
-    lines: &[String],
+    program: &Program,
     cp: &CompiledProfile,
     codes: &Rc<CodeEntries>,
     params: &Params,
-    preceding: Option<&[String]>,
-    base_line: i64,
-) -> (TapMarks, HashMap<i64, String>) {
-    let mut marks: TapMarks = HashMap::new();
-    let mut blocks: HashMap<i64, String> = HashMap::new();
-    let above = preceding.unwrap_or(&[]);
-    let all: Vec<&str> = above.iter().chain(lines).map(String::as_str).collect();
+) -> Taps {
+    let mut taps = Taps::default();
+    let all = &program.lines;
     // A tap is written with its code, so a program whose text names none cannot have one.
     let written = tapping_spelling(codes);
-    if written.is_empty() {
-        return (marks, blocks);
-    }
-    let joined: Vec<char> = all.join("\n").chars().collect();
-    if !spelled_in(&written, &joined) {
-        return (marks, blocks);
+    let may_tap = !written.is_empty() && {
+        let joined: Vec<char> = all.join("\n").chars().collect();
+        spelled_in(&written, &joined)
+    };
+    if !may_tap && program.iso.is_none() {
+        return taps;
     }
     let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes));
     block::power_on_state(&mut tracker, cp);
@@ -946,9 +961,8 @@ fn tap_speeds(
         // not known, and a tap under `M89` runs at it.
         positions.extend(["R", "H"].map(str::to_string));
     }
-    let first = above.len() as i64;
-    // `(index, value start)` of the speed word written last, whichever spindle it names.
-    let mut last: Option<(i64, usize)> = None;
+    // The speed word written last, whichever spindle it names.
+    let mut last: Option<Place> = None;
     // `(code, line)` of a tapping cycle a keyword (`CYCL DEF 207`) or a word that only defines
     // (`G207`) has defined, until another cycle is.
     let mut armed: Option<(String, i64)> = None;
@@ -959,7 +973,7 @@ fn tap_speeds(
     let mut angle: Angle = None;
 
     let mut reader = BlockReader::new(cp, None);
-    let mut walk = reader.blocks(&all, 0);
+    let mut walk = reader.blocks(all, 0);
     while let Some(mut block) = walk.next_block() {
         // The speed word written last before this block: what it runs at without one.
         let before = last;
@@ -973,7 +987,7 @@ fn tap_speeds(
         for line in block.iter_mut() {
             block::read_line(&mut tracker, line, true, true);
             flags.add(&tracker, line);
-            let number = base_line + line.index as i64 - first;
+            let number = program.number(line.index);
             set_spindle_word(&mut angle, codes, line.entries.iter().copied(), number);
             for (entry, kind) in &line.written {
                 let code = entry.get("code").as_str().unwrap_or("");
@@ -1039,7 +1053,7 @@ fn tap_speeds(
 
         runs = runs || (at_position && at_positions && position && flags.data_code.is_none());
 
-        let number = base_line + block[0].index as i64 - first;
+        let number = program.number(block[0].index);
         let mut code: Option<String> = if acts {
             flags.tapping_code.clone()
         } else {
@@ -1068,10 +1082,9 @@ fn tap_speeds(
             .written
             .iter()
             .any(|(entry, _)| codes.of(entry).sets.get("speedLimit").is_true());
-        let mut words: Vec<(i64, usize)> = Vec::new();
+        let mut words: Vec<Place> = Vec::new();
         if !(flags.f_not_feed || flags.data_code.is_some() || clamp) {
             for line in &block {
-                let index = line.index as i64 - first;
                 words.extend(
                     speed_words(&line.tokens, params)
                         .iter()
@@ -1080,28 +1093,20 @@ fn tap_speeds(
                                 && flags.own_word_of(line.index, word.value).is_none()
                                 && !(angle.is_some() && may_be_angle(word))
                         })
-                        .map(|word| (index, line.tokens[word.value].start)),
+                        .map(|word| (line.index, line.tokens[word.value].start)),
                 );
             }
         }
         if let Some(code) = code {
-            for line in &block {
-                let index = line.index as i64 - first;
-                if index >= 0 {
-                    blocks.insert(index, code.clone());
-                }
+            taps.blocks.extend(block.iter().map(|line| line.index));
+            for word in &words {
+                taps.marks
+                    .entry(*word)
+                    .or_insert_with(|| (code.clone(), number, How::Block));
             }
-            if !words.is_empty() {
-                for key in &words {
-                    if key.0 >= 0 {
-                        marks
-                            .entry(*key)
-                            .or_insert_with(|| (code.clone(), number, How::Block));
-                    }
-                }
-            } else if let Some(before) = before.filter(|before| before.0 >= 0) {
-                // A tapping block without a speed of its own runs at the last one.
-                marks
+            // A tapping block without a speed of its own runs at the last one.
+            if let Some(before) = before.filter(|_| words.is_empty()) {
+                taps.marks
                     .entry(before)
                     .or_insert_with(|| (code.clone(), number, How::InForce));
             }
@@ -1110,7 +1115,8 @@ fn tap_speeds(
             last = Some(*word);
         }
     }
-    (marks, blocks)
+    taps.at_iso = last.filter(|_| program.iso.is_some());
+    taps
 }
 
 /// A tap's speed: left exactly as written, and said why on its line. `elsewhere` is a code
@@ -1518,6 +1524,33 @@ fn clamp(scaled: &str, params: &Params) -> Result<(String, Option<String>, &'sta
     Ok((scaled.to_string(), None, ""))
 }
 
+/// The speed in force where an ISO part starts below a selection: left as written, because a tap
+/// of that part is no code of the Siemens language and may run at it.
+fn report_before_iso(word: &SpeedWord, iso: &IsoBelow, line: i64, findings: &mut Findings) {
+    let part = if iso.above {
+        format!(
+            "the blocks above {} in line {} start, which are written in the ISO dialect",
+            iso.code, iso.line
+        )
+    } else {
+        format!(
+            "{} in line {} switches this program to the ISO dialect",
+            iso.code, iso.line
+        )
+    };
+    findings.add(
+        line,
+        "warning",
+        format!(
+            "{} is the speed in force where {}. gEdit reads speeds and taps in the Siemens \
+             language only, and a tap down there would need the speed it was written for, so the \
+             speed is left as written. Check that part, and change the speed by hand if no tap \
+             runs at it.",
+            word.name, part
+        ),
+    );
+}
+
 /// What a primed run starts with, or `None` when that is the top-of-program state.
 fn inherited_text(
     tracker: &FeedModeTracker,
@@ -1572,17 +1605,57 @@ fn master_of(choice: (Option<String>, String), params: &Params, line: i64) -> Op
     }
 }
 
-/// Walks the program once and returns the new text, the counts and the findings.
+/// What is in force at the first line of a selection, for the note that says so. The walk itself
+/// reads the lines above on its own.
+fn inherited(
+    program: &Program,
+    cp: &CompiledProfile,
+    codes: &Rc<CodeEntries>,
+    params: &Params,
+) -> Option<String> {
+    let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes));
+    let power_on = block::power_on_state(&mut tracker, cp);
+    let mut css_code = code_with(&power_on, |entry| sets_surface(codes, entry))
+        .unwrap_or("G96")
+        .to_string();
+    let above = &program.lines[..program.input.start];
+    let first = program.lines.get(program.input.start).copied();
+    modal::prime_tracker(&mut tracker, above, cp, first);
+    // Which code put the surface speed in force and which spindle is the master are read off
+    // the lines once more.
+    let mut master: Option<Master> = None;
+    let mut state: Option<LineState> = None;
+    for (index, line) in above.iter().enumerate() {
+        let (tokens, next) = lex::tokenize_line(line, cp, state);
+        state = Some(next);
+        if let Some(code) = code_with(&block_entries(&tokens, &tracker), |entry| {
+            sets_surface(codes, entry)
+        }) {
+            css_code = code.to_string();
+        }
+        if let Some(choice) = spindle_choice(&tokens, &tracker) {
+            master = master_of(choice, params, program.number(index));
+        }
+    }
+    inherited_text(&tracker, &css_code, master.as_ref())
+}
+
+/// Walks the program once and returns the new text of the input, the counts and the findings.
+///
+/// The lines around a selection are read like its own, so that a word of the selection is decided
+/// as in a run over the whole program; they are not written, counted or listed. The one exception
+/// is a thread block below that runs at a speed this run changed.
 fn walk(
-    lines: &[String],
+    program: &Program,
     cp: &CompiledProfile,
     codes: &Rc<CodeEntries>,
     params: &mut Params,
-    base_line: i64,
     fragment: bool,
-    preceding: &[String],
 ) -> Result<(String, Counts, Findings), String> {
     params.use_codes(codes);
+    let input = &program.input;
+    let base_line = program.number(input.start);
+    let primed = fragment && input.start > 0;
     let params: &Params = params;
     let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes));
     // The code that put the constant surface speed in force, for the finding that names it.
@@ -1593,41 +1666,12 @@ fn walk(
     .to_string();
     let mut findings = Findings::new(MAX_FINDINGS);
     let mut counts = Counts::default();
+    // What the walk says about the lines around a selection: thrown away.
+    let mut unlisted = Findings::new(MAX_FINDINGS);
+    let mut uncounted = Counts::default();
     let mut out: Vec<String> = Vec::new();
-    let mut state: Option<LineState> = None;
     let mut master: Option<Master> = None;
     let mut angle: Angle = None;
-
-    let primed = fragment && !preceding.is_empty();
-    if primed {
-        state = modal::prime_tracker(
-            &mut tracker,
-            preceding,
-            cp,
-            lines.first().map(String::as_str),
-        );
-        // Which code put the surface speed in force and which spindle is the master are
-        // read off the lines once more.
-        let mut above_state: Option<LineState> = None;
-        for (offset, above) in preceding.iter().enumerate() {
-            let (above_tokens, next) = lex::tokenize_line(above, cp, above_state);
-            above_state = Some(next);
-            set_spindle_word(
-                &mut angle,
-                codes,
-                block_entries(&above_tokens, &tracker),
-                offset as i64 + 1,
-            );
-            if let Some(code) = code_with(&block_entries(&above_tokens, &tracker), |entry| {
-                sets_surface(codes, entry)
-            }) {
-                css_code = code.to_string();
-            }
-            if let Some(choice) = spindle_choice(&above_tokens, &tracker) {
-                master = master_of(choice, params, offset as i64 + 1);
-            }
-        }
-    }
 
     if codes.is_empty() {
         findings.add(
@@ -1638,16 +1682,14 @@ fn walk(
         );
     }
     if primed {
-        if let Some(inherited) = inherited_text(&tracker, &css_code, master.as_ref()) {
+        if let Some(inherited) = inherited(program, cp, codes, params) {
             findings.add(
                 base_line,
                 "info",
                 format!(
                     "This run saw only the selection, from line {}, but the {} lines above it \
                      were read for the modal state: {} is in force here.",
-                    base_line,
-                    preceding.len(),
-                    inherited
+                    base_line, input.start, inherited
                 ),
             );
         }
@@ -1665,27 +1707,23 @@ fn walk(
         );
     }
 
-    // The speeds of a tap, and the selected lines that tap (owner decision of 2026-09-27).
-    let (taps, tap_blocks) = tap_speeds(
-        lines,
-        cp,
-        codes,
-        params,
-        primed.then_some(preceding),
-        base_line,
-    );
+    // The speeds of a tap, and the lines that tap (owner decision of 2026-09-27).
+    let taps = tap_speeds(program, cp, codes, params);
 
     // The last speed this run changed, which is the one a later thread block runs at.
     let mut last_speed: Option<(i64, String)> = None;
     // `(line, word)` while the speed in force is one this run changed.
     let mut in_force: Option<(i64, String)> = None;
     // True while a block that cuts a thread is in force. A tap is not among them.
-    let mut thread_block =
-        primed && (tracker.pitch_feed || tracker.pitch_feed_ambiguous) && !tracker.tapping;
+    let mut thread_block = false;
 
-    let mut reader = BlockReader::new(cp, state);
-    let mut blocks = reader.blocks(lines, 0);
+    let mut reader = BlockReader::new(cp, None);
+    let mut blocks = reader.blocks(&program.lines, 0);
     while let Some(mut block) = blocks.next_block() {
+        // Below the selection only a thread block at a changed speed is left to find.
+        if block[0].index >= input.end && last_speed.is_none() {
+            break;
+        }
         let mut flags = BlockFlags::new(&tracker);
         for line in block.iter_mut() {
             block::read_line(&mut tracker, line, true, true);
@@ -1697,10 +1735,10 @@ fn walk(
                 &mut angle,
                 codes,
                 line.entries.iter().copied(),
-                base_line + line.index as i64,
+                program.number(line.index),
             );
         }
-        let number = base_line + block[0].index as i64;
+        let number = program.number(block[0].index);
         let pitch_code = code_with(&flags.entries, |entry| codes.of(entry).pitch_feed)
             .map(str::to_string)
             .or_else(|| flags.active_cycle.clone().filter(|code| !code.is_empty()))
@@ -1721,9 +1759,7 @@ fn walk(
 
         // A thread block that starts while a changed speed is in force: the warning has to
         // point here. A block under a tapping code that runs no tap cuts no thread either.
-        let tap_block = block
-            .iter()
-            .any(|line| tap_blocks.contains_key(&(line.index as i64)));
+        let tap_block = block.iter().any(|line| taps.blocks.contains(&line.index));
         let idle_tap = flags.tapping && !tap_block;
         let thread_now =
             (flags.pitch_feed || flags.pitch_feed_ambiguous) && !tap_block && !idle_tap;
@@ -1764,9 +1800,14 @@ fn walk(
         thread_block = thread_now;
 
         for line in &block {
-            let index = line.index as i64;
             let tokens = &line.tokens;
-            let number = base_line + index;
+            let number = program.number(line.index);
+            let selected = input.contains(&line.index);
+            let (findings, counts) = if selected {
+                (&mut findings, &mut counts)
+            } else {
+                (&mut unlisted, &mut uncounted)
+            };
             let mut edits: Vec<(usize, usize, String)> = Vec::new();
             let unread_text = params
                 .unread_axes
@@ -1865,6 +1906,18 @@ fn walk(
                         continue;
                     }
                 }
+                if !selected {
+                    // Nothing is changed here. A speed written here is the one in force from
+                    // here on, and it is not one that this run changed.
+                    let limit = word.kind == WordKind::Limit || limit_code.is_some();
+                    if !limit {
+                        last_speed = None;
+                        if !elsewhere || params.other_spindles {
+                            in_force = None;
+                        }
+                    }
+                    continue;
+                }
                 if word.kind == WordKind::Limit {
                     // A clamp word is a limit wherever it stands; it names itself.
                     counts.total += 1;
@@ -1881,8 +1934,8 @@ fn walk(
                         &flags,
                         params,
                         number,
-                        &mut findings,
-                        &mut counts,
+                        findings,
+                        counts,
                         &block_info,
                         &scaling,
                         tokens,
@@ -1905,8 +1958,8 @@ fn walk(
                         &flags,
                         params,
                         number,
-                        &mut findings,
-                        &mut counts,
+                        findings,
+                        counts,
                         &block_info,
                         &scaling,
                         tokens,
@@ -1918,8 +1971,8 @@ fn walk(
                         &word,
                         master.as_ref().filter(|_| word.kind == WordKind::Speed),
                         number,
-                        &mut findings,
-                        &mut counts,
+                        findings,
+                        counts,
                         params.main_spindle.as_deref(),
                     );
                     // Another spindle has a speed of its own now: which speed a thread cut
@@ -1927,18 +1980,26 @@ fn walk(
                     last_speed = None;
                     continue;
                 }
-                let tap = if limit_code.is_none() {
-                    taps.get(&(index, value.start))
-                } else {
-                    None
-                };
-                if let Some(tap) = tap {
+                let place = (line.index, value.start);
+                if let Some(tap) = taps.marks.get(&place).filter(|_| limit_code.is_none()) {
                     // The speed of a tap: left exactly as written.
                     counts.total += 1;
                     let elsewhere = tracker.entry(&tap.0).is_some_and(|entry| {
                         codes.of(entry).tapping_elsewhere && !codes.of(entry).tapping
                     });
-                    report_tap(&word, tap, number, &mut findings, &mut counts, elsewhere);
+                    report_tap(&word, tap, number, findings, counts, elsewhere);
+                    last_speed = None;
+                    in_force = None;
+                    continue;
+                }
+                if let Some(iso) = program
+                    .iso
+                    .as_ref()
+                    .filter(|_| limit_code.is_none() && taps.at_iso == Some(place))
+                {
+                    counts.total += 1;
+                    counts.before_iso += 1;
+                    report_before_iso(&word, iso, number, findings);
                     last_speed = None;
                     in_force = None;
                     continue;
@@ -1958,8 +2019,8 @@ fn walk(
                     &flags,
                     params,
                     number,
-                    &mut findings,
-                    &mut counts,
+                    findings,
+                    counts,
                     &block_info,
                     &scaling,
                     tokens,
@@ -1987,10 +2048,13 @@ fn walk(
                     _ => continue,
                 };
                 if let Some(entry) = tracker.entry(address) {
-                    list_call_speeds(entry, token, number, &mut findings, &mut counts);
+                    list_call_speeds(entry, token, number, findings, counts);
                 }
             }
 
+            if !selected {
+                continue;
+            }
             out.push(if edits.is_empty() {
                 line.text.to_string()
             } else {
@@ -2000,8 +2064,7 @@ fn walk(
     }
 
     if counts.changed > 0 {
-        let above = primed.then_some(preceding);
-        if let Some((line, code)) = call_of_unseen_cycle(lines, cp, codes, above, base_line) {
+        if let Some((line, code)) = call_of_unseen_cycle(program, cp, codes) {
             findings.add(
                 line,
                 "warning",
@@ -2032,10 +2095,11 @@ fn walk(
         );
     }
 
-    if primed {
+    if program.below_missing && (primed || !fragment) {
         if let Some((line, word)) = &in_force {
-            // The run reads the lines above a selection, never the ones below it.
-            let trailing = lines.len() > 1 && lines.last().is_some_and(String::is_empty);
+            // The app sends the lines below; a context without them says so here.
+            let last = program.lines.last();
+            let trailing = input.len() > 1 && last.is_some_and(|line| line.is_empty());
             findings.add(
                 *line,
                 "info",
@@ -2045,7 +2109,7 @@ fn walk(
                      threading block further down runs at this speed, its feed was written for the \
                      old one. Run the command on the whole program, or check those blocks by hand.",
                     word,
-                    base_line + lines.len() as i64 - if trailing { 2 } else { 1 }
+                    base_line + input.len() as i64 - if trailing { 2 } else { 1 }
                 ),
             );
         }
@@ -2118,6 +2182,12 @@ fn summary(counts: &Counts, findings: &Findings, params: &Params) -> String {
                 "speed of a possible tap",
                 Some("speeds of a possible tap")
             )
+        ));
+    }
+    if counts.before_iso > 0 {
+        parts.push(format!(
+            "{} left as written because of the ISO part below",
+            count_text(counts.before_iso, "speed", None)
         ));
     }
     if counts.thread > 0 {
@@ -2194,14 +2264,14 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         Err(outcome) => return outcome,
     };
     let scope = &setup.scope;
+    let below = run::following_lines(context);
+    let program = run::whole_program(context, scope, lines, below.as_deref());
     match walk(
-        lines,
+        &program,
         &setup.cp,
         &setup.codes,
         &mut setup.params,
-        scope.first,
         scope.fragment,
-        &scope.preceding,
     ) {
         Ok((text, counts, findings)) => {
             let listed: Vec<Json> = findings

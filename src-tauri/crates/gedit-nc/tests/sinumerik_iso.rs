@@ -181,6 +181,72 @@ fn scale_spindle_speeds_refuses() {
     assert!(scaled.stdout.contains("S300"), "{}", scaled.stdout);
 }
 
+/// A selection above the ISO part runs. The speed in force where that part starts is left and said:
+/// `G84` is no code of the Siemens language, so a tap down there would not be seen. A speed that is
+/// replaced above the part is scaled, and a part that holds nothing but program ends stops nothing.
+#[test]
+fn the_speed_in_force_at_an_iso_part_below_the_selection_is_left() {
+    let scale = |program: &[&str], from: usize, to: usize| {
+        let program = lines_of(program);
+        let mut context = context(r#"{"percent": 50}"#, "{}", &[], program.len());
+        let input = selection(&program, from, to).get("input").clone();
+        let members = context.as_obj().expect("an object").clone();
+        let mut out = members;
+        out.insert("input", input);
+        context = Json::Obj(out);
+        let outcome =
+            commands::run("scale_speed", &context, &program[from - 1..to]).expect("a command");
+        assert_eq!(outcome.code, 0, "{}", outcome.stderr);
+        Json::parse(&outcome.stdout).expect("a result")
+    };
+    let text = |result: &Json| result.get("text").as_str().expect("a text").to_string();
+    let program = [
+        "N10 S800 M3",
+        "N15 G1 X5 F100",
+        "N20 S500",
+        "N30 G291",
+        "N40 G84 X0 Z-10. F1.25",
+        "N50 G290",
+        "N60 M30",
+    ];
+    let left = scale(&program, 1, 3);
+    assert_eq!(text(&left), "N10 S400 M3\nN15 G1 X5 F100\nN20 S500");
+    let said = left.get("findings").dump();
+    assert!(
+        said.contains("S500 is the speed in force where G291 in line 4 switches this program"),
+        "{said}"
+    );
+    let message = left.get("message").as_str().expect("a message");
+    assert!(
+        message.contains("1 speed left as written because of the ISO part below"),
+        "{message}"
+    );
+    assert_eq!(text(&scale(&program, 1, 1)), "N10 S400 M3");
+    // The switch in the last selected line, and the blocks above the first G290 of the next program.
+    assert_eq!(text(&scale(&program, 3, 4)), "N20 S500\nN30 G291");
+    let next = [
+        "PROC MAIN",
+        "S500 M3",
+        "M30",
+        "%_N_SUB_SPF",
+        "G84 X0 Z-10. R2. F1.25",
+        "G290",
+        "M17",
+    ];
+    let above = scale(&next, 2, 2);
+    assert_eq!(text(&above), "S500 M3");
+    assert!(
+        above
+            .get("findings")
+            .dump()
+            .contains("the blocks above G290 in line 6 start"),
+        "{}",
+        above.dump()
+    );
+    let nothing = ["N10 S600 M3", "N20 G291", "N30 M99", "N40 G290"];
+    assert_eq!(text(&scale(&nothing, 1, 1)), "N10 S300 M3");
+}
+
 #[test]
 fn the_backplot_refuses() {
     let lines = lines_of(&MIXED);

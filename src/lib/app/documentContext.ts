@@ -30,6 +30,8 @@ export interface DocumentContextRequest {
   /** `machines.effective(doc.id)`; the caller has it already and reports its own failure. */
   effective: EffectiveProfile;
   input: ScriptContextInput;
+  /** Send every line around a selection, however many. */
+  uncapped?: boolean;
   cursor: { line: number; column: number };
   params: Record<string, unknown>;
   /** The blocks the caller read earlier (a form prefilled from them); read here when absent. */
@@ -77,6 +79,7 @@ export function createDocumentContext(deps: DocumentContextDeps): DocumentContex
       channels: channelSetOf(doc),
       ...(request.blocks ?? blocksOf(effective)),
       input: request.input,
+      uncapped: request.uncapped,
       cursor: request.cursor,
       params: request.params,
     });

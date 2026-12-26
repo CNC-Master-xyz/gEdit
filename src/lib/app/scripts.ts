@@ -50,7 +50,7 @@ import { initialValues } from '$lib/core/forms/values';
 import { validateFields } from '$lib/core/forms/validate';
 import { prefillMemberOf, prefillValue } from '$lib/core/machines/motion';
 import { decideApply } from '$lib/core/scripting/apply';
-import { MAX_PRECEDING_LINES } from '$lib/core/scripting/context';
+import { MAX_PRECEDING_LINES, readsWholeProgram } from '$lib/core/scripting/context';
 import { scriptLabel, scriptsForProfile } from '$lib/core/scripting/filter';
 import { SELECTION_CROSSES, transformScope } from '$lib/core/transforms/scope';
 import { applyLines as applyLinesToModel } from '$lib/monaco/applyLines';
@@ -404,6 +404,8 @@ export function createScriptService(deps: ScriptDeps): ScriptService {
     selection: { startLine: number; endLine: number; empty: boolean; crossesJunction?: true } | null,
     lineCount: number,
     label: string,
+    /** Send every line around a selection, however many (`readsWholeProgram`). */
+    uncapped: boolean,
   ): { input: ScriptContextInput; stdin: string } | Msg {
     const wanted = meta?.input ?? 'selection-or-document';
     if (wanted === 'none') return { input: { scope: 'none', startLine: 0, endLine: 0 }, stdin: '' };
@@ -426,14 +428,15 @@ export function createScriptService(deps: ScriptDeps): ScriptService {
     // Carry-over (2): the modal state above a selection. `buildContext` applies the caps
     // and drops the field when it does not fit, so reading is the only cost here — and it
     // is skipped outright for a selection that starts unreasonably deep in a program.
+    const most = uncapped ? Infinity : MAX_PRECEDING_LINES;
     const above = startLine - 1;
-    if (input.scope === 'selection' && above > 0 && above <= MAX_PRECEDING_LINES) {
+    if (input.scope === 'selection' && above > 0 && above <= most) {
       input.precedingLines = deps.editor.getLines(docId, 1, above);
     }
     // v1.2.0 (FZ-5): the lines below a selection, for a script that must know what the program
     // does after it; `buildContext` applies the caps and drops the field when it does not fit.
     const below = lineCount - endLine;
-    if (input.scope === 'selection' && below >= 0 && below <= MAX_PRECEDING_LINES) {
+    if (input.scope === 'selection' && below >= 0 && below <= most) {
       input.followingLines = below > 0 ? deps.editor.getLines(docId, endLine + 1, lineCount) : [];
     }
 
@@ -572,7 +575,8 @@ export function createScriptService(deps: ScriptDeps): ScriptService {
 
     // 3. The input scope, extended to whole lines, LF-joined. A `Msg` back is a refusal.
     const lineCount = deps.editor.getLineCount(docId);
-    const resolved = resolveInput(docId, entry.meta, selection, lineCount, label);
+    const uncapped = entry.builtIn === true && readsWholeProgram(scriptId);
+    const resolved = resolveInput(docId, entry.meta, selection, lineCount, label, uncapped);
     if ('key' in resolved) {
       say(resolved, { error: true });
       return;
@@ -584,6 +588,7 @@ export function createScriptService(deps: ScriptDeps): ScriptService {
       effective,
       blocks,
       input: resolved.input,
+      uncapped,
       cursor: { line: cursor.line, column: cursor.column },
       params,
     });
