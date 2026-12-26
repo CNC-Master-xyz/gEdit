@@ -429,13 +429,15 @@ impl<'r> Search<'r> {
 
     /// What was found, in the order of the search.
     pub fn finish(self) -> Vec<Hit<'r>> {
-        let words = self.words;
+        let (words, taps) = (self.words, self.taps);
+        // A word below the code of the tap is in force where the tap runs again, not at the code.
+        let below = |tap: Option<usize>, node: usize| tap.is_some_and(|tap| taps[tap].node < node);
         let hits = self.hits.into_iter();
         hits.map(|((node, place), tap, path)| Hit {
             node,
             word: &words[&node][place],
             tap,
-            runs: path.runs.filter(|_| path.late),
+            runs: path.runs.filter(|_| path.late || below(tap, node)),
             jump: path.jump,
             sure: path.sure && path.jump.is_none(),
             own: path.own,
