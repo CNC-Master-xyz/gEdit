@@ -39,6 +39,7 @@ import { MAX_SNIFF_LINES, detectProfile, detectResult } from '$lib/core/profiles
 import { validateProfile } from '$lib/core/profiles/validate';
 import { OutlineIndex } from '$lib/core/profiles/outline';
 import { maskComments } from '$lib/core/nc/mask';
+import { ModalInterpreter } from '$lib/core/nc/modal';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import { parseNumber } from '$lib/core/nc/numbers';
 import { modalGroupsOf } from '$lib/core/codes/resolve';
@@ -46,6 +47,7 @@ import { applyMachine, effectiveMachine, noMachine } from '$lib/core/machines/ef
 import { readingsOf, resolveValue, valueOf } from '$lib/core/machines/numbers';
 import { BUILTIN_CODE_DB_JSON } from '$lib/data/codes';
 import { BUILTIN_PROFILE_JSON } from '$lib/data/profiles';
+import { ctx } from '../../../../tests/unit/helpers/modalIndex';
 import { FIXTURES_DIR, listFixtures, openFixture } from '../../../../tests/unit/helpers/fixtures';
 import type { CompiledProfile, NumberInputPreset, Profile } from '$lib/core/profiles/types';
 import type { MachineConfig, MachineParams, NumberClass, NumberInput } from '$lib/core/machines/types';
@@ -646,6 +648,34 @@ describe('the turret tool rule', () => {
     ['TDG=010012 M423', null, null],
     ['TG=05 OG=1', null, null],
     ['TSG=020012', null, null],
+    // A blank beside the `=`, as two manuals print it.
+    ['TL= 050607', '06', '050'],
+    ['TL = 050607', '06', '050'],
+    ['TD= 010005 M423', '0005', '0005'],
+    ['TD = 010005 M423', '0005', '0005'],
+    ['TD =010005', '0005', '0005'],
+    ['TS= 7', '7', '7'],
+    ['TS = 20010005', '0005', '0005'],
+    ['TDG= 010012 M423', null, null],
+    // Two words whose tool is not known.
+    ['TDG=010012 TSG=010013', null, null],
+    ['TL=V1 TD=V2', null, null],
+    // A plain `T` word in the same block: no manual says which one counts.
+    ['T0202 TL=050607', null, null],
+    ['TL=050607 T0202', null, null],
+    ['T0000 TL=050607', null, null],
+    ['TD=010005 T0202', null, null],
+    ['TL=V5 T0202', null, null],
+    // No tool number has a decimal point: a variable of the program.
+    ['TD=12.5', false, false],
+    ['TS=100.', false, false],
+    ['TL=050607.', false, false],
+    ['TL=100.5', false, false],
+    ['TD= 12.5', false, false],
+    ['TDG=12.5', false, false],
+    ['TD=12.5 T0202', '02', false],
+    ['TL=100.5 T0202', '02', false],
+    ['MT=01 TG=05 T0202', '02', false],
     // Prepared or moved in the magazine, not called.
     ['MT=0501', false, false],
     ['MT=1 TDG=0012', false, false],
@@ -671,6 +701,24 @@ describe('the turret tool rule', () => {
       const item = index.items().find((found) => found.line === 2 && found.kind === 'tool');
       expect(item === undefined ? false : (item.tool ?? null), row[0]).toBe(row[column]);
     }
+  });
+
+  // The modal state (current state, back plot, F7) knows the same tool as the program map: an
+  // unknown one is not the tool before it.
+  it.each([
+    ['TDG=010012 TSG=010013', 'TDG=010012 TSG=010013'],
+    ['TL=V1 TD=V2', 'TL=V1 TD=V2'],
+    ['T0202 G96 TL=050607', 'T0202 TL=050607'],
+    ['TL = 050607 T0202', 'TL = 050607 T0202'],
+    ['T0000 TL=050607', 'T0000 TL=050607'],
+  ])('knows no tool after %s, and names what is written', (line, written) => {
+    const index = new OutlineIndex(okuma);
+    index.reset(['T0101', line]);
+    expect(index.items().find((item) => item.line === 2)?.text).toBe(written);
+    const { cp, db } = ctx(OKUMA);
+    const interp = new ModalInterpreter(cp, db);
+    for (const [at, text] of ['T0101', line].entries()) interp.update(tokenizeLine(text, cp).tokens, at + 1, maskComments(text, cp));
+    expect(interp.state().tool).toEqual({ station: '', written, line: 2 });
   });
 
   it('gives the machining centre none of the tool words of a lathe', () => {

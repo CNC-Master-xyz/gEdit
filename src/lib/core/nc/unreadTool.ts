@@ -88,62 +88,88 @@ function unreadWord(masked: string, cp: CompiledProfile, rules: Rules, tokens: r
   const words = tokens.filter((token) => token.kind !== 'whitespace');
   const isOperator = (at: number, text: string): boolean => words[at]?.kind === 'operator' && words[at].text === text;
   const isValue = (at: number): boolean => words[at]?.kind === 'variable' || words[at]?.kind === 'expression';
-  for (let at = 0; at < words.length; at++) {
+  const addressOf = (at: number): string => (words[at].kind === 'word' ? (words[at].address ?? '').toUpperCase() : '');
+  const hasNumber = (at: number): boolean => words[at].value !== null && words[at].value !== undefined;
+  // Where the value of a tool word ends, and where the whole word ends; null for a word that has none.
+  const endsOf = (at: number): { to: number; end: number } | null => {
     const token = words[at];
-    if (token.kind !== 'word') continue;
-    const found = (token.address ?? '').toUpperCase();
-    // Sinumerik `T1=…`: the tool of spindle 1.
-    const other = found !== rules.address;
-    const numbered = other && found.startsWith(rules.address) && DIGITS.test(found.slice(rules.address.length)) && token.text.includes('=');
-    const named = other && !numbered;
-    if (named && !callsWithoutNumber(token, found, masked, cp, rules)) continue;
-    // Where the value ends, and where the whole word ends.
-    let to: number;
-    let end: number;
-    if (token.value !== null && token.value !== undefined) {
-      if (named) return { written: masked.slice(token.start, token.end).trim(), probe: masked };
-      // A number. Only a profile that keeps the `T` for a later line has to know that its
-      // pattern cannot read it: else it would keep the tool before.
-      if (!rules.keptForLater || patternReads(masked, cp)) return null;
-      return { written: masked.slice(token.start, token.end).trim(), probe: masked };
-    } else if (token.valueText !== undefined) {
-      const value = token.valueText;
-      const quoted = value.length >= 2 && value.startsWith('"') && value.endsWith('"');
-      if (quoted && !isOperator(at + 1, '<')) return null;
+    if (hasNumber(at)) return { to: token.end, end: token.end };
+    if (token.valueText !== undefined) {
       let last = at;
       while (isOperator(last + 1, '<')) {
         while (isOperator(last + 1, '<')) last++;
         if (last + 1 < words.length) last++;
       }
-      to = token.end;
-      end = words[last].end;
-    } else {
-      // `T#[#1]`, `T=#5`: the value is a token of its own.
-      const adjacent = isValue(at + 1) && words[at + 1].start === token.end;
-      let last: number;
-      if (adjacent) last = at;
-      else if (isOperator(at + 1, '=') && at + 2 < words.length) last = at + 1;
-      else continue;
-      last++;
-      while (isValue(last + 1) && words[last + 1].start === words[last].end) last++;
-      to = words[last].end;
-      end = words[last].end;
+      return { to: token.end, end: words[last].end };
     }
+    // `T#[#1]`, `T=#5`: the value is a token of its own.
+    const adjacent = isValue(at + 1) && words[at + 1].start === token.end;
+    let last: number;
+    if (adjacent) last = at;
+    else if (isOperator(at + 1, '=') && at + 2 < words.length) last = at + 1;
+    else return null;
+    last++;
+    while (isValue(last + 1) && words[last + 1].start === words[last].end) last++;
+    return { to: words[last].end, end: words[last].end };
+  };
+  const textOf = (at: number, end: number): string => masked.slice(words[at].start, end).trim();
+
+  // Okuma lathe `TL=050607`, `TDG=010012`: the words with letters behind the address that call a tool.
+  const calls = namedCalls(words, addressOf, masked, cp, rules);
+  if (calls.length > 0) {
+    const plain = words.flatMap((_, at) => (addressOf(at) === rules.address && endsOf(at) !== null ? [at] : []));
+    // One of them alone, or more: the first number counts. Next to a plain `T` word
+    // (`T0202 TL=050607`) no manual says which tool the control takes, so neither counts.
+    if (plain.length === 0 && patternReads(masked, cp)) return null;
+    const written = [...plain, ...calls].sort((a, b) => a - b).map((at) => textOf(at, endsOf(at)?.end ?? words[at].end));
+    let probe = masked;
+    for (const at of plain.reverse()) probe = probe.slice(0, words[at].start) + rules.address + PROBE_NUMBER + probe.slice(endsOf(at)!.to);
+    return { written: written.join(' '), probe };
+  }
+
+  for (let at = 0; at < words.length; at++) {
+    const token = words[at];
+    const found = addressOf(at);
+    if (!found.startsWith(rules.address)) continue;
+    // Sinumerik `T1=…`: the tool of spindle 1.
+    const numbered = found !== rules.address && DIGITS.test(found.slice(rules.address.length)) && token.text.includes('=');
+    if (found !== rules.address && !numbered) continue;
+    if (hasNumber(at)) {
+      // A number. Only a profile that keeps the `T` for a later line has to know that its
+      // pattern cannot read it: else it would keep the tool before.
+      if (!rules.keptForLater || patternReads(masked, cp)) return null;
+      return { written: textOf(at, token.end), probe: masked };
+    }
+    const value = token.valueText;
+    const quoted = value !== undefined && value.length >= 2 && value.startsWith('"') && value.endsWith('"');
+    if (quoted && !isOperator(at + 1, '<')) return null;
+    const ends = endsOf(at);
+    if (ends === null) continue;
     // `T1111`, however the word was written (`T=V5`, `T1=R5`).
-    return { written: masked.slice(token.start, end).trim(), probe: masked.slice(0, token.start) + rules.address + PROBE_NUMBER + masked.slice(to) };
+    return { written: textOf(at, ends.end), probe: masked.slice(0, token.start) + rules.address + PROBE_NUMBER + masked.slice(ends.to) };
   }
   return null;
 }
 
 /**
- * Okuma lathe `TDG=010012`, `TL=V5`: a word of the tool address with letters behind it, which is
- * what makes its line a tool line, and whose tool number the `tool` pattern does not read.
+ * The words of the tool address with letters behind it that make their line a tool line
+ * (Okuma lathe `TL=050607`, `TDG=010012`): with every tool word taken out the trigger does not
+ * match, with this one alone it does. So `MT=1 TDG=0012`, which only prepares, is none.
  */
-function callsWithoutNumber(token: NcToken, found: string, masked: string, cp: CompiledProfile, rules: Rules): boolean {
-  if (rules.aNamedWord === null || !found.startsWith(rules.address) || !LETTERS.test(found.slice(rules.address.length))) return false;
-  const trigger = cp.re.toolTrigger;
-  if (!trigger.test(masked) || patternReads(masked, cp)) return false;
-  return !trigger.test(masked.slice(0, token.start) + ' '.repeat(token.end - token.start) + masked.slice(token.end));
+function namedCalls(words: readonly NcToken[], addressOf: (at: number) => string, masked: string, cp: CompiledProfile, rules: Rules): number[] {
+  if (rules.aNamedWord === null) return [];
+  const toolWords = words.flatMap((_, at) => (words[at].kind === 'word' && addressOf(at).startsWith(rules.address) ? [at] : []));
+  const named = toolWords.filter((at) => addressOf(at) !== rules.address && LETTERS.test(addressOf(at).slice(rules.address.length)));
+  if (named.length === 0) return [];
+  const triggers = (kept: number): boolean => {
+    let line = masked;
+    for (const at of toolWords) {
+      const { start, end } = words[at];
+      if (at !== kept) line = line.slice(0, start) + ' '.repeat(end - start) + line.slice(end);
+    }
+    return cp.re.toolTrigger.test(line);
+  };
+  return triggers(-1) ? [] : named.filter(triggers);
 }
 
 /** Klartext `TOOL CALL Q5`: a variable where the tool call's trigger wants the number. */

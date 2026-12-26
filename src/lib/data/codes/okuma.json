@@ -1897,7 +1897,7 @@
       "group": "tool",
       "review": "pending",
       "label": "Tool change macro",
-      "description": "Moves to the tool change position and changes to the prepared tool. It does not turn the tool to the cutting position: TL= or TG= does that behind it. Which of the two numbers a machine uses, M321 or M421, is one of its settings."
+      "description": "Moves to the tool change position and changes to the prepared tool. In a block with TD= it changes to the tool of that word. It does not turn the tool to the cutting position: TL=, TG= or TS= does that behind it. Which of the two numbers a machine uses, M321 or M421, is one of its settings."
     },
     {
       "code": "M323",
@@ -1911,7 +1911,7 @@
       "group": "tool",
       "review": "pending",
       "label": "Tool change macro",
-      "description": "Moves to the tool change position and changes to the prepared tool. It does not turn the tool to the cutting position: TL= or TG= does that behind it. Which of the two numbers a machine uses, M421 or M321, is one of its settings."
+      "description": "Moves to the tool change position and changes to the prepared tool. In a block with TD= it changes to the tool of that word. It does not turn the tool to the cutting position: TL=, TG= or TS= does that behind it. Which of the two numbers a machine uses, M421 or M321, is one of its settings."
     },
     {
       "code": "M423",
@@ -1992,7 +1992,7 @@
       "code": "TLID",
       "review": "pending",
       "label": "Statement of tool life management",
-      "description": "Stands in programs that call their tools by group. gEdit reads it as a command and does not explain it further."
+      "description": "Stands in the first block or in the block before M02. Each time it runs, the control counts the parts and the cutting time and marks a tool whose life is over. Without it the control does not choose a replacement tool from the group by itself."
     },
     {
       "code": "DRAW",

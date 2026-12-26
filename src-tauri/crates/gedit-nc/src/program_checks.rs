@@ -2133,7 +2133,8 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
     let mut tool_change = is_tool_change(run, block);
     let tool_called = tool_change;
     if tool_change {
-        let tool = if run.tool_from_before {
+        let unread = names_unread_tool(run, block);
+        let tool = if run.tool_from_before || unread {
             None
         } else {
             tool_of(run, block)
@@ -2144,7 +2145,7 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
                 tool_change = false;
             }
             run.last_tool = Some(tool);
-        } else if run.tool_from_last || names_unread_tool(run, block) {
+        } else if run.tool_from_last || unread {
             // The change loads a tool written on an earlier line, or one gEdit cannot read:
             // the tool before it is not in the spindle any more.
             run.last_tool = None;
@@ -3432,11 +3433,16 @@ fn is_tool_change(run: &Run, block: &Block) -> bool {
         None => return false,
     };
     block.lines.iter().any(|line| {
-        trigger.search(&line.masked).is_some()
-            && (run.tool_from_before
-                || !run
-                    .tool_ignore
-                    .is_some_and(|ignore| ignore.search(&line.masked).is_some()))
+        if trigger.search(&line.masked).is_none() {
+            return false;
+        }
+        let Some(ignore) = run.tool_ignore.filter(|_| !run.tool_from_before) else {
+            return true;
+        };
+        // `T0000 TL=050607` on an Okuma lathe: the rules read the line as they read a number.
+        ignore.search(&line.masked).is_none()
+            || modal::unread_tool(block.line_tokens(line), &line.masked, run.cp)
+                .is_some_and(|unread| ignore.search(&unread.probe).is_none())
     })
 }
 
