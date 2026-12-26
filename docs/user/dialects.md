@@ -212,8 +212,11 @@ EIA/ISO, G-code series T* only when it has one of these four marks:
 | two `T` words, `M6` and `D`, in this order: `T001T002M6 D001` | a tool change of the upper turret |
 
 These four stand only in the list of series T. `G109 L1` decides nothing, because a Mazak of series M
-writes it too. A program with one code that only series M has (`G91`, `G95`, `G43`, `G81`, `G10.9` or
-`G270` to `G294`, for example) never opens as series T by itself, whatever else it holds.
+writes it too. One code that only series M has (`G91`, `G95`, `G43`, `G81`, `G10.9` or `G270` to
+`G294`, for example) keeps a program from opening as series T, whatever else it holds. gEdit looks for
+such a code in the first 400 lines that are not empty, and not in a comment or in a program name in
+`< >`. `G15`, `G16`, `G68` and `G69` are codes of series M as well, but they do not count against
+series T: a program with one of them and a line of the table opens as series T.
 
 Every other turning program of such a machine opens as the **Fanuc lathe**, and one with nothing
 but milling in it can open as the **Fanuc mill**: nothing in it says which control it is for. Set the dialect by hand or through a
@@ -1010,7 +1013,7 @@ of your machine is the authority.
 | **Tool List** | Runs, for both turrets. On a machine with the [two-turret setting](machines.md#mazak-series-t-turning) each turret has rows of its own; without it tool 1 of both turrets is one row |
 | **Check Program** | Runs. The part behind the first `M30` is not reported as never run when a `G109` starts it, and a loop number goes up to 127 (`WHILE[…]DO15`). A cut with the spindle stopped is reported only while no spindle runs, and not at all inside the part of a turret, because the other part can start the spindle |
 | **Scale Feed Rates** | Runs. The feed or lead of every tap and thread is left as written and listed |
-| **Scale Spindle Speeds** | Runs. The speed a tap or a thread runs at is left as written and listed. When the program starts more than one spindle, or has a part for each turret, gEdit cannot tell which `S` that is: then it leaves and lists **every** speed the tap or thread could run at. The other speeds are scaled, whichever spindle they belong to |
+| **Scale Spindle Speeds** | Runs. The speed a tap or a thread runs at is left as written and listed. When the program starts more than one spindle, has a part for each turret, or writes an `S` beside an `M` code gEdit does not know (`S200 M304`), gEdit cannot tell which `S` that is: then it leaves and lists **every** speed the tap or thread could run at. The other speeds are scaled, whichever spindle they belong to |
 | **Address Arithmetic** | Runs, and leaves the lead of every thread, the feed of every tap and the blocks of the next table |
 | **Translate** | Runs on plain turning and drilling. Refuses the blocks of the next table |
 | **Mirror** (in Z, for the counter spindle) | Runs on plain turning. Refuses the next table, taps, threads and drilling cycles, a one-line `G71` to `G73` with `I`, `K` or `D` (the manual does not say what they do), a `C` that turns, and a move along `Y` until the machine says how `Y` runs there |
@@ -1035,7 +1038,8 @@ of your machine is the authority.
 | A `B` other than 0, or one with a variable (`B#1`), until the program writes a `B` of 0 | Where `X` and `Z` go then is not stated |
 | `G53.5` to `G52.5` | The positions count from the zero point of the MAZATROL set-up data, and every tool change moves it |
 | Everything below the first `G52.5`, when a position stands above it | A parameter of the machine (`F114` bit 6) decides which zero points a program starts with, so the positions above and below may count from two. Write `G52.5` before the first position; there it stops nothing |
-| `G50` with `X` or `Z`, `G52`, `G10`, `G52.5` with axis words | They set or change the zero point |
+| `G50` with `X` or `Z`, `G52`, `G10` | They set or change the zero point |
+| `G52.5` with a move in the block (`G52.5 G0 X40.`) | The move runs before the zero points change, so `X40.` counts from the ones above it |
 | `G234.1`, `G235`, `G236`, `G237.1`, `G70`–`G72` with `A` | Positions of a hole pattern, a contour in another program |
 
 These lines are found above a selection too, except `G50`, `G52` and `G10`: when one of them stands above

@@ -418,6 +418,12 @@ fn message_of(slot: &Slot) -> String {
                 .filter(|names| !names.is_empty())
                 .unwrap_or("a rotary axis")
         ),
+        "data" if slot.key.starts_with(path::MOVES_FIRST) => format!(
+            "{}, {}: the move in the block runs before the zero points change, so its positions \
+             count from the zero points above it; left out of the ranges.",
+            detail,
+            times(count, "block", "blocks")
+        ),
         "data" => format!(
             "{}, {}: its axis words are values, not positions; left out of the ranges.",
             detail,

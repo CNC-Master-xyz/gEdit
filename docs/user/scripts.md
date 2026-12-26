@@ -409,13 +409,14 @@ tapping block with no speed word of its own, the speed in force there. The run c
 written"; threading keeps the old behaviour, scaled with a warning, because it is not a tap
 in the database's own reading. On **Mazak series T** a thread keeps its speed as well, and the feed in
 force at a thread that writes no lead is left too: the manual ties the axes to the spindle there.
-When such a program starts more than one spindle, or has a part for each turret, gEdit cannot tell
-which `S` a tap or a thread runs at; it then leaves and lists every one it could be. **Okuma's `G84`
-and `G88`, and the Fanuc lathe's `G74`, also keep their speed**: these numbers are a tapping cycle
-on a machining centre or a mill, even though on a lathe they are LAP or a face-pecking cycle, and
-the pitch ties speed to feed there too. A speed-only block under a modal tap — `S900` with no move —
-is treated as an ordinary speed and scaled, and counted as the last speed written, so the next tap
-that runs with no `S` of its own still leaves the right one.
+When such a program starts more than one spindle, has a part for each turret, or writes an `S`
+beside an `M` code gEdit does not know, gEdit cannot tell which `S` a tap or a thread runs at; it
+then leaves and lists every one it could be. **Okuma's `G84` and `G88`, and the Fanuc lathe's `G74`,
+also keep their speed**: these numbers are a tapping cycle on a machining centre or a mill, even
+though on a lathe they are LAP or a face-pecking cycle, and the pitch ties speed to feed there too.
+A speed-only block under a modal tap — `S900` with no move — is treated as an ordinary speed and
+scaled, and counted as the last speed written, so the next tap that runs with no `S` of its own
+still leaves the right one.
 
 On a **Sinumerik program that switches to the ISO dialect** (`G291`) the command does not run:
 *G291 in line 20 switches this program to the ISO dialect, and gEdit reads its speeds in the
