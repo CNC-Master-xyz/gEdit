@@ -1118,3 +1118,60 @@ fn a_jump_back_from_below_the_selection_reaches_a_cycle_in_it() {
     ];
     expand(FANUC, &program, Some((3, 4))).refused(&["3 start-unknown"]);
 }
+
+// ---------------------------------------------------------------------------
+// A machine position written as a distance
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_machine_position_under_g91_is_not_left_as_a_position() {
+    // Fanuc 16i/18i-MB (B-63534EN-02, p. 149) and 30i-B (B-64484EN, p. 201): G53 takes
+    // absolute values and is ignored under an incremental command. Mazak Matrix 2
+    // (H740PB6043G, p. 335): the axes move by the values. Neither is a position a turn may
+    // leave as it stands.
+    const MAZAK: &str = "mazak";
+    let program = |block: &'static str| {
+        [
+            "G90 G21 G17 G54",
+            "G0 X10. Y10. Z50.",
+            block,
+            "G90 G0 X20. Y20.",
+        ]
+    };
+    for dialect in [FANUC, HAAS, MAZAK] {
+        for block in ["G91 G53 X10.", "G91 G53 Y-10. Z0."] {
+            rotate(dialect, &program(block), None).refused(&["3 machine-distance"]);
+            mirror_at_45(dialect, &program(block), None).refused(&["3 machine-distance"]);
+        }
+        // An absolute one stays, and so does a distance the turn does not change: no way, or
+        // one along the axis it turns about. A shift changes no distance.
+        for block in [
+            "G90 G53 X10.",
+            "G91 G53 X0. Y0.",
+            "G91 G53 Z0.",
+            "G91 G53 Z-5.",
+            "G91 G28 X0. Y0.",
+        ] {
+            let answer = rotate(dialect, &program(block), None);
+            assert_eq!(answer.findings(), ["3 machine-position"], "{}", block);
+            assert_ne!(answer.text(), answer.before);
+        }
+        let shifted = translate(
+            dialect,
+            &[("dx", Json::Int(5))],
+            &program("G91 G53 X10."),
+            None,
+        );
+        assert_eq!(shifted.findings(), ["3 machine-position"]);
+    }
+    // The counter-spindle mirror of a lathe turns W round.
+    let lathe = ["G18 G21 G99 G54", "G0 X50. Z5.", "G53 W-10.", "G0 X40. Z4."];
+    let answer = run(
+        "mirror",
+        FANUC_LATHE,
+        &[("about", Json::from("z")), ("z0", Json::Int(0))],
+        &lathe,
+        None,
+    );
+    answer.refused(&["3 machine-distance"]);
+}
