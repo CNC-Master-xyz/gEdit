@@ -283,6 +283,16 @@ function displayTextAsWritten(re: RegExp, masked: string, line: string): string 
 }
 
 /**
+ * Whether `line` writes a parameter of the block above it (`Q200=2 ;CLEARANCE`, no block
+ * number): the control puts the name of the parameter behind it, and that describes no tool.
+ * Only where a block goes on over lines by a mark (`syntax.continuation`).
+ */
+function parameterOfBlockAbove(line: string, cp: CompiledProfile): boolean {
+  if (!cp.re.continuation) return false;
+  return tokenizeLine(line, cp).tokens.find((token) => token.kind !== 'whitespace')?.kind === 'variable';
+}
+
+/**
  * Classifies one line on its own. This is the only function that touches the text, and it
  * never looks at another line, which is what makes `applyChange` a splice.
  */
@@ -343,7 +353,7 @@ function classify(line: string, cp: CompiledProfile, spec: OutlineSpec): LineMar
   if (kind === 'comment' || kind === 'section') description = text;
   else {
     const span = commentTextOf(line, masked);
-    if (span !== null) description = stripMarkers(span, spec);
+    if (span !== null && !parameterOfBlockAbove(line, cp)) description = stripMarkers(span, spec);
   }
   if (description !== null && (description === '' || spec.commentFilter?.test(description) === true)) {
     description = null;

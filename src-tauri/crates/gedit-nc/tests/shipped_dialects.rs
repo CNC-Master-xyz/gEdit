@@ -1331,3 +1331,36 @@ fn the_speed_of_a_tap_that_m89_repeats_is_not_scaled() {
         .collect();
     assert_eq!(speeds, ["300", "500", "600", "900", "4000", "2000"]);
 }
+
+/// The control writes the name of a cycle parameter behind its value. In the lines before or
+/// after a tool call it is no description of the tool.
+#[test]
+fn the_name_of_a_cycle_parameter_is_no_tool_description() {
+    let program = [
+        "0 BEGIN PGM P MM",
+        "1 TOOL CALL 5 Z S300",
+        "2 CYCL DEF 200 DRILLING ~",
+        "   Q200=2 ;SET-UP CLEARANCE ~",
+        "   Q201=-20 ;DEPTH",
+        "3 L X+0 Y+0 R0 FMAX M99",
+        "4 TOOL CALL 6 Z S400",
+        "5 ; D12 CUTTER",
+        "6 TOOL CALL 7 Z S500 ; D8 DRILL",
+        "7 END PGM P MM",
+    ];
+    let answer = run("tool_list", KLARTEXT, &[], &program, None);
+    let tools: Vec<(&str, &str)> = answer
+        .payload
+        .get("rows")
+        .items()
+        .iter()
+        .map(|row| {
+            let text = |key: &str| row.get(key).as_str().unwrap_or("");
+            (text("tool"), text("description"))
+        })
+        .collect();
+    assert_eq!(
+        tools,
+        [("T5", ""), ("T6", "D12 CUTTER"), ("T7", "D8 DRILL")]
+    );
+}
