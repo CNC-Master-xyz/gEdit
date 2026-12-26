@@ -28,6 +28,7 @@ use crate::channels;
 use crate::code_entry::{self, CodeEntries};
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::geom::{self, Op, Refusal, WordRole, Wrote};
+use crate::in_force::InForce;
 use crate::json::{float_repr, py_repr, Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::machine;
@@ -1589,7 +1590,9 @@ fn run_text<'r>(run_reasons: &'r [(&'r str, &'r str)], reason: &str) -> Option<&
 /// A refusal or an information row as a finding (`geom::finding_of`, and the run's own
 /// reasons).
 pub fn finding_of(item: &Refusal, run_reasons: &[(&str, &str)]) -> Result<Json, String> {
+    let other = geom::way_text(item);
     if let Some(text) = run_text(run_reasons, &item.reason) {
+        let text = other.as_deref().unwrap_or(text);
         let mut out = Obj::new();
         out.insert("line", Json::Int(item.line));
         out.insert("severity", Json::from("error"));
@@ -1653,6 +1656,11 @@ pub trait PlaneParams {
     fn decimals(&self) -> Option<i64>;
 }
 
+/// Every place a move may start from, before a block has written one.
+fn anywhere() -> BTreeSet<String> {
+    ["X", "Y", "Z", "pole"].map(str::to_string).into()
+}
+
 fn arc_event(step: &Step) -> bool {
     step.events
         .iter()
@@ -1702,6 +1710,21 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     pub first_blocks: Vec<(usize, Refusal, Vec<Json>)>,
     pub approach: Option<usize>,
     pub join: Option<(usize, String)>,
+    /// What is in force on the ways that do not follow the text.
+    in_force: InForce,
+    /// The last line of the scope.
+    last: i64,
+    /// The first code above the selection that the database does not know, and its line.
+    unknown_above: Option<(String, i64)>,
+    /// The axes (and `pole`) on which the tool may stand somewhere else than in written order,
+    /// because another way comes to this block and no block since has written them.
+    elsewhere: BTreeSet<String>,
+    /// Where that way comes from, for a message.
+    elsewhere_from: String,
+    /// The words above the selection that may have moved an axis gEdit cannot place, by letter.
+    unplaced_above: BTreeMap<String, (String, i64)>,
+    /// The block above the selection that set or shifted the coordinate system, and its line.
+    shift_above: Option<(String, i64)>,
 }
 
 impl<'a, P: PlaneParams> PlaneRun<'a, P> {
@@ -1759,6 +1782,13 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             first_blocks: Vec::new(),
             approach: None,
             join: None,
+            in_force: InForce::default(),
+            last: i64::MAX,
+            unknown_above: None,
+            elsewhere: BTreeSet::new(),
+            elsewhere_from: String::new(),
+            shift_above: None,
+            unplaced_above: BTreeMap::new(),
         }
     }
 
@@ -1801,8 +1831,32 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             state = Some(next);
             geom::observe(&step, &mut self.tracker);
             geom::forget_after_call(&step, &mut self.tracker);
+            if self.selection {
+                if self.unknown_above.is_none() {
+                    self.unknown_above =
+                        geom::unknown_code(&step, &self.tracker).map(|code| (code, step.line));
+                }
+                for (axis, word, zero) in geom::unplaced_axes(&step, &self.tracker) {
+                    if zero {
+                        self.unplaced_above.remove(&axis);
+                    } else {
+                        self.unplaced_above.insert(axis, (word, step.line));
+                    }
+                }
+                match geom::shift_in(&step, &self.tracker) {
+                    Some(true) => self.shift_above = Some((quote(text), step.line)),
+                    Some(false) => self.shift_above = None,
+                    None => {}
+                }
+                if let Some(from) = self.in_force.arrives(step.line, i64::MIN, first - 1) {
+                    self.elsewhere = anywhere();
+                    self.elsewhere_from = self.in_force.origin(from);
+                }
+                self.settle_elsewhere(&step);
+            }
         }
         self.first = first;
+        self.last = first + lines.len() as i64 - 1;
         if self.selection {
             self.prime_selection(state, first);
         }
@@ -1822,8 +1876,131 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         }
         if self.selection && !self.blocks.is_empty() {
             self.end_selection(state);
+            self.settle_ways();
         }
         Ok(())
+    }
+
+    /// The axes a block writes: the tool stands there on every way.
+    fn settle_elsewhere(&mut self, step: &Step<'a>) {
+        for read in &step.reads {
+            if read.incremental == Some(false) {
+                self.elsewhere.remove(&read.axis);
+            }
+        }
+        if step.kind == "pole" {
+            self.elsewhere.remove("pole");
+        }
+    }
+
+    /// A block of a selection that the program also comes to from somewhere else: what it takes
+    /// from the block before it is not known.
+    fn judge_elsewhere(
+        &mut self,
+        step: &Step<'a>,
+        roles: &[WordRole<'a>],
+        block: &mut RunBlock,
+        written: &str,
+    ) {
+        if let Some(from) = self.in_force.arrives(step.line, self.first, self.last) {
+            self.elsewhere = anywhere();
+            self.elsewhere_from = self.in_force.origin(from);
+            // The tool also comes here from a block this run does not change.
+            self.outside = true;
+        }
+        if self.elsewhere.is_empty() || self.identity {
+            return;
+        }
+        let plane: &[&str] = if self.lathe_z { &["Z"] } else { &PLANE };
+        let open = plane.iter().any(|axis| self.elsewhere.contains(*axis));
+        let increment = roles.iter().any(|role| {
+            matches!(
+                role.role,
+                "point-inc" | "polar-angle-inc" | "polar-radius-inc"
+            ) && role
+                .axis
+                .as_deref()
+                .is_none_or(|axis| plane.contains(&axis))
+        });
+        let without = self.lathe_z
+            && self.plane_move(step, roles)
+            && !roles.iter().any(|role| {
+                matches!(role.role, "point" | "cycle-position") && role.axis.as_deref() == Some("Z")
+            });
+        let arc = step.arc.is_some() || arc_event(step);
+        if open && (arc || increment || without) {
+            let detail = format!("{}{}", geom::OTHER_WAY, self.elsewhere_from);
+            block.refuse("selection-start", written, &detail);
+        }
+        let needed = {
+            let read = geom::block_of(step, &self.tracker);
+            geom::needs(&read, roles, &self.op)
+        };
+        if let Some(axis) = needed.intersection(&self.elsewhere).next() {
+            block.refuse("position-unknown", written, axis);
+        }
+        self.settle_elsewhere(step);
+    }
+
+    /// What is in force around a selection and refuses the whole program: a code nobody knows, a
+    /// jump that does not say where it goes, and another modal state, a turned rotary axis, a
+    /// direction or a side on another way to a block that would change.
+    fn settle_ways(&mut self) {
+        let changes = |block: &RunBlock| !block.edits.is_empty();
+        let Some(first) = self.blocks.iter().position(changes) else {
+            return;
+        };
+        let lines = self.blocks.iter().filter(|b| changes(b)).map(|b| b.line);
+        let around = || self.in_force.unknown_in(lines);
+        if let Some((code, line)) = self.unknown_above.clone().or_else(around) {
+            let detail = format!("{}{} (line {})", geom::UNKNOWN_ABOVE, code, line);
+            self.refuse_at(first, "unknown-code", &detail);
+        }
+        let unplaced = self.unplaced_above.values().min_by_key(|(_, line)| *line);
+        if let Some((word, line)) = unplaced.cloned() {
+            let detail = format!("{}{} (line {})", geom::UNKNOWN_ABOVE, word, line);
+            self.refuse_at(first, "word-unknown", &detail);
+        }
+        if let Some(lost) = self.in_force.lost_into(self.first, self.last) {
+            let detail = format!("{}{} (line {})", geom::LOST_JUMP, lost.text, lost.line);
+            self.refuse_at(first, "jump", &detail);
+        }
+        if self.in_force.gave_up {
+            self.refuse_at(first, "jump", geom::TOO_MANY_WAYS);
+        }
+        if self.in_force.is_plain() {
+            return;
+        }
+        let rotary = geom::rotary_axes(&self.tracker);
+        for at in first..self.blocks.len() {
+            if !changes(&self.blocks[at]) {
+                continue;
+            }
+            let line = self.blocks[at].line;
+            for other in self.in_force.at(line) {
+                let from = other.origin.clone();
+                if !self.in_force.same_modes(line, &other, self.lathe_z) {
+                    self.refuse_at(at, "jump", &format!("{}{}", geom::OTHER_WAY, from));
+                }
+                if let Some(axis) = self.in_force.turned_on(line, &other, &rotary) {
+                    let detail = format!("{}{}|{}", geom::OTHER_WAY, axis, from);
+                    self.refuse_at(at, "rotary-word", &detail);
+                }
+                if self.swapping {
+                    let code = self.in_force.swapped_on(line, &other, self.blocks[at].arc);
+                    if let Some(code) = code {
+                        self.refuse_at(at, "selection-mode", &code);
+                    }
+                }
+            }
+        }
+    }
+
+    fn refuse_at(&mut self, at: usize, reason: &str, detail: &str) {
+        let block = &mut self.blocks[at];
+        let written = quote(&block.text);
+        block.refuse(reason, &written, detail);
+        block.refusals.sort_by_key(|r| reason_order(&r.reason));
     }
 
     /// A contour that a cycle above or below the scope names refuses the first block of the
@@ -2026,6 +2203,9 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         );
         if self.selection {
             self.selection_reasons(step, &mut block, &written);
+        }
+        if self.selection {
+            self.judge_elsewhere(step, &roles, &mut block, &written);
         }
         let mut moving = false;
         let passes = self.selection
@@ -3577,6 +3757,14 @@ pub fn plane_findings<P: PlaneParams>(
         }
         if let Some(first) = changed.first() {
             let line = first.line;
+            if let Some((shift, at)) = &run.shift_above {
+                let mut out = Obj::new();
+                out.insert("line", Json::Int(line));
+                out.insert("severity", Json::from("warning"));
+                out.insert("message", Json::Str(format!("{} (line {}) sets or shifts the coordinate system above the selection. The values of the form count in the coordinates of the selection, from the shifted zero point. Check the result.", shift, at)));
+                out.insert("reason", Json::from("shift-above"));
+                warnings.push((line, 2, Json::Obj(out)));
+            }
             for reason in ["climb-milling", "tool-nose"] {
                 if warning_applies(reason, run.name) {
                     warnings.push((line, 2, geom::warning_of(reason, line)?));
@@ -3660,6 +3848,11 @@ fn plane_run<P: PlaneParams>(
         &setup.params,
         run_reasons,
     );
+    if scope.selection {
+        let following = following_lines(context);
+        let program = whole_program(context, scope, setup.lines, following.as_deref());
+        run.in_force = InForce::read(&setup.cp, &setup.codes, &program.lines, program.first);
+    }
     run.walk(&scope.preceding, setup.lines, scope.first)?;
     let written = run.apply(setup.lines);
     if run.refused().is_empty() && (!run.exact || run.blocks.iter().any(|b| b.rounded != 0)) {
