@@ -407,12 +407,12 @@ columns as the turning one, with the differences in
 | Words | separated by spaces in the manual's own examples; gEdit also reads them packed | separated by spaces; gEdit also reads them packed | separated by spaces; packed single-letter words (`G1X10`) are read too |
 | Variables | `V1`…, system variables such as `VZOFZ`, and names of the program's own (`DIA1`) | `VC1`…, system variables such as `VZOFZ[1]`, and names of the program's own | `R1`…, `$` system variables (`$AA_IM[X]`), `DEF` variables and other names |
 | Continuation | a line that starts with `$` continues the block above it | a line that starts with `&` or `$` continues the block above it | — |
-| Tool call | the `T` word alone: three or four digits (station, offset; `T100` is station 1), or six (nose-radius set, station, offset), with three-digit offsets as a machine choice; not a `T` inside a cycle block, not station `00` | `T` (up to four digits) prepares the next tool, `M06` changes it | every `T` word except `T0`: `T3`, `T="NAME"`, `T1=5` for spindle 1; never a `T` inside a string. With tool management on, `T=5` is a magazine location, which gEdit shows as tool 5 |
+| Tool call | the `T` word alone: three or four digits (station, offset; `T100` is station 1), or six (nose-radius set, station, offset), with three-digit offsets as a machine choice; not a `T` inside a cycle block, not station `00`; on a lathe with a tool changer also `TL=`, `TD=` and `TS=` | `T` (up to four digits) prepares the next tool, `M06` changes it | every `T` word except `T0`: `T3`, `T="NAME"`, `T1=5` for spindle 1; never a `T` inside a string. With tool management on, `T=5` is a magazine location, which gEdit shows as tool 5 |
 | Axes | `X` `Z` `C` `Y`; `X` is a diameter, in incremental mode too. `U` and `W` are finish allowances, not incremental moves | `X` `Y` `Z` `A` `B` `C` `U` `V` `W`; no diameter axis | `X` `Z` `C` `Y`; `X` is a diameter while diameter programming is on, which is how a program is assumed to start |
 | Program start / end | `O` plus up to four letters or digits, on a line of its own / `M02`, `M30`, and `RTS` for a subprogram | `O` plus up to four letters or digits, on a line of its own / `M02`, `M30`, and `RTS` for a subprogram | the `%_N_NAME_MPF` or `%NAME_MPF` header or `PROC name` / `M30`, `M2`, and `M17` or `RET` for a subprogram |
 | Renumber defaults | start 10, step 10, no padding, at most 9999 and then it stops, restart at each `O` program, skip `$`, `%`, `O` and comment lines; a name such as `NLAP1` is never renumbered | start 10, step 10, no padding, at most 99999 and then it stops, restart at each `O` program, skip `$`, `&`, `%`, `O` and comment lines | start 10, step 10, no padding, at most 2147483647 (the control's limit) and then it stops (the control wants every number once), restart at each program start, skip `%`, `;`, `PROC`, `DEF` and `EXTERN` lines; a label is never renumbered |
 | Jumps that point at a block number | `GOTO N…`, `IF […] N…`, and a LAP call (`G85`–`G88`) whose shape starts at a numbered block; always a block of the program they stand in (`CALL O…` names a program, no block) | `GOTO N…` and `IF […] N…` | `GOTOF`, `GOTOB`, `GOTO` and `GOTOC` followed by `N…` or by a main block `:20`; a jump to a label goes by its name |
-| Code help entries | 196 codes (6 not verified yet) and 28 addresses | 436 codes (10 not verified yet) and 29 addresses | 372 codes (3 not verified yet) and 20 addresses, for turning and milling alike |
+| Code help entries | 204 codes (6 not verified yet) and 42 addresses | 436 codes (10 not verified yet) and 29 addresses | 372 codes (3 not verified yet) and 20 addresses, for turning and milling alike |
 
 **Heidenhain DIN/ISO** is not in these tables; its [own section](#heidenhain-diniso) says
 what it decides.
@@ -1102,12 +1102,58 @@ word has three, four, five or seven digits (`T100`, `T2000`, `T12345`, `T0102003
 six-digit word fits neither split and is not read as a tool change; Check Program warns about
 such a word in its *Tool word* check.
 
+**The tool words of a lathe with a tool changer.** Such a machine (MacTurn and Multus, for
+example) calls most tools with words of its own. gEdit reads them like this in the program
+map, `F7`, the tool list, Check Program and the time estimate:
+
+| Written | Read as |
+|---|---|
+| `TL=050607` | a call of tool 6 with offset 7 (nose radius set 5 in front). With *Three-digit offsets* the six digits are tool and offset: `TL=012112` is tool 12 with offset 112 |
+| `TD=010005 M423` (or `M323`, `M421`, `M321`) | a call of tool 5; the digits in front of the last four are the posture (a stored tool angle) |
+| `TD=010005` alone in its block | a call of tool 5 too (see below) |
+| `TS=010005` | a call of tool 5, which is in the turret already |
+| `TDG=`, `TG=`, `TSG=` | a call of a tool **group**. The control chooses the tool, so the program map shows the word as written and the tool list warns that it cannot name the tool |
+| `MT=0501`, and `TG=` or `TDG=` beside `MT=1` | only prepares the next tool; no call |
+| `M06`, `M321`, `M421` alone, `MTM=`, `MTS=`, `MG=`, `MGS=`, `TC=1`, `TDS=`, `OF=`, `TD=0` | no call |
+
+A blank beside the `=` changes nothing: `TD= 010005` and `TL = 050607` are the same calls. A
+value with a decimal point (`TD=12.5`) is a variable of your program and calls no tool.
+
+Five things to know:
+
+- **`TL=` has six digits on both kinds of machine**, so gEdit cannot see from the program how
+  they are split. Without a machine it reads two digits each, as for a `T` word:
+  `TL=012112` is then tool 21, not tool 12. If your machine has 200 or more offsets, choose
+  *Three-digit offsets* in its [*Tool word* setting](machines.md#okuma-the-unit-system-scales-every-number).
+- **A number gEdit cannot split or read** (`TL=12012` with two-digit offsets, `TL=V5`) is a call
+  of an unknown tool: the tool list warns, and no other tool gets its feeds and speeds. **Tool 0
+  is no call and gets no warning**, as for a `T` word. With *Three-digit offsets* that is also a
+  `TL=` whose tool digits are all zero, such as `TL=0607` or `TL=000607`; the feeds behind it
+  stay with the tool before. So choose that setting only if your machine writes three digits.
+- **`TD=` alone in its block counts as a call**, although the manuals disagree. One page of the
+  operation manual says the control stops with an alarm; its examples turn the turret with such
+  a block. gEdit counts it, because otherwise the feeds behind it would go to the tool before.
+- **`T` and one of these words in one block** (`T0202 TL=050607`): the manuals do not say which
+  tool the control takes, and one control stops with an alarm. gEdit does not choose: it is a
+  call of an unknown tool, and the tool list warns.
+- **`TD=`, `TDG=` or `TG=` beside a magazine word** is not counted as a call, also when `M423`
+  stands in the block. Magazine words are `MTM=` and `MTS=` with any value, and `MT=` with one
+  or two digits (the turret alone, `MT=1`). The manual of the tool magazine writes `MTM=0 TD=03`
+  to move a tool group in the magazine.
+
+This is read from the control manuals. Nothing was tried on a machine or with a real program
+of such a lathe.
+
+**Files for the control.** The DNC manual of the OSP-P300 takes file names of at most 16
+characters: capital letters and digits, a letter first, and an extension of at most three
+characters. A block may have at most 158 characters. gEdit checks neither when you save.
+
 On a two-turret machine the program map, `F7` and the tool list do not tell the turrets
 apart: `T0101` after `G13` and after `G14` are both station 1, and the tool list gives them
 one row.
 
-**Option words.** A word with a two-letter address in front of `=` that the control defines
-itself — `TL=2`, `CL=`, `CP=` — is an address and is coloured like one. Any other name in
+**Option words.** A word with an address of two or three letters in front of `=` that the control defines
+itself — `TL=050505`, `CL=`, `CP=` — is an address and is coloured like one. Any other name in
 front of an `=` is a local variable of the program (`DIA1=50`), and the hover says so.
 Option M codes have four digits (`M1292`).
 
@@ -1186,8 +1232,8 @@ help either leaves them out or marks them as not verified:
   their `F` is a feed per minute whatever the feed mode; the Y-axis mode and coordinate conversion (`G136`–`G138`, where `X`
   is a radius), the spindle selection `G140`/`G141` and the program coordinate systems
   `G15`/`G16` are explained;
-- the G-code macro calls `G171`–`G176` and `G205`–`G214`: the map lists them as calls, and the
-  code help has no entry for them (`G161`–`G170` are explained);
+- the G-code macro calls `G172`–`G176` and `G205`–`G214`: the map lists them as calls, and the
+  code help has no entry for them (`G161`–`G171` are explained);
 - schedule programs (`.SDF`, `PSELECT`).
 
 M-codes the database does not describe are machine functions set up by the builder; they are

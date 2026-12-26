@@ -1518,3 +1518,212 @@ fn a_speed_changed_before_a_cycle_of_a_called_klartext_program_gets_a_warning() 
         none
     );
 }
+
+/// An Okuma lathe with a tool changer: `call` after a drilling cycle and a cut with T1.
+fn after_t1(call: &str) -> [String; 12] {
+    [
+        "T0101",
+        "G94",
+        "M110",
+        "SB=1000 M13",
+        "G00 X60 Z5 C0",
+        "G01 X50 Z-10 F100",
+        "G181 X50 Z-12 C0 K3 F120",
+        call,
+        "G180",
+        "G00 X60 Z5",
+        "G01 X50 Z-10 F50",
+        "M02",
+    ]
+    .map(str::to_string)
+}
+
+/// The words of the tool changer were not read as tool calls: the tool list gave the feed of
+/// the new tool to T1, Check Program saw no tool change and the time went to T1.
+#[test]
+fn an_okuma_tool_changer_word_calls_its_tool_in_every_report() {
+    for (call, tool, offset) in [
+        ("TD=010005 M423", "T5", ""),
+        ("TD=010005M423", "T5", ""),
+        ("TS=010005", "T5", ""),
+        ("TL=050505", "T5", "05"),
+        ("TL= 050505", "T5", "05"),
+        ("TD= 010005 M423", "T5", ""),
+        ("TD = 010005 M423", "T5", ""),
+        ("TS =010005", "T5", ""),
+    ] {
+        let program = after_t1(call);
+        let program: Vec<&str> = program.iter().map(String::as_str).collect();
+        let list = run("tool_list", OKUMA, &[], &program, None).payload;
+        let rows: Vec<[&str; 3]> = list
+            .get("rows")
+            .items()
+            .iter()
+            .map(|row| ["tool", "offsets", "feed"].map(|key| row.get(key).as_str().unwrap_or("")))
+            .collect();
+        assert_eq!(
+            rows,
+            [["T1", "01", "100-120 /min"], [tool, offset, "50 /min"]],
+            "{}",
+            call
+        );
+
+        let checks = run("program_checks", OKUMA, &[], &program, None).payload;
+        let ids: Vec<&str> = checks
+            .get("rows")
+            .items()
+            .iter()
+            .filter_map(|row| row.get("checkId").as_str())
+            .collect();
+        assert!(
+            ids.contains(&"toolChangeInCycle"),
+            "{}: {}",
+            call,
+            checks.dump()
+        );
+
+        let time = run("time_estimate", OKUMA, &[], &program, None).payload;
+        let message = time.get("message").as_str().unwrap_or("");
+        assert!(message.contains("2 tools"), "{}: {}", call, message);
+    }
+}
+
+/// A tool group: the control chooses the tool, so its feed and time belong to no numbered one.
+#[test]
+fn an_okuma_tool_group_is_a_change_without_a_tool_number() {
+    for call in ["TDG=010012 M423", "TG=05 OG=1", "TSG=010012", "TL=V5"] {
+        let program = after_t1(call);
+        let program: Vec<&str> = program.iter().map(String::as_str).collect();
+        let list = run("tool_list", OKUMA, &[], &program, None).payload;
+        assert_eq!(list.get("rows").items().len(), 1, "{}", call);
+        let text = list.dump();
+        let word = call.split(' ').next().unwrap();
+        assert!(text.contains("100-120 /min"), "{}: {}", call, text);
+        assert!(
+            text.contains(&format!("cannot read ({}): 1 feed (F50)", word)),
+            "{}: {}",
+            call,
+            text
+        );
+        let time = run("time_estimate", OKUMA, &[], &program, None).payload;
+        let message = time.get("message").as_str().unwrap_or("");
+        assert!(message.contains("2 tools"), "{}: {}", call, message);
+    }
+}
+
+/// `MT=` and the magazine words prepare or move a tool and call none.
+#[test]
+fn an_okuma_word_that_prepares_a_tool_calls_none() {
+    for call in [
+        "MT=0501",
+        "MT=1 TDG=0012",
+        "TG=05 MT=01",
+        "MTM=0 TD=03",
+        "MTS=5",
+        "TC=1",
+        "TDS=02",
+        "TD=0 M323",
+        "M321",
+    ] {
+        let program = after_t1(call);
+        let program: Vec<&str> = program.iter().map(String::as_str).collect();
+        let list = run("tool_list", OKUMA, &[], &program, None).payload;
+        assert_eq!(list.get("rows").items().len(), 1, "{}", call);
+        assert!(!list.dump().contains("cannot read"), "{}", call);
+        let checks = run("program_checks", OKUMA, &[], &program, None).payload;
+        assert!(!checks.dump().contains("toolChangeInCycle"), "{}", call);
+    }
+}
+
+/// Two words without a readable number, or a plain `T` beside a word of the tool changer: the
+/// tool list warned or took one of them, and the time estimate gave the time to T1.
+#[test]
+fn an_okuma_block_with_two_tool_words_is_an_unknown_tool_in_every_report() {
+    for (call, written) in [
+        ("TDG=010012 TSG=010013", "TDG=010012 TSG=010013"),
+        ("TL=V1 TD=V2", "TL=V1 TD=V2"),
+        ("TL=12012 TDG=05", "TL=12012 TDG=05"),
+        ("TL=050607 T0202", "TL=050607 T0202"),
+        ("T0202 M08 TL = 050607", "T0202 TL = 050607"),
+        ("TD=010005 T0202", "TD=010005 T0202"),
+        ("T0000 TL=050607", "T0000 TL=050607"),
+        ("T0001 TL=050607", "T0001 TL=050607"),
+    ] {
+        let program = after_t1(call);
+        let program: Vec<&str> = program.iter().map(String::as_str).collect();
+        let list = run("tool_list", OKUMA, &[], &program, None).payload;
+        assert_eq!(list.get("rows").items().len(), 1, "{}", call);
+        let text = list.dump();
+        assert!(text.contains("100-120 /min"), "{}: {}", call, text);
+        assert!(
+            text.contains(&format!("cannot read ({}): 1 feed (F50)", written)),
+            "{}: {}",
+            call,
+            text
+        );
+        let time = run("time_estimate", OKUMA, &[], &program, None).payload;
+        let message = time.get("message").as_str().unwrap_or("");
+        assert!(message.contains("2 tools"), "{}: {}", call, message);
+        assert!(time.dump().contains(written), "{}: {}", call, time.dump());
+        let checks = run("program_checks", OKUMA, &[], &program, None).payload;
+        assert!(
+            checks.dump().contains("toolChangeInCycle"),
+            "{}: {}",
+            call,
+            checks.dump()
+        );
+    }
+}
+
+/// The program loads an unknown tool and then T1 again: Check Program took the second `T0101`
+/// for the tool that was still in the turret.
+#[test]
+fn a_tool_after_an_unknown_okuma_tool_is_a_change() {
+    let program = [
+        "T0101",
+        "G94",
+        "M110",
+        "SB=1000 M13",
+        "T0101 TL=050607",
+        "G00 X60 Z5 C0",
+        "G181 X50 Z-12 C0 K3 F120",
+        "T0101",
+        "G180",
+        "M02",
+    ];
+    let checks = run("program_checks", OKUMA, &[], &program, None).payload;
+    assert!(
+        checks.dump().contains("toolChangeInCycle"),
+        "{}",
+        checks.dump()
+    );
+}
+
+/// No tool number has a decimal point: `TD=12.5` is a variable of the program, and the feeds
+/// behind it stay with the tool that is in the turret.
+#[test]
+fn an_okuma_tool_word_with_a_decimal_point_calls_no_tool() {
+    for line in [
+        "TD=12.5",
+        "TS=100.",
+        "TL=050607.",
+        "TL=100.5",
+        "TD = 12.5",
+        "TDG=12.5",
+    ] {
+        let program = after_t1(line);
+        let program: Vec<&str> = program.iter().map(String::as_str).collect();
+        let list = run("tool_list", OKUMA, &[], &program, None).payload;
+        let feeds: Vec<&str> = list
+            .get("rows")
+            .items()
+            .iter()
+            .filter_map(|row| row.get("feed").as_str())
+            .collect();
+        assert_eq!(feeds, ["50-120 /min"], "{}", line);
+        assert!(!list.dump().contains("cannot read"), "{}", line);
+        let time = run("time_estimate", OKUMA, &[], &program, None).payload;
+        let message = time.get("message").as_str().unwrap_or("");
+        assert!(message.contains("1 tool"), "{}: {}", line, message);
+    }
+}

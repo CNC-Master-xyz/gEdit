@@ -39,6 +39,7 @@ import { MAX_SNIFF_LINES, detectProfile, detectResult } from '$lib/core/profiles
 import { validateProfile } from '$lib/core/profiles/validate';
 import { OutlineIndex } from '$lib/core/profiles/outline';
 import { maskComments } from '$lib/core/nc/mask';
+import { ModalInterpreter } from '$lib/core/nc/modal';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import { parseNumber } from '$lib/core/nc/numbers';
 import { modalGroupsOf } from '$lib/core/codes/resolve';
@@ -46,6 +47,7 @@ import { applyMachine, effectiveMachine, noMachine } from '$lib/core/machines/ef
 import { readingsOf, resolveValue, valueOf } from '$lib/core/machines/numbers';
 import { BUILTIN_CODE_DB_JSON } from '$lib/data/codes';
 import { BUILTIN_PROFILE_JSON } from '$lib/data/profiles';
+import { ctx } from '../../../../tests/unit/helpers/modalIndex';
 import { FIXTURES_DIR, listFixtures, openFixture } from '../../../../tests/unit/helpers/fixtures';
 import type { CompiledProfile, NumberInputPreset, Profile } from '$lib/core/profiles/types';
 import type { MachineConfig, MachineParams, NumberClass, NumberInput } from '$lib/core/machines/types';
@@ -617,6 +619,115 @@ describe('the turret tool rule', () => {
       [5, '3', 'T3'],
     ]);
     expect(index.toolLines()).toEqual([1, 3, 5]);
+  });
+
+  // The tool words of a lathe with a tool changer (okuma-p300s-additions.md). `null`: a tool
+  // call whose tool is not known; `false`: no tool call.
+  const CHANGER: [string, string | null | false, string | null | false][] = [
+    // line, two-digit offsets, three-digit offsets
+    ['TL=050505', '05', '050'],
+    ['TL=012112', '21', '012'],
+    ['TL=0707', '07', false],
+    ['TL=02012212', null, '012'],
+    ['TL=12012', null, '12'],
+    ['TL=505', '5', null],
+    ['TL=05', null, null],
+    ['TL=V5', null, null],
+    ['TL=000005', false, false],
+    ['TL=070707 BT=0 BA=90 G52', '07', '070'],
+    ['TD=010005 M423', '0005', '0005'],
+    ['TD=010005 M323', '0005', '0005'],
+    ['TD=010005M423', '0005', '0005'],
+    ['TD=01020123 M423', '0123', '0123'],
+    ['TD=7 M423', '7', '7'],
+    ['TD=010003', '0003', '0003'],
+    ['MT=0501 TD=0009 M421', '0009', '0009'],
+    ['TD=[V1+2] M423', null, null],
+    ['TD=0 M323', false, false],
+    ['TS=020007 BT=1', '0007', '0007'],
+    ['TDG=010012 M423', null, null],
+    ['TG=05 OG=1', null, null],
+    ['TSG=020012', null, null],
+    // A blank beside the `=`, as two manuals print it.
+    ['TL= 050607', '06', '050'],
+    ['TL = 050607', '06', '050'],
+    ['TD= 010005 M423', '0005', '0005'],
+    ['TD = 010005 M423', '0005', '0005'],
+    ['TD =010005', '0005', '0005'],
+    ['TS= 7', '7', '7'],
+    ['TS = 20010005', '0005', '0005'],
+    ['TDG= 010012 M423', null, null],
+    // Two words whose tool is not known.
+    ['TDG=010012 TSG=010013', null, null],
+    ['TL=V1 TD=V2', null, null],
+    // A plain `T` word in the same block: no manual says which one counts.
+    ['T0202 TL=050607', null, null],
+    ['TL=050607 T0202', null, null],
+    ['T0000 TL=050607', null, null],
+    ['TD=010005 T0202', null, null],
+    ['TL=V5 T0202', null, null],
+    // No tool number has a decimal point: a variable of the program.
+    ['TD=12.5', false, false],
+    ['TS=100.', false, false],
+    ['TL=050607.', false, false],
+    ['TL=100.5', false, false],
+    ['TD= 12.5', false, false],
+    ['TDG=12.5', false, false],
+    ['TD=12.5 T0202', '02', false],
+    ['TL=100.5 T0202', '02', false],
+    ['MT=01 TG=05 T0202', '02', false],
+    // Prepared or moved in the magazine, not called.
+    ['MT=0501', false, false],
+    ['MT=1 TDG=0012', false, false],
+    ['TG=05 MT=01', false, false],
+    ['MTM=0 TD=03', false, false],
+    ['MTM=0 TDG=0012', false, false],
+    ['MTS=5', false, false],
+    ['MG=4', false, false],
+    ['TC=1', false, false],
+    ['TDS=02', false, false],
+    ['OF=05', false, false],
+    ['M06', false, false],
+    ['M321', false, false],
+    ['(TL=050505)', false, false],
+  ];
+
+  it.each([['offset2', 1], ['offset3', 2]] as const)('reads the tool words of a tool changer with %s', (choice, column) => {
+    const params = { ...noMachine(okuma.profile).params, variants: { toolWord: choice } };
+    const applied = applyMachine(okuma.profile, machineWith(params));
+    const index = new OutlineIndex(compileProfile(applied.profile));
+    for (const row of CHANGER) {
+      index.reset(['T0301', row[0]]);
+      const item = index.items().find((found) => found.line === 2 && found.kind === 'tool');
+      expect(item === undefined ? false : (item.tool ?? null), row[0]).toBe(row[column]);
+    }
+  });
+
+  // The modal state (current state, back plot, F7) knows the same tool as the program map: an
+  // unknown one is not the tool before it.
+  it.each([
+    ['TDG=010012 TSG=010013', 'TDG=010012 TSG=010013'],
+    ['TL=V1 TD=V2', 'TL=V1 TD=V2'],
+    ['T0202 G96 TL=050607', 'T0202 TL=050607'],
+    ['TL = 050607 T0202', 'TL = 050607 T0202'],
+    ['T0000 TL=050607', 'T0000 TL=050607'],
+  ])('knows no tool after %s, and names what is written', (line, written) => {
+    const index = new OutlineIndex(okuma);
+    index.reset(['T0101', line]);
+    expect(index.items().find((item) => item.line === 2)?.text).toBe(written);
+    const { cp, db } = ctx(OKUMA);
+    const interp = new ModalInterpreter(cp, db);
+    for (const [at, text] of ['T0101', line].entries()) interp.update(tokenizeLine(text, cp).tokens, at + 1, maskComments(text, cp));
+    expect(interp.state().tool).toEqual({ station: '', written, line: 2 });
+  });
+
+  it('gives the machining centre none of the tool words of a lathe', () => {
+    const mill = compiled('okuma-osp-mill');
+    expect(mill.profile.toolCall.trigger).not.toContain('TL');
+    expect(mill.profile.machineParams?.variants ?? []).toEqual([]);
+    const index = new OutlineIndex(mill);
+    index.reset(CHANGER.map((row) => row[0]).filter((line) => line !== 'M06'));
+    expect(index.items().filter((item) => item.kind === 'tool')).toEqual([]);
   });
 
   it('puts one program-map row on every turret change of the fixtures, and none on a cycle T', () => {

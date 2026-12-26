@@ -787,88 +787,190 @@ fn unread_word(
             .is_some_and(|token| matches!(token.kind, Kind::Variable | Kind::Expression))
     };
     let part = |from: usize, to: usize| -> String {
-        masked[from.min(masked.len())..to.min(masked.len())]
+        let text: String = masked[from.min(masked.len())..to.min(masked.len())]
             .iter()
-            .collect()
+            .collect();
+        strip(&text).to_string()
     };
-    for (at, token) in words.iter().enumerate() {
-        if token.kind != Kind::Word {
-            continue;
+    let address_of = |token: &Token| match token.kind {
+        Kind::Word => upper(token.address.as_deref().unwrap_or("")),
+        _ => String::new(),
+    };
+    // Where the value of a tool word ends, and where the whole word ends; `None` for a word
+    // that has none.
+    let ends_of = |at: usize| -> Option<(usize, usize)> {
+        let token = words[at];
+        if token.value.is_some() {
+            return Some((token.end, token.end));
         }
-        let found = upper(token.address.as_deref().unwrap_or(""));
-        // Sinumerik `T1=…`: the tool of spindle 1.
-        let numbered = found
-            .strip_prefix(address)
-            .is_some_and(|rest| all_digits(rest) && token.text.contains('='));
-        if found != address && !numbered {
-            continue;
-        }
-        // Where the value ends, and where the whole word ends.
-        let (to, end) = match (&token.value, &token.value_text) {
-            (Some(_), _) => {
-                // A number. Only a profile that keeps the `T` for a later line has to know
-                // that its pattern cannot read it: else it would keep the tool before.
-                let tool_from = cp.profile.get("toolCall").get("toolFrom").as_str();
-                if !matches!(tool_from, Some("same-line-or-last" | "last-before")) {
-                    return None;
-                }
-                let read = cp.patterns.tool.as_ref().is_some_and(|pattern| {
-                    pattern.search(masked).is_some_and(|found| {
-                        pattern
-                            .group_index("tool")
-                            .and_then(|group| found.group(group))
-                            .is_some_and(|(start, end)| end > start)
-                    })
-                });
-                return (!read).then(|| UnreadTool {
-                    written: strip(&part(token.start, token.end)).to_string(),
-                    probe: masked.to_vec(),
-                });
-            }
-            (None, Some(value)) => {
-                let quoted = value.len() >= 2 && value.starts_with('"') && value.ends_with('"');
-                if quoted && !is_operator(at + 1, "<") {
-                    return None;
-                }
-                let mut last = at;
+        if token.value_text.is_some() {
+            let mut last = at;
+            while is_operator(last + 1, "<") {
                 while is_operator(last + 1, "<") {
-                    while is_operator(last + 1, "<") {
-                        last += 1;
-                    }
-                    if last + 1 < words.len() {
-                        last += 1;
-                    }
-                }
-                (token.end, words[last].end)
-            }
-            (None, None) => {
-                // `T#[#1]`, `T=#5`: the value is a token of its own.
-                let adjacent =
-                    is_value(at + 1) && words.get(at + 1).is_some_and(|w| w.start == token.end);
-                let mut last = if adjacent {
-                    at
-                } else if is_operator(at + 1, "=") && at + 2 < words.len() {
-                    at + 1
-                } else {
-                    continue;
-                };
-                last += 1;
-                while is_value(last + 1) && words[last + 1].start == words[last].end {
                     last += 1;
                 }
-                (words[last].end, words[last].end)
+                if last + 1 < words.len() {
+                    last += 1;
+                }
             }
+            return Some((token.end, words[last].end));
+        }
+        // `T#[#1]`, `T=#5`: the value is a token of its own.
+        let adjacent = is_value(at + 1) && words.get(at + 1).is_some_and(|w| w.start == token.end);
+        let mut last = if adjacent {
+            at
+        } else if is_operator(at + 1, "=") && at + 2 < words.len() {
+            at + 1
+        } else {
+            return None;
         };
-        // `T1111`, however the word was written (`T=V5`, `T1=R5`).
-        let mut probe = masked[..token.start.min(masked.len())].to_vec();
+        last += 1;
+        while is_value(last + 1) && words[last + 1].start == words[last].end {
+            last += 1;
+        }
+        Some((words[last].end, words[last].end))
+    };
+    // `T1111`, however the word was written (`T=V5`, `T1=R5`).
+    let numbered_at = |line: &[char], start: usize, to: usize| -> Vec<char> {
+        let mut probe = line[..start.min(line.len())].to_vec();
         probe.extend(address.chars().chain(PROBE_NUMBER.chars()));
-        probe.extend_from_slice(&masked[to.min(masked.len())..]);
+        probe.extend_from_slice(&line[to.min(line.len())..]);
+        probe
+    };
+
+    // Okuma lathe `TL=050607`, `TDG=010012`: the words with letters behind the address that
+    // call a tool.
+    let calls = named_calls(&words, masked, cp, address);
+    if !calls.is_empty() {
+        let plain: Vec<usize> = (0..words.len())
+            .filter(|at| address_of(words[*at]) == address && ends_of(*at).is_some())
+            .collect();
+        // One of them alone, or more: the first number counts. Next to a plain `T` word
+        // (`T0202 TL=050607`) no manual says which tool the control takes, so neither counts.
+        if plain.is_empty() && pattern_reads(masked, cp) {
+            return None;
+        }
+        let mut both: Vec<usize> = plain.iter().chain(&calls).copied().collect();
+        both.sort_unstable();
+        let written: Vec<String> = both
+            .iter()
+            .map(|at| {
+                let end = ends_of(*at).map_or(words[*at].end, |(_, end)| end);
+                part(words[*at].start, end)
+            })
+            .collect();
+        let mut probe = masked.to_vec();
+        for at in plain.iter().rev() {
+            if let Some((to, _)) = ends_of(*at) {
+                probe = numbered_at(&probe, words[*at].start, to);
+            }
+        }
         return Some(UnreadTool {
-            written: strip(&part(token.start, end)).to_string(),
+            written: written.join(" "),
             probe,
         });
     }
+
+    for (at, token) in words.iter().enumerate() {
+        let found = address_of(token);
+        let Some(rest) = found.strip_prefix(address) else {
+            continue;
+        };
+        // Sinumerik `T1=…`: the tool of spindle 1.
+        let numbered = all_digits(rest) && token.text.contains('=');
+        if !rest.is_empty() && !numbered {
+            continue;
+        }
+        if token.value.is_some() {
+            // A number. Only a profile that keeps the `T` for a later line has to know that
+            // its pattern cannot read it: else it would keep the tool before.
+            if !kept_for_later(cp) {
+                return None;
+            }
+            return (!pattern_reads(masked, cp)).then(|| UnreadTool {
+                written: part(token.start, token.end),
+                probe: masked.to_vec(),
+            });
+        }
+        let quoted = token.value_text.as_deref().is_some_and(|value| {
+            value.len() >= 2 && value.starts_with('"') && value.ends_with('"')
+        });
+        if quoted && !is_operator(at + 1, "<") {
+            return None;
+        }
+        let Some((to, end)) = ends_of(at) else {
+            continue;
+        };
+        return Some(UnreadTool {
+            written: part(token.start, end),
+            probe: numbered_at(masked, token.start, to),
+        });
+    }
     None
+}
+
+/// The `T` is kept for a later line (`toolFrom: same-line-or-last`, `last-before`).
+fn kept_for_later(cp: &CompiledProfile) -> bool {
+    let tool_from = cp.profile.get("toolCall").get("toolFrom").as_str();
+    matches!(tool_from, Some("same-line-or-last" | "last-before"))
+}
+
+/// The words of the tool address with letters behind it that make their line a tool line
+/// (Okuma lathe `TL=050607`, `TDG=010012`): with every tool word taken out the trigger does not
+/// match, with this one alone it does. So `MT=1 TDG=0012`, which only prepares, is none.
+fn named_calls(
+    words: &[&Token],
+    masked: &[char],
+    cp: &CompiledProfile,
+    address: &str,
+) -> Vec<usize> {
+    let tool_words: Vec<(usize, bool)> = words
+        .iter()
+        .enumerate()
+        .filter(|(_, token)| token.kind == Kind::Word)
+        .filter_map(|(at, token)| {
+            let found = upper(token.address.as_deref().unwrap_or(""));
+            let rest = found.strip_prefix(address)?;
+            let named = !rest.is_empty() && rest.chars().all(|c| c.is_ascii_uppercase());
+            Some((at, named))
+        })
+        .collect();
+    if !tool_words.iter().any(|(_, named)| *named) || kept_for_later(cp) {
+        return Vec::new();
+    }
+    let Some(trigger) = &cp.patterns.tool_trigger else {
+        return Vec::new();
+    };
+    let triggers = |kept: Option<usize>| {
+        let mut line = masked.to_vec();
+        for (at, _) in tool_words.iter().filter(|(at, _)| Some(*at) != kept) {
+            let token = words[*at];
+            for slot in line.iter_mut().take(token.end).skip(token.start) {
+                *slot = ' ';
+            }
+        }
+        trigger.is_match(&line)
+    };
+    if triggers(None) {
+        return Vec::new();
+    }
+    tool_words
+        .iter()
+        .filter(|(at, named)| *named && triggers(Some(*at)))
+        .map(|(at, _)| *at)
+        .collect()
+}
+
+/// True when the profile's `tool` pattern reads a tool number on the line.
+fn pattern_reads(masked: &[char], cp: &CompiledProfile) -> bool {
+    cp.patterns.tool.as_ref().is_some_and(|pattern| {
+        pattern.search(masked).is_some_and(|found| {
+            pattern
+                .group_index("tool")
+                .and_then(|group| found.group(group))
+                .is_some_and(|(start, end)| end > start)
+        })
+    })
 }
 
 /// Klartext `TOOL CALL Q5`: a variable where the tool call's trigger wants the number.

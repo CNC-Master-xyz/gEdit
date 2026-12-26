@@ -66,6 +66,13 @@
             "title": "Description",
             "description": "A sentence shown in hover.",
             "type": "string"
+          },
+          "review": {
+            "title": "Review",
+            "description": "\"pending\" for an address written from the manuals and not reviewed yet. It changes nothing gEdit shows or computes.",
+            "enum": [
+              "pending"
+            ]
           }
         }
       }
