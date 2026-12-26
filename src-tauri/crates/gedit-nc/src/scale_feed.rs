@@ -1585,7 +1585,15 @@ fn scale_token(
         return Ok(None);
     }
 
-    let (fmt, whole) = params.numbers.format_for(token);
+    let class = reading.number_class(token, flags, entries, in_force, scene.block_tokens);
+    let numbers = params.numbers.for_word(machine::point_changes(
+        literal,
+        class.as_deref(),
+        &reading.effective,
+        reading.profile,
+        &reading.units,
+    ));
+    let (fmt, whole) = numbers.format_for(token);
     let clamped = clamp(
         &scaled,
         effective.as_ref(),
@@ -1600,7 +1608,7 @@ fn scale_token(
         limited,
         Some(literal),
         fmt,
-        params.numbers.decimal_point_significant,
+        numbers.decimal_point_significant,
     )?;
 
     // A feed of zero is not a slow feed, it is a block that does not cut.
@@ -1614,7 +1622,7 @@ fn scale_token(
                     trim(&params.percent),
                     value_text,
                     trim(&exact_value_of_text(limited)?),
-                    params.numbers.result_precision(token),
+                    numbers.result_precision(token),
                     new_text
                 ),
                 " Ask for more decimal places to scale it.",
@@ -1636,7 +1644,6 @@ fn scale_token(
     // again, where the point does not change what the number is worth on this machine.
     if stored_feed(&new_text, params.stored_feed_max).is_some() {
         let pointed = format!("{}.", new_text);
-        let class = reading.number_class(token, flags, entries, in_force, scene.block_tokens);
         if !literal.has_point && !reading.same_with_point(&new_text, &pointed, class.as_deref()) {
             counts.skip("stored");
             findings.add(
@@ -1678,7 +1685,7 @@ fn scale_token(
                     trim(&params.percent),
                     value_text,
                     trim(&exact),
-                    params.numbers.result_precision(token),
+                    numbers.result_precision(token),
                     new_text
                 ),
             );
@@ -1706,7 +1713,7 @@ fn scale_token(
             format!(
                 "{} would become {}; the {} ({}) was used instead{}.",
                 word,
-                params.numbers.write(&scaled, token)?.0,
+                numbers.write(&scaled, token)?.0,
                 clamped.label,
                 limit,
                 written
@@ -1728,7 +1735,7 @@ fn scale_token(
                     word,
                     new_text,
                     trim(&exact),
-                    params.numbers.result_precision(token)
+                    numbers.result_precision(token)
                 ),
             );
         }

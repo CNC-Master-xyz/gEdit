@@ -96,6 +96,16 @@ impl NumberFormat {
         }
     }
 
+    /// The format for a word whose own reading is known: `point_changes` says that the word is
+    /// worth something else with a decimal point ([`crate::machine::point_changes`]). The
+    /// profile's flag speaks for the lengths only.
+    pub fn for_word(&self, point_changes: bool) -> NumberFormat {
+        NumberFormat {
+            decimal_point_significant: self.decimal_point_significant || point_changes,
+            ..self.clone()
+        }
+    }
+
     /// The number format for this value, and whether it had to be kept whole.
     pub fn format_for(&self, token: &Token) -> (&Json, bool) {
         let fixed = matches!(self.decimals, Decimals::Count(count) if count > 0);

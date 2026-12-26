@@ -84,14 +84,26 @@ fn run(
     program: &[&str],
     selection: Option<(usize, usize)>,
 ) -> Answer {
-    let resolved =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/resolved");
     // An Okuma number is not read without the unit system of its machine.
     let machine = if dialect == OKUMA {
         "preset-okuma-1mm"
     } else {
         "defaults"
     };
+    run_on(command, dialect, machine, params, program, selection)
+}
+
+/// [`run`] on the machine whose recorded settings are called `machine`.
+fn run_on(
+    command: &str,
+    dialect: &str,
+    machine: &str,
+    params: &[(&str, Json)],
+    program: &[&str],
+    selection: Option<(usize, usize)>,
+) -> Answer {
+    let resolved =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/resolved");
     let effective = load(&resolved.join(format!("effective/{}/{}.json", dialect, machine)));
     let codes = effective.get("codes").as_str().expect("codes");
     let codes = load(&resolved.join(format!("codes/{}.json", codes)));
@@ -937,4 +949,44 @@ fn a_stored_cycle_keeps_its_levels_when_the_distance_mode_changes() {
     // A depth counted from an R point that a later block moves in the other mode.
     let moved = program("G91 G98 G81 X10. Y5. Z-12. R-48. F300.", "G90 X20. R3.");
     expand(FANUC, &moved, None).refused(&["4 param-unknown"]);
+}
+
+// ---------------------------------------------------------------------------
+// The reading of a feed without a decimal point
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_feed_counted_in_steps_gets_no_decimal_point() {
+    // Haas (operating manual 96-0107, 2006, p. 184 and 191): setting 162 decides how `X50` is
+    // read, setting 77 how `F1000` is. With 162 on and 77 off, `X50` is 50 mm and the feed is
+    // counted in steps of 0.0001 mm/min: `F1000001` is 100.0001 mm/min, and `F955001.0` would
+    // be 955001.
+    let program = ["G90 G21 G94 G17 G54", "G1 X10 F1000001", "G1 X20 F1000001."];
+    let scaled = |dialect: &str, machine: &str, program: &[&str]| {
+        let params = [
+            ("percent", Json::from("95.5")),
+            ("decimals", Json::from("1")),
+        ];
+        run_on("scale_feed", dialect, machine, &params, program, None)
+            .text()
+            .to_string()
+    };
+    for machine in ["preset-setting-162-on", "preset-setting-162-off"] {
+        assert_eq!(
+            scaled(HAAS, machine, &program),
+            "G90 G21 G94 G17 G54\nG1 X10 F955001\nG1 X20 F955001.0"
+        );
+    }
+    // A Fanuc lathe without a chosen machine: its lengths are read as written by default,
+    // and three of its four settings count a feed per revolution in steps of 0.0001 mm.
+    let turning = ["G18 G21 G99 G54", "G1 Z-10. F2501", "G1 Z-20. F0.25"];
+    assert_eq!(
+        scaled(FANUC_LATHE, "defaults", &turning),
+        "G18 G21 G99 G54\nG1 Z-10. F2388\nG1 Z-20. F0.2"
+    );
+    // Where every number is as written, the point changes nothing.
+    assert_eq!(
+        scaled(FANUC, "preset-calculator", &program[..2]),
+        "G90 G21 G94 G17 G54\nG1 X10 F955001.0"
+    );
 }
