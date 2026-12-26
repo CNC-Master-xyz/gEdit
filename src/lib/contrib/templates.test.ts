@@ -19,6 +19,7 @@ const fake = vi.hoisted(() => ({
   shown: [] as { text: string; error: boolean }[],
   changed: null as unknown,
   activeId: null as unknown,
+  dialects: {} as Record<string, string>,
 }));
 
 vi.mock('$lib/stores/documents', async (original) => {
@@ -34,7 +35,7 @@ vi.mock('$lib/app/templateService', async (original) => {
     ...actual,
     templates: {
       list: (id: string) => fake.lists[id] ?? [],
-      dialectOf: (id: string) => (fake.lists[id] ? 'demo' : null),
+      dialectOf: (id: string) => (fake.lists[id] ? (fake.dialects[id] ?? 'demo') : null),
       favorites: () => fake.stars,
       setFavorite: () => {},
       render: () => ({ ok: false, errors: {} }),
@@ -60,7 +61,7 @@ vi.mock('$lib/app/status', () => ({
   status: { show: (text: string, o?: { error?: boolean }) => fake.shown.push({ text, error: o?.error === true }) },
 }));
 
-const { default: contrib, keepCommandsInStep, loadedTemplateIds, pickAndInsert, pickItems } = await import('./templates');
+const { default: contrib, buildsOn, keepCommandsInStep, loadedTemplateIds, pickAndInsert, pickItems } = await import('./templates');
 const { templates } = await import('$lib/app/templateService');
 
 const defs = (raw: unknown[]): TemplateDef[] => loadTemplates(raw);
@@ -74,6 +75,7 @@ beforeEach(() => {
   fake.pickAnswer = undefined;
   fake.shown = [];
   fake.changed = readable(0);
+  fake.dialects = {};
 });
 
 describe('the templates contribution', () => {
@@ -118,7 +120,7 @@ describe('one command per template id', () => {
     expect(fake.inserted).toEqual(['drill']);
   });
 
-  // One id can stand for another function on some controls (D7.3): `tilted-plane` is a mirror on
+  // One id can stand for another function on a control (D7.3): `tilted-plane` is a mirror on
   // Brother, and the palette must not offer it as the tilted plane of the database listed first.
   it('names `tilted-plane` after the active program\'s own template, and follows the tab switched to', async () => {
     const tilt = 'Tilted working plane (G68.2, G53.1)';
@@ -128,6 +130,8 @@ describe('one command per template id', () => {
       { id: 'drill', label: 'Drilling of this program', group: 'Drilling', body: 'x' },
     ]);
     fake.lists.fanuc = defs([{ id: 'tilted-plane', label: tilt, group: 'Coordinates', body: 'x' }]);
+    fake.lists.haas = defs([{ id: 'tilted-plane', label: 'Five-axis drilling along the tool (G161)', group: 'Coordinates', body: 'x' }]);
+    fake.dialects = { brother: 'brother', fanuc: 'fanuc', haas: 'haas' };
     const active = writable<string | null>('brother');
     dispose = keepCommandsInStep(templates, () => new Map([['tilted-plane', tilt], ['drill', 'Drilling (G81)']]), active);
     const title = (id: string) => commands.get(templateCommandId(id))!.title;
@@ -140,9 +144,19 @@ describe('one command per template id', () => {
     expect(title('tilted-plane')).toBe(mirror);
     active.set(null);
     expect(title('tilted-plane')).toBe(tilt);
+    // The other dialects keep the title they had.
+    active.set('haas');
+    expect(title('tilted-plane')).toBe(tilt);
+  });
+
+  it('counts a code file of the user built on a database as that control', () => {
+    const files = { shop: { extends: 'brother' }, deeper: { extends: 'shop' }, brother: { extends: 'fanuc' }, loop: { extends: 'loop' } };
+    expect(['brother', 'shop', 'deeper'].map((d) => buildsOn(d, 'brother', files))).toEqual([true, true, true]);
+    expect(['fanuc', 'haas', 'loop', null].map((d) => buildsOn(d, 'brother', files))).toEqual([false, false, false, false]);
   });
 
   it('takes the active tab of the document store when the contribution is activated', () => {
+    fake.dialects = { brother: 'brother' };
     fake.lists.brother = defs([{ id: 'tilted-plane', label: 'Mirror of this program', group: 'Coordinates', body: 'x' }]);
     const active = fake.activeId as Writable<string | null>;
     dispose = contrib.activate();

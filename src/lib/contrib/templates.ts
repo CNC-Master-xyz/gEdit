@@ -18,8 +18,8 @@
 //
 // A command's title is the template's label: data, shown as text and never translated (AD-14).
 // `t()` returns a key it does not know unchanged, which is how a block's name worked before.
-// Where several databases hold an id, the first one names the command, except for the ids of
-// `NAMED_BY_THE_PROGRAM`.
+// Where several databases hold an id, the first one names the command. `NAMED_BY_THE_PROGRAM` is
+// the exception.
 
 import FilePlus from 'lucide-svelte/icons/file-plus';
 import { get, readable, type Readable } from 'svelte/store';
@@ -38,11 +38,25 @@ import type { CommandContext, CommandDef, Contribution, Disposable, QuickPickIte
 const icon = asIcon(FilePlus);
 
 /**
- * Ids that stand for another function on some controls, so the command takes the label of the
- * active program's template. A child database cannot drop a template of its parent, only replace
- * it under its id: `tilted-plane` writes a mirror on Brother and drills along the tool on Haas.
+ * A template id that is another function on one control, and the code database of that control:
+ * there the command takes the label of the active program's template. A child database cannot drop
+ * a template of its parent, only replace it under its id, so Brother, which has no tilted plane,
+ * writes a mirror as `tilted-plane` (D7.3).
  */
-const NAMED_BY_THE_PROGRAM: readonly string[] = ['tilted-plane'];
+const NAMED_BY_THE_PROGRAM: ReadonlyMap<string, string> = new Map([['tilted-plane', 'brother']]);
+
+/** Whether `dialect` is the database `root`, or one of the user's built on it. */
+export function buildsOn(dialect: string | null, root: string, files: Record<string, unknown>): boolean {
+  const seen = new Set<string>();
+  let id = dialect;
+  while (id !== null && !seen.has(id)) {
+    if (id === root) return true;
+    seen.add(id);
+    const parent = (files[id] as { extends?: unknown } | undefined)?.extends;
+    id = typeof parent === 'string' ? parent : null;
+  }
+  return false;
+}
 
 /** The template ids of every loaded database with the label of the first database that has one. */
 export function loadedTemplateIds(): Map<string, string> {
@@ -102,7 +116,7 @@ function commandFor(id: string, label: string): CommandDef {
  * `active` is the document the titles of `NAMED_BY_THE_PROGRAM` follow.
  */
 export function keepCommandsInStep(
-  source: Pick<TemplateService, 'changed' | 'list'>,
+  source: Pick<TemplateService, 'changed' | 'list' | 'dialectOf'>,
   ids: () => Map<string, string> = loadedTemplateIds,
   active: Readable<string | null> = readable(null),
 ): Disposable {
@@ -111,7 +125,10 @@ export function keepCommandsInStep(
     const wanted = new Map(ids());
     const docId = get(active);
     if (docId !== null) {
-      for (const tpl of source.list(docId)) if (NAMED_BY_THE_PROGRAM.includes(tpl.id) && wanted.has(tpl.id)) wanted.set(tpl.id, tpl.label);
+      for (const tpl of source.list(docId)) {
+        const root = NAMED_BY_THE_PROGRAM.get(tpl.id);
+        if (root !== undefined && wanted.has(tpl.id) && buildsOn(source.dialectOf(docId), root, codes.files())) wanted.set(tpl.id, tpl.label);
+      }
     }
     for (const [id, entry] of registered) {
       const label = wanted.get(id);
