@@ -1455,3 +1455,39 @@ fn a_cycle_call_behind_a_klartext_call_is_no_error() {
         );
     }
 }
+
+/// A program called above a cycle call may define a tap, and this run does not read it: a speed
+/// changed here gets a warning when no line of this program defines a cycle.
+#[test]
+fn a_speed_changed_before_a_cycle_of_a_called_klartext_program_gets_a_warning() {
+    let answer = |body: &[&str]| {
+        let mut program = vec!["0 BEGIN PGM P MM", "1 TOOL CALL 5 Z S300"];
+        program.extend(body);
+        program.push("9 END PGM P MM");
+        let percent = [("percent", Json::Int(50))];
+        run("scale_speed", KLARTEXT, &percent, &program, None).findings()
+    };
+    let call = "2 CALL PGM TAPDEF.H";
+    for run_it in ["3 L X+1 R0 FMAX M99", "3 L X+1 R0 FMAX M89", "3 CYCL CALL"] {
+        let findings = answer(&[call, run_it]);
+        assert_eq!(findings.len(), 1, "{run_it}: {findings:?}");
+    }
+    let none = [] as [&str; 0];
+    assert_eq!(
+        answer(&["2 L X+1 R0 FMAX M99", "3 CALL PGM TAPDEF.H"]),
+        none
+    );
+    assert_eq!(answer(&[call, "3 L X+1 R0 FMAX"]), none);
+    // The cycle stands in this program, and it is no tap.
+    let drill = "5 CYCL DEF 200 DRILLING Q200=2";
+    assert_eq!(
+        answer(&[
+            "2 CALL LBL 1",
+            "3 L X+1 R0 FMAX M99",
+            "4 LBL 1",
+            drill,
+            "6 LBL 0"
+        ]),
+        none
+    );
+}

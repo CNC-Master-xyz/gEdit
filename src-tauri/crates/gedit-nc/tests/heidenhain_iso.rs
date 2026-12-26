@@ -1008,3 +1008,32 @@ fn a_cycle_call_behind_a_call_is_no_error() {
     assert_eq!(undefined(&["N20 G00 X+0 *", run_it]), ["4 cycleUndefined"]);
     assert_eq!(undefined(&[run_it, "N40 %CYCDEF *"]), ["3 cycleUndefined"]);
 }
+
+/// A program called above a cycle call may define a tap, and this run does not read it.
+#[test]
+fn a_speed_changed_before_a_cycle_of_a_called_program_gets_a_warning() {
+    let warned = |body: &[&str]| -> Vec<String> {
+        let mut program = vec!["%P G71 *", "N10 T4 G17 S1000 *"];
+        program.extend(body);
+        program.push("N99999999 %P G71 *");
+        let answer = Iso::new().answer("scale_speed", r#"{"percent": 50}"#, &program);
+        let findings = answer.get("findings").items().iter();
+        findings
+            .filter(|f| f.get("message").dump().contains("does not define"))
+            .map(|f| f.get("line").dump())
+            .collect()
+    };
+    assert_eq!(warned(&["N20 %TAPDEF *", "N30 G00 X+1 M99 *"]), ["4"]);
+    assert_eq!(warned(&["N20 %TAPDEF *", "N30 G79 M3 *"]), ["4"]);
+    let none = [] as [&str; 0];
+    assert_eq!(warned(&["N20 G00 X+1 M99 *", "N30 %TAPDEF *"]), none);
+    assert_eq!(
+        warned(&[
+            "N20 L1,0 *",
+            "N30 X+1 M99 *",
+            "N40 G98 L1 *",
+            "N50 G200 Q200=2 *"
+        ]),
+        none
+    );
+}

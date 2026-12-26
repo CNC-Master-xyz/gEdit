@@ -665,6 +665,61 @@ fn list_call_speeds(
     }
 }
 
+/// `(line of the cycle call, its code)`: the first cycle call that runs a cycle no line of this
+/// program defines, behind a call of another program. That program may define a tap, and a speed
+/// changed here is the speed it runs at. `None` where cycles are not defined apart from their call.
+fn call_of_unseen_cycle(
+    lines: &[String],
+    cp: &CompiledProfile,
+    codes: &Rc<CodeEntries>,
+    preceding: Option<&[String]>,
+    base_line: i64,
+) -> Option<(i64, String)> {
+    if !codes
+        .iter()
+        .any(|entry| entry.sets.text("cycle") == Some("define"))
+    {
+        return None;
+    }
+    let calls: Vec<&Regex> = cp
+        .patterns
+        .outline
+        .iter()
+        .filter(|(kind, _)| kind.as_str() == Some("subprogram-call"))
+        .map(|(_, regex)| regex)
+        .collect();
+    let above = preceding.unwrap_or(&[]);
+    let all: Vec<&str> = above.iter().chain(lines).map(String::as_str).collect();
+    let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes));
+    let mut called = false;
+    let mut found: Option<(i64, String)> = None;
+    let mut reader = BlockReader::new(cp, None);
+    let mut walk = reader.blocks(&all, 0);
+    while let Some(mut block) = walk.next_block() {
+        for line in block.iter_mut() {
+            block::read_line(&mut tracker, line, true, true);
+            for (entry, _) in &line.written {
+                match codes.of(entry).sets.text("cycle") {
+                    // One definition in the text is enough: the file is read, taps included.
+                    Some("define") => return None,
+                    Some("call" | "call-modal") if called && found.is_none() => {
+                        let number = base_line + line.index as i64 - above.len() as i64;
+                        let code = entry.get("code").as_str().unwrap_or("").to_string();
+                        found = Some((number, code));
+                    }
+                    _ => {}
+                }
+            }
+            if !called {
+                let text: Vec<char> = all[line.index].chars().collect();
+                let masked: Vec<char> = lex::mask_chars(&text, cp).chars().collect();
+                called = calls.iter().any(|call| call.search(&masked).is_some());
+            }
+        }
+    }
+    found
+}
+
 /// How a tap's speed was found: a word of the tapping block, or the speed in force.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum How {
@@ -1941,6 +1996,22 @@ fn walk(
             } else {
                 apply_edits(line.text, &edits)
             });
+        }
+    }
+
+    if counts.changed > 0 {
+        let above = primed.then_some(preceding);
+        if let Some((line, code)) = call_of_unseen_cycle(lines, cp, codes, above, base_line) {
+            findings.add(
+                line,
+                "warning",
+                format!(
+                    "{} calls a cycle that this program does not define, so a program called \
+                     above may define it, and this run does not read that program. If it is a \
+                     tapping cycle, its feed was written for the old speed: check it by hand.",
+                    code
+                ),
+            );
         }
     }
 
