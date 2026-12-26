@@ -38,12 +38,12 @@ import type { CommandContext, CommandDef, Contribution, Disposable, QuickPickIte
 const icon = asIcon(FilePlus);
 
 /**
- * A template id that is another function on one control, and the code database of that control:
- * there the command takes the label of the active program's template. A child database cannot drop
- * a template of its parent, only replace it under its id, so Brother, which has no tilted plane,
- * writes a mirror as `tilted-plane` (D7.3).
+ * A template id that is another function on some controls, and the code databases of those
+ * controls: there the command takes the label of the active program's template. A child database
+ * cannot drop a template of its parent, only replace it under its id, so Brother, which has no
+ * tilted plane, writes a mirror as `tilted-plane` (D7.3), and Haas writes its five-axis drilling.
  */
-const NAMED_BY_THE_PROGRAM: ReadonlyMap<string, string> = new Map([['tilted-plane', 'brother']]);
+const NAMED_BY_THE_PROGRAM: ReadonlyMap<string, readonly string[]> = new Map([['tilted-plane', ['brother', 'haas']]]);
 
 /** Whether `dialect` is the database `root`, or one of the user's built on it. */
 export function buildsOn(dialect: string | null, root: string, files: Record<string, unknown>): boolean {
@@ -126,8 +126,10 @@ export function keepCommandsInStep(
     const docId = get(active);
     if (docId !== null) {
       for (const tpl of source.list(docId)) {
-        const root = NAMED_BY_THE_PROGRAM.get(tpl.id);
-        if (root !== undefined && wanted.has(tpl.id) && buildsOn(source.dialectOf(docId), root, codes.files())) wanted.set(tpl.id, tpl.label);
+        const roots = NAMED_BY_THE_PROGRAM.get(tpl.id);
+        if (roots === undefined || !wanted.has(tpl.id)) continue;
+        const dialect = source.dialectOf(docId);
+        if (roots.some((root) => buildsOn(dialect, root, codes.files()))) wanted.set(tpl.id, tpl.label);
       }
     }
     for (const [id, entry] of registered) {

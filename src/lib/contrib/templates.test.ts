@@ -121,7 +121,8 @@ describe('one command per template id', () => {
   });
 
   // One id can stand for another function on a control (D7.3): `tilted-plane` is a mirror on
-  // Brother, and the palette must not offer it as the tilted plane of the database listed first.
+  // Brother and five-axis drilling on Haas, and the palette must not offer either as the tilted
+  // plane of the database listed first.
   it('names `tilted-plane` after the active program\'s own template, and follows the tab switched to', async () => {
     const tilt = 'Tilted working plane (G68.2, G53.1)';
     const mirror = 'Mirror a contour (G51.1, G50.1)';
@@ -130,8 +131,10 @@ describe('one command per template id', () => {
       { id: 'drill', label: 'Drilling of this program', group: 'Drilling', body: 'x' },
     ]);
     fake.lists.fanuc = defs([{ id: 'tilted-plane', label: tilt, group: 'Coordinates', body: 'x' }]);
-    fake.lists.haas = defs([{ id: 'tilted-plane', label: 'Five-axis drilling along the tool (G161)', group: 'Coordinates', body: 'x' }]);
-    fake.dialects = { brother: 'brother', fanuc: 'fanuc', haas: 'haas' };
+    const drilling = 'Five-axis drilling along the tool (G161)';
+    fake.lists.haas = defs([{ id: 'tilted-plane', label: drilling, group: 'Drilling', body: 'x' }]);
+    fake.lists.mazak = defs([{ id: 'tilted-plane', label: tilt, group: 'Coordinates', body: 'x' }]);
+    fake.dialects = { brother: 'brother', fanuc: 'fanuc', haas: 'haas', mazak: 'mazak' };
     const active = writable<string | null>('brother');
     dispose = keepCommandsInStep(templates, () => new Map([['tilted-plane', tilt], ['drill', 'Drilling (G81)']]), active);
     const title = (id: string) => commands.get(templateCommandId(id))!.title;
@@ -144,8 +147,10 @@ describe('one command per template id', () => {
     expect(title('tilted-plane')).toBe(mirror);
     active.set(null);
     expect(title('tilted-plane')).toBe(tilt);
-    // The other dialects keep the title they had.
+    // Haas has another function under the id too; a control with a tilted plane keeps the title.
     active.set('haas');
+    expect(title('tilted-plane')).toBe(drilling);
+    active.set('mazak');
     expect(title('tilted-plane')).toBe(tilt);
   });
 
