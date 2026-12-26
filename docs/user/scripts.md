@@ -387,7 +387,7 @@ scaled. What a tap takes when it writes no `F` comes from the control's manual:
 | Fanuc `G74`, `G84` on a mill, `G84`, `G88` on a lathe; Okuma mill `G74`, `G84`; Sinumerik `G63`, `CYCLE840` | is the tap's feed, left as written |
 | Klartext `CYCL DEF 206` with `Q206=AUTO` | is not used: the `F` of the `TOOL CALL` is the tap's feed and is left |
 | Klartext `CYCL DEF 207` (`Q239`), Sinumerik `CYCLE84`, `G331`, `G332`, Brother `G77`, `G78`: the pitch stands in the cycle | is not used, scaled like any other |
-| the taps of Haas, Mazak and the Okuma lathe, Brother `G74`, `G84`, Okuma mill `G272` to `G284`, Fanuc `G63`, `G84.2`, `G84.3` | gEdit does not know: left as written, and the finding says so |
+| the taps of Haas, Mazak (milling and series T) and the Okuma lathe, Brother `G74`, `G84`, Okuma mill `G272` to `G284`, Fanuc `G63`, `G84.2`, `G84.3` | gEdit does not know: left as written, and the finding says so |
 
 The way to the tap is the one described [under the speeds](#scale-spindle-speeds): jumps and
 subprogram calls are followed.
@@ -407,7 +407,8 @@ tapping cycle a keyword or word defines (Klartext `CYCL DEF 207`, DIN/ISO `G207`
 under the same keyword, such as another parameter set of 207, does not end it) — plus, for a
 tapping block with no speed word of its own, the speed in force there. The run counts these speeds and reports "N tapping speeds left as
 written"; threading keeps the old behaviour, scaled with a warning, because it is not a tap
-in the database's own reading. **Okuma's `G84` and `G88`, and the Fanuc lathe's `G74`, also
+in the database's own reading. On **Mazak series T** a thread keeps its speed as well, and the feed in
+force at a thread that writes no lead is left too: the manual ties the axes to the spindle there. **Okuma's `G84` and `G88`, and the Fanuc lathe's `G74`, also
 keep their speed**: these numbers are a tapping cycle on a machining centre or a mill, even
 though on a lathe they are LAP or a face-pecking cycle, and the pitch ties speed to feed
 there too. A speed-only block under a modal tap — `S900` with no move — is treated as an
@@ -852,7 +853,7 @@ that stopped it is listed with its line and its reason.
 |---|---|
 | **Fanuc mill** | `G73`, `G81`, `G82`, `G83`, `G85`, `G86`, `G89` |
 | **Haas** | `G73` (with `Q`; a block with `I`, `J`, `K` or `P` is refused), `G81`, `G85` |
-| **Mazak EIA/ISO** | none |
+| **Mazak EIA/ISO**, milling and series T | none |
 | **Brother** | `G73`, `G83` (with `X`, `Y`, `Z`, `R`, `Q`, `F`, `K` only), `G81` (`X`, `Y`, `Z`, `R`, `F`, `K`), `G82` (the same and `P`) |
 | **Heidenhain Klartext** | cycles `200` (drilling) and `201` (reaming), called with `M99`, `CYCL CALL` or `CYCL CALL POS` |
 | **Heidenhain DIN/ISO** | none: the command [refuses](#the-built-in-commands) |
@@ -1044,7 +1045,8 @@ replaced by a typical one. Fill the machine's Motion data in once and the form i
 line, in the table and as a finding. The kinds: a cycle the control works out the passes of
 (the Fanuc lathe `G71` to `G73` and their contour blocks, a multi-pass thread cycle), a
 thread, a Klartext free contour (FK), a cycle called on a pattern, an Okuma LAP block,
-a feed per tooth, a subprogram call, a jump or a loop (each block counts once and is not
+a feed per tooth, on Mazak series T a dwell under `G99` (it counts spindle turns) and a feed per
+revolution when it is not sure whose speed is in force, a subprogram call, a jump or a loop (each block counts once and is not
 followed; the same detector as the expansion's, so it also covers `CALL LBL`, `CALL PGM`,
 `PCALL`, `EXTCALL`), a move of a rotary axis without its rate, a cycle gEdit has no description of or
 whose holes it refuses (the block is named by the reason the expansion gives, and a block under a
@@ -1561,7 +1563,7 @@ selects another plane is refused.
 | | |
 |---|---|
 | **Flips** | Every absolute `Z` about **Mirror Z**; an incremental `Z` and `W` change sign; the arc centre word along Z (`K`) changes sign |
-| **Changes sign** | `Y`, about the turning axis (`Y' = −Y`, whatever **Mirror Z** is), and so do an incremental `Y` and the arc centre word `J`. This is the default, *Y turns with Z*; with the machine setting *Counter spindle: Y stays* ([Machines](machines.md#defining-a-machine)) `Y`, an incremental `Y` and `J` are left as written, and `Z`, `W` and `K` still turn. Lathes of Fanuc, Okuma and Sinumerik have the setting |
+| **Changes sign** | `Y`, about the turning axis (`Y' = −Y`, whatever **Mirror Z** is), and so do an incremental `Y` and the arc centre word `J`. This is the default, *Y turns with Z*; with the machine setting *Counter spindle: Y stays* ([Machines](machines.md#defining-a-machine)) `Y`, an incremental `Y` and `J` are left as written, and `Z`, `W` and `K` still turn. Lathes of Fanuc, Okuma and Sinumerik have the setting. On Mazak series T it starts as *Not known*, and a move along `Y` is refused until you choose |
 | **Stays** | `X`, `U` and `I`, and the radii |
 | **Swaps** | `G2` and `G3`, `G41` and `G42`, from the code database as above |
 
@@ -1750,6 +1752,7 @@ Translate leaves the block as it is.
 | Mirror, Z for the counter spindle | `roughing-cycle` | A roughing cycle that works from a contour (its finishing allowance along Z has a direction); gEdit does not mirror it yet. |
 | Mirror, Z for the counter spindle | `lathe-cycle` | A turning, grooving or drilling cycle; its parameters are not mirrored, so the cycle would work on the wrong side. |
 | Mirror, Z for the counter spindle | `single-pass-taper` | A turning or facing pass with a taper (R): whether the taper changes sign depends on the cycle; write the taper for the counter spindle by hand. Also a facing pass under a taper written above it and still in force, or one that is not known. A tapered threading pass is a `thread` instead. |
+| Mirror, Z for the counter spindle | `counter-spindle-y` | A move along Y: how Y runs on the counter spindle of this machine is not known. Choose it in the machine settings (Counter spindle), then mirror again. Only on Mazak series T |
 | Mirror, Z for the counter spindle | `chamfer-sign` | A chamfer or a corner round whose sign gives the direction of the next move along the other axis; gEdit does not mirror it yet. Write it for the counter spindle by hand. |
 
 **A run can also be refused as a whole.** These reasons belong to the run, not to a block:
@@ -2099,9 +2102,9 @@ never has to.
 | `envelope` | `true` if stdout is a JSON object with the text, a message and findings ([The output](#the-output)) |
 | `[[params]]` | One block for each question the form asks ([Parameters](#parameters)) |
 
-`profiles` lists dialect ids — `fanuc-gcode`, `haas`, `mazak`, `brother`, `fanuc-lathe`, `heidenhain-klartext`, `heidenhain-iso`,
+`profiles` lists dialect ids — `fanuc-gcode`, `haas`, `mazak`, `brother`, `fanuc-lathe`, `mazak-t`, `heidenhain-klartext`, `heidenhain-iso`,
 `okuma-osp`, `okuma-osp-mill`, `sinumerik`, `sinumerik-mill` — compared exactly: a script for `fanuc-gcode` is
-not offered on `fanuc-lathe`, `haas`, `mazak` or `brother`, and one for `sinumerik` is not offered on `sinumerik-mill`. An
+not offered on `fanuc-lathe`, `haas`, `mazak` or `brother`, one for `fanuc-lathe` not on `mazak-t`, and one for `sinumerik` is not offered on `sinumerik-mill`. An
 empty list means every dialect, and an id gEdit does not know is not reported.
 
 The block has to come first: only blank lines, a `#!` line (line 1) and a coding line

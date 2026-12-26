@@ -17,9 +17,10 @@ change only what differs.
 
 ## In brief
 
-- Eleven dialects ship: Fanuc mill, Haas milling, Mazak EIA/ISO milling, Brother milling, Fanuc lathe, Heidenhain Klartext, Heidenhain DIN/ISO, Okuma OSP lathe, Okuma OSP machining centre, Sinumerik 840D turning and milling. The status bar shows which one a program has.
+- Twelve dialects ship: Fanuc mill, Haas milling, Mazak EIA/ISO milling, Brother milling, Fanuc lathe, Mazak EIA/ISO turning (G-code series T), Heidenhain Klartext, Heidenhain DIN/ISO, Okuma OSP lathe, Okuma OSP machining centre, Sinumerik 840D turning and milling. The status bar shows which one a program has.
 - gEdit picks the dialect from the file extension and the content (the first 400 non-empty lines). Content beats extension. A dialect you pick by hand is remembered for that file.
 - A **Haas**, **Mazak** or **Brother** program opens with its own dialect only when it has a code or a form of a block that only that control writes. Otherwise it opens as **Fanuc**: set the dialect by hand or through the machine.
+- **Mazak turning** (Integrex IV) has [a dialect of its own](#the-mazak-series-t-turning-profile), a first version. A plain turning program opens as the Fanuc lathe: set it by hand. Never read such a program as *Mazak EIA/ISO milling*.
 - **Heidenhain DIN/ISO** is a first version: gEdit reads the program, but refuses every command that changes or computes positions ([details](#heidenhain-diniso)).
 - An Okuma machining-centre program opens with its own dialect, **Okuma M**, when it shows a milling mark such as `G56 H…`. Without one it opens as the lathe: set the dialect by hand. A control with no profile is read by the closest dialect.
 - Changing the dialect changes nothing in the text. If the status bar shows the wrong one, click it and choose.
@@ -27,9 +28,9 @@ change only what differs.
 
 | On this page | |
 |---|---|
-| [What ships](#what-ships), [Which dialect a file gets](#which-dialect-a-file-gets), [When gEdit is not sure](#when-gedit-is-not-sure) | The eleven profiles and how one is chosen |
+| [What ships](#what-ships), [Which dialect a file gets](#which-dialect-a-file-gets), [When gEdit is not sure](#when-gedit-is-not-sure) | The twelve profiles and how one is chosen |
 | [What a profile decides](#what-a-profile-decides) | Comments, block numbers, tool changes, program start and end |
-| [Haas](#the-haas-milling-profile), [Mazak](#the-mazak-eiaiso-milling-profile), [Brother](#the-brother-milling-profile), [The Fanuc lathe](#the-fanuc-iso-lathe-profile), [Heidenhain DIN/ISO](#heidenhain-diniso), [Okuma lathe](#the-okuma-osp-lathe-profile), [Okuma machining centre](#the-okuma-osp-machining-centre-profile), [Sinumerik turning](#the-sinumerik-840d-turning-profile), [Sinumerik milling](#milling-on-sinumerik) | What is special to each |
+| [Haas](#the-haas-milling-profile), [Mazak](#the-mazak-eiaiso-milling-profile), [Brother](#the-brother-milling-profile), [The Fanuc lathe](#the-fanuc-iso-lathe-profile), [Mazak turning](#the-mazak-series-t-turning-profile), [Heidenhain DIN/ISO](#heidenhain-diniso), [Okuma lathe](#the-okuma-osp-lathe-profile), [Okuma machining centre](#the-okuma-osp-machining-centre-profile), [Sinumerik turning](#the-sinumerik-840d-turning-profile), [Sinumerik milling](#milling-on-sinumerik) | What is special to each |
 | [Names, texts and keywords](#names-texts-and-keywords-that-are-read-as-such), [Codes added from the control manuals](#codes-added-from-the-control-manuals) | What the code help covers |
 | [What the checks and the arithmetic read](#what-the-checks-and-the-arithmetic-read-from-a-dialect), [Other controls](#other-controls), [Writing your own profile](#writing-your-own-profile) | The rest |
 
@@ -39,9 +40,10 @@ change only what differs.
 |---|---|---|
 | **Fanuc (ISO) mill** | `Fanuc` | ISO/G-code programs for milling machines and machining centres — Fanuc and the many controls that emit the same code |
 | **Haas milling** | `Haas` | Milling programs for Haas controls of the 2006 generation |
-| **Mazak EIA/ISO milling** | `Mazak` | EIA/ISO milling programs for Mazak controls, not Mazatrol conversational programs |
+| **Mazak EIA/ISO milling** | `Mazak` | EIA/ISO milling programs for Mazak controls (G-code series M), not Mazatrol conversational programs |
 | **Brother CNC-C00 milling** | `Brother` | Milling programs for Brother machining centres with the CNC-C00 control |
 | **Fanuc (ISO) lathe** | `Fanuc T` | Turning programs for Fanuc-style lathe controls, in G-code system A or B |
+| **Mazak EIA/ISO, G-code series T (turning)** | `Mazak T` | EIA/ISO turning programs for the Mazak Integrex IV with the Matrix control. A first version: see [Mazak series T](#the-mazak-series-t-turning-profile) |
 | **Heidenhain Klartext** | `Heidenhain` | Klartext conversational programs (`BEGIN PGM` … `END PGM`) |
 | **Heidenhain DIN/ISO** | `TNC DIN/ISO` | The G-code language of the Heidenhain TNC milling controls (`.I` files). A first version: see [Heidenhain DIN/ISO](#heidenhain-diniso) |
 | **Okuma OSP lathe** | `Okuma` | Turning programs for Okuma OSP lathe controls of the OSP-P200L kind: one or two turrets, the C axis and driven tools |
@@ -51,7 +53,10 @@ change only what differs.
 
 Haas, Mazak and Brother are **children of the Fanuc mill**: everything that holds for Fanuc
 holds for them unless their own sections say otherwise ([Haas](#the-haas-milling-profile),
-[Mazak](#the-mazak-eiaiso-milling-profile), [Brother](#the-brother-milling-profile)).
+[Mazak](#the-mazak-eiaiso-milling-profile), [Brother](#the-brother-milling-profile)). In the same
+way *Mazak EIA/ISO, G-code series T* is a child of the Fanuc lathe
+([its section](#the-mazak-series-t-turning-profile)). The two Mazak dialects are not versions of one
+another: many numbers mean something else in each.
 
 Okuma has two profiles that share the language, one for turning and one for the machining
 centre. The same numbers mean different things on the two, so the code help is separate:
@@ -195,6 +200,21 @@ milling**, or pick a
 [machine](machines.md#choosing-the-machine-for-a-document) of that dialect under **Other
 machines…**. gEdit remembers the choice for the file. The files have the same extensions as
 Fanuc's (`.eia` included).
+
+**Mazak series T or Fanuc lathe.** The same rule holds for turning. A program opens as *Mazak
+EIA/ISO, G-code series T* only when it has one of these blocks:
+
+| A block that has | |
+|---|---|
+| `G109` with `L1` or `L2` | the start of a turret's part |
+| `G52.5` or `G53.5` | choosing the zero points |
+| `G122.1` or `G123.1` | `X` as a radius or a diameter |
+| `G68.5` with `I`, `J`, `K` and `R` | a tilted plane |
+| two `T` words, `M6` and `D`, in this order: `T001T002M6 D001` | a tool change of the upper turret |
+
+Every other turning program of such a machine opens as the **Fanuc lathe**, and one with nothing
+but milling in it can open as the **Fanuc mill**: nothing in it says which control it is for. Set the dialect by hand or through a
+[machine](machines.md#mazak-series-t-turning), and never as *Mazak EIA/ISO milling*.
 
 **Mill or lathe** is decided in the same scoring. The two Fanuc profiles share everything
 that makes a file Fanuc, so what separates them is the turning-specific content: a
@@ -414,7 +434,8 @@ columns as the turning one, with the differences in
 | Jumps that point at a block number | `GOTO N…`, `IF […] N…`, and a LAP call (`G85`–`G88`) whose shape starts at a numbered block; always a block of the program they stand in (`CALL O…` names a program, no block) | `GOTO N…` and `IF […] N…` | `GOTOF`, `GOTOB`, `GOTO` and `GOTOC` followed by `N…` or by a main block `:20`; a jump to a label goes by its name |
 | Code help entries | 196 codes (6 not verified yet) and 28 addresses | 436 codes (10 not verified yet) and 29 addresses | 372 codes (3 not verified yet) and 20 addresses, for turning and milling alike |
 
-**Heidenhain DIN/ISO** is not in these tables; its [own section](#heidenhain-diniso) says
+**Mazak series T** has the values of the Fanuc lathe column; what differs is in [its
+section](#the-mazak-series-t-turning-profile). **Heidenhain DIN/ISO** is not in these tables; its [own section](#heidenhain-diniso) says
 what it decides.
 
 The extensions row is what the Open and Save As dialogs list for each dialect on Windows
@@ -441,7 +462,7 @@ mostly does — and gEdit reads either one; a value keeps whichever mark it was 
 when a script rewrites it.
 
 **Typing.** Every shipped profile also decides two things about how the editor behaves while
-you type, and they are the same on all eleven: letters typed in code are made upper case (a
+you type, and they are the same on all twelve: letters typed in code are made upper case (a
 comment, a string and free text are left as typed), and a key press that would run two
 blocks together is refused. See [Typing](README.md#typing-forced-upper-case-and-no-accidental-joins);
 a profile of your own can change either one.
@@ -584,7 +605,9 @@ them.
 ## The Mazak EIA/ISO milling profile
 
 *Mazak EIA/ISO milling*, `Mazak` in the status bar, is for **EIA/ISO** milling programs.
-Mazatrol conversational programs are not covered, and neither is turning. It is a child of the
+It covers **G-code series M**, the milling list. Mazatrol conversational programs are not covered, and
+neither is turning: for the turning list, G-code series T, there is
+[a dialect of its own](#the-mazak-series-t-turning-profile). It is a child of the
 Fanuc mill profile: the comments, block numbers, map, cleanups and checks work as for Fanuc
 unless this section says otherwise.
 
@@ -917,6 +940,112 @@ whether `V` and `H` do too on a lathe with a Y axis, is a machine choice as well
 
 **X is a diameter, and the G-code system is a machine setting.** Both of those belong to the
 control rather than the file: [machines.md](machines.md#the-fanuc-lathe).
+
+## The Mazak series T turning profile
+
+*Mazak EIA/ISO, G-code series T (turning)*, `Mazak T` in the status bar, is for **EIA/ISO
+turning programs** of a Mazak that uses the turning list of G codes. It is a child of the
+Fanuc lathe profile: comments, block numbers, map and cleanups work as for the Fanuc lathe
+unless this section says otherwise. Mazatrol conversational programs are not covered.
+
+**Is your machine series T?** Mazak controls have two lists of G codes, and the machine is set to
+one of them (parameter `F30`: 1 is series T, 0 is series M). The program does not say which one it
+was written for.
+
+| Machine | List | Dialect in gEdit |
+|---|---|---|
+| **Integrex IV** with the Matrix control | series T | this one |
+| **Integrex e-series** and **j-series** | series M | not this one. *Mazak EIA/ISO milling* knows the numbers of series M, but not turning, and not that `M3` and `M203` turn other spindles there |
+| Machining centres | series M | [Mazak EIA/ISO milling](#the-mazak-eiaiso-milling-profile) |
+| Any other Mazak | look up `F30` | |
+
+**Never open a series T program as *Mazak EIA/ISO milling*.** The same numbers mean something
+else there: `G76` cuts a thread here and bores there, `G88` taps from the side here and bores
+there, and `G99` is feed per revolution here and the return level of a hole there. Scale Feed
+Rates would then change the lead of a thread without a word.
+
+This is a **first version**. Its facts come from the EIA/ISO programming manual of the Matrix
+control (H740PB0031E), not from a class book and not from a machine. **Nothing was tried on a
+machine or on a real program.** Check what gEdit tells you, and what it writes, against your own
+control.
+
+**How it is chosen.** Automatically only when the program has a line that no Fanuc lathe
+writes ([the list](#which-dialect-a-file-gets)). A plain turning program carries no such line: it
+opens as **Fanuc (ISO) lathe**, and nothing in it can tell gEdit otherwise. Click the dialect in
+the status bar and choose this one, or choose a
+[machine](machines.md#mazak-series-t-turning) of this dialect. gEdit remembers it for the file.
+
+**What the program writes.**
+
+- **`X` is a diameter**, `U`, `W`, `V` and `H` are increments of `X`, `Z`, `Y` and `C`. `I`, `K`
+  and `R` are radius values.
+- **Upper turret:** the `T` words in front of `M6` change the tool. The first is the tool, the
+  second the next one, `D` the offset: `T001T002M6 D001`. `T000` as the second fetches none.
+- **Lower turret:** the `T` word alone, tool and offset: `T0101`, or `T001001` on a machine set to
+  three and three digits.
+- **Two turrets in one file:** `G109 L1` starts the part of the upper turret, `G109 L2` that of the
+  lower one, and each part has its own `M30`. Lines above the first `G109` are for both.
+- **Three spindles share the word `S`:** `M3` starts the turning spindle, `M203` the milling
+  spindle, `M303` the second turning spindle.
+- **Subprograms:** `M98 P…` calls a program, all digits of `P` are its number and `L` repeats it;
+  `M98 Q…` goes to a block of the same program. `G70`, `G71` and `G72` can take their contour from
+  another program with `A`.
+
+**Codes.** gEdit knows 189 codes (7 not verified yet) and 26 addresses for this dialect. The Mazak file adds 65
+entries, replaces 67 of the Fanuc lathe and removes 51 that the list of series T does not have
+(`G33`, `G68`, `G68.2`, `G77`, `M19`, `M29` among them; a rotation is `G68.5` here). There are 18
+[templates](templates.md#what-ships). Every Mazak entry and template is marked *Review pending*.
+The manual has no list of the `M` codes: gEdit knows only those that its samples use, and the list
+of your machine is the authority.
+
+### What the commands do on Mazak series T
+
+| Command | On these programs |
+|---|---|
+| Colours, code help, program map, Renumber, the cleanups, Compare, templates | Run |
+| **Tool List** | Runs, for both turrets. On a machine with the [two-turret setting](machines.md#mazak-series-t-turning) each turret has rows of its own; without it tool 1 of both turrets is one row |
+| **Check Program** | Runs. The part behind the first `M30` is not reported as never run when a `G109` starts it |
+| **Scale Feed Rates** | Runs. The feed or lead of every tap and thread is left as written and listed |
+| **Scale Spindle Speeds** | Runs. The speed of every tap and thread is left as written and listed. It scales the speeds of all three spindles alike |
+| **Address Arithmetic** | Runs, and leaves what the next table names |
+| **Translate** | Runs on plain turning and drilling. Refuses the blocks of the next table |
+| **Mirror** (in Z, for the counter spindle) | Runs on plain turning. Refuses the next table, taps, threads and drilling cycles, a `C` that turns, and a move along `Y` until the machine says how `Y` runs there |
+| **Rotate** | Refuses, as on every lathe |
+| **Expand Drilling Cycles** | Refuses: no cycle of series T is written out |
+| **Extents, Backplot** | Run, and leave out and list the blocks they cannot place. In a file with `G109` that is every move below it |
+| **Statistics and Time** | Runs. A dwell under `G99` counts spindle turns and is not estimated. A feed per revolution is not estimated once a second spindle has been started and it is not sure whose speed is in force |
+
+**Taps and threads** are `G84`, `G88`, `G84.2`, `G88.2`, everything under `G63`, and `G32`, `G34`,
+`G76`, `G92` and `G1.1`. The lead under `E` is left too.
+
+**Blocks whose positions no command changes**
+
+| Blocks | Why |
+|---|---|
+| Everything from the first `G109` on | gEdit does not know the zero point of each part. Work on a copy of one part without the `G109` line |
+| `G110` to `G111` | The axis words move an axis of the other side |
+| `G68.5` to `G69.5`, `G122` to `G123`, `G12.1` to `G13.1`, `G7.1` with a value to `G7.1` with 0 | Tilted plane, polar positions, polar and cylindrical interpolation |
+| `G122.1` to `G123.1` | `X` is a radius there |
+| `M902` to `M901`, `M562` to `M563` | The second spindle, and both turrets on one cut |
+| `G43.4`, `G43.5`, `G5 P2`, `G7`, `G51.2`, `G114.3` until they end; `G1.1`, `G2.1`, `G3.1`, `G6.1`, `G6.2` | The manual does not say, or gEdit does not read, where these positions are |
+| A `B` other than 0 | Where `X` and `Z` go then is not stated |
+| `G50` with `X` or `Z`, `G52`, `G10`, `G53.5` with axis words | They set the zero point |
+| `G234.1`, `G235`, `G236`, `G237.1`, `G70`–`G72` with `A` | Positions of a hole pattern, a contour in another program |
+
+These lines are found above a selection too.
+
+### Mazak series T: check these by hand
+
+- **The speeds of different spindles.** Scale Spindle Speeds does not say which spindle an `S`
+  belongs to. Look at the list of changes when a program uses `M203` or `M303`.
+- **The tool list** shows an `S` that `G112` sends to the other turret as a speed of this one.
+- **`G53.5` or `G52.5` alone in a block** switches between two sets of zero points. gEdit moves the
+  positions behind it as if nothing had changed.
+- **The feed mode at power-on** is a parameter (`F93`). gEdit assumes `G99`, feed per revolution, so
+  a program that relies on `G98` without writing it is read wrongly; a machine can say so.
+- **A code gEdit does not know,** such as an `M` code of the machine builder, stops nothing.
+- **Loop numbers over 3** (`WHILE[…]DO15`) are right on this control; Check Program calls them an
+  error.
 
 ## Heidenhain DIN/ISO
 
@@ -1662,6 +1791,7 @@ the dialects give them:
 |---|---|
 | **Fanuc mill** | Which codes start and stop the spindle and which moves are rapid; the states the control refuses a code in (`G28`, `G53` and the drilling cycles under tool centre point control; `G43.4` and `G43.5` while `G68` is on, although a tilted plane (`G68.2`, `G68.3`, `G68.4`) and tool centre point control may run together; `G53.1` outside a tilted plane); `G65` as a program call that hands its arguments over, and a word limit of eight digits. `G15` and `G16` (polar coordinates) are described and count as a frame, like `G51` (scaling), `G51.1` (mirror), `G12.1` (polar interpolation), `G7.1` (cylindrical interpolation) and `G68` (rotation). The drilling cycles `G73`, `G74`, `G76`, `G81` to `G89` carry the `R` plane that a Z shift moves |
 | **Fanuc lathe** | The same, except that it has no `G43.4` or `G43.5`; address arithmetic moves the drilling cycles `G83` to `G89` with the shift (their `Z`, and `X` for `G87` to `G89`), and the multiple repetitive cycles by their contour blocks; the `R` of a drilling cycle is a distance from the start level in system A, where it is left as written, and in system B it follows `G90`/`G91` or a machine parameter, so a block with `R` is refused there. The other lathe cycles are refused and listed |
+| **Mazak EIA/ISO, series T** | As the Fanuc lathe, with its own list of taps and threads, a limit of four `M` codes in a block, a second part behind `M30` when a `G109` starts it, and a dwell that counts spindle turns under `G99`. What is refused or left is listed [above](#what-the-commands-do-on-mazak-series-t) |
 | **Heidenhain DIN/ISO** | Positions are not read, so the commands that need them [refuse](#what-refuses-and-why). Check Program and the tool list read the tool call (`T`, without `M6`), the cycle definitions and their calls (`G79`, `M99`, `M89`), and `M91`/`M92` while `M128` is on |
 | **Heidenhain Klartext** | Cycles 200 to 209, 240, 241, 251 to 253, 256 to 258, 262 to 265 and 267 hold `Q203`, the surface, which a Z shift moves; **202** (boring), **208** (bore milling) and **262** (thread milling) are described. The pole `CC` is shifted with an `X` or `Y` shift. `PLANE` needs `MOVE`, `TURN` or `STAY`, and `TOOL CALL` and `M91`/`M92` are refused while `M128` is on. A modal call (`M89`) runs on polar moves (`LP`, `CP`, `CTP`) as well as on `L` moves. The tool axis comes from `TOOL CALL`, which decides the plane. Address arithmetic leaves the absolute points of an FK contour as written and warns. `END PGM` is the closing record and takes no skip mark. Cycle 19 and `PLANE SPATIAL` with all angles zero end the tilted plane for the scripts (a zero tilt turns no axis) |
 | **Okuma OSP lathe** | A limit of eight M codes in a block; `G96` and `G97` need `S`; `M110` stands alone; `G140`, `G141`, `G15` and `G16` are refused under constant surface speed or nose-radius compensation, and `G17`, `G18` and `G119` under radius compensation; the LAP shape between `G81` and `G80` is not a cut. No cycle is shifted by address arithmetic |

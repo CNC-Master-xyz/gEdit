@@ -213,6 +213,29 @@ Dialect `brother` ([D7.3](docs/planning/more-dialects.md#d73-brother-and-hurco-n
 - [ ] **Refused more than needed:** a negative `Q` in `G73`/`G83` (`G83 … Q-4.`); the reason given for `G120` is wrong.
 - [ ] **Not expressible today:** one or three `M` codes in a block as a machine setting; the meaning of `R` in `G100`; the control generation; hiding the parent's template `tilted-plane` (its id now carries the mirror).
 
+## Mazak series T, still open
+
+Dialect `mazak-t` ([D7.7](docs/planning/more-dialects.md#d77-the-manuals-of-2026-12-26)), the Integrex IV with the Matrix control; nothing was tried on a machine or on a real program. Facts and pages: [the paper](docs/planning/syntax/mazak-integrex.md). A `/` separates blocks.
+
+- [ ] **The M code list of the machine is missing.** The manual points to the machine's operating manual. gEdit has the 37 codes that the manual's samples use; the clamp codes of `C` disagree between two pages (code + 1 or + 2), so the unclamp codes of spindle 1 are not in.
+- [ ] **Which spindle an `S` belongs to:** `S400 M3` / `S2000 M203` at 50 % scales both and does not say which is which. Needs a mark on `M3`, `M203` and `M303`; the time estimate has a first reading (`src/spindles.rs`).
+- [ ] **(verify) Start values:** the feed mode at power-on is parameter `F93`; gEdit assumes `G99`.
+- [ ] **(verify) Second spindle:** how `Z`, `C` and `Y` run behind `M902`, and how `Y` runs for the Z mirror (*Counter spindle: not known* until the machine says so).
+- [ ] **(verify) A turned `B`** without `G68.5`: where `X` and `Z` go is not stated; the commands refuse.
+- [ ] **(verify) `F` of `G84.2`, `G88.2` under `G98`**, and what a tap takes that writes no `F`: left as written.
+- [ ] **(verify) `Q` without a point in `G83`, `G87`:** one sample has `Q5000`.
+- [ ] **(verify) `G43.4`, `G43.5`:** in the list, not described. No setting for the table coordinates is named, and `G93` together with them is reported as on a Fanuc.
+- [ ] **`G53.5` or `G52.5` alone in a block** switches the zero points; Translate moves the positions behind it as if nothing had changed.
+- [ ] **`G112 T0202` or `G112 S500 M3`** speaks to the other turret; the tool list shows that `S` with the tool of this one. The same holds for the `S` in `G65` and `M998`.
+- [ ] **Tool list, the offset number of the upper turret** (`D001`) is not in the column *Offsets*.
+- [ ] **`G31` behind a thread** is coloured as a thread until the next motion code.
+- [ ] **Check Program reports `DO15` as an error** (*a loop number has to be 1, 2 or 3*), and the manual allows 1 to 127 (H740PB0031E p. 404). A false report; the shipped `mazak` has it too. The limit stands in the crate (`DO_NUMBERS`), not in the data.
+- [ ] **Commands inside one turret's part:** everything below a `G109` is refused. A reading per part needs the zero point of each.
+- [ ] **Positions of the hole patterns** `G234.1`, `G235`, `G236`, `G237.1`: named, not worked out.
+- [ ] **A code gEdit does not know above a selection** gives no notice (all dialects).
+- [ ] **Tool list, "the feed of 1 block is in G94"** is said for a block under `G98` (every Fanuc lathe; found here by a run).
+- [ ] **Series M, found on the way:** the dwell of the shipped `mazak` under `G95` is timed as seconds, where the manual lets a parameter make it spindle turns; `G95` and the turning codes of the e-series are not read.
+
 ## Heidenhain DIN/ISO, still open
 
 Dialect `heidenhain-iso` ([D7.4](docs/planning/more-dialects.md#d74-heidenhain-diniso)), a first version with positions not read; nothing was tried on a control, and no real program of the format was available. A `/` separates blocks.

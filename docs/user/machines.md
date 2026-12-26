@@ -296,7 +296,8 @@ that machine.
 | **U, W, V and H move incrementally** | Fanuc lathe only: *U and W* (the default in G-code system A), *U, W, V and H*, or *none* (the default in system B). See [the Fanuc lathe](#the-fanuc-lathe) |
 | **Tool word: offset digits** | Fanuc lathe and Okuma: how a `T` word splits into station and offset. See [the Fanuc lathe](#the-fanuc-lathe) and [Okuma](#okuma-the-unit-system-scales-every-number) |
 | **Tool change** | Fanuc lathe: *Turret* (the `T` word changes the tool; the default) or *Tool changer* (`T` selects, `M6` changes); see [the Fanuc lathe](#the-fanuc-lathe). Sinumerik turning (the `T` word changes the tool; the default) and milling (`M6` changes it; the default): whether `M6` changes the tool or a `T` alone does; see [Sinumerik](#sinumerik-diameter-programming-and-the-rest) |
-| **Counter spindle** | Lathes (Fanuc, Okuma, Sinumerik): *Y turns with Z* (the default, verify) or *Y stays*. What the Z mirror for the counter spindle does with `Y`, an incremental `Y` and `J`; see [the Z mirror](scripts.md#the-z-mirror-for-the-counter-spindle) |
+| **Lower turret: tool word** | Mazak series T: how many digits at the end of a `T` without `M6` are the offset. See [Mazak series T](#mazak-series-t-turning) |
+| **Counter spindle** | Lathes (Fanuc, Okuma, Sinumerik; on Mazak series T there is a third choice, *Not known*, which is the default there): *Y turns with Z* (the default, verify) or *Y stays*. What the Z mirror for the counter spindle does with `Y`, an incremental `Y` and `J`; see [the Z mirror](scripts.md#the-z-mirror-for-the-counter-spindle) |
 | **T on the M6 line** | Fanuc mill only: whether the `T` written on the `M6` line is the tool loaded (the default) or the next tool. See [the Fanuc mill](#the-fanuc-mill-the-t-word-and-m6) |
 | **Feed mode at power-on**, **Spindle-speed mode at power-on**, **Plane at power-on** and **Positioning at power-on** | What is in force before the program sets it, as far as the dialect offers them — Fanuc mill: feed mode, positioning, plane; Fanuc lathe: feed mode, spindle-speed mode, plane; Okuma: feed mode, positioning, spindle-speed mode; Sinumerik turning and milling: feed mode (the feed type), plane, positioning. "Dialect default" leaves it to the profile |
 | **Extra axes** | Sinumerik only: axis names of more than one letter that the machine builder set up, such as `AA`. See [Sinumerik: extra axes and machine builder codes](#sinumerik-extra-axes-and-machine-builder-codes) |
@@ -516,6 +517,27 @@ preset does is in [Haas](dialects.md#the-haas-milling-profile),
 programs too, and your default Fanuc mill machine is used when the dialect has no default of its
 own: its number reading then replaces the dialect's, so give a Haas, Mazak or Brother machine a
 configuration of its own.
+
+## Mazak series T, turning
+
+[Mazak EIA/ISO, G-code series T](dialects.md#the-mazak-series-t-turning-profile) is a child of the
+Fanuc lathe. A plain turning program of such a machine opens as the Fanuc lathe, so a machine of
+this dialect is also a way to get the right one: pick it under **Other machines…** and the
+document changes to this dialect. A folder of the machine does not do that, because a folder
+applies only when the dialect already fits; for a whole folder of such programs make a
+[profile of your own](profiles.md) that starts from this one and names the folder. Everything here comes from the manual and is marked *verify*.
+
+| Setting | What to choose |
+|---|---|
+| **How numbers are read** | Steps of 0.0001 mm (assumed), steps of 0.001 mm (parameter `F91` bit 0 at 1) or whole millimetres (`F91` bit 5) |
+| **Lower turret: tool word** | *By length* (the default): `T0101` is tool 1 with offset 01, `T001001` is tool 1 with offset 001. *The last three digits are the offset* (parameter `F162` bit 4 at 1): `T1001` is tool 1 with offset 001. The tool of the upper turret, in front of `M6`, is read the same way on both |
+| **Counter spindle** | *Not known* (the default): the Z mirror refuses a program that moves `Y`, because the manual does not say how `Y` runs on the second spindle. Look at the machine and choose *Y turns with Z* or *Y stays* |
+| **Power-on codes** | Feed per minute (`G98`) or per revolution (`G99`, assumed) at the start is parameter `F93` |
+| **Channels** | *Two turrets in one file* for programs with `G109 L1` and `G109 L2`: each turret gets its own rows in the tool list, and Check Wait Codes compares the waits `M950` to `M997` and the `P` words that stand alone in a block |
+
+Fanuc lathe machines are offered for these programs too, and your default Fanuc lathe machine is
+used when this dialect has no default of its own. Its number reading and its *Counter spindle*
+then count, so give the Mazak a configuration of its own.
 
 ## The Fanuc lathe
 
@@ -883,8 +905,8 @@ needs a few more settings from you: where the channels are in the program, and w
 make one wait for another. What channels are, and what gEdit does with them, is in
 [Channels](channels.md). This section is the form.
 
-The **Channels** step sits under the other fields of a machine of the Fanuc lathe, Okuma or
-Sinumerik dialect (turning or milling). A Fanuc mill, Klartext and Heidenhain DIN/ISO have none. A machine
+The **Channels** step sits under the other fields of a machine of the Fanuc lathe, Mazak series T,
+Okuma or Sinumerik dialect (turning or milling). A Fanuc mill, Klartext and Heidenhain DIN/ISO have none. A machine
 with no channel settings, or with *No channels*, reads every program as one stream.
 
 For Sinumerik there are six presets. Two of them are named after a machine builder: **DMG MORI

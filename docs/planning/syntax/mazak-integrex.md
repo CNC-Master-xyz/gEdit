@@ -4,6 +4,8 @@ Can the shipped dialect *Mazak EIA/ISO milling* (`mazak`, step D7.2 of [more-dia
 
 Marks: **(verify)** = the manual leaves it open, contradicts itself, or only absence from a list speaks for it. **Not stated** = none of the sources below says it. Page numbers are PDF pages. In examples, `/` separates blocks. All examples were written for this paper.
 
+> **Built on 2026-12-26** as a first version: the dialect `mazak-t` ([D7.7](../more-dialects.md#d77-the-manuals-of-2026-12-26)). This paper is the state before the build; the name, the counts and the open points of the dialect are there and in [TODO.md](../../../TODO.md).
+
 ## In short
 
 - **The class book alone proves almost nothing.** It holds no EIA/ISO program. Its examples are conversational (Mazatrol) from the first to the last, and its M code list is one line that points to another manual.

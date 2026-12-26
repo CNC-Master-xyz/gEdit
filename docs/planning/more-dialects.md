@@ -17,7 +17,7 @@ Each finished part is committed to `dev`. This plan is step **D7** of
 [part D of the finish plan](v1.2-finish.md#d-after-v120).
 
 gEdit reads nine dialects on `dev`, those of D7.1 and D7.2 included, ten with the Brother
-dialect of D7.3 and eleven with the Heidenhain DIN/ISO dialect of D7.4. The manuals knowledge base holds enough for more controls
+dialect of D7.3, eleven with the Heidenhain DIN/ISO dialect of D7.4 and twelve with Mazak series T of D7.7. The manuals knowledge base holds enough for more controls
 and a set of machine presets. Which manuals are there, with pages, is on
 [the control help coverage page](control-help-coverage.md#controls-in-the-knowledge-base-that-gedit-has-no-profile-for);
 this page says in what order to build them, what each one costs and what has to be decided
@@ -34,7 +34,7 @@ first.
 | D7.4 | Heidenhain DIN/ISO | A profile of its own, a fifth syntax family; first version, positions not read | L | None known |
 | D7.5 | Philips MillPlus IT | Dropped (2026-12-26) | | |
 | D7.6 | WFL, DMG MORI, Index; the Sinumerik ISO dialect. Citizen, Traub and Fagor 8070: not in this round | Two channel presets, a corrected one, one detection rule and a refusal | S each | None known |
-| D7.7 | Fagor 8065/8070, Mazak Integrex (EIA/ISO turning), Okuma OSP-P300S additions | Fagor: a profile and syntax family of its own, first version; Okuma: tool words and code entries; Mazak series T: a child of the Fanuc lathe profile, paper written ([D7.7](#d77-the-manuals-of-2026-12-26)) | L, S, M | None known |
+| D7.7 | Fagor 8065/8070, Mazak Integrex (EIA/ISO turning), Okuma OSP-P300S additions | Fagor: a profile and syntax family of its own, first version; Okuma: tool words and code entries; Mazak series T: a child of the Fanuc lathe profile, first version built ([D7.7](#d77-the-manuals-of-2026-12-26)) | L, S, M | None known |
 
 The order is by what a user gains per day of work. D7.1 removes a warning the user guide
 carries today ("do not trust the code help" on an Okuma milling program). D7.2 adds two widely used
@@ -390,8 +390,21 @@ as the paper proves:
   a dialect of its own, "Mazak, G-code series T", a child of the Fanuc lathe profile and not
   of the milling `mazak` profile, in which 17 codes mean something else. Size M. A plain
   turning program carries no mark and has to be set by hand or through the machine. This
-  answers the open question of D7.2 (milling only, or turning too). The build starts when one
-  of the running builds is back.
+  answers the open question of D7.2 (milling only, or turning too).
+  **Built as a first version** on the branch `d7/mazak-series-t` (2026-12-26): profile `mazak-t`,
+  shown as "Mazak EIA/ISO, G-code series T (turning)", 132 code entries, 13 templates and the
+  channel preset for `G109 L1`/`L2` (the manual shows both parts in one file, p. 459 and 467 to
+  469). Working decisions of the build, not the owner's: the name; the shipped `mazak` keeps its
+  label and the guide calls it series M; a thread keeps its speed and its feed in force like a
+  tap (p. 100-101), on this dialect only; the Z mirror refuses a move along `Y` until the machine
+  says how `Y` runs on the second spindle; everything below a `G109` is refused by the commands
+  that move positions. What went into the crate: the thread rule (`thread_words.rs`), which
+  spindle the `S` belongs to for the time estimate (`spindles.rs`), `program.partStart`, a dwell
+  in spindle turns, `A` of `G70` to `G72` as a call. Not in it: a mark that tells Scale Spindle
+  Speeds which spindle an `S` is for. **Nothing was tried on a machine or on a real program, and
+  the facts come from H740PB0031E, not from the class book.** The limits are in
+  [the user guide](../user/dialects.md#what-the-commands-do-on-mazak-series-t), the open points in
+  [TODO.md](../../TODO.md) under *Mazak series T, still open*.
 - **Okuma OSP-P300S:** a paper (`syntax/okuma-p300s-additions.md`, on the branch
   `d7/okuma-p300s` with its build) on what the two small manuals add to the Okuma lathe
   dialect: the tool words of a lathe with a tool changer, which the tool list does not read

@@ -33,7 +33,7 @@ Then follow the [quick start](docs/user/start.md).
 
 ## What it does
 
-- **Dialects and machines.** Eleven dialects, Haas, Mazak EIA/ISO, Brother, Heidenhain DIN/ISO
+- **Dialects and machines.** Twelve dialects, Haas, Mazak EIA/ISO for milling and for turning, Brother, Heidenhain DIN/ISO
   (a first version that reads the program but not its positions) and the Okuma machining
   centre among them, detected from the extension and the content. You
   tell gEdit once what your control does with a number without a decimal point; without that
