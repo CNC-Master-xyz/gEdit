@@ -1109,22 +1109,37 @@ map, `F7`, the tool list, Check Program and the time estimate:
 | Written | Read as |
 |---|---|
 | `TL=050607` | a call of tool 6 with offset 7 (nose radius set 5 in front). With *Three-digit offsets* the six digits are tool and offset: `TL=012112` is tool 12 with offset 112 |
-| `TD=010005 M423` (or `M323`) | a call of tool 5; the digits in front of the last four are the posture (a stored tool angle) |
+| `TD=010005 M423` (or `M323`, `M421`, `M321`) | a call of tool 5; the digits in front of the last four are the posture (a stored tool angle) |
+| `TD=010005` alone in its block | a call of tool 5 too (see below) |
 | `TS=010005` | a call of tool 5, which is in the turret already |
 | `TDG=`, `TG=`, `TSG=` | a call of a tool **group**. The control chooses the tool, so the program map shows the word as written and the tool list warns that it cannot name the tool |
 | `MT=0501`, and `TG=` or `TDG=` beside `MT=1` | only prepares the next tool; no call |
 | `M06`, `M321`, `M421` alone, `MTM=`, `MTS=`, `MG=`, `MGS=`, `TC=1`, `TDS=`, `OF=`, `TD=0` | no call |
 
-Three things to know:
+A blank beside the `=` changes nothing: `TD= 010005` and `TL = 050607` are the same calls. A
+value with a decimal point (`TD=12.5`) is a variable of your program and calls no tool.
+
+Five things to know:
 
 - **`TL=` has six digits on both kinds of machine**, so gEdit cannot see from the program how
   they are split. Without a machine it reads two digits each, as for a `T` word:
   `TL=012112` is then tool 21, not tool 12. If your machine has 200 or more offsets, choose
   *Three-digit offsets* in its [*Tool word* setting](machines.md#okuma-the-unit-system-scales-every-number).
 - **A number gEdit cannot split or read** (`TL=12012` with two-digit offsets, `TL=V5`) is a call
-  of an unknown tool: the tool list warns, and no other tool gets its feeds and speeds.
-- **`TD=` in one block with `MTM=0`** is not counted as a call. The manual of the tool magazine
-  writes it that way to move a tool group in the magazine.
+  of an unknown tool: the tool list warns, and no other tool gets its feeds and speeds. **Tool 0
+  is no call and gets no warning**, as for a `T` word. With *Three-digit offsets* that is also a
+  `TL=` whose tool digits are all zero, such as `TL=0607` or `TL=000607`; the feeds behind it
+  stay with the tool before. So choose that setting only if your machine writes three digits.
+- **`TD=` alone in its block counts as a call**, although the manuals disagree. One page of the
+  operation manual says the control stops with an alarm; its examples turn the turret with such
+  a block. gEdit counts it, because otherwise the feeds behind it would go to the tool before.
+- **`T` and one of these words in one block** (`T0202 TL=050607`): the manuals do not say which
+  tool the control takes, and one control stops with an alarm. gEdit does not choose: it is a
+  call of an unknown tool, and the tool list warns.
+- **`TD=`, `TDG=` or `TG=` beside a magazine word** is not counted as a call, also when `M423`
+  stands in the block. Magazine words are `MTM=` and `MTS=` with any value, and `MT=` with one
+  or two digits (the turret alone, `MT=1`). The manual of the tool magazine writes `MTM=0 TD=03`
+  to move a tool group in the magazine.
 
 This is read from the control manuals. Nothing was tried on a machine or with a real program
 of such a lathe.

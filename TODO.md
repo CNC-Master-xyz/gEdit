@@ -175,6 +175,8 @@ Tool words of a lathe with a tool changer, in `okuma-osp` ([the paper](docs/plan
 - [ ] **`TL=` on a machine with 200 or more offsets:** without a machine `TL=012112` is read as tool 21, not tool 12. The program does not show which is meant. Should the tool list say once that it assumed two-digit offsets?
 - [ ] **`TD=` alone in its block:** counted as a call, after three examples of the operation manual; another page of it says the control stops with an alarm.
 - [ ] **`MTM=0 TD=03`:** not counted as a call. Is it a misprint for `TG=` in the manual?
+- [ ] **A tool word in one block with a cycle code** (`G180 TL=050607`, and `G180 T0202` just the same) is no call in any reader, in every dialect whose `ignore` pattern names cycle codes: the feeds behind it go to the tool before. The rule is right for the `T` of a cycle, but drops the whole line.
+- [ ] **Two words of the tool changer in one block** (`TL=050607 TDG=010012`): the first number counts, without a warning. No page shows such a block.
 - [ ] **`G21 HP=6`:** is it allowed? The code file stops at 5.
 - [ ] **`TD=010005M423` without a space:** the tool is read, the `M423` has no colour and no help.
 - [ ] **`TD=0`:** feeds behind it, before the next call, stay with the tool before, as after a plain `T0000`.

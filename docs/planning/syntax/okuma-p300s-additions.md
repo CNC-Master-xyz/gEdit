@@ -77,7 +77,7 @@ Two of the words `M06`, `M228`, `MT`, `MG`, `MTM`, `MTS`, `MGS` at the same time
 1. **`syntax-okuma.md` §5.3, point 5** says that with a tool changer the last `T` before `M06` is the tool, as on a Fanuc mill. TM contradicts this: `MT=` selects the tool.
 2. **`G21` in the code file** allows `HP` 1 to 5. TM has a home position 6, the change position for the sub magazine (p. 43, 54). It is shown with `G24` (p. 58), and for `G21` no upper limit is stated **(verify)**.
 
-**TM also contradicts itself.** With tool life management in TL mode, p. 49 and 50 write `MTM=0 TD=03`, where 03 is a group. Everywhere else `TD=` carries a posture and a tool number. This may be a misprint for `TG=` **(verify)**. For gEdit it means: `TD=` counts as a tool call only with the change code in the same block.
+**TM also contradicts itself.** With tool life management in TL mode, p. 49 and 50 write `MTM=0 TD=03`, where 03 is a group. Everywhere else `TD=` carries a posture and a tool number. This may be a misprint for `TG=` **(verify)**. For gEdit it meant, when this section was written: `TD=` counts as a tool call only with the change code in the same block. (Not built so: `TD=` alone counts too, and what keeps `MTM=0 TD=03` out is the `MTM=`; see [section 6](#tool-calls).)
 
 ## 3. What the tool list does today
 
@@ -99,7 +99,7 @@ The next-tool words (`MT=`) are not mistaken for a tool call today, and must not
 ### A. Profile: read `TL=` and `TD=` as tool calls — do it
 
 - **`TL=` with six digits is the tool call in TL mode.** `MT=` and `M321`/`M06` before it only bring the tool. `TL=` picks the offset, as `T` does on a turret.
-- **`TD=` is the tool call in TD mode**, only with `M323`/`M423` in the block, or `M321`/`M421`, which OP p. 30 also allows. The last four digits are the tool. `TD=0` puts the tool away (PG p. 76) and is no tool.
+- **`TD=` is the tool call in TD mode**, only with `M323`/`M423` in the block, or `M321`/`M421`, which OP p. 30 also allows. (Built without this condition, see [section 6](#tool-calls).) The last four digits are the tool. `TD=0` puts the tool away (PG p. 76) and is no tool.
 - **`TDG=` and `TG=… OG=`** call a group. The program does not say which tool. The list should show its existing warning "Tool change without a tool number", not a group number that looks like a tool.
 - **The split of `TL=` depends on the machine.** PG p. 75: nose radius, tool, offset with two digits each; with 200 groups three digits tool and three digits offset. `TL=040404` is tool 4 in the first form and tool 40 in the second. The existing *Tool word* setting can carry both; that three-digit `T` offsets and three-digit `TL=` always go together is likely, not stated **(verify)**.
 
@@ -148,7 +148,7 @@ OP was read again for this, chapters 1-4 and 11 and the examples. It settles mos
 | --- | --- | --- |
 | `TL=` | A call. Two digits each for nose radius, tool and offset; tool and offset with three digits each on a machine with 200 or 999 offset sets, there also with a cutting edge number in front | OP p. 50, 431; PG p. 75 |
 | `TD=` | A call of the tool in the last four digits. In front of it stand a posture (0 to 20) and, on some machines, a cutting edge (0 to 12); both may be left out. `M421`/`M321` in the block changes the tool, `M423`/`M323` also turns it to the cutting position | TM p. 44, 45; OP p. 28, 30, 431 |
-| `TD=` alone in its block | A call too. **The sources disagree:** OP p. 31 says the control stops with alarm 2575, but the examples on OP p. 229 to 231 turn the turret with such a block. Nothing else in the sources gives `TD=` alone another meaning, and leaving it out would give the feeds to the tool before **(verify)** | OP p. 31, 229–231 |
+| `TD=` alone in its block | A call too. **The sources disagree:** OP p. 31 says the control stops with alarm 2575, but the examples on OP p. 229 to 231 turn the turret with such a block. OP p. 124 says of `M423` that the `TD=` command must have been executed before it or stand in the same block, which only makes sense if `TD=` alone is allowed. Nothing else in the sources gives `TD=` alone another meaning, and leaving it out would give the feeds to the tool before **(verify)** | OP p. 31, 124, 229–231 |
 | `TS=` | A call; turns the turret to a tool that is in it. Same digits as `TD=` | OP p. 28, 46, 47 |
 | `TDG=`, `TG=`, `TSG=` | A call of a group; the tool is not in the program | TM p. 48–50; OP p. 28, 48, 50, 51, 431 |
 | `TG=` or `TDG=` with `MT=1` | Prepares only | OP p. 127, 432; TM p. 48–50 |
@@ -160,6 +160,12 @@ OP was read again for this, chapters 1-4 and 11 and the examples. It settles mos
 **Open point 2, the split of `TL=`:** OP p. 50 ties it to the number of offset sets, the same machine fact that decides the plain `T` word. So the existing *Tool word* choice carries both. **The default is two digits each**, for two reasons: it is the form OP names first, and it is the default of the plain `T` word already. The six digits look the same in both forms, so on a machine with 200 or more offsets the choice has to be made, or the tool number shown is wrong. The guide says so in both places.
 
 A `TL=` of a length neither form has (one, two, five or eight digits with two-digit offsets) and a variable give a call without a tool number, never a guess.
+
+**A blank beside the `=`** changes nothing for `TL=`, `TD=` and `TS=`: TM p. 44 and PG p. 76 print it. **A value with a decimal point** (`TD=12.5`) is no call: no page shows such a tool number. On the P300 `TL`, `TD`, `TS`, `TG`, `TDG` and `TSG` are names the control keeps for itself (PG p. 428); the list of the OSP-P200 (LG33-013-R4 p. 286) does not hold them, so a program for that control may use `TD` as its own variable.
+
+**A plain `T` and one of these words in one block** (`T0202 TL=050607`) is a call of an unknown tool, in every reader. No page says which tool counts. The alarm list of the OSP-P200 (LG37-005-R4 p. 297, 323) names two causes for its alarm 2431: a tool changer command on a turret without one, and `T`, `TC` and `TL` given at the same time; a `TD=` or `TDG=` block may hold no other command (OP p. 30, 34).
+
+**Two unreadable words in one block** (`TDG=010012 TSG=010013`) are one unknown tool, in the time estimate too.
 
 The machining centre profile states its own tool rule and has no *Tool word* choice, so nothing of this reaches it.
 
@@ -176,7 +182,7 @@ The machining centre profile states its own tool rule and has no *Tool word* cho
 | `M323`, `M423` | TM p. 44, 45; OP p. 30, 432 |
 | `M652` | TM p. 37, 45; PG p. 540 |
 | `G171` with `ATP`, `AHP` | TM p. 46, 55; OP p. 432 |
-| `TLID` | TM p. 48, 54; its meaning is not stated |
+| `TLID` | TM p. 48, 54, without its meaning. The meaning is in LG32-164-R30 (OSP-P300 special functions, German, 2020) p. 58 and 66: it stands in the first block or in the block before `M02`; each time it runs, the control counts the parts and the cutting time and marks a tool whose life is over; without it no replacement tool is chosen |
 | `MT`, `MTM`, `MTS`, `MG`, `MGS` | TM p. 42–44; OP p. 432 |
 | `TC` | TM p. 43; OP p. 28, 53, 432 |
 | `TL`, `TD`, `TDG`, `TG`, `TS`, `TSG` | The table above |

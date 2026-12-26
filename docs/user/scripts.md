@@ -514,7 +514,8 @@ either; on an Okuma, `T0100` is station 1 with offset 00, and only station `00` 
 no tool. A six-digit Okuma `T010203` is nose-radius set 01, station 02 and offset 03, and a
 `T` inside a cycle block only switches the offset. On an Okuma lathe with a tool changer the
 words `TL=`, `TD=` and `TS=` are calls too; `TG=`, `TDG=` and `TSG=` call a tool group, and
-the list then warns that it cannot name the tool ([dialects.md](dialects.md#the-okuma-osp-lathe-profile)). A Sinumerik `T` carries no offset, so its
+the list then warns that it cannot name the tool, as it does for a `T` and a `TL=` in one
+block ([dialects.md](dialects.md#the-okuma-osp-lathe-profile)). A Sinumerik `T` carries no offset, so its
 list has no such column. On a Fanuc mill, `T0` followed by `M6` is an unload — no tool T0 —
 even when the two are on separate lines.
 
