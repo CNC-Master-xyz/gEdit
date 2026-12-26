@@ -432,6 +432,24 @@ export function guardsScriptOutput(output: string | undefined): boolean {
   return output === 'replace' || output === 'new-document';
 }
 
+/**
+ * D7.6: `G290` or `G291` alone in its block, which switches a Siemens control between its own language
+ * and its ISO dialect (ISO turning, 840D sl / 828D, 2012, p. 8). A program that holds one is written
+ * for both, so neither Fanuc nor Sinumerik reads all of it and there is no dialect to advise.
+ */
+const LANGUAGE_SWITCH = /^\s*(?:(?:\/\s*\d?|N\d+)\s*)*(G0*29[01])\s*(?:[;(].*)?$/i;
+
+/** The first language switch of the program, when `found` sets Fanuc against Sinumerik. */
+function languageSwitch(cp: CompiledProfile, found: Contradiction, lines: readonly string[]): { code: string; line: number } | null {
+  const between = [cp.profile.grammar, found.grammar];
+  if (!between.includes(FANUC.grammar) || !between.includes(SINUMERIK.grammar)) return null;
+  for (let i = 0; i < lines.length; i++) {
+    const code = lines[i].includes('29') ? LANGUAGE_SWITCH.exec(lines[i])?.[1] : undefined;
+    if (code !== undefined) return { code, line: i + 1 };
+  }
+  return null;
+}
+
 /** The i18n keys the refusal uses, one per namespace that shows it. */
 export const CONTRADICTION_KEYS = {
   transforms: 'transforms.contradiction',
@@ -452,14 +470,8 @@ export function contradictionRefusal(
 ): Msg | null {
   const found = findContradiction(cp, leadingLines(read, lineCount));
   if (found === null) return null;
-  return {
-    key: CONTRADICTION_KEYS[ns],
-    params: {
-      action,
-      profile: cp.profile.name,
-      likely: found.dialect,
-      line: found.line,
-      evidence: found.text,
-    },
-  };
+  const params = { action, profile: cp.profile.name, likely: found.dialect, line: found.line, evidence: found.text };
+  const switched = languageSwitch(cp, found, read(1, lineCount));
+  if (switched === null) return { key: CONTRADICTION_KEYS[ns], params };
+  return { key: `${CONTRADICTION_KEYS[ns]}Iso`, params: { ...params, code: switched.code, codeLine: switched.line } };
 }

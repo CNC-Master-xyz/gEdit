@@ -609,8 +609,8 @@ describe('TransformService.run: a program that switches to the ISO dialect', () 
     expect(await h.service.run(def)).toBeNull();
     expect(h.status).toEqual([refusal(key, def)]);
     expect([h.forms, h.confirms, h.applied]).toEqual([[], [], []]);
-    // The same program without the switch opens the form.
-    const siemens = mixed(ISO.filter((line) => !line.includes('G291')));
+    // The same program without the switches opens the form.
+    const siemens = mixed(ISO.filter((line) => !/G29[01]/.test(line)));
     await siemens.service.run(def);
     expect(siemens.forms).toHaveLength(1);
   });
@@ -621,7 +621,7 @@ describe('TransformService.run: a program that switches to the ISO dialect', () 
     await h.service.run(renumber);
     expect(h.status).toEqual([refusal('transforms.isoJumps', renumber)]);
     // Without the switch the program contradicts its dialect, as before.
-    const wrong = mixed(lines.filter((line) => !line.includes('G291')));
+    const wrong = mixed(lines.filter((line) => !/G29[01]/.test(line)));
     await wrong.service.run(renumber);
     expect(wrong.status[0].text).toContain('Choose Change Dialect');
   });
@@ -636,9 +636,23 @@ describe('TransformService.run: a program that switches to the ISO dialect', () 
     expect(h.status.at(-1)).toEqual(refusal('transforms.isoJumps', renumber));
   });
 
-  it('inserts spaces, which reads the ISO part right', async () => {
-    const h = mixed(['N10G291', 'N20G01X5.Y6.(A B)', 'N30G290']);
+  it('does not insert spaces in the ISO part, where R2.5 is one word, and does below it', async () => {
+    const h = mixed(['N10G291', 'N20G81X5.R2.5F100', 'N30G290', 'N40G1X5']);
     await h.service.run(insertSpaces, { skipForm: true });
-    expect(h.applied[0].lines).toEqual(['N10 G291', 'N20 G01 X5. Y6.(A B)', 'N30 G290']);
+    expect(h.applied).toEqual([]);
+    // Before: `N20 G81 X5. R2 .5 F100`.
+    expect(h.status).toEqual([{ text: t('transforms.isoSpaces', { action: t(insertSpaces.title), code: 'G291', line: 1 }), error: true }]);
+    h.selection = { startLine: 4, endLine: 4, empty: false };
+    await h.service.run(insertSpaces, { skipForm: true });
+    expect(h.applied.map((edit) => edit.lines)).toEqual([['N40 G1 X5']]);
+  });
+
+  it('refuses a program the control reads in ISO mode up to the first G290, from a selection above it too', async () => {
+    const lines = ['N10 G54', 'N20 G00 X20. (a ; b)', 'N30 G290', 'N40 G1 X5 ; c'];
+    const h = mixed(lines);
+    h.selection = { startLine: 2, endLine: 2, empty: false };
+    await h.service.run(removeComments, { skipForm: true });
+    expect(h.applied).toEqual([]);
+    expect(h.status).toEqual([{ text: t('transforms.isoCommentsAbove', { action: t(removeComments.title), code: 'G290', line: 3 }), error: true }]);
   });
 });

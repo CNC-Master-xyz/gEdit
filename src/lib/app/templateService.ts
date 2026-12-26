@@ -61,6 +61,7 @@ import { numberClassOf, valueOf } from '$lib/core/machines/numbers';
 import { parseNumber } from '$lib/core/nc/numbers';
 import { dataEntryAfter, dataEntryOf, dataEntryStepOf } from '$lib/core/nc/dataEntry';
 import { blockNumberOf } from '$lib/core/nc/tokenizer';
+import { isoPartAt } from '$lib/core/profiles/isoSwitch';
 import { isNcDocumentPath } from '$lib/core/profiles/ncDocument';
 import {
   evaluateFormulas,
@@ -620,6 +621,14 @@ export function createTemplateService(deps: TemplateServiceDeps): TemplateServic
       return false;
     };
 
+    // D7.6: a template of this dialect is the wrong language in the ISO part of a Sinumerik program.
+    const inIsoPart = (): boolean => {
+      const part = isoPartAt(() => deps.editor.getLines(id, 1, deps.editor.getLineCount(id)), targetOf(id, view).last, view.cp, view.codes);
+      if (part !== null) say(t(part.above ? 'templates.isoPartAbove' : 'templates.isoPart', { label: tpl.label, code: part.code, line: part.line }), true);
+      return part !== null;
+    };
+    if (inIsoPart()) return false;
+
     // A snippet template has no form: the snippet controller owns the tab stops.
     if (tpl.snippet === true) {
       const target = targetOf(id, view);
@@ -680,6 +689,7 @@ export function createTemplateService(deps: TemplateServiceDeps): TemplateServic
       sayMsg(stillLocked, true);
       return false;
     }
+    if (inIsoPart()) return false;
     const target = targetOf(id, view);
     const env = envFor(id, view, target.cursorLine);
     const rendered = renderTemplate(tpl, values, env);

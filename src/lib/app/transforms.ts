@@ -191,11 +191,11 @@ export function createTransformService(deps: TransformDeps): TransformService {
       const lineCount = deps.editor.getLineCount(docId);
       const scope = transformScope(lineCount, deps.editor.selectionLines());
 
-      // D7.6: a part of the program is written in another dialect (Sinumerik `G291`).
+      // D7.6: a part of the program is written in another dialect (Sinumerik `G291`, `G290`).
       // Asked before the contradiction below, whose advice is to change the dialect: that would
       // read the other part of the program wrongly.
       const read = (first: number, last: number): string[] => deps.editor.getLines(docId, first, last);
-      const switched = isoTextRefusal(read, { ...scope, lineCount }, cp, effective.codes, def.id, t(def.title));
+      const switched = isoTextRefusal(() => read(1, lineCount), scope, cp, effective.codes, def.id, t(def.title));
       if (switched !== null) {
         say(switched, true);
         return null;

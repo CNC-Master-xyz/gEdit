@@ -1,22 +1,38 @@
-// D7.6: a Sinumerik program that switches the control to its ISO dialect (`G291`).
+// D7.6: a Sinumerik program with a part in the ISO dialect of the control (`G291`, `G290`).
 //
-// From that block on the control reads Fanuc-style code. The document has one profile, and the
+// In such a part the control reads Fanuc-style code. The document has one profile, and the
 // Siemens profile reads the words, the codes and the comments of that part as something else
 // (`G04 X2.` is a dwell there, `( … )` a comment, `G84` a tap), so a command that would change
-// such a program wrongly refuses it as a whole:
+// such a program wrongly refuses it:
 //
 //  - the built-in commands that need the positions, and Scale Spindle Speeds. The crate decides
 //    it (`program_refusal` and `iso_refusal` in `run.rs`), for every way into a command; the
-//    function here finds the same block, so that the app can say it before it opens the form.
-//    `tests/fixtures/iso-switch.json` holds the two to each other.
-//  - the text commands that have to find the comments or the jumps (`TEXT_COMMANDS`).
-//  - Edit Cycle, at a cursor in that part (`isoModeAfter`).
+//    functions here find the same part, so that the app can say it before it opens the form.
+//  - the text commands that have to find the comments, the words or the jumps (`TEXT_COMMANDS`).
+//  - Edit Cycle and the templates, at a cursor in that part (`isoPartAt`).
+//
+// The model, the same here and in `iso_parts` of `run.rs`; `tests/fixtures/iso-switch.json` holds
+// the two to each other. Pages: ISO turning and ISO milling, 840D sl / 828D (2012), and the 840D sl
+// programming manual.
+//
+//  - A line is in an ISO part when it stands behind a `G291` and before the next `G290`.
+//  - It is in one too when it stands above the first `G290` of a program that has no `G291` above
+//    that `G290` and has a code block there: the control came up in ISO mode by machine data (ISO
+//    turning p. 7; the example of the 840D sl manual, p. 690, has this form). A program that starts
+//    with `PROC` starts in the Siemens language (ISO milling p. 136), so nothing above is ISO.
+//  - In an ISO part round brackets hold a comment, nested ones too (ISO turning p. 11). A code in
+//    round brackets switches nothing in either language: a switch stands alone in its block (p. 8).
+//  - A program ends the ISO part of the one above it: `%_N_…_MPF`, `PROC NAME`, a section tag. In
+//    which language the next one starts is machine data; it is taken for the Siemens language.
+//  - A block with nothing but the program end or the return (`M30`, `M02`, `M17`, `RET`, `M99`
+//    without a `P`) means the same in both languages. A part that holds nothing else stops nothing:
+//    the macro of ISO milling p. 137 and the subprograms of p. 139 switch right before their end.
 
 import type { Msg } from '$lib/app/types';
 import { normalizeCode } from '$lib/core/codes/lookup';
 import type { CodeDb } from '$lib/core/codes/types';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
-import type { TokenKind } from '$lib/core/nc/types';
+import type { NcToken, TokenKind } from '$lib/core/nc/types';
 import { needsPositions } from './positionsUnread';
 import type { CompiledProfile } from './types';
 
@@ -29,44 +45,157 @@ export interface IsoSwitch {
   line: number;
 }
 
+/** One part of a program in the ISO dialect. The lines are 1-based. */
+export interface IsoPart extends IsoSwitch {
+  /** The part stands above `code`, the first `G290` of its program; otherwise below `code`, a `G291`. */
+  above: boolean;
+  /** The lines of the part: from the `G291` on, or from the first line of the program on. */
+  first: number;
+  last: number;
+  /** The first line with something of the ISO dialect in it; null: nothing but program ends. */
+  block: number | null;
+}
+
+/** What a line of an ISO part holds: a block, a comment in round brackets only, or neither. */
+type Holds = 'block' | 'comment' | 'nothing';
+
+/** A tag line that starts or ends a section of a file with several programs (`<PROG_BEGIN_C1>`). */
+const SECTION_TAG = /^\s*<[^<>]*>\s*$/;
+const PROC = /^\s*(?:N\d+\s*)?PROC(?![A-Z0-9_])/i;
+/** Nothing but skip marks and a block number. */
+const EMPTY_BLOCK = /^\s*(?:(?:\/\s*\d?|N\d+)\s*)*$/i;
+/** The program end or the return, a tape mark, or a program number, with nothing else in the block. */
+const PROGRAM_FRAME = /^\s*(?:(?:\/\s*\d?|N\d+)\s*)*(?:M\s*0*(?:2|17|30|99)|RET|%|[O:]\d+)\s*$/i;
+
+/**
+ * `line` as ISO mode reads it: its code without the comments in round brackets and behind a `;`,
+ * whether there is a comment in round brackets, and whether a `;` stands inside one.
+ */
+function isoReading(line: string): { code: string; bracket: boolean; inner: boolean } {
+  let code = '';
+  let depth = 0;
+  let bracket = false;
+  let inner = false;
+  for (const c of line) {
+    if (depth === 0 && c === ';') break;
+    if (c === '(') {
+      depth++;
+      bracket = true;
+    } else if (depth === 0) code += c;
+    // A blank for the comment, so that the words beside it do not run together.
+    else if (c === ')' && --depth === 0) code += ' ';
+    else if (c === ';') inner = true;
+  }
+  return { code, bracket, inner };
+}
+
+function holds(line: string): Holds {
+  const { code, bracket } = isoReading(line);
+  if (EMPTY_BLOCK.test(code)) return bracket ? 'comment' : 'nothing';
+  return PROGRAM_FRAME.test(code) ? 'nothing' : 'block';
+}
+
+/** The tokens of a block outside round brackets, without its number, skip marks and comments. */
+function wordsOf(text: string, cp: CompiledProfile): NcToken[] {
+  let depth = 0;
+  return tokenizeLine(text, cp).tokens.filter((token) => {
+    if (token.text === '(') depth++;
+    else if (token.text === ')') depth = Math.max(0, depth - 1);
+    else return depth === 0 && !APART.includes(token.kind);
+    return false;
+  });
+}
+
+const codesTo = (codes: CodeDb, language: 'iso' | 'native'): string[] => codes.codes.filter((entry) => entry.sets?.language === language).map((entry) => normalizeCode(entry.code));
+
 const switches = (codes: CodeDb): boolean => codes.codes.some((entry) => entry.sets?.language === 'iso');
 
-/** Walks `lines`; `block` is called for a block behind a switch, and `true` from it ends the walk. */
-function walk(lines: readonly string[], cp: CompiledProfile, codes: CodeDb, block: (line: number) => boolean): IsoSwitch | null {
-  const codesTo = (language: 'iso' | 'native'): string[] => codes.codes.filter((entry) => entry.sets?.language === language).map((entry) => normalizeCode(entry.code));
-  const iso = codesTo('iso');
-  if (iso.length === 0) return null;
-  const native = codesTo('native');
+/** The ISO parts of a whole document, in order, and the lines its programs start at (from 1). */
+export function isoParts(lines: readonly string[], cp: CompiledProfile, codes: CodeDb): { parts: IsoPart[]; programs: number[] } {
+  const iso = codesTo(codes, 'iso');
+  const native = codesTo(codes, 'native');
+  const parts: IsoPart[] = [];
+  const programs = [1];
   // The number of each code: a line without one is not read word by word.
-  const numbers = iso.map((code) => code.replace(/^\D+/, ''));
-  let switched: IsoSwitch | null = null;
+  const numbers = [...iso, ...native].map((code) => code.replace(/^\D+/, ''));
+  const switchOf = (token: NcToken): 'iso' | 'native' | null => {
+    const code = token.kind === 'word' ? normalizeCode(token.text) : '';
+    return iso.includes(code) ? 'iso' : native.includes(code) ? 'native' : null;
+  };
+  const maySwitch = (line: string): boolean => numbers.some((number) => line.includes(number));
+  // The first switch of a document is read in the Siemens language, so a document without one ends here.
+  if (iso.length === 0 || !lines.some((line) => maySwitch(line) && wordsOf(line, cp).some((token) => switchOf(token) !== null))) return { parts, programs };
+
+  const starts = [cp.re.header, ...cp.re.programStart, SECTION_TAG].filter((re) => re !== undefined);
+  let open: IsoPart | null = null;
+  // Until its first switch, a program may be one the control reads in ISO mode from the start.
+  let unknown = true;
+  let firstBlock: number | null = null;
   for (let i = 0; i < lines.length; i++) {
-    if (switched === null && !numbers.some((number) => lines[i].includes(number))) continue;
-    for (const token of tokenizeLine(lines[i], cp).tokens) {
-      if (APART.includes(token.kind)) continue;
-      const code = token.kind === 'word' ? normalizeCode(token.text) : '';
-      if (iso.includes(code)) switched ??= { code: token.text, line: i + 1 };
-      else if (native.includes(code)) switched = null;
-      else if (switched !== null && block(i + 1)) return switched;
+    const line = lines[i];
+    const at = i + 1;
+    if (starts.some((re) => line.search(re) === 0)) {
+      if (open !== null) parts.push({ ...open, last: i });
+      open = null;
+      programs.push(at);
+      unknown = !PROC.test(line);
+      firstBlock = null;
+      continue;
     }
+    if (maySwitch(line)) {
+      // An ISO block is read without its comments; what is left are words both languages have.
+      for (const token of wordsOf(open === null ? line : isoReading(line).code, cp)) {
+        const to = switchOf(token);
+        if (to === 'iso') open ??= { code: token.text, line: at, above: false, first: at, last: at, block: null };
+        else if (to === 'native') {
+          if (open !== null) parts.push({ ...open, last: i });
+          else if (unknown && firstBlock !== null) {
+            // The first line behind the head of the program.
+            const start = programs.length > 1 ? programs[programs.length - 1] + 1 : 1;
+            parts.push({ code: token.text, line: at, above: true, first: start, last: i, block: firstBlock });
+          }
+          open = null;
+        } else {
+          if (open !== null) open.block ??= at;
+          continue;
+        }
+        unknown = false;
+      }
+    } else if (open !== null) {
+      if (open.block === null && holds(line) !== 'nothing') open.block = at;
+      continue;
+    }
+    if (unknown && firstBlock === null && holds(line) === 'block') firstBlock = at;
   }
-  return switched;
+  if (open !== null) parts.push({ ...open, last: lines.length });
+  return { parts, programs };
+}
+
+/** The ISO parts of the programs that the lines `from` to `to` are in. */
+function partsOf(lines: readonly string[], from: number, to: number, cp: CompiledProfile, codes: CodeDb): IsoPart[] {
+  const { parts, programs } = isoParts(lines, cp, codes);
+  const start = programs.filter((line) => line <= from).pop() ?? 1;
+  const end = programs.find((line) => line > Math.max(from, to)) ?? lines.length + 1;
+  return parts.filter((part) => part.line >= start && part.line < end);
 }
 
 /**
- * The first word of `lines` that switches to the ISO dialect (an entry with `sets.language: 'iso'`)
- * and has a block behind it before the control is back in its own language (`G290`). With `from`,
- * only a block in that line or below it counts.
+ * The ISO part that keeps the lines `from` to `to` of a document from being read as Siemens code:
+ * the first one of their program that starts in them or above them. It counts above a selection
+ * too, because the control reads the selection with what that part left behind. A part below them
+ * does not count.
  */
-export function isoSwitch(lines: readonly string[], cp: CompiledProfile, codes: CodeDb, from = 1): IsoSwitch | null {
-  let found = false;
-  const last = walk(lines, cp, codes, (line) => (found = line >= from));
-  return found ? last : null;
+export function isoSwitch(lines: readonly string[], cp: CompiledProfile, codes: CodeDb, from = 1, to = lines.length): IsoPart | null {
+  return partsOf(lines, from, to, cp, codes).find((part) => part.block !== null && part.block <= to) ?? null;
 }
 
-/** The word that switched to the ISO dialect and is still in force behind the last of `lines`. */
-export function isoModeAfter(lines: () => readonly string[], cp: CompiledProfile, codes: CodeDb): IsoSwitch | null {
-  return switches(codes) ? walk(lines(), cp, codes, () => false) : null;
+/**
+ * The ISO part that a block written behind line `at` would stand in, whatever that part holds.
+ * `lines` is the whole document. Behind the head of a program whose first part is ISO is in it.
+ */
+export function isoPartAt(lines: () => readonly string[], at: number, cp: CompiledProfile, codes: CodeDb): IsoPart | null {
+  if (!switches(codes)) return null;
+  return isoParts(lines(), cp, codes).parts.find((part) => (part.above ? part.first - 1 : part.first) <= at && at <= part.last) ?? null;
 }
 
 /**
@@ -78,17 +207,20 @@ export const SPEED_COMMANDS: readonly string[] = ['scale_speed'];
 
 const needsSpeeds = (id: string): boolean => SPEED_COMMANDS.some((name) => id === `bundled:${name}.py`);
 
+/** The key of a refusal: the text names the code the part stands below (`G291`) or above (`G290`). */
+const keyOf = (key: string, part: IsoPart): string => (part.above ? `${key}Above` : key);
+
 /**
- * Why the script `id`, shown as `script`, does not run over a program, or null when it may.
- * `lines` are the document's lines down to the last one the script gets: the switch counts above a
- * selection too, because the control reads the selection in the mode those lines left.
+ * Why the script `id`, shown as `script`, does not run over the lines `startLine` to `endLine`, or
+ * null when it may. `lines` is the whole document: an ISO part above the first `G290` shows only
+ * at that `G290`, which can stand below a selection.
  */
-export function isoSwitchRefusal(lines: () => readonly string[], cp: CompiledProfile, codes: CodeDb, id: string, script: string): Msg | null {
+export function isoSwitchRefusal(lines: () => readonly string[], scope: { startLine: number; endLine: number }, cp: CompiledProfile, codes: CodeDb, id: string, script: string): Msg | null {
   const key = needsPositions(id) ? 'scripts.isoSwitch' : needsSpeeds(id) ? 'scripts.isoSwitchSpeeds' : null;
   // Asked before the lines are read: no other control has such a code.
   if (key === null || !switches(codes)) return null;
-  const found = isoSwitch(lines(), cp, codes);
-  return found === null ? null : { key, params: { script, code: found.code, line: found.line } };
+  const found = isoSwitch(lines(), cp, codes, scope.startLine, scope.endLine);
+  return found === null ? null : { key: keyOf(key, found), params: { script, code: found.code, line: found.line } };
 }
 
 /**
@@ -97,25 +229,30 @@ export function isoSwitchRefusal(lines: () => readonly string[], cp: CompiledPro
  *  - `comments`: `( … )` is a comment there and an expression in the Siemens language, and a `;`
  *    inside it starts none. Remove Comments cut `(A ; B) X6.` down to `(A`, and Convert Case
  *    changed the text of the comments it promises to leave.
+ *  - `words`: `R2.5` is one word there and the parameter `R2` in the Siemens language. Insert
+ *    Spaces wrote `R2 .5`.
  *  - `jumps`: `G71 P5 Q7` and `M99 P6` name block numbers there. Renumber left them as they were and
  *    Remove Block Numbers took the numbers they name.
  */
-export const TEXT_COMMANDS: Readonly<Record<string, 'comments' | 'jumps'>> = {
+export const TEXT_COMMANDS: Readonly<Record<string, 'comments' | 'words' | 'jumps'>> = {
   'remove-comments': 'comments',
   'convert-case': 'comments',
+  'insert-spaces': 'words',
   renumber: 'jumps',
   'remove-block-numbers': 'jumps',
 };
 
+const TEXT_KEYS = { comments: 'transforms.isoComments', words: 'transforms.isoSpaces', jumps: 'transforms.isoJumps' } as const;
+
 /**
  * Why the text command `id`, shown as `action`, does not run over the lines `startLine` to
- * `endLine` of a program, or null when it may. A command that looks for comments is refused when
- * one of these lines is in the ISO part. One that needs the jumps is refused wherever the ISO part
- * stands: a jump outside a selection can name a block inside it.
+ * `endLine` of a program, or null when it may. A command that looks for comments or words is
+ * refused when one of these lines is in an ISO part. One that needs the jumps is refused wherever
+ * an ISO part stands in the same program: a jump outside a selection can name a block inside it.
  */
 export function isoTextRefusal(
-  read: (first: number, last: number) => readonly string[],
-  scope: { startLine: number; endLine: number; lineCount: number },
+  read: () => readonly string[],
+  scope: { startLine: number; endLine: number },
   cp: CompiledProfile,
   codes: CodeDb,
   id: string,
@@ -123,7 +260,16 @@ export function isoTextRefusal(
 ): Msg | null {
   const needs = Object.prototype.hasOwnProperty.call(TEXT_COMMANDS, id) ? TEXT_COMMANDS[id] : undefined;
   if (needs === undefined || !switches(codes)) return null;
-  const found = needs === 'jumps' ? isoSwitch(read(1, scope.lineCount), cp, codes) : isoSwitch(read(1, scope.endLine), cp, codes, scope.startLine);
-  if (found === null) return null;
-  return { key: needs === 'jumps' ? 'transforms.isoJumps' : 'transforms.isoComments', params: { action, code: found.code, line: found.line } };
+  const lines = read();
+  const { startLine, endLine } = scope;
+  const inPart = (part: IsoPart): boolean => {
+    for (let at = Math.max(part.first, startLine); at <= Math.min(part.last, endLine); at++) {
+      const { code, bracket, inner } = isoReading(lines[at - 1]);
+      // A `;` in a comment beside a program end is cut there as well.
+      if (part.block === null ? inner : bracket || at === part.block || (at !== part.line && code.trim() !== '')) return true;
+    }
+    return false;
+  };
+  const found = partsOf(lines, startLine, endLine, cp, codes).find((part) => (needs === 'jumps' ? part.block !== null : inPart(part)));
+  return found === undefined ? null : { key: keyOf(TEXT_KEYS[needs], found), params: { action, code: found.code, line: found.line } };
 }

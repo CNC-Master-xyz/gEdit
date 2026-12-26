@@ -268,7 +268,10 @@ function harness(o: { profileId?: string; entries?: ScriptEntry[] } = {}): Harne
             addresses: {},
             codes: [
               { code: 'G84', label: 'Tapping cycle', group: 'cycle', pitchFeed: true },
-              ...(h.isoSwitch ? [{ code: 'G291', label: 'ISO dialect mode', group: 'language', sets: { language: 'iso' as const } }] : []),
+              ...(h.isoSwitch ? [
+                    { code: 'G290', label: 'Siemens mode', group: 'language', sets: { language: 'native' as const } },
+                    { code: 'G291', label: 'ISO dialect mode', group: 'language', sets: { language: 'iso' as const } },
+                  ] : []),
             ],
           },
           machine: h.machine === null ? noMachine(profile) : { ...noMachine(profile), id: h.machine.id, name: h.machine.name, choice: 'document' as const },
@@ -561,6 +564,13 @@ describe('ScriptService.run: the refusals before anything starts', () => {
     h.selection = { startLine: 1, endLine: 2, empty: false };
     await h.service.run('bundled:mirror.py');
     expect(h.forms).toHaveLength(1);
+    // An ISO part above the first G290 shows only at that block, below the selection.
+    const lines = h.lines;
+    h.lines = ['N10 G54', 'N20 G04 X2.', 'N30 G290', 'N40 M30'];
+    await h.service.run('bundled:mirror.py');
+    expect(lastStatus(h)).toMatchObject({ error: true, text: expect.stringContaining('scripts.isoSwitchAbove') });
+    expect(h.forms).toHaveLength(1);
+    h.lines = lines;
     // Another command, and the same command on a program without the switch, open their forms.
     h.selection = null;
     await h.service.run('bundled:tool_list.py');

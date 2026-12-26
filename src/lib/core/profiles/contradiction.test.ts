@@ -742,3 +742,28 @@ describe('the script runner', () => {
     expect(own.seen.runs).toBe(1);
   });
 });
+
+describe('D7.6: a program that switches a Siemens control between its two languages', () => {
+  // ISO turning, 840D sl / 828D, 2012, p. 8: G290 and G291 stand alone in a block.
+  const ISO_PART = ['N10 G54', 'N20 T="D5" M6', 'N30 G291', 'N40 G71 P50 Q60 U0.5 W0.1 F0.2', 'N50 G00 X20.', 'N60 G01 Z-10.'];
+  const refuse = (cp: CompiledProfile, text: string[], ns: 'scripts' | 'transforms') =>
+    contradictionRefusal(cp, (a, b) => text.slice(a - 1, b), text.length, 'X', ns);
+
+  it('says that it holds both, and does not advise the other dialect', () => {
+    for (const cp of [FANUC, SINUMERIK]) {
+      const msg = refuse(cp, ISO_PART, 'transforms');
+      expect(msg).toMatchObject({ key: 'transforms.contradictionIso', params: { code: 'G291', codeLine: 3 } });
+      expect(refuse(cp, ISO_PART, 'scripts')?.key).toBe('scripts.contradictionIso');
+      const text = t(msg!.key, msg!.params);
+      expect(text).toContain('G291 in line 3 switches a Siemens control');
+      expect(text).not.toMatch(/pick|Change Dialect|\{/);
+    }
+  });
+
+  it('finds the switch behind the lines the contradiction is looked for in, and only a switch', () => {
+    const long = [...ISO_PART.slice(0, 2), ...Array.from({ length: 5000 }, (_, i) => `G1 X${i}`), '/N7 G290 ; BACK'];
+    expect(refuse(FANUC, long, 'scripts')).toMatchObject({ key: 'scripts.contradictionIso', params: { code: 'G290', codeLine: 5003 } });
+    // A tool change cycle with its data in the block, and a comment.
+    for (const line of ['G290 T1 X10. Y10.', '(G290)', 'G2900']) expect(refuse(FANUC, ['N20 T="D5" M6', line], 'scripts')?.key, line).toBe('scripts.contradiction');
+  });
+});

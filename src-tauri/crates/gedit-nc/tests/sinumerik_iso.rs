@@ -1,8 +1,7 @@
-//! A Sinumerik program that switches to the ISO dialect with `G291` (D7.6). From that block on the
-//! control reads Fanuc-style code, which the Siemens profile reads as something else, so the
-//! commands that compute or change positions, and Scale Spindle Speeds, refuse the whole program and
-//! name the block. The
-//! switch: programming manual NC programming, 840D sl, 2019, p. 1025-1026. Every program is
+//! A Sinumerik program with a part in the ISO dialect: behind `G291`, or above the first `G290`
+//! (D7.6). The control reads Fanuc-style code there, which the Siemens profile reads as something
+//! else, so the commands that compute or change positions, and Scale Spindle Speeds, refuse the
+//! whole program and name the block. The switch: programming manual NC programming, 840D sl, 2019, p. 1025-1026. Every program is
 //! synthetic. `src/lib/core/profiles/isoSwitch.test.ts` reads the same cases.
 
 use std::path::PathBuf;
@@ -236,24 +235,85 @@ fn a_selection_below_the_switch_is_refused_and_one_above_it_is_not() {
     assert!(above.stdout.contains("S2500"), "{}", above.stdout);
 }
 
+/// The context of the lines `from` to `to` of `program`, with the lines around them, as the app
+/// sends them.
+fn selection(program: &[String], from: usize, to: usize) -> Json {
+    let texts = |lines: &[String]| {
+        let lines = lines.iter().map(|line| Json::from(line.as_str()));
+        Json::Arr(lines.collect())
+    };
+    let whole = context("{}", "{}", &[], program.len());
+    object(vec![
+        (
+            "input",
+            object(vec![
+                ("scope", Json::from("selection")),
+                ("startLine", Json::Int(from as i64)),
+                ("endLine", Json::Int(to as i64)),
+                ("precedingLines", texts(&program[..from - 1])),
+                ("followingLines", texts(&program[to..])),
+            ]),
+        ),
+        ("profile", whole.get("profile").clone()),
+        ("codes", whole.get("codes").clone()),
+    ])
+}
+
 #[test]
 fn the_switch_is_found_where_the_app_finds_it() {
     let shared = load("tests/fixtures/iso-switch.json");
-    assert!(shared.get("cases").items().len() >= 11);
+    assert!(shared.get("cases").items().len() >= 40);
     for case in shared.get("cases").items() {
-        let program: Vec<&str> = case
-            .get("lines")
-            .items()
-            .iter()
-            .filter_map(Json::as_str)
-            .collect();
-        let lines = lines_of(&program);
-        let got = run::program_refusal(&context("{}", "{}", &[], lines.len()), &lines);
+        let lines = lines_of(&lines_in(case));
+        let selected = case.get("selection").items();
+        let got = match selected {
+            [from, to] => {
+                let line = |number: &Json| number.as_int().expect("a line") as usize;
+                let (from, to) = (line(from), line(to));
+                run::program_refusal(&selection(&lines, from, to), &lines[from - 1..to])
+            }
+            _ => run::program_refusal(&context("{}", "{}", &[], lines.len()), &lines),
+        };
         let want = case.get("line").as_int().map(|line| {
             let code = case.get("code").as_str().expect("a code");
-            REFUSAL.replace("G291 in line 6", &format!("{code} in line {line}"))
+            if matches!(case.get("above"), Json::Bool(true)) {
+                format!("The blocks above {code} in line {line} are written in the ISO dialect, and gEdit reads their positions in the Siemens language only.")
+            } else {
+                REFUSAL.replace("G291 in line 6", &format!("{code} in line {line}"))
+            }
         });
         assert_eq!(got, want, "{}", case.get("name").dump());
+    }
+}
+
+/// The macro example of ISO milling, 840D sl / 828D, 2012, p. 137 switches right before its end. It
+/// ran before the refusal was written, and so did the program of the fixed-point check.
+#[test]
+fn a_program_that_switches_right_before_its_end_runs() {
+    let shift = r#"{"dx": 1}"#;
+    let macro_example = ["G290", "G90 G54", "G0 X10 Y0 Z5", "G291", "M17"];
+    let moved = outcome("translate", shift, &macro_example);
+    assert_eq!((moved.code, moved.stderr.contains("ISO")), (0, false));
+    assert!(moved.stdout.contains("X11"), "{}", moved.stdout);
+    let text = std::fs::read_to_string(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../tests/fixtures/scripts/program_checks/sinumerik-fixed-point/input.nc"),
+    );
+    let text = text.expect("the fixture");
+    let lines: Vec<&str> = text.lines().collect();
+    assert!(text.contains("G291"));
+    for name in commands::NAMES {
+        let ran = outcome(name, "{}", &lines);
+        assert!(
+            !ran.stderr.contains("ISO dialect"),
+            "{name}: {}",
+            ran.stderr
+        );
+        assert!(
+            !ran.stdout.contains("in the Siemens language only"),
+            "{name}: {}",
+            ran.stdout
+        );
     }
 }
 

@@ -526,12 +526,12 @@ export function createScriptService(deps: ScriptDeps): ScriptService {
     const selection = deps.editor.selectionLines();
     const cursor = deps.editor.cursor() ?? { line: 1, column: 1 };
 
-    // D7.6: a program that switches to another dialect above or in the lines the command gets.
+    // D7.6: a part of the program is written in another dialect, above or in the lines the command gets.
     // Asked before the contradiction below, whose advice is to change the dialect: that would
     // read the other part of the program wrongly.
     const read = (first: number, last: number): string[] => deps.editor.getLines(docId, first, last);
-    const last = transformScope(deps.editor.getLineCount(docId), selection).endLine;
-    const switched = isoSwitchRefusal(() => read(1, last), effective.cp, effective.codes, scriptId, label);
+    const whole = transformScope(deps.editor.getLineCount(docId), null).endLine;
+    const switched = isoSwitchRefusal(() => read(1, whole), transformScope(whole, selection), effective.cp, effective.codes, scriptId, label);
     if (switched !== null) {
       say(switched, { error: true });
       return;

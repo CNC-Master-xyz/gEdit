@@ -1077,3 +1077,32 @@ describe('P3b fix H: the scan behind the form (known gap 23)', () => {
     expect(seen.whole).toBe(2);
   });
 });
+
+describe('D7.6: the ISO part of a Sinumerik program', () => {
+  // ISO milling, 840D sl / 828D, 2012, p. 136-139: G291 up to the next G290 is read in the ISO dialect.
+  const mixed = ['N10 G54', 'N20 G291', '', 'N40 G01 X10. F200', 'N50 G290', 'N60 M30'];
+
+  it('refuses a Siemens template there, before the form', async () => {
+    for (const line of [2, 3, 4]) {
+      const r = rig({ lines: mixed, line, profile: 'sinumerik-mill', doc: { path: '/nc/a.mpf' } });
+      expect(await r.service.insert('peck-drill')).toBe(false);
+      expect([r.forms, r.lines]).toEqual([[], mixed]);
+      const label = r.service.list(r.id).find((x) => x.id === 'peck-drill')!.label;
+      expect(r.statuses).toEqual([{ text: t('templates.isoPart', { label, code: 'G291', line: 2 }), error: true }]);
+    }
+  });
+
+  it('refuses it above the first G290 of a program the control read in ISO mode from the start', async () => {
+    const r = rig({ lines: mixed.slice(3), line: 1, profile: 'sinumerik-mill', doc: { path: '/nc/a.mpf' } });
+    expect(await r.service.insert('peck-drill')).toBe(false);
+    expect(r.statuses[0].text).toContain('the blocks above G290 in line 2');
+  });
+
+  it('offers it in the Siemens parts above and below', async () => {
+    for (const line of [1, 5, 6]) {
+      const r = rig({ lines: mixed, line, profile: 'sinumerik-mill', doc: { path: '/nc/a.mpf' } });
+      await r.service.insert('peck-drill');
+      expect(r.forms, String(line)).toHaveLength(1);
+    }
+  });
+});

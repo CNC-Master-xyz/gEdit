@@ -18,9 +18,21 @@ export default {
   // R1, core/profiles/contradiction.ts: the program says it is another dialect's.
   contradiction:
     '{action} did not run: line {line} ({evidence}) is {likely} syntax, but the program is read as {profile}. Choose Change Dialect… or click the dialect in the status bar, pick {likely}, and run it again. If {profile} is right, check that line first.',
+  // D7.6: the same where the program holds a `G290` or `G291` alone in a block: no dialect reads all of it, so there is none to pick.
+  contradictionIso:
+    '{action} did not run: line {line} ({evidence}) is {likely} syntax, but the program is read as {profile}. {code} in line {codeLine} switches a Siemens control between its own language and the ISO dialect, so this program holds both, and gEdit reads a program in one language only. Edit these blocks in the text.',
   // D7.6, core/profiles/isoSwitch.ts: a part of a Sinumerik program is written in the ISO dialect.
+  // `…Above`: the part stands above the first `G290` of the program.
   isoComments:
     '{action} did not run: {code} in line {line} switches this program to the ISO dialect, and gEdit finds comments only as the Siemens language writes them.',
+  isoCommentsAbove:
+    '{action} did not run: the blocks above {code} in line {line} are written in the ISO dialect, and gEdit finds comments only as the Siemens language writes them.',
+  isoSpaces:
+    '{action} did not run: {code} in line {line} switches this program to the ISO dialect, and gEdit tells words apart only as the Siemens language writes them.',
+  isoSpacesAbove:
+    '{action} did not run: the blocks above {code} in line {line} are written in the ISO dialect, and gEdit tells words apart only as the Siemens language writes them.',
   isoJumps:
     '{action} did not run: {code} in line {line} switches this program to the ISO dialect, and gEdit finds jumps to block numbers only as the Siemens language writes them.',
+  isoJumpsAbove:
+    '{action} did not run: the blocks above {code} in line {line} are written in the ISO dialect, and gEdit finds jumps to block numbers only as the Siemens language writes them.',
 } as const satisfies Messages;
