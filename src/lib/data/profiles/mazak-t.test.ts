@@ -26,6 +26,7 @@ import { noMachine } from '$lib/core/machines/effective';
 import { classReadingOf } from '$lib/core/machines/numbers';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import type { LineState } from '$lib/core/nc/types';
+import { findSections } from '$lib/core/channels/resolve';
 import { compileProfile } from '$lib/core/profiles/compile';
 import { detectProfile, detectResult, detectScores } from '$lib/core/profiles/detect';
 import { OutlineIndex } from '$lib/core/profiles/outline';
@@ -243,6 +244,22 @@ describe('which programs open with it', () => {
     },
   );
 
+  it.each(['M98 <G43-CLEAN>', 'M98 <PART G91>', 'G65 <A G81> A1.', '(ROUGH) M98 <G43>', '(TAP WITH G84.3', 'G0 X20. (NOT G91', '(A (B) G91)', '(A) (G43)'])(
+    'a code of series M in a name or a comment is no code: %s',
+    (line) => {
+      expect(score(mazakT, [line, 'G53.5'].join('\n'))).toBeGreaterThan(0);
+    },
+  );
+
+  it.each(['M98 <CLEAN> G91', '(ROUGH) G43 H1', '(A) (B) M98 <C> G81 Z-5.', '/G91', 'N10G91G28X0.'])('behind a name or a comment it is one: %s', (line) => {
+    expect(score(mazakT, [line, 'G53.5'].join('\n'))).toBe(0);
+  });
+
+  it('a mark in a name or an open comment decides nothing', () => {
+    for (const line of ['M98 <G53.5-SETUP>', 'M98 <T1T2M6D1>', '(BEFORE G53.5', 'M98 <G122.1>']) expect(markerOf(line), line).toBe(0);
+    for (const line of ['M98 <SETUP> G53.5', '(A) G53.5', '(A) T001T002M6 D001']) expect(markerOf(line), line).toBe(1);
+  });
+
   it.each(['G90 G0', 'G43.4', 'G43.5', 'G50 S2000', 'G50.2', 'G34 Z-10. F1.', 'G85 Z-5. F0.1', 'G89 X20. F0.1', 'G71 U2. R1.', 'G92 X20. Z-5. F1.', 'G234.1', 'G68.5 X0 Z0', 'G5 P2', 'G28 U0 W0', 'G9', 'G114.3'])('%s stands in series T too and rules nothing out', (line) => {
     expect(score(mazakT, [line, 'G53.5'].join('\n'))).toBeGreaterThanOrEqual(MARKER);
   });
@@ -359,9 +376,28 @@ describe('the words', () => {
   it('lists both kinds of part ends and the start of the other turret', () => {
     expect(mazakT.profile.program.partStart).toBeDefined();
     const start = new RegExp(mazakT.profile.program.partStart ?? '');
-    // MX 459: a point or a minus sign behind L is ignored.
+    // MX 459, note 1: a point or a minus sign behind L is ignored.
     expect(['G109 L1', 'N150 G109L2', 'G0109 L02', 'G109 L2.', 'G109 L-1', 'G109 L1.0'].map((line) => start.test(line))).toEqual([true, true, true, true, true, true]);
     expect(['G109', 'G109 L3', 'G1090 L1', 'G109 L1.5'].map((line) => start.test(line))).toEqual([false, false, false, false]);
+  });
+});
+
+describe('the preset for two turrets in one file', () => {
+  const preset = mazakT.profile.machineParams?.channels?.presets.find((p) => p.id === 'mazak-t-2turret');
+  const sectionsOf = (one: string, two: string): [string, number, number][] => {
+    if (!preset) throw new Error('no preset');
+    const lines = ['O1', 'G98', one, 'T001T000M6', 'M30', two, 'T0101', 'M30'];
+    return findSections(lines, mazakT, preset.value).sections.flatMap((s) => s.ranges.map((r): [string, number, number] => [s.channel.id, r.startLine, r.endLine]));
+  };
+  // MX 459, note 1. With `L2.` alone unread, the second part was given to the upper turret.
+  it.each([['G109 L1', 'G109 L2'], ['G109 L1.', 'G109 L2.'], ['G109 L-1', 'G109 L-2'], ['G109 L1', 'G109 L2.'], ['G109 L1.', 'G109 L2'], ['G109L01', 'G109 L2.0']])(
+    '%s and %s start the parts of the two turrets',
+    (one, two) => {
+      expect(sectionsOf(one, two)).toEqual([['1', 3, 5], ['2', 6, 8]]);
+    },
+  );
+  it('G109 L1.5 and G109 L3 start none', () => {
+    expect(sectionsOf('G109 L1.5', 'G109 L3')).toEqual([]);
   });
 });
 

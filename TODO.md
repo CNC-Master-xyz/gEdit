@@ -77,6 +77,8 @@ Checked and found right: `G65` and `G66` (refused), a motion code after a cycle 
 - [ ] **What a program called from another file leaves on** (a frame, a mode, a turned axis): the position commands take it as unchanged behind the call.
 - [ ] **Address Arithmetic changes the lead of a thread** (Fanuc lathe, found 2026-12-26 by a run): `F` times 0.5 turns `G99 G32 Z-10. F1.5` into `F0.75` without a word; `G34`, `G92` and a tap under `G63` the same. Mazak series T leaves them and says so.
 - [x] **Translate below a `B` with a variable**: a rotary axis whose value is not a plain number is at an angle nobody knows, in every dialect, until it goes to a number again.
+- [x] **Translate below a tilt at the end of a loop**: the next pass is judged with the axis turned, and the message names the line the program comes back from. Mirror and Rotate do so on a selection too.
+- [x] **Address Arithmetic behind a jump over the end of a frame**: the block is left and listed with the line of the jump.
 - [ ] **Mazak, which spindle `M203` turns:** on a series T machine it is the milling spindle, on the Integrex e- and j-series the turning spindle ([the paper](docs/planning/syntax/mazak-integrex.md)). The program does not say which; this belongs to the entry on a second spindle above.
 
 ## Waiting on the owner or a control expert, after the tag

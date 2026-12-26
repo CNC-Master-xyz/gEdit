@@ -2932,7 +2932,13 @@ impl<'a> Run<'a> {
         let data: Option<String> = codes
             .iter()
             .find(|e| modal::axis_words_of(e) == Some("data"))
-            .map(|e| name_of(e));
+            .map(|e| match modal::moves_first(e) {
+                true => format!(
+                    "a position of the move that runs before {} changes the zero points",
+                    name_of(e)
+                ),
+                false => format!("a value of {}, not a position of this program", name_of(e)),
+            });
         // T120 / FB-2: under a mode that makes I, J and K its own words they are the tool
         // direction, a count, and no arc centre to scale.
         let lent: Vec<Json> = machine::arc_centre_modes(
@@ -3105,10 +3111,12 @@ impl<'a> Run<'a> {
                 ));
                 continue;
             }
-            let word_data: Option<&str> = if pole_words.contains(&id) {
+            let word_data: Option<String> = if pole_words.contains(&id) {
                 None
             } else {
-                cycle_data.get(&id).map(String::as_str).or(data.as_deref())
+                let of =
+                    |name: &String| format!("a value of {name}, not a position of this program");
+                cycle_data.get(&id).map(of).or_else(|| data.clone())
             };
             let mut outcome = self.word_outcome(
                 block,
@@ -3116,7 +3124,7 @@ impl<'a> Run<'a> {
                 &address,
                 &plain,
                 &in_force,
-                word_data,
+                word_data.as_deref(),
                 is_cycle,
                 None,
                 cycle_block,
@@ -5049,10 +5057,7 @@ impl<'a> Run<'a> {
             return Ok(Out::skip(
                 line,
                 "data",
-                format!(
-                    "{}: a value of {}, not a position of this program",
-                    written, data
-                ),
+                format!("{written}: {data}"),
                 &written,
             ));
         }

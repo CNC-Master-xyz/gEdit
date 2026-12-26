@@ -54,6 +54,8 @@ pub struct Unknown {
 pub struct Ways {
     extra: HashMap<usize, Vec<Way>>,
     calls: HashMap<usize, Vec<Body>>,
+    /// The first block of every program of the text.
+    pub programs: Vec<usize>,
     pub unknown: Vec<Unknown>,
 }
 
@@ -668,7 +670,10 @@ impl<'c> WaysReader<'c> {
             range(place(start)).contains(&node).then_some(node)
         };
 
-        let mut ways = Ways::default();
+        let mut ways = Ways {
+            programs: starts.iter().map(|(node, _)| *node).collect(),
+            ..Ways::default()
+        };
         let mut callers: HashMap<usize, Vec<usize>> = HashMap::new();
         let mut back: Vec<(usize, &str)> = Vec::new();
         for site in &self.sites {
