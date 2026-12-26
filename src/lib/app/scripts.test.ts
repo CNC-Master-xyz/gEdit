@@ -566,7 +566,7 @@ describe('ScriptService.run: the refusals before anything starts', () => {
     expect(h.forms).toHaveLength(1);
     // An ISO part above the first G290 shows only at that block, below the selection.
     const lines = h.lines;
-    h.lines = ['N10 G54', 'N20 G04 X2.', 'N30 G290', 'N40 M30'];
+    h.lines = ['N10 G54', 'N20 G01 X10. (PART)', 'N30 G290', 'N40 M30'];
     await h.service.run('bundled:mirror.py');
     expect(lastStatus(h)).toMatchObject({ error: true, text: expect.stringContaining('scripts.isoSwitchAbove') });
     expect(h.forms).toHaveLength(1);
@@ -578,6 +578,10 @@ describe('ScriptService.run: the refusals before anything starts', () => {
     h.lines = h.lines.filter((line) => !line.includes('G291'));
     await h.service.run('bundled:mirror.py');
     expect(h.forms).toHaveLength(3);
+    // A Siemens program with a G290 further down is one of them.
+    h.lines = ['G17 G54', 'T1 M6', 'G0 X10 Y10', 'G1 Z-5 F200', 'G290', 'M30'];
+    await h.service.run('bundled:mirror.py');
+    expect(h.forms).toHaveLength(4);
     expect(h.requests).toHaveLength(0);
   });
 

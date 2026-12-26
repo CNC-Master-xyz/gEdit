@@ -1712,7 +1712,7 @@ Fanuc lathe dialect. Which one it opens with depends on what stands in it:
 | Is long, with several tool changes, and has neither code | usually Fanuc |
 | Is short, in an `.MPF` file, and has neither code | usually Sinumerik: nothing in the text shows the mode |
 | Has a `%_N_…_MPF` header or a `;$PATH=` line | Sinumerik, whatever follows |
-| Has `G291` or `G290` alone in any other block | Sinumerik: it holds both languages |
+| Has `G291` or `G290` alone in any other block | Sinumerik |
 
 Where the status bar says Sinumerik, change it by hand; gEdit remembers it for that file. Then
 give the program a [machine](machines.md) of the Fanuc dialect:
@@ -1735,9 +1735,11 @@ gEdit works out which lines are the ISO part, and commands that would get it wro
 **Which lines are the ISO part:**
 
 - The lines behind a `G291` up to the next `G290`.
-- The lines above the first `G290`, when no `G291` stands above it and there is at least one block
-  of code above it: the control then started in ISO mode. A `G290` in the first block of a program
-  marks nothing, and neither does one in a program that starts with `PROC`.
+- The lines above the first `G290`, when no `G291` stands above it and one of these lines shows a
+  **mark** that only ISO mode writes (the list is below): the control then started in ISO mode.
+  Without a mark these lines are Siemens code, and the commands run.
+- A `G290` in the first block of a program marks nothing, and neither does one in a program that
+  starts with `PROC`.
 - `G291` and `G290` count only outside comments and strings. In the ISO part a comment stands in
   round brackets, also with brackets inside it. A `/G291` counts, whether the control skips it or
   not.
@@ -1746,6 +1748,34 @@ gEdit works out which lines are the ISO part, and commands that would get it wro
 - **Several programs in one file:** a new program (`%_N_…_MPF`, `%_N_…_SPF`, `PROC`, or a tag line
   such as `<PROG_BEGIN_C1>`) ends the ISO part of the one above it. An ISO part never stops a
   command on the lines of another program.
+
+**The marks.** Each of these, above the first `G290`, says that the control started in ISO mode.
+Behind a `;` or in a text (`"…"`) it is no mark.
+
+| Mark | Example |
+|---|---|
+| A comment in round brackets, at the start of a block or behind a plain word | `(TOOL 5)`, `G0 X20. (SLOT)` |
+| A program number with `O` at the start of a block | `O0815` |
+| A variable with `#` | `#1=5` |
+| A dwell written with `X`, `U` or `P` | `G04 X2.` |
+| A subprogram call or a return with `P` | `M98 P1000`, `M99 P60` |
+| A `G` number with decimals | `G54.1 P3`, `G12.1` |
+| `G43` or `G44` with `H` | `G43 Z50. H1` |
+| `G28`, `G30`, `G52` or `G92` with an axis | `G28 U0 W0` |
+| `G50` or `G92` with `S` | `G92 S3000` |
+| `G65` or `G66` with `P`, `G10` with `L` or `P` | `G65 P9010 A1.` |
+| `G72`, `G73`, `G76` or `G81` to `G89` with `R` | `G81 X10. Z-10. R2. F200` |
+
+A `G` number of this list counts only together with its word and in a block of plain words. The
+builder of a Siemens machine can give such a number a meaning of its own, so `G80`, `G49`, `G21` or
+`G98` alone say nothing.
+
+**What gEdit does not recognise:** a program that the control reads in ISO mode from the start, with a
+`G290` further down and none of these marks above it. The text looks like Siemens code (`G90 G54`,
+`G01 X10. F200`, `G290`), so gEdit reads it as Siemens code and the commands run. Many blocks mean the
+same in both languages. A number without a decimal point may not: in ISO mode the control can be set
+to read `X100` as 0.1 mm. If your control starts in ISO mode, look at the part above the first `G290`
+yourself before you run a command. With a `G291` in the first block gEdit knows that part.
 
 Two things depend on the control, and nobody has tried them on a machine:
 
@@ -1778,8 +1808,8 @@ instead. Edit these lines by hand.
 
 **What gEdit does not check in the ISO part:**
 
-- **Check Program** warns at a `G291` and leaves out the comparison with the travel. For an ISO part
-  above the first `G290` it leaves the comparison out too, but has no warning of its own;
+- **Check Program** warns at a `G291`, or at the first block of an ISO part above the first `G290`,
+  and leaves out the comparison with the travel;
 - the **tool list** shows `T0202` as `T202`, does not take `(DRILL 5)` as its description, and
   counts an `S800` inside a bracket comment as a speed;
 - the **program map** shows `M98 P2 L3` as a call of `L3`;

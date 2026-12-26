@@ -17,9 +17,11 @@
 //
 //  - A line is in an ISO part when it stands behind a `G291` and before the next `G290`.
 //  - It is in one too when it stands above the first `G290` of a program that has no `G291` above
-//    that `G290` and has a code block there: the control came up in ISO mode by machine data (ISO
-//    turning p. 7; the example of the 840D sl manual, p. 690, has this form). A program that starts
-//    with `PROC` starts in the Siemens language (ISO milling p. 136), so nothing above is ISO.
+//    that `G290`, has a code block there, and one of these lines carries a mark of the ISO dialect
+//    (`marked`): the control came up in ISO mode by machine data (ISO turning p. 7). Without a mark
+//    the lines are Siemens code: a Siemens program may write a `G290` anywhere, and nothing else
+//    in the text tells the two apart. A program that starts with `PROC` starts in the Siemens
+//    language (ISO milling p. 136), so nothing above is ISO.
 //  - In an ISO part round brackets hold a comment, nested ones too (ISO turning p. 11). A code in
 //    round brackets switches nothing in either language: a switch stands alone in its block (p. 8).
 //  - A program ends the ISO part of the one above it: `%_N_…_MPF`, `PROC NAME`, a section tag. In
@@ -95,6 +97,67 @@ function holds(line: string): Holds {
   return PROGRAM_FRAME.test(code) ? 'nothing' : 'block';
 }
 
+/** A skip mark, a blank, or one letter with a number: what a block of the ISO dialect is made of. */
+const PLAIN = /\s+|\/\d?|([A-Z])\s*([-+]?(?:\d+\.?\d*|\.\d+))/y;
+
+/** The codes of `isoMarks` with the words of which their block writes one. */
+function marksOf(codes: CodeDb): Map<string, Set<string>> {
+  const marks = new Map<string, Set<string>>();
+  for (const { codes: group, words } of codes.codes.flatMap((entry) => (entry.sets?.language === 'iso' ? (entry.isoMarks ?? []) : []))) {
+    for (const code of group) marks.set(code, new Set([...(marks.get(code) ?? []), ...words]));
+  }
+  return marks;
+}
+
+/**
+ * Whether a line holds something that the ISO dialect writes and the Siemens language does not.
+ * Pages: ISO milling and ISO turning, 840D sl / 828D (2012); Siemens language: NC programming
+ * fundamentals, 840D sl / 828D (2013).
+ *
+ *  - `#`: a macro variable there (list manual of the system variables, 2012, p. 436); not in the
+ *    character set of the Siemens language (p. 44-45).
+ *  - `(` at the start of a block or behind plain words: a comment (ISO milling p. 10). In the
+ *    Siemens language it stands behind a name, `=` or an operator (p. 38, 44), and behind `L10`.
+ *  - `O1234` first in the block: a program number. The letter is free in the Siemens language
+ *    (p. 483), and a program called by its name alone starts with two letters or `_` (p. 33).
+ *  - A G number with decimals (`G54.1`, `G12.1`; ISO milling p. 154-155): whole numbers only in the
+ *    Siemens language (p. 484).
+ *  - A code of `isoMarks` with one of its words, in a block of plain words only (ISO milling p. 118,
+ *    131, 153-155; ISO turning p. 141-143). None of them is in the G groups of the Siemens language
+ *    (p. 494-517); `G4` is, but with `F` or `S` only (p. 387). They need the word because a machine
+ *    builder can give a free G number a meaning of its own: the manual shows `G81` as a macro
+ *    (840D sl p. 214) that stands for a call, which has none of these words. A number alone
+ *    (`G80`, `G49`, `G21`, `G98`) is no mark for that reason.
+ */
+function marked(line: string, marks: ReadonlyMap<string, ReadonlySet<string>>): boolean {
+  let quoted = false;
+  for (const c of line) {
+    if (c === '"') quoted = !quoted;
+    else if (!quoted && c === ';') break;
+    else if (!quoted && c === '#') return true;
+  }
+  const text = line.toUpperCase();
+  const words: { letter: string; number: string }[] = [];
+  let at = 0;
+  for (;;) {
+    PLAIN.lastIndex = at;
+    const found = PLAIN.exec(text);
+    if (found === null) break;
+    at = PLAIN.lastIndex;
+    if (found[1] !== undefined && found[1] !== 'N') words.push({ letter: found[1], number: found[2] });
+  }
+  const call = words.findIndex(({ letter }) => letter === 'L');
+  if (text[at] === '(') return call < 0;
+  if (at < text.length && text[at] !== ';') return false;
+  return words.some(({ letter, number }, i) => {
+    if (letter === 'O') return i === 0 && /^\d+$/.test(number);
+    if (letter === 'G' && /\.\d/.test(number)) return true;
+    const needs = marks.get(normalizeCode(`${letter}${number}`));
+    // `L10 P3 M98`: the P belongs to the call in front.
+    return needs !== undefined && (call < 0 || call > i) && words.some((word, j) => j !== i && needs.has(word.letter));
+  });
+}
+
 /** The tokens of a block outside round brackets, without its number, skip marks and comments. */
 function wordsOf(text: string, cp: CompiledProfile): NcToken[] {
   let depth = 0;
@@ -131,6 +194,8 @@ export function isoParts(lines: readonly string[], cp: CompiledProfile, codes: C
   // Until its first switch, a program may be one the control reads in ISO mode from the start.
   let unknown = true;
   let firstBlock: number | null = null;
+  const marks = marksOf(codes);
+  let isoAbove = false;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const at = i + 1;
@@ -140,6 +205,7 @@ export function isoParts(lines: readonly string[], cp: CompiledProfile, codes: C
       programs.push(at);
       unknown = !PROC.test(line);
       firstBlock = null;
+      isoAbove = false;
       continue;
     }
     if (maySwitch(line)) {
@@ -149,7 +215,7 @@ export function isoParts(lines: readonly string[], cp: CompiledProfile, codes: C
         if (to === 'iso') open ??= { code: token.text, line: at, above: false, first: at, last: at, block: null };
         else if (to === 'native') {
           if (open !== null) parts.push({ ...open, last: i });
-          else if (unknown && firstBlock !== null) {
+          else if (unknown && isoAbove && firstBlock !== null) {
             // The first line behind the head of the program.
             const start = programs.length > 1 ? programs[programs.length - 1] + 1 : 1;
             parts.push({ code: token.text, line: at, above: true, first: start, last: i, block: firstBlock });
@@ -165,7 +231,9 @@ export function isoParts(lines: readonly string[], cp: CompiledProfile, codes: C
       if (open.block === null && holds(line) !== 'nothing') open.block = at;
       continue;
     }
-    if (unknown && firstBlock === null && holds(line) === 'block') firstBlock = at;
+    if (!unknown) continue;
+    if (firstBlock === null && holds(line) === 'block') firstBlock = at;
+    isoAbove ||= marked(line, marks);
   }
   if (open !== null) parts.push({ ...open, last: lines.length });
   return { parts, programs };

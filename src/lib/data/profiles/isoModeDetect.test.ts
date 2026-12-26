@@ -44,8 +44,11 @@ const PIECES: [string, string | null, string, string][] = [
   ['sinumerik', 'a.mpf', `18 Siemens turning, G291 two blocks, G290`, 'N10 G18 G54 G90 DIAMON / N20 T="ROUGH" D1 / N30 G96 S200 LIMS=2500 M4 / N40 G291 / N50 G00 X50. Z2. / N60 G290 / N70 M30'],
   ['sinumerik-mill', 'a.spf', `23b subprogram .spf in ISO, back with G290`, 'G291 / G91 G01 X10. F100 / Y10. / G90 / G290 / M17'],
   ['sinumerik-mill', 'a.nc', `27 Siemens, many G291/G290 pairs`, 'N10 G17 G54 / N20 G0 X10 Y10 / N30 G291 / N40 G43 H1 Z5. / N50 G290 / N60 G0 X20 Y20 / N70 G291 / N80 G43 H2 Z5. / N90 G290 / M30'],
-  // A `G290` alone: the control was in ISO mode above it.
+  // A `G290` alone. 09 to 09d are Siemens programs, also in the group `plainSiemens` of iso-switch.json.
   ['sinumerik-mill', 'a.mpf', `09 short Siemens that ends with G290`, 'G17 G54 / T1 M6 / G0 X10 Y10 / G1 Z-5 F200 / G290 / M30'],
+  ['sinumerik-mill', 'a.mpf', `09b plain Siemens: milling with a cycle call, G290 further down`, 'N10 G17 G54 G90 G71 / N20 T="DRILL8" M6 / N30 S2500 M3 F200 / N40 G0 X10 Y10 Z5 / N50 MCALL CYCLE81(10,0,2,-10,0) / N60 X30 Y10 / N70 X30 Y40 / N80 MCALL / N90 G290 / N100 G0 Z100 M5 / N110 M30'],
+  ['sinumerik-mill', 'a.mpf', `09c plain Siemens: comments and R parameters, G290 further down`, '; PLATE (120 X 80) #4 / N10 G17 G54 G90 ; ZERO (TOP) / N20 R1=5 R2=R1*(2+1) ; X (MM) / N30 T2 D1 M6 / N40 S3000 M3 / N50 G0 X=R1 Y=R2 Z5 / N60 G1 Z-2 F150 / N70 X=(R1+20) F400 / N80 G4 F0.5 ; WAIT (S) / N90 G290 / N100 G0 Z100 / N110 M30'],
+  ['sinumerik', 'a.mpf', `09d plain Siemens: turning, G290 further down`, 'N10 G18 G54 G90 G95 DIAMON / N20 T1 D1 / N30 LIMS=3000 / N40 G96 S200 M4 / N50 G0 X50 Z2 / N60 G1 X40 Z-20 F0.2 / N70 CYCLE95("CONT1",2,0.1,0.2,0.1,0.3,0.15,0.2,9,0,0,0.5) / N80 G290 / N90 G0 X100 Z100 / N100 M5 / N110 M30'],
   ['sinumerik-mill', 'a.nc', `10 the same .nc`, 'G17 G54 / T1 M6 / G0 X10 Y10 / G1 Z-5 F200 / G290 / M30'],
   ['sinumerik-mill', null, `11 the same no name`, 'G17 G54 / T1 M6 / G0 X10 Y10 / G1 Z-5 F200 / G290 / M30'],
   ['sinumerik', null, `20 clipboard piece: G290 only`, 'G290'],

@@ -158,6 +158,24 @@ function readWords(raw: unknown, path: string, report: (p: CodeDbProblem) => voi
   return out.length > 0 ? out : undefined;
 }
 
+/** D7.6: the blocks only the ISO dialect writes (`CodeEntry.isoMarks`). */
+function readIsoMarks(raw: unknown, path: string, report: (p: CodeDbProblem) => void): CodeEntry['isoMarks'] {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) {
+    report({ path, message: 'isoMarks is not an array' });
+    return undefined;
+  }
+  const out: { codes: string[]; words: string[] }[] = [];
+  raw.forEach((item: unknown, i) => {
+    const mark = isRecord(item) ? item : {};
+    const codes = readWords(mark.codes, `${path}[${i}].codes`, report);
+    const words = readWords(mark.words, `${path}[${i}].words`, report);
+    if (codes && words) out.push({ codes: codes.map(normalizeCode), words });
+    else report({ path: `${path}[${i}]`, message: 'a mark needs codes and words' });
+  });
+  return out.length > 0 ? out : undefined;
+}
+
 /** The file is not a code database at all. */
 export class CodeDbError extends Error {
   readonly path: string;
@@ -698,6 +716,11 @@ function readEntry(
   }
   const sets = readSets(raw.sets, `${path}.sets`, report);
   if (sets) entry.sets = sets;
+  const isoMarks = readIsoMarks(raw.isoMarks, `${path}.isoMarks`, report);
+  if (isoMarks) {
+    if (entry.sets?.language === 'iso') entry.isoMarks = isoMarks;
+    else report({ path: `${path}.isoMarks`, message: `isoMarks of ${entry.code} needs sets.language "iso"` });
+  }
   // Phase 4 (P4b prelude, plan §6.3): the expansion schema (after the parameters and `sets` it
   // refers to) and the dwell form. A role without a schema means nothing and is dropped, except
   // the repeat count: it says where the tool stands after the block, expanded or not.

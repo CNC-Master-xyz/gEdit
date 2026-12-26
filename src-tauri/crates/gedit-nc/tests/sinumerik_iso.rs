@@ -340,3 +340,101 @@ fn check_program_leaves_the_travel_out_and_says_so() {
     assert!(siemens.contains("travelLimit"), "{siemens}");
     assert!(!siemens.contains("Travel is not checked"), "{siemens}");
 }
+
+/// The checks read an ISO part above the first `G290` too, so they say it, once, at its first block.
+/// A Siemens program with a `G290` further down gets no such finding.
+#[test]
+fn check_program_warns_of_an_iso_part_above_the_first_g290() {
+    let above = [
+        "%_N_PART_MPF",
+        "N1 G90 G54 S600 M3",
+        "N2 G04 X2.",
+        "N3 G01 X10. (x5. ; b) F100",
+        "N5 G290",
+        "N10 G0 X200",
+        "N30 M30",
+    ];
+    let finding = |outcome: Outcome| {
+        let report = json(&outcome.stdout);
+        let rows = report.get("rows").items().iter();
+        let rows = rows.filter(|row| row.get("checkId").as_str() == Some("languageSwitch"));
+        let rows = rows.map(|row| {
+            let message = row.get("message").as_str().expect("a message").to_string();
+            (row.get("line").as_int().expect("a line"), message)
+        });
+        rows.collect::<Vec<_>>()
+    };
+    let text = "The control reads the blocks above G290 in line 5 in its ISO dialect; these checks read them as written for this profile";
+    let whole = finding(outcome("program_checks", "{}", &above));
+    assert_eq!(whole, [(2, text.to_string())]);
+    // A selection inside the part, whose G290 stands below it; and one below the G290.
+    let lines = lines_of(&above);
+    let run = |from: usize, to: usize| {
+        let context = selection(&lines, from, to);
+        commands::run("program_checks", &context, &lines[from - 1..to]).expect("a command")
+    };
+    assert_eq!(finding(run(3, 3)), [(3, text.to_string())]);
+    assert_eq!(finding(run(6, 7)), []);
+    let shared = load("tests/fixtures/iso-switch.json");
+    for case in shared.get("plainSiemens").items() {
+        let found = finding(outcome("program_checks", "{}", &lines_in(case)));
+        assert_eq!(found, [], "{}", case.get("name").dump());
+    }
+}
+
+/// Every built-in command with a form that it accepts for these programs.
+const FORMS: [(&str, &str); 11] = [
+    ("translate", r#"{"dx": 1}"#),
+    ("rotate", r#"{"angle": 90}"#),
+    ("mirror", r#"{"about": "y-axis"}"#),
+    (
+        "address_arithmetic",
+        r#"{"operation": "add", "operand": 5, "addresses": ["X"]}"#,
+    ),
+    ("scale_feed", r#"{"percent": 50}"#),
+    ("scale_speed", r#"{"percent": 50}"#),
+    ("extents", "{}"),
+    ("time_estimate", "{}"),
+    ("tool_list", "{}"),
+    ("expand_cycles", "{}"),
+    ("program_checks", "{}"),
+];
+
+const CHANGING: [&str; 6] = [
+    "translate",
+    "rotate",
+    "mirror",
+    "address_arithmetic",
+    "scale_feed",
+    "scale_speed",
+];
+
+/// A `G290` further down in a Siemens program is no sign of an ISO part: every command ran over
+/// these programs before D7.6, and one that needs the positions does its work again.
+#[test]
+fn a_siemens_program_with_a_g290_further_down_runs() {
+    let shared = load("tests/fixtures/iso-switch.json");
+    assert_eq!(shared.get("plainSiemens").items().len(), 4);
+    for case in shared.get("plainSiemens").items() {
+        let program = lines_in(case);
+        let without: Vec<&str> = program
+            .iter()
+            .map(|line| if line.contains("G290") { "" } else { line })
+            .collect();
+        let name = case.get("name").dump();
+        assert_eq!(FORMS.len(), commands::NAMES.len());
+        for (command, form) in FORMS {
+            let ran = outcome(command, form, &program);
+            assert_eq!((ran.code, ran.stderr.as_str()), (0, ""), "{name} {command}");
+            assert!(!ran.stdout.contains("ISO dialect"), "{name} {command}");
+            // The block with the G290 changes nothing in what the command does with the others.
+            let read = outcome(command, form, &without);
+            assert_eq!(read.code, 0, "{name} {command}");
+            if CHANGING.contains(&command) {
+                let g290 = program.iter().find(|line| line.contains("G290"));
+                let ran = ran.stdout.replace(g290.expect("a G290"), "");
+                assert_eq!(ran, read.stdout, "{name} {command}");
+            }
+        }
+    }
+}

@@ -223,7 +223,8 @@ Built on the branch `d7/presets` ([D7.6](docs/planning/more-dialects.md#d76-pres
 - [ ] **The programming manual of the Fagor 8070.** Without it there is no profile.
 - [ ] **DMG MORI:** the file names `1000.MPF` and `2000.MPF` come from training books. Are they what posts write?
 - [ ] **WFL:** is a warning wanted for the diameter switch inside `TLCH1` and `TLCH4`, or is the paragraph in the guide enough?
-- [ ] **Mixed Sinumerik programs, what only shows the program:** the tool list, the program map, hover and completion read the ISO part as Siemens code, and Check Program has no warning of its own for an ISO part above the first `G290`. The guide says what is wrong ([dialects.md](docs/user/dialects.md#sinumerik-in-iso-mode)).
+- [ ] **Mixed Sinumerik programs, what only shows the program:** the tool list, the program map, hover and completion read the ISO part as Siemens code. The guide says what is wrong ([dialects.md](docs/user/dialects.md#sinumerik-in-iso-mode)).
+- [ ] **A Sinumerik program that starts in ISO mode without a `G291`** and shows no mark of it above its first `G290` is read as Siemens code there: nothing in the text tells it from a Siemens program with a `G290`. A setting of the machine ("starts in ISO mode") would. The guide names the marks and says what is not recognised.
 - [ ] **Compare and an ISO part:** with comments or block numbers ignored, two different programs can look equal (`(A ; B) Y5.` and `(A ; B) Y7.`). Review mode says so in a note; it does not read the comments of the ISO part.
 - [ ] **On a Sinumerik with ISO mode:** in which language does the second program of a file start (gEdit takes the Siemens language), and does the control read `X1 0` as one number?
 

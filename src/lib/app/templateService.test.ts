@@ -1093,9 +1093,14 @@ describe('D7.6: the ISO part of a Sinumerik program', () => {
   });
 
   it('refuses it above the first G290 of a program the control read in ISO mode from the start', async () => {
-    const r = rig({ lines: mixed.slice(3), line: 1, profile: 'sinumerik-mill', doc: { path: '/nc/a.mpf' } });
+    const above = ['N30 G43 Z50. H1', ...mixed.slice(3)];
+    const r = rig({ lines: above, line: 1, profile: 'sinumerik-mill', doc: { path: '/nc/a.mpf' } });
     expect(await r.service.insert('peck-drill')).toBe(false);
-    expect(r.statuses[0].text).toContain('the blocks above G290 in line 2');
+    expect(r.statuses[0].text).toContain('the blocks above G290 in line 3');
+    // Without a mark of the ISO dialect the blocks above it are Siemens code.
+    const siemens = rig({ lines: mixed.slice(3), line: 1, profile: 'sinumerik-mill', doc: { path: '/nc/a.mpf' } });
+    siemens.answer.value = (call) => call.values;
+    expect(await siemens.service.insert('peck-drill')).toBe(true);
   });
 
   it('offers it in the Siemens parts above and below', async () => {

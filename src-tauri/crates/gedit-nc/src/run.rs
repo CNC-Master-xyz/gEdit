@@ -641,14 +641,118 @@ fn holds(line: &str) -> Holds {
     }
 }
 
+/// The codes of `isoMarks` (the entry with `sets.language: "iso"`), and the words of which their
+/// block writes one.
+fn marks_of(context: &Json) -> Vec<(String, Vec<String>)> {
+    let entries = entries_of(context);
+    let texts = |list: &Json| -> Vec<String> {
+        let items = list.items().iter().filter_map(Json::as_str);
+        items.map(str::to_string).collect()
+    };
+    let mut marks = Vec::new();
+    for entry in entries.iter() {
+        if entry.sets.get("language").as_str() != Some("iso") {
+            continue;
+        }
+        for mark in entry.json.get("isoMarks").items() {
+            let words = texts(mark.get("words"));
+            let codes = texts(mark.get("codes")).into_iter();
+            marks.extend(codes.map(|code| (code, words.clone())));
+        }
+    }
+    marks
+}
+
+/// The words of the block `text` (upper case) up to the first thing that is no letter with a
+/// number, no blank and no skip mark, without its number, and what stands there.
+fn plain_words(text: &str) -> (Vec<(char, &str)>, Option<char>) {
+    let mut words = Vec::new();
+    let mut rest = text;
+    loop {
+        rest = rest.trim_start();
+        if let Some(behind) = rest.strip_prefix('/') {
+            rest = behind
+                .strip_prefix(|c: char| c.is_ascii_digit())
+                .unwrap_or(behind);
+            continue;
+        }
+        let next = rest.chars().next();
+        let Some(letter) = next.filter(char::is_ascii_uppercase) else {
+            return (words, next);
+        };
+        let number = rest[1..].trim_start();
+        let digits = number.strip_prefix(['-', '+']).unwrap_or(number);
+        let whole = digits.trim_start_matches(|c: char| c.is_ascii_digit());
+        let behind = match whole.strip_prefix('.') {
+            Some(behind) => behind.trim_start_matches(|c: char| c.is_ascii_digit()),
+            None => whole,
+        };
+        let written = &number[..number.len() - behind.len()];
+        if !written.contains(|c: char| c.is_ascii_digit()) {
+            return (words, next);
+        }
+        if letter != 'N' {
+            words.push((letter, written));
+        }
+        rest = behind;
+    }
+}
+
+/// Whether a line holds something that the ISO dialect writes and the Siemens language does not:
+/// a `#` variable, a comment in round brackets, a program number `O1234`, a G number with decimals,
+/// or a code of `isoMarks` with one of its words. The same as `marked` in
+/// `core/profiles/isoSwitch.ts`, where the pages are given.
+fn marked(line: &str, marks: &[(String, Vec<String>)]) -> bool {
+    let mut quoted = false;
+    for c in line.chars() {
+        match c {
+            '"' => quoted = !quoted,
+            ';' if !quoted => break,
+            '#' if !quoted => return true,
+            _ => {}
+        }
+    }
+    let text = line.to_ascii_uppercase();
+    let (words, stop) = plain_words(&text);
+    let call = words.iter().position(|(letter, _)| *letter == 'L');
+    match stop {
+        // Behind `L10` it holds the values of the call.
+        Some('(') => return call.is_none(),
+        Some(';') | None => {}
+        Some(_) => return false,
+    }
+    words.iter().enumerate().any(|(i, (letter, number))| {
+        if *letter == 'O' {
+            return i == 0 && number.chars().all(|c| c.is_ascii_digit());
+        }
+        let decimals = number
+            .split_once('.')
+            .is_some_and(|(_, tail)| !tail.is_empty());
+        if *letter == 'G' && decimals {
+            return true;
+        }
+        let code = lex::normalize_code(&format!("{letter}{number}"));
+        // `L10 P3 M98`: the P belongs to the call in front.
+        call.is_none_or(|call| call > i)
+            && marks
+                .iter()
+                .filter(|(mark, _)| *mark == code)
+                .any(|(_, needs)| {
+                    let mut others = words.iter().enumerate().filter(|(j, _)| *j != i);
+                    others.any(|(_, (other, _))| needs.iter().any(|need| need.starts_with(*other)))
+                })
+    })
+}
+
 /// The parts of a document in the ISO dialect, in order, and the lines its programs start at
 /// (from 1); no parts on a dialect whose database has no such code. The model is the one of
 /// `core/profiles/isoSwitch.ts`, where its pages are given; the shared cases are in
 /// `tests/fixtures/iso-switch.json`.
 ///
 /// - Behind a `G291` (an entry with `sets.language: "iso"`) and before the next `G290`.
-/// - Above the first `G290` of a program that has no `G291` above it and has a code block there:
-///   the control came up in ISO mode. A program that starts with `PROC` is Siemens code from there.
+/// - Above the first `G290` of a program that has no `G291` above it, has a code block there and
+///   shows a mark of the ISO dialect there ([`marked`]): the control came up in ISO mode. Without
+///   a mark it is Siemens code. A program that starts with `PROC` is Siemens code from there.
 /// - Round brackets hold a comment in an ISO part, and a code in them switches nothing anywhere.
 /// - The start of a program ends the part above it, and the next one is taken for Siemens code.
 fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
@@ -717,6 +821,8 @@ fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
     // Until its first switch, a program may be one the control reads in ISO mode from the start.
     let mut unknown = true;
     let mut first_block: Option<i64> = None;
+    let marks = marks_of(context);
+    let mut iso_above = false;
     for (line, at) in lines.iter().zip(1i64..) {
         if starts_program(line) {
             parts.extend(open.take());
@@ -726,6 +832,7 @@ fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
                 !behind.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_')
             });
             first_block = None;
+            iso_above = false;
             continue;
         }
         if may_switch(line) {
@@ -746,7 +853,7 @@ fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
                 } else if native.contains(&code) {
                     if open.is_some() {
                         parts.extend(open.take());
-                    } else if unknown && first_block.is_some() {
+                    } else if unknown && iso_above && first_block.is_some() {
                         parts.push(IsoPart {
                             code: text,
                             line: at,
@@ -765,8 +872,11 @@ fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
             }
             continue;
         }
-        if unknown && first_block.is_none() && holds(line) == Holds::Block {
-            first_block = Some(at);
+        if unknown {
+            if first_block.is_none() && holds(line) == Holds::Block {
+                first_block = Some(at);
+            }
+            iso_above = iso_above || marked(line, &marks);
         }
     }
     parts.extend(open);
@@ -798,7 +908,18 @@ fn iso_switch(context: &Json, lines: &[String]) -> Option<IsoPart> {
             && end.is_none_or(|end| part.line < end)
     })?;
     part.line += scope.first - from;
+    part.block = part.block.map(|block| block + scope.first - from);
     Some(part)
+}
+
+/// For Check Program: the first line of the input that stands in an ISO part above the first
+/// `G290` of its program, and what to say about it. The switch at a `G291` is a finding of its own.
+pub fn iso_above(context: &Json, lines: &[String]) -> Option<(i64, String)> {
+    let first = scope_of(context).first;
+    let part = iso_switch(context, lines).filter(|part| part.above && part.line > first)?;
+    let IsoPart { code, line, .. } = &part;
+    let text = format!("The control reads the blocks above {code} in line {line} in its ISO dialect; these checks read them as written for this profile");
+    Some((part.block?.max(first), text))
 }
 
 /// Why a command that needs the positions does not run over this program, or `None` when it may.

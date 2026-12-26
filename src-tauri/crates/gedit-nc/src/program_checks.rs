@@ -5357,6 +5357,9 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         run.check_travel = unread.is_none();
         run.travel_unread = unread.filter(|_| !run.travel.is_empty());
     }
+    if let Some((line, text)) = run::iso_above(context, lines) {
+        run.add(LANGUAGE_SWITCH, line, "warning", text);
+    }
     walk(&mut run, lines);
 
     let mut found = std::mem::take(&mut run.rows);

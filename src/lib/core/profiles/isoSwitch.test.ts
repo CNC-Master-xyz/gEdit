@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { CodeDb } from '$lib/core/codes/types';
@@ -14,6 +14,7 @@ const shared = JSON.parse(readFileSync(fileURLToPath(new URL('../../../../tests/
   cases: { name: string; lines: string[]; line: number | null; code?: string; above?: boolean; iso: number[]; selection?: [number, number] }[];
   taps: { name: string; lines: string[]; line: number }[];
   speedCommands: string[];
+  plainSiemens: { name: string; lines: string[] }[];
 };
 const cp = cpOf('sinumerik');
 const codes = sinumerik as unknown as CodeDb;
@@ -27,6 +28,43 @@ describe('a program that switches to the ISO dialect (G291)', () => {
     expect(found && { code: found.code, line: found.line, above: found.above }).toEqual(line === null ? null : { code, line, above });
     const parts = isoParts(lines, cp, codes).parts;
     expect(lines.map((_, i) => i + 1).filter((at) => parts.some((part) => part.first <= at && at <= part.last))).toEqual(iso);
+  });
+
+  // A G290 in a Siemens program is no sign of an ISO part: these ran before D7.6 and run again.
+  it.each(shared.plainSiemens)('lets every command run over a Siemens program with a G290 further down: $name', ({ lines }) => {
+    expect(lines.findIndex((line) => line.includes('G290'))).toBeGreaterThan(2);
+    expect(isoParts(lines, cp, codes).parts).toEqual([]);
+    for (const name of [...POSITION_COMMANDS, ...SPEED_COMMANDS]) expect(isoSwitchRefusal(() => lines, whole(lines), cp, codes, `bundled:${name}.py`, 'X'), name).toBeNull();
+    for (const id of Object.keys(TEXT_COMMANDS)) expect(isoTextRefusal(() => lines, whole(lines), cp, codes, id, 'X'), id).toBeNull();
+    for (let at = 0; at <= lines.length; at++) expect(isoPartAt(() => lines, at, cp, codes), `line ${at}`).toBeNull();
+  });
+
+  // The blocks of the shipped database and of the fixtures: in front of a G290 none of them may
+  // turn a Siemens program into one with an ISO part.
+  it('finds no mark in the Siemens programs of the fixtures and the templates', () => {
+    const all = readdirSync('tests/fixtures', { recursive: true, encoding: 'utf8' });
+    const files = all.filter((name) => /[\\/]sinumerik[^\\/]*[\\/][^\\/]+\.(?:nc|mpf|spf|MPF|SPF)$/.test(name));
+    expect(files.length).toBeGreaterThan(50);
+    const bodies = sinumerik.templates.map(({ body }) => body.replace(/\{[^{}]*\}/g, '1'));
+    const programs = [...files.map((name) => readFileSync(`tests/fixtures/${name}`, 'utf8')), ...bodies].filter((text) => !/G29[01]/.test(text));
+    for (const text of programs) {
+      const lines = ['G17', ...text.split(/\r?\n/).filter((line) => !/^\s*(?:%|PROC)/i.test(line)), 'G290'];
+      expect(isoParts(lines, cp, codes).parts, text).toEqual([]);
+    }
+  });
+
+  // Written in both languages, so no mark: the G groups of the Siemens language, fundamentals
+  // 840D sl / 828D (2013) p. 494-517. G4 is one of them; its words X, U and P are not (p. 387).
+  it('names no G number of the Siemens language as a mark', () => {
+    const siemens = [
+      ...[0, 1, 2, 3, 5, 7, 9, 17, 18, 19, 25, 26, 33, 34, 35, 40, 41, 42, 53, 54, 55, 56, 57, 58, 59, 60, 62, 63, 64, 70, 71, 74, 75, 90, 91, 93, 94, 95, 96, 97],
+      ...[110, 111, 112, 140, 141, 142, 143, 147, 148, 153, 247, 248, 290, 291, 331, 332, 335, 336, 340, 341, 347, 348, 450, 451, 460, 461, 462, 500],
+      ...[601, 602, 603, 621, 641, 642, 643, 644, 645, 700, 710, 931, 942, 952, 961, 962, 971, 972, 973],
+    ].map((number) => `G${number}`);
+    const marks = codes.codes.flatMap((entry) => entry.isoMarks ?? []).flatMap((mark) => mark.codes);
+    expect(marks.length).toBeGreaterThan(0);
+    const known = new Set([...siemens, ...codes.codes.map(({ code }) => code)]);
+    expect(marks.filter((code) => known.has(code))).toEqual(['G4']);
   });
 
   it('refuses the commands that need the positions, with the block that switches', () => {
@@ -67,7 +105,7 @@ describe('a program that switches to the ISO dialect (G291)', () => {
   it('knows whether a new block behind a line stands in the ISO part', () => {
     const at = (lines: readonly string[]) => lines.map((_, i) => isoPartAt(() => lines, i + 1, cp, codes)?.line ?? null);
     expect(at(MIXED)).toEqual([null, null, 3, 3, null, null]);
-    expect(at(['%_N_A_MPF', 'N10 G54', 'N20 G290', 'N30 M30'])).toEqual([3, 3, null, null]);
+    expect(at(['%_N_A_MPF', 'N10 G54 G49 (T1)', 'N20 G290', 'N30 M30'])).toEqual([3, 3, null, null]);
     // A part that holds nothing yet is one too: this is where the new block goes.
     expect(at(['N10 G54', 'N20 G291', '', 'N30 G290'])).toEqual([null, 2, 2, null]);
     const never = (): readonly string[] => {
