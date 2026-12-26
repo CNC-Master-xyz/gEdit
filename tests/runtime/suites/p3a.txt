@@ -30,7 +30,7 @@ p3-inspector
 # hover that is never stale after an edit.
 p3-hover
 
-# X16: the motion goldens drawn in the line-decorations margin (fifteen programs, eleven profiles, both lathe
+# X16: the motion goldens drawn in the line-decorations margin (sixteen programs, twelve profiles, both lathe
 # systems), the colours in both themes, the Motion Colors toggle and its setting, an edit, a dialect switch
 # and a machine switch recolouring.
 p3-colors

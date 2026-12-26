@@ -4,7 +4,7 @@
 // and asks before Convert Case writes lower case; `edit.toggleForceUppercase` switches the first for the
 // session. Real key presses throughout, because the point is the keydown hook of the live editor.
 //
-//   A. every one of the eleven built-in profiles: lower-case letters in code become capitals, the same letters
+//   A. every one of the twelve built-in profiles: lower-case letters in code become capitals, the same letters
 //      inside a comment, a string or a kept text stay as typed (Fanuc/Okuma `( )`, Sinumerik and Klartext
 //      `;`, Sinumerik `MSG("…")` and `T="…"`), and one undo takes a capital back with nothing left behind.
 //   B. what is not a keystroke is not touched: `insertText` (paste and input methods) leaves lower case.
@@ -28,6 +28,7 @@ const CASES = [
   { profile: 'fanuc-lathe', typed: 'g50 s2400 (limit) m3\ng96 s200', want: 'G50 S2400 (limit) M3\nG96 S200', kept: 'a comment in ( )' },
   { profile: 'haas', typed: 'g154 p1 g0 x0 (first part) m8', want: 'G154 P1 G0 X0 (first part) M8', kept: 'a comment in ( )' },
   { profile: 'mazak', typed: 'g61.1 g1 x10. (finish) m8', want: 'G61.1 G1 X10. (finish) M8', kept: 'a comment in ( )' },
+  { profile: 'mazak-t', typed: 't001t002m6 d001 (od tool)\ng109 l1', want: 'T001T002M6 D001 (od tool)\nG109 L1', kept: 'a comment in ( )' },
   { profile: 'brother', typed: 'g100 t1 x0 y0 (first tool) m8', want: 'G100 T1 X0 Y0 (first tool) M8', kept: 'a comment in ( )' },
   { profile: 'okuma-osp', typed: 'g0 x10. (move in) m3', want: 'G0 X10. (move in) M3', kept: 'a comment in ( )' },
   { profile: 'okuma-osp-mill', typed: 'g56 h1 z100. (tool length) m8', want: 'G56 H1 Z100. (tool length) M8', kept: 'a comment in ( )' },
@@ -59,7 +60,7 @@ scenario('m13-typing', { timeout: 420 }, async (h) => {
   await ready(h)
   const text = (/** @type {string} */ id) => ctx.editor.getText(id).replace(/\n$/, '')
 
-  // ============================================================ A. the eleven built-in profiles
+  // ============================================================ A. the twelve built-in profiles
   for (const c of CASES) {
     const profile = ctx.profiles.profile(c.profile)
     h.check(`${c.profile}: the profile carries both flags (AD-30)`, profile.editing?.forceUppercase === true && profile.editing?.preventLineJoin === true, profile.editing)

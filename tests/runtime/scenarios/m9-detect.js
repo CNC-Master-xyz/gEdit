@@ -29,7 +29,7 @@ import { KLARTEXT, FANUC_LATHE, FANUC_MILL, context, detectGolden, detectionPair
  * under test; some of them raise a notice or refuse) are the business of `m3-profiles` and
  * `m1-encoding2`.
  */
-const GOLDENS = ['brother', 'fanuc', 'fanuc-lathe', 'haas', 'heidenhain', 'heidenhain-iso', 'mazak', 'okuma', 'okuma-osp-mill', 'sinumerik', 'sinumerik-mill', 'owner-public']
+const GOLDENS = ['brother', 'fanuc', 'fanuc-lathe', 'haas', 'heidenhain', 'heidenhain-iso', 'mazak', 'mazak-t', 'okuma', 'okuma-osp-mill', 'sinumerik', 'sinumerik-mill', 'owner-public']
 
 /** A program with nothing in it that one dialect writes. */
 const NOTHING_SAID = ['(PROBE)', 'G0 X0 Y0', 'G1 X10. F200.', 'M30', ''].join('\n')
