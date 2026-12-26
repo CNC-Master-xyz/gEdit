@@ -233,8 +233,6 @@ export function needsOf(requirement: Requirement): Needs {
 export class LineChars {
   private low = 0;
   private high = 0;
-  /** The number of the line last read, from 1. */
-  line = 0;
 
   read(text: string): void {
     let low = 0;
@@ -249,7 +247,6 @@ export class LineChars {
     }
     this.low = low;
     this.high = high;
-    this.line++;
   }
 
   /** Whether the line meets every clause. */

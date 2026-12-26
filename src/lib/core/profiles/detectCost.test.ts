@@ -75,6 +75,32 @@ describe('the cost of one more profile', () => {
   });
 });
 
+describe('a pattern that several profiles write', () => {
+  it('as a veto rules out every one of them', () => {
+    const profiles = builtins();
+    const scores = detectScores(profiles, 'a.min', 'G15\nN1 G1 X1');
+    for (const id of ['okuma-osp', 'okuma-osp-mill']) {
+      expect(scores[profiles.findIndex((cp) => cp.profile.id === id)], id).toBe(0);
+    }
+  });
+
+  it('is another pattern where the flags differ', () => {
+    const raw = BUILTIN_PROFILE_JSON.find((profile) => (profile as { id: string }).id === 'fanuc-gcode') as { syntax: object };
+    const checked = validateProfile({ ...raw, syntax: { ...raw.syntax, caseSensitive: true } });
+    if (!checked.ok) throw new Error(checked.errors.join('; '));
+    const parent = builtins().find((cp) => cp.profile.id === 'fanuc-gcode')!;
+    expect(detectScores([parent, compileProfile(checked.profile)], null, 'n1 g1 x1')).toEqual([1, 0]);
+  });
+});
+
+describe('a weight below 0', () => {
+  it('counts as written, though the validator lets none through', () => {
+    const fanuc = builtins().find((cp) => cp.profile.id === 'fanuc-gcode')!;
+    const against = { ...fanuc, re: { ...fanuc.re, detectVetoes: [], detectContent: [{ re: /G1/i, weight: -5 }] } };
+    expect(detectScores([against], null, 'G1\nM30')).toEqual([-5]);
+  });
+});
+
 describe('a list of profiles that was changed after a detection', () => {
   it('is read again', () => {
     const [fanuc, ...rest] = builtins();
