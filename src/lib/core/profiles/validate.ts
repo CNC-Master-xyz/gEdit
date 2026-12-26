@@ -1649,6 +1649,7 @@ export function validateProfile(raw: unknown, o: ProfileValidationOptions = {}):
     patternList(program.end, 'program.end', p);
     optBool(program.endRecord, 'program.endRecord', p);
     optBool(program.callsAfterEnd, 'program.callsAfterEnd', p);
+    optPattern(program.partStart, 'program.partStart', p);
   }
 
   checkOutline(root.outline, p);

@@ -1937,6 +1937,11 @@
             }
           ]
         },
+        "turnsUnderFeedPerRev": {
+          "title": "Turns under feed per revolution",
+          "description": "true when the same word counts spindle revolutions, not seconds, while the feed per revolution is in force (Mazak series T). gEdit then leaves such a dwell out of the time estimate.",
+          "type": "boolean"
+        },
         "lines": {
           "title": "Lines",
           "description": "The lines a dwell is written as, one of them with {s} for the seconds, for example [\"CYCL DEF 9.0 DWELL TIME\", \"CYCL DEF 9.1 DWELL {s}\"].",

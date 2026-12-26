@@ -24,6 +24,7 @@ use crate::run::{
 };
 use crate::script::{self, Outcome};
 use crate::tap_words::{self, starts_like_a_name, Feeds, How, Mark, Source, FEED_UNIT_ADDRESSES};
+use crate::thread_words;
 use crate::word_marks::{stored_feed, stored_feed_max};
 
 /// The command's name in its errors.
@@ -509,6 +510,8 @@ struct Counts {
     carried: i64,
     /// Feeds in force when a tap that writes none runs: left as written.
     tap: i64,
+    thread_kept: i64,
+    lead: i64,
     /// Feeds in force where an ISO part starts below the selection.
     before_iso: i64,
     /// Words under an address of their own that extends the feed address (`FRC=`).
@@ -838,6 +841,15 @@ fn report_tap_feed(
 ) {
     let word = strip(&token.text);
     let (code, tap_line) = (&mark.code, mark.line);
+    if thread_words::names(code) {
+        counts.thread_kept += 1;
+        findings.add(
+            line,
+            "warning",
+            thread_words::feed_text(word, code, tap_line),
+        );
+        return;
+    }
     counts.tap += 1;
     let runs = format!(
         "{} is the feed in force when the tapping block on line {} ({}) runs, and that block writes \
@@ -2071,6 +2083,12 @@ fn walk(
                     report_described_feed(token, feed, number, findings, counts);
                     continue;
                 }
+                if let Some(code) = thread_words::lead_of(token, &flags, &codes) {
+                    counts.lead += 1;
+                    let text = thread_words::lead_text(strip(&token.text), &code);
+                    findings.add(number, "info", text);
+                    continue;
+                }
                 if second_feed_word(token, &flags, &tracker, &flags.entries) {
                     report_second_feed(token, number, findings, counts);
                     continue;
@@ -2298,6 +2316,26 @@ fn summary(counts: &Counts, findings: &Findings, params: &Params, reading: &Read
         parts.push(format!(
             "{} left as written",
             count_text(counts.tap, "feed of a tap", Some("feeds of taps"))
+        ));
+    }
+    if counts.lead > 0 {
+        parts.push(format!(
+            "{} left as written",
+            count_text(
+                counts.lead,
+                "thread lead under E",
+                Some("thread leads under E")
+            )
+        ));
+    }
+    if counts.thread_kept > 0 {
+        parts.push(format!(
+            "{} left as written",
+            count_text(
+                counts.thread_kept,
+                "feed at a thread",
+                Some("feeds at threads")
+            )
         ));
     }
     if counts.before_iso > 0 {

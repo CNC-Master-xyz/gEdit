@@ -403,6 +403,8 @@ export interface DwellForm {
   seconds?: string | string[];
   increments?: string | string[];
   revolutions?: string | string[];
+  /** The words count spindle revolutions while the feed per revolution is in force (Mazak series T). */
+  turnsUnderFeedPerRev?: boolean;
   lines?: string[];
 }
 

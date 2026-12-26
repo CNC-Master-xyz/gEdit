@@ -912,6 +912,13 @@
           "description": "True when subprogram calls behind the program end only list the programs a variable can call (Brother). Check Program then does not report them as lines that never run.",
           "type": "boolean",
           "x-gedit-advanced": true
+        },
+        "partStart": {
+          "title": "Start of the part of another turret",
+          "description": "Pattern of a line that starts the part of another turret in the same program, for example G109 L2 on Mazak series T. Each part has a program end of its own. Check Program then does not report the part behind an end as lines that never run.",
+          "$ref": "#/$defs/pattern",
+          "x-gedit-kind": "pattern",
+          "x-gedit-advanced": true
         }
       }
     },

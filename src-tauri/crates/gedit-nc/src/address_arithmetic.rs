@@ -27,6 +27,7 @@ use crate::re::Regex;
 use crate::run::{self, count_text, decimals_param, thousands, Decimals, IsoBelow};
 use crate::script::{self, Outcome};
 use crate::tap_words::{self, Feeds, How, Source, Taps};
+use crate::thread_words;
 use crate::word_marks::{stored_feed, stored_feed_max};
 
 /// The tool axis a drilling cycle drills along while the plane in force is `XY` (R8).
@@ -5246,6 +5247,11 @@ impl<'a> Run<'a> {
             });
         };
         let (code, line) = (&mark.code, mark.line);
+        if mark.how == How::InForce && thread_words::names(code) {
+            return Some(format!(
+                "the feed in force when the threading block in line {line} ({code}) runs, which writes no lead of its own; it may be the lead of the thread, {keeps}"
+            ));
+        }
         let runs = format!("the feed in force when the tapping block in line {line} ({code}) runs");
         Some(match (mark.how, mark.source) {
             (How::Jump, _) => format!(

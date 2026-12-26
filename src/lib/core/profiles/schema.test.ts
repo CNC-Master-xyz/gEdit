@@ -381,6 +381,7 @@ const BROKEN: BrokenCase[] = [
   { name: 'an empty program end pattern', base: mill, patch: (p) => (obj(p, 'program').end = ['']) },
   { name: 'endRecord "yes"', base: mill, patch: (p) => (obj(p, 'program').endRecord = 'yes') },
   { name: 'callsAfterEnd "yes"', base: mill, patch: (p) => (obj(p, 'program').callsAfterEnd = 'yes') },
+  { name: 'partStart as a list', base: mill, patch: (p) => (obj(p, 'program').partStart = ['G109']) },
   { name: 'outline as an object', base: mill, patch: (p) => (p.outline = {}) },
   { name: 'an outline row of kind channel', base: mill, patch: (p) => (p.outline = [{ kind: 'channel', pattern: 'G13' }]) },
   { name: 'an outline row of kind headline', base: mill, patch: (p) => (p.outline = [{ kind: 'headline', pattern: 'x' }]) },
@@ -708,7 +709,7 @@ const MEMBER_LISTS: [string, readonly string[]][] = [
     'speedLimitWords', 'offsetWords', 'mainSpindle', 'arcDirectionWords', 'storedFeedMax',
   ])],
   ['toolCall', members<Profile['toolCall']>()(['trigger', 'tool', 'toolFrom', 'ignore', 'next'])],
-  ['program', members<Profile['program']>()(['start', 'end', 'endRecord', 'callsAfterEnd'])],
+  ['program', members<Profile['program']>()(['start', 'end', 'endRecord', 'callsAfterEnd', 'partStart'])],
   ['outline[]', members<Profile['outline'][number]>()(['kind', 'pattern'])],
   ['numbering', members<NumberingOptions>()([
     'mode', 'start', 'step', 'digits', 'max', 'onOverflow', 'spacesAfter', 'skipStartingWith', 'skipEmpty', 'restartAtProgramStart',

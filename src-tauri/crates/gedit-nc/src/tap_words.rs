@@ -19,6 +19,7 @@ use crate::lex::{self, CompiledProfile, Kind, Token};
 use crate::modal::{self, py_str, FeedModeTracker};
 use crate::re::Regex;
 use crate::run::{self, Program};
+use crate::thread_words;
 use crate::ways::{Body, Way, Ways, WaysReader};
 
 /// Klartext words that are a feed and name its unit.
@@ -446,7 +447,9 @@ pub fn find<'a>(
         let joined: Vec<char> = all.join("\n").chars().collect();
         spelled_in(&written, &joined)
     };
-    if !may_tap && program.iso.is_none() {
+    // Mazak series T: its threads keep their words the way a tap does.
+    let threads = thread_words::kept_by(codes);
+    if !may_tap && !threads && program.iso.is_none() {
         return taps;
     }
     let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes));
@@ -607,6 +610,12 @@ pub fn find<'a>(
             code = repeating;
         }
 
+        let mut thread = false;
+        if threads && code.is_none() {
+            code = thread_words::code_in(&flags, codes, moves);
+            thread = code.is_some();
+        }
+
         let read = reader.read(&block, &flags, &tracker, program);
         master.clone_from(&read.master);
         if let Some(code) = code {
@@ -621,7 +630,19 @@ pub fn find<'a>(
             };
             let mut mark_own = false;
             let mut need = Need::Nothing;
-            if reader.feeds() {
+            if thread && reader.feeds() {
+                let addresses: Vec<String> = block
+                    .iter()
+                    .flat_map(|line| &line.tokens)
+                    .filter(|token| token.kind == Kind::Word)
+                    .map(|token| upper(token.address.as_deref().unwrap_or("")))
+                    .collect();
+                mark.source = Source::Unsure;
+                let lead = thread_words::writes_lead(tracker.entry(&mark.code), &addresses);
+                if moves && own.is_empty() && !lead {
+                    need = Need::Feed;
+                }
+            } else if reader.feeds() {
                 // `M29 S500` above a `G84` is a tapping code without a feed: the cycle's counts.
                 let cycle = flags.written.iter().map(|(entry, _)| *entry);
                 let active = flags.active_cycle.as_deref();

@@ -152,12 +152,18 @@ pub fn lathe_mirror_axes(op: &LatheZMirror) -> &'static [&'static str] {
 /// D5-7: the machine setting that says whether Y turns with Z under the counter-spindle mirror.
 pub const COUNTER_SPINDLE_VARIANT: &str = "counterSpindleY";
 pub const COUNTER_SPINDLE_Y_STAYS: &str = "stays";
+/// Nobody has said how Y runs there: the mirror refuses a move along Y (Mazak series T).
+pub const COUNTER_SPINDLE_Y_UNKNOWN: &str = "unknown";
 
 /// Whether the document's machine turns Y with Z under the lathe Z mirror (D5-7).
 pub fn counter_spindle_y_turns(context: &Json) -> bool {
+    !counter_spindle_y_is(context, COUNTER_SPINDLE_Y_STAYS)
+}
+
+fn counter_spindle_y_is(context: &Json, choice: &str) -> bool {
     let params = machine::machine_params(context);
     let variants = dict(dict(params.get("params")).get("variants"));
-    variants.get(COUNTER_SPINDLE_VARIANT).as_str() != Some(COUNTER_SPINDLE_Y_STAYS)
+    variants.get(COUNTER_SPINDLE_VARIANT).as_str() == Some(choice)
 }
 
 /// The operations by the name a script and a finding use (`OPS`).
@@ -315,6 +321,7 @@ pub const REASONS: &[(&str, &[&str], &str)] = &[
     ("roughing-cycle", &["lathe-z-mirror"], "a roughing cycle that works from a contour (its finishing allowance along Z has a direction): gEdit mirrors G70 to G73 only together with both their blocks and their whole contour, and does not mirror the Okuma LAP"),
     ("lathe-cycle", &["lathe-z-mirror"], "a turning, grooving or drilling cycle; its parameters are not mirrored, so the cycle would work on the wrong side"),
     ("single-pass-taper", &["lathe-z-mirror"], "a turning or facing pass with a taper (R): whether the taper changes sign depends on the cycle; write the taper for the counter spindle by hand"),
+    ("counter-spindle-y", &["lathe-z-mirror"], "a move along Y: how Y runs on the counter spindle of this machine is not known. Choose it in the machine settings (Counter spindle), then mirror again"),
     ("chamfer-sign", &["lathe-z-mirror"], "a chamfer or a corner round whose sign gives the direction of the next move along the other axis; gEdit does not mirror it yet. Write it for the counter spindle by hand"),
 ];
 
@@ -4868,6 +4875,16 @@ pub fn refusals_in<'a>(
     if lathe_z {
         for (reason, detail) in lathe_reasons(block, moving) {
             add(&reason, &detail);
+        }
+        if counter_spindle_y_is(context, COUNTER_SPINDLE_Y_UNKNOWN) {
+            let moves_y = |role: &&&WordRole| {
+                let value = role.token.value.as_ref();
+                role.axis.as_deref() == Some("Y")
+                    && value.is_none_or(|value| !lex::decimal_of(value).is_zero())
+            };
+            if let Some(role) = affected.iter().find(|role| moves_y(role)) {
+                add("counter-spindle-y", lex::py_strip(&role.token.text));
+            }
         }
         if !found.borrow().contains_key("roughing-cycle")
             && contour_flips(block, roles, op).is_none()

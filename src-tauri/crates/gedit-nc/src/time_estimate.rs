@@ -32,6 +32,7 @@ use crate::path::{self, position, Arc, Event, OrdMap, PathTracker, Positions, St
 use crate::re::{Flags, Regex};
 use crate::run::{self, as_dict, Findings, Group, OUTSIDE_NAME};
 use crate::script::{self, Outcome};
+use crate::spindles::Spindles;
 use crate::word_marks::{stored_feed, stored_feed_max};
 
 /// The script's name in an error on stderr.
@@ -698,6 +699,8 @@ struct Walk<'a, 'p> {
     rapid_read_straight: Option<i64>,
     dwell_increment: Option<(Option<Decimal>, String)>,
     report_units: String,
+    /// Which spindle the speed belongs to; `None` where the database knows one spindle only.
+    spindles: Option<Spindles>,
 }
 
 fn entries_of<'a>(step: &Step<'a>) -> Vec<&'a Json> {
@@ -772,6 +775,7 @@ impl<'a, 'p> Walk<'a, 'p> {
             rapid_read_straight: None,
             dwell_increment: None,
             report_units: "mm".to_string(),
+            spindles: Spindles::of(tracker.codes),
             tracker,
         }
     }
@@ -799,6 +803,7 @@ impl<'a, 'p> Walk<'a, 'p> {
             let pecks = self.pecks_for(&step);
             let (holes, refusals) =
                 cycles::holes_of(&step, &mut self.tracker, &pecks, self.context);
+            self.read_spindles(&step);
             self.observe(&step, step.line, false);
             let ran = runs_cycle(&step) || !refusals.is_empty();
             self.update_held(&step, &holes, ran, !refusals.is_empty());
@@ -815,6 +820,7 @@ impl<'a, 'p> Walk<'a, 'p> {
                     self.report_units = units.to_string();
                 }
             }
+            self.read_spindles(&step);
             if self.in_roughing_contour(text) {
                 continue;
             }
@@ -876,6 +882,14 @@ impl<'a, 'p> Walk<'a, 'p> {
             }
         };
         &mut self.rows[at].1
+    }
+
+    fn read_spindles(&mut self, step: &Step<'a>) {
+        if let Some(spindles) = &mut self.spindles {
+            let speed = self.tracker.interp.speed();
+            let written = speed.is_some_and(|speed| speed.line == step.line);
+            spindles.read(&entries_of(step), written);
+        }
     }
 
     /// The tool change of the line, and the Okuma LAP contour it opens or closes.
@@ -1560,6 +1574,16 @@ impl<'a, 'p> Walk<'a, 'p> {
         let form_get = |key: &str| form.map_or(&NULL, |form| form.get(key));
         let units = self.block_units(step);
         let code = py_str(entry.get("code"));
+        if form_get("turnsUnderFeedPerRev").is_true()
+            && self.tracker.interp.feed_unit() != "per-minute"
+        {
+            // Mazak series T: `G4 X2.` is two turns of the spindle under G99 and two seconds under
+            // G98. Which of the spindles it counts is not written in the program.
+            return skip(
+                "dwell-unknown",
+                format!("{}, spindle turns under G99", code),
+            );
+        }
         if let Json::Arr(templates) = form_get("lines") {
             if !templates.is_empty() {
                 let masked: Vec<char> = step.masked.chars().collect();
@@ -1945,6 +1969,13 @@ impl<'a, 'p> Walk<'a, 'p> {
         let value = self.to_report(&value, &units);
         if unit == "per-minute" {
             return Ok(Feed::Rate(value));
+        }
+        if self.spindles.as_ref().is_some_and(Spindles::unsure) {
+            // Mazak series T: a second spindle has been started.
+            return skip(
+                "feed-unknown",
+                format!("{} per revolution, and it is not sure that the S in force belongs to the spindle that turns", shown),
+            );
         }
         match self.tracker.interp.speed_unit() {
             "rpm" => match self.speed_value() {

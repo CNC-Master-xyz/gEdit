@@ -18,7 +18,7 @@ use crate::lex::{
 };
 use crate::machine::{self, Reading};
 use crate::modal::{self, py_str, ModalInterpreter};
-use crate::re::{Match, Regex};
+use crate::re::{Flags, Match, Regex};
 use crate::run::{self, Scope};
 use crate::script::{self, Outcome};
 use crate::unread;
@@ -663,6 +663,9 @@ struct Run<'a> {
     /// `program.callsAfterEnd`: calls with a program number behind the end only list the
     /// programs a variable can call (Brother).
     calls_after_end: bool,
+    /// `program.partStart`: a line that starts the part of another turret (Mazak `G109 L2`). The
+    /// blocks behind the end of the part before it run.
+    part_start: Option<Regex>,
     main_needs_end: bool,
     subprogram_file: bool,
     untitled: bool,
@@ -854,6 +857,7 @@ impl<'a> Run<'a> {
             needs_last_block: profile.get("program").get("endRecord").is_true()
                 && profile.get("numbering").get("keepEndNumber").is_true(),
             calls_after_end: profile.get("program").get("callsAfterEnd").is_true(),
+            part_start: part_start_of(profile),
             main_needs_end: false,
             subprogram_file: false,
             untitled: false,
@@ -4442,6 +4446,18 @@ impl Document {
                 })
         });
         let stripped = py_strip(text);
+        if program.hard_end.is_some()
+            && program.after_end.is_none()
+            && run
+                .part_start
+                .as_ref()
+                .is_some_and(|start| start.search(masked).is_some())
+        {
+            // The part of the other turret starts here and has an end of its own. A block before
+            // it that never runs keeps its finding.
+            program.hard_end = None;
+            program.after_end_reported = false;
+        }
         if let Some((end_line, _)) = program
             .hard_end
             .clone()
@@ -4845,6 +4861,16 @@ fn only_calls(run: &Run, tokens: &[Token]) -> bool {
                 })
     };
     words.len() > 1 && words.iter().all(|t| t.kind == Kind::Word && of_call(t))
+}
+
+/// `program.partStart` as a pattern; one that cannot be read starts no part.
+fn part_start_of(profile: &Json) -> Option<Regex> {
+    let written = profile.get("program").get("partStart").as_str()?;
+    let flags = Flags {
+        ignore_case: true,
+        ecma: true,
+    };
+    Regex::new(written, flags).ok()
 }
 
 fn check_after_end(run: &mut Run, program: &Program) {

@@ -830,8 +830,11 @@ export interface Profile {
    *
    * `callsAfterEnd`: subprogram calls behind the end line are allowed and never run; they list
    * the programs a variable can call (Brother). Read by Check Program in the Rust crate.
+   *
+   * `partStart`: a line that starts the part of another turret in the same program (Mazak series T
+   * `G109 L2`). Each part has an end of its own. Read by Check Program in the Rust crate.
    */
-  program: { start: Pattern[]; end: Pattern[]; endRecord?: boolean; callsAfterEnd?: boolean };
+  program: { start: Pattern[]; end: Pattern[]; endRecord?: boolean; callsAfterEnd?: boolean; partStart?: Pattern };
   /** Ordered; the first matching rule wins. Named groups `text` and `name` give the label. */
   outline: { kind: OutlineKind; pattern: Pattern }[];
   numbering: NumberingOptions;

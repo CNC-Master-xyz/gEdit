@@ -369,6 +369,9 @@ export function readDwell(raw: unknown, entry: CodeEntry, path: string, report: 
         problems.push(`${key} has to be the address of a parameter of ${entry.code}, or a list of them`);
       } else if (new Set(list).size < list.length) problems.push(`${key} names an address twice`);
       else out[key] = Array.isArray(value) ? list : list[0];
+    } else if (key === 'turnsUnderFeedPerRev') {
+      if (typeof value !== 'boolean') problems.push('turnsUnderFeedPerRev is true or false');
+      else if (value) out.turnsUnderFeedPerRev = true;
     } else if (key === 'lines') {
       const lines = Array.isArray(value) ? value : null;
       if (lines === null || lines.length === 0 || !lines.every((l) => typeof l === 'string' && l.trim() !== '') || !lines.some((l) => (l as string).includes('{s}'))) {

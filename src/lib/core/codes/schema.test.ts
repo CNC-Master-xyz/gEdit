@@ -521,6 +521,7 @@ describe('schemas/codes.schema.json (P4.39b)', () => {
       'codes.[].dwell.seconds',
       'codes.[].dwell.increments',
       'codes.[].dwell.revolutions',
+      'codes.[].dwell.turnsUnderFeedPerRev',
       ...TEMPLATE.map((m) => `templates.[].${m}`),
       ...TEMPLATE_PARAM.map((m) => `templates.[].params.[].${m}`),
       'templates.[].params.[].choices.[].label',

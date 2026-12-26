@@ -1395,6 +1395,11 @@ pub const REASON_LABEL: &[(&str, &str, &str)] = &[
         "blocks with a rotary axis away from 0",
     ),
     (
+        "counter-spindle-y",
+        "block with a move along Y",
+        "blocks with a move along Y",
+    ),
+    (
         "rotary-turned",
         "block with a turned rotary axis",
         "blocks with a turned rotary axis",
