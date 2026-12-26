@@ -752,6 +752,9 @@ struct Memory {
     z: Option<Decimal>,
     z_token: Option<Token>,
     shift: OrdMap<Decimal>,
+    /// The last repeat count of 0 with a position, and its line: where the tool stands after
+    /// it is not known.
+    nowhere: Option<(String, i64)>,
     comp_on: Option<bool>,
     straight: Vec<String>,
     last: Option<CycleRead>,
@@ -1511,6 +1514,13 @@ fn after(
         }
         after_line(memory, step, tracker, position(&after, TOOL_AXIS).cloned());
     }
+    if tracker.interp.active_cycle().is_none() {
+        // The cycle is cancelled (`G80`, a motion code): its drilling data with it.
+        memory.words.clear();
+        memory.nowhere = None;
+        memory.initial = None;
+        memory.initial_token = None;
+    }
     if tracker.follows_ways() {
         let words = memory.words.iter();
         let data: Vec<String> = words
@@ -1520,12 +1530,6 @@ fn after(
             !memory.words.is_empty() && memory.words.iter().all(|(_, kept)| kept.1 == step.line);
         let certain = ran && result.1.is_empty() && !result.0.is_empty();
         tracker.set_drill(memory.z.as_ref(), data.join(" "), fresh, certain);
-    }
-    if tracker.interp.active_cycle().is_none() {
-        // The cycle is cancelled (`G80`, a motion code): its drilling data with it.
-        memory.words.clear();
-        memory.initial = None;
-        memory.initial_token = None;
     }
 }
 
@@ -1723,6 +1727,16 @@ impl<'t, 'a> Block<'t, 'a> {
             return None;
         }
         position(&self.step.before, axis)
+    }
+
+    /// The axis of the plane whose position is not known, and the count of 0 that left it so.
+    fn nowhere(&self, axis: &str) -> String {
+        match &self.memory.nowhere {
+            Some((repeat, line)) if !self.step.unsure.contains(axis) => {
+                format!("{}, not known after {} on line {}", axis, repeat, line)
+            }
+            _ => axis.to_string(),
+        }
     }
 
     /// A tracker position (report units) in the block's units.
@@ -2790,6 +2804,7 @@ impl<'t, 'a> Block<'t, 'a> {
             if count == 0 && !plane_words.is_empty() {
                 // Fix batch 1 (Q1): a repeat count of 0 with a position. Not guessed.
                 let repeat = text_of(self.words.get("repeat").expect("a repeat word"));
+                self.memory.nowhere = Some((repeat.clone(), step.line));
                 self.refuse(
                     "call-form",
                     format!("{} with a position in the same block", repeat),
@@ -2825,7 +2840,7 @@ impl<'t, 'a> Block<'t, 'a> {
                             match &base {
                                 Some(base) => step_by.insert(axis, sub(&target, base)),
                                 None => {
-                                    self.refuse("start-unknown", axis);
+                                    self.refuse("start-unknown", self.nowhere(axis));
                                     continue;
                                 }
                             }
@@ -2833,7 +2848,7 @@ impl<'t, 'a> Block<'t, 'a> {
                     }
                     _ => match base {
                         Some(base) => first.insert(axis, base),
-                        None => self.refuse("start-unknown", axis),
+                        None => self.refuse("start-unknown", self.nowhere(axis)),
                     },
                 }
             }

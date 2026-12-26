@@ -1175,3 +1175,71 @@ fn a_machine_position_under_g91_is_not_left_as_a_position() {
     );
     answer.refused(&["3 machine-distance"]);
 }
+
+// ---------------------------------------------------------------------------
+// Reports that said less than the program does
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_range_of_a_back_boring_cycle_reaches_its_r_point() {
+    // The tool goes to point R below the part first and bores up to Z (Fanuc 30i-B,
+    // B-64484EN-2, p. 79). On Haas and Mazak that is `G77` (and `G87` on Mazak).
+    for (dialect, cycle) in [(FANUC, "G87"), (HAAS, "G77"), ("mazak", "G87")] {
+        let first = format!("G98 {} X10. Y5. Z-10. R-30. Q0.3 F100.", cycle);
+        let program = [
+            "G90 G21 G17 G54",
+            "G0 X0. Y0. Z50.",
+            first.as_str(),
+            "X20.",
+            "G80",
+        ];
+        assert_eq!(range(dialect, &program, "Z"), "-30 50");
+    }
+    // The R point of an ordinary cycle lies between its start and its bottom.
+    let program = [
+        "G90 G21 G17 G54",
+        "G0 X0. Y0. Z50.",
+        "G98 G85 X10. Y5. Z-10. R2. F100.",
+        "G80",
+    ];
+    assert_eq!(range(FANUC, &program, "Z"), "-10 50");
+}
+
+#[test]
+fn a_position_lost_at_a_repeat_count_of_0_names_the_count() {
+    let program = [
+        "G90 G21 G17 G54",
+        "G0 X0. Y0. Z50.",
+        "G98 G81 X10. Y5. Z-10. R2. F300. K0",
+        "X20.",
+        "G80",
+    ];
+    let answer = expand(FANUC, &program, None);
+    answer.refused(&["3 call-form", "4 start-unknown"]);
+    let rows = answer.payload.get("findings").items();
+    let message = rows[1].get("message").as_str().unwrap_or("");
+    assert!(
+        message.contains("(Y, not known after K0 on line 3)"),
+        "{}",
+        message
+    );
+}
+
+#[test]
+fn a_code_that_calls_nothing_is_no_macro_call() {
+    // `G22` limits where the tool may go; only `G66` runs a program after every move.
+    for (block, call) in [
+        ("G22 X100. Y100. Z50. I-100. J-100. K-50.", false),
+        ("G66 P100 X100.", true),
+    ] {
+        let answer = add(FANUC, &["X"], &["G90 G54", block, "G0 X10."], None);
+        assert_eq!(
+            answer.findings(),
+            ["2 cycle-not-reviewed", "3 cycle-not-reviewed"]
+        );
+        for row in answer.payload.get("findings").items() {
+            let message = row.get("message").as_str().unwrap_or("");
+            assert_eq!(message.contains("macro call"), call, "{}", message);
+        }
+    }
+}

@@ -74,6 +74,9 @@ Wrong reports of the built-in commands, fixed:
 - **Scale Spindle Speeds changed the angle of `M19 S90`** to `S45`. An `S` that belongs to a code of its block is now left as written and reported; the Sinumerik code database says that of `M19`. On the other dialects no manual writes the angle there, so the `S` is still scaled.
 - **Sinumerik `G505` to `G599`** were not known. Extents counted the positions after them under `G54`; each is now a work offset of its own.
 - **Program checks after a tool change that does not name its tool** (Fanuc and Sinumerik: `T2` on one line and `M6` on the next, or `T#5 M6`): a later change back to the tool from before was taken for no change, so a missing spindle start after it was not reported.
+- **Extents on a back boring cycle** (Fanuc and Mazak `G87`, Haas and Mazak `G77`): the `R` point below the part, where the tool goes first, was missing from the Z range. It is now counted.
+- **Expand Drilling Cycles after a repeat count of 0 with a position** (`G81 X10. Y5. … K0`): the row of the next block said only that Y is not known. It now names the `K0` and its line.
+- **Address Arithmetic and the stroke limit `G22`** (Fanuc, Haas, Mazak): the list called it a macro call that runs after every position. It now says that the code stays in force and its words may be positions.
 
 ## v1.2.0 (2026-12-08)
 

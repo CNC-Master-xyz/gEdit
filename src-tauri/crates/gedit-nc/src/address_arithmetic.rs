@@ -4092,6 +4092,25 @@ impl<'a> Run<'a> {
         let setup = &self.setup;
         let name = code_of(group.entry, "the cycle");
         if group.kind == GroupKind::Macro {
+            // A modal code whose words are data but which calls nothing (`G22`, the area the
+            // tool may not enter).
+            let calls = |entry: &Json| {
+                self.interp.entries.of(entry).calls()
+                    || entry.get("group").as_str() == Some("macro")
+                    || matches!(
+                        sets_of(&self.interp.entries, entry).text("cycle"),
+                        Some("call-modal-next")
+                    )
+            };
+            if group.entry.is_some_and(|entry| !calls(entry)) {
+                return Some((
+                    "cycle-not-reviewed",
+                    format!(
+                        "{} stays in force from here on, and its words may be positions nobody described",
+                        name
+                    ),
+                ));
+            }
             return Some((
                 "cycle-not-reviewed",
                 format!(

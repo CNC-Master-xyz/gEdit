@@ -986,6 +986,49 @@ impl<'a> Extents<'a> {
         }
         let events: Vec<&Event> = step.events.iter().filter(shown).collect();
         self.replay(&events);
+        self.note_cycle_levels(step, line);
+    }
+
+    /// The levels a cycle without a description of its moves writes beside its depth. The tool
+    /// goes there too, and in a back boring cycle that is the deepest point (Fanuc 30i-B,
+    /// B-64484EN-2, p. 79: `G87` goes to point R below the part and bores up to Z).
+    fn note_cycle_levels(&mut self, step: &Step<'a>, line: i64) {
+        let tracker = &mut self.walker.tracker;
+        if step.cycle.is_none()
+            || !step.unknown_codes.is_empty()
+            || modal::machine_type_of(tracker.profile) == "lathe"
+            || tracker.interp.distance() != "absolute"
+            || tracker.interp.plane() != "XY"
+        {
+            return;
+        }
+        let entry = tracker
+            .interp
+            .active_cycle()
+            .and_then(|code| tracker.interp.entry(code));
+        let entry = match entry {
+            Some(entry) if tracker.entries.of(entry).sets.text("cycle") == Some("start") => entry,
+            _ => return,
+        };
+        let units = step.units.clone().unwrap_or_default();
+        let levels: Vec<String> = tracker
+            .entries
+            .of(entry)
+            .params()
+            .filter(|p| modal::position_of(p) == Some("tool-axis"))
+            .filter_map(|p| p.get("address").as_str().map(str::to_uppercase))
+            .collect();
+        let mut found = Vec::new();
+        for token in &step.tokens {
+            let address = token.address.as_deref().unwrap_or("").to_uppercase();
+            if token.kind == Kind::Word && levels.contains(&address) {
+                let (value, _) = tracker.value(token, &units, &[entry], None, &step.tokens);
+                found.extend(value);
+            }
+        }
+        for value in found {
+            self.note("Z", &value, line);
+        }
     }
 
     /// Every point the holes of a block reach: each hole's position at its start level, the
