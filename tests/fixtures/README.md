@@ -200,6 +200,16 @@ not run on a machine. Expected detection is in `expected/detect/mazak.json`.
 | `m01-bearing-block.eia` | A three-tool milling program with words only this control writes: `G34.1` (holes on a circle), `G71.1` (chamfering cycle) and `G92.5` (turned coordinate system). Also the tool load with the next tool (`T1 T2 M6`), `G61.1`, the hole grid `G37.1`, the call inside the program `M98 H900` and `T3 T0 M6`. |
 | `m02-no-marker.eia` | A drilling program with no word only Mazak writes, so it opens as Fanuc. |
 
+## `nc/brother/`: Brother milling programs
+
+Plan step D7.3. Written for gEdit from [the syntax note](../../docs/planning/syntax/syntax-brother.md);
+not run on a machine. Expected detection is in `expected/detect/brother.json`.
+
+| File | What it holds |
+|---|---|
+| `b01-hinge-plate.nc` | A four-tool milling program with words only this control writes: the tool change `G100` (with `L` for the next tool and with the tool given in the block before), the synchronized tapping `G77` without a feed, and the local subprogram `M98 H5000` behind `M30`. |
+| `b02-no-marker.nc` | A contour and drilling program that changes tools with `M06` and has no word only Brother writes, so it opens as Fanuc. |
+
 ## `nc/ambiguous/`: content that barely decides, or does not decide at all
 
 | File | Contents |
@@ -429,6 +439,7 @@ walks `nc/` only, so these files are checked by the tests that read them.
 | `tokens/okuma-osp-mill.json` | the same | 82 golden lines, 291 tokens, same format, written for gEdit (D7.1): tool numbers of one to four digits with `M6`, `G56 H1`, `G16 H0`, the drilling cycles with `R` and `M54`, `VC1` variables, the system variables, the numbered block skip `/2`, the `$` and `&` continuation lines, hole patterns and the local variables of a call. |
 | `tokens/haas.json` | the same | 72 golden lines, 265 tokens, same format, written for gEdit (D7.2): the work offsets `G154 P`, the pockets `G12`, `G13` and `G150`, engraving with `G47`, the hole patterns, `M97`, `M96`, `M95` and `M109` with their parentheses, variables, `IF … GOTO`, `WHILE`, `DPRNT` and the block skip. |
 | `tokens/mazak.json` | the same | 77 golden lines, 259 tokens, same format, written for gEdit (D7.2): two `T` words with `M6`, the decimal G codes, the corner words `,C` and `,R`, the hole patterns, `G92.5`, the mode M codes, `M98` with `H` or a program name, `M998` and `M999`. |
+| `tokens/brother.json` | the same | 94 golden lines, written for gEdit (D7.3): the tool change `G100` with `L`, `M06`, the turning offsets `G141` and `G143`, the drilling, tapping and boring cycles with `W`, `V`, `E` and `J`, the hole patterns, the measuring cycles, mirror, scaling and rotation, `M98` with `H`, variables, jumps and the block skip. |
 | `tokens/sinumerik.json` | the same | 145 golden lines, 302 tokens, same format, written for turning: `;` comments, the skip levels, packed words, `T`/`D` pairs, the bare command keywords, strings, calls (also `CYCLE840 (…)` with a blank before the bracket), labels, `R1=R2*2`, `$AA_IM[X]`, and a no-break space before `=`. |
 | `tokens/sinumerik-mill.json` | the same | 73 golden lines, 237 tokens, same format, written for gEdit by the M9 prelude (P9): milling lines under the syntax `sinumerik-mill` inherits — `T="…"` preselects and `M6`, `CYCLE800(…)`, `TRAORI`/`TRAFOOF`, `ORIWKS`, `MCALL CYCLE81(…)`, frames (`ATRANS`, `AROT`), `G75 FP=1`, labels and jumps — read the way the tokenizers read them at P9. |
 | `tokens/sinumerik-call-rules.json` | `src/lib/core/nc/tokenizer.test.ts` (through `OutlineIndex`) | 30 lines `{ line, call }`, 12 calls and 18 not, under `sinumerik` and `sinumerik-mill`: pins the call-rule exclusions of the Sinumerik profile (`CUT3DCC`, `ORIVIRT1`, `ORIRESET(…)`, `WAITS(…)` are no call; `L10`, `CYCLE81(…)`, `POCKET3(…)` are). Written at WP9.3, the data is P9's. |

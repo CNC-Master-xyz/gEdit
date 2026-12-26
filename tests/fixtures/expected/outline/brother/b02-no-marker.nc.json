@@ -1,0 +1,15 @@
+{
+  "profile": "fanuc-gcode",
+  "items": [
+    {"kind":"comment","line":1,"text":"WRITTEN FOR GEDIT - SYNTHETIC TEST PROGRAM, NOT FOR A MACHINE"},
+    {"kind":"program","line":3,"text":"O4130","endLine":43},
+    {"kind":"comment","line":4,"text":"POST: BROTHER S500"},
+    {"kind":"comment","line":5,"text":"T1 D12 END MILL"},
+    {"kind":"comment","line":6,"text":"T2 D6.8 DRILL"},
+    {"kind":"comment","line":7,"text":"T3 M8 TAP"},
+    {"kind":"tool","line":11,"text":"T1 — D12 END MILL","tool":"1","endLine":23},
+    {"kind":"tool","line":24,"text":"T2 — D6.8 DRILL","tool":"2","endLine":30},
+    {"kind":"tool","line":31,"text":"T3 — M8 TAP","tool":"3","endLine":43},
+      {"kind":"end","line":41,"text":"M30"}
+  ]
+}

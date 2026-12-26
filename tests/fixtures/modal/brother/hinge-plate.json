@@ -1,0 +1,21 @@
+{
+  "about": "Brother milling: G100 changes the tool and ends the length offset of the tool before, a T alone or the L of the G100 block only names the next one; G43 in the same block switches the new offset on; G81, G83 and the synchronized tapping G77 stay active until G80, and G77 ties the feed to the pitch.",
+  "input": "../../nc/brother/b01-hinge-plate.nc",
+  "states": [
+    { "line": 8, "after": { "groups": { "distance": "G90", "plane": "G17", "feedmode": "G94" }, "feedUnit": "per-minute", "tool": null, "activeCycle": null } },
+    { "line": 11, "after": { "tool": "1", "speed": "6400", "groups": { "lengthComp": "G43" }, "block": { "toolChange": true } } },
+    { "line": 15, "after": { "groups": { "compensation": "G41", "motion": "G1" }, "feed": "900.", "block": { "toolChange": false } } },
+    { "line": 21, "after": { "groups": { "compensation": "G40" } } },
+    { "line": 26, "after": { "tool": "1", "block": { "toolChange": false } } },
+    { "line": 27, "after": { "tool": "2", "block": { "toolChange": true } } },
+    { "line": 28, "after": { "tool": "2", "groups": { "lengthComp": "G43" }, "block": { "toolChange": false } } },
+    { "line": 30, "after": { "activeCycle": "G81", "block": { "cycle": "G81" }, "feed": "500." } },
+    { "line": 32, "after": { "activeCycle": null } },
+    { "line": 36, "after": { "tool": "3", "block": { "toolChange": true } } },
+    { "line": 38, "after": { "activeCycle": "G83", "block": { "cycle": "G83" }, "feed": "620." } },
+    { "line": 40, "after": { "activeCycle": null } },
+    { "line": 46, "after": { "tool": "4", "block": { "toolChange": true } } },
+    { "line": 48, "after": { "activeCycle": "G77", "block": { "cycle": "G77", "pitchFeed": true } } },
+    { "line": 52, "after": { "activeCycle": null } }
+  ]
+}

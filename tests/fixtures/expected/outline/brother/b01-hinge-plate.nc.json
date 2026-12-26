@@ -1,0 +1,27 @@
+{
+  "profile": "brother",
+  "items": [
+    {"kind":"comment","line":1,"text":"WRITTEN FOR GEDIT - SYNTHETIC TEST PROGRAM, NOT FOR A MACHINE"},
+    {"kind":"program","line":3,"text":"O4120","endLine":65},
+    {"kind":"comment","line":4,"text":"T1 D10 END MILL"},
+    {"kind":"comment","line":5,"text":"T2 D8 SPOT DRILL"},
+    {"kind":"comment","line":6,"text":"T3 D5 DRILL"},
+    {"kind":"comment","line":7,"text":"T4 M6 TAP"},
+    {"kind":"comment","line":10,"text":"OUTSIDE CONTOUR"},
+    {"kind":"tool","line":11,"text":"T1 — OUTSIDE CONTOUR","tool":"1","endLine":26},
+      {"kind":"stop","line":24,"text":"M1"},
+      {"kind":"comment","line":25,"text":"SPOT FOUR HOLES"},
+    {"kind":"tool","line":27,"text":"T2 — SPOT FOUR HOLES","tool":"2","endLine":35},
+      {"kind":"subprogram-call","line":31,"text":"M98 H5000"},
+      {"kind":"stop","line":34,"text":"M1"},
+      {"kind":"comment","line":35,"text":"DRILL FOUR HOLES"},
+    {"kind":"tool","line":36,"text":"T3 — DRILL FOUR HOLES","tool":"3","endLine":45},
+      {"kind":"subprogram-call","line":39,"text":"M98 H5000"},
+      {"kind":"stop","line":43,"text":"M1"},
+      {"kind":"comment","line":44,"text":"TAP FOUR HOLES"},
+    {"kind":"tool","line":46,"text":"T4 — TAP FOUR HOLES","tool":"4","endLine":65},
+      {"kind":"end","line":57,"text":"M30"},
+      {"kind":"comment","line":58,"text":"PART OF THIS PROGRAM: THE FOUR HOLES"},
+      {"kind":"end","line":63,"text":"M99"}
+  ]
+}
