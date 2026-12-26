@@ -41,6 +41,7 @@ describe('built-in code databases', () => {
     // M6 adds the two Fanuc lathe databases: the system-A one a lathe document reads, and
     // the system-B variant a machine can switch to (AD-17, AD-31).
     expect(Object.keys(BUILTIN_CODE_DB_JSON).sort()).toEqual([
+      'brother',
       'fanuc',
       'fanuc-lathe',
       'fanuc-lathe-b',
@@ -699,8 +700,9 @@ describe('the database against the rest of the app', () => {
 
   it('has a group name for every group the databases use', () => {
     // M8 integration: the turning databases too. Their `turret` and `lap` entries are
-    // still `verify`, but the name is shown the day one of them is confirmed.
-    for (const { db } of [fanuc, heidenhain, okuma, sinumerik]) {
+    // still `verify`, but the name is shown the day one of them is confirmed. D7.3: every built-in
+    // database, so that a new dialect cannot show a raw group id in the hover help.
+    for (const db of Object.values(resolveCodeDbs(BUILTIN_CODE_DB_JSON))) {
       for (const entry of db.codes) {
         if (entry.group === undefined) continue;
         const key = `assistant.group.${entry.group}`;
