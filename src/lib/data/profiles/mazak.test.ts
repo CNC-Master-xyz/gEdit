@@ -110,11 +110,7 @@ describe('the profile file', () => {
     const markers = content.filter((rule) => rule.weight === MARKER);
     expect(markers).toHaveLength(3);
     expect(content.filter((rule) => rule.weight !== MARKER)).toEqual(fanuc.profile.detect.content);
-    // G291 alone in a block, the ISO mode of a Siemens control (D7.6, isoModeDetect.test.ts), is heavier
-    // and tells nothing between these profiles: every one of them has the same rule.
-    const others = fanuc.profile.detect.content.filter((rule) => !rule.pattern.includes('G291'));
-    expect(others).toHaveLength(fanuc.profile.detect.content.length - 1);
-    expect(Math.max(...others.map((rule) => rule.weight))).toBeLessThanOrEqual(MARKER - MIN_MARGIN);
+    expect(Math.max(...fanuc.profile.detect.content.map((rule) => rule.weight))).toBeLessThanOrEqual(MARKER - MIN_MARGIN);
   });
 });
 

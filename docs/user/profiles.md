@@ -77,7 +77,7 @@ folders itself.
 - A file is a single JSON object, at most 1 MiB, in UTF-8 without a byte-order mark, and its
   JSON nests at most 64 levels deep.
 - **Limits inside a profile.** A pattern is at most 1,000 characters; a list of patterns
-  (`detect.content`, `vetoes`, `outline`, the program start and end, the block-number
+  (`detect.content`, `vetoes`, `yields`, `outline`, the program start and end, the block-number
   references, `freeText`, `cycleNames`, a variant's `detect`, …) has at most 200 entries, and a
   profile at most 1,000 patterns in all. `name` and `filterName` are at most 80 characters,
   `shortName` at most 16, a folder in `detect.folders` at most 260. A pattern that would
@@ -327,6 +327,15 @@ of yours takes part in this automatically only through the detection rules **it 
 - **Its extension**, if you add one in `detect.extensions` (`"l2": 6` counts for files
   ending in `.l2`).
 - **Its content**, if you add patterns in `detect.content`.
+
+`detect.yields` works the other way: signs that a program this profile has won belongs to another
+family. Each entry has `to` (the `grammar` of the profiles that take it, such as `sinumerik`) and
+a `pattern` for the line that is the sign, looked for in the whole program. Three members are
+optional: `block` (`"first"` or `"later"`) counts the line only as the first block of the program
+or only behind it, `head` is the pattern of the lines that may stand above the first block, and
+`without` switches the sign off when a line matches it. The Fanuc and Sinumerik profiles use it for
+`G290` and `G291`; a profile that starts from one of them takes the rules over, and `"yields": []`
+removes them. A folder in `detect.folders` comes first. The profile test does not list these signs.
 
 What the profile only **inherits** from the one it starts from does **not** make it a
 candidate. If it did, a profile of yours that changes only the numbering would take over

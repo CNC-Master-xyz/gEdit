@@ -25,10 +25,13 @@
       { "pattern": "(?<![A-Z])M0*6(?!\\d)", "weight": 3 },
       { "pattern": "(?<![A-Z])G0*4[34](?:\\.4)?(?![\\d.])(?=[^(]*H\\d)", "weight": 3 },
       { "pattern": "(?<![A-Z])G0*17(?![\\d.])", "weight": 1 },
-      { "pattern": "(?<![A-Z])Y[-+]?\\.?\\d", "weight": 1 },
-      { "pattern": "^\\s*(?:N\\d+\\s*)?G291\\s*(?:[;(].*)?$", "weight": 12 }
+      { "pattern": "(?<![A-Z])Y[-+]?\\.?\\d", "weight": 1 }
     ],
-    "priority": 1
+    "priority": 1,
+    "yields": [
+      { "to": "sinumerik", "pattern": "^(?:/\\s*\\d?\\s*)?(?:N\\d+\\s*)?(?:/\\s*\\d?\\s*)?G0*290\\s*(?:[;(].*)?$" },
+      { "to": "sinumerik", "pattern": "^(?:/\\s*\\d?\\s*)?(?:N\\d+\\s*)?(?:/\\s*\\d?\\s*)?G0*291\\s*(?:[;(].*)?$", "block": "later", "head": "^(?:N\\d+\\s*)?(?:%|[O:]\\d+\\s*)?(?:[;(].*)?$" }
+    ]
   },
   "syntax": {
     "comments": [{ "start": "(", "end": ")" }],

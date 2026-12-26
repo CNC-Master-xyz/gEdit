@@ -213,6 +213,53 @@
           "$ref": "#/$defs/patternList",
           "x-gedit-kind": "pattern-list",
           "x-gedit-advanced": true
+        },
+        "yields": {
+          "title": "Belongs to another family",
+          "description": "Signs in a program that this profile would take that it belongs to another family. They are looked for in the whole program; the best profile of that family then opens it.",
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "required": [
+              "to",
+              "pattern"
+            ],
+            "properties": {
+              "to": {
+                "title": "Family",
+                "description": "The grammar of the profiles that take the program, for example \"sinumerik\".",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "pattern": {
+                "title": "Pattern",
+                "description": "The line that is the sign; the first one in the program counts.",
+                "$ref": "#/$defs/pattern"
+              },
+              "block": {
+                "title": "Which block",
+                "description": "Counts only when the line is the first block of the program, or only when it is a later one. Without it both count.",
+                "type": "string",
+                "enum": [
+                  "first",
+                  "later"
+                ]
+              },
+              "head": {
+                "title": "Head of the program",
+                "description": "Lines that may stand above the first block, such as comments and a program number.",
+                "$ref": "#/$defs/pattern"
+              },
+              "without": {
+                "title": "Not together with",
+                "description": "When a line of the program matches this pattern, the sign does not count.",
+                "$ref": "#/$defs/pattern"
+              }
+            }
+          },
+          "x-gedit-advanced": true
         }
       }
     },

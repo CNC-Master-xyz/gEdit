@@ -221,7 +221,7 @@ describe('the helpers of the markup', () => {
     const detect = sections.find((s) => s.id === 'detect')!;
     const { basic, more } = splitAdvanced(detect);
     expect(basic.map((f) => f.path)).toEqual(['detect.extensions', 'detect.content', 'detect.folders']);
-    expect(more.map((f) => f.path)).toEqual(['detect.priority', 'detect.vetoes']);
+    expect(more.map((f) => f.path)).toEqual(['detect.priority', 'detect.vetoes', 'detect.yields']);
   });
 
   it('shows a member that is its whole section without a heading', () => {

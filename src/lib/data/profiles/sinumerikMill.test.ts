@@ -351,8 +351,7 @@ describe('milling against turning', () => {
   });
 
   it('matches every content rule on some Siemens fixture line', () => {
-    // D7.6: no program fixture switches between Siemens and ISO mode; the G290 line stands here (isoModeDetect.test.ts holds the programs).
-    const own = [...SIEMENS.flatMap((rel) => sniffLines(readFixture(rel))), 'N10 G290'];
+    const own = SIEMENS.flatMap((rel) => sniffLines(readFixture(rel)));
     for (const rule of mill.re.detectContent) {
       expect(own.some((line) => rule.re.test(line)), `${rule.re.source} matches no fixture line`).toBe(true);
     }

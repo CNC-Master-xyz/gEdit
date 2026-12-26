@@ -260,6 +260,26 @@ export interface ProfileColors {
 }
 
 /**
+ * A sign that a program with this profile's score belongs to another family (`detect.yields`,
+ * D7.6). It is read in the **whole** program when the profile has won on its content, and the best
+ * profile with the grammar `to` then takes the program. A weight cannot say this: whether `G291` on a
+ * Siemens control starts Fanuc-style code from top to bottom, or only a part of a Siemens program,
+ * depends on what stands above it and on a `G290` that may come thousands of lines later.
+ */
+export interface DetectYield {
+  /** The `grammar` of the profiles that take the program. */
+  to: string;
+  /** A line that is the sign (the first one counts). */
+  pattern: Pattern;
+  /** Only when that line is the first block of the program, or only when it is a later one. */
+  block?: 'first' | 'later';
+  /** Lines that may stand above the first block and are none: comments, a tape mark, a program number. */
+  head?: Pattern;
+  /** Not when any line of the program matches this. */
+  without?: Pattern;
+}
+
+/**
  * One dialect profile, as it is stored in JSON.
  *
  * P1 uses the subset below. Fields of later phases (`editing`, `onSave`,
@@ -344,6 +364,8 @@ export interface Profile {
      * turning (or mill-turn) program however many milling operations it has (R2).
      */
     vetoes?: Pattern[];
+    /** Signs in a program this profile would take that it belongs to another family (D7.6). */
+    yields?: DetectYield[];
   };
   syntax: {
     /** Default false: patterns and codes are matched case-insensitively. */
@@ -1050,6 +1072,8 @@ export interface CompiledProfile {
     detectContent: { re: RegExp; weight: number }[];
     /** `detect.vetoes`, compiled; empty when the profile has none. */
     detectVetoes: RegExp[];
+    /** `detect.yields`, compiled; empty when the profile has none. */
+    detectYields: { to: string; re: RegExp; block?: 'first' | 'later'; head?: RegExp; without?: RegExp }[];
     sectionHeading?: RegExp;
     continuation?: RegExp;
     /** M8: `syntax.continuationStart`, the leading marker of a line that continues a block. */

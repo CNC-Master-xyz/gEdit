@@ -96,8 +96,6 @@ profile:
      `TRAORI`/`TRAFOOF`/`TRACYL`/`TRANSMIT`/`ORIWKS`/`ORIAXES`/`MCALL`/`SUPA`,
      `WORKPIECE(` and a bare `CYCLEnnn` point at Sinumerik. A short `%NAME_MPF` header starts
      the program for the map and the cleanups but does not decide the dialect on its own;
-   - `G291` alone in a block, which switches a Siemens control to Fanuc-style code, points at
-     Fanuc, and `G290` alone, which switches back, points at Sinumerik as strongly;
    - a `$NAME.MIN%` header decides for Okuma on its own, and so does a `G15 H…`/`G16 H…` or
      a `G56 H…` line without `G43`/`G44` on it — codes no Fanuc post writes, which is how an
      Okuma machining-centre program is told from a Fanuc one even without a header. Short of
@@ -116,6 +114,12 @@ profile:
    extension, a plain text note — opens with the dialect of the document you were working
    in, or, with no document open, with the default dialect from
    `Settings ▸ Files ▸ Default dialect`.
+4. **`G291` and `G290`**, alone in a block, switch a Siemens control to Fanuc-style code and back.
+   gEdit looks for them in the whole program when Fanuc or Sinumerik has won. A program whose first
+   block is the `G291` and that holds no `G290` opens as Fanuc (mill, lathe, Haas, Mazak or
+   Brother, whichever has the highest total); any other program with one of the two opens as
+   Sinumerik. Comments, `%` and a program number may stand above the first block. See
+   [Sinumerik in ISO mode](#sinumerik-in-iso-mode).
 
 **A profile of your own is picked automatically only through rules it added itself**: a
 folder it lists (every program inside it, subfolders included, is read with the profile), an

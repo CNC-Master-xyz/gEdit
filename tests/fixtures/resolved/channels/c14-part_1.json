@@ -190,10 +190,6 @@
         {
           "pattern": "(?<![A-Z])[UW][-+]?\\.?\\d",
           "weight": 1
-        },
-        {
-          "pattern": "^\\s*(?:N\\d+\\s*)?G291\\s*(?:[;(].*)?$",
-          "weight": 12
         }
       ],
       "extensions": {
@@ -203,7 +199,19 @@
         "nc": 3,
         "tap": 3
       },
-      "priority": 0
+      "priority": 0,
+      "yields": [
+        {
+          "pattern": "^(?:/\\s*\\d?\\s*)?(?:N\\d+\\s*)?(?:/\\s*\\d?\\s*)?G0*290\\s*(?:[;(].*)?$",
+          "to": "sinumerik"
+        },
+        {
+          "block": "later",
+          "head": "^(?:N\\d+\\s*)?(?:%|[O:]\\d+\\s*)?(?:[;(].*)?$",
+          "pattern": "^(?:/\\s*\\d?\\s*)?(?:N\\d+\\s*)?(?:/\\s*\\d?\\s*)?G0*291\\s*(?:[;(].*)?$",
+          "to": "sinumerik"
+        }
+      ]
     },
     "editing": {
       "forceUppercase": true,
