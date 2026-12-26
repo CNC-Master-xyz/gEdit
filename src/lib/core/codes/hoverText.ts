@@ -627,7 +627,7 @@ export function hoverText(
       if (axis) return heading(display, t(axis.kind === 'rotary' ? 'machines.extra.axisRotary' : 'machines.extra.axisLinear'));
       if (address) {
         const isCode = o.codeAddresses?.has(address.letter) === true && looksLikeCodeNumber(token);
-        return isCode ? unknownHover(display, t, address) : addressHover(address, t, token.incremental);
+        return isCode ? unknownHover(display, t, address) : addressHover(address, t, token.incremental && address.letter === token.address);
       }
       // Nothing is known about the address. Where the profile lists the control's own
       // addresses, a name in front of `=` that is none of them is the program's own variable.

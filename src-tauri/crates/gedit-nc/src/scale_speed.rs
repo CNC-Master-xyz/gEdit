@@ -18,6 +18,7 @@ use crate::modal::{self, py_str, FeedModeTracker};
 use crate::re::Regex;
 use crate::run::{self, count_text, lower_first, thousands, Decimals, Finding, Findings};
 use crate::script::{self, Outcome};
+use crate::unread;
 use crate::word_marks::{set_spindle_word, Angle};
 
 /// The command's name in its errors.
@@ -103,6 +104,9 @@ struct Params {
     main_spindle: Option<String>,
     /// Words whose value is a cutting speed of their own ([`Params::use_codes`]).
     surface_words: HashSet<String>,
+    /// `syntax.keepUnreadBlocks`: the axis letters, for [`unread::has_unread_text`];
+    /// `None` on every dialect that does not set it.
+    unread_axes: Option<HashSet<String>>,
 }
 
 fn decimal_of_param(text: &Option<String>) -> Result<Option<Decimal>, String> {
@@ -186,6 +190,7 @@ impl Params {
                 .filter(|main| !main.is_empty())
                 .map(str::to_string),
             surface_words: HashSet::new(),
+            unread_axes: unread::axes_of(profile),
         })
     }
 
@@ -233,6 +238,8 @@ struct Counts {
     tap: i64,
     tap_elsewhere: i64,
     data: i64,
+    /// Words of a block that holds text gEdit does not read (`syntax.keepUnreadBlocks`).
+    unread: i64,
     skipped: HashMap<&'static str, i64>,
 }
 
@@ -1706,7 +1713,44 @@ fn walk(
             let tokens = &line.tokens;
             let number = base_line + index;
             let mut edits: Vec<(usize, usize, String)> = Vec::new();
+            let unread_text = params
+                .unread_axes
+                .as_ref()
+                .is_some_and(|axes| unread::has_unread_text(tokens, axes));
             for word in speed_words(tokens, params) {
+                // A dialect that is read in part: an `S` in text gEdit does not read, in a formula
+                // or behind the code of a cycle may be a piece of a name. It is left and said; a
+                // lone `S` with no value is a letter of that text and nothing to say.
+                if params.unread_axes.is_some() {
+                    let reason = if unread_text {
+                        Some("gEdit does not read every word of this block, so it may be part of a name")
+                    } else if unread::is_behind_operator(tokens, word.value) {
+                        Some("it stands in a formula")
+                    } else if code_with(&line.entries, |entry| {
+                        codes.of(entry).sets.text("cycle") == Some("define")
+                    })
+                    .is_some()
+                    {
+                        Some(
+                            "it stands in the definition of a cycle, so it may be part of the name",
+                        )
+                    } else {
+                        None
+                    };
+                    if let Some(reason) = reason {
+                        let value = &tokens[word.value];
+                        if value.value_text.as_deref().unwrap_or("").is_empty() {
+                            continue;
+                        }
+                        counts.unread += 1;
+                        findings.add(
+                            number,
+                            "warning",
+                            format!("{} is left as written: {}.", word.name, reason),
+                        );
+                        continue;
+                    }
+                }
                 // A word a code of the block owns (`ownWords`, `M19 S90`) is that code's
                 // value, not a speed: it is left as written and said.
                 if let Some(owner) = flags.own_word_of(line.index, word.value) {
@@ -2046,6 +2090,13 @@ fn summary(counts: &Counts, findings: &Findings, params: &Params) -> String {
                 "argument or data word",
                 Some("arguments and data words")
             )
+        ));
+    }
+
+    if counts.unread > 0 {
+        parts.push(format!(
+            "{} left as written because gEdit does not read the whole block",
+            count_text(counts.unread, "word", None)
         ));
     }
 

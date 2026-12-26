@@ -608,7 +608,7 @@
           "uniqueItems": true,
           "items": {
             "type": "string",
-            "pattern": "^[A-Za-z][A-Za-z0-9]{1,11}$"
+            "pattern": "^[A-Za-z](?:[A-Za-z0-9]{1,11}|[A-Za-z0-9]{1,10}_)$"
           },
           "x-gedit-kind": "text-list",
           "x-gedit-advanced": true
@@ -623,6 +623,12 @@
         "positionsUnread": {
           "title": "Positions are not read",
           "description": "True when gEdit reads the words of this kind of program but not the positions they give. Translate, Rotate, Mirror, Address Arithmetic, Expand Drilling Cycles, Scale Feed Rates, Extents, Statistics and Time and the Backplot then refuse the program and say why.",
+          "type": "boolean",
+          "x-gedit-advanced": true
+        },
+        "keepUnreadBlocks": {
+          "title": "Keep blocks that are not read",
+          "description": "True when gEdit does not read every kind of block of this dialect. Scale Spindle Speeds, Insert Spaces and Convert Case then leave a block as written when it holds text gEdit does not read, such as a name without quotes, and list it; Check Program counts no words in it.",
           "type": "boolean",
           "x-gedit-advanced": true
         },

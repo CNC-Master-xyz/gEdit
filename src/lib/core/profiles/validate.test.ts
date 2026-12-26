@@ -1144,6 +1144,9 @@ describe('P4h members', () => {
     expect(pathsOf((p) => (syntaxOf(p).longAddresses = ['DR', 'dr']))).toEqual(['syntax.longAddresses[1]']);
     expect(pathsOf((p) => (syntaxOf(p).positionsUnread = true))).toEqual([]);
     expect(pathsOf((p) => (syntaxOf(p).positionsUnread = 'yes'))).toEqual(['syntax.positionsUnread']);
+    expect(pathsOf((p) => (syntaxOf(p).keepUnreadBlocks = true))).toEqual([]);
+    expect(pathsOf((p) => (syntaxOf(p).keepUnreadBlocks = 'yes'))).toEqual(['syntax.keepUnreadBlocks']);
+    expect(pathsOf((p) => (syntaxOf(p).longAddresses = ['SRC_', '_SRC', 'S_C']))).toEqual(['syntax.longAddresses[1]', 'syntax.longAddresses[2]']);
     expect(pathsOf((p) => (syntaxOf(p).blockEnd = '*'))).toEqual([]);
     expect(pathsOf((p) => (syntaxOf(p).blockEnd = 'E'))).toEqual(['syntax.blockEnd']);
     expect(pathsOf((p) => (syntaxOf(p).blockEnd = ''))).toEqual(['syntax.blockEnd']);

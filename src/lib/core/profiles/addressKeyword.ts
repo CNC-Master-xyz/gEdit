@@ -7,7 +7,8 @@ import type { Profile } from './types';
 /**
  * True for a keyword that is an address of the profile with the letters of a variable behind it:
  * Heidenhain DIN/ISO `SQ`, which is `S` and the `Q` of a Q parameter. With a digit directly behind
- * it, it is that word: `SQ5` is the speed in Q5, `SQ 5` the square of 5. Packed profiles only; no
+ * it, it is that word: `SQ5` is the speed in Q5, `SQ 5` the square of 5. Behind an operator it is
+ * the keyword all the same (`Q3=SQ10+SQ20`), because no word stands there. Packed profiles only; no
  * other built-in profile has such a keyword (`tokenizer.keywords.test.ts`).
  */
 export function isAddressAndVariable(keyword: string, profile: Profile): boolean {

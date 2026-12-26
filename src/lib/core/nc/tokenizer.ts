@@ -261,7 +261,8 @@ interface KeywordEntry {
   /**
    * D7.4: the keyword reads as an address of the profile and the start of a variable
    * (`isAddressAndVariable`), so with a digit directly behind it, it is that word and no keyword:
-   * Heidenhain DIN/ISO `SQ5` is the speed in Q5, `SQ 5` the square of 5.
+   * Heidenhain DIN/ISO `SQ5` is the speed in Q5, `SQ 5` the square of 5, and behind an operator
+   * (`Q3=SQ10+SQ20`) `SQ10` is the square of 10.
    */
   addressAndVariable: boolean;
 }
@@ -573,7 +574,7 @@ function buildSpec(cp: CompiledProfile): LexSpec {
       if (!longNames.some((known) => known.key === key)) longNames.push({ key, name, axis });
     }
   };
-  if (syntax.wordSeparatorRequired !== true) addLongNames(syntax.longAddresses, /^[A-Za-z][A-Za-z0-9]+$/, false);
+  if (syntax.wordSeparatorRequired !== true) addLongNames(syntax.longAddresses, /^[A-Za-z][A-Za-z0-9]+_?$/, false);
   addLongNames(syntax.extraAxisNames, /^[A-Za-z]+$/, true);
   longNames.sort((a, b) => b.key.length - a.key.length);
   const longNameLeads = new Set<number>();
@@ -1611,7 +1612,13 @@ export function tokenizeLine(line: string, cp: CompiledProfile, prev?: LineState
     // here is no longer than it: `LOOP_A` and `GOTO100` are names, `LOOP` and `GOTOF`
     // keywords, `IF[` still a conditional.
     const matched = matchKeyword(line, p, limit, spec);
-    const asWord = matched?.entry.addressAndVariable === true && matched.end < limit && isDigit(line.charCodeAt(matched.end));
+    // `T4 G17 SQ5` is the speed in Q5, `Q3=SQ10+SQ20` the sum of two squares: behind an operator a
+    // formula goes on.
+    const asWord =
+      matched?.entry.addressAndVariable === true &&
+      matched.end < limit &&
+      isDigit(line.charCodeAt(matched.end)) &&
+      tokens.findLast((token) => token.kind !== 'whitespace')?.kind !== 'operator';
     const keyword = matched && !asWord && (spec.names === null || nameEndAt(line, p, limit, spec) <= matched.end) ? matched : null;
     if (keyword) {
       // `DEF` declares only where it opens the block (behind its number, skip marks or label).

@@ -21,6 +21,7 @@ use crate::modal::{self, py_str, ModalInterpreter};
 use crate::re::{Match, Regex};
 use crate::run::{self, Scope};
 use crate::script::{self, Outcome};
+use crate::unread;
 
 const TITLE: &str = "Program checks";
 
@@ -651,6 +652,8 @@ struct Run<'a> {
     max_line: Option<i64>,
     max_digits: Option<i64>,
     max_m: Option<i64>,
+    /// `syntax.keepUnreadBlocks`, as [`unread::axes_of`] reads it.
+    unread_axes: Option<HashSet<String>>,
     sequence_names: bool,
     has_labels: bool,
     end_record: bool,
@@ -839,6 +842,7 @@ impl<'a> Run<'a> {
             max_line: py_int(syntax.get("maxLineLength")),
             max_digits: py_int(syntax.get("maxWordDigits")),
             max_m: py_int(syntax.get("maxMCodes")),
+            unread_axes: unread::axes_of(profile),
             sequence_names: syntax.get("sequenceNames").is_true(),
             has_labels: syntax
                 .get("labels")
@@ -1505,12 +1509,16 @@ fn line_checks(
     place: Place,
 ) {
     if run.on(STOPS) && !run.stop_patterns.is_empty() {
-        let found = run
-            .stop_patterns
-            .iter()
-            .find_map(|regex| regex.search(masked_chars));
-        if let Some(found) = found {
-            let whole = match_text(masked_chars, &found);
+        // A pattern that reads the block from its start names the code by its `text` group, as the
+        // map does.
+        let found = run.stop_patterns.iter().find_map(|regex| {
+            let found = regex.search(masked_chars)?;
+            Some(match named_group(regex, masked_chars, &found, "text") {
+                Some(code) if !code.is_empty() => code,
+                _ => match_text(masked_chars, &found),
+            })
+        });
+        if let Some(whole) = found {
             let written = py_strip(&whole);
             let label = run.interp.entry(written).map(|entry| entry.get("label"));
             let label = match label {
@@ -3274,9 +3282,20 @@ fn check_block_words(run: &mut Run, block: &Block, words: &[usize]) {
     {
         return;
     }
+    // Text gEdit does not read may hold any letter, and in a formula no word of a block stands.
+    if run
+        .unread_axes
+        .as_ref()
+        .is_some_and(|axes| unread::has_unread_text(&block.tokens, axes))
+    {
+        return;
+    }
     let (mut speed, mut tool, mut m_count) = (0i64, 0i64, 0i64);
     for i in words {
         let t = &block.tokens[*i];
+        if run.unread_axes.is_some() && unread::is_behind_operator(&block.tokens, *i) {
+            continue;
+        }
         let address = upper(address_of(t));
         if address.is_empty() || t.index.is_some() || t.text.contains('=') {
             continue;

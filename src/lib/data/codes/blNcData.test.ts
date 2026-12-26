@@ -90,8 +90,9 @@ describe('T093: Klartext cycle 20 CONTOUR DATA', () => {
     );
     // D7.4: the DIN/ISO cycles that act from their definition on and are never called, by their help
     // texts and the cycle manual of the TNC 640: G37 lists the contour labels, G62 sets the tolerance, G120
-    // holds the values of the SL cycles G121 to G124 (cycle 20 there), G270 those of G125.
-    expect(defActive).toEqual(['heidenhain CYCL DEF 20', 'heidenhain-iso G37', 'heidenhain-iso G62', 'heidenhain-iso G120', 'heidenhain-iso G270']);
+    // holds the values of the SL cycles G121 to G124 (cycle 20 there), G270 those of G125. G55 probes where
+    // it is written (TNC 426 DIN/ISO manual p. 325).
+    expect(defActive).toEqual(['heidenhain CYCL DEF 20', 'heidenhain-iso G37', 'heidenhain-iso G55', 'heidenhain-iso G62', 'heidenhain-iso G120', 'heidenhain-iso G270']);
   });
 });
 

@@ -19,6 +19,9 @@
 // bracket that is not a word's value (`IF[…]GOTO`) are not a complete word. **When the tokenizer cannot tell,
 // the answer is "no space"**: a missing space is cosmetic, a wrong one changes the program.
 //
+// Where the profile keeps blocks with text gEdit does not read (`syntax.keepUnreadBlocks`), a line that
+// holds such text gets no space: it may be a file name.
+//
 // Klartext (`wordSeparatorRequired`) reads `X+10Y` as one unknown run, because its words must be separated.
 // There the line is also read with the space in front of the letter: when that reading has the letter as the
 // start of an address word right after a complete word that begins where the unknown run began
@@ -29,6 +32,7 @@ import { decideUppercase, keepsCase, uppercaseOf } from './typing';
 import type { KeyInput, TypingSite, UppercaseDecision } from './typing';
 import { tokenizeLine } from './tokenizer';
 import type { LineState, NcToken } from './types';
+import { hasUnreadText, keepsUnreadBlocks } from './unreadText';
 
 /**
  * True when the letter `ch`, typed at `site`, starts a new address word straight after a finished word
@@ -45,6 +49,7 @@ export function wantsSpaceBefore(site: TypingSite, ch: string, cp: CompiledProfi
   const i = indexAt(typed, at);
   if (i < 0) return false;
   const token = typed[i];
+  if (keepsUnreadBlocks(cp) && hasUnreadText(typed.slice(0, i), cp)) return false;
   if (token.start === at) {
     if (!startsWordWith(token, ch, cp)) return false;
     const left = typed[i - 1];

@@ -174,7 +174,8 @@ struct KeywordEntry {
     parts: Vec<Vec<char>>,
     /// A one-letter keyword (`L`, `C`) needs whitespace or the line end behind it.
     single: bool,
-    /// [`is_address_and_variable`]: with a digit directly behind it, it is a word (`SQ5`).
+    /// [`is_address_and_variable`]: with a digit directly behind it, it is a word (`SQ5`),
+    /// except behind an operator, where a formula goes on (`Q3=SQ10+SQ20`).
     address_and_variable: bool,
 }
 
@@ -518,7 +519,7 @@ fn literal_lead(pattern: &Json) -> Option<char> {
 
 /// True for a keyword that is an address of the profile with the letters of a variable behind
 /// it, so that a digit directly behind it makes it that word: Heidenhain DIN/ISO `SQ5` is the
-/// speed in Q5, `SQ 5` the square of 5. Packed profiles only (`isAddressAndVariable` in
+/// speed in Q5, `SQ 5` the square of 5, and so is `SQ5` behind an operator. Packed profiles only (`isAddressAndVariable` in
 /// `core/nc/tokenizer.ts`).
 fn is_address_and_variable(keyword: &str, profile: &Json, patterns: &Patterns) -> bool {
     let (Some(first), Some(variables)) = (keyword.chars().next(), patterns.variables.as_ref())
@@ -714,9 +715,10 @@ fn build_spec(profile: &Json, patterns: &Patterns, compiled_keywords: &[String])
     let packed = !syntax.get("wordSeparatorRequired").is_true();
     let mut long_names: Vec<LongName> = Vec::new();
     let is_long_address = |name: &str| {
-        name.chars().count() > 1
-            && name.starts_with(is_letter)
-            && name.chars().all(|c| is_letter(c) || is_digit(c))
+        let bare = name.strip_suffix('_').unwrap_or(name);
+        bare.chars().count() > 1
+            && bare.starts_with(is_letter)
+            && bare.chars().all(|c| is_letter(c) || is_digit(c))
     };
     let is_axis_name = |name: &str| !name.is_empty() && name.chars().all(is_letter);
     let mut add_long_names = |list: &Json, shape: &dyn Fn(&str) -> bool, axis: bool| {
@@ -2148,7 +2150,14 @@ pub fn tokenize_chars(
             }
         }
         if keyword.is_some_and(|(end, entry)| {
-            entry.address_and_variable && end < limit && is_digit(line[end])
+            entry.address_and_variable
+                && end < limit
+                && is_digit(line[end])
+                && !tokens
+                    .iter()
+                    .rev()
+                    .find(|t| t.kind != Kind::Whitespace)
+                    .is_some_and(|t| t.kind == Kind::Operator)
         }) {
             keyword = None;
         }

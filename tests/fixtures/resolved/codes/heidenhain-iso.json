@@ -9,23 +9,31 @@
       "label": "Program frame or program call"
     },
     "A": {
-      "description": "Rotary axis around X, in degrees. In G80, PLANE AXIAL and M118 it is a value of that function.",
+      "description": "Rotary axis around X, in degrees. In G80, PLANE AXIAL and M118 it is a value of that function. Without a value it only names the axis for the function in the block.",
       "label": "A axis"
     },
     "AN": {
       "description": "In an FK block: angle of the line, or of the tangent where an arc starts.",
       "label": "Direction angle"
     },
+    "ATR_": {
+      "description": "In CFGREAD: the QS parameter with the name of the attribute.",
+      "label": "Attribute of the machine parameter"
+    },
     "B": {
-      "description": "Rotary axis around Y, in degrees. In G80, PLANE AXIAL and M118 it is a value of that function.",
+      "description": "Rotary axis around Y, in degrees. In G80, PLANE AXIAL and M118 it is a value of that function. Without a value it only names the axis for the function in the block.",
       "label": "B axis"
+    },
+    "BEG": {
+      "description": "In SUBSTR and INSTR: place at which to start; the first character has the place 0.",
+      "label": "Place in the text"
     },
     "BT": {
       "description": "With M101: how many blocks the automatic tool change may wait.",
       "label": "Blocks to wait"
     },
     "C": {
-      "description": "Rotary axis around Z, in degrees. In G80, PLANE AXIAL and M118 it is a value of that function.",
+      "description": "Rotary axis around Z, in degrees. In G80, PLANE AXIAL and M118 it is a value of that function. Without a value it only names the axis for the function in the block.",
       "label": "C axis"
     },
     "CCA": {
@@ -52,6 +60,14 @@
       "description": "D00 to D38 calculate with Q parameters, compare them and jump, or exchange data. It is no cutter radius offset number. In an FK block D is the distance to a parallel element.",
       "label": "Q parameter function"
     },
+    "DAT": {
+      "description": "In TOCHAR: the number or the parameter that holds it.",
+      "label": "Number to turn into text"
+    },
+    "DECIMALS": {
+      "description": "In TOCHAR: how many decimal places the text gets.",
+      "label": "Decimal places"
+    },
     "DIST": {
       "description": "In a PLANE function with MOVE: distance of the turning point from the tool tip. In BLK FORM CYLINDER: distance of the datum from the end of the stock.",
       "label": "Distance"
@@ -73,8 +89,12 @@
       "label": "Tolerance"
     },
     "F": {
-      "description": "Path feed in millimetres per minute, in tenths of an inch per minute in an inch program, and in degrees per minute on a rotary axis. In G04 it is a time in seconds, in G72 a scaling factor, with M103 a percentage. A cycle parameter can also take FAUTO, FMAX, FU or FZ.",
+      "description": "Path feed in millimetres per minute, in tenths of an inch per minute in an inch program, and in degrees per minute on a rotary axis. In G04 it is a time in seconds, in G72 a scaling factor, with M103 a percentage, behind M128 the highest feed of the compensating moves and behind M140 the feed of the retraction. A cycle parameter can also take FAUTO, FMAX, FU or FZ.",
       "label": "Feed"
+    },
+    "FNR": {
+      "description": "In M202: which of the stored curves the voltage follows, 1 to 3.",
+      "label": "Number of a curve"
     },
     "FU": {
       "description": "Feed given as distance per spindle revolution. In the program text on the iTNC 530; the TNC 640 does not take it over there.",
@@ -93,8 +113,16 @@
       "label": "Polar angle"
     },
     "I": {
-      "description": "X coordinate of the circle centre or pole, as a point of the program and not measured from the start of the arc. It may stand in a block of its own and stays in force until another one is written.",
+      "description": "X coordinate of the circle centre or pole. Under G90 it is a point of the program, under G91 it is measured from the last programmed position of the tool. It may stand in a block of its own and stays in force until another one is written.",
       "label": "Centre or pole in X"
+    },
+    "ID": {
+      "description": "With D18 and SYSSTR: number of the group the value is read from.",
+      "label": "Group of system data"
+    },
+    "IDX": {
+      "description": "With D18 and SYSSTR: index of the value, such as the axis. With CFGREAD the index in a list.",
+      "label": "Index"
     },
     "IPA": {
       "description": "In an FK block: change of the angle around the pole FPOL.",
@@ -113,12 +141,16 @@
       "label": "Y axis, incremental"
     },
     "J": {
-      "description": "Y coordinate of the circle centre or pole, as a point of the program and not measured from the start of the arc. It may stand in a block of its own and stays in force until another one is written.",
+      "description": "Y coordinate of the circle centre or pole. Under G90 it is a point of the program, under G91 it is measured from the last programmed position of the tool. It may stand in a block of its own and stays in force until another one is written.",
       "label": "Centre or pole in Y"
     },
     "K": {
-      "description": "Z coordinate of the circle centre or pole, as a point of the program and not measured from the start of the arc. It may stand in a block of its own and stays in force until another one is written.",
+      "description": "Z coordinate of the circle centre or pole. Under G90 it is a point of the program, under G91 it is measured from the last programmed position of the tool. It may stand in a block of its own and stays in force until another one is written.",
       "label": "Centre or pole in Z"
+    },
+    "KEY_": {
+      "description": "In CFGREAD: the QS parameter with the name of the group.",
+      "label": "Group of the machine parameter"
     },
     "L": {
       "description": "In a block of its own L calls a label: L4,0 runs the subprogram behind label 4, L4,3 runs the program part from label 4 three more times. Behind G98 it names the label that is set. In G99 it is the tool length.",
@@ -144,9 +176,89 @@
       "description": "Number of the block. It is no jump target: jumps and calls go to labels set with G98 L.",
       "label": "Block number"
     },
+    "NR": {
+      "description": "With D18 and SYSSTR: number of the value within its group.",
+      "label": "Number of system data"
+    },
     "P": {
       "description": "P01, P02 and so on are the values of an older cycle or of a D function. The number is always written with two digits.",
       "label": "Cycle or function parameter"
+    },
+    "P01": {
+      "description": "What it stands for depends on the older cycle or the D function in front of it.",
+      "label": "Value 1 of a cycle or function"
+    },
+    "P02": {
+      "description": "What it stands for depends on the older cycle or the D function in front of it.",
+      "label": "Value 2 of a cycle or function"
+    },
+    "P03": {
+      "description": "What it stands for depends on the older cycle or the D function in front of it.",
+      "label": "Value 3 of a cycle or function"
+    },
+    "P04": {
+      "description": "What it stands for depends on the older cycle or the D function in front of it.",
+      "label": "Value 4 of a cycle or function"
+    },
+    "P05": {
+      "description": "What it stands for depends on the older cycle or the D function in front of it.",
+      "label": "Value 5 of a cycle or function"
+    },
+    "P06": {
+      "description": "What it stands for depends on the older cycle or the D function in front of it.",
+      "label": "Value 6 of a cycle or function"
+    },
+    "P07": {
+      "description": "What it stands for depends on the older cycle or the D function in front of it.",
+      "label": "Value 7 of a cycle or function"
+    },
+    "P08": {
+      "description": "What it stands for depends on the older cycle or the D function in front of it.",
+      "label": "Value 8 of a cycle or function"
+    },
+    "P09": {
+      "description": "What it stands for depends on the older cycle or the D function in front of it.",
+      "label": "Value 9 of a cycle or function"
+    },
+    "P10": {
+      "description": "What it stands for depends on the older cycle or the D function in front of it.",
+      "label": "Value 10 of a cycle or function"
+    },
+    "P11": {
+      "description": "What it stands for depends on the older cycle or the D function in front of it.",
+      "label": "Value 11 of a cycle or function"
+    },
+    "P12": {
+      "description": "What it stands for depends on the older cycle or the D function in front of it.",
+      "label": "Value 12 of a cycle or function"
+    },
+    "P13": {
+      "description": "What it stands for depends on the older cycle or the D function in front of it.",
+      "label": "Value 13 of a cycle or function"
+    },
+    "P14": {
+      "description": "What it stands for depends on the older cycle or the D function in front of it.",
+      "label": "Value 14 of a cycle or function"
+    },
+    "P15": {
+      "description": "What it stands for depends on the older cycle or the D function in front of it.",
+      "label": "Value 15 of a cycle or function"
+    },
+    "P16": {
+      "description": "What it stands for depends on the older cycle or the D function in front of it.",
+      "label": "Value 16 of a cycle or function"
+    },
+    "P17": {
+      "description": "What it stands for depends on the older cycle or the D function in front of it.",
+      "label": "Value 17 of a cycle or function"
+    },
+    "P18": {
+      "description": "What it stands for depends on the older cycle or the D function in front of it.",
+      "label": "Value 18 of a cycle or function"
+    },
+    "P19": {
+      "description": "What it stands for depends on the older cycle or the D function in front of it.",
+      "label": "Value 19 of a cycle or function"
     },
     "P1X": {
       "description": "In PLANE POINTS: X of the first of the three points that define the tilted plane. In an FK block: X of a point the line or arc passes through.",
@@ -159,6 +271,26 @@
     "P1Z": {
       "description": "In PLANE POINTS: Z of the first of the three points that define the tilted plane.",
       "label": "Point 1, Z coordinate"
+    },
+    "P20": {
+      "description": "What it stands for depends on the older cycle or the D function in front of it.",
+      "label": "Value 20 of a cycle or function"
+    },
+    "P21": {
+      "description": "What it stands for depends on the older cycle or the D function in front of it.",
+      "label": "Value 21 of a cycle or function"
+    },
+    "P22": {
+      "description": "What it stands for depends on the older cycle or the D function in front of it.",
+      "label": "Value 22 of a cycle or function"
+    },
+    "P23": {
+      "description": "What it stands for depends on the older cycle or the D function in front of it.",
+      "label": "Value 23 of a cycle or function"
+    },
+    "P24": {
+      "description": "What it stands for depends on the older cycle or the D function in front of it.",
+      "label": "Value 24 of a cycle or function"
     },
     "P2X": {
       "description": "In PLANE POINTS: X of the second of the three points that define the tilted plane. In an FK block: X of a point the line or arc passes through.",
@@ -232,6 +364,10 @@
       "description": "In FUNCTION S-PULSE: how far the spindle speed swings away from its value, in per cent.",
       "label": "Change of the speed"
     },
+    "SEA_": {
+      "description": "In INSTR and STRCOMP: the QS parameter with the second text.",
+      "label": "Text to look for"
+    },
     "SPA": {
       "description": "In a PLANE function: angle the plane is turned by about the machine axis X.",
       "label": "Spatial angle about X"
@@ -244,9 +380,21 @@
       "description": "In a PLANE function: angle the plane is turned by about the machine axis Z.",
       "label": "Spatial angle about Z"
     },
+    "SRC_": {
+      "description": "In a text function: the QS parameter with the text that is read.",
+      "label": "Text to work on"
+    },
     "T": {
       "description": "Calls the tool with this number or, in quotes, with this name; the tool axis G17 to G19 and the speed S stand in the same block. A number with a point (T5.2) takes an indexed line of the tool table. In G51 it is the tool to get ready, in G99 the tool that is defined, in G62 a tolerance.",
       "label": "Tool call"
+    },
+    "TAG_": {
+      "description": "In CFGREAD: the QS parameter with the name of the object.",
+      "label": "Object of the machine parameter"
+    },
+    "TIME": {
+      "description": "In FUNCTION DWELL, M203 and M204: a time in seconds.",
+      "label": "Time"
     },
     "U": {
       "description": "Extra linear axis parallel to X.",
@@ -261,15 +409,15 @@
       "label": "W axis"
     },
     "X": {
-      "description": "Target position on the X axis. Under G90 the value counts from the workpiece datum, under G91 from the last position.",
+      "description": "Position on the X axis. Under G90 the value counts from the workpiece datum, under G91 from the last position. Without a value it only names the axis for the function in the block.",
       "label": "X axis"
     },
     "Y": {
-      "description": "Target position on the Y axis. Under G90 the value counts from the workpiece datum, under G91 from the last position.",
+      "description": "Position on the Y axis. Under G90 the value counts from the workpiece datum, under G91 from the last position. Without a value it only names the axis for the function in the block.",
       "label": "Y axis"
     },
     "Z": {
-      "description": "Target position on the Z axis. Under G90 the value counts from the workpiece datum, under G91 from the last position.",
+      "description": "Position on the Z axis. Under G90 the value counts from the workpiece datum, under G91 from the last position. Without a value it only names the axis for the function in the block.",
       "label": "Z axis"
     }
   },
@@ -306,7 +454,7 @@
     },
     {
       "code": "G2",
-      "description": "The end point is written in X, Y and Z. The arc runs around the centre I, J, K that was written last, or has the radius R. The centre is a point of the program: it is not measured from the start of the arc.",
+      "description": "The end point is written in X, Y and Z. The arc runs around the centre I, J, K that was written last, or has the radius R. Under G90 the centre is a point of the program; under G91 it is measured from the last programmed position, which is the start of the arc.",
       "group": "motion",
       "label": "Arc, clockwise",
       "modal": true,
@@ -330,7 +478,7 @@
     },
     {
       "code": "G3",
-      "description": "The end point is written in X, Y and Z. The arc runs around the centre I, J, K that was written last, or has the radius R. The centre is a point of the program: it is not measured from the start of the arc.",
+      "description": "The end point is written in X, Y and Z. The arc runs around the centre I, J, K that was written last, or has the radius R. Under G90 the centre is a point of the program; under G91 it is measured from the last programmed position, which is the start of the arc.",
       "group": "motion",
       "label": "Arc, counter-clockwise",
       "modal": true,
@@ -999,11 +1147,23 @@
     },
     {
       "code": "G55",
-      "description": "On this control a probing cycle: it measures a position in one axis and stores the coordinate in a Q parameter. It selects no work offset. It runs where it is written and is never called. The manuals show no complete G55 block, so check how your control writes its words.",
+      "description": "On this control a probing cycle: it measures a position in one axis and stores the coordinate in a Q parameter. It selects no work offset. It runs where it is written and is never called. Behind P02 stand the axis and the direction, and then the position to probe, as in P02 Z- X+10 Y+20 Z+5. The TNC 426 manual shows the block; the ones of the iTNC 530, TNC 620 and TNC 640 only list the cycle.",
       "group": "cycle",
       "label": "Touch probe: reference plane",
-      "review": "pending",
-      "verify": true
+      "params": [
+        {
+          "address": "P01",
+          "label": "Number of the Q parameter that takes the measured coordinate",
+          "required": true,
+          "unit": "count"
+        },
+        {
+          "address": "P02",
+          "label": "Axis and direction of the probing, as P02 X-, then the position to probe",
+          "required": true
+        }
+      ],
+      "review": "pending"
     },
     {
       "code": "G56",
@@ -1179,8 +1339,9 @@
       }
     },
     {
+      "axisWords": "data",
       "code": "G60",
-      "description": "On this control a cycle that machines a file of digitised points; it is no exact stop or one-way positioning. Described for the TNC 426, TNC 430 and iTNC 530, not for the TNC 410 and not for the TNC 620 and TNC 640. It runs at the next G79, M99 or M89.",
+      "description": "On this control a cycle that machines a file of digitised points; it is no exact stop or one-way positioning. The words behind the file name are, in this order: lowest X, Y and Z of the area, highest X, Y and Z, clearance height above the surface, infeed per pass, plunging feed, milling feed and, if wanted, an M function. The TNC 426 and TNC 430 number them P02 to P12. The manual of the iTNC 530 begins again with P01 behind the name, so go by the order and not by the number. Not described for the TNC 410 and not for the TNC 620 and TNC 640. It runs at the next G79, M99 or M89.",
       "group": "cycle",
       "label": "Run digitised data",
       "params": [
@@ -1188,65 +1349,6 @@
           "address": "P01",
           "label": "Name of the file with the points",
           "required": true
-        },
-        {
-          "address": "P02",
-          "label": "Lowest X of the area",
-          "required": true
-        },
-        {
-          "address": "P03",
-          "label": "Lowest Y of the area",
-          "required": true
-        },
-        {
-          "address": "P04",
-          "label": "Lowest Z of the area",
-          "required": true
-        },
-        {
-          "address": "P05",
-          "label": "Highest X of the area",
-          "required": true
-        },
-        {
-          "address": "P06",
-          "label": "Highest Y of the area",
-          "required": true
-        },
-        {
-          "address": "P07",
-          "label": "Highest Z of the area",
-          "required": true
-        },
-        {
-          "address": "P08",
-          "label": "Clearance height above the surface",
-          "required": true
-        },
-        {
-          "address": "P09",
-          "label": "Infeed per pass",
-          "required": true
-        },
-        {
-          "address": "P10",
-          "label": "Plunging feed",
-          "min": 0,
-          "required": true,
-          "unit": "feed"
-        },
-        {
-          "address": "P11",
-          "label": "Milling feed",
-          "min": 0,
-          "required": true,
-          "unit": "feed"
-        },
-        {
-          "address": "P12",
-          "label": "M function",
-          "unit": "count"
         }
       ],
       "review": "pending",
@@ -1343,9 +1445,13 @@
           "unit": "angle"
         }
       ],
-      "review": "pending"
+      "review": "pending",
+      "sets": {
+        "radiusComp": "off"
+      }
     },
     {
+      "axisWords": "data",
       "code": "G74",
       "description": "On this control a cycle that roughs and finishes a straight slot; it is no left-hand tapping. The first depth is reached by plunging straight down, so the tool has to cut over its centre or the slot is pre-drilled. It does not position itself: a block before it brings the tool over the start point and to the clearance height. It runs at the next G79, M99 or M89. It is described for the TNC 426 and TNC 430, not for the TNC 620 and TNC 640.",
       "group": "cycle",
@@ -1397,6 +1503,7 @@
       }
     },
     {
+      "axisWords": "data",
       "code": "G75",
       "description": "On this control a cycle that roughs a rectangular pocket clockwise, starting at its centre. It does not position itself: a block before it brings the tool over the start point and to the clearance height. It runs at the next G79, M99 or M89. It is described for the TNC 426 and TNC 430, not for the TNC 620 and TNC 640.",
       "group": "cycle",
@@ -1454,6 +1561,7 @@
       }
     },
     {
+      "axisWords": "data",
       "code": "G76",
       "description": "On this control a cycle that roughs a rectangular pocket counter-clockwise, starting at its centre. It does not position itself: a block before it brings the tool over the start point and to the clearance height. It runs at the next G79, M99 or M89. It is described for the TNC 426 and TNC 430, not for the TNC 620 and TNC 640.",
       "group": "cycle",
@@ -1605,6 +1713,7 @@
       }
     },
     {
+      "blockFeed": true,
       "code": "G79",
       "description": "Runs the cycle that was defined last, once, where the tool stands. G79 PAT runs it at every point of the point table chosen before. G79:G01 with X, Y and Z moves to that position first and runs it there; an F in that form counts for the move only. G79 PAT is known from the TNC 410 and from the iTNC 530 on, G79:G01 from the iTNC 530 on.",
       "group": "cycle",
@@ -1789,7 +1898,7 @@
     },
     {
       "code": "G98",
-      "description": "On this control G98 sets a label, the mark a call or a jump goes to; it is no feed or cycle return mode. G98 L0 ends a subprogram and may stand in the program many times; every other label is set once. Labels go up to 254 on the TNC 426 and TNC 430, 1000 on the iTNC 530 and 65535 on the TNC 640; from the iTNC 530 on a name in quotes is allowed too.",
+      "description": "On this control G98 sets a label, the mark a call or a jump goes to; it is no feed or cycle return mode. G98 L0 ends a subprogram and may stand in the program many times; every other label is set once. Labels go up to 254 on the TNC 426 and TNC 430, 999 on the iTNC 530 and TNC 620 and 65535 on the TNC 640; from the iTNC 530 on a name in quotes is allowed too.",
       "group": "subprogram",
       "label": "Label",
       "params": [
@@ -7747,14 +7856,14 @@
     },
     {
       "code": "D37",
-      "description": "On this control a function for Q parameters, not a tool offset number. Hands a local Q or QS parameter to the program that called this one. For programs that work as cycles.",
+      "description": "On this control a function for Q parameters, not a tool offset number. Hands a local Q or QS parameter to the program that called this one. For programs that work as cycles. On the TNC 620 and TNC 640.",
       "group": "parameter",
       "label": "Pass a parameter back to the calling program",
       "review": "pending"
     },
     {
       "code": "D38",
-      "description": "On this control a function for Q parameters, not a tool offset number. Writes a text and Q parameter values to the logbook or sends them to another program.",
+      "description": "On this control a function for Q parameters, not a tool offset number. Writes a text and Q parameter values to the logbook or sends them to another program. Described for the TNC 640 only.",
       "group": "parameter",
       "label": "Send a message",
       "review": "pending"
@@ -8292,7 +8401,7 @@
     },
     {
       "code": "FUNCTION TCPM",
-      "description": "Keeps the tool tip on the programmed path while the rotary axes move, and says how the feed and the rotary positions are read. Switch it off before a tool call or a machine-coordinate block. On the TNC 640; the iTNC 530 knows it in Klartext programs only.",
+      "description": "Keeps the tool tip on the programmed path while the rotary axes move, and says how the feed and the rotary positions are read. Switch it off before a tool call or a machine-coordinate block. On the TNC 620 and TNC 640; the iTNC 530 knows it in Klartext programs only.",
       "group": "tcpm",
       "label": "Tool centre point management on",
       "modal": true,
@@ -8475,17 +8584,6 @@
       "description": "FUNCTION FEED DWELL stops the feed again and again so that the chip breaks, while the spindle keeps turning: D-TIME is the pause and F-TIME the cutting time between two pauses, both in seconds. It stays on until FUNCTION FEED DWELL RESET or the end of the program. Switch it off before cutting a thread. On the TNC 620 and TNC 640.",
       "group": "feedmode",
       "label": "Repeated dwell while cutting",
-      "ownWords": [
-        "F"
-      ],
-      "params": [
-        {
-          "address": "TIME",
-          "label": "Time in seconds: behind D- the pause, behind F- the cutting time",
-          "min": 0,
-          "unit": "dwell"
-        }
-      ],
       "review": "pending"
     },
     {
@@ -8510,18 +8608,47 @@
       "label": "Pulsing spindle speed",
       "params": [
         {
-          "address": "TIME",
-          "label": "Behind P-: length of one swing in seconds",
-          "min": 0,
-          "unit": "dwell"
-        },
-        {
           "address": "SCALE",
           "label": "Change of the speed in per cent",
           "min": 0,
           "unit": "count"
         }
       ],
+      "review": "pending"
+    },
+    {
+      "code": "D-TIME",
+      "description": "In FUNCTION FEED DWELL: how long the feed stops each time, in seconds. On the TNC 620 and TNC 640.",
+      "group": "feedmode",
+      "label": "Pause between two cuts",
+      "review": "pending"
+    },
+    {
+      "code": "F-TIME",
+      "description": "In FUNCTION FEED DWELL: how long the tool cuts before the feed stops again, in seconds. On the TNC 620 and TNC 640.",
+      "group": "feedmode",
+      "label": "Cutting time between two pauses",
+      "review": "pending"
+    },
+    {
+      "code": "P-TIME",
+      "description": "In FUNCTION S-PULSE: how long the spindle takes to speed up and slow down once, in seconds. On the TNC 620 and TNC 640.",
+      "group": "spindle",
+      "label": "Length of one swing",
+      "review": "pending"
+    },
+    {
+      "code": "DIM_R",
+      "description": "In BLK FORM ROTATION: the values of the outline are radii. On the TNC 640.",
+      "group": "program",
+      "label": "Outline in radii",
+      "review": "pending"
+    },
+    {
+      "code": "DIM_D",
+      "description": "In BLK FORM ROTATION: the values of the outline are diameters. On the TNC 640.",
+      "group": "program",
+      "label": "Outline in diameters",
       "review": "pending"
     },
     {
@@ -8576,6 +8703,41 @@
       "label": "Compensation from the table",
       "review": "pending",
       "verify": true
+    },
+    {
+      "code": "WPL",
+      "description": "Behind SEL CORR-TABLE and FUNCTION CORRDATA: the table that shifts in the coordinate system of the working plane. On the TNC 640.",
+      "group": "program",
+      "label": "Working plane system",
+      "review": "pending"
+    },
+    {
+      "code": "SYSREAD",
+      "description": "The name of the function D18 written behind its number, as in D18: SYSREAD. It changes nothing.",
+      "group": "parameter",
+      "label": "Read system data",
+      "review": "pending"
+    },
+    {
+      "code": "TABOPEN",
+      "description": "The name of the function D26 written behind its number, as in D26: TABOPEN. It changes nothing.",
+      "group": "parameter",
+      "label": "Open a table",
+      "review": "pending"
+    },
+    {
+      "code": "TABWRITE",
+      "description": "The name of the function D27 written behind its number, as in D27: TABWRITE. It changes nothing.",
+      "group": "parameter",
+      "label": "Write to a table",
+      "review": "pending"
+    },
+    {
+      "code": "TABREAD",
+      "description": "The name of the function D28 written behind its number, as in D28: TABREAD. It changes nothing.",
+      "group": "parameter",
+      "label": "Read from a table",
+      "review": "pending"
     },
     {
       "code": "DECLARE CONTOUR",
@@ -8771,6 +8933,62 @@
       "description": "Gives 1 for a value above 0 and -1 for one below 0. For 0 itself the TNC 640 gives 0, the iTNC 530 and older TNC 620 software give 1. The TNC 426 and TNC 430 do not have it, and the TNC 410 gives 0 for a negative value. Used only in a formula, such as Q1 = SGN Q2.",
       "group": "parameter",
       "label": "Sign of a value",
+      "review": "pending"
+    },
+    {
+      "code": "SUBSTR",
+      "description": "Takes a part out of a text: SRC_ names the parameter with the text, BEG the place it starts at and LEN the number of characters. The first character has the place 0. Used in a formula with QS parameters, such as QS3 = SUBSTR( SRC_QS1 BEG0 LEN5 ). On the iTNC 530, TNC 620 and TNC 640.",
+      "group": "parameter",
+      "label": "Part of a text",
+      "review": "pending"
+    },
+    {
+      "code": "TOCHAR",
+      "description": "Turns a number into text: DAT gives the number and DECIMALS the decimal places. Used in a formula with QS parameters, such as QS4 = TOCHAR( DAT+Q21 DECIMALS2 ). On the iTNC 530, TNC 620 and TNC 640.",
+      "group": "parameter",
+      "label": "Number to text",
+      "review": "pending"
+    },
+    {
+      "code": "TONUMB",
+      "description": "Turns the text of a QS parameter into a number. Used in a formula with QS parameters, such as Q22 = TONUMB( SRC_QS4 ). On the iTNC 530, TNC 620 and TNC 640.",
+      "group": "parameter",
+      "label": "Text to number",
+      "review": "pending"
+    },
+    {
+      "code": "INSTR",
+      "description": "Gives the place at which one text stands in another: SRC_ names the text to search, SEA_ the text to look for and BEG the place to start at. Used in a formula with QS parameters, such as Q23 = INSTR( SRC_QS1 SEA_QS2 BEG0 ). On the iTNC 530, TNC 620 and TNC 640.",
+      "group": "parameter",
+      "label": "Look for a text",
+      "review": "pending"
+    },
+    {
+      "code": "STRLEN",
+      "description": "Gives the number of characters of a text. Used in a formula with QS parameters, such as Q24 = STRLEN( SRC_QS1 ). On the iTNC 530, TNC 620 and TNC 640.",
+      "group": "parameter",
+      "label": "Length of a text",
+      "review": "pending"
+    },
+    {
+      "code": "STRCOMP",
+      "description": "Compares the order of two texts by the alphabet; 0 means that they are the same. Used in a formula with QS parameters, such as Q25 = STRCOMP( SRC_QS1 SEA_QS2 ). On the iTNC 530, TNC 620 and TNC 640.",
+      "group": "parameter",
+      "label": "Compare two texts",
+      "review": "pending"
+    },
+    {
+      "code": "SYSSTR",
+      "description": "Reads a value of the control as text, for instance the time. ID and NR choose the value. Used in a formula with QS parameters, such as QS5 = SYSSTR( ID321 NR0 ). On the iTNC 530, TNC 620 and TNC 640.",
+      "group": "parameter",
+      "label": "Read system data as text",
+      "review": "pending"
+    },
+    {
+      "code": "CFGREAD",
+      "description": "Reads a setting of the machine: KEY_, TAG_ and ATR_ name the parameters that hold its group, object and attribute. Used in a formula with QS parameters, such as Q26 = CFGREAD( KEY_QS6 TAG_QS7 ATR_QS8 ). On the TNC 620 and TNC 640.",
+      "group": "parameter",
+      "label": "Read a machine parameter",
       "review": "pending"
     },
     {

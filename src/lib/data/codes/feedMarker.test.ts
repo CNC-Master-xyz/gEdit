@@ -121,8 +121,9 @@ describe('the feed marker (T210)', () => {
       mazak: 21,
       // D7.3: the Brother cycle, move and measuring feeds, with the second feeds E and L of the cycles.
       brother: 45,
-      // D7.4: the cycle feeds, the feeds of G24, G25 and G26, and the approach feeds.
-      'heidenhain-iso': 146,
+      // D7.4: the cycle feeds, the feeds of G24, G25 and G26, and the approach feeds. G60 names
+      // its feeds in the text only: the manuals number its words in two ways.
+      'heidenhain-iso': 144,
       okuma: 12,
       // D7.1: the machining centre's own file (cycles, area machining, coordinate pattern calls).
       'okuma-mill': 27,

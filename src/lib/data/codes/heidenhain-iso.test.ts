@@ -15,6 +15,9 @@ import raw from '$lib/data/codes/heidenhain-iso.json';
 import klartextJson from '$lib/data/codes/heidenhain.json';
 import profileJson from '$lib/data/profiles/heidenhain-iso.json';
 import { axisWordsOf, frameOf, lookupCode } from '$lib/core/codes/lookup';
+import { compileProfile } from '$lib/core/profiles/compile';
+import { tokenizeLine } from '$lib/core/nc/tokenizer';
+import type { Profile } from '$lib/core/profiles/types';
 import { loadCodeDb, type CodeDbProblem } from '$lib/core/codes/load';
 import type { CodeEntry, CodeParam } from '$lib/core/codes/types';
 import { t } from '$lib/i18n';
@@ -23,6 +26,7 @@ import { testValidator } from '../../../../tests/unit/helpers/jsonSchema';
 
 const problems: CodeDbProblem[] = [];
 const db = loadCodeDb(raw, (p) => problems.push(p));
+const cp = compileProfile(profileJson as unknown as Profile);
 const klartext = loadCodeDb(klartextJson, () => {});
 const entry = (code: string): CodeEntry => {
   const found = lookupCode(db, code);
@@ -47,7 +51,7 @@ const DERIVED: [string, string][] = [...SAME.map((n): [string, string] => [`G${n
 
 /** The cycles whose words were written by hand from a manual page. */
 const BY_HAND = [
-  'G56', 'G57', 'G58', 'G59', 'G60', 'G74', 'G75', 'G76', 'G77', 'G78', 'G83', 'G84', 'G85', 'G86', 'G39', 'G37', 'G62',
+  'G55', 'G56', 'G57', 'G58', 'G59', 'G60', 'G74', 'G75', 'G76', 'G77', 'G78', 'G83', 'G84', 'G85', 'G86', 'G39', 'G37', 'G62',
   'G127', 'G128', 'G129', 'G139', 'G210', 'G211', 'G212', 'G213', 'G214', 'G215', 'G224', 'G230', 'G231', 'G270',
 ];
 
@@ -73,6 +77,13 @@ const KEYWORDS: Record<string, string> = {
   'CLSD+': '640 183', 'CLSD-': '640 183', FSELECT: '640 186', REF: '426 240; 530a 460',
   // 640 255 shows no whole block, but the spelling %:PGM:, which only this format has.
   PAT: '426 184; 530a 307', PGM: '640 255', TAB: '426 243', CNT: '530a 434, 440',
+  // The parts of FUNCTION FEED, FUNCTION S-PULSE and BLK FORM ROTATION, whole: `F-TIME5` is no feed.
+  'D-TIME': '640 367', 'F-TIME': '640 367', 'P-TIME': '640 365', DIM_R: '640 95', DIM_D: '640 94', WPL: '640 351',
+  // The name of a function behind its number: `D26: TABOPEN`.
+  SYSREAD: '620a 259', TABOPEN: '620a 332', TABWRITE: '620a 333', TABREAD: '620a 334',
+  // The functions for texts.
+  SUBSTR: '530a 555; 640 309-310', TOCHAR: '530a 553-554; 640 309-310', TONUMB: '530a 558; 640 312-313', INSTR: '530a 559; 640 312-313',
+  STRLEN: '530a 560-561; 640 314-315', STRCOMP: '530a 560-561; 640 314-315', SYSSTR: '530a 556-557', CFGREAD: '620a 286; 640 317',
   // One formula line for each function.
   SQ: '426 278; 640 302', SQRT: '426 278; 640 302', SIN: '426 278; 640 302', COS: '426 278; 640 302', TAN: '426 278; 640 302', ASIN: '426 278; 640 302', ACOS: '426 278; 640 302',
   ATAN: '426 278; 640 303', LN: '426 278; 640 303', LOG: '426 278; 640 303', EXP: '426 278; 640 303', NEG: '426 278; 640 303', INT: '426 278; 640 303',
@@ -120,11 +131,11 @@ describe('the file', () => {
   });
 
   it('marks what no manual page settles as not verified', () => {
-    // 640m 178 prints G55 in its Klartext form only; D25 stands in one comparison table (640 570);
+    // D25 stands in one comparison table (640 570);
     // 640 150 names the polar approach forms and shows no block of them in this format. The last
     // four are named in a DIN/ISO manual and shown in no block of this format (pages in KEYWORDS).
     expect(codesWith((e) => e.verify === true)).toEqual([
-      'G55', 'D25', 'APPR PLT', 'APPR PLN', 'APPR PCT', 'APPR PLCT', 'DEP PLCT',
+      'D25', 'APPR PLT', 'APPR PLN', 'APPR PCT', 'APPR PLCT', 'DEP PLCT',
       'FMAXT', 'FUNCTION PROG PATH', 'SEL CORR-TABLE', 'FUNCTION CORRDATA',
     ]);
   });
@@ -205,7 +216,8 @@ describe('what the marks may say', () => {
     // 426 96, 104, 256: the T of G99, G51 and G62 changes no tool.
     for (const code of ['G99', 'G51', 'G62']) expect(entry(code).ownWords, code).toContain('T');
     // 640 158, 159: the feed of a chamfer or a rounding counts for its block only.
-    expect(codesWith((e) => e.blockFeed === true)).toEqual(['G24', 'G25']);
+    // 530a 304: so does the feed of G79:G01.
+    expect(codesWith((e) => e.blockFeed === true)).toEqual(['G24', 'G25', 'G79']);
   });
 
   it('keeps speed and feed of a tap together', () => {
@@ -240,9 +252,9 @@ describe('codes that mean something else than on a Fanuc control', () => {
   });
 
   it('G28 mirrors, G72 scales, G73 turns and G80 tilts', () => {
-    // 426 244, 246, 245, 247-251.
+    // 426 244, 246, 245, 247-251. G73 cancels the radius compensation (426 245, 530a 468).
     expect(['G28', 'G72', 'G73', 'G80'].map((c) => entry(c).group)).toEqual(['mirror', 'scaling', 'rotation', 'tilt']);
-    expect([entry('G73').sets, entry('G80').sets]).toEqual([undefined, undefined]);
+    expect([entry('G73').sets, entry('G80').sets]).toEqual([{ radiusComp: 'off' }, undefined]);
   });
 
   it('G43 and G44 are radius compensation, and there is no length offset code', () => {
@@ -314,8 +326,9 @@ describe('the keywords of the profile', () => {
       expect([entry(code).sets, entry(code).modal], code).toEqual([undefined, undefined]);
       expect(entry(code).group, code).not.toBe('cycle');
     }
-    // 640 367: F-TIME is a time, no feed.
-    expect(entry('FUNCTION FEED').ownWords).toEqual(['F']);
+    // 640 367: F-TIME is a time, no feed. It is a word of its own, so the block has no F.
+    const words = tokenizeLine('N10 FUNCTION FEED DWELL D-TIME0.5 F-TIME5 *', cp).tokens.filter((t) => t.kind === 'keyword').map((t) => t.address);
+    expect(words).toEqual(['FUNCTION FEED', 'D-TIME', 'F-TIME']);
   });
 });
 

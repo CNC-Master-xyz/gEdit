@@ -375,11 +375,32 @@ describe('the program map', () => {
     ]);
   });
 
+  it('reads a blank behind the % of the first block, of the last one and of a call', () => {
+    // No manual prints the blank. Detection takes such a first block, so the rest has to read it too.
+    const lines = ['% PLATE G71 *', 'N10 % SUB *', 'N20 Q1 = Q2 % 7 *', 'N99999999 % PLATE G71 *'];
+    expect(pick(lines.join('\n'))).toBe(ID);
+    expect(rows(lines)).toEqual(['1 program % PLATE G71', '2 subprogram-call % SUB', '4 end N99999999']);
+    const numbered = renumber.run(lines, { cp: own, codes: DB, options: { start: 1, step: 1 }, firstLine: 1, machine: noMachine(own.profile) }).lines;
+    expect(numbered).toEqual(['% PLATE G71 *', 'N1 % SUB *', 'N2 Q1 = Q2 % 7 *', 'N99999999 % PLATE G71 *']);
+  });
+
   it('tells a call from the program itself, a remainder and a table', () => {
     expect(rows(['N10 %SUB_7 *', 'N20%200*', 'N30 %:PGM: "TNC:\\SUB1.I" *', 'N40 %<>% *', '/N50 %SUB *'])).toHaveLength(5);
     expect(rows(['N10 Q1 = Q2 %7 *', 'N20 %:TAB: "ZERO.D" *', 'N30 %:PAT: "HOLES.PNT" *', 'N40 G99 T1 L+4,5 R+5 *', 'N50 G98 L0 *'])).toEqual([]);
     expect(rows(['N10 G98 L "SLOT" *', 'N20 L "SLOT",2 *', 'N30 G38 *', 'N40 M0 *', 'N50 M30 *'])).toEqual([
       '1 label G98 L "SLOT"', '2 subprogram-call L "SLOT",2', '3 stop G38', '4 stop M0', '5 end M30',
+    ]);
+  });
+
+  it('takes no stop and no end from a string, a path or a name', () => {
+    expect(rows(['N10 QS1 = "M0 T5 M30" *', 'N20 D26 TNC:\\D\\M1.TAB *', 'N30 G60 P01 M30.I *', 'N40 D16 P01 TNC:\\M0.A *'])).toEqual([]);
+    expect(rows(['N10 QS1 = "A" M0 *', 'N20G00Z+250M01*', '/N30 M30 *'])).toEqual(['1 stop M0', '2 stop M01', '3 end M30']);
+  });
+
+  it('names a call by a parameter and a program chosen without quotes', () => {
+    // 530c 264-265: a label in a Q or QS parameter; 530a 319: a blank in front of a folder of a path.
+    expect(rows(['N10 LQ5,0 *', 'N20 L QS5,0 *', 'N30 %:PGM: SUB1.I *', 'N40 %..\\DIR \\SUB.H *'])).toEqual([
+      '1 subprogram-call LQ5,0', '2 subprogram-call L QS5,0', '3 subprogram-call %:PGM: SUB1.I', '4 subprogram-call %..\\DIR \\SUB.H',
     ]);
   });
 
@@ -404,6 +425,17 @@ describe('the tool list', () => {
 
   it('is not changed by a T inside a name, a path or a comment', () => {
     expect(tools('N10 G01 X+5 ;T4', '%PLATE_T7 G71 *', 'N20 %SUB-T5 *', 'N99999999 PLATE-T7 G71 *', 'N30 %:PGM: "TNC:\\T5.I" *', 'N40 D16 P01 TNC:\\T5.A *', 'N50 PLANE SPATIAL SPA+0 SPB+0 SPC+0 TURN *')).toEqual([]);
+  });
+
+  it('is changed by a call behind the skip mark, and by `TOOL CALL`', () => {
+    expect(tools('/T5 G17 S500 *', 'N3/T6 G17 S500 *', 'N4 / T7 *', '/N5 T8 *')).toEqual(['5', '6', '7', '8']);
+    // 640 497, 500: turning mode.
+    expect(tools('N10 TOOL CALL "ROUGH" *', 'N20 TOOL CALL 7 *')).toEqual(['"ROUGH"', '7']);
+  });
+
+  it('is not changed by the names of files and PLC operands without quotes', () => {
+    const blocks = JSON.parse(read('heidenhain-iso/name-forms.json')).forms as { block: string; name?: string }[];
+    expect(tools(...blocks.filter((form) => form.name !== undefined).map((form, at) => `N${at + 1} ${form.block} *`))).toEqual([]);
   });
 
   it('loads no tool by G51: it only gets the next one ready, and every call writes its own T', () => {

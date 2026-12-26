@@ -51,7 +51,7 @@ export const HEIDENHAIN_ISO_CODE_LETTERS = ['G', 'M', 'D'] as const;
 /** The addresses of `syntax.longAddresses`, upper-cased, longest first, as the tokenizer tries them. */
 export function longAddressNames(p: Profile): string[] {
   const names = (Array.isArray(p.syntax?.longAddresses) ? p.syntax.longAddresses : []).filter(
-    (name): name is string => typeof name === 'string' && /^[A-Za-z][A-Za-z0-9]+$/.test(name),
+    (name): name is string => typeof name === 'string' && /^[A-Za-z][A-Za-z0-9]+_?$/.test(name),
   );
   return [...new Set(names.map((name) => name.toUpperCase()))].sort((a, b) => b.length - a.length || (a < b ? -1 : a > b ? 1 : 0));
 }
@@ -154,7 +154,9 @@ export function heidenhainIsoRules(p: Profile, db: CodeDb): GrammarRule[] {
   rules.push(...freeTextRules({ ...p, syntax: { ...p.syntax, freeText: texts } }, new Set(orderedKeywords(p))));
 
   // 7 keywords; a signed number behind one is its value (`SIN -30`), not a subtraction.
-  // `SQ5` is the speed in Q5 and no keyword, as the tokenizer reads it.
+  // `SQ5` is the speed in Q5 and no keyword, except behind an operator, as the tokenizer reads it.
+  const doubtful = alternation(orderedKeywords(p).filter((word) => isAddressAndVariable(word, p)).map(keywordPattern));
+  if (doubtful !== null) rules.push([`([=*/^(,+-])(\\s*)(${doubtful})(\\s*)(${unsigned})`, ['operator', '', 'keyword', '', 'number']]);
   const keywords = alternation(orderedKeywords(p).map((word) => `${keywordPattern(word)}${isAddressAndVariable(word, p) ? '(?!\\d)' : ''}`));
   if (keywords !== null) {
     rules.push([`(${keywords})(\\s*)([+-]${unsigned})`, ['keyword', '', 'number']]);

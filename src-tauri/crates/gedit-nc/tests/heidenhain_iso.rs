@@ -472,6 +472,10 @@ fn check_program_compares_the_two_names_of_the_program() {
     assert_eq!(with("N99999999 %PART-1 G71 *"), []);
     assert_eq!(with("N99999999 PART-1 G71 *"), []);
     assert_eq!(with("N999999 %PART-1 G71 * ; END"), []);
+    // A blank behind the `%`, which no manual prints, hides neither name.
+    let blank = |last: &'static str| checked(&["% PART-1 G71 *", "N10 M30 *", last]);
+    assert_eq!(blank("N99999999 % PART-1 G71 *"), []);
+    assert_eq!(blank("N99999999 % PART-2 G71 *").len(), 1);
     for last in ["N99999999 %PART-2 G71 *", "N99999999 PART-2 G71 *"] {
         assert_eq!(
             with(last),
@@ -615,6 +619,212 @@ fn the_tool_list_reads_over_a_cycle_definition() {
         let described = if at == 0 { " CLEARANCE" } else { "" };
         assert_eq!(tools(&program), [format!("T4 2 3000{described}")]);
     }
+}
+
+// -- Names without quotes ------------------------------------------------------------
+
+/// The form, the block and the name of every entry of the shared list (its page numbers stand
+/// there). No name: gEdit does not know the form and has to say that it left the block.
+fn name_forms() -> Vec<(String, String, bool)> {
+    load("tests/fixtures/heidenhain-iso/name-forms.json")
+        .get("forms")
+        .items()
+        .iter()
+        .map(|form| {
+            let text = |key: &str| form.get(key).as_str().unwrap_or("").to_string();
+            let known = form.get("name").as_str().is_some();
+            (text("form"), text("block"), known)
+        })
+        .collect()
+}
+
+/// A program with a tool at 1000 rpm on line 2 and `block` on line 3.
+fn around(block: &str) -> [String; 5] {
+    [
+        "%PLATE G71 *".to_string(),
+        "N10 T4 G17 S1000 M3 *".to_string(),
+        format!("N20 {block} *"),
+        "N30 G01 X+5 F100 *".to_string(),
+        "N99999999 %PLATE G71 *".to_string(),
+    ]
+}
+
+/// The letters `S500` of a file name are no speed: the tool gets half its speed and the block with
+/// the name stays as it is. A form gEdit does not know is named in the findings.
+#[test]
+fn scale_spindle_speeds_leaves_every_name_as_written() {
+    let forms = name_forms();
+    assert!(forms.len() >= 60);
+    for (form, block, known) in forms {
+        let program = around(&block);
+        let lines: Vec<&str> = program.iter().map(String::as_str).collect();
+        let answer = Iso::new().answer("scale_speed", r#"{"percent": 50}"#, &lines);
+        let text = answer.get("text").as_str().expect("text").to_string();
+        let mut wanted = program.clone();
+        wanted[1] = "N10 T4 G17 S500 M3 *".to_string();
+        assert_eq!(text, wanted.join("\n"), "{form}");
+        let said: Vec<String> = answer
+            .get("findings")
+            .items()
+            .iter()
+            .filter(|row| row.get("line").as_int() == Some(3))
+            .map(|row| row.get("message").as_str().unwrap_or("").to_string())
+            .collect();
+        if known {
+            assert_eq!(said, Vec::<String>::new(), "{form}");
+        } else {
+            assert!(
+                said.iter().any(|m| m.contains("left as written")),
+                "{form}: {said:?}"
+            );
+        }
+    }
+}
+
+/// Neither an error of Check Program nor, for the forms gEdit knows, a second tool.
+#[test]
+fn a_name_is_no_word_too_many_and_no_tool() {
+    for (form, block, known) in name_forms() {
+        let program = around(&block);
+        let lines: Vec<&str> = program.iter().map(String::as_str).collect();
+        assert_eq!(checked(&lines), [], "{form}");
+        let all = Iso::new().answer("program_checks", "{}", &lines);
+        assert_eq!(all.get("rows").items().len(), 0, "{form}: no stop either");
+        if known {
+            assert_eq!(tools(&lines), ["T4 2 1000"], "{form}");
+        }
+    }
+}
+
+/// A speed behind an operator, in the definition of a cycle or beside words gEdit does not read
+/// is left, and said; the words of a block gEdit reads are scaled.
+#[test]
+fn a_doubtful_speed_is_left_and_named() {
+    let scaled = |block: &str| {
+        let program = ["%P G71 *", block, "N99999999 %P G71 *"];
+        let answer = Iso::new().answer("scale_speed", r#"{"percent": 50}"#, &program);
+        let text = answer.get("text").as_str().expect("text").to_string();
+        let said = answer.get("findings").dump();
+        (text.lines().nth(1).unwrap_or("").to_string(), said)
+    };
+    for (block, why) in [
+        ("N10 OPEN FILE S500.H *", "does not read every word"),
+        ("N10 G225 S500 *", "may be part of the name"),
+        ("N10 Q1 = 2*S500 *", "stands in a formula"),
+    ] {
+        let (line, said) = scaled(block);
+        assert_eq!(line, block);
+        assert!(said.contains(why), "{block}: {said}");
+    }
+    for (block, wanted) in [
+        ("N10 T4 G17 S500 DL+0,1 *", "N10 T4 G17 S250 DL+0,1 *"),
+        ("N10T4G17S500M3*", "N10T4G17S250M3*"),
+        ("N10 S500 M3 *", "N10 S250 M3 *"),
+    ] {
+        let (line, said) = scaled(block);
+        assert_eq!((line.as_str(), said.as_str()), (wanted, "[]"));
+    }
+}
+
+/// The words of a formula, a text function and a name count for nothing (640 p. 302, 309–318).
+#[test]
+fn check_program_counts_no_word_of_a_formula_or_a_text() {
+    for block in [
+        "Q3=SQ10+SQ20",
+        "Q3 = SQ10 + SQ20 + SQ30",
+        "Q50 = INSTR( SRC_QS10 SEA_QS13 BEG2 )",
+        "Q52 = STRCOMP( SRC_QS12 SEA_QS14 )",
+        "Q51 = CFGREAD( KEY_QS11 TAG_QS12 ATR_QS13 IDX3 )",
+        "QS11 = TOCHAR( DAT+Q50 DECIMALS4 )",
+        "QS1 = \"S1 S2 T1 T2 M0\"",
+        "D26 TNC:\\DIR\\T5.TAB",
+    ] {
+        let program = around(block);
+        let lines: Vec<&str> = program.iter().map(String::as_str).collect();
+        assert_eq!(checked(&lines), [], "{block}");
+        assert_eq!(tools(&lines), ["T4 2 1000"], "{block}");
+        let said = Iso::new().answer("scale_speed", r#"{"percent": 50}"#, &lines);
+        assert_eq!(said.get("findings").dump(), "[]", "{block}");
+    }
+    // Two speeds or two tools in a block of words are still a fault.
+    let two = checked(&[
+        "%P G71 *",
+        "N10 T4 T5 G17 S500 S600 *",
+        "N99999999 %P G71 *",
+    ]);
+    assert_eq!(two.len(), 2, "{two:?}");
+}
+
+/// The skip mark stands in front of the block number or behind it; the call is one all the same.
+#[test]
+fn a_tool_call_behind_the_skip_mark_is_in_the_tool_list() {
+    for call in [
+        "/T5 G17 S500",
+        "/ T5 G17 S500",
+        "N3/T5 G17 S500",
+        "N3 / T5 G17 S500",
+        "/N3 T5 G17 S500",
+    ] {
+        let program = [
+            "%P G71 *",
+            "N1 T4 G17 S1000 *",
+            "N2 G01 X+5 F100 *",
+            call,
+            "N4 X+10 *",
+            "N99999999 %P G71 *",
+        ];
+        assert_eq!(tools(&program), ["T4 2 1000", "T5 4 500"], "{call}");
+    }
+}
+
+/// `TOOL CALL "NAME"` is printed in turning mode (640 p. 497, 500).
+#[test]
+fn a_tool_call_in_words_is_in_the_tool_list() {
+    let program = [
+        "%P G71 *",
+        "N10 TOOL CALL \"ROUGH\" *",
+        "N20 TOOL CALL 7 *",
+        "N99999999 %P G71 *",
+    ];
+    assert_eq!(tools(&program), ["ROUGH 2", "T7 3"]);
+}
+
+/// The stops of Check Program: the codes of the block and nothing inside a string or a name.
+#[test]
+fn a_stop_in_a_string_or_a_name_is_no_stop() {
+    let stops = |block: &str| {
+        let program = ["%P G71 *", block, "N99999999 %P G71 *"];
+        let answer = Iso::new().answer("program_checks", "{}", &program);
+        let rows = answer.get("rows").items().to_vec();
+        rows.iter()
+            .map(|row| row.get("message").as_str().unwrap_or("").to_string())
+            .collect::<Vec<_>>()
+    };
+    for block in [
+        "N10 QS1 = \"M0 T5\" *",
+        "N10 D26 TNC:\\D\\M1.TAB *",
+        "N10 %M1 *",
+    ] {
+        assert_eq!(stops(block), Vec::<String>::new(), "{block}");
+    }
+    assert_eq!(stops("N10 G38 *").len(), 1);
+    assert!(stops("N10 G00 X+1 M0 *")[0].starts_with("M0: "));
+    assert!(stops("N10G00Z+250M01*")[0].starts_with("M01: "));
+    assert!(stops("N10 T\"M1\" G17 M0 *")[0].starts_with("M0: "));
+}
+
+/// `G73` cancels the radius compensation (426 p. 245, 530a p. 468).
+#[test]
+fn a_rotation_ends_the_radius_compensation() {
+    let entry = Iso::new();
+    let g73 = entry
+        .codes
+        .items()
+        .iter()
+        .find(|code| code.get("code").as_str() == Some("G73"))
+        .expect("G73")
+        .clone();
+    assert_eq!(g73.get("sets").get("radiusComp").as_str(), Some("off"));
 }
 
 // -- The three fixtures ----------------------------------------------------------

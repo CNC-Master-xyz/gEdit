@@ -17,6 +17,9 @@ export default {
     'This control needs consecutive block numbers, and lines were removed from the selection. Renumbering only the selection would give the program duplicate numbers, so the whole program is renumbered and the selection is cleared. Renumber the program now?',
   renumberOk: 'Renumber',
 
+  /** Insert Spaces and Convert Case, on a dialect with `syntax.keepUnreadBlocks`. */
+  unreadBlock: 'Left as written: gEdit does not read every word of this block, and one of them may be a name.',
+
   insertSpaces: {
     title: 'Insert Spaces',
     /** `count` is the number of lines the transform rewrote. */

@@ -1399,8 +1399,9 @@ describe('P4b follow-ups (v1.2.0)', () => {
       // Wave Y (T163): RND and CHF, whose feed applies to the rounding or the chamfer only.
       heidenhain: ['RND', 'CHF', 'CYCL CALL POS'],
       // D7.4: G24 and G25, the same two (TNC 640 DIN/ISO programming manual p. 158, 159: after the block
-      // the feed programmed before it is in force again).
-      'heidenhain-iso': ['G24', 'G25'],
+      // the feed programmed before it is in force again). G79: the feed of `G79:G01 … F500` counts for
+      // the move to the point only (iTNC 530 DIN/ISO manual 340490-04 p. 304).
+      'heidenhain-iso': ['G24', 'G25', 'G79'],
     };
     for (const raw of Object.values(BUILTIN_CODE_DB_JSON)) {
       const db = load(raw).db;

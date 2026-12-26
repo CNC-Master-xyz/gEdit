@@ -76,7 +76,7 @@ describe('the program frame', () => {
     expect(at('N120%200*')).toEqual(['blockNumber:N120', 'programMarker:%200', 'operator:*']);
     expect(at('/N120 %SUB *')).toEqual(['skip:/', 'blockNumber:N120', 'programMarker:%SUB', 'operator:*']);
     expect(at('N120 / %SUB *')).toEqual(['blockNumber:N120', 'skip:/', 'programMarker:%SUB', 'operator:*']);
-    expect(at('N120 %:PGM: "SUB.I" *')).toEqual(['blockNumber:N120', 'programMarker:%:PGM:', 'string:"SUB.I"', 'operator:*']);
+    expect(at('N120 %:PGM: "SUB.I" *')).toEqual(['blockNumber:N120', 'operator:%', 'operator::', 'keyword:PGM', 'operator::', 'string:"SUB.I"', 'operator:*']);
     expect(at('N120 Q1 = Q2 %7 *')).toEqual(['blockNumber:N120', 'variable:Q1', 'operator:=', 'variable:Q2', 'operator:%', 'number:7', 'operator:*']);
   });
 });

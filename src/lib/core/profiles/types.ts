@@ -701,6 +701,13 @@ export interface Profile {
      * every view that shows a computed position then refuse the whole program and say so.
      */
     positionsUnread?: boolean;
+    /**
+     * D7.4. True: gEdit does not read every kind of block of this dialect, and a name without
+     * quotes in such a block would be taken for words. Scale Spindle Speeds, Insert Spaces and
+     * Upper / Lower Case leave a block that holds unread text (`core/nc/unreadText.ts`) as written
+     * and list it, and Check Program counts no words in it.
+     */
+    keepUnreadBlocks?: boolean;
   };
   addresses: {
     tool?: string;

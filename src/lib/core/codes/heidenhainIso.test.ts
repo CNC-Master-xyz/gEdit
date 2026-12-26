@@ -69,6 +69,69 @@ describe('Heidenhain DIN/ISO: no view says where an axis word goes', () => {
   });
 });
 
+describe('Heidenhain DIN/ISO: what the hover says of a word', () => {
+  const on = (block: string, at: string, before: string[] = []): string => read(open(['%P G71 *', ...before, block]), before.length + 2, at);
+
+  it('counts the centre I, J, K from the last position under G91', () => {
+    // 426 120; 530a 236; 640 160.
+    for (const [word, block] of [['I+10', 'N20 I+10 J+0 *'], ['J+0', 'N20 I+10 J+0 *'], ['K+5', 'N20 K+5 *']]) {
+      expect(on(block, word, ['N10 G91 *'])).toMatch(/Under G90 it is a point of the program, under G91 it is measured from the last programmed position/);
+    }
+    expect(on('N20 G02 X+1 Y+1 *', 'G02')).toContain('under G91 it is measured from the last programmed position');
+  });
+
+  it('gives the parts of a text function and of system data their own meaning', () => {
+    // 640 295, 309-318. `ID210` is no D210 and `SRC_QS10` no spindle speed.
+    const text = 'N20 Q50 = INSTR( SRC_QS10 SEA_QS13 BEG2 ) *';
+    for (const [word, block, says] of [
+      ['SRC_QS10', text, 'SRC_ — Text to work on'],
+      ['SEA_QS13', text, 'SEA_ — Text to look for'],
+      ['BEG2', text, 'BEG — Place in the text'],
+      ['DAT', 'N20 QS1 = TOCHAR( DAT+Q50 DECIMALS4 ) *', 'DAT — Number to turn into text'],
+      ['ID210', 'N20 D18 Q25 ID210 NR4 IDX3 *', 'ID — Group of system data'],
+      ['IDX3', 'N20 D18 Q25 ID210 NR4 IDX3 *', 'IDX — Index'],
+      ['F-TIME5', 'N20 FUNCTION FEED DWELL D-TIME0.5 F-TIME5 *', 'F-TIME — Cutting time between two pauses'],
+      ['D-TIME', 'N20 FUNCTION FEED DWELL D-TIME0.5 F-TIME5 *', 'D-TIME — Pause between two cuts'],
+      ['SQ20', 'N20 Q1 = SQ10+SQ20 *', 'SQ — Square'],
+      ['IX+5', 'N20 FL IX+5 *', 'IX — X axis, incremental'],
+    ]) {
+      expect(on(block, word).split('\n')[0].replaceAll('*', ''), word).toBe(says);
+    }
+    expect(on('N20 T4 G17 SQ5 *', 'SQ5')).toMatch(/^\*\*S\*\* — Spindle speed/);
+  });
+
+  it('calls no axis word a target that is none', () => {
+    // 426 244 (G28), 160 (M94), 184 and following (G74 to G76), 233 (G60).
+    for (const [word, block] of [['X', 'N20 G28 X *'], ['C', 'N20 M94 C *'], ['A', 'N20 M138 A C *']]) {
+      expect(on(block, word)).not.toMatch(/target/i);
+      expect(on(block, word)).toContain('Without a value it only names the axis');
+    }
+    expect(on('N20 G74 P01 2 P02 -20 P03 5 P04 80 P05 X+80 P06 Y+12 P07 200 *', 'X+80')).toContain('a value for G74, not a position');
+    expect(on('N20 G60 P01 AREA.I P02 X+0 P03 Y+0 *', 'X+0')).toContain('a value for G60, not a position');
+  });
+
+  it('names the words of G60 by their order, because the manuals number them in two ways', () => {
+    // 426 233; 530a 445-446.
+    const g60 = on('N20 G60 P01 AREA.I P02 X+0 *', 'G60');
+    expect(g60).toContain('go by the order and not by the number');
+    expect(writtenOf(g60)).toEqual({ P01: 'AREA.I' });
+  });
+
+  it('names the value of an older cycle on the word itself', () => {
+    const drill = 'N20 G83 P01 2 P02 -20 P03 5 P04 0 P05 120 *';
+    expect(on(drill, 'P01')).toMatch(/Clearance height above the surface/);
+    expect(on(drill, 'P05')).toMatch(/Plunging feed/);
+  });
+
+  it('puts the feed of `G79:G01` back behind its block', () => {
+    // 530a 304: the feed counts for the move to the point only.
+    const doc = open(['%P G71 *', 'N10 G01 X+1 F100 *', 'N20 G79:G01 X+3 F500 *', 'N30 M5 *']);
+    const feed = (line: number): string => JSON.stringify(inspect(doc, line).state.find((row) => row.key === 'feed'));
+    expect(feed(3)).toContain('F500');
+    expect(feed(4)).toContain('F100');
+  });
+});
+
 /**
  * A cycle definition as the manuals print it, and as a file may hold it
  * (docs/planning/syntax/syntax-heidenhain-iso.md section 5.2): in one block (TNC 426, p. 164-166),

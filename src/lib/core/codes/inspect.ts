@@ -479,6 +479,12 @@ function lineOfEntry(lines: readonly BlockLine[], entry: CodeEntry, db: CodeDb):
   return null;
 }
 
+/** The text (`syntax.freeText`) directly behind the word at `index`, or null. */
+function nameBehind(tokens: readonly NcToken[], index: number): NcToken | null {
+  const next = tokens[nextContent(tokens, index)];
+  return next?.kind === 'text' ? next : null;
+}
+
 /**
  * The value written for each parameter of `entry` in these lines; of a two-block cycle only the
  * parameters of `block` (B1, `CodeParam.block`), all of them with `block` null.
@@ -508,6 +514,10 @@ function paramsWritten(
     tokens.forEach((token, i) => {
       let word: NcToken | null = null;
       if (token.kind === 'word' && token.address !== undefined && token.valueText !== undefined) word = token;
+      else if (token.kind === 'word' && token.address !== undefined && nameBehind(tokens, i)) {
+        // A name without quotes is the value of the parameter in front of it (`G39 P01 SLOT.I`).
+        word = { ...token, valueText: nameBehind(tokens, i)?.text };
+      }
       else if (token.kind === 'variable') word = assignmentAt(tokens, i, text, profile, db)?.token ?? null;
       if (!word || word.address === undefined) return;
       const key = upper(word.address);
