@@ -94,6 +94,8 @@ interface Evidence {
 }
 
 const KLARTEXT = { grammar: 'klartext', likely: 'heidenhain-klartext', dialect: 'Heidenhain' } as const;
+/** The G-code language of the same controls (D7.4), a grammar of its own. */
+const HEIDENHAIN_ISO = { grammar: 'heidenhain-iso', likely: 'heidenhain-iso', dialect: 'TNC DIN/ISO' } as const;
 const SINUMERIK = { grammar: 'sinumerik', likely: 'sinumerik', dialect: 'Sinumerik' } as const;
 /** The milling profile of the Sinumerik grammar (M9, R2); see `siemensProfileOf`. */
 const SINUMERIK_MILL = 'sinumerik-mill';
@@ -116,6 +118,9 @@ const FANUC_LATHE = { grammar: 'iso', likely: 'fanuc-lathe', dialect: 'Fanuc' } 
 const EVIDENCE: readonly Evidence[] = [
   // Headers.
   { ...KLARTEXT, kind: 'header', re: /^\d+[ \t]+BEGIN[ \t]+PGM[ \t]+\S+[ \t]+(?:MM|INCH)(?![A-Z0-9_])/i },
+  // `%NAME G71 *`: the program name and the unit in one line. No other dialect writes it; a
+  // Siemens `%_N_` name is left out all the same.
+  { ...HEIDENHAIN_ISO, kind: 'header', re: /^%[ \t]*(?!_N_)[^\s;*(%]+[ \t]+G7[01](?!\d)(?:[ \t]*G50)?[ \t]*\*?[ \t]*(?:;.*)?$/i },
   { ...SINUMERIK, kind: 'header', re: /^%_N_\w+_(?:MPF|SPF)(?![A-Z0-9])/i },
   { ...SINUMERIK, kind: 'header', re: /^;\$PATH=/i },
   { ...OKUMA, kind: 'header', re: /^\$[\w-]+\.(?:MIN|SUB|SSB|SDF)%/i },
@@ -132,6 +137,20 @@ const EVIDENCE: readonly Evidence[] = [
     kind: 'marker',
     re: /^\d+[ \t]+(?:L|LN|LP|CC|CR|CT|CP|RND|CHF|APPR|DEP|LBL|TOOL[ \t]+CALL|CYCL[ \t]+(?:DEF|CALL)|END[ \t]+PGM|BLK[ \t]+FORM)(?![A-Z0-9_])/i,
   },
+  // Heidenhain DIN/ISO, for a piece of a program without its first line: the last block (its
+  // name stands behind the block number), a cycle with its Q words, a Q parameter function with
+  // its `P01`, a label that is called with its repeats (`L4,3`), and a label that is set in a
+  // block closed by the star. A plain `G98 L2` or a star at the end of a line is no evidence:
+  // Fanuc programs may hold both.
+  { ...HEIDENHAIN_ISO, kind: 'marker', re: /^N\d+[ \t]*%[ \t]*[^\s;*(%]+[ \t]+G7[01](?!\d)/i },
+  { ...HEIDENHAIN_ISO, kind: 'marker', re: /^[^(;"]*(?<![A-Z])G[24]\d\d(?!\d)[^(;="]*(?<![A-Z])Q\d{3}[ \t]*=/i },
+  {
+    ...HEIDENHAIN_ISO,
+    kind: 'marker',
+    re: /^[^(;"]*(?<![A-Z])D\d{1,2}[ \t]*(?:Q[LRS]?\d+[ \t]*P01(?!\d)|P01(?!\d)[^(;]*(?<![A-Z])P02(?!\d))/i,
+  },
+  { ...HEIDENHAIN_ISO, kind: 'marker', re: /^(?:N\d+[ \t]*)?L[ \t]*(?:\d+|"[^"]*")[ \t]*,[ \t]*\d+[ \t]*(?:[*;]|$)/i },
+  { ...HEIDENHAIN_ISO, kind: 'marker', re: /^(?:N\d+[ \t]*)?G98[ \t]*L[ \t]*(?:\d+|"[^"]*")[ \t]*\*/i },
   // Sinumerik: calls with arguments, absolute/incremental value functions, operator
   // messages and tool names as strings, arc radii and transformations.
   { ...SINUMERIK, kind: 'marker', re: /^[^(;]*(?<![A-Z0-9_$])CYCLE\d+[ \t]*\(/i },
@@ -167,7 +186,8 @@ const EVIDENCE: readonly Evidence[] = [
   // tool length offset `G56 H` (a Fanuc `G56` is a work offset, and its `H` belongs to a
   // `G43`/`G44` in the same block), and the live-tool speed `SB=` (Fanuc has no `=` word
   // but its `#` variables; a Siemens program may name a variable `SB`)…
-  { ...OKUMA, kind: 'marker', re: /^[^(;]*(?<![A-Z])G0*1[56][ \t]*H\d/i },
+  // (Heidenhain DIN/ISO writes a polar arc `G15 H+30`; without its sign it looks the same)
+  { ...OKUMA, kind: 'marker', re: /^[^(;]*(?<![A-Z])G0*1[56][ \t]*H\d/i, spares: ['heidenhain-iso'] },
   { ...OKUMA, kind: 'marker', re: /^(?![^(;]*(?<![A-Z])G0*4[34](?![\d.]))[^(;]*(?<![A-Z])G0*56[ \t]*H\d/i },
   { ...OKUMA, kind: 'marker', re: /^[^(;]*(?<![A-Z0-9_$])SB[ \t]*=/i, spares: ['sinumerik'] },
   // …and its G71/G72 thread cycle, which carries a thread height H and a first cut D and

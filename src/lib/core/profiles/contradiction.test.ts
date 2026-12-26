@@ -23,6 +23,7 @@ import { removeEmptyLines } from '$lib/core/transforms/removeEmptyLines';
 import { removeSpaces } from '$lib/core/transforms/removeSpaces';
 import { renumber } from '$lib/core/transforms/renumber';
 import { BUILTIN_PROFILE_JSON } from '$lib/data/profiles';
+import heidenhainIsoJson from '$lib/data/profiles/heidenhain-iso.json';
 import { hasKey, namespaces, t } from '$lib/i18n';
 import { createDocumentStore } from '$lib/stores/documents';
 import { profiles } from '$lib/stores/profiles';
@@ -319,6 +320,80 @@ describe('the evidence', () => {
     const page = Array.from({ length: GUARD_LINES }, (_, i) => `N${i + 1} G1 X${i}`);
     expect(guard(FANUC, [...page, 'MCALL CYCLE81(5,0,2,-12,)'].join('\n'))).toBeNull();
     expect(guard(FANUC, [...page.slice(1), 'MCALL CYCLE81(5,0,2,-12,)'].join('\n'))).toMatchObject({ line: GUARD_LINES });
+  });
+
+  describe('Heidenhain DIN/ISO against the other dialects (D7.4)', () => {
+    // The profile is read from its file, so this holds before the dialect is registered too.
+    const checked = validateProfile(heidenhainIsoJson);
+    if (!checked.ok) throw new Error(checked.errors.join('; '));
+    const DIN_ISO = compileProfile(checked.profile);
+    const others = BUILTINS.filter((cp) => cp.profile.grammar !== 'heidenhain-iso');
+    const own = ['i01-plate.i', 'i02-inch.i', 'i03-older-cycles.i'].map((name) => `nc/heidenhain-iso/${name}`);
+
+    it('finds the first line of a DIN/ISO program under every other dialect', () => {
+      expect(others.length).toBeGreaterThanOrEqual(10);
+      for (const rel of own) {
+        for (const cp of others) {
+          const found = guard(cp, textOf(rel));
+          expect(found, `${rel} as ${cp.profile.id}`).toMatchObject({ grammar: 'heidenhain-iso', likely: 'heidenhain-iso', line: 1, kind: 'header' });
+          expect(found?.dialect).toBe(DIN_ISO.profile.shortName);
+        }
+        expect(guard(DIN_ISO, textOf(rel)), rel).toBeNull();
+      }
+      expect(guard(FANUC, '% PART1 G70 G50 *\nN10 G90 *')).toMatchObject({ likely: 'heidenhain-iso' });
+      expect(guard(FANUC, '%PLATE\nN10 G71 *')).toBeNull();
+    });
+
+    it('finds a piece of a DIN/ISO program without its first line', () => {
+      for (const line of [
+        'N99999999 %PLATE G71 *',
+        'N160 G200 DRILLING Q200=2 Q201=-24 *',
+        'N95 D00 Q8 P01 +12,5 *',
+        'N97 D09 P01 +Q8 P02 +0 P03 4 *',
+        'N90 L4,3 *',
+        'N90 L "SLOT",0*',
+        'N70 G98 L4 *',
+      ]) {
+        for (const cp of others) expect(guard(cp, `N10 G90 X+0\n${line}`), `${line} as ${cp.profile.id}`).toMatchObject({ likely: 'heidenhain-iso', line: 2, kind: 'marker' });
+        expect(guard(DIN_ISO, `N10 G90 X+0\n${line}`), line).toBeNull();
+      }
+    });
+
+    it('takes no look-alike of the other dialects for one', () => {
+      for (const line of ['G98 G81 X0 Y0 Z-5. R2. L2', 'G98 L2', 'N10 G1 X5. *', 'G71 P10 Q20 U0.4 D10 P01', 'G43 H1 D9 P1', '%', '%PM', '%1', 'G200 X5. Q2', '(N90 L4,3 *)', 'M98 P1 L4', '%PART G17']) {
+        for (const cp of [FANUC, LATHE]) {
+          const found = guard(cp, line);
+          expect(found?.grammar, `${line} as ${cp.profile.id}`).not.toBe('heidenhain-iso');
+        }
+      }
+      // No line of any other fixture is evidence for this dialect.
+      const fixtures = listFixtures('nc').filter((rel) => !rel.startsWith('nc/heidenhain-iso/'));
+      expect(fixtures.length).toBeGreaterThan(60);
+      for (const rel of fixtures) {
+        const opened = openFixture(rel);
+        if (opened.refused !== null) continue;
+        for (const line of opened.text.split('\n')) expect(guard(FANUC, line)?.grammar, `${rel}: ${line}`).not.toBe('heidenhain-iso');
+      }
+    });
+
+    it('finds the other dialects in a program opened as DIN/ISO', () => {
+      expect(guard(DIN_ISO, textOf('nc/fanuc/f01-mill-3tools.nc'))).toMatchObject({ likely: 'fanuc-gcode', kind: 'header' });
+      expect(guard(DIN_ISO, 'N10 G0 X0\n#101=5')).toMatchObject({ likely: 'fanuc-gcode' });
+      expect(guard(DIN_ISO, 'N10 G0 X0\nG71 P10 Q20 U0.4 W0.1 F0.2')).toMatchObject({ likely: 'fanuc-lathe' });
+      expect(guard(DIN_ISO, textOf('nc/heidenhain/h01-3tools.h'))).toMatchObject({ likely: 'heidenhain-klartext', line: 1 });
+      expect(guard(DIN_ISO, '5 L X+10 Y+5 R0 FMAX')).toMatchObject({ likely: 'heidenhain-klartext' });
+      expect(guard(DIN_ISO, '%_N_A_MPF\nN10 G0 X0')).toMatchObject({ likely: 'sinumerik', kind: 'header' });
+      expect(guard(DIN_ISO, 'N10 MCALL CYCLE81(5,0,2,-12,)')).toMatchObject({ likely: 'sinumerik' });
+      expect(guard(DIN_ISO, textOf('nc/okuma/o01-flange.MIN'))).toMatchObject({ likely: 'okuma-osp', kind: 'header' });
+      expect(guard(DIN_ISO, 'G56 H1 Z50.')).toMatchObject({ likely: 'okuma-osp-mill' });
+    });
+
+    it('leaves a polar arc without its sign alone: it looks like the Okuma work coordinate system', () => {
+      expect(guard(DIN_ISO, 'N10 I+0 J+0 *\nN20 G15 H30 *')).toBeNull();
+      expect(guard(FANUC, 'G15 H30')).toMatchObject({ likely: 'okuma-osp' });
+      // The price: a piece of an Okuma program that shows nothing else is not found.
+      expect(guard(DIN_ISO, 'G15 H2\nG0 X0 Y0')).toBeNull();
+    });
   });
 
   it('quotes the evidence, cut to a length a status message can carry', () => {

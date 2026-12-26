@@ -36,6 +36,7 @@ import {
 } from '$lib/components/print/printStyle';
 import { ROLE_COLORS, ROLES, type Role } from '$lib/core/grammar/roles';
 import { paletteOverrides, profileOverrides } from '$lib/core/grammar/themes';
+import { HEIDENHAIN_ISO_CODE_LETTERS, longAddressNames, longAddressRole } from '$lib/core/grammar/heidenhainIso';
 import { addressNames, letterAddresses, numberPattern, wordCodes } from '$lib/core/grammar/shared';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import { SELECTION_CROSSES, transformScope } from '$lib/core/transforms/scope';
@@ -230,6 +231,8 @@ interface RoleContext {
   codeWords: Set<string>;
   /** The addresses of the code database; null without a database (every address then counts as known). */
   addresses: Set<string> | null;
+  /** Heidenhain DIN/ISO: the addresses of `syntax.longAddresses` with their roles; empty in every other dialect. */
+  longAddresses: Map<string, Role>;
   variables: RegExp | null;
   variablesWhole: RegExp | null;
   systemVariables: RegExp | null;
@@ -239,6 +242,8 @@ interface RoleContext {
   colonWords: Set<string>;
   number: RegExp;
   grammar: string;
+  /** The two Heidenhain languages: an axis or the tool may stand without a value, and a Q parameter behind an address has its colour. */
+  bareLetters: boolean;
   heading: RegExp | undefined;
 }
 
@@ -248,13 +253,15 @@ function roleContext(cp: CompiledProfile, codes?: CodeDb): RoleContext {
     (name): name is string => typeof name === 'string' && name !== '',
   );
   const variableSource = cp.re.variables?.source;
+  const heidenhainIso = cp.profile.grammar === 'heidenhain-iso';
   return {
     cp,
     own: letterAddresses(cp.profile),
     prefixes: new Set(prefixes.map((name) => name.toUpperCase())),
     keywords: new Set(cp.keywords),
-    codeWords: new Set(codes === undefined ? [] : wordCodes(codes, ['G', 'M'])),
+    codeWords: new Set(codes === undefined ? [] : wordCodes(codes, heidenhainIso ? HEIDENHAIN_ISO_CODE_LETTERS : ['G', 'M'])),
     addresses: codes === undefined ? null : new Set(addressNames(codes)),
+    longAddresses: new Map(heidenhainIso ? longAddressNames(cp.profile).map((name) => [name, longAddressRole(name, cp.profile)]) : []),
     variables: sticky(cp.re.variables),
     variablesWhole: variableSource === undefined ? null : new RegExp(`^(?:${variableSource})$`, cp.flags),
     systemVariables: sticky(cp.re.systemVariables),
@@ -265,6 +272,7 @@ function roleContext(cp: CompiledProfile, codes?: CodeDb): RoleContext {
     number: new RegExp(`${numberPattern(cp.profile, { signed: false })}(?:EX[+-]?\\d+)?`, 'iy'),
     colonWords: new Set((Array.isArray(cp.profile.syntax?.colonWords) ? cp.profile.syntax.colonWords : []).map((name) => name.toUpperCase())),
     grammar: cp.profile.grammar ?? 'iso',
+    bareLetters: cp.profile.grammar === 'klartext' || heidenhainIso,
     heading: cp.re.sectionHeading,
   };
 }
@@ -275,6 +283,9 @@ function addressRole(address: string, ctx: RoleContext): Role | null {
   const { own } = ctx;
   if (upper === 'G') return 'gcode';
   if (upper === 'M') return 'mcode';
+  if (upper === 'D' && ctx.grammar === 'heidenhain-iso') return 'gcode'; // `D01`, a Q parameter function
+  const long = ctx.longAddresses.get(upper);
+  if (long !== undefined) return long;
   if (own.tool === upper) return 'tool';
   if (own.feed === upper) return 'feed';
   if (own.spindle === upper) return 'spindle';
@@ -446,7 +457,22 @@ function rolesOfLine(line: string, tokens: readonly NcToken[], ctx: RoleContext)
         break;
     }
   }
+  if (ctx.grammar === 'heidenhain-iso') paintLabels(tokens, roles);
   return roles;
+}
+
+/** Heidenhain DIN/ISO: the label word of `G98 L4` and the whole call `L4,3` have the colour of a label. */
+function paintLabels(tokens: readonly NcToken[], roles: (Role | null)[]): void {
+  const code = tokens.filter((token) => token.kind !== 'whitespace');
+  code.forEach((token, i) => {
+    if (token.kind !== 'word' || token.address?.toUpperCase() !== 'L') return;
+    const before = code[i - 1];
+    const after = code[i + 1];
+    if (token.valueText === undefined && after?.kind === 'text') fill(roles, token.start, after.end, 'section');
+    else if (before?.kind === 'word' && before.address?.toUpperCase() === 'G' && before.valueText === '98') {
+      if (token.valueText !== undefined || after?.kind === 'string') fill(roles, token.start, token.end, 'section');
+    }
+  });
 }
 
 /** A one- or two-letter address and its number that the tokenizer does not know as a word (Sinumerik `CR15`). */
@@ -483,16 +509,20 @@ function paintWord(token: NcToken, roles: (Role | null)[], ctx: RoleContext): vo
     return;
   }
   // A word that stands alone (`TOOL CALL 5 Z`, `F AUTO`) is coloured only where the dialect allows an axis or the
-  // tool a bare letter (Klartext); any other bare letter has no value for its address to colour.
+  // tool a bare letter (both Heidenhain ones); any other bare letter has no value for its address to colour.
   if (value === undefined) {
     const role = addressRole(token.address ?? '', ctx);
-    if (ctx.grammar === 'klartext' && (role === 'axis' || role === 'tool')) fill(roles, start, end, role);
+    if (ctx.bareLetters && (role === 'axis' || role === 'tool')) fill(roles, start, end, role);
+    // A long address may stand in front of another word (`P05 X+80`).
+    else if (ctx.grammar === 'heidenhain-iso' && text.length > 1) fill(roles, start, end, role);
     return;
   }
-  const role = addressRole(token.address ?? '', ctx);
+  let role = addressRole(token.address ?? '', ctx);
   if (role === null) return;
+  // `D105` behind BLK FORM is a diameter; only one or two digits are a function code.
+  if (ctx.grammar === 'heidenhain-iso' && /^D$/i.test(token.address ?? '') && !/^\d{1,2}$/.test(value)) role = 'number';
   const bare = value.replace(/^[+-]\s*/, '');
-  if (PLAIN_NUMBER.test(value) || text.includes(':') || (ctx.grammar === 'klartext' && ctx.variablesWhole?.test(bare) === true)) {
+  if (PLAIN_NUMBER.test(value) || text.includes(':') || (ctx.bareLetters && ctx.variablesWhole?.test(bare) === true)) {
     fill(roles, start, end, role);
     return;
   }
