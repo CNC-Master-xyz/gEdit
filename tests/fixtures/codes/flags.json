@@ -193,6 +193,40 @@
       { "code": "M998", "declared": {"wordsAreData": true}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
       { "code": "M999", "declared": {"wordsAreData": true}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} }
     ],
+    "brother": [
+      { "code": "G0", "declared": {"frame": "close"}, "reads": {"axisWords": null, "frame": "close", "speedLimitBound": null, "tcp": null} },
+      { "code": "G1", "declared": {"frame": "close"}, "reads": {"axisWords": null, "frame": "close", "speedLimitBound": null, "tcp": null} },
+      { "code": "G2", "declared": {"frame": "close"}, "reads": {"axisWords": null, "frame": "close", "speedLimitBound": null, "tcp": null} },
+      { "code": "G3", "declared": {"frame": "close"}, "reads": {"axisWords": null, "frame": "close", "speedLimitBound": null, "tcp": null} },
+      { "code": "G102", "declared": {"frame": "open"}, "reads": {"axisWords": null, "frame": "open", "speedLimitBound": null, "tcp": null} },
+      { "code": "G103", "declared": {"frame": "open"}, "reads": {"axisWords": null, "frame": "open", "speedLimitBound": null, "tcp": null} },
+      { "code": "G202", "declared": {"frame": "open"}, "reads": {"axisWords": null, "frame": "open", "speedLimitBound": null, "tcp": null} },
+      { "code": "G203", "declared": {"frame": "open"}, "reads": {"axisWords": null, "frame": "open", "speedLimitBound": null, "tcp": null} },
+      { "code": "G4", "declared": {"axisWords": "data"}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
+      { "code": "G10", "declared": {"wordsAreData": true, "shift": true}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
+      { "code": "G22", "declared": {"wordsAreData": true}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
+      { "code": "G28", "declared": {"axisWords": "machine"}, "reads": {"axisWords": "machine", "frame": null, "speedLimitBound": null, "tcp": null} },
+      { "code": "G29", "declared": {"axisWords": "machine"}, "reads": {"axisWords": "machine", "frame": null, "speedLimitBound": null, "tcp": null} },
+      { "code": "G30", "declared": {"axisWords": "machine"}, "reads": {"axisWords": "machine", "frame": null, "speedLimitBound": null, "tcp": null} },
+      { "code": "G33", "declared": {"frame": "close"}, "reads": {"axisWords": null, "frame": "close", "speedLimitBound": null, "tcp": null} },
+      { "code": "G50", "declared": {"axisWords": "data", "frame": "close"}, "reads": {"axisWords": "data", "frame": "close", "speedLimitBound": null, "tcp": null} },
+      { "code": "G51", "declared": {"axisWords": "data", "frame": "open"}, "reads": {"axisWords": "data", "frame": "open", "speedLimitBound": null, "tcp": null} },
+      { "code": "G50.1", "declared": {"axisWords": "data", "frame": "close"}, "reads": {"axisWords": "data", "frame": "close", "speedLimitBound": null, "tcp": null} },
+      { "code": "G51.1", "declared": {"axisWords": "data", "frame": "open", "frameByAxis": true}, "reads": {"axisWords": "data", "frame": "open", "speedLimitBound": null, "tcp": null} },
+      { "code": "G52", "declared": {"axisWords": "data", "shift": true, "shiftZeroIsNone": true}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
+      { "code": "G53", "declared": {"axisWords": "machine"}, "reads": {"axisWords": "machine", "frame": null, "speedLimitBound": null, "tcp": null} },
+      { "code": "G65", "declared": {"wordsAreData": true, "call": true}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
+      { "code": "G66", "declared": {"wordsAreData": true}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
+      { "code": "G68", "declared": {"axisWords": "data", "frame": "open"}, "reads": {"axisWords": "data", "frame": "open", "speedLimitBound": null, "tcp": null} },
+      { "code": "G168", "declared": {"axisWords": "data", "frame": "open"}, "reads": {"axisWords": "data", "frame": "open", "speedLimitBound": null, "tcp": null} },
+      { "code": "G69", "declared": {"frame": "close"}, "reads": {"axisWords": null, "frame": "close", "speedLimitBound": null, "tcp": null} },
+      { "code": "G92", "declared": {"axisWords": "data", "shift": true, "sets": {"speedLimit": true}}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": "upper", "tcp": null} },
+      { "code": "G120", "declared": {"axisWords": "machine"}, "reads": {"axisWords": "machine", "frame": null, "speedLimitBound": null, "tcp": null} },
+      { "code": "G210", "declared": {"wordsAreData": true}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
+      { "code": "G392", "declared": {"axisWords": "data"}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
+      { "code": "G376", "declared": {"axisWords": "data"}, "reads": {"axisWords": "data", "frame": null, "speedLimitBound": null, "tcp": null} },
+      { "code": "M98", "declared": {"call": true}, "reads": {"axisWords": null, "frame": null, "speedLimitBound": null, "tcp": null} }
+    ],
     "okuma": [
       { "code": "G20", "declared": {"axisWords": "machine"}, "reads": {"axisWords": "machine", "frame": null, "speedLimitBound": null, "tcp": null} },
       { "code": "G21", "declared": {"axisWords": "machine"}, "reads": {"axisWords": "machine", "frame": null, "speedLimitBound": null, "tcp": null} },
@@ -371,6 +405,10 @@
     "haas": [
       {"code": "G50", "why": "By design. The Haas G50 only ends the scaling of G51; the control's sources give it no spindle speed limit, so no S word in its block is a clamp. It still closes the scaling."},
       {"code": "G92", "why": "By design. The Haas G92 sets or shifts the coordinate system (setting 33); the sources describe no spindle speed limit with S, so the Fanuc clamp is not carried over (syntax-haas.md, marked verify)."}
+    ],
+"brother": [
+      { "code": "G49", "why": "By design. The Brother G49 ends the length offset of G43 and G44 and the tool position offset of G143 and G144. This control has no tool centre point control (no G43.4 or G43.5), so there is none to switch off." },
+      { "code": "G50", "why": "By design. The Brother G50 only ends the scaling of G51 and stands in a block of its own, where another G code is an alarm. The control limits the spindle speed with G92 S Q, so no S word of a G50 block is a clamp. It still closes the scaling." }
     ],
     "fanuc-lathe": [
       {"code": "G50", "why": "By design. The lathe-A G50 sets the coordinate system with X and Z (data) and clamps the spindle speed with S; it does not end a scaling, so it closes no frame."},

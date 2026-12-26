@@ -1,12 +1,12 @@
 # Your own profiles and code files
 
-The nine [dialect profiles](dialects.md) that come with gEdit cover the controls. They do
+The ten [dialect profiles](dialects.md) that come with gEdit cover the controls. They do
 not cover **your shop**: the folder where lathe 2's programs land, the step your post
 numbers in, the M codes your machine builder added to a control, the way you want a
 dialect to behave while you type. For that you can write two kinds of small files of your
 own:
 
-- a **profile**, which starts from one of the nine (or from another profile of yours) and
+- a **profile**, which starts from one of the ten (or from another profile of yours) and
   changes only what differs;
 - a **code file**, which adds your own G and M codes, with a short description each, to the
   hover help and the completion list.
@@ -17,7 +17,7 @@ can copy them to another computer.
 
 ## In brief
 
-- A **profile** starts from one of the nine dialects (or from another profile of yours) and changes only what differs: the folder or extension its programs come in, the numbering step, the typing options, colours.
+- A **profile** starts from one of the ten dialects (or from another profile of yours) and changes only what differs: the folder or extension its programs come in, the numbering step, the typing options, colours.
 - A **code file** adds your own G and M codes, with a description each, to the hover and the completion. It can hold your templates too.
 - A profile describes how a program is **written**. How a control **reads** it (what `X50` is worth, the G-code system) belongs in a [machine configuration](machines.md).
 - Manage them on **Settings ▸ Profiles**: new, edit in a form with a live preview, import, export, and **Test Profile on Document**, which shows what every rule finds in the open program.
@@ -116,7 +116,7 @@ lists three things:
   quieter line and is not counted as a problem. A row lists at most 50 problems and 50 notes,
   and says how many more there are.
 - **Your code files** — the same for `codes/`.
-- **Built-in profiles** — the nine, for reference. Their rows only offer **New profile from
+- **Built-in profiles** — the ten, for reference. Their rows only offer **New profile from
   this…**.
 
 | Button | What it does |
@@ -177,7 +177,7 @@ finished profile:
 | `id` | The profile's identity. Lower case, no spaces, **different from the id of every built-in profile** and from that of every other profile of yours. It is what a [machine configuration](machines.md) refers to, so do not change it later |
 | `name`, `shortName` | What the dialect picker calls the profile, and what the status bar shows (`Lathe 2`). Both are yours to choose, and a profile that starts from another must give its own — it cannot inherit them |
 | `version` | Leave it at `1` |
-| `extends` | The profile this one starts from: one of the nine (`fanuc-gcode`, `haas`, `mazak`, `fanuc-lathe`, `heidenhain-klartext`, `okuma-osp`, `okuma-osp-mill`, `sinumerik`, `sinumerik-mill`) or another file of yours. A chain may be four profiles long |
+| `extends` | The profile this one starts from: one of the ten (`fanuc-gcode`, `haas`, `mazak`, `brother`, `fanuc-lathe`, `heidenhain-klartext`, `okuma-osp`, `okuma-osp-mill`, `sinumerik`, `sinumerik-mill`) or another file of yours. A chain may be four profiles long |
 | `codes` | Which set of G and M codes the hover and the completion read. Left out, the profile uses its parent's. Here it names the code file `shop-lathe` from the [next section](#a-set-of-your-own-with-an-m-code-table) |
 | `detect` | How a program comes to be read with this profile: [below](#when-your-profile-is-used) |
 | `numbering` | The renumbering defaults: here the first block is `N5` and the step 5. Everything not written here stays as the parent has it (skipped lines, the limit, jumps that follow a renumber) |
@@ -353,7 +353,7 @@ list of entries.
 
 | The file is called | It is | |
 |---|---|---|
-| The name of a built-in set — `fanuc`, `haas`, `mazak`, `fanuc-lathe`, `fanuc-lathe-b`, `okuma`, `okuma-mill`, `sinumerik`, `heidenhain` | An **addition** to that set | Its entries are laid over the built-in ones, for the profile that reads the set and for every profile that starts from it. It does not say `extends` |
+| The name of a built-in set — `fanuc`, `haas`, `mazak`, `brother`, `fanuc-lathe`, `fanuc-lathe-b`, `okuma`, `okuma-mill`, `sinumerik`, `heidenhain` | An **addition** to that set | Its entries are laid over the built-in ones, for the profile that reads the set and for every profile that starts from it. It does not say `extends` |
 | Any other name (`shop-lathe`) | A **set of its own** | It starts from the set named in `extends` (which it must say) and adds its own entries. A profile uses it by naming it in `codes` |
 
 In both, **`dialect` must be the file name without `.json`**. gEdit offers the right
@@ -701,7 +701,7 @@ it: the machine arrives, but it cannot be used until the profile is there.
 
 - It is **data**. It describes how a program is written; it cannot run code. A computation
   over a program is a [script](scripts.md).
-- It starts from one of the nine dialects. It can change how that dialect's lines are
+- It starts from one of the ten dialects. It can change how that dialect's lines are
   recognised, numbered and explained, but a control gEdit knows nothing about is still read
   by the closest dialect ([Other controls](dialects.md#other-controls)).
 - It describes the **program**, not the machine. Number reading, G-code systems and

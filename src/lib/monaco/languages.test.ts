@@ -113,6 +113,7 @@ describe('registerAll', () => {
       'fanuc-gcode',
       'haas',
       'mazak',
+      'brother',
       'fanuc-lathe',
       'heidenhain-klartext',
       'okuma-osp',
@@ -120,7 +121,7 @@ describe('registerAll', () => {
       'sinumerik',
       'sinumerik-mill',
     ]);
-    expect(log.grammars).toHaveLength(9);
+    expect(log.grammars).toHaveLength(10);
     expect(log.themes).toHaveLength(2);
   });
 });

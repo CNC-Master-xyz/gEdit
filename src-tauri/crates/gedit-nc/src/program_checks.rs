@@ -654,6 +654,9 @@ struct Run<'a> {
     sequence_names: bool,
     has_labels: bool,
     end_record: bool,
+    /// `program.callsAfterEnd`: calls with a program number behind the end only list the
+    /// programs a variable can call (Brother).
+    calls_after_end: bool,
     main_needs_end: bool,
     subprogram_file: bool,
     untitled: bool,
@@ -839,6 +842,7 @@ impl<'a> Run<'a> {
                 .as_str()
                 .is_some_and(|text| !text.is_empty()),
             end_record: profile.get("program").get("endRecord").is_true(),
+            calls_after_end: profile.get("program").get("callsAfterEnd").is_true(),
             main_needs_end: false,
             subprogram_file: false,
             untitled: false,
@@ -4391,6 +4395,7 @@ impl Document {
             .hard_end
             .clone()
             .filter(|_| whole && !program.after_end_reported)
+            .filter(|_| !(run.calls_after_end && only_calls(run, tokens)))
         {
             if tokens.iter().any(|t| t.kind == Kind::Label) {
                 // A label after the end is a jump target: what follows it can run.
@@ -4743,6 +4748,35 @@ impl Document {
             check_jumps(run, program);
         }
     }
+}
+
+/// The line writes one subprogram call with its number and nothing else (`M98 P100`).
+fn only_calls(run: &Run, tokens: &[Token]) -> bool {
+    let words: Vec<&Token> = tokens
+        .iter()
+        .filter(|t| !matches!(t.kind, Kind::Whitespace | Kind::Comment | Kind::BlockNumber))
+        .collect();
+    let code = |t: &Token| {
+        let address = t.address.as_deref().unwrap_or("");
+        let written = format!("{}{}", address, t.value_text.as_deref().unwrap_or(""));
+        run.interp.entry(&written)
+    };
+    let mut calls = words.iter().filter_map(|t| code(t));
+    let call = match (calls.next(), calls.next()) {
+        (Some(entry), None) if run.interp.entries.of(entry).calls() => entry,
+        _ => return false,
+    };
+    let of_call = |t: &Token| {
+        code(t).is_some()
+            || t.value.is_some()
+                && run::entry_params(Some(call)).iter().any(|param| {
+                    let address = param.get("address").as_str().unwrap_or("");
+                    t.address
+                        .as_deref()
+                        .is_some_and(|a| a.eq_ignore_ascii_case(address))
+                })
+    };
+    words.len() > 1 && words.iter().all(|t| t.kind == Kind::Word && of_call(t))
 }
 
 fn check_after_end(run: &mut Run, program: &Program) {

@@ -33,7 +33,8 @@ Then follow the [quick start](docs/user/start.md).
 
 ## What it does
 
-- **Dialects and machines.** Nine dialects, Haas, Mazak EIA/ISO and the Okuma machining centre among them, detected from the extension and the content. You
+- **Dialects and machines.** Ten dialects, Haas, Mazak EIA/ISO, Brother and the Okuma machining
+  centre among them, detected from the extension and the content. You
   tell gEdit once what your control does with a number without a decimal point; without that
   it refuses to guess. [Dialects](docs/user/dialects.md), [machines](docs/user/machines.md).
 - **Work you cannot lose.** A file you open and save unchanged is byte for byte the same. A

@@ -787,6 +787,7 @@ fn every_fixture_computes() {
         ("okuma-osp-mill", "okuma-osp-mill"),
         ("haas", "haas"),
         ("mazak", "mazak"),
+        ("brother", "brother"),
     ];
     let mut count = 0;
     for (folder, profile) in folders {

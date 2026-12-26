@@ -262,6 +262,11 @@ const CASES: Case[] = [
   { name: 'a dwell in minutes', rule: 'schema', patch: (f) => void (entry(f, 'G906').dwell = { minutes: 'X' }) },
   { name: 'dwell seconds as a number', rule: 'schema', patch: (f) => void (entry(f, 'G906').dwell = { seconds: 5 }) },
   { name: 'dwell seconds in a word of another code', rule: 'dwell-form', patch: (f) => void (entry(f, 'G906').dwell = { seconds: 'Q' }) },
+  { name: 'an empty list of dwell seconds', rule: 'schema', patch: (f) => void (entry(f, 'G906').dwell = { seconds: [] }) },
+  { name: 'a list of dwell seconds with a number', rule: 'schema', patch: (f) => void (entry(f, 'G906').dwell = { seconds: ['X', 5] }) },
+  { name: 'a dwell address given twice', rule: 'schema', patch: (f) => void (entry(f, 'G906').dwell = { seconds: ['X', 'X'] }) },
+  { name: 'a dwell address given in both cases', rule: 'unique-ignoring-case', patch: (f) => void (entry(f, 'G906').dwell = { seconds: ['X', 'x'] }) },
+  { name: 'a list of dwell seconds with a word of another code', rule: 'dwell-form', patch: (f) => void (entry(f, 'G906').dwell = { seconds: ['X', 'Q'] }) },
   { name: 'no dwell lines', rule: 'schema', patch: (f) => void (entry(f, 'G906').dwell = { lines: [] }) },
   { name: 'dwell lines without the seconds', rule: 'dwell-form', patch: (f) => void (entry(f, 'G906').dwell = { lines: ['G4'] }) },
   // Templates
@@ -489,7 +494,7 @@ describe('schemas/codes.schema.json (P4.39b)', () => {
     ];
     const SETS = [
       'feedUnit', 'speedUnit', 'distance', 'units', 'plane', 'cycle', 'speedLimit', 'speedLimitBound', 'diameter', 'tcp', 'planeFromAxisWord',
-      'spindle', 'toolSpindle', 'motion', 'path', 'arcDirection', 'radiusComp', 'compSide', 'lengthComp', 'exitSpeed', 'language', 'cycleReturn', 'callAfterMoves', 'spindleWord',
+      'spindle', 'toolSpindle', 'motion', 'path', 'arcDirection', 'radiusComp', 'compSide', 'lengthComp', 'exitSpeed', 'language', 'cycleReturn', 'callAfterMoves', 'spindleWord', 'home',
     ];
     const SCHEMA = ['kind', 'steps', 'returnBy', 'relativeDepth', 'leaves', 'defaults', 'feedOutZero'];
     const STEP = ['step', 'to', 'feed', 'mode', 'retract', 'back', 'reentry', 'retractAt', 'at'];

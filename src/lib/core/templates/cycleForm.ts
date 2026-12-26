@@ -39,14 +39,16 @@
 //     depends on a machine that is not chosen is refused, never guessed.
 //  4. **Writing back** (`applyCycleForm`): confirming without a change gives the block back
 //     byte for byte (the same lines: the caller makes no edit). A changed value rewrites only its
-//     word by the rules of `rewriteWord` (§6.4: the word's own number form, typed decimals kept).
+//     word by the rules of `rewriteWord` (§6.4: the word's own number form, typed decimals kept;
+//     a point typed into a word that counts steps without one is kept too).
 //     A value cleared on an optional word removes the word and one space next to it; clearing a
 //     required one is refused. **Present words keep their order; a new optional word is appended
 //     after the block's last parameter word, in the database's order**, written as typed (a point
 //     added where the word reads as a length, an angle or a feed and the profile's decimal point
-//     is significant, `min1`), with the block's own separator (a space, or none in a packed
-//     block), before a trailing comment. The new block is read again and every changed or added
-//     word must read back as the value typed, or the field is refused (`refused.noWord`).
+//     is significant, `min1`, and where the machine counts this feed in steps without one), with
+//     the block's own separator (a space, or none in a packed block), before a trailing comment.
+//     The new block is read again and every changed or added word must read back as the value
+//     typed, or the field is refused (`refused.noWord`).
 //  5. **Klartext** (`define` over several lines): a `Qnnn=` line changes after the `=` only; a
 //     new parameter is a new line `Qnnn=<value> ;<LABEL>` (the label in upper case, as the control
 //     writes it) indented like the block's other Q lines and inserted in the database's order;
@@ -96,7 +98,7 @@ import { blockEntries, isAxisWord, isFeedWord, paramOf, storedFeedNumber } from 
 import type { FieldSpec } from '$lib/core/forms/types';
 import { valueOf, WRITE_BACK_ERRORS } from '$lib/core/machines/numbers';
 import type { RewriteHow } from '$lib/core/nc/rewriteWord';
-import type { ResolvedClass } from '$lib/core/machines/types';
+import type { MachineParams, ResolvedClass } from '$lib/core/machines/types';
 import { parseNumber } from '$lib/core/nc/numbers';
 import { rewriteWord } from '$lib/core/nc/rewriteWord';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
@@ -551,33 +553,72 @@ function rewriteRow(line: string, row: InspectedWord, typed: string, view: Inspe
   if (fine) return { ok: false, reason: fine };
   const result = rewriteWord(line, row.token, typed, { ...row.how, cls: null });
   if (!result.ok) return result;
-  const valueText = result.text.slice(row.token.text.length - (row.token.valueText ?? '').length);
+  const head = row.token.text.length - (row.token.valueText ?? '').length;
+  let valueText = result.text.slice(head);
+  // The word's number form drops a bare typed point (`5.` into `Q4000`), which would make the value a count.
+  if (wanted?.hasPoint && !valueText.includes('.')) {
+    const { cls, params, units } = row.how;
+    if (pointChanges(valueText, cls, params, units) || (row.param && countedFeed(valueText, row.param, row, view))) valueText += '.';
+  }
   const why = checkValue(row, effectiveOf(valueText, row), view);
   if (why) return { ok: false, reason: why };
-  return { ok: true, text: result.text };
+  return { ok: true, text: result.text.slice(0, head) + valueText };
 }
 
-/** Whether a new word can need a point added (`newValueText`). */
-function writesPoints(profile: Profile): boolean {
-  return profile.syntax?.decimalPointSignificant === true || profile.addresses?.storedFeedMax !== undefined;
+/** The classes of a feed. */
+const FEED_CLASSES: readonly ResolvedClass[] = ['feedPerMin', 'feedPerRev', 'feedPerTooth', 'inverseTime'];
+
+/** Whether the point-less literal `typed` is worth another value than the same number with its point. */
+function pointChanges(typed: string, cls: ResolvedClass, params: MachineParams, units: 'mm' | 'inch'): boolean {
+  const lit = parseNumber(typed);
+  const pointed = parseNumber(`${typed}.`);
+  if (cls === null || cls === 'count' || !lit || !pointed || lit.hasPoint) return false;
+  return valueOf(lit, cls, params, units) !== valueOf(pointed, cls, params, units);
+}
+
+/**
+ * Whether a feed typed without a point is read in steps, and is the value typed once it has its
+ * point. A feed under a letter of its own (Brother `E`) has no class, so no reading says per
+ * minute or per revolution, nor that a machine is missing: it takes the point as soon as one of
+ * the two is counted in steps, without a machine on any preset, if the point settles it on all.
+ */
+function countedFeed(typed: string, param: CodeParam, row: InspectedWord | undefined, view: InspectView): boolean {
+  const how = row?.how;
+  if (!how) return false;
+  if (FEED_CLASSES.includes(how.cls)) return pointChanges(typed, how.cls, how.params, how.units);
+  if (how.cls !== null || param.unit !== 'feed') return false;
+  const presets = view.machine.source.numberInput === 'machine' ? [] : (view.profile.machineParams?.numberInput?.presets ?? []);
+  const machines: MachineParams[] = presets.length > 0 ? presets.map((p) => ({ ...how.params, numberInput: p.value })) : [how.params];
+  const pointed = parseNumber(`${typed}.`);
+  const classes = ['feedPerMin', 'feedPerRev'] as const;
+  if (!pointed) return false;
+  const asTyped = canonical(typed);
+  return (
+    classes.some((cls) => machines.some((m) => pointChanges(typed, cls, m, how.units))) &&
+    classes.every((cls) => machines.every((m) => canonical(valueOf(pointed, cls, m, how.units) ?? '') === asTyped))
+  );
 }
 
 /**
  * A new word's value as written: as typed, with a point where the profile's point is significant
- * and the word is a length, an angle or a feed (rule 4), and where the number would otherwise
- * pick a feed stored on the machine (`addresses.storedFeedMax`).
+ * and the word is a length, an angle or a feed (rule 4), where the machine counts this feed in
+ * steps without one although it reads the lengths as written (Haas settings 162 on and 77 off;
+ * the profile's flag speaks for the lengths only), and where the number would otherwise pick a
+ * feed stored on the machine (`addresses.storedFeedMax`).
  */
-function newValueText(typed: string, address: string, cls: ResolvedClass | undefined, profile: Profile): string {
+function newValueText(typed: string, param: CodeParam, row: InspectedWord | undefined, view: InspectView): string {
+  const { profile } = view;
   const lit = plainNumber(typed);
   if (!lit || lit.hasPoint) return typed;
-  const feeds: readonly ResolvedClass[] = ['feedPerMin', 'feedPerRev', 'feedPerTooth', 'inverseTime'];
+  const cls: ResolvedClass = row?.how?.cls ?? row?.value?.cls ?? null;
   // Read without the point it is a stored feed, which has no class.
-  if (isFeedWord(profile, address) && (cls === null || cls === undefined || feeds.includes(cls)) && storedFeedNumber(profile, typed) !== null) {
+  if (isFeedWord(profile, param.address) && (cls === null || FEED_CLASSES.includes(cls)) && storedFeedNumber(profile, typed) !== null) {
     return `${typed}.`;
   }
+  if (countedFeed(typed, param, row, view)) return `${typed}.`;
   if (profile.syntax?.decimalPointSignificant !== true) return typed;
-  const pointed: readonly ResolvedClass[] = ['length', 'angle', ...feeds];
-  return pointed.includes(cls ?? null) ? `${typed}.` : typed;
+  const pointed: readonly ResolvedClass[] = ['length', 'angle', ...FEED_CLASSES];
+  return pointed.includes(cls) ? `${typed}.` : typed;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -870,7 +911,7 @@ function canonical(text: string): string {
 
 /** The class each new word reads as, from a first composition of the block, so the point can be added (rule 4). */
 function withPoints(r: Reading, changes: readonly Change[], view: InspectView, after: ModalState | null, input: InspectInput, compose: (cs: readonly Change[]) => string[]): Change[] {
-  if (r.layout === 'call' || !writesPoints(view.profile)) return [...changes];
+  if (r.layout === 'call') return [...changes];
   const added = changes.filter((c) => c.current === '' && c.typed !== '');
   if (added.length === 0) return [...changes];
   const probe = compose(changes);
@@ -880,8 +921,7 @@ function withPoints(r: Reading, changes: readonly Change[], view: InspectView, a
   return changes.map((c) => {
     if (!added.includes(c)) return c;
     const row = again.reading.rows.get(upper(c.param.address));
-    const cls = row?.how?.cls ?? row?.value?.cls ?? null;
-    return { ...c, typed: newValueText(c.typed, c.param.address, cls, view.profile) };
+    return { ...c, typed: newValueText(c.typed, c.param, row, view) };
   });
 }
 
@@ -955,12 +995,12 @@ function insertCycle(form: CycleForm, values: Record<string, unknown>, input: In
 
   // A point where the word reads as a length, an angle or a feed (rule 4), from a first reading.
   let items = typed;
-  if (layout !== 'call' && writesPoints(view.profile)) {
+  if (layout !== 'call') {
     const first = readCycle(place(compose(items)), view, after);
     if (first && first.ok) {
       items = items.map((t) => {
         const row = first.reading.rows.get(upper(t.param.address));
-        return { ...t, text: newValueText(t.text, t.param.address, row?.how?.cls ?? row?.value?.cls ?? null, view.profile) };
+        return { ...t, text: newValueText(t.text, t.param, row, view) };
       });
     }
   }

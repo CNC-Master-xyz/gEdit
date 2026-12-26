@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-396 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 436 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file and the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+396 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 436 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file and the 275 of the [Brother](#brother-milling-added-with-d73) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 
@@ -22,9 +22,10 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Okuma machining centre | `okuma-mill.json` | 436 |
 | Haas milling | `haas.json` | 148 |
 | Mazak EIA/ISO milling | `mazak.json` | 126 |
-| **Total** | | **1106** |
+| Brother milling | `brother.json` | 275 |
+| **Total** | | **1381** |
 
-The 215 templates have their own page: [templates.md](templates.md).
+The 244 templates have their own page: [templates.md](templates.md).
 
 ## Added in the v1.2.0 NC fix round
 
@@ -675,3 +676,19 @@ differ between control generations; where they do, the description says so.
 | [ ] | Address texts | 11 | syntax note §2, §3 | The meaning of each letter; `E` is new. |
 | [ ] | Removed Fanuc codes (15) | 15 | syntax note §5.3 | That your control answers each with an alarm: `G4.1`, `G5.1`, `G5.4`, `G8`, `G25`, `G26`, `G28.2`, `G30.2`, `G41.3`, `G41.6`, `G42.6`, `G53.2`, `G53.6`, `G69.1`, `G92.1`. |
 | [ ] | Marks that make the commands refuse or leave blocks | (of the above) | [dialect limits](../../user/dialects.md#what-the-commands-do-on-mazak) | That none refuses or moves a block your programs need. |
+
+## Brother milling: added with D7.3
+
+File `brother.json`: 275 entries (204 new, 71 replacing a Fanuc entry), every one
+`"review": "pending"` (counted in the file). The manual pages are in
+[the syntax note](../syntax/syntax-brother.md), by section; the code file names none. Written
+from the CNC-C00 manuals of 2012 to 2014. Registered on the branch of step D7.3, not landed.
+
+| Done | Entries | Count | Source | What to check |
+|---|---|---|---|---|
+| [ ] | G codes | 112 | syntax note §3, §4 | Label, description, group and words. |
+| [ ] | M codes | 163 | syntax note §8 | Label and description. Which ones your machine has: the builder's and the optional ones differ. |
+| [ ] | Address texts | 18 | syntax note §2 | The meaning of each letter; `E` is new. |
+| [ ] | Removed Fanuc codes (52) | 52 | syntax note §3, §4 | That your control answers each with an alarm, among them `G20`, `G21`, `G43.4`, `G68.2`, `M29`. `M7` is removed because it does not switch coolant here, although the control accepts it. |
+| [ ] | Marks that make the commands refuse or leave blocks | (of the above) | [dialect limits](../../user/dialects.md#what-the-commands-do-on-brother) | That none refuses or moves a block your programs need. |
+| [ ] | Entries marked not verified | 2 | syntax note §11 | `G376` (the letter of the start angle cannot be read) and `M497` (the manuals contradict each other). |

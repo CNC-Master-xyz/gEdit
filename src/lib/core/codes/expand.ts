@@ -363,9 +363,12 @@ export function readDwell(raw: unknown, entry: CodeEntry, path: string, report: 
   const problems: string[] = [];
   for (const [key, value] of Object.entries(raw)) {
     if (key === 'seconds' || key === 'increments' || key === 'revolutions') {
-      const address = typeof value === 'string' ? value.trim().toUpperCase() : '';
-      if (!addresses.has(address)) problems.push(`${key} has to be the address of a parameter of ${entry.code}`);
-      else out[key] = address;
+      // One address, or a list where the control reads the time under more than one letter.
+      const list = (Array.isArray(value) ? value : [value]).map((a) => (typeof a === 'string' ? a.trim().toUpperCase() : ''));
+      if (list.length === 0 || !list.every((a) => addresses.has(a))) {
+        problems.push(`${key} has to be the address of a parameter of ${entry.code}, or a list of them`);
+      } else if (new Set(list).size < list.length) problems.push(`${key} names an address twice`);
+      else out[key] = Array.isArray(value) ? list : list[0];
     } else if (key === 'lines') {
       const lines = Array.isArray(value) ? value : null;
       if (lines === null || lines.length === 0 || !lines.every((l) => typeof l === 'string' && l.trim() !== '') || !lines.some((l) => (l as string).includes('{s}'))) {

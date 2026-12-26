@@ -504,15 +504,17 @@ matter of how the machine builder set up the changer, so gEdit offers two readin
 Tool life management can change the meaning again (the tool going back, or the next tool of
 a group), so the machine builder's documentation decides which reading is yours.
 
-## Haas and Mazak milling
+## Haas, Mazak and Brother milling
 
-These two are children of the Fanuc mill, each with number presets of its own. Haas has
+These three are children of the Fanuc mill, each with number presets of its own. Haas has
 **Setting 162 off** (assumed) and **on**, with setting 77 for feeds; Mazak has steps of 0.0001 mm
-(assumed), steps of 0.001 mm and whole millimetres, after parameter F91. What each preset does
-is in [Haas](dialects.md#the-haas-milling-profile) and
-[Mazak](dialects.md#the-mazak-eiaiso-milling-profile). Fanuc mill machines are offered for their
+(assumed), steps of 0.001 mm and whole millimetres, after parameter F91. Brother has whole units
+(assumed), the smallest step and a finer step, with a choice of its own for feeds. What each
+preset does is in [Haas](dialects.md#the-haas-milling-profile),
+[Mazak](dialects.md#the-mazak-eiaiso-milling-profile) and
+[Brother](dialects.md#the-brother-milling-profile). Fanuc mill machines are offered for their
 programs too, and your default Fanuc mill machine is used when the dialect has no default of its
-own: its number reading then replaces the dialect's, so give a Haas or Mazak machine a
+own: its number reading then replaces the dialect's, so give a Haas, Mazak or Brother machine a
 configuration of its own.
 
 ## The Fanuc lathe

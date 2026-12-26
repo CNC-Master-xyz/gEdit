@@ -860,12 +860,13 @@ fn the_position_after_a_hole_pattern_is_not_known() {
 /// Fanuc `K0` stores the cycle and drills nothing, or drills once where parameter K0D is 1 (0i-D
 /// parameter manual B-64310EN-01, page 219); the next block drills to its depth. As long as the
 /// position is not known, that hole is not placed, and its depth was left out of the range
-/// without a word. A `K0` without a position keeps the depth.
+/// without a word. The range shows the stored depth from the next hole on, and the hole still
+/// counts as not resolved. A `K0` without a position keeps the depth.
 #[test]
 fn the_depth_of_a_stored_cycle_is_open_as_long_as_its_holes_are() {
     let stored = ["G81 G98 X0. Y0. Z-15. R1. F100. K0", "X20.", "G80"];
     let (ranges, findings) = extents_of(FANUC, &stored);
-    assert_eq!(ranges, ["X 10 20 1", "Y 10 10 1", "Z -1 5 1"]);
+    assert_eq!(ranges, ["X 10 20 1", "Y 10 10 1", "Z -15 5 1"]);
     assert_eq!(findings, ["4 cycle"]);
 
     let stored = ["G81 G98 Z-15. R1. F100. K0", "X20.", "G80"];

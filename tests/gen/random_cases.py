@@ -125,6 +125,7 @@ OWN = {
     "fanuc-lathe": ["fanuc-lathe", "fanuc"],
     "haas": ["haas", "fanuc"],
     "mazak": ["mazak", "fanuc"],
+    "brother": ["brother", "fanuc"],
     "heidenhain-klartext": ["heidenhain"],
     "okuma-osp": ["okuma"],
     "okuma-osp-mill": ["okuma-osp-mill"],

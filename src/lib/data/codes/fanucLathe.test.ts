@@ -149,6 +149,7 @@ describe('the shipped Fanuc databases', () => {
   it('resolve without a problem, and hold the Fanuc dialects', () => {
     expect(problems).toEqual([]);
     expect(Object.keys(FILES).sort()).toEqual([
+      'brother',
       'fanuc',
       'fanuc-lathe',
       'fanuc-lathe-b',
@@ -262,6 +263,8 @@ describe('the shipped Fanuc databases', () => {
       callAfterMoves: [],
       // Whether S is a speed or a position of the spindle (Okuma machining centre G296, G297).
       spindleWord: [],
+      // An axis a code takes to its zero point by itself (Brother M410).
+      home: [],
     };
     for (const e of entriesOf(dialect)) {
       for (const [member, value] of Object.entries(e.sets ?? {})) {

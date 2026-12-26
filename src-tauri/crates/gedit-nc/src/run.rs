@@ -802,6 +802,11 @@ pub const REASON_LABEL: &[(&str, &str, &str)] = &[
         "returns through an intermediate point",
     ),
     (
+        "machine-distance",
+        "machine position written as a distance",
+        "machine positions written as distances",
+    ),
+    (
         "call",
         "subprogram or macro call",
         "subprogram or macro calls",

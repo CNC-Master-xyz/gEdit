@@ -482,6 +482,14 @@ function readSets(raw: unknown, path: string, report: (p: CodeDbProblem) => void
       else if (value !== false) report({ path: at, message: `${member} has to be true or false` });
       continue;
     }
+    if (member === 'home') {
+      const axes = Array.isArray(value) ? value.map((axis) => (typeof axis === 'string' ? axis.toUpperCase() : '')) : [];
+      if (axes.length === 0 || !axes.every((axis) => /^[A-Z]$/.test(axis))) {
+        report({ path: at, message: 'home has to be a list of axis letters' });
+      } else if (new Set(axes).size < axes.length) report({ path: at, message: 'home names an axis twice' });
+      else out.home = axes;
+      continue;
+    }
     const allowed = (SETS_VALUES as Record<string, readonly string[] | undefined>)[member];
     if (allowed === undefined) {
       report({ path: at, message: `${member} is not something a code sets` });

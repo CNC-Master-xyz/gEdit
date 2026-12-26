@@ -771,7 +771,7 @@ describe('every NC fixture', () => {
   }
 });
 
-// D7.2: Haas and Mazak are children of the Fanuc mill profile. A program that holds nothing only
+// D7.2, D7.3: Haas, Mazak and Brother are children of the Fanuc mill profile. A program that holds nothing only
 // their control writes is a Fanuc program: their marker lines must not be found in any of the
 // Fanuc mill fixtures, and neither child takes such a program, even when it is the profile in use.
 describe('a plain Fanuc program stays Fanuc beside its children', () => {
@@ -782,7 +782,7 @@ describe('a plain Fanuc program stays Fanuc beside its children', () => {
     expect(fanucMill.filter(([rel]) => rel.startsWith('nc/fanuc/')).length).toBeGreaterThan(5);
   });
 
-  describe.each(['haas', 'mazak'])('%s', (id) => {
+  describe.each(['haas', 'mazak', 'brother'])('%s', (id) => {
     const child = BUILTINS.find((cp) => cp.profile.id === id)!;
     const inherited = new Set(parent.re.detectContent.map((rule) => `${rule.weight} ${rule.re.source}`));
     const markers = child.re.detectContent.filter((rule) => !inherited.has(`${rule.weight} ${rule.re.source}`));

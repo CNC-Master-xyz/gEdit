@@ -337,6 +337,10 @@ describe('P4b: the dwell form drops whole (CODE-4)', () => {
     ['lines without {s}', { lines: ['DWELL 1'] }],
     ['lines with a blank line', { lines: ['DWELL {s}', ' '] }],
     ['an empty dwell', {}],
+    ['an empty list of addresses', { seconds: [] }],
+    ['a list with an address that is no parameter', { seconds: ['P', 'X'] }],
+    ['a list with a number', { increments: ['P', 5] }],
+    ['a list that names an address twice', { revolutions: ['P', 'p'] }],
     ['a dwell that is not an object', 'P'],
   ])('for %s', (_name, dwell) => {
     const { db, problems } = load([{ ...g4, dwell }]);
@@ -376,6 +380,13 @@ describe('P4b: the cycle return and the dwell form', () => {
     const spos = load([{ code: 'SPOS', label: 'Oriented stop', orient: true }]);
     expect(spos.problems).toEqual([]);
     expect(spos.db.codes[0].orient).toBe(true);
+    // More than one letter for the same time (Brother `G4` P and X).
+    const both = load([{ ...g4, dwell: { seconds: [' p', 'x'] } }]);
+    expect(both.problems).toEqual([]);
+    expect(both.db.codes[0].dwell).toEqual({ seconds: ['P', 'X'] });
+    const each = load([{ ...g4, dwell: { increments: ['P'], revolutions: ['X'] } }]);
+    expect(each.problems).toEqual([]);
+    expect(each.db.codes[0].dwell).toEqual({ increments: ['P'], revolutions: ['X'] });
     const broken = load([{ ...g4, dwell: { seconds: 'F' } }]);
     expect(broken.db.codes[0].dwell).toBeUndefined();
     expect(broken.problems.map((p) => p.path)).toEqual(['codes[0].dwell']);

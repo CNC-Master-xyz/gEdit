@@ -41,6 +41,7 @@ describe('built-in code databases', () => {
     // M6 adds the two Fanuc lathe databases: the system-A one a lathe document reads, and
     // the system-B variant a machine can switch to (AD-17, AD-31).
     expect(Object.keys(BUILTIN_CODE_DB_JSON).sort()).toEqual([
+      'brother',
       'fanuc',
       'fanuc-lathe',
       'fanuc-lathe-b',
@@ -356,6 +357,29 @@ describe('loadCodeDb', () => {
     });
     expect(db.codes.map((e) => e.sets?.spindleWord ?? null)).toEqual(['angle', 'speed', null]);
     expect(problems.map((p) => p.path)).toEqual(['codes[2].sets.spindleWord']);
+  });
+
+  it('reads the axes a code takes to their zero point, in capital letters', () => {
+    const problems: CodeDbProblem[] = [];
+    const db = loadCodeDb(
+      {
+        dialect: 'test',
+        version: 1,
+        addresses: {},
+        codes: [
+          { code: 'M410', label: 'Pallet change', sets: { home: ['z'] } },
+          { code: 'M411', label: 'Pallet change', sets: { home: ['X', 'Z'], cycle: 'cancel' } },
+          { code: 'M412', label: 'Wrong', sets: { home: 'Z' } },
+          { code: 'M413', label: 'Wrong', sets: { home: [] } },
+          { code: 'M414', label: 'Wrong', sets: { home: ['Z1'] } },
+          { code: 'M415', label: 'Wrong', sets: { home: ['Z', 5] } },
+          { code: 'M416', label: 'Wrong', sets: { home: ['Z', 'z'] } },
+        ],
+      },
+      (p) => problems.push(p),
+    );
+    expect(db.codes.map((e) => e.sets ?? null)).toEqual([{ home: ['Z'] }, { home: ['X', 'Z'], cycle: 'cancel' }, null, null, null, null, null]);
+    expect(problems.map((p) => p.path)).toEqual([2, 3, 4, 5, 6].map((i) => `codes[${i}].sets.home`));
   });
 
   it('copies callAfterMoves', () => {
@@ -699,8 +723,9 @@ describe('the database against the rest of the app', () => {
 
   it('has a group name for every group the databases use', () => {
     // M8 integration: the turning databases too. Their `turret` and `lap` entries are
-    // still `verify`, but the name is shown the day one of them is confirmed.
-    for (const { db } of [fanuc, heidenhain, okuma, sinumerik]) {
+    // still `verify`, but the name is shown the day one of them is confirmed. D7.3: every built-in
+    // database, so that a new dialect cannot show a raw group id in the hover help.
+    for (const db of Object.values(resolveCodeDbs(BUILTIN_CODE_DB_JSON))) {
       for (const entry of db.codes) {
         if (entry.group === undefined) continue;
         const key = `assistant.group.${entry.group}`;

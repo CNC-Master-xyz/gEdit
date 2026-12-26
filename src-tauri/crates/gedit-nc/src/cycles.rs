@@ -29,7 +29,7 @@ use crate::decimal::{Context, Decimal, Rounding};
 use crate::json::Json;
 use crate::lex::{self, Kind, Token};
 use crate::modal::{self, GroupValue, ModalInterpreter};
-use crate::path::{self, OrdMap, PathTracker, Positions, Step};
+use crate::path::{self, OrdMap, PathTracker, Positions, Step, CYCLE_MODE, RETURN_MODE};
 
 // ---------------------------------------------------------------------------
 // The vocabulary (the same lists as src/lib/core/codes/expand.ts)
@@ -562,6 +562,24 @@ pub fn dwell_form_of(entry: Option<&Json>) -> Option<&Json> {
     }
 }
 
+/// The addresses (upper case) a member of `CodeEntry.dwell` names: one, or a list where the
+/// control reads the time under more than one letter (Brother `G4` P and X). The first is the
+/// one a dwell is written with.
+pub fn dwell_addresses(form: &Json, member: &str) -> Vec<String> {
+    let value = form.get(member);
+    let one = std::slice::from_ref(value);
+    let list = if value.as_str().is_some() {
+        one
+    } else {
+        value.items()
+    };
+    list.iter()
+        .filter_map(|text| text.as_str())
+        .filter(|text| !text.is_empty())
+        .map(str::to_uppercase)
+        .collect()
+}
+
 /// Address (upper case) -> role of every parameter of the entry that has one.
 pub fn roles_of(entry: Option<&Json>) -> OrdMap<&'static str> {
     let mut out = OrdMap::new();
@@ -731,6 +749,10 @@ struct Database {
     roles: HashMap<usize, OrdMap<&'static str>>,
 }
 
+/// A word of the drilling data in force: the token, its line, and whether it was written as a
+/// distance (`G91`).
+type Kept = (Token, i64, bool);
+
 /// A Klartext definition or a `MCALL` cycle: (code, line, {address: token}).
 type Data = (String, i64, OrdMap<Token>);
 
@@ -739,7 +761,7 @@ type Data = (String, i64, OrdMap<Token>);
 struct Memory {
     step_key: Option<(usize, i64, usize, String)>,
     result: (Vec<Hole>, Vec<CycleRefusal>),
-    words: OrdMap<(Token, i64)>,
+    words: OrdMap<Kept>,
     initial: Option<Decimal>,
     initial_token: Option<Token>,
     defining: Option<Data>,
@@ -748,6 +770,9 @@ struct Memory {
     z: Option<Decimal>,
     z_token: Option<Token>,
     shift: OrdMap<Decimal>,
+    /// The last repeat count of 0 with a position, and its line: where the tool stands after
+    /// it is not known.
+    nowhere: Option<(String, i64)>,
     comp_on: Option<bool>,
     straight: Vec<String>,
     last: Option<CycleRead>,
@@ -885,6 +910,35 @@ pub fn levels_of(
     incremental: bool,
     return_mode: Option<&str>,
 ) -> Result<OrdMap<Decimal>, CycleError> {
+    levels_in(
+        schema,
+        values,
+        start,
+        LevelModes {
+            r_plane: incremental,
+            depth: incremental,
+        },
+        return_mode,
+    )
+}
+
+/// Whether the R point and the depth of a cycle are distances (`G91`): each as it was when
+/// the word was written. A cycle written under `G90` keeps its levels where `G91` moves on
+/// from hole to hole (Fanuc 30i-B B-64484EN-2 p. 85, N023 and N024).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct LevelModes {
+    r_plane: bool,
+    depth: bool,
+}
+
+/// [`levels_of`], with a distance mode for each of the two levels.
+fn levels_in(
+    schema: &Json,
+    values: &OrdMap<Decimal>,
+    start: &Decimal,
+    modes: LevelModes,
+    return_mode: Option<&str>,
+) -> Result<OrdMap<Decimal>, CycleError> {
     let z = zero();
     let mut out = OrdMap::new();
     out.insert("start", start.clone());
@@ -902,7 +956,7 @@ pub fn levels_of(
         ));
     }
     if let Some(r_plane) = values.get("r-plane") {
-        let level = if incremental {
+        let level = if modes.r_plane {
             add(start, r_plane)
         } else {
             r_plane.clone()
@@ -957,7 +1011,7 @@ pub fn levels_of(
         }
         _ => {
             if let Some(depth) = depth {
-                if incremental {
+                if modes.depth {
                     let r_plane = match out.get("r-plane") {
                         Some(r_plane) => r_plane.clone(),
                         None => {
@@ -1481,8 +1535,19 @@ fn after(
     if tracker.interp.active_cycle().is_none() {
         // The cycle is cancelled (`G80`, a motion code): its drilling data with it.
         memory.words.clear();
+        memory.nowhere = None;
         memory.initial = None;
         memory.initial_token = None;
+    }
+    if tracker.follows_ways() {
+        let words = memory.words.iter();
+        let data: Vec<String> = words
+            .map(|(address, (token, line, _))| format!("{} {} {}", address, text_of(token), line))
+            .collect();
+        let fresh =
+            !memory.words.is_empty() && memory.words.iter().all(|(_, kept)| kept.1 == step.line);
+        let certain = ran && result.1.is_empty() && !result.0.is_empty();
+        tracker.set_drill(memory.z.as_ref(), data.join(" "), fresh, certain);
     }
 }
 
@@ -1608,6 +1673,8 @@ struct Block<'t, 'a> {
     schema: Option<&'a Json>,
     call_shift: Option<Decimal>,
     call_point: OrdMap<usize>,
+    /// How the levels of a cycle written as words are read.
+    modes: LevelModes,
 }
 
 impl<'t, 'a> Block<'t, 'a> {
@@ -1647,6 +1714,7 @@ impl<'t, 'a> Block<'t, 'a> {
             schema: None,
             call_shift: None,
             call_point: OrdMap::new(),
+            modes: LevelModes::default(),
         }
     }
 
@@ -1667,6 +1735,26 @@ impl<'t, 'a> Block<'t, 'a> {
                 detail: detail.clone(),
             })
             .collect()
+    }
+
+    /// Where the tool stands before the block on an axis of the plane; `None` where a jump, a
+    /// loop or a block that can be skipped leaves it elsewhere. A block that writes increments
+    /// moves by them wherever it starts.
+    fn before(&self, axis: &str, incremental: bool) -> Option<&'t Decimal> {
+        if self.tracker.follows_ways() && !incremental && self.step.unsure.contains(axis) {
+            return None;
+        }
+        position(&self.step.before, axis)
+    }
+
+    /// The axis of the plane whose position is not known, and the count of 0 that left it so.
+    fn nowhere(&self, axis: &str) -> String {
+        match &self.memory.nowhere {
+            Some((repeat, line)) if !self.step.unsure.contains(axis) => {
+                format!("{}, not known after {} on line {}", axis, repeat, line)
+            }
+            _ => axis.to_string(),
+        }
     }
 
     /// A tracker position (report units) in the block's units.
@@ -2013,24 +2101,39 @@ impl<'t, 'a> Block<'t, 'a> {
             let surface = values.get("surface").cloned().expect("a surface");
             values.insert("surface", add(&surface, &shift));
         }
+        if let Some(mode) = self.step.ways.modes.iter().copied().find(|mode| {
+            let data = &self.memory.words;
+            match *mode {
+                CYCLE_MODE => data.is_empty() || data.iter().any(|(_, kept)| kept.1 != step.line),
+                RETURN_MODE => is(schema.get("returnBy"), "code"),
+                _ => true,
+            }
+        }) {
+            self.refuse(
+                "start-unknown",
+                format!(
+                    "the {} is not the same on every way to this block",
+                    path::WAY_MODES[mode]
+                ),
+            );
+        }
         let return_mode = self.return_mode(schema);
         if !self.found.is_empty() {
             return Ok(Vec::new());
         }
-        let levels = levels_of(schema, &values, &start_level, incremental, return_mode)?;
+        let levels = levels_in(schema, &values, &start_level, self.modes, return_mode)?;
         self.check_levels(schema, &levels, &values);
         if !self.found.is_empty() {
             return Ok(Vec::new());
         }
         let mut holes = Vec::new();
         let mut z = Some(start_z);
-        let before = step.before.clone();
         let mut here: OrdMap<Option<Decimal>> = OrdMap::new();
         for axis in PLANE_AXES {
             // A cycle written as words or called at a point moves to its hole; any other runs
             // where the block's own move left the tool.
             let value = if form == "word" || approach.is_some() {
-                self.plane(position(&before, axis), axis)
+                self.plane(self.before(axis, incremental), axis)
             } else {
                 positions.first().and_then(|p| p.0.get(axis).cloned())
             };
@@ -2219,9 +2322,13 @@ impl<'t, 'a> Block<'t, 'a> {
             }
             own.push(at);
         }
-        let mut data: OrdMap<(Token, i64)> = self.memory.words.clone();
+        let distances = self.interp().distance() == "incremental";
+        let mut data: OrdMap<Kept> = self.memory.words.clone();
         for (address, at) in block.iter() {
-            data.insert(address, (self.token(*at).clone(), self.step.line));
+            data.insert(
+                address,
+                (self.token(*at).clone(), self.step.line, distances),
+            );
         }
         let mut kept = OrdMap::new();
         for (address, value) in data.iter() {
@@ -2234,12 +2341,38 @@ impl<'t, 'a> Block<'t, 'a> {
         // Data another cycle code left is no value of this cycle.
         let mut words = OrdMap::new();
         let mut lines = OrdMap::new();
-        for (address, (token, line)) in data.iter() {
+        let mut levels: [Option<Kept>; 2] = [None, None];
+        for (address, kept) in data.iter() {
             if params.contains(address)
                 && (roles.get(address) != Some(&"position") || block.contains_key(address))
             {
-                words.insert(address, token.clone());
-                lines.insert(address, *line);
+                words.insert(address, kept.0.clone());
+                lines.insert(address, kept.1);
+                match roles.get(address).copied() {
+                    Some("r-plane") => levels[0] = Some(kept.clone()),
+                    Some("depth") => levels[1] = Some(kept.clone()),
+                    _ => {}
+                }
+            }
+        }
+        let [r_plane, depth] = levels;
+        self.modes = LevelModes {
+            r_plane: r_plane.as_ref().is_some_and(|kept| kept.2),
+            depth: depth.as_ref().is_some_and(|kept| kept.2),
+        };
+        if let (Some(r_plane), Some(depth)) = (r_plane, depth) {
+            if depth.2 && !r_plane.2 && r_plane.1 > depth.1 {
+                // A depth measured from an R point the program has put elsewhere since, in the
+                // other distance mode. No manual says from which of the two it counts.
+                self.refuse(
+                    "param-unknown",
+                    format!(
+                        "{} (line {}), a distance from the R point before {}",
+                        text_of(&depth.0),
+                        depth.1,
+                        text_of(&r_plane.0)
+                    ),
+                );
             }
         }
         (words, lines)
@@ -2597,6 +2730,9 @@ impl<'t, 'a> Block<'t, 'a> {
 
     /// Where the tool stands on the tool axis when the block starts (block units).
     fn tool_level(&self) -> Option<Decimal> {
+        if self.step.ways.level {
+            return None;
+        }
         let mut value = position(&self.step.before, TOOL_AXIS).cloned();
         if value.is_none() && self.step.levels.contains(TOOL_AXIS) {
             value = self.memory.z.clone();
@@ -2686,6 +2822,7 @@ impl<'t, 'a> Block<'t, 'a> {
             if count == 0 && !plane_words.is_empty() {
                 // Fix batch 1 (Q1): a repeat count of 0 with a position. Not guessed.
                 let repeat = text_of(self.words.get("repeat").expect("a repeat word"));
+                self.memory.nowhere = Some((repeat.clone(), step.line));
                 self.refuse(
                     "call-form",
                     format!("{} with a position in the same block", repeat),
@@ -2696,7 +2833,7 @@ impl<'t, 'a> Block<'t, 'a> {
             let mut step_by: OrdMap<Decimal> = OrdMap::new();
             for axis in PLANE_AXES {
                 let read = read_of(axis);
-                let base = self.plane(position(&step.before, axis), axis);
+                let base = self.plane(self.before(axis, incremental), axis);
                 match read {
                     Some(read) if plane_words.contains(&read.token) => {
                         let value = match &read.value {
@@ -2721,7 +2858,7 @@ impl<'t, 'a> Block<'t, 'a> {
                             match &base {
                                 Some(base) => step_by.insert(axis, sub(&target, base)),
                                 None => {
-                                    self.refuse("start-unknown", axis);
+                                    self.refuse("start-unknown", self.nowhere(axis));
                                     continue;
                                 }
                             }
@@ -2729,7 +2866,7 @@ impl<'t, 'a> Block<'t, 'a> {
                     }
                     _ => match base {
                         Some(base) => first.insert(axis, base),
-                        None => self.refuse("start-unknown", axis),
+                        None => self.refuse("start-unknown", self.nowhere(axis)),
                     },
                 }
             }
@@ -3393,7 +3530,7 @@ pub fn memory_view(tracker: &PathTracker) -> Json {
             memory
                 .words
                 .iter()
-                .map(|(a, (t, line))| {
+                .map(|(a, (t, line, _))| {
                     Json::Arr(vec![Json::from(a), token_view(t), Json::Int(*line)])
                 })
                 .collect(),

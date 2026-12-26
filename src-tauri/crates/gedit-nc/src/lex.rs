@@ -257,6 +257,8 @@ pub struct Patterns {
     pub free_text: Vec<Regex>,
     pub call_targets: Option<Regex>,
     pub tool_trigger: Option<Regex>,
+    /// `toolCall.next`: the word of a tool change that selects the tool after this one.
+    pub tool_next: Option<Regex>,
     pub tool_ignore: Option<Regex>,
     pub tool: Option<Regex>,
     pub program_start: Vec<Regex>,
@@ -463,6 +465,7 @@ pub fn compile_profile(profile: &Json) -> Result<CompiledProfile, String> {
         flags,
     )?);
     patterns.tool_ignore = compile_optional(tool_call.get("ignore"), "toolCall.ignore", flags)?;
+    patterns.tool_next = compile_optional(tool_call.get("next"), "toolCall.next", flags)?;
     patterns.tool = Some(compile_pattern(
         tool_call.get("tool"),
         "toolCall.tool",

@@ -1,0 +1,148 @@
+{
+  "id": "brother",
+  "extends": "fanuc-gcode",
+  "name": "Brother CNC-C00 milling",
+  "shortName": "Brother",
+  "version": 1,
+  "machineType": "mill",
+  "codes": "brother",
+  "files": { "filterName": "Brother G-Code" },
+  "detect": {
+    "content": [
+      { "pattern": "^(?=(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])T\\d{1,3}(?![\\d.]))(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])G100(?![\\d.])", "weight": 8 },
+      { "pattern": "^(?=(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])G1?4[34](?![\\d.]))(?=(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])H\\d)(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])G100(?![\\d.])", "weight": 8 },
+      { "pattern": "^(?=(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])G0*[01](?![\\d.]))(?=(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])X[-+]?[.\\d])(?=(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])Y[-+]?[.\\d])(?=(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])S\\d)(?=(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])M0*[34](?!\\d))(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])G100(?![\\d.])", "weight": 8 },
+      { "pattern": "^(?=(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])R[-+]?[.\\d])(?=(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])S\\d)(?=(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])[IJ][.\\d])(?!(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])F)(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])G2?7[78](?![\\d.])", "weight": 8 },
+      { "pattern": "^(?=(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])R[-+]?[.\\d])(?=(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])Q[-+]?[.\\d])(?=(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])E[.\\d])(?=(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])[IJ][.\\d])(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])G17[78](?![\\d.])", "weight": 8 },
+      { "pattern": "^(?=(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])X[-+]?[.\\d])(?=(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])Y[-+]?[.\\d])(?=(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])Q[1-4](?![\\d.]))(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])G168(?![\\d.])", "weight": 8 },
+      { "pattern": "^(?=(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])L31(?![\\d.]))(?=(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])P[1-8](?![\\d.]))(?:[^(]*\\([^)]*\\))*[^(]*?(?<![A-Z])G210(?![\\d.])", "weight": 8 },
+      { "pattern": "^\\s*%\\s*$", "weight": 5 },
+      { "pattern": "^\\s*[O:]\\d{1,8}(?!\\d)", "weight": 5 },
+      { "pattern": "^\\s*N\\d+", "weight": 1 },
+      { "pattern": "^\\s*(N\\d+\\s*)?[GM]\\d{1,3}(\\.\\d)?(?![\\d.])", "weight": 1 },
+      { "pattern": "^\\s*\\([^)]*\\)\\s*$", "weight": 1 },
+      { "pattern": "(?<![A-Z])M0*6(?!\\d)", "weight": 3 },
+      { "pattern": "(?<![A-Z])G0*4[34](?:\\.4)?(?![\\d.])(?=[^(]*H\\d)", "weight": 3 },
+      { "pattern": "(?<![A-Z])G0*17(?![\\d.])", "weight": 1 },
+      { "pattern": "(?<![A-Z])Y[-+]?\\.?\\d", "weight": 1 }
+    ],
+    "priority": -1
+  },
+  "syntax": {
+    "blockSkip": { "levels": false },
+    "decimalPointSignificant": false,
+    "maxLineLength": 128,
+    "maxMCodes": 3,
+    "tcpTableCoordinates": false,
+    "tcpTableSetting": ""
+  },
+  "addresses": { "axes": ["X", "Y", "Z", "A", "B", "C"] },
+  "toolCall": {
+    "trigger": "(?<![A-Z])(?:M0*6|G0*100)(?![\\d.])",
+    "next": "(?<![A-Z])L(?<tool>\\d+|[#\\[]\\S*)"
+  },
+  "program": { "callsAfterEnd": true },
+  "outline": [
+    { "kind": "program", "pattern": "^\\s*[O:](?<name>\\d+)" },
+    { "kind": "comment", "pattern": "^\\s*\\((?<text>[^)]*)\\)\\s*$" },
+    { "kind": "stop", "pattern": "(?<![A-Z])M0*[01](?!\\d)" },
+    { "kind": "subprogram-call", "pattern": "(?<![A-Z])(?<text>M0*98(?:\\s*[PHL]\\d+)+|G0*6[56]\\s*P\\d+(?:\\s*L\\d+)?)" },
+    { "kind": "end", "pattern": "(?<![A-Z])M0*(?:30|2|99)(?!\\d)" }
+  ],
+  "numbering": {
+    "references": [
+      { "trigger": "(?<![A-Z])M\\s*0*99(?!\\d)", "addresses": ["P"], "program": "caller" },
+      { "trigger": "^(?![^(]*(?<![A-Z])P)(?=[^(]*H\\s*\\d)[^(]*(?<![A-Z])M\\s*0*98(?!\\d)", "addresses": ["H"] },
+      { "trigger": "^(?=[^(]*(?<![A-Z])P)(?=[^(]*H\\s*\\d)[^(]*(?<![A-Z])M\\s*0*98(?!\\d)", "addresses": ["H"], "rewrite": false, "program": "called" },
+      { "trigger": "(?<![A-Z])GOTO", "addresses": ["GOTO"] }
+    ],
+    "calls": [
+      { "trigger": "(?<![A-Z])M\\s*0*98(?!\\d)", "address": "P", "repeatAddress": "L", "localAddress": "H" },
+      { "trigger": "(?<![A-Z])G\\s*0*6[56](?![\\d.])", "address": "P" },
+      { "trigger": "(?<![A-Z])M\\s*0*96(?!\\d)", "address": "P", "interrupt": true }
+    ]
+  },
+  "machineParams": {
+    "numberInput": {
+      "default": "whole-units",
+      "presets": [
+        {
+          "id": "whole-units",
+          "label": "Whole units (Program unit 0, the factory setting): X50 and X50. are both 50 mm, F200 is 200 mm/min, G4 P500 waits 500 seconds",
+          "source": "syntax-brother.md §2.1",
+          "verify": true,
+          "value": {
+            "mode": "calculator",
+            "incrementMm": "0.001",
+            "incrementInch": "0.0001",
+            "incrementDeg": "0.001",
+            "incrementSec": "0.001",
+            "classes": {
+              "feedPerMin": { "mode": "increment", "increment": "1", "incrementInch": "1" },
+              "feedPerRev": { "mode": "increment", "increment": "1", "incrementInch": "1" }
+            }
+          }
+        },
+        {
+          "id": "smallest-step",
+          "label": "Smallest step (Program unit and Program feed rate unit 1): X50 is 0.050 mm, X50. is 50 mm, F200 is 2 mm/min, G4 P500 waits 0.5 seconds",
+          "source": "syntax-brother.md §2.1",
+          "verify": true,
+          "value": {
+            "mode": "increment",
+            "incrementMm": "0.001",
+            "incrementInch": "0.0001",
+            "incrementDeg": "0.001",
+            "incrementSec": "0.001",
+            "classes": {
+              "feedPerMin": { "mode": "increment", "increment": "0.01", "incrementInch": "0.001" },
+              "feedPerRev": { "mode": "increment", "increment": "0.0001", "incrementInch": "0.00001" }
+            }
+          }
+        },
+        {
+          "id": "fine-step",
+          "label": "Smallest step on a control with the option for finer steps: X50 is 0.0050 mm, X50. is 50 mm, F200 is 0.2 mm/min, G4 P500 waits 0.5 seconds",
+          "source": "syntax-brother.md §2.1",
+          "verify": true,
+          "value": {
+            "mode": "increment",
+            "incrementMm": "0.0001",
+            "incrementInch": "0.00001",
+            "incrementDeg": "0.0001",
+            "incrementSec": "0.001",
+            "classes": {
+              "feedPerMin": { "mode": "increment", "increment": "0.001", "incrementInch": "0.0001" },
+              "feedPerRev": { "mode": "increment", "increment": "0.00001", "incrementInch": "0.000001" }
+            }
+          }
+        }
+      ],
+      "pointlessFeeds": {
+        "default": "as-number-input",
+        "source": "syntax-brother.md §2.1",
+        "verify": true,
+        "choices": [
+          { "value": "as-number-input", "label": "As the number input says" },
+          {
+            "value": "whole-units",
+            "label": "Whole units (Program feed rate unit 0): F200 is 200 mm/min, F1 is 1 mm per revolution",
+            "classes": { "feedPerMin": {"increment": "1", "incrementInch": "1"}, "feedPerRev": {"increment": "1", "incrementInch": "1"} }
+          },
+          {
+            "value": "smallest-step",
+            "label": "Smallest step (Program feed rate unit 1): F200 is 2 mm/min, F2500 is 0.25 mm per revolution",
+            "classes": { "feedPerMin": {"increment": "0.01", "incrementInch": "0.001"}, "feedPerRev": {"increment": "0.0001", "incrementInch": "0.00001"} }
+          },
+          {
+            "value": "fine-step",
+            "label": "Smallest step with the option for finer steps: F200 is 0.2 mm/min, F25000 is 0.25 mm per revolution",
+            "classes": { "feedPerMin": {"increment": "0.001", "incrementInch": "0.0001"}, "feedPerRev": {"increment": "0.00001", "incrementInch": "0.000001"} }
+          }
+        ]
+      }
+    },
+    "variants": []
+  },
+  "compare": { "keepComments": ["^\\s*[O:]\\d+", "#\\s*(?:30(?:00|06)|6000)\\s*=", "\\([^)]*%"] }
+}

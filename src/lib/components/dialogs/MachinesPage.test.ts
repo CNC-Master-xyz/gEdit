@@ -363,6 +363,7 @@ describe('Add', () => {
       'fanuc-gcode',
       'haas',
       'mazak',
+      'brother',
       'fanuc-lathe',
       'okuma-osp',
       'okuma-osp-mill',

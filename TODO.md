@@ -1,6 +1,6 @@
 # TODO
 
-The open items of gEdit, and only those. Last updated 2026-12-25, with the control help round (templates and code entries written from the manuals) and the command faults found while step D7 was reviewed.
+The open items of gEdit, and only those. Last updated 2026-12-26, with the command changes of step D7.3 (Brother) and the faults they closed.
 
 - The release of v1.2.0 followed [the finish plan](docs/planning/v1.2-finish.md): part A was the session, part B the owner's test of the release build. Part C is what stays marked after the tag, part D what comes after.
 - The list as it stood on 2026-10-28, with its history of finished items, is [archived](docs/planning/archive/todo-2026-10.md). Nothing in it is open work unless it is repeated here or in part D of the finish plan.
@@ -45,6 +45,17 @@ Fixed with [step D7.2](docs/planning/more-dialects.md#d72-haas-milling-and-mazak
 - [x] **Remove Comments removed comments the control reads** (`#3000`, `#3006`, `MSG`, `G215`, `*RO*`, `*HD*`).
 - [ ] **Sinumerik full circle with `TURN=`** (start = end): `G3 X10 Y0 I-10 J0 TURN=2`: Time counts 2 turns, the Backplot draws 3.
 - [ ] **A stored Fanuc cycle without a position** (`G81 Z-15. R1. F100. K0`) on a machine with parameter K0D = 1: the hole at the present position is not reported.
+
+Found with [step D7.3](docs/planning/more-dialects.md#d73-brother-and-hurco-nc) in the shipped dialects, now fixed except the last (a `/` separates blocks):
+
+- [x] **A stored cycle continued under `G91`** (Fanuc and its children): `G0 X0. Y0. Z50.` / `G99 G81 X10. Y5. Z-10. R2. F300.` / `G91 X10. K3` / `G90 G80`: Expand Drilling Cycles reads the stored `R2.` and `Z-10.` as distances from the present height and writes holes from Z52 to Z42 instead of R2 to Z-10; Extents says the same. Keep the stored `R` and `Z` in the distance mode they were written in, or refuse a change of mode inside a cycle.
+- [x] **The return level at a jump target** in Expand Drilling Cycles (write out cycles): `G0 Z100.` / `GOTO100` / `G0 Z5.` / `N100 G98 G81 X10. Y5. Z-10. R2. F300.` / `X20.` / `G80`: the holes return to Z5, the control returns to Z100. The same in a subprogram behind `M30`. Treat Z as unknown at a block that a jump, a call or a return reaches.
+- [x] **`G53` under `G91`:** `G91 G53 X10.` / `G90 G0 X5. Y5.`, Mirror X leaves `G53 X10.` with a note that calls it a machine position; it has to be `X-10.` (Rotate the same). Read the block as an incremental move, or refuse.
+- [x] **Scale Feed Rates with whole-unit positions, feeds in steps and a fixed number of decimals** (Haas, setting 162 on and 77 off): `F1000001` at 95.5 % with 1 decimal becomes `F955001.0`. The decision whether a value may gain a point has to follow the reading of the feed, not of the positions.
+- [ ] **`G91` with `G53`, `G153` or `SUPA` on Sinumerik** (`G91 G53 X10.`): Rotate and Mirror leave the block as before. No manual statement was found on what the control does with a distance there.
+- [ ] **Scale Spindle Speed with a fixed number of decimals** can write `S956.0` (one decimal chosen): left unchanged.
+- [x] **Edit Cycle, feed fields** (Haas, setting 162 on and 77 off): a typed `200` was written `F200`, which the control reads as 0.02 mm/min. A new feed now gets its point where the machine counts feeds in steps, and a point typed into a value written without one is kept (Fanuc IS-B in increments: `5.` over `Q4000` became `Q5`).
+- [ ] **Edit Cycle on the Okuma machining centre:** an `FA` value added to a `G85` block was refused ("could not be written into the block"). A refusal, not a wrong value; not checked whether it is older than the decimal-point fix.
 
 Checked and found right: `G65` and `G66` (refused), a motion code after a cycle code in one block, Sinumerik `TURN=3`, Klartext cycle 8 and Sinumerik `MIRROR` cancelled per axis.
 
@@ -149,12 +160,39 @@ Dialects `haas` and `mazak` ([D7.2](docs/planning/more-dialects.md#d72-haas-mill
 - [ ] **Mazak spirals are coloured as a straight feed move:** `G2.1 X30. Y0. I-20. J0. P1`.
 - [ ] **A rotary position after a local call is unknown** (all Fanuc-family mills): `M98 H500` / `N500 G1 X10.` with a rotary axis; Rotate and Mirror refuse behind it until `A`, `B` or `C` is written.
 
+## Brother, still open
+
+Dialect `brother` ([D7.3](docs/planning/more-dialects.md#d73-brother-and-hurco-nc)); nothing was tried on a machine, and no program written by a CAM system for this control was available. A `/` separates blocks.
+
+- [x] **Registration:** profile and code file, test lists, goldens, the dialect picker.
+- [ ] **Before it lands:** the full gate on a pull request and your review of the code entries and templates.
+- [x] **A feed in `L`** is named by Scale Feed, and `E` of the cycles is described as a feed again.
+- [x] **Scale Feed with whole-unit positions and fixed decimals** adds no point to a feed counted in steps.
+- [x] **A cycle straight after `G100`** is written out from the positions the change block writes.
+- [x] **The next tool `L`** of `G100` is read by the tool list, the program map and the outline.
+- [x] **`M410`, `M411`** take `Z` to its zero point.
+- [x] **Two-wall cycles:** `I` and `J` are left and listed when `X` or `Y` is multiplied, and follow `Z`.
+- [x] **`M19 R90.`** stays an angle when an axis is chosen with it.
+- [x] **`G4 X`** is timed by Statistics and Time.
+- [x] **`M98 P…` behind `M30`** is no error; the `K0` message names the `K0`; `G22` is no macro call.
+- [x] **Extents:** `G87 … R-30.` counts `R`.
+- [ ] **`M200`:** `G0 Z20.` / `M200` / a drilling cycle: Expand returns to Z20. No CNC-C00 page says where Z stands. A refusal mark is possible.
+- [ ] **A cone by the third centre letter:** `G2 X20. Y0. Z-6. I5. J0. K2.` is three turns; Extents and Time count a half turn.
+- [ ] **Extents:** `G81 … K0` / `G36 …` gives no depth and lists no later holes; `M98 P100 X99.` counts `X99.`, which the control ignores.
+- [ ] **Check Program:** `M142` / `M303 S500` / `G100 T2` / `G1 X40.` warns about a spindle start; alarms not reported for `G10 L2`/`L20`/`L98`/`L99`, corner `C` and `R`, spiral and cone under scaling, mirroring or rotation, and `G17`–`G19` under `G68`.
+- [ ] **Refused more than needed:** a negative `Q` in `G73`/`G83` (`G83 … Q-4.`); the reason given for `G120` is wrong.
+- [ ] **Not expressible today:** one or three `M` codes in a block as a machine setting; the meaning of `R` in `G100`; the control generation; hiding the parent's template `tilted-plane` (its id now carries the mirror).
+
+## Hurco, parked
+
+- [ ] The `hurco-isnc` code file is written (branch `d7/hurco-isnc`) and cannot be registered without six core changes; BNC, the standard format, is not covered. Whether to go on is your decision ([D7.3](docs/planning/more-dialects.md#d73-brother-and-hurco-nc)).
+
 ## After v1.2.0
 
 One milestone at a time, each when the owner says so: [part D of the finish plan](docs/planning/v1.2-finish.md#d-after-v120).
 
 - D1 NC correctness, D2 speed, D3 code leftovers, then the rest of part D.
-- D7 more dialects: [the plan](docs/planning/more-dialects.md) is started on the owner's word (2026-12-25). D7.1 (Okuma machining centre) is on `dev` (pull request #4, 2026-12-26); your review of its 436 code entries and 31 templates is open ([D7.1](docs/planning/more-dialects.md#d71-okuma-osp-machining-centre)). D7.2 (Haas and Mazak milling): registration and command changes are done on its branch; what remains is the full gate on a pull request and your review of its 274 code entries and 73 templates ([D7.2](docs/planning/more-dialects.md#d72-haas-milling-and-mazak-eiaiso)). Its open points are under *Haas and Mazak, still open*.
+- D7 more dialects: [the plan](docs/planning/more-dialects.md) is started on the owner's word (2026-12-25). D7.1 (Okuma machining centre) is on `dev` (pull request #4, 2026-12-26); your review of its 436 code entries and 31 templates is open ([D7.1](docs/planning/more-dialects.md#d71-okuma-osp-machining-centre)). D7.2 (Haas and Mazak milling) is on `dev` (pull request #5, 2026-12-26); your review of its 274 code entries and 73 templates is open ([D7.2](docs/planning/more-dialects.md#d72-haas-milling-and-mazak-eiaiso)), and its open points are under *Haas and Mazak, still open*. D7.3: Brother is registered and its command changes are merged on its branch, not landed (*Brother, still open*); Hurco is parked (*Hurco, parked*).
 - Not planned: [the roadmap](docs/planning/roadmap.md#not-planned). Native menus on Windows and Linux are in it.
 
 ## Wave Y — later (left over from Wave X)

@@ -483,6 +483,14 @@ describe('the M6 profile fields', () => {
     expect(pathsOf((p) => ((p.toolCall as Record<string, unknown>).ignore = '('))).toEqual(['toolCall.ignore']);
   });
 
+  it('check the next tool of a tool change, which names its number with the group tool', () => {
+    const next = (value: unknown) => pathsOf((p) => ((p.toolCall as Record<string, unknown>).next = value));
+    expect(next('(?<![A-Z])L(?<tool>\\d+|[#\\[]\\S*)')).toEqual([]);
+    expect(next('L(\\d+)')).toEqual(['toolCall.next']);
+    expect(next('L(?<tool>')).toEqual(['toolCall.next']);
+    expect(next(5)).toEqual(['toolCall.next']);
+  });
+
   it('want `rewrite` to be a flag, not a word', () => {
     expect(
       pathsOf((p) => {
@@ -761,6 +769,11 @@ describe('M10 review: the plain skip level and the closing record', () => {
   it('takes true or false as program.endRecord', () => {
     expect(errorsOf((p) => (programOf(p).endRecord = true))).toEqual([]);
     expect(pathsOf((p) => (programOf(p).endRecord = 'yes'))).toEqual(['program.endRecord']);
+  });
+
+  it('takes true or false as program.callsAfterEnd', () => {
+    expect(errorsOf((p) => (programOf(p).callsAfterEnd = true))).toEqual([]);
+    expect(pathsOf((p) => (programOf(p).callsAfterEnd = 'yes'))).toEqual(['program.callsAfterEnd']);
   });
 });
 

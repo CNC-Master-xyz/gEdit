@@ -109,6 +109,11 @@ export const DIALECTS: Dialect[] = (
       ['T1 T2 M6', 'T3 T0 M6', 'G34.1 X45. Y32. I24. J30. K6', 'G43.4 H1', 'M998 P100', 'M98 H900', 'G1 X10. ,C2.', 'IF [#1 EQ 0] THEN #2=1', '/2 M1'],
     ],
     [
+      'brother',
+      ['nc/brother'],
+      ['G100 T1 L2 X-8. Y-8. G43 H1 S6400 M3', 'G54.1 P12', 'G98 G77 X12. Y10. Z-13. R5. I1. S900', 'M98 H5000', 'M98 P2000 L3 H10', 'G168 X10. Y20. Q1', 'G210 L31 P2', '#6000=1 (CHECK THE CLAMP)', 'IF [#1 EQ 0] GOTO 20', 'N100 /M8'],
+    ],
+    [
       'sinumerik',
       ['nc/sinumerik', 'nc/owner-public/sinumerik'],
       [
