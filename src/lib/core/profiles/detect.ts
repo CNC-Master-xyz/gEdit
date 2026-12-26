@@ -27,6 +27,12 @@
 //      writes a turning word, so a mill-turn program stays a turning program however many
 //      of its operations mill (R2). Folders (rule 1) are not vetoed: they are the user's
 //      own choice.
+//   6. A profile that wins by rules 2 and 3 gives the program away when one of its
+//      `detect.yields` applies (D7.6): the best profile of the family the rule names takes it.
+//      This is the one rule that reads the whole program, and only for a winner that has it:
+//      `G291` alone in a block belongs to a Siemens control, and what is ISO code from top to
+//      bottom and what is a Siemens program with an ISO part is decided by the block it stands in
+//      and by a `G290` anywhere behind it. No weight can say that.
 //
 // The behaviour change this brings over M1 is deliberate and is the answer to the open
 // question in the P3 hand-off: the extension is a **weight**, not a verdict, so a
@@ -44,7 +50,8 @@
 // profiles are written for (`^\s*` in front of a rule is therefore redundant, not wrong).
 //
 // Cost: detection runs on every open, on files that can be 10 MB. It therefore never
-// splits the whole text — it walks the first 400 non-empty lines and stops.
+// splits the whole text — it walks the first 400 non-empty lines and stops. Rule 6 walks the
+// rest line by line, without keeping them.
 
 import { maskComments } from '$lib/core/nc/mask';
 import type { CompiledProfile, MachineParamsDecl, Pattern, VariantDecl } from './types';
@@ -102,22 +109,26 @@ function normalizePath(path: string): string {
 }
 
 /**
- * The first `max` non-empty lines of `text`, trimmed. It never splits the whole text:
- * detection runs on open, and a 10 MB program would otherwise be cut into a million
- * strings to look at 400 of them. Any of LF, CRLF and CR ends a line, because a caller
- * may hand over bytes that `decodeFile` has not normalized yet.
+ * Hands `text` to `visit` line by line, trimmed and without the empty lines, until it answers
+ * `false`. It never splits the whole text: detection runs on open, and a 10 MB program would
+ * otherwise be cut into a million strings to look at 400 of them. Any of LF, CRLF and CR ends a
+ * line, because a caller may hand over bytes that `decodeFile` has not normalized yet.
  */
-function firstLines(text: string, max: number): string[] {
-  const lines: string[] = [];
+function eachLine(text: string, visit: (line: string) => boolean): void {
   let start = 0;
-  for (let i = 0; i <= text.length && lines.length < max; i++) {
-    const c = text[i];
-    if (i < text.length && c !== '\n' && c !== '\r') continue;
+  for (let i = 0; i <= text.length; i++) {
+    const c = i < text.length ? text.charCodeAt(i) : 10;
+    if (c !== 10 && c !== 13) continue;
     const line = text.slice(start, i).trim();
-    if (line !== '') lines.push(line);
-    if (c === '\r' && text[i + 1] === '\n') i++;
+    if (line !== '' && !visit(line)) return;
     start = i + 1;
   }
+}
+
+/** The first `max` non-empty lines of `text`, trimmed. */
+function firstLines(text: string, max: number): string[] {
+  const lines: string[] = [];
+  eachLine(text, (line) => lines.push(line) < max);
   return lines;
 }
 
@@ -266,6 +277,40 @@ function winnerOf(profiles: CompiledProfile[], scores: number[], fallback: strin
   return bestIndex;
 }
 
+/** Whether the rule `yields[i]` of the winner applies to `text`, for the first that does: its family. */
+function yieldsTo(cp: CompiledProfile, text: string): string | null {
+  const rules = cp.re.detectYields.map((rule) => ({ rule, blocks: 0, applies: false, off: false }));
+  if (rules.length === 0) return null;
+  eachLine(text, (line) => {
+    for (const state of rules) {
+      const { rule } = state;
+      if (state.off) continue;
+      if (rule.without?.test(line) === true) state.off = true;
+      else if (!state.applies && rule.re.test(line)) {
+        const wrong = rule.block !== undefined && (rule.block === 'first') !== (state.blocks === 0);
+        if (wrong) state.off = true;
+        else state.applies = true;
+      } else if (state.blocks === 0 && rule.head?.test(line) !== true) {
+        state.blocks = 1;
+        if (rule.block === 'first' && !state.applies) state.off = true;
+      }
+    }
+    // Decided: nothing below can change the first rule that is still on.
+    const first = rules.find((state) => !state.off);
+    return first !== undefined && !(first.applies && first.rule.without === undefined);
+  });
+  return rules.find((state) => state.applies && !state.off)?.rule.to ?? null;
+}
+
+/**
+ * The best profile of the family `to`, by the usual tie-break; -1 when there is none. One that a veto
+ * ruled out, or that scored nothing, comes after every other.
+ */
+function bestOf(profiles: CompiledProfile[], scores: number[], to: string, fallback: string, beats: Beats): number {
+  const family = scores.map((score, i) => (profiles[i].profile.grammar === to ? score + 1 : 0));
+  return winnerOf(profiles, family, fallback, beats);
+}
+
 /**
  * Picks the profile id for a file, or returns `fallback` when nothing scores.
  *
@@ -281,16 +326,7 @@ export function detectProfile(
   fallback: string,
   o?: DetectOptions,
 ): string {
-  if (profiles.length === 0) return fallback;
-  const beats = tieBreak(profiles, o);
-
-  if (path !== null) {
-    const folderMatch = byFolder(profiles, path, beats);
-    if (folderMatch) return folderMatch.profile.id;
-  }
-
-  const bestIndex = winnerOf(profiles, detectScores(profiles, path, text), fallback, beats);
-  return bestIndex === -1 ? fallback : profiles[bestIndex].profile.id;
+  return detectResult(profiles, path, text, fallback, o).id;
 }
 
 // ---------------------------------------------------------------------------
@@ -333,11 +369,12 @@ export interface DetectResult {
   score: number;
   /** The best profile of another grammar, or `null` when no other grammar scored. */
   rival: string | null;
-  /** `score` minus the rival's score. */
+  /** `score` minus the rival's score; below 0 where the rival gave the program away (rule 6). */
   familyMargin: number;
   /**
    * A decisive (`DECISIVE_WEIGHT`) or certain (`CERTAIN_WEIGHT`) rule of the winner was the
-   * strongest match of at least one line it read. Always `false` for `folder` and `fallback`.
+   * strongest match of at least one line it read, or another profile gave the program to it
+   * (rule 6). Always `false` for `folder` and `fallback`.
    */
   certain: boolean;
   /**
@@ -352,8 +389,7 @@ export interface DetectResult {
 /**
  * `detectProfile` with the confidence of its answer (M12.5, §7.16 #177).
  *
- * `id` is `detectProfile`'s answer for every input (one scoring pass serves both, and a
- * test holds the two together on every fixture). A folder match and a file nothing scored
+ * `id` is `detectProfile`'s answer for every input. A folder match and a file nothing scored
  * on are never uncertain: the first is the user's own choice, the second keeps the
  * document's profile and says nothing about the text.
  */
@@ -381,8 +417,11 @@ export function detectResult(
   }
 
   const sheet = scoreSheet(profiles, path, text);
-  const index = winnerOf(profiles, sheet.scores, fallback, beats);
-  if (index === -1) return none;
+  const highest = winnerOf(profiles, sheet.scores, fallback, beats);
+  if (highest === -1) return none;
+  const to = yieldsTo(profiles[highest], text);
+  const taker = to === null ? -1 : bestOf(profiles, sheet.scores, to, fallback, beats);
+  const index = taker === -1 ? highest : taker;
 
   const grammar = profiles[index].profile.grammar;
   let rival = -1;
@@ -392,7 +431,7 @@ export function detectResult(
   });
   const score = sheet.scores[index];
   const familyMargin = score - (rival === -1 ? 0 : sheet.scores[rival]);
-  const certain = sheet.certain[index];
+  const certain = sheet.certain[index] || index !== highest;
   return {
     id: profiles[index].profile.id,
     by: 'content',

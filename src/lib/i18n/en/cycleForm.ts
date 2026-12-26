@@ -29,6 +29,9 @@ export default {
   okInsert: 'Insert',
   /** The quick pick shown when the cursor is on no cycle. */
   pickPlaceholder: 'There is no cycle at the cursor. Choose a cycle to insert',
+  /** D7.6: the cursor is behind the code that switched the control to its ISO dialect (Sinumerik `G291`), or above the first `G290` (`isoPartAbove`). */
+  isoPart: '{code} in line {line} switches this program to the ISO dialect, and gEdit knows only the cycles of the Siemens language. Edit the cycle in the text.',
+  isoPartAbove: 'The blocks above {code} in line {line} are written in the ISO dialect, and gEdit knows only the cycles of the Siemens language. Edit the cycle in the text.',
   /** The database lists no cycle with parameters for this dialect. */
   noCycles: 'The code database lists no cycles for this kind of program.',
   /** The note of the form: the words of the block that the form keeps as they are. */

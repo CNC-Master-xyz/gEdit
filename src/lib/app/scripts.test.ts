@@ -190,6 +190,8 @@ interface Harness {
   machine: MachineConfig | null;
   /** `syntax.positionsUnread` of the document's profile (D7.4). */
   positionsUnread: boolean;
+  /** The database of the document has the code that switches to the ISO dialect (D7.6). */
+  isoSwitch: boolean;
 }
 
 function noChannelSet(): ChannelSet {
@@ -238,6 +240,7 @@ function harness(o: { profileId?: string; entries?: ScriptEntry[] } = {}): Harne
     channelSet: null,
     machine: null,
     positionsUnread: false,
+    isoSwitch: false,
   };
 
   h.service = createScriptService({
@@ -263,7 +266,13 @@ function harness(o: { profileId?: string; entries?: ScriptEntry[] } = {}): Harne
             dialect: 'fanuc',
             version: 1,
             addresses: {},
-            codes: [{ code: 'G84', label: 'Tapping cycle', group: 'cycle', pitchFeed: true }],
+            codes: [
+              { code: 'G84', label: 'Tapping cycle', group: 'cycle', pitchFeed: true },
+              ...(h.isoSwitch ? [
+                    { code: 'G290', label: 'Siemens mode', group: 'language', sets: { language: 'native' as const } },
+                    { code: 'G291', label: 'ISO dialect mode', group: 'language', sets: { language: 'iso' as const } },
+                  ] : []),
+            ],
           },
           machine: h.machine === null ? noMachine(profile) : { ...noMachine(profile), id: h.machine.id, name: h.machine.name, choice: 'document' as const },
         };
@@ -533,6 +542,74 @@ describe('ScriptService.run: the refusals before anything starts', () => {
     h.positionsUnread = false;
     await h.service.run('bundled:translate.py');
     expect(h.forms).toHaveLength(2);
+  });
+
+  it('refuses a command that needs the positions on a program that switches to the ISO dialect, before the form', async () => {
+    const h = await ready({
+      entries: ['mirror', 'scale_speed', 'tool_list'].map((name) => entry(`bundled:${name}.py`, { builtIn: true, meta: meta({ params: PERCENT }) })),
+    });
+    h.isoSwitch = true;
+    h.lines = ['N10 G54', 'N20 G01 X10. F200', 'N30 G291', 'N40 G04 X2.', 'N50 M30'];
+    h.selection = null;
+    await h.service.run('bundled:mirror.py');
+    expect(lastStatus(h)).toMatchObject({ error: true, text: expect.stringContaining('scripts.isoSwitch') });
+    expect(h.forms).toHaveLength(0);
+    await h.service.run('bundled:scale_speed.py');
+    expect(lastStatus(h)).toMatchObject({ error: true, text: expect.stringContaining('scripts.isoSwitchSpeeds') });
+    expect(h.forms).toHaveLength(0);
+    // The lines above a selection count; the ones below it do not.
+    h.selection = { startLine: 4, endLine: 4, empty: false };
+    await h.service.run('bundled:mirror.py');
+    expect(h.forms).toHaveLength(0);
+    h.selection = { startLine: 1, endLine: 2, empty: false };
+    await h.service.run('bundled:mirror.py');
+    expect(h.forms).toHaveLength(1);
+    // An ISO part above the first G290 shows only at that block, below the selection.
+    const lines = h.lines;
+    h.lines = ['N10 G54', 'N20 G01 X10. (PART)', 'N30 G290', 'N40 M30'];
+    await h.service.run('bundled:mirror.py');
+    expect(lastStatus(h)).toMatchObject({ error: true, text: expect.stringContaining('scripts.isoSwitchAbove') });
+    expect(h.forms).toHaveLength(1);
+    h.lines = lines;
+    // Another command, and the same command on a program without the switch, open their forms.
+    h.selection = null;
+    await h.service.run('bundled:tool_list.py');
+    expect(h.forms).toHaveLength(2);
+    h.lines = h.lines.filter((line) => !line.includes('G291'));
+    await h.service.run('bundled:mirror.py');
+    expect(h.forms).toHaveLength(3);
+    // A Siemens program with a G290 further down is one of them.
+    h.lines = ['G17 G54', 'T1 M6', 'G0 X10 Y10', 'G1 Z-5 F200', 'G290', 'M30'];
+    await h.service.run('bundled:mirror.py');
+    expect(h.forms).toHaveLength(4);
+    expect(h.requests).toHaveLength(0);
+  });
+
+  it('names the switch to the ISO dialect before it advises another dialect', async () => {
+    const h = await ready({ profileId: 'sinumerik', entries: [entry('bundled:mirror.py', { builtIn: true, meta: meta({ params: PERCENT }) })] });
+    h.selection = null;
+    h.lines = ['N10 G54', 'N20 G291', 'N30 G71 P40 Q50 U0.5 W0.1 F0.2', 'N40 G00 X20.', 'N50 G01 Z-10.'];
+    h.isoSwitch = true;
+    await h.service.run('bundled:mirror.py');
+    expect(lastStatus(h)).toMatchObject({ error: true, text: expect.stringContaining('scripts.isoSwitch') });
+    h.isoSwitch = false;
+    await h.service.run('bundled:mirror.py');
+    expect(lastStatus(h)).toMatchObject({ error: true, text: expect.stringContaining('scripts.contradiction') });
+  });
+
+  it('runs above the switch, whatever Fanuc-style code the ISO part holds, unless the script takes the whole program', async () => {
+    const h = await ready({
+      profileId: 'sinumerik',
+      entries: [entry('bundled:mirror.py', { builtIn: true, meta: meta({ params: PERCENT }) }), entry('user:all.py', { meta: meta({ input: 'document', output: 'replace', params: PERCENT }) })],
+    });
+    h.isoSwitch = true;
+    h.lines = ['N10 G54', 'N20 G01 X10. F200', 'N30 G291', 'N40 #1=5', 'N50 G71 P40 Q50 U0.5 W0.1 F0.2'];
+    h.selection = { startLine: 1, endLine: 2, empty: false };
+    await h.service.run('bundled:mirror.py');
+    expect(h.forms).toHaveLength(1);
+    await h.service.run('user:all.py');
+    expect(h.forms).toHaveLength(1);
+    expect(lastStatus(h)).toMatchObject({ error: true, text: expect.stringContaining('scripts.contradiction') });
   });
 
   it('refuses a header that asks for no input and wants to replace it, before the form', async () => {

@@ -7156,6 +7156,75 @@
       "code": "G291",
       "description": "From this block on the control reads the program in its ISO dialect, with Fanuc-style codes and words, until G290.",
       "group": "language",
+      "isoMarks": [
+        {
+          "codes": [
+            "G4"
+          ],
+          "words": [
+            "X",
+            "U",
+            "P"
+          ]
+        },
+        {
+          "codes": [
+            "G10"
+          ],
+          "words": [
+            "L",
+            "P"
+          ]
+        },
+        {
+          "codes": [
+            "G28",
+            "G30",
+            "G52",
+            "G92"
+          ],
+          "words": [
+            "X",
+            "Y",
+            "Z",
+            "A",
+            "B",
+            "C",
+            "U",
+            "V",
+            "W"
+          ]
+        },
+        {
+          "codes": [
+            "G43",
+            "G44"
+          ],
+          "words": [
+            "H"
+          ]
+        },
+        {
+          "codes": [
+            "G50",
+            "G92"
+          ],
+          "words": [
+            "S"
+          ]
+        },
+        {
+          "codes": [
+            "G65",
+            "G66",
+            "M98",
+            "M99"
+          ],
+          "words": [
+            "P"
+          ]
+        }
+      ],
       "label": "ISO dialect mode",
       "modal": true,
       "sets": {

@@ -5,9 +5,12 @@ then D7.2) and said to go on without waiting for answers, so the three decisions
 prelude stand as proposed until the owner changes them. D7.0 is done. D7.1 is
 on `dev` since 2026-12-26 (pull request #4) and D7.2 (Haas and Mazak) since 2026-12-26 (pull
 request #5); the owner's review of both is open ([D7.1](#d71-okuma-osp-machining-centre),
-[D7.2](#d72-haas-milling-and-mazak-eiaiso)). D7.3 (Brother) has pull request #6 open against
-`dev` (not landed), and Hurco is parked ([D7.3](#d73-brother-and-hurco-nc)). D7.4 (Heidenhain
-DIN/ISO, a first version) is built on its own branch and not landed ([D7.4](#d74-heidenhain-diniso)).
+[D7.2](#d72-haas-milling-and-mazak-eiaiso)). D7.3 (Brother) is on `dev` since 2026-12-26
+(pull request #6), and Hurco is parked ([D7.3](#d73-brother-and-hurco-nc)). D7.4 (Heidenhain
+DIN/ISO, a first version) is on `dev` since 2026-12-26 (pull request #7;
+[D7.4](#d74-heidenhain-diniso)). D7.6 has pull request #8 open against `dev` (not landed): two
+channel presets, a correction and the Sinumerik ISO dialect; the rest of it was decided against
+([D7.6](#d76-presets-and-small-profiles)). D7.5 (Philips MillPlus IT) waits for the owner's word.
 Each finished part is committed to `dev`. This plan is step **D7** of
 [part D of the finish plan](v1.2-finish.md#d-after-v120).
 
@@ -28,7 +31,7 @@ first.
 | D7.3 | Brother, Hurco NC | Brother: a child of the Fanuc mill profile. Hurco: parked | M each | None known |
 | D7.4 | Heidenhain DIN/ISO | A profile of its own, a fifth syntax family; first version, positions not read | L | None known |
 | D7.5 | Philips MillPlus IT | A profile with a code file of its own | L | None known |
-| D7.6 | Citizen, Traub; WFL, Index, DMG MORI; the Sinumerik ISO dialect; Fagor 8070 | Channel presets, machine presets and two small profiles | S to M each | None known |
+| D7.6 | WFL, DMG MORI, Index; the Sinumerik ISO dialect. Citizen, Traub and Fagor 8070: not in this round | Two channel presets, a corrected one, one detection rule and a refusal | S each | None known |
 
 The order is by what a user gains per day of work. D7.1 removes a warning the user guide
 carries today ("do not trust the code help" on an Okuma milling program). D7.2 adds two widely used
@@ -224,8 +227,9 @@ fixtures and tests; the user guide, the coverage page, the review pages and the 
 merged into the branch, among them fixes that also apply to shipped dialects (the changelog
 names them).
 
-**Before Brother lands:** pull request #6 is open against `dev` with its checks; what remains
-is the owner's review of the code entries and the templates. What is still open is in [TODO.md](../../TODO.md) under *Brother,
+**Landed** on `dev` through pull request #6 on 2026-12-26 (nine of its ten checks passed; the
+macOS debug bundle job never got a runner). **Still open:** the owner's review of the code
+entries and the templates. What is still open is in [TODO.md](../../TODO.md) under *Brother,
 still open*. Nothing was tried on a machine, and no program written by a CAM system for this
 control was available.
 
@@ -272,7 +276,7 @@ has no Hurco dialect and what to watch.
   Mirror, Address Arithmetic, Expand Drilling Cycles, Scale Feed Rates, Extents, Statistics
   and Time and the Backplot refuse the program. A wrong transformation would look right.
 
-**Done** (on the branch `d7/heidenhain-iso`, not landed): the syntax note; the grammar, the
+**Landed** on `dev` through pull request #7 on 2026-12-26, all ten checks passed. **Done:** the syntax note; the grammar, the
 wrong-dialect warning, the print colours and detection; the profile `heidenhain-iso` and the
 code file (423 entries, 105 addresses, no templates; every entry review pending); colouring, code
 help, program map, tool list, renumbering, part of Check Program and Scale Spindle Speeds; fixtures
@@ -281,8 +285,8 @@ faults found in Klartext on the way are fixed (the changelog names them). Writte
 manuals of the TNC 426/430 to TNC 640: nothing was tried on a control, no real program of the
 format was available, and nothing is claimed for the TNC7.
 
-**Remains before landing:** (the second reading is done, its findings are fixed or listed) the full gate
-on a pull request and the owner's review. Open items are in [TODO.md](../../TODO.md) under
+**Still open:** the owner's review (the second reading is done, its findings are fixed or
+listed). Open items are in [TODO.md](../../TODO.md) under
 *Heidenhain DIN/ISO, still open*.
 
 **The second step,** which should wait until a real program was seen: scale feed, label checks,
@@ -306,23 +310,48 @@ added to the knowledge base.
 
 ### D7.6 Presets and small profiles
 
-Each is independent and small; any of them can also be done earlier.
+- **From:** [the paper on the presets](syntax/presets-d7-6.md), with the manual page of every fact.
+- **Cut to what the manuals prove.** Two channel presets, one corrected preset, one detection
+  rule and one refusal; no machine preset, no new profile.
 
-- **Citizen Cincom and Traub TX8i:** gEdit reads channels as sections of one file, and a
-  machine's channel settings name the section start and the wait marks as patterns (the
-  Okuma two-turret and the Sinumerik tagged-section presets work this way). No shipped
-  preset has `$1`/`$2` section starts or `!` wait marks (checked 2026-12-25), so the step
-  adds one generic preset per control on the Fanuc lathe profile, marked *verify*, and
-  checks that the highlighting does not flag `$1` and `!` lines. No new channel code is
-  expected. No builder's own wait-code set ships; that stays
-  [not planned](roadmap.md#not-planned).
-- **WFL, Index, DMG MORI:** machine presets on the Sinumerik profiles, with only what the
-  manuals name as machine settings.
-- **The Sinumerik ISO dialect:** a program in that mode is Fanuc code. The step is a
-  detection rule for `G291` and a note; `G290` and `G291` become code entries.
-- **Fagor 8070 milling:** a basic profile with the code list and the canned cycles. The `#`
-  statements and the `V.` variables are highlighted and get no code help until the
-  programming manual is there.
+**Decided, item by item:**
+
+| Item | Decision | Why |
+|---|---|---|
+| Index | The shipped archive preset corrected: it also reads the short names `%_N_1_MPF` and `%_N_2_MPF`, and its label no longer calls `%_N_1_7_MPF` tool data (on these machines it is the bar program of channel 1) | The builder's books allow both names. A preset named Index would only repeat this one |
+| DMG MORI | A channel preset: `1000.MPF`, `2000.MPF`, `WAIT_K1`, `WAIT_K2`. No machine preset | The builder's settings are the defaults of the profile. The names rest on training books only |
+| WFL Millturn | A channel preset for `SYNC(n)`. No machine preset; the diameter question is a paragraph in the guide | `TLCH1` and `TLCH4` switch `X1` between diameter and radius by themselves, so neither value of the setting is right |
+| Sinumerik ISO dialect | A program whose first block is `G291` and that holds no `G290` opens as Fanuc; every other program with one of the two codes alone in a block opens as Sinumerik (`detect.yields`). No code entries on the Fanuc side | Only the first kind is ISO from top to bottom. In all others Fanuc commands would change the Siemens part, while Sinumerik refuses. `G290` with its data in the same block is a turning cycle in the Mazak lists and stays with Fanuc |
+| Mixed Sinumerik programs | The commands that need positions, and Scale spindle speeds, refuse the program; the text commands, Edit Cycle and templates refuse where they would get the ISO part wrong. The blocks above a first `G290` are an ISO part only when one of them shows a mark of the ISO dialect, such as `(TEXT)` or `G04 X2.` | Mirror and Address arithmetic changed a dwell; Extents and the Backplot took it for a position; the speed of a tap was scaled without its feed |
+| Citizen Cincom | No preset; the guide gives the channel patterns (the owner's decision, 2026-12-26) | The tool list would be wrong for `T0300` |
+| Traub TX8i | No preset | The everyday codes mean other things than on a Fanuc lathe, and no page shows how the channels stand in a file. A profile of its own, or nothing |
+| Fagor 8070 | No profile | There is no programming manual; the rules for comments are only hinted at (quick guide p. 40; alarm 8203, p. 139) |
+
+**Done** (on the branch `d7/presets`, not landed): the five first rows, with tests and the user
+guide. On the way, a fault of the shipped Sinumerik presets was fixed: a wait that names its
+channels by words (`WAITM(2,WAIT_K1,WAIT_K2)`) was reported as an unknown channel. The control
+allows a channel name or a variable there, so gEdit now says that it does not know the name.
+Nothing was tried on a machine, and no real program of these builders was available.
+
+**Questions for the owner:**
+
+1. **Citizen:** ship a preset although the tool list is wrong for `T0300`, or leave it at the
+   patterns in the guide? *Answered 2026-12-26: guide text only, no preset (as built).*
+2. **Citizen and Traub:** can one program file be had as it leaves the machine or the post? It
+   settles how `$1` stands in the file; two or three lines with invented numbers are enough.
+3. **WFL:** gEdit reads `X1` wrongly in every program that relies on the switch inside `TLCH1` or `TLCH4`. Is
+   a warning wanted, or is a paragraph in the guide enough (as built)?
+4. **Builders' names in the labels of presets:** the Fanuc lathe has them already (Nakamura-Tome,
+   Star). Are WFL and DMG MORI fine too (as built)?
+5. **DMG MORI:** the names `1000.MPF` and `2000.MPF` come from training books. Are they what posts
+   write?
+6. **Mixed Sinumerik programs:** the commands that need positions refuse the whole program (as
+   built), and so does Scale spindle speeds, which does not know the tapping cycles of the ISO
+   part. Is that right?
+7. **Fagor:** can the programming manual of the 8070 be found? If nobody asks for this control, it
+   goes off the plan.
+
+Open items are in [TODO.md](../../TODO.md) under *Presets (D7.6), still open*.
 
 ## D7.0 findings: what adding a dialect touches
 

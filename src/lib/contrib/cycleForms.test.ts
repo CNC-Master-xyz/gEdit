@@ -424,4 +424,26 @@ describe('P3b fix NC: what the form says', () => {
     expect(r.lines).toEqual(f01);
     expect(r.statuses.pop()).toMatchObject({ error: true });
   });
+
+  it('D7.6: refuses a cursor in the ISO part of a Sinumerik program, where it used to offer a CYCLE81', async () => {
+    const mixed = ['N10 T="D5" M6', 'N20 MCALL CYCLE81(5,0,2,-10)', 'N30 G291', 'N40 G81 X1. Y1. Z-10. R2. F300', 'N50 G80', 'N60 G290', 'N70 M30'];
+    for (const line of [3, 4, 5]) {
+      const r = rig({ lines: mixed, line, profile: 'sinumerik-mill', doc: { path: '/nc/a.mpf' } });
+      expect(await r.editor.editCycle()).toBe('refused');
+      expect([r.picks, r.forms, r.model.stack]).toEqual([[], [], []]);
+      expect(r.statuses.pop()).toEqual({ text: t('cycleForm.isoPart', { code: 'G291', line: 3 }), error: true });
+    }
+    // The blocks above the first G290 of a program the control read in ISO mode from the start.
+    const up = rig({ lines: ['N10 G54', 'N20 G81 X1. Y1. Z-10. R2. F300', 'N30 G290', 'N40 M30'], line: 2, profile: 'sinumerik-mill', doc: { path: '/nc/a.mpf' } });
+    expect(await up.editor.editCycle()).toBe('refused');
+    expect(up.statuses.pop()).toEqual({ text: t('cycleForm.isoPartAbove', { code: 'G290', line: 3 }), error: true });
+    // The Siemens parts, above and below.
+    const above = rig({ lines: mixed, line: 2, profile: 'sinumerik-mill', doc: { path: '/nc/a.mpf' } });
+    await above.editor.editCycle();
+    expect(above.forms[0].title).toContain('CYCLE81');
+    const below = rig({ lines: mixed, line: 6, profile: 'sinumerik-mill', doc: { path: '/nc/a.mpf' } });
+    below.choose.index = undefined;
+    expect(await below.editor.editCycle()).toBe('cancelled');
+    expect(below.picks).toHaveLength(1);
+  });
 });

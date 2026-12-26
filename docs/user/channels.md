@@ -446,7 +446,8 @@ N140 SYNC_C(4)
 ```
 
 in both channels. `SYNC_C` is the builder's name (here an invented one); the number in
-brackets is the mark. To let gEdit see these as waits:
+brackets is the mark. (For the cycle `SYNC(n)` of WFL there is a
+[preset](#presets-and-what-to-check-on-your-machine).) To let gEdit see these as waits:
 
 1. On the Channels step, under **Wait codes**, add a block for the builder's waits. In *What is
    checked* choose **Numbered waits**: the same number must meet in the same order in the
@@ -538,10 +539,12 @@ documentation. It is only a **starting point**:
 | Fanuc lathe | **Nakamura-Tome, three units** | Files tied by hand; waits `M100-M199` with a `P` after the code, naming the paths by number (the factory setting, parameter 8103 bit 1 = 1: `P12`, `P13`, `P123`); the same code may come again with other paths; a wait without `P` is an error | That your control reads `P` as path numbers and not as a bit sum. Which unit is path 1, 2 or 3 depends on the machine type |
 | Fanuc lathe | **Star, two heads** | Files tied by hand (Head 1, Head 2); waits `M200-M999`, the same three-digit code in both head programs, written without `P`. Function codes that also wait for the other head (`M40`/`M41`, `M54`/`M55`) are not counted | That the codes your post uses are in `M200-M999` |
 | Okuma | **Two turrets in one program** | `G13` or `G013` starts turret A, `G14` or `G014` turret B, as often as needed; `P` codes in order (smaller number first); `P-10` (a minus sign) a wait both turrets need; a spindle command stands at a `P` code both turrets have; `M100` by count. See [the Okuma P codes and M100](#the-okuma-p-codes-and-m100) | That your post writes the turret starts that way. That the `P1-P9999` range is what your post uses. A post that writes a wait as `M901P12` needs its own rule on the machine page |
-| Sinumerik | **Two channels in one archive file** | Channel 1 starts at `%_N_1_0_MPF`, channel 2 at `%_N_2_0_MPF`; the archive's other sections (`%_N_1_7_MPF` tool data and the like) belong to no channel. The waits are the same as in the next row | That your archive numbers its channel sections that way |
+| Sinumerik | **Two channels in one archive file** | Channel 1 starts at `%_N_1_0_MPF` or `%_N_1_MPF`, channel 2 at `%_N_2_0_MPF` or `%_N_2_MPF`; the archive's other sections (such as `%_N_1_7_MPF`) belong to no channel. Index numbers its programs this way. The waits are those of *Two channels, one program per channel* below | That your archive numbers its channel sections that way |
 | Sinumerik | **Two channels, one program per channel, named `<name>_C1.MPF`, `<name>_C2.MPF`** | The files are tied by the `_C<n>` in the name; the waits are as in the next row. A machine that synchronises its channels through its builder's own cycle needs [Advanced rules](#a-builders-own-cycle-an-advanced-example) | That your files are named that way. That the machine uses `WAITM` and not a cycle of the builder |
 | Sinumerik | **Two channels as tagged sections of one file** | `<PROG_BEGIN_C1>` starts channel 1, `<PROG_BEGIN_C2>` channel 2, and a `<PROG_END_…>` line ends the section; other tagged sections belong to no channel. The waits are as in the next row | That your post writes the tags that way |
 | Sinumerik | **Two channels, one program per channel** | `WAITM` and `WAITMC` with a mark number (a number or a variable such as `_M`, paired by its text); `SETM` answers a `WAITM` of its mark in the other channel, `CLEARM` answers nothing; neither is checked itself, and both are reached with Next/Previous Sync Point but not listed in the map; `WAITE` not counted; no rule for the file names | That your post writes the mark numbers and channel numbers in the order the preset reads them. Add a file-name rule or assign the files by hand |
+| Sinumerik | **DMG MORI structure programs** | `1000.MPF` is channel 1 and `2000.MPF` channel 2, both in the folder of the workpiece; the waits are those of *Two channels, one program per channel* and name the channels as `WAIT_K1` and `WAIT_K2`. From the builder's training books; not tried on a machine | That your main programs have these two names: the books say the numbers can differ with other equipment. That `WAIT_K1` is channel 1. Waits inside the subprograms (`L1039`, `L2039` and the like) are not compared, so open those pairs yourself |
+| Sinumerik | **WFL Millturn, `SYNC(n)`** | The builder's cycle `SYNC` with a number from 0 to 99 waits for the same number in the other channel. No rule for the file names: assign the files by hand. From the builder's programming manual; not tried on a machine | That your programs wait with `SYNC` and not with `WAITM`. Only the waits are covered: [`X1` and the tool change](dialects.md#machine-builders-on-sinumerik) are not |
 
 **A file-name rule belongs to a machine, never to a default.** A rule such as "the path
 number after the last underscore" reads `PART_2.ISO` as path 2. It reads `SHAFT_2.NC`, the
@@ -670,10 +673,12 @@ Say path 1 and path 2, with `M901 P3`-style waits.
 | **Own channel not named** — *M901 in Path 1 waits for Path 2 but does not name Path 1 itself; the channel list (the P word) has to name every channel that waits, this one too.* | A wait rule with a `P` word that asks for the same partners: the `P` names other paths but not the path the wait is in (`M901 P2` in path 1). The control reads the `P` word as written and stops with an alarm. The wait is not compared again with its partner | Write the path in its own `P` word: `M901 P12` in path 1 and in path 2 |
 | **Names no other channel** — *M905 in Path 1 names no other channel, so nothing can answer it.* | The wait's `P` word (or the line) names only its own channel, or none | Look at the `P` word. It should name the other channel. With a wait without `P`, see [which channels a wait names](#which-channels-a-wait-names) |
 | **Unknown channel** — *M906 in Path 1 names “4”, which is not a channel of this machine.* | The wait names a channel the machine does not have. If it names several, one finding lists them all | A typing mistake in the `P` word, or a channel missing in the setting |
+| **Channel name not known** — *2 in Channel 1 names a channel as “WAIT_K1, WAIT_K2”. gEdit does not know which channel that is, so this wait is not compared with it.* | A Sinumerik `WAITM` that names a channel by a word: a channel name set at the machine, or a variable of the program. Nothing is wrong that gEdit can see. It is said once for each channel, with the number of further waits that use the same names | Enter the name under **Also written as** of its channel. From then on the waits are compared |
+| **Mark number not known** — *The wait R1 in Channel 1 has a variable for its number, so gEdit does not know which wait of the other channel it meets.* | A Sinumerik wait whose number is a variable or an expression (`WAITM(_M,1,2)`, WFL `SYNC(R1)`) and that is not written alike in the other channel. It is said once for each channel. The waits of the other channel that have no partner may be the ones it meets, so they are not reported as missing. Where the other channel has no such wait left, the wait is reported as missing. The same for `SETM(_M)`: it may answer any wait of the other channel that has no partner, and the message names the `SETM` | Compare these waits yourself |
 | **Outside every channel** — *M901 on line 3 is outside every channel section.* | A wait in lines that belong to no channel | A wait before the first section or after a section end. Is it in the right place? |
 | **Meets another kind of wait** — *Warning: P10 in Turret A (line 12) meets M100 in Turret B (line 14); these two do not wait for each other, so both sides go on.* | Okuma: an `M100` in one turret meets a `P` code in the other. The two do not wait for each other | Write `M100` in both turrets, or the same `P` code in both. A warning, not an error: nothing is wrong that the text can prove |
 | **Shares its block** — *Warning: M901 in Path 1 shares its block with other words; write a wait code in a block of its own.* | A Fanuc wait written together with moves or other codes. The control takes the first M code of a block as the waiting one | Move the wait into a block of its own |
-| **Mark out of range** — *Warning: WAITM(100,1,2) in Path 1 is not a mark number from 0 to 99.* | A Sinumerik `WAITM` whose mark is a number outside the marks the control has: above 99, negative, or with a fraction | Look at the number. A mark that is a variable is not judged |
+| **Mark out of range** — *Warning: WAITM(100,1,2) in Path 1 is not a mark number from 0 to 99.* | A Sinumerik `WAITM` whose mark is a number outside the marks the control has: above 99, negative, or with a fraction | Look at the number. A mark that is a variable is not judged here |
 
 A finding that is only a warning begins with *Warning:*. The others are things the control
 would refuse or would not wait for.
@@ -852,6 +857,10 @@ A few waits are **not judged**, and get no red mark:
 
 A wait that names a channel the machine **does not declare** (`M901 P14` on a machine with three
 channels) is unmatched: the control would wait for ever.
+
+A Sinumerik wait that names its channel by a **word** that is under no channel's *Also written as*
+(`WAITM(2,WAIT_K1,WAIT_K2)`) gets no red mark, and neither does the wait of that number in the
+other channel: gEdit does not know which channel the word means. The hover says so.
 
 When the channels have the same waits in a different order, the view keeps the longest run of waits
 that are in the same order in both and marks the others unmatched (with three or four channels it
@@ -1066,7 +1075,7 @@ change. A script that wants one channel's lines reads the ranges. See
   documents and their program lasts until you quit (see [Save Channel
   Files](#save-channel-files)).
 - **Marks are whole numbers from 0 to 99.** A `WAITM` whose mark is a number outside that range is reported as a warning (*Mark out of range*): a negative number such as `-1` and a number with a fraction such as `1.5` too. `1.` is the whole number 1, as the control reads it. A mark written as a
-  variable (`_M`) is not judged. `SETM(5,6)` and `CLEARM(5,6)` are read as the marks 5 and 6,
+  variable (`_M`) is not judged against the numbers a control has. `SETM(5,6)` and `CLEARM(5,6)` are read as the marks 5 and 6,
   and a `SETM` with several marks answers a `WAITM` of each of them.
 - **A line longer than 1,000 characters is not read for channels and wait codes.** NC
   blocks are far shorter; such a line is usually a data block. gEdit says how many lines it

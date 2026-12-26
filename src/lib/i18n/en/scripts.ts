@@ -188,9 +188,18 @@ export default {
   outputCut_other: '… {count} more characters, not shown here.',
   // D7.4, core/profiles/positionsUnread.ts; not in SCRIPT_STATUS_KEYS either.
   positionsUnread: '{script} did not run: gEdit does not read the positions of {profile} programs yet',
+  // D7.6, core/profiles/isoSwitch.ts: the same for a program with a part in the ISO dialect.
+  // `…Above`: the part stands above the first `G290` of the program.
+  isoSwitch: '{script} did not run: {code} in line {line} switches this program to the ISO dialect, and gEdit reads its positions in the Siemens language only',
+  isoSwitchAbove: '{script} did not run: the blocks above {code} in line {line} are written in the ISO dialect, and gEdit reads their positions in the Siemens language only',
+  isoSwitchSpeeds: '{script} did not run: {code} in line {line} switches this program to the ISO dialect, and gEdit reads its speeds in the Siemens language only',
+  isoSwitchSpeedsAbove: '{script} did not run: the blocks above {code} in line {line} are written in the ISO dialect, and gEdit reads their speeds in the Siemens language only',
   // R1, core/profiles/contradiction.ts: a script whose result replaces text, on a program
   // that says it is another dialect's. Not in SCRIPT_STATUS_KEYS: the guard's own module
   // emits it, as `readOnly` does for the lock.
   contradiction:
     '{action} did not run: line {line} ({evidence}) is {likely} syntax, but the program is read as {profile}. Choose Change Dialect… or click the dialect in the status bar, pick {likely}, and run it again. If {profile} is right, check that line first.',
+  // D7.6: the same where the program holds a `G290` or `G291` alone in a block: no dialect reads all of it, so there is none to pick.
+  contradictionIso:
+    '{action} did not run: line {line} ({evidence}) is {likely} syntax, but the program is read as {profile}. {code} in line {codeLine} switches a Siemens control between its own language and the ISO dialect, so this program holds both, and gEdit reads a program in one language only. Edit these blocks in the text.',
 } as const satisfies Messages;

@@ -135,6 +135,31 @@ export function decodePartnerText(text: string, decode: PartnerDecode, separator
   return out;
 }
 
+/**
+ * D7.6: whether `token`, a partner of a mark of `rule` that no declared channel answers to, is a
+ * word whose channel gEdit does not know, rather than a channel the machine does not have. On a
+ * Siemens control the channel of a `WAITM` can be written as the name the machine gives it or as a
+ * variable of the program (programming manual 840D sl, coordination commands), so `WAIT_K1` says
+ * nothing about which channel is meant; `4` does. Only for a rule whose partners are a list on the
+ * line, read piece by piece, and paired channel by channel (`pairsByList`, panes.ts).
+ */
+export function partnerNameNotKnown(rule: Pick<SyncRule, 'partners' | 'samePartners' | 'semantics'> | undefined, token: string): boolean {
+  if (rule?.partners?.kind !== 'line' || (rule.partners.decode ?? 'split') !== 'split') return false;
+  return rule.samePartners !== true && (rule.semantics ?? 'rendezvous') === 'rendezvous' && /^[A-Za-z_$]/.test(token);
+}
+
+/** A mark written as a plain number: optional sign, digits, optional point and fraction. */
+export const NUMBER_LITERAL = /^[+-]?(?:\d+\.?\d*|\.\d+)$/;
+
+/**
+ * D7.6: whether `mark` of `rule` is a variable or an expression (`SYNC(R1)`, `WAITM(_M,1,2)`) where
+ * the marks are numbers (`markValues`). gEdit does not know its number: two that are written alike are
+ * paired, but one without such a partner may meet any number in the other channel.
+ */
+export function markNumberNotKnown(rule: Pick<SyncRule, 'markValues' | 'semantics'> | undefined, mark: string): boolean {
+  return rule?.markValues !== undefined && (rule.semantics ?? 'rendezvous') === 'rendezvous' && mark !== '' && !NUMBER_LITERAL.test(mark);
+}
+
 interface CompiledRule {
   rule: SyncRule;
   /** Returns the mark id, or null when the line is not one of this rule's marks. */

@@ -172,6 +172,15 @@
       "priority": -2,
       "vetoes": [
         "^(?![\\d(;])(?:[^\";]*\"[^\"]*\")*[^\";]*?(?<![A-Z0-9_$])(?:DIAM(?:ON|90)(?![A-Z0-9_])|LIMS[ \\t]*=|SETMS(?![A-Z0-9_])|TRANSMIT(?![A-Z0-9_])|TRACYL(?![A-Z0-9_])|[MS]\\d+[ \\t]*=)"
+      ],
+      "yields": [
+        {
+          "block": "first",
+          "head": "^(?:N\\d+\\s*)?(?:%\\s*(?:[O:]?\\d+)?|[O:]\\d+)?\\s*(?:[;(](?!\\$PATH=).*)?$",
+          "pattern": "^(?:/\\s*\\d?\\s*)?(?:N\\d+\\s*)?(?:/\\s*\\d?\\s*)?G0*291\\s*(?:[;(].*)?$",
+          "to": "iso",
+          "without": "^(?:/\\s*\\d?\\s*)?(?:N\\d+\\s*)?(?:/\\s*\\d?\\s*)?G0*290\\s*(?:[;(].*)?$"
+        }
       ]
     },
     "editing": {
@@ -272,8 +281,8 @@
           },
           {
             "id": "sinumerik-2channel-archive",
-            "label": "Two channels in one archive file: channel 1 starts at %_N_1_0_MPF, channel 2 at %_N_2_0_MPF; the archive's other sections (%_N_1_7_MPF tool data and the like) belong to no channel; WAITM/WAITMC wait with a mark number; SETM answers a WAITM, CLEARM does not; SETM and CLEARM are reached with Next/Previous Sync Point and not listed in the map; WAITE not counted",
-            "source": "one archive file that holds both channels as %_N_<n>_0_MPF sections, a layout seen in practice; the rules of sinumerik-2channel (syntax-sinumerik.md §7.2a)",
+            "label": "Two channels in one archive file: channel 1 starts at %_N_1_0_MPF or %_N_1_MPF, channel 2 at %_N_2_0_MPF or %_N_2_MPF; the archive's other sections (such as %_N_1_7_MPF) belong to no channel; WAITM/WAITMC wait with a mark number; SETM answers a WAITM, CLEARM does not; SETM and CLEARM are reached with Next/Previous Sync Point and not listed in the map; WAITE not counted",
+            "source": "one archive file that holds both channels as %_N_<n>_0_MPF sections, a layout seen in practice; both names, %_N_<n>_0_MPF and the short %_N_<n>_MPF: Index manual programming, C200-4D (2005) p. 9 and R200 (2019) p. 10-11; the rules of sinumerik-2channel (syntax-sinumerik.md §7.2a)",
             "value": {
               "layout": "single-file",
               "list": [
@@ -286,8 +295,8 @@
                   "name": "Channel 2"
                 }
               ],
-              "sectionEnd": "^%_N_(?!\\d+_0_MPF\\b)",
-              "sectionStart": "^%_N_(?<channel>\\d+)_0_MPF\\b",
+              "sectionEnd": "^%_N_(?!(?:\\d+_0|\\d)_MPF\\b)",
+              "sectionStart": "^%_N_(?<channel>\\d+(?=_0_)|\\d(?=_M))(?:_0)?_MPF\\b",
               "stopsAndEndsWait": false,
               "syncMarks": [
                 {
@@ -467,6 +476,117 @@
                   "match": {
                     "kind": "regex",
                     "pattern": "\\bCLEARM\\s*\\((?<mark>[^)]*)\\)"
+                  },
+                  "partners": {
+                    "kind": "all"
+                  }
+                }
+              ]
+            },
+            "verify": true
+          },
+          {
+            "id": "sinumerik-dmg-structure",
+            "label": "DMG MORI structure programs, two channels: 1000.MPF is channel 1 and 2000.MPF is channel 2, both in the folder of the workpiece; WAITM names the channels as WAIT_K1 and WAIT_K2; the waits are read as in 'Two channels, one program per channel'. From the builder's training books, not tried on a machine: the books say that the numbers can differ with other equipment, and that WAIT_K1 is channel 1 follows from their examples. Waits inside the subprograms (L1039, L2039 and the like) are not compared",
+            "source": "DMG MORI training book GMX / CTX TC, Sinumerik 840D (2010): program names p. 119 and 202, WAITM with WAIT_K1 and WAIT_K2 p. 120-147; CTX / NTX training book, Sinumerik Operate (2018) p. 101-105 (channel 1 and the waits); the rules of sinumerik-2channel (syntax-sinumerik.md §7.2a)",
+            "value": {
+              "fileName": "^(?<channel>[12])(?<stem>000)\\.MPF$",
+              "layout": "multi-file",
+              "list": [
+                {
+                  "aliases": [
+                    "WAIT_K1"
+                  ],
+                  "id": "1",
+                  "name": "Channel 1"
+                },
+                {
+                  "aliases": [
+                    "WAIT_K2"
+                  ],
+                  "id": "2",
+                  "name": "Channel 2"
+                }
+              ],
+              "stopsAndEndsWait": false,
+              "syncMarks": [
+                {
+                  "id": "waitm",
+                  "label": "WAITM / WAITMC: wait for a mark number (0 to 99) in the channels listed",
+                  "markValues": {
+                    "max": 99,
+                    "min": 0
+                  },
+                  "match": {
+                    "kind": "regex",
+                    "pattern": "\\bWAITMC?\\s*\\(\\s*(?<mark>[^,)\\s]+)"
+                  },
+                  "partners": {
+                    "decode": "split",
+                    "kind": "line",
+                    "pattern": "\\bWAITMC?\\s*\\(\\s*[^,)\\s]+\\s*,(?<channels>[^)]*)\\)",
+                    "separator": ","
+                  }
+                },
+                {
+                  "answers": true,
+                  "blocking": false,
+                  "id": "setm",
+                  "label": "SETM: sets a mark without waiting; it answers a WAITM of that mark in another channel",
+                  "markSeparator": ",",
+                  "match": {
+                    "kind": "regex",
+                    "pattern": "\\bSETM\\s*\\((?<mark>[^)]*)\\)"
+                  },
+                  "partners": {
+                    "kind": "all"
+                  }
+                },
+                {
+                  "blocking": false,
+                  "id": "clearm",
+                  "label": "CLEARM: clears a mark without waiting; it answers nothing",
+                  "markSeparator": ",",
+                  "match": {
+                    "kind": "regex",
+                    "pattern": "\\bCLEARM\\s*\\((?<mark>[^)]*)\\)"
+                  },
+                  "partners": {
+                    "kind": "all"
+                  }
+                }
+              ]
+            },
+            "verify": true
+          },
+          {
+            "id": "sinumerik-wfl-sync",
+            "label": "WFL Millturn, two channels, one program per channel (tie the files together by hand): the builder's cycle SYNC(n) waits for the same number (0 to 99) in the other channel. From the builder's programming manual, not tried on a machine. Only the waits: gEdit does not read the tool changes TLCH1 and TLCH4 and does not know that they switch X1 between diameter and radius",
+            "source": "WFL Millturn programming manual, Sinumerik 840D: chapter 15 section 7, SYNC (07/2004) p. 11-12; chapter 21, sample for a machine with two spindles (07/2003) p. 27-30 and 44-45; chapter 10, TLCH1, p. 5; chapters 13 and 14, TLCH4, p. 2",
+            "value": {
+              "layout": "multi-file",
+              "list": [
+                {
+                  "id": "1",
+                  "name": "Channel 1"
+                },
+                {
+                  "id": "2",
+                  "name": "Channel 2"
+                }
+              ],
+              "stopsAndEndsWait": false,
+              "syncMarks": [
+                {
+                  "id": "sync",
+                  "label": "SYNC(n): both channels need the same number",
+                  "markValues": {
+                    "max": 99,
+                    "min": 0
+                  },
+                  "match": {
+                    "kind": "regex",
+                    "pattern": "\\bSYNC\\s*\\((?!\\s*(?:VAR|INT|REAL|BOOL|CHAR|STRING|AXIS|FRAME)\\b)\\s*(?<mark>[^()\\s][^()]*)\\)"
                   },
                   "partners": {
                     "kind": "all"

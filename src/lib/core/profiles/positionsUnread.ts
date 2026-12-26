@@ -25,14 +25,18 @@ export const POSITION_COMMANDS: readonly string[] = [
   'translate',
 ];
 
+/** Whether the script `id` is a built-in command that needs the positions. */
+export function needsPositions(id: string): boolean {
+  const name = /^bundled:(\w+)\.py$/.exec(id)?.[1];
+  return name !== undefined && POSITION_COMMANDS.includes(name);
+}
+
 export function positionsUnread(profile: Profile): boolean {
   return profile.syntax?.positionsUnread === true;
 }
 
 /** Why the script `id`, shown as `script`, does not run under `profile`, or null when it may. */
 export function positionsRefusal(profile: Profile, id: string, script: string): Msg | null {
-  if (!positionsUnread(profile)) return null;
-  const name = /^bundled:(\w+)\.py$/.exec(id)?.[1];
-  if (name === undefined || !POSITION_COMMANDS.includes(name)) return null;
+  if (!positionsUnread(profile) || !needsPositions(id)) return null;
   return { key: 'scripts.positionsUnread', params: { script, profile: profile.name } };
 }

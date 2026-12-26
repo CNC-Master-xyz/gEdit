@@ -797,6 +797,14 @@ export interface CodeEntry {
    */
   conflicts?: string[];
   /**
+   * D7.6. On the code that switches to the ISO dialect (`sets.language: 'iso'`): the codes that
+   * only the ISO dialect has, each group with the words of which its block writes one. Such a block
+   * above the first `G290` of a program says that the control came up in ISO mode
+   * (`core/profiles/isoSwitch.ts` and `iso_parts` of the crate's `run.rs`). A code that some
+   * Siemens program can hold must not be here: its program would be refused.
+   */
+  isoMarks?: { codes: string[]; words: string[] }[];
+  /**
    * M10 (WP10.2). The code has to stand in a block of its own (Fanuc `G53.1`, Okuma `M110`).
    * On a `wordsAreData` code (a macro call, `G65`) its arguments may follow it.
    */

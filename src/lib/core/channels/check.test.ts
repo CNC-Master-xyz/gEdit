@@ -650,7 +650,7 @@ describe('checkSyncMarks: findings', () => {
       ],
     );
     const cp = cpOf('sinumerik');
-    const lines1 = ['WAITM(1,2,K9)', 'M800', 'M801'];
+    const lines1 = ['WAITM(1,2,9)', 'M800', 'M801'];
     const lines2 = ['WAITM(1,1)', 'M800', 'M801'];
     const perChannel = {
       '1': findMarks(lines1, cp, lineRule, { channelOf: () => '1' }).marks,
@@ -660,7 +660,55 @@ describe('checkSyncMarks: findings', () => {
     expect(brief(f)).toEqual([['unknown-channel', '1', 1, '1', null]]);
     expect(f[0].message).toEqual({
       key: 'channels.findings.unknownChannel',
-      params: { mark: '1', token: 'K9', channel: 'Channel 1' },
+      params: { mark: '1', token: '9', channel: 'Channel 1' },
+    });
+  });
+
+  describe('D7.6: a wait that names its channels by words', () => {
+    const p = profileOf('sinumerik').machineParams!.channels!.presets.find((x) => x.id === 'sinumerik-2channel')!.value;
+    const cp = cpOf('sinumerik');
+    const run = (one: string[], two: string[], params: ChannelParams = p) =>
+      checkSyncMarks({ '1': findMarks(one, cp, params, { channelOf: () => '1' }).marks, '2': findMarks(two, cp, params, { channelOf: () => '2' }).marks }, params);
+    const names = (...marks: number[]) => marks.map((m) => `NN80${m}: WAITM(${m},WAIT_K1,WAIT_K2)`);
+
+    it('is not told that the machine has no such channel: gEdit does not know the name, and says so once per channel', () => {
+      const f = run(names(1, 2, 3), names(1, 2, 3));
+      expect(brief(f)).toEqual([
+        ['partner-name-not-known', '1', 1, '1', null],
+        ['partner-name-not-known', '2', 1, '1', null],
+      ]);
+      expect(f[0].message).toEqual({ key: 'channels.findings.partnerNameMore', params: { mark: '1', channel: 'Channel 1', names: 'WAIT_K1, WAIT_K2', rest: 2 } });
+      expect(t(f[0].message.key, f[0].message.params)).toContain('gEdit does not know which channel that is');
+    });
+
+    it('is not judged against the other channel: neither missing nor out of order, whichever side has the words', () => {
+      expect(brief(run(names(1), ['WAITM(1,1,2)']))).toEqual([['partner-name-not-known', '1', 1, '1', null]]);
+      expect(brief(run(['WAITM(1,1,2)'], names(1)))).toEqual([['partner-name-not-known', '2', 1, '1', null]]);
+      // The own channel is written as a number, the other as a variable of the program.
+      expect(brief(run(['WAITM(1,1,OTHER)'], ['WAITM(1,1,2)']))).toEqual([['partner-name-not-known', '1', 1, '1', null]]);
+    });
+
+    it('is still compared with the channel it names by number, and another mark is judged as before', () => {
+      expect(brief(run(['WAITM(1,2,WAIT_K9)', 'WAITM(2,1,2)'], []))).toEqual([
+        ['partner-name-not-known', '1', 1, '1', null],
+        ['missing', '1', 1, '1', '2'],
+        ['missing', '1', 2, '2', '2'],
+      ]);
+    });
+
+    it('a number the machine does not have is still an unknown channel, and a word in a P-word rule stays one', () => {
+      expect(brief(run(['WAITM(1,1,4,WAIT_K2)'], []))).toEqual([
+        ['unknown-channel', '1', 1, '1', null],
+        ['partner-name-not-known', '1', 1, '1', null],
+      ]);
+      const strict = { ...p, syncMarks: p.syncMarks.map((r) => (r.id === 'waitm' ? { ...r, samePartners: true } : r)) };
+      expect(run(['WAITM(1,1,WAIT_K2)'], [], strict).map((f) => f.kind)).toContain('unknown-channel');
+    });
+
+    it('is compared like any other once the names stand under "Also written as"', () => {
+      const known = { ...p, list: p.list.map((c) => ({ ...c, aliases: [`WAIT_K${c.id}`] })) };
+      expect(run(names(1, 2), names(1, 2), known)).toEqual([]);
+      expect(brief(run(names(1, 2), names(1), known))).toEqual([['missing', '1', 2, '2', '2']]);
     });
   });
 

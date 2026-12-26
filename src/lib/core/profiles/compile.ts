@@ -90,6 +90,13 @@ export function compileProfile(p: Profile): CompiledProfile {
         weight: rule?.weight ?? 0,
       })),
       detectVetoes: (detect.vetoes ?? []).map((source, i) => compilePattern(source, `detect.vetoes[${i}]`, flags)),
+      detectYields: (detect.yields ?? []).map((rule, i) => ({
+        to: rule?.to,
+        re: compilePattern(rule?.pattern, `detect.yields[${i}].pattern`, flags),
+        block: rule?.block,
+        head: compileOptional(rule?.head, `detect.yields[${i}].head`, flags),
+        without: compileOptional(rule?.without, `detect.yields[${i}].without`, flags),
+      })),
       sectionHeading: compileOptional(syntax.sectionHeading, 'syntax.sectionHeading', flags),
       continuation: compileOptional(syntax.continuation, 'syntax.continuation', flags),
       continuationStart: compileOptional(syntax.continuationStart, 'syntax.continuationStart', flags),

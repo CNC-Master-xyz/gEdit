@@ -748,9 +748,14 @@ sees follows them:
 0.2 mm/rev and `G4 F2` waits two seconds. The control's programming manual settles this for
 its own language — a number without a point is that number, not a count of increments — so
 it is the one reading the profile offers, and a Sinumerik program has its values with no
-machine chosen. A program written for the control's ISO mode is Fanuc-style code and
-usually opens with a Fanuc profile, whose presets cover the increment readings; if the
-status bar says Sinumerik, change it by hand.
+machine chosen. A program written for the control's ISO mode is Fanuc-style code and belongs to a
+Fanuc profile and a Fanuc machine: numbers **As written**, and for turning G-code system B,
+unless your control is set otherwise. How such a program opens is under
+[Sinumerik in ISO mode](dialects.md#sinumerik-in-iso-mode).
+
+**WFL Millturn.** Neither choice of *X is a diameter at power-on* fits these machines: the
+builder's tool changes `TLCH1` and `TLCH4` switch `X1` between diameter and radius by themselves,
+and gEdit does not know that. See [Machine builders on Sinumerik](dialects.md#machine-builders-on-sinumerik).
 
 **Sinumerik turning: the tool change.** The turning profile has the same *Tool change* choice
 as milling, with the other default: **`T` changes the tool, no `M6`** (a turret, machine data
@@ -881,6 +886,13 @@ make one wait for another. What channels are, and what gEdit does with them, is 
 The **Channels** step sits under the other fields of a machine of the Fanuc lathe, Okuma or
 Sinumerik dialect (turning or milling). A Fanuc mill, Klartext and Heidenhain DIN/ISO have none. A machine
 with no channel settings, or with *No channels*, reads every program as one stream.
+
+For Sinumerik there are six presets. Two of them are named after a machine builder: **DMG MORI
+structure programs** (the files `1000.MPF` and `2000.MPF`, waits that name `WAIT_K1` and
+`WAIT_K2`) rests on the builder's training books, and **WFL Millturn** (the wait cycle `SYNC(n)`)
+on the builder's programming manual. Neither was tried on a machine. The one for an archive with
+`%_N_1_0_MPF` and `%_N_2_0_MPF` also reads the short names `%_N_1_MPF` and `%_N_2_MPF`. A machine
+you set up with it earlier keeps its old patterns: press **Use this preset** again.
 
 | Part of the step | What it holds |
 |---|---|

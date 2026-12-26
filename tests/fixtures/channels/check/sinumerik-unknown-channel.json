@@ -1,6 +1,6 @@
 {
   "comment": "Written for gEdit (synthetic, not for a machine); see README.md here.",
-  "description": "Siemens two channels: WAITM(2,2,WAIT_K9) names a channel the machine does not declare (unknown channel); its declared partner, channel 2, still answers with WAITM(2,1,2), so nothing else is reported.",
+  "description": "Siemens two channels: WAITM(2,2,WAIT_K9) names a channel by a word the machine does not list: a channel name set at the machine, or a variable, so gEdit does not know which channel it is and says that (D7.6; before, it was reported as a channel the machine does not have); its declared partner, channel 2, still answers with WAITM(2,1,2), so nothing else is reported.",
   "profile": "sinumerik",
   "preset": "sinumerik-2channel",
   "program": {
@@ -22,7 +22,7 @@
   "expect": {
     "findings": [
       {
-        "kind": "unknown-channel",
+        "kind": "partner-name-not-known",
         "channel": "1",
         "line": 4,
         "mark": "2"

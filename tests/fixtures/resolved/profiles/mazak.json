@@ -97,7 +97,19 @@
       "nc": 3,
       "tap": 3
     },
-    "priority": -1
+    "priority": -1,
+    "yields": [
+      {
+        "pattern": "^(?:/\\s*\\d?\\s*)?(?:N\\d+\\s*)?(?:/\\s*\\d?\\s*)?G0*290\\s*(?:[;(].*)?$",
+        "to": "sinumerik"
+      },
+      {
+        "block": "later",
+        "head": "^(?:N\\d+\\s*)?(?:%\\s*(?:[O:]?\\d+)?|[O:]\\d+)?\\s*(?:[;(].*)?$",
+        "pattern": "^(?:/\\s*\\d?\\s*)?(?:N\\d+\\s*)?(?:/\\s*\\d?\\s*)?G0*291\\s*(?:[;(].*)?$",
+        "to": "sinumerik"
+      }
+    ]
   },
   "editing": {
     "forceUppercase": true,

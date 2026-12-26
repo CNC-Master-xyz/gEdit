@@ -39,7 +39,7 @@ import { computeFlow, computeJumpLines } from '$lib/app/outlineService';
 import { channelFileName, extensionOf, stemOf } from '$lib/core/channels/fileNames';
 import { channelRefs, channelsAt } from '$lib/core/channels/resolve';
 import { setOfLines } from '$lib/core/channels/scope';
-import { shownMark } from '$lib/core/channels/marks';
+import { markNumberNotKnown, partnerNameNotKnown, shownMark } from '$lib/core/channels/marks';
 import { planMerge, splitRecord, type SplitRecord } from '$lib/core/channels/merge';
 import { answersWait, markIdOf, pairsByList, waitKey } from '$lib/core/channels/panes';
 import { status } from '$lib/app/status';
@@ -262,7 +262,11 @@ function gotoPartner(): void {
     },
   });
   if (answer.kind === 'none') {
-    say({ key: 'channels.nav.partnerNone' });
+    // D7.6: a wait that names a channel by a word the machine does not list may well have a partner.
+    const rule = params.syncMarks.find((r) => r.id === mark.ruleId);
+    const names = mark.partners.filter((p) => !params.list.some((c) => c.id === p) && partnerNameNotKnown(rule, p));
+    if (names.length > 0) say({ key: 'channels.nav.partnerName', params: { names: names.join(', ') } }, true);
+    else say({ key: markNumberNotKnown(rule, mark.mark) ? 'channels.nav.partnerNumber' : 'channels.nav.partnerNone' });
   } else if (answer.kind === 'notOpen') {
     say({ key: 'channels.nav.partnerNotOpen', params: { channel: answer.channel.name } }, true);
   } else {

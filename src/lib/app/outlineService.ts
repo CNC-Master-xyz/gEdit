@@ -1187,6 +1187,7 @@ const EMPTY_PROFILE: CompiledProfile = {
   re: {
     detectContent: [],
     detectVetoes: [],
+    detectYields: [],
     toolTrigger: /(?!)/,
     tool: /(?!)/,
     programStart: [],

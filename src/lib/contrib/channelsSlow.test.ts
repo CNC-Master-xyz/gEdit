@@ -18,9 +18,10 @@ const slow = {
 } as unknown as ChannelSet;
 const none = { ...slow, problems: [], truncated: false } as ChannelSet;
 let current: ChannelSet = slow;
+let params: unknown = { layout: 'single-file', list: [{ id: '1', name: 'A' }], syncMarks: [] };
 
 vi.mock('$lib/stores/channels', () => ({
-  channels: { fresh: () => current, forDoc: () => current, params: () => ({ layout: 'single-file', list: [{ id: '1', name: 'A' }], syncMarks: [] }), ruleLabel: () => '' },
+  channels: { fresh: () => current, forDoc: () => current, params: () => params, ruleLabel: () => '' },
   sameMarkId: (a: string, b: string) => a === b,
 }));
 vi.mock('$lib/app/dialogs', () => ({ dialogs: {} }));
@@ -54,5 +55,26 @@ describe('a program too slow to read for channels (PERF-2)', () => {
     current = none;
     expect((await run('channels.nextSyncPoint'))?.text).toBe(t('channels.nav.noChannels'));
     expect((await run('channels.gotoPartner'))?.text).toBe(t('channels.nav.noChannels'));
+  });
+
+  it('D7.6: Go to Partner on a wait that names its channel by a word says that, not that nothing answers it', async () => {
+    const waitm = { id: 'waitm', label: 'w', match: { kind: 'regex', pattern: 'x' }, partners: { kind: 'line', pattern: 'x' } };
+    params = { layout: 'single-file', list: [{ id: '1', name: 'A' }, { id: '2', name: 'B' }], syncMarks: [waitm] };
+    const at = (partners: string[]) => ({ ...none, layout: 'single-file', marks: [{ ruleId: 'waitm', mark: '1', line: 3, channel: '1', partners, blocking: true }] }) as unknown as ChannelSet;
+    current = at(['WAIT_K1', 'WAIT_K2']);
+    expect(await run('channels.gotoPartner')).toEqual({ text: t('channels.nav.partnerName', { names: 'WAIT_K1, WAIT_K2' }), error: true });
+    current = at(['1', '4']);
+    expect((await run('channels.gotoPartner'))?.text).toBe(t('channels.nav.partnerNone'));
+  });
+
+  it('D7.6: Go to Partner on a wait whose number is a variable says that', async () => {
+    const rule = { id: 'sync', label: 's', match: { kind: 'regex', pattern: 'x' }, partners: { kind: 'all' }, markValues: { min: 0, max: 99 } };
+    params = { layout: 'single-file', list: [{ id: '1', name: 'A' }, { id: '2', name: 'B' }], syncMarks: [rule] };
+    const members = ['1', '2'].map((id) => ({ kind: 'section', channel: { id } }));
+    const at = (mark: string) => ({ ...none, layout: 'single-file', members, marks: [{ ruleId: 'sync', mark, line: 3, channel: '1', partners: ['1', '2'], blocking: true }] }) as unknown as ChannelSet;
+    current = at('R1');
+    expect((await run('channels.gotoPartner'))?.text).toBe(t('channels.nav.partnerNumber'));
+    current = at('1');
+    expect((await run('channels.gotoPartner'))?.text).toBe(t('channels.nav.partnerNone'));
   });
 });

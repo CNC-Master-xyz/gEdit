@@ -39,6 +39,7 @@ import { status as appStatus } from '$lib/app/status';
 import { lockRefusal } from '$lib/app/readOnlyLock';
 import { initialValues } from '$lib/core/forms/values';
 import { GUARDED_TRANSFORMS, contradictionRefusal } from '$lib/core/profiles/contradiction';
+import { isoTextRefusal, siemensLines } from '$lib/core/profiles/isoSwitch';
 import { SELECTION_CROSSES, transformScope } from '$lib/core/transforms/scope';
 import { applyLines as applyLinesToModel } from '$lib/monaco/applyLines';
 import { editor as appEditor } from '$lib/monaco/editorService';
@@ -186,20 +187,31 @@ export function createTransformService(deps: TransformDeps): TransformService {
         return null;
       }
 
-      // R1: a rewrite by this dialect's syntax refuses a program that says it is another
-      // dialect's, before anything is asked or computed (`core/profiles/contradiction.ts`).
+      // The scope belongs to the moment the command was invoked (see the header).
+      const lineCount = deps.editor.getLineCount(docId);
+      const scope = transformScope(lineCount, deps.editor.selectionLines());
+
+      // D7.6: a part of the program is written in another dialect (Sinumerik `G291`, `G290`).
+      // Asked before the contradiction below, whose advice is to change the dialect: that would
+      // read the other part of the program wrongly.
       const read = (first: number, last: number): string[] => deps.editor.getLines(docId, first, last);
+      const switched = isoTextRefusal(() => read(1, lineCount), scope, cp, effective.codes, def.id, t(def.title));
+      if (switched !== null) {
+        say(switched, true);
+        return null;
+      }
+
+      // R1: a rewrite by this dialect's syntax refuses a program that says it is another
+      // dialect's, before anything is asked or computed (`core/profiles/contradiction.ts`). The
+      // ISO part of a Sinumerik program is no such sign for lines outside it.
       const contradicted = GUARDED_TRANSFORMS.has(def.id)
-        ? contradictionRefusal(cp, read, deps.editor.getLineCount(docId), t(def.title), 'transforms')
+        ? contradictionRefusal(cp, siemensLines(read, lineCount, scope, cp, effective.codes), lineCount, t(def.title), 'transforms')
         : null;
       if (contradicted !== null) {
         say(contradicted, true);
         return null;
       }
 
-      // The scope belongs to the moment the command was invoked (see the header).
-      const lineCount = deps.editor.getLineCount(docId);
-      const scope = transformScope(lineCount, deps.editor.selectionLines());
       // P4e: a selection in a channel pane over another channel's lines (scope.ts); nothing is asked or changed.
       if (scope.crossesJunction === true) {
         say(SELECTION_CROSSES, true);

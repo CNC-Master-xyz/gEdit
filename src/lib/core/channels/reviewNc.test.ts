@@ -7,9 +7,11 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { cpOf, profileOf } from '../../../../tests/unit/helpers/profiles';
+import { t } from '$lib/i18n';
 import { checkSyncMarks } from './check';
 import { parseWaitCodes } from './codes';
 import { findMarks, resolveDocument } from './marks';
+import { alignPanes } from './panes';
 import { findSections, readMarker, resolveChannelToken } from './resolve';
 import { documentChannel, fillTemplate } from './siblings';
 import { testChannelRules } from './tester';
@@ -165,11 +167,50 @@ describe('NC-07: a WAITM with a variable mark is read', () => {
     expect(check('sinumerik', siemens, { '1': ['WAITM(_M,1,2)'], '2': ['WAITM(_M,1,2)'] })).toEqual([]);
   });
 
-  it('a variable against a number is missing on both sides', () => {
-    expect(brief(check('sinumerik', siemens, { '1': ['WAITM(_M,1,2)'], '2': ['WAITM(5,1,2)'] }))).toEqual([
-      ['missing', '1', 1],
-      ['missing', '2', 1],
-    ]);
+  it('a variable against a number: the number of the variable is not known, so neither is missing (D7.6)', () => {
+    expect(brief(check('sinumerik', siemens, { '1': ['WAITM(_M,1,2)'], '2': ['WAITM(5,1,2)'] }))).toEqual([['mark-number-not-known', '1', 1]]);
+    // Beside a pair written alike, and without a variable, a wait is missing as before.
+    expect(brief(check('sinumerik', siemens, { '1': ['WAITM(_M,1,2)'], '2': ['WAITM(_M,1,2)', 'WAITM(5,1,2)'] }))).toEqual([['missing', '2', 2]]);
+  });
+
+  // N-B1: whatever the number is, a channel without another wait has none for it.
+  it('a variable is missing where the other channel has no wait left that it may meet', () => {
+    expect(brief(check('sinumerik', siemens, { '1': ['WAITM(_M,1,2)', 'M30'], '2': ['M30'] }))).toEqual([['missing', '1', 1]]);
+    expect(brief(check('sinumerik', siemens, { '1': ['M30'], '2': ['M30', 'WAITM(_M,1,2)'] }))).toEqual([['missing', '2', 2]]);
+    expect(brief(check('sinumerik', siemens, { '1': ['WAITM(_M,1,2)', 'WAITM(7,1,2)'], '2': ['WAITM(7,1,2)'] }))).toEqual([['missing', '1', 1]]);
+    // A SETM of the other channel may set the mark.
+    expect(brief(check('sinumerik', siemens, { '1': ['WAITM(_M,1,2)'], '2': ['SETM(5)'] }))).toEqual([['mark-number-not-known', '1', 1]]);
+    // Three channels: judged for each pair.
+    expect(brief(check('sinumerik', siemens3, { '1': ['WAITM(_M,1,2,3)'], '2': ['WAITM(5,1,2,3)'], '3': ['M30'] })).filter(([kind]) => kind === 'missing').map((f) => f[1])).toContain('1');
+  });
+
+  // N-B3. Job planning, 840D sl / 828D (2013): SETM sets marks in its own channel, WAITM of another one waits for them.
+  it('a SETM with a variable may answer a wait, so the wait is not missing', () => {
+    const [finding, ...more] = check('sinumerik', siemens, { '1': ['SETM(_M)'], '2': ['WAITM(5,1)'] });
+    expect(brief([finding])).toEqual([['mark-number-not-known', '1', 1]]);
+    expect(more).toEqual([]);
+    expect(t(finding.message.key, finding.message.params)).toMatch(/^The SETM of _M in .* has a variable for its number/);
+    // The number itself, and another number, as before.
+    expect(check('sinumerik', siemens, { '1': ['SETM(5)'], '2': ['WAITM(5,1)'] })).toEqual([]);
+    expect(brief(check('sinumerik', siemens, { '1': ['SETM(6)'], '2': ['WAITM(5,1)'] }))).toEqual([['missing', '2', 1]]);
+    // It says nothing where every wait has a partner.
+    expect(check('sinumerik', siemens, { '1': ['SETM(_M)', 'WAITM(5,1,2)'], '2': ['WAITM(5,1,2)'] })).toEqual([]);
+  });
+
+  it('the channel view shows the same: red where nothing can meet the wait', () => {
+    const states = (one: string[], two: string[]) =>
+      alignPanes(
+        [one, two].map((lines, i) => {
+          const id = String(i + 1);
+          return { channel: { id, name: `Channel ${id}`, index: i }, lineCount: lines.length, marks: findMarks(lines, cpOf('sinumerik'), siemens, { channelOf: () => id }).marks };
+        }),
+        siemens.syncMarks,
+      ).states;
+    expect(states(['WAITM(_M,1,2)'], ['M30'])).toEqual([['unmatched'], []]);
+    expect(states(['WAITM(_M,1,2)', 'WAITM(7,1,2)'], ['WAITM(7,1,2)'])).toEqual([['unmatched', 'matched'], ['matched']]);
+    expect(states(['WAITM(_M,1,2)'], ['WAITM(5,1,2)'])).toEqual([['none'], ['none']]);
+    expect(states(['SETM(_M)'], ['WAITM(5,1)'])[1]).toEqual(['none']);
+    expect(states(['SETM(6)'], ['WAITM(5,1)'])[1]).toEqual(['unmatched']);
   });
 });
 

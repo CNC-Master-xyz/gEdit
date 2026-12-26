@@ -61,8 +61,8 @@ is sent to the right one. Siemens has two profiles that share one language too, 
 and one for milling; see [Milling on Sinumerik](#milling-on-sinumerik).
 
 A Siemens control can also be switched to read Fanuc-style ISO code. A program written for
-that mode is Fanuc code: read it with a Fanuc profile. Its content usually takes it there by
-itself, even as an `.MPF` file; if the status bar says Sinumerik, change it by hand.
+that mode is Fanuc code: read it with a Fanuc profile. gEdit cannot always tell; what opens how,
+and what to set, is under [Sinumerik in ISO mode](#sinumerik-in-iso-mode).
 
 ## Which dialect a file gets
 
@@ -114,6 +114,12 @@ profile:
    extension, a plain text note — opens with the dialect of the document you were working
    in, or, with no document open, with the default dialect from
    `Settings ▸ Files ▸ Default dialect`.
+4. **`G291` and `G290`**, alone in a block, switch a Siemens control to Fanuc-style code and back.
+   gEdit looks for them in the whole program when Fanuc or Sinumerik has won. A program whose first
+   block is the `G291` and that holds no `G290` opens as Fanuc (mill, lathe, Haas, Mazak or
+   Brother, whichever has the highest total); any other program with one of the two opens as
+   Sinumerik. Comments, `%` and a program number may stand above the first block. See
+   [Sinumerik in ISO mode](#sinumerik-in-iso-mode).
 
 **A profile of your own is picked automatically only through rules it added itself**: a
 folder it lists (every program inside it, subfolders included, is read with the profile), an
@@ -1692,6 +1698,229 @@ alike.
   Fanuc. Among other differences, under `G90` the centre of an arc is an absolute position, and
   the depth of a drilling cycle is a positive number. The text opens as Fanuc, because most of its
   words look like it, so do not let gEdit transform, scale or compute such a program.
+
+### Sinumerik in ISO mode
+
+A Siemens control can be set to read Fanuc-style code, for the whole program or for a part of it.
+
+**A program that is ISO from start to end** is Fanuc code: read it with the Fanuc mill or the
+Fanuc lathe dialect. Which one it opens with depends on what stands in it:
+
+| The program | Opens as |
+|---|---|
+| Has `G291` alone in its first block and no `G290` anywhere | Fanuc, also in an `.MPF` file |
+| Is long, with several tool changes, and has neither code | usually Fanuc |
+| Is short, in an `.MPF` file, and has neither code | usually Sinumerik: nothing in the text shows the mode |
+| Has a `%_N_…_MPF` header or a `;$PATH=` line | Sinumerik, whatever follows |
+| Has `G291` or `G290` alone in any other block | Sinumerik |
+
+Where the status bar says Sinumerik, change it by hand; gEdit remembers it for that file. Then
+give the program a [machine](machines.md) of the Fanuc dialect:
+
+- **Numbers: As written.** That is how these controls are set when they are delivered. The Fanuc
+  mill default reads `X50` as 0.050 mm.
+- **Turning: G-code system B**, unless your control is set to another one. gEdit has no system C.
+  Without a machine gEdit picks the system from the text, and a speed limit such as `G92 S3000`
+  makes it pick B. Read in system A, the same `G92` is a thread cycle: Check Program then gives
+  false warnings, and Scale spindle speeds counts the block as a thread.
+- **Comments behind `;`** exist in ISO mode too. The Fanuc dialects know only round brackets and
+  read the words behind a `;` as code. Take these comments out, or write them in brackets, before
+  you run a command.
+
+**A program that holds both languages** is a Sinumerik program with an ISO part. gEdit reads a
+program in one language only: the Siemens part is right and the ISO part is not. `(TOOL 5)` is a
+comment there and `G04 X2.` a dwell, and the Sinumerik dialect sees a bracket and a position. So
+gEdit works out which lines are the ISO part, and commands that would get it wrong refuse.
+
+**Which lines are the ISO part:**
+
+- The lines behind a `G291` up to the next `G290`.
+- The lines above the first `G290`, when no `G291` stands above it and one of these lines shows a
+  **mark** that only ISO mode writes (the list is below): the control then started in ISO mode.
+  Without a mark these lines are Siemens code, and the commands run.
+- A `G290` in the first block of a program marks nothing, and neither does one in a program that
+  starts with `PROC`.
+- `G291` and `G290` count only outside comments and strings. In the ISO part a comment stands in
+  round brackets, also with brackets inside it.
+- **Behind a block skip** gEdit takes the safe side, because it does not know whether the control
+  skips the block: a `/G291` starts an ISO part, and a `/G290` does not end one. The lines behind
+  the `/G290` then still count as ISO lines, and commands refuse them, up to the next `G290` without
+  a skip. Only where the `/G291` of the part and its `/G290` have the same skip level does the
+  `/G290` end it: the control skips both or none.
+- A block with nothing but the program end or the return (`M30`, `M02`, `M17`, `M99`, `RET`) means
+  the same in both languages. When the ISO part holds nothing else, nothing refuses.
+- **Several programs in one file:** a new program (`%_N_…_MPF`, `%_N_…_SPF`, `PROC`, or a tag line
+  such as `<PROG_BEGIN_C1>`) ends the ISO part of the one above it. An ISO part never stops a
+  command on the lines of another program.
+
+**The marks.** Each of these, above the first `G290`, says that the control started in ISO mode.
+Behind a `;` or in a text (`"…"`) it is no mark.
+
+| Mark | Example |
+|---|---|
+| A comment in round brackets, at the start of a block or behind a plain word | `(TOOL 5)`, `G0 X20. (SLOT)` |
+| A program number with `O` at the start of a block | `O0815` |
+| A variable with `#` | `#1=5` |
+| A dwell written with `X`, `U` or `P` | `G04 X2.` |
+| A subprogram call or a return with `P` | `M98 P1000`, `M99 P60` |
+| `R` with a number and no `=` behind it: a radius, or a value of a cycle or a tap | `G02 X20. Y15. R12.5`, `G74 Z-10. R2. F625`, `G81 X10. Z-10. R2.` |
+| A chamfer or a corner radius with a comma in front | `G01 X20. ,C1.`, `G01 X20. ,R2.5` |
+| A `G` number with decimals | `G54.1 P3`, `G12.1` |
+| `G43` or `G44` with `H` | `G43 Z50. H1` |
+| `G28`, `G30`, `G52` or `G92` with an axis | `G28 U0 W0` |
+| `G50` or `G92` with `S` | `G92 S3000` |
+| `G65` or `G66` with `P`, `G10` with `L` or `P` | `G65 P9010 A1.` |
+
+In the Siemens language `R12` is the name of an R parameter: `R12=5` or `X=R12` is no mark. Neither
+are `RND=2`, `CR=12.5`, `RP=20` and the other words that begin or end with an `R`. A builder can
+rename the word for the corner radius to plain `R` (machine data 10654). gEdit does not know that
+setting: it takes `R5` for ISO code there and refuses.
+
+The marks are for the controls this dialect is written for, the 840D sl and the 828D. Older Siemens
+controls (810, 840, 840C) have a speed limit `G92 S300` in their own language, which gEdit takes for
+a mark too.
+
+A `G` number of this list counts only together with its word and in a block of plain words. The
+builder of a Siemens machine can give such a number a meaning of its own, so `G80`, `G49`, `G21` or
+`G98` alone say nothing.
+
+**What gEdit does not recognise:** a program that the control reads in ISO mode from the start, with
+a `G290` further down and none of these marks above it. The text looks like Siemens code (`G90 G54`,
+`G01 X10. F200`, `G290`), so gEdit reads it as Siemens code and the commands run. An arc or a cycle
+with `R` and a comment in round brackets are marks, so mostly moves, tool changes and speeds are
+left, and most of these mean the same in both languages. Two things do not: a number without a
+decimal point (in ISO mode the control can be set to read `X100` as 0.1 mm), and a tap written
+without `R` (`G84 Z-10. F625`), whose speed and feed the scale commands would change. If your
+control starts in ISO mode, look at the part above the first `G290` yourself before you run a
+command. With a `G291` in the first block gEdit knows that part.
+
+Two things depend on the control, and nobody has tried them on a machine:
+
+- **In which language the next program of a file starts.** gEdit takes the Siemens language. If your
+  control stays in ISO mode there, do not run commands on that program.
+- **A blank inside a number** (`X1 0`) in ISO mode. gEdit reads two words. Take such blanks out
+  yourself before you trust a number there.
+
+**What refuses.** The message names the line of the `G291`, or of the `G290` the ISO part stands
+above.
+
+- The commands that need positions, the Backplot and Scale spindle speeds refuse when the lines they
+  get hold a piece of the ISO part or stand below it in the same program. A tap in the ISO part
+  (`G84`) is no tap in the Siemens language, so its speed would change and its feed would no longer
+  fit. A selection above a `G291` [runs](scripts.md#the-built-in-commands).
+- **Renumber** and **Remove block numbers** refuse the whole program, because they do not see that
+  `G71 P50 Q60` or `M99 P50` in the ISO part names a block number.
+- **Remove comments**, **Convert case** and **Insert spaces** refuse when one of the lines they get
+  is in the ISO part. They do not know its comments in round brackets, and `R2.5` is one word there
+  but the parameter `R2` in the Siemens language. Select the lines of a Siemens part and run the
+  command on them. A selection that lies wholly outside the ISO part is judged by its own lines only,
+  so it runs also when the ISO part holds `O0815`, `#1=5` or `G71 P50 Q60`.
+- The same three refuse a line with a `;` inside round brackets, such as `(PART ; REV B)`, up to the
+  last `G290` or `G291` of the program, also where gEdit found no ISO part: they would cut the comment
+  in two. In a program with neither code nothing changes.
+- **Edit Cycle** and **templates** refuse with the cursor in the ISO part: a `G81` there is no cycle
+  Edit Cycle knows, and a `CYCLE81` would be the wrong language.
+
+**What runs.** **Remove empty lines** and **Block skip** do their work in the ISO part too. *Remove
+block skip* leaves a `/` in the middle of an ISO block where it is, because only ISO mode has it
+there. On the whole program, or on lines of the ISO part, Block skip can still refuse because of a
+line it takes for Fanuc code, such as `#1=5` or `G71 P50 Q60`. Do not change the dialect to Fanuc
+then: the Siemens part would be read wrongly instead. Edit these lines by hand.
+
+**What gEdit does not check in the ISO part:**
+
+- **Check Program** warns at a `G291`, or at the first block of an ISO part above the first `G290`,
+  and leaves out the comparison with the travel;
+- the **tool list** shows `T0202` as `T202`, does not take `(DRILL 5)` as its description, and
+  counts an `S800` inside a bracket comment as a speed;
+- the **program map** shows `M98 P2 L3` as a call of `L3`;
+- **Compare** can hide a change: with *Comments* ignored it drops everything behind a `;` inside
+  brackets, so `(A ; B) Y5.` and `(A ; B) Y7.` look the same; with *Block numbers* ignored it does
+  not see that `G71 P50 Q60` now names another block. Review mode says so above the programs. Switch
+  both options off for such a program;
+- **hover and completion** explain and offer the codes of the Siemens language;
+- **Insert File** puts the text of the file in as it is, and the automatic block number behind Enter
+  carries on in the ISO part as in a Fanuc program.
+
+### Machine builders on Sinumerik
+
+gEdit has no machine preset for WFL, Index or DMG MORI. Their cycles and M codes are the
+builder's, and hover does not explain them. For their channels there are
+[channel presets](channels.md#presets-and-what-to-check-on-your-machine).
+
+**WFL Millturn: `X1` and the tool change.** The builder's tool-change cycles switch `X1` by
+themselves. `TLCH1`, and `TLCH4` where it changes a tool of the pick-up magazine into the turning,
+boring and milling unit, switch to diameters after a turning tool and to radii after any other;
+`TLCH4` with the prism adapter always switches to diameters. gEdit does not know these cycles, so
+it does not see the switch. When a program writes `DIAMOF` before it retracts and relies on the
+next tool change for the change back, gEdit goes on reading radii: Extents and the Backplot then
+show a turned diameter of 60 as 120. No choice of the setting *X is a diameter at power-on* is
+right for the whole program. Where you can, write `DIAMON` behind the tool change; otherwise do not
+trust an `X` value, and do not translate, scale or mirror such a program in `X`. The tool list does
+not find the tools of these cycles either.
+
+### Citizen Cincom
+
+gEdit has no Citizen dialect. The program usually opens as a Fanuc lathe program, and the moves,
+the comments and most `G` codes are read right. These are not:
+
+| Written | On the machine | What gEdit makes of it |
+|---|---|---|
+| `T0300` | selects tool 3 | cancels an offset. The tool list shows the tool only where its offset is called (`T03`), or not at all |
+| `T03` | calls offset 3 | tool 3 |
+| `S1=2500`, `S2=2000` | the speeds of the main and the back spindle | speeds of 1 and 2. **Scale spindle speeds changes the number of the spindle**: at 50 % `S2=2000` becomes `S1=2000` |
+| `M06`, `M07` | close and open the collet of the main spindle | tool change, coolant |
+| `M08`, `M09` | check the material | coolant on and off |
+
+So do not trust the tool list or the code help on these codes, and do not scale the speeds.
+
+**The channels.** One program holds the groups `$1` and `$2` (and `$3` on some machines). Each
+group ends with `M02` and `%`. A wait is `!`, the number of the other group and `L` with a number:
+`!2 L5` in `$1` meets `!1 L5` in `$2`. There is no preset, but you can set this up on a
+[machine of your own](channels.md) of the Fanuc lathe, under **Channels**:
+
+| Field | Value |
+|---|---|
+| How are the channels stored? | *All in one program* |
+| The channels | `1` and `2` |
+| Advanced: a section starts at the line matching | `^\s*\$(?<channel>[1-9])(?!\d)` |
+| Advanced: a section ends at the line matching | `^\s*\$0(?!\d)` |
+| Advanced: these codes are found by a pattern | `!\s*[1-9]?\s*L\s*(?<mark>\d{1,3})(?!\d)` |
+| Paths named by | *Every path* |
+
+The patterns are written from the builder's manual, and no page of it shows a whole program file.
+Look at a file of your own first: they only work when `$1` stands at the start of its line. Watch
+four things:
+
+- **Three groups need more.** With two groups *Every path* is always the other one. With three,
+  the number behind the `!` says which group is meant, and the pattern that reads it,
+  `!\s*(?<channels>[1-9])\s*L`, can only be written into the [machines file](machines.md#where-the-file-is-and-how-to-back-it-up),
+  not into the form.
+- **Only the `!` waits are compared.** The machining patterns `G600` to `G660`, `G999` and `N999`
+  make the groups wait for each other too, and *All waits match* says nothing about them.
+- **Check Program reports the second group as text behind the program end**, because the first
+  group ends with `M02` and `%`. Ignore that finding.
+- **Renumber gives the lines `$1` and `$2` a number** (`N70 $2`), also on a machine with these
+  settings, and then no group is found any more. Renumber the lines of one group at a time without
+  its `$` line, or do not renumber.
+
+### Traub TX8i
+
+A Traub program looks like a Fanuc lathe program and is none. It also writes `$1`, `$2` and `!`
+waits, but the everyday codes mean other things: `G59` adds a shift, `G70` is a roughing cycle,
+`G82` taps, `G84` drills deep holes, `G92` limits the speed, and `G94` and `G95` are the feed per
+minute and per revolution. `G97 V25 X10` works out a speed from a cutting speed and a diameter,
+so its `X10` is no move. `L1=20` sets a variable. You can edit such a program. Do not let gEdit
+transform, scale or compute it, and do not trust the code help.
+
+### Fagor 8070
+
+gEdit has no Fagor dialect, because the programming manual is missing. The documents we have name
+comments in round brackets and over several lines (`#COMMENT BEGIN` to `#COMMENT END`), but not the
+exact rules for them, and gEdit takes the lines of the second kind for code. The program opens as Fanuc or Sinumerik because many words look alike, but the
+meanings differ: `G73` is a rotation and no drilling cycle, `G20` chooses the plane, and in the
+cycles from `G81` on `Z` is the reference plane and `I` the depth. You can edit such a program.
+Do not let gEdit transform, scale or compute it, and do not trust the code help.
 
 ## Writing your own profile
 

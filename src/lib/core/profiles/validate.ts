@@ -625,6 +625,18 @@ function checkDetect(value: unknown, p: Problems): void {
   optStrArr(detect.folders, 'detect.folders', p, { max: MAX_FOLDER_LENGTH, cap: MAX_PATTERN_LIST });
   optNum(detect.priority, 'detect.priority', p);
   if (detect.vetoes !== undefined) patternList(detect.vetoes, 'detect.vetoes', p);
+  if (detect.yields !== undefined) {
+    patternArr(detect.yields, 'detect.yields', p)?.forEach((entry, i) => {
+      const path = `detect.yields[${i}]`;
+      const rule = obj(entry, path, p);
+      if (!rule) return;
+      str(rule.to, `${path}.to`, p, undefined, MAX_NAME_LENGTH);
+      pattern(rule.pattern, `${path}.pattern`, p);
+      if (rule.block !== undefined) enumOf(rule.block, `${path}.block`, p, ['first', 'later'] as const);
+      if (rule.head !== undefined) pattern(rule.head, `${path}.head`, p);
+      if (rule.without !== undefined) pattern(rule.without, `${path}.without`, p);
+    });
+  }
 }
 
 /**

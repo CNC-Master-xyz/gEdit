@@ -23,6 +23,12 @@ import type {
   ReportData,
   TransformService,
 } from '$lib/app/types';
+import sinumerikCodes from '$lib/data/codes/sinumerik.json';
+import { convertCase } from '$lib/core/transforms/convertCase';
+import { insertSpaces } from '$lib/core/transforms/insertSpaces';
+import { removeBlockNumbers } from '$lib/core/transforms/removeBlockNumbers';
+import { removeComments } from '$lib/core/transforms/removeComments';
+import { renumber } from '$lib/core/transforms/renumber';
 import type { CodeDb } from '$lib/core/codes/types';
 import type { FieldSpec } from '$lib/core/forms/types';
 import type { TransformContext, TransformDef, TransformResult } from '$lib/core/transforms/types';
@@ -68,7 +74,7 @@ interface Harness {
   remembered: Map<string, Record<string, unknown>>;
 }
 
-function harness(o: { profileId?: string; lines?: string[] } = {}): Harness {
+function harness(o: { profileId?: string; lines?: string[]; codes?: CodeDb } = {}): Harness {
   const docs = createDocumentStore({ caseInsensitivePaths: false });
   const docId = docs.add(newDoc({ profileId: o.profileId ?? 'fanuc-gcode' }));
 
@@ -101,7 +107,7 @@ function harness(o: { profileId?: string; lines?: string[] } = {}): Harness {
       effective: (id) => {
         const profileId = docs.get(id)?.profileId ?? 'fanuc-gcode';
         const profile = profiles.profile(profileId);
-        return { profile, cp: profiles.compiled(profileId), codes: CODES, machine: noMachine(profile) };
+        return { profile, cp: profiles.compiled(profileId), codes: o.codes ?? CODES, machine: noMachine(profile) };
       },
     },
     modals: {
@@ -573,5 +579,119 @@ describe('TransformService.run: what reaches the Results panel', () => {
     results.show(foreign);
     await h.service.run(upperCase());
     expect(get(results.current)).toBe(foreign);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// D7.6: a Sinumerik program with a part in the ISO dialect (`G291`)
+// ---------------------------------------------------------------------------
+
+describe('TransformService.run: a program that switches to the ISO dialect', () => {
+  // ISO turning, 840D sl / 828D, 2012: p. 11 (comments), p. 81 (`G71 P Q`: the first and the last block of the contour).
+  // ISO milling, 840D sl / 828D, 2012: p. 118 (`M99 P`: the block to go on with).
+  const ISO = ['N10 G54 ; SETUP', 'N20 G291', 'N50 G00 X20. (a ; b)', 'N60 G01 Z-10. (c ; d) F0.1', 'N65 M99 P50', 'N70 G290', 'N80 M30 ; end'];
+  const mixed = (lines = ISO): Harness => harness({ profileId: 'sinumerik', lines, codes: sinumerikCodes as unknown as CodeDb });
+  const refusal = (key: string, def: TransformDef) => ({ text: t(key, { action: t(def.title), code: 'G291', line: 2 }), error: true });
+
+  it.each([
+    // Before: `N50 G00 X20. (a`, and the feed of N60 gone.
+    ['transforms.isoComments', removeComments],
+    // Before: `(A ; b)`, with "leave comments alone" ticked.
+    ['transforms.isoComments', convertCase],
+    // Before: new numbers, and `P50` as it was.
+    ['transforms.isoJumps', renumber],
+    // Before: the number P50 names was gone.
+    ['transforms.isoJumps', removeBlockNumbers],
+  ])('%s: refuses before the form, and changes nothing', async (key, def) => {
+    const h = mixed();
+    h.formAnswers = [{ start: 5, step: 5 }];
+    h.confirmAnswers = [true];
+    expect(await h.service.run(def)).toBeNull();
+    expect(h.status).toEqual([refusal(key, def)]);
+    expect([h.forms, h.confirms, h.applied]).toEqual([[], [], []]);
+    // The same program without the switches opens the form.
+    const siemens = mixed(ISO.filter((line) => !/G29[01]/.test(line)));
+    await siemens.service.run(def);
+    expect(siemens.forms).toHaveLength(1);
+  });
+
+  it('says so before the advice to change the dialect, which would misread the Siemens part', async () => {
+    const lines = [...ISO.slice(0, 2), 'N30 G71 U2. R1.', 'N40 G71 P50 Q60 U0.5 W0.1 F0.2', ...ISO.slice(2)];
+    const h = mixed(lines);
+    await h.service.run(renumber);
+    expect(h.status).toEqual([refusal('transforms.isoJumps', renumber)]);
+    // Without the switch the program contradicts its dialect, as before.
+    const wrong = mixed(lines.filter((line) => !/G29[01]/.test(line)));
+    await wrong.service.run(renumber);
+    expect(wrong.status[0].text).toContain('Choose Change Dialect');
+  });
+
+  it('cleans up the comments of a selected Siemens part, and does not number it', async () => {
+    const h = mixed();
+    h.selection = { startLine: 7, endLine: 7, empty: false };
+    await h.service.run(removeComments, { skipForm: true });
+    expect(h.applied.map((edit) => edit.lines)).toEqual([['N80 M30']]);
+    await h.service.run(renumber, { skipForm: true });
+    expect(h.applied).toHaveLength(1);
+    expect(h.status.at(-1)).toEqual(refusal('transforms.isoJumps', renumber));
+  });
+
+  it('does not insert spaces in the ISO part, where R2.5 is one word, and does below it', async () => {
+    const h = mixed(['N10G291', 'N20G81X5.R2.5F100', 'N30G290', 'N40G1X5']);
+    await h.service.run(insertSpaces, { skipForm: true });
+    expect(h.applied).toEqual([]);
+    // Before: `N20 G81 X5. R2 .5 F100`.
+    expect(h.status).toEqual([{ text: t('transforms.isoSpaces', { action: t(insertSpaces.title), code: 'G291', line: 1 }), error: true }]);
+    h.selection = { startLine: 4, endLine: 4, empty: false };
+    await h.service.run(insertSpaces, { skipForm: true });
+    expect(h.applied.map((edit) => edit.lines)).toEqual([['N40 G1 X5']]);
+  });
+
+  // N-A2. ISO milling, 840D sl / 828D, 2012, p. 10: `R12.5` is one word, the radius.
+  it('does not cut the radius of an arc above the first G290', async () => {
+    const h = mixed(['N10 G90 G54 S600 M3', 'N20 G01 X10. Y5. F200', 'N30 G02 X20. Y15. R12.5', 'N900 G290', 'N910 M30']);
+    await h.service.run(insertSpaces, { skipForm: true });
+    // Before: `N30 G02 X20. Y15. R12 .5`.
+    expect(h.applied).toEqual([]);
+    expect(h.status).toEqual([{ text: t('transforms.isoSpacesAbove', { action: t(insertSpaces.title), code: 'G290', line: 4 }), error: true }]);
+  });
+
+  // N-A3, N-A4.
+  it.each([
+    ['a comment on the G290 that ends the part', ['N10 G54', 'N20 G291', 'N30 G01 X5.', 'N40 G290 (back ; to siemens)', 'N50 M30'], 4, 5, 'transforms.isoBracket'],
+    ['a comment above a first G290 without a block', ['(PART ; REV B)', 'N5 G290', 'N10 M30'], 1, 3, 'transforms.isoBracket'],
+    ['the lines behind a skipped G290', ['N10 G54', 'N20 G291', 'N30 G01 X5. F100', '/N40 G290', 'N50 G04 X2.', 'N55 G01 X7. (a ; b) F150', 'N60 G290', 'N70 M30'], 5, 6, 'transforms.isoComments'],
+  ])('leaves %s whole', async (_what, lines, startLine, endLine, key) => {
+    const h = mixed(lines);
+    h.selection = { startLine, endLine, empty: false };
+    for (const def of [removeComments, convertCase]) await h.service.run(def, { skipForm: true });
+    expect(h.applied).toEqual([]);
+    const params = { action: t(removeComments.title), code: 'G291', line: key === 'transforms.isoBracket' ? startLine : 2, codeLine: startLine === 4 ? 4 : 2 };
+    expect(h.status[0]).toEqual({ text: t(key, params), error: true });
+    expect(h.status).toHaveLength(2);
+  });
+
+  // N-D1: before, `O0815 is Fanuc syntax, but the program is read as Sinumerik`.
+  it('works on a selected Siemens part, whatever Fanuc-style code the ISO part holds', async () => {
+    const h = mixed(['O0815', 'N10 G291', 'N20 #1=5', 'N30 G71 P50 Q60', 'N40 G290', 'N50 G1 X5 ; c', 'N60 M30']);
+    h.selection = { startLine: 6, endLine: 6, empty: false };
+    await h.service.run(removeComments, { skipForm: true });
+    expect(h.status.filter(({ error }) => error)).toEqual([]);
+    expect(h.applied.map((edit) => edit.lines)).toEqual([['N50 G1 X5']]);
+    // A line of another dialect in the selection itself is still named.
+    const wrong = mixed(['N10 G291', 'N20 G04 X2.', 'N40 G290', 'N50 #1=5 ; c', 'N60 M30']);
+    wrong.selection = { startLine: 4, endLine: 5, empty: false };
+    await wrong.service.run(removeComments, { skipForm: true });
+    expect(wrong.applied).toEqual([]);
+    expect(wrong.status[0].text).toContain('line 4 (N50 #1=5 ; c)');
+  });
+
+  it('refuses a program the control reads in ISO mode up to the first G290, from a selection above it too', async () => {
+    const lines = ['N10 G54', 'N20 G00 X20. (a ; b)', 'N30 G290', 'N40 G1 X5 ; c'];
+    const h = mixed(lines);
+    h.selection = { startLine: 2, endLine: 2, empty: false };
+    await h.service.run(removeComments, { skipForm: true });
+    expect(h.applied).toEqual([]);
+    expect(h.status).toEqual([{ text: t('transforms.isoCommentsAbove', { action: t(removeComments.title), code: 'G290', line: 3 }), error: true }]);
   });
 });

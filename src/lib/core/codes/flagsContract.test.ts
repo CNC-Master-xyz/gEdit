@@ -287,6 +287,17 @@ describe('what the program checks read (M10, WP10.2)', () => {
     ]);
   });
 
+  // D7.6: read by core/profiles/isoSwitch.ts and by the crate, on the code that switches to ISO.
+  it('reads the marks of the ISO dialect, and drops the ones on another code', () => {
+    const { db, problems } = load([
+      { code: 'G291', label: 'ISO', sets: { language: 'iso' }, isoMarks: [{ codes: ['g04'], words: ['x', 'P'] }, { codes: ['G43'] }, 'G28'] },
+      { code: 'G290', label: 'Own', sets: { language: 'native' }, isoMarks: [{ codes: ['G43'], words: ['H'] }] },
+      { code: 'G292', label: 'Text', sets: { language: 'iso' }, isoMarks: 'G43' },
+    ]);
+    expect(db.codes.map((e) => e.isoMarks ?? null)).toEqual([[{ codes: ['G4'], words: ['X', 'P'] }], null, null]);
+    expect(problems.map((p) => p.path)).toEqual(['codes[0].isoMarks[1]', 'codes[0].isoMarks[2]', 'codes[1].isoMarks', 'codes[2].isoMarks']);
+  });
+
   it('reports a flag that is written as anything but true or false, and drops it', () => {
     const { db, problems } = load([
       { code: 'G80', label: 'End', alone: 'yes', modal: 1, call: 'true', shift: 'x', verify: [], wordsAreData: 'on' },

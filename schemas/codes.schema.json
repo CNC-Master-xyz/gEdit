@@ -386,6 +386,41 @@
         "sets": {
           "$ref": "#/$defs/sets"
         },
+        "isoMarks": {
+          "title": "Blocks only the ISO dialect has",
+          "description": "On the code that switches to the ISO dialect (\"language\": \"iso\"): codes that the control's own language does not have, each group with the words of which the block writes one, for example G43 with H. Such a block above the first G290 of a program says that the control came up in its ISO dialect.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "codes",
+              "words"
+            ],
+            "properties": {
+              "codes": {
+                "title": "Codes",
+                "description": "The codes, for example [\"G43\", \"G44\"].",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z]\\d+$"
+                }
+              },
+              "words": {
+                "title": "Words",
+                "description": "Address letters. The block has to write at least one of them with a number.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z]$"
+                }
+              }
+            }
+          }
+        },
         "expand": {
           "$ref": "#/$defs/expand"
         },
@@ -705,6 +740,30 @@
                     "expandRole": {
                       "const": "repeat"
                     }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "isoMarks"
+            ]
+          },
+          "then": {
+            "required": [
+              "sets"
+            ],
+            "properties": {
+              "sets": {
+                "required": [
+                  "language"
+                ],
+                "properties": {
+                  "language": {
+                    "const": "iso"
                   }
                 }
               }

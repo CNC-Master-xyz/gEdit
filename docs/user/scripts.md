@@ -212,6 +212,20 @@ before any form opens: *gEdit does not read the positions of Heidenhain DIN/ISO 
 yet.* (The message names your dialect, and in the app also the command that did not run.) This
 holds wherever the command is started from, and for `gedit-nc run`.
 
+The same commands refuse a **Sinumerik program that switches to the ISO dialect**: *G291 in line 40
+switches this program to the ISO dialect, and gEdit reads its positions in the Siemens language
+only.* From that block on the control reads Fanuc-style code, where `G04 X2.` is a dwell and
+brackets hold a comment, so a transformed program would be wrong from there on. Without a selection
+the command does not run. A selection is refused when the `G291` stands in it or above it in the
+same program, and a selection above the `G291` runs. When the first of the two codes in a program is
+a `G290` and the blocks above it show that the control started in ISO mode (a comment in round
+brackets, `G04 X2.`, an arc with `R12.5` and other [marks](dialects.md#sinumerik-in-iso-mode)), the
+message says *the blocks above G290 in line 12 are written in the ISO dialect*, and a selection
+above or below that `G290` is refused too. Without a mark these blocks are Siemens code and the
+command runs. A `G291` with nothing but the program end behind it stops nothing. **Scale spindle
+speeds** refuses such a program in the same way, because it does not know the taps of the ISO part.
+The exact rules are under [Sinumerik in ISO mode](dialects.md#sinumerik-in-iso-mode).
+
 `Settings ▸ Scripts ▸ Show the built-in commands` decides whether the built-in
 commands are listed at all. Turned off, the Tools tab has no group of them and the palette
 and the picker do not offer them; turn it on again to have them back.
@@ -391,6 +405,13 @@ though on a lathe they are LAP or a face-pecking cycle, and the pitch ties speed
 there too. A speed-only block under a modal tap — `S900` with no move — is treated as an
 ordinary speed and scaled, and counted as the last speed written, so the next tap that runs
 with no `S` of its own still leaves the right one.
+
+On a **Sinumerik program that switches to the ISO dialect** (`G291`) the command does not run:
+*G291 in line 20 switches this program to the ISO dialect, and gEdit reads its speeds in the
+Siemens language only.* The `G84` behind the switch is no code of the Siemens language, so the
+command would not see the tap. As with the commands that need positions, a selection above the
+`G291` still runs. Then look below the selection for a tap that uses the last speed in it. The
+command also refuses a program with an ISO part above its first `G290`.
 
 **Constant surface speeds** (`G96`) are a three-way choice like the per-revolution feeds:
 **Also scale constant surface speeds**, automatically, yes or no. Under `G96` the `S` word
@@ -574,7 +595,7 @@ data the dialect does not have is not run; the general checks run on every diale
 | **Rigid tapping** | error | A speed word or a move between the rigid-tapping call (`M29`) and its cycle, or the call inside a running tapping cycle. `M29` counts as a tapping call only when a tapping cycle follows it, so on a lathe where that M number means something else nothing is reported |
 | **Cycle call** | error | A cycle call with no cycle defined before it. A Klartext definition the database does not know still counts as a definition, so nothing is reported after one |
 | **Modal call** | warning | A modal call still in force at the end of the program |
-| **Control language** | warning | A code that switches the control to its ISO dialect (Sinumerik `G291`) |
+| **Control language** | warning | A code that switches the control to its ISO dialect (Sinumerik `G291`), and an ISO part above the first `G290` of a program. When the program has an ISO part with blocks in it, **Travel** is left out and the report says so |
 | **Profile targets** | error | Lathe: the `P` and `Q` blocks of a roughing or finishing cycle missing, or `P` after `Q` |
 | **Call in a profile** | error | Lathe: a subprogram call inside such a `P` to `Q` profile |
 | **Jump target** | error, warning | A jump to a block or label that is not in the program; a target written on two lines; `GOTOF` to a label above, `GOTOB` to one below. A jump to a name that no label has but that begins labels which exist (`GOTOF TOOL` over `TOOL_1_0:`) is a string variable the check cannot see, and is not reported. A target that is worked out while the program runs (`GOTOF "STEP_"<<COUNTER`, `GOTOF R10`) is not judged either |

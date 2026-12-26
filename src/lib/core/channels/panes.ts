@@ -48,6 +48,7 @@
 //     See the function's comment.
 
 import { asksSamePartners } from '$lib/core/channels/check';
+import { markNumberNotKnown, partnerNameNotKnown } from '$lib/core/channels/marks';
 import type { ChannelRef, ChannelSet, SyncHit, SyncRule } from '$lib/core/channels/types';
 
 /** The most channels the channel view shows at once (AD-50, the owner, 2026-10-17). */
@@ -771,7 +772,10 @@ export type MarkState = 'matched' | 'unmatched' | 'none';
  *    block whose partners are on different lines);
  *  - `loop` (state `none`): the channels have it a different number of times, but one of them
  *    is inside a loop or a jump, so the count is not judged (as Check Wait Codes, NC-04);
- *  - `answered` (state `none`): a mark that answers it (Siemens `SETM`) is in these channels.
+ *  - `answered` (state `none`): a mark that answers it (Siemens `SETM`) is in these channels;
+ *  - `name` (state `none`): it, or a wait of its id in the other channel, names a channel by these
+ *    words, which the machine's list does not have (D7.6), so gEdit does not know whom it waits for;
+ *  - `number` (state `none`): its number, or that of a wait it may meet, is a variable (D7.6).
  */
 export type MarkReason =
   | { kind: 'alone' }
@@ -780,7 +784,9 @@ export type MarkReason =
   | { kind: 'crossing' }
   | { kind: 'elsewhere' }
   | { kind: 'loop' }
-  | { kind: 'answered'; channels: string[] };
+  | { kind: 'answered'; channels: string[] }
+  | { kind: 'name'; names: string[] }
+  | { kind: 'number' };
 
 /** One pane for the alignment. `marks` are in line order with `line` in **pane** lines. */
 export interface PaneMarks {
@@ -1114,7 +1120,9 @@ export function alignPanes(panes: readonly PaneMarks[], rules: readonly SyncRule
     index: number;
     hit: SyncHit;
     /** Per shown pane it names: 'open' until paired, answered or excused by a loop. */
-    needs: Map<number, 'open' | 'paired' | 'answered' | 'loop'>;
+    needs: Map<number, 'open' | 'paired' | 'answered' | 'loop' | 'name'>;
+    /** D7.6: the partners that are words no channel answers to. */
+    words: string[];
     parent: ListMark;
     panesOf: Set<number>;
   }
@@ -1129,12 +1137,13 @@ export function alignPanes(panes: readonly PaneMarks[], rules: readonly SyncRule
   panes.forEach((p, i) => {
     p.marks.forEach((hit, j) => {
       if (!hit.blocking || !pairsByList(ruleOf.get(hit.ruleId))) return;
-      const needs = new Map<number, 'open' | 'paired' | 'answered' | 'loop'>();
+      const needs: ListMark['needs'] = new Map();
       for (const partner of hit.partners) {
         const pane = paneOfChannel.get(partner);
         if (partner !== hit.channel && pane !== undefined && pane !== i) needs.set(pane, 'open');
       }
-      const lm = { pane: i, index: j, hit, needs, panesOf: new Set([i]) } as ListMark;
+      const words = unknownOf(hit.partners).filter((id) => partnerNameNotKnown(ruleOf.get(hit.ruleId), id));
+      const lm = { pane: i, index: j, hit, needs, words, panesOf: new Set([i]) } as ListMark;
       lm.parent = lm;
       listMarks.push(lm);
       const key = `${hit.ruleId}\u0001${codeByValue(hit.mark)}`;
@@ -1172,6 +1181,13 @@ export function alignPanes(panes: readonly PaneMarks[], rules: readonly SyncRule
             for (const m of lb) m.needs.set(a, 'answered');
             continue;
           }
+          // D7.6: a wait of this id may name the other channel by a word: nothing is paired.
+          const unread = (from: number, to: number): boolean => (listsOf[from].get(key) ?? []).some((m) => m.words.length > 0 && !m.needs.has(to));
+          if (unread(a, b) || unread(b, a)) {
+            for (const m of la) m.needs.set(b, 'name');
+            for (const m of lb) m.needs.set(a, 'name');
+            continue;
+          }
           const n = Math.min(la.length, lb.length);
           for (let k = 0; k < n; k++) {
             la[k].needs.set(b, 'paired');
@@ -1185,9 +1201,15 @@ export function alignPanes(panes: readonly PaneMarks[], rules: readonly SyncRule
         }
       }
     }
+    /** D7.6: the words of the waits of this id in the channels `m` could not be paired with. */
+    const wordsFor = (m: ListMark): string[] => {
+      const key = `${m.hit.ruleId}\u0001${codeByValue(m.hit.mark)}`;
+      const panesOf = [...m.needs].filter(([, v]) => v === 'name').map(([pane]) => pane);
+      return [...new Set(panesOf.flatMap((pane) => (listsOf[pane].get(key) ?? []).flatMap((other) => other.words)))];
+    };
     const complete = new Set<ListMark>();
     for (const m of listMarks) {
-      const unknown = unknownOf(takingPart(m.hit));
+      const unknown = unknownOf(takingPart(m.hit)).filter((id) => !m.words.includes(id));
       if (unknown.length > 0) unmatched(m.pane, m.index, { kind: 'unknown', channels: unknown });
       else if (takingPart(m.hit).length < 2) unmatched(m.pane, m.index, { kind: 'alone' });
       else {
@@ -1214,8 +1236,38 @@ export function alignPanes(panes: readonly PaneMarks[], rules: readonly SyncRule
         const answered = [...m.needs].filter(([, v]) => v === 'answered').map(([pane]) => pane).sort((x, y) => x - y);
         if (answered.length > 0) reasons[m.pane][m.index] = { kind: 'answered', channels: answered.map((pane) => panes[pane].channel.id) };
         else if ([...m.needs.values()].includes('loop')) reasons[m.pane][m.index] = { kind: 'loop' };
+        else {
+          const names = m.words.length > 0 ? m.words : wordsFor(m);
+          if (names.length > 0) reasons[m.pane][m.index] = { kind: 'name', names };
+        }
       }
     }
+  }
+
+  // D7.6: a wait whose number is a variable may meet any wait that has no partner, as in the check. In a
+  // channel without such a wait, and without a `SETM`, it is missing.
+  const unread = (hit: SyncHit): boolean => markNumberNotKnown(ruleOf.get(hit.ruleId), hit.mark);
+  /** Whether channel `id` holds something `hit` may meet although the two are not written alike. */
+  const mayMeet = (hit: SyncHit, id: string): boolean => {
+    const pane = paneOfChannel.get(id);
+    if (pane === undefined) return false;
+    return panes[pane].marks.some((other, j) => {
+      if (!unread(hit) && !markNumberNotKnown(ruleOf.get(hit.ruleId), other.mark)) return false;
+      if (answersWait(other, ruleOf.get(other.ruleId))) return true;
+      const reason = reasons[pane][j];
+      if (!other.blocking || other.ruleId !== hit.ruleId || reason === null) return false;
+      return reason.kind === 'name' || ((reason.kind === 'missing' || reason.kind === 'answered') && reason.channels.includes(hit.channel));
+    });
+  };
+  const missing = panes.flatMap((p, pane) =>
+    p.marks.flatMap((hit, index) => {
+      const reason = reasons[pane][index];
+      return reason?.kind === 'missing' && reason.channels.every((id) => mayMeet(hit, id)) ? [{ pane, index }] : [];
+    }),
+  );
+  for (const { pane, index } of missing) {
+    states[pane][index] = 'none';
+    reasons[pane][index] = { kind: 'number' };
   }
 
   // 3. The order every pane agrees with.

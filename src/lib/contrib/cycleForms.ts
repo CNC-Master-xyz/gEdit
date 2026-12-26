@@ -38,6 +38,7 @@ import { planInsertion, templateEnv } from '$lib/app/templateService';
 import { blockRange, type InspectInput, type InspectView } from '$lib/core/codes/inspect';
 import type { FieldSpec, FormLiveAnswer } from '$lib/core/forms/types';
 import { blockNumberOf } from '$lib/core/nc/tokenizer';
+import { isoPartAt } from '$lib/core/profiles/isoSwitch';
 import { isNcDocumentPath } from '$lib/core/profiles/ncDocument';
 import {
   applyCycleForm,
@@ -142,6 +143,12 @@ export function createCycleEditor(deps: CycleEditDeps): { editCycle(): Promise<C
     const view: InspectView = { profile: effective.profile, cp: effective.cp, db: effective.codes, machine: effective.machine };
     const cursorLine = deps.editor.cursor()?.line ?? 1;
     const input = inputOf(id, cursorLine);
+    // D7.6: a `G81` there is no cycle of this dialect, and a `CYCLE81` would be the wrong language.
+    const iso = isoPartAt(() => deps.editor.getLines(id, 1, deps.editor.getLineCount(id)), input.line, view.cp, view.db);
+    if (iso !== null) {
+      say(t(iso.above ? 'cycleForm.isoPartAbove' : 'cycleForm.isoPart', { code: iso.code, line: iso.line }), true);
+      return 'refused';
+    }
     const stateAfter = (): ReturnType<ModalService['stateAfter']> => deps.modal.stateAfter(id, blockRange(inputOf(id, cursorLine), view.cp).last);
 
     // 1. The cycle at the cursor, or a refusal, or a cycle chosen for a new block.

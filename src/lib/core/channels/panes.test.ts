@@ -902,6 +902,27 @@ describe('P4e NC-4: Siemens WAITM lists pair channel by channel; the owner’s s
   });
 });
 
+describe('D7.6: a wait that names its channels by words', () => {
+  const p = presetOf('sinumerik', 'sinumerik-2channel');
+  const declared = p.list.map((c) => c.id);
+  it('has no red mark and a reason, on both sides; a wait with numbers beside it lines up', () => {
+    const { panes } = filePanes('sinumerik', p, {
+      '1': ['WAITM(1,WAIT_K1,WAIT_K2)', 'WAITM(2,1,2)', 'M30'],
+      '2': ['WAITM(1,1,2)', 'WAITM(2,1,2)', 'M30'],
+    });
+    const a = alignPanes(panes, p.syncMarks, { declared });
+    expect(a.states).toEqual([['none', 'matched'], ['none', 'matched']]);
+    expect(a.reasons[0][0]).toEqual({ kind: 'name', names: ['WAIT_K1', 'WAIT_K2'] });
+    expect(a.reasons[1][0]).toEqual({ kind: 'name', names: ['WAIT_K1', 'WAIT_K2'] });
+  });
+  it('is still red when it also names a channel by number that has no such wait, or one the machine does not have', () => {
+    const missing = filePanes('sinumerik', p, { '1': ['WAITM(1,2,WAIT_K9)', 'M30'], '2': ['M30'] });
+    expect(alignPanes(missing.panes, p.syncMarks, { declared }).reasons[0][0]).toEqual({ kind: 'missing', channels: ['2'] });
+    const unknown = filePanes('sinumerik', p, { '1': ['WAITM(1,4,WAIT_K2)', 'M30'], '2': ['M30'] });
+    expect(alignPanes(unknown.panes, p.syncMarks, { declared }).reasons[0][0]).toEqual({ kind: 'unknown', channels: ['4'] });
+  });
+});
+
 describe('P4e NC-5: one misplaced wait costs only itself', () => {
   const rules: SyncRule[] = [{ id: 'w', label: 'w', match: { kind: 'codes', codes: 'M900-M999' }, partners: { kind: 'all' } }];
   const ch1 = [wait('1', 10, 'M901', '12'), wait('1', 20, 'M902', '12'), wait('1', 30, 'M903', '12'), wait('1', 40, 'M909', '12')];

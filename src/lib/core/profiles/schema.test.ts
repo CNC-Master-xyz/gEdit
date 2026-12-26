@@ -689,7 +689,7 @@ type Modal = NonNullable<Profile['modal']>;
 const MEMBER_LISTS: [string, readonly string[]][] = [
   ['', members<Profile>()(['id', 'name', 'shortName', 'version', 'extends', 'machineType', 'modal', 'machineParams', 'grammar', 'codes', 'files', 'detect', 'syntax', 'addresses', 'toolCall', 'program', 'outline', 'numbering', 'numberFormat', 'onLoad', 'toolList', 'compare', 'editing', 'colors'])],
   ['files', members<Profile['files']>()(['extensions', 'defaultExtension', 'filterName', 'encoding', 'lineEnding', 'newFileLineEnding'])],
-  ['detect', members<Profile['detect']>()(['extensions', 'content', 'folders', 'priority', 'vetoes'])],
+  ['detect', members<Profile['detect']>()(['extensions', 'content', 'folders', 'priority', 'vetoes', 'yields'])],
   ['syntax', members<Profile['syntax']>()([
     'caseSensitive', 'strings', 'comments', 'sectionHeading', 'continuation', 'continuationMark', 'continuationStart', 'blockSkip', 'blockNumber',
     'decimalSeparator', 'decimalPointSignificant', 'wordSeparatorRequired', 'incrementalPrefix', 'variables', 'keywords', 'maxLineLength',

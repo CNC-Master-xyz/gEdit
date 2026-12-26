@@ -1,0 +1,482 @@
+//! A Sinumerik program with a part in the ISO dialect: behind `G291`, or above the first `G290`
+//! (D7.6). The control reads Fanuc-style code there, which the Siemens profile reads as something
+//! else, so the commands that compute or change positions, and Scale Spindle Speeds, refuse the
+//! whole program and name the block. The switch: programming manual NC programming, 840D sl, 2019, p. 1025-1026. Every program is
+//! synthetic. `src/lib/core/profiles/isoSwitch.test.ts` reads the same cases.
+
+use std::path::PathBuf;
+
+use gedit_nc::json::{Json, Obj};
+use gedit_nc::script::Outcome;
+use gedit_nc::{backplot, commands, run};
+
+fn load(path: &str) -> Json {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let text = std::fs::read_to_string(root.join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
+    json(&text)
+}
+
+fn json(text: &str) -> Json {
+    Json::parse(text).unwrap_or_else(|e| panic!("{text}: {e}"))
+}
+
+fn object(members: Vec<(&str, Json)>) -> Json {
+    let mut out = Obj::new();
+    for (name, value) in members {
+        out.insert(name, value);
+    }
+    Json::Obj(out)
+}
+
+fn lines_of(program: &[&str]) -> Vec<String> {
+    program.iter().map(|line| line.to_string()).collect()
+}
+
+/// A whole document (`above` empty), or a selection with the lines `above` it and none below.
+fn context(params: &str, machine: &str, above: &[&str], lines: usize) -> Json {
+    let start = above.len() as i64 + 1;
+    let mut input = vec![
+        ("startLine", Json::Int(start)),
+        ("endLine", Json::Int(start + lines as i64 - 1)),
+    ];
+    if above.is_empty() {
+        input.push(("scope", Json::from("document")));
+    } else {
+        input.push(("scope", Json::from("selection")));
+        let above = above.iter().map(|line| Json::from(*line)).collect();
+        input.push(("precedingLines", Json::Arr(above)));
+        input.push(("followingLines", Json::Arr(Vec::new())));
+    }
+    object(vec![
+        ("contract", Json::Int(2)),
+        ("input", object(input)),
+        ("params", json(params)),
+        ("machine", json(machine)),
+        (
+            "profile",
+            load("tests/fixtures/resolved/profiles/sinumerik-mill.json"),
+        ),
+        (
+            "codes",
+            load("src/lib/data/codes/sinumerik.json")
+                .get("codes")
+                .clone(),
+        ),
+    ])
+}
+
+fn outcome(command: &str, params: &str, program: &[&str]) -> Outcome {
+    let lines = lines_of(program);
+    commands::run(command, &context(params, "{}", &[], lines.len()), &lines).expect("a command")
+}
+
+/// The Siemens part is lines 1 to 5, the ISO part lines 6 to 9.
+const MIXED: [&str; 11] = [
+    "N10 G290",
+    "N20 G17 G54 G90 G71",
+    "N30 T=\"MILL10\" M6",
+    "N40 S5000 M3",
+    "N50 G0 X10 Y10 Z5",
+    "N60 G291",
+    "N70 G01 X40. Y10. F500",
+    "N80 G04 X2.",
+    "N90 G01 Y30. (X50.)",
+    "N100 G290",
+    "N110 M30",
+];
+
+const REFUSAL: &str = "G291 in line 6 switches this program to the ISO dialect, and gEdit reads its positions in the Siemens language only.";
+
+/// [`MIXED`] without the switch and without the ISO part: the program the command may run over.
+fn siemens_only() -> Vec<&'static str> {
+    [&MIXED[..5], &MIXED[10..]].concat()
+}
+
+/// The whole program is refused before the form is read (`{}` is no form of most commands),
+/// with one sentence and no result. The Siemens part alone is not.
+fn refuses(command: &str) {
+    let refused = outcome(command, "{}", &MIXED);
+    assert_eq!((refused.code, refused.stdout.as_str()), (1, ""));
+    assert_eq!(refused.stderr, format!("{REFUSAL}\n"));
+    let read = outcome(command, "{}", &siemens_only());
+    assert!(!read.stderr.contains("ISO dialect"), "{}", read.stderr);
+}
+
+#[test]
+fn translate_refuses() {
+    refuses("translate");
+}
+
+#[test]
+fn rotate_refuses() {
+    refuses("rotate");
+}
+
+/// Before D7.6 the dwell `G04 X2.` of the ISO part became `G04 X-2.` without a word about it, and
+/// the X in the comment got its sign turned.
+#[test]
+fn mirror_refuses() {
+    refuses("mirror");
+    let outcome = outcome("mirror", r#"{"about": "y-axis"}"#, &MIXED);
+    assert_eq!((outcome.code, outcome.stdout.as_str()), (1, ""));
+}
+
+/// Before D7.6 5 more in X made the dwell of 2 seconds one of 7, and changed the comment.
+#[test]
+fn address_arithmetic_refuses() {
+    refuses("address_arithmetic");
+    let form = r#"{"operation": "add", "operand": 5, "addresses": ["X"]}"#;
+    let outcome = outcome("address_arithmetic", form, &MIXED);
+    assert_eq!((outcome.code, outcome.stdout.as_str()), (1, ""));
+}
+
+#[test]
+fn extents_refuses() {
+    refuses("extents");
+}
+
+#[test]
+fn statistics_and_time_refuses() {
+    refuses("time_estimate");
+}
+
+#[test]
+fn expand_drilling_cycles_refuses() {
+    refuses("expand_cycles");
+}
+
+#[test]
+fn scale_feed_rates_refuses() {
+    refuses("scale_feed");
+}
+
+const SPEED_REFUSAL: &str = "G291 in line 6 switches this program to the ISO dialect, and gEdit reads its speeds in the Siemens language only.";
+
+fn lines_in(case: &Json) -> Vec<&str> {
+    let lines = case.get("lines").items();
+    lines.iter().filter_map(Json::as_str).collect()
+}
+
+/// Before this rule S500 became S250 without a word, and the tap `G84 ... F1.25` ran with a feed
+/// that fits the old speed. The Siemens database has no `G84`, so the tap was not seen.
+#[test]
+fn scale_spindle_speeds_refuses() {
+    let form = r#"{"percent": 50}"#;
+    let shared = load("tests/fixtures/iso-switch.json");
+    assert_eq!(shared.get("taps").items().len(), 3);
+    for case in shared.get("taps").items() {
+        let refused = outcome("scale_speed", form, &lines_in(case));
+        assert_eq!((refused.code, refused.stdout.as_str()), (1, ""));
+        let line = format!("in line {}", case.get("line").as_int().expect("a line"));
+        let want = SPEED_REFUSAL.replace("in line 6", &line);
+        assert_eq!(refused.stderr, format!("{want}\n"));
+    }
+    // The Siemens part alone, and a switch with no block behind it, are scaled.
+    let siemens = outcome("scale_speed", form, &siemens_only());
+    assert_eq!((siemens.code, siemens.stderr.as_str()), (0, ""));
+    assert!(siemens.stdout.contains("S2500"), "{}", siemens.stdout);
+    let nothing_behind = ["N10 S600 M3", "N20 G291", "N30 G290", "N40 G1 X10 F200"];
+    let scaled = outcome("scale_speed", form, &nothing_behind);
+    assert_eq!((scaled.code, scaled.stderr.as_str()), (0, ""));
+    assert!(scaled.stdout.contains("S300"), "{}", scaled.stdout);
+}
+
+#[test]
+fn the_backplot_refuses() {
+    let lines = lines_of(&MIXED);
+    let refused = backplot::compute(&context("{}", "{}", &[], lines.len()), &lines);
+    assert_eq!(refused, Err(REFUSAL.to_string()));
+    let lines = lines_of(&siemens_only());
+    assert!(backplot::compute(&context("{}", "{}", &[], lines.len()), &lines).is_ok());
+}
+
+/// The same commands as on a dialect whose positions are not read, the ones that change speeds, and
+/// no other.
+#[test]
+fn only_the_commands_that_need_the_positions_or_change_speeds_refuse() {
+    let shared = load("tests/fixtures/heidenhain-iso/position-commands.json");
+    let listed: Vec<&str> = shared.items().iter().filter_map(Json::as_str).collect();
+    let shared = load("tests/fixtures/iso-switch.json");
+    let speeds = shared.get("speedCommands").items();
+    let speeds: Vec<&str> = speeds.iter().filter_map(Json::as_str).collect();
+    for name in commands::NAMES {
+        let refused = outcome(name, "{}", &MIXED).stderr;
+        let positions = refused.contains(REFUSAL);
+        assert_eq!(positions, listed.contains(&name), "{name}");
+        let scales = refused.contains(SPEED_REFUSAL);
+        assert_eq!(scales, speeds.contains(&name), "{name}");
+    }
+}
+
+/// The lines above a selection count: the control reads it in the mode they left.
+#[test]
+fn a_selection_below_the_switch_is_refused_and_one_above_it_is_not() {
+    let form = r#"{"operation": "add", "operand": 5, "addresses": ["X"]}"#;
+    let run = |above: &[&str], selected: &[&str]| {
+        let lines = lines_of(selected);
+        let context = context(form, "{}", above, lines.len());
+        commands::run("address_arithmetic", &context, &lines).expect("a command")
+    };
+    let below = run(&MIXED[..6], &MIXED[6..7]);
+    assert_eq!((below.code, below.stdout.as_str()), (1, ""));
+    assert_eq!(below.stderr, format!("{REFUSAL}\n"));
+    let above = run(&MIXED[..4], &MIXED[4..5]);
+    assert_eq!((above.code, above.stderr.as_str()), (0, ""));
+    assert!(above.stdout.contains("X15"), "{}", above.stdout);
+    let scale = |above: &[&str], selected: &[&str]| {
+        let lines = lines_of(selected);
+        let context = context(r#"{"percent": 50}"#, "{}", above, lines.len());
+        commands::run("scale_speed", &context, &lines).expect("a command")
+    };
+    let below = scale(&MIXED[..6], &MIXED[6..7]);
+    assert_eq!(below.stderr, format!("{SPEED_REFUSAL}\n"));
+    let above = scale(&MIXED[..3], &MIXED[3..4]);
+    assert_eq!((above.code, above.stderr.as_str()), (0, ""));
+    assert!(above.stdout.contains("S2500"), "{}", above.stdout);
+}
+
+/// The context of the lines `from` to `to` of `program`, with the lines around them, as the app
+/// sends them.
+fn selection(program: &[String], from: usize, to: usize) -> Json {
+    let texts = |lines: &[String]| {
+        let lines = lines.iter().map(|line| Json::from(line.as_str()));
+        Json::Arr(lines.collect())
+    };
+    let whole = context("{}", "{}", &[], program.len());
+    object(vec![
+        (
+            "input",
+            object(vec![
+                ("scope", Json::from("selection")),
+                ("startLine", Json::Int(from as i64)),
+                ("endLine", Json::Int(to as i64)),
+                ("precedingLines", texts(&program[..from - 1])),
+                ("followingLines", texts(&program[to..])),
+            ]),
+        ),
+        ("profile", whole.get("profile").clone()),
+        ("codes", whole.get("codes").clone()),
+    ])
+}
+
+#[test]
+fn the_switch_is_found_where_the_app_finds_it() {
+    let shared = load("tests/fixtures/iso-switch.json");
+    assert!(shared.get("cases").items().len() >= 40);
+    for case in shared.get("cases").items() {
+        let lines = lines_of(&lines_in(case));
+        let selected = case.get("selection").items();
+        let got = match selected {
+            [from, to] => {
+                let line = |number: &Json| number.as_int().expect("a line") as usize;
+                let (from, to) = (line(from), line(to));
+                run::program_refusal(&selection(&lines, from, to), &lines[from - 1..to])
+            }
+            _ => run::program_refusal(&context("{}", "{}", &[], lines.len()), &lines),
+        };
+        let want = case.get("line").as_int().map(|line| {
+            let code = case.get("code").as_str().expect("a code");
+            if matches!(case.get("above"), Json::Bool(true)) {
+                format!("The blocks above {code} in line {line} are written in the ISO dialect, and gEdit reads their positions in the Siemens language only.")
+            } else {
+                REFUSAL.replace("G291 in line 6", &format!("{code} in line {line}"))
+            }
+        });
+        assert_eq!(got, want, "{}", case.get("name").dump());
+    }
+}
+
+/// `R` with a number is a mark, and the R parameters of the Siemens language are none. The pages are
+/// in `isoSwitch.test.ts`, which reads the same blocks.
+#[test]
+fn r_with_a_number_is_a_mark() {
+    let shared = load("tests/fixtures/iso-switch.json");
+    let refusal = |block: &Json| {
+        let block = block.as_str().expect("a block");
+        let lines = lines_of(&["N10 G17 G90 G54", block, "N30 G290", "N40 M30"]);
+        let context = context("{}", "{}", &[], lines.len());
+        (block.to_string(), run::program_refusal(&context, &lines))
+    };
+    assert!(shared.get("rMarks").items().len() >= 8);
+    assert!(shared.get("rNoMarks").items().len() >= 15);
+    for (block, refused) in shared.get("rMarks").items().iter().map(refusal) {
+        let refused = refused.unwrap_or_else(|| panic!("{block}"));
+        assert!(refused.contains("above G290 in line 3"), "{block}");
+    }
+    for (block, refused) in shared.get("rNoMarks").items().iter().map(refusal) {
+        assert_eq!(refused, None, "{block}");
+    }
+}
+
+/// 500 rev/min and `F625` are a pitch of 1.25 mm (ISO milling, 840D sl / 828D, 2012, p. 106): before,
+/// Scale Feed wrote `F313` and Scale Speed `S250`, both without a word.
+#[test]
+fn a_left_hand_tap_above_the_first_g290_is_not_scaled() {
+    let program = [
+        "N10 G90 G54",
+        "N20 S500 M04",
+        "N30 G00 X10. Y10.",
+        "N35 G74 Z-10. R2. F625",
+        "N40 G80",
+        "N900 G290",
+        "N910 M30",
+    ];
+    for (command, what) in [("scale_feed", "positions"), ("scale_speed", "speeds")] {
+        let refused = outcome(command, r#"{"percent": 50}"#, &program);
+        assert_eq!((refused.code, refused.stdout.as_str()), (1, ""));
+        assert_eq!(refused.stderr, format!("The blocks above G290 in line 6 are written in the ISO dialect, and gEdit reads their {what} in the Siemens language only.\n"));
+    }
+}
+
+/// The macro example of ISO milling, 840D sl / 828D, 2012, p. 137 switches right before its end. It
+/// ran before the refusal was written, and so did the program of the fixed-point check.
+#[test]
+fn a_program_that_switches_right_before_its_end_runs() {
+    let shift = r#"{"dx": 1}"#;
+    let macro_example = ["G290", "G90 G54", "G0 X10 Y0 Z5", "G291", "M17"];
+    let moved = outcome("translate", shift, &macro_example);
+    assert_eq!((moved.code, moved.stderr.contains("ISO")), (0, false));
+    assert!(moved.stdout.contains("X11"), "{}", moved.stdout);
+    let text = std::fs::read_to_string(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../tests/fixtures/scripts/program_checks/sinumerik-fixed-point/input.nc"),
+    );
+    let text = text.expect("the fixture");
+    let lines: Vec<&str> = text.lines().collect();
+    assert!(text.contains("G291"));
+    for name in commands::NAMES {
+        let ran = outcome(name, "{}", &lines);
+        assert!(
+            !ran.stderr.contains("ISO dialect"),
+            "{name}: {}",
+            ran.stderr
+        );
+        assert!(
+            !ran.stdout.contains("in the Siemens language only"),
+            "{name}: {}",
+            ran.stdout
+        );
+    }
+}
+
+/// Check Program runs and warns at the switch, but does not compare positions with the travel.
+#[test]
+fn check_program_leaves_the_travel_out_and_says_so() {
+    let limits = r#"{"limits": {"units": "mm", "travel": {"X": {"min": 0, "max": 20}}}}"#;
+    let checked = |program: &[&str]| {
+        let lines = lines_of(program);
+        let context = context("{}", limits, &[], lines.len());
+        let outcome = commands::run("program_checks", &context, &lines).expect("a command");
+        assert_eq!((outcome.code, outcome.stderr.as_str()), (0, ""));
+        outcome.stdout
+    };
+    let mixed = checked(&MIXED);
+    assert!(
+        mixed.contains(&format!("Travel is not checked: {REFUSAL}")),
+        "{mixed}"
+    );
+    assert!(!mixed.contains("travelLimit"), "{mixed}");
+    let mut siemens = siemens_only();
+    siemens.insert(5, "N55 X40");
+    let siemens = checked(&siemens);
+    assert!(siemens.contains("travelLimit"), "{siemens}");
+    assert!(!siemens.contains("Travel is not checked"), "{siemens}");
+}
+
+/// The checks read an ISO part above the first `G290` too, so they say it, once, at its first block.
+/// A Siemens program with a `G290` further down gets no such finding.
+#[test]
+fn check_program_warns_of_an_iso_part_above_the_first_g290() {
+    let above = [
+        "%_N_PART_MPF",
+        "N1 G90 G54 S600 M3",
+        "N2 G04 X2.",
+        "N3 G01 X10. (x5. ; b) F100",
+        "N5 G290",
+        "N10 G0 X200",
+        "N30 M30",
+    ];
+    let finding = |outcome: Outcome| {
+        let report = json(&outcome.stdout);
+        let rows = report.get("rows").items().iter();
+        let rows = rows.filter(|row| row.get("checkId").as_str() == Some("languageSwitch"));
+        let rows = rows.map(|row| {
+            let message = row.get("message").as_str().expect("a message").to_string();
+            (row.get("line").as_int().expect("a line"), message)
+        });
+        rows.collect::<Vec<_>>()
+    };
+    let text = "The control reads the blocks above G290 in line 5 in its ISO dialect; these checks read them as written for this profile";
+    let whole = finding(outcome("program_checks", "{}", &above));
+    assert_eq!(whole, [(2, text.to_string())]);
+    // A selection inside the part, whose G290 stands below it; and one below the G290.
+    let lines = lines_of(&above);
+    let run = |from: usize, to: usize| {
+        let context = selection(&lines, from, to);
+        commands::run("program_checks", &context, &lines[from - 1..to]).expect("a command")
+    };
+    assert_eq!(finding(run(3, 3)), [(3, text.to_string())]);
+    assert_eq!(finding(run(6, 7)), []);
+    let shared = load("tests/fixtures/iso-switch.json");
+    for case in shared.get("plainSiemens").items() {
+        let found = finding(outcome("program_checks", "{}", &lines_in(case)));
+        assert_eq!(found, [], "{}", case.get("name").dump());
+    }
+}
+
+/// Every built-in command with a form that it accepts for these programs.
+const FORMS: [(&str, &str); 11] = [
+    ("translate", r#"{"dx": 1}"#),
+    ("rotate", r#"{"angle": 90}"#),
+    ("mirror", r#"{"about": "y-axis"}"#),
+    (
+        "address_arithmetic",
+        r#"{"operation": "add", "operand": 5, "addresses": ["X"]}"#,
+    ),
+    ("scale_feed", r#"{"percent": 50}"#),
+    ("scale_speed", r#"{"percent": 50}"#),
+    ("extents", "{}"),
+    ("time_estimate", "{}"),
+    ("tool_list", "{}"),
+    ("expand_cycles", "{}"),
+    ("program_checks", "{}"),
+];
+
+const CHANGING: [&str; 6] = [
+    "translate",
+    "rotate",
+    "mirror",
+    "address_arithmetic",
+    "scale_feed",
+    "scale_speed",
+];
+
+/// A `G290` further down in a Siemens program is no sign of an ISO part: every command ran over
+/// these programs before D7.6, and one that needs the positions does its work again.
+#[test]
+fn a_siemens_program_with_a_g290_further_down_runs() {
+    let shared = load("tests/fixtures/iso-switch.json");
+    assert_eq!(shared.get("plainSiemens").items().len(), 4);
+    for case in shared.get("plainSiemens").items() {
+        let program = lines_in(case);
+        let without: Vec<&str> = program
+            .iter()
+            .map(|line| if line.contains("G290") { "" } else { line })
+            .collect();
+        let name = case.get("name").dump();
+        assert_eq!(FORMS.len(), commands::NAMES.len());
+        for (command, form) in FORMS {
+            let ran = outcome(command, form, &program);
+            assert_eq!((ran.code, ran.stderr.as_str()), (0, ""), "{name} {command}");
+            assert!(!ran.stdout.contains("ISO dialect"), "{name} {command}");
+            // The block with the G290 changes nothing in what the command does with the others.
+            let read = outcome(command, form, &without);
+            assert_eq!(read.code, 0, "{name} {command}");
+            if CHANGING.contains(&command) {
+                let g290 = program.iter().find(|line| line.contains("G290"));
+                let ran = ran.stdout.replace(g290.expect("a G290"), "");
+                assert_eq!(ran, read.stdout, "{name} {command}");
+            }
+        }
+    }
+}

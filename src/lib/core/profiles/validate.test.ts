@@ -116,6 +116,16 @@ describe('required fields', () => {
       }),
     ).toEqual(['detect.vetoes[1]', 'detect.vetoes[2]']);
     expect(pathsOf((p) => ((p.detect as Record<string, unknown>).vetoes = 'DIAMON'))).toEqual(['detect.vetoes']);
+    const yields = (value: unknown) => pathsOf((p) => ((p.detect as Record<string, unknown>).yields = value));
+    expect(yields([{ to: 'sinumerik', pattern: '^G290$', block: 'later', head: '^%$', without: '^G291$' }])).toEqual([]);
+    expect(yields([{ pattern: '^G290$' }, { to: 'iso', pattern: '(a', block: 'last', head: 7, without: '(b' }])).toEqual([
+      'detect.yields[0].to',
+      'detect.yields[1].pattern',
+      'detect.yields[1].block',
+      'detect.yields[1].head',
+      'detect.yields[1].without',
+    ]);
+    expect(yields({})).toEqual(['detect.yields']);
   });
 });
 
