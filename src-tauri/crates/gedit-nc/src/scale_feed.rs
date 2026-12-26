@@ -20,9 +20,10 @@ use crate::machine;
 use crate::modal::{self, py_str, FeedModeTracker};
 use crate::run::{
     self, choice_param, count_text, decimal_param, decimals_param, lower_first, or_list, thousands,
-    Decimals, Finding, Findings, Program,
+    Decimals, Finding, Findings, IsoBelow, Program,
 };
 use crate::script::{self, Outcome};
+use crate::tap_words::{self, starts_like_a_name, Feeds, How, Mark, Source, FEED_UNIT_ADDRESSES};
 use crate::word_marks::{stored_feed, stored_feed_max};
 
 /// The command's name in its errors.
@@ -35,7 +36,7 @@ const MAX_FINDINGS: usize = 200;
 const PER_MINUTE: &str = "G94";
 
 /// Klartext writes a feed per revolution and a feed per tooth with their own address.
-const PER_REVOLUTION_ADDRESSES: [&str; 2] = ["FU", "FZ"];
+const PER_REVOLUTION_ADDRESSES: [&str; 2] = FEED_UNIT_ADDRESSES;
 
 /// The modes whose text carries the code in force.
 const CODE_IN_TEXT: [&str; 4] = ["G93", "G94", "G95", "G931"];
@@ -506,6 +507,10 @@ struct Counts {
     cycle: i64,
     /// Feeds in force when a tapping cycle written as a call runs: left as written.
     carried: i64,
+    /// Feeds in force when a tap that writes none runs: left as written.
+    tap: i64,
+    /// Feeds in force where an ISO part starts below the selection.
+    before_iso: i64,
     /// Words under an address of their own that extends the feed address (`FRC=`).
     other: i64,
     other_addresses: Vec<String>,
@@ -695,13 +700,6 @@ fn cycle_keyword(token: &Token, lookup: &FeedModeTracker) -> Option<String> {
     Some(name)
 }
 
-/// `re.match(r"[A-Za-z_]{2}", code)`.
-fn starts_like_a_name(code: &str) -> bool {
-    let mut chars = code.chars();
-    let letter = |c: Option<char>| c.is_some_and(|c| c.is_ascii_alphabetic() || c == '_');
-    letter(chars.next()) && letter(chars.next())
-}
-
 /// The feed words a tapping cycle written as a call may take as its thread lead: the numeric
 /// feed word in force when such a call runs, and every numeric feed word written while such
 /// a call repeats as a modal call. The whole program is read: a call below a selection may
@@ -826,6 +824,89 @@ fn report_carried(
              it would cut a different thread. Scale it by hand if the cycle takes its lead from \
              its own arguments.",
             place
+        ),
+    );
+}
+
+/// A feed a tap runs at although it stands outside the tap: left as written, and said why.
+fn report_tap_feed(
+    token: &Token,
+    mark: &Mark,
+    line: i64,
+    findings: &mut Findings,
+    counts: &mut Counts,
+) {
+    let word = strip(&token.text);
+    let (code, tap_line) = (&mark.code, mark.line);
+    counts.tap += 1;
+    let runs = format!(
+        "{} is the feed in force when the tapping block on line {} ({}) runs, and that block writes \
+         no F of its own",
+        word, tap_line, code
+    );
+    let why = if mark.how == How::Jump {
+        format!(
+            "{} is the feed in force at {} on line {}. gEdit cannot tell where that goes, and a tap \
+             of this program that writes no F of its own may run at this feed, so it is left as \
+             written: scaled, it would cut a different thread.",
+            word, code, tap_line
+        )
+    } else {
+        match mark.source {
+            Source::Modal => format!(
+                "{}. A tap's feed follows from its speed and its pitch, so {} is left as written: \
+                 scaled, it would cut a different thread.",
+                runs, word
+            ),
+            Source::Unsure => format!(
+                "{}. gEdit does not know which feed {} takes then. It may be this one, so {} is \
+                 left as written: scaled, it would cut a different thread.",
+                runs, code, word
+            ),
+            Source::ToolCall => format!(
+                "{} is the feed of the tool call, and the tapping cycle {} that runs on line {} \
+                 asks for it (AUTO). A tap's feed follows from its speed and its pitch, so {} is \
+                 left as written: scaled, it would cut a different thread.",
+                word, code, tap_line, word
+            ),
+            Source::Elsewhere => format!(
+                "{}. {} is a tapping cycle on another kind of machine, where this feed is the \
+                 thread lead, so {} is left as written.",
+                runs, code, word
+            ),
+        }
+    };
+    findings.add(
+        line,
+        "warning",
+        format!(
+            "{} The other moves that run at this feed keep it too: write the tap a feed of its own \
+             to scale them.",
+            why
+        ),
+    );
+}
+
+/// The feed in force where an ISO part starts below a selection: a tap of that part may run at it.
+fn report_before_iso(
+    token: &Token,
+    iso: &IsoBelow,
+    line: i64,
+    findings: &mut Findings,
+    counts: &mut Counts,
+) {
+    counts.before_iso += 1;
+    findings.add(
+        line,
+        "warning",
+        format!(
+            "{} is the feed in force where a part in the ISO dialect starts below the selection \
+             ({} on line {}). gEdit reads feeds and taps in the Siemens language only, and a tap \
+             down there may run at this feed, so it is left as written. Check that part, and change \
+             the feed by hand if no tap runs at it.",
+            strip(&token.text),
+            iso.code,
+            iso.line
         ),
     );
 }
@@ -1922,6 +2003,8 @@ fn walk(
 
     // The feeds a tapping cycle written as a call may take as its lead.
     let carriers = lead_carriers(program, cp, codes, params);
+    // The feeds in force when a tap that writes none runs.
+    let taps = tap_words::find(program, cp, codes, &mut Feeds::new(&cp.profile));
     let letters = code_letters(codes.json());
 
     // T090: a block is read to its end before a word of it is decided.
@@ -2027,6 +2110,35 @@ fn walk(
                 if let Some(carried) = carriers.get(&(index, token.start)) {
                     report_carried(token, carried, number, findings, counts);
                     continue;
+                }
+                let place = (index, token.start);
+                let mark = taps.marks.get(&place);
+                let iso = program.iso.as_ref();
+                let iso = iso.filter(|_| taps.at_iso.contains(&place) && token.value.is_some());
+                // A feed that stays as written for another reason (the option for its feed mode is
+                // off, it is a lead of its own) is listed with that reason.
+                let scaled = (mark.is_some() || iso.is_some()) && {
+                    let mut findings = Findings::new(MAX_FINDINGS);
+                    let (findings, counts) = (&mut findings, &mut Counts::default());
+                    let reading = &mut reading.clone();
+                    scale_token(token, &scene, reading, number, findings, counts)?.is_some()
+                };
+                match (mark, iso) {
+                    (Some(mark), _) if scaled => {
+                        let call = mark.source == Source::Modal && starts_like_a_name(&mark.code);
+                        if call && mark.how != How::Jump {
+                            let carried = (mark.code.clone(), mark.line, "in-force");
+                            report_carried(token, &carried, number, findings, counts);
+                        } else {
+                            report_tap_feed(token, mark, number, findings, counts);
+                        }
+                        continue;
+                    }
+                    (None, Some(iso)) if scaled => {
+                        report_before_iso(token, iso, number, findings, counts);
+                        continue;
+                    }
+                    _ => {}
                 }
                 if let Some(edit) = scale_token(token, &scene, reading, number, findings, counts)? {
                     edits.push(edit);
@@ -2180,6 +2292,18 @@ fn summary(counts: &Counts, findings: &Findings, params: &Params, reading: &Read
         parts.push(format!(
             "{} left as the possible lead of a tapping cycle",
             thousands(counts.carried)
+        ));
+    }
+    if counts.tap > 0 {
+        parts.push(format!(
+            "{} left as written",
+            count_text(counts.tap, "feed of a tap", Some("feeds of taps"))
+        ));
+    }
+    if counts.before_iso > 0 {
+        parts.push(format!(
+            "{} left as written because of the ISO part below",
+            count_text(counts.before_iso, "feed", None)
         ));
     }
     if counts.other > 0 {
