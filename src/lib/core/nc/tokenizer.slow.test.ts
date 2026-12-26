@@ -26,6 +26,7 @@ const okumaMill = compileProfile(
 const haas = compileProfile((BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'haas') ?? {}) as Profile);
 const mazak = compileProfile((BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'mazak') ?? {}) as Profile);
 const dinIso = compileProfile((BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'heidenhain-iso') ?? {}) as Profile);
+const mazakT = compileProfile((BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'mazak-t') ?? {}) as Profile);
 const brother = compileProfile((BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'brother') ?? {}) as Profile);
 
 describe('performance', () => {
@@ -133,6 +134,7 @@ describe('performance', () => {
     ['haas', haas, FANUC_SOURCE],
     ['mazak', mazak, FANUC_SOURCE],
     ['brother', brother, FANUC_SOURCE],
+    ['mazak-t', mazakT, FANUC_SOURCE],
     ['heidenhain-iso', dinIso, DIN_ISO_SOURCE],
     ['sinumerik', sinumerik, SINUMERIK_SOURCE],
     ['sinumerik-mill', sinumerikMill, SINUMERIK_SOURCE],

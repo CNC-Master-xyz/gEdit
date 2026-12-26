@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-396 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 436 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+396 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 436 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 
@@ -24,9 +24,10 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Mazak EIA/ISO milling | `mazak.json` | 126 |
 | Brother milling | `brother.json` | 275 |
 | Heidenhain DIN/ISO | `heidenhain-iso.json` | 423 |
-| **Total** | | **1804** |
+| Mazak EIA/ISO, series T | `mazak-t.json` | 132 |
+| **Total** | | **1936** |
 
-The 244 templates have their own page: [templates.md](templates.md).
+The 257 templates have their own page: [templates.md](templates.md).
 
 ## Added in the v1.2.0 NC fix round
 
@@ -693,6 +694,22 @@ from the CNC-C00 manuals of 2012 to 2014. Registered on the branch of step D7.3,
 | [ ] | Removed Fanuc codes (52) | 52 | syntax note §3, §4 | That your control answers each with an alarm, among them `G20`, `G21`, `G43.4`, `G68.2`, `M29`. `M7` is removed because it does not switch coolant here, although the control accepts it. |
 | [ ] | Marks that make the commands refuse or leave blocks | (of the above) | [dialect limits](../../user/dialects.md#what-the-commands-do-on-brother) | That none refuses or moves a block your programs need. |
 | [ ] | Entries marked not verified | 2 | syntax note §11 | `G376` (the letter of the start angle cannot be read) and `M497` (the manuals contradict each other). |
+
+## Mazak EIA/ISO, G-code series T: added with D7.7
+
+File `mazak-t.json`: 132 entries (65 new, 67 replacing a Fanuc lathe entry), every one
+`"review": "pending"` (counted in the file). They come from the Matrix EIA/ISO programming manual
+H740PB0031E; the PDF page of each entry stands in the test `src/lib/data/codes/mazakT.test.ts`
+(`PAGES`), and the paper says what the pages prove
+([mazak-integrex.md](../syntax/mazak-integrex.md)).
+
+| Done | Entries | Count | Source | What to check |
+|---|---|---|---|---|
+| [ ] | G codes | 95 | `PAGES` in the test | Label, description, group and words. |
+| [ ] | M codes | 37 | `PAGES` in the test, mostly samples of the manual | Label and description against the M code list of your machine, which was not available. |
+| [ ] | Address texts | 18 | paper §2, §3 | The meaning of each letter. |
+| [ ] | Removed codes | 51 | the G list, pages 34 to 37 | That your control does not have them: 41 G codes, `M7`, `M19`, `M29`, `M198` and six macro functions. |
+| [ ] | Marks that make the commands refuse or leave blocks | (of the above) | [dialect limits](../../user/dialects.md#what-the-commands-do-on-mazak-series-t) | That none refuses or moves a block your programs need. |
 
 ## Heidenhain DIN/ISO: added with D7.4
 

@@ -289,6 +289,11 @@ describe('what the roles decide (the reasons are in the G10 table, plan §8.7)',
       'mazak G35 J', 'mazak G35 K',
       'mazak G36 J', 'mazak G36 P', 'mazak G36 K',
       'mazak G37.1 P', 'mazak G37.1 K',
+      // D7.7, series T: the angle of a straight line, the turns of a spiral, the order of a curve and
+      // the hole patterns.
+      'mazak-t G1 A', 'mazak-t G2.1 P', 'mazak-t G3.1 P', 'mazak-t G6.2 P',
+      'mazak-t G234.1 J', 'mazak-t G234.1 K', 'mazak-t G235 J', 'mazak-t G235 K',
+      'mazak-t G236 J', 'mazak-t G236 P', 'mazak-t G236 K', 'mazak-t G237.1 P', 'mazak-t G237.1 K',
     ];
     const met: string[] = [];
     for (const dialect of DIALECTS) {

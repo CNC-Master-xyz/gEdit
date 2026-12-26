@@ -1,0 +1,17 @@
+{
+  "profile": "mazak-t",
+  "items": [
+    {"kind":"comment","line":1,"text":"WRITTEN FOR GEDIT - SYNTHETIC TEST PROGRAM, NOT FOR A MACHINE"},
+    {"kind":"program","line":3,"text":"O4300","endLine":49},
+    {"kind":"comment","line":6,"text":"DRILL THE FACE"},
+    {"kind":"tool","line":7,"text":"T11 — DRILL THE FACE","tool":"011","endLine":13},
+      {"kind":"comment","line":13,"text":"TAP THE FACE"},
+    {"kind":"tool","line":14,"text":"T12 — TAP THE FACE","tool":"012","endLine":21},
+      {"kind":"comment","line":21,"text":"TAP THE SIDE"},
+    {"kind":"tool","line":22,"text":"T13 — TAP THE SIDE","tool":"013","endLine":28},
+      {"kind":"comment","line":28,"text":"MILL THE FLAT IN RADIUS VALUES"},
+    {"kind":"tool","line":29,"text":"T14 — MILL THE FLAT IN RADIUS VALUES","tool":"014","endLine":49},
+      {"kind":"comment","line":39,"text":"HEXAGON WITH C"},
+      {"kind":"end","line":47,"text":"M30"}
+  ]
+}

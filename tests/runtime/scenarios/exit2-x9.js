@@ -86,7 +86,7 @@ scenario('exit2-x9', { timeout: 420 }, async (h) => {
   h.check('the page lists the lathe profile as a user file without problems', latheRow?.origin === 'user' && latheRow.file === 'exit2-lathe.json' && latheRow.problems === 0, latheRow)
   h.check('the broken one with its problem, naming the JSON path', brokenRow?.problems === 1 && brokenRow.problemTexts.some((t) => t.includes('numbering.step') && t.includes(want.problems.rows[0].problem)), brokenRow)
   h.check('the code file as a row of its own', codeRow?.origin === 'user' && codeRow.problems === 0, codeRow)
-  h.check('and the eleven built-in profiles are listed after them', rows.filter((r) => r.origin === 'builtin').length === 11, rows.filter((r) => r.origin === 'builtin').map((r) => r.id))
+  h.check('and the twelve built-in profiles are listed after them', rows.filter((r) => r.origin === 'builtin').length === 12, rows.filter((r) => r.origin === 'builtin').map((r) => r.id))
   await closeProfilesPage(h, opened)
 
   // ============================================================ a file in the folder opens with it, renumbers in steps of 5
@@ -151,7 +151,7 @@ scenario('exit2-x9', { timeout: 420 }, async (h) => {
   await deleteUserFile(h, 'profiles', 'exit2-broken.json')
   await deleteUserFile(h, 'codes', 'exit2-lathe.json')
   await reloadProfiles(h)
-  h.check('after the reload no user profile is left: the eleven built-ins only', ctx.profiles.list().every((p) => p.origin === 'builtin') && ctx.profiles.get('exit2-lathe') === undefined, ctx.profiles.list().map((p) => `${p.id}:${p.origin}`))
+  h.check('after the reload no user profile is left: the twelve built-ins only', ctx.profiles.list().every((p) => p.origin === 'builtin') && ctx.profiles.get('exit2-lathe') === undefined, ctx.profiles.list().map((p) => `${p.id}:${p.origin}`))
   h.check('and the machine is gone from machines.json', ((await machinesNow(h))?.machines ?? []).length === 0, await machinesNow(h))
   h.check('the program that used the user profile reads as fanuc-lathe again', ctx.docs.get(part.id)?.profileId === 'fanuc-lathe', ctx.docs.get(part.id)?.profileId)
   const another = await openIn(h, dir, 'fanuc-lathe-b.nc')

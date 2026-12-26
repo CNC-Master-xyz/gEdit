@@ -211,6 +211,18 @@ not run on a machine. Expected detection is in `expected/detect/mazak.json`.
 | `m01-bearing-block.eia` | A three-tool milling program with words only this control writes: `G34.1` (holes on a circle), `G71.1` (chamfering cycle) and `G92.5` (turned coordinate system). Also the tool load with the next tool (`T1 T2 M6`), `G61.1`, the hole grid `G37.1`, the call inside the program `M98 H900` and `T3 T0 M6`. |
 | `m02-no-marker.eia` | A drilling program with no word only Mazak writes, so it opens as Fanuc. |
 
+## `nc/mazak-t/`: Mazak EIA/ISO turning programs, G-code series T
+
+Plan step D7.7. Written for gEdit from [the decision paper](../../docs/planning/syntax/mazak-integrex.md);
+not run on a machine. Expected detection is in `expected/detect/mazak-t.json`.
+
+| File | What it holds |
+|---|---|
+| `t01-turned-shaft.nc` | A five-tool turning program with the tool change of the upper turret (`T001T002M6 D001`): `G71` with its contour and `G70`, grooving `G75`, the threads `G76`, `G92` and `G32`, the peck cycle `G74`, a centre tap `G84` and a dwell under `G99`. |
+| `t02-two-turrets.nc` | One file for two turrets: `G109 L1` and `G109 L2`, each part with its own `M30`, the waiting codes `M950` and `M951` and an ordering `P10`. The tool of the lower turret is a turret word (`T0101`). |
+| `t03-milled-flange.nc` | Driven tools on the face and on the side: `G83`, the synchronous taps `G84.2` and `G88.2`, `X` as a radius between `G122.1` and `G123.1`, and polar coordinate interpolation `G12.1`. |
+| `t04-no-marker.nc` | A turning program with no word only this control writes, so it opens as Fanuc lathe. |
+
 ## `nc/brother/`: Brother milling programs
 
 Plan step D7.3. Written for gEdit from [the syntax note](../../docs/planning/syntax/syntax-brother.md);

@@ -21,6 +21,7 @@ use crate::modal::{self, py_str, ModalInterpreter};
 use crate::re::{Match, Regex};
 use crate::run::{self, Scope};
 use crate::script::{self, Outcome};
+use crate::tap_words;
 use crate::unread;
 
 const TITLE: &str = "Program checks";
@@ -132,8 +133,8 @@ const JUMP_MAY_MISS: [&str; 1] = ["GOTOC"];
 const SUBPROGRAM_EXTENSIONS: [&str; 1] = ["spf"];
 /// The jumps that never fall through to the next block.
 const UNCONDITIONAL_JUMPS: [&str; 3] = ["GOTOB", "GOTOF", "GOTO"];
-/// The loop numbers the control knows.
-const DO_NUMBERS: [&str; 3] = ["1", "2", "3"];
+/// The highest loop number where the profile does not say (`syntax.maxLoopNumber`).
+const DO_NUMBERS: i64 = 3;
 /// A word with this many characters or more is shortened in a finding.
 const SHOW: usize = 40;
 
@@ -663,6 +664,13 @@ struct Run<'a> {
     /// `program.callsAfterEnd`: calls with a program number behind the end only list the
     /// programs a variable can call (Brother).
     calls_after_end: bool,
+    /// `program.partStart`: a line that starts the part of another turret (Mazak `G109 L2`). The
+    /// blocks behind the end of the part before it run.
+    part_start: Option<Regex>,
+    /// A part of a turret has started: the other part can start and stop the spindle of this one.
+    in_part: bool,
+    /// `syntax.maxLoopNumber`: the highest number of `DO` and `END`.
+    max_loop_number: i64,
     main_needs_end: bool,
     subprogram_file: bool,
     untitled: bool,
@@ -854,6 +862,9 @@ impl<'a> Run<'a> {
             needs_last_block: profile.get("program").get("endRecord").is_true()
                 && profile.get("numbering").get("keepEndNumber").is_true(),
             calls_after_end: profile.get("program").get("callsAfterEnd").is_true(),
+            part_start: tap_words::part_start_of(profile),
+            in_part: false,
+            max_loop_number: syntax.get("maxLoopNumber").as_int().unwrap_or(DO_NUMBERS),
             main_needs_end: false,
             subprogram_file: false,
             untitled: false,
@@ -1252,6 +1263,7 @@ impl<'a> Run<'a> {
         self.flush_never();
         let known = self.from_start;
         self.running = HashSet::new();
+        self.in_part = false;
         self.spindle_known = known;
         self.spindle_ever = false;
         self.stop = (StopKind::Never, 0, String::new());
@@ -1889,6 +1901,8 @@ impl Facts {
         let group = entry.get("group").as_str();
         let cycle = sets.get("cycle").as_str();
         let spindle = match on_off(sets.get("spindle")) {
+            // Mazak series T: the second turning spindle runs and stops on its own.
+            on if group == Some("spindle2") => Some(("second", on == Some(true))),
             Some(on) => Some(("main", on)),
             None => on_off(sets.get("toolSpindle")).map(|on| ("tool", on)),
         };
@@ -3502,7 +3516,13 @@ fn spindle_cut_checks(
         run.stop = (StopKind::ToolChange, block.line, shown(&block.text()));
         run.stop_reported = false;
     }
-    for w in busy {
+    // `G112 M5`: the spindle codes of the block are for the other turret.
+    let other_side = |w: &&Written| {
+        w.entry
+            .is_some_and(|entry| modal::rates_for(entry) == Some("other-side"))
+    };
+    let here = !block.written.iter().any(|w| other_side(&w));
+    for w in busy.iter().filter(|_| here) {
         if let Some((key, on)) = facts(w).spindle {
             spindle_event(
                 run,
@@ -3564,7 +3584,7 @@ fn spindle_cut_checks(
             spindle_event(run, key, on, block.token_lines[i], &t.text);
         }
     }
-    if !cut || !emit {
+    if !cut || !emit || run.in_part {
         return;
     }
     if running_before || !run.running.is_empty() {
@@ -4432,6 +4452,11 @@ impl Document {
         tokens: &[Token],
     ) {
         self.follow_end(run, masked, tokens);
+        let starts_part = run
+            .part_start
+            .as_ref()
+            .is_some_and(|start| start.search(masked).is_some());
+        run.in_part = run.in_part || starts_part;
         let whole = self.whole;
         let program = self.current();
         let hard = run
@@ -4448,6 +4473,12 @@ impl Document {
                 })
         });
         let stripped = py_strip(text);
+        if program.hard_end.is_some() && program.after_end.is_none() && starts_part {
+            // The part of the other turret starts here and has an end of its own. A block before
+            // it that never runs keeps its finding.
+            program.hard_end = None;
+            program.after_end_reported = false;
+        }
         if let Some((end_line, _)) = program
             .hard_end
             .clone()
@@ -4731,12 +4762,19 @@ impl Document {
             let n = int_text(raw);
             let dos = &mut self.current().dos;
             if name == "DO" {
-                if !DO_NUMBERS.contains(&n.as_str()) {
+                if !n
+                    .parse()
+                    .is_ok_and(|n: i64| (1..=run.max_loop_number).contains(&n))
+                {
                     run.add(
                         DO_END,
                         number,
                         "error",
-                        format!("DO{}: a loop number has to be {}", n, listing(&DO_NUMBERS)),
+                        format!(
+                            "DO{}: a loop number has to be {}",
+                            n,
+                            loop_numbers(run.max_loop_number)
+                        ),
                     );
                     continue;
                 }
@@ -4851,6 +4889,15 @@ fn only_calls(run: &Run, tokens: &[Token]) -> bool {
                 })
     };
     words.len() > 1 && words.iter().all(|t| t.kind == Kind::Word && of_call(t))
+}
+
+/// `1, 2 or 3`, and `from 1 to 127` where there are more.
+fn loop_numbers(highest: i64) -> String {
+    if highest > DO_NUMBERS {
+        return format!("from 1 to {}", highest);
+    }
+    let numbers: Vec<String> = (1..=highest).map(|n| n.to_string()).collect();
+    listing(&numbers)
 }
 
 fn check_after_end(run: &mut Run, program: &Program) {

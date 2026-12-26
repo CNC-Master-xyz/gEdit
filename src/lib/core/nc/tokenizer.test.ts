@@ -46,6 +46,9 @@ const dinIso = compileProfile(
   (BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'heidenhain-iso') ?? {}) as Profile,
 );
 // D7.3: the Brother milling child.
+const mazakT = compileProfile(
+  (BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'mazak-t') ?? {}) as Profile,
+);
 const brother = compileProfile(
   (BUILTIN_PROFILE_JSON.find((raw) => (raw as Profile).id === 'brother') ?? {}) as Profile,
 );
@@ -99,6 +102,7 @@ describe.each([
   ['haas', haas],
   ['mazak', mazak],
   ['brother', brother],
+  ['mazak-t', mazakT],
   ['sinumerik', sinumerik],
   ['sinumerik-mill', sinumerikMill],
 ])('%s goldens', (profileId, cp) => {

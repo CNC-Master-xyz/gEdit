@@ -235,6 +235,7 @@ describe('the arc flag in the code databases', () => {
     haas: ['G2', 'G3'],
     mazak: ['G2', 'G3'],
     brother: ['G2', 'G3'],
+    'mazak-t': ['G2', 'G3'],
     'fanuc-lathe': ['G2', 'G3'],
     'fanuc-lathe-b': ['G2', 'G3'],
     okuma: ['G102', 'G103', 'G132', 'G133', 'G2', 'G3'],

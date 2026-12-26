@@ -50,7 +50,7 @@ scenario('m13-user-profile', { timeout: 420 }, async (h) => {
   let page = await openProfilesPage(h)
   h.check('Settings has a Profiles tab, after Machines (and before the P4g Keyboard, Packages and Configuration tabs)', h.qa('settings-category').map((e) => e.dataset.category).slice(-5, -3).join() === 'machines,profiles' && h.q('settings-page')?.dataset.category === 'profiles', h.qa('settings-category').map((e) => e.dataset.category))
   let rows = profileRows(h)
-  h.check('the page lists the eleven built-in profiles and nothing of yours', rows.length === 11 && rows.every((r) => r.origin === 'builtin' && r.kind === 'profile' && r.file === ''), rows.map((r) => `${r.id}:${r.origin}`))
+  h.check('the page lists the twelve built-in profiles and nothing of yours', rows.length === 12 && rows.every((r) => r.origin === 'builtin' && r.kind === 'profile' && r.file === ''), rows.map((r) => `${r.id}:${r.origin}`))
   h.check('each built-in row offers "New profile from this…" and "Test on document", and no Open, Export or Remove', rows.every((r) => !!profileAction(h, 'new', { row: r.element }) && !!profileAction(h, 'test', { row: r.element }) && !profileAction(h, 'open', { row: r.element }) && !profileAction(h, 'remove', { row: r.element })))
   h.check('the page offers Reload, New and Import for both kinds', !!profileAction(h, 'reload') && ['profiles', 'codes'].every((k) => !!profileAction(h, 'new', { kind: k }) && !!profileAction(h, 'import', { kind: k })))
 

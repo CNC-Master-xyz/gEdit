@@ -58,6 +58,9 @@ const NOT_A_FEED: Record<string, string> = {
   // Every word of a G130 block is a value handed to its macro (wordsAreData): Scale Feed leaves
   // the block and says so.
   'mazak G130 F': 'a value of the macro',
+  'mazak-t G130 F': 'a value of the macro',
+  // D7.7: the tap forms of series T: pitch times speed or the pitch (`pitchFeed`), never scaled.
+  ...Object.fromEntries(['G84', 'G84.2', 'G88', 'G88.2'].map((code) => [`mazak-t ${code} F`, 'the feed of a tap'])),
   // D7.3, Brother: the R point is where the feed starts (on G87 the level below the workpiece), J
   // where it starts again in the second wall: positions.
   ...Object.fromEntries(
@@ -119,6 +122,8 @@ describe('the feed marker (T210)', () => {
       // D7.2: the Haas and Mazak cycle feeds, in their own files.
       haas: 28,
       mazak: 21,
+      // D7.7: the turning and drilling cycles and the skip moves of series T.
+      'mazak-t': 12,
       // D7.3: the Brother cycle, move and measuring feeds, with the second feeds E and L of the cycles.
       brother: 45,
       // D7.4: the cycle feeds, the feeds of G24, G25 and G26, and the approach feeds. G60 names

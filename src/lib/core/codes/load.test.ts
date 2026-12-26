@@ -49,6 +49,7 @@ describe('built-in code databases', () => {
       'heidenhain',
       'heidenhain-iso',
       'mazak',
+      'mazak-t',
       'okuma',
       'okuma-mill',
       'sinumerik',
@@ -344,6 +345,39 @@ describe('loadCodeDb', () => {
     expect(db.codes.slice(5, 7).map((e) => e.params?.[0].machineValue ?? null)).toEqual(['0', null]);
     expect(db.codes.slice(7).map((e) => e.sets?.cycleReturn)).toEqual(['level', 'limit']);
     expect(problems.map((p) => p.path)).toEqual(['codes[1].keepsCycle', 'codes[4].frameUnread', 'codes[6].params[0].machineValue']);
+  });
+
+  it('copies frameFromStart and ratesFor', () => {
+    const { db, problems } = load({
+      dialect: 'x',
+      version: 1,
+      codes: [
+        { code: 'G52.5', label: 'Back', group: 'system', frame: 'close', frameFromStart: true },
+        { code: 'G53.5', label: 'On', group: 'system', frame: 'open', frameFromStart: true },
+        { code: 'G9', label: 'No group', frame: 'close', frameFromStart: true },
+        { code: 'G112', label: 'Other side', wordsAreData: true, ratesFor: 'other-side' },
+        { code: 'G65', label: 'Not data', ratesFor: 'macro' },
+        { code: 'G66', label: 'Unknown', wordsAreData: true, ratesFor: 'both' },
+      ],
+    });
+    expect(db.codes.map((e) => e.frameFromStart ?? null)).toEqual([true, null, null, null, null, null]);
+    expect(db.codes.map((e) => e.ratesFor ?? null)).toEqual([null, null, null, 'other-side', null, null]);
+    expect(problems.map((p) => p.path)).toEqual(['codes[1].frameFromStart', 'codes[2].frameFromStart', 'codes[4].ratesFor', 'codes[5].ratesFor']);
+  });
+
+  it('copies frameEndsGroups', () => {
+    const { db, problems } = load({
+      dialect: 'x',
+      version: 1,
+      codes: [
+        { code: 'G13.1', label: 'Off', group: 'polar', frame: 'close', frameEndsGroups: ['polarInput'] },
+        { code: 'G1', label: 'No frame', frameEndsGroups: ['polarInput'] },
+        { code: 'G2', label: 'Not a list', frame: 'close', frameEndsGroups: 'polarInput' },
+        { code: 'G3', label: 'Not a name', frame: 'close', frameEndsGroups: ['a', 5] },
+      ],
+    });
+    expect(db.codes.map((e) => e.frameEndsGroups ?? null)).toEqual([['polarInput'], null, null, null]);
+    expect(problems.map((p) => p.path)).toEqual([1, 2, 3].map((i) => `codes[${i}].frameEndsGroups`));
   });
 
   it('copies spindleWord', () => {
@@ -715,6 +749,9 @@ describe('the database against the rest of the app', () => {
           if (token.address !== 'G' && token.address !== 'M') continue;
           const code = `${token.address}${token.valueText ?? ''}`;
           if (lookupCode(db, code) !== null) continue;
+          // D7.7: the waiting codes M950 to M997 of Mazak series T are a range of the two-turret
+          // preset, not entries one by one.
+          if (id === 'mazak-t' && /^M9(?:[5-8]\d|9[0-7])$/.test(code)) continue;
           missing.set(code, [...(missing.get(code) ?? []), rel]);
         }
       }

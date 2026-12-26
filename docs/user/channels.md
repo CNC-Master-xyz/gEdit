@@ -16,7 +16,7 @@ you.
 ## In brief
 
 - A **channel** is one of a machine's parallel program streams: a turret, a path. A **wait** is a code that makes channels meet.
-- Everything here is off until you give a machine **channel settings** (Settings ▸ Machines). Presets exist for the Fanuc lathe, Okuma and Sinumerik. Check them on your machine.
+- Everything here is off until you give a machine **channel settings** (Settings ▸ Machines). Presets exist for the Fanuc lathe, Mazak series T, Okuma and Sinumerik. Check them on your machine.
 - **Check Wait Codes** (Tools tab) compares the waits of the channels and lists the ones that do not fit. A clean result is not a proof that the program runs.
 - **Channels Side by Side** shows one pane for each channel, lined up at the waits. **Split into Channel Documents** and **Merge Channels Back** work on one document for each channel.
 - gEdit reads channels. It runs nothing, reorders nothing and never adds or removes a wait.
@@ -79,7 +79,7 @@ machine without them, or with no machine, looks and works as before.
 ## Switching it on
 
 Channels are a setting of the [machine](machines.md), because they belong to your control
-and your post, not to the dialect. They are offered for the Fanuc lathe, Okuma and Sinumerik
+and your post, not to the dialect. They are offered for the Fanuc lathe, Mazak series T, Okuma and Sinumerik
 (turning and milling).
 
 1. `Settings ▸ Machines`, pick the machine (or add one), and scroll to **Channels**.
@@ -538,6 +538,7 @@ documentation. It is only a **starting point**:
 | Fanuc lathe | **Nakamura-Tome, two units** | Files tied by hand; waits `M100-M199`, the same code in both unit programs, written without `P` (paths 1 and 2); while one unit waits, a different wait code in the other unit is an alarm | That your machine's wait codes are `M100-M199`; add any other waiting codes it uses to the range |
 | Fanuc lathe | **Nakamura-Tome, three units** | Files tied by hand; waits `M100-M199` with a `P` after the code, naming the paths by number (the factory setting, parameter 8103 bit 1 = 1: `P12`, `P13`, `P123`); the same code may come again with other paths; a wait without `P` is an error | That your control reads `P` as path numbers and not as a bit sum. Which unit is path 1, 2 or 3 depends on the machine type |
 | Fanuc lathe | **Star, two heads** | Files tied by hand (Head 1, Head 2); waits `M200-M999`, the same three-digit code in both head programs, written without `P`. Function codes that also wait for the other head (`M40`/`M41`, `M54`/`M55`) are not counted | That the codes your post uses are in `M200-M999` |
+| Mazak series T | **Two turrets in one file** | `G109 L1` starts the part of the upper turret, `G109 L2` that of the lower one; the lines above the first `G109` are for both. Waits `M950` to `M997`, the same number in both parts; a `P` alone in its block (`P10`) orders the two parts, the smaller number first. From the EIA/ISO manual of the Matrix control; not tried on a machine | That your programs hold both parts in one file, and that your machine waits with these `M` codes |
 | Okuma | **Two turrets in one program** | `G13` or `G013` starts turret A, `G14` or `G014` turret B, as often as needed; `P` codes in order (smaller number first); `P-10` (a minus sign) a wait both turrets need; a spindle command stands at a `P` code both turrets have; `M100` by count. See [the Okuma P codes and M100](#the-okuma-p-codes-and-m100) | That your post writes the turret starts that way. That the `P1-P9999` range is what your post uses. A post that writes a wait as `M901P12` needs its own rule on the machine page |
 | Sinumerik | **Two channels in one archive file** | Channel 1 starts at `%_N_1_0_MPF` or `%_N_1_MPF`, channel 2 at `%_N_2_0_MPF` or `%_N_2_MPF`; the archive's other sections (such as `%_N_1_7_MPF`) belong to no channel. Index numbers its programs this way. The waits are those of *Two channels, one program per channel* below | That your archive numbers its channel sections that way |
 | Sinumerik | **Two channels, one program per channel, named `<name>_C1.MPF`, `<name>_C2.MPF`** | The files are tied by the `_C<n>` in the name; the waits are as in the next row. A machine that synchronises its channels through its builder's own cycle needs [Advanced rules](#a-builders-own-cycle-an-advanced-example) | That your files are named that way. That the machine uses `WAITM` and not a cycle of the builder |

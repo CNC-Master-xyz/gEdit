@@ -32,6 +32,12 @@
       { "code": "G41", "compSide": "left" },
       { "code": "G42", "compSide": "right" }
     ],
+    "mazak-t": [
+      { "code": "G2", "arcDirection": "cw" },
+      { "code": "G3", "arcDirection": "ccw" },
+      { "code": "G41", "compSide": "left" },
+      { "code": "G42", "compSide": "right" }
+    ],
     "brother": [
       { "code": "G2", "arcDirection": "cw" },
       { "code": "G3", "arcDirection": "ccw" },
@@ -145,6 +151,13 @@
         "G42.5": "five-axis compensation, older form; as G41.2"
       }
     },
+    "mazak-t": {
+      "arc": {},
+      "comp": {
+        "G41.2": "five-axis compensation that the manual lists without a chapter for this machine: no side is flagged on purpose, so a mirror is refused",
+        "G42.2": "as G41.2"
+      }
+    },
     "brother": {
       "arc": {},
       "comp": {
@@ -193,6 +206,7 @@
     "fanuc-lathe": {},
     "haas": {},
     "mazak": {},
+    "mazak-t": {},
     "brother": {},
     "heidenhain-klartext": { "DR+": "ccw", "DR-": "cw" },
     "heidenhain-iso": {},
