@@ -279,6 +279,7 @@ pub const REASONS: &[(&str, &[&str], &str)] = &[
     ("frame", ALL_OPS, "a coordinate rotation, mirror, scaling, polar command or tilted plane is in force here; gEdit cannot tell where these positions are. Move the path without it, or cancel it first"),
     ("coordinate-shift", ALL_OPS, "this sets or shifts the coordinate system or writes offsets (a local shift, a coordinate set, a data setting that changes offsets); gEdit does not move the values it sets, so the positions after it would no longer match the moved path"),
     ("intermediate-point", ALL_OPS, "the return to the reference point goes through this absolute intermediate point, which the transform would move; write it as an incremental zero return or check it by hand"),
+    ("machine-distance", TURNING, "a machine position written as a distance (under G91, or as U, V or W): the control takes no position from it, so gEdit cannot tell what the block does. Write it under G90, or turn the block by hand"),
     ("call", ALL_OPS, "a subprogram or macro call: the called program's positions are not in this document, so it cannot be moved with the rest"),
     ("jump", ALL_OPS, "a jump, a loop or a block that may be skipped reaches this block with another distance mode, plane, unit, frame or cycle than the program written above it has, or jumps to a block gEdit cannot find; gEdit cannot tell which one is in force"),
     ("expression", ALL_OPS, "a variable or a calculation in a word the transform has to change; gEdit only changes written numbers"),
@@ -3435,7 +3436,11 @@ fn machine_change(
         .filter(|e| !params(e).is_empty())
         .copied()
         .collect();
-    if declared.is_empty() {
+    // `G53` declares no words of its own: its positions are the machine's. Written as
+    // distances they are none (Fanuc 16i/18i-MB, B-63534EN, p. 149: the command is ignored;
+    // Mazak: the axes move by them), so a turn would have to change them or drop the block.
+    let distances = declared.is_empty();
+    if distances && (matches!(op, Op::Translate(_)) || !moves_to_machine(block)) {
         return Ok(Some(false));
     }
     let mut absolute: OrdMap<Decimal> = OrdMap::new();
@@ -3444,10 +3449,11 @@ fn machine_change(
         let token = &role.token;
         let address = token.address.as_deref().unwrap_or("").to_uppercase();
         let axis = match block.data.axis_of(&address) {
-            Some(axis) if param_db(&declared, &address).is_some() => axis,
+            Some(axis) if distances || param_db(&declared, &address).is_some() => axis,
             _ => continue,
         };
         let mode = match block.incremental(token, role.place, &address) {
+            mode if distances && mode != Some(true) => continue,
             Some(mode) => mode,
             None => return Ok(None),
         };
@@ -3538,6 +3544,15 @@ fn machine_change(
     Ok(Some(
         absolute.contains_key("X") || absolute.contains_key("Y"),
     ))
+}
+
+/// The block moves to a position of the machine by a code of its own (Fanuc `G53`).
+fn moves_to_machine(block: &Block) -> bool {
+    let entries = &block.tracker.entries;
+    block
+        .machine_entries
+        .iter()
+        .any(|e| matches!(entries.of(e).sets.text("motion"), Some("rapid" | "feed")))
 }
 
 /// The detail of the `roughing-cycle` refusal of the first block of a two-block roughing
@@ -4653,8 +4668,13 @@ pub fn refusals_in<'a>(
     if !block.machine_entries.is_empty() {
         let change = machine_change(block, roles, op, context)?;
         if change != Some(false) {
+            let through = block.machine_entries.iter().any(|e| !params(e).is_empty());
             add(
-                "intermediate-point",
+                if through {
+                    "intermediate-point"
+                } else {
+                    "machine-distance"
+                },
                 &modal::py_str(block.machine_entries[0].get("code")),
             );
         }

@@ -792,6 +792,46 @@ pub fn readings_of(
         .collect()
 }
 
+/// Whether a point-less word of this class is worth something else once it is written with a
+/// decimal point: on the document's machine, or, while no machine is chosen, on any the
+/// profile offers. The class decides and not the lengths: with Haas setting 162 on, `X50` is
+/// 50 mm and `F10000` is still 1 mm/min. A word without a class can be a feed counted in
+/// steps, so it is one as soon as any class is.
+pub fn point_changes(
+    literal: &NumericLiteral,
+    number_class: Option<&str>,
+    ctx_machine: &Json,
+    profile: &Json,
+    units: &str,
+) -> bool {
+    if literal.has_point {
+        return false;
+    }
+    let pointed = match lex::parse_number(&format!("{}.", literal.raw)) {
+        Some(pointed) => pointed,
+        None => return true,
+    };
+    let changes = |input: &Json| match number_class {
+        Some(_) => {
+            value_with_input(literal, number_class, input, units)
+                != value_with_input(&pointed, number_class, input, units)
+        }
+        None => {
+            let counts = |entry: &Json| entry.get("mode").as_str() == Some("increment");
+            counts(input)
+                || input
+                    .get("classes")
+                    .as_obj()
+                    .is_some_and(|classes| classes.iter().any(|(_, entry)| counts(entry)))
+        }
+    };
+    changes(params_of(ctx_machine).get("numberInput"))
+        || (ctx_machine.get("source").get("numberInput").as_str() != Some("machine")
+            && presets_of(profile.get("machineParams"))
+                .iter()
+                .any(|preset| changes(preset.get("value"))))
+}
+
 /// `(value, readings)`: what this word is worth, or what has to be asked first.
 ///
 /// With the machine's own number input (`source.numberInput == "machine"`) the machine

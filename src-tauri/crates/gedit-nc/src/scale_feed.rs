@@ -902,6 +902,67 @@ fn report_other_feed(token: &Token, line: i64, findings: &mut Findings, counts: 
     );
 }
 
+/// A feed under a letter of its own that a code of the block or the cycle in force describes
+/// (`unit: "feed"`): its label and the code. The feed for the last part of a hole (Brother
+/// `G81` L) or for the drilling part of a drill-and-tap cycle (`G177` E) is one, also where
+/// the F word of the same code is a thread lead.
+fn described_feed<'a>(
+    token: &Token,
+    params: &Params,
+    flags: &BlockFlags,
+    tracker: &FeedModeTracker<'a>,
+    entries: &[&'a Json],
+) -> Option<(&'a str, &'a str)> {
+    let address = upper(token.address.as_deref().unwrap_or(""));
+    if token.kind != Kind::Word
+        || address.chars().count() != 1
+        || address == upper(&params.feed_address)
+        || flags.data_code.is_some()
+    {
+        return None;
+    }
+    let cycle = nonempty(&flags.active_cycle).and_then(|code| tracker.entry(code));
+    // The code nearest to the word says what it is: one of the block before the cycle.
+    for entry in entries.iter().copied().chain(cycle) {
+        if let Some(param) = params_of(entry).find(|param| address_upper(param) == address) {
+            let unit = param.get("unit").as_str().unwrap_or("");
+            return PARAM_FEED_UNITS.contains(&unit).then(|| {
+                (
+                    param.get("label").as_str().unwrap_or("feed"),
+                    entry.get("code").as_str().unwrap_or(""),
+                )
+            });
+        }
+    }
+    None
+}
+
+/// [`described_feed`]: reported, never scaled.
+fn report_described_feed(
+    token: &Token,
+    (label, code): (&str, &str),
+    line: i64,
+    findings: &mut Findings,
+    counts: &mut Counts,
+) {
+    let address = upper(token.address.as_deref().unwrap_or(""));
+    counts.other += 1;
+    if !counts.other_addresses.contains(&address) {
+        counts.other_addresses.push(address);
+    }
+    findings.add(
+        line,
+        "info",
+        format!(
+            "{} is a feed of its own in {}: {}. This run scales only the F word, so it is left \
+             as written. Change it by hand if it should follow the other feeds.",
+            strip(&token.text),
+            code,
+            lower_first(label)
+        ),
+    );
+}
+
 /// True for an `E` word this run has to report: not in a block whose feed is a lead or a
 /// time, whose words are data, or where a code of the block or the cycle in force declares
 /// `E` as a parameter of its own.
@@ -1585,7 +1646,15 @@ fn scale_token(
         return Ok(None);
     }
 
-    let (fmt, whole) = params.numbers.format_for(token);
+    let class = reading.number_class(token, flags, entries, in_force, scene.block_tokens);
+    let numbers = params.numbers.for_word(machine::point_changes(
+        literal,
+        class.as_deref(),
+        &reading.effective,
+        reading.profile,
+        &reading.units,
+    ));
+    let (fmt, whole) = numbers.format_for(token);
     let clamped = clamp(
         &scaled,
         effective.as_ref(),
@@ -1600,7 +1669,7 @@ fn scale_token(
         limited,
         Some(literal),
         fmt,
-        params.numbers.decimal_point_significant,
+        numbers.decimal_point_significant,
     )?;
 
     // A feed of zero is not a slow feed, it is a block that does not cut.
@@ -1614,7 +1683,7 @@ fn scale_token(
                     trim(&params.percent),
                     value_text,
                     trim(&exact_value_of_text(limited)?),
-                    params.numbers.result_precision(token),
+                    numbers.result_precision(token),
                     new_text
                 ),
                 " Ask for more decimal places to scale it.",
@@ -1636,7 +1705,6 @@ fn scale_token(
     // again, where the point does not change what the number is worth on this machine.
     if stored_feed(&new_text, params.stored_feed_max).is_some() {
         let pointed = format!("{}.", new_text);
-        let class = reading.number_class(token, flags, entries, in_force, scene.block_tokens);
         if !literal.has_point && !reading.same_with_point(&new_text, &pointed, class.as_deref()) {
             counts.skip("stored");
             findings.add(
@@ -1678,7 +1746,7 @@ fn scale_token(
                     trim(&params.percent),
                     value_text,
                     trim(&exact),
-                    params.numbers.result_precision(token),
+                    numbers.result_precision(token),
                     new_text
                 ),
             );
@@ -1706,7 +1774,7 @@ fn scale_token(
             format!(
                 "{} would become {}; the {} ({}) was used instead{}.",
                 word,
-                params.numbers.write(&scaled, token)?.0,
+                numbers.write(&scaled, token)?.0,
                 clamped.label,
                 limit,
                 written
@@ -1728,7 +1796,7 @@ fn scale_token(
                     word,
                     new_text,
                     trim(&exact),
-                    params.numbers.result_precision(token)
+                    numbers.result_precision(token)
                 ),
             );
         }
@@ -1923,6 +1991,11 @@ fn walk(
             for (place, token) in tokens.iter().enumerate() {
                 if other_feed_word(token, params, &tracker, &flags.entries) {
                     report_other_feed(token, number, &mut findings, &mut counts);
+                    continue;
+                }
+                if let Some(feed) = described_feed(token, params, &flags, &tracker, &flags.entries)
+                {
+                    report_described_feed(token, feed, number, &mut findings, &mut counts);
                     continue;
                 }
                 if second_feed_word(token, &flags, &tracker, &flags.entries) {
