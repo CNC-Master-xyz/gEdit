@@ -14,6 +14,9 @@ use crate::json::Json;
 /// The code groups that start and stop a spindle.
 pub const GROUPS: [&str; 3] = ["spindle", "toolSpindle", "spindle2"];
 
+/// The spindle an `M` code outside the code file may start. No group has this name.
+pub const UNKNOWN: &str = "?";
+
 #[derive(Default)]
 pub struct Spindles {
     seen: BTreeSet<&'static str>,

@@ -32,17 +32,33 @@ pub fn kept_by(codes: &CodeEntries) -> bool {
 pub enum Unsettled {
     /// The program starts more than one spindle, and all share the word `S` (MX, PDF pages 462, 478).
     Spindles,
+    /// An `S` stands beside an `M` code the code file does not know, so it may be the speed of
+    /// another spindle: which codes start one is up to the machine.
+    UnknownCode,
     /// The other turret has a part of its own in the same file, and both can work on one spindle
     /// (MX, PDF pages 481-482).
     Parts,
 }
 
 /// Why a speed stays that a tap or a thread may run at. It names no speed as the one that does.
-pub fn unsettled_text(word: &str, code: &str, line: i64, why: Unsettled) -> String {
+/// `unknown` is the code of [`Unsettled::UnknownCode`], as written.
+pub fn unsettled_text(
+    word: &str,
+    code: &str,
+    line: i64,
+    why: Unsettled,
+    unknown: Option<&str>,
+) -> String {
+    let beside = format!(
+        "gEdit does not know {}, which stands with an S. It may start another spindle, and all \
+         spindles share the word S",
+        unknown.unwrap_or("an M code")
+    );
     let reason = match why {
         Unsettled::Spindles => {
             "the program starts more than one spindle, and they share the word S"
         }
+        Unsettled::UnknownCode => beside.as_str(),
         Unsettled::Parts => {
             "the file has a part for each turret, and both can work on the same spindle"
         }

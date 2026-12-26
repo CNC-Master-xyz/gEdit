@@ -825,12 +825,13 @@ fn report_tap(
     findings: &mut Findings,
     counts: &mut Counts,
     elsewhere: bool,
+    unknown: Option<&str>,
 ) {
     let (code, tap_line) = (&mark.code, mark.line);
     let here = mark.how == How::Block || tap_line == line;
     if let How::Unsettled(why) = mark.how {
         counts.unsettled += 1;
-        let text = thread_words::unsettled_text(&word.name, code, tap_line, why);
+        let text = thread_words::unsettled_text(&word.name, code, tap_line, why, unknown);
         findings.add(line, "warning", text);
         return;
     }
@@ -1732,7 +1733,8 @@ fn walk(
                     let elsewhere = tracker.entry(&tap.code).is_some_and(|entry| {
                         codes.of(entry).tapping_elsewhere && !codes.of(entry).tapping
                     });
-                    report_tap(&word, tap, number, findings, counts, elsewhere);
+                    let unknown = taps.unknown_code.as_deref();
+                    report_tap(&word, tap, number, findings, counts, elsewhere, unknown);
                     last_speed = None;
                     in_force = None;
                     continue;

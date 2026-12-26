@@ -18,7 +18,8 @@ import {
 import { validateProfile } from '$lib/core/profiles/validate';
 import { BUILTIN_PROFILE_JSON } from '$lib/data/profiles';
 import { listFixtures, openFixture } from '../../../../tests/unit/helpers/fixtures';
-import { expectWithin, fastest } from '../../../../tests/unit/helpers/budget';
+import { budgetMs, expectWithin, fastest } from '../../../../tests/unit/helpers/budget';
+import { costReport, profileMs } from '../../../../tests/unit/helpers/detectionCost';
 import type { CompiledProfile } from '$lib/core/profiles/types';
 
 const MILL = 'fanuc-gcode';
@@ -388,6 +389,24 @@ describe('the cost of detection', () => {
       const cp = BUILTINS.find((p) => p.profile.id === result.id)!;
       detectVariants(cp, text);
     };
-    expectWithin(fastest(5, run), 5, 'detectResult and detectVariants on 400 lines');
+    const ms = fastest(5, run);
+    const report = ms < budgetMs(5) ? '' : `\n${costReport(BUILTINS, '/work/part.nc', text)}`;
+    expectWithin(ms, 5, `detectResult and detectVariants on 400 lines${report}`);
+  });
+
+  // A dialect adds its own patterns to every file that is opened, so each profile's share has
+  // a bound of its own: a fifth of the budget, on two programs with different kinds of line.
+  it('gives no profile more than 1 ms of a 400-line program', () => {
+    for (const [name, program] of [
+      ['five-axis', FIVE_AXIS_MILL],
+      ['Siemens milling', SIEMENS_MILL_NO_HEADER],
+    ] as const) {
+      const text = program.split('\n').slice(0, 400).join('\n');
+      for (const cp of BUILTINS) {
+        const ms = profileMs(cp, '/work/part.nc', text);
+        const report = ms < budgetMs(1) ? '' : `\n${costReport(BUILTINS, '/work/part.nc', text)}`;
+        expectWithin(ms, 1, `${cp.profile.id} alone on the ${name} program${report}`);
+      }
+    }
   });
 });

@@ -13,7 +13,8 @@ import { effectiveMachine, noMachine } from '$lib/core/machines/effective';
 import { resolveProfiles } from '$lib/core/profiles/resolve';
 import { t } from '$lib/i18n';
 import type { EffectiveMachine, MachineConfig } from '$lib/core/machines/types';
-import { expectWithin, fastest } from '../../../tests/unit/helpers/budget';
+import { budgetMs, expectWithin, fastest } from '../../../tests/unit/helpers/budget';
+import { costReport } from '../../../tests/unit/helpers/detectionCost';
 
 const withFilters = createProfileRegistry({ filtersSupported: true });
 const noFilters = createProfileRegistry({ filtersSupported: false });
@@ -448,14 +449,13 @@ describe('what it costs', () => {
     expect(withFilters.list().length).toBeGreaterThanOrEqual(3);
     expect(withFilters.detect('l01-turning-a.nc', text, 'fanuc-gcode')).toBe('fanuc-lathe');
 
-    expectWithin(
-      fastest(5, () => {
-        const winner = withFilters.detect('l01-turning-a.nc', text, 'fanuc-gcode');
-        withFilters.detectVariants(winner, text);
-      }),
-      5,
-      'detect and detectVariants of 400 lines',
-    );
+    const ms = fastest(5, () => {
+      const winner = withFilters.detect('l01-turning-a.nc', text, 'fanuc-gcode');
+      withFilters.detectVariants(winner, text);
+    });
+    const compiled = withFilters.list().map((info) => withFilters.compiled(info.id));
+    const report = ms < budgetMs(5) ? '' : `\n${costReport(compiled, 'l01-turning-a.nc', text)}`;
+    expectWithin(ms, 5, `detect and detectVariants of 400 lines${report}`);
   });
 });
 

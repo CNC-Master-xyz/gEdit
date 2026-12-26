@@ -175,6 +175,9 @@ pub struct Taps {
     /// The feeds a thread or a tap writes in its own block, with its code, where threads keep
     /// their words ([`thread_words::kept_by`]).
     pub own_leads: HashMap<Place, String>,
+    /// The first `M` code beside an `S` that the code file does not know, as written: it may start
+    /// a spindle ([`Unsettled::UnknownCode`]).
+    pub unknown_code: Option<String>,
 }
 
 // -- what a tap takes ------------------------------------------------------------------
@@ -737,6 +740,9 @@ pub fn find<'a>(
     }
     let unsettled = series_t.as_ref().filter(|_| !feeds);
     let unsettled = unsettled.and_then(|series_t| series_t.unsettled(&mut words));
+    out.unknown_code = series_t
+        .as_ref()
+        .and_then(|series_t| series_t.unknown_code.clone());
     let holds = |slot: Slot, node: usize| held[node] & (1 << slot as usize) != 0;
     for node in &holes {
         if held[*node] & AT_POSITIONS != 0 && at_positions.get(node).is_none_or(|(on, _)| *on) {
@@ -810,7 +816,9 @@ pub fn find<'a>(
             master: None,
             taps: &called,
         });
-    } else if let Some((series_t, Unsettled::Spindles)) = series_t.as_ref().zip(unsettled) {
+    } else if let Some((series_t, Unsettled::Spindles | Unsettled::UnknownCode)) =
+        series_t.as_ref().zip(unsettled)
+    {
         for name in &series_t.turning {
             search.run(&Pass {
                 wanted: Wanted::MaySpin(name),
@@ -1057,6 +1065,10 @@ struct SeriesT {
     turning: BTreeSet<&'static str>,
     /// The spindle a block starts, where it starts exactly one.
     starting: HashMap<usize, &'static str>,
+    /// The block above writes an `S` and starts no spindle with it.
+    open_speed: bool,
+    /// [`Taps::unknown_code`].
+    unknown_code: Option<String>,
 }
 
 impl SeriesT {
@@ -1067,6 +1079,8 @@ impl SeriesT {
             parts: Vec::new(),
             turning: BTreeSet::new(),
             starting: HashMap::new(),
+            open_speed: false,
+            unknown_code: None,
         })
     }
 
@@ -1074,8 +1088,17 @@ impl SeriesT {
     fn block(&mut self, at: &Here, codes: &CodeEntries, all: &[&str], cp: &CompiledProfile) {
         let written: Vec<&Json> = at.flags.written.iter().map(|(entry, _)| *entry).collect();
         let started = spindles::started(codes, &written);
-        if let (Some(one), 1) = (started.first(), started.len()) {
+        let speed = writes_speed(at.block, at.flags);
+        // `S200 M304`, or `S200` and `M304` in the next block.
+        let unknown = unknown_m_code(at.block, at.flags, at.tracker);
+        let beside = unknown.filter(|_| speed || self.open_speed);
+        self.open_speed = speed && started.is_empty();
+        if let (Some(one), 1, None) = (started.first(), started.len(), &beside) {
             self.starting.insert(at.node, one);
+        }
+        if beside.is_some() {
+            self.unknown_code = self.unknown_code.take().or(beside);
+            self.turning.insert(spindles::UNKNOWN);
         }
         self.turning.extend(started);
         let starts_part = self.part_start.as_ref().is_some_and(|start| {
@@ -1093,7 +1116,7 @@ impl SeriesT {
     /// Why the text does not say which speed a tap or a thread runs at. With several spindles each
     /// speed gets the spindle its block starts.
     fn unsettled(&self, words: &mut HashMap<usize, Vec<Word>>) -> Option<Unsettled> {
-        if self.turning.len() > 1 {
+        if self.turning.len() > 1 || self.unknown_code.is_some() {
             for (node, name) in &self.starting {
                 for word in words.get_mut(node).into_iter().flatten() {
                     if word.spindles.iter().all(Option::is_none) {
@@ -1102,16 +1125,31 @@ impl SeriesT {
                     }
                 }
             }
-            return Some(Unsettled::Spindles);
+            return Some(match self.unknown_code {
+                Some(_) => Unsettled::UnknownCode,
+                None => Unsettled::Spindles,
+            });
         }
         (self.parts.len() > 1).then_some(Unsettled::Parts)
     }
 
     /// The parts each block can run in, a bit for each; none above the first part. A subprogram runs
-    /// in the parts that call it.
+    /// in the parts that call it, wherever it stands, and in each of them when no call of it is in
+    /// the text.
     fn running(&self, ways: &Ways) -> Vec<u64> {
         let part = |node: usize| self.parts.binary_search(&node).ok();
         let part = |node: usize| part(node).map(|part| 1u64 << part.min(LAST_PART));
+        let every = (0..self.parts.len()).fold(0, |bits, part| bits | 1u64 << part.min(LAST_PART));
+        let programs = ways.programs();
+        let without_part = |start: &usize| {
+            let next = programs.partition_point(|program| program <= start);
+            let next = programs.get(next).copied().unwrap_or(usize::MAX);
+            let part = self.parts.partition_point(|part| part < start);
+            self.parts.get(part).is_none_or(|part| *part >= next)
+        };
+        let uncalled = ways.entries().iter().copied().filter(without_part);
+        let uncalled: HashSet<usize> = uncalled.collect();
+        let part = |node: usize| part(node).or(uncalled.contains(&node).then_some(every));
         let mut out = ways.forward(0, &|node, before| part(node).unwrap_or(before));
         for (node, bits) in out.iter_mut().enumerate() {
             *bits = part(node).unwrap_or(*bits & !ways::REACHED);
@@ -1131,6 +1169,37 @@ pub fn part_start_of(profile: &Json) -> Option<Regex> {
         ecma: true,
     };
     Regex::new(written, flags).ok()
+}
+
+/// Whether the block writes an `S` that can be a speed.
+fn writes_speed(block: &[BlockLine], flags: &BlockFlags) -> bool {
+    let is_speed = |token: &Token| {
+        token.kind == Kind::Word && token.address.as_deref().map(upper).as_deref() == Some("S")
+    };
+    flags.data_code.is_none() && block.iter().flat_map(|line| &line.tokens).any(is_speed)
+}
+
+/// The first `M` word of the block that the code file does not know, as written.
+fn unknown_m_code(
+    block: &[BlockLine],
+    flags: &BlockFlags,
+    tracker: &FeedModeTracker,
+) -> Option<String> {
+    if flags.data_code.is_some() {
+        return None;
+    }
+    let mut tokens = block.iter().flat_map(|line| &line.tokens);
+    let unknown = tokens.find(|token| {
+        let is_m =
+            token.kind == Kind::Word && token.address.as_deref().map(upper).as_deref() == Some("M");
+        let number = lex::py_strip(token.value_text.as_deref().unwrap_or(""));
+        let number = match number.trim_start_matches('0') {
+            "" if !number.is_empty() => "0",
+            bare => bare,
+        };
+        is_m && tracker.entry(&format!("M{number}")).is_none()
+    });
+    unknown.map(|token| lex::py_strip(&token.text).to_string())
 }
 
 /// Marks the speeds that stand in the part of the other turret, above the tap or below it. Both

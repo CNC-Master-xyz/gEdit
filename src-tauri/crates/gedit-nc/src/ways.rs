@@ -85,6 +85,8 @@ pub struct Ways {
     count: usize,
     nodes: usize,
     written: Vec<Written>,
+    /// The first blocks of the programs of this text.
+    programs: Vec<usize>,
     /// The first blocks of the programs that nothing in this text calls.
     entries: Vec<usize>,
     /// The blocks where these programs come back to a program of another text.
@@ -180,6 +182,16 @@ impl Ways {
     /// Whether a run can begin at the block.
     pub fn is_entry(&self, node: usize) -> bool {
         self.entries.binary_search(&node).is_ok()
+    }
+
+    /// The first blocks of the programs of this text.
+    pub fn programs(&self) -> &[usize] {
+        &self.programs
+    }
+
+    /// The first blocks of the programs that nothing in this text calls.
+    pub fn entries(&self) -> &[usize] {
+        &self.entries
     }
 
     /// The blocks where a program that nothing in this text calls comes back to its caller.
@@ -1097,6 +1109,7 @@ impl<'c> WaysReader<'c> {
                 count,
                 nodes: count + 1,
                 written: vec![Written::Sure; count + 1],
+                programs: starts.iter().map(|(start, _)| *start).collect(),
                 ..Ways::default()
             },
             unknown: BTreeMap::new(),
