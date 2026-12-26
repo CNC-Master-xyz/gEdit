@@ -248,6 +248,10 @@
         {
           "pattern": "(?<![A-Z])[UW][-+]?\\.?\\d",
           "weight": 1
+        },
+        {
+          "pattern": "^\\s*(?:N\\d+\\s*)?G291\\s*(?:[;(].*)?$",
+          "weight": 12
         }
       ],
       "extensions": {

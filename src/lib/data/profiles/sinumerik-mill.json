@@ -29,7 +29,8 @@
       { "pattern": "^;", "weight": 1 },
       { "pattern": "^(?![\\d(;])(?:[^\";]*\"[^\"]*\")*[^\";]*?(?<![A-Z0-9_$])Y[-+=]?\\.?\\d", "weight": 1 },
       { "pattern": "^N\\d+", "weight": 1 },
-      { "pattern": "^(?:N\\d+[ \\t]*)?[GM]\\d{1,3}(?![\\d.])", "weight": 1 }
+      { "pattern": "^(?:N\\d+[ \\t]*)?[GM]\\d{1,3}(?![\\d.])", "weight": 1 },
+      { "pattern": "^\\s*(?:N\\d+\\s*)?G290\\s*(?:[;(].*)?$", "weight": 12 }
     ],
     "priority": -2,
     "vetoes": [

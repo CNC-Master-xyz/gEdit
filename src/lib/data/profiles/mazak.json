@@ -20,7 +20,8 @@
       { "pattern": "(?<![A-Z])M0*6(?!\\d)", "weight": 3 },
       { "pattern": "(?<![A-Z])G0*4[34](?:\\.4)?(?![\\d.])(?=[^(]*H\\d)", "weight": 3 },
       { "pattern": "(?<![A-Z])G0*17(?![\\d.])", "weight": 1 },
-      { "pattern": "(?<![A-Z])Y[-+]?\\.?\\d", "weight": 1 }
+      { "pattern": "(?<![A-Z])Y[-+]?\\.?\\d", "weight": 1 },
+      { "pattern": "^\\s*(?:N\\d+\\s*)?G291\\s*(?:[;(].*)?$", "weight": 12 }
     ],
     "priority": -1
   },

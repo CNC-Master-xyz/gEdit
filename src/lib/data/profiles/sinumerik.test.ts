@@ -341,7 +341,8 @@ describe('a Sinumerik program is recognised as one', () => {
     // comment, which a Klartext fragment without block numbers writes too (§8.5). Every
     // other rule is a marker and must not fire outside this dialect.
     // M9 (WP9.1): the Siemens milling programs are Siemens lines too; `s06-milling.txt` moved there.
-    const own = [...FIXTURES, ...listFixtures('nc/sinumerik-mill')].flatMap((rel) => sniffLines(readFixture(rel)));
+    // D7.6: no program fixture switches between Siemens and ISO mode; the G290 line stands here (isoModeDetect.test.ts holds the programs).
+    const own = [...[...FIXTURES, ...listFixtures('nc/sinumerik-mill')].flatMap((rel) => sniffLines(readFixture(rel))), 'N10 G290'];
     // The owner's own Sinumerik programs (`nc/owner-public/sinumerik/`) are this dialect
     // too, not a negative line, and so are the Siemens milling programs (M9, R2).
     const foreign = listFixtures('nc')
