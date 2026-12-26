@@ -112,6 +112,7 @@ export default {
     partnerFound: 'Matching wait code in {channel}, line {line}',
     partnerSwitched: 'Matching wait code in {channel} ({document}), line {line}',
     partnerNone: 'No matching wait code in the other channels.',
+    partnerName: 'gEdit does not know which channel “{names}” is. Enter the name under “Also written as” of its channel.',
     partnerNotOpen: '{channel} is not open, so its wait code cannot be shown.',
     openedNone: 'No files were opened.',
   },
@@ -128,6 +129,12 @@ export default {
     outside: '{mark} on line {line} is outside every channel section.',
     unknownChannel: '{mark} in {channel} names “{token}”, which is not a channel of this machine.',
     unknownChannels: '{mark} in {channel} names channels this machine does not have: {tokens}.',
+    /** D7.6: a WAITM that names a channel by a word the machine's list does not have (a channel name of the machine, a variable). */
+    partnerName:
+      '{mark} in {channel} names a channel as “{names}”. gEdit does not know which channel that is, so this wait is not compared with it. Enter the name under “Also written as” of its channel (Settings, Machines).',
+    /** `partnerName` with more waits that use the same names (`rest` > 0). */
+    partnerNameMore:
+      '{mark} in {channel} names a channel as “{names}”. gEdit does not know which channel that is, so this wait is not compared with it. Enter the name under “Also written as” of its channel (Settings, Machines). {rest} more with the same names.',
     missing: '{mark} in {channel} waits for {other}, but {other} has no {mark} that waits for {channel}.',
     /** `count` is at least 2 here (the other side has at least one), `otherCount` may be 1:
      *  no noun behind it (M13 review NC-10, "Channel 2 1 times"). */

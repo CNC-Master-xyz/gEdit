@@ -327,7 +327,7 @@ export interface SyncHit {
   /** Channel id, or `''` for a hit outside every section. */
   channel: string;
   /** Resolved partner channel ids; a piece the machine does not declare is kept as written and
-   *  reported by the check (`unknown-channel`). May contain the mark's own channel (a Fanuc
+   *  reported by the check (`unknown-channel`, or `partner-name-not-known` for a word). May contain the mark's own channel (a Fanuc
    *  `P12` names both paths); the check ignores it. */
   partners: string[];
   blocking: boolean;
@@ -411,6 +411,11 @@ export type SyncFindingKind =
   | 'not-increasing'
   /** A mark's partner set names a channel the machine does not declare (`line` rules only). */
   | 'unknown-channel'
+  /** D7.6: a `line` partner rule read piece by piece (the Siemens `WAITM`) names a channel by a
+   *  word the machine's list does not have (`WAIT_K1`): a channel name set at the machine or a
+   *  variable of the program. gEdit does not know which channel it is, so nothing is said about
+   *  the wait and that channel. Once per channel, rule and set of names. */
+  | 'partner-name-not-known'
   /** A blocking `rendezvous` mark whose partner set names no channel but its own. NOT raised
    *  for a mark that already produced `missing` or `count-mismatch`. */
   | 'unmatched'

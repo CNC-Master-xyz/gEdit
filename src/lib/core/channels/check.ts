@@ -6,7 +6,10 @@
 //
 //   step 0  one pass over every mark: a blocking mark outside every section (`''` key) is
 //           `outside-channels`; a partner the machine does not declare is `unknown-channel`.
-//           Non-blocking marks (`blocking: false`, D60) are never checked.
+//           Non-blocking marks (`blocking: false`, D60) are never checked. D7.6: a partner that is
+//           a WORD the machine does not list (`WAITM(2,WAIT_K1,WAIT_K2)`) is not one of these but
+//           `partner-name-not-known`, once per channel, rule and set of names; an id that a mark of
+//           either channel may give the other one through such a word is not judged for the pair.
 //   count   (an id-less rule; the Okuma `M100`, `STOPS_AND_ENDS_RULE`) the two channels
 //           carry the same number of marks naming each other, else ONE `count-mismatch`.
 //   ordered (the Okuma `P` codes) per channel, an id smaller than the previous one is
@@ -76,7 +79,7 @@
 // written. A pair is only compared when both channels are keys of `perChannel`: a channel the
 // caller could not read (its file is not open) is left out, never reported as missing.
 
-import { asksSamePartners, markPrefixOf } from './marks';
+import { asksSamePartners, markPrefixOf, partnerNameNotKnown } from './marks';
 import { executedSequence, type FlowSequence } from './flow';
 import { budgetClock } from './resolve';
 import {
@@ -137,6 +140,8 @@ interface Item {
   flagged: boolean;
   /** It names a token the machine does not declare (`unknown-channel` was reported). */
   unknown: boolean;
+  /** D7.6: it names a word whose channel is not known (`partner-name-not-known`). */
+  unread: boolean;
   /** D2-2: its partners name its own channel (or it was written without the partner word). */
   self: boolean;
   /** D2-2: `own-channel-not-named` was reported for it; it takes no part in the pairing. */
@@ -144,6 +149,8 @@ interface Item {
 }
 
 interface RuleInfo {
+  /** The rule itself; null for `STOPS_AND_ENDS_RULE`. */
+  rule: SyncRule | null;
   id: string;
   label: string;
   semantics: SyncSemantics;
@@ -166,6 +173,7 @@ interface RuleInfo {
 const KIND_ORDER: readonly SyncFindingKind[] = [
   'outside-channels',
   'unknown-channel',
+  'partner-name-not-known',
   'missing',
   'count-mismatch',
   'count-not-checked',
@@ -255,6 +263,7 @@ export function checkSyncMarksReport(
   for (const r of Array.isArray(p.syncMarks) ? p.syncMarks : []) {
     if (r && typeof r.id === 'string' && !rules.has(r.id)) {
       rules.set(r.id, {
+        rule: r,
         id: r.id,
         label: typeof r.label === 'string' ? r.label : r.id,
         semantics: r.semantics ?? 'rendezvous',
@@ -270,6 +279,7 @@ export function checkSyncMarksReport(
     }
   }
   rules.set(STOPS_AND_ENDS_RULE, {
+    rule: null,
     id: STOPS_AND_ENDS_RULE,
     label: STOPS_AND_ENDS_RULE,
     semantics: 'count',
@@ -366,6 +376,8 @@ export function checkSyncMarksReport(
       });
     }
     for (const channel of present) {
+      /** D7.6: per rule and set of names, the first mark that has it and how many there are. */
+      const unread = new Map<string, { hit: SyncHit; names: string[]; count: number }>();
       const runs = runsOf.get(channel);
       for (const hit of perChannel[channel] ?? []) {
         tick();
@@ -384,10 +396,14 @@ export function checkSyncMarksReport(
         }
         let names = 0;
         const unknown: string[] = [];
+        const words: string[] = [];
         for (const partner of Array.isArray(hit.partners) ? hit.partners : []) {
           if (rank.has(partner)) {
             if (partner !== channel) names |= bit(partner);
-          } else if (!unknown.includes(partner)) unknown.push(partner);
+          } else {
+            const list = partnerNameNotKnown(rule.rule ?? undefined, partner) ? words : unknown;
+            if (!list.includes(partner)) list.push(partner);
+          }
         }
         const item: Item = {
           hit,
@@ -397,9 +413,17 @@ export function checkSyncMarksReport(
           names,
           flagged: false,
           unknown: unknown.length > 0,
+          unread: words.length > 0,
           self: hit.absent === true || (Array.isArray(hit.partners) && hit.partners.includes(channel)),
         };
         stepZero(rule, item);
+        if (words.length > 0) {
+          item.flagged = true;
+          const key = [rule.id, ...words.map((w) => w.toUpperCase()).sort()].join('\u0001');
+          const seen = unread.get(key);
+          if (seen) seen.count++;
+          else unread.set(key, { hit, names: words, count: 1 });
+        }
         if (unknown.length > 0) {
           item.flagged = true;
           add({
@@ -426,6 +450,19 @@ export function checkSyncMarksReport(
         if (!items) perCh.set(channel, (items = []));
         // One item per run; the copies share the hit and the flags of step 0.
         for (const pos of positions) items.push(pos === item.pos ? item : { ...item, pos });
+      }
+      for (const { hit, names, count } of unread.values()) {
+        add({
+          kind: 'partner-name-not-known',
+          mark: hit.mark,
+          ruleId: hit.ruleId,
+          channel,
+          line: hit.line,
+          message: {
+            key: count > 1 ? 'channels.findings.partnerNameMore' : 'channels.findings.partnerName',
+            params: { mark: markText(hit, rules), channel: display(channel), names: names.join(', '), ...(count > 1 ? { rest: count - 1 } : {}) },
+          },
+        });
       }
     }
     for (const items of [...byRule.values()].flatMap((m) => [...m.values()])) items.sort((a, b) => a.pos - b.pos);
@@ -463,7 +500,7 @@ export function checkSyncMarksReport(
           if (la.length === 0 && lb.length === 0) continue;
           tick();
           if (rule.semantics === 'count') checkCount(rule, a, b, la, lb);
-          else checkRendezvous(rule, a, b, la, lb);
+          else checkRendezvous(rule, a, b, la, lb, notSure(perCh.get(a), bitB, notSure(perCh.get(b), bitA)));
         }
       }
       if (rule.semantics === 'rendezvous') {
@@ -507,6 +544,13 @@ export function checkSyncMarksReport(
   return { findings, truncated };
 
   // --- the per-semantics steps (closures over `add`, `display`, `jumps`, `tick`) ---------
+
+  /** D7.6: the ids of the marks of `items` that name a word whose channel is not known and do not
+   *  name the channel of `other` otherwise: they may or may not wait for it. */
+  function notSure(items: readonly Item[] | undefined, other: number, into = new Set<string>()): Set<string> {
+    for (const it of items ?? []) if (it.unread && (it.names & other) === 0) into.add(it.key);
+    return into;
+  }
 
   /** NC-01: two paired marks of a `samePartners` rule must name the same channels, each with
    *  its own, and be written alike (both with the partner word or both without). */
@@ -802,7 +846,7 @@ export function checkSyncMarksReport(
     }
   }
 
-  function checkRendezvous(rule: RuleInfo, a: string, b: string, la: Item[], lb: Item[]): void {
+  function checkRendezvous(rule: RuleInfo, a: string, b: string, la: Item[], lb: Item[], unsure: ReadonlySet<string>): void {
     // Ordinal pairing: one pass over each list into id → positions. A mark reported as
     // `own-channel-not-named` (D2-2) is left out of the pairing, as the channel view leaves it out;
     // it only absorbs a count difference of its id that is left (already reported).
@@ -829,6 +873,8 @@ export function checkSyncMarksReport(
       // NC-02: a `SETM` of this id in either channel answers the waits: neither the count nor
       // the order of this id says anything, and nothing is missing.
       if (answeredA?.has(key) === true || answeredB?.has(key) === true) continue;
+      // D7.6: a wait of this id may name the other channel by a word gEdit does not know.
+      if (unsure.has(key)) continue;
       const n = Math.min(pa.length, pb.length);
       for (let k = 0; k < n; k++) partnerOfA[pa[k]] = pb[k];
       if (rule.samePartners) for (let k = 0; k < n; k++) comparePartners(rule, a, b, la[pa[k]], lb[pb[k]]);

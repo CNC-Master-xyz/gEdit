@@ -1472,6 +1472,7 @@ describe('the hover of a wait says the alignment’s own reason', () => {
       ['channelPanes.mark.missing', { channels: 'Turret B, Turret C', count: 2, text: 'M901P123' }],
       ['channelPanes.mark.unknown', { channels: '4', count: 1 }],
       ['channelPanes.mark.unknown', { channels: '4, 5', count: 2 }],
+      ['channelPanes.mark.name', { names: 'WAIT_K1, WAIT_K2' }],
       ['channelPanes.mark.crossing', {}],
       ['channelPanes.mark.elsewhere', {}],
       ['channelPanes.mark.loop', {}],
