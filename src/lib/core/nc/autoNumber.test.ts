@@ -225,3 +225,22 @@ describe('channel panes (rule 3)', () => {
     expect(enter(linesOf('klartext-plate.h'), 9, KLARTEXT, { inPane: true })).toEqual({ kind: 'none', reason: 'inPane' });
   });
 });
+
+describe('the block that closes the program and keeps its number (numbering.keepEndNumber, D7.4)', () => {
+  const iso = (
+    JSON.parse(readFileSync(new URL('../../../../tests/fixtures/heidenhain-iso/reader-profile.json', import.meta.url), 'utf8')) as {
+      profile: Profile;
+    }
+  ).profile;
+  const lines = ['%A G71 *', 'N10 G90 *', 'N20 M30 *', 'N99999999 %A G71 *'];
+
+  it('gives no number to a line below it', () => {
+    expect(enter(lines, 4, compileProfile(iso))).toEqual({ kind: 'plain' });
+    const without = compileProfile({ ...iso, numbering: { ...iso.numbering, max: 100000050, keepEndNumber: false } });
+    expect(enter(lines, 4, without)).toEqual(numbered('N100000009 ', 100000009));
+  });
+
+  it('is only the ceiling of the numbers above it', () => {
+    expect(enter(lines, 3, compileProfile(iso))).toEqual(numbered('N30 ', 30));
+  });
+});
