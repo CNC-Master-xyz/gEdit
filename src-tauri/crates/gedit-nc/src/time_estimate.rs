@@ -888,7 +888,7 @@ impl<'a, 'p> Walk<'a, 'p> {
         if let Some(spindles) = &mut self.spindles {
             let speed = self.tracker.interp.speed();
             let written = speed.is_some_and(|speed| speed.line == step.line);
-            spindles.read(&entries_of(step), written);
+            spindles.read(&self.tracker.entries, &entries_of(step), written);
         }
     }
 

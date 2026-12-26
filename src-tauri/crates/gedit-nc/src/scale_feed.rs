@@ -2083,7 +2083,7 @@ fn walk(
                     report_described_feed(token, feed, number, findings, counts);
                     continue;
                 }
-                if let Some(code) = thread_words::lead_of(token, &flags, &codes) {
+                if let Some(code) = thread_words::lead_of(token, &flags, codes) {
                     counts.lead += 1;
                     let text = thread_words::lead_text(strip(&token.text), &code);
                     findings.add(number, "info", text);

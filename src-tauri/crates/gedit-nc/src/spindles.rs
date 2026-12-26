@@ -8,6 +8,7 @@
 
 use std::collections::BTreeSet;
 
+use crate::code_entry::{CodeEntries, CodeEntry};
 use crate::json::Json;
 
 /// The code groups that start and stop a spindle.
@@ -21,11 +22,10 @@ pub struct Spindles {
     owner: Option<&'static str>,
 }
 
-fn starts(entry: &Json) -> bool {
-    let sets = entry.get("sets");
+fn starts(entry: &CodeEntry) -> bool {
     ["spindle", "toolSpindle"]
         .iter()
-        .any(|key| sets.get(key).as_str() == Some("on"))
+        .any(|key| entry.sets.text(key) == Some("on"))
 }
 
 impl Spindles {
@@ -41,17 +41,15 @@ impl Spindles {
     }
 
     /// Reads the codes of one line; `speed` says that the line wrote the `S` now in force.
-    pub fn read(&mut self, entries: &[&Json], speed: bool) {
+    pub fn read(&mut self, codes: &CodeEntries, written: &[&Json], speed: bool) {
+        let entries: Vec<CodeEntry> = written.iter().map(|entry| codes.of(entry)).collect();
         // `G112 M3 S500` speaks to the other turret: its words are data here.
-        if entries
-            .iter()
-            .any(|entry| entry.get("wordsAreData").is_true())
-        {
+        if entries.iter().any(|entry| entry.words_are_data) {
             return;
         }
         let mut started = BTreeSet::new();
-        for entry in entries {
-            let group = entry.get("group").as_str();
+        for entry in &entries {
+            let group = entry.json.get("group").as_str();
             let Some(group) = GROUPS.into_iter().find(|name| group == Some(*name)) else {
                 continue;
             };
