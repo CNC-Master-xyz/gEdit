@@ -9,6 +9,7 @@
 //    it (`program_refusal` and `iso_refusal` in `run.rs`), for every way into a command; the
 //    function here finds the same block, so that the app can say it before it opens the form.
 //    `tests/fixtures/iso-switch.json` holds the two to each other.
+//  - the text commands that have to find the comments or the jumps (`TEXT_COMMANDS`).
 
 import type { Msg } from '$lib/app/types';
 import { normalizeCode } from '$lib/core/codes/lookup';
@@ -82,4 +83,41 @@ export function isoSwitchRefusal(lines: () => readonly string[], cp: CompiledPro
   if (key === null || !switches(codes)) return null;
   const found = isoSwitch(lines(), cp, codes);
   return found === null ? null : { key, params: { script, code: found.code, line: found.line } };
+}
+
+/**
+ * The text commands that would change the ISO part wrongly, and what they have to find in it.
+ *
+ *  - `comments`: `( … )` is a comment there and an expression in the Siemens language, and a `;`
+ *    inside it starts none. Remove Comments cut `(A ; B) X6.` down to `(A`, and Convert Case
+ *    changed the text of the comments it promises to leave.
+ *  - `jumps`: `G71 P5 Q7` and `M99 P6` name block numbers there. Renumber left them as they were and
+ *    Remove Block Numbers took the numbers they name.
+ */
+export const TEXT_COMMANDS: Readonly<Record<string, 'comments' | 'jumps'>> = {
+  'remove-comments': 'comments',
+  'convert-case': 'comments',
+  renumber: 'jumps',
+  'remove-block-numbers': 'jumps',
+};
+
+/**
+ * Why the text command `id`, shown as `action`, does not run over the lines `startLine` to
+ * `endLine` of a program, or null when it may. A command that looks for comments is refused when
+ * one of these lines is in the ISO part. One that needs the jumps is refused wherever the ISO part
+ * stands: a jump outside a selection can name a block inside it.
+ */
+export function isoTextRefusal(
+  read: (first: number, last: number) => readonly string[],
+  scope: { startLine: number; endLine: number; lineCount: number },
+  cp: CompiledProfile,
+  codes: CodeDb,
+  id: string,
+  action: string,
+): Msg | null {
+  const needs = Object.prototype.hasOwnProperty.call(TEXT_COMMANDS, id) ? TEXT_COMMANDS[id] : undefined;
+  if (needs === undefined || !switches(codes)) return null;
+  const found = needs === 'jumps' ? isoSwitch(read(1, scope.lineCount), cp, codes) : isoSwitch(read(1, scope.endLine), cp, codes, scope.startLine);
+  if (found === null) return null;
+  return { key: needs === 'jumps' ? 'transforms.isoJumps' : 'transforms.isoComments', params: { action, code: found.code, line: found.line } };
 }

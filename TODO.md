@@ -223,6 +223,7 @@ Built on the branch `d7/presets` ([D7.6](docs/planning/more-dialects.md#d76-pres
 - [ ] **The programming manual of the Fagor 8070.** Without it there is no profile.
 - [ ] **DMG MORI:** the file names `1000.MPF` and `2000.MPF` come from training books. Are they what posts write?
 - [ ] **WFL:** is a warning wanted for the diameter switch inside `TLCH1`, or is the paragraph in the guide enough?
+- [ ] **Mixed Sinumerik programs, what only shows the program:** behind a `G291` the tool list, the program map, Compare, hover and completion read the ISO part as Siemens code. The guide says what is wrong ([dialects.md](docs/user/dialects.md#sinumerik-in-iso-mode)). Compare is the one that matters: it can show two programs as equal that are not (`(A ; B) Y5.` and `(A ; B) Y7.` with comments ignored).
 
 ## Hurco, parked
 

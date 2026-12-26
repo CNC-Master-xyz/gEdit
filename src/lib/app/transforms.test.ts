@@ -23,6 +23,12 @@ import type {
   ReportData,
   TransformService,
 } from '$lib/app/types';
+import sinumerikCodes from '$lib/data/codes/sinumerik.json';
+import { convertCase } from '$lib/core/transforms/convertCase';
+import { insertSpaces } from '$lib/core/transforms/insertSpaces';
+import { removeBlockNumbers } from '$lib/core/transforms/removeBlockNumbers';
+import { removeComments } from '$lib/core/transforms/removeComments';
+import { renumber } from '$lib/core/transforms/renumber';
 import type { CodeDb } from '$lib/core/codes/types';
 import type { FieldSpec } from '$lib/core/forms/types';
 import type { TransformContext, TransformDef, TransformResult } from '$lib/core/transforms/types';
@@ -68,7 +74,7 @@ interface Harness {
   remembered: Map<string, Record<string, unknown>>;
 }
 
-function harness(o: { profileId?: string; lines?: string[] } = {}): Harness {
+function harness(o: { profileId?: string; lines?: string[]; codes?: CodeDb } = {}): Harness {
   const docs = createDocumentStore({ caseInsensitivePaths: false });
   const docId = docs.add(newDoc({ profileId: o.profileId ?? 'fanuc-gcode' }));
 
@@ -101,7 +107,7 @@ function harness(o: { profileId?: string; lines?: string[] } = {}): Harness {
       effective: (id) => {
         const profileId = docs.get(id)?.profileId ?? 'fanuc-gcode';
         const profile = profiles.profile(profileId);
-        return { profile, cp: profiles.compiled(profileId), codes: CODES, machine: noMachine(profile) };
+        return { profile, cp: profiles.compiled(profileId), codes: o.codes ?? CODES, machine: noMachine(profile) };
       },
     },
     modals: {
@@ -573,5 +579,66 @@ describe('TransformService.run: what reaches the Results panel', () => {
     results.show(foreign);
     await h.service.run(upperCase());
     expect(get(results.current)).toBe(foreign);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// D7.6: a Sinumerik program with a part in the ISO dialect (`G291`)
+// ---------------------------------------------------------------------------
+
+describe('TransformService.run: a program that switches to the ISO dialect', () => {
+  // ISO turning, 840D sl / 828D, 2012: p. 11 (comments), p. 81 (`G71 P Q`: the first and the last block of the contour).
+  // ISO milling, 840D sl / 828D, 2012: p. 118 (`M99 P`: the block to go on with).
+  const ISO = ['N10 G54 ; SETUP', 'N20 G291', 'N50 G00 X20. (a ; b)', 'N60 G01 Z-10. (c ; d) F0.1', 'N65 M99 P50', 'N70 G290', 'N80 M30 ; end'];
+  const mixed = (lines = ISO): Harness => harness({ profileId: 'sinumerik', lines, codes: sinumerikCodes as unknown as CodeDb });
+  const refusal = (key: string, def: TransformDef) => ({ text: t(key, { action: t(def.title), code: 'G291', line: 2 }), error: true });
+
+  it.each([
+    // Before: `N50 G00 X20. (a`, and the feed of N60 gone.
+    ['transforms.isoComments', removeComments],
+    // Before: `(A ; b)`, with "leave comments alone" ticked.
+    ['transforms.isoComments', convertCase],
+    // Before: new numbers, and `P50` as it was.
+    ['transforms.isoJumps', renumber],
+    // Before: the number P50 names was gone.
+    ['transforms.isoJumps', removeBlockNumbers],
+  ])('%s: refuses before the form, and changes nothing', async (key, def) => {
+    const h = mixed();
+    h.formAnswers = [{ start: 5, step: 5 }];
+    h.confirmAnswers = [true];
+    expect(await h.service.run(def)).toBeNull();
+    expect(h.status).toEqual([refusal(key, def)]);
+    expect([h.forms, h.confirms, h.applied]).toEqual([[], [], []]);
+    // The same program without the switch opens the form.
+    const siemens = mixed(ISO.filter((line) => !line.includes('G291')));
+    await siemens.service.run(def);
+    expect(siemens.forms).toHaveLength(1);
+  });
+
+  it('says so before the advice to change the dialect, which would misread the Siemens part', async () => {
+    const lines = [...ISO.slice(0, 2), 'N30 G71 U2. R1.', 'N40 G71 P50 Q60 U0.5 W0.1 F0.2', ...ISO.slice(2)];
+    const h = mixed(lines);
+    await h.service.run(renumber);
+    expect(h.status).toEqual([refusal('transforms.isoJumps', renumber)]);
+    // Without the switch the program contradicts its dialect, as before.
+    const wrong = mixed(lines.filter((line) => !line.includes('G291')));
+    await wrong.service.run(renumber);
+    expect(wrong.status[0].text).toContain('Choose Change Dialect');
+  });
+
+  it('cleans up the comments of a selected Siemens part, and does not number it', async () => {
+    const h = mixed();
+    h.selection = { startLine: 7, endLine: 7, empty: false };
+    await h.service.run(removeComments, { skipForm: true });
+    expect(h.applied.map((edit) => edit.lines)).toEqual([['N80 M30']]);
+    await h.service.run(renumber, { skipForm: true });
+    expect(h.applied).toHaveLength(1);
+    expect(h.status.at(-1)).toEqual(refusal('transforms.isoJumps', renumber));
+  });
+
+  it('inserts spaces, which reads the ISO part right', async () => {
+    const h = mixed(['N10G291', 'N20G01X5.Y6.(A B)', 'N30G290']);
+    await h.service.run(insertSpaces, { skipForm: true });
+    expect(h.applied[0].lines).toEqual(['N10 G291', 'N20 G01 X5. Y6.(A B)', 'N30 G290']);
   });
 });

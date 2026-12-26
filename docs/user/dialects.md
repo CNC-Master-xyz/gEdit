@@ -1728,7 +1728,23 @@ comment there and `G04 X2.` a dwell, and the Sinumerik dialect sees a bracket an
 - Check Program warns at the first `G291` and leaves out the comparison with the travel;
 - Scale spindle speeds refuses it too: a tap in the ISO part (`G84`) is no tap in the Siemens
   language, so its speed would change and its feed would no longer fit;
-- remove, renumber and space commands read the ISO part as Siemens text. Compare the result.
+- **Renumber** and **Remove block numbers** refuse the program, because they do not see that
+  `G71 P50 Q60` or `M99 P50` in the ISO part names a block number;
+- **Remove comments** and **Convert case** refuse it when one of the lines they get is in the ISO
+  part, because they do not know its comments in round brackets. Select the lines of a Siemens part
+  and run the command on them;
+- **Insert spaces**, **Remove empty lines** and **Block skip** work as usual. *Remove block skip*
+  leaves a `/` in the middle of an ISO block where it is, because only ISO mode has it there.
+
+What only shows the program is not right in the ISO part either, and does not say so:
+
+- the **tool list** shows `T0202` as `T202`, does not take `(DRILL 5)` as its description, and
+  counts an `S800` inside a bracket comment as a speed;
+- the **program map** shows `M98 P2 L3` as a call of `L3`;
+- **Compare** can hide a change: with *comments* ignored it drops everything behind a `;` inside
+  brackets, so `(A ; B) Y5.` and `(A ; B) Y7.` look the same; with *block numbers* ignored it does
+  not see that `G71 P50 Q60` now names another block. Switch both off for such a program;
+- **hover and completion** explain and offer the codes of the Siemens language.
 
 ### Machine builders on Sinumerik
 

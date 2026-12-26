@@ -6,7 +6,7 @@ import fanuc from '$lib/data/codes/fanuc.json';
 import sinumerik from '$lib/data/codes/sinumerik.json';
 import { t } from '$lib/i18n';
 import { cpOf } from '../../../../tests/unit/helpers/profiles';
-import { isoSwitch, isoSwitchRefusal, SPEED_COMMANDS } from './isoSwitch';
+import { isoSwitch, isoSwitchRefusal, isoTextRefusal, SPEED_COMMANDS, TEXT_COMMANDS } from './isoSwitch';
 import { POSITION_COMMANDS } from './positionsUnread';
 
 const shared = JSON.parse(readFileSync(fileURLToPath(new URL('../../../../tests/fixtures/iso-switch.json', import.meta.url)), 'utf8')) as {
@@ -43,6 +43,20 @@ describe('a program that switches to the ISO dialect (G291)', () => {
   it('counts only the blocks from a line on when it is asked to', () => {
     // MIXED: the switch in line 3, one ISO block in line 4, back in line 5.
     expect([1, 3, 4, 5, 6].map((from) => isoSwitch(MIXED, cp, codes, from)?.line ?? null)).toEqual([3, 3, 3, null, null]);
+  });
+
+  it('refuses the text commands that look for comments or jumps, by the lines they need', () => {
+    const refusal = (id: string, startLine = 1, endLine = MIXED.length) =>
+      isoTextRefusal((first, last) => MIXED.slice(first - 1, last), { startLine, endLine, lineCount: MIXED.length }, cp, codes, id, 'X');
+    for (const [id, needs] of Object.entries(TEXT_COMMANDS)) {
+      const jumps = needs === 'jumps';
+      expect(refusal(id), id).toEqual({ key: jumps ? 'transforms.isoJumps' : 'transforms.isoComments', params: { action: 'X', code: 'G291', line: 3 } });
+      expect(refusal(id, 4, 4), id).not.toBeNull();
+      // The Siemens parts: a comment outside the selection does not matter, a jump may point into it.
+      expect(refusal(id, 1, 3) !== null, id).toBe(jumps);
+      expect(refusal(id, 5, 6) !== null, id).toBe(jumps);
+    }
+    for (const id of ['insert-spaces', 'remove-spaces', 'remove-empty-lines', 'block-skip-add', 'block-skip-remove']) expect(refusal(id), id).toBeNull();
   });
 
   it('lets the other commands, scripts of the user and the other controls run, and does not read their lines', () => {
