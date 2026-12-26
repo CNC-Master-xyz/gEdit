@@ -20,9 +20,10 @@ use crate::machine;
 use crate::modal::{self, py_str, FeedModeTracker};
 use crate::run::{
     self, choice_param, count_text, decimal_param, decimals_param, lower_first, or_list, thousands,
-    Decimals, Finding, Findings,
+    Decimals, Finding, Findings, IsoBelow, Program,
 };
 use crate::script::{self, Outcome};
+use crate::tap_words::{self, starts_like_a_name, Feeds, How, Mark, Source, FEED_UNIT_ADDRESSES};
 use crate::word_marks::{stored_feed, stored_feed_max};
 
 /// The command's name in its errors.
@@ -35,7 +36,7 @@ const MAX_FINDINGS: usize = 200;
 const PER_MINUTE: &str = "G94";
 
 /// Klartext writes a feed per revolution and a feed per tooth with their own address.
-const PER_REVOLUTION_ADDRESSES: [&str; 2] = ["FU", "FZ"];
+const PER_REVOLUTION_ADDRESSES: [&str; 2] = FEED_UNIT_ADDRESSES;
 
 /// The modes whose text carries the code in force.
 const CODE_IN_TEXT: [&str; 4] = ["G93", "G94", "G95", "G931"];
@@ -277,6 +278,7 @@ impl Params {
 type Resolved = (Option<String>, Vec<machine::Reading>);
 
 /// How this run reads the program: the dialect's feed units and the machine's numbers.
+#[derive(Clone)]
 struct Reading<'p> {
     profile: &'p Json,
     /// Klartext `{'FU': 'per-rev'}`; empty on a dialect whose feed unit is a code.
@@ -505,6 +507,10 @@ struct Counts {
     cycle: i64,
     /// Feeds in force when a tapping cycle written as a call runs: left as written.
     carried: i64,
+    /// Feeds in force when a tap that writes none runs: left as written.
+    tap: i64,
+    /// Feeds in force where an ISO part starts below the selection.
+    before_iso: i64,
     /// Words under an address of their own that extends the feed address (`FRC=`).
     other: i64,
     other_addresses: Vec<String>,
@@ -672,10 +678,10 @@ fn list_call_feeds(
     }
 }
 
-/// `(line index, token start)` of a feed word -> `(code, line of the call, how)`, where `how`
-/// is `in-force` for the feed a call runs with and `repeat` for a feed written while a modal
-/// call repeats.
-type Carriers = HashMap<(i64, usize), (String, i64, &'static str)>;
+/// `(place of the line in the program, token start)` of a feed word -> `(code, line of the call,
+/// how)`, where `how` is `in-force` for the feed a call runs with and `repeat` for a feed written
+/// while a modal call repeats.
+type Carriers = HashMap<(usize, usize), (String, i64, &'static str)>;
 
 /// The name of a keyword that makes the call behind it modal (`sets.cycle` is
 /// `call-modal-next`: `MCALL`), or `None`.
@@ -694,23 +700,15 @@ fn cycle_keyword(token: &Token, lookup: &FeedModeTracker) -> Option<String> {
     Some(name)
 }
 
-/// `re.match(r"[A-Za-z_]{2}", code)`.
-fn starts_like_a_name(code: &str) -> bool {
-    let mut chars = code.chars();
-    let letter = |c: Option<char>| c.is_some_and(|c| c.is_ascii_alphabetic() || c == '_');
-    letter(chars.next()) && letter(chars.next())
-}
-
 /// The feed words a tapping cycle written as a call may take as its thread lead: the numeric
 /// feed word in force when such a call runs, and every numeric feed word written while such
-/// a call repeats as a modal call. The walk starts at the top of the document.
+/// a call repeats as a modal call. The whole program is read: a call below a selection may
+/// run with a feed in it.
 fn lead_carriers(
-    lines: &[String],
+    program: &Program,
     cp: &CompiledProfile,
     codes: &Rc<CodeEntries>,
     params: &Params,
-    preceding: Option<&[String]>,
-    base_line: i64,
 ) -> Carriers {
     let mut carriers: Carriers = HashMap::new();
     if !cp.profile.get("syntax").get("calls").is_true() || codes.is_empty() {
@@ -725,20 +723,18 @@ fn lead_carriers(
         .filter(|code| starts_like_a_name(code))
         .map(upper)
         .collect();
-    let above = preceding.unwrap_or(&[]);
-    let walk: Vec<&str> = above.iter().chain(lines).map(String::as_str).collect();
-    let text = upper(&walk.join("\n"));
+    let text = upper(&program.lines.join("\n"));
     if !names.iter().any(|name| text.contains(name.as_str())) {
         return carriers;
     }
     let lookup = FeedModeTracker::with_entries(Rc::clone(codes));
     // The feed word in force, `(index, start)`, or `None` when it is not a number.
-    let mut in_force: Option<(i64, usize)> = None;
+    let mut in_force: Option<(usize, usize)> = None;
     // `(keyword, code, line)` while a modal call that may take its lead from F repeats.
     let mut modal_call: Option<(String, String, i64)> = None;
     let mut state: Option<LineState> = None;
-    for (walked, line) in walk.iter().enumerate() {
-        let index = walked as i64 - above.len() as i64;
+    for (index, line) in program.lines.iter().enumerate() {
+        let number = program.number(index);
         let (tokens, next) = lex::tokenize_line(line, cp, state);
         state = Some(next);
         let entries = block_entries(&tokens, &lookup);
@@ -749,11 +745,9 @@ fn lead_carriers(
                 }
                 in_force = token.value.as_ref().map(|_| (index, token.start));
                 if let (Some((_, code, call_line)), Some(place)) = (&modal_call, in_force) {
-                    if index >= 0 {
-                        carriers
-                            .entry(place)
-                            .or_insert((code.clone(), *call_line, "repeat"));
-                    }
+                    carriers
+                        .entry(place)
+                        .or_insert((code.clone(), *call_line, "repeat"));
                 }
             }
         }
@@ -777,14 +771,10 @@ fn lead_carriers(
             };
             if let Some(keyword) = keywords.iter().next() {
                 // A new modal call replaces the one before it, whether it taps or not.
-                modal_call = pitch.then(|| (keyword.clone(), code.clone(), base_line + index));
+                modal_call = pitch.then(|| (keyword.clone(), code.clone(), number));
             }
             if let (true, Some(place)) = (pitch, in_force) {
-                if place.0 >= 0 {
-                    carriers
-                        .entry(place)
-                        .or_insert((code, base_line + index, "in-force"));
-                }
+                carriers.entry(place).or_insert((code, number, "in-force"));
             }
         }
         if !called
@@ -834,6 +824,89 @@ fn report_carried(
              it would cut a different thread. Scale it by hand if the cycle takes its lead from \
              its own arguments.",
             place
+        ),
+    );
+}
+
+/// A feed a tap runs at although it stands outside the tap: left as written, and said why.
+fn report_tap_feed(
+    token: &Token,
+    mark: &Mark,
+    line: i64,
+    findings: &mut Findings,
+    counts: &mut Counts,
+) {
+    let word = strip(&token.text);
+    let (code, tap_line) = (&mark.code, mark.line);
+    counts.tap += 1;
+    let runs = format!(
+        "{} is the feed in force when the tapping block on line {} ({}) runs, and that block writes \
+         no F of its own",
+        word, tap_line, code
+    );
+    let why = if mark.how == How::Jump {
+        format!(
+            "{} is the feed in force at {} on line {}. gEdit cannot tell where that goes, and a tap \
+             of this program that writes no F of its own may run at this feed, so it is left as \
+             written: scaled, it would cut a different thread.",
+            word, code, tap_line
+        )
+    } else {
+        match mark.source {
+            Source::Modal => format!(
+                "{}. A tap's feed follows from its speed and its pitch, so {} is left as written: \
+                 scaled, it would cut a different thread.",
+                runs, word
+            ),
+            Source::Unsure => format!(
+                "{}. gEdit does not know which feed {} takes then. It may be this one, so {} is \
+                 left as written: scaled, it would cut a different thread.",
+                runs, code, word
+            ),
+            Source::ToolCall => format!(
+                "{} is the feed of the tool call, and the tapping cycle {} that runs on line {} \
+                 asks for it (AUTO). A tap's feed follows from its speed and its pitch, so {} is \
+                 left as written: scaled, it would cut a different thread.",
+                word, code, tap_line, word
+            ),
+            Source::Elsewhere => format!(
+                "{}. {} is a tapping cycle on another kind of machine, where this feed is the \
+                 thread lead, so {} is left as written.",
+                runs, code, word
+            ),
+        }
+    };
+    findings.add(
+        line,
+        "warning",
+        format!(
+            "{} The other moves that run at this feed keep it too: write the tap a feed of its own \
+             to scale them.",
+            why
+        ),
+    );
+}
+
+/// The feed in force where an ISO part starts below a selection: a tap of that part may run at it.
+fn report_before_iso(
+    token: &Token,
+    iso: &IsoBelow,
+    line: i64,
+    findings: &mut Findings,
+    counts: &mut Counts,
+) {
+    counts.before_iso += 1;
+    findings.add(
+        line,
+        "warning",
+        format!(
+            "{} is the feed in force where a part in the ISO dialect starts below the selection \
+             ({} on line {}). gEdit reads feeds and taps in the Siemens language only, and a tap \
+             down there may run at this feed, so it is left as written. Check that part, and change \
+             the feed by hand if no tap runs at it.",
+            strip(&token.text),
+            iso.code,
+            iso.line
         ),
     );
 }
@@ -1841,59 +1914,58 @@ fn inherited_text(tracker: &FeedModeTracker, reading: &Reading) -> Option<String
     }
 }
 
-/// Walks the program once and answers the new text, the counts and the findings. `fragment`
-/// says that these lines are a selection; `preceding` are the document lines above it.
-#[allow(clippy::too_many_arguments)]
+/// What is in force at the first line of a selection, for the note that says so. The walk itself
+/// reads the lines above on its own.
+fn inherited(
+    program: &Program,
+    cp: &CompiledProfile,
+    codes: &Rc<CodeEntries>,
+    reading: &Reading,
+) -> Option<String> {
+    let mut reading = reading.clone();
+    let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes));
+    power_on_state(&mut tracker, cp);
+    let above = &program.lines[..program.input.start];
+    let first = program.lines.get(program.input.start).copied();
+    modal::prime_tracker(&mut tracker, above, cp, first);
+    // The lines above are read once more for their `sets.feedUnit`.
+    let mut state: Option<LineState> = None;
+    for line in above {
+        let (tokens, next) = lex::tokenize_line(line, cp, state);
+        state = Some(next);
+        reading.sets_feed_code(&block_entries(&tokens, &tracker));
+    }
+    inherited_text(&tracker, &reading)
+}
+
+/// Walks the program once and answers the new text of the input, the counts and the findings.
+/// `fragment` says that the input is a selection that starts below line 1.
+///
+/// The lines around a selection are read like its own, so that a word of the selection is decided
+/// as in a run over the whole program; they are not written, counted or listed.
 fn walk(
-    lines: &[String],
+    program: &Program,
     cp: &CompiledProfile,
     codes: &Rc<CodeEntries>,
     params: &Params,
     reading: &mut Reading,
-    base_line: i64,
     fragment: bool,
-    preceding: &[String],
 ) -> Result<(String, Counts, Findings), String> {
+    let input = &program.input;
+    let base_line = program.number(input.start);
+    let primed = fragment && input.start > 0;
     let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes));
     let power_on = power_on_state(&mut tracker, cp);
     reading.sets_feed_code(&power_on);
     let mut findings = Findings::new(MAX_FINDINGS);
     let mut counts = Counts::default();
-    let mut out: Vec<String> = Vec::with_capacity(lines.len());
-    let mut state: Option<LineState> = None;
+    // What the walk says about the lines around a selection: thrown away.
+    let mut unlisted = Findings::new(MAX_FINDINGS);
+    let mut uncounted = Counts::default();
+    let mut out: Vec<String> = Vec::with_capacity(input.len());
     let mut cycle: Option<&Json> = None;
     // The motion code in force (M9): its database entry, or None while none was written.
     let mut motion: Option<&Json> = None;
-
-    let primed = fragment && !preceding.is_empty();
-    if primed {
-        state = modal::prime_tracker(
-            &mut tracker,
-            preceding,
-            cp,
-            lines.first().map(String::as_str),
-        );
-        // The lines above are read once more for their `sets.units` and `sets.feedUnit`.
-        let mut above_state: Option<LineState> = None;
-        for above in preceding {
-            let (above_tokens, next) = lex::tokenize_line(above, cp, above_state);
-            above_state = Some(next);
-            let above_entries = block_entries(&above_tokens, &tracker);
-            reading.sets_units(&above_entries);
-            reading.sets_feed_code(&above_entries);
-            motion = last_motion(codes, &above_entries, motion);
-        }
-        // A selection that starts inside the parameter block of a Klartext cycle.
-        if state.is_some_and(|state| state.continuation) {
-            if let Some(code) = &tracker.active_cycle {
-                if let Some(entry) = tracker.entry(code) {
-                    if entry.get("params").truthy() {
-                        cycle = Some(entry);
-                    }
-                }
-            }
-        }
-    }
 
     if codes.is_empty() {
         findings.add(
@@ -1904,16 +1976,14 @@ fn walk(
         );
     }
     if primed {
-        if let Some(inherited) = inherited_text(&tracker, reading) {
+        if let Some(inherited) = inherited(program, cp, codes, reading) {
             findings.add(
                 base_line,
                 "info",
                 format!(
                     "This run saw only the selection, from line {}, but the {} lines above it \
                      were read for the modal state: {} is in force here.",
-                    base_line,
-                    preceding.len(),
-                    inherited
+                    base_line, input.start, inherited
                 ),
             );
         }
@@ -1932,26 +2002,23 @@ fn walk(
     }
 
     // The feeds a tapping cycle written as a call may take as its lead.
-    let carriers = lead_carriers(
-        lines,
-        cp,
-        codes,
-        params,
-        primed.then_some(preceding),
-        base_line,
-    );
+    let carriers = lead_carriers(program, cp, codes, params);
+    // The feeds in force when a tap that writes none runs.
+    let taps = tap_words::find(program, cp, codes, &mut Feeds::new(&cp.profile));
     let letters = code_letters(codes.json());
 
     // T090: a block is read to its end before a word of it is decided.
-    let open_above = state.is_some_and(|state| state.continuation);
-    let mut reader = BlockReader::new(cp, state);
-    let mut blocks = reader.blocks(lines, 0);
+    let mut reader = BlockReader::new(cp, None);
+    let mut blocks = reader.blocks(&program.lines, 0);
     while let Some(mut block) = blocks.next_block() {
+        if block[0].index >= input.end {
+            break;
+        }
         let mut flags = BlockFlags::new(&tracker);
         // Per line: the cycle whose parameters it lists.
         let mut cycles: Vec<Option<&Json>> = Vec::with_capacity(block.len());
         for (position, line) in block.iter_mut().enumerate() {
-            let continued = position > 0 || line.head || (line.index == 0 && open_above);
+            let continued = position > 0 || line.head;
             block::read_line(&mut tracker, line, true, true);
             flags.add(&tracker, line);
             reading.sets_feed_code(&line.entries);
@@ -1972,9 +2039,15 @@ fn walk(
         for (line, line_cycle) in block.iter().zip(&cycles) {
             let index = line.index;
             let tokens = &line.tokens;
-            let number = base_line + index as i64;
+            let number = program.number(index);
+            let selected = input.contains(&index);
+            let (findings, counts) = if selected {
+                (&mut findings, &mut counts)
+            } else {
+                (&mut unlisted, &mut uncounted)
+            };
             if let Some(line_cycle) = line_cycle {
-                list_cycle_feeds(line_cycle, tokens, number, &mut findings, &mut counts);
+                list_cycle_feeds(line_cycle, tokens, number, findings, counts);
             }
             let scene = Scene {
                 flags: &flags,
@@ -1990,16 +2063,16 @@ fn walk(
             let mut edits: Vec<(usize, usize, String)> = Vec::new();
             for (place, token) in tokens.iter().enumerate() {
                 if other_feed_word(token, params, &tracker, &flags.entries) {
-                    report_other_feed(token, number, &mut findings, &mut counts);
+                    report_other_feed(token, number, findings, counts);
                     continue;
                 }
                 if let Some(feed) = described_feed(token, params, &flags, &tracker, &flags.entries)
                 {
-                    report_described_feed(token, feed, number, &mut findings, &mut counts);
+                    report_described_feed(token, feed, number, findings, counts);
                     continue;
                 }
                 if second_feed_word(token, &flags, &tracker, &flags.entries) {
-                    report_second_feed(token, number, &mut findings, &mut counts);
+                    report_second_feed(token, number, findings, counts);
                     continue;
                 }
                 if !feed_word(token, params) {
@@ -2012,14 +2085,7 @@ fn walk(
                 }
                 if let Some(owner) = flags.own_word_of(index, place) {
                     // B1: the feed of a function written behind it in the block.
-                    report_function_feed(
-                        token,
-                        owner,
-                        &tracker,
-                        number,
-                        &mut findings,
-                        &mut counts,
-                    );
+                    report_function_feed(token, owner, &tracker, number, findings, counts);
                     continue;
                 }
                 if let Some(data_code) = &flags.data_code {
@@ -2037,14 +2103,44 @@ fn walk(
                     );
                     continue;
                 }
-                counts.total += 1;
-                if let Some(carried) = carriers.get(&(index as i64, token.start)) {
-                    report_carried(token, carried, number, &mut findings, &mut counts);
+                if !selected {
                     continue;
                 }
-                if let Some(edit) =
-                    scale_token(token, &scene, reading, number, &mut findings, &mut counts)?
-                {
+                counts.total += 1;
+                if let Some(carried) = carriers.get(&(index, token.start)) {
+                    report_carried(token, carried, number, findings, counts);
+                    continue;
+                }
+                let place = (index, token.start);
+                let mark = taps.marks.get(&place);
+                let iso = program.iso.as_ref();
+                let iso = iso.filter(|_| taps.at_iso.contains(&place) && token.value.is_some());
+                // A feed that stays as written for another reason (the option for its feed mode is
+                // off, it is a lead of its own) is listed with that reason.
+                let scaled = (mark.is_some() || iso.is_some()) && {
+                    let mut findings = Findings::new(MAX_FINDINGS);
+                    let (findings, counts) = (&mut findings, &mut Counts::default());
+                    let reading = &mut reading.clone();
+                    scale_token(token, &scene, reading, number, findings, counts)?.is_some()
+                };
+                match (mark, iso) {
+                    (Some(mark), _) if scaled => {
+                        let call = mark.source == Source::Modal && starts_like_a_name(&mark.code);
+                        if call && mark.how != How::Jump {
+                            let carried = (mark.code.clone(), mark.line, "in-force");
+                            report_carried(token, &carried, number, findings, counts);
+                        } else {
+                            report_tap_feed(token, mark, number, findings, counts);
+                        }
+                        continue;
+                    }
+                    (None, Some(iso)) if scaled => {
+                        report_before_iso(token, iso, number, findings, counts);
+                        continue;
+                    }
+                    _ => {}
+                }
+                if let Some(edit) = scale_token(token, &scene, reading, number, findings, counts)? {
                     edits.push(edit);
                 }
             }
@@ -2056,10 +2152,13 @@ fn walk(
                     _ => continue,
                 };
                 if let Some(entry) = tracker.entry(address) {
-                    list_call_feeds(entry, token, number, &mut findings, &mut counts);
+                    list_call_feeds(entry, token, number, findings, counts);
                 }
             }
 
+            if !selected {
+                continue;
+            }
             out.push(if edits.is_empty() {
                 line.text.to_string()
             } else {
@@ -2195,6 +2294,18 @@ fn summary(counts: &Counts, findings: &Findings, params: &Params, reading: &Read
             thousands(counts.carried)
         ));
     }
+    if counts.tap > 0 {
+        parts.push(format!(
+            "{} left as written",
+            count_text(counts.tap, "feed of a tap", Some("feeds of taps"))
+        ));
+    }
+    if counts.before_iso > 0 {
+        parts.push(format!(
+            "{} left as written because of the ISO part below",
+            count_text(counts.before_iso, "feed", None)
+        ));
+    }
     if counts.other > 0 {
         parts.push(format!(
             "{} left as written ({})",
@@ -2276,15 +2387,15 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     let (profile, codes, params, scope) =
         (setup.profile, &setup.codes, &setup.params, &setup.scope);
     let mut reading = Reading::new(context, profile, codes);
+    let below = run::following_lines(context);
+    let program = run::whole_program(context, scope, lines, below.as_deref());
     let (text, counts, findings) = match walk(
-        lines,
+        &program,
         &setup.cp,
         codes,
         params,
         &mut reading,
-        scope.first,
         scope.fragment,
-        &scope.preceding,
     ) {
         Ok(done) => done,
         // Where Python raises (a number format the profile got wrong), this run refuses.

@@ -43,6 +43,7 @@ import type {
 } from '$lib/app/types';
 import type { MachineService } from '$lib/app/types';
 import type { FieldSpec } from '$lib/core/forms/types';
+import { MAX_PRECEDING_LINES } from '$lib/core/scripting/context';
 import type { ScriptContextV2 } from '$lib/core/scripting/types';
 import type { MachineConfig } from '$lib/core/machines/types';
 import type {
@@ -961,6 +962,28 @@ describe('ScriptService.run: the input scope', () => {
     h.runs = [result({ stdout: 'N20\nN30' })];
     await h.service.run('bundled:scale_feed.py');
     expect((h.requests[0].context as ScriptContextV2).input.followingLines).toEqual(LINES.slice(3));
+  });
+
+  it('sends the whole program to the commands that look for taps, however long it is, and to no other', async () => {
+    const h = await ready({ entries: ['scale_speed', 'scale_feed', 'address_arithmetic', 'translate'].map((name) => entry(`bundled:${name}.py`, { builtIn: true, meta: meta() })) });
+    const above = Array.from({ length: MAX_PRECEDING_LINES + 1 }, () => 'G1 X1.');
+    // The tap runs at the selected S500, more lines below it than another command is sent.
+    const below = [...above, 'G84 Z-10. F625.', 'M30'];
+    h.lines = [...above, 'S500 M3', ...below];
+    const at = above.length + 1;
+    h.selection = { startLine: at, endLine: at, empty: false };
+    for (const [i, name] of ['scale_speed', 'scale_feed', 'address_arithmetic'].entries()) {
+      h.runs = [result({ stdout: 'S500 M3' })];
+      await h.service.run(`bundled:${name}.py`);
+      expect(h.requests[i].stdin).toBe('S500 M3');
+      const { input } = h.requests[i].context as ScriptContextV2;
+      expect([input.startLine, input.endLine, input.precedingLines?.length, input.followingLines?.length], name).toEqual([at, at, above.length, below.length]);
+      expect(input.followingLines?.at(-2)).toBe('G84 Z-10. F625.');
+    }
+    h.runs = [result({ stdout: 'S500 M3' })];
+    await h.service.run('bundled:translate.py');
+    const { input } = h.requests[3].context as ScriptContextV2;
+    expect([input.precedingLines, input.followingLines]).toEqual([undefined, undefined]);
   });
 
   it('carries none for a whole-document run, which already sees everything', async () => {

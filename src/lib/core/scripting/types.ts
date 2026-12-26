@@ -195,6 +195,8 @@ export interface BuildContextInput {
   profile: Profile;
   codes: CodeEntry[];
   input: ScriptContextInput;
+  /** Send every line around a selection, however many (`readsWholeProgram` in `./context.ts`). */
+  uncapped?: boolean;
   cursor: { line: number; column: number };
   params: Record<string, unknown>;
   /** M6: the document's effective machine; `buildContext` copies the §7.15 script member out of it. */

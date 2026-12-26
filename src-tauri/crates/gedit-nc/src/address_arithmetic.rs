@@ -24,8 +24,9 @@ use crate::lex::{self, CompiledProfile, Kind, LineState, NumericLiteral, Token};
 use crate::machine;
 use crate::modal::{self, py_str, ModalInterpreter, Rotary, RotaryState};
 use crate::re::Regex;
-use crate::run::{self, count_text, decimals_param, thousands, Decimals};
+use crate::run::{self, count_text, decimals_param, thousands, Decimals, IsoBelow};
 use crate::script::{self, Outcome};
+use crate::tap_words::{self, Feeds, How, Source, Taps};
 use crate::word_marks::{stored_feed, stored_feed_max};
 
 /// The tool axis a drilling cycle drills along while the plane in force is `XY` (R8).
@@ -62,9 +63,10 @@ const BLOCK_REASONS: [&str; 16] = [
     "arc-geometry",
     "not-scaled",
 ];
-const WORD_REASONS: [&str; 9] = [
+const WORD_REASONS: [&str; 10] = [
     "unreadable",
     "data",
+    "tap-feed",
     "incremental",
     "expression",
     "machine-dependent",
@@ -185,6 +187,7 @@ fn reason_text(reason: &str) -> (&'static str, Option<&'static str>) {
         ),
         "stored-feed" => ("stored feed number", Some("stored feed numbers")),
         "data" => ("data word", Some("data words")),
+        "tap-feed" => ("feed a tap runs at", Some("feeds a tap runs at")),
         "incremental" => ("incremental word", Some("incremental words")),
         "expression" => ("variable or expression", Some("variables or expressions")),
         "machine-dependent" => (
@@ -1641,6 +1644,10 @@ struct Run<'a> {
     level_inside: bool,
     is_selection: bool,
     following: Option<Vec<String>>,
+    /// The feeds that a tap runs at although they stand outside its block, by their place.
+    tap_feeds: Taps,
+    /// The part in the ISO dialect below the selection, where the reading ends.
+    iso_below: Option<IsoBelow>,
     fk_open_above: bool,
     fpol_above: bool,
     numbers_above: HashSet<i128>,
@@ -1685,6 +1692,8 @@ impl<'a> Run<'a> {
             level_inside: false,
             is_selection: false,
             following: None,
+            tap_feeds: Taps::default(),
+            iso_below: None,
             fk_open_above: false,
             fpol_above: false,
             numbers_above: HashSet::new(),
@@ -3082,7 +3091,7 @@ impl<'a> Run<'a> {
             } else {
                 cycle_data.get(&id).map(String::as_str).or(data.as_deref())
             };
-            outcomes.push(self.word_outcome(
+            let mut outcome = self.word_outcome(
                 block,
                 id,
                 &address,
@@ -3092,7 +3101,14 @@ impl<'a> Run<'a> {
                 is_cycle,
                 None,
                 cycle_block,
-            )?);
+            )?;
+            // A word that stays as written for another reason keeps that reason.
+            if let Some(why) = self.tap_feed(block, id).filter(|_| outcome.is_edit()) {
+                let written = quote(&token.text);
+                let text = format!("{written}: {why}");
+                outcome = Out::skip(id.0, "tap-feed", text, &written);
+            }
+            outcomes.push(outcome);
         }
         for (arg, class) in &cycle_args {
             outcomes.push(self.arg_outcome(block, arg, class.as_deref())?);
@@ -5215,6 +5231,42 @@ impl<'a> Run<'a> {
         )
     }
 
+    /// Why the feed word is a tap's although it stands outside the tapping block, or `None`: the
+    /// thread is cut at this feed, so it stays as written.
+    fn tap_feed(&self, block: &Block<'a>, id: TokId) -> Option<String> {
+        let place = (block.lines[id.0].index, block.tok(id).start);
+        let keeps = "so it is left as written, and so are the other moves that run at it";
+        let Some(mark) = self.tap_feeds.marks.get(&place) else {
+            let iso = self.iso_below.as_ref()?;
+            return self.tap_feeds.at_iso.contains(&place).then(|| {
+                format!(
+                    "the feed in force where a part in the ISO dialect starts below the selection ({} in line {}); gEdit does not read the taps of that part, {}",
+                    iso.code, iso.line, keeps
+                )
+            });
+        };
+        let (code, line) = (&mark.code, mark.line);
+        let runs = format!("the feed in force when the tapping block in line {line} ({code}) runs");
+        Some(match (mark.how, mark.source) {
+            (How::Jump, _) => format!(
+                "the feed in force at {code} in line {line}; gEdit cannot tell where that goes, and a tap that writes no F may run at this feed, {keeps}"
+            ),
+            (How::Block, _) => format!(
+                "a feed the tapping cycle {code} (line {line}) can take as its thread lead, {keeps}"
+            ),
+            (_, Source::Modal) => format!("{runs}, which writes no F of its own, {keeps}"),
+            (_, Source::Unsure) => format!(
+                "{runs}, which writes no F of its own; gEdit does not know which feed {code} takes then, {keeps}"
+            ),
+            (_, Source::ToolCall) => format!(
+                "the feed of the tool call, which the tapping cycle {code} in line {line} asks for (AUTO), {keeps}"
+            ),
+            (_, Source::Elsewhere) => format!(
+                "{runs}, which writes no F of its own; on another kind of machine {code} taps, {keeps}"
+            ),
+        })
+    }
+
     /// D4-3: whether a word is a position, which the distance mode governs.
     fn is_position(&self, address: &str, class: Option<&str>, geometry: Option<&Geometry>) -> bool {
         if matches!(class, Some("length" | "angle")) || geometry.is_some() {
@@ -6014,9 +6066,12 @@ fn collect_findings(run: &Run, findings: &mut Findings) {
             continue;
         }
         for (number, reason, text) in &block.word_findings {
-            // A word that cannot be read, an FK point left behind and an approach size kept
-            // under a scale are warnings.
-            let severity = if matches!(*reason, "unreadable" | "fk-point" | "process-value") {
+            // A word that cannot be read, an FK point left behind, an approach size kept under a
+            // scale and a feed a tap runs at are warnings.
+            let severity = if matches!(
+                *reason,
+                "unreadable" | "fk-point" | "process-value" | "tap-feed"
+            ) {
                 "warning"
             } else {
                 "info"
@@ -6112,6 +6167,16 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         scope,
         ..
     } = frame;
+    let following = run::following_lines(context);
+    let feeds = &mut Feeds::new(&cp.profile);
+    let (tap_feeds, iso_below) = if params.chosen.iter().any(|word| feeds.writes(word)) {
+        // The whole program: a tap below a selection runs at a feed in it.
+        let program = run::whole_program(context, &scope, lines, following.as_deref());
+        let found = tap_words::find(&program, &cp, &codes, feeds);
+        (found, program.iso)
+    } else {
+        (Taps::default(), None)
+    };
     let base_line = scope.first;
     let preceding = scope.preceding;
     let entries = codes;
@@ -6151,7 +6216,9 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
 
     let mut run = Run::new(setup, &cp, entries);
     run.is_selection = scope.selection;
-    run.following = run::following_lines(context);
+    run.following = following;
+    run.tap_feeds = tap_feeds;
+    run.iso_below = iso_below;
     let mut all: Vec<String> = preceding.clone();
     all.extend(lines.iter().cloned());
     let above = preceding.len();

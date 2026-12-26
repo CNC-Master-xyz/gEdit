@@ -58,6 +58,17 @@ export const MAX_PRECEDING_LINES = 50_000;
 /** And at most this many characters of them, so a few very long lines cannot slip past. */
 export const MAX_PRECEDING_CHARS = 4 * 1024 * 1024;
 
+/**
+ * The built-in commands that read the whole program and use a selection only as the lines they may
+ * change, by the crate's name: a tap anywhere below a selection runs at a speed or a feed in it.
+ * They get all the lines around a selection, without the caps above. A run over the whole
+ * document sends as much, and these commands read it in the same time.
+ */
+export const WHOLE_PROGRAM_COMMANDS: readonly string[] = ['scale_speed', 'scale_feed', 'address_arithmetic'];
+
+/** Whether the script `id` gets the lines around a selection without the caps. */
+export const readsWholeProgram = (id: string): boolean => WHOLE_PROGRAM_COMMANDS.some((name) => id === `bundled:${name}.py`);
+
 /** `value` as a whole number that is at least `min`; anything unusable becomes `min`. */
 function whole(value: number, min: number): number {
   return Number.isFinite(value) ? Math.max(Math.trunc(value), min) : min;
@@ -73,8 +84,10 @@ function whole(value: number, min: number): number {
 export function primingLines(
   input: { scope: ScriptContextInput['scope']; startLine: number },
   above: readonly string[],
+  uncapped = false,
 ): string[] | undefined {
   if (input.scope !== 'selection' || input.startLine <= 1) return undefined;
+  if (uncapped && above.length > 0) return [...above];
   if (above.length === 0 || above.length > MAX_PRECEDING_LINES) return undefined;
 
   let chars = 0;
@@ -93,8 +106,10 @@ export function primingLines(
 export function followingLines(
   input: { scope: ScriptContextInput['scope'] },
   below: readonly string[],
+  uncapped = false,
 ): string[] | undefined {
   if (input.scope !== 'selection') return undefined;
+  if (uncapped) return [...below];
   if (below.length > MAX_PRECEDING_LINES) return undefined;
   let chars = 0;
   for (const line of below) {
@@ -105,17 +120,17 @@ export function followingLines(
 }
 
 /** The input range, normalised: whole numbers, `start <= end`, and `none` pinned to 0..0. */
-function inputOf(input: ScriptContextInput): ScriptContextInput {
+function inputOf(input: ScriptContextInput, uncapped = false): ScriptContextInput {
   if (input.scope === 'none') return { scope: 'none', startLine: 0, endLine: 0 };
 
   const startLine = whole(input.startLine, 1);
   const endLine = Math.max(whole(input.endLine, 1), startLine);
   const out: ScriptContextInput = { scope: input.scope, startLine, endLine };
 
-  const preceding = primingLines({ scope: input.scope, startLine }, input.precedingLines ?? []);
+  const preceding = primingLines({ scope: input.scope, startLine }, input.precedingLines ?? [], uncapped);
   if (preceding !== undefined) out.precedingLines = preceding;
   if (input.followingLines !== undefined) {
-    const following = followingLines({ scope: input.scope }, input.followingLines);
+    const following = followingLines({ scope: input.scope }, input.followingLines, uncapped);
     if (following !== undefined) out.followingLines = following;
   }
   return out;
@@ -185,7 +200,7 @@ export function buildContext(i: BuildContextInput): ScriptContextV2 {
       lineEnding: i.doc.eol,
       modified: i.doc.dirty,
     },
-    input: inputOf(i.input),
+    input: inputOf(i.input, i.uncapped),
     cursor: { line: whole(i.cursor.line, 1), column: whole(i.cursor.column, 1) },
     params: { ...i.params },
     profile: i.profile,

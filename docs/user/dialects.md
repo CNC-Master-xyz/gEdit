@@ -1807,7 +1807,8 @@ above.
 - The commands that need positions, the Backplot and Scale spindle speeds refuse when the lines they
   get hold a piece of the ISO part or stand below it in the same program. A tap in the ISO part
   (`G84`) is no tap in the Siemens language, so its speed would change and its feed would no longer
-  fit. A selection above a `G291` [runs](scripts.md#the-built-in-commands).
+  fit. A selection above a `G291` [runs](scripts.md#the-built-in-commands); Scale spindle speeds then
+  leaves the speed that is still in force at the `G291` as written and says so.
 - **Renumber** and **Remove block numbers** refuse the whole program, because they do not see that
   `G71 P50 Q60` or `M99 P50` in the ISO part names a block number.
 - **Remove comments**, **Convert case** and **Insert spaces** refuse when one of the lines they get

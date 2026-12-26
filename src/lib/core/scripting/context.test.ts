@@ -13,7 +13,9 @@ import {
   buildContext,
   MAX_PRECEDING_CHARS,
   MAX_PRECEDING_LINES,
+  WHOLE_PROGRAM_COMMANDS,
   primingLines,
+  readsWholeProgram,
   followingLines,
 } from './context';
 import type { DocMeta } from '$lib/app/types';
@@ -161,6 +163,17 @@ describe('followingLines', () => {
     const many = Array.from({ length: MAX_PRECEDING_LINES + 1 }, () => 'N10');
     expect(followingLines({ scope: 'selection' }, many)).toBeUndefined();
     expect(followingLines({ scope: 'selection' }, ['x'.repeat(MAX_PRECEDING_CHARS + 1)])).toBeUndefined();
+  });
+
+  it('is sent past the caps, like the lines above, to a command that reads the whole program', () => {
+    const many = Array.from({ length: MAX_PRECEDING_LINES + 1 }, () => 'N10');
+    const at = many.length + 1;
+    const context = build({ input: input({ startLine: at, endLine: at, precedingLines: many, followingLines: many }), uncapped: true });
+    expect(context.input).toEqual({ scope: 'selection', startLine: at, endLine: at, precedingLines: many, followingLines: many });
+    expect(build({ input: input({ scope: 'document', followingLines: many }), uncapped: true }).input.followingLines).toBeUndefined();
+    expect(WHOLE_PROGRAM_COMMANDS.map((name) => readsWholeProgram(`bundled:${name}.py`))).toEqual([true, true, true]);
+    expect(readsWholeProgram('bundled:translate.py')).toBe(false);
+    expect(readsWholeProgram('user:scale_speed.py')).toBe(false);
   });
 
   it('absent by default', () => {

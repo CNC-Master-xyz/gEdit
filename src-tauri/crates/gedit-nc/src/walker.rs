@@ -579,7 +579,7 @@ fn number_word(tokens: &[Token], address: &str) -> Option<(String, bool)> {
 /// A profile pattern the Python script compiles without `re.ASCII`: `\s` there is every
 /// Unicode white space, which the ASCII matcher of `re.rs` does not know. Rewrites `\s` (and
 /// `\S` outside a class) to the characters `str.isspace` reads as white space.
-fn unicode_spaces(pattern: &str) -> String {
+pub(crate) fn unicode_spaces(pattern: &str) -> String {
     const SPACES: &str = "\t\n\r\u{b}\u{c}\u{1c}\u{1d}\u{1e}\u{1f} \u{85}\u{a0}\u{1680}\u{2000}-\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}";
     let chars: Vec<char> = pattern.chars().collect();
     let mut out = String::new();
