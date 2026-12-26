@@ -1195,6 +1195,17 @@ fn the_range_of_a_back_boring_cycle_reaches_its_r_point() {
         ];
         assert_eq!(range(dialect, &program, "Z"), "-30 50");
     }
+    // A repeat count of 0 drills nothing, so the tool goes to no level.
+    let program = [
+        "G90 G21 G17 G54",
+        "G0 X0. Y0. Z50.",
+        "G98 G87 Z-10. R-30. Q0.3 F100. K0",
+        "G80",
+    ];
+    assert_eq!(range(FANUC, &program, "Z"), "50 50");
+    // The next hole goes to the levels it stored.
+    let program = [&program[..3], &["X10.", "G80"]].concat();
+    assert_eq!(range(FANUC, &program, "Z"), "-30 50");
     // The R point of an ordinary cycle lies between its start and its bottom.
     let program = [
         "G90 G21 G17 G54",

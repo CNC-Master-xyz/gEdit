@@ -495,6 +495,8 @@ struct Extents<'a> {
     tilts: HashMap<String, Rc<Tilt>>,
     held: Vec<Held>,
     tilt_missed: HashSet<(String, i64)>,
+    /// The levels a block with a repeat count of 0 stored for the next hole, by address.
+    stored_levels: Vec<(String, Decimal)>,
     linear_axes: Vec<String>,
     /// The tool word of each tool line, as written (`T010101`).
     tool_words: HashMap<i64, String>,
@@ -545,6 +547,7 @@ impl<'a> Extents<'a> {
             tilts: HashMap::new(),
             held: Vec::new(),
             tilt_missed: HashSet::new(),
+            stored_levels: Vec::new(),
             linear_axes,
             tool_words: HashMap::new(),
             drop_leading_zeros: tool_list.get("dropLeadingZeros").is_true(),
@@ -994,7 +997,11 @@ impl<'a> Extents<'a> {
     /// B-64484EN-2, p. 79: `G87` goes to point R below the part and bores up to Z).
     fn note_cycle_levels(&mut self, step: &Step<'a>, line: i64) {
         let tracker = &mut self.walker.tracker;
+        if tracker.interp.active_cycle().is_none() {
+            self.stored_levels.clear();
+        }
         if step.cycle.is_none()
+            || step.kind != "move"
             || !step.unknown_codes.is_empty()
             || modal::machine_type_of(tracker.profile) == "lathe"
             || tracker.interp.distance() != "absolute"
@@ -1010,10 +1017,15 @@ impl<'a> Extents<'a> {
             Some(entry) if tracker.entries.of(entry).sets.text("cycle") == Some("start") => entry,
             _ => return,
         };
+        let read = tracker.entries.of(entry);
+        // A repeat count of 0 stores the cycle: its levels are reached by the next hole.
+        let idle = read
+            .repeat
+            .and_then(|address| step.word(&address.to_uppercase()))
+            .and_then(|word| word.value.as_ref())
+            .is_some_and(|count| lex::decimal_of(count).is_zero());
         let units = step.units.clone().unwrap_or_default();
-        let levels: Vec<String> = tracker
-            .entries
-            .of(entry)
+        let levels: Vec<String> = read
             .params()
             .filter(|p| modal::position_of(p) == Some("tool-axis"))
             .filter_map(|p| p.get("address").as_str().map(str::to_uppercase))
@@ -1021,12 +1033,18 @@ impl<'a> Extents<'a> {
         let mut found = Vec::new();
         for token in &step.tokens {
             let address = token.address.as_deref().unwrap_or("").to_uppercase();
-            if token.kind == Kind::Word && levels.contains(&address) {
+            if token.kind == Kind::Word && (levels.contains(&address) || (idle && address == "Z")) {
                 let (value, _) = tracker.value(token, &units, &[entry], None, &step.tokens);
-                found.extend(value);
+                self.stored_levels.retain(|(known, _)| *known != address);
+                found.extend(value.map(|value| (address, value)));
             }
         }
-        for value in found {
+        if idle {
+            self.stored_levels.extend(found);
+            return;
+        }
+        found.append(&mut self.stored_levels);
+        for (_, value) in found {
             self.note("Z", &value, line);
         }
     }
