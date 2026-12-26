@@ -205,9 +205,13 @@ jobs:
       - name: gedit-nc clippy
         working-directory: src-tauri/crates/gedit-nc
         run: cargo clippy --all-targets --locked -- -D warnings
+      # Under the crate's `replay` profile (its Cargo.toml): the replays of the recorded runs,
+      # the modal states and the public programs are pure computation and several times
+      # slower unoptimised (243 s of test time on Linux and about 10 minutes for this step on
+      # Windows in the run of 2026-12-11). Debug assertions and overflow checks stay on.
       - name: gedit-nc test
         working-directory: src-tauri/crates/gedit-nc
-        run: cargo test --locked
+        run: cargo test --locked --profile replay
 
   bundle:
     name: Debug bundle (${{ matrix.os }})
@@ -240,9 +244,14 @@ jobs:
           workspaces: src-tauri -> target
 
       - run: npm ci
-      # Runs `npm run build` itself (beforeBuildCommand); unsigned debug bundles
+      # Runs `npm run build` itself (beforeBuildCommand); unsigned debug bundles.
+      # Linux leaves the .rpm out: packing the unoptimised binary took 26 to 28 of this job's
+      # 31 to 33 minutes (runs of 2026-12-06 and 2026-12-11; the .deb takes 8 s and the
+      # AppImage 2 minutes), and it was the longest job of the workflow by a factor of two.
+      # The release workflow builds the .rpm from the release binary and fails without it
+      # ("Every expected bundle type is there"), also in its dry run.
       - name: tauri build --debug
-        run: npx tauri build --debug
+        run: npx tauri build --debug ${{ runner.os == 'Linux' && '--bundles deb,appimage' || '' }}
 
       - uses: actions/upload-artifact@v7
         with:
@@ -252,7 +261,6 @@ jobs:
             src-tauri/target/debug/bundle/msi/*.msi
             src-tauri/target/debug/bundle/nsis/*.exe
             src-tauri/target/debug/bundle/deb/*.deb
-            src-tauri/target/debug/bundle/rpm/*.rpm
             src-tauri/target/debug/bundle/appimage/*.AppImage
           if-no-files-found: error
           retention-days: 14

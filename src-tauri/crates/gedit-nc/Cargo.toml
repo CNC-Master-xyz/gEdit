@@ -22,3 +22,19 @@ path = "src/main.rs"
 # A workspace of its own: the app (`src-tauri`) takes the crate as a path dependency, and the
 # crate is built, linted and tested on its own as well (`cargo test` in this folder).
 [workspace]
+
+# The crate's tests, lightly optimised: `cargo test --profile replay`. CI runs the tests this
+# way, and it is the way to run the four long ones (`recorded`, `recorded_inner`,
+# `modal_states`, `owner_public`), which replay thousands of command runs and are pure
+# computation on text. Measured on the development Mac at background priority (2026-12-25,
+# processor time): those four take 71 minutes unoptimised and 9 minutes at `opt-level = 1`;
+# the build of all test targets takes 1.9 minutes unoptimised and 5.6 with this profile. So
+# a whole run costs about a fifth, and plain `cargo test <filter>` stays the quick build for
+# one module or one small test file. `opt-level = 3` was measured too: its tests are a tenth
+# faster and its build two fifths slower, which is more in total. `line-tables-only` keeps
+# file and line in a backtrace and takes a third off the build. Debug assertions and overflow
+# checks stay on (inherited from `dev`), so this is not `--release`.
+[profile.replay]
+inherits = "dev"
+opt-level = 1
+debug = "line-tables-only"

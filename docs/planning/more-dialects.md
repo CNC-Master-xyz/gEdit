@@ -464,7 +464,9 @@ in parallel, integration, the gates, one commit per step on `dev`.
 | Fixture registration, counts, renames | `gedit-mech` | Haiku, low | Exact recipes only, and the result is checked |
 
 Tests stay light: `taskpolicy -b`, only the files a change touches, `--project unit`, one
-full run at integration, the runtime harness on the GitHub runner only.
+full run at integration, the runtime harness on the GitHub runner only. The crate's long
+tests (`recorded`, `recorded_inner`, `modal_states`, `owner_public`) run with
+`--profile replay`, also when they regenerate, and one at a time on the machine.
 
 ## Rules for the content
 

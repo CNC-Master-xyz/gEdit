@@ -81,6 +81,7 @@ tauri-plugin-single-instance = "~2.4.5"
 # so a 300,000-line rotate or mirror at 30 degrees, under a minute in a release build, takes minutes
 # in the harness's debug app on a hosted Mac (it ran into the 900 s limit). Only this crate: the
 # app's own code stays quick to build. Debug assertions and overflow checks stay on (they are
-# separate settings); the crate's own `cargo test` in its folder is its own workspace, unaffected.
+# separate settings); the crate's own `cargo test` in its folder is its own workspace, unaffected
+# (it has a profile of its own for its long tests, `replay`, in its Cargo.toml).
 [profile.dev.package.gedit-nc]
 opt-level = 3
