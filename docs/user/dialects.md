@@ -1275,8 +1275,8 @@ and offer **Change Dialect…**.
 | **Check Program** | Part of it: `$` words in pairs, `#COMMENT BEGIN` and `END` in pairs, jump targets (a target of `$GOTO` or `#ABORT` needs its colon; a target of `#ABORT` whose number stands in two parts of the file is a note), brackets, the program frame, words in a block, spindle, stops and others. A missing `M30` is not reported, because the control does not need it. Checks that need a position or a machine setting do not run |
 | **Insert Spaces** | Puts a blank between packed words. Names, paths, texts, `NR3` and `M3.S1` stay in one piece |
 | **Remove Comments** | `(…)`, `; …` and whole comments from `#COMMENT BEGIN` to `#COMMENT END`. Texts in quotes stay |
-| **Convert Case** | Changes the code. Labels, variables with a name (also in `X[V.P.Len]`), names, paths and texts stay as written. Lower case asks first: the manuals do not say that the control reads it |
-| **Edit Cycle** | Changes the words of a cycle. A calculated value (`I[P1*2]`) stays as it is. It refuses a block that also holds a move, or a word of the cycle twice or in front of it (`G0 X15 Z25 G81 Z2 I-20`): no manual says which `Z` the control takes |
+| **Convert Case** | Changes the code. Labels, variables with a name (also in `X[V.P.Len]`), names, paths, texts and a bracket that stands on its own (`$IF [V.P.Len>P1]`) stay as written, also while you type. Lower case asks first: the manuals do not say that the control reads it |
+| **Edit Cycle** | Changes the words of a cycle. A calculated value (`I[P1*2]`) stays as it is. It does not edit a cycle that shares its block with a move (`G99 G1 X60 Y0 F1000 S2000 M4 G81 Z2 I-20`). That form is valid on the control, but gEdit cannot tell for certain which words belong to the cycle: in `G0 X15 Z25 G81 Z2 I-20` no manual says which `Z` counts. The same goes for a word of the cycle that stands twice or in front of it. Change such a block in the text |
 | **Text commands** | Compare (also review mode), Block Skip, Remove Empty Lines, print and search |
 
 **A comment over several lines** (`#COMMENT BEGIN` to `#COMMENT END`) is comment for every command:

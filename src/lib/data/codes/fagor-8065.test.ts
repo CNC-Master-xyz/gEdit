@@ -199,7 +199,9 @@ describe('Edit Cycle', () => {
     ]) {
       expect(at(['%PART', 'T1 D1 M6', block], 3).form, block).toEqual({ ok: false, reason: { key: 'cycleForm.refused.besideMove' } });
     }
-    expect(t('cycleForm.refused.besideMove')).toMatch(/Edit the block in the text/);
+    // The move in front of the cycle is a form of the control (cycles manual, page 15).
+    expect(t('cycleForm.refused.besideMove')).toMatch(/A move in front of a cycle is valid on the control/);
+    expect(t('cycleForm.refused.besideMove')).toMatch(/gEdit does not edit/);
   });
 
   it('shows and writes the kind of corner of the pocket', () => {
