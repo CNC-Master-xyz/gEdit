@@ -55,8 +55,9 @@ describe('the state at the cursor', () => {
 
   it('does not take the arguments of a macro call for a speed and a feed', () => {
     const c = at(3, { text: 'G21 G90 G94 S800\nG65 P9010 S5 F3.\nX5.' });
-    expect(read(c)).toEqual({});
-    expect(reasons(c)).toEqual(['wrongMode', 'wrongMode']);
+    // The S800 above the call is still the speed; no feed was written.
+    expect(read(c)).toEqual({ speed: '800' });
+    expect(reasons(c)).toEqual([]);
   });
 
   it('says so when the block of the feed is too long to be read', () => {
