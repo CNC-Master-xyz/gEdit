@@ -409,6 +409,19 @@ impl<'a> InForce<'a> {
         }
     }
 
+    /// Where the program comes from when the block of `line` writes positions in one distance mode
+    /// in written order and in another one on that way: what stands behind it depends on the way.
+    pub fn two_distances(&self, line: i64) -> Option<String> {
+        if self.is_plain() {
+            return None;
+        }
+        let (_, here) = self.written(line)?;
+        let others = self.at(line).into_iter();
+        let mut others = others.filter(|other| !other.again);
+        let other = others.find(|other| other.after.distance != here.distance);
+        other.map(|other| other.origin)
+    }
+
     /// The blocks that write the position `axis` has when the program comes to `line` by a jump, a
     /// loop or a call, `from` to `to` being the selection. A distance in the selection moves with
     /// it, so the search goes on behind it. `None` where the text does not say.

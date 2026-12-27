@@ -1737,6 +1737,35 @@ fn a_way_that_brings_the_same_height_does_not_refuse_a_shift_in_z() {
     }
 }
 
+/// `Z5.` is a height under `G90` and a distance under `G91`: where the tool stands behind that
+/// block depends on the way.
+#[test]
+fn a_block_above_that_runs_in_both_distance_modes_leaves_the_position_open() {
+    let program = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z50.",
+        "G91 G0 X0.",
+        "/G90",
+        "G0 X0. Y0. Z5.",
+        "G90 G0 X20.",
+        "M30",
+    ];
+    let said = (6, "selection-start", "line 4 (/G90)");
+    leaves(MILL, "translate z", &program, Some((6, 6)), said);
+    leaves(
+        MILL,
+        "rotate",
+        &program,
+        Some((6, 6)),
+        (6, "position-unknown", ""),
+    );
+    let mut plain = program;
+    plain[2] = "G90 G0 X0.";
+    for name in ["translate z", "rotate"] {
+        assert_eq!(run(MILL, name, &plain, Some((6, 6))).changed.len(), 1);
+    }
+}
+
 #[test]
 fn a_target_that_is_not_there_is_no_way() {
     let commands = ["translate", "mirror", "rotate", "add"];

@@ -1063,6 +1063,16 @@ impl<'a> Run<'a> {
 
     /// The axes a block writes: the tool stands there on every way.
     fn settle_elsewhere(&mut self, step: &Step<'a>) {
+        let above = step.line < self.selected.0 && !step.reads.is_empty();
+        if let Some(from) = above
+            .then(|| self.in_force.two_distances(step.line))
+            .flatten()
+        {
+            let axes = step.reads.iter().map(|read| read.axis.clone());
+            self.elsewhere.extend(axes);
+            self.elsewhere_from = from;
+            return;
+        }
         if self.elsewhere.is_empty() {
             return;
         }

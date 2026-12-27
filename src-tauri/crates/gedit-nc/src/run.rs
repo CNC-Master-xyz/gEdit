@@ -2013,6 +2013,17 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
 
     /// The axes a block writes: the tool stands there on every way.
     fn settle_elsewhere(&mut self, step: &Step<'a>) {
+        let above = step.line < self.first && !step.reads.is_empty();
+        if let Some(from) = above
+            .then(|| self.in_force.two_distances(step.line))
+            .flatten()
+        {
+            let axes = step.reads.iter().map(|read| read.axis.clone());
+            self.elsewhere.extend(axes);
+            self.elsewhere_from = from;
+            self.carried = false;
+            return;
+        }
         for read in &step.reads {
             if read.incremental == Some(false) {
                 self.elsewhere.remove(&read.axis);
