@@ -322,6 +322,13 @@ const CASES: Case[] = [
   { name: 'travel beyond 100,000', rule: 'schema', patch: (f) => void ((limits(f).travel as Json).X = { min: -100001, max: 1 }) },
   { name: 'linear travel beyond its bound in inch', rule: 'bound-by-axis', patch: (f) => void Object.assign(limits(f), { units: 'inch', travel: { X: { min: 0, max: 4000 } } }) },
   { name: 'travel without units', rule: 'schema', patch: (f) => void delete limits(f).units },
+  { name: 'a spindle power of zero', rule: 'schema', patch: (f) => void (limits(f).spindlePower = 0) },
+  { name: 'a spindle power as text', rule: 'schema', patch: (f) => void (limits(f).spindlePower = '11') },
+  { name: 'a negative spindle torque', rule: 'schema', patch: (f) => void (limits(f).spindleTorque = -5) },
+  { name: 'a spindle torque that is null', rule: 'schema', patch: (f) => void (limits(f).spindleTorque = null) },
+  { name: 'an efficiency of zero', rule: 'schema', patch: (f) => void (limits(f).efficiency = 0) },
+  { name: 'an efficiency above 100', rule: 'schema', patch: (f) => void (limits(f).efficiency = 101) },
+  { name: 'an efficiency as text', rule: 'schema', patch: (f) => void (limits(f).efficiency = '80%') },
 ];
 
 // ---------------------------------------------------------------------------

@@ -156,6 +156,7 @@ function createFakeEditor(docs: DocumentStore): FakeEditor {
     reveal: never,
     cursor: (): CursorInfo | null => null,
     selectionLines: () => null,
+    selectionRange: () => null,
     selectedText: () => '',
     triggerAction: never,
     updateOptions: () => {},
@@ -164,6 +165,8 @@ function createFakeEditor(docs: DocumentStore): FakeEditor {
     onDidCreateModel: () => off(),
     onDidActivate: () => off(),
     onDidAttach: () => off(),
+    onDidRequestEditor: () => off(),
+    onWillReplaceAll: () => off(),
     model: never,
     editorInstance: never,
   };

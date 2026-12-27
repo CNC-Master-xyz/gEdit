@@ -1,0 +1,22 @@
+{
+  "$version": 1,
+  "id": "feed-per-tooth",
+  "title": "Feed from feed per tooth",
+  "group": "cutting",
+  "order": 20,
+  "fields": [
+    { "id": "fz", "label": "Feed per tooth", "unit": { "mm": "mm", "inch": "in" }, "decimals": { "mm": 3, "inch": 5 }, "min": 0, "state": "feed-per-tooth", "word": "feed-per-tooth" },
+    { "id": "z", "label": "Number of teeth", "kind": "integer", "decimals": 2, "min": 1 },
+    { "id": "n", "label": "Spindle speed", "unit": "rev/min", "decimals": 0, "min": 0, "state": "speed", "word": "speed", "limit": "spindle-speed" },
+    { "id": "vf", "label": "Feed per minute", "unit": { "mm": "mm/min", "inch": "in/min" }, "decimals": { "mm": 1, "inch": 2 }, "min": 0, "state": "feed-per-min", "word": "feed-per-min" }
+  ],
+  "result": "vf",
+  "solve": {
+    "any": {
+      "vf": "fz * z * n",
+      "fz": "vf / (z * n)",
+      "z": "vf / (fz * n)",
+      "n": "vf / (fz * z)"
+    }
+  }
+}

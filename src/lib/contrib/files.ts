@@ -21,8 +21,10 @@ import { asIcon } from '$lib/app/icons';
 import { files } from '$lib/app/fileOps';
 import { dialogs } from '$lib/app/dialogs';
 import { status } from '$lib/app/status';
+import { notifyContextChanged } from '$lib/app/registry/commands';
 import { filesStat } from '$lib/platform/commands';
 import { docs } from '$lib/stores/documents';
+import { pages } from '$lib/stores/pages';
 import { isTauriRuntime } from '$lib/utils/platform';
 import { t } from '$lib/i18n';
 import type { Contribution, Disposable, DocId } from '$lib/app/types';
@@ -254,6 +256,17 @@ function installWindowListeners(): Disposable {
 
 // ---------------------------------------------------------------------------
 
+/**
+ * `file.close`: the tab on show. With a page on show and no document named, that is the page, so
+ * Mod+W never closes the document under it. A tab bar passes the id of the document it means.
+ */
+function closeTab(arg: unknown): Promise<unknown> | void {
+  const id = docArg(arg);
+  const page = pages.getActiveId();
+  if (id === undefined && page !== null) return pages.close(page);
+  return once(() => files.close(id));
+}
+
 /** Every file command needs a document; only Save All is happy with a clean one. */
 const hasDoc = (c: { activeDocId: string | null }): boolean => c.activeDocId !== null;
 
@@ -315,8 +328,8 @@ export default {
       icon: asIcon(FileX),
       keys: 'Mod+W',
       global: true,
-      enabled: hasDoc,
-      run: (_c, arg) => once(() => files.close(docArg(arg))),
+      enabled: (c) => hasDoc(c) || pages.getActiveId() !== null,
+      run: (_c, arg) => closeTab(arg),
     },
     {
       id: 'file.reload',
@@ -361,7 +374,8 @@ export default {
   activate(): Disposable {
     // The window always holds a document, so the shell has something to render at once.
     if (docs.all().length === 0) files.newUntitled({ text: STARTER_TEXT });
-    const off = [installTitle(), installWindowListeners()];
+    // Close follows the page tabs, which the command context does not carry.
+    const off = [installTitle(), installWindowListeners(), pages.activeId.subscribe(() => notifyContextChanged())];
     return () => {
       for (const dispose of off.reverse()) dispose();
     };

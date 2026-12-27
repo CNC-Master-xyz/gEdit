@@ -1,0 +1,33 @@
+{
+  "$version": 1,
+  "id": "tapping-feed",
+  "title": "Tapping feed",
+  "group": "threads",
+  "order": 10,
+  "note": "In mm the thread is given by its pitch, in inch by its threads per inch.",
+  "fields": [
+    { "id": "n", "label": "Spindle speed", "unit": "rev/min", "decimals": 0, "min": 0, "state": "speed", "word": "speed", "limit": "spindle-speed" },
+    { "id": "p", "label": "Pitch, or threads per inch", "unit": { "mm": "mm", "inch": "threads/in" }, "decimals": { "mm": 4, "inch": 3 }, "min": 0 },
+    { "id": "vf", "label": "Feed per minute", "unit": { "mm": "mm/min", "inch": "in/min" }, "decimals": { "mm": 3, "inch": 4 }, "min": 0, "state": "feed-per-min", "word": "feed-per-min" }
+  ],
+  "result": "vf",
+  "solve": {
+    "mm": {
+      "vf": "n * p",
+      "n": "vf / p",
+      "p": "vf / n"
+    },
+    "inch": {
+      "vf": "n / p",
+      "n": "vf * p",
+      "p": "n / vf"
+    }
+  },
+  "outputs": [
+    { "id": "f", "label": "Feed per revolution", "unit": { "mm": "mm/rev", "inch": "in/rev" }, "decimals": { "mm": 4, "inch": 6 }, "word": "feed-per-rev" }
+  ],
+  "compute": {
+    "mm": { "f": "p" },
+    "inch": { "f": "1 / p" }
+  }
+}

@@ -39,6 +39,7 @@ export default {
     machines: 'Machines',
     /** M13 (P13; WP13.3 builds the page): your own profiles and code files. */
     profiles: 'Profiles',
+    materials: 'Materials',
     /** P4g (plan §6.9): the pages of the keys, the script packages and the configuration zip. */
     keyboard: 'Keyboard',
     packages: 'Packages',
@@ -57,6 +58,9 @@ export default {
     draftMessage: 'The machine you are adding or editing is not saved yet. Leave without saving it?',
     bothMessage:
       'The changes you made in Settings and the machine you are adding or editing are not saved. Leave without saving them?',
+    materialMessage: 'The material you are adding or editing is not saved yet. Leave without saving it?',
+    bothMaterialMessage:
+      'The changes you made in Settings and the material you are adding or editing are not saved. Leave without saving them?',
     ok: 'Discard changes',
   },
   resetFailed: 'The settings could not be reset',

@@ -1,0 +1,52 @@
+{
+  "$version": 1,
+  "id": "power-milling",
+  "title": "Power and torque, milling",
+  "group": "power",
+  "order": 10,
+  "note": "An estimate from one cutting force per material. A spindle has less power at low speed than its rated power, so the comparison with the machine is a rough check.",
+  "estimate": true,
+  "fields": [
+    { "id": "ap", "label": "Depth of cut", "unit": { "mm": "mm", "inch": "in" }, "min": 0 },
+    { "id": "ae", "label": "Width of cut", "unit": { "mm": "mm", "inch": "in" }, "min": 0 },
+    { "id": "vf", "label": "Feed per minute", "unit": { "mm": "mm/min", "inch": "in/min" }, "decimals": { "mm": 1, "inch": 2 }, "min": 0, "state": "feed-per-min", "word": "feed-per-min" },
+    { "id": "kc", "label": "Specific cutting force", "kind": "material", "unit": "N/mm²", "min": 0, "help": "Pick a material, or type the value. Always in N/mm², also in an inch program." },
+    { "id": "n", "label": "Spindle speed", "unit": "rev/min", "decimals": 0, "min": 0, "state": "speed", "word": "speed", "limit": "spindle-speed", "help": "Needed for the torque only." },
+    { "id": "p", "label": "Cutting power", "unit": "kW", "decimals": 2, "min": 0, "limit": "spindle-power", "atTool": true }
+  ],
+  "result": "p",
+  "solve": {
+    "mm": {
+      "p": "ap * ae * vf * kc / 60000000",
+      "ap": "p * 60000000 / (ae * vf * kc)",
+      "ae": "p * 60000000 / (ap * vf * kc)",
+      "vf": "p * 60000000 / (ap * ae * kc)"
+    },
+    "inch": {
+      "p": "(ap * 25.4) * (ae * 25.4) * (vf * 25.4) * kc / 60000000",
+      "ap": "p * 60000000 / ((ae * 25.4) * (vf * 25.4) * kc) / 25.4",
+      "ae": "p * 60000000 / ((ap * 25.4) * (vf * 25.4) * kc) / 25.4",
+      "vf": "p * 60000000 / ((ap * 25.4) * (ae * 25.4) * kc) / 25.4"
+    }
+  },
+  "outputs": [
+    { "id": "m", "label": "Torque", "unit": "Nm", "decimals": 2, "limit": "spindle-torque" },
+    { "id": "p_spindle", "label": "Power at the spindle", "unit": "kW", "decimals": 2, "limit": "spindle-power" },
+    { "id": "p_hp", "label": "Cutting power in hp", "unit": "hp", "decimals": 2, "atTool": true },
+    { "id": "p_spindle_hp", "label": "Power at the spindle in hp", "unit": "hp", "decimals": 2 },
+    { "id": "m_lbf", "label": "Torque in lbf·ft", "unit": "lbf·ft", "decimals": 2 }
+  ],
+  "compute": {
+    "mm": {
+      "m": "p * 9549 / n",
+      "p_spindle": "p / eff"
+    },
+    "inch": {
+      "m": "p * 9549 / n",
+      "p_spindle": "p / eff",
+      "p_hp": "p / 0.74569987158227",
+      "p_spindle_hp": "p / eff / 0.74569987158227",
+      "m_lbf": "p * 9549 / n / 1.3558179483314"
+    }
+  }
+}

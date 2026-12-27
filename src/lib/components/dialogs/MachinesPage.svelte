@@ -703,6 +703,7 @@
   import { codes } from '$lib/stores/codes';
   import { machines } from '$lib/stores/machines';
   import { profiles } from '$lib/stores/profiles';
+  import { offerDraft } from './draftHook';
   import { t } from '$lib/i18n';
   import { baseName } from '$lib/utils/platform';
 
@@ -733,10 +734,10 @@
   let profileStep = $state<Record<string, unknown> | null>(null);
   let draft = $state<Draft | null>(null);
   let busy = $state(false);
-  // A form is open: closing the dialog now would drop what was typed into it.
-  untrack(() => {
-    if (model !== undefined) model.hasDraft = () => draft !== null;
-  });
+  // A form is open: closing the dialog now would drop what was typed into it. The page is unmounted
+  // with its tab and the form with it, which is not asked about.
+  const takeBack = untrack(() => offerDraft(model, () => draft !== null));
+  $effect(() => takeBack);
   let form = $state<HTMLElement | undefined>(undefined);
 
 

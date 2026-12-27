@@ -192,6 +192,18 @@ export interface MachineLimits {
   spindle?: Record<string, number>;
   /** Travel per axis letter in machine coordinates, in `units` (a rotary axis in degrees). */
   travel?: Record<string, { min: number; max: number }>;
+  /**
+   * The rated power of the main spindle in kW. The calculator flags a power above it. As the two
+   * members below: always metric, whatever `units` says, and additive (`MACHINES_VERSION` stays 1).
+   */
+  spindlePower?: number;
+  /** The top torque of the main spindle in Nm. The calculator flags a torque above it. */
+  spindleTorque?: number;
+  /**
+   * The efficiency of the main spindle's drive in percent, above 0 and at most 100. With it the
+   * calculator shows the power at the spindle; without it a power is labelled "at the tool".
+   */
+  efficiency?: number;
 }
 
 /** Where one effective parameter came from. Shown next to every assumed value (AD-31). */

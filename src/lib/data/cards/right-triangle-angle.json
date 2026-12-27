@@ -1,0 +1,36 @@
+{
+  "$version": 1,
+  "id": "right-triangle-angle",
+  "title": "Right triangle from an angle and a side",
+  "group": "geometry",
+  "order": 20,
+  "note": "Give the angle and one side. When the longest side is the one you know, type it in its own field.",
+  "fields": [
+    { "id": "a", "label": "Angle", "unit": "°", "decimals": 3, "min": 0, "max": 90 },
+    { "id": "adj", "label": "Side next to the angle", "unit": { "mm": "mm", "inch": "in" }, "min": 0 },
+    { "id": "opp", "label": "Side opposite the angle", "unit": { "mm": "mm", "inch": "in" }, "min": 0 },
+    { "id": "hyp", "label": "Longest side, when it is the one you know", "unit": { "mm": "mm", "inch": "in" }, "min": 0 }
+  ],
+  "result": "opp",
+  "solve": {
+    "any": {
+      "opp": "adj * tan(a)",
+      "adj": "opp / tan(a)",
+      "a": "atan(opp / adj)"
+    }
+  },
+  "outputs": [
+    { "id": "c", "label": "Longest side", "unit": { "mm": "mm", "inch": "in" } },
+    { "id": "b", "label": "Other angle", "unit": "°", "decimals": 3 },
+    { "id": "opp_c", "label": "Opposite side, from the longest side", "unit": { "mm": "mm", "inch": "in" } },
+    { "id": "adj_c", "label": "Side next to the angle, from the longest side", "unit": { "mm": "mm", "inch": "in" } }
+  ],
+  "compute": {
+    "any": {
+      "c": "sqrt(adj * adj + opp * opp)",
+      "b": "90 - a",
+      "opp_c": "hyp * sin(a)",
+      "adj_c": "hyp * cos(a)"
+    }
+  }
+}

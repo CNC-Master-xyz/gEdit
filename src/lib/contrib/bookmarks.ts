@@ -45,6 +45,7 @@ import { editor } from '$lib/monaco/editorService';
 import { getMonaco } from '$lib/monaco/setup';
 import { docs } from '$lib/stores/documents';
 import { layout } from '$lib/stores/layout';
+import { pages } from '$lib/stores/pages';
 import { t } from '$lib/i18n';
 import type { CommandContext, Contribution, Disposable, DocId, Msg } from '$lib/app/types';
 
@@ -76,6 +77,8 @@ function step(dir: 1 | -1): void {
 function toggle(): void {
   const id = docs.getActiveId();
   if (id === null) return;
+  // The marks are in the editor: under a page tab nobody would see them change.
+  pages.hide();
   const before = bookmarks.lines(id).length;
   // The same limit as saving and Bookmark All Matches: a 201st bookmark is refused, and says so.
   if (bookmarks.toggle() === 'full') {
@@ -92,6 +95,7 @@ function toggle(): void {
 function clear(): void {
   const id = docs.getActiveId();
   if (id === null) return;
+  pages.hide();
   const count = bookmarks.lines(id).length;
   if (count === 0) {
     status.show(t('bookmarks.none'));
@@ -183,6 +187,7 @@ async function rename(arg?: unknown): Promise<void> {
 
 /** Bookmark All Matches: the focused find widget's search, all or nothing (§6.5 rule 6). */
 function addAllMatches(): void {
+  pages.hide();
   const answer = bookmarks.addAllMatches();
   if (answer.ok) {
     const count = answer.marked + answer.already;
@@ -264,7 +269,11 @@ export default {
       icon: asIcon(TextCursorInput),
       global: true,
       enabled: hasDocument,
-      run: (_context, arg) => rename(arg),
+      run: (_context, arg) => {
+        // A row of the panel names its bookmark; without one it is the cursor's line, which has to be seen.
+        if (arg === undefined) pages.hide();
+        return rename(arg);
+      },
     },
     {
       id: 'bookmark.addAllMatches',

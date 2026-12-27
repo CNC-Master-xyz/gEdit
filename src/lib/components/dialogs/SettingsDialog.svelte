@@ -91,6 +91,12 @@
   export const PROFILES_TAB: 'profiles' = 'profiles';
 
   /**
+   * The Materials page (the calculator's table of specific cutting forces, `materials.json`):
+   * records in a file of their own, like the machines, so it is a tab of its own.
+   */
+  export const MATERIALS_TAB: 'materials' = 'materials';
+
+  /**
    * The Keyboard, Packages and Configuration pages (P4g, plan §6.9). Like Machines and Profiles
    * they are not settings categories: each edits a file or a folder of its own (`keybindings.json`,
    * `<config>/packages`, the configuration zip), acts at once, and has no Save of this dialog's.
@@ -106,6 +112,7 @@
     | SettingCategory
     | typeof MACHINES_TAB
     | typeof PROFILES_TAB
+    | typeof MATERIALS_TAB
     | typeof KEYBOARD_TAB
     | typeof PACKAGES_TAB
     | typeof CONFIGURATION_TAB;
@@ -114,6 +121,7 @@
   export const PAGE_TABS: readonly DialogTab[] = [
     MACHINES_TAB,
     PROFILES_TAB,
+    MATERIALS_TAB,
     KEYBOARD_TAB,
     PACKAGES_TAB,
     CONFIGURATION_TAB,
@@ -126,12 +134,12 @@
   }
 
   /**
-   * The page list in groups, so ten pages read as four short lists: what the editor does,
+   * The page list in groups, so eleven pages read as four short lists: what the editor does,
    * what describes the machine and its dialect, what extends gEdit, and gEdit itself.
    */
   const TAB_GROUPS: readonly { id: string; tabs: readonly DialogTab[] }[] = [
     { id: 'general', tabs: ['appearance', 'editor', 'assistance', 'files'] },
-    { id: 'machines', tabs: [MACHINES_TAB, PROFILES_TAB] },
+    { id: 'machines', tabs: [MACHINES_TAB, PROFILES_TAB, MATERIALS_TAB] },
     { id: 'extensions', tabs: ['scripts', PACKAGES_TAB] },
     { id: 'program', tabs: [KEYBOARD_TAB, CONFIGURATION_TAB] },
   ];
@@ -178,12 +186,14 @@
     };
   }
 
-  /** What would be lost by leaving: values changed on a settings page, an unfinished machine form. */
+  /** What would be lost by leaving: values changed on a settings page, an unfinished machine or material form. */
   export interface LeaveState {
     values: boolean;
     draft: boolean;
     /** The file of a profile form that has unsaved changes (Profiles page), else null or left out. */
     profile?: string | null;
+    /** A material form is open (Materials page). */
+    material?: boolean;
   }
 
   /** The question to ask for `state`, or null when nothing would be lost. Wording after the template manager's. */
@@ -192,13 +202,16 @@
     translate: Translate,
   ): { title: string; message: string; ok: string } | null {
     const profile = state.profile ?? null;
-    if (!state.values && !state.draft && profile === null) return null;
+    const material = state.material ?? false;
+    if (!state.values && !state.draft && !material && profile === null) return null;
     return {
       title: translate('settings.leave.title'),
       message:
         profile !== null
           ? translate(state.values ? 'profileForm.leave.withSettings' : 'profileForm.leave.message', { name: profile })
-          : state.values
+          : material
+            ? translate(state.values ? 'settings.leave.bothMaterialMessage' : 'settings.leave.materialMessage')
+            : state.values
             ? state.draft
               ? translate('settings.leave.bothMessage')
               : translate('settings.leave.valuesMessage')
@@ -218,11 +231,12 @@
   }
 
   /**
-   * May the dialog change from tab `from` to tab `to`? Only the Machines page holds something
-   * a tab change would lose: it is unmounted when another tab is shown, and with it a
-   * half-filled machine form. So a change away from Machines asks while the form is open
-   * (`draft`); every other change, and a click on the tab that is already shown, is free
-   * (B1 A9, the open point of A4). The settings values are kept across tabs and are not asked about.
+   * May the dialog change from tab `from` to tab `to`? The Machines and Materials pages (and,
+   * through `profile`, the Profiles page) hold something a tab change would lose: a page is
+   * unmounted when another tab is shown, and with it a half-filled form. So a change away from
+   * one of them asks while its form is open (`draft` for a machine, `material`); every other
+   * change, and a click on the tab that is already shown, is free (B1 A9, the open point of A4).
+   * The settings values are kept across tabs and are not asked about.
    */
   export async function mayChangeTab(
     from: DialogTab,
@@ -231,10 +245,12 @@
     confirm: (o: { title: string; message: string; ok: string; kind: 'warning' }) => Promise<boolean>,
     translate: Translate,
     profile: string | null = null,
+    material = false,
   ): Promise<boolean> {
     if (to === from) return true;
     // The Profiles page holds the same kind of thing: an inline form with changes not saved.
     if (from === PROFILES_TAB && profile !== null) return mayLeave({ values: false, draft: false, profile }, confirm, translate);
+    if (from === MATERIALS_TAB && material) return mayLeave({ values: false, draft: false, material }, confirm, translate);
     if (from !== MACHINES_TAB || !draft) return true;
     return mayLeave({ values: false, draft: true }, confirm, translate);
   }
@@ -575,6 +591,7 @@
   import Modal from '$lib/components/common/Modal.svelte';
   import MachinesPage, { type MachinesModel } from '$lib/components/dialogs/MachinesPage.svelte';
   import ProfilesPage, { type ProfilesModel } from '$lib/components/dialogs/ProfilesPage.svelte';
+  import MaterialsPage, { type MaterialsModel } from '$lib/components/dialogs/MaterialsPage.svelte';
   import KeyboardPage from '$lib/components/dialogs/KeyboardPage.svelte';
   import PackagesPage from '$lib/components/dialogs/PackagesPage.svelte';
   import ConfigurationPage from '$lib/components/dialogs/ConfigurationPage.svelte';
@@ -631,6 +648,8 @@
         return t('settings.categories.machines');
       case PROFILES_TAB:
         return t('settings.categories.profiles');
+      case MATERIALS_TAB:
+        return t('settings.categories.materials');
       case KEYBOARD_TAB:
         return t('settings.categories.keyboard');
       case PACKAGES_TAB:
@@ -693,6 +712,8 @@
   const machinesModel: MachinesModel = { hasDraft: () => false };
   /** The same for the Profiles page: an inline profile form with changes that are not saved. */
   const profilesModel: ProfilesModel = { hasDraft: () => false, draftName: () => null };
+  /** The same for the Materials page: a material that is being added or edited. */
+  const materialsModel: MaterialsModel = { hasDraft: () => false };
 
   /** What closing now would lose. The machine form lives in the page, which is only mounted on its tab. */
   function leaveState(): LeaveState {
@@ -700,6 +721,7 @@
       values: !readOnly && (Object.keys(changedValues(current, get(settings.values))).length > 0 || colorsChanged()),
       draft: machinesModel.hasDraft(),
       profile: profilesModel.draftName(),
+      material: materialsModel.hasDraft(),
     };
   }
 
@@ -776,16 +798,21 @@
 
   async function selectCategory(category: DialogTab): Promise<void> {
     if (changingTab) return;
-    // The ordinary change happens at once; only a change away from an open machine or profile form asks.
+    // The ordinary change happens at once; only a change away from an open machine, profile or material form asks.
     const profile = profilesModel.draftName();
-    if (category === active || (active !== MACHINES_TAB && active !== PROFILES_TAB) || (!machinesModel.hasDraft() && profile === null)) {
+    const material = materialsModel.hasDraft();
+    if (
+      category === active ||
+      (active !== MACHINES_TAB && active !== PROFILES_TAB && active !== MATERIALS_TAB) ||
+      (!machinesModel.hasDraft() && profile === null && !material)
+    ) {
       active = category;
       focusActiveTab();
       return;
     }
     changingTab = true;
     try {
-      if (await mayChangeTab(active, category, machinesModel.hasDraft(), (o) => dialogs.confirm(o), t, profile)) active = category;
+      if (await mayChangeTab(active, category, machinesModel.hasDraft(), (o) => dialogs.confirm(o), t, profile, material)) active = category;
     } finally {
       changingTab = false;
     }
@@ -977,9 +1004,14 @@
 
   async function save(): Promise<void> {
     if (blocked || readOnly || busy) return;
-    // Save writes the settings and closes; a machine form that is still open would go with
+    // Save writes the settings and closes; a form of a page that is still open would go with
     // it, so that is asked about first (the values are what the user is saving).
-    if (!(await askToLeave({ values: false, draft: machinesModel.hasDraft(), profile: profilesModel.draftName() }))) return;
+    const forms = {
+      draft: machinesModel.hasDraft(),
+      profile: profilesModel.draftName(),
+      material: materialsModel.hasDraft(),
+    };
+    if (!(await askToLeave({ values: false, ...forms }))) return;
     const patch: Partial<Settings> = changedValues(current, get(settings.values));
     if (colorsChanged()) patch['appearance.roleColors'] = $state.snapshot(colors);
     if (Object.keys(patch).length === 0) {
@@ -1159,6 +1191,8 @@
           <MachinesPage model={machinesModel} />
         {:else if active === PROFILES_TAB}
           <ProfilesPage model={profilesModel} />
+        {:else if active === MATERIALS_TAB}
+          <MaterialsPage model={materialsModel} />
         {:else if active === KEYBOARD_TAB}
           <KeyboardPage />
         {:else if active === PACKAGES_TAB}

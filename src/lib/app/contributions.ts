@@ -10,6 +10,7 @@
 
 import { commands } from '$lib/app/registry/commands';
 import { keybindingRemovals } from '$lib/app/registry/keybindings';
+import { pageRegistry } from '$lib/app/registry/pages';
 import { panels } from '$lib/app/registry/panels';
 import { ribbon } from '$lib/app/registry/ribbon';
 import { statusItems } from '$lib/app/registry/statusItems';
@@ -34,6 +35,7 @@ async function register(c: Contribution): Promise<Disposable[] | undefined> {
     if (c.ribbon?.length) local.push(ribbon.add(c.ribbon));
     for (const g of c.ribbonGroups ?? []) local.push(ribbon.addGroup(g));
     for (const p of c.panels ?? []) local.push(panels.add(p));
+    for (const p of c.pages ?? []) local.push(pageRegistry.add(p));
     for (const s of c.statusItems ?? []) local.push(statusItems.add(s));
     if (c.keybindingRemovals?.length) local.push(keybindingRemovals.add(c.keybindingRemovals));
     const activated = await c.activate?.();

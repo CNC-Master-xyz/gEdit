@@ -666,11 +666,24 @@ pub fn machine_motion(ctx: &Json) -> Option<&Json> {
     }
 }
 
+/// The members of a limits block that only the app's calculator reads.
+const CALCULATOR_LIMITS: [&str; 3] = ["spindlePower", "spindleTorque", "efficiency"];
+
 /// The machine's limits block (`context.machine.limits`), or `None`.
+///
+/// A block that holds only what the calculator reads (with or without `units`) says nothing
+/// about a top speed or a travel: it counts as none, so no command reports one as not set.
 pub fn machine_limits(ctx: &Json) -> Option<&Json> {
     let value = ctx.get("machine").get("limits");
     match value.as_obj() {
-        Some(obj) if !obj.is_empty() => Some(value),
+        Some(obj) if !obj.is_empty() => {
+            let for_calculator = |key: &str| CALCULATOR_LIMITS.contains(&key);
+            let calculator_only = obj.iter().any(|(key, _)| for_calculator(key))
+                && obj
+                    .iter()
+                    .all(|(key, _)| key == "units" || for_calculator(key));
+            (!calculator_only).then_some(value)
+        }
         _ => None,
     }
 }

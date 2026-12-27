@@ -199,6 +199,45 @@ export function machinesOpenFile(): Promise<string> {
   return invoke<string>('machines_open_file');
 }
 
+/** The answer of `materials_load`. */
+export interface MaterialsLoad {
+  /** The contents of `<config>/materials.json`; `{}` when there is none or it cannot be used. */
+  materials: Record<string, unknown>;
+  /** English detail for a file that could not be used, or that a newer gEdit wrote. */
+  error: string | null;
+  /** There is no file yet: the starter list applies. */
+  missing: boolean;
+  /** The path of the file, to tell it from other documents; knowing it grants nothing. */
+  path: string;
+}
+
+/**
+ * The materials table (docs/planning/calculator.md). Read when the picker or the page is first
+ * shown, not with `config_load`. Never rejects for a broken file: `error` says what is wrong.
+ */
+export function materialsLoad(): Promise<MaterialsLoad> {
+  return invoke<MaterialsLoad>('materials_load');
+}
+
+/**
+ * Replaces `<config>/materials.json` with `materials` — the whole file each time; Rust stamps
+ * `MATERIALS_VERSION`. An unusable previous file is kept as `materials.json.bak`; a file of a
+ * newer gEdit is never written.
+ */
+export function materialsSave(materials: Record<string, unknown>): Promise<void> {
+  return invoke<void>('materials_save', { materials });
+}
+
+/** Removes the file after keeping a copy beside it, so the starter list applies again; answers the copy's name. */
+export function materialsReplace(): Promise<string | null> {
+  return invoke<string | null>('materials_replace');
+}
+
+/** Grants the materials file to the fs scope and answers its path, so it can be opened as a document. */
+export function materialsOpenFile(): Promise<string> {
+  return invoke<string>('materials_open_file');
+}
+
 /**
  * M6, AD-20. Tells the backend whether any document has unsaved changes.
  *
@@ -836,7 +875,7 @@ export interface ConfigRefusal {
 /** What an import does to a file. */
 export type ConfigFileAction = 'new' | 'replace' | 'same';
 
-/** One line inside a file: a settings key or a machine, as text. */
+/** One line inside a file: a settings key, a machine or a material, as text. */
 export interface ConfigImportItem {
   label: string;
   from: string | null;
@@ -852,7 +891,7 @@ export interface ConfigImportFile {
   notes: string[];
 }
 
-/** `settings`, `keys`, `machines`, `profiles`, `codes`, `scripts` or `package:<name>`. */
+/** `settings`, `keys`, `machines`, `materials`, `profiles`, `codes`, `scripts` or `package:<name>`. */
 export interface ConfigImportGroup {
   id: string;
   /** Holds a script: the import needs the user's trust. */

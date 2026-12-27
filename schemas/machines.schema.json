@@ -1135,7 +1135,7 @@
     },
     "limits": {
       "title": "Limits",
-      "description": "What the machine may not exceed: the top speed of each spindle and the travel of each axis.",
+      "description": "What the machine may not exceed: the top speed of each spindle and the travel of each axis, and for the calculator the power and torque of the main spindle.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -1161,6 +1161,25 @@
             "exclusiveMinimum": 0,
             "maximum": 200000
           }
+        },
+        "spindlePower": {
+          "title": "Spindle power",
+          "description": "The rated power of the main spindle in kW, above 0. Always kW, whatever the units say.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "spindleTorque": {
+          "title": "Spindle torque",
+          "description": "The most torque of the main spindle in Nm, above 0. Always Nm, whatever the units say.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "efficiency": {
+          "title": "Efficiency",
+          "description": "How much of the drive's power reaches the tool, in percent: above 0 and at most 100.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
         },
         "travel": {
           "title": "Travel",

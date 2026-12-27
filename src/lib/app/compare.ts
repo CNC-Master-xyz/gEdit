@@ -81,6 +81,7 @@ import { filesStat } from '$lib/platform/commands';
 import { isTauriRuntime } from '$lib/utils/platform';
 import { docs as appDocs } from '$lib/stores/documents';
 import { layout as appLayout } from '$lib/stores/layout';
+import { pages as appPages } from '$lib/stores/pages';
 import { machines as appMachines } from '$lib/stores/machines';
 import { codes as appCodes } from '$lib/stores/codes';
 import { modal as appModal } from '$lib/app/modalService';
@@ -137,6 +138,7 @@ import type {
   DocId,
   DocMeta,
   DocumentStore,
+  EditorService,
   FileOps,
   LayoutStore,
   ProfileRegistry,
@@ -1752,6 +1754,28 @@ export function createCompareService(deps: CompareDeps): CompareController {
   };
 }
 
+/**
+ * The editors are built again a moment after the overlay closes (`attachGroup`); the first one
+ * that ends up with the text focus ends the wait, and nothing waits for ever. Under a page tab
+ * (a compared document was closed there) nothing is focused: asking would put the page away.
+ */
+export function focusEditorOnceAttached(
+  target: Pick<EditorService, 'onDidAttach' | 'focus' | 'hasFocus'>,
+  underPage: () => boolean,
+): void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const listener = target.onDidAttach(() => {
+    if (underPage()) return;
+    target.focus();
+    if (target.hasFocus()) stop();
+  });
+  function stop(): void {
+    listener();
+    clearTimeout(timer);
+  }
+  timer = setTimeout(stop, 2000);
+}
+
 /** The application-wide compare service. */
 export const compareController: CompareController = createCompareService({
   docs: appDocs,
@@ -1791,18 +1815,7 @@ export const compareController: CompareController = createCompareService({
     write: (memo) => appUiState.setLastParams(COMPARE_MEMO_KEY, memo as Record<string, unknown>),
   },
   focusEditorWhenBack() {
-    // The editors are built again a moment after the overlay closes (`attachGroup`); the first
-    // one that ends up with the text focus ends the wait, and nothing waits for ever.
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const listener = appEditor.onDidAttach(() => {
-      appEditor.focus();
-      if (appEditor.hasFocus()) stop();
-    });
-    function stop(): void {
-      listener();
-      clearTimeout(timer);
-    }
-    timer = setTimeout(stop, 2000);
+    focusEditorOnceAttached(appEditor, () => appPages.getActiveId() !== null);
   },
 });
 
