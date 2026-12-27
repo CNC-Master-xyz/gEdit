@@ -1507,6 +1507,18 @@ exports[`generateGrammar > heidenhain-iso: is stable 1`] = `
         ],
       ],
       [
+        "(FUNCTION)(\\s+)(FILE)(\\s+)((?:COPY|MOVE|DELETE))(\\s+)([^\\s;*](?:[^;*]*?[^\\s;*])?)(?=\\s*(?:[;*]|$))",
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+        ],
+      ],
+      [
         "([=*/^(,+-])(\\s*)((?:SQ))(\\s*)((?:\\d+[.,]?\\d*|[.,]\\d+))",
         [
           "operator",
@@ -1768,6 +1780,18 @@ exports[`generateGrammar > heidenhain-klartext: is stable 1`] = `
       [
         "(SEL)(\\s+)((?:CYCLE|TABLE|PATTERN|CORR-TABLE))(\\s+)([^\\s;~"]+)",
         [
+          "",
+          "",
+          "",
+          "",
+          "",
+        ],
+      ],
+      [
+        "(FUNCTION)(\\s+)(FILE)(\\s+)((?:COPY|MOVE|DELETE))(\\s+)([^\\s;](?:[^;]*?[^\\s;])?)(?=\\s*(?:;|$))",
+        [
+          "",
+          "",
           "",
           "",
           "",

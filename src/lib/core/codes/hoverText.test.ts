@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { compileProfile } from '$lib/core/profiles/compile';
 import { t } from '$lib/i18n';
 import { CALCULATOR, IS_B, hoverIn, openDoc, preset, read, writtenOf } from '../../../../tests/unit/helpers/hoverDoc';
+import { viewOf } from '../../../../tests/unit/helpers/inspectView';
 import { loadCodeDb } from './load';
 import { lookupCode } from './lookup';
 import { codeAddressesOf, escapeMarkdown, hoverAt, hoverTarget, hoverText, type WaitCodeLookup } from './hoverText';
@@ -987,5 +988,19 @@ describe('a machine with extra axes and builder codes (P4.43b)', async () => {
 
   it('is said in a message the catalog has', () => {
     for (const key of ['machines.extra.builderCode', 'machines.extra.axisLinear', 'machines.extra.axisRotary']) expect(t(key)).not.toBe(key);
+  });
+});
+
+describe('the angle behind an oriented spindle', () => {
+  // CNC 8065 programming manual, p. 124 and 126; Sinumerik 810M programming guide, 2003, p. 104-106.
+  it.each([
+    ['fagor-8065', 'M19 S45', 'S45'],
+    ['fagor-8065', 'S45 M19', 'S45'],
+    ['fagor-8065', 'M19 S1=45', 'S1='],
+    ['sinumerik-mill', 'M19 S2=45', 'S2='],
+    ['sinumerik-mill', 'S45 M19', 'S45'],
+  ])('%s: %s', (profile, line, at) => {
+    const { cp, db } = viewOf(profile);
+    expect(hoverAt(line, line.indexOf(at), cp, db, t)?.markdown).toContain('Spindle angle in degrees');
   });
 });

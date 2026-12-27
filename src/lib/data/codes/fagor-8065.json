@@ -2579,7 +2579,14 @@
       "ownWordsBefore": true,
       "review": "pending",
       "label": "Spindle orientation",
-      "description": "Turns the spindle to an angle and holds it. S in this block is the angle and no speed. S.POS= gives the speed of this turn. A point and a spindle name tie it to one spindle, as M3.S1."
+      "description": "Turns the spindle to an angle and holds it. S in this block is the angle and no speed. S.POS= gives the speed of this turn. A point and a spindle name tie it to one spindle, as M3.S1.",
+      "params": [
+        {
+          "address": "S",
+          "label": "Spindle angle in degrees",
+          "unit": "angle"
+        }
+      ]
     },
     {
       "code": "M6",

@@ -1371,6 +1371,7 @@
       "code": "G65",
       "group": "nonmodal",
       "wordsAreData": true,
+      "ratesFor": "macro",
       "call": true,
       "alone": true,
       "requires": [
@@ -1398,6 +1399,7 @@
       "group": "macro",
       "modal": true,
       "wordsAreData": true,
+      "ratesFor": "macro",
       "requires": [
         "P"
       ],

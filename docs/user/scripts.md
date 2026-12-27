@@ -546,10 +546,13 @@ shows the offsets each station was called with (`01, 11`) — so a station used 
 different offsets is one row and tells you both. On a Fanuc lathe, `T0100` (and, with no
 machine, the five-digit `T12000`; on a 3 + 2 machine `T12300`), which cancels the offset rather
 than changing the tool, is not a call, unless the block also writes `M6` (`M06 T21000` loads
-tool 21); a `T` in a block with a three-digit `G` code (`G183 Z-5. T5 F20`) is not a call
-either; on an Okuma, `T0100` is station 1 with offset 00, and only station `00` (`T0001`) is
-no tool. A six-digit Okuma `T010203` is nose-radius set 01, station 02 and offset 03, and a
-`T` inside a cycle block only switches the offset. On an Okuma lathe with a tool changer the
+tool 21); a `T` in a machining block with a three-digit `G` code (`G183 Z-5. T5 F20`) is not a call
+either, and the list says so when it names another tool. Without an axis word (`G180 T0202`) the
+list cannot know whether the block calls a tool: it says that it cannot read the tool there, and
+the feeds and speeds behind it are in no tool's row; on an Okuma, `T0100` is station 1 with offset 00, and only station `00` (`T0001`) is
+no tool. A six-digit Okuma `T010203` is nose-radius set 01, station 02 and offset 03, and the
+`T` of `G73` and `G74` only switches the offset; beside another cycle code (`G180 T0202`) the list
+says that it cannot read the tool. On an Okuma lathe with a tool changer the
 words `TL=`, `TD=` and `TS=` are calls too; `TG=`, `TDG=` and `TSG=` call a tool group, and
 the list then warns that it cannot name the tool, as it does for a `T` and a `TL=` in one
 block ([dialects.md](dialects.md#the-okuma-osp-lathe-profile)). A Sinumerik `T` carries no offset, so its
@@ -564,11 +567,11 @@ On an Okuma machining centre the tool is the `T` in the `M06` block, or the last
 a `T` alone only prepares the next tool.
 
 On a Brother program the tool is the `T` in the `G100` or `M6` block, or the last one before it.
+`L` in that block names the tool after it, so a later change without `T` is that tool; `L0`
+unloads.
 
 On Fagor it is the `T` in the `M6` block, or the last one before it. A tool change in a stored text
 (`"NAME"`), in a called program or by `#ROTATEMZ` is not seen.
-`L` in that block names the tool after it, so a later change without `T` is that tool; `L0`
-unloads.
 
 On a Sinumerik milling program the tool is the `T` before `M6`, or, on a machine set to
 change the tool by `T` alone, every `T`
@@ -587,9 +590,20 @@ no mark. A feed after a Sinumerik `G931` is a travel time and is left out of the
 with a note.
 
 A speed or feed written **before** the turret indexes (`G97 S1500 M03`, then `T0202`)
-belongs to the new tool: a value counts for the tool that moves next. A dwell is in no range,
+belongs to the new tool: a value counts for the tool that moves next. Only a tool that has not
+moved since its own call keeps what stands behind that call (`T5 M6`, `S500 M3`, then `T6 M6`:
+the 500 is the speed of T5). A dwell is in no range,
 and neither is a driven tool's `SB=` or a numbered spindle's `S3=`: the speed column is the
-plain `S` of the main spindle, so a driven tool shows no speed of its own.
+plain `S` of the main spindle, so a driven tool shows no speed of its own. On Sinumerik and
+Fagor an `S` beside `M19` is the angle the spindle turns to and no speed; one with the number of
+a spindle (`M19 S2=45`) is named under the table.
+
+The `S` and `F` of a macro call (`G65 P9010 S600`, `G66`) are values for the macro and no speed or
+feed of a tool: they are in no row. One line under the table says how many such blocks there are
+and where the first is. A `T` in such a call is still read as a tool word, and a line says so.
+
+A speed by a parameter or a calculation (`S#5`, `SQ5`, `S=R5*2`) has a value only when the program
+runs. It is not in the range, and a line under the table names it.
 
 A range is in one unit: the one the control starts in — per revolution on a lathe, marked
 `/rev` — or, for a tool with no value in that unit, the one it has (`/tooth` and `surface`
@@ -1071,7 +1085,8 @@ replaced by a typical one. Fill the machine's Motion data in once and the form i
   revolution is multiplied by the spindle speed in force. Under **constant surface speed**
   (`G96`) the speed follows the diameter along the move, held by the clamp in force
   (`G50 S`, `LIMS=`) or else by the machine's top spindle speed; the move is split where the
-  clamp starts to hold. A move in inverse time (`G93`) takes 1 / F minutes. On Sinumerik `G931`
+  clamp starts to hold. A move that stays at diameter 0 with neither of the two has no speed gEdit
+  could take, so it is not estimated and listed. A move in inverse time (`G93`) takes 1 / F minutes. On Sinumerik `G931`
   (a feed given as the **travel time**) a block takes F seconds as written; if the length
   divided by that time is above the top feed, the move takes the length divided by the top
   feed instead.

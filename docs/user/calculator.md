@@ -676,9 +676,10 @@ In the reading of the program that the calculator builds on:
 - **`M103 F20`** in Klartext is a percentage. The calculator sends it as a plain number and writes no
   card feed there. gEdit still keeps it as the last feed, so **Use State at Cursor** fills no feed until
   the program has the next one.
-- **Arguments of a macro** (Fanuc `G65 P9010 S5 F3.`, Mazak `G136 S5`). gEdit keeps them as the speed
-  and feed in force. The calculator sends them as plain numbers, **Use State at Cursor** fills nothing
-  from them, and a card speed or feed is **refused** there. A number from the input line is written.
+- **Arguments of a macro** (Fanuc `G65 P9010 S5 F3.`, Mazak `G136 S5`). They are no speed and no feed:
+  the speed and the feed written above the call stay in force, and **Use State at Cursor** fills those.
+  What the macro itself sets, gEdit does not know. The calculator sends the arguments as plain numbers,
+  and a card speed or feed is **refused** there. A number from the input line is written.
 
 In writing:
 

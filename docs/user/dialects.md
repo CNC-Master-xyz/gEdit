@@ -438,7 +438,7 @@ columns as the turning one, with the differences in
 | Words | separated by spaces in the manual's own examples; gEdit also reads them packed | separated by spaces; gEdit also reads them packed | separated by spaces; packed single-letter words (`G1X10`) are read too |
 | Variables | `V1`…, system variables such as `VZOFZ`, and names of the program's own (`DIA1`) | `VC1`…, system variables such as `VZOFZ[1]`, and names of the program's own | `R1`…, `$` system variables (`$AA_IM[X]`), `DEF` variables and other names |
 | Continuation | a line that starts with `$` continues the block above it | a line that starts with `&` or `$` continues the block above it | — |
-| Tool call | the `T` word alone: three or four digits (station, offset; `T100` is station 1), or six (nose-radius set, station, offset), with three-digit offsets as a machine choice; not a `T` inside a cycle block, not station `00`; on a lathe with a tool changer also `TL=`, `TD=` and `TS=` | `T` (up to four digits) prepares the next tool, `M06` changes it | every `T` word except `T0`: `T3`, `T="NAME"`, `T1=5` for spindle 1; never a `T` inside a string. With tool management on, `T=5` is a magazine location, which gEdit shows as tool 5 |
+| Tool call | the `T` word alone: three or four digits (station, offset; `T100` is station 1), or six (nose-radius set, station, offset), with three-digit offsets as a machine choice; not the `T` of `G73` and `G74`, not station `00`; beside another cycle code (`G71`, `G180` …) gEdit cannot say whether it calls a tool and shows it as one it cannot read; on a lathe with a tool changer also `TL=`, `TD=` and `TS=` | `T` (up to four digits) prepares the next tool, `M06` changes it | every `T` word except `T0`: `T3`, `T="NAME"`, `T1=5` for spindle 1; never a `T` inside a string. With tool management on, `T=5` is a magazine location, which gEdit shows as tool 5 |
 | Axes | `X` `Z` `C` `Y`; `X` is a diameter, in incremental mode too. `U` and `W` are finish allowances, not incremental moves | `X` `Y` `Z` `A` `B` `C` `U` `V` `W`; no diameter axis | `X` `Z` `C` `Y`; `X` is a diameter while diameter programming is on, which is how a program is assumed to start |
 | Program start / end | `O` plus up to four letters or digits, on a line of its own / `M02`, `M30`, and `RTS` for a subprogram | `O` plus up to four letters or digits, on a line of its own / `M02`, `M30`, and `RTS` for a subprogram | the `%_N_NAME_MPF` or `%NAME_MPF` header or `PROC name` / `M30`, `M2`, and `M17` or `RET` for a subprogram |
 | Renumber defaults | start 10, step 10, no padding, at most 9999 and then it stops, restart at each `O` program, skip `$`, `%`, `O` and comment lines; a name such as `NLAP1` is never renumbered | start 10, step 10, no padding, at most 99999 and then it stops, restart at each `O` program, skip `$`, `&`, `%`, `O` and comment lines | start 10, step 10, no padding, at most 2147483647 (the control's limit) and then it stops (the control wants every number once), restart at each program start, skip `%`, `;`, `PROC`, `DEF` and `EXTERN` lines; a label is never renumbered |
@@ -874,9 +874,11 @@ A word whose offset digits are all zero — the `T0100` in a retract block, the 
 five-digit post — cancels the offset rather than changing the tool, and is left out of the
 program map, out of `F7` tool-change navigation and out of the tool list. There are two
 exceptions that hold on every reading. **A zero offset next to `M6` is a tool change**: on a
-mill-turn, `M06 T21000` loads tool 21 into the milling spindle. And **a block with a
-three-digit `G` code has no tool change**: in `G183 Z-5. T5 F20` the `T` is a parameter of the
-builder's cycle, not a tool. The control's own three-digit codes (`G107`, `G112`, `G113`,
+mill-turn, `M06 T21000` loads tool 21 into the milling spindle. And **a machining block
+with a three-digit `G` code has no tool change**: in `G183 Z-5. T5 F20` the `T` is a parameter of
+the builder's cycle, not a tool. Without an axis word (`G180 T0202`) only the machine's own manual
+says whether the `T` calls a tool: unless it names the tool in use, the program map and the Tool
+List show it as a tool they cannot read. The control's own three-digit codes (`G107`, `G112`, `G113`,
 `G250`, `G251`, the aliases of `G07.1`, `G12.1`, `G13.1`, `G50.2` and `G51.2`) are not builder
 cycles: in `G112 T0101` the `T` is still a tool change. A `T` word of six or more digits satisfies none of these forms
 and is left as it is. A word whose tool part is all zeros (`T00100`, `T0001`; under the 2 + 3
@@ -995,7 +997,7 @@ the status bar and choose this one, or choose a
 - **`X` is a diameter**, `U`, `W`, `V` and `H` are increments of `X`, `Z`, `Y` and `C`. `I`, `K`
   and `R` are radius values.
 - **Upper turret:** the `T` words in front of `M6` change the tool. The first is the tool, the
-  second the next one, `D` the offset: `T001T002M6 D001`. `T000` as the second fetches none.
+  second the next one, `D` the offset, which the Tool List shows with the tool: `T001T002M6 D001`. `T000` as the second fetches none.
 - **Lower turret:** the `T` word alone, tool and offset: `T0101`, or `T001001` on a machine set to
   three and three digits.
 - **Two turrets in one file:** `G109 L1` starts the part of the upper turret, `G109 L2` that of the
@@ -1273,7 +1275,7 @@ and offer **Change Dialect…**.
 | | |
 |---|---|
 | **Reading** | Colouring, code help, the inspector and the program map (the parts that start with `%`, comments and messages, `[NAME]` labels, calls, stops and ends) |
-| **Tool List** | The `T` of the `M6` block, or the last `T` before it, with feed and speed. It does not see a tool change inside a stored text (`"NAME"`), inside a called program, or by `#ROTATEMZ`. The words behind `#PCALL`, `#MCALL`, `#PROBE` and `G180` to `G189`, and the point numbers of `G160` to `G165`, are no tool, no feed and no speed, and the `S` of `M19` and the `S` behind `G72`, `G74`, `G112`, `G130`, `G132` and `G174` is no speed. An `S` in front of these `G` functions is the spindle speed, and so is an `S` beside `G92`. The `S` in a block with `G192` is the speed limit: the list leaves it out and says so, also when a speed stands in front of `G192`. **Limit:** a spindle word with a number beside `M19` (`M19 S1=45`) is listed as a speed, although it is an angle |
+| **Tool List** | The `T` of the `M6` block, or the last `T` before it, with feed and speed. It does not see a tool change inside a stored text (`"NAME"`), inside a called program, or by `#ROTATEMZ`. The words behind `#PCALL`, `#MCALL`, `#PROBE` and `G180` to `G189`, and the point numbers of `G160` to `G165`, are no tool, no feed and no speed, and the `S` of `M19` and the `S` behind `G72`, `G74`, `G112`, `G130`, `G132` and `G174` is no speed. An `S` in front of these `G` functions is the spindle speed, and so is an `S` beside `G92`. The `S` in a block with `G192` is the speed limit: the list leaves it out and says so, also when a speed stands in front of `G192`. A spindle word with a number beside `M19` (`M19 S1=45`) is an angle too: the list leaves it out and says so |
 | **Renumber** | Numbers the blocks and changes the numbers behind `$GOTO`, `#ABORT` and in `#RPT [N30,N40]` with them. See [below](#fagor-block-numbers) |
 | **Remove Block Numbers** | Removes the numbers and keeps every one that a jump, a repeat or `#ABORT` names. A number with a colon (`N90:`) goes too when nothing names it |
 | **Check Program** | Part of it: `$` words in pairs, `#COMMENT BEGIN` and `END` in pairs, jump targets (a target of `$GOTO` or `#ABORT` needs its colon; a target of `#ABORT` whose number stands in two parts of the file is a note), brackets, the program frame, words in a block, spindle, stops and others. A missing `M30` is not reported, because the control does not need it. Checks that need a position or a machine setting do not run |

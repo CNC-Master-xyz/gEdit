@@ -441,6 +441,10 @@ pub fn read_line<'a>(
                 }
             }
         }
+        // `M19 S1=45`: the same angle with the number of the spindle.
+        for (place, code) in tracker.angle_words(&line.tokens) {
+            line.owners.entry(place).or_insert(code);
+        }
     }
 }
 

@@ -878,7 +878,10 @@ export interface Profile {
   toolCall: {
     /** A line that changes the tool (`M6`, `TOOL CALL …`). */
     trigger: Pattern;
-    /** Carries the named group `tool`. */
+    /**
+     * Carries the named group `tool`, and `offset` where the offset number of a turret stands in a
+     * word of its own (Mazak series T `T001T002M6 D001`); the Tool List shows it.
+     */
     tool: Pattern;
     /**
      * `same-line-or-last`: the tool is the `T` on the line, or the last `T` before it.
@@ -896,6 +899,12 @@ export interface Profile {
      * step and a program-map row on every retract.
      */
     ignore?: Pattern;
+    /**
+     * A trigger line whose **masked** text also matches this may be a tool change or not: no manual
+     * page says what its tool word is (a turret word beside a cycle code of the machine builder). The
+     * tool of such a line is not known, unless the word names the tool in use. `ignore` is asked first.
+     */
+    unsettled?: Pattern;
     /**
      * A tool change that also selects the tool of the change after it (Brother `G100 T1 L2`:
      * T1 is loaded, T2 is next). Carries the named group `tool`, which may be a variable: that
@@ -1174,6 +1183,8 @@ export interface CompiledProfile {
     toolTrigger: RegExp;
     /** P6: `toolCall.ignore`. A trigger line that also matches this is not a tool change. */
     toolIgnore?: RegExp;
+    /** `toolCall.unsettled`: a trigger line whose tool word gEdit cannot say the meaning of. */
+    toolUnsettled?: RegExp;
     /** `toolCall.next`: the tool a tool change line selects for the change after it. */
     toolNext?: RegExp;
     tool: RegExp;

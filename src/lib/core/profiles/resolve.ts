@@ -17,8 +17,11 @@
 //     child's would put rules the child never saw in front of or behind its own, and the
 //     child could not remove one at all. Replacing is the only rule that lets a child say
 //     "not this one" — at the price of restating the list, which §8.1 does on purpose.
-//   - **Scalars and `null` replace.** `null` is how a child switches an inherited optional
-//     field off.
+//   - **Scalars replace, and `null` takes the member away.** `null` is how a child switches an
+//     inherited optional field off, so the result has no such member: the validator, the
+//     compiler and the commands then read "not set", which each of them knows. (Where a
+//     required member is taken away, the validator says that it is missing.) A `null` inside a
+//     list, such as the `end` of a line comment, is a value and stays.
 //   - **`$schema` is dropped**, `extends` is kept on the result so the UI can show the
 //     chain.
 //
@@ -111,6 +114,10 @@ export function mergeProfile(
   }
   for (const [key, value] of Object.entries(child)) {
     if (key === '$schema' || FORBIDDEN_KEYS.has(key)) continue;
+    if (value === null) {
+      delete out[key];
+      continue;
+    }
     const mine = out[key];
     out[key] =
       isPlainObject(mine) && isPlainObject(value) ? mergeProfile(mine, value, depth + 1) : clone(value, depth + 1);
@@ -222,7 +229,9 @@ export function resolveProfiles(sources: readonly ProfileSource[]): {
 
     if (parentId === null) {
       try {
-        merged = mergeProfile({}, raw);
+        // Nothing to switch off: a `null` in a file without a parent stays, and is refused.
+        merged = clone(raw);
+        delete merged.$schema;
       } catch (error) {
         failed.add(id);
         problems.push(problem(source, id, '', error instanceof Error ? error.message : String(error)));

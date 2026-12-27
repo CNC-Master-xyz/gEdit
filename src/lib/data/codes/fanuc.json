@@ -1162,6 +1162,7 @@
       "code": "G65",
       "group": "nonmodal",
       "wordsAreData": true,
+      "ratesFor": "macro",
       "call": true,
       "alone": true,
       "requires": ["P"],
@@ -1178,6 +1179,7 @@
       "group": "macro",
       "modal": true,
       "wordsAreData": true,
+      "ratesFor": "macro",
       "requires": ["P"],
       "review": "pending",
       "label": "Modal macro call",
@@ -1192,6 +1194,7 @@
       "group": "macro",
       "modal": true,
       "wordsAreData": true,
+      "ratesFor": "macro",
       "label": "Modal macro call in every block",
       "description": "Runs the macro program P after every following block, not only after moves, until G67. The other words of this block are its arguments, not moves, feeds or speeds of this program.",
       "params": [
