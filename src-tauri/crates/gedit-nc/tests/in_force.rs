@@ -1455,6 +1455,67 @@ fn a_jump_to_a_block_the_program_does_not_have_leads_nowhere() {
 }
 
 #[test]
+fn no_z_is_added_behind_a_retract_when_the_first_block_may_be_skipped() {
+    let brother = |body: &[&'static str]| -> Vec<&'static str> {
+        [&["O1", "G17 G90 G0 X0. Y0. Z50."][..], body, &["M30"]].concat()
+    };
+    // `M6` ends the length offset and takes Z to its zero point: `Z51.` would run without one.
+    for change in ["T2 M6", "G100 T2", "G30 P2"] {
+        let program = brother(&["/X30.", change, "G0 X9. Y9.", "G43 H2 Z50."]);
+        let answer = run(BROTHER, "translate z", &program, Some((3, 6)));
+        let moved = ["3: /X30.Z51.", "6: G43 H2 Z51."];
+        assert_eq!(answer.changed, moved, "{change}: {:?}", answer.findings);
+    }
+    for (entry, retract) in [
+        (KLARTEXT, "L M140 MB MAX"),
+        (KLARTEXT, "PLANE SPATIAL SPA+0 SPB+0 SPC+0 TURN MB MAX FMAX"),
+        (SINUMERIK, "G74 Z1=0"),
+        (SINUMERIK, "G75 Z1=0"),
+    ] {
+        let program = match entry {
+            KLARTEXT => [
+                "TOOL CALL 1 Z S3000",
+                "L X+0 Y+0 Z+50 R0 FMAX",
+                "/L X+30 F100",
+                retract,
+                "L X+9 Y+9 R0 FMAX",
+                "L Z-3 F100",
+                "M30",
+            ],
+            _ => [
+                "N1 M8",
+                "G17 G90 G0 X0 Y0 Z50",
+                "/X30",
+                retract,
+                "G0 X9 Y9",
+                "G0 Z5",
+                "M30",
+            ],
+        };
+        let answer = run(entry, "translate z", &program, Some((3, 6)));
+        let lines: Vec<&str> = answer.changed.iter().map(|row| &row[..1]).collect();
+        assert_eq!(lines, ["3", "6"], "{retract}: {:?}", answer.changed);
+    }
+    // A distance from there, and a tool change that may be skipped too: the block has to write Z.
+    let says = "takes Z to a height that is not in the program";
+    let program = brother(&["/X30.", "T2 M6", "G91 G0 Z-5.", "G90 G0 Z5."]);
+    let expected = (5, "selection-start", says);
+    leaves(BROTHER, "translate z", &program, Some((3, 6)), expected);
+    let program = brother(&["/X30.", "/T2 M6", "G0 X9. Y9.", "G43 H2 Z5."]);
+    leaves(BROTHER, "translate z", &program, Some((3, 6)), expected);
+    // Another way that comes in below the first move.
+    let program = brother(&[
+        "IF[#1EQ1]GOTO20",
+        "X30.",
+        "T2 M6",
+        "N20 G0 X9. Y9.",
+        "G43 H2 Z5.",
+    ]);
+    let expected = (6, "selection-start", says);
+    leaves(BROTHER, "translate z", &program, Some((4, 7)), expected);
+}
+
+#[test]
 fn a_word_that_starts_like_an_axis_is_no_axis() {
     // The `W` of `WHILE` is not the distance in Z.
     for entry in [LATHE, SERIES_T] {

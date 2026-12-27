@@ -201,6 +201,8 @@ pub const CONTOUR_BELOW_TEXT: &str = "a roughing or finishing cycle and the cont
 pub const CONTOUR_START: &str =
     "a roughing or finishing cycle that starts where the lines above left the tool";
 pub const CONTOUR_START_TEXT: &str = "the selection starts where the lines above it leave the tool, and that point is not moved with the selection. A roughing or finishing cycle starts from that point and goes back to it, so it would cut the moved contour from the unmoved point. Start the selection at the block that moves the tool to the start point of the cycle";
+/// In front of the block that has taken Z away, in the detail of a `selection-start`.
+const RETRACT: &str = "retract: ";
 
 /// `OWN_INFO["word-added"]`: the count's words and the row's text.
 pub const WORD_ADDED: (&str, &str) = (
@@ -725,6 +727,12 @@ struct Run<'a> {
     entered: bool,
     /// The blocks that got the word of an axis they did not have.
     added_at: BTreeSet<(i64, &'static str)>,
+    /// The start of the selection counts again behind a block of it that has moved the tool: the
+    /// block may be passed over, or another way comes in below it.
+    reopened: bool,
+    /// The block of the selection that has taken Z away and its skip mark, while no block has
+    /// written Z since.
+    retracted: Option<(String, Option<String>)>,
     /// The mark of the `/` blocks that have moved the tool while it may still stand where the lines
     /// above the selection left it.
     moved_under: Option<String>,
@@ -809,6 +817,8 @@ impl<'a> Run<'a> {
             entered: false,
             added_at: BTreeSet::new(),
             moved_under: None,
+            reopened: false,
+            retracted: None,
             passes_open: BTreeMap::new(),
             added_open: Vec::new(),
             starts_again: None,
@@ -994,6 +1004,7 @@ impl<'a> Run<'a> {
             if self.is_selection {
                 if self.note_way_to(&step) {
                     // The tool also comes here from a block this run does not move.
+                    self.reopened |= self.outside.as_ref().is_some_and(BTreeSet::is_empty);
                     self.outside = None;
                 }
                 self.note_entered(text, step.line);
@@ -2065,6 +2076,7 @@ impl<'a> Run<'a> {
             }
             return Ok(());
         }
+        self.note_retract(li, step);
         if !outside_now(self) {
             return Ok(());
         }
@@ -2130,7 +2142,11 @@ impl<'a> Run<'a> {
             self.refuse_start(li, "an incremental move");
         } else {
             let missing: BTreeSet<String> = outside.difference(&absolute).cloned().collect();
-            if !missing.is_empty() && (cycle || !self.add_missing(li, step, &linear, &missing)?) {
+            if self.reopened && self.retracted.is_some() && missing.contains("Z") {
+                self.refuse_retract(li);
+            } else if !missing.is_empty()
+                && (cycle || !self.add_missing(li, step, &linear, &missing)?)
+            {
                 let names: String = missing.iter().cloned().collect();
                 self.refuse_start(li, &format!("a move without {}", names));
             }
@@ -2138,6 +2154,7 @@ impl<'a> Run<'a> {
         if geom::may_not_run(step) {
             // Passed over, the block leaves the tool at the start that the run does not move.
             self.moved_under = geom::skip_mark(step);
+            self.reopened = true;
             for axis in geom::skipped_axes(step) {
                 self.elsewhere_from = geom::written_at(step);
                 self.elsewhere.insert(axis);
@@ -2145,7 +2162,68 @@ impl<'a> Run<'a> {
             return Ok(());
         }
         self.outside = Some(BTreeSet::new());
+        self.reopened &= self.retracted.is_some();
         Ok(())
+    }
+
+    /// Behind a tool change or a retract the tool stands at a height that neither the program nor
+    /// this run writes. Where the start of the selection counts again, no Z is added there; a
+    /// block that needs one, because the retract may not have run, is refused, and so is a distance
+    /// in Z, which counts from that height.
+    fn note_retract(&mut self, li: usize, step: &Step<'a>) {
+        let mark = geom::skip_mark(step);
+        let sure = !geom::may_not_run(step);
+        if self.retracts(step) {
+            self.retracted = Some((geom::written_at(step), mark.clone()));
+            if self.reopened && sure {
+                self.elsewhere.remove("Z");
+                if let Some(outside) = self.outside.as_mut() {
+                    outside.remove("Z");
+                }
+            }
+        }
+        let Some((_, under)) = &self.retracted else {
+            return;
+        };
+        let writes = |role: &str| {
+            let mut roles = self.roles.iter();
+            roles.any(|r| r.role == role && r.axis.as_deref() == Some("Z"))
+        };
+        if writes("point-inc") && self.reopened {
+            self.refuse_retract(li);
+        } else if writes("point") && (sure || (mark.is_some() && mark == *under)) {
+            self.retracted = None;
+            self.reopened &= !sure;
+        }
+    }
+
+    fn refuse_retract(&mut self, li: usize) {
+        if let Some((from, _)) = self.retracted.take() {
+            self.refuse_start(li, &format!("{RETRACT}{from}"));
+        }
+    }
+
+    /// Whether the block takes Z to a height the program does not write, although the positions of
+    /// the program go on with the one before: a tool change that is a motion (Brother `M6`,
+    /// `G100`), a machine position without an axis word gEdit reads (`G30 P2`, Sinumerik
+    /// `G74 Z1=0`), and the Klartext retracts `M140` and `PLANE ... MB` or `MOVE`.
+    fn retracts(&self, step: &Step<'a>) -> bool {
+        if path::position(&step.after, "Z").is_none() {
+            return false;
+        }
+        let word = |names: &[&str]| {
+            let mut tokens = step.tokens.iter().filter(|t| t.kind != Kind::Comment);
+            tokens.any(|t| names.contains(&&*t.text.trim().to_uppercase()))
+        };
+        let trigger = self.tracker.cp.patterns.tool_trigger.as_ref();
+        step.entries.iter().any(|(entry, _, _)| {
+            let code = text_or_empty(entry.get("code"));
+            let chars: Vec<char> = code.chars().collect();
+            trigger.is_some_and(|trigger| trigger.is_match(&chars))
+                || modal::axis_words_of(entry) == Some("machine")
+                || code == "M140"
+                || (code.starts_with("PLANE") && word(&["MB", "MOVE"]))
+        })
     }
 
     /// v1.2.0 (D4): whether a cycle run now starts at a level the lines above left the tool at.
@@ -2305,7 +2383,8 @@ impl<'a> Run<'a> {
 
     fn refuse_start(&mut self, li: usize, detail: &str) {
         let other = format!("{}{}", geom::OTHER_WAY, self.elsewhere_from);
-        let detail = if self.elsewhere.is_empty() || detail == CONTOUR_START {
+        let own = detail == CONTOUR_START || detail.starts_with(RETRACT);
+        let detail = if self.elsewhere.is_empty() || own {
             detail
         } else {
             &other
@@ -2500,6 +2579,11 @@ type Findings = run::Findings<Json>;
 fn own_text(refusal: &Refusal) -> Option<String> {
     if refusal.reason == "contour-split" && refusal.detail == CONTOUR_BELOW {
         return Some(CONTOUR_BELOW_TEXT.to_string());
+    }
+    if let Some(from) = refusal.detail.strip_prefix(RETRACT) {
+        return Some(format!(
+            "{from} takes Z to a height that is not in the program, and this block starts from there. Write Z as a position in this block"
+        ));
     }
     if refusal.reason == "selection-start" && refusal.detail == CONTOUR_START {
         return Some(CONTOUR_START_TEXT.to_string());
