@@ -257,3 +257,49 @@ fn the_checks_behind_a_tool_change_of_an_okuma_machining_centre() {
     ]);
     assert!(cycle.contains("Tool change in a cycle"), "{cycle}");
 }
+
+/// Scale Spindle Speeds halved the stop angle of a spindle named by its number (`M19 S1=45`),
+/// which the list calls an angle. The plain `S` beside `M19` was left alone already.
+#[test]
+fn the_angle_of_a_numbered_spindle_is_not_scaled() {
+    let program = |block: &str| -> Vec<String> {
+        ["T1 D1 M6", "S1000 M3", "G1 X10 F100", block, "S2=600 M2=3"]
+            .map(str::to_string)
+            .to_vec()
+    };
+    for profile in ["sinumerik", "sinumerik-mill"] {
+        for (block, word) in [
+            ("M19 S1=45", "S1=45"),
+            ("S1=45 M19", "S1=45"),
+            ("M2=19 S2=30", "S2=30"),
+            ("S45 M19", "S45"),
+        ] {
+            let params = object(&[
+                ("percent", Json::from(50i64)),
+                ("otherSpindles", Json::Bool(true)),
+            ]);
+            let out = answer_with("scale_speed", profile, &program(block), params);
+            let text = out.get("text").as_str().unwrap();
+            assert_eq!(
+                text,
+                format!("T1 D1 M6\nS500 M3\nG1 X10 F100\n{block}\nS2=300 M2=3"),
+                "{profile}"
+            );
+            let said =
+                format!("{word} is a value of M19, not a spindle speed, so it is left as written.");
+            assert!(out.get("findings").dump().contains(&said), "{}", out.dump());
+        }
+        // A spindle the block starts has a speed.
+        let out = answer_with(
+            "scale_speed",
+            profile,
+            &program("M19 S2=900 M2=3"),
+            object(&[
+                ("percent", Json::from(50i64)),
+                ("otherSpindles", Json::Bool(true)),
+            ]),
+        );
+        let text = out.get("text").as_str().unwrap();
+        assert!(text.contains("M19 S2=450 M2=3"), "{profile}: {text}");
+    }
+}

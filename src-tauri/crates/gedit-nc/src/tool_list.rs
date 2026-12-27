@@ -1614,7 +1614,8 @@ fn collect(
             Some(address) if token.kind == Kind::Word => address,
             _ => continue,
         };
-        if flags.own_word_of(line_index, place).is_some() {
+        let turned = angles.iter().find(|(at, _)| *at == place);
+        if turned.is_none() && flags.own_word_of(line_index, place).is_some() {
             // B1: a word a function of the block owns is that function's value.
             continue;
         }
@@ -1624,7 +1625,7 @@ fn collect(
             row.skip(&format!("unread:{}", strip(&token.text)), line);
             continue;
         }
-        if let Some((_, code)) = angles.iter().find(|(at, _)| *at == place) {
+        if let Some((_, code)) = turned {
             // `M19 S2=45`: the angle of a spindle, and no speed of any tool.
             row.skip(&format!("turned:{code}:{}", strip(&token.text)), line);
             continue;
