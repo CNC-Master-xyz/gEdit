@@ -936,6 +936,8 @@ struct Node {
     named: bool,
     /// The block may be skipped (`/`).
     skipped: bool,
+    /// Its skip mark ([`mark_of`]).
+    mark: Option<u8>,
     /// The block stands behind a skip mark or an `IF`: it may not run.
     optional: bool,
     /// The program that starts here gives the modes back at its end (`PROC TASCHE SAVE`).
@@ -1047,6 +1049,29 @@ struct Point {
     /// The block that led here, and what was not as in written order behind it ([`Held::unlike`]).
     by: u32,
     unlike: u16,
+    /// The skip mark that has decided on this way, and whether its blocks run.
+    switch: Switch,
+}
+
+/// A skip mark (`/` is `/1`) and whether the blocks that carry it run; `None` while none has
+/// mattered. The blocks of one mark run together or not at all: a frame that is opened and closed
+/// behind it is closed on both ways.
+type Switch = Option<(u8, bool)>;
+
+/// The skip mark in front of a block, where it has exactly one.
+fn mark_of(tokens: &[Token]) -> Option<u8> {
+    let front = |kind: Kind| matches!(kind, Kind::Whitespace | Kind::BlockNumber | Kind::Skip);
+    let mut marks = tokens.iter().filter(|token| token.kind == Kind::Skip);
+    let mark = marks.next().filter(|_| marks.next().is_none())?;
+    let ahead = tokens.iter().take_while(|token| front(token.kind));
+    if !ahead.into_iter().any(|token| token.kind == Kind::Skip) {
+        return None;
+    }
+    let level = mark.text.trim().get(1..)?.trim();
+    if level.is_empty() {
+        return Some(1);
+    }
+    level.parse().ok()
 }
 
 /// A target a jump writes in full.
@@ -1120,7 +1145,7 @@ struct Reader<'a, 'l> {
     ways: Ways,
     /// (block, state before) -> the state after.
     done: HashMap<(u32, u32), u32>,
-    seen: HashSet<(u32, u32, u32)>,
+    seen: HashSet<(u32, u32, u32, Switch)>,
     others: HashMap<u32, Vec<Seen>>,
     /// The runs of the called programs; the first one is the program itself.
     runs: Vec<Called>,
@@ -1274,6 +1299,7 @@ impl<'a, 'l> Reader<'a, 'l> {
                     plain: !is_coded(self.lines[line]),
                     named: false,
                     skipped: false,
+                    mark: None,
                     optional: false,
                     saves: false,
                 });
@@ -1352,6 +1378,7 @@ impl<'a, 'l> Reader<'a, 'l> {
                 skipped: block
                     .iter()
                     .any(|line| line.tokens.iter().any(|token| token.kind == Kind::Skip)),
+                mark: block.first().and_then(|line| mark_of(&line.tokens)),
                 optional: block
                     .iter()
                     .any(|line| ways::may_not_run_from(&line.tokens).is_some()),
@@ -1722,6 +1749,7 @@ impl<'a, 'l> Reader<'a, 'l> {
                     from: WRITTEN,
                     by: node as u32,
                     unlike: 0,
+                    switch: None,
                 });
                 self.run();
                 if self.gave_up {
@@ -1746,6 +1774,7 @@ impl<'a, 'l> Reader<'a, 'l> {
                     from: end as u32,
                     by: end as u32,
                     unlike: 0,
+                    switch: None,
                 });
             }
             self.run();
@@ -1811,12 +1840,26 @@ impl<'a, 'l> Reader<'a, 'l> {
             mut from,
             by,
             unlike,
+            mut switch,
         } = point;
         let count = self.nodes.len();
         if node == count {
             return None;
         }
         let place = node > count;
+        let mark = (!place).then(|| self.nodes[node].mark).flatten();
+        // The mark has kept a block above from running on this way.
+        let idle = mark.is_some_and(|mark| switch == Some((mark, false)));
+        if idle && !self.next.ends.contains_key(&node) {
+            if self.spent() || !self.seen.insert((run, node as u32, state, switch)) {
+                return None;
+            }
+            let below = self.below(node)?;
+            return Some(Point {
+                node: below,
+                ..point
+            });
+        }
         if !place {
             if !self.next.written[node] && node > 0 {
                 self.arrived.entry(node).or_insert(state);
@@ -1828,10 +1871,10 @@ impl<'a, 'l> Reader<'a, 'l> {
                 from = by;
             }
         }
-        if self.spent() || !self.seen.insert((run, node as u32, state)) {
+        if self.spent() || !self.seen.insert((run, node as u32, state, switch)) {
             return None;
         }
-        let after = if place {
+        let after = if place || idle {
             state
         } else {
             self.after(node, state)
@@ -1840,7 +1883,9 @@ impl<'a, 'l> Reader<'a, 'l> {
         let (by, unlike) = if place {
             (by, unlike)
         } else {
-            self.note(node, state, after, from);
+            if !idle {
+                self.note(node, state, after, from);
+            }
             if self.next.again.iter().any(|(end, _)| *end == node) {
                 self.ended.push((node, after));
             }
@@ -1873,11 +1918,14 @@ impl<'a, 'l> Reader<'a, 'l> {
                 from: left,
                 by,
                 unlike,
+                switch,
             };
             self.call(start, caller);
         }
-        let skipped = !place && self.nodes[node].skipped && after != state;
+        let runs = mark.is_some_and(|mark| switch == Some((mark, true)));
+        let skipped = !place && self.nodes[node].skipped && after != state && !runs;
         if skipped {
+            switch = mark.map(|mark| (mark, true));
             if let Some(below) = self.below(node) {
                 self.open.push_back(Point {
                     run,
@@ -1886,6 +1934,7 @@ impl<'a, 'l> Reader<'a, 'l> {
                     from: left,
                     by,
                     unlike: 0,
+                    switch: mark.map(|mark| (mark, false)),
                 });
             }
         }
@@ -1905,6 +1954,7 @@ impl<'a, 'l> Reader<'a, 'l> {
                     from: left,
                     by,
                     unlike,
+                    switch,
                 });
             }
         } else {
@@ -1916,6 +1966,7 @@ impl<'a, 'l> Reader<'a, 'l> {
                     from: left,
                     by,
                     unlike,
+                    switch,
                 });
             }
         }
@@ -1927,6 +1978,7 @@ impl<'a, 'l> Reader<'a, 'l> {
             from,
             by,
             unlike,
+            switch,
         })
     }
 

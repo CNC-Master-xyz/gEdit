@@ -1882,6 +1882,9 @@ cycle, a macro call that runs behind every position (`jump`), a rotary axis that
 `position-unknown`). A called part counts with every call and every pass (`M98 P2 L6`). Where the
 ways part above the selection and bring the tool to different points (a jump over a move, a `/` block
 that moves, a loop that may not run), the next block has to write its position itself.
+Blocks with the same skip mark count as one switch: they all run or none does, so a `/G68` that a
+`/G69` closes is closed on both ways. `/2` is another switch than `/`. A program where the switch is
+turned between two such blocks is not covered.
 A called part that switches a frame off or turns the axes back is taken at its word, and a Sinumerik subprogram with
 `SAVE` behind its `PROC` gives the modes and the programmable frame (`ROT`, `MIRROR`, `SCALE`)
 back, but not a tilt by `CYCLE800`. The blocks of a subprogram that

@@ -1391,6 +1391,39 @@ fn a_cycle_ends_over_the_point_it_is_called_at() {
 }
 
 #[test]
+fn blocks_of_one_skip_mark_run_together_or_not_at_all() {
+    let start = "G17 G90 G0 X0. Y0. Z50.";
+    let below = ["G0 X20. Y3.", "G1 Z-3. F9.", "X30.", "M30"];
+    let commands = ["translate", "mirror", "rotate", "add"];
+    let closed = [
+        ["/G68 X0. Y0. R30.", "/G0 X5. Y5.", "/G69"],
+        ["/G91 G1 X5. F9.", "/G0 X9.", "/G90 G0 Z50."],
+        // `/` is `/1`.
+        ["/G68 X0. Y0. R30.", "/G0 X5. Y5.", "/1 G69"],
+        ["/2 G68 X0. Y0. R30.", "/2 G69", "/G4 P1"],
+    ];
+    for part in closed {
+        let program = [&["O1", start][..], &part, &below].concat();
+        for name in commands {
+            let answer = run(MILL, name, &program, Some((6, 8)));
+            let count = answer.changed.len();
+            assert_eq!(count, 2, "{name} {part:?}: {:?}", answer.findings);
+        }
+    }
+    // Another mark is another switch.
+    let part = ["/G68 X0. Y0. R30.", "/G0 X5. Y5.", "/2 G69"];
+    let program = [&["O1", start][..], &part, &below].concat();
+    for name in commands {
+        let reason = match name {
+            "add" => "frame",
+            _ => "jump",
+        };
+        let expected = (6, reason, "from line 5 (/2 G69)");
+        leaves(MILL, name, &program, Some((6, 8)), expected);
+    }
+}
+
+#[test]
 fn a_word_that_starts_like_an_axis_is_no_axis() {
     // The `W` of `WHILE` is not the distance in Z.
     for entry in [LATHE, SERIES_T] {
@@ -2500,7 +2533,7 @@ fn a_macro_call_switched_on_with_every_pass_comes_back() {
     }
 }
 
-/// Every mix of twelve modes that may be skipped is another state: the walk stops at its limit,
+/// Every mix of modes behind nine skip marks is another state: the walk stops at its limit,
 /// nothing changes and the message says why.
 #[test]
 fn a_program_beyond_the_limit_of_the_walk_is_left_as_written() {
@@ -2511,34 +2544,34 @@ fn a_program_beyond_the_limit_of_the_walk_is_left_as_written() {
         "G0 X20. Y3.",
     ];
     program.extend([
-        "/G91",
-        "/G90",
-        "/G18",
-        "/G17",
-        "/G20",
-        "/G21",
-        "/G68 X0. Y0. R30.",
-        "/G69",
-        "/G43.4 H1",
-        "/G49",
-        "/G41 D1",
-        "/G40",
-        "/G0 B30.",
-        "/G0 B0.",
-        "/G0 A30.",
-        "/G0 A0.",
-        "/G0 C30.",
-        "/G0 C0.",
-        "/G51.1 X0.",
-        "/G50.1",
-        "/G16",
-        "/G15",
-        "/G66 P1",
-        "/G67",
-        "/G2 X1. Y1. R9.",
-        "/G1",
-        "/G81 Z-3. R2.",
-        "/G80",
+        "/1 G91",
+        "/2 G90",
+        "/3 G18",
+        "/4 G17",
+        "/5 G20",
+        "/6 G21",
+        "/7 G68 X0. Y0. R30.",
+        "/8 G69",
+        "/9 G43.4 H1",
+        "/1 G49",
+        "/2 G41 D1",
+        "/3 G40",
+        "/4 G0 B30.",
+        "/5 G0 B0.",
+        "/6 G0 A30.",
+        "/7 G0 A0.",
+        "/8 G0 C30.",
+        "/9 G0 C0.",
+        "/1 G51.1 X0.",
+        "/2 G50.1",
+        "/3 G16",
+        "/4 G15",
+        "/5 G66 P1",
+        "/6 G67",
+        "/7 G2 X1. Y1. R9.",
+        "/8 G1",
+        "/9 G81 Z-3. R2.",
+        "/1 G80",
     ]);
     program.extend(["END1", "M30"]);
     for (name, reason) in [
