@@ -250,7 +250,10 @@ impl Spec {
                 .and_then(|address| address.chars().next()),
             spindle_address: text_or(addresses.get("spindle"), "S"),
             main_spindle,
-            unread_axes: unread::axes_of(&cp.profile),
+            // On a control with statements `Z=P1` is a word like any other, and the rule would take
+            // the feed of `G1 Z=P1 F150` out of the list.
+            unread_axes: unread::axes_of(&cp.profile)
+                .filter(|_| cp.profile.get("syntax").get("statements").is_null()),
             feed_speed: !params.get("feedSpeed").is_false(),
             angular,
             axes,
