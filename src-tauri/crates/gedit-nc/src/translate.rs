@@ -20,7 +20,7 @@ use crate::json::{py_repr, Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::machine;
 use crate::modal::{self, RotaryState};
-use crate::path::{self, OrdMap, PathTracker, Step};
+use crate::path::{self, OrdMap, PathTracker, Positions, Step};
 use crate::run::{self, as_dict, count_text, decimal_value, entry_params, quote, thousands, trim};
 use crate::script::{self, Outcome};
 
@@ -720,6 +720,8 @@ struct Run<'a> {
     elsewhere: BTreeSet<String>,
     /// Where that way comes from, for a message.
     elsewhere_from: String,
+    /// The positions behind the lines above the selection, while the program has other ways.
+    above: Vec<Rc<Positions>>,
 }
 
 impl<'a> Run<'a> {
@@ -787,6 +789,7 @@ impl<'a> Run<'a> {
             unknown_above: Vec::new(),
             elsewhere: BTreeSet::new(),
             elsewhere_from: String::new(),
+            above: Vec::new(),
         }
     }
 
@@ -904,8 +907,11 @@ impl<'a> Run<'a> {
                 let code = geom::unknown_code(&step, &self.tracker);
                 self.unknown_above
                     .extend(code.map(|code| (code, step.line)));
-                self.note_way_to(step.line);
+                self.note_way_to(&step);
                 self.settle_elsewhere(&step);
+                if !self.in_force.is_plain() {
+                    self.above.push(step.after.clone());
+                }
             }
         }
         if !preceding.is_empty() && self.is_selection {
@@ -963,7 +969,7 @@ impl<'a> Run<'a> {
                 self.refuse_level(li);
             }
             if self.is_selection {
-                if self.note_way_to(number) {
+                if self.note_way_to(&step) {
                     // The tool also comes here from a block this run does not move.
                     self.outside = None;
                 }
@@ -998,7 +1004,8 @@ impl<'a> Run<'a> {
     /// Whether a jump, a loop or a call that this selection does not hold sends the program to
     /// `line`: the tool may stand anywhere then. One above the selection to a block above it is
     /// the tracker's.
-    fn note_way_to(&mut self, line: i64) -> bool {
+    fn note_way_to(&mut self, step: &Step<'a>) -> bool {
+        let line = step.line;
         let (first, last) = self.selected;
         let (from, to) = match line < first {
             true => (i64::MIN, first - 1),
@@ -1007,9 +1014,48 @@ impl<'a> Run<'a> {
         let Some(source) = self.in_force.arrives(line, from, to) else {
             return false;
         };
-        self.elsewhere = AXES.iter().map(|axis| axis.to_string()).collect();
+        let everything = AXES.iter().map(|axis| axis.to_string()).collect();
+        let known = std::mem::replace(&mut self.elsewhere, everything);
         self.elsewhere_from = self.in_force.origin(source);
-        true
+        // Only the axes this run shifts count, and only where the tool stands at another value.
+        let axes: Vec<&str> = AXES
+            .iter()
+            .copied()
+            .filter(|axis| !self.shift_of(axis).is_zero())
+            .collect();
+        let mut moved = !axes.iter().any(|axis| known.contains(*axis));
+        let mut same: Vec<&str> = Vec::new();
+        let written_before = |axis: &str| !known.contains(axis);
+        for axis in &axes {
+            let sources = self.in_force.stands(line, axis, self.selected);
+            let sources = sources.filter(|sources| !sources.start);
+            let here = path::position(&step.before, axis);
+            let left = |at: &i64| {
+                let place = at - (first - self.outside_lines.len() as i64);
+                let positions = usize::try_from(place)
+                    .ok()
+                    .and_then(|at| self.above.get(at));
+                positions.and_then(|positions| path::position(positions, axis))
+            };
+            let from = sources.as_ref().filter(|sources| sources.inside.is_empty());
+            let written = written_before(axis);
+            if written
+                && here.is_some()
+                && from.is_some_and(|s| s.outside.iter().all(|at| left(at) == here))
+            {
+                same.push(axis);
+            }
+            moved &= sources.is_some_and(|sources| sources.outside.is_empty());
+        }
+        for axis in same {
+            self.elsewhere.remove(axis);
+        }
+        if !axes.iter().any(|axis| self.elsewhere.contains(*axis)) {
+            self.elsewhere.clear();
+        }
+        // Where every such way brings the tool from a block of the selection that writes the axis,
+        // it stands at a shifted point, as in written order.
+        !moved
     }
 
     /// The axes a block writes: the tool stands there on every way.

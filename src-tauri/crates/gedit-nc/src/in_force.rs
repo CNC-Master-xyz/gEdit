@@ -12,6 +12,7 @@
 //! whether the program can come from such a code to a block. A jump whose target the text does not
 //! say is in [`InForce::lost`].
 
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 
@@ -19,16 +20,19 @@ use crate::block::{self, BlockLine};
 use crate::code_entry::CodeEntries;
 use crate::data_entry::DataEntry;
 use crate::decimal::Decimal;
+use crate::json::Json;
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::modal::{self, FeedModeTracker, ModalInterpreter, Rotary, RotaryState};
 use crate::path;
 use crate::run;
-use crate::ways::{self, Kin, Ways, WaysReader};
+use crate::ways::{self, Kin, Way, Ways, WaysReader};
 
 /// The blocks a run reads again on other ways, beside twice its length.
 const READS: usize = 60_000;
 /// The blocks a run passes on other ways, beside ten times its length.
 const STEPS: usize = 2_000_000;
+/// The blocks [`InForce::stands`] looks at in one run; behind that it answers `None`.
+const SEARCH: usize = 400_000;
 /// A state that is longer by this than every one of the written order grows with each pass: the
 /// program is given up, or the walk would never come to an end.
 const GROWN: usize = 4_000;
@@ -145,6 +149,9 @@ pub struct InForce<'a> {
     /// is in force where the program first comes to it. The walk of a command takes the modes from
     /// there ([`ModalInterpreter::restore_modes`]), as the written order does here.
     pub enters: HashMap<i64, ModalInterpreter<'a>>,
+    /// By block, and how many blocks [`InForce::stands`] has looked at.
+    moves: Vec<Moves>,
+    searched: Cell<usize>,
 }
 
 impl<'a> InForce<'a> {
@@ -303,6 +310,98 @@ impl<'a> InForce<'a> {
             Some(text) => format!("line {} ({})", line, text),
             None => format!("line {}", line),
         }
+    }
+
+    /// The blocks that write the position `axis` has when the program comes to `line` by a jump, a
+    /// loop or a call, `from` to `to` being the selection. A distance in the selection moves with
+    /// it, so the search goes on behind it. `None` where the text does not say.
+    pub fn stands(&self, line: i64, axis: &str, (from, to): (i64, i64)) -> Option<Sources> {
+        let bit = bit_of(axis);
+        let count = self.moves.len();
+        let node = *self.blocks.get(usize::try_from(line - self.first).ok()?)? as usize;
+        let mut out = Sources::default();
+        let mut seen: HashSet<usize> = HashSet::new();
+        // Blocks behind which the position is asked for.
+        let mut open: Vec<usize> = Vec::new();
+        let behind = |way: Way, open: &mut Vec<usize>| match way.kin {
+            Kin::Through(body) => open.extend(self.ways.body(body).ends.iter()),
+            _ => open.push(way.node),
+        };
+        for way in self.ways.again(node) {
+            behind(way, &mut open);
+        }
+        while let Some(at) = open.pop() {
+            if !seen.insert(at) {
+                continue;
+            }
+            self.searched.set(self.searched.get() + 1);
+            if self.searched.get() > SEARCH || self.ways.is_unknown(at) {
+                return None;
+            }
+            if at < count {
+                let moves = self.moves[at];
+                let line = self.starts[at];
+                let inside = (from..=to).contains(&line);
+                if moves.unread || self.ways.open(at) || !self.is_simple(at) {
+                    return None;
+                }
+                if moves.words & bit != 0 {
+                    let by = moves.by & bit != 0 || self.is_by(at)?;
+                    match (by, inside) {
+                        (true, false) => return None,
+                        (true, true) => {}
+                        (false, true) => {
+                            out.inside.insert(line);
+                        }
+                        (false, false) => {
+                            out.outside.insert(line);
+                        }
+                    }
+                    if !by && !moves.optional {
+                        continue;
+                    }
+                }
+                if at == 0 || self.ways.is_entry(at) {
+                    out.start = true;
+                }
+            }
+            let mut before = self.ways.before(at).peekable();
+            if before.peek().is_none() && at < count {
+                out.start = true;
+            }
+            for way in before {
+                behind(way, &mut open);
+            }
+        }
+        Some(out)
+    }
+
+    /// Nothing is in force at the block on any way that puts the tool elsewhere than its words say.
+    fn is_simple(&self, node: usize) -> bool {
+        self.held_at(node).all(|held| {
+            held.cycle.is_none()
+                && held.frames.is_empty()
+                && held.system.is_none()
+                && held.called.is_empty()
+        })
+    }
+
+    /// Whether the block writes distances; `None` when that depends on the way.
+    fn is_by(&self, node: usize) -> Option<bool> {
+        let mut by = self
+            .held_at(node)
+            .map(|held| held.distance == "incremental");
+        let first = by.next()?;
+        by.all(|other| other == first).then_some(first)
+    }
+
+    /// What is in force behind the codes of a block, on every way to it.
+    fn held_at(&self, node: usize) -> impl Iterator<Item = &Held> {
+        let others = self.others.get(&(node as u32)).into_iter().flatten();
+        let states = others.map(|(_, after, _)| *after);
+        std::iter::once(self.main[node].1)
+            .chain(states)
+            .map(|state| self.states[state as usize].as_ref())
     }
 
     /// The first line outside `from` to `to` that sends the program to `line`.
@@ -496,8 +595,124 @@ fn line_of<'a, 'l>(
     }
 }
 
+/// What a block does to the position, a bit each for `X`, `Y` and `Z`.
+#[derive(Clone, Copy, Debug, Default)]
+struct Moves {
+    /// The axes it writes, and those it writes as a distance (`U5.`, `IX+5`).
+    words: u8,
+    by: u8,
+    /// Where the tool stands behind it is not in the text: a cycle, a return to the reference
+    /// point, a program of another file.
+    unread: bool,
+    /// It may not run (`/`, behind an `IF`).
+    optional: bool,
+}
+
+/// The bit of an axis in [`Moves`].
+fn bit_of(axis: &str) -> u8 {
+    match axis {
+        "X" => 1,
+        "Y" => 2,
+        "Z" => 4,
+        _ => 0,
+    }
+}
+
+/// Reads the axis words of `text`, a line without its comments. `twins` are the letters that write
+/// a distance (`U` for `X`).
+fn moves_in(text: &str, twins: &[(u8, u8)], out: &mut Moves) {
+    let bytes = text.as_bytes();
+    let letter = |at: usize| bytes.get(at).map_or(0, |b| b.to_ascii_uppercase());
+    let word = |at: usize| letter(at).is_ascii_alphabetic() || letter(at) == b'_';
+    for at in 0..bytes.len() {
+        let twin = twins.iter().find(|(twin, _)| *twin == letter(at));
+        let bit = match letter(at) {
+            b'X' => 1,
+            b'Y' => 2,
+            b'Z' => 4,
+            _ => twin.map_or(0, |(_, bit)| *bit),
+        };
+        // `IX+5`: a distance. `MAX`: no axis.
+        let by = at > 0 && letter(at - 1) == b'I' && !(at > 1 && word(at - 2));
+        if bit == 0 || (at > 0 && word(at - 1) && !by) {
+            continue;
+        }
+        let mut next = at + 1;
+        while letter(next) == b' ' {
+            next += 1;
+        }
+        match letter(next) {
+            b'0'..=b'9' | b'+' | b'-' | b'.' | b'#' | b'[' => {}
+            b'=' => {
+                // `X=IC(5)`, `X=AC(5)`: the function says how the value counts.
+                let rest = text[next + 1..].trim_start();
+                let named = rest.starts_with(|c: char| c.is_ascii_alphabetic());
+                let own =
+                    rest.starts_with(['R', 'V']) && !rest[1..].starts_with(char::is_alphabetic);
+                out.unread |= named && !own;
+            }
+            _ => out.unread = true,
+        }
+        out.words |= bit;
+        if by || twin.is_some() {
+            out.by |= bit;
+        }
+    }
+    // Klartext polar words; `X1=` may be another axis than `X`.
+    let upper = text.to_ascii_uppercase();
+    let polar = [
+        "PR+", "PR-", "PA+", "PA-", "LP ", "CP ", "CC ", "AP=", "RP=",
+    ];
+    out.unread |= polar.iter().any(|word| upper.contains(word));
+    let numbered = |at: usize| {
+        b"XYZ".contains(&letter(at)) && {
+            let mut next = at + 1;
+            while letter(next).is_ascii_digit() {
+                next += 1;
+            }
+            next > at + 1 && letter(next) == b'='
+        }
+    };
+    out.unread |= (0..bytes.len()).any(numbered);
+}
+
+/// Whether a block with this code leaves the tool somewhere the axis words do not say.
+fn is_unread(entry: &Json) -> bool {
+    let set = |key: &str| !entry.get("sets").get(key).is_null();
+    let own = |key: &&str| !entry.get(key).is_null();
+    let keys = [
+        "axisWords",
+        "frame",
+        "frameWithoutValues",
+        "shift",
+        "pole",
+        "positionsRotary",
+        "mayStopShort",
+        "wordsAreData",
+    ];
+    keys.iter().any(own)
+        || set("cycle")
+        || set("home")
+        || set("callAfterMoves")
+        || matches!(
+            entry.get("group").as_str(),
+            Some("cycle" | "offset" | "contour")
+        )
+}
+
+/// The blocks a position comes from ([`InForce::stands`]).
+#[derive(Debug, Default)]
+pub struct Sources {
+    /// The lines that write it, outside the selection and in it.
+    pub outside: BTreeSet<i64>,
+    pub inside: BTreeSet<i64>,
+    /// The program starts without having written it.
+    pub start: bool,
+}
+
 /// One block of the program.
 struct Node {
+    moves: Moves,
     /// Its first line and the number of its lines.
     line: usize,
     count: usize,
@@ -790,6 +1005,12 @@ impl<'a, 'l> Reader<'a, 'l> {
     /// Reads the blocks in written order: their ways and what is in force at each.
     fn read(&mut self) {
         let plain = plain_letters(self.cp);
+        let twins = modal::incremental_axes(&self.cp.profile);
+        let twins: Vec<(u8, u8)> = twins
+            .iter()
+            .filter(|(twin, axis)| twin.len() == 1 && bit_of(axis) != 0)
+            .map(|(twin, axis)| (twin.as_bytes()[0], bit_of(axis)))
+            .collect();
         let mut ways = WaysReader::new(self.cp);
         let entries = Rc::clone(&self.states[0].interp.entries);
         let mut feeds = FeedModeTracker::with_entries(Rc::clone(&entries));
@@ -810,7 +1031,10 @@ impl<'a, 'l> Reader<'a, 'l> {
                 ways.add(&[], &entries, true);
                 state = Some(LineState::default());
                 self.main.push((number, number));
+                let mut moves = Moves::default();
+                moves_in(self.lines[line], &twins, &mut moves);
                 self.nodes.push(Node {
+                    moves,
                     line,
                     count: 1,
                     state: before,
@@ -845,6 +1069,15 @@ impl<'a, 'l> Reader<'a, 'l> {
                 .iter()
                 .any(|line| line.tokens.iter().any(is_axis_word));
             ways.add(&block, &entries, moves);
+            let mut moved = Moves::default();
+            for line in &block {
+                let text = lex::mask_comments(line.text, self.cp);
+                moves_in(&text, &twins, &mut moved);
+                let unknown = unknown_of(line, &self.heads, &self.tracker).is_some();
+                moved.unread |= unknown || line.entries.iter().any(|entry| is_unread(entry));
+                moved.optional |= line.tokens.iter().any(|token| token.kind == Kind::Skip)
+                    || ways::may_not_run_from(&line.tokens).is_some();
+            }
             let mut inside = false;
             if let Some(entry) = &mut data {
                 // Every line of the block is stepped, also behind the first one inside.
@@ -859,7 +1092,9 @@ impl<'a, 'l> Reader<'a, 'l> {
                     self.codes.extend(code.map(|code| (code, number)));
                 }
             }
+            moved.unread |= inside;
             let node = Node {
+                moves: moved,
                 line,
                 count: block.len(),
                 state: before,
@@ -1563,6 +1798,8 @@ impl<'a, 'l> Reader<'a, 'l> {
             ways: self.ways,
             next: self.next,
             enters,
+            moves: self.nodes.iter().map(|node| node.moves).collect(),
+            searched: Cell::new(0),
         }
     }
 }
@@ -1632,7 +1869,6 @@ fn held_of(state: &State<'_>) -> Held {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::json::Json;
 
     /// Whatever makes the state longer with every pass, the walk gives up soon.
     #[test]

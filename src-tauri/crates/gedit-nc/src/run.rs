@@ -33,7 +33,7 @@ use crate::json::{float_repr, py_repr, Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::machine;
 use crate::modal;
-use crate::path::{self, OrdMap, PathTracker, Step};
+use crate::path::{self, OrdMap, PathTracker, Positions, Step};
 use crate::re::Regex;
 use crate::script::{self, Outcome};
 
@@ -1738,6 +1738,12 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     elsewhere: BTreeSet<String>,
     /// Where that way comes from, for a message.
     elsewhere_from: String,
+    /// On every such way the run moves the point the tool stands at too: it lies on the mirror line
+    /// or in the centre, or a block of the selection writes it.
+    carried: bool,
+    /// The positions behind the lines above the selection, while the program has other ways.
+    above: Vec<Rc<Positions>>,
+    above_from: i64,
     /// The words above the selection that may have moved an axis gEdit cannot place, by letter.
     unplaced_above: BTreeMap<String, (String, i64)>,
     /// The block above the selection that set or shifted the coordinate system, and its line.
@@ -1804,6 +1810,9 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             unknown_above: Vec::new(),
             elsewhere: BTreeSet::new(),
             elsewhere_from: String::new(),
+            carried: false,
+            above: Vec::new(),
+            above_from: 0,
             shift_above: None,
             unplaced_above: BTreeMap::new(),
         }
@@ -1843,6 +1852,9 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             named_outside = Some(numbers);
         }
         let start = first - preceding.len() as i64;
+        self.above_from = start;
+        self.first = first;
+        self.last = first + lines.len() as i64 - 1;
         for (i, text) in preceding.iter().enumerate() {
             let (next, step) = self.tracker.line(text, start + i as i64, state, false);
             state = Some(next);
@@ -1865,14 +1877,19 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
                     None => {}
                 }
                 if let Some(from) = self.in_force.arrives(step.line, i64::MIN, first - 1) {
-                    self.elsewhere = anywhere();
-                    self.elsewhere_from = self.in_force.origin(from);
+                    self.note_elsewhere(&step, from);
+                }
+                let plane: &[&str] = if self.lathe_z { &["Z"] } else { &PLANE };
+                if step.reads.iter().any(|read| plane.contains(&&*read.axis)) {
+                    // A block this run does not change moves the tool on from there.
+                    self.carried = false;
                 }
                 self.settle_elsewhere(&step);
+                if !self.in_force.is_plain() {
+                    self.above.push(step.after.clone());
+                }
             }
         }
-        self.first = first;
-        self.last = first + lines.len() as i64 - 1;
         if self.selection {
             self.prime_selection(state, first);
         }
@@ -1897,6 +1914,100 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         Ok(())
     }
 
+    /// The program also comes to the block from line `from`, which this selection does not hold.
+    fn note_elsewhere(&mut self, step: &Step<'a>, from: i64) {
+        // What is open behind an earlier way stays open.
+        let known = std::mem::replace(&mut self.elsewhere, anywhere());
+        let plane: &[&str] = if self.lathe_z { &["Z"] } else { &PLANE };
+        let open = plane.iter().any(|axis| known.contains(*axis));
+        self.elsewhere_from = self.in_force.origin(from);
+        self.carried = (self.carried || !open) && self.stands_moved(step);
+        if !self.carried {
+            for axis in ["X", "Y", "Z"] {
+                if !known.contains(axis) && self.stands_as_above(step, axis) {
+                    self.elsewhere.remove(axis);
+                }
+            }
+        }
+    }
+
+    /// Where a line above the selection leaves an axis.
+    fn left_at(&self, line: i64, axis: &str) -> Option<&Decimal> {
+        let place = line - self.above_from;
+        let positions = self.above.get(usize::try_from(place).ok()?)?;
+        path::position(positions, axis)
+    }
+
+    /// On every other way to the block the axis stands at the value the lines above it give.
+    fn stands_as_above(&self, step: &Step<'a>, axis: &str) -> bool {
+        let Some(here) = path::position(&step.before, axis) else {
+            return false;
+        };
+        let bounds = (self.first, self.last);
+        let sources = self.in_force.stands(step.line, axis, bounds);
+        sources.is_some_and(|sources| {
+            let same = |line: &i64| self.left_at(*line, axis).is_some_and(|at| at == here);
+            !sources.start && sources.inside.is_empty() && sources.outside.iter().all(same)
+        })
+    }
+
+    /// On every other way to the block the tool stands where the run moves it to: in a point it
+    /// writes itself, or in one that stays where it is.
+    fn stands_moved(&self, step: &Step<'a>) -> bool {
+        let axes: &[&str] = if self.lathe_z { &["Z"] } else { &PLANE };
+        let units = self.units_of(step);
+        let mut inside = false;
+        let mut points: Vec<OrdMap<Decimal>> = vec![OrdMap::new()];
+        let mut fixed = true;
+        for axis in axes {
+            let bounds = (self.first, self.last);
+            let Some(sources) = self.in_force.stands(step.line, axis, bounds) else {
+                return false;
+            };
+            if sources.start {
+                return false;
+            }
+            inside |= !sources.inside.is_empty();
+            fixed &= sources.outside.is_empty();
+            let mut values: Vec<Decimal> = Vec::new();
+            for line in &sources.outside {
+                let Some(value) = self.left_at(*line, axis) else {
+                    return false;
+                };
+                let value = in_units(&self.tracker, axis, value, &units);
+                if !values.contains(&value) {
+                    values.push(value);
+                }
+            }
+            if points.len() * values.len() > 64 {
+                return false;
+            }
+            if !values.is_empty() {
+                let before = std::mem::take(&mut points);
+                for value in &values {
+                    for point in &before {
+                        let mut point = point.clone();
+                        point.insert(axis, value.clone());
+                        points.push(point);
+                    }
+                }
+            }
+        }
+        if fixed {
+            return true;
+        }
+        let stays = |point: &OrdMap<Decimal>| {
+            let moved = geom::transform_vector("point", point, &self.op);
+            let same = |axis: &str, value: &Decimal, to: &OrdMap<Decimal>| {
+                to.get(axis).is_none_or(|to| !differs(to, value))
+            };
+            point.len() == axes.len()
+                && moved
+                    .is_ok_and(|(to, _)| point.iter().all(|(axis, value)| same(axis, value, &to)))
+        };
+        !inside && points.iter().all(stays)
+    }
+
     /// The axes a block writes: the tool stands there on every way.
     fn settle_elsewhere(&mut self, step: &Step<'a>) {
         for read in &step.reads {
@@ -1919,16 +2030,15 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         written: &str,
     ) {
         if let Some(from) = self.in_force.arrives(step.line, self.first, self.last) {
-            self.elsewhere = anywhere();
-            self.elsewhere_from = self.in_force.origin(from);
-            // The tool also comes here from a block this run does not change.
-            self.outside = true;
+            self.note_elsewhere(step, from);
+            // Where it is no point the run moves, the start is judged as above the selection.
+            self.outside |= !self.carried;
         }
         if self.elsewhere.is_empty() || self.identity {
             return;
         }
         let plane: &[&str] = if self.lathe_z { &["Z"] } else { &PLANE };
-        let open = plane.iter().any(|axis| self.elsewhere.contains(*axis));
+        let open = !self.carried && plane.iter().any(|axis| self.elsewhere.contains(*axis));
         let increment = roles.iter().any(|role| {
             matches!(
                 role.role,

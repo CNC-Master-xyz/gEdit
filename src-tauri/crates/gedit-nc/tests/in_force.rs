@@ -1457,6 +1457,146 @@ fn a_table_turned_in_machine_coordinates_stands_turned() {
     }
 }
 
+/// The next pass starts where the pass before ended, and the run moves that point too.
+#[test]
+fn a_distance_in_a_loop_starts_where_the_pass_before_ended() {
+    let mill = |start: &'static str, behind: &'static str| {
+        [
+            "O1",
+            start,
+            "G91",
+            "WHILE[#1LT3]DO1",
+            "G0 X20. Y3.",
+            behind,
+            "END1",
+            "M30",
+        ]
+    };
+    let centre = "G17 G90 G0 X0. Y0. Z50.";
+    let call = |start: &'static str, call: &'static str| {
+        [
+            "O1",
+            start,
+            call,
+            "M30",
+            "O2",
+            "G91 G0 X20. Y3.",
+            "G90",
+            "M99",
+        ]
+    };
+    let label = [
+        "BEGIN PGM A MM",
+        "TOOL CALL 1 Z S1000",
+        "L X+0 Y+0 Z+50 R0 FMAX",
+        "LBL 1",
+        "L IX+20 IY+3 R0 FMAX",
+        "LBL 0",
+        "CALL LBL 1 REP 5",
+        "L Z+100 R0 FMAX M30",
+        "END PGM A MM",
+    ];
+    let back = [
+        "G17 G90 G0 X0 Y0 Z50",
+        "G91",
+        "ANF: G0 X20 Y3",
+        "R1=R1+1",
+        "IF R1<5 GOTOB ANF",
+        "M30",
+    ];
+    for name in ["mirror", "rotate"] {
+        let changes = |entry: &str, program: &[&str], selection| {
+            let answer = run(entry, name, program, Some(selection));
+            let what = format!("{entry} {name} {program:?} {:?}", answer.findings);
+            assert_eq!(answer.changed.len(), 1, "{what}");
+        };
+        changes(MILL, &mill(centre, "#1=#1+1"), (5, 5));
+        changes(MILL, &mill(centre, "#1=#1+1"), (4, 7));
+        for repeat in ["M98 P2", "M98 P2 L5"] {
+            changes(MILL, &call(centre, repeat), (5, 8));
+            changes(MILL, &call(centre, repeat), (6, 6));
+        }
+        changes(KLARTEXT, &label, (5, 5));
+        changes(SINUMERIK, &back, (3, 3));
+        // The first pass starts beside the line and the centre, another block of the loop moves
+        // the tool on, or the text does not say where it goes.
+        let off = "G17 G90 G0 X7. Y5. Z50.";
+        let said = (5, "selection-start", "");
+        leaves(MILL, name, &mill(off, "#1=#1+1"), Some((5, 5)), said);
+        for behind in [
+            "G0 X1.",
+            "G28 X0. Y0.",
+            "M98 P9",
+            "G81 X1. Y1. Z-3. R2.",
+            "/G0 X1.",
+        ] {
+            leaves(MILL, name, &mill(centre, behind), Some((5, 5)), said);
+        }
+        let said = (6, "selection-start", "");
+        leaves(MILL, name, &call(off, "M98 P2 L5"), Some((6, 6)), said);
+    }
+    // A block above the selection moves on from the point the pass before ends in.
+    let between = [
+        "O1",
+        centre,
+        "N10 G91",
+        "G1 X5. F100.",
+        "G90 G0 X20. Y3.",
+        "IF[#1LT3]GOTO10",
+        "M30",
+    ];
+    let mut inside = between;
+    inside[4] = "G91 G2 X4. Y4. R9.";
+    for name in ["mirror", "rotate"] {
+        leaves(
+            MILL,
+            name,
+            &inside,
+            Some((5, 5)),
+            (5, "selection-start", ""),
+        );
+    }
+}
+
+/// Another way counts where it brings an axis the command changes from another place.
+#[test]
+fn a_way_that_brings_the_same_height_does_not_refuse_a_shift_in_z() {
+    let program = |start: &'static str| {
+        [
+            "O1",
+            start,
+            "IF[#1EQ1]GOTO100",
+            "G0 X50. Y50.",
+            "G1 Z-5. F100.",
+            "G0 Z50.",
+            "N100 G0 X20. Y3.",
+            "G1 Z-3. F100.",
+            "G0 Z50.",
+            "M30",
+        ]
+    };
+    let answer = run(
+        MILL,
+        "translate z",
+        &program("G17 G90 G0 X0. Y0. Z50."),
+        Some((7, 9)),
+    );
+    let moved = ["7: N100 G0 X20. Y3. Z51.", "8: G1 Z-2. F100.", "9: G0 Z51."];
+    assert_eq!(answer.changed, moved, "{:?}", answer.findings);
+    // From the block above the label on: the label is in the selection.
+    let answer = run(
+        MILL,
+        "translate z",
+        &program("G17 G90 G0 X0. Y0. Z50."),
+        Some((8, 9)),
+    );
+    assert_eq!(answer.changed.len(), 2, "{:?}", answer.findings);
+    for start in ["G17 G90 G0 X0. Y0. Z60.", "G17 G90 G0 X0. Y0. Z#5"] {
+        let said = (7, "selection-start", "line 3 (IF[#1EQ1]GOTO100)");
+        leaves(MILL, "translate z", &program(start), Some((7, 9)), said);
+    }
+}
+
 #[test]
 fn a_target_that_is_not_there_is_no_way() {
     let commands = ["translate", "mirror", "rotate", "add"];
