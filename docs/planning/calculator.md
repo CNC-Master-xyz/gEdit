@@ -2,7 +2,7 @@
 
 A calculator for machinists that knows the program: it reads values from the program and the state at the cursor, and writes its results back as NC words. It is a full page in a tab of its own and a small panel beside the editor.
 
-> **Status.** Proposed by the owner on 2026-12-26. **Step 1 is built on the branch `feat/calculator`** (2026-12-26), not yet merged to `dev`, not released. Steps 2 and 3 are open. The user guide ([Calculator](../user/calculator.md)) describes what step 1 does; where this note and the guide differ, the guide is right. [Built in step 1](#built-in-step-1-decisions-and-differences-from-this-note) lists the differences. The [build plan](#build-plan-of-step-1) is kept as it was given to the builders.
+> **Status.** Proposed by the owner on 2026-12-26. **Step 1 is built and on `dev`** since 2026-12-27 (pull request #19), not released. Steps 2 and 3 are open. The user guide ([Calculator](../user/calculator.md)) describes what step 1 does; where this note and the guide differ, the guide is right. [Built in step 1](#built-in-step-1-decisions-and-differences-from-this-note) lists the differences. The [build plan](#build-plan-of-step-1) is kept as it was given to the builders.
 
 ## Why a calculator of gEdit's own
 

@@ -11,7 +11,7 @@ The open items and the decisions still to be made are collected in [TODO.md](../
 - **Phases 0 to 4 are built.** **v1.2.0 is the first public release** and contains everything up to 2026-12-06 (the owner's decision of that day): Phase 4 (P4a to P4h) with the Wave X and Wave Y batches, the eleven built-in commands written in Rust with no shipped Python (the Python files were the test oracle until 2026-12-11), the demo scripts and **Add Demo Scripts**, the Backplot, the Insert panel and the eight-tab ribbon (see [After v1.2.0](#after-v120), whose heading is kept because the work was planned as coming after the release). v1.0.0 and v1.1.0 were tagged and never published. The owner's test of the release build holds the tag ([v1.2-finish.md](v1.2-finish.md), part B).
 - **After v1.2.0:** the parts D1 to D6 of the finish plan (NC correctness, speed, code leftovers, tests and CI, items that wait on a fact, script ideas); splitting the user guide into more pages. The open items are in [TODO.md](../../TODO.md).
 - **Proposed (2026-12-25, the owner):** five views of the program: path compare, the path coloured by a value, operation cards, a time strip and a setup sheet with a picture. Not designed and not scheduled; see [Views of the program](#views-of-the-program-proposed).
-- **Proposed (2026-12-26, the owner):** a calculator for machinists that reads from the program and writes back to it, as a page in a tab and a small panel. Designed in [calculator.md](calculator.md); step 1 is built on the branch `feat/calculator`, not merged to `dev`, not released; see [Calculator](#calculator-proposed).
+- **Proposed (2026-12-26, the owner):** a calculator for machinists that reads from the program and writes back to it, as a page in a tab and a small panel. Designed in [calculator.md](calculator.md); step 1 is built and on `dev` since 2026-12-27 (pull request #19), not released; see [Calculator](#calculator-proposed).
 - **Not planned** ([list below](#not-planned)): simulation, removal of material, DNC, program management, conversational formats, and native menus on Windows and Linux.
 
 The history of each phase follows and is not rewritten; where a row says "planned" or "on `main` next", read the phase's own status line and this section.
@@ -240,7 +240,7 @@ Two backlog items overlap and stay in the backlog until these are designed: the 
 
 ## Calculator (proposed)
 
-Status: **on the roadmap since 2026-12-26 (the owner); designed in [calculator.md](calculator.md). Step 1 (1a to 1d) is built on the branch `feat/calculator` (2026-12-26), not merged to `dev`, not released; steps 2 and 3 are not started.** A calculator that knows the program: it reads the state at the cursor and reads a number the way the machine does, and it writes a result back as an NC word. A full page in a tab of its own, a small panel beside the editor, and **Send Selection to Calculator** in the right-click menu. The sizes are first guesses.
+Status: **on the roadmap since 2026-12-26 (the owner); designed in [calculator.md](calculator.md). Step 1 (1a to 1d) is built and on `dev` since 2026-12-27 (pull request #19), not released; steps 2 and 3 are not started.** A calculator that knows the program: it reads the state at the cursor and reads a number the way the machine does, and it writes a result back as an NC word. A full page in a tab of its own, a small panel beside the editor, and **Send Selection to Calculator** in the right-click menu. The sizes are first guesses.
 
 | Step | Item | Size | Delivery | Builds on |
 |---|---|---|---|---|
