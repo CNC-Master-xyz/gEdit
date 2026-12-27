@@ -11,7 +11,7 @@
 //! code the database does not know has been read. A jump whose target the text does not say is in
 //! [`InForce::lost`].
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 
 use crate::block::{self, BlockLine};
@@ -22,10 +22,8 @@ use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::modal::{self, FeedModeTracker, ModalInterpreter, Rotary, RotaryState};
 use crate::path;
 use crate::run;
-use crate::ways::{Body, Ways, WaysReader};
+use crate::ways::{self, Kin, Ways, WaysReader};
 
-/// How deep calls are followed into calls.
-const DEPTH: usize = 12;
 /// The blocks a run reads again on other ways, beside twice its length.
 const READS: usize = 200_000;
 /// The blocks a run passes on other ways, beside ten times its length.
@@ -102,8 +100,7 @@ pub struct InForce {
     starts: Vec<i64>,
     /// The text of a line the program leaves.
     texts: HashMap<i64, String>,
-    /// The line of a block another way comes to -> the lines it comes from.
-    pub arrivals: BTreeMap<i64, Vec<i64>>,
+    arrivals: Arrivals,
     pub lost: Vec<Lost>,
     /// The program has too many ways to follow them all.
     pub gave_up: bool,
@@ -236,9 +233,33 @@ impl InForce {
 
     /// The first line outside `from` to `to` that sends the program to `line`.
     pub fn arrives(&self, line: i64, from: i64, to: i64) -> Option<i64> {
-        let sources = self.arrivals.get(&line)?;
-        sources.iter().copied().find(|at| *at < from || *at > to)
+        let outside = |lines: &Vec<i64>| {
+            let below = lines.partition_point(|at| *at <= to);
+            let first = lines.first().filter(|at| **at < from);
+            first.or_else(|| lines.get(below)).copied()
+        };
+        let (own, places) = self.arrivals.to.get(&line)?;
+        let places = places.iter().filter_map(|at| self.arrivals.places.get(at));
+        std::iter::once(own).chain(places).filter_map(outside).min()
     }
+}
+
+/// The lines that send the program to a line.
+#[derive(Debug, Default)]
+struct Arrivals {
+    /// By line: the lines that name it, and the places many jumps to it go through.
+    to: HashMap<i64, (Vec<i64>, Vec<usize>)>,
+    /// By place: the lines that go there.
+    places: HashMap<usize, Vec<i64>>,
+}
+
+/// Whether the word can move an axis.
+fn is_axis_word(token: &Token) -> bool {
+    let address = token.address.as_deref().unwrap_or("");
+    let first = address.bytes().next().map(|b| b.to_ascii_uppercase());
+    token.kind == Kind::Word
+        && first.is_some_and(|b| b"XYZABCUVW".contains(&b))
+        && address[1..].bytes().all(|b| b.is_ascii_digit())
 }
 
 /// The words that cannot change what is in force: they only move and give values.
@@ -304,7 +325,7 @@ fn is_move(text: &str, plain: &[bool; 256]) -> bool {
 /// reads only the lines that could hold one.
 fn leaves_order(cp: &CompiledProfile, entries: &Rc<CodeEntries<'_>>, lines: &[&str]) -> bool {
     let plain = plain_letters(cp);
-    let tracker = FeedModeTracker::with_entries(Rc::clone(entries));
+    let mut tracker = FeedModeTracker::with_entries(Rc::clone(entries));
     let mut ways = WaysReader::new(cp);
     let mut state: Option<LineState> = None;
     for (index, text) in lines.iter().enumerate() {
@@ -317,11 +338,12 @@ fn leaves_order(cp: &CompiledProfile, entries: &Rc<CodeEntries<'_>>, lines: &[&s
         if tokens.iter().any(|token| token.kind == Kind::Skip) {
             return true;
         }
-        ways.add(&[line_of(index, text, tokens, false, &tracker)]);
+        let mut line = line_of(index, text, tokens, false, &tracker);
+        block::read_line(&mut tracker, &mut line, false, false);
+        ways.add(&[line], entries, false);
     }
-    let count = lines.len();
-    let ways = ways.finish();
-    !ways.unknown.is_empty() || (0..count).any(|node| ways.before(node).len() > (node > 0) as usize)
+    let ways = ways.finish(false);
+    (0..=ways.end()).any(|node| ways.again(node).next().is_some())
 }
 
 fn line_of<'a, 'l>(
@@ -350,14 +372,52 @@ struct Node {
     state: Option<LineState>,
     /// Nothing in it changes what is in force.
     plain: bool,
-    /// The program ends here (`M30`, `M99`).
-    ends: bool,
     /// The block has a number or a label a jump can name.
     named: bool,
     /// The block may be skipped (`/`).
     skipped: bool,
-    /// A program starts here.
-    starts: bool,
+    /// The block stands behind a skip mark or an `IF`: it may not run.
+    optional: bool,
+}
+
+/// The block stands on no other way, or the way it stands on brings what the text above says.
+const WRITTEN: u32 = u32::MAX;
+
+/// The ways of the program from a block on.
+#[derive(Default)]
+struct Next {
+    /// The jumps, without the block below.
+    steps: HashMap<usize, Vec<usize>>,
+    /// Where the program a block calls comes back to, when it is not the block below: the called
+    /// program ([`Ways::body`]) and the block.
+    through: HashMap<usize, Vec<(usize, usize)>>,
+    /// The written order leads to the block.
+    written: Vec<bool>,
+    /// The first block of a called program, and a block it comes back from.
+    ends: HashSet<(usize, usize)>,
+    /// By place: the jumps without a known target that go through it.
+    lost: BTreeMap<usize, Vec<usize>>,
+}
+
+/// One run of a called program: its first block and what is in force there.
+struct Called {
+    start: usize,
+    /// The run and the block that call it, what is in force behind the codes of that block, and
+    /// where the way there left the text.
+    from: Vec<(u32, usize, u32, u32)>,
+    /// The blocks it comes back from, with what is in force there.
+    back: Vec<(usize, u32)>,
+}
+
+/// A point the program comes to.
+#[derive(Clone, Copy)]
+struct Point {
+    /// The run of a called program, or 0.
+    run: u32,
+    node: usize,
+    state: u32,
+    /// The block at which the program left the text, or [`WRITTEN`].
+    from: u32,
 }
 
 /// A target a jump writes in full.
@@ -408,17 +468,16 @@ struct Reader<'a, 'l> {
     index: HashMap<String, u32>,
     /// By block: the states before and after it in written order.
     main: Vec<(u32, u32)>,
-    /// The other blocks a block goes to.
-    out: HashMap<usize, Vec<usize>>,
-    /// Where the program parts a block calls start and end.
-    calls: HashMap<usize, Vec<Body>>,
+    next: Next,
     ways: Ways,
     /// (block, state before) -> the state after.
     done: HashMap<(u32, u32), u32>,
-    seen: HashSet<(u32, u32)>,
+    seen: HashSet<(u32, u32, u32)>,
     others: HashMap<u32, Vec<(u32, u32, u32)>>,
-    /// (first block of a called part, state before) -> the states it comes back with.
-    bodies: HashMap<(usize, u32), Vec<u32>>,
+    /// The runs of the called programs; the first one is the program itself.
+    runs: Vec<Called>,
+    run_of: HashMap<(usize, u32), u32>,
+    open: VecDeque<Point>,
     reads: usize,
     steps: usize,
     gave_up: bool,
@@ -460,13 +519,14 @@ impl<'a, 'l> Reader<'a, 'l> {
             held: Vec::new(),
             index: HashMap::new(),
             main: Vec::new(),
-            out: HashMap::new(),
-            calls: HashMap::new(),
+            next: Next::default(),
             ways: Ways::default(),
             done: HashMap::new(),
             seen: HashSet::new(),
             others: HashMap::new(),
-            bodies: HashMap::new(),
+            runs: Vec::new(),
+            run_of: HashMap::new(),
+            open: VecDeque::new(),
             reads: 0,
             steps: 0,
             gave_up: false,
@@ -501,6 +561,8 @@ impl<'a, 'l> Reader<'a, 'l> {
     fn read(&mut self) {
         let plain = plain_letters(self.cp);
         let mut ways = WaysReader::new(self.cp);
+        let entries = Rc::clone(&self.states[0].interp.entries);
+        let mut feeds = FeedModeTracker::with_entries(Rc::clone(&entries));
         let mut data = DataEntry::of(&self.cp.profile);
         let mut state: Option<LineState> = None;
         let mut now = self.states[0].clone();
@@ -514,7 +576,7 @@ impl<'a, 'l> Reader<'a, 'l> {
                 && !data.as_ref().is_some_and(DataEntry::is_open);
             if quiet && self.repeats(line, &plain, motion) {
                 // It writes no name, no code and no jump: only its place in the program counts.
-                ways.add(&[]);
+                ways.add(&[], &entries, true);
                 state = Some(LineState {
                     continuation: false,
                 });
@@ -524,10 +586,9 @@ impl<'a, 'l> Reader<'a, 'l> {
                     count: 1,
                     state: before,
                     plain: !is_coded(self.lines[line]),
-                    ends: false,
                     named: false,
                     skipped: false,
-                    starts: false,
+                    optional: false,
                 });
                 line += 1;
                 continue;
@@ -540,13 +601,9 @@ impl<'a, 'l> Reader<'a, 'l> {
                 let (tokens, next) = lex::tokenize_line(text, self.cp, state);
                 state = Some(next);
                 moves_only = moves_only && is_move(text, &plain) && !is_coded(text);
-                block.push(line_of(
-                    line + block.len(),
-                    text,
-                    tokens,
-                    head,
-                    &self.tracker,
-                ));
+                let mut read = line_of(line + block.len(), text, tokens, head, &self.tracker);
+                block::read_line(&mut feeds, &mut read, false, false);
+                block.push(read);
                 let below = self.lines.get(line + block.len());
                 let goes_on = next.continuation
                     || below.is_some_and(|below| lex::continues_block(below, self.cp));
@@ -554,7 +611,10 @@ impl<'a, 'l> Reader<'a, 'l> {
                     break;
                 }
             }
-            ways.add(&block);
+            let moves = block
+                .iter()
+                .any(|line| line.tokens.iter().any(is_axis_word));
+            ways.add(&block, &entries, moves);
             let mut inside = false;
             if let Some(entry) = &mut data {
                 // Every line of the block is stepped, also behind the first one inside.
@@ -567,15 +627,13 @@ impl<'a, 'l> Reader<'a, 'l> {
                 count: block.len(),
                 state: before,
                 plain: moves_only || inside,
-                ends: block.iter().any(|line| self.ends(line)),
                 named: block.iter().any(|line| is_named(&line.tokens)),
                 skipped: block
                     .iter()
                     .any(|line| line.tokens.iter().any(|token| token.kind == Kind::Skip)),
-                starts: !moves_only
-                    && block
-                        .iter()
-                        .any(|line| modal::program_start_of(line.text, self.cp).is_some()),
+                optional: block
+                    .iter()
+                    .any(|line| ways::may_not_run_from(&line.tokens).is_some()),
             };
             let at = number;
             // The same `G1` again changes nothing here. On another way it may (it ends a cycle),
@@ -593,11 +651,7 @@ impl<'a, 'l> Reader<'a, 'l> {
             line += node.count;
             self.nodes.push(node);
         }
-        self.ways = ways.finish();
-        // The control stops with an alarm at a jump to a block that is not there: no way.
-        let mut jumps = std::mem::take(&mut self.ways.unknown);
-        jumps.retain(|lost| !self.misses(lost));
-        self.ways.unknown = jumps;
+        self.ways = ways.finish(false);
     }
 
     /// Whether line `at` is a block of its own that only moves, without a number, and writes no
@@ -612,16 +666,16 @@ impl<'a, 'l> Reader<'a, 'l> {
             && !(self.lines.get(at + 1)).is_some_and(|below| lex::continues_block(below, self.cp))
     }
 
-    /// Whether a jump names a block that its program does not have (`GOTO 900`, `CALL LBL 7`).
+    /// Whether the jump or the call at `node` names a block that is not there (`GOTO 900`,
+    /// `CALL LBL 7`) although blocks `named` have names. The control stops with an alarm: no way.
     /// A target the text does not say in full is not missing, only not known.
-    fn misses(&self, lost: &crate::ways::Unknown) -> bool {
-        let chars: Vec<char> = self.lines[self.nodes[lost.node].line].chars().collect();
+    fn misses(&self, node: usize, named: &[usize]) -> bool {
+        let chars: Vec<char> = self.lines[self.nodes[node].line].chars().collect();
         let Some(name) = plain_target(&lex::mask_chars(&chars, self.cp).to_uppercase()) else {
             return false;
         };
-        let mut named = lost.reach.clone().filter(|node| self.nodes[*node].named);
-        !named.any(|node| {
-            let text = self.lines[self.nodes[node].line].to_uppercase();
+        !named.iter().any(|node| {
+            let text = self.lines[self.nodes[*node].line].to_uppercase();
             match &name {
                 Target::Number(number) => {
                     let text = text.trim_start_matches(|c: char| c == '/' || c.is_whitespace());
@@ -635,25 +689,6 @@ impl<'a, 'l> Reader<'a, 'l> {
                 }),
             }
         })
-    }
-
-    fn ends(&self, line: &BlockLine) -> bool {
-        let codes = line
-            .tokens
-            .iter()
-            .any(|token| !matches!(token.kind, Kind::Whitespace | Kind::BlockNumber));
-        if !codes {
-            return false;
-        }
-        let chars: Vec<char> = line.text.chars().collect();
-        let masked: Vec<char> = lex::mask_chars(&chars, self.cp)
-            .to_uppercase()
-            .chars()
-            .collect();
-        let outline = &self.cp.patterns.outline;
-        outline
-            .iter()
-            .any(|(kind, end)| kind.as_str() == Some("end") && end.search(&masked).is_some())
     }
 
     /// Puts one line of a block into `state`.
@@ -761,82 +796,127 @@ impl<'a, 'l> Reader<'a, 'l> {
         number
     }
 
-    /// Follows every way that leaves the written order.
-    fn follow(&mut self) {
-        for node in 0..self.nodes.len() {
-            let mut before = self.ways.before(node);
-            if node > 0 {
-                before.pop(); // The block above: the written order.
+    /// Turns the ways around: from the blocks before a block to the ones after it.
+    fn turn_around(&mut self) {
+        let count = self.nodes.len();
+        let mut next = Next::default();
+        let mut open: Vec<usize> = Vec::new();
+        let mut known: HashSet<usize> = HashSet::new();
+        let mut targets: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+        for node in 0..count {
+            let extra = self.ways.again(node).count();
+            let above = self.ways.before(node).nth(extra);
+            next.written.push(above.is_some_and(|way| way.sure));
+            if extra > 0 || !self.ways.bodies(node).is_empty() {
+                open.push(node);
             }
-            for way in before {
-                self.out.entry(way.node).or_default().push(node);
-            }
-            let calls = self.ways.calls(node);
-            if !calls.is_empty() {
-                self.calls.insert(node, calls.to_vec());
+            while let Some(to) = open.pop() {
+                if !known.insert(to) {
+                    continue;
+                }
+                let through = self.ways.again(to).filter_map(|way| match way.kin {
+                    Kin::Through(body) => Some(body),
+                    _ => None,
+                });
+                for body in self.ways.bodies(to).iter().copied().chain(through) {
+                    let body = self.ways.body(body);
+                    for end in body.ends.iter() {
+                        next.ends.insert((body.start, *end));
+                    }
+                    let places = body.ends.iter().chain([&body.start]);
+                    open.extend(places.filter(|node| **node > count));
+                }
+                for way in self.ways.again(to) {
+                    if way.node > count {
+                        open.push(way.node);
+                    }
+                    let jump = way.node < count && way.kin == Kin::Step;
+                    match way.kin {
+                        Kin::Through(body) => {
+                            let through = next.through.entry(way.node).or_default();
+                            through.push((body, to));
+                        }
+                        Kin::Step if jump && self.ways.is_unknown(to) => {
+                            next.lost.entry(to).or_default().push(way.node);
+                        }
+                        Kin::Step if self.ways.is_unknown(way.node) && to < count => {
+                            targets.entry(way.node).or_default().push(to);
+                        }
+                        Kin::Step => next.steps.entry(way.node).or_default().push(to),
+                        Kin::Call => {}
+                    }
+                }
             }
         }
         // A jump that does not say where to may go to every block with a name.
-        for at in 0..self.ways.unknown.len() {
-            let (node, reach) = {
-                let lost = &self.ways.unknown[at];
-                (lost.node, lost.reach.clone())
-            };
-            let calls = self.leaves_program(&reach);
-            let to = |to: &usize| {
-                let node = &self.nodes[*to];
-                if calls {
-                    node.starts
-                } else {
-                    node.named
-                }
-            };
-            let named: Vec<usize> = reach.filter(to).collect();
-            self.out.entry(node).or_default().extend(named);
+        for (place, jumps) in &mut next.lost {
+            let mut named = targets.remove(place).unwrap_or_default();
+            named.retain(|node| self.nodes[*node].named);
+            jumps.retain(|node| !named.is_empty() && !self.misses(*node, &named));
+            if !jumps.is_empty() {
+                named.sort_unstable();
+                next.steps.insert(*place, named);
+            }
+            for jump in jumps.iter() {
+                next.steps.entry(*jump).or_default().push(*place);
+            }
         }
+        next.lost.retain(|_, jumps| !jumps.is_empty());
+        for (place, to) in targets {
+            next.steps.entry(place).or_default().extend(to);
+        }
+        for steps in next.steps.values_mut() {
+            steps.sort_unstable();
+            steps.dedup();
+        }
+        self.next = next;
+    }
+
+    /// Follows every way from where a run of the program can begin.
+    fn follow(&mut self) {
+        self.turn_around();
+        self.runs.push(Called {
+            start: usize::MAX,
+            from: Vec::new(),
+            back: Vec::new(),
+        });
+        // A block no way leads to counts with what the text above it says.
         for node in 0..self.nodes.len() {
-            let (before, after) = self.main[node];
-            self.leave(node, before, after, node);
-            if self.gave_up {
-                return;
-            }
-        }
-    }
-
-    /// A jump that may go to every block of a file with more than one program is a call of one of
-    /// them, or the return from it.
-    fn leaves_program(&self, reach: &std::ops::Range<usize>) -> bool {
-        *reach == (0..self.nodes.len()) && self.nodes.iter().skip(1).any(|node| node.starts)
-    }
-
-    /// Everything block `node` goes to besides the next one, with `before` in force before it
-    /// and `after` behind its codes. `from` is where the program left the text.
-    fn leave(&mut self, node: usize, before: u32, after: u32, from: usize) {
-        if self.nodes[node].skipped && before != after && node + 1 < self.nodes.len() {
-            self.explore(node + 1, before, from);
-        }
-        let bodies = self.calls.get(&node).cloned().unwrap_or_default();
-        for target in self.out.get(&node).cloned().unwrap_or_default() {
-            if !bodies.iter().any(|body| body.start == target) {
-                self.explore(target, after, from);
-            }
-        }
-        for body in &bodies {
-            for back in self.body(body, after, from, 0) {
-                if back != after && node + 1 < self.nodes.len() {
-                    self.explore(node + 1, back, from);
+            let alone = !self.next.written[node] && self.ways.again(node).next().is_none();
+            if node == 0 || alone || self.ways.is_entry(node) {
+                self.open.push_back(Point {
+                    run: 0,
+                    node,
+                    state: self.main[node].0,
+                    from: WRITTEN,
+                });
+                self.run();
+                if self.gave_up {
+                    return;
                 }
             }
         }
     }
 
-    fn note(&mut self, node: usize, before: u32, after: u32, from: usize) {
-        if self.main[node] == (before, after) {
+    /// Runs on from the points that are open.
+    fn run(&mut self) {
+        while let Some(mut point) = self.open.pop_front() {
+            while let Some(next) = self.step(point) {
+                point = next;
+            }
+            if self.gave_up {
+                self.open.clear();
+            }
+        }
+    }
+
+    fn note(&mut self, node: usize, before: u32, after: u32, from: u32) {
+        if from == WRITTEN || self.main[node] == (before, after) {
             return;
         }
         let known = self.others.entry(node as u32).or_default();
         if !known.iter().any(|(b, a, _)| (*b, *a) == (before, after)) {
-            known.push((before, after, from as u32));
+            known.push((before, after, from));
         }
     }
 
@@ -849,107 +929,164 @@ impl<'a, 'l> Reader<'a, 'l> {
         self.gave_up
     }
 
-    /// Runs on from block `node` with `state`, until the same is in force as in written order.
-    fn explore(&mut self, node: usize, state: u32, from: usize) {
-        let mut open = vec![(node, state)];
-        while let Some((mut node, mut state)) = open.pop() {
-            while node < self.nodes.len() && self.main[node].0 != state {
-                if self.spent() || !self.seen.insert((node as u32, state)) {
-                    break;
-                }
-                let after = self.after(node, state);
-                self.note(node, state, after, from);
-                if self.nodes[node].skipped && after != state {
-                    open.push((node + 1, state));
-                }
-                let bodies = self.calls.get(&node).cloned().unwrap_or_default();
-                if let Some(targets) = self.out.get(&node) {
-                    for target in targets {
-                        if !bodies.iter().any(|body| body.start == *target) {
-                            open.push((*target, after));
-                        }
-                    }
-                }
-                for body in &bodies {
-                    for back in self.body(body, after, from, 0) {
-                        if back != after {
-                            open.push((node + 1, back));
-                        }
-                    }
-                }
-                if self.nodes[node].ends && !self.nodes[node].skipped {
-                    break;
-                }
-                state = after;
-                node += 1;
+    /// Takes the block at `point`, opens every other way behind it and gives the block below.
+    fn step(&mut self, point: Point) -> Option<Point> {
+        let Point {
+            run,
+            node,
+            state,
+            mut from,
+        } = point;
+        let count = self.nodes.len();
+        if node == count {
+            return None;
+        }
+        let place = node > count;
+        if !place && self.main[node].0 == state {
+            from = WRITTEN;
+        }
+        if self.spent() || !self.seen.insert((run, node as u32, state)) {
+            return None;
+        }
+        let after = if place {
+            state
+        } else {
+            self.after(node, state)
+        };
+        // Where a way that brings something else leaves the text: here, or further up.
+        let left = if from == WRITTEN { node as u32 } else { from };
+        if !place {
+            self.note(node, state, after, from);
+        }
+        // Where a called program comes back.
+        let start = self.runs[run as usize].start;
+        let ended = self.next.ends.contains(&(start, node));
+        if ended && !self.runs[run as usize].back.contains(&(node, after)) {
+            self.runs[run as usize].back.push((node, after));
+            for at in 0..self.runs[run as usize].from.len() {
+                let caller = self.runs[run as usize].from[at];
+                self.comes_back(start, node, after, caller);
             }
+        }
+        let bodies: Vec<usize> = self.ways.bodies(node).to_vec();
+        let mut starts: Vec<usize> = bodies.iter().map(|b| self.ways.body(*b).start).collect();
+        if let Some(through) = self.next.through.get(&node) {
+            starts.extend(through.iter().map(|(body, _)| self.ways.body(*body).start));
+        }
+        starts.sort_unstable();
+        starts.dedup();
+        for start in starts {
+            self.call(start, (run, node, after, left));
+        }
+        let skipped = !place && self.nodes[node].skipped && after != state;
+        if skipped {
+            if let Some(below) = self.below(node) {
+                let from = left;
+                self.open.push_back(Point {
+                    run,
+                    node: below,
+                    state,
+                    from,
+                });
+            }
+        }
+        if !self.ways.passes(node) {
+            return None;
+        }
+        let goes_on = !ended || (!place && self.nodes[node].optional);
+        self.leave(run, node, after, left);
+        let below = self.below(node).filter(|_| goes_on && !place)?;
+        Some(Point {
+            run,
+            node: below,
+            state: after,
+            from,
+        })
+    }
+
+    /// The block below, where the written order leads to it.
+    fn below(&self, node: usize) -> Option<usize> {
+        let below = node + 1;
+        (*self.next.written.get(below)?).then_some(below)
+    }
+
+    /// Opens the jumps behind block `node`.
+    fn leave(&mut self, run: u32, node: usize, state: u32, from: u32) {
+        for target in self.next.steps.get(&node).into_iter().flatten() {
+            self.open.push_back(Point {
+                run,
+                node: *target,
+                state,
+                from,
+            });
         }
     }
 
-    /// Runs the called part `body` with `state`: what is in force where it comes back.
-    fn body(&mut self, body: &Body, state: u32, from: usize, depth: usize) -> Vec<u32> {
-        let key = (body.start, state);
-        if let Some(known) = self.bodies.get(&key) {
-            return known.clone();
+    /// Block `caller` calls the program that starts at `start`.
+    fn call(&mut self, start: usize, caller: (u32, usize, u32, u32)) {
+        let (_, _, state, from) = caller;
+        let known = self.run_of.get(&(start, state)).copied();
+        let run = known.unwrap_or_else(|| {
+            let run = self.runs.len() as u32;
+            self.runs.push(Called {
+                start,
+                from: Vec::new(),
+                back: Vec::new(),
+            });
+            self.run_of.insert((start, state), run);
+            self.open.push_back(Point {
+                run,
+                node: start,
+                state,
+                from,
+            });
+            run
+        });
+        let called = &mut self.runs[run as usize];
+        called.from.push(caller);
+        for (end, state) in called.back.clone() {
+            self.comes_back(start, end, state, caller);
         }
-        // A part that calls itself comes back with what it was called with.
-        self.bodies.insert(key, vec![state]);
-        if depth > DEPTH {
-            self.gave_up = true;
-            return vec![state];
+    }
+
+    /// The program that starts at `start` comes back from block `end` to its caller.
+    fn comes_back(
+        &mut self,
+        start: usize,
+        end: usize,
+        state: u32,
+        (run, node, before, from): (u32, usize, u32, u32),
+    ) {
+        let ends_here = |body: &usize| {
+            let body = self.ways.body(*body);
+            body.start == start && body.ends.binary_search(&end).is_ok()
+        };
+        // What the called program changes is changed by the call.
+        let changed = state != before && node < self.nodes.len();
+        let from = if changed { node as u32 } else { from };
+        let mut to: Vec<usize> = Vec::new();
+        if self.ways.bodies(node).iter().any(ends_here) {
+            to.extend(self.below(node));
+            to.extend(self.next.steps.get(&node).into_iter().flatten());
         }
-        let mut back: Vec<u32> = Vec::new();
-        let mut seen: HashSet<(u32, u32)> = HashSet::new();
-        let mut open = vec![(body.start, state)];
-        while let Some((mut node, mut state)) = open.pop() {
-            while node < self.nodes.len() {
-                if self.spent() || !seen.insert((node as u32, state)) {
-                    break;
-                }
-                let after = self.after(node, state);
-                self.note(node, state, after, from);
-                let skipped = self.nodes[node].skipped;
-                if skipped && after != state {
-                    open.push((node + 1, state));
-                }
-                if body.ends.contains(&node) {
-                    if !back.contains(&after) {
-                        back.push(after);
-                    }
-                    if !skipped {
-                        break;
-                    }
-                }
-                let bodies = self.calls.get(&node).cloned().unwrap_or_default();
-                if let Some(targets) = self.out.get(&node) {
-                    for target in targets {
-                        if !bodies.iter().any(|body| body.start == *target) {
-                            open.push((*target, after));
-                        }
-                    }
-                }
-                for body in &bodies {
-                    for back in self.body(body, after, from, depth + 1) {
-                        if back != after {
-                            open.push((node + 1, back));
-                        }
-                    }
-                }
-                if self.nodes[node].ends && !skipped {
-                    break;
-                }
-                state = after;
-                node += 1;
-            }
+        let through = self.next.through.get(&node).into_iter().flatten();
+        to.extend(
+            through
+                .filter(|(body, _)| ends_here(body))
+                .map(|(_, to)| *to),
+        );
+        for node in to {
+            self.open.push_back(Point {
+                run,
+                node,
+                state,
+                from,
+            });
         }
-        if back.is_empty() {
-            back.push(state);
-        }
-        self.bodies.insert(key, back.clone());
-        back
     }
 
     fn finish(self) -> InForce {
+        let count = self.nodes.len();
         let number = |node: usize| self.first + self.nodes[node].line as i64;
         let mut blocks = Vec::with_capacity(self.lines.len());
         for (at, node) in self.nodes.iter().enumerate() {
@@ -957,39 +1094,70 @@ impl<'a, 'l> Reader<'a, 'l> {
         }
         let text = |node: usize| run::quote(self.lines[self.nodes[node].line]);
         let mut texts = HashMap::new();
-        let leaving = self.others.values().flatten();
-        let leaving = leaving.map(|(_, _, from)| *from as usize);
-        for from in leaving.chain(self.out.keys().copied()) {
+        for (_, _, from) in self.others.values().flatten() {
+            let from = *from as usize;
             texts.entry(number(from)).or_insert_with(|| text(from));
         }
-        let mut arrivals: BTreeMap<i64, Vec<i64>> = BTreeMap::new();
-        for (from, targets) in &self.out {
-            for target in targets {
-                let lines = arrivals.entry(number(*target)).or_default();
-                lines.push(number(*from));
+        let mut arrivals = Arrivals::default();
+        let mut open: Vec<usize> = Vec::new();
+        for node in 0..count {
+            let (mut own, mut places) = (Vec::new(), Vec::new());
+            for way in self.ways.again(node) {
+                if way.node < count {
+                    own.push(number(way.node));
+                    texts
+                        .entry(number(way.node))
+                        .or_insert_with(|| text(way.node));
+                } else if way.node > count {
+                    places.push(way.node);
+                }
             }
+            if own.is_empty() && places.is_empty() {
+                continue;
+            }
+            own.sort_unstable();
+            open.extend(&places);
+            arrivals.to.insert(number(node), (own, places));
         }
-        for lines in arrivals.values_mut() {
+        while let Some(place) = open.pop() {
+            if arrivals.places.contains_key(&place) {
+                continue;
+            }
+            let lost = self.next.lost.get(&place);
+            let mut lines: Vec<i64> = Vec::new();
+            for way in self.ways.again(place).filter(|way| way.node < count) {
+                let jump = way.kin == Kin::Step && self.ways.is_unknown(place);
+                if jump && !lost.is_some_and(|jumps| jumps.contains(&way.node)) {
+                    continue;
+                }
+                lines.push(number(way.node));
+                texts
+                    .entry(number(way.node))
+                    .or_insert_with(|| text(way.node));
+            }
             lines.sort_unstable();
-            lines.dedup();
+            arrivals.places.insert(place, lines);
         }
-        let jumps = self.ways.unknown.iter();
-        let jumps = jumps.filter(|lost| !self.leaves_program(&lost.reach));
-        let lost = jumps.map(|lost| {
-            let last = lost.reach.end.max(lost.reach.start + 1) - 1;
-            let below = &self.nodes[last];
-            Lost {
-                line: number(lost.node),
-                text: lost.text.clone(),
-                reach: number(lost.reach.start)
-                    ..=self.first + (below.line + below.count) as i64 - 1,
-            }
-        });
+        let mut lost: Vec<Lost> = Vec::new();
+        for (place, jumps) in &self.next.lost {
+            let Some(first) = self.next.steps.get(place).and_then(|to| to.first()) else {
+                continue;
+            };
+            let below = self.ways.programs().iter().find(|start| *start > first);
+            let last = below.map_or(count, |start| *start) - 1;
+            let last = number(last) + self.nodes[last].count as i64 - 1;
+            lost.extend(jumps.iter().map(|jump| Lost {
+                line: number(*jump),
+                text: self.ways.text(*jump).to_string(),
+                reach: number(*first)..=last,
+            }));
+        }
+        lost.sort_by_key(|lost| lost.line);
         InForce {
             first: self.first,
-            lost: lost.collect(),
+            lost,
             blocks,
-            starts: (0..self.nodes.len()).map(number).collect(),
+            starts: (0..count).map(number).collect(),
             texts,
             arrivals,
             others: self.others,

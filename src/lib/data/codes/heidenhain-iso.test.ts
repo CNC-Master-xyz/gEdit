@@ -44,7 +44,7 @@ const sorted = (codes: string[]): string[] => [...codes].sort();
 const RAW = raw.codes as unknown as Record<string, unknown>[];
 
 /** Same number in both formats (640z: every heading prints "Zyklus n, DIN/ISO: Gn"). */
-const SAME = [200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 220, 221, 225, 232, 233, 240, 241, 247, 251, 252, 253, 254, 256, 257, 258, 262, 263, 264, 265, 267];
+const SAME = [200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 220, 221, 224, 225, 232, 233, 240, 241, 247, 251, 252, 253, 254, 256, 257, 258, 262, 263, 264, 265, 267];
 /** SL cycles with a new number: 20 is G120 (640z 273, 276, 277, 283, 284, 289; 426 217-222). */
 const MOVED: Record<number, string> = { 20: 'G120', 21: 'G121', 22: 'G122', 23: 'G123', 24: 'G124', 25: 'G125' };
 const DERIVED: [string, string][] = [...SAME.map((n): [string, string] => [`G${n}`, `CYCL DEF ${n}`]), ...Object.entries(MOVED).map(([n, g]): [string, string] => [g, `CYCL DEF ${n}`])];
@@ -52,7 +52,7 @@ const DERIVED: [string, string][] = [...SAME.map((n): [string, string] => [`G${n
 /** The cycles whose words were written by hand from a manual page. */
 const BY_HAND = [
   'G55', 'G56', 'G57', 'G58', 'G59', 'G60', 'G74', 'G75', 'G76', 'G77', 'G78', 'G83', 'G84', 'G85', 'G86', 'G39', 'G37', 'G62',
-  'G127', 'G128', 'G129', 'G139', 'G210', 'G211', 'G212', 'G213', 'G214', 'G215', 'G224', 'G230', 'G231', 'G270',
+  'G127', 'G128', 'G129', 'G139', 'G210', 'G211', 'G212', 'G213', 'G214', 'G215', 'G230', 'G231', 'G270',
 ];
 
 /** Words an older generation does not have, so the hover must not call them required. */
