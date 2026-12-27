@@ -2989,3 +2989,121 @@ fn no_z_is_added_behind_a_retract_above_the_selection() {
     let expected = (3, "selection-start", "behind line 2 (T2 M6)");
     leaves(BROTHER, "translate z", &lines, Some((3, 4)), expected);
 }
+
+const OKUMA_MILL: &str = "okuma-osp-mill/preset-okuma-real";
+
+/// `G54 G0 X5. Y5.` / `G55` / `G0 X20.` turned by 90 degrees took its other word from the point
+/// under `G54`.
+#[test]
+fn a_word_under_another_zero_point_is_no_position_for_rotate() {
+    let start = "G17 G90 G54 G0 X5. Y5. Z50.";
+    let tool = "TOOL CALL 1 Z S3000\nL X+5 Y+5 Z+50 R0 FMAX";
+    let datum = "CYCL DEF 247 DATUM SETTING Q339=2";
+    for (entry, above, change, block) in [
+        (MILL, start, "G55", "G0 X20."),
+        (MILL, start, "G54.1 P1", "G0 X20."),
+        (HAAS, start, "G154 P3", "G0 X20."),
+        (HAAS, start, "G110", "G0 X20."),
+        (MAZAK, start, "G54.1 P2", "G0 X20."),
+        (BROTHER, start, "G54.1 P2", "G0 X20."),
+        (SINUMERIK, start, "G55", "G0 X20"),
+        (SINUMERIK, start, "G500", "G0 X20"),
+        (SINUMERIK, start, "G505", "G0 X20"),
+        (
+            OKUMA_MILL,
+            "G17 G90 G15 H1\nG0 X5. Y5. Z50.",
+            "G15 H2",
+            "G0 X20.",
+        ),
+        (KLARTEXT, tool, datum, "L X+20 R0 FMAX"),
+    ] {
+        let text = format!("{above}\n{change}\n{block}\nM30");
+        let lines: Vec<&str> = text.lines().collect();
+        let at = lines.len() - 1;
+        let named = format!("line {} ({change}) sets the zero point", at - 1);
+        let expected = (at as i64, "position-unknown", named.as_str());
+        leaves(entry, "rotate", &lines, None, expected);
+        leaves(entry, "rotate", &lines, Some((at, at)), expected);
+    }
+    // The change in the block itself, and a plunge at the point under the old zero point.
+    let expected = (2, "position-unknown", "line 2 (G55 G0 X20.)");
+    leaves(
+        MILL,
+        "rotate",
+        &[start, "G55 G0 X20.", "M30"],
+        None,
+        expected,
+    );
+    let lines = [start, "G55", "G1 Z-5. F100.", "G0 X20. Y1.", "M30"];
+    let expected = (3, "position-unknown", "line 2 (G55)");
+    leaves(MILL, "rotate", &lines, None, expected);
+}
+
+#[test]
+fn a_block_that_needs_no_word_of_the_old_zero_point_is_turned_as_before() {
+    let start = "G17 G90 G54 G0 X5. Y5. Z50.";
+    let changed = |name: &str, lines: &[&str]| run(MILL, name, lines, None).changed;
+    // Both words.
+    let lines = [start, "G55", "G43 H1 Z50.", "G0 X20. Y1.", "X3.", "M30"];
+    let expected = [
+        "1: G17 G90 G54 G0 X-5. Y5. Z50.",
+        "4: G0 X-1. Y20.",
+        "5: X-1. Y3.",
+    ];
+    assert_eq!(changed("rotate", &lines), expected);
+    // The same zero point once more is no change.
+    let lines = [start, "G54", "G0 X20.", "M30"];
+    let expected = ["1: G17 G90 G54 G0 X-5. Y5. Z50.", "3: G0 X-5. Y20."];
+    assert_eq!(changed("rotate", &lines), expected);
+    // A mirror needs no more than the word the block writes.
+    let lines = [start, "G55", "G0 X20.", "M30"];
+    let expected = ["1: G17 G90 G54 G0 X-5. Y5. Z50.", "3: G0 X-20."];
+    assert_eq!(changed("mirror", &lines), expected);
+    // Translate moves every point by the same way, under every zero point.
+    let expected = ["1: G17 G90 G54 G0 X6. Y5. Z50.", "3: G0 X21."];
+    assert_eq!(changed("translate", &lines), expected);
+}
+
+#[test]
+fn a_word_under_another_zero_point_is_no_position_for_mirror() {
+    let start = "G17 G90 G54 G0 X5. Y5. Z50.";
+    for change in ["G55", "G52 X10. Y0.", "G92 X10.", "G10 L2 P1 X10. Y0."] {
+        let lines = [start, change, "G0 Y20.", "X3.", "M30"];
+        let named = format!("line 2 ({change}) sets the zero point");
+        let expected = (3, "position-unknown", named.as_str());
+        leaves(MILL, "mirror", &lines, Some((3, 4)), expected);
+    }
+    for block in [
+        "G0 Y20.",
+        "G1 Z-5. F100.",
+        "G2 X20. Y1. R30. F100.",
+        "G91 G1 X20. F100.",
+        "G81 Z-5. R2. F100.",
+    ] {
+        let lines = [start, "G55", block, "G90 G0 X50. Y1.", "M30"];
+        let expected = (3, "position-unknown", "line 2 (G55)");
+        leaves(MILL, "mirror", &lines, None, expected);
+    }
+    // On a lathe the mirror needs Z.
+    let lines = [
+        "G54 G0 X30. Z5.",
+        "G55",
+        "G1 X20. F.1",
+        "G0 X30. Z1.",
+        "M30",
+    ];
+    let expected = (3, "position-unknown", "line 2 (G55)");
+    leaves(SERIES_T, "mirror", &lines, None, expected);
+    // A pole above the change.
+    let lines = [
+        "TOOL CALL 1 Z S3000",
+        "L X+5 Y+5 Z+50 R0 FMAX",
+        "CC X+0 Y+0",
+        "CYCL DEF 247 DATUM SETTING Q339=2",
+        "LP PR+10 PA+30 R0 FMAX",
+        "M30",
+    ];
+    let expected = (5, "position-unknown", "the pole of this block stands above");
+    leaves(KLARTEXT, "mirror", &lines, None, expected);
+    leaves(KLARTEXT, "rotate", &lines, None, expected);
+}

@@ -1941,6 +1941,16 @@ the row names the line that writes the point: start the selection there. A move 
 tool up is allowed, and so is a plunge at a point the run leaves where it is (on the mirror line, in the
 centre of the rotation).
 
+**Behind a new zero point** (`G54` to `G59`, `G54.1 P2`, `G154 P3`, `G52`, Okuma `G15 H2`, Sinumerik `G505`,
+Klartext `CYCL DEF 247`) the last X and Y still count from the old one. Rotate needs both words of a move,
+so `G54 G0 X5. Y5.` / `G55` / `G0 X20.` is refused (`position-unknown`), in a selection and in the whole
+program, and the row names the line that sets the zero point: write X and Y in the first move behind it.
+Mirror in X needs X only: `G0 X20.` is mirrored there, but `G0 Y20.`, an arc, a distance or a plunge in
+front of the first X is refused. Selecting the same zero point again (`G54` behind `G54`) changes nothing.
+Klartext also needs a new `CC` behind the new zero point. When only the lines above the selection shift the
+zero point by an amount (`G52 X10.`), a selection that starts with a distance or an arc is changed as it is
+written, with the warning `shift-above`.
+
 **The first move behind a selection** can take a value from the end of the selection, which has moved.
 Behind a turned `X50. Y20.`, `G1 X10.` takes its Y from there, and an arc or a distance counts from there.
 Translate, rotate and mirror change the selection and give one warning (`move-behind`) that names the

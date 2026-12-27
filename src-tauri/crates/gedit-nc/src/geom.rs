@@ -394,6 +394,9 @@ const RUNS_AGAIN: &str = " runs again from here";
 /// In front of the detail of a `word-unknown` that stands outside the selection.
 pub const UNKNOWN_ABOVE: &str = "outside the selection: ";
 
+/// In front of `line|axes` in the detail of a `position-unknown`: the line sets the zero
+/// point, and no block since has written the axes.
+pub const OLD_ZERO: &str = "from another zero point: ";
 /// In front of the line that leaves the tool where the first block of a selection moves it along Z,
 /// in the detail of a `selection-start`: that point is not moved with the selection.
 pub const UNMOVED_POINT: &str = "along Z at the point of ";
@@ -448,6 +451,17 @@ pub fn way_text(item: &Refusal) -> Option<String> {
             "the program can also come to the selection from {}, and the tool then stands at a point that this run does not change, or at another one than behind the lines above. An arc, an incremental move, a cycle or a move that does not write every changed axis would miss the changed path from there. Select that block with the rest, or run the command on the whole program",
             detail.strip_prefix(OTHER_WAY)?
         )),
+        "position-unknown" if detail.starts_with(OLD_ZERO) => {
+            let (line, axes) = detail.strip_prefix(OLD_ZERO)?.rsplit_once('|')?;
+            if axes.is_empty() {
+                return Some(format!(
+                    "{line} sets the zero point, and the pole of this block stands above that line. gEdit cannot tell where the pole is then. Write the pole again behind the new zero point"
+                ));
+            }
+            Some(format!(
+                "{line} sets the zero point, and behind it no block that always runs writes {axes}. The value above it can count from another zero point, so gEdit cannot tell where the tool stands here. Write {axes} as a position in this block, or in a move behind the new zero point"
+            ))
+        }
         "position-unknown" => {
             let line = detail.strip_suffix(RUNS_AGAIN)?;
             Some(format!(
@@ -4274,6 +4288,41 @@ pub fn shift_in(step: &Step, tracker: &PathTracker) -> Option<bool> {
     }
     let back = |entry: &&Json| entry.get("shiftZeroIsNone").is_true();
     (block.entries.iter().any(back) && all_zero(&block)).then_some(false)
+}
+
+/// The work coordinate system a block selects (`G54.1 P2`), as far as the block says: `Some(None)`
+/// where its number is not a plain one, or stands in the next line.
+pub fn system_in(step: &Step, tracker: &PathTracker) -> Option<Option<String>> {
+    let offset = |entry: &&Json| {
+        entry.get("group").as_str() == Some("offset") && !entry.get("shiftZeroIsNone").is_true()
+    };
+    let entry = step
+        .entries
+        .iter()
+        .map(|(entry, _, _)| *entry)
+        .find(offset)?;
+    let mut name = modal::py_str(entry.get("code"));
+    if step
+        .tokens
+        .iter()
+        .any(|token| token.kind == Kind::Continuation)
+    {
+        return Some(None);
+    }
+    for param in params(entry) {
+        let address = param_address(param);
+        if let Some(token) = step
+            .word(&address)
+            .filter(|_| !tracker.axes.known.contains(&address))
+        {
+            let number = token.value.as_ref().map(lex::decimal_of);
+            let Some(number) = number.and_then(|number| number.to_i64()) else {
+                return Some(None);
+            };
+            name.push_str(&format!(" {address}{number}"));
+        }
+    }
+    Some(Some(name))
 }
 
 /// The words of a move that may be an axis gEdit cannot place (`B30.` on a lathe), each with
