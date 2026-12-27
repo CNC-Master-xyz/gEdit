@@ -3071,8 +3071,7 @@ impl<'a> ModalInterpreter<'a> {
     }
 
     /// Puts the modes back that `before` has, as the end of a Sinumerik subprogram with `SAVE`
-    /// does with the modal G commands (840D sl NC programming, SW 4.94, p. 501-502). What becomes of
-    /// a frame there depends on the machine data, so it stays as it is.
+    /// does with the modal G commands (840D sl NC programming, SW 4.94, p. 501-502).
     pub fn restore_modes(&mut self, before: &ModalInterpreter<'a>) {
         const MODES: [&str; 6] = [
             "motion",
@@ -3091,6 +3090,23 @@ impl<'a> ModalInterpreter<'a> {
         self.units = before.units.clone();
         self.diameter = before.diameter.clone();
         self.axis_plane = before.axis_plane;
+    }
+
+    /// Puts the programmable frame (`ROT`, `MIRROR`, `SCALE`) of `before` back, as the end of a
+    /// subprogram with `SAVE` always does. A system frame (`CYCLE800`, `TOROT`) and a
+    /// transformation (`TRANSMIT`) stay as they are (840D sl basic functions 2012, p. 855-856; the
+    /// machine data decide on the settable and the basic frames only).
+    pub fn restore_frame(&mut self, before: &ModalInterpreter<'a>) {
+        let own = |frame: &&Frame| frame.group.as_deref() == Some("frame");
+        let codes = |frames: &[Frame]| -> Vec<String> {
+            let frames = frames.iter().filter(own);
+            frames.map(|frame| frame.code.clone()).collect()
+        };
+        if codes(&self.frames) != codes(&before.frames) {
+            self.frames.retain(|frame| !own(&frame));
+            self.frames
+                .extend(before.frames.iter().filter(own).cloned());
+        }
     }
 
     /// `XY`, `ZX`, `YZ` or unknown.

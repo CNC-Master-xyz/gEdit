@@ -773,14 +773,49 @@ fn a_subprogram_with_save_gives_the_modes_back() {
             }
         }
     }
-    // Without `SAVE` the mode stays on; with it a frame does, because the machine data decide.
+    // Without `SAVE` the mode stays on; with it a system frame does.
     let without = program("PROC TASCHE", "TASCHE", "G91 G0 X20 Y3");
-    let frame = program("PROC TASCHE SAVE", "TASCHE", "ROT RPL=30");
+    let frame = program("PROC TASCHE SAVE", "TASCHE", "TOROT");
     for name in commands {
         for program in [&without, &frame] {
             let answer = run(SINUMERIK, name, program, Some((3, 3)));
             assert!(answer.changed.is_empty(), "{name}: {:?}", answer.changed);
         }
+    }
+}
+
+#[test]
+fn a_subprogram_with_save_gives_the_programmable_frame_back() {
+    // The frame that was active before the call is active again behind it (840D sl basic
+    // functions 2012, p. 856).
+    let program = |first: &'static str, second: &'static str| {
+        [
+            "G17 G90 G0 X0 Y0 Z50",
+            first,
+            second,
+            "G0 X20 Y3",
+            "M30",
+            "PROC EIN",
+            "ROT RPL=30",
+            "RET",
+            "PROC AUS SAVE",
+            "ROT",
+            "RET",
+            "PROC DREHEN SAVE",
+            "ROT RPL=30",
+            "G0 X5 Y5",
+            "RET",
+        ]
+    };
+    for name in ["translate", "mirror", "rotate", "add"] {
+        let said = (
+            4,
+            if name == "add" { "frame" } else { "jump" },
+            "line 2 (EIN)",
+        );
+        leaves(SINUMERIK, name, &program("EIN", "AUS"), Some((4, 4)), said);
+        let answer = run(SINUMERIK, name, &program("DREHEN", "M1"), Some((4, 4)));
+        assert_eq!(answer.changed.len(), 1, "{name}: {:?}", answer.findings);
     }
 }
 
@@ -1117,7 +1152,12 @@ fn a_called_program_knows_the_modes_its_caller_wrote() {
         "RTS",
     ];
     for name in ["translate", "mirror", "rotate", "add"] {
-        let answer = run("okuma-osp-mill/defaults", name, &program, Some((7, 7)));
+        let answer = run(
+            "okuma-osp-mill/preset-okuma-real",
+            name,
+            &program,
+            Some((7, 7)),
+        );
         assert_eq!(answer.changed.len(), 1, "{name}: {:?}", answer.findings);
     }
     // Where nobody writes the mode, the way out stays the same: `G90` at the top.
@@ -1469,7 +1509,7 @@ fn a_word_that_only_names_an_axis_turns_nothing() {
 /// A macro call that is still on when its block runs again: the walk must come to an end.
 #[test]
 fn a_macro_call_switched_on_with_every_pass_comes_back() {
-    let okuma_mill = "okuma-osp-mill/defaults";
+    let okuma_mill = "okuma-osp-mill/preset-okuma-real";
     let okuma = "okuma-osp/defaults";
     let head = "G21 G90 G0 X60. Z50.";
     let mut programs: Vec<(&str, Vec<String>, (usize, usize))> = Vec::new();

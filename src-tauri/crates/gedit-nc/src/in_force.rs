@@ -1433,8 +1433,9 @@ impl<'a, 'l> Reader<'a, 'l> {
             return *known;
         }
         let mut now = self.states[state as usize].clone();
-        now.interp
-            .restore_modes(&self.states[before as usize].interp);
+        let before_it = &self.states[before as usize].interp;
+        now.interp.restore_modes(before_it);
+        now.interp.restore_frame(before_it);
         let given = self.place(&now);
         self.saved.insert((state, before), given);
         given
