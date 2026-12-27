@@ -267,6 +267,9 @@ struct Mark {
     tool: Option<String>,
     /// The tool word as written when its number cannot be read (`T#5`); `tool` is then `None`.
     unread: Option<String>,
+    /// The tool that word names if it is a call, where no manual says whether it is one
+    /// (`G180 T0202`).
+    perhaps: Option<String>,
     /// The digits the tool word carries after the station: `T0101` -> `01`.
     offset: Option<String>,
     /// The `tool` match's `axis` group took part (Klartext's tool axis).
@@ -276,6 +279,9 @@ struct Mark {
     unload: bool,
     /// The line has the form of a tool change, and `toolCall.ignore` says it is none (`T0 M6`).
     ignored: bool,
+    /// The tool word of a machining block of a cycle of the machine builder (`G183 Z-5. T0505`),
+    /// as written and as the tool it would name: read as a word of the cycle.
+    cycle_word: Option<(String, String)>,
 }
 
 type Value = (Decimal, String);
@@ -640,9 +646,9 @@ fn classify(line: &str, cp: &CompiledProfile, spec: &Spec) -> Option<Mark> {
             }
         }
     }
-    let unread = unread
-        .filter(|_| is_tool || spec.tool_from_last)
-        .map(|unread| unread.written);
+    let unread = unread.filter(|_| is_tool || spec.tool_from_last);
+    let perhaps = unread.as_ref().and_then(|unread| unread.station.clone());
+    let unread = unread.map(|unread| unread.written);
     if unread.is_some() {
         tool = None;
         offset = None;
@@ -678,6 +684,23 @@ fn classify(line: &str, cp: &CompiledProfile, spec: &Spec) -> Option<Mark> {
         return None;
     }
     let unload = tool.is_some() && ignored;
+    let cycle_word = cp
+        .patterns
+        .tool_unsettled
+        .as_ref()
+        .zip(cp.patterns.tool.as_ref())
+        .filter(|(unsettled, _)| ignored_change && unsettled.is_match(&masked))
+        .and_then(|(_, regex)| {
+            let found = regex.search(&masked)?;
+            let station = group_of(regex, &found, &masked, "tool")?;
+            let at = found.group(regex.group_index("tool")?)?.0;
+            let word = tokens
+                .iter()
+                .flatten()
+                .find(|token| token.start <= at && at < token.end)?;
+            let written = strip(&word.text).to_string();
+            (!modal::names_no_tool(&station)).then_some((written, station))
+        });
     let next = if is_tool {
         modal::next_tool(&masked, cp)
     } else {
@@ -689,11 +712,13 @@ fn classify(line: &str, cp: &CompiledProfile, spec: &Spec) -> Option<Mark> {
         is_tool,
         tool,
         unread,
+        perhaps,
         offset,
         axis,
         description,
         unload,
         ignored: ignored_change,
+        cycle_word,
     })
 }
 
@@ -1100,6 +1125,9 @@ fn build(
     // finding starts.
     let mut unnamed_rows: Vec<(usize, usize, String)> = Vec::new();
 
+    // The tool words that are read as words of a cycle, and name another tool than the one in use.
+    let mut cycle_words: Vec<(i64, String)> = Vec::new();
+
     fn row_of<'r>(
         rows: &'r mut [Row],
         others: &'r mut [Row],
@@ -1167,6 +1195,20 @@ fn build(
             let previous_unread = last_unread.clone();
             let previous_unload = last_unload;
             let previous_offset = last_offset.clone();
+            if let (Some(perhaps), Some(previous)) = (&mark.perhaps, &previous_tool) {
+                if same_tool(perhaps, previous, spec) {
+                    // The tool in use, whatever the word is: nothing to say.
+                    continue;
+                }
+            }
+            if let Some((written, station)) = &mark.cycle_word {
+                if !previous_tool
+                    .as_deref()
+                    .is_some_and(|previous| same_tool(station, previous, spec))
+                {
+                    cycle_words.push((number_line, written.clone()));
+                }
+            }
             if mark.tool.is_some() || mark.unread.is_some() {
                 last_tool = mark.tool.clone();
                 last_unread = mark.unread.clone();
@@ -1328,6 +1370,30 @@ fn build(
         if let Some(finding) = called_finding(&others[*at], spec) {
             findings.push(finding);
         }
+    }
+    if let Some((line, _)) = cycle_words.first() {
+        let mut words: Vec<&str> = Vec::new();
+        for (_, word) in &cycle_words {
+            if !words.contains(&word.as_str()) {
+                words.push(word);
+            }
+        }
+        let one = words.len() == 1;
+        findings.push(Finding::new(
+            *line,
+            "info",
+            format!(
+                "{} {} beside a cycle code of the machine in {}, so {}, not as a tool change.",
+                words.join(", "),
+                if one { "stands" } else { "stand" },
+                blocks_text(cycle_words.len() as i64),
+                if one {
+                    "it is taken as a word of that cycle"
+                } else {
+                    "they are taken as words of that cycle"
+                },
+            ),
+        ));
     }
     for (at, finding, head) in &unnamed_rows {
         let (written, count) = values_text(&others[*at], spec);

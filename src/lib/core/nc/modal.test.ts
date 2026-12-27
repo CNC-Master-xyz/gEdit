@@ -541,8 +541,8 @@ describe('what a line costs', () => {
     expect(regexCallsPerLine('fanuc-lathe', ['G1 X50.123 Z-40.5 F.28', 'X52. W-3.'])).toBe(1);
     // Okuma: the continuation marker and the trigger.
     expect(regexCallsPerLine('okuma-osp', ['N1 G01 X56.123 Z-40.5 F0.28', 'X52 Z-45'])).toBe(2);
-    // A tool line pays for the ignore and the tool pattern as well: at most four on any line.
-    expect(regexCallsPerLine('okuma-osp', ['N2 T0202'])).toBeLessThanOrEqual(4);
+    // A tool line pays for the ignore, the unsettled and the tool pattern as well: at most five.
+    expect(regexCallsPerLine('okuma-osp', ['N2 T0202'])).toBeLessThanOrEqual(5);
   });
 });
 

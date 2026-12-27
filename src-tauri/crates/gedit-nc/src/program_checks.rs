@@ -3544,6 +3544,12 @@ fn is_tool_change(run: &Run, block: &Block) -> bool {
         if trigger.search(&line.masked).is_none() {
             return false;
         }
+        // `G180 T0202`: not known to be a tool change, so no check speaks of one.
+        let unsettled = modal::unread_tool(block.line_tokens(line), &line.masked, run.cp)
+            .is_some_and(|unread| unread.station.is_some());
+        if unsettled {
+            return false;
+        }
         let Some(ignore) = run.tool_ignore.filter(|_| !run.tool_from_before) else {
             return true;
         };

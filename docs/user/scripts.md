@@ -514,10 +514,13 @@ shows the offsets each station was called with (`01, 11`) — so a station used 
 different offsets is one row and tells you both. On a Fanuc lathe, `T0100` (and, with no
 machine, the five-digit `T12000`; on a 3 + 2 machine `T12300`), which cancels the offset rather
 than changing the tool, is not a call, unless the block also writes `M6` (`M06 T21000` loads
-tool 21); a `T` in a block with a three-digit `G` code (`G183 Z-5. T5 F20`) is not a call
-either; on an Okuma, `T0100` is station 1 with offset 00, and only station `00` (`T0001`) is
-no tool. A six-digit Okuma `T010203` is nose-radius set 01, station 02 and offset 03, and a
-`T` inside a cycle block only switches the offset. On an Okuma lathe with a tool changer the
+tool 21); a `T` in a machining block with a three-digit `G` code (`G183 Z-5. T5 F20`) is not a call
+either, and the list says so when it names another tool. Without an axis word (`G180 T0202`) the
+list cannot know whether the block calls a tool: it says that it cannot read the tool there, and
+the feeds and speeds behind it are in no tool's row; on an Okuma, `T0100` is station 1 with offset 00, and only station `00` (`T0001`) is
+no tool. A six-digit Okuma `T010203` is nose-radius set 01, station 02 and offset 03, and the
+`T` of `G73` and `G74` only switches the offset; beside another cycle code (`G180 T0202`) the list
+says that it cannot read the tool. On an Okuma lathe with a tool changer the
 words `TL=`, `TD=` and `TS=` are calls too; `TG=`, `TDG=` and `TSG=` call a tool group, and
 the list then warns that it cannot name the tool, as it does for a `T` and a `TL=` in one
 block ([dialects.md](dialects.md#the-okuma-osp-lathe-profile)). A Sinumerik `T` carries no offset, so its

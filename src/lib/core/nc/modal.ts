@@ -1133,6 +1133,8 @@ export class ModalInterpreter {
     const re = this.cp.re;
     // A tool number that is a variable: the rules read the line as they read a number.
     const unread = unreadTool(masked, this.cp, tokens);
+    // `G180 T0202` with tool 2 in use: the same tool, whatever the word is.
+    if (unread?.station !== undefined && s.lastTool !== null && this.sameStation(unread.station, s.lastTool.station)) return;
     const subject = unread?.probe ?? masked;
     // D3-4c `last-before`: the ignore rule does not stop a tool line (`M6 T0` loads the tool
     // selected before it); its `T` is the next one, an unload.

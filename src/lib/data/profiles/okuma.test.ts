@@ -42,6 +42,7 @@ import { maskComments } from '$lib/core/nc/mask';
 import { ModalInterpreter } from '$lib/core/nc/modal';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import { parseNumber } from '$lib/core/nc/numbers';
+import { unreadTool } from '$lib/core/nc/unreadTool';
 import { modalGroupsOf } from '$lib/core/codes/resolve';
 import { applyMachine, effectiveMachine, noMachine } from '$lib/core/machines/effective';
 import { readingsOf, resolveValue, valueOf } from '$lib/core/machines/numbers';
@@ -575,29 +576,37 @@ describe('the turret tool rule', () => {
   });
 
   it.each([
-    'G71 X27.55 Z-30 B60 D0.7 U0.1 H2.45 F2 T0708',
-    'G72 X20 Z-2 B60 D0.5 W0.1 H1.2 F1.5 T0708',
     'G73 X40 Z-20 K5 D1 F0.05 T0102',
     'G74 X0 Z-12 D3 F0.12 T0203',
     'G74 X44 Z-4 I4 D1 F0.05 T010708',
-    'G77 X0 Z-15 K3 F1.25 T0506',
-    'G78 X0 Z-15 K3 F1.25 T0506',
-    'G181 X50 Z-12 C0 K3 F120 T001112',
-    'G184 X50 Z-10 C0 K3 F750 Q6 T001213',
-    'G189 X20 Z-8 K3 F60 T001314',
-  ])('a T inside a cycle block only changes the offset: %s', (line) => {
-    // syntax-okuma.md §5.2: the T of a cycle block picks the offset for the end point.
+  ])('the T of a grooving or drilling cycle only changes the offset: %s', (line) => {
+    // OSP-P300 programming manual LG33-019-R22, p. 199-203: the T of G73 and G74 is the offset
+    // number for the end point.
     expect(okuma.re.toolTrigger.test(line), line).toBe(true);
     expect(isToolChange(line), line).toBe(false);
   });
 
-  it('keeps the chamfer and corner-round codes inside the ignored range, as §8.4 writes it', () => {
-    // G75 and G76 are not cycles here, but §8.4 ignores `G71`–`G78` whole; neither takes a
-    // T word in practice, so the range stays as the plan gives it.
-    expect(okuma.re.toolIgnore?.test('G01 X40 G75 L2 T0101')).toBe(true);
-    expect(okuma.re.toolIgnore?.test('G01 X40 G70 T0101')).toBe(false);
-    expect(okuma.re.toolIgnore?.test('G01 X40 G79 T0101')).toBe(false);
-    expect(okuma.re.toolIgnore?.test('G01 X40 G179 T0101')).toBe(false);
+  it.each([
+    ['G71 X27.55 Z-30 B60 D0.7 U0.1 H2.45 F2 T0708', 'T0708'],
+    ['G72 X20 Z-2 B60 D0.5 W0.1 H1.2 F1.5 T0708', 'T0708'],
+    ['G77 X0 Z-15 K3 F1.25 T0506', 'T0506'],
+    ['G78 X0 Z-15 K3 F1.25 T0506', 'T0506'],
+    ['G180 T0202', 'T0202'],
+    ['G180 TL=050607', 'TL=050607'],
+    ['G181 X50 Z-12 C0 K3 F120 T001112', 'T001112'],
+    ['G184 X50 Z-10 C0 K3 F750 Q6 T001213', 'T001213'],
+    ['G189 X20 Z-8 K3 F60 T001314', 'T001314'],
+  ])('the T beside a cycle whose format has none is a tool gEdit cannot read: %s', (line, written) => {
+    // The same manual, p. 206-209, and OSP programming manual R6 p. 161-163: no T in the format
+    // of these cycles, and G180 stands alone in its block.
+    expect(unreadTool(line, okuma, tokenizeLine(line, okuma).tokens)?.written).toBe(written);
+  });
+
+  it('reads the T beside a chamfer or a corner round as a call', () => {
+    // G75 and G76 are no cycles.
+    expect(isToolChange('G01 X40 G75 L2 T0101')).toBe(true);
+    expect(okuma.re.toolUnsettled?.test('G01 X40 G75 L2 T0101')).toBe(false);
+    for (const code of ['G70', 'G79', 'G179']) expect(isToolChange(`G01 X40 ${code} T0101`), code).toBe(true);
   });
 
   it('takes the tool from the line it stands on, and counts an offset change as a row (D25)', () => {

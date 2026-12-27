@@ -897,6 +897,12 @@ export interface Profile {
      */
     ignore?: Pattern;
     /**
+     * A trigger line whose **masked** text also matches this may be a tool change or not: no manual
+     * page says what its tool word is (a turret word beside a cycle code of the machine builder). The
+     * tool of such a line is not known, unless the word names the tool in use. `ignore` is asked first.
+     */
+    unsettled?: Pattern;
+    /**
      * A tool change that also selects the tool of the change after it (Brother `G100 T1 L2`:
      * T1 is loaded, T2 is next). Carries the named group `tool`, which may be a variable: that
      * tool is then not known. Read on tool change lines only; a following change that writes no
@@ -1174,6 +1180,8 @@ export interface CompiledProfile {
     toolTrigger: RegExp;
     /** P6: `toolCall.ignore`. A trigger line that also matches this is not a tool change. */
     toolIgnore?: RegExp;
+    /** `toolCall.unsettled`: a trigger line whose tool word gEdit cannot say the meaning of. */
+    toolUnsettled?: RegExp;
     /** `toolCall.next`: the tool a tool change line selects for the change after it. */
     toolNext?: RegExp;
     tool: RegExp;

@@ -299,6 +299,8 @@ pub struct Patterns {
     /// `toolCall.next`: the word of a tool change that selects the tool after this one.
     pub tool_next: Option<Regex>,
     pub tool_ignore: Option<Regex>,
+    /// `toolCall.unsettled`: a trigger line whose tool word gEdit cannot say the meaning of.
+    pub tool_unsettled: Option<Regex>,
     pub tool: Option<Regex>,
     pub program_start: Vec<Regex>,
     pub program_end: Vec<Regex>,
@@ -526,6 +528,8 @@ pub fn compile_profile(profile: &Json) -> Result<CompiledProfile, String> {
         flags,
     )?);
     patterns.tool_ignore = compile_optional(tool_call.get("ignore"), "toolCall.ignore", flags)?;
+    patterns.tool_unsettled =
+        compile_optional(tool_call.get("unsettled"), "toolCall.unsettled", flags)?;
     patterns.tool_next = compile_optional(tool_call.get("next"), "toolCall.next", flags)?;
     patterns.tool = Some(compile_pattern(
         tool_call.get("tool"),

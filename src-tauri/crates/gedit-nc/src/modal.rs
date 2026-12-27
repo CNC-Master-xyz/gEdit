@@ -772,6 +772,30 @@ pub struct UnreadTool {
     /// trigger and ignore rules read it as they read a numbered tool. The line itself where a
     /// number is written.
     pub probe: Vec<char>,
+    /// The tool the word names when it is a call, where no manual page says whether it is one
+    /// (`toolCall.unsettled`: `G180 T0202`). The tool in use stays when it is the same.
+    pub station: Option<String>,
+}
+
+/// The tool word of a line that `toolCall.unsettled` names and `toolCall.ignore` does not.
+fn unsettled_call(tokens: &[Token], masked: &[char], cp: &CompiledProfile) -> Option<UnreadTool> {
+    let patterns = &cp.patterns;
+    let is =
+        |pattern: &Option<crate::re::Regex>| pattern.as_ref().is_some_and(|re| re.is_match(masked));
+    if !is(&patterns.tool_unsettled) || !is(&patterns.tool_trigger) || is(&patterns.tool_ignore) {
+        return None;
+    }
+    let pattern = patterns.tool.as_ref()?;
+    let found = pattern.search(masked)?;
+    let (start, end) = found.group(pattern.group_index("tool")?)?;
+    let word = tokens
+        .iter()
+        .find(|token| token.start <= start && start < token.end)?;
+    Some(UnreadTool {
+        written: strip(&word.text).to_string(),
+        probe: masked.to_vec(),
+        station: (end > start).then(|| masked[start..end].iter().collect()),
+    })
 }
 
 /// The number [`UnreadTool::probe`] writes: long enough for every tool word a profile reads,
@@ -807,6 +831,9 @@ pub fn names_no_tool(station: &str) -> bool {
 /// line of its own and not on this one is an argument (`#PCALL SUB T3`) and no tool (D7.7).
 /// Mirrored by `core/nc/unreadTool.ts`.
 pub fn unread_tool(tokens: &[Token], masked: &[char], cp: &CompiledProfile) -> Option<UnreadTool> {
+    if let Some(found) = unsettled_call(tokens, masked, cp) {
+        return Some(found);
+    }
     let address = cp.profile.get("addresses").get("tool").as_str().map(upper);
     match address.filter(|address| !address.is_empty()) {
         Some(address) => unread_word(tokens, masked, cp, &address),
@@ -942,6 +969,7 @@ fn unread_word(
         return Some(UnreadTool {
             written: written.join(" "),
             probe,
+            station: None,
         });
     }
 
@@ -966,6 +994,7 @@ fn unread_word(
             return (!read).then(|| UnreadTool {
                 written: part(token.start, token.end),
                 probe: masked.to_vec(),
+                station: None,
             });
         }
         let quoted = token.value_text.as_deref().is_some_and(|value| {
@@ -985,6 +1014,7 @@ fn unread_word(
         return Some(UnreadTool {
             written: part(token.start, end),
             probe,
+            station: None,
         });
     }
     None
@@ -1064,6 +1094,7 @@ fn unread_argument(masked: &[char], cp: &CompiledProfile) -> Option<UnreadTool> 
                 return Some(UnreadTool {
                     written: strip(&written).to_string(),
                     probe,
+                    station: None,
                 });
             }
         }
@@ -2775,7 +2806,15 @@ impl<'a> ModalInterpreter<'a> {
         };
         let mut chars: Vec<char> = masked.chars().collect();
         // A tool number that is a variable: the rules read the line as they read a number.
-        let unread = unread_tool(tokens, &chars, cp).map(|unread| {
+        let unread = unread_tool(tokens, &chars, cp);
+        let station = unread.as_ref().and_then(|unread| unread.station.as_deref());
+        if let (Some(station), Some(last)) = (station, &self.last_tool) {
+            if self.same_station(station, &last.station) {
+                // `G180 T0202` with tool 2 in use: the same tool, whatever the word is.
+                return;
+            }
+        }
+        let unread = unread.map(|unread| {
             chars = unread.probe;
             unread.written
         });

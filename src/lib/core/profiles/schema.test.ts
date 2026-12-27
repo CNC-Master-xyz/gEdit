@@ -376,6 +376,7 @@ const BROKEN: BrokenCase[] = [
   { name: 'a tool number place "next"', base: mill, patch: (p) => (obj(p, 'toolCall').toolFrom = 'next') },
   { name: 'no tool number place', base: mill, patch: (p) => delete obj(p, 'toolCall').toolFrom },
   { name: 'a tool change trigger that does not compile', base: mill, patch: (p) => (obj(p, 'toolCall').trigger = 'M6('), vo: 'pattern-compiles' },
+  { name: 'a pattern of a perhaps tool change that does not compile', base: mill, patch: (p) => (obj(p, 'toolCall').unsettled = 'G('), vo: 'pattern-compiles' },
   { name: 'a next tool pattern without the group tool', base: mill, patch: (p) => (obj(p, 'toolCall').next = 'L(\\d+)') },
   { name: 'a next tool as a number', base: mill, patch: (p) => (obj(p, 'toolCall').next = 5) },
   { name: 'a next tool pattern that does not compile', base: mill, patch: (p) => (obj(p, 'toolCall').next = 'L(?<tool>'), vo: 'pattern-compiles' },
@@ -713,7 +714,7 @@ const MEMBER_LISTS: [string, readonly string[]][] = [
     'tool', 'feed', 'rapid', 'spindle', 'axes', 'arcCenter', 'arcCenterMode', 'incremental', 'diameter', 'angular', 'feedUnitWords',
     'speedLimitWords', 'offsetWords', 'mainSpindle', 'arcDirectionWords', 'storedFeedMax',
   ])],
-  ['toolCall', members<Profile['toolCall']>()(['trigger', 'tool', 'toolFrom', 'ignore', 'next'])],
+  ['toolCall', members<Profile['toolCall']>()(['trigger', 'tool', 'toolFrom', 'ignore', 'unsettled', 'next'])],
   ['program', members<Profile['program']>()(['start', 'end', 'endRecord', 'callsAfterEnd', 'partStart'])],
   ['outline[]', members<Profile['outline'][number]>()(['kind', 'pattern'])],
   ['numbering', members<NumberingOptions>()([

@@ -597,8 +597,10 @@ reading) cancels the offset and is no tool change, in every reading. That holds 
 after a tool is in the turret; a program that begins with `T0300` and no tool before it
 still selects station 3 on the control, and gEdit does not show it as a change. Two more rules hold in
 every reading: **a zero offset next to `M6` is a tool change** (`M06 T21000` loads tool 21, as
-a mill-turn does for its milling spindle), and **a block with a three-digit `G` code has no
-tool change**, because the `T` in `G183 Z-5. T5 F20` belongs to the builder's cycle.
+a mill-turn does for its milling spindle), and **a machining block with a three-digit `G` code
+has no tool change**, because the `T` in `G183 Z-5. T5 F20` belongs to the builder's cycle.
+Without an axis word (`G180 T0202`) gEdit cannot say whether the `T` calls a tool, and shows it as
+a tool it cannot read.
 
 **The G-code system also decides what some blocks are.** A `G92` with `I` and `K` is a
 thread cycle in system A and the coordinate system in B; read as system A, a program that

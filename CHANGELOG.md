@@ -89,6 +89,7 @@ These problems were in the built-in commands of v1.2.0:
 - **Address Arithmetic and subprogram calls:** each call now gets a warning that the called program is not changed with the rest.
 - **A Fanuc-format milling program with `G72` hole-pattern rows** (`G72 X… Y… I… J… L…`, as some milling controls write a bolt-hole line) opened as an Okuma lathe program, even with one such row. The Okuma lathe cycles `G71` and `G72` take no `Y`, so a block with a `Y` no longer counts for that dialect.
 - **Address Arithmetic, a cycle of one block inside a cycle that stays in force:** the blocks of the outer cycle after it were changed although the rest of that cycle was left. The outer cycle is now left as a whole.
+- **Tool List and program map, a tool word beside a cycle code of the machine:** in `G180 T0202` on a Fanuc lathe, and `G180 T0202` or `G180 TL=050607` on an Okuma lathe, the `T` was dropped without a word, and the feeds and speeds behind it were listed under the tool before. No manual says whether such a block changes the tool. The list and the map now show a tool number that gEdit cannot read there, and these feeds and speeds are in no tool's row. The `T` of a machining block (`G183 Z-5. T0505 F20`) is still a word of the cycle; the list says so when it names another tool than the one in use.
 
 These four problems were in templates that shipped with v1.2.0:
 
