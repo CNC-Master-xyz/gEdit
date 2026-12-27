@@ -195,7 +195,8 @@ file, and it explains most surprises:
   say "not that one". The price is that you write out a list in full if you change it. The
   example uses it: `"content": []` throws away the parent's content rules, so that this
   profile is chosen only by what it says itself.
-- `null` switches off something the parent has.
+- `null` switches off something the parent has, for example `"toolCall": { "ignore": null }`. What a
+  profile cannot do without, such as the pattern of the tool change itself, cannot be switched off.
 
 You only write what differs, and a profile file is usually under twenty lines. The full set of
 members is whatever a built-in profile file contains; the built-ins are the reference, and

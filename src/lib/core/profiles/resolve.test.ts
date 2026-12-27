@@ -34,7 +34,12 @@ describe('mergeProfile', () => {
   });
 
   it('replaces a scalar and lets null switch an inherited field off', () => {
-    expect(mergeProfile({ a: 1, b: 'x' }, { a: 2, b: null })).toEqual({ a: 2, b: null });
+    expect(mergeProfile({ a: 1, b: 'x' }, { a: 2, b: null })).toEqual({ a: 2 });
+    expect(mergeProfile({ g: { a: 1, b: 'x' } }, { g: { b: null } })).toEqual({ g: { a: 1 } });
+    // What the parent no longer has is off already.
+    expect(mergeProfile({ a: 1 }, { b: null })).toEqual({ a: 1 });
+    // In a list it is a value: a comment that runs to the end of the line.
+    expect(mergeProfile({ c: [] }, { c: [{ start: ';', end: null }] })).toEqual({ c: [{ start: ';', end: null }] });
   });
 
   it('drops $schema and keeps extends', () => {
@@ -165,11 +170,16 @@ describe('resolveProfiles', () => {
     ]);
   });
 
-  it('is idempotent, so a list of resolved profiles resolves to itself', () => {
-    const once = resolveProfiles(BUILTIN_PROFILE_SOURCES);
-    const twice = resolveProfiles(once.resolved.map((entry) => builtin(entry.profile)));
+  it('gives complete profiles: each resolves to itself without its parent', () => {
+    // Without `extends`: a member that `null` took away is gone from the result, so a second
+    // merge over the parent would bring it back.
+    const once = resolveProfiles(BUILTIN_PROFILE_SOURCES).resolved.map((entry) => {
+      const { extends: _parent, ...own } = entry.profile as Record<string, unknown>;
+      return own;
+    });
+    const twice = resolveProfiles(once.map((profile) => builtin(profile)));
     expect(twice.problems).toEqual([]);
-    expect(twice.resolved.map((entry) => entry.profile)).toEqual(once.resolved.map((entry) => entry.profile));
+    expect(twice.resolved.map((entry) => entry.profile)).toEqual(once);
   });
 });
 
