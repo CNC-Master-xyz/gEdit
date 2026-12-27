@@ -1385,7 +1385,7 @@ fn a_cycle_ends_over_the_point_it_is_called_at() {
     let expected = (
         3,
         "selection-start",
-        "another one than behind the lines above",
+        "gEdit cannot tell whether the tool then stands at a point",
     );
     leaves(HAAS, "mirror", &circle, Some((3, 3)), expected);
 }
@@ -1593,7 +1593,7 @@ fn a_loop_that_steps_on_gets_no_word_of_its_own() {
             let expected = (
                 5,
                 "selection-start",
-                "another one than behind the lines above",
+                "gEdit cannot tell whether the tool then stands at a point",
             );
             leaves(entry, "translate", &program, Some((5, 8)), expected);
         }
@@ -1627,7 +1627,7 @@ fn a_loop_that_steps_on_gets_no_word_of_its_own() {
     let expected = (
         5,
         "selection-start",
-        "another one than behind the lines above",
+        "gEdit cannot tell whether the tool then stands at a point",
     );
     leaves(KLARTEXT, "translate", &holes, Some((5, 7)), expected);
 }
@@ -1699,7 +1699,7 @@ fn a_called_program_starts_where_its_caller_left_the_tool() {
     let missing = |name: &str, body: &[&str], selection, line| {
         let program = called(body);
         let program: Vec<&str> = program.iter().map(String::as_str).collect();
-        let text = "the tool then stands at a point that this run does not change";
+        let text = "gEdit cannot tell whether the tool then stands at a point";
         let expected = (line, "selection-start", text);
         leaves(MILL, name, &program, Some(selection), expected);
     };
@@ -3403,4 +3403,38 @@ fn a_loop_that_comes_back_behind_another_zero_point_is_refused() {
         let answer = run(MILL, name, &written, None);
         assert!(!answer.changed.is_empty(), "{name}: {:?}", answer.findings);
     }
+}
+
+/// What a row says is so: behind a call the tool comes from the called program, and only the axes a
+/// block does not write are missing.
+#[test]
+fn a_row_says_only_what_the_program_shows() {
+    let above = ["G17 G90 G54 G0 X5. Y5. Z50.", "G0 X30. Y7.", "X10."];
+    let called = ["M98 P2", "G90 X3.", "M30", "O2", "G0 X1. Y1.", "M99"];
+    let missing = ["G65 P77", "G90 X3.", "M30"];
+    let plain = ["M8", "G90 X3.", "M30"];
+    for (below, warns) in [(&called[..], 0), (&missing[..], 0), (&plain[..], 1)] {
+        let lines = [&above[..], below].concat();
+        let answer = run(MILL, "rotate", &lines, Some((2, 3)));
+        assert_eq!(answer.changed.len(), 2, "{below:?}");
+        let rows = answer.findings.iter();
+        let rows = rows.filter(|(_, reason, _)| reason == "move-behind");
+        assert_eq!(rows.count(), warns, "{below:?}: {:?}", answer.findings);
+    }
+    let lines = ["G17 G90 G54 G0 X5. Y5. Z50.", "G55 G0 X9.", "M30"];
+    let expected = (2, "position-unknown", "always runs writes Y. ");
+    leaves(MILL, "rotate", &lines, None, expected);
+    // The jump comes from a point that the run has moved: the row does not say that it has not.
+    let lines = [
+        "TOOL CALL 1 Z S3000",
+        "L X+5 Y+5 Z+50 R0 FMAX",
+        "LBL 10",
+        "L Z-5 F100",
+        "L Y+5",
+        "CALL LBL 10 REP 2",
+        "M30",
+    ];
+    let said = "gEdit cannot tell whether the tool then stands at a point";
+    let expected = (4, "selection-start", said);
+    leaves(KLARTEXT, "rotate", &lines, Some((2, 4)), expected);
 }

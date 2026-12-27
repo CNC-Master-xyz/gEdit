@@ -459,7 +459,7 @@ pub fn way_text(item: &Refusal) -> Option<String> {
             ))
         }
         "selection-start" => Some(format!(
-            "the program can also come to the selection from {}, and the tool then stands at a point that this run does not change, or at another one than behind the lines above. An arc, an incremental move, a cycle or a move that does not write every changed axis would miss the changed path from there. Select that block with the rest, or run the command on the whole program",
+            "the program can also come to the selection from {}, and gEdit cannot tell whether the tool then stands at a point that this run moves with the selection. When it does not, an arc, an incremental move, a cycle or a move that does not write every changed axis misses the changed path from there. Select that block with the rest, or run the command on the whole program",
             detail.strip_prefix(OTHER_WAY)?
         )),
         "position-unknown" if detail.starts_with(OLD_ZERO) => {
@@ -470,14 +470,14 @@ pub fn way_text(item: &Refusal) -> Option<String> {
                 ));
             }
             Some(format!(
-                "{line} sets the zero point, and behind it no block that always runs writes {axes}. The value above it can count from another zero point, so gEdit cannot tell where the tool stands here. Write {axes} as a position in this block, or in a move behind the new zero point"
+                "{line} sets the zero point, and behind it no block that always runs writes {axes}. The value above it can count from another zero point, so gEdit cannot tell where the tool stands here. Write {axes} as a position in a move behind the new zero point and in front of this block, or in this block when it is a straight move"
             ))
         }
         "position-unknown" if detail.starts_with(ZERO_AGAIN) => {
             let (rest, block) = detail.strip_prefix(ZERO_AGAIN)?.rsplit_once('|')?;
             let (line, axes) = rest.rsplit_once('|')?;
             Some(format!(
-                "the program goes back from here, and {line} has set the zero point by then. Line {block} runs again and does not write {axes}, and no block behind the new zero point that always runs has written {axes}, so gEdit cannot tell where the tool stands there. Write {axes} as a position in line {block}"
+                "the program goes back from here, and {line} has set the zero point by then. Line {block} runs again and starts from the {axes} in front of it, and no block behind the new zero point that always runs has written {axes}, so gEdit cannot tell where the tool stands there. Write {axes} as a position behind the new zero point, before the program goes back"
             ))
         }
         "position-unknown" => {
@@ -4574,7 +4574,9 @@ pub fn behind(
 ) -> Behind {
     let masked: Vec<char> = step.masked.chars().collect();
     let mut ends = tracker.cp.patterns.program_end.iter();
-    if step.parts || !step.calls.is_empty() || ends.any(|end| end.search(&masked).is_some()) {
+    // A called program leaves the tool where it ends.
+    let called = !step.calls.is_empty() || call_at(&block_of(step, tracker)).is_some();
+    if step.parts || called || ends.any(|end| end.search(&masked).is_some()) {
         return Behind::Free;
     }
     let in_plane = |axis: &str| pair.contains(&axis);

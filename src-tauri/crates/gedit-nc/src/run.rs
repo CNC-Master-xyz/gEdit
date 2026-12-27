@@ -3217,7 +3217,8 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         if self.selection && moves && open_start && (starts || distance) {
             return;
         }
-        let axes: Vec<&str> = self.old_zero.keys().copied().collect();
+        let axes = self.old_zero.keys().copied();
+        let axes: Vec<&str> = axes.filter(|axis| !writes(axis)).collect();
         let detail = format!("{}{}|{}", geom::OLD_ZERO, line, axes.join(" and "));
         if moves {
             block.refuse("position-unknown", written, &detail);
