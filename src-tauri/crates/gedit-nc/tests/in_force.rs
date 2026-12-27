@@ -3179,3 +3179,50 @@ fn a_skipped_word_behind_a_new_zero_point_is_not_the_old_position() {
         }
     }
 }
+
+/// A cycle or a called program behind the retract has moved Z since: the tool is not up there any
+/// longer, and the first cut stayed at the old height without a word.
+#[test]
+fn a_cycle_or_a_call_ends_the_retract_above_a_selection() {
+    let mill = "G17 G90 G54 G0 X0. Y7. Z50.";
+    let hole = "G99 G81 X20. Y7. Z-5. R2. F100.\nG80";
+    let cut = "G1 X0. Y20. F200.\nZ-5.\nX30.\nM30";
+    let tool = "TOOL CALL 1 Z S3000\nL X+0 Y+7 Z+50 R0 FMAX";
+    let line = "L X+0 Y+20 F200\nL Z-5\nL X+30\nM30";
+    let drill =
+        "CYCL DEF 200 DRILLING Q200=2 Q201=-5 Q206=150 Q202=5 Q210=0 Q203=+0 Q204=50 Q211=0\n\
+                 L M140 MB MAX\nL X+5 Y+5 R0 FMAX M99";
+    let cases = [
+        (BROTHER, format!("{mill}\nT2 M6\n{hole}"), cut),
+        (BROTHER, format!("{mill}\nG100 T2\n{hole}"), cut),
+        (BROTHER, format!("{mill}\nG100 T2\nM98 P2"), cut),
+        (BROTHER, format!("{mill}\nT2 M6\n/{hole}"), cut),
+        (MILL, format!("{mill}\nG30 P2\n{hole}"), cut),
+        (
+            SINUMERIK,
+            format!("{mill}\nG74 Z1=0\nG0 X5 Y5\nCYCLE81(10,0,2,-5)"),
+            cut,
+        ),
+        (KLARTEXT, format!("{tool}\n{drill}"), line),
+        (KLARTEXT, format!("{tool}\nL M140 MB MAX\nCALL LBL 2"), line),
+        // `M99` without a cycle in the lines above.
+        (
+            KLARTEXT,
+            format!("{tool}\nL M140 MB MAX\nL X+5 Y+5 R0 FMAX M99"),
+            line,
+        ),
+    ];
+    for (entry, above, below) in cases {
+        let first = above.lines().count() as i64 + 1;
+        let text = format!("{above}\n{below}");
+        let lines: Vec<&str> = text.lines().collect();
+        let expected = (first, "selection-start", "");
+        leaves(
+            entry,
+            "translate z",
+            &lines,
+            Some((first as usize, first as usize + 2)),
+            expected,
+        );
+    }
+}

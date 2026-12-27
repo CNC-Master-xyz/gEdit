@@ -1499,16 +1499,18 @@ impl<'a> Run<'a> {
                 }
             }
         }
-        let called = after || {
-            (self.tracker.interp.modal_program().is_some() || self.may_call(step)) && {
-                let block = geom::block_of(step, &self.tracker);
-                geom::call_at(&block).is_some()
-            }
-        };
-        if called {
+        if after || self.calls_program(step) {
             for axis in AXES {
                 self.last_word.insert(axis.to_string(), None);
             }
+        }
+    }
+
+    /// Whether `step` calls a program, which may move every axis.
+    fn calls_program(&mut self, step: &Step<'a>) -> bool {
+        (self.tracker.interp.modal_program().is_some() || self.may_call(step)) && {
+            let block = geom::block_of(step, &self.tracker);
+            geom::call_at(&block).is_some()
         }
     }
 
@@ -2303,6 +2305,20 @@ impl<'a> Run<'a> {
                 mark: mark.clone(),
             });
         }
+        if self.retracted.is_none() {
+            return;
+        }
+        // A cycle and a called program move Z themselves: the tool is not up there any longer.
+        let cycle = step.cycle.as_deref().is_some_and(|cycle| !cycle.is_empty());
+        if cycle || (self.retracts(step).is_none() && self.calls_program(step)) {
+            if runs {
+                self.retracted = None;
+                return;
+            }
+            self.open_retract();
+        } else if self.starts_unknown_cycle(step) {
+            self.open_retract();
+        }
         let Some(retract) = self.retracted.as_mut().filter(|_| writes) else {
             return;
         };
@@ -2313,6 +2329,21 @@ impl<'a> Run<'a> {
             // Passed over it leaves the tool up there, and else at a height the run does not move.
             retract.sure = false;
         }
+    }
+
+    /// The tool may stand up there or not.
+    fn open_retract(&mut self) {
+        if let Some(retract) = self.retracted.as_mut() {
+            retract.sure = false;
+        }
+    }
+
+    /// `M99` calls the cycle in force, and the lines above do not define one.
+    fn starts_unknown_cycle(&self, step: &Step<'a>) -> bool {
+        step.entries.iter().any(|(entry, _, _)| {
+            let sets = &self.tracker.entries.of(entry).sets;
+            matches!(sets.text("cycle"), Some("start" | "call" | "call-modal"))
+        })
     }
 
     fn refuse_retract(&mut self, li: usize) {
