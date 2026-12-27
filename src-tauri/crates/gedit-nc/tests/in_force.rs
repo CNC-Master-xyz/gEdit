@@ -3064,6 +3064,28 @@ fn a_block_that_needs_no_word_of_the_old_zero_point_is_turned_as_before() {
     assert_eq!(changed("translate", &lines), expected);
 }
 
+/// The moves behind the plunge write no X: the run changed no word and said "no word needed a
+/// change", although the whole contour stands at the unmirrored X5.
+#[test]
+fn a_contour_behind_a_plunge_is_not_left_unmirrored() {
+    let start = "G17 G90 G0 X5. Y5. Z50.";
+    let lines = [start, "G1 Z-3. F100.", "Y20.", "G0 Z50.", "M30"];
+    let expected = (2, "selection-start", "where line 1 (");
+    leaves(MILL, "mirror", &lines, Some((2, 4)), expected);
+    let lines = [start, "G1 Z-3. F100.", "/X0. Y0.", "Y20.", "M30"];
+    leaves(MILL, "mirror", &lines, Some((2, 4)), expected);
+    // `Z2.` goes down where the `/` block is left out.
+    let lines = [start, "/G0 Z-5.", "G1 Z2. F100.", "X20. Y3.", "M30"];
+    let expected = (3, "selection-start", "where line 1 (");
+    leaves(MILL, "mirror", &lines, Some((3, 4)), expected);
+    let lines = [start, "/G1 Z-5. F100.", "G0 Z50.", "X20. Y3.", "M30"];
+    let answer = run(MILL, "mirror", &lines, Some((3, 4)));
+    assert_eq!(answer.changed, ["4: X-20. Y3."], "{:?}", answer.findings);
+    let lines = [start, "G1 Z-3. F100.", "G0 Z50.", "M30"];
+    let answer = run(MILL, "mirror", &lines, Some((2, 3)));
+    assert!(answer.findings.is_empty(), "{:?}", answer.findings);
+}
+
 /// The number of the datum stands behind `Q339`, not in a word.
 #[test]
 fn two_datums_of_one_cycle_are_two_zero_points() {

@@ -1799,6 +1799,10 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     behind: Option<(i64, String)>,
     /// The line of [`PlaneRun::note_plunge`], the reason and the detail.
     plunge: Option<(i64, &'static str, String)>,
+    /// The highest Z a block that may be skipped has left, while no block since has written Z.
+    z_high: Option<Decimal>,
+    /// A block behind the plunge moves the plane, and takes an axis from the point of the plunge.
+    plunge_goes_on: Option<bool>,
     /// The block above the selection that set or shifted the coordinate system, and its line.
     shift_above: Option<(String, i64)>,
 }
@@ -1885,6 +1889,8 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             plane_above: None,
             behind: None,
             plunge: None,
+            z_high: None,
+            plunge_goes_on: None,
             shift_above: None,
             unplaced_above: BTreeMap::new(),
         }
@@ -1933,6 +1939,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             geom::observe(&step, &mut self.tracker);
             self.note_zero(&step);
             self.settle_zero(&step);
+            self.settle_z(&step);
             geom::forget_after_call(&step, &mut self.tracker);
             if self.selection {
                 self.note_opened(&step, text);
@@ -1981,6 +1988,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             self.note_zero(&step);
             let block = self.judge(&step, index, text)?;
             self.settle_zero(&step);
+            self.settle_z(&step);
             self.blocks.push(block);
             geom::forget_after_call(&step, &mut self.tracker);
             if self.selection {
@@ -2620,6 +2628,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         }
         self.loose |= self.tracker.joins.contains(&step.line)
             || (index == 0 && PLANE.iter().any(|axis| self.elsewhere.contains(*axis)));
+        self.follow_plunge(step, &roles);
         self.judge_zero(step, &roles, &mut block, &written);
         let mut moving = false;
         let passes = self.selection
@@ -3026,7 +3035,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         let at = |positions| path::position(positions, "Z");
         let up = at(&step.before)
             .zip(at(&step.after))
-            .is_some_and(|(from, to)| to >= from);
+            .is_some_and(|(from, to)| to >= from && self.z_high.as_ref().is_none_or(|z| to >= z));
         step.kind == "move" && !up && step.reads.iter().any(|read| read.axis == "Z")
     }
 
@@ -3105,6 +3114,24 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             if counts && path::position(&step.before, axis).is_some() {
                 self.old_zero.insert(axis, geom::written_at(step));
             }
+        }
+    }
+
+    /// Where a `/` block is left out, the tool stands at the Z above it.
+    fn settle_z(&mut self, step: &Step<'a>) {
+        let mut reads = step.reads.iter().filter(|read| read.axis == "Z");
+        let Some(read) = reads.next() else {
+            return;
+        };
+        if geom::may_not_run(step) {
+            let before = path::position(&step.before, "Z").cloned();
+            let high = self.z_high.take();
+            self.z_high = match (high, before) {
+                (Some(high), Some(before)) if high >= before => Some(high),
+                (high, before) => before.or(high),
+            };
+        } else if read.incremental == Some(false) {
+            self.z_high = None;
         }
     }
 
@@ -3196,9 +3223,29 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             return;
         };
         let at = self.blocks.iter().position(|block| block.line == line);
-        let changed = self.blocks.iter().any(|block| !block.edits.is_empty());
+        // Nothing is changed, and nothing goes on from the point: the run says that itself.
+        let changed = self.plunge_goes_on == Some(true)
+            || self.blocks.iter().any(|block| !block.edits.is_empty());
         if let (Some(at), true) = (at, changed) {
             self.refuse_at(at, reason, &detail);
+        }
+    }
+
+    /// Whether the moves behind a plunge at an unmoved point go on from that point.
+    fn follow_plunge(&mut self, step: &Step<'a>, roles: &[WordRole<'a>]) {
+        if self.plunge.is_none() || self.plunge_goes_on.is_some() || !self.plane_move(step, roles) {
+            return;
+        }
+        let writes = |axis: &&str| {
+            self.keeps(axis)
+                || roles
+                    .iter()
+                    .any(|role| role.role == "point" && role.axis.as_deref() == Some(*axis))
+        };
+        if !PLANE.iter().all(|axis| writes(&axis)) {
+            self.plunge_goes_on = Some(true);
+        } else if !geom::may_not_run(step) {
+            self.plunge_goes_on = Some(false);
         }
     }
 
