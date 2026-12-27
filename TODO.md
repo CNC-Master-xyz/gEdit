@@ -79,7 +79,7 @@ Checked and found right: `G65` and `G66` (refused), a motion code after a cycle 
 - [ ] **Translate in Z on a whole loop body** (`WHILE[...]DO1` / `G0 X20. Y3.` / `G1 Z-1. F100.` / `G0 Z50.` / `END1`, the body selected) is refused (`selection-start`), although the next pass comes from the `Z50.` that moves with it.
 - [ ] **Mirror and Rotate, a block reached under `G90` and under `G91`** are refused, although the same words are right for both where the shift of the centre is zero.
 - [ ] **`G91 G28 B0.` after `G0 B30.`**: Translate still takes the table for turned, after `G0 B#1` it does not.
-- [ ] **Programs with thousands of jumps** cost the position commands on a selection two to three times the time (300,000 lines with 3,000 loops that end in `G91`).
+- [ ] **Cost of many jumps between different modes:** the position commands on a selection take up to one and a half times as long (300,000 lines, 198 jumps, each with another mode in force); a program of 15,000 lines with 5,000 such jumps takes about 6 s instead of under 1 s.
 - [ ] **The two scale commands below a code gEdit does not know:** a selection below it is scaled without a word, where the whole program gets the note at the block of the code.
 - [ ] **A jump back from more than 50,000 lines below a selection** is not seen by Translate, Mirror and Rotate, because these lines are not sent and nothing says so. They could get every line (`WHOLE_PROGRAM_COMMANDS`).
 - [ ] **A Sinumerik jump to a main block** (`GOTOB :20`) is not followed by the ways of the program; the position commands say that the target is not known and refuse a selection it could reach.
