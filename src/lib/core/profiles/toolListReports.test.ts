@@ -9,6 +9,8 @@ import { ModalInterpreter } from '$lib/core/nc/modal';
 import { maskComments } from '$lib/core/nc/mask';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import type { LineState } from '$lib/core/nc/types';
+import type { Profile } from './types';
+import { BUILTIN_PROFILE_JSON, BUILTIN_PROFILE_SOURCES } from '$lib/data/profiles';
 import { viewOf } from '../../../../tests/unit/helpers/inspectView';
 import { OutlineIndex } from './outline';
 
@@ -41,5 +43,30 @@ describe('the programs of the Tool List cases', () => {
       modal.update(read.tokens, i + 1, maskComments(line, cp));
     });
     expect(modal.state().speed?.valueText ?? null, c.fault).toBe(c.speed);
+  });
+});
+
+describe('the blocks whose tool word nobody can read (`toolCall.unsettled`)', () => {
+  const raws = BUILTIN_PROFILE_SOURCES.map((source) => source.raw as { id: string; extends?: string; machineType?: string; toolCall?: object });
+  const resolved = new Map((BUILTIN_PROFILE_JSON as Profile[]).map((profile) => [profile.id, profile]));
+
+  it('are those of three lathes', () => {
+    const having = [...resolved.values()].filter((profile) => profile.toolCall.unsettled !== undefined);
+    expect(having.map((profile) => [profile.id, profile.machineType])).toEqual([
+      ['fanuc-lathe', 'lathe'],
+      ['mazak-t', 'lathe'],
+      ['okuma-osp', 'lathe'],
+    ]);
+  });
+
+  it('are never taken over from a parent of the other machine type', () => {
+    for (const raw of raws) {
+      const parent = raw.extends === undefined ? undefined : resolved.get(raw.extends);
+      if (parent === undefined || parent.machineType === resolved.get(raw.id)?.machineType) continue;
+      // The codes of a lathe mean something else on a machining centre, so the child says it itself.
+      for (const member of ['ignore', 'unsettled'] as const) {
+        if (parent.toolCall[member] !== undefined) expect(Object.keys(raw.toolCall ?? {}), `${raw.id} ${member}`).toContain(member);
+      }
+    }
   });
 });

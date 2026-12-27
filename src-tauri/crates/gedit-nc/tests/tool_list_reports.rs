@@ -217,3 +217,43 @@ fn the_name_of_a_file_is_not_scaled() {
         assert!(text.contains(&lines[3]), "{command}: {text}");
     }
 }
+
+/// On an Okuma machining centre `G71` is the return level and `G180` no cycle, so `M6 T2` in
+/// their block is a tool change like any other. The lathe leaves the `T` there open, and the
+/// machining centre took that over: Check Program then no longer looked at the change.
+#[test]
+fn the_checks_behind_a_tool_change_of_an_okuma_machining_centre() {
+    let checks = |lines: &[&str]| -> String {
+        let lines: Vec<String> = lines.iter().map(|line| line.to_string()).collect();
+        let out = answer("program_checks", "okuma-osp-mill", &lines);
+        out.get("rows").dump()
+    };
+    let spindle = checks(&[
+        "O1",
+        "G15 H1",
+        "G0 G90",
+        "T1 M6",
+        "G56 H1 Z50.",
+        "S500 M3",
+        "G1 X10. F100",
+        "G180 M6 T2",
+        "G1 X50. F200",
+        "M02",
+    ]);
+    assert!(
+        spindle.contains("the first cut after the tool change on line 8"),
+        "{spindle}"
+    );
+    let cycle = checks(&[
+        "O1",
+        "G15 H1",
+        "G0 G90",
+        "T1 M6",
+        "G56 H1 Z50.",
+        "S500 M3",
+        "G81 X10. Y10. Z-5. R2. F100",
+        "G71 Z200. M6 T2",
+        "M02",
+    ]);
+    assert!(cycle.contains("Tool change in a cycle"), "{cycle}");
+}
