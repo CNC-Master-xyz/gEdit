@@ -4480,9 +4480,11 @@ fn in_plane(entry: &Json) -> Vec<String> {
         .collect()
 }
 
-/// The block moves at rapid.
-pub fn moves_rapid(step: &Step, tracker: &PathTracker) -> bool {
-    rapid(&block_of(step, tracker))
+/// The block runs at feed, or runs a cycle.
+pub fn cuts(step: &Step, tracker: &PathTracker) -> bool {
+    let block = block_of(step, tracker);
+    let motion = motion_sets(tracker, block.motion).get("motion").as_str();
+    step.cycle.is_some() || (motion == Some("feed") && !rapid(&block))
 }
 
 /// The block moves at rapid (`_rapid`).

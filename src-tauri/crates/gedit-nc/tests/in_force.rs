@@ -2813,6 +2813,16 @@ fn a_selection_that_starts_along_z_where_the_point_stays_is_changed() {
     let up = ["G17 G90 G0 X30. Y10. Z5.", "G0 Z50.", "X50. Y40.", "M30"];
     let turned = run(MILL, "rotate", &up, Some((2, 3)));
     assert_eq!(turned.changed, ["3: X-40. Y50."], "{:?}", turned.findings);
+    // A cycle that stores its values and drills nothing.
+    let stored = [
+        "G17 G90 G0 X30. Y10. Z50.",
+        "G81 Z-10. R2. F100. K0",
+        "X50. Y40.",
+        "G80",
+        "M30",
+    ];
+    let turned = run(MILL, "rotate", &stored, Some((2, 4)));
+    assert_eq!(turned.changed, ["3: X-40. Y50."], "{:?}", turned.findings);
     // The whole program moves the point too.
     let whole = run(MILL, "rotate", &on_the_line, None);
     assert_eq!(whole.changed.len(), 1, "{:?}", whole.findings);

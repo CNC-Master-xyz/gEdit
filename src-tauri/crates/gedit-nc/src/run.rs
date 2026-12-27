@@ -2851,7 +2851,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             }
         }
         if !self.lathe_z && known.len() != PLANE.len() {
-            let down = self.plunges(step, roles) && !geom::moves_rapid(step, &self.tracker);
+            let down = self.plunges(step, roles) && geom::cuts(step, &self.tracker);
             self.note_unwritten_start(step, roles, &known, arc || down)?;
             if moving {
                 self.join = Some((block.index, written.to_string()));
@@ -2985,8 +2985,17 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         if self.lathe_z || self.plane_move(step, roles) {
             return false;
         }
-        if step.cycle.as_deref().is_some_and(|cycle| !cycle.is_empty()) {
-            return true;
+        if let Some(cycle) = step.cycle.as_deref().filter(|cycle| !cycle.is_empty()) {
+            // `G81 Z-10. R2. K0` stores the values and drills nothing.
+            let count = self
+                .tracker
+                .interp
+                .entry(cycle)
+                .and_then(|entry| self.tracker.entries.of(entry).repeat)
+                .and_then(|address| step.word(&address.to_uppercase()))
+                .and_then(|token| token.value.as_ref())
+                .map(lex::decimal_of);
+            return !count.is_some_and(|count| count.is_zero());
         }
         let at = |positions| path::position(positions, "Z");
         let up = at(&step.before)
