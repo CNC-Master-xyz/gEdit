@@ -2200,6 +2200,16 @@ impl<'a> PathTracker<'a> {
                 }
                 let number = literal_of(&tokens[read.token]).0;
                 let zero = number.is_some_and(|number| lex::decimal_of(&number).is_zero());
+                if step.kind == "machine" {
+                    // `G53 G0 B30.`: an angle of the machine, not one of the program's. Its 0 is
+                    // taken for the program's too, as Address Arithmetic does.
+                    if zero {
+                        self.unread_turns.remove(&read.axis);
+                    } else {
+                        self.unread_turns.insert(read.axis.clone());
+                    }
+                    continue;
+                }
                 if read.value.is_some() || (zero && read.incremental != Some(true)) {
                     self.unread_turns.remove(&read.axis);
                 } else if !zero {

@@ -44,6 +44,8 @@ pub struct Held {
     pub tcp: bool,
     /// The cycle that runs at every position.
     pub cycle: Option<String>,
+    /// The codes that call a macro behind every position (`G66`, Okuma `MODIN`), the last one last.
+    pub called: Vec<String>,
     pub rotary: BTreeMap<String, Rotary>,
     /// A code turned the rotary axes to an angle it computes (`CYCLE800`, `PLANE … TURN`).
     pub swung: bool,
@@ -81,6 +83,7 @@ impl Held {
             self.swung != other.swung,
             self.arc != other.arc,
             self.side != other.side,
+            self.called != other.called,
         ];
         let bits = bits.iter().enumerate();
         bits.fold(0, |out, (at, bit)| out | (u16::from(*bit) << at))
@@ -202,6 +205,7 @@ impl<'a> InForce<'a> {
                 && after.frames == other.frames
                 && after.system == other.system
                 && after.tcp == other.tcp
+                && after.called == other.called
                 && (!cycles || after.cycle == other.cycle)
         })
     }
@@ -649,6 +653,8 @@ struct State<'a> {
     interp: ModalInterpreter<'a>,
     rotary: RotaryState,
     swung: bool,
+    /// [`Held::called`].
+    called: Vec<String>,
 }
 
 struct Reader<'a, 'l> {
@@ -700,6 +706,7 @@ impl<'a, 'l> Reader<'a, 'l> {
             interp: ModalInterpreter::with_entries(Some(cp), Rc::clone(entries)),
             rotary: RotaryState::new(&cp.profile),
             swung: false,
+            called: Vec::new(),
         };
         let mut reader = Reader {
             cp,
@@ -737,12 +744,13 @@ impl<'a, 'l> Reader<'a, 'l> {
     fn place(&mut self, state: &State<'a>) -> u32 {
         let held = held_of(state);
         let key = format!(
-            "{}|{:?}|{}|{:?}|{:?}",
+            "{}|{:?}|{}|{:?}|{:?}|{:?}",
             state.interp.fingerprint().dump(),
             held.rotary,
             held.swung,
             held.arc,
-            held.side
+            held.side,
+            held.called
         );
         if let Some(known) = self.index.get(&key) {
             return *known;
@@ -934,6 +942,24 @@ impl<'a, 'l> Reader<'a, 'l> {
         state
             .interp
             .update(&line.tokens, number, "", Some(line.head));
+        for entry in &line.entries {
+            let read = state.interp.entries.of(entry);
+            let code = || entry.get("code").as_str().unwrap_or("").to_string();
+            match read.sets.text("callAfterMoves") {
+                Some("on") => state.called.push(code()),
+                Some(_) => {
+                    state.called.pop();
+                }
+                // `G66 P9010`, and `G67`.
+                None if read.modal && entry.get("group").as_str() == Some("macro") => {
+                    state.called.clear();
+                    if read.words_are_data {
+                        state.called.push(code());
+                    }
+                }
+                None => {}
+            }
+        }
         if state.rotary.rotary.is_empty() {
             return;
         }
@@ -1555,6 +1581,7 @@ fn held_of(state: &State<'_>) -> Held {
         system: code(interp.machine_system()).or_else(|| code(interp.unknown_system())),
         tcp: interp.tcp().is_some(),
         cycle: interp.active_cycle().map(str::to_string),
+        called: state.called.clone(),
         rotary: state.rotary.state.clone(),
         swung: state.swung,
         arc: None,

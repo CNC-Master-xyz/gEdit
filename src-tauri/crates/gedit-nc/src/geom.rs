@@ -412,7 +412,7 @@ pub fn way_text(item: &Refusal) -> Option<String> {
             }
             let from = detail.strip_prefix(OTHER_WAY)?;
             Some(format!(
-                "the program can also come to this block from {}, and then another distance mode, plane, unit, frame or cycle is in force than the lines above it have; gEdit cannot tell which one counts",
+                "the program can also come to this block from {}, and then another distance mode, plane, unit, frame, cycle or macro call is in force than the lines above it have; gEdit cannot tell which one counts",
                 from
             ))
         }

@@ -1282,6 +1282,71 @@ fn plain_programs_with_ways_of_their_own_are_changed() {
 }
 
 #[test]
+fn a_macro_called_at_every_position_counts_on_every_way() {
+    let program = |end: &'static str| {
+        [
+            "O1",
+            "G17 G90 G0 X0. Y0. Z50.",
+            "G66 P9010 A1.",
+            end,
+            "G67",
+            "N9 X20. Y3.",
+            "M30",
+        ]
+    };
+    for entry in [MILL, MAZAK] {
+        let jump = program("IF[#1EQ1]GOTO9");
+        for name in ["translate", "mirror", "rotate"] {
+            leaves(entry, name, &jump, Some((6, 6)), (6, "jump", "line 4"));
+        }
+        let said = (6, "other-way", "the program that G66 calls runs behind");
+        leaves(entry, "add", &jump, Some((6, 6)), said);
+        for name in ["translate", "mirror", "rotate", "add"] {
+            let answer = run(entry, name, &program("M1"), Some((6, 6)));
+            assert_eq!(answer.changed.len(), 1, "{name}: {:?}", answer.findings);
+        }
+    }
+}
+
+#[test]
+fn a_table_turned_in_machine_coordinates_stands_turned() {
+    let program = |turn: &'static str| ["O1", "G17 G90 G0 X0. Y0. Z50.", turn, "G0 X20. Y3."];
+    for entry in [MILL, HAAS, MAZAK, BROTHER] {
+        let turned = program("G53 G0 B30.");
+        for name in ["mirror", "rotate"] {
+            leaves(entry, name, &turned, Some((4, 4)), (4, "rotary-word", ""));
+        }
+        leaves(
+            entry,
+            "translate",
+            &turned,
+            Some((4, 4)),
+            (4, "rotary-turned", ""),
+        );
+        leaves(
+            entry,
+            "add",
+            &turned,
+            Some((4, 4)),
+            (4, "rotary-without-tcp", ""),
+        );
+        for name in ["translate", "mirror", "rotate", "add"] {
+            for back in ["G53 G0 B0.", "G91 G28 B0.\nG90"] {
+                let lines: Vec<&str> = program(back).join("\n").leak().split('\n').collect();
+                let last = lines.len();
+                let answer = run(entry, name, &lines, Some((last, last)));
+                assert_eq!(
+                    answer.changed.len(),
+                    1,
+                    "{entry} {name} {back}: {:?}",
+                    answer.findings
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn a_target_that_is_not_there_is_no_way() {
     let commands = ["translate", "mirror", "rotate", "add"];
     let program = [

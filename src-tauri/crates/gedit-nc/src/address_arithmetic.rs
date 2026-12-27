@@ -2442,10 +2442,13 @@ impl<'a> Run<'a> {
                 Some(group) if self.interp.entries.of(entry).modal => group,
                 _ => continue,
             };
-            if sets_of(&self.interp.entries, entry)
-                .text("callAfterMoves")
-                .is_some()
-            {
+            let calls = sets_of(&self.interp.entries, entry).text("callAfterMoves");
+            if calls.is_some() {
+                if calls == Some("off") && self.macro_modal_group.as_deref() == Some(group) {
+                    // The Mazak `G67`, which ends a `G66` as well.
+                    self.macro_group = None;
+                    self.macro_modal_group = None;
+                }
                 continue; // below: these calls nest
             }
             if self.interp.entries.of(entry).words_are_data {
@@ -5835,6 +5838,14 @@ impl<'a> Run<'a> {
                 return because(
                     "machine-position",
                     format!("{code} is in force, and its positions are not in the program's coordinates"),
+                );
+            }
+        }
+        if there.called != main.called {
+            if let Some(code) = there.called.last() {
+                return because(
+                    "other-way",
+                    format!("the program that {code} calls runs behind every position"),
                 );
             }
         }
