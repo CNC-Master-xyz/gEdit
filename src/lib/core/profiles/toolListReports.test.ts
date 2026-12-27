@@ -37,7 +37,7 @@ describe('the programs of the Tool List cases', () => {
     let state: LineState | undefined;
     c.lines.forEach((line, i) => {
       const read = tokenizeLine(line, cp, state);
-      state = read.endState;
+      state = read.state;
       modal.update(read.tokens, i + 1, maskComments(line, cp));
     });
     expect(modal.state().speed?.valueText ?? null, c.fault).toBe(c.speed);

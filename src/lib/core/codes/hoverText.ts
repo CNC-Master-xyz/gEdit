@@ -361,7 +361,7 @@ export function hoverAt(
   const param = owner === null ? null : (owner.params ?? []).find((p) => p.address.toUpperCase() === (token.address ?? '').toUpperCase());
   const { tokens } = tokenizeLine(line, cp, prev);
   const angle = spindleAngleParam(tokens[tokenAt(tokens, offset)], tokens, (cp.profile.addresses?.spindle ?? '').toUpperCase(), db);
-  const markdown = angle !== null ? heading(token.address ?? token.text, angle.label) : owner !== null && (lookup?.entry || param) ? heading(token.address ?? token.text, param?.label ?? lookup.address?.label) : named ? codeHover(token.address as string, named, t) : hoverText(token, lookup, t, o2);
+  const markdown = angle !== null ? heading(token.address ?? token.text, angle.label) : owner !== null && (lookup?.entry || param) ? heading(token.address ?? token.text, param?.label ?? lookup?.address?.label) : named ? codeHover(token.address as string, named, t) : hoverText(token, lookup, t, o2);
   if (markdown === null) return null;
   // M12.5: a wait code of the machine says what the machine says, and nothing more.
   const context = o.context && !answersAsWaitCode(token, o2) ? contextParagraphs(token, line, cp, db, t, o.context) : [];

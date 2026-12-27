@@ -40,6 +40,10 @@ fn resolved(profile: &str) -> (Json, Json) {
 }
 
 fn answer(command: &str, profile: &str, lines: &[String]) -> Json {
+    answer_with(command, profile, lines, object(&[]))
+}
+
+fn answer_with(command: &str, profile: &str, lines: &[String], params: Json) -> Json {
     let (effective, codes) = resolved(profile);
     let context = object(&[
         ("contract", Json::from(2i64)),
@@ -58,7 +62,7 @@ fn answer(command: &str, profile: &str, lines: &[String]) -> Json {
                 ("endLine", Json::from(lines.len() as i64)),
             ]),
         ),
-        ("params", object(&[])),
+        ("params", params),
         ("profile", effective.get("profile").clone()),
         ("codes", codes),
         ("machine", effective.get("machine").clone()),
@@ -179,5 +183,37 @@ fn the_time_behind_a_macro_call() {
         let message = answer("time_estimate", profile, &lines);
         let message = message.get("message").as_str().unwrap();
         assert!(message.contains("feed 2:00.0"), "{profile}: {message}");
+    }
+}
+
+/// The commands that rewrite a program changed the name of a file: `PART S500` became
+/// `PART S250`, so the block deleted another file. The words of the moves are scaled as before.
+#[test]
+fn the_name_of_a_file_is_not_scaled() {
+    let lines: Vec<String> = [
+        "0 BEGIN PGM A MM",
+        "1 TOOL CALL 5 Z S800",
+        "2 L X+10 R0 F100 M3",
+        "3 FUNCTION FILE DELETE PART S500 F900",
+        "4 L X+20",
+        "5 END PGM A MM",
+    ]
+    .map(str::to_string)
+    .to_vec();
+    let half = object(&[("percent", Json::from(50i64))]);
+    let halved = object(&[
+        ("operation", Json::from("multiply")),
+        ("operand", Json::Float(0.5)),
+        ("addresses", Json::Arr(vec![Json::from("F")])),
+    ]);
+    for (command, params, scaled) in [
+        ("scale_speed", &half, "TOOL CALL 5 Z S400"),
+        ("scale_feed", &half, "R0 F50 M3"),
+        ("address_arithmetic", &halved, "R0 F50 M3"),
+    ] {
+        let out = answer_with(command, "heidenhain-klartext", &lines, params.clone());
+        let text = out.get("text").as_str().unwrap();
+        assert!(text.contains(scaled), "{command}: {text}");
+        assert!(text.contains(&lines[3]), "{command}: {text}");
     }
 }
