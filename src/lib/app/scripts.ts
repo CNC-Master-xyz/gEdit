@@ -46,6 +46,7 @@ import { lockRefusal } from '$lib/app/readOnlyLock';
 import { contradictionRefusal, guardsScriptOutput } from '$lib/core/profiles/contradiction';
 import { isoSwitchRefusal, siemensLines } from '$lib/core/profiles/isoSwitch';
 import { positionsRefusal } from '$lib/core/profiles/positionsUnread';
+import { speedsRefusal } from '$lib/core/profiles/speedsUnread';
 import { initialValues } from '$lib/core/forms/values';
 import { validateFields } from '$lib/core/forms/validate';
 import { prefillMemberOf, prefillValue } from '$lib/core/machines/motion';
@@ -517,8 +518,9 @@ export function createScriptService(deps: ScriptDeps): ScriptService {
       return;
     }
 
-    // D7.4: a dialect whose positions gEdit does not read, before the form is asked for.
-    const unread = positionsRefusal(effective.profile, scriptId, label);
+    // D7.4: a dialect whose positions gEdit does not read, before the form is asked for. D7.7: the
+    // same for a dialect where not every `S` is a speed.
+    const unread = positionsRefusal(effective.profile, scriptId, label) ?? speedsRefusal(effective.profile, scriptId, label);
     if (unread !== null) {
       say(unread, { error: true });
       return;

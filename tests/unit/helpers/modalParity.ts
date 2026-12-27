@@ -137,8 +137,9 @@ export function walkTs(profile: Profile, codesRaw: unknown, lines: readonly stri
   const out: GoldenView[] = [];
   lines.forEach((line, i) => {
     const result = tokenizeLine(line, cp, state);
+    const inComment = state?.comment === true;
     state = result.state;
-    interp.update(result.tokens, i + 1, maskComments(line, cp));
+    interp.update(result.tokens, i + 1, maskComments(line, cp, inComment));
     out.push(goldenView(interp.state()));
   });
   return out;

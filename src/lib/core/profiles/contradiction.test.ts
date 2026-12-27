@@ -322,6 +322,43 @@ describe('the evidence', () => {
     expect(guard(FANUC, [...page.slice(1), 'MCALL CYCLE81(5,0,2,-12,)'].join('\n'))).toMatchObject({ line: GUARD_LINES });
   });
 
+  describe('Fagor against the other dialects (D7.7)', () => {
+    const FAGOR = BUILTINS.find((cp) => cp.profile.id === 'fagor-8065') as CompiledProfile;
+    const others = BUILTINS.filter((cp) => cp.profile.grammar !== 'fagor');
+
+    it('finds a form only Fagor writes under every other dialect', () => {
+      expect(others).toHaveLength(BUILTINS.length - 1);
+      for (const line of ['$IF P1>2 $GOTO N90', 'N10 $ENDWHILE', '#COMMENT BEGIN', 'N10 X5 #MCS ON', '%L SLOT', 'P1=V.G.TOOL', 'G159=2', 'S1000 M3.S1']) {
+        for (const cp of others) {
+          expect(guard(cp, `N10 G90 X0\n${line}`), `${line} as ${cp.profile.id}`).toMatchObject({ grammar: 'fagor', likely: 'fagor-8065', line: 2 });
+        }
+        expect(guard(FAGOR, `N10 G90 X0\n${line}`), line).toBeNull();
+      }
+    });
+
+    it('takes no line of another dialect for one', () => {
+      for (const line of ['#101=5', 'IF[#1GT2]GOTO90', '(#MSG)', '; $IF P1>2', 'M3 S1=500', 'G1 X5 $', '$TC_DP1[1,1]=120', 'R1=$AA_IM[X]', 'N90: G1 X5', 'MSG("#MSG $IF")', '%LINER', 'M3.5']) {
+        for (const cp of others) expect(guard(cp, `N10 G90 X0\n${line}`)?.grammar, `${line} as ${cp.profile.id}`).not.toBe('fagor');
+      }
+      const fixtures = listFixtures('nc').filter((rel) => !rel.startsWith('nc/fagor-8065/'));
+      expect(fixtures.length).toBeGreaterThan(60);
+      for (const rel of fixtures) {
+        const opened = openFixture(rel);
+        if (opened.refused !== null) continue;
+        for (const line of opened.text.split('\n')) expect(guard(FANUC, line)?.grammar, `${rel}: ${line}`).not.toBe('fagor');
+      }
+    });
+
+    it('finds the other dialects in a program opened as Fagor', () => {
+      expect(guard(FAGOR, textOf('nc/fanuc/f01-mill-3tools.nc'))).toMatchObject({ likely: 'fanuc-gcode' });
+      expect(guard(FAGOR, 'N10 G0 X0\n#101=5')).toMatchObject({ likely: 'fanuc-gcode' });
+      expect(guard(FAGOR, textOf('nc/heidenhain/h01-3tools.h'))).toMatchObject({ likely: 'heidenhain-klartext', line: 1 });
+      expect(guard(FAGOR, '%_N_A_MPF\nN10 G0 X0')).toMatchObject({ likely: 'sinumerik', kind: 'header' });
+      expect(guard(FAGOR, 'N10 MCALL CYCLE81(5,0,2,-12,)')).toMatchObject({ likely: 'sinumerik' });
+      expect(guard(FAGOR, textOf('nc/okuma/o01-flange.MIN'))).toMatchObject({ likely: 'okuma-osp', kind: 'header' });
+    });
+  });
+
   describe('Heidenhain DIN/ISO against the other dialects (D7.4)', () => {
     // The profile is read from its file, so this holds before the dialect is registered too.
     const checked = validateProfile(heidenhainIsoJson);

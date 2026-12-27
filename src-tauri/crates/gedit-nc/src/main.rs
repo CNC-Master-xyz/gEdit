@@ -59,6 +59,10 @@ fn token_json(token: &lex::Token) -> Json {
     );
     obj.insert("incremental", Json::Bool(token.incremental));
     obj.insert("index", optional(&token.index));
+    // D7.7: only a block number that is a marked jump target carries it.
+    if token.mark.is_some() {
+        obj.insert("mark", optional(&token.mark));
+    }
     Json::Obj(obj)
 }
 
@@ -78,19 +82,31 @@ fn lex_dump(profile_path: &str) -> Result<(), String> {
     let mut out = std::io::BufWriter::new(stdout.lock());
     let mut state: Option<lex::LineState> = None;
     for line in input.split('\n') {
+        let in_comment = state.is_some_and(|state| state.comment);
         let (tokens, next) = lex::tokenize_line(line, &cp, state);
         let mut obj = Obj::new();
         obj.insert("tokens", Json::Arr(tokens.iter().map(token_json).collect()));
         obj.insert("continuation", Json::Bool(next.continuation));
-        obj.insert("mask", Json::from(lex::mask_comments(line, &cp)));
+        // D7.7: spelled out only where a comment over several lines goes on.
+        if next.comment {
+            obj.insert("comment", Json::Bool(true));
+        }
+        obj.insert(
+            "mask",
+            Json::from(lex::mask_comments_in(line, &cp, in_comment)),
+        );
         obj.insert(
             "block",
             match lex::block_number_of(line, &cp) {
-                Some(block) => Json::Arr(vec![
-                    Json::from(block.text),
-                    Json::from(block.start),
-                    Json::from(block.end),
-                ]),
+                Some(block) => {
+                    let mut found = vec![
+                        Json::from(block.text),
+                        Json::from(block.start),
+                        Json::from(block.end),
+                    ];
+                    found.extend(block.mark.map(Json::from));
+                    Json::Arr(found)
+                }
                 None => Json::Null,
             },
         );
@@ -581,11 +597,13 @@ fn modal_dump(path: &str) -> Result<(), String> {
     let mut state: Option<lex::LineState> = None;
     for (at, line) in lines.iter().enumerate() {
         let number = at as i64 + 1;
+        let in_comment = state.is_some_and(|state| state.comment);
         let (tokens, next) = lex::tokenize_line(line, &cp, state);
         state = Some(next);
-        let start = modal::program_start_of(line, &cp);
+        let start = modal::program_start_of(line, &cp).filter(|_| !in_comment);
         let restarted = program_start && start.is_some() && interp.program_start(number);
-        interp.update(&tokens, number, &lex::mask_comments(line, &cp), None);
+        let masked = lex::mask_comments_in(line, &cp, in_comment);
+        interp.update(&tokens, number, &masked, None);
         tracker.update(&tokens, lex::continues_block(line, &cp));
 
         let values: Vec<Option<gedit_nc::decimal::Decimal>> = tokens

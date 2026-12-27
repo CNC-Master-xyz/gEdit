@@ -30,8 +30,9 @@ pub struct Command {
     /// ([`run::program_refusal`]). The app keeps the same list, to refuse before the form
     /// (`POSITION_COMMANDS` in `core/profiles/positionsUnread.ts`).
     pub positions: bool,
-    /// The command changes the spindle speeds, so it refuses a program that switches to another
-    /// dialect ([`run::iso_refusal`]): it could not see the taps there (`SPEED_COMMANDS` in
+    /// The command changes the spindle speeds, so it refuses a profile whose speeds are not read
+    /// ([`run::speeds_refusal`]) and a program that switches to another dialect
+    /// ([`run::iso_refusal`]): it could not see the taps there (`SPEED_COMMANDS` in
     /// `core/profiles/isoSwitch.ts`).
     pub speeds: bool,
     run: fn(&Json, &[String]) -> Outcome,
@@ -142,7 +143,8 @@ pub fn run(name: &str, context: &Json, lines: &[String]) -> Option<Outcome> {
     let refusal = if command.positions {
         run::program_refusal(context, lines)
     } else if command.speeds {
-        run::iso_refusal(context, lines, "speeds")
+        run::speeds_refusal(context.get("profile"))
+            .or_else(|| run::iso_refusal(context, lines, "speeds"))
     } else {
         None
     };

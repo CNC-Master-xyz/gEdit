@@ -44,10 +44,15 @@
 // "keep the program name" decides on the line that starts a program), and a `%` in a comment,
 // which review mode shows because the control ends the program there on input. Removing that
 // comment is the cure, so the patterns are tried on the line without its `%` signs.
+//
+// **A comment over several lines goes as a whole or stays as a whole (D7.7).** With one of its two
+// statements gone (Fagor `#COMMENT BEGIN`, `#COMMENT END`) the control would run its text, or read
+// the program behind it as text. So a comment that reaches out of the selection, that nothing
+// closes, or that begins in the kept first lines is left as it is, and a row says so.
 
 import type { Located, Msg } from '$lib/app/types';
 import type { FieldSpec } from '$lib/core/forms/types';
-import { tokenizeLine } from '$lib/core/nc/tokenizer';
+import { commentStepOf, hasBlockComments, tokenizeLine } from '$lib/core/nc/tokenizer';
 import { DECISIVE_WEIGHT } from '$lib/core/profiles/detect';
 import type { LineState, NcToken } from '$lib/core/nc/types';
 import type { CompiledProfile } from '$lib/core/profiles/types';
@@ -82,6 +87,39 @@ const KEEP_MESSAGE: Readonly<Record<Exclude<KeepReason, null>, string>> = {
   section: 'ncCleanup.removeComments.keptSection',
   control: 'ncCleanup.removeComments.keptForControl',
 };
+
+/** Per line of the scope: not in a comment over several lines, in one that goes, or in one that stays. */
+const OUTSIDE = 0;
+const GOES = 1;
+const STAYS = 2;
+
+/** D7.7: what becomes of each comment over several lines, and the first line of each that is in the scope. */
+function commentBlocks(lines: readonly string[], ctx: TransformContext, keepFirstLines: number): { fate: Uint8Array; firsts: Set<number> } | null {
+  if (!hasBlockComments(ctx.cp)) return null;
+  const fate = new Uint8Array(lines.length);
+  const firsts = new Set<number>();
+  let inside = stateBefore(ctx)?.comment === true;
+  // The comment starts above the scope: this run sees only its end.
+  let whole = !inside;
+  let first = 0;
+  const settle = (last: number, closed: boolean): void => {
+    fate.fill(closed && whole && ctx.firstLine + first > keepFirstLines ? GOES : STAYS, first, last + 1);
+    firsts.add(first);
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const step = commentStepOf(lines[i], ctx.cp);
+    if (inside && step === 'close') {
+      settle(i, true);
+      inside = false;
+    } else if (!inside && step === 'open') {
+      inside = true;
+      whole = true;
+      first = i;
+    }
+  }
+  if (inside && lines.length > 0) settle(lines.length - 1, false);
+  return { fate, firsts };
+}
 
 /** True when the profile describes a section heading and this comment token is one. */
 function isSectionHeading(line: string, token: NcToken, cp: CompiledProfile): boolean {
@@ -176,6 +214,7 @@ export const removeComments: TransformDef = {
     let state: LineState | undefined = stateBefore(ctx);
     let removedComments = 0;
     let droppedLines = 0;
+    const blocks = commentBlocks(lines, ctx, keepFirstLines);
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
@@ -184,6 +223,13 @@ export const removeComments: TransformDef = {
       state = result.state;
       const tokens = result.tokens;
       const docLine = ctx.firstLine + i;
+      const fate = blocks?.fate[i] ?? OUTSIDE;
+      if (fate === STAYS) {
+        if (blocks?.firsts.has(i)) skipped.push({ line: docLine, message: t('ncCleanup.removeComments.keptBlock'), severity: 'info' });
+        lineMap[i] = out.length;
+        out.push(line);
+        continue;
+      }
       const head = firstCode(tokens);
       const withoutPercent = line.replaceAll('%', ' ');
       const holdsControlText = head?.kind !== 'programMarker' && controlReads.some((re) => re.test(withoutPercent));
@@ -203,7 +249,8 @@ export const removeComments: TransformDef = {
         seenComment = true;
 
         let keep: KeepReason = null;
-        if (docLine <= keepFirstLines || isHeaderComment(line, token, head, ctx.cp)) keep = 'header';
+        if (fate === GOES) keep = null;
+        else if (docLine <= keepFirstLines || isHeaderComment(line, token, head, ctx.cp)) keep = 'header';
         else if (keepSections && isSectionHeading(line, token, ctx.cp)) keep = 'section';
         else if (keepProgramName && isFirstComment && head?.kind === 'programMarker') keep = 'programName';
         else if (holdsControlText) keep = 'control';
@@ -228,10 +275,17 @@ export const removeComments: TransformDef = {
         const previous = cuts[cuts.length - 1];
         if (previous !== undefined && start < previous.end) start = previous.end;
         cuts.push({ start, end });
-        removedComments++;
+        // A comment over several lines is one comment.
+        if (fate !== GOES || blocks?.firsts.has(i)) removedComments++;
       }
 
       if (cuts.length === 0) {
+        // An empty line of a comment over several lines goes with it.
+        if (fate === GOES && dropEmptied && i !== last) {
+          lineMap[i] = -1;
+          droppedLines++;
+          continue;
+        }
         lineMap[i] = out.length;
         out.push(line);
         continue;

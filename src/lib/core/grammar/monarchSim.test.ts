@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { compile } from 'monaco-editor/esm/vs/editor/standalone/common/monarch/monarchCompile.js';
 // @ts-expect-error — Monaco ships no type declarations for its ESM internals
 import { MonarchTokenizer } from 'monaco-editor/esm/vs/editor/standalone/common/monarch/monarchLexer.js';
-import { rolePerChar } from './monarchSim';
+import { monarchRun, rolePerChar } from './monarchSim';
 import { DIALECTS, corpus } from './testCorpus';
 
 interface Token {
@@ -49,11 +49,15 @@ describe("the copy of Monarch's loop agrees with Monaco's own", () => {
     const dialect = DIALECTS.find((entry) => entry.id === id)!;
     const real = realTokenizer(id, dialect.grammar);
     let state = real.getInitialState();
+    let stack: string[] | undefined;
     let lines = 0;
     for (const { line } of corpus(dialect)) {
       const result = real.tokenize(line, true, state);
       state = result.endState;
-      expect(roles(result.tokens as Token[], id, line.length), JSON.stringify(line)).toEqual(rolePerChar(dialect.grammar, line));
+      expect(roles(result.tokens as Token[], id, line.length), JSON.stringify(line)).toEqual(rolePerChar(dialect.grammar, line, stack));
+      // Only the comment over several lines (Fagor, D7.7) outlives its line.
+      stack = monarchRun(dialect.grammar, line, stack).stack;
+      if (id !== 'fagor-8065') expect(rolePerChar(dialect.grammar, line, stack), JSON.stringify(line)).toEqual(rolePerChar(dialect.grammar, line));
       lines += 1;
     }
     expect(lines).toBeGreaterThan(60);

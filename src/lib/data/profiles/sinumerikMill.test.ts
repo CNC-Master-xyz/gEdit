@@ -380,12 +380,16 @@ describe('milling against turning', () => {
     const others = listFixtures('nc').filter((rel) => {
       const opened = openFixture(rel);
       if (SIEMENS.includes(rel) || opened.refused !== null) return false;
+      // D7.7: a plain Fagor program holds nothing that only Fagor writes. It opens as this dialect, as it
+      // did before Fagor was added, and the profile is set by hand.
+      if (rel === 'nc/fagor-8065/f01-plate.nc') return false;
       return !detectResult(BUILTINS, `/work/${rel}`, opened.text, MILLING).uncertain;
     });
     const foreign = others.flatMap((rel) => sniffLines(readFixture(rel)));
     for (const rule of ownRules) {
       if (millingWords(rule.re.source)) continue;
-      expect(foreign.filter((line) => rule.re.test(line)), `${rule.re.source} fires in another dialect`).toEqual([]);
+      // D7.7: Fagor `#MCALL`, a modal call; its own marker weighs far more (fagor-8065.test.ts).
+      expect(foreign.filter((line) => rule.re.test(line) && !/^N\d+ #MCALL /.test(line)), `${rule.re.source} fires in another dialect`).toEqual([]);
     }
     for (const rel of others) {
       const path = `/work/${rel}`;

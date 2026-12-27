@@ -64,6 +64,8 @@ export default {
     keptProgramName: 'Comment kept: it is the program name.',
     keptSection: 'Comment kept: it is a section heading.',
     keptForControl: 'Comment kept: the control reads it.',
+    /** D7.7: a comment over several lines, on its first line in the selection. */
+    keptBlock: 'Comment over several lines kept: it starts or ends outside the selection, it is not closed, or it starts in the lines to keep.',
   },
 
   convertCase: {
@@ -81,6 +83,8 @@ export default {
     summaryNone: 'Nothing to do: the case is already as asked.',
     skipped: 'Left as written: the converted line would read back differently.',
     /** Confirmation before writing lower case for a control that only reads upper case. */
+    /** D7.7: `syntax.keepNameCase`. */
+    lowerNotStated: '{profile}: the manuals do not say whether the control reads lower case. Convert to lower case anyway?',
     lowerOnUppercaseControl:
       '{profile} expects programs in upper case, and a control that expects it may refuse a program written any other way. Convert to lower case anyway?',
     /** Results row: `ß` → `SS` and the like, where the conversion would change the length. */
@@ -90,5 +94,9 @@ export default {
     /** Results panel: how many program names and numbers kept their case (B1). */
     programNamesKept_one: '1 program name or number was left as written.',
     programNamesKept_other: '{count} program names and numbers were left as written.',
+    /** D7.7: the same two of a dialect with `syntax.keepNameCase` (Fagor labels, variables, brackets, headers). */
+    nameKept: 'A name or a bracket left as written: the manuals do not say whether the control tells upper from lower case in it.',
+    namesKept_one: '1 name or bracket (label, variable, program) was left as written.',
+    namesKept_other: '{count} names and brackets (labels, variables, programs) were left as written.',
   },
 } as const satisfies Messages;

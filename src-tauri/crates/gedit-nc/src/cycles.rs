@@ -481,6 +481,7 @@ fn synthetic(address: &str, value_text: &str, text: Option<String>) -> Token {
         value: literal,
         incremental: false,
         index: None,
+        mark: None,
     }
 }
 

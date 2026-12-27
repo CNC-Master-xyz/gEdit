@@ -188,6 +188,8 @@ export default {
   outputCut_other: '… {count} more characters, not shown here.',
   // D7.4, core/profiles/positionsUnread.ts; not in SCRIPT_STATUS_KEYS either.
   positionsUnread: '{script} did not run: gEdit does not read the positions of {profile} programs yet',
+  // D7.7, core/profiles/speedsUnread.ts.
+  speedsUnread: '{script} did not run: gEdit does not read the spindle speeds of {profile} programs yet',
   // D7.6, core/profiles/isoSwitch.ts: the same for a program with a part in the ISO dialect.
   // `…Above`: the part stands above the first `G290` of the program.
   isoSwitch: '{script} did not run: {code} in line {line} switches this program to the ISO dialect, and gEdit reads its positions in the Siemens language only',

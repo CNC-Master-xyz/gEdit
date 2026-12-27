@@ -133,20 +133,49 @@ export function keywordEntry(
   return { entry: lookupCode(db, name), joined: null };
 }
 
+const NO_WORDS: ReadonlySet<NcToken> = new Set();
+
+/**
+ * The words of the block that belong to a code in front of them (`ownWords`): the `M2` of the Fagor
+ * pocket `G87 … M2` is the kind of corner and no end of the program.
+ */
+export function ownedWords(tokens: readonly NcToken[], db: CodeDb): ReadonlySet<NcToken> {
+  let out: Set<NcToken> | null = null;
+  let owner: Set<string> | null = null;
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    let entry: CodeEntry | null = null;
+    if (token.kind === 'word' && token.address !== undefined && token.valueText !== undefined && !isAssignmentWord(token)) {
+      if (owner?.has(token.address.toUpperCase())) {
+        (out ??= new Set()).add(token);
+        continue;
+      }
+      entry = lookupCode(db, token.address + token.valueText);
+    } else if (token.kind === 'keyword') {
+      entry = keywordEntry(tokens, i, db).entry;
+    }
+    if (entry?.ownWords !== undefined) owner = new Set(entry.ownWords.map((word) => word.toUpperCase()));
+  }
+  return out ?? NO_WORDS;
+}
+
 const ENTRIES = new WeakMap<readonly NcToken[], WeakMap<CodeDb, CodeEntry[]>>();
 
 /**
  * The database entries of the codes the block writes, in written order (the twin of
  * `block_entries` in the Rust crate's `block.rs`): a code word (`G76`), a keyword with its number
  * (`CYCL DEF 200`), a call by its name (`CYCLE83`). A word written with `=` is a value and
- * never a code (`M3=3` is not `M33`). Cached per token array.
+ * never a code (`M3=3` is not `M33`), and so is a word another code owns ([`ownedWords`]).
+ * Cached per token array.
  */
 export function blockEntries(tokens: readonly NcToken[], db: CodeDb): CodeEntry[] {
   let perDb = ENTRIES.get(tokens);
   const cached = perDb?.get(db);
   if (cached) return cached;
   const out: CodeEntry[] = [];
+  const owned = ownedWords(tokens, db);
   tokens.forEach((token, i) => {
+    if (owned.has(token)) return;
     let entry: CodeEntry | null = null;
     if (token.kind === 'word' && token.address !== undefined && token.valueText !== undefined) {
       if (!isAssignmentWord(token)) entry = lookupCode(db, token.address + token.valueText);

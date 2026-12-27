@@ -223,8 +223,8 @@ export function consecutiveRenumbering(
       if (info.number !== null) {
         const at = blockNumberOf(text, cp);
         if (at !== null && at.text === info.number) {
-          from = at.end - at.text.length;
-          to = at.end;
+          to = at.end - (at.mark?.length ?? 0);
+          from = to - at.text.length;
         }
       }
     }

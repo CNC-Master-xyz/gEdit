@@ -57,6 +57,8 @@ export default {
     noWord: 'This value could not be written into the block.',
     /** P3b fix NC (SK-01): {code} is the cycle that is on, {line} where, {cancel} the code that ends it. */
     insideCycle: 'Cycle {code} on line {line} is still on here. Insert the new cycle after its {cancel}.',
+    /** D7.7: a move or a doubled word beside the cycle. */
+    besideMove: 'A move, a word that stands twice, or a word of the cycle in front of it is also in this block. gEdit does not edit a cycle in such a block, because it cannot tell which words belong to the cycle. A move in front of a cycle is valid on the control. Edit the block in the text.',
     /** D7.4: a dialect whose files write a cycle definition in a way that is not known yet. */
     definitionForm: 'gEdit changes the values of this cycle, but it does not add or remove parameters or write a new cycle for this control yet. Type them in the program.',
   },

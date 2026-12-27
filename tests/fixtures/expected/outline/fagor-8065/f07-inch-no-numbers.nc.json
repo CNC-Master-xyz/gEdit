@@ -1,0 +1,9 @@
+{
+  "profile": "fagor-8065",
+  "items": [
+    {"kind":"program","line":1,"text":"%BRACKET","endLine":17},
+    {"kind":"comment","line":2,"text":"WRITTEN FOR GEDIT: inch, no block numbers"},
+    {"kind":"tool","line":5,"text":"T3 — WRITTEN FOR GEDIT: inch, no block numbers","tool":"3","endLine":17},
+      {"kind":"label","line":16,"text":"[DONE]"}
+  ]
+}

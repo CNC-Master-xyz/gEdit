@@ -1908,6 +1908,7 @@ fn form(token: &Token, address: &str, decimals: Option<usize>) -> Token {
         value: literal,
         incremental: false,
         index: None,
+        mark: None,
     }
 }
 

@@ -1,0 +1,12 @@
+{
+  "profile": "fagor-8065",
+  "items": [
+    {"kind":"program","line":1,"text":"%STATES","endLine":24},
+    {"kind":"comment","line":2,"text":"WRITTEN FOR GEDIT: words that look like tools, speeds and feeds, and codes that change how a position is read"},
+    {"kind":"tool","line":4,"text":"T1 — WRITTEN FOR GEDIT: words that look like tools, speeds and feeds, and codes that change how a position is read","tool":"1","endLine":24},
+      {"kind":"comment","line":9,"text":"T8 M6 G91"},
+      {"kind":"subprogram-call","line":10,"text":"LL T7_M6"},
+      {"kind":"subprogram-call","line":11,"text":"#PCALL SLOT"},
+      {"kind":"end","line":23,"text":"M30"}
+  ]
+}

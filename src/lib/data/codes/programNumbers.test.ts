@@ -66,6 +66,8 @@ const EXPECTED: Record<string, string[][]> = {
   heidenhain: [],
   // D7.4: a program is called by its name (`%SUB`), which is no parameter of a code.
   'heidenhain-iso': [],
+  // D7.7: a subroutine is called by its name (`LL NAME`, `#CALL NAME`), which is no parameter either.
+  'fagor-8065': [],
   mazak: MAZAK,
   // D7.7: series T has no M198 in its manual.
   'mazak-t': MAZAK.filter(([code]) => code !== 'M198'),

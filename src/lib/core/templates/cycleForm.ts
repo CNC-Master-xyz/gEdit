@@ -105,6 +105,7 @@ import { parseNumber } from '$lib/core/nc/numbers';
 import { rewriteWord } from '$lib/core/nc/rewriteWord';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import type { LineState, ModalState, NcToken } from '$lib/core/nc/types';
+import { positionsUnread } from '$lib/core/profiles/positionsUnread';
 import type { Profile } from '$lib/core/profiles/types';
 import { offeredToMachine } from './load';
 import type { CycleForm, CycleFormAt, CycleFormEdit, TemplateEnv } from './types';
@@ -131,6 +132,8 @@ export const CYCLE_FORM_REFUSALS = {
   insideCycle: { key: 'cycleForm.refused.insideCycle' },
   /** D7.4: the profile does not say how the file writes a cycle definition over several lines (`writesDefinitions`). */
   definitionForm: { key: 'cycleForm.refused.definitionForm' },
+  /** D7.7: a move or a doubled word beside the cycle: which word is the cycle's is not known. */
+  besideMove: { key: 'cycleForm.refused.besideMove' },
 } as const satisfies Record<string, Msg>;
 
 /** The key of an error that belongs to the whole form, not to one field (rule 8). */
@@ -356,6 +359,30 @@ interface Reading {
   form: CycleForm;
 }
 
+/**
+ * D7.7 (`syntax.positionsUnread`): a word of the block that may not be the cycle's own, because a
+ * move stands in the block, or a word of the cycle stands twice or in front of the cycle. The manuals
+ * let a move and a cycle share a block and do not say which of two equal words the control takes.
+ */
+function hasForeignWords(tokens: readonly NcToken[], entry: CodeEntry, db: CodeDb): boolean {
+  if (blockEntries(tokens, db).some((other) => other !== entry && other.group === 'motion')) return true;
+  const own = new Set(paramsOf(entry).map((param) => upper(param.address)));
+  const seen = new Set<string>();
+  let behind = false;
+  for (const token of tokens) {
+    if (token.kind !== 'word' || token.address === undefined) continue;
+    if (!behind && blockEntries([token], db)[0] === entry) {
+      behind = true;
+      continue;
+    }
+    const address = upper(token.address);
+    if (!own.has(address)) continue;
+    if (!behind || seen.has(address)) return true;
+    seen.add(address);
+  }
+  return false;
+}
+
 /** The cycle written in the block at `input.line`, or a refusal, or null (rules 1–3). */
 function readCycle(input: InspectInput, view: InspectView, after: ModalState | null): { ok: true; reading: Reading } | { ok: false; reason: Msg } | null {
   if (!input || input.lineCount < 1) return null;
@@ -384,6 +411,7 @@ function readCycle(input: InspectInput, view: InspectView, after: ModalState | n
     return { ok: false, reason: { ...CYCLE_FORM_REFUSALS.elsewhere, params: { line: cycle.line } } };
   }
   if (entry.verify === true) return { ok: false, reason: CYCLE_FORM_REFUSALS.verify };
+  if (positionsUnread(view.profile) && hasForeignWords(block.tokens.flat(), entry, view.db)) return { ok: false, reason: CYCLE_FORM_REFUSALS.besideMove };
   // Rule 10: the database says which cycles are written in two blocks (the pairing heuristic
   // of the inspector paired an Okuma one-block cycle written twice in a row). T119: the form edits
   // the block it is on, with that block's parameters, where the database says which they are.

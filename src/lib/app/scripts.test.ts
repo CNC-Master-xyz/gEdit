@@ -191,6 +191,8 @@ interface Harness {
   machine: MachineConfig | null;
   /** `syntax.positionsUnread` of the document's profile (D7.4). */
   positionsUnread: boolean;
+  /** `syntax.speedsUnread` of the document's profile (D7.7). */
+  speedsUnread: boolean;
   /** The database of the document has the code that switches to the ISO dialect (D7.6). */
   isoSwitch: boolean;
 }
@@ -241,6 +243,7 @@ function harness(o: { profileId?: string; entries?: ScriptEntry[] } = {}): Harne
     channelSet: null,
     machine: null,
     positionsUnread: false,
+    speedsUnread: false,
     isoSwitch: false,
   };
 
@@ -259,7 +262,9 @@ function harness(o: { profileId?: string; entries?: ScriptEntry[] } = {}): Harne
       effective: (id) => {
         const profileId = docs.get(id)?.profileId ?? 'fanuc-gcode';
         const own = profiles.profile(profileId);
-        const profile = h.positionsUnread ? { ...own, syntax: { ...own.syntax, positionsUnread: true } } : own;
+        const profile = h.positionsUnread || h.speedsUnread
+          ? { ...own, syntax: { ...own.syntax, positionsUnread: h.positionsUnread, speedsUnread: h.speedsUnread } }
+          : own;
         return {
           profile,
           cp: profiles.compiled(profileId),
@@ -542,6 +547,22 @@ describe('ScriptService.run: the refusals before anything starts', () => {
     // And so does the refused one on a dialect whose positions are read.
     h.positionsUnread = false;
     await h.service.run('bundled:translate.py');
+    expect(h.forms).toHaveLength(2);
+  });
+
+  it('refuses a command that changes speeds where the dialect does not read them, before the form', async () => {
+    const h = await ready({
+      entries: ['scale_speed', 'tool_list'].map((name) => entry(`bundled:${name}.py`, { builtIn: true, meta: meta({ params: PERCENT }) })),
+    });
+    h.speedsUnread = true;
+    await h.service.run('bundled:scale_speed.py');
+    expect(lastStatus(h)).toMatchObject({ error: true, text: expect.stringContaining('scripts.speedsUnread') });
+    expect(h.forms).toHaveLength(0);
+    expect(h.requests).toHaveLength(0);
+    await h.service.run('bundled:tool_list.py');
+    expect(h.forms).toHaveLength(1);
+    h.speedsUnread = false;
+    await h.service.run('bundled:scale_speed.py');
     expect(h.forms).toHaveLength(2);
   });
 

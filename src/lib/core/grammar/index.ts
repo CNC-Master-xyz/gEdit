@@ -27,6 +27,7 @@
 import type { CodeDb } from '$lib/core/codes/types';
 import type { Profile } from '$lib/core/profiles/types';
 import { heidenhainIsoRules } from './heidenhainIso';
+import { fagorRules, fagorStates } from './fagor';
 import { isoRules } from './iso';
 import { klartextRules } from './klartext';
 import { okumaRules } from './okuma';
@@ -54,6 +55,8 @@ export type { GrammarAction, GrammarEntry, GrammarRule, GrammarStep, MonarchGram
  */
 function rulesFor(p: Profile, db: CodeDb): GrammarRule[] {
   switch (p?.grammar) {
+    case 'fagor':
+      return fagorRules(p);
     case 'heidenhain-iso':
       return heidenhainIsoRules(p, db);
     case 'klartext':
@@ -77,7 +80,7 @@ export function generateGrammar(p: Profile, db: CodeDb): Record<string, unknown>
   const grammar: MonarchGrammar = {
     defaultToken: '',
     ignoreCase: p?.syntax?.caseSensitive !== true,
-    tokenizer: { root: rules, ...(p?.grammar === 'sinumerik' ? sinumerikStates(p, db) : {}) },
+    tokenizer: { root: rules, ...(p?.grammar === 'sinumerik' ? sinumerikStates(p, db) : p?.grammar === 'fagor' ? fagorStates(p) : {}) },
   };
   return grammar as unknown as Record<string, unknown>;
 }

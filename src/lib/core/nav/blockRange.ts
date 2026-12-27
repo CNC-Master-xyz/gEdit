@@ -110,9 +110,11 @@ export function indexBlocks(read: (line: number) => string, lineCount: number, c
   const head = blockHeadReader(cp);
   const byKey = new Map<BlockKey, number[]>();
   let continues = false;
+  let comment = false;
   for (let line = 1; line <= lineCount; line++) {
-    const h = head(read(line), continues);
+    const h = head(read(line), continues, comment);
     continues = h.continues;
+    comment = h.comment;
     if (h.number === null) continue;
     const key = blockKeyOf(h.number, byText);
     if (key === null) continue;

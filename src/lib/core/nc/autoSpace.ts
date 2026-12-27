@@ -28,10 +28,10 @@
 // (`X+10` + `Y`), the space is what the control needs (`X+10 Y`). Nothing else is ever read twice.
 
 import type { CompiledProfile } from '$lib/core/profiles/types';
-import { decideUppercase, keepsCase, uppercaseOf } from './typing';
+import { decideUppercase, keepsCase, stateOfSite, uppercaseOf } from './typing';
 import type { KeyInput, TypingSite, UppercaseDecision } from './typing';
 import { tokenizeLine } from './tokenizer';
-import type { LineState, NcToken } from './types';
+import type { NcToken } from './types';
 import { hasUnreadText, keepsUnreadBlocks } from './unreadText';
 
 /**
@@ -42,7 +42,7 @@ export function wantsSpaceBefore(site: TypingSite, ch: string, cp: CompiledProfi
   const before = site.before;
   if (before === '' || !isCasedLetter(ch)) return false;
   if (isBlank(before.charCodeAt(before.length - 1))) return false;
-  const prev: LineState | undefined = site.previousLine === null ? undefined : tokenizeLine(site.previousLine, cp).state;
+  const prev = stateOfSite(site, cp);
   const at = before.length;
 
   const typed = tokenizeLine(before + ch + site.after, cp, prev).tokens;

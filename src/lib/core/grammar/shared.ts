@@ -37,8 +37,9 @@ export type GrammarEntry = GrammarRule | { include: string };
  *
  * `root` is the whole grammar of every dialect but one construct: the names a Sinumerik
  * `DEF` line declares depend on what stood before them on the line, which a single state
- * cannot know. Every other state is entered from `root` and left again at the first
- * character of the next line (`STATE_EXIT` below), so no state ever outlives its line.
+ * cannot know. That state is entered from `root` and left again at the first
+ * character of the next line (`STATE_EXIT` below), so it never outlives its line. The one state
+ * that does is the comment over several lines of Fagor (`syntax.blockComment`, D7.7).
  */
 export interface MonarchGrammar {
   defaultToken: '';

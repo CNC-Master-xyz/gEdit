@@ -31,7 +31,7 @@
 // `variants`) are handed in.
 
 import { maskComments } from '$lib/core/nc/mask';
-import { tokenizeLine } from '$lib/core/nc/tokenizer';
+import { commentStepOf, hasBlockComments, tokenizeLine } from '$lib/core/nc/tokenizer';
 import { renumber } from '$lib/core/transforms/renumber';
 import { labelsOf, referenceAddresses, referencesOn, scanProgram } from '$lib/core/transforms/references';
 import { indexPrograms, targetProgramOf } from '$lib/core/transforms/programs';
@@ -334,6 +334,9 @@ function* reportSteps(input: TestReportInput): Generator<void, TestReport> {
   const labels = references ? labelsOf(lines, cp) : undefined;
   const programs = references ? programsOf(input, lines) : null;
   let state: LineState | undefined;
+  // A comment over several lines (D7.7), where no line is tokenized for the reference rules.
+  const blockComments = hasBlockComments(cp);
+  let comment = false;
 
   for (let i = 0; i < lines.length; i++) {
     if (i > 0 && i % CHUNK_LINES === 0) yield;
@@ -348,11 +351,13 @@ function* reportSteps(input: TestReportInput): Generator<void, TestReport> {
 
     // Tokens carry the continuation state of the next line, so every line is read when the
     // profile has reference rules.
+    const inComment = references ? state?.comment === true : comment;
     const tokens = references ? tokenizeLine(line, cp, state) : null;
     if (tokens) state = tokens.state;
+    else if (blockComments) comment = (commentStepOf(line, cp) ?? (comment ? 'open' : 'close')) === 'open';
     if (blank) continue;
 
-    const masked = maskComments(line, cp);
+    const masked = maskComments(line, cp, inComment);
 
     // --- detection --------------------------------------------------------------------
     if (sniffed < MAX_SNIFF_LINES) {

@@ -83,9 +83,10 @@ describe('the R8 roles of the shipped databases', () => {
   // D7.4: address arithmetic and the shifts refuse a DIN/ISO program as a whole, so its cycles have no
   // roles. When its positions are read, its profile drops `syntax.positionsUnread` and this fails:
   // then the roles have to be written (Klartext has them for the same cycles).
-  it('leaves DIN/ISO without roles only while its profile says that its positions are not read', () => {
-    expect(databasesWithoutPositions()).toEqual(['heidenhain-iso']);
+  it('leaves DIN/ISO and Fagor without roles only while their profiles say that its positions are not read', () => {
+    expect(databasesWithoutPositions()).toEqual(['heidenhain-iso', 'fagor-8065']);
     expect(rowsOf('heidenhain-iso')).toEqual([]);
+    expect(rowsOf('fagor-8065')).toEqual([]);
   });
 
   it.each(DIALECTS)('%s: the reader gives the roles the golden lists, through the loader', (dialect) => {
