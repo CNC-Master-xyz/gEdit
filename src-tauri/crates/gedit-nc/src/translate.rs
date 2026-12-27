@@ -666,6 +666,16 @@ type MovedKey = (
     Option<String>,
 );
 
+/// A block that has taken Z to a height the program does not write.
+struct Retract {
+    /// The block, for a message.
+    from: String,
+    /// The tool stands there, or at a height that a block of the selection has written since.
+    sure: bool,
+    /// Its skip mark: a block with the same one runs when it did.
+    mark: Option<String>,
+}
+
 /// Walks the program once with the tracker and judges every line with [`geom`] (`Run`).
 struct Run<'a> {
     context: &'a Json,
@@ -730,9 +740,8 @@ struct Run<'a> {
     /// The start of the selection counts again behind a block of it that has moved the tool: the
     /// block may be passed over, or another way comes in below it.
     reopened: bool,
-    /// The block of the selection that has taken Z away and its skip mark, while no block has
-    /// written Z since.
-    retracted: Option<(String, Option<String>)>,
+    /// The block that has taken Z away, while no block that surely runs has written Z since.
+    retracted: Option<Retract>,
     /// The mark of the `/` blocks that have moved the tool while it may still stand where the lines
     /// above the selection left it.
     moved_under: Option<String>,
@@ -941,6 +950,9 @@ impl<'a> Run<'a> {
                     .extend(code.map(|code| (code, step.line)));
                 self.note_way_to(&step);
                 self.note_entered(text, step.line);
+                let z = |read: &path::WordRead| read.axis == "Z" && read.incremental == Some(false);
+                let writes = step.cycle.is_none() && step.reads.iter().any(z);
+                self.follow_retract(&step, writes);
                 self.settle_elsewhere(&step);
                 if !self.in_force.is_plain() {
                     self.above.push(step.after.clone());
@@ -1067,6 +1079,9 @@ impl<'a> Run<'a> {
         let everything = AXES.iter().map(|axis| axis.to_string()).collect();
         let known = std::mem::replace(&mut self.elsewhere, everything);
         self.elsewhere_from = self.in_force.origin(source);
+        if let Some(retract) = self.retracted.as_mut() {
+            retract.sure = false; // The way goes past it.
+        }
         // Only the axes this run shifts count, and only where the tool stands at another value.
         let axes: Vec<&str> = AXES
             .iter()
@@ -2168,62 +2183,83 @@ impl<'a> Run<'a> {
 
     /// Behind a tool change or a retract the tool stands at a height that neither the program nor
     /// this run writes. Where the start of the selection counts again, no Z is added there; a
-    /// block that needs one, because the retract may not have run, is refused, and so is a distance
-    /// in Z, which counts from that height.
+    /// block that needs one, because the tool may also stand elsewhere, is refused, and so is a
+    /// distance in Z, which counts from that height.
     fn note_retract(&mut self, li: usize, step: &Step<'a>) {
-        let mark = geom::skip_mark(step);
-        let sure = !geom::may_not_run(step);
-        if self.retracts(step) {
-            self.retracted = Some((geom::written_at(step), mark.clone()));
-            if self.reopened && sure {
-                self.elsewhere.remove("Z");
-                if let Some(outside) = self.outside.as_mut() {
-                    outside.remove("Z");
-                }
-            }
-        }
-        let Some((_, under)) = &self.retracted else {
-            return;
-        };
         let writes = |role: &str| {
             let mut roles = self.roles.iter();
             roles.any(|r| r.role == role && r.axis.as_deref() == Some("Z"))
         };
-        if writes("point-inc") && self.reopened {
+        let (point, distance) = (writes("point"), writes("point-inc"));
+        self.follow_retract(step, point);
+        let Some(retract) = self.retracted.as_ref().filter(|_| self.reopened) else {
+            return;
+        };
+        if retract.sure {
+            self.elsewhere.remove("Z");
+            if let Some(outside) = self.outside.as_mut() {
+                outside.remove("Z");
+            }
+        }
+        if distance {
             self.refuse_retract(li);
-        } else if writes("point") && (sure || (mark.is_some() && mark == *under)) {
+        }
+    }
+
+    /// Keeps the block that has taken Z away until one writes Z on every way.
+    fn follow_retract(&mut self, step: &Step<'a>, writes: bool) {
+        let mark = geom::skip_mark(step);
+        let runs = !geom::may_not_run(step);
+        if let Some(certain) = self.retracts(step) {
+            self.retracted = Some(Retract {
+                from: geom::written_at(step),
+                sure: certain && runs,
+                mark: mark.clone(),
+            });
+        }
+        let Some(retract) = self.retracted.as_mut().filter(|_| writes) else {
+            return;
+        };
+        if runs || (mark.is_some() && mark == retract.mark) {
             self.retracted = None;
-            self.reopened &= !sure;
+            self.reopened &= !runs;
+        } else if step.line < self.selected.0 {
+            // Passed over it leaves the tool up there, and else at a height the run does not move.
+            retract.sure = false;
         }
     }
 
     fn refuse_retract(&mut self, li: usize) {
-        if let Some((from, _)) = self.retracted.take() {
-            self.refuse_start(li, &format!("{RETRACT}{from}"));
+        if let Some(retract) = self.retracted.take() {
+            self.refuse_start(li, &format!("{RETRACT}{}", retract.from));
         }
     }
 
     /// Whether the block takes Z to a height the program does not write, although the positions of
-    /// the program go on with the one before: a tool change that is a motion (Brother `M6`,
-    /// `G100`), a machine position without an axis word gEdit reads (`G30 P2`, Sinumerik
-    /// `G74 Z1=0`), and the Klartext retracts `M140` and `PLANE ... MB` or `MOVE`.
-    fn retracts(&self, step: &Step<'a>) -> bool {
-        if path::position(&step.after, "Z").is_none() {
-            return false;
-        }
+    /// the program go on with the one before, and whether that is certain. It is for a tool change
+    /// that is a motion (Brother `M6`, `G100`), a machine position without an axis word gEdit
+    /// reads (`G30 P2`, Sinumerik `G74 Z1=0`), and the Klartext retracts `M140` and `PLANE ... MB`
+    /// or `MOVE`; what another `M6` does with Z is up to the machine.
+    fn retracts(&self, step: &Step<'a>) -> Option<bool> {
+        path::position(&step.after, "Z")?;
         let word = |names: &[&str]| {
             let mut tokens = step.tokens.iter().filter(|t| t.kind != Kind::Comment);
             tokens.any(|t| names.contains(&&*t.text.trim().to_uppercase()))
         };
         let trigger = self.tracker.cp.patterns.tool_trigger.as_ref();
-        step.entries.iter().any(|(entry, _, _)| {
+        let found = step.entries.iter().filter_map(|(entry, _, _)| {
             let code = text_or_empty(entry.get("code"));
             let chars: Vec<char> = code.chars().collect();
-            trigger.is_some_and(|trigger| trigger.is_match(&chars))
+            if entry.get("group").as_str() == Some("tool") {
+                return Some(false);
+            }
+            let away = trigger.is_some_and(|trigger| trigger.is_match(&chars))
                 || modal::axis_words_of(entry) == Some("machine")
                 || code == "M140"
-                || (code.starts_with("PLANE") && word(&["MB", "MOVE"]))
-        })
+                || (code.starts_with("PLANE") && word(&["MB", "MOVE"]));
+            away.then_some(true)
+        });
+        found.max()
     }
 
     /// v1.2.0 (D4): whether a cycle run now starts at a level the lines above left the tool at.
@@ -2582,7 +2618,7 @@ fn own_text(refusal: &Refusal) -> Option<String> {
     }
     if let Some(from) = refusal.detail.strip_prefix(RETRACT) {
         return Some(format!(
-            "{from} takes Z to a height that is not in the program, and this block starts from there. Write Z as a position in this block"
+            "behind {from} the height of Z is not in the program, and this block can start from there. Write Z as a position in this block"
         ));
     }
     if refusal.reason == "selection-start" && refusal.detail == CONTOUR_START {

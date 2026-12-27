@@ -1497,12 +1497,20 @@ fn no_z_is_added_behind_a_retract_when_the_first_block_may_be_skipped() {
         assert_eq!(lines, ["3", "6"], "{retract}: {:?}", answer.changed);
     }
     // A distance from there, and a tool change that may be skipped too: the block has to write Z.
-    let says = "takes Z to a height that is not in the program";
+    let says = "the height of Z is not in the program";
     let program = brother(&["/X30.", "T2 M6", "G91 G0 Z-5.", "G90 G0 Z5."]);
     let expected = (5, "selection-start", says);
     leaves(BROTHER, "translate z", &program, Some((3, 6)), expected);
     let program = brother(&["/X30.", "/T2 M6", "G0 X9. Y9.", "G43 H2 Z5."]);
     leaves(BROTHER, "translate z", &program, Some((3, 6)), expected);
+    // The tool change stands above, and the first block writes Z where it runs.
+    let program = brother(&["T2 M6", "/G43 H2 Z50.", "G0 X9. Y9.", "G0 Z5."]);
+    let answer = run(BROTHER, "translate z", &program, Some((4, 6)));
+    let moved = ["4: /G43 H2 Z51.", "6: G0 Z6."];
+    assert_eq!(answer.changed, moved, "{:?}", answer.findings);
+    let program = brother(&["T2 M6", "/G43 H2 Z50.", "/X30.", "G0 X9. Y9.", "G0 Z5."]);
+    let above = (6, "selection-start", says);
+    leaves(BROTHER, "translate z", &program, Some((5, 7)), above);
     // Another way that comes in below the first move.
     let program = brother(&[
         "IF[#1EQ1]GOTO20",
