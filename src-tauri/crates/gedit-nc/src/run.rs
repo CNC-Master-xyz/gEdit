@@ -1747,6 +1747,9 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     skipped: BTreeSet<String>,
     /// The first changed block that runs another way if its program starts again, and the warning.
     starts_again: Option<(i64, String)>,
+    /// The first block whose moves start from a point that the text does not give, so nobody can say
+    /// that the run misses it.
+    start_unwritten: Option<i64>,
     /// The positions behind the lines above the selection, while the program has other ways.
     above: Vec<Rc<Positions>>,
     above_from: i64,
@@ -1820,6 +1823,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             moved_under: None,
             skipped: BTreeSet::new(),
             starts_again: None,
+            start_unwritten: None,
             above: Vec::new(),
             above_from: 0,
             shift_above: None,
@@ -2639,6 +2643,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             }
         }
         if !self.lathe_z && known.len() != PLANE.len() {
+            self.note_unwritten_start(step, roles, &known, arc)?;
             if moving {
                 self.join = Some((block.index, written.to_string()));
             }
@@ -2694,6 +2699,42 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             self.join = Some((block.index, written.to_string()));
         }
         Ok(moving)
+    }
+
+    /// A distance or an arc counts from where the tool stands. Where the text does not give that
+    /// point and the run would move it, the run says so once; a subprogram written in distances is
+    /// ordinary, so it is changed.
+    fn note_unwritten_start(
+        &mut self,
+        step: &Step<'a>,
+        roles: &[WordRole<'a>],
+        known: &OrdMap<Decimal>,
+        arc: bool,
+    ) -> Result<(), String> {
+        let counts = |r: &WordRole| match r.role {
+            "point-inc" => r.axis.as_deref().is_some_and(|a| PLANE.contains(&a)),
+            role => matches!(role, "polar-angle-inc" | "polar-radius-inc"),
+        };
+        if self.start_unwritten.is_some() || !(arc || roles.iter().any(counts)) {
+            return Ok(());
+        }
+        // An axis that keeps its value (Y, where X is mirrored) does not matter.
+        for tried in [0, 1] {
+            let mut start = known.clone();
+            for axis in PLANE {
+                if known.get(axis).is_none() {
+                    start.insert(axis, Decimal::from_int(tried));
+                }
+            }
+            let (to, _) = geom::transform_vector("point", &start, &self.op)?;
+            let moves =
+                |(axis, value): (&str, &Decimal)| to.get(axis).is_some_and(|to| differs(to, value));
+            if start.iter().any(moves) {
+                self.start_unwritten = Some(step.line);
+                break;
+            }
+        }
+        Ok(())
     }
 
     /// The block starts in the direction the move before it ends in.
@@ -3987,6 +4028,18 @@ pub fn plane_findings<P: PlaneParams>(
                 out.insert("message", Json::from(message.as_str()));
                 out.insert("reason", Json::from("program-again"));
                 warnings.push((*at, 2, Json::Obj(out)));
+            }
+            if let Some(at) = run.start_unwritten {
+                let done = match run.name {
+                    "rotate" => "turned",
+                    _ => "mirrored",
+                };
+                let mut out = Obj::new();
+                out.insert("line", Json::Int(at));
+                out.insert("severity", Json::from("warning"));
+                out.insert("message", Json::Str(format!("The text does not say where the tool stands before this block (behind a call, a variable or a machine position). The moves from there are {done} as they are written, the point they start from is not. Check that point.")));
+                out.insert("reason", Json::from("start-unwritten"));
+                warnings.push((at, 2, Json::Obj(out)));
             }
             for reason in ["climb-milling", "tool-nose"] {
                 if warning_applies(reason, run.name) {

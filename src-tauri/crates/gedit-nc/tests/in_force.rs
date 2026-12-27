@@ -1099,6 +1099,37 @@ fn a_called_program_starts_with_what_its_call_brings() {
 }
 
 #[test]
+fn a_start_that_the_text_does_not_give_is_said_once() {
+    let warned = |name: &str, body: &[&str]| -> Vec<(i64, String)> {
+        let above = ["O1", "G17 G21 G90 G0 X0. Y0. Z50."];
+        let below = ["M30", "O2", "G0 X20. Y3.", "M99"];
+        let program: Vec<&str> = above.iter().chain(body).chain(&below).copied().collect();
+        let last = 2 + body.len();
+        let answer = run(MILL, name, &program, Some((4, last)));
+        assert!(!answer.changed.is_empty(), "{:?}", answer.findings);
+        let found = answer.findings.into_iter();
+        let found = found.filter(|(_, reason, _)| reason == "start-unwritten");
+        found.map(|(line, _, text)| (line, text)).collect()
+    };
+    let moves = ["G91 G1 X5. Y7. F9.", "G1 X3. Y2."];
+    for (name, done) in [("mirror", "are mirrored"), ("rotate", "are turned")] {
+        for start in ["M98 P2", "M98 P77", "G0 X#1 Y3."] {
+            let found = warned(name, &[start, moves[0], moves[1]]);
+            assert_eq!(found.len(), 1, "{name} {start}");
+            assert_eq!(found[0].0, 4);
+            assert!(found[0].1.contains(done), "{}", found[0].1);
+        }
+        assert_eq!(warned(name, &["M98 P2", "G3 X5. Y7. R9. F9."]).len(), 1);
+        // A position ends the question, and so does a start that keeps its place.
+        let named = ["M98 P2", "G90 G0 X5. Y7.", moves[0]];
+        assert_eq!(warned(name, &named), []);
+    }
+    // The mirror changes X only: a Y that is not known keeps its value.
+    assert_eq!(warned("mirror", &["G0 X0. Y#1", moves[0]]), []);
+    assert_eq!(warned("rotate", &["G0 X0. Y#1", moves[0]]).len(), 1);
+}
+
+#[test]
 fn a_called_program_starts_where_its_caller_left_the_tool() {
     // `O2` stands below a `G91` and is called under `G90`: its blocks name points, and an axis the
     // first move leaves out stands at a point of the caller, which the run does not move.
