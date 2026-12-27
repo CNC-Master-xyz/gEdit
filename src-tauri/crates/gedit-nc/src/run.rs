@@ -1756,6 +1756,9 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     /// `/` block, a jump or a loop stands between. A word that is left out because the tool stands
     /// at its value has to be written then.
     loose: bool,
+    /// By axis: the last block of the selection that a loop or a jump of the selection goes back to,
+    /// and where the axis stands there in written order. No block since has written it.
+    passes: BTreeMap<&'static str, (i64, Decimal)>,
     /// The blocks that got the word of an axis they did not have.
     added_at: BTreeSet<(i64, &'static str)>,
     /// The first block whose moves start from a point that the text does not give, so nobody can say
@@ -1837,6 +1840,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             skipped: BTreeSet::new(),
             starts_again: None,
             loose: false,
+            passes: BTreeMap::new(),
             added_at: BTreeSet::new(),
             start_unwritten: None,
             above: Vec::new(),
@@ -2071,6 +2075,53 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             };
             moved.is_ok_and(|(to, _)| same(&to))
         })
+    }
+
+    /// A word this run has added is an absolute one: in a loop of the selection the axis has to
+    /// stand there on every pass. Rotate asks that for every block ([`geom::needs`]).
+    fn settle_added(
+        &mut self,
+        step: &Step<'a>,
+        roles: &[WordRole<'a>],
+        block: &mut RunBlock,
+        written: &str,
+    ) {
+        if self.selection && !self.both && self.tracker.joins.contains(&step.line) {
+            for axis in PLANE {
+                self.passes.remove(axis);
+                if let Some(here) = path::position(&step.before, axis) {
+                    self.passes.insert(axis, (step.line, here.clone()));
+                }
+            }
+        }
+        for axis in PLANE {
+            let mut words = roles
+                .iter()
+                .filter(|role| role.axis.as_deref() == Some(axis));
+            let added = block.added > 0
+                && words.all(|role| !matches!(role.role, "point" | "cycle-position"));
+            if added {
+                self.added_at.insert((step.line, axis));
+                if let Some((line, here)) = self.passes.get(axis).cloned() {
+                    let (nothing, none) = ((i64::MAX, i64::MAX), BTreeSet::new());
+                    let sources = self.in_force.stands(line, axis, nothing, false, &none);
+                    match sources.filter(|sources| !sources.start) {
+                        Some(sources) => self.returned.push((
+                            block.index,
+                            axis.to_string(),
+                            sources.outside,
+                            here,
+                        )),
+                        None => block.refuse("position-unknown", written, axis),
+                    }
+                }
+            }
+            let wrote =
+                |read: &path::WordRead| read.axis == axis && read.incremental == Some(false);
+            if added || (step.reads.iter().any(wrote) && !geom::may_not_run(step)) {
+                self.passes.remove(axis);
+            }
+        }
     }
 
     /// Whether the block brings the tool to one point of the plane on every way.
@@ -2480,9 +2531,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         if block.refusals.is_empty() && !self.identity {
             self.rewrite(step, &roles, &mut block)?;
         }
-        if block.added > 0 {
-            self.added_at.extend(PLANE.map(|axis| (step.line, axis)));
-        }
+        self.settle_added(step, &roles, &mut block, &written);
         self.settle_loose(step, &roles, &block);
         if moving && self.outside && geom::may_not_run(step) {
             // Passed over, the block leaves the tool at the start that the run does not move.
@@ -3337,12 +3386,16 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
                 .copied()
                 .unwrap_or("Y");
             let open = !self.carried && self.elsewhere.contains(missing);
-            if open && !self.keeps(missing) {
+            if self.keeps(missing) {
+                // Mirrored in X, a block needs no Y.
+                return Ok(());
+            }
+            if open {
                 block.refuse("position-unknown", &quote(&line), missing);
                 return Ok(());
             }
             if let Some(begin) = start_of(missing) {
-                if self.loose || after_of(missing) != begin {
+                if (self.loose && self.both) || after_of(missing) != begin {
                     let like = first_of(&absolute_words).expect("a word");
                     let exact = exact && !self.computed.contains(missing);
                     self.add(

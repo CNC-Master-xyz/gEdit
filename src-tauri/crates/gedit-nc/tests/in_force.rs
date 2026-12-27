@@ -1294,6 +1294,54 @@ fn a_contour_in_steps_is_turned() {
 }
 
 #[test]
+fn a_mirrored_block_gets_a_word_only_where_it_holds_on_every_way() {
+    let start = "G17 G90 G0 X5. Y5. Z50.";
+    // Mirrored in X, the block needs no Y, wherever the tool stands.
+    let program = ["O1", start, "/G0 Y7.", "G1 X6. F9.", "M30"];
+    let answer = run(MILL, "mirror", &program, Some((4, 4)));
+    assert_eq!(answer.changed, ["4: G1 X-6. F9."]);
+    // The second pass starts at X0: `X0.` is not left at the word of the first one.
+    let program = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z50.",
+        "G0 Y3.",
+        "WHILE[#1LT3]DO1",
+        "G1 Y7. F9.",
+        "G91 G0 X5.",
+        "G90",
+        "END1",
+        "M30",
+    ];
+    let answer = run(MILL, "mirror", &program, Some((4, 8)));
+    assert_eq!(answer.changed, ["6: G91 G0 X-5."]);
+    let program = [
+        "O1",
+        start,
+        "N10 G1 Y7. F9.",
+        "G0 X5.",
+        "G91 G0 X5.",
+        "G90",
+        "IF[#1LT3]GOTO10",
+        "M30",
+    ];
+    let expected = (3, "position-unknown", "where the tool is at the start");
+    leaves(MILL, "mirror", &program, Some((3, 7)), expected);
+    // The loop brings the tool back to X5.
+    let program = [
+        "O1",
+        start,
+        "N10 G1 Y7. F9.",
+        "G0 X9.",
+        "G0 X5.",
+        "IF[#1LT3]GOTO10",
+        "M30",
+    ];
+    let answer = run(MILL, "mirror", &program, Some((3, 6)));
+    let turned = ["3: N10 G1 X-5. Y7. F9.", "4: G0 X-9.", "5: G0 X-5."];
+    assert_eq!(answer.changed, turned, "{:?}", answer.findings);
+}
+
+#[test]
 fn a_word_that_starts_like_an_axis_is_no_axis() {
     // The `W` of `WHILE` is not the distance in Z.
     for entry in [LATHE, SERIES_T] {
