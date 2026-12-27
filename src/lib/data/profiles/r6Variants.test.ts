@@ -160,7 +160,7 @@ const BEFORE: Record<string, Record<string, string>> = {
   // `T100` is station 1 with offset 00); base, no machine and `offset2` still agree.
   [OKUMA]: {
     trigger: '(?<![A-Z])T(?:\\d{3,4}|\\d{6})(?!\\d)',
-    ignore: '(?<![A-Z])(?:G0*(?:7[1-8]|18\\d)(?![\\d.])|T(?:(?:\\d{2})?00\\d{2}|0\\d{2})(?!\\d))',
+    ignore: '(?<![A-Z])(?:G0*7[34](?![\\d.])|T(?:(?:\\d{2})?00\\d{2}|0\\d{2})(?!\\d))',
     tool: '(?<![A-Z])T(?:\\d{2}(?=\\d{4}(?!\\d)))?(?<tool>\\d{2}(?=\\d{2}(?!\\d))|\\d(?=\\d{2}(?!\\d)))',
     toolFrom: 'same-line',
   },
@@ -169,7 +169,7 @@ const BEFORE: Record<string, Record<string, string>> = {
 /** Okuma's `offset3` choice before the words of a tool changer were added, frozen. */
 const OKUMA_OFFSET3_BEFORE: Record<string, string> = {
   trigger: '(?<![A-Z])T(?:\\d{3,5}|\\d{7})(?!\\d)',
-  ignore: '(?<![A-Z])(?:G0*(?:7[1-8]|18\\d)(?![\\d.])|T(?:0\\d{2,3}|00\\d{3}|\\d{2}00\\d{3})(?!\\d))',
+  ignore: '(?<![A-Z])(?:G0*7[34](?![\\d.])|T(?:0\\d{2,3}|00\\d{3}|\\d{2}00\\d{3})(?!\\d))',
   tool: '(?<![A-Z])T(?:\\d{2}(?=\\d{2}\\d{3}(?!\\d)))?(?<tool>\\d{2}(?=\\d{3}(?!\\d))|\\d(?=\\d{2,3}(?!\\d)))',
   toolFrom: 'same-line',
 };
@@ -182,10 +182,12 @@ const OKUMA_OFFSET3_BEFORE: Record<string, string> = {
  */
 const NO_M6 = '^(?!.*(?<![A-Z])M0*6(?!\\d)).*';
 const T0 = '|(?<![A-Z])T0+(?!\\d)';
-const G3 = '|(?<![A-Z])G(?!(?:107|112|113|250|251)(?!\\d))[1-9]\\d{2}(?!\\d)';
+const BUILDER = '(?<![A-Z])G(?!(?:107|112|113|250|251)(?!\\d))[1-9]\\d{2}(?!\\d)';
+const G3 = `|^(?=.*(?<![A-Z])[XYZUVWC]\\s*[-+.\\d#\\[]).*${BUILDER}`;
 const BY_LENGTH = {
   trigger: '(?<![A-Z])T\\d{1,5}(?!\\d)',
   ignore: `${NO_M6}(?<![A-Z])T(?:\\d{1,2}00|\\d{2}000)(?!\\d)${T0}|(?<![A-Z])T(?:0{1,2}(?=\\d{2}(?!\\d))|00(?=\\d{3}(?!\\d)))${G3}`,
+  unsettled: BUILDER,
   tool: '(?<![A-Z])T(?<tool>\\d{2}(?=\\d{3}(?!\\d))|\\d{1,2}?(?=\\d{2}(?!\\d))|\\d{1,2}(?!\\d))\\d{0,3}(?!\\d)',
   toolFrom: 'same-line',
 };
@@ -292,6 +294,8 @@ function toolOf(cp: CompiledProfile, word: string): string | null {
   const line = word;
   if (!cp.re.toolTrigger.test(line)) return null;
   if (cp.re.toolIgnore?.test(line)) return null;
+  // Perhaps a call, perhaps a word of the cycle beside it: no tool that could be named.
+  if (cp.re.toolUnsettled?.test(line)) return null;
   return cp.re.tool.exec(line)?.groups?.tool ?? null;
 }
 

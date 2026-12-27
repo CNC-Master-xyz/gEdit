@@ -1330,6 +1330,7 @@
       "code": "G65",
       "group": "nonmodal",
       "wordsAreData": true,
+      "ratesFor": "macro",
       "call": true,
       "review": "pending",
       "label": "Macro call",
@@ -3387,6 +3388,7 @@
       "code": "G136",
       "group": "nonmodal",
       "wordsAreData": true,
+      "ratesFor": "macro",
       "conflicts": [
         "frame:frame"
       ],
@@ -3688,6 +3690,7 @@
       "code": "M998",
       "group": "program",
       "wordsAreData": true,
+      "ratesFor": "next-program",
       "review": "pending",
       "label": "Go on with another program",
       "description": "Ends this program and goes on with another one, named in angle brackets or by the number behind S; without either, the same program starts again. With Q1 it acts like M999 once the part counter has reached its target.",
@@ -3710,6 +3713,7 @@
       "code": "M999",
       "group": "program",
       "wordsAreData": true,
+      "ratesFor": "next-program",
       "review": "pending",
       "label": "Set the next program and end",
       "description": "Ends this program and the run and makes another program the next one, named in angle brackets or by the number behind S.",

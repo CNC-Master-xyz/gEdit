@@ -393,7 +393,7 @@ The manual gives the 6-digit order as "nose radius number, tool number, offset n
 
 1. Remove comments.
 2. For each `T` word with 4 or 6 digits, extract the tool number (`tt`).
-3. Emit a tool change when `tt` differs from the current tool, or for the first `T` in the program. Skip `T` words in cycle blocks (`G71`–`G78`, `G180`–`G189` lines).
+3. Emit a tool change when `tt` differs from the current tool, or for the first `T` in the program. Skip the `T` of `G73` and `G74`, which is the offset of the end point. The formats of `G71`, `G72`, `G77`, `G78` and `G180`–`G189` have no `T`, and `G180` stands alone in its block (OSP-P300 programming manual LG33-019-R22, p. 206-209): a `T` there is a tool that cannot be read. `G75` and `G76` are no cycles but a chamfer and a rounding in a `G01` block, for that block only, written with `X` or `Z`, `L` and `F` (the same manual, p. 56-60); no page names a `T` in such a block. That gEdit takes it for a tool change, as in any other `G01` block, is **our reading, not a statement of the manual**.
 4. `tt = 00` is "no tool / cancel" **(verify)**. Do not list it.
 5. On a lathe with a tool changer, `MT=` (tool, then two digits for the turret) prepares the next tool and `M06`, `M321` or `M421` puts it into the turret. The tool is called by the word that brings it to the cutting position: `TL=`, `TD=` or `TS=`, or `TG=`, `TDG=` or `TSG=` for a tool group. The logic of a Fanuc mill (the last `T` before `M06`) does not fit. (Corrected 2026-12-26 from the OSP-P300S manuals, [okuma-p300s-additions.md](okuma-p300s-additions.md).)
 6. Label: the tool number plus the comment on the same block or the nearest preceding comment line. CAM posts usually write an operation comment before the index move.

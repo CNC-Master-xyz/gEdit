@@ -124,7 +124,8 @@
       "FN\\s*16\\s*:\\s*(?<text>[^\\s;](?:[^;]*?[^\\s;])?)(?=\\s*(?:;|$))",
       "CALL\\s+PGM\\s+(?<text>[^\\s;~\"]+)",
       "SEL\\s+PGM\\s+(?<text>[^\\s;~\"]+)",
-      "SEL\\s+(?:CYCLE|TABLE|PATTERN|CORR-TABLE)\\s+(?<text>[^\\s;~\"]+)"
+      "SEL\\s+(?:CYCLE|TABLE|PATTERN|CORR-TABLE)\\s+(?<text>[^\\s;~\"]+)",
+      "FUNCTION\\s+FILE\\s+(?:COPY|MOVE|DELETE)\\s+(?<text>[^\\s;](?:[^;]*?[^\\s;])?)(?=\\s*(?:;|$))"
     ],
     "colonWords": ["VCONST", "VC", "HSC-MODE"],
     "tapeMarker": false

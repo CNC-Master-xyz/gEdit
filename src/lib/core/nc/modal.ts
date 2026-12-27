@@ -43,6 +43,7 @@ import type { ParamSource } from '$lib/core/machines/types';
 import { maskComments } from './mask';
 import { tokenizeLine } from './tokenizer';
 import { namesNoTool, nextTool } from './nextTool';
+import { isAssignment, isSuffixed, spindleAngleWords } from './spindleAngle';
 import { unreadTool } from './unreadTool';
 import type { LineState, ModalState, ModalValue, NcToken, WordSeen } from './types';
 
@@ -93,14 +94,6 @@ function isIdentity(value: string, identity: number): boolean {
   const text = value.trim();
   if (!PY_FLOAT.test(text)) return false;
   return Number(text.replace(/_/g, '')) === identity;
-}
-
-/** `is_assignment`: an address written with `=` (`SB=1200`, `S3=2500`, `S[2]=500`, `F=R1`). */
-function isAssignment(token: NcToken): boolean {
-  if (token.kind !== 'word' || !token.address) return false;
-  if (token.index !== undefined) return true;
-  const eq = token.text.indexOf('=');
-  return eq >= 0 && token.text.slice(0, eq).trim().toUpperCase() === token.address.toUpperCase();
 }
 
 /** `same_spindle`: `1` and `01` name the same spindle; a letter is compared without case. */
@@ -222,11 +215,6 @@ function headOf(code: string): string {
     end++;
   }
   return text.slice(0, end);
-}
-
-/** D7.7 (`syntax.codeSuffix`): `M19.S1`, a code with a name tied to it by a point, and no assignment. */
-function isSuffixed(token: NcToken): boolean {
-  return token.kind === 'word' && !!token.index && token.text.endsWith(`.${token.index}`);
 }
 
 /** Rule 16: a code that owns words behind it (`ownWords`), and those addresses, upper case. */
@@ -393,6 +381,8 @@ export class ModalInterpreter {
   private readonly ownerHeads = new Set<string>();
   /** Rule 16: the words of the line just applied that a code of its block owns. */
   private owned: Map<NcToken, string> | null = null;
+  /** The database has an M function that owns the speed word: `M19 S45`, an angle. */
+  private orients = false;
   private s!: Inner;
 
   // Per block, filled by `readValues` and read in the same `update` only (`_read_values`).
@@ -453,6 +443,7 @@ export class ModalInterpreter {
       const words = Array.isArray(entry.ownWords)
         ? entry.ownWords.filter((w): w is string => typeof w === 'string' && w.trim() !== '').map((w) => w.trim().toUpperCase())
         : [];
+      if (words.includes(this.speedAddress) && entry.code?.startsWith('M')) this.orients = true;
       if (words.length > 0) this.owners.set(entry, { code: entry.code ?? '', words: new Set(words), before: entry.ownWordsBefore === true });
       for (const code of [entry.code, ...(entry.aliases ?? [])]) {
         if (typeof code !== 'string' || code === '') continue;
@@ -683,6 +674,12 @@ export class ModalInterpreter {
     }
     s.blockOwner = owner;
     this.owned = owned;
+  }
+
+  /** The M function owns the speed word, which is then an angle (`M19 S45`). */
+  private orientsSpindle(code: string): boolean {
+    const entry = this.entryOf(code);
+    return entry !== null && this.owners.get(entry)?.words.has(this.speedAddress) === true;
   }
 
   /** Rule 16: whether a written code of the block is one that owns words. */
@@ -1073,6 +1070,8 @@ export class ModalInterpreter {
   private applyWords(tokens: readonly NcToken[], line: number): void {
     const s = this.s;
     const owned = this.owned;
+    // `M19 S1=45`: the angle of a spindle, so the speed in force stays.
+    const angles = this.orients ? spindleAngleWords(tokens, this.speedAddress, (code) => this.orientsSpindle(code)) : null;
     for (const token of tokens) {
       if (token.kind !== 'word') continue;
       let address = (token.address ?? '').toUpperCase();
@@ -1080,6 +1079,7 @@ export class ModalInterpreter {
       // Rule 16: a function's own word (`M128 F800`) is skipped as a whole: no feed in force,
       // and no return to the modal feed unit either.
       if (owned !== null && owned.has(token)) continue;
+      if (angles !== null && angles.has(token)) continue;
       const main = namesMainSpindle(token, this.speedAddress, this.mainSpindle);
       // `S[2]=500`, `LIMS[2]=1800`: another spindle's (or axis's) word, not the speed in force.
       if (token.index !== undefined && !main) continue;
@@ -1133,6 +1133,8 @@ export class ModalInterpreter {
     const re = this.cp.re;
     // A tool number that is a variable: the rules read the line as they read a number.
     const unread = unreadTool(masked, this.cp, tokens);
+    // `G180 T0202` with tool 2 in use: the same tool, whatever the word is.
+    if (unread?.station !== undefined && s.lastTool !== null && this.sameStation(unread.station, s.lastTool.station)) return;
     const subject = unread?.probe ?? masked;
     // D3-4c `last-before`: the ignore rule does not stop a tool line (`M6 T0` loads the tool
     // selected before it); its `T` is the next one, an unload.

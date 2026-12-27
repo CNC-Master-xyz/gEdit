@@ -93,6 +93,8 @@ interface LineMark {
   tool: string | null;
   /** The tool word as written when its number cannot be read (`T#5`); `tool` is then null. */
   unread: string | null;
+  /** The tool that word names if it is a call, where no manual says whether it is one (`G180 T0202`). */
+  perhaps: string | null;
   /** The tool the change on this line selects for the next one (`toolCall.next`). */
   next: NextTool | null;
   /**
@@ -348,6 +350,7 @@ function classify(line: string, cp: CompiledProfile, spec: OutlineSpec): LineMar
 
   const unread = unreadFound !== null && (isTool || spec.toolFromLast) ? unreadFound.written : null;
   if (unread !== null) tool = null;
+  const perhaps = unread !== null ? (unreadFound?.station ?? null) : null;
 
   let description: string | null = null;
   if (kind === 'comment' || kind === 'section') description = text;
@@ -364,7 +367,7 @@ function classify(line: string, cp: CompiledProfile, spec: OutlineSpec): LineMar
   // line itself is kept as the last fallback (`M6` on its own after no `T` at all).
   if (isTool && kind === null && text === '') text = line.trim();
   const next = isTool ? nextTool(masked, cp) : null;
-  return { kind, text, isTool, tool, unread, next, axis, unload: tool !== null && (triggered ? ignoredTrigger : (cp.re.toolIgnore?.test(masked) ?? false)), description };
+  return { kind, text, isTool, tool, unread, perhaps, next, axis, unload: tool !== null && (triggered ? ignoredTrigger : (cp.re.toolIgnore?.test(masked) ?? false)), description };
 }
 
 /**
@@ -758,6 +761,8 @@ export class OutlineIndex {
       const previousTool = lastTool;
       const previousUnread = lastUnread;
       const previousUnload = lastUnload;
+      // `G180 T0202` with tool 2 in use: the same tool, whatever the word is.
+      if (mark.perhaps !== null && previousTool !== null && sameTool(mark.perhaps, previousTool, spec)) continue;
       if (mark.tool !== null || mark.unread !== null) {
         lastTool = mark.tool;
         lastUnread = mark.unread;

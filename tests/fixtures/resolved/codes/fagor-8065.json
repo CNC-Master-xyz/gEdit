@@ -2577,6 +2577,13 @@
         "S"
       ],
       "ownWordsBefore": true,
+      "params": [
+        {
+          "address": "S",
+          "label": "Spindle angle in degrees",
+          "unit": "angle"
+        }
+      ],
       "review": "pending"
     },
     {

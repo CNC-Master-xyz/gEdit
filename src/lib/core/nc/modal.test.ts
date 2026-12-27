@@ -541,8 +541,8 @@ describe('what a line costs', () => {
     expect(regexCallsPerLine('fanuc-lathe', ['G1 X50.123 Z-40.5 F.28', 'X52. W-3.'])).toBe(1);
     // Okuma: the continuation marker and the trigger.
     expect(regexCallsPerLine('okuma-osp', ['N1 G01 X56.123 Z-40.5 F0.28', 'X52 Z-45'])).toBe(2);
-    // A tool line pays for the ignore and the tool pattern as well: at most four on any line.
-    expect(regexCallsPerLine('okuma-osp', ['N2 T0202'])).toBeLessThanOrEqual(4);
+    // A tool line pays for the ignore, the unsettled and the tool pattern as well: at most five.
+    expect(regexCallsPerLine('okuma-osp', ['N2 T0202'])).toBeLessThanOrEqual(5);
   });
 });
 
@@ -738,7 +738,7 @@ describe('Mazak series T: the zero points at the start, and words for another si
       const s = last(T, ['G97 S400 M3', 'G1 X40. F0.2', other]);
       expect([s.speed?.valueText, s.feed?.valueText], other).toEqual(['400', '0.2']);
     }
-    // Without the mark the words are read as before.
-    expect(last('fanuc-lathe', ['G97 S400 M3', 'G65 P9010 S1000']).speed?.valueText).toBe('1000');
+    // The Fanuc dialects have the mark too (0i-F Plus operator's manual B-64694EN, p. 476).
+    expect(last('fanuc-lathe', ['G97 S400 M3', 'G65 P9010 S1000']).speed?.valueText).toBe('400');
   });
 });

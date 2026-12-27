@@ -510,7 +510,9 @@ describe('the cycles', () => {
     // P4a integration (§7 #307): the intermediate point of CIP (`I1=`, `J1=`, `K1=`) is a
     // coordinate of its axis and has the axis word's class, length; no cycle argument has one.
     // T210: the feed marker on every feed rate (the cycle feeds, FRC= and FRCM=).
-    expect([...units].sort()).toEqual(['count', 'dwell', 'feed', 'feedPerRev', 'length']);
+    expect([...units].sort()).toEqual(['angle', 'count', 'dwell', 'feed', 'feedPerRev', 'length']);
+    // The S beside M19 is the angle the spindle turns to, on the older controls (tool-list/cases.json).
+    expect(ENTRIES.filter((e) => (e.params ?? []).some((p) => p.unit === 'angle')).map((e) => e.code)).toEqual(['M19']);
     // v1.2 NC fix round (FZ-7 and after): the words written with `=` that describe their own value, a
     // length: the rounding distances ADIS= and ADISPOS=, the corner words CHF=, CHR=, RND=, RNDM=
     // and the arc radius CR=.

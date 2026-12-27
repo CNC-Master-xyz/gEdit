@@ -70,6 +70,7 @@
   "toolCall": {
     "trigger": "(?<![A-Z])M0*(?:6|67|70|71|77|172|177)(?![\\d.])",
     "ignore": "(?<![A-Z])T0+(?!\\d)(?!.{0,158}(?<![A-Z])T\\d)",
+    "unsettled": null,
     "tool": "(?<![A-Z])T(?<tool>\\d{1,4})(?!\\d)(?!.{0,158}(?<![A-Z])T\\d)",
     "toolFrom": "same-line-or-last"
   },

@@ -16,6 +16,26 @@ export interface UnreadTool {
    * written.
    */
   probe: string;
+  /**
+   * The tool the word names when it is a call, where no manual page says whether it is one
+   * (`toolCall.unsettled`: `G180 T0202`). The tool in use stays when it is the same.
+   */
+  station?: string;
+}
+
+/** The tool word of a line that `toolCall.unsettled` names and `toolCall.ignore` does not. */
+function unsettledCall(masked: string, cp: CompiledProfile, tokens: readonly NcToken[] | (() => readonly NcToken[])): UnreadTool | null {
+  const re = cp.re;
+  const address = rulesOf(cp).address;
+  // Every line comes through here, so a line without the tool address costs no pattern.
+  if (re.toolUnsettled === undefined || !(masked.includes(address) || masked.includes(address.toLowerCase()))) return null;
+  if (!re.toolUnsettled.test(masked) || !re.toolTrigger.test(masked) || re.toolIgnore?.test(masked) === true) return null;
+  const match = re.tool.exec(masked);
+  const station = match?.groups?.tool;
+  if (match === null || station === undefined || station === '') return null;
+  const start = match.index + match[0].lastIndexOf(station);
+  const word = (typeof tokens === 'function' ? tokens() : tokens).find((token) => token.start <= start && start < token.end);
+  return word === undefined ? null : { written: word.text.trim(), probe: masked, station };
 }
 
 /** Long enough for every tool word a profile reads, and with no zero that an ignore rule could take for an offset. */
@@ -83,6 +103,8 @@ function isArgument(word: string, cp: CompiledProfile): boolean {
  * hold such a number, so that the program map does not tokenize every line.
  */
 export function unreadTool(masked: string, cp: CompiledProfile, tokens: readonly NcToken[] | (() => readonly NcToken[])): UnreadTool | null {
+  const unsettled = unsettledCall(masked, cp, tokens);
+  if (unsettled !== null) return unsettled;
   const rules = rulesOf(cp);
   if (rules.address === '') return unreadArgument(masked, cp, rules);
   if (typeof tokens !== 'function') return unreadWord(masked, cp, rules, tokens);

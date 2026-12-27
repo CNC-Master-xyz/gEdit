@@ -863,3 +863,38 @@ describe('a machine with extra axes and builder codes (P4.43b)', () => {
     expect(keys(row(r, 'G810').notes)).toEqual(['note.notDescribed']);
   });
 });
+
+describe('the angle behind an oriented spindle', () => {
+  // `M19 S45` turns the spindle to 45 degrees (CNC 8065 programming manual, p. 124; Sinumerik 840C
+  // programming guide, 2001, p. 81-82). The row said "Spindle speed".
+  it.each([
+    ['fagor-8065', 'M19 S45', 'Spindle angle in degrees'],
+    ['fagor-8065', 'S45 M19', 'Spindle angle in degrees'],
+    ['sinumerik-mill', 'M19 S45', 'Spindle angle in degrees, on older controls'],
+    ['sinumerik-mill', 'S45 M19', 'Spindle angle in degrees, on older controls'],
+  ])('%s: %s', (profile, line, label) => {
+    const r = inspectBlock(doc(`S1000 M3\n${line}`, 2), viewOf(profile), null, null);
+    expect(row(r, 'S45').meaning).toBe(label);
+  });
+
+  // The spindle named by its number (CNC 8065 programming manual, p. 126; Sinumerik 810M programming
+  // guide, 2003, p. 104-106).
+  it.each([
+    ['fagor-8065', 'M19 S1=45', 'S1=45', 'Spindle angle in degrees'],
+    ['sinumerik-mill', 'M2=19 S2=45', 'S2=45', 'Spindle angle in degrees, on older controls'],
+  ])('%s: %s', (profile, line, written, label) => {
+    const r = inspectBlock(doc(line, 1), viewOf(profile), null, state({ speedUnit: 'rpm', groups: { spindle: mv('M19', 1) } }));
+    expect(row(r, written).meaning).toBe(label);
+    expect(keys(row(r, written).notes)).not.toContain('note.rpm');
+  });
+
+  it('a spindle the block starts keeps its speed', () => {
+    const r = inspectBlock(doc('M19 S2=900 M2=3', 1), viewOf('sinumerik-mill'), null, null);
+    expect(row(r, 'S2=900').meaning).toBe('Spindle speed');
+  });
+
+  it('a speed beside another code stays a speed', () => {
+    const r = inspectBlock(doc('S1000 M3', 1), viewOf('fagor-8065'), null, null);
+    expect(row(r, 'S1000').meaning).not.toMatch(/angle/i);
+  });
+});

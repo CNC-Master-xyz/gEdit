@@ -1505,17 +1505,24 @@
         },
         "ignore": {
           "title": "Not a tool change",
-          "description": "A tool change line that also matches this is not a tool change, for example a lathe line \"T0100\" that only cancels the offset.",
-          "$ref": "#/$defs/pattern",
+          "description": "A tool change line that also matches this is not a tool change, for example a lathe line \"T0100\" that only cancels the offset. null switches off the one of the profile this one builds on.",
+          "$ref": "#/$defs/patternOrOff",
+          "x-gedit-kind": "pattern",
+          "x-gedit-advanced": true
+        },
+        "unsettled": {
+          "title": "Perhaps a tool change",
+          "description": "A tool change line that also matches this may be a tool change or not, for example a turret word beside a cycle code of the machine builder. The Tool List and the program map show its tool as one they cannot read, unless it is the tool in use. \"ignore\" is asked first. null switches off the one of the profile this one builds on.",
+          "$ref": "#/$defs/patternOrOff",
           "x-gedit-kind": "pattern",
           "x-gedit-advanced": true
         },
         "next": {
           "title": "Next tool on the change line",
-          "description": "Finds the tool a tool change selects for the change after it, when that one writes no tool number of its own (Brother G100 T1 L2). It has to name the number with the group (?<tool>…).",
+          "description": "Finds the tool a tool change selects for the change after it, when that one writes no tool number of its own (Brother G100 T1 L2). It has to name the number with the group (?<tool>…). null switches off the one of the profile this one builds on.",
           "allOf": [
             {
-              "$ref": "#/$defs/pattern"
+              "$ref": "#/$defs/patternOrOff"
             },
             {
               "pattern": "\\(\\?<tool>"
@@ -2582,6 +2589,14 @@
           }
         }
       }
+    },
+    "patternOrOff": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 1000
     }
   }
 }
