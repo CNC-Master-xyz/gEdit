@@ -720,6 +720,9 @@ struct Run<'a> {
     elsewhere: BTreeSet<String>,
     /// Where that way comes from, for a message.
     elsewhere_from: String,
+    /// The program was called with other modes than the lines above it say, and only the call made it
+    /// readable: an axis it has not written stands where the caller left it, at an unmoved point.
+    entered: bool,
     /// The mark of the `/` blocks that have moved the tool while it may still stand where the lines
     /// above the selection left it.
     moved_under: Option<String>,
@@ -801,6 +804,7 @@ impl<'a> Run<'a> {
             elsewhere: BTreeSet::new(),
             elsewhere_from: String::new(),
             above: Vec::new(),
+            entered: false,
             moved_under: None,
             passes_open: BTreeMap::new(),
             added_open: Vec::new(),
@@ -923,6 +927,7 @@ impl<'a> Run<'a> {
                 self.unknown_above
                     .extend(code.map(|code| (code, step.line)));
                 self.note_way_to(&step);
+                self.note_entered(text, step.line);
                 self.settle_elsewhere(&step);
                 if !self.in_force.is_plain() {
                     self.above.push(step.after.clone());
@@ -988,6 +993,7 @@ impl<'a> Run<'a> {
                     // The tool also comes here from a block this run does not move.
                     self.outside = None;
                 }
+                self.note_entered(text, step.line);
                 self.check_outside(li, &step)?;
                 self.settle_elsewhere(&step);
                 if !self.in_force.is_plain() {
@@ -1086,6 +1092,23 @@ impl<'a> Run<'a> {
         // Where every such way brings the tool from a block of the selection that writes the axis,
         // it stands at a shifted point, as in written order.
         !moved
+    }
+
+    /// Whether the program that starts at this line, or runs here, is one of those `entered` is for.
+    fn note_entered(&mut self, text: &str, line: i64) {
+        if self.entered && modal::program_start_of(text, self.tracker.cp).is_some() {
+            self.entered = false;
+        }
+        let (first, last) = match line < self.selected.0 {
+            true => (i64::MAX, i64::MAX),
+            false => self.selected,
+        };
+        if self.in_force.misread.contains(&line)
+            && self.in_force.arrives(line, first, last).is_some()
+        {
+            self.entered = true;
+            self.outside = None;
+        }
     }
 
     /// A word added to a block that a loop of the selection runs again: on every pass the axis has
@@ -1985,6 +2008,7 @@ impl<'a> Run<'a> {
 
     /// v1.2.0 (NCR-3): the start of a selection (`check_outside`).
     fn check_outside(&mut self, li: usize, step: &Step<'a>) -> Result<(), String> {
+        let entered = self.entered;
         if self.outside.is_none() {
             let unwritten = &step.unwritten;
             let outside: BTreeSet<String> = AXES
@@ -1992,7 +2016,7 @@ impl<'a> Run<'a> {
                 .filter(|axis| {
                     !self.shift_of(axis).is_zero()
                         && self.tracker.pos.contains_key(axis)
-                        && !unwritten.contains(**axis)
+                        && (entered || !unwritten.contains(**axis))
                 })
                 .map(|axis| axis.to_string())
                 .collect();
@@ -2041,7 +2065,7 @@ impl<'a> Run<'a> {
             return Ok(());
         }
         if let Some(outside) = self.outside.as_mut() {
-            outside.retain(|axis| !step.unwritten.contains(axis));
+            outside.retain(|axis| entered || !step.unwritten.contains(axis));
         }
         if !outside_now(self) {
             return Ok(());

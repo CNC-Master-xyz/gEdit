@@ -1099,6 +1099,46 @@ fn a_called_program_starts_with_what_its_call_brings() {
 }
 
 #[test]
+fn a_called_program_starts_where_its_caller_left_the_tool() {
+    // `O2` stands below a `G91` and is called under `G90`: its blocks name points, and an axis the
+    // first move leaves out stands at a point of the caller, which the run does not move.
+    let called = |body: &[&str]| -> Vec<String> {
+        let above = [
+            "O1",
+            "G17 G21 G90 G0 X0. Y0. Z50.",
+            "M98 P2",
+            "G91",
+            "M30",
+            "O2",
+        ];
+        let lines = above.iter().chain(body).chain(&["M99"]);
+        lines.map(|line| line.to_string()).collect()
+    };
+    let missing = |name: &str, body: &[&str], selection, line| {
+        let program = called(body);
+        let program: Vec<&str> = program.iter().map(String::as_str).collect();
+        let text = "the tool then stands at a point that this run does not change";
+        let expected = (line, "selection-start", text);
+        leaves(MILL, name, &program, Some(selection), expected);
+    };
+    let plain = ["G0 X0. Y0.", "G0 Z50."];
+    missing("translate z", &plain, (7, 8), 7);
+    missing("translate", &["/G0 X0. Y0.", "G0 Z50."], (7, 8), 8);
+    missing("translate z", &["/G0 X0. Y0.", "G0 Z50."], (7, 8), 7);
+    let in_loop = ["WHILE[#1LT3]DO1", "/G0 X0. Y0.", "G0 Z50.", "END1"];
+    missing("translate", &in_loop, (7, 10), 9);
+    missing("translate z", &in_loop, (7, 10), 8);
+    // The start of the program stands in the selection, its call does not.
+    let mode = ["G90", "G0 X5. Y0.", "/G90 G0 Z50."];
+    missing("translate z", &mode, (6, 9), 8);
+    // The first move names every axis that is shifted: nothing starts at the point of the caller.
+    let program = called(&plain);
+    let program: Vec<&str> = program.iter().map(String::as_str).collect();
+    let answer = run(MILL, "translate", &program, Some((7, 8)));
+    assert_eq!(answer.changed.len(), 1, "{:?}", answer.findings);
+}
+
+#[test]
 fn a_called_program_knows_the_modes_its_caller_wrote() {
     // `G90` stands in line 1; the end of the main program brings another mode back to it.
     for last in ["G91 G0 Z5", "G18", "G70", "G0 Z100"] {

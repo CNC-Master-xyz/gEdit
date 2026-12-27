@@ -1914,8 +1914,10 @@ position on **every shifted axis** (with a Z shift, `G0 X10. Y10.` alone runs at
 height), and an arc, an incremental move or a polar move from there is refused. An axis the
 program has not written above the selection, or not since a return to the reference point
 or another machine position, stands where the whole run leaves it too, so it need not be
-written. Start the selection at a block that writes every shifted axis, or at the retract
-before it.
+written. An exception is a subprogram that is called with other modes than the lines above it end
+with (`G91` before `M30`, then `O2`): its first selected move has to write every shifted axis,
+because it starts at a point of the caller. Start the selection at a block that writes every
+shifted axis, or at the retract before it.
 
 When the first move does not write a shifted axis but the lines above wrote it as a number
 (absolute mode), translate **adds the word**, shifted, as they wrote it, and an information

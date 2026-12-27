@@ -165,6 +165,8 @@ pub struct InForce<'a> {
     /// is in force where the program first comes to it. The walk of a command takes the modes from
     /// there ([`ModalInterpreter::restore_modes`]), as the written order does here.
     pub enters: HashMap<i64, ModalInterpreter<'a>>,
+    /// The lines of [`InForce::enters`] where something else is in force than the lines above say.
+    pub misread: BTreeSet<i64>,
     /// By block, and how many blocks [`InForce::stands`] has looked at.
     moves: Vec<Moves>,
     searched: Cell<usize>,
@@ -1060,6 +1062,7 @@ struct Reader<'a, 'l> {
     /// and those of them with other modes than the text above.
     arrived: BTreeMap<usize, u32>,
     enters: BTreeMap<usize, u32>,
+    misread: BTreeSet<i64>,
     /// The blocks that start a program after the first one: nobody knows the angles there.
     heads_of: HashSet<usize>,
     reads: usize,
@@ -1112,6 +1115,7 @@ impl<'a, 'l> Reader<'a, 'l> {
             saved: HashMap::new(),
             arrived: BTreeMap::new(),
             enters: BTreeMap::new(),
+            misread: BTreeSet::new(),
             heads_of: HashSet::new(),
             reads: 0,
             longest: (0, 0),
@@ -1591,6 +1595,11 @@ impl<'a, 'l> Reader<'a, 'l> {
             now.interp
                 .restore_modes(&self.states[state as usize].interp);
             if self.place(&now) != self.main[node].0 {
+                let read = self.main[node].0 as usize;
+                if self.held[state as usize] != self.held[read] {
+                    self.misread
+                        .insert(self.first + self.nodes[node].line as i64);
+                }
                 self.enters.insert(node, state);
             }
         }
@@ -2026,6 +2035,7 @@ impl<'a, 'l> Reader<'a, 'l> {
             ways: self.ways,
             next: self.next,
             enters,
+            misread: self.misread,
             moves: self.nodes.iter().map(|node| node.moves).collect(),
             searched: Cell::new(0),
         }
