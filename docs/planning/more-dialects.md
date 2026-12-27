@@ -383,7 +383,7 @@ as the paper proves:
   verdict: a syntax family of its own, milling first; the first version colours, explains,
   lists tools, renumbers and cleans up, and refuses every command that changes or computes
   positions, feeds or speeds. The 8060 is not named and the 8055 language is not covered.
-  **Built on the branch `d7/fagor` (2026-12-26), cut 1 of the note with Renumber.** Profile
+  **On `dev` since 2026-12-27 (pull request #16), cut 1 of the note with Renumber.** Profile
   `fagor-8065` ("Fagor CNC 8065/8070, milling", `Fagor` in the status bar), syntax family `fagor`,
   344 code entries, no templates, no machine settings, no file extension. It runs the Tool List,
   part of Check Program, Renumber, Remove Block Numbers, Remove Comments, Insert Spaces, Convert

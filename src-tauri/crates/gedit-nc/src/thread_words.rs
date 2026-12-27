@@ -6,7 +6,7 @@
 //! Scale Spindle Speeds and Address Arithmetic leave both and list them. The other dialects scale
 //! the speed of a thread block and warn; that is not changed here.
 
-use crate::block::BlockFlags;
+use crate::block::{BlockFlags, BlockLine};
 use crate::code_entry::CodeEntries;
 use crate::json::Json;
 use crate::lex::{Kind, Token};
@@ -103,10 +103,16 @@ pub fn code_in(flags: &BlockFlags, codes: &CodeEntries, moves: bool) -> Option<S
 }
 
 /// Whether the block writes a lead of its own under `E`, so that the feed in force is not its lead.
-pub fn writes_lead(entry: Option<&Json>, addresses: &[String]) -> bool {
-    run::entry_params(entry).iter().any(|param| {
-        param.get("address").as_str() == Some("E") && addresses.iter().any(|at| at == "E")
-    })
+pub fn block_writes_lead(entry: Option<&Json>, block: &[BlockLine]) -> bool {
+    let is_e = |token: &Token| {
+        let address = token.address.as_deref().unwrap_or("");
+        token.kind == Kind::Word && address.eq_ignore_ascii_case("E")
+    };
+    let written = block.iter().any(|line| line.tokens.iter().any(is_e));
+    written
+        && run::entry_params(entry)
+            .iter()
+            .any(|param| param.get("address").as_str() == Some("E"))
 }
 
 /// The threading code whose lead an `E` word is, where threads keep their words.
@@ -132,14 +138,15 @@ pub fn lead_text(word: &str, code: &str) -> String {
     )
 }
 
-/// Why the speed of a thread stays, for a word in the block (`here`) or in force above it.
-pub fn speed_text(word: &str, code: &str, line: i64, here: bool) -> String {
+/// Why the speed of a thread stays, for a word in the block (`here`) or in force above it. `is` says
+/// how sure that is ([`crate::tap_words::Mark::is`]).
+pub fn speed_text(word: &str, code: &str, line: i64, here: bool, is: &str) -> String {
     let place = if here {
         format!("{} is the speed of a threading block ({})", word, code)
     } else {
         format!(
-            "{} is the speed in force when the threading block on line {} ({}) runs",
-            word, line, code
+            "{} {} the speed in force when the threading block on line {} ({}) runs",
+            word, is, line, code
         )
     };
     format!(
@@ -151,11 +158,11 @@ pub fn speed_text(word: &str, code: &str, line: i64, here: bool) -> String {
 }
 
 /// Why the feed in force at a thread stays.
-pub fn feed_text(word: &str, code: &str, line: i64) -> String {
+pub fn feed_text(word: &str, code: &str, line: i64, is: &str) -> String {
     format!(
-        "{} is the feed in force when the threading block on line {} ({}) runs, and that block writes \
+        "{} {} the feed in force when the threading block on line {} ({}) runs, and that block writes \
          no lead of its own. It may be the lead of the thread, so it is left as written. The other \
          moves that run at this feed keep it too: write the thread a lead of its own to scale them.",
-        word, line, code
+        word, is, line, code
     )
 }
