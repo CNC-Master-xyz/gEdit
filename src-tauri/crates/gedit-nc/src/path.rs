@@ -1728,6 +1728,9 @@ pub struct PathTracker<'a> {
     pub last_polar: Option<(Decimal, Decimal)>,
     pub report_units: Option<String>,
     pub units_switched: bool,
+    /// By line: a block the text above does not lead to, with the modes the program brings there
+    /// ([`crate::in_force::InForce::enters`]).
+    pub enters: HashMap<i64, ModalInterpreter<'a>>,
     /// The program after the first one the walk is in (`O2 (line 14)`).
     pub called: Option<String>,
     /// The axes that program has not stated yet.
@@ -1843,6 +1846,7 @@ impl<'a> PathTracker<'a> {
             all_heads,
             pos,
             unread_turns: BTreeSet::new(),
+            enters: HashMap::new(),
             pole: Rc::new(OrdMap::new()),
             last_polar: None,
             report_units: None,
@@ -2012,6 +2016,9 @@ impl<'a> PathTracker<'a> {
         }
         let (tokens, state) = lex::tokenize_line(text, cp, state);
         let masked = lex::mask_comments(text, cp);
+        if let Some(modes) = self.enters.get(&number) {
+            self.interp.restore_modes(modes);
+        }
         if let Some(start) = modal::program_start_of(text, cp) {
             self.flow.program = program_number(&start);
             if self.interp.program_start(number) {

@@ -1728,7 +1728,7 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     pub approach: Option<usize>,
     pub join: Option<(usize, String)>,
     /// What is in force on the ways that do not follow the text.
-    in_force: InForce,
+    in_force: InForce<'a>,
     /// The last line of the scope.
     last: i64,
     /// The codes above the selection that the database does not know, and their lines.
@@ -3875,6 +3875,7 @@ fn plane_run<P: PlaneParams>(
         let following = following_lines(context);
         let program = whole_program(context, scope, setup.lines, following.as_deref());
         run.in_force = InForce::read(&setup.cp, &setup.codes, &program.lines, program.first);
+        run.tracker.enters = std::mem::take(&mut run.in_force.enters);
     }
     run.walk(&scope.preceding, setup.lines, scope.first)?;
     let written = run.apply(setup.lines);

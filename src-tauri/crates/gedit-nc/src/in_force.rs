@@ -64,6 +64,29 @@ impl Held {
     }
 }
 
+impl Held {
+    /// The values that differ from the ones of `other`, a bit for each.
+    fn unlike(&self, other: &Held) -> u16 {
+        let turned = |held: &Held| -> Vec<String> { held.turned().map(str::to_string).collect() };
+        let bits = [
+            self.distance != other.distance,
+            self.units != other.units,
+            self.plane != other.plane,
+            self.diameter != other.diameter,
+            self.frames != other.frames,
+            self.system != other.system,
+            self.tcp != other.tcp,
+            self.cycle != other.cycle,
+            turned(self) != turned(other),
+            self.swung != other.swung,
+            self.arc != other.arc,
+            self.side != other.side,
+        ];
+        let bits = bits.iter().enumerate();
+        bits.fold(0, |out, (at, bit)| out | (u16::from(*bit) << at))
+    }
+}
+
 /// A code the database does not know, and its line.
 pub type Unknown = (String, i64);
 
@@ -87,8 +110,8 @@ pub struct Lost {
 }
 
 /// The program on its other ways.
-#[derive(Debug, Default)]
-pub struct InForce {
+#[derive(Default)]
+pub struct InForce<'a> {
     first: i64,
     /// The block of every line, while the program has another way than the written order.
     blocks: Vec<u32>,
@@ -109,17 +132,21 @@ pub struct InForce {
     cuts: Vec<i64>,
     ways: Ways,
     next: Next,
+    /// By line: a block the text above it does not lead to (behind `M30`, behind `ELSE`), and what
+    /// is in force where the program first comes to it. The walk of a command takes the modes from
+    /// there ([`ModalInterpreter::restore_modes`]), as the written order does here.
+    pub enters: HashMap<i64, ModalInterpreter<'a>>,
 }
 
-impl InForce {
+impl<'a> InForce<'a> {
     /// Reads `lines`, the whole program as far as it is known; the first one has the number
     /// `first`.
-    pub fn read<'a>(
+    pub fn read(
         cp: &'a CompiledProfile,
         entries: &Rc<CodeEntries<'a>>,
         lines: &[&str],
         first: i64,
-    ) -> InForce {
+    ) -> InForce<'a> {
         if let Some(plain) = in_order(cp, entries, lines, first) {
             return plain;
         }
@@ -360,12 +387,12 @@ fn is_move(text: &str, plain: &[bool; 256]) -> bool {
 
 /// The answer for a program without a jump, a loop, a call or a block that may be skipped: a first
 /// look that reads only the lines that could hold one.
-fn in_order(
-    cp: &CompiledProfile,
-    entries: &Rc<CodeEntries<'_>>,
+fn in_order<'a>(
+    cp: &'a CompiledProfile,
+    entries: &Rc<CodeEntries<'a>>,
     lines: &[&str],
     first: i64,
-) -> Option<InForce> {
+) -> Option<InForce<'a>> {
     let plain = plain_letters(cp);
     let heads = code_letters(entries);
     let mut tracker = FeedModeTracker::with_entries(Rc::clone(entries));
@@ -555,9 +582,8 @@ impl Next {
 struct Called {
     start: usize,
     state: u32,
-    /// The run and the block that call it, what is in force behind the codes of that block, and
-    /// where the way there left the text.
-    from: Vec<(u32, usize, u32, u32)>,
+    /// The blocks that call it, each with what is in force behind its codes.
+    from: Vec<Point>,
     /// The blocks it comes back from, with what is in force there.
     back: Vec<(usize, u32)>,
 }
@@ -571,6 +597,9 @@ struct Point {
     state: u32,
     /// The block at which the program left the text, or [`WRITTEN`].
     from: u32,
+    /// The block that led here, and what was not as in written order behind it ([`Held::unlike`]).
+    by: u32,
+    unlike: u16,
 }
 
 /// A target a jump writes in full.
@@ -633,6 +662,12 @@ struct Reader<'a, 'l> {
     /// (state behind the last block, state before the call) -> the state with the modes of the
     /// second one.
     saved: HashMap<(u32, u32), u32>,
+    /// What is in force where the program first comes to a block the text above does not lead to,
+    /// and those of them with other modes than the text above.
+    arrived: BTreeMap<usize, u32>,
+    enters: BTreeMap<usize, u32>,
+    /// The blocks that start a program after the first one: nobody knows the angles there.
+    heads_of: HashSet<usize>,
     reads: usize,
     steps: usize,
     gave_up: bool,
@@ -671,6 +706,9 @@ impl<'a, 'l> Reader<'a, 'l> {
             run_of: HashMap::new(),
             open: VecDeque::new(),
             saved: HashMap::new(),
+            arrived: BTreeMap::new(),
+            enters: BTreeMap::new(),
+            heads_of: HashSet::new(),
             reads: 0,
             steps: 0,
             gave_up: false,
@@ -712,6 +750,7 @@ impl<'a, 'l> Reader<'a, 'l> {
         let mut number = 0u32;
         // The motion code of the last block that was read, when it was only a move.
         let mut motion: Option<u8> = None;
+        let mut programs = 0;
         let mut line = 0;
         while line < self.lines.len() {
             let before = state;
@@ -789,6 +828,15 @@ impl<'a, 'l> Reader<'a, 'l> {
                         ways::heads_a_program(line.tokens.iter()) && line.tokens.iter().any(saves)
                     }),
             };
+            let head = |line: &BlockLine| modal::program_start_of(line.text, self.cp).is_some();
+            if !moves_only && block.iter().any(head) {
+                programs += 1;
+                if programs > 1 {
+                    self.heads_of.insert(self.nodes.len());
+                    number = self.without_angles(number);
+                    now = self.states[number as usize].clone();
+                }
+            }
             let at = number;
             // The same `G1` again changes nothing here. On another way it may (it ends a cycle),
             // so the block does not count as plain.
@@ -806,6 +854,15 @@ impl<'a, 'l> Reader<'a, 'l> {
             self.nodes.push(node);
         }
         self.ways = ways.finish(false);
+    }
+
+    /// `state` at the start of a program after the first one, as [`path::PathTracker`] takes it: no
+    /// axis is known there until the program writes it.
+    fn without_angles(&mut self, state: u32) -> u32 {
+        let mut now = self.states[state as usize].clone();
+        now.rotary = RotaryState::new(&self.cp.profile);
+        now.swung = false;
+        self.place(&now)
     }
 
     /// Whether line `at` is a block of its own that only moves, without a number, and writes no
@@ -1024,6 +1081,45 @@ impl<'a, 'l> Reader<'a, 'l> {
     /// Follows every way from where a run of the program can begin.
     fn follow(&mut self) {
         self.turn_around();
+        self.follow_all();
+        for (node, state) in std::mem::take(&mut self.arrived) {
+            let mut now = self.states[self.main[node].0 as usize].clone();
+            now.interp
+                .restore_modes(&self.states[state as usize].interp);
+            if self.place(&now) != self.main[node].0 {
+                self.enters.insert(node, state);
+            }
+        }
+        let Some((first, _)) = self.enters.first_key_value() else {
+            return;
+        };
+        if self.gave_up {
+            return;
+        }
+        // The text below such a block is read again with the modes the program brings there.
+        let first = *first;
+        let mut state = self.main[first].0;
+        for node in first..self.nodes.len() {
+            if node > first && self.heads_of.contains(&node) {
+                state = self.without_angles(state);
+            }
+            if let Some(from) = self.enters.get(&node).copied() {
+                let mut now = self.states[state as usize].clone();
+                now.interp.restore_modes(&self.states[from as usize].interp);
+                state = self.place(&now);
+            }
+            let after = self.after(node, state);
+            self.main[node] = (state, after);
+            state = after;
+        }
+        self.seen.clear();
+        self.others.clear();
+        self.runs.clear();
+        self.run_of.clear();
+        self.follow_all();
+    }
+
+    fn follow_all(&mut self) {
         self.runs.push(Called {
             start: usize::MAX,
             state: 0,
@@ -1039,6 +1135,8 @@ impl<'a, 'l> Reader<'a, 'l> {
                     node,
                     state: self.main[node].0,
                     from: WRITTEN,
+                    by: node as u32,
+                    unlike: 0,
                 });
                 self.run();
                 if self.gave_up {
@@ -1058,6 +1156,14 @@ impl<'a, 'l> Reader<'a, 'l> {
                 self.open.clear();
             }
         }
+    }
+
+    /// What differs between two states ([`Held::unlike`]).
+    fn unlike(&self, state: u32, other: u32) -> u16 {
+        if state == other {
+            return 0;
+        }
+        self.held[state as usize].unlike(&self.held[other as usize])
     }
 
     fn note(&mut self, node: usize, before: u32, after: u32, from: u32) {
@@ -1086,14 +1192,24 @@ impl<'a, 'l> Reader<'a, 'l> {
             node,
             state,
             mut from,
+            by,
+            unlike,
         } = point;
         let count = self.nodes.len();
         if node == count {
             return None;
         }
         let place = node > count;
-        if !place && self.main[node].0 == state {
-            from = WRITTEN;
+        if !place {
+            if !self.next.written[node] && node > 0 {
+                self.arrived.entry(node).or_insert(state);
+            }
+            if self.main[node].0 == state {
+                from = WRITTEN;
+            } else if from == WRITTEN || self.unlike(state, self.main[node].0) & !unlike != 0 {
+                // The block that led here brings what the text above does not say.
+                from = by;
+            }
         }
         if self.spent() || !self.seen.insert((run, node as u32, state)) {
             return None;
@@ -1103,11 +1219,14 @@ impl<'a, 'l> Reader<'a, 'l> {
         } else {
             self.after(node, state)
         };
-        // Where a way that brings something else leaves the text: here, or further up.
-        let left = if from == WRITTEN { node as u32 } else { from };
-        if !place {
+        // For a place it is the jump that goes through it that leads on.
+        let (by, unlike) = if place {
+            (by, unlike)
+        } else {
             self.note(node, state, after, from);
-        }
+            (node as u32, self.unlike(after, self.main[node].1))
+        };
+        let left = from;
         // Where a called program comes back.
         let start = self.runs[run as usize].start;
         let ended = self.next.ends.get(&node);
@@ -1127,17 +1246,26 @@ impl<'a, 'l> Reader<'a, 'l> {
         starts.sort_unstable();
         starts.dedup();
         for start in starts {
-            self.call(start, (run, node, after, left));
+            let caller = Point {
+                run,
+                node,
+                state: after,
+                from: left,
+                by,
+                unlike,
+            };
+            self.call(start, caller);
         }
         let skipped = !place && self.nodes[node].skipped && after != state;
         if skipped {
             if let Some(below) = self.below(node) {
-                let from = left;
                 self.open.push_back(Point {
                     run,
                     node: below,
                     state,
-                    from,
+                    from: left,
+                    by,
+                    unlike: 0,
                 });
             }
         }
@@ -1155,10 +1283,21 @@ impl<'a, 'l> Reader<'a, 'l> {
                     node: *target,
                     state: if *target == start { given } else { after },
                     from: left,
+                    by,
+                    unlike,
                 });
             }
         } else {
-            self.leave(run, node, after, left);
+            for target in self.next.steps.get(&node).into_iter().flatten() {
+                self.open.push_back(Point {
+                    run,
+                    node: *target,
+                    state: after,
+                    from: left,
+                    by,
+                    unlike,
+                });
+            }
         }
         let below = self.below(node).filter(|_| goes_on && !place)?;
         Some(Point {
@@ -1166,6 +1305,8 @@ impl<'a, 'l> Reader<'a, 'l> {
             node: below,
             state: after,
             from,
+            by,
+            unlike,
         })
     }
 
@@ -1175,21 +1316,9 @@ impl<'a, 'l> Reader<'a, 'l> {
         (*self.next.written.get(below)?).then_some(below)
     }
 
-    /// Opens the jumps behind block `node`.
-    fn leave(&mut self, run: u32, node: usize, state: u32, from: u32) {
-        for target in self.next.steps.get(&node).into_iter().flatten() {
-            self.open.push_back(Point {
-                run,
-                node: *target,
-                state,
-                from,
-            });
-        }
-    }
-
     /// Block `caller` calls the program that starts at `start`.
-    fn call(&mut self, start: usize, caller: (u32, usize, u32, u32)) {
-        let (_, _, state, from) = caller;
+    fn call(&mut self, start: usize, caller: Point) {
+        let state = caller.state;
         let known = self.run_of.get(&(start, state)).copied();
         let run = known.unwrap_or_else(|| {
             let run = self.runs.len() as u32;
@@ -1203,8 +1332,7 @@ impl<'a, 'l> Reader<'a, 'l> {
             self.open.push_back(Point {
                 run,
                 node: start,
-                state,
-                from,
+                ..caller
             });
             run
         });
@@ -1233,13 +1361,8 @@ impl<'a, 'l> Reader<'a, 'l> {
     }
 
     /// The program that starts at `start` comes back from block `end` to its caller.
-    fn comes_back(
-        &mut self,
-        start: usize,
-        end: usize,
-        state: u32,
-        (run, node, before, from): (u32, usize, u32, u32),
-    ) {
+    fn comes_back(&mut self, start: usize, end: usize, state: u32, caller: Point) {
+        let (node, before) = (caller.node, caller.state);
         let state = self.given_back(start, state, before);
         let ends_here = |body: &usize| {
             let body = self.ways.body(*body);
@@ -1247,7 +1370,7 @@ impl<'a, 'l> Reader<'a, 'l> {
         };
         // What the called program changes is changed by the call.
         let changed = state != before && node < self.nodes.len();
-        let from = if changed { node as u32 } else { from };
+        let from = if changed { node as u32 } else { caller.from };
         let mut to: Vec<usize> = Vec::new();
         if self.ways.bodies(node).iter().any(ends_here) {
             to.extend(self.below(node));
@@ -1261,15 +1384,15 @@ impl<'a, 'l> Reader<'a, 'l> {
         );
         for node in to {
             self.open.push_back(Point {
-                run,
                 node,
                 state,
                 from,
+                ..caller
             });
         }
     }
 
-    fn finish(self) -> InForce {
+    fn finish(self) -> InForce<'a> {
         let count = self.nodes.len();
         let number = |node: usize| self.first + self.nodes[node].line as i64;
         let mut blocks = Vec::with_capacity(self.lines.len());
@@ -1337,6 +1460,12 @@ impl<'a, 'l> Reader<'a, 'l> {
             }));
         }
         lost.sort_by_key(|lost| lost.line);
+        let enters = self.enters.iter();
+        let enters = enters.map(|(node, state)| {
+            let interp = &self.states[*state as usize].interp;
+            (number(*node), interp.clone())
+        });
+        let enters = enters.collect();
         InForce {
             first: self.first,
             lost,
@@ -1352,6 +1481,7 @@ impl<'a, 'l> Reader<'a, 'l> {
             cuts: Vec::new(),
             ways: self.ways,
             next: self.next,
+            enters,
         }
     }
 }

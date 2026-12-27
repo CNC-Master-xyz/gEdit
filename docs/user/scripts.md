@@ -1877,7 +1877,8 @@ loop, a call or a block that may be skipped (`/`) brings the program to a select
 another state than the lines above it, the selection is refused and the row names the line the
 program comes from: with a frame that is still on, another distance mode, plane, unit or cycle
 (`jump`; a Sinumerik subprogram with `SAVE` behind its `PROC` gives the modes back, but not a frame), with a rotary axis turned at the end of a loop (`rotary-turned`, `rotary-word`), or with
-the tool somewhere else (`selection-start`). A jump with a computed target (`GOTO#1`) can go to
+the tool somewhere else (`selection-start`). The blocks of a subprogram that stands
+below the end of the main program are read with the modes of its first call. A jump with a computed target (`GOTO#1`) can go to
 any block, so a selection in such a program is refused. A jump to a block number or a Klartext
 label that the program does not have counts as no way: the control stops there. When more than 50,000 lines stand below the selection they are not sent, and a
 jump back from there is not seen.

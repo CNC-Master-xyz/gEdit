@@ -773,6 +773,10 @@ impl<'a> Setup<'a> {
     }
 }
 
+/// Why a position is left under `G91`.
+const INCREMENTAL_HERE: &str =
+    "the distance mode is incremental here, so a shift does not apply to it";
+
 /// The letters the database writes its moves with: `G` on the ISO dialects, none on Klartext.
 fn motion_letters(codes: &[Json]) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
@@ -1671,7 +1675,7 @@ struct Run<'a> {
     /// The data entry mode at the line read last, `None` where the profile has none.
     data_entry: Option<DataEntry>,
     /// What is in force on the ways that do not follow the text.
-    in_force: InForce,
+    in_force: InForce<'a>,
     /// The first code above the selection that the database does not know, and its line.
     unknown_above: Vec<(String, i64)>,
     /// The first and the last line of the selection.
@@ -1807,6 +1811,9 @@ impl<'a> Run<'a> {
             let (tokens, next) = lex::tokenize_chars(&chars, cp, state);
             state = Some(next);
             let number = first_number + index as i64;
+            if let Some(modes) = self.in_force.enters.get(&number) {
+                self.interp.restore_modes(modes);
+            }
             self.interp.update(&tokens, number, "", Some(head));
             let data = self.is_data(&tokens);
             pending.push(Line {
@@ -1910,6 +1917,9 @@ impl<'a> Run<'a> {
             let (tokens, next) = lex::tokenize_chars(&chars, cp, state);
             state = Some(next);
             let number = first_number + index as i64;
+            if let Some(modes) = self.in_force.enters.get(&number) {
+                self.interp.restore_modes(modes);
+            }
             self.interp.update(&tokens, number, "", Some(head));
             let data = self.is_data(&tokens);
             pending.push(Line {
@@ -5118,10 +5128,7 @@ impl<'a> Run<'a> {
                 return Ok(Out::skip(
                     line,
                     "incremental",
-                    format!(
-                        "{}: the distance mode is incremental here, so a shift does not apply to it",
-                        written
-                    ),
+                    format!("{}: {}", written, INCREMENTAL_HERE),
                     &written,
                 ));
             }
@@ -5761,11 +5768,30 @@ impl<'a> Run<'a> {
         }
         for at in 0..self.blocks.len() {
             let block = &self.blocks[at];
-            if !block.inside || block.refusal.is_some() || block.edits.is_empty() {
+            let left = block.word_findings.iter();
+            let left = left
+                .clone()
+                .any(|(_, _, text)| text.ends_with(INCREMENTAL_HERE));
+            if !block.inside || block.refusal.is_some() || (block.edits.is_empty() && !left) {
                 continue;
             }
             let ways = self.in_force.at(block.number());
             let mut refusal = ways.iter().find_map(|other| self.refused_on(block, other));
+            if refusal.is_none() && left {
+                // Left because of `G91`, which is not in force on every way.
+                let absolute = ways
+                    .iter()
+                    .find(|other| other.after.distance != "incremental");
+                refusal = absolute.map(|other| {
+                    (
+                        "other-way",
+                        format!(
+                            "the program can also come to this block from {}, and then the distance mode is {}, not incremental as here: a shift applies on one way only",
+                            other.origin, other.after.distance
+                        ),
+                    )
+                });
+            }
             if refusal.is_none() && self.in_force.gave_up {
                 refusal = Some((
                     "other-way",

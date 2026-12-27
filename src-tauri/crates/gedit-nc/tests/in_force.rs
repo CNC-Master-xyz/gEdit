@@ -978,6 +978,183 @@ fn a_shift_above_the_selection_is_named_by_mirror_and_rotate() {
     }
 }
 
+#[test]
+fn a_called_program_starts_with_what_its_call_brings() {
+    // The main program ends with `G91 G28 Z0.` / `M30`; nothing of that holds in the program below.
+    let program = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z50.",
+        "G81 Z-5. R2. F100.",
+        "M98 P2",
+        "G80",
+        "G91 G28 Z0.",
+        "M30",
+        "O2",
+        "X20. Y3.",
+        "M99",
+    ];
+    for (name, line) in [
+        ("translate", "9: X21. Y3."),
+        ("mirror", "9: X-20. Y3."),
+        ("rotate", "9: X-3. Y20."),
+        ("add", "9: X21. Y3."),
+    ] {
+        let answer = run(MILL, name, &program, Some((9, 9)));
+        assert_eq!(answer.changed, [line], "{name}: {:?}", answer.findings);
+    }
+    // Under `G91` at the call it is a distance there.
+    let mut distance = program;
+    distance[2] = "G91 G81 Z-5. R2. F100.";
+    let answer = run(MILL, "add", &distance, Some((9, 9)));
+    assert!(answer.changed.is_empty());
+    assert_eq!(answer.findings[0].1, "incremental", "{:?}", answer.findings);
+
+    // A table turned at the call stands turned in the called program.
+    let program = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z50. B0.",
+        "G0 B30.",
+        "M98 P2",
+        "M30",
+        "O2",
+        "G90 G17 G0 X20. Y3.",
+        "M99",
+    ];
+    for entry in [MILL, MAZAK, BROTHER] {
+        for name in ["mirror", "rotate"] {
+            let said = (
+                7,
+                "rotary-word",
+                "from line 4 (M98 P2), and then B stands turned",
+            );
+            leaves(entry, name, &program, Some((7, 7)), said);
+        }
+        leaves(
+            entry,
+            "translate",
+            &program,
+            Some((7, 7)),
+            (7, "rotary-turned", ""),
+        );
+        leaves(
+            entry,
+            "add",
+            &program,
+            Some((7, 7)),
+            (7, "rotary-without-tcp", ""),
+        );
+    }
+    let turned = [
+        "O1",
+        "G0 X60. Z5.",
+        "G0 C30.",
+        "M98 P2",
+        "M30",
+        "O2",
+        "G0 X20. Z3.",
+        "M99",
+    ];
+    let said = (7, "rotary-word", "C stands turned");
+    leaves(LATHE, "mirror", &turned, Some((7, 7)), said);
+    // Not in a program nothing calls.
+    let mut alone = program;
+    alone[3] = "M1";
+    assert_eq!(run(MILL, "mirror", &alone, Some((7, 7))).changed.len(), 1);
+}
+
+#[test]
+fn a_repeated_call_runs_its_blocks_with_what_the_pass_before_left() {
+    let program = |call: &'static str, last: &'static str| {
+        [
+            "O1",
+            "G17 G90 G0 X0. Y0. Z50. B0.",
+            call,
+            "G69",
+            "M30",
+            "O2",
+            "G0 X20. Y3.",
+            last,
+            "M99",
+        ]
+    };
+    for call in ["M98 P2 L6", "M98 P60002"] {
+        let frame = program(call, "G68 X0. Y0. R#1");
+        for name in ["translate", "mirror", "rotate"] {
+            leaves(
+                MILL,
+                name,
+                &frame,
+                Some((7, 7)),
+                (7, "jump", "line 9 (M99)"),
+            );
+        }
+        leaves(MILL, "add", &frame, None, (7, "frame", "line 9 (M99)"));
+        let turned = program(call, "G0 B30.");
+        for name in ["mirror", "rotate"] {
+            let said = (7, "rotary-word", "line 9 (M99)");
+            leaves(MILL, name, &turned, Some((7, 7)), said);
+        }
+    }
+    let once = program("M98 P2", "G68 X0. Y0. R#1");
+    for name in ["translate", "mirror", "rotate", "add"] {
+        assert_eq!(run(MILL, name, &once, Some((7, 7))).changed.len(), 1);
+    }
+    let program = [
+        "BEGIN PGM A MM",
+        "TOOL CALL 1 Z S1000",
+        "L X+0 Y+0 Z+50 R0 FMAX",
+        "CALL LBL 2 REP 3",
+        "L Z+100 R0 FMAX M30",
+        "LBL 2",
+        "L X+20 Y+3 R0 FMAX",
+        "CYCL DEF 10.0 ROTATION",
+        "CYCL DEF 10.1 ROT+30",
+        "LBL 0",
+        "END PGM A MM",
+    ];
+    for name in ["translate", "mirror", "rotate"] {
+        leaves(
+            KLARTEXT,
+            name,
+            &program,
+            Some((7, 7)),
+            (7, "jump", "line 10"),
+        );
+    }
+    leaves(KLARTEXT, "add", &program, Some((7, 7)), (7, "frame", ""));
+    // A main program that ends in `M99` starts again (0i-F Plus, B-64694EN, p. 277).
+    let program = ["O1", "G17 G90 G0 X20. Y3.", "G68 X0. Y0. R30.", "M99"];
+    for name in ["translate", "mirror", "rotate"] {
+        leaves(
+            MILL,
+            name,
+            &program,
+            Some((2, 2)),
+            (2, "jump", "line 4 (M99)"),
+        );
+    }
+}
+
+#[test]
+fn a_block_left_under_g91_is_not_called_right_where_g90_reaches_it() {
+    let program = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z50.",
+        "IF[#1EQ1]GOTO9",
+        "G91",
+        "N9 G0 X20. Y3.",
+        "M30",
+    ];
+    for selection in [None, Some((5, 5))] {
+        let answer = run(MILL, "add", &program, selection);
+        let rows = answer.findings.iter().filter(|(line, _, _)| *line == 5);
+        let rows: Vec<_> = rows.collect();
+        assert_eq!(rows.len(), 1, "{rows:?}");
+        assert_eq!(rows[0].1, "other-way");
+        assert!(rows[0].2.contains("line 3 (IF[#1EQ1]GOTO9)"), "{rows:?}");
+    }
+}
+
 // -- what goes on being changed ---------------------------------------------------------
 
 #[test]
