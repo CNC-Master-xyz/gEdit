@@ -427,13 +427,15 @@ impl<'a> InForce<'a> {
     /// The blocks that write the position `axis` has when the program comes to `line` by a jump, a
     /// loop or a call, `from` to `to` being the selection. A distance in the selection moves with
     /// it, so the search goes on behind it. With `both` a block of the selection that writes `X` or
-    /// `Y` gets the other one too. `None` where the text does not say.
+    /// `Y` gets the other one too. The command has `added` a word of an axis on these lines. `None`
+    /// where the text does not say.
     pub fn stands(
         &self,
         line: i64,
         axis: &str,
         (from, to): (i64, i64),
         both: bool,
+        added: &BTreeSet<(i64, &str)>,
     ) -> Option<Sources> {
         let bit = bit_of(axis);
         let count = self.moves.len();
@@ -480,11 +482,17 @@ impl<'a> InForce<'a> {
                     return None;
                 }
                 let plane = both && inside && bit != bit_of("Z") && moves.words & 3 != 0;
-                if moves.words & bit != 0 || plane {
+                let new = moves.words & bit == 0 && added.contains(&(line, axis));
+                if new {
+                    out.inside.insert(line);
+                    if !moves.optional {
+                        continue;
+                    }
+                } else if moves.words & bit != 0 || plane {
                     let by = moves.by & bit != 0 || self.is_by(at)?;
                     match (by, inside) {
                         (true, false) => return None,
-                        (true, true) => {}
+                        (true, true) => out.by = true,
                         (false, true) => {
                             out.inside.insert(line);
                         }
@@ -848,6 +856,8 @@ pub struct Sources {
     /// The lines that write it, outside the selection and in it.
     pub outside: BTreeSet<i64>,
     pub inside: BTreeSet<i64>,
+    /// A block of the selection moves on from there by a distance.
+    pub by: bool,
     /// The program starts without having written it.
     pub start: bool,
 }

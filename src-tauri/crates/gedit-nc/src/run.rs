@@ -1751,6 +1751,8 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     /// `/` block, a jump or a loop stands between. A word that is left out because the tool stands
     /// at its value has to be written then.
     loose: bool,
+    /// The blocks that got the word of an axis they did not have.
+    added_at: BTreeSet<(i64, &'static str)>,
     /// The first block whose moves start from a point that the text does not give, so nobody can say
     /// that the run misses it.
     start_unwritten: Option<i64>,
@@ -1828,6 +1830,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             skipped: BTreeSet::new(),
             starts_again: None,
             loose: false,
+            added_at: BTreeSet::new(),
             start_unwritten: None,
             above: Vec::new(),
             above_from: 0,
@@ -1962,10 +1965,13 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             return false;
         };
         let bounds = (self.first, self.last);
-        let sources = self.in_force.stands(step.line, axis, bounds, self.both);
+        let sources = self
+            .in_force
+            .stands(step.line, axis, bounds, self.both, &self.added_at);
         sources.is_some_and(|sources| {
             let same = |line: &i64| self.left_at(*line, axis).is_some_and(|at| at == here);
-            !sources.start && sources.inside.is_empty() && sources.outside.iter().all(same)
+            let moved = sources.by || !sources.inside.is_empty();
+            !sources.start && !moved && sources.outside.iter().all(same)
         })
     }
 
@@ -1979,7 +1985,9 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         let mut points: Vec<Vec<(&str, Decimal, bool)>> = vec![Vec::new()];
         for axis in axes {
             let bounds = (self.first, self.last);
-            let sources = self.in_force.stands(step.line, axis, bounds, self.both);
+            let sources = self
+                .in_force
+                .stands(step.line, axis, bounds, self.both, &self.added_at);
             let Some(sources) = sources.filter(|sources| !sources.start) else {
                 return false;
             };
@@ -2438,6 +2446,9 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         }
         if block.refusals.is_empty() && !self.identity {
             self.rewrite(step, &roles, &mut block)?;
+        }
+        if block.added > 0 {
+            self.added_at.extend(PLANE.map(|axis| (step.line, axis)));
         }
         self.settle_loose(step, &roles, &block);
         if moving && self.outside && geom::may_not_run(step) {

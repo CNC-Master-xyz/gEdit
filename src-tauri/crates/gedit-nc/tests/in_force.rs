@@ -1145,6 +1145,76 @@ fn a_turned_block_behind_a_skipped_one_writes_both_words() {
 }
 
 #[test]
+fn a_loop_that_steps_on_gets_no_word_of_its_own() {
+    // The row of holes: an `X11.` in the loop would put every hole at X11.
+    let row = |head: &'static str, last: &'static str, start: &'static str| {
+        [
+            "O1",
+            start,
+            "G0 Z2.",
+            head,
+            "G1 Z-5. F100.",
+            "G0 Z2.",
+            "G91 G0 X10.",
+            "G90",
+            "#1=#1+1",
+            last,
+            "M30",
+        ]
+    };
+    let start = "G17 G90 G0 X10. Y10. Z50.";
+    for (head, last) in [
+        ("WHILE[#1LT3]DO1", "END1"),
+        ("N10 G4 P1", "IF[#1LT3]GOTO10"),
+    ] {
+        for entry in [MILL, HAAS] {
+            let program = row(head, last, start);
+            let answer = run(entry, "translate", &program, Some((3, 9)));
+            assert_eq!(answer.changed, ["3: G0 X11. Z2."], "{entry} {last}");
+            // Selected from the loop on, the first hole starts at the unmoved X10.
+            let expected = (
+                5,
+                "selection-start",
+                "another one than behind the lines above",
+            );
+            leaves(entry, "translate", &program, Some((5, 8)), expected);
+        }
+    }
+    let slots = [
+        "O1",
+        "G17 G90 G0 X10. Y0. Z50.",
+        "G0 Y5.",
+        "WHILE[#1LT3]DO1",
+        "G1 Y20. F100.",
+        "G0 Y5.",
+        "G91 G0 X5.",
+        "G90",
+        "END1",
+        "M30",
+    ];
+    let answer = run(MILL, "mirror", &slots, Some((3, 8)));
+    assert_eq!(answer.changed, ["3: G0 X-10. Y5.", "7: G91 G0 X-5."]);
+    let holes = [
+        "TOOL CALL 1 Z S3000",
+        "L X+0 Y+0 Z+50 FMAX",
+        "L Z+2",
+        "LBL 1",
+        "L Z-5 F100",
+        "L IX+5",
+        "L Z+2",
+        "CALL LBL 1 REP 3",
+    ];
+    let answer = run(KLARTEXT, "translate", &holes, Some((3, 7)));
+    assert_eq!(answer.changed, ["3: L X+1 Z+2"]);
+    let expected = (
+        5,
+        "selection-start",
+        "another one than behind the lines above",
+    );
+    leaves(KLARTEXT, "translate", &holes, Some((5, 7)), expected);
+}
+
+#[test]
 fn a_start_that_the_text_does_not_give_is_said_once() {
     let warned = |name: &str, body: &[&str]| -> Vec<(i64, String)> {
         let above = ["O1", "G17 G21 G90 G0 X0. Y0. Z50."];

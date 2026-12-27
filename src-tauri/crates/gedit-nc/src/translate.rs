@@ -723,6 +723,8 @@ struct Run<'a> {
     /// The program was called with other modes than the lines above it say, and only the call made it
     /// readable: an axis it has not written stands where the caller left it, at an unmoved point.
     entered: bool,
+    /// The blocks that got the word of an axis they did not have.
+    added_at: BTreeSet<(i64, &'static str)>,
     /// The mark of the `/` blocks that have moved the tool while it may still stand where the lines
     /// above the selection left it.
     moved_under: Option<String>,
@@ -805,6 +807,7 @@ impl<'a> Run<'a> {
             elsewhere_from: String::new(),
             above: Vec::new(),
             entered: false,
+            added_at: BTreeSet::new(),
             moved_under: None,
             passes_open: BTreeMap::new(),
             added_open: Vec::new(),
@@ -1063,7 +1066,9 @@ impl<'a> Run<'a> {
         let mut same: Vec<&str> = Vec::new();
         let written_before = |axis: &str| !known.contains(axis);
         for axis in &axes {
-            let sources = self.in_force.stands(line, axis, self.selected, false);
+            let sources = self
+                .in_force
+                .stands(line, axis, self.selected, false, &self.added_at);
             let sources = sources.filter(|sources| !sources.start);
             let here = path::position(&step.before, axis);
             let left = |at: &i64| {
@@ -1073,7 +1078,9 @@ impl<'a> Run<'a> {
                     .and_then(|at| self.above.get(at));
                 positions.and_then(|positions| path::position(positions, axis))
             };
-            let from = sources.as_ref().filter(|sources| sources.inside.is_empty());
+            let from = sources
+                .as_ref()
+                .filter(|sources| sources.inside.is_empty() && !sources.by);
             let written = written_before(axis);
             if written
                 && here.is_some()
@@ -1116,7 +1123,9 @@ impl<'a> Run<'a> {
     fn settle_added(&mut self) {
         for (li, axis, line, here) in std::mem::take(&mut self.added_open) {
             let nothing = (i64::MAX, i64::MAX);
-            let sources = self.in_force.stands(line, &axis, nothing, false);
+            let sources = self
+                .in_force
+                .stands(line, &axis, nothing, false, &BTreeSet::new());
             let top = self.selected.0 - self.outside_lines.len() as i64;
             let left = |at: &i64| {
                 let place = usize::try_from(at - top).ok();
@@ -2273,6 +2282,9 @@ impl<'a> Run<'a> {
                 let open = (li, axis.clone(), *line, here.clone());
                 self.added_open.push(open);
             }
+            let known = AXES.iter().find(|known| *known == axis);
+            self.added_at
+                .extend(known.map(|axis| (self.lines[li].number, *axis)));
         }
         let line = &mut self.lines[li];
         line.axes.extend(added.iter().map(|(axis, _)| axis.clone()));
