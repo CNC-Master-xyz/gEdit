@@ -1872,16 +1872,23 @@ does not stop a selection. Rotate and mirror add a warning that names the block 
 centre and the mirror line you type count from the shifted zero point there. `G52 X0. Y0.` ends
 it.
 
-**Every way to the selection counts.** The lines below a selection are read too. When a jump, a
-loop, a call or a block that may be skipped (`/`) brings the program to a selected block with
-another state than the lines above it, the selection is refused and the row names the line the
-program comes from: with a frame that is still on, another distance mode, plane, unit or cycle
-(`jump`; a Sinumerik subprogram with `SAVE` behind its `PROC` gives the modes back, but not a frame), with a rotary axis turned at the end of a loop (`rotary-turned`, `rotary-word`), or with
-the tool somewhere else (`selection-start`). The blocks of a subprogram that stands
-below the end of the main program are read with the modes of its first call. A jump with a computed target (`GOTO#1`) can go to
-any block, so a selection in such a program is refused. A jump to a block number or a label
-that the program does not have counts as no way: the control stops there. When more than 50,000 lines stand below the selection they are not sent, and a
-jump back from there is not seen.
+**Other ways to the selection.** The lines below a selection are read too. When a jump, a loop, a
+call or a block that may be skipped (`/`) brings the program to a selected block with another state
+than the lines above it, the selection is refused and the row names the line the program comes
+from. What is followed: a frame that is still on, another distance mode, plane or unit, another
+cycle, a macro call that runs behind every position (`jump`), a rotary axis that stands turned
+(`rotary-turned`, `rotary-word`), and a tool that stands somewhere else (`selection-start`,
+`position-unknown`). A called part counts with every call and every pass (`M98 P2 L6`). One that
+switches a frame off or turns the axes back is taken at its word, and a Sinumerik subprogram with
+`SAVE` behind its `PROC` gives the modes back, but not a frame. The blocks of a subprogram that
+stands below the end of the main program are read with the modes of its first call.
+
+A jump with a computed target (`GOTO#1`) can go to any block, so a selection in such a program is
+refused. A jump to a block number or a label that the program does not have counts as no way: the
+control stops there. **Not followed:** a shift of the zero point and, on a lathe, a `B` axis that
+come only in another way than the lines above; what a program in another file leaves on; and a jump
+back from below when more than 50,000 lines stand below the selection, because these lines are not
+sent.
 
 **The first move of a selection** starts where the lines above leave the tool, and that
 point is not moved with the selection. Rotate and mirror therefore refuse a first move that

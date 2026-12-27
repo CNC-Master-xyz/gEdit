@@ -73,7 +73,13 @@ Found with [step D7.3](docs/planning/more-dialects.md#d73-brother-and-hurco-nc) 
 
 Checked and found right: `G65` and `G66` (refused), a motion code after a cycle code in one block, Sinumerik `TURN=3`, Klartext cycle 8 and Sinumerik `MIRROR` cancelled per axis.
 
-- [x] **A selection below a code gEdit does not know**: all four commands warn at the first changed block and name the code and its line. The other ways to a block count too: a jump over the end of a frame, a rotary axis turned at the end of a loop, a called program that leaves another mode on.
+- [x] **A selection below a code gEdit does not know**: all four commands warn at the first changed block and name the code and its line, when the program can come from the code to that block.
+- [ ] **What the position commands still do not see on another way to a block** (a jump, a loop, a call; all found by runs, the lines above the block are judged): a `B` axis a Fanuc lathe profile does not have (`G0 B30.` at the end of a loop, Mirror is silent); a shift of the zero point (`G52 X5. Y5.` at the end of a loop, Mirror and Rotate do not warn); a Sinumerik lathe `MCALL CYCLE81(...)` at the end of a loop (Translate and Address Arithmetic change `X`; Mirror refuses).
+- [ ] **Address Arithmetic below a Klartext keyword gEdit does not know** (`FUNCTION PARAXMODE X Y W`): no warning, on a selection and on the whole program; Translate, Mirror and Rotate give one. The warning names `FUNCTION` only.
+- [ ] **Translate in Z on a whole loop body** (`WHILE[...]DO1` / `G0 X20. Y3.` / `G1 Z-1. F100.` / `G0 Z50.` / `END1`, the body selected) is refused (`selection-start`), although the next pass comes from the `Z50.` that moves with it.
+- [ ] **Mirror and Rotate, a block reached under `G90` and under `G91`** are refused, although the same words are right for both where the shift of the centre is zero.
+- [ ] **`G91 G28 B0.` after `G0 B30.`**: Translate still takes the table for turned, after `G0 B#1` it does not.
+- [ ] **Programs with thousands of jumps** cost the position commands on a selection two to three times the time (300,000 lines with 3,000 loops that end in `G91`).
 - [ ] **The two scale commands below a code gEdit does not know:** a selection below it is scaled without a word, where the whole program gets the note at the block of the code.
 - [ ] **A jump back from more than 50,000 lines below a selection** is not seen by Translate, Mirror and Rotate, because these lines are not sent and nothing says so. They could get every line (`WHOLE_PROGRAM_COMMANDS`).
 - [ ] **A Sinumerik jump to a main block** (`GOTOB :20`) is not followed by the ways of the program; the position commands say that the target is not known and refuse a selection it could reach.
