@@ -1998,10 +1998,13 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     };
     let written_as = |mode: &str| {
         let unit = unit_of_mode(mode)?;
+        // `G94` of a Fanuc lathe in system A is a facing cycle: only a code that sets the mode
+        // names it (0i-F Plus operator's manual B-64694EN, p. 124-125).
         let named = |name: &str| {
-            codes
-                .iter()
-                .any(|entry| entry.json.get("code").as_str() == Some(name))
+            codes.iter().any(|entry| {
+                entry.json.get("code").as_str() == Some(name)
+                    && entry.sets.text("feedUnit") == Some(unit)
+            })
         };
         (!named(mode)).then_some(())?;
         codes
