@@ -473,6 +473,8 @@ struct Node {
     skipped: bool,
     /// The block stands behind a skip mark or an `IF`: it may not run.
     optional: bool,
+    /// The program that starts here gives the modes back at its end (`PROC TASCHE SAVE`).
+    saves: bool,
 }
 
 /// The block stands on no other way, or the way it stands on brings what the text above says.
@@ -552,6 +554,7 @@ impl Next {
 /// One run of a called program: its first block and what is in force there.
 struct Called {
     start: usize,
+    state: u32,
     /// The run and the block that call it, what is in force behind the codes of that block, and
     /// where the way there left the text.
     from: Vec<(u32, usize, u32, u32)>,
@@ -627,6 +630,9 @@ struct Reader<'a, 'l> {
     runs: Vec<Called>,
     run_of: HashMap<(usize, u32), u32>,
     open: VecDeque<Point>,
+    /// (state behind the last block, state before the call) -> the state with the modes of the
+    /// second one.
+    saved: HashMap<(u32, u32), u32>,
     reads: usize,
     steps: usize,
     gave_up: bool,
@@ -664,6 +670,7 @@ impl<'a, 'l> Reader<'a, 'l> {
             runs: Vec::new(),
             run_of: HashMap::new(),
             open: VecDeque::new(),
+            saved: HashMap::new(),
             reads: 0,
             steps: 0,
             gave_up: false,
@@ -723,6 +730,7 @@ impl<'a, 'l> Reader<'a, 'l> {
                     named: false,
                     skipped: false,
                     optional: false,
+                    saves: false,
                 });
                 line += 1;
                 continue;
@@ -775,6 +783,11 @@ impl<'a, 'l> Reader<'a, 'l> {
                 optional: block
                     .iter()
                     .any(|line| ways::may_not_run_from(&line.tokens).is_some()),
+                saves: !moves_only
+                    && block.iter().any(|line| {
+                        let saves = |token: &Token| token.text.trim().eq_ignore_ascii_case("SAVE");
+                        ways::heads_a_program(line.tokens.iter()) && line.tokens.iter().any(saves)
+                    }),
             };
             let at = number;
             // The same `G1` again changes nothing here. On another way it may (it ends a cycle),
@@ -1013,6 +1026,7 @@ impl<'a, 'l> Reader<'a, 'l> {
         self.turn_around();
         self.runs.push(Called {
             start: usize::MAX,
+            state: 0,
             from: Vec::new(),
             back: Vec::new(),
         });
@@ -1131,7 +1145,21 @@ impl<'a, 'l> Reader<'a, 'l> {
             return None;
         }
         let goes_on = !ended || (!place && self.nodes[node].optional);
-        self.leave(run, node, after, left);
+        if ended {
+            // The next pass of a repeated call starts with what the end of the one before gives.
+            let before = self.runs[run as usize].state;
+            let given = self.given_back(start, after, before);
+            for target in self.next.steps.get(&node).into_iter().flatten() {
+                self.open.push_back(Point {
+                    run,
+                    node: *target,
+                    state: if *target == start { given } else { after },
+                    from: left,
+                });
+            }
+        } else {
+            self.leave(run, node, after, left);
+        }
         let below = self.below(node).filter(|_| goes_on && !place)?;
         Some(Point {
             run,
@@ -1167,6 +1195,7 @@ impl<'a, 'l> Reader<'a, 'l> {
             let run = self.runs.len() as u32;
             self.runs.push(Called {
                 start,
+                state,
                 from: Vec::new(),
                 back: Vec::new(),
             });
@@ -1186,6 +1215,23 @@ impl<'a, 'l> Reader<'a, 'l> {
         }
     }
 
+    /// What is in force behind the end of the program that starts at `start`, with `state` behind
+    /// its last block and `before` in force where it was called.
+    fn given_back(&mut self, start: usize, state: u32, before: u32) -> u32 {
+        if state == before || !self.nodes.get(start).is_some_and(|node| node.saves) {
+            return state;
+        }
+        if let Some(known) = self.saved.get(&(state, before)) {
+            return *known;
+        }
+        let mut now = self.states[state as usize].clone();
+        now.interp
+            .restore_modes(&self.states[before as usize].interp);
+        let given = self.place(&now);
+        self.saved.insert((state, before), given);
+        given
+    }
+
     /// The program that starts at `start` comes back from block `end` to its caller.
     fn comes_back(
         &mut self,
@@ -1194,6 +1240,7 @@ impl<'a, 'l> Reader<'a, 'l> {
         state: u32,
         (run, node, before, from): (u32, usize, u32, u32),
     ) {
+        let state = self.given_back(start, state, before);
         let ends_here = |body: &usize| {
             let body = self.ways.body(*body);
             body.start == start && body.ends.binary_search(&end).is_ok()

@@ -3070,6 +3070,29 @@ impl<'a> ModalInterpreter<'a> {
         &self.distance
     }
 
+    /// Puts the modes back that `before` has, as the end of a Sinumerik subprogram with `SAVE`
+    /// does with the modal G commands (840D sl NC programming, SW 4.94, p. 501-502). What becomes of
+    /// a frame there depends on the machine data, so it stays as it is.
+    pub fn restore_modes(&mut self, before: &ModalInterpreter<'a>) {
+        const MODES: [&str; 6] = [
+            "motion",
+            "plane",
+            "distance",
+            "units",
+            "diametermode",
+            "compensation",
+        ];
+        let mode = |group: &&(String, GroupValue)| MODES.contains(&group.0.as_str());
+        self.groups.retain(|group| !mode(&group));
+        self.groups
+            .extend(before.groups.iter().filter(mode).cloned());
+        self.plane = before.plane.clone();
+        self.distance = before.distance.clone();
+        self.units = before.units.clone();
+        self.diameter = before.diameter.clone();
+        self.axis_plane = before.axis_plane;
+    }
+
     /// `XY`, `ZX`, `YZ` or unknown.
     pub fn plane(&self) -> &str {
         &self.plane

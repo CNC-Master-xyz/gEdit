@@ -742,6 +742,48 @@ fn a_called_part_that_ends_a_mode_ends_it_behind_the_call() {
 }
 
 #[test]
+fn a_subprogram_with_save_gives_the_modes_back() {
+    // `SAVE`: the modal G commands are saved at the call and hold again behind it (840D sl NC
+    // programming, SW 4.94, p. 501-502).
+    let program = |head: &'static str, call: &'static str, inside: &'static str| {
+        [
+            "G17 G90 G0 X0 Y0 Z50",
+            call,
+            "G0 X20 Y3",
+            "M30",
+            head,
+            "G0 X5 Y5",
+            inside,
+            "RET",
+        ]
+    };
+    let commands = ["translate", "mirror", "rotate", "add"];
+    for (head, call) in [
+        ("PROC TASCHE SAVE", "TASCHE"),
+        ("PROC TASCHE SAVE DISPLOF", "TASCHE P3"),
+        ("PROC TASCHE(REAL T) SAVE", "TASCHE(5)"),
+    ] {
+        let program = program(head, call, "G91 G18 G0 X20 Y3");
+        for name in commands {
+            for place in [3, 6] {
+                let answer = run(SINUMERIK, name, &program, Some((place, place)));
+                let what = format!("{head} {name} {place}: {:?}", answer.findings);
+                assert_eq!(answer.changed.len(), 1, "{what}");
+            }
+        }
+    }
+    // Without `SAVE` the mode stays on; with it a frame does, because the machine data decide.
+    let without = program("PROC TASCHE", "TASCHE", "G91 G0 X20 Y3");
+    let frame = program("PROC TASCHE SAVE", "TASCHE", "ROT RPL=30");
+    for name in commands {
+        for program in [&without, &frame] {
+            let answer = run(SINUMERIK, name, program, Some((3, 3)));
+            assert!(answer.changed.is_empty(), "{name}: {:?}", answer.changed);
+        }
+    }
+}
+
+#[test]
 fn a_jump_without_a_known_target_refuses_the_selection() {
     let program = [
         "O1",
