@@ -329,7 +329,7 @@ fn leaves_order(cp: &CompiledProfile, entries: &Rc<CodeEntries<'_>>, lines: &[&s
     let mut ways = WaysReader::new(cp);
     let mut state: Option<LineState> = None;
     for (index, text) in lines.iter().enumerate() {
-        let open = state.is_some_and(|state| state.continuation);
+        let open = state.is_some_and(|state| state.continuation || state.comment);
         if !open && is_move(text, &plain) {
             continue;
         }
@@ -572,14 +572,12 @@ impl<'a, 'l> Reader<'a, 'l> {
         let mut line = 0;
         while line < self.lines.len() {
             let before = state;
-            let quiet = !before.is_some_and(|state| state.continuation)
+            let quiet = !before.is_some_and(|state| state.continuation || state.comment)
                 && !data.as_ref().is_some_and(DataEntry::is_open);
             if quiet && self.repeats(line, &plain, motion) {
                 // It writes no name, no code and no jump: only its place in the program counts.
                 ways.add(&[], &entries, true);
-                state = Some(LineState {
-                    continuation: false,
-                });
+                state = Some(LineState::default());
                 self.main.push((number, number));
                 self.nodes.push(Node {
                     line,
