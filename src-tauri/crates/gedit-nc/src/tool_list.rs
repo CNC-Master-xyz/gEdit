@@ -435,6 +435,9 @@ struct Pending {
     calls: Vec<Waiting>,
     /// A tool was called and nothing has moved since.
     unmoved: bool,
+    /// The angles of an oriented spindle: line, code and word (`M19 S2=45`). They belong to no
+    /// tool: an orientation often stands in front of the change that puts the tool away.
+    turned: Vec<(i64, String, String)>,
 }
 
 impl Pending {
@@ -1139,6 +1142,9 @@ fn build(
 
     // The tool words that are read as words of a cycle, and name another tool than the one in use.
     let mut cycle_words: Vec<(i64, String)> = Vec::new();
+    // The words of the macro calls (`G65 P9010 S600 F900 T5`), said once for the program.
+    let mut macro_rates = SaidOnce::default();
+    let mut macro_tools = SaidOnce::default();
 
     fn row_of<'r>(
         rows: &'r mut [Row],
@@ -1343,6 +1349,14 @@ fn build(
         if let Some((code, for_what)) = elsewhere {
             for block_line in &block {
                 let words = rate_and_tool_words(&block_line.tokens, spec);
+                if for_what == "macro" {
+                    let line = number_of(block_line.index);
+                    let is_tool = |word: &String| word.starts_with('T');
+                    let (tools, rates) = words.into_iter().partition(is_tool);
+                    macro_tools.read(line, code, tools);
+                    macro_rates.read(line, code, rates);
+                    continue;
+                }
                 if !words.is_empty() {
                     findings.push(Finding::new(
                         number_of(block_line.index),
@@ -1383,6 +1397,9 @@ fn build(
             findings.push(finding);
         }
     }
+    findings.extend(macro_rates.rates_finding());
+    findings.extend(macro_tools.tools_finding());
+    findings.extend(turned_findings(&pending.turned));
     if let Some((line, _)) = cycle_words.first() {
         let mut words: Vec<&str> = Vec::new();
         for (_, word) in &cycle_words {
@@ -1627,7 +1644,8 @@ fn collect(
         }
         if let Some((_, code)) = turned {
             // `M19 S2=45`: the angle of a spindle, and no speed of any tool.
-            row.skip(&format!("turned:{code}:{}", strip(&token.text)), line);
+            let word = strip(&token.text).to_string();
+            row.turned.push((line, code.clone(), word));
             continue;
         }
         let main =
@@ -1642,7 +1660,15 @@ fn collect(
             // T116: a driven tool's `SB=2000`, a spindle named by its number.
             let value = match numeric(token) {
                 Some(value) => value,
-                None => continue,
+                None => {
+                    // `S2=R6`, `SB=V7`: named like the plain `S` of a parameter.
+                    if let Some(word) =
+                        variable_word(tokens, place).filter(|_| limit_code.is_none())
+                    {
+                        row.skip(&format!("variable:{word}"), line);
+                    }
+                    continue;
+                }
             };
             if limit_code.is_some() {
                 row.skip("limit", line);
@@ -1730,15 +1756,157 @@ fn elsewhere_text(words: &[String], code: &str, for_what: &str) -> String {
     let goes = if one { "goes" } else { "go" };
     let what = match for_what {
         "other-side" => format!("{goes} with {code} to the other turret or headstock"),
-        "macro" => format!("{goes} to the macro that {code} calls"),
         _ => format!("of {code} is the number of the next program"),
     };
     let left = if one { "it is" } else { "they are" };
-    let joined = match words.split_last() {
+    format!(
+        "{} {}, so {} in no tool's row.",
+        and_list(words),
+        what,
+        left
+    )
+}
+
+/// `S600`, `S600 and F900`, `T1, T2 and T3`.
+fn and_list(words: &[String]) -> String {
+    match words.split_last() {
         Some((last, more)) if !more.is_empty() => format!("{} and {}", more.join(", "), last),
         _ => words.join(""),
+    }
+}
+
+/// The first words of a list as text, and how many more there are.
+fn first_words(words: &[String]) -> String {
+    const SHOWN: usize = 4;
+    if words.len() <= SHOWN {
+        return and_list(words);
+    }
+    let shown = words[..SHOWN].join(", ");
+    format!("{shown} and {} more", words.len() - SHOWN)
+}
+
+/// Words that one finding names for the whole program: how many blocks, and where the first is.
+/// A probing program has a macro call in every second line, so a finding for each is no help.
+#[derive(Default)]
+struct SaidOnce {
+    line: i64,
+    blocks: i64,
+    codes: Vec<String>,
+    /// The words of the first block.
+    first: Vec<String>,
+    /// Every word, once.
+    words: Vec<String>,
+    seen: HashSet<String>,
+}
+
+impl SaidOnce {
+    fn read(&mut self, line: i64, code: &str, words: Vec<String>) {
+        if words.is_empty() {
+            return;
+        }
+        self.blocks += 1;
+        if !self.codes.iter().any(|known| known == code) {
+            self.codes.push(code.to_string());
+        }
+        for word in &words {
+            if self.seen.insert(word.clone()) {
+                self.words.push(word.clone());
+            }
+        }
+        if self.blocks == 1 {
+            self.line = line;
+            self.first = words;
+        }
+    }
+
+    fn rates_finding(&self) -> Option<Finding> {
+        let one = self.first.len() == 1;
+        let first = and_list(&self.first);
+        let text =
+            match self.blocks {
+                0 => return None,
+                1 => format!(
+                    "{first} {} to the macro that {} calls, so {} in no tool's row.",
+                    if one { "goes" } else { "go" },
+                    self.codes.join(""),
+                    if one { "it is" } else { "they are" },
+                ),
+                blocks => format!(
+                "The speeds and feeds of {}, first in line {} ({first}), go to the macros that {} \
+                 {}, so they are in no tool's row.",
+                blocks_text(blocks),
+                self.line,
+                and_list(&self.codes),
+                if self.codes.len() == 1 { "calls" } else { "call" },
+            ),
+            };
+        Some(Finding::new(self.line, "info", text))
+    }
+
+    /// The `T` of a macro call is an argument too, but the list, the program map and Check
+    /// Program read it as a tool word like any other (`TODO.md`), and the user has to know.
+    fn tools_finding(&self) -> Option<Finding> {
+        if self.blocks == 0 {
+            return None;
+        }
+        let one = self.words.len() == 1;
+        let place = if self.blocks == 1 {
+            String::new()
+        } else {
+            format!(
+                " ({}, first in line {})",
+                blocks_text(self.blocks),
+                self.line
+            )
+        };
+        let text = format!(
+            "{} {} beside {}{place}: the list reads {}, but {} for the macro.",
+            first_words(&self.words),
+            if one { "stands" } else { "stand" },
+            and_list(&self.codes),
+            if one {
+                "it as a tool word like any other"
+            } else {
+                "them as tool words like any other"
+            },
+            if one {
+                "it may be a value"
+            } else {
+                "they may be values"
+            },
+        );
+        Some(Finding::new(self.line, "info", text))
+    }
+}
+
+/// The angles of the oriented spindles, one finding for a code.
+fn turned_findings(turned: &[(i64, String, String)]) -> Vec<Finding> {
+    let mut out: Vec<(&str, SaidOnce)> = Vec::new();
+    for (line, code, word) in turned {
+        let at = out.iter().position(|(known, _)| known == code);
+        let at = at.unwrap_or_else(|| {
+            out.push((code, SaidOnce::default()));
+            out.len() - 1
+        });
+        out[at].1.read(*line, code, vec![word.clone()]);
+    }
+    let finding = |(code, said): &(&str, SaidOnce)| {
+        let text = if said.words.len() == 1 {
+            format!(
+                "{} beside {code} is taken as the angle the spindle turns to, not as a speed, so it \
+                 is in no tool's range.",
+                said.words[0],
+            )
+        } else {
+            format!(
+                "{} beside {code} are taken as angles the spindle turns to, not as speeds, so they \
+                 are in no tool's range.",
+                first_words(&said.words),
+            )
+        };
+        Finding::new(said.line, "info", text)
     };
-    format!("{} {}, so {} in no tool's row.", joined, what, left)
+    out.iter().map(finding).collect()
 }
 
 /// T116: the word as the Speed column names it when `token` is another spindle's speed.
@@ -1936,11 +2104,6 @@ fn findings_of(row: &Row, spec: &Spec) -> Vec<Finding> {
                 "the S of {} is a spindle position ({} is in force), not a spindle speed",
                 blocks_text(count),
                 code
-            )
-        } else if let Some(rest) = reason.strip_prefix("turned:") {
-            let (code, word) = rest.split_once(':').unwrap_or((rest, ""));
-            format!(
-                "{word} beside {code} is taken as the angle the spindle turns to, not as a speed"
             )
         } else if let Some(word) = reason.strip_prefix("unread:") {
             format!("{word} stands in a block with text gEdit does not read")

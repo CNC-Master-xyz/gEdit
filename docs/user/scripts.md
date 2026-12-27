@@ -599,7 +599,8 @@ Fagor an `S` beside `M19` is the angle the spindle turns to and no speed; one wi
 a spindle (`M19 S2=45`) is named under the table.
 
 The `S` and `F` of a macro call (`G65 P9010 S600`, `G66`) are values for the macro and no speed or
-feed of a tool: they are in no row, and are named under the table.
+feed of a tool: they are in no row. One line under the table says how many such blocks there are
+and where the first is. A `T` in such a call is still read as a tool word, and a line says so.
 
 A speed by a parameter or a calculation (`S#5`, `SQ5`, `S=R5*2`) has a value only when the program
 runs. It is not in the range, and a line under the table names it.
