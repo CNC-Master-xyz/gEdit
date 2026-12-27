@@ -277,11 +277,14 @@ Dialect `heidenhain-iso` ([D7.4](docs/planning/more-dialects.md#d74-heidenhain-d
 - [ ] **Names without quotes** are kept as one text. In a kind of block gEdit does not know, a name between words that all read as words (`ABC S500`) is still taken for a speed.
 - [x] **A program without its last block** is reported, also when it has an `M2` or `M30`.
 - [ ] **Klartext: a program without `END PGM`** is not reported when it has an `M30`.
-- [ ] **Words that are split:** `FUNCTION COUNT INC` (read as `I`, `N`, `C`), `RESET`, `ANGLE`, `REPEAT`, `TARGET`; the hover calls the distance `D5` of a free contour a square root; a speed by Q parameter (`T4 G17 SQ5`) is empty in the tool list.
+- [ ] **Words that are split:** `FUNCTION COUNT INC` (read as `I`, `N`, `C`), `RESET`, `ANGLE`, `REPEAT`, `TARGET`; the hover calls the distance `D5` of a free contour a square root.
 - [ ] **Turning mode:** `FUNCTION MODE TURN`, `FUNCTION MODE MILL` and `FUNCTION TURNDATA` are not read; a cutting speed (`VC:100`), `SMAX` and the speeds in cycles (`Q427`) are neither scaled nor listed.
 - [ ] **Inspector:** `G01` stays shown after `G79:G01 X+3`, the radius compensation after `G73`, and the feed of an inch program as inch/min (most manuals say tenths, the one of the TNC 426 does not; Klartext too).
 - [ ] **A tool call while `M128` is on** is not reported by Check Program.
-- [ ] **Tool List:** the `S500` in the name of a block gEdit does not know (`FUNCTION FILE COPY …`) is counted as a speed.
+- [x] **Tool List:** the `S500` in the name of a file (`FUNCTION FILE COPY`, `MOVE`, `DELETE`) was counted as a speed, in Klartext too. Every reader takes what stands behind these words as text now. In DIN/ISO and Fagor the list also leaves out the `S` and `F` of a block with text gEdit does not read (`OPEN FILE S500.H`) and names them.
+- [ ] **The `S500` of a block gEdit does not know** is still the speed in force for the inspector and the time estimate (DIN/ISO `OPEN FILE S500.H`), and in Klartext (`OPEN FILE S500`) for the tool list too.
+- [x] **Tool List, a speed by a parameter** (`T4 G17 SQ5`, `S#5`, `S=R5`) left the column empty without a word, on every dialect. It is named under the table as a parameter or a calculation.
+- [ ] **Tool List, a feed by a parameter** (`FQ5`, `F#5`, `F=R5`) is still left out of the range without a word, on every dialect.
 - [ ] **Edit Cycle** has no form for `G220`, `G221`, `G224`, `G120`, `G270`, `G247`, `G418`, `G800`; a comment line between two value lines hides the values below it (Klartext too).
 - [ ] **Search by word:** `L4` does not find the call `L4,3`; `%NAME` and `P02 -10` cannot be searched as words.
 - [ ] **Detection:** a line `%MPF100 G71` in a Sinumerik piece opens it as DIN/ISO; a short Fanuc piece without `O…` gets no warning under this dialect.

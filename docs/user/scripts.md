@@ -601,6 +601,9 @@ a spindle (`M19 S2=45`) is named under the table.
 The `S` and `F` of a macro call (`G65 P9010 S600`, `G66`) are values for the macro and no speed or
 feed of a tool: they are in no row, and are named under the table.
 
+A speed by a parameter or a calculation (`S#5`, `SQ5`, `S=R5*2`) has a value only when the program
+runs. It is not in the range, and a line under the table names it.
+
 A range is in one unit: the one the control starts in — per revolution on a lathe, marked
 `/rev` — or, for a tool with no value in that unit, the one it has (`/tooth` and `surface`
 are marked as well; per minute and rpm carry no mark). A value in another unit is left out

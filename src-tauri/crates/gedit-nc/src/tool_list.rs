@@ -17,6 +17,7 @@ use crate::modal::{self, py_str, FeedModeTracker};
 use crate::re::{Match, Regex};
 use crate::run::{self, Finding, Group};
 use crate::script::{self, Outcome};
+use crate::unread;
 use crate::word_marks::{set_spindle_word, stored_feed, stored_feed_max, Angle};
 
 /// Between the tool and its description in the summary counts.
@@ -135,6 +136,8 @@ pub struct Spec {
     tool_address: Option<char>,
     spindle_address: String,
     main_spindle: Option<String>,
+    /// `syntax.keepUnreadBlocks`, as [`unread::axes_of`] reads it.
+    unread_axes: Option<HashSet<String>>,
     feed_speed: bool,
     /// Addresses whose value is an angle (`SF=`): never a speed of another spindle.
     angular: HashSet<String>,
@@ -247,6 +250,7 @@ impl Spec {
                 .and_then(|address| address.chars().next()),
             spindle_address: text_or(addresses.get("spindle"), "S"),
             main_spindle,
+            unread_axes: unread::axes_of(&cp.profile),
             feed_speed: !params.get("feedSpeed").is_false(),
             angular,
             axes,
@@ -1592,6 +1596,10 @@ fn collect(
     let speed_unit = if flags.css { "surface" } else { "rpm" };
     let speed_note = || (speed_unit == "surface").then(|| note.clone());
     let angles = tracker.angle_words(tokens);
+    let unread_text = spec
+        .unread_axes
+        .as_ref()
+        .is_some_and(|axes| unread::has_unread_text(tokens, axes));
 
     for (place, token) in tokens.iter().enumerate() {
         let address = match token.address.as_deref() {
@@ -1600,6 +1608,12 @@ fn collect(
         };
         if flags.own_word_of(line_index, place).is_some() {
             // B1: a word a function of the block owns is that function's value.
+            continue;
+        }
+        let rate = address == spec.spindle_address || address == spec.feed_address;
+        if unread_text && rate && numeric(token).is_some() {
+            // `OPEN FILE S500.H`: letters of a name, or a word of a block gEdit does not know.
+            row.skip(&format!("unread:{}", strip(&token.text)), line);
             continue;
         }
         if let Some((_, code)) = angles.iter().find(|(at, _)| *at == place) {
@@ -1634,7 +1648,16 @@ fn collect(
         }
         let value = match numeric(token) {
             Some(value) => value,
-            None => continue,
+            None => {
+                let speed = main || address == spec.spindle_address;
+                if speed && angle.is_none() && limit_code.is_none() {
+                    // `T4 G17 SQ5`, `S#100`: the program gives the speed a value only when it runs.
+                    if let Some(word) = variable_word(tokens, place) {
+                        row.skip(&format!("variable:{word}"), line);
+                    }
+                }
+                continue;
+            }
         };
         let is_feed = address == spec.feed_address || PER_TOOTH_ADDRESSES.contains(&address);
         if main || (!is_feed && address == spec.spindle_address) {
@@ -1662,6 +1685,21 @@ fn collect(
             }
         }
     }
+}
+
+/// The word at `place` with the parameter or calculation it takes its value from, as written
+/// (`SQ5`, `S#5`, `S=P3`), or `None` for an address with nothing behind it.
+fn variable_word(tokens: &[Token], place: usize) -> Option<String> {
+    let token = &tokens[place];
+    let text = strip(&token.text);
+    if token.address.as_deref().map(|a| a.chars().count()) != Some(text.chars().count()) {
+        return Some(text.to_string());
+    }
+    let mut behind = tokens[place + 1..]
+        .iter()
+        .filter(|next| next.kind != Kind::Whitespace);
+    behind.next().filter(|next| strip(&next.text) == "=")?;
+    Some(format!("{text}={}", strip(&behind.next()?.text)))
 }
 
 /// The tool, feed and speed words of a line, as written.
@@ -1895,6 +1933,16 @@ fn findings_of(row: &Row, spec: &Spec) -> Vec<Finding> {
             format!(
                 "{word} beside {code} is taken as the angle the spindle turns to, not as a speed"
             )
+        } else if let Some(word) = reason.strip_prefix("unread:") {
+            format!("{word} stands in a block with text gEdit does not read")
+        } else if let Some(word) = reason.strip_prefix("variable:") {
+            // `S=1000` holds a number, only not in a form this dialect's words are read in.
+            let (_, value) = word.split_once('=').unwrap_or(("", word));
+            if value.chars().any(|c| c.is_alphabetic() || c == '#') {
+                format!("the speed {word} is a parameter or a calculation, which gEdit does not work out")
+            } else {
+                format!("the speed {word} is written in a form gEdit does not read")
+            }
         } else if reason == "css" {
             format!(
                 "the S of {} is a surface speed in {}, not a spindle speed",

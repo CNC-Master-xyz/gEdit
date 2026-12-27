@@ -319,7 +319,8 @@
     },
     {
       "form": "FUNCTION FILE COPY",
-      "block": "FUNCTION FILE COPY TNC:\\S500X1.H TO TNC:\\S500\\S1.H"
+      "block": "FUNCTION FILE COPY TNC:\\S500X1.H TO TNC:\\S500\\S1.H",
+      "name": "TNC:\\S500X1.H TO TNC:\\S500\\S1.H"
     },
     {
       "form": "OPEN FILE",
