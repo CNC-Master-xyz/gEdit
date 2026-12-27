@@ -1084,7 +1084,8 @@ replaced by a typical one. Fill the machine's Motion data in once and the form i
   revolution is multiplied by the spindle speed in force. Under **constant surface speed**
   (`G96`) the speed follows the diameter along the move, held by the clamp in force
   (`G50 S`, `LIMS=`) or else by the machine's top spindle speed; the move is split where the
-  clamp starts to hold. A move in inverse time (`G93`) takes 1 / F minutes. On Sinumerik `G931`
+  clamp starts to hold. A move that stays at diameter 0 with neither of the two has no speed gEdit
+  could take, so it is not estimated and listed. A move in inverse time (`G93`) takes 1 / F minutes. On Sinumerik `G931`
   (a feed given as the **travel time**) a block takes F seconds as written; if the length
   divided by that time is above the top feed, the move takes the length divided by the top
   feed instead.

@@ -2517,6 +2517,10 @@ fn split_zero(length: f64, r0: f64, r1: f64) -> Vec<(f64, f64, f64)> {
 }
 
 /// The minutes of a piece under constant surface speed, and whether the cap holds on it.
+///
+/// At the turning centre the speed is what the surface speed gives there, without end, held by
+/// the cap alone. So a piece that stays at diameter 0 with no cap has no time gEdit can give
+/// (`G96 S100` / `G0 X0` / `G1 Z-5 F0.2`): the block is not estimated, and says why.
 fn css_minutes(
     length: f64,
     r0: f64,
@@ -2533,16 +2537,21 @@ fn css_minutes(
         None => 0.0,
     };
     let (lo, hi) = (py_min(r0, r1), py_max(r0, r1));
-    let no_cap = || Halt::Fail("unsupported operand type(s) for /: 'float' and 'NoneType'".into());
+    let no_cap = "a feed per revolution at diameter 0 under constant surface speed, and no top \
+                  spindle speed is set in the program or on the machine";
     if hi <= threshold {
-        let cap = cap.ok_or_else(no_cap)?;
+        let Some(cap) = cap else {
+            return skip("feed-unknown", no_cap);
+        };
         return Ok((length / cap, true));
     }
     if lo >= threshold {
         return Ok((length * (r0 + r1) / 2.0 / (feed * k), false));
     }
     // Split where the cap starts to hold.
-    let cap = cap.ok_or_else(no_cap)?;
+    let Some(cap) = cap else {
+        return skip("feed-unknown", no_cap);
+    };
     let share = (hi - threshold) / (hi - lo);
     let upper = length * share;
     let lower = length - upper;

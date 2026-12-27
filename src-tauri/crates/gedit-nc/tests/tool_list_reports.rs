@@ -303,3 +303,44 @@ fn the_angle_of_a_numbered_spindle_is_not_scaled() {
         assert!(text.contains("M19 S2=450 M2=3"), "{profile}: {text}");
     }
 }
+
+/// Statistics and Time failed on the whole program where a feed ran at diameter 0 under a
+/// constant surface speed that nothing limits: the spindle speed there has no end.
+#[test]
+fn the_time_of_a_feed_at_diameter_0_without_a_speed_limit() {
+    for (profile, lines) in [
+        (
+            "fanuc-lathe",
+            "T0101|G99 G96 S100 M3|G0 X0. Z2.|G1 Z-5. F.2|G97 S1000|G1 Z-25. F.2|M30",
+        ),
+        (
+            "mazak-t",
+            "T0101|G99 G96 S100 M3|G0 X0. Z2.|G1 Z-5. F.2|G97 S1000|G1 Z-25. F.2|M30",
+        ),
+        (
+            "sinumerik",
+            "T1 D1|G95 G96 S100 M3|G0 X0 Z2|G1 Z-5 F.2|G97 S1000|G1 Z-25 F.2|M30",
+        ),
+    ] {
+        let lines: Vec<String> = lines.split('|').map(str::to_string).collect();
+        let out = answer("time_estimate", profile, &lines);
+        // The feed behind it is still timed: 20 mm at 0.2 mm x 1000 rpm.
+        let message = out.get("message").as_str().unwrap();
+        assert!(message.contains("feed 0:06.0"), "{profile}: {message}");
+        let findings = out.get("findings").dump();
+        assert!(
+            findings.contains("diameter 0 under constant surface speed"),
+            "{profile}: {findings}"
+        );
+        // With a limit it is timed as before: 7 mm at 0.2 mm x 3000 rpm more.
+        let mut limited = lines.clone();
+        let limit = match profile {
+            "sinumerik" => "LIMS=3000",
+            _ => "G50 S3000",
+        };
+        limited.insert(1, limit.to_string());
+        let out = answer("time_estimate", profile, &limited);
+        let message = out.get("message").as_str().unwrap();
+        assert!(message.contains("feed 0:06.7"), "{profile}: {message}");
+    }
+}
