@@ -18,6 +18,7 @@ const SERIES_T: &str = "mazak-t/defaults";
 const KLARTEXT: &str = "heidenhain-klartext/defaults";
 const SINUMERIK: &str = "sinumerik-mill/defaults";
 const BROTHER: &str = "brother/defaults";
+const HAAS: &str = "haas/defaults";
 
 fn load(path: &Path) -> Json {
     let text =
@@ -1278,6 +1279,55 @@ fn plain_programs_with_ways_of_their_own_are_changed() {
             "7: N9 G0 X21. Y1. Z3.",
         ],
     );
+}
+
+#[test]
+fn a_target_that_is_not_there_is_no_way() {
+    let commands = ["translate", "mirror", "rotate", "add"];
+    let program = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z50.",
+        "M97 P900",
+        "N10 G0 X20. Y3.",
+        "M30",
+    ];
+    let label = |define: &'static str| {
+        [
+            "G17 G90 G0 X0 Y0 Z50",
+            define,
+            "IF R1==1 GOTOF NOWHERE",
+            "LAST: G0 X20 Y3",
+            "M30",
+        ]
+    };
+    for name in commands {
+        let answer = run(HAAS, name, &program, Some((4, 4)));
+        assert_eq!(answer.changed.len(), 1, "{name}: {:?}", answer.findings);
+        let answer = run(SINUMERIK, name, &label("R1=1"), Some((4, 4)));
+        assert_eq!(answer.changed.len(), 1, "{name}: {:?}", answer.findings);
+    }
+    // A text variable the program sets may name any label.
+    let variable = label("NOWHERE=\"LAST\"");
+    for name in ["translate", "mirror", "rotate"] {
+        let said = (4, "jump", "GOTOF NOWHERE");
+        leaves(SINUMERIK, name, &variable, Some((4, 4)), said);
+    }
+}
+
+#[test]
+fn a_word_that_only_names_an_axis_turns_nothing() {
+    let program = [
+        "BEGIN PGM A MM",
+        "TOOL CALL 1 Z S1000",
+        "L X+0 Y+0 Z+50 R0 FMAX",
+        "M138 A C",
+        "L X+20 Y+3 R0 FMAX",
+        "END PGM A MM",
+    ];
+    for name in ["translate", "mirror", "rotate", "add"] {
+        let answer = run(KLARTEXT, name, &program, Some((5, 5)));
+        assert_eq!(answer.changed.len(), 1, "{name}: {:?}", answer.findings);
+    }
 }
 
 #[test]

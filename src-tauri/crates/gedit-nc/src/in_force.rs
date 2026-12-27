@@ -608,6 +608,8 @@ enum Target {
     Number(String),
     /// A Klartext label: a number or a name in quotes.
     Label(String),
+    /// A Sinumerik label, or a text variable that holds one.
+    Name(String),
 }
 
 /// The target of `GOTO 900`, `GOTOB N20`, `CALL LBL 7`; `None` for one that is computed or that
@@ -619,12 +621,26 @@ fn plain_target(masked: &str) -> Option<Target> {
         let plain = quoted || name.chars().all(|c| c.is_ascii_digit());
         return plain.then(|| Target::Label(name.to_string()));
     }
+    let number = |digits: &str| Target::Number(digits.trim_start_matches('0').to_string());
+    if let Some((_, name)) = masked.rsplit_once("M97") {
+        // Haas `M97 P900 L2`.
+        let (_, name) = name.split_once('P')?;
+        let name = name.trim_start();
+        let digits = name.len() - name.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        let whole = !name[digits..].starts_with(['.', '#', '[']);
+        return (digits > 0 && whole).then(|| number(&name[..digits]));
+    }
     let (_, name) = masked.rsplit_once("GOTO")?;
     let name = name.trim().trim_end_matches(';').trim_end();
+    let kind = name.starts_with(['F', 'B', 'C']);
     let name = name.strip_prefix(['F', 'B', 'C']).unwrap_or(name).trim();
-    let name = name.strip_prefix('N').unwrap_or(name);
-    let number = !name.is_empty() && name.chars().all(|c| c.is_ascii_digit());
-    number.then(|| Target::Number(name.trim_start_matches('0').to_string()))
+    let digits = name.strip_prefix('N').unwrap_or(name);
+    if !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()) {
+        return Some(number(digits));
+    }
+    let word = name.starts_with(|c: char| c.is_alphabetic() || c == '_')
+        && name.chars().all(|c| c.is_alphanumeric() || c == '_');
+    (kind && word).then(|| Target::Name(name.to_string()))
 }
 
 /// One state the program can be in.
@@ -878,13 +894,22 @@ impl<'a, 'l> Reader<'a, 'l> {
     }
 
     /// Whether the jump or the call at `node` names a block that is not there (`GOTO 900`,
-    /// `CALL LBL 7`) although blocks `named` have names. The control stops with an alarm: no way.
+    /// `CALL LBL 7`, `M97 P900`, `GOTOF NOWHERE`) although blocks `named` have names. The control stops with an alarm: no way.
     /// A target the text does not say in full is not missing, only not known.
     fn misses(&self, node: usize, named: &[usize]) -> bool {
         let chars: Vec<char> = self.lines[self.nodes[node].line].chars().collect();
         let Some(name) = plain_target(&lex::mask_chars(&chars, self.cp).to_uppercase()) else {
             return false;
         };
+        if let Target::Name(name) = &name {
+            // A name the program writes nowhere else is no label, nor a variable it sets.
+            let word = |c: char| !(c.is_alphanumeric() || c == '_');
+            let writes = |text: &&str| {
+                let text = text.to_uppercase();
+                !text.contains("GOTO") && text.split(word).any(|word| word == name)
+            };
+            return !self.lines.iter().any(writes);
+        }
         !named.iter().any(|node| {
             let text = self.lines[self.nodes[*node].line].to_uppercase();
             match &name {
@@ -894,6 +919,7 @@ impl<'a, 'l> Reader<'a, 'l> {
                     let digits: String = text.chars().take_while(char::is_ascii_digit).collect();
                     digits.trim_start_matches('0') == number
                 }
+                Target::Name(_) => false,
                 Target::Label(label) => text.split_once("LBL").is_some_and(|(front, behind)| {
                     let call = front.chars().any(char::is_alphabetic);
                     !call && behind.split_whitespace().next() == Some(label)

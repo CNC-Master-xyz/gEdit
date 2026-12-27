@@ -4273,6 +4273,8 @@ pub fn unplaced_axes(step: &Step, tracker: &PathTracker) -> Vec<(String, String,
     let roles = roles_in(&block);
     let unknown = roles.iter().filter(|role| role.role == "unknown");
     unknown
+        // Klartext `M138 A C` names axes and moves none.
+        .filter(|role| !role.token.value_text.as_deref().unwrap_or("").is_empty())
         .filter(|role| !modal::is_assignment(&role.token))
         .filter_map(|role| {
             let zeros = |digits: &str| digits.chars().all(|c| c == '0');
