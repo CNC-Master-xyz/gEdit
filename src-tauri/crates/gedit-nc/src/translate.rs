@@ -1375,7 +1375,7 @@ impl<'a> Run<'a> {
     /// v1.2.0 (FZ-5): the lines below a selection, read for the rotary axes and for the
     /// return level of drilling cycles.
     fn walk_below(&mut self, state: Option<LineState>, following: Option<&[String]>, first: i64) {
-        if self.level_below(state.clone(), following, first) {
+        if self.level_below(state, following, first) {
             return;
         }
         if self.pending_rotary.is_empty() {

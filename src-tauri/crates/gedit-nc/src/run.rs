@@ -2004,7 +2004,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         }
         if self.selection && !self.blocks.is_empty() {
             self.settle_returned();
-            self.end_selection(state.clone());
+            self.end_selection(state);
             self.settle_ways();
             self.look_behind(state);
         }
@@ -3242,7 +3242,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
                     .iter()
                     .any(|role| role.role == "point" && role.axis.as_deref() == Some(*axis))
         };
-        if !PLANE.iter().all(|axis| writes(&axis)) {
+        if !PLANE.iter().all(|axis| writes(axis)) {
             self.plunge_goes_on = Some(true);
         } else if !geom::may_not_run(step) {
             self.plunge_goes_on = Some(false);
