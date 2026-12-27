@@ -1949,6 +1949,8 @@ so `G54 G0 X5. Y5.` / `G55` / `G0 X20.` is refused (`position-unknown`), in a se
 program, and the row names the line that sets the zero point: write X and Y in the first move behind it.
 Mirror in X needs X only: `G0 X20.` is mirrored there, but `G0 Y20.`, an arc, a distance or a plunge in
 front of the first X is refused. Selecting the same zero point again (`G54` behind `G54`) changes nothing.
+A loop that changes the zero point and comes back to a block that writes only one axis (`WHILE` / `G1 Y9.` /
+`G55` / `END1`) is refused at the line that goes back.
 Klartext also needs a new `CC` behind the new zero point. When only the lines above the selection shift the
 zero point by an amount (`G52 X10.`), a selection that starts with a distance or an arc is changed as it is
 written, with the warning `shift-above`.

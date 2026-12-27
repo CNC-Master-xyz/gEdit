@@ -397,6 +397,9 @@ pub const UNKNOWN_ABOVE: &str = "outside the selection: ";
 /// In front of `line|axes` in the detail of a `position-unknown`: the line sets the zero
 /// point, and no block since has written the axes.
 pub const OLD_ZERO: &str = "from another zero point: ";
+/// In front of `line|axes|block` in the detail of a `position-unknown` at a jump back: the line sets
+/// the zero point, and the block that runs again needs the axes from in front of it.
+pub const ZERO_AGAIN: &str = "again behind another zero point: ";
 /// In front of the line that leaves the tool where the first block of a selection moves it along Z,
 /// in the detail of a `selection-start`: that point is not moved with the selection.
 pub const UNMOVED_POINT: &str = "along Z at the point of ";
@@ -468,6 +471,13 @@ pub fn way_text(item: &Refusal) -> Option<String> {
             }
             Some(format!(
                 "{line} sets the zero point, and behind it no block that always runs writes {axes}. The value above it can count from another zero point, so gEdit cannot tell where the tool stands here. Write {axes} as a position in this block, or in a move behind the new zero point"
+            ))
+        }
+        "position-unknown" if detail.starts_with(ZERO_AGAIN) => {
+            let (rest, block) = detail.strip_prefix(ZERO_AGAIN)?.rsplit_once('|')?;
+            let (line, axes) = rest.rsplit_once('|')?;
+            Some(format!(
+                "the program goes back from here, and {line} has set the zero point by then. Line {block} runs again and does not write {axes}, and no block behind the new zero point that always runs has written {axes}, so gEdit cannot tell where the tool stands there. Write {axes} as a position in line {block}"
             ))
         }
         "position-unknown" => {

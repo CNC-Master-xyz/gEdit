@@ -1788,6 +1788,9 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     shifted: bool,
     /// The axes whose value was written under another zero point, and the block that changed it.
     old_zero: BTreeMap<&'static str, String>,
+    /// By line: the axes a block uses and does not write, and those it surely writes, for a jump
+    /// back behind another zero point.
+    zero_uses: Vec<(i64, Vec<&'static str>, Vec<&'static str>)>,
     /// The last block that sets the zero point.
     zero_line: Option<(i64, String)>,
     /// The lines the program also comes to from somewhere else than the line above.
@@ -1884,6 +1887,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             system: None,
             shifted: false,
             old_zero: BTreeMap::new(),
+            zero_uses: Vec::new(),
             zero_line: None,
             met: HashSet::new(),
             plane_above: None,
@@ -3181,18 +3185,26 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         }
         let moves = self.plane_move(step, roles);
         let cuts = self.plunges(step, roles);
+        self.judge_zero_again(step, block, written);
         if !moves && !cuts {
             return;
         }
         let starts = step.arc.is_some() || arc_event(step);
         let writes = |axis: &str| {
-            !starts
-                && (step.polar.is_some()
-                    || roles.iter().any(|role| {
-                        matches!(role.role, "point" | "cycle-position")
-                            && role.axis.as_deref() == Some(axis)
-                    }))
+            step.polar.is_some()
+                || roles.iter().any(|role| {
+                    matches!(role.role, "point" | "cycle-position")
+                        && role.axis.as_deref() == Some(axis)
+                })
         };
+        let axes = if self.lathe_z { &["Z"][..] } else { &PLANE };
+        let (wrote, _): (Vec<&str>, Vec<&str>) = axes
+            .iter()
+            .partition(|axis| writes(axis) && !geom::may_not_run(step));
+        let used = axes.iter().filter(|axis| starts || !writes(axis));
+        self.zero_uses
+            .push((step.line, used.copied().collect(), wrote));
+        let writes = |axis: &str| !starts && writes(axis);
         let mut open = self.old_zero.iter().filter(|(axis, _)| !writes(axis));
         let Some((_, line)) = open.next() else {
             return;
@@ -3211,6 +3223,35 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             block.refuse("position-unknown", written, &detail);
         } else {
             self.note_plunge(step, "position-unknown", detail);
+        }
+    }
+
+    /// The program goes back from the block, and a block that runs again starts from an axis that
+    /// was last written under another zero point.
+    fn judge_zero_again(&self, step: &Step<'a>, block: &mut RunBlock, written: &str) {
+        let backs = step.flow.iter().filter(|event| event.kind == "reentry");
+        for event in backs {
+            let mut open: Vec<&str> = self.old_zero.keys().copied().collect();
+            let from = self
+                .zero_uses
+                .partition_point(|(line, _, _)| *line < event.line);
+            for (line, uses, wrote) in &self.zero_uses[from..] {
+                if open.is_empty() {
+                    break;
+                }
+                let needs: Vec<&str> = open
+                    .iter()
+                    .copied()
+                    .filter(|axis| uses.contains(axis))
+                    .collect();
+                if let Some(change) = needs.first().and_then(|axis| self.old_zero.get(axis)) {
+                    let axes = needs.join(" and ");
+                    let detail = format!("{}{change}|{axes}|{line}", geom::ZERO_AGAIN);
+                    block.refuse("position-unknown", written, &detail);
+                    return;
+                }
+                open.retain(|axis| !wrote.contains(axis));
+            }
         }
     }
 

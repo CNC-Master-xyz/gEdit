@@ -3377,3 +3377,30 @@ fn a_retract_by_a_distance_refuses_the_first_move_without_z() {
     let answer = run(KLARTEXT, "translate z", &lines, Some((3, 5)));
     assert_eq!(answer.changed, ["3: L Z-4 F200"], "{:?}", answer.findings);
 }
+
+/// The second pass of a loop starts behind `G55`: X is still the one of `G54` there.
+#[test]
+fn a_loop_that_comes_back_behind_another_zero_point_is_refused() {
+    let start = "G17 G21 G90 G54 G0 X30. Y7. Z50.";
+    let while_loop = [start, "WHILE[#1LT3]DO1", "G1 Y9.", "G55", "END1", "M30"];
+    let jump = [start, "N5 G1 Y9.", "G55", "IF[#1LT3]GOTO5", "M30"];
+    let said = "has set the zero point by then. Line";
+    for name in ["mirror", "rotate"] {
+        let expected = (5, "position-unknown", said);
+        leaves(MILL, name, &while_loop, None, expected);
+        let expected = (4, "position-unknown", said);
+        leaves(MILL, name, &jump, None, expected);
+        // Behind `G55` the loop writes both axes before it goes back.
+        let written = [
+            start,
+            "WHILE[#1LT3]DO1",
+            "G1 Y9.",
+            "G55",
+            "G0 X30. Y7.",
+            "END1",
+            "M30",
+        ];
+        let answer = run(MILL, name, &written, None);
+        assert!(!answer.changed.is_empty(), "{name}: {:?}", answer.findings);
+    }
+}
