@@ -1965,7 +1965,16 @@ it now goes sideways too, as a ramp: a warning (`sideways`) says so and names th
 and Y above. Start the selection at that line to keep the plunge straight. Translate never
 adds a diameter word. After a subprogram call, a cycle, a tool change (also a lone `T`), a
 work offset, a tool length compensation or a lone `D`/`H`, the position is not known as a
-number and the block is refused as before. A **cycle that runs while the tool axis still
+number and the block is refused as before.
+
+Behind a retract that gEdit does not follow, the tool is not at the last Z of the program: Klartext `M140 MB`
+and `PLANE` with `MB` or `MOVE`, a tool change that is a move (Brother `M6`, `G100`), a return without axis
+words (`G28`, `G30 P2`), Sinumerik `G74 Z1=0`, `G75 Z1=0` and `CYCLE800` with a retraction. Translate adds no
+Z there: the first move stays as written, and the next block that writes Z is shifted. When it cannot
+tell whether the block takes Z away (`M6` on another control, a measurement), or when the first move is a
+distance in Z, it refuses and names the line of the retract.
+
+A **cycle that runs while the tool axis still
 stands at the level of the lines above** is refused too (`G98` and `G99` alike): start the
 selection at the move that goes to the level, or include it.
 

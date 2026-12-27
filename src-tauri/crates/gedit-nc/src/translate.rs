@@ -2247,6 +2247,8 @@ impl<'a> Run<'a> {
         };
         let (point, distance) = (writes("point"), writes("point-inc"));
         self.follow_retract(step, point);
+        let starts = self.outside.as_ref().is_some_and(|out| out.contains("Z"));
+        self.reopened |= starts && self.retracted.is_some();
         let Some(retract) = self.retracted.as_ref().filter(|_| self.reopened) else {
             return;
         };
@@ -2293,8 +2295,9 @@ impl<'a> Run<'a> {
     /// Whether the block takes Z to a height the program does not write, although the positions of
     /// the program go on with the one before, and whether that is certain. It is for a tool change
     /// that is a motion (Brother `M6`, `G100`), a machine position without an axis word gEdit
-    /// reads (`G30 P2`, Sinumerik `G74 Z1=0`), and the Klartext retracts `M140` and `PLANE ... MB`
-    /// or `MOVE`; what another `M6` does with Z is up to the machine.
+    /// reads (`G30 P2`, Sinumerik `G74 Z1=0`), the Klartext retracts `M140` and `PLANE ... MB`
+    /// or `MOVE`, and `CYCLE800` with a retraction in its first value (1 to 5). What another `M6`
+    /// or a measurement (Haas `G37`) does with Z is up to the machine.
     fn retracts(&self, step: &Step<'a>) -> Option<bool> {
         path::position(&step.after, "Z")?;
         let word = |names: &[&str]| {
@@ -2308,13 +2311,48 @@ impl<'a> Run<'a> {
             if entry.get("group").as_str() == Some("tool") {
                 return Some(false);
             }
+            if modal::axis_words_of(entry) == Some("machine") {
+                return Self::machine_z(step, entry);
+            }
+            if code == "CYCLE800" {
+                let text: String = step.tokens.iter().map(|t| &*t.text).collect();
+                let first = text.split_once('(')?.1.split([',', ')']).next()?.trim();
+                return match first.parse::<i64>() {
+                    Ok(way) => (way != 0).then_some(true),
+                    Err(_) => (!first.is_empty()).then_some(false),
+                };
+            }
             let away = trigger.is_some_and(|trigger| trigger.is_match(&chars))
-                || modal::axis_words_of(entry) == Some("machine")
                 || code == "M140"
                 || (code.starts_with("PLANE") && word(&["MB", "MOVE"]));
             away.then_some(true)
         });
         found.max()
+    }
+
+    /// Whether a block in machine coordinates that leaves Z as the program has it takes Z away: it
+    /// names a machine axis (`Z1=0`), or it is a return that names no axis at all. `G75 X1=0` does
+    /// not move Z, and neither does a lone `G53`.
+    fn machine_z(step: &Step<'a>, entry: &Json) -> Option<bool> {
+        let axis = |token: &Token| {
+            let mut chars = token.text.trim().chars().map(|c| c.to_ascii_uppercase());
+            let first = chars.next().filter(|c| "XYZABCUVW".contains(*c))?;
+            let next = chars.next().unwrap_or('=');
+            (!next.is_alphabetic()).then_some(first)
+        };
+        let words = step.tokens.iter().filter(|t| t.kind != Kind::Comment);
+        let named: BTreeSet<char> = words.filter_map(axis).collect();
+        if !named.is_empty() {
+            return named.contains(&'Z').then_some(true);
+        }
+        let mut params = entry_params(Some(entry)).into_iter();
+        if params.any(|p| p.get("address").as_str() == Some("Z")) {
+            return Some(true);
+        }
+        let measures = ["G35", "G36", "G37", "G136"];
+        measures
+            .contains(&text_or_empty(entry.get("code")).as_str())
+            .then_some(false)
     }
 
     /// v1.2.0 (D4): whether a cycle run now starts at a level the lines above left the tool at.
@@ -2674,7 +2712,7 @@ fn own_text(refusal: &Refusal) -> Option<String> {
     }
     if let Some(from) = refusal.detail.strip_prefix(RETRACT) {
         return Some(format!(
-            "behind {from} the height of Z is not in the program, and this block can start from there. Write Z as a position in this block"
+            "behind {from} the tool can stand at a height in Z that is not in the program, and this block can start from there. Write Z as a position in this block"
         ));
     }
     if refusal.reason == "selection-start" && refusal.detail == CONTOUR_START {

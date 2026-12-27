@@ -1497,7 +1497,7 @@ fn no_z_is_added_behind_a_retract_when_the_first_block_may_be_skipped() {
         assert_eq!(lines, ["3", "6"], "{retract}: {:?}", answer.changed);
     }
     // A distance from there, and a tool change that may be skipped too: the block has to write Z.
-    let says = "the height of Z is not in the program";
+    let says = "at a height in Z that is not in the program";
     let program = brother(&["/X30.", "T2 M6", "G91 G0 Z-5.", "G90 G0 Z5."]);
     let expected = (5, "selection-start", says);
     leaves(BROTHER, "translate z", &program, Some((3, 6)), expected);
@@ -1509,7 +1509,7 @@ fn no_z_is_added_behind_a_retract_when_the_first_block_may_be_skipped() {
     let moved = ["4: /G43 H2 Z51.", "6: G0 Z6."];
     assert_eq!(answer.changed, moved, "{:?}", answer.findings);
     let program = brother(&["T2 M6", "/G43 H2 Z50.", "/X30.", "G0 X9. Y9.", "G0 Z5."]);
-    let above = (6, "selection-start", says);
+    let above = (5, "selection-start", says);
     leaves(BROTHER, "translate z", &program, Some((5, 7)), above);
     // Another way that comes in below the first move.
     let program = brother(&[
@@ -2912,4 +2912,80 @@ fn the_first_move_behind_a_selection_that_takes_its_end_is_named() {
     let turning = ["G18 G90 G0 X30. Z5.", "G1 Z-20. F.1", "X40.", "M30"];
     let said = warned(LATHE, "translate z", &turning);
     assert!(said.is_some_and(|(line, _)| line == 3));
+}
+
+/// Behind a retract that gEdit does not follow the tool is not at the last Z of the program.
+#[test]
+fn no_z_is_added_behind_a_retract_above_the_selection() {
+    let iso = ["G17 G90 G0 X0. Y0. Z50.", "", "G0 X9. Y9.", "G0 Z5.", "M30"];
+    let klartext = [
+        "TOOL CALL 1 Z S3000\nL X+0 Y+0 Z+50 R0 FMAX",
+        "",
+        "L X+9 Y+9 R0 FMAX",
+        "L Z+5 R0 FMAX",
+        "M30",
+    ];
+    let program = |entry: &str, retract: &'static str| -> Vec<&'static str> {
+        let mut lines = if entry == KLARTEXT { klartext } else { iso };
+        lines[1] = retract;
+        lines.iter().flat_map(|line| line.split('\n')).collect()
+    };
+    let swivel = "CYCLE800(1,\"T\",0,57,0,0,0,0,0,0,0,0,0,-1)";
+    for (entry, retract) in [
+        (BROTHER, "T2 M6"),
+        (BROTHER, "G100 T2"),
+        (BROTHER, "G30 P2"),
+        (MILL, "G91 G28\nG90"),
+        (HAAS, "G28"),
+        (MAZAK, "G30 P2"),
+        (KLARTEXT, "L M140 MB MAX"),
+        (KLARTEXT, "PLANE RESET TURN MB MAX FMAX"),
+        (SINUMERIK, "G74 Z1=0"),
+        (SINUMERIK, "G75 X1=0 Z1=0 FP=2"),
+        (SINUMERIK, swivel),
+    ] {
+        let lines = program(entry, retract);
+        let to = lines.len() - 1;
+        let answer = run(entry, "translate z", &lines, Some((to - 1, to)));
+        assert_eq!(answer.changed.len(), 1, "{retract}: {:?}", answer.findings);
+        assert!(answer.changed[0].starts_with(&to.to_string()), "{retract}");
+        // The retract may stand in the selection, above its first move.
+        let answer = run(entry, "translate z", &lines, Some((to - 2, to)));
+        assert_eq!(answer.changed.len(), 1, "{retract}: {:?}", answer.findings);
+    }
+    // Nothing that takes Z away: the word is added as before.
+    let still = "CYCLE800(0,\"T\",0,57,0,0,0,0,0,0,0,0,0,-1)";
+    for (entry, block) in [
+        (MILL, "G91 G28 X0. Y0.\nG90"),
+        (MILL, "G53"),
+        (SINUMERIK, "G74 X1=0 Y1=0"),
+        (SINUMERIK, still),
+        (KLARTEXT, "PLANE RESET STAY"),
+    ] {
+        let lines = program(entry, block);
+        let to = lines.len() - 1;
+        let answer = run(entry, "translate z", &lines, Some((to - 1, to)));
+        assert_eq!(answer.changed.len(), 2, "{block}: {:?}", answer.findings);
+    }
+    // Up to the machine, or to a variable: the row names the line.
+    let open = "CYCLE800(R1,\"T\",0,57,0,0,0,0,0,0,0,0,0,-1)";
+    for (entry, block) in [(MILL, "T2 M6"), (HAAS, "G37"), (SINUMERIK, open)] {
+        let lines = program(entry, block);
+        let answer = run(entry, "translate z", &lines, Some((3, 4)));
+        assert!(answer.changed.is_empty(), "{block}");
+        assert!(
+            answer.findings[0].2.contains("behind line 2 ("),
+            "{:?}",
+            answer.findings
+        );
+    }
+    let lines = [
+        "G17 G90 G0 X0. Y0. Z50.",
+        "T2 M6",
+        "G91 G0 Z-5.",
+        "G90 G0 Z5.",
+        "M30",
+    ];
+    let expected = (3, "selection-start", "behind line 2 (T2 M6)");
+    leaves(BROTHER, "translate z", &lines, Some((3, 4)), expected);
 }
