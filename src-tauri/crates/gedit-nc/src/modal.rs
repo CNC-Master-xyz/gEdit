@@ -1915,7 +1915,9 @@ impl<'a> ModalInterpreter<'a> {
     /// Rule 16: marks the words of the line that a code of its block owns. A word under an
     /// address the owner in force names is owned (and is no code itself); a code whose entry
     /// owns words becomes the owner for the rest of the block, and with `ownWordsBefore` of the
-    /// words in front of it on its line too (Fagor `S45 M19`).
+    /// words in front of it on its line too (Fagor and Sinumerik `S45 M19`: on Sinumerik M19
+    /// stands alone with its S in the block, 840C programming guide 2001, p. 82, and the order
+    /// Siemens advises has S in front of M, 840D sl/828D Fundamentals 2013, p. 38).
     fn mark_owned(&mut self, tokens: &[Token]) {
         let mut owned = HashMap::new();
         let mut owner = self.block_owner;

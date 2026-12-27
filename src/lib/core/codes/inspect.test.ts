@@ -871,6 +871,7 @@ describe('the angle behind an oriented spindle', () => {
     ['fagor-8065', 'M19 S45', 'Spindle angle in degrees'],
     ['fagor-8065', 'S45 M19', 'Spindle angle in degrees'],
     ['sinumerik-mill', 'M19 S45', 'Spindle angle in degrees, on older controls'],
+    ['sinumerik-mill', 'S45 M19', 'Spindle angle in degrees, on older controls'],
   ])('%s: %s', (profile, line, label) => {
     const r = inspectBlock(doc(`S1000 M3\n${line}`, 2), viewOf(profile), null, null);
     expect(row(r, 'S45').meaning).toBe(label);

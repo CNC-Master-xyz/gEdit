@@ -998,6 +998,7 @@ describe('the angle behind an oriented spindle', () => {
     ['fagor-8065', 'S45 M19', 'S45'],
     ['fagor-8065', 'M19 S1=45', 'S1='],
     ['sinumerik-mill', 'M19 S2=45', 'S2='],
+    ['sinumerik-mill', 'S45 M19', 'S45'],
   ])('%s: %s', (profile, line, at) => {
     const { cp, db } = viewOf(profile);
     expect(hoverAt(line, line.indexOf(at), cp, db, t)?.markdown).toContain('Spindle angle in degrees');
