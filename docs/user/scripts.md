@@ -1985,7 +1985,9 @@ and `PLANE` with `MB` or `MOVE`, a tool change that is a move (Brother `M6`, `G1
 words (`G28`, `G30 P2`), Sinumerik `G74 Z1=0`, `G75 Z1=0` and `CYCLE800` with a retraction. Translate adds no
 Z there: the first move stays as written, and the next block that writes Z is shifted. When it cannot
 tell whether the block takes Z away (`M6` on another control, a measurement), or when the first move is a
-distance in Z, it refuses and names the line of the retract.
+distance in Z, it refuses and names the line of the retract. The same behind a retract by a distance (`M140 MB+50`, `PLANE RESET TURN MB50`, `G100 T2` and then
+`G91 G0 Z-100.`): the height it leaves is not in the program. A drilling cycle or a call that comes after the
+retract moves Z again, so the retract does not count any longer.
 
 A **cycle that runs while the tool axis still
 stands at the level of the lines above** is refused too (`G98` and `G99` alike): start the

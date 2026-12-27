@@ -3341,3 +3341,39 @@ fn a_plunge_names_the_line_to_start_at_only_where_one_can_start_there() {
         }
     }
 }
+
+/// `MB+50` is a distance from the height above, and so is `G91 G0 Z-100.` behind a tool change.
+#[test]
+fn a_retract_by_a_distance_refuses_the_first_move_without_z() {
+    let tool = "TOOL CALL 1 Z S3000\nL X+0 Y+7 Z+50 R0 FMAX";
+    let line = "L X+0 Y+20 F200\nL Z-5\nL X+30\nM30";
+    let mill = "G17 G90 G54 G0 X0. Y7. Z50.";
+    let cut = "G1 X0. Y20. F200.\nZ-5.\nX30.\nM30";
+    let swivel = "CYCLE800(5,\"T\",0,57,0,0,0,0,0,0,0,0,0,-1)";
+    for (entry, start, above, below) in [
+        (KLARTEXT, tool, "L M140 MB+50", line),
+        (KLARTEXT, tool, "L M140 MB Q1", line),
+        (KLARTEXT, tool, "PLANE RESET TURN MB50 FMAX", line),
+        (BROTHER, mill, "G100 T2\nG91 G0 Z-100.\nG90", cut),
+        (SINUMERIK, mill, swivel, cut),
+    ] {
+        let retract = above.lines().next().unwrap_or_default();
+        let named = format!("behind line {} ({retract})", start.lines().count() + 1);
+        let text = format!("{start}\n{above}\n{below}");
+        let lines: Vec<&str> = text.lines().collect();
+        let to = lines.len() - 1;
+        let expected = (to as i64 - 2, "selection-start", named.as_str());
+        leaves(entry, "translate z", &lines, Some((to - 2, to)), expected);
+    }
+    // With a Z of the selection in front of it, nothing above counts.
+    let lines = [
+        "TOOL CALL 1 Z S3000",
+        "L X+0 Y+7 Z+50 R0 FMAX",
+        "L Z-5 F200",
+        "L M140 MB+50",
+        "L X+9 R0 FMAX",
+        "M30",
+    ];
+    let answer = run(KLARTEXT, "translate z", &lines, Some((3, 5)));
+    assert_eq!(answer.changed, ["3: L Z-4 F200"], "{:?}", answer.findings);
+}

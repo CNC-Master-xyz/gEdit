@@ -2306,6 +2306,9 @@ impl<'a> Run<'a> {
         if self.retracted.is_none() {
             return;
         }
+        let above = step.line < self.selected.0;
+        let z = |read: &path::WordRead| read.axis == "Z" && read.incremental == Some(true);
+        let distance = step.kind == "move" && step.reads.iter().any(z);
         // A cycle and a called program move Z themselves: the tool is not up there any longer.
         let cycle = step.cycle.as_deref().is_some_and(|cycle| !cycle.is_empty());
         if cycle || (self.retracts(step).is_none() && self.calls_program(step)) {
@@ -2314,7 +2317,7 @@ impl<'a> Run<'a> {
                 return;
             }
             self.open_retract();
-        } else if self.starts_unknown_cycle(step) {
+        } else if self.starts_unknown_cycle(step) || (above && distance) {
             self.open_retract();
         }
         let Some(retract) = self.retracted.as_mut().filter(|_| writes) else {
@@ -2354,7 +2357,7 @@ impl<'a> Run<'a> {
     /// the program go on with the one before, and whether that is certain. It is for a tool change
     /// that is a motion (Brother `M6`, `G100`), a machine position without an axis word gEdit
     /// reads (`G30 P2`, Sinumerik `G74 Z1=0`), the Klartext retracts `M140` and `PLANE ... MB`
-    /// or `MOVE`, and `CYCLE800` with a retraction in its first value (1 to 5). What another `M6`
+    /// or `MOVE` (certain with `MB MAX` only), and `CYCLE800` with a retraction in its first value (1 to 5). What another `M6`
     /// or a measurement (Haas `G37`) does with Z is up to the machine.
     fn retracts(&self, step: &Step<'a>) -> Option<bool> {
         path::position(&step.after, "Z")?;
@@ -2376,14 +2379,17 @@ impl<'a> Run<'a> {
                 let text: String = step.tokens.iter().map(|t| &*t.text).collect();
                 let first = text.split_once('(')?.1.split([',', ')']).next()?.trim();
                 return match first.parse::<i64>() {
-                    Ok(way) => (way != 0).then_some(true),
+                    // 5 is a distance along the tool.
+                    Ok(way) => (way != 0).then_some(way != 5),
                     Err(_) => (!first.is_empty()).then_some(false),
                 };
             }
-            let away = trigger.is_some_and(|trigger| trigger.is_match(&chars))
-                || code == "M140"
-                || (code.starts_with("PLANE") && word(&["MB", "MOVE"]));
-            away.then_some(true)
+            if code == "M140" || (code.starts_with("PLANE") && word(&["MB", "MOVE"])) {
+                // `MB+50` is a distance from the height above.
+                return Some(word(&["MAX"]));
+            }
+            let change = trigger.is_some_and(|trigger| trigger.is_match(&chars));
+            change.then_some(true)
         });
         found.max()
     }
