@@ -92,6 +92,7 @@ export function createDocumentStore(deps: DocumentStoreDeps): DocumentStore {
 
   const list = writable<DocMeta[]>(items);
   const activeId = writable<DocId | null>(current);
+  const activations = writable(0);
   const active: Readable<DocMeta | null> = derived([list, activeId], ([$list, $activeId]) =>
     $activeId === null ? null : ($list.find((d) => d.id === $activeId) ?? null),
   );
@@ -115,6 +116,7 @@ export function createDocumentStore(deps: DocumentStoreDeps): DocumentStore {
     list: { subscribe: list.subscribe },
     activeId: { subscribe: activeId.subscribe },
     active,
+    activations: { subscribe: activations.subscribe },
 
     all(): DocMeta[] {
       return items;
@@ -138,7 +140,10 @@ export function createDocumentStore(deps: DocumentStoreDeps): DocumentStore {
       };
       const at = clamp(o?.index ?? items.length, 0, items.length);
       publish([...items.slice(0, at), doc, ...items.slice(at)]);
-      if (o?.activate !== false) setActive(id);
+      if (o?.activate !== false) {
+        setActive(id);
+        activations.update((n) => n + 1);
+      }
       return id;
     },
 
@@ -175,6 +180,7 @@ export function createDocumentStore(deps: DocumentStoreDeps): DocumentStore {
     activate(id: DocId): void {
       if (indexOf(id) < 0) return;
       setActive(id);
+      activations.update((n) => n + 1);
     },
 
     move(id: DocId, toIndex: number): void {

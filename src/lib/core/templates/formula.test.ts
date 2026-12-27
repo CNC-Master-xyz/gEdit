@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { hasKey } from '$lib/i18n';
-import { checkFormula, evaluateFormulas, FORMULA_LIMITS, parseFormula } from './formula';
+import { checkFormula, evaluateFormula, evaluateFormulas, FORMULA_LIMITS, parseFormula } from './formula';
 import { loadTemplates } from './load';
 import type { TemplateDef, TemplateParam } from './types';
 
@@ -398,5 +398,43 @@ describe('P3b fix code: long typed numbers', () => {
     expect(evaluateFormulas(tpl('a * b'), { a: '0.5', b: '0.5' }).values.f).toBe('0.25');
     expect(evaluateFormulas(tpl('a - a'), { a: '12.340' }).values.f).toBe('0');
     expect(evaluateFormulas(tpl('a / 4'), { a: '100' }).values.f).toBe('25');
+  });
+});
+
+describe('evaluateFormula: one formula against a source of names (the calculator)', () => {
+  function run(text: string, names: Record<string, string | null> = {}, decimals?: number) {
+    const parsed = parseFormula(text);
+    if ('error' in parsed) throw new Error(parsed.error);
+    const map = new Map(Object.entries(names));
+    return evaluateFormula(parsed, (name) => map.get(name), decimals === undefined ? {} : { decimals });
+  }
+
+  it('is exact on decimal text and reads the names from the source', () => {
+    expect(run('0.1 + 0.2')).toEqual({ ok: true, value: '0.3' });
+    expect(run('r1 * 2 - x', { r1: '1.25', x: '-0.05' })).toEqual({ ok: true, value: '2.55' });
+  });
+
+  it('keeps 15 significant digits, never cuts a whole part, and rounds to decimals when asked', () => {
+    expect(run('1 / 3')).toEqual({ ok: true, value: '0.333333333333333' });
+    expect(run('1 / 3 * 3')).toEqual({ ok: true, value: '1' });
+    expect(run('1 / 30000')).toEqual({ ok: true, value: '0.0000333333333333333' });
+    expect(run('999999999 + 0.123456789')).toEqual({ ok: true, value: '999999999.123457' });
+    expect(run('2 / 3', {}, 3)).toEqual({ ok: true, value: '0.667' });
+    expect(run('-2.5', {}, 0)).toEqual({ ok: true, value: '-3' });
+    expect(run('-0.001', {}, 2)).toEqual({ ok: true, value: '0' });
+  });
+
+  it('tells an unknown name from an empty one, and names it', () => {
+    expect(run('a + b', { a: '1' })).toEqual({ ok: false, reason: 'unknownName', params: { name: 'b' } });
+    expect(run('a + b', { a: '1', b: '' })).toEqual({ ok: false, reason: 'empty', params: { name: 'b' } });
+    expect(run('a + b', { a: '1', b: null })).toEqual({ ok: false, reason: 'empty', params: { name: 'b' } });
+    expect(run('constructor')).toEqual({ ok: false, reason: 'unknownName', params: { name: 'constructor' } });
+  });
+
+  it('answers the errors of a formula parameter by reason', () => {
+    expect(run('1 / 0')).toMatchObject({ ok: false, reason: 'divisionByZero' });
+    expect(run('sqrt(-4)')).toEqual({ ok: false, reason: 'outOfRange', params: { fn: 'sqrt', value: '-4' } });
+    expect(run('a * a', { a: '99999' })).toMatchObject({ ok: false, reason: 'tooLarge' });
+    expect(run('a', { a: '12mm' })).toEqual({ ok: false, reason: 'notANumber', params: { param: 'a' } });
   });
 });

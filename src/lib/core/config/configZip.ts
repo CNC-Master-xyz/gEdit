@@ -9,7 +9,7 @@ import type { ConfigImportGroup, ConfigImportPreview, ConfigRefusalReason } from
 export const MACHINE_SPECIFIC_KEYS: readonly string[] = ['scripts.python', 'scripts.folders'];
 
 /** The groups that always exist, in the order the preview lists them; a package is `package:<name>`, after these. */
-export const FIXED_GROUPS = ['settings', 'keys', 'machines', 'profiles', 'codes', 'scripts'] as const;
+export const FIXED_GROUPS = ['settings', 'keys', 'machines', 'materials', 'profiles', 'codes', 'scripts'] as const;
 
 /** Every reason Rust can refuse with, in the order of the enum in `configzip.rs` (a test holds the two together). */
 export const CONFIG_REFUSAL_REASONS: readonly ConfigRefusalReason[] = [

@@ -15,6 +15,10 @@ import { commands } from '$lib/app/registry/commands';
 import { panels } from '$lib/app/registry/panels';
 import { ribbon } from '$lib/app/registry/ribbon';
 import { statusItems } from '$lib/app/registry/statusItems';
+import { calculator } from '$lib/app/calculator';
+import { calculatorCards } from '$lib/app/calculatorCards';
+import { calculatorContext } from '$lib/app/calculatorContext';
+import { calculatorLink } from '$lib/app/calculatorLink';
 import { compare } from '$lib/app/compare';
 import { dialogs } from '$lib/app/dialogs';
 import { external } from '$lib/app/external';
@@ -40,6 +44,8 @@ import { docs } from '$lib/stores/documents';
 import { fileMemory } from '$lib/stores/fileMemory';
 import { layout } from '$lib/stores/layout';
 import { machines } from '$lib/stores/machines';
+import { materials } from '$lib/stores/materials';
+import { pages } from '$lib/stores/pages';
 import { profiles } from '$lib/stores/profiles';
 import { recent } from '$lib/stores/recent';
 import { results } from '$lib/stores/results';
@@ -85,4 +91,10 @@ export const ctx: AppContext = {
   print,
   userKeys,
   packages: userConfig.packages,
+  pages,
+  calculator,
+  calculatorCards,
+  calculatorLink,
+  calculatorContext,
+  materials,
 };

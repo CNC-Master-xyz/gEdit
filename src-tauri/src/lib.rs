@@ -9,6 +9,7 @@
 //! - [`atomic`] — crash-safe writes for the app's own small JSON files
 //! - [`config`] — `settings.json`
 //! - [`machines`] — `machines.json`: the user's machine configurations (M6)
+//! - [`materials`] — `materials.json`: the materials table of the calculator
 //! - [`quit`] — the macOS quit guard (M6)
 //! - [`backup`] — the copy made before a save overwrites a file (M7)
 //! - [`recovery`] — crash-recovery snapshots of unsaved documents (M7)
@@ -47,6 +48,7 @@ mod files;
 mod folders;
 mod keybindings;
 mod machines;
+mod materials;
 #[cfg(target_os = "macos")]
 mod menu;
 mod open_requests;
@@ -160,6 +162,10 @@ pub fn run() {
             machines::machines_save,
             machines::machines_replace,
             machines::machines_open_file,
+            materials::materials_load,
+            materials::materials_save,
+            materials::materials_replace,
+            materials::materials_open_file,
             quit::quit_guard_set_dirty,
             backup::files_backup,
             channels::channel_siblings,

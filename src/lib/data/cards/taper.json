@@ -1,0 +1,37 @@
+{
+  "$version": 1,
+  "id": "taper",
+  "title": "Taper",
+  "group": "geometry",
+  "order": 30,
+  "note": "The angle is the one between the slope and the axis, half of the full angle of the cone. Program the change in X as a diameter or as a radius, as your machine reads X.",
+  "fields": [
+    { "id": "d1", "label": "Large diameter", "unit": { "mm": "mm", "inch": "in" }, "min": 0 },
+    { "id": "d2", "label": "Small diameter", "unit": { "mm": "mm", "inch": "in" }, "min": 0 },
+    { "id": "l", "label": "Length along the axis", "unit": { "mm": "mm", "inch": "in" }, "min": 0 },
+    { "id": "a", "label": "Angle to the axis", "unit": "°", "decimals": 3 }
+  ],
+  "result": "a",
+  "solve": {
+    "any": {
+      "a": "atan((d1 - d2) / 2 / l)",
+      "l": "(d1 - d2) / 2 / tan(a)",
+      "d1": "d2 + 2 * l * tan(a)",
+      "d2": "d1 - 2 * l * tan(a)"
+    }
+  },
+  "outputs": [
+    { "id": "full", "label": "Full angle of the cone", "unit": "°", "decimals": 3 },
+    { "id": "xd", "label": "Change in X, as a diameter", "unit": { "mm": "mm", "inch": "in" } },
+    { "id": "xr", "label": "Change in X, as a radius", "unit": { "mm": "mm", "inch": "in" } },
+    { "id": "ratio", "label": "Taper 1 to", "decimals": 3 }
+  ],
+  "compute": {
+    "any": {
+      "full": "2 * a",
+      "xd": "d1 - d2",
+      "xr": "(d1 - d2) / 2",
+      "ratio": "l / (d1 - d2)"
+    }
+  }
+}

@@ -19,6 +19,13 @@ import type { Component } from 'svelte';
 import type { Readable } from 'svelte/store';
 import type { UserKeyService } from '$lib/app/keys/userKeys';
 import type { PrintService } from '$lib/app/print';
+import type {
+  CalculatorContextService,
+  CalculatorLinkService,
+  CalculatorService,
+  CardSessionService,
+  MaterialsService,
+} from '$lib/core/calculator/types';
 import type { ChannelMember, ChannelRef, ChannelSet, SyncFinding } from '$lib/core/channels/types';
 import type { CodeDb, CodeEntry, CodeLookup } from '$lib/core/codes/types';
 import type { UserBindings } from '$lib/core/keys/userKeys';
@@ -103,6 +110,12 @@ export interface CommandDef {
   global?: boolean;
   /** Registered as a Monaco editor action; default true. */
   palette?: boolean;
+  /**
+   * Also an entry of the editor's right-click menu: Monaco's menu group (`'9_cutcopypaste'`,
+   * `'navigation'`, or one of its own) and the place in it. Needs `palette` (the entry is the editor
+   * action). The menu and the palette share one label, so such a command is listed by its title alone.
+   */
+  contextMenu?: { group: string; order: number };
   /** Default: always enabled. */
   enabled?: (c: CommandContext) => boolean;
   run: (c: CommandContext, arg?: unknown) => unknown | Promise<unknown>;
@@ -148,6 +161,19 @@ export interface StatusItemDef {
 }
 
 /**
+ * A page: a tab beside the document tabs whose component covers the editor area while it is the
+ * tab on show. It is no document: it has no file, no profile and nothing to save, and the active
+ * document stays what it was. One tab per page.
+ */
+export interface PageDef {
+  id: string;
+  /** i18n key of the tab's title. */
+  title: string;
+  icon?: Component;
+  component: Component;
+}
+
+/**
  * One feature, in `src/lib/contrib/<name>.ts`:
  * `export default { id: '<name>', ... } satisfies Contribution;`
  * See `src/lib/contrib/README.md`.
@@ -158,6 +184,8 @@ export interface Contribution {
   ribbon?: RibbonItemDef[];
   ribbonGroups?: RibbonGroupDef[];
   panels?: PanelDef[];
+  /** Pages that can be opened as a tab (`stores/pages.ts`); registering one opens nothing. */
+  pages?: PageDef[];
   statusItems?: StatusItemDef[];
   /** Default Monaco bindings to drop, e.g. `{ keys: 'F2', command: 'editor.action.rename' }`. */
   keybindingRemovals?: { keys: KeySpec; command: string }[];
@@ -195,6 +223,29 @@ export interface RibbonRegistry {
 export interface PanelRegistry {
   add(p: PanelDef): Disposable;
   readonly panels: Readable<PanelDef[]>;
+}
+
+/** app/registry/pages.ts → `export const pageRegistry: PageRegistry` */
+export interface PageRegistry {
+  /** A duplicate id throws. */
+  add(p: PageDef): Disposable;
+  get(id: string): PageDef | undefined;
+  readonly pages: Readable<PageDef[]>;
+}
+
+/** stores/pages.ts → `export const pages: PageStore`. Which pages are open as tabs, and which one is on show. */
+export interface PageStore {
+  /** The open pages in the order they were opened. */
+  readonly open: Readable<readonly PageDef[]>;
+  /** The page on show, or null while a document is. */
+  readonly activeId: Readable<string | null>;
+  getActiveId(): string | null;
+  /** Opens the page when it is not open, and shows it. False for an id no contribution registered. */
+  show(id: string): boolean;
+  /** Back to the document; the page keeps its tab. */
+  hide(): void;
+  /** Closes the tab. */
+  close(id: string): void;
 }
 
 export interface StatusItemRegistry {
@@ -332,6 +383,12 @@ export interface DocumentStore {
   readonly list: Readable<DocMeta[]>;
   readonly activeId: Readable<DocId | null>;
   readonly active: Readable<DocMeta | null>;
+  /**
+   * Bumps on every `activate` of an open document (also of the one that is active already) and on
+   * every `add` that activates: someone wants to see a document. A document that becomes active
+   * because another one was closed does not bump it. `stores/pages.ts` puts the page away on it.
+   */
+  readonly activations: Readable<number>;
   all(): DocMeta[];
   get(id: DocId): DocMeta | undefined;
   getActiveId(): DocId | null;
@@ -443,6 +500,22 @@ export interface SelectionLines {
   crossesJunction?: true;
 }
 
+/** `selectionRange()`: the primary selection in document lines, with its columns and its text. */
+export interface SelectionRange {
+  docId: DocId;
+  /** 1-based; the columns are 1-based too (UTF-16), the end column one past the last character. */
+  startLine: number;
+  startColumn: number;
+  endLine: number;
+  endColumn: number;
+  /** LF-joined; `''` when nothing is selected (start and end are then the cursor). */
+  text: string;
+  /** The number of selections (1 unless multi-cursor is in use); only the primary one is in the range. */
+  selections: number;
+  /** As `SelectionLines.crossesJunction`. */
+  crossesJunction?: true;
+}
+
 /** monaco/editorService.ts → `export const editor: EditorService` */
 export interface EditorService {
   attach(container: HTMLElement): Promise<void>;
@@ -484,6 +557,8 @@ export interface EditorService {
   reveal(id: DocId, line: number, column?: number): void;
   cursor(): CursorInfo | null;
   selectionLines(): SelectionLines | null;
+  /** The primary selection with its columns and text, or null without an editor or a document. */
+  selectionRange(): SelectionRange | null;
   selectedText(): string;
   triggerAction(actionId: string, payload?: unknown): void;
   /** Fills the find widget's search without showing it, so `findWithArgs` does not seed it from the cursor word. */
@@ -500,6 +575,18 @@ export interface EditorService {
    * one added after an attach does not hear about it and checks `editorInstance()` itself.
    */
   onDidAttach(cb: () => void): Disposable;
+  /**
+   * The editor is asked for: `focus()`, `triggerAction()`, `focusNextGroup()` or `openGroups()`
+   * was called. Heard BEFORE the call does anything, so that a page tab over the editors
+   * (`stores/pages.ts`) goes away and the call reaches an editor that takes the keyboard. A
+   * command that works on the editor through one of these is seen without a line of its own.
+   */
+  onDidRequestEditor(cb: () => void): Disposable;
+  /**
+   * `replaceAll` is about to replace the whole text of a document that has a model (a reload).
+   * `cb` hears it before the text changes; what it returns is called when the new text is there.
+   */
+  onWillReplaceAll(cb: (id: DocId) => (() => void) | void): Disposable;
   /** Escape hatches: only `src/lib/monaco/**` may call these. */
   model(id: DocId): import('$lib/monaco/core').editor.ITextModel | undefined;
   /** P4e: the FOCUSED group's editor (§6.7 rule 2); its model may be a channel pane's. */
@@ -784,6 +871,11 @@ export type DockedRegion = 'left' | 'bottom' | 'right';
 /** stores/layout.ts → `export const layout: LayoutStore` */
 export interface LayoutStore {
   readonly state: Readable<LayoutState>;
+  /**
+   * Goes up each time an overlay panel is asked for, also the one that is on show already
+   * (`state.overlay` does not change then): a page tab over it has to go away.
+   */
+  readonly overlayRequests: Readable<number>;
   show(panelId: string): void;
   hide(region: DockedRegion): void;
   toggle(region: DockedRegion): void;
@@ -1686,6 +1778,13 @@ export interface AppContext {
   userKeys: UserKeyService;
   /** The script packages of the last load with their manifests; null until the first load has asked (`userConfig.packages`). */
   packages: Readable<PackageList | null>;
+  // The calculator, step 1 (docs/planning/calculator.md, "Build plan of step 1")
+  pages: PageStore;
+  calculator: CalculatorService;
+  calculatorCards: CardSessionService;
+  calculatorLink: CalculatorLinkService;
+  calculatorContext: CalculatorContextService;
+  materials: MaterialsService;
 }
 
 /**

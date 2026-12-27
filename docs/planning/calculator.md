@@ -2,7 +2,7 @@
 
 A calculator for machinists that knows the program: it reads values from the program and the state at the cursor, and writes its results back as NC words. It is a full page in a tab of its own and a small panel beside the editor.
 
-> **Status.** Proposed by the owner on 2026-12-26. Designed in this note, not scheduled, not started: no code exists. The owner's decisions of that day are below; what the builder has to settle is in [Open points](#open-points).
+> **Status.** Proposed by the owner on 2026-12-26. **Step 1 is built on the branch `feat/calculator`** (2026-12-26), not yet merged to `dev`, not released. Steps 2 and 3 are open. The user guide ([Calculator](../user/calculator.md)) describes what step 1 does; where this note and the guide differ, the guide is right. [Built in step 1](#built-in-step-1-decisions-and-differences-from-this-note) lists the differences. The [build plan](#build-plan-of-step-1) is kept as it was given to the builders.
 
 ## Why a calculator of gEdit's own
 
@@ -142,7 +142,7 @@ A sketch of the format, not the contract:
 
 ## Power and torque
 
-One card with three modes. The formulas are the standard ones, with one number per material:
+Three cards, one each for milling, turning and drilling. The formulas are the standard ones, with one number per material:
 
 ```
 Milling    P = ap × ae × vf × kc / 60 000 000
@@ -223,9 +223,200 @@ The sizes are first guesses.
 
 ## Open points
 
-- **The source of the starter values.** The specific cutting force of each starter row needs a public source that can be named in the file. No value ships without one.
-- **What a calculated field does when the user types in it.** Proposed: the field becomes an input, and the card asks which field is the result by a mark beside each field; the card's file names the default result.
-- **Rounding on insert.** Proposed: the tape shows the value rounded as it will be written (three decimals in mm, four in inch, none for a speed), and a setting of the calculator changes it.
-- **Where the panel sits.** Right region is the default taken here; it means the right region gets tabs when the Backplot is open too.
-- **Whether the page can be in a split view** beside a document. Proposed: yes, as any tab, since calculating beside the program on a wide screen is what the page is for.
-- **The names of a user's own card files and their folder** in the configuration folder, and whether a package can carry cards.
+- **The source of the starter values.** Settled: every starter row is *verify*, and the file names the source (`STARTER_LIST` in `src/lib/core/calculator/materials.ts`): typical values for a chip thickness of 0.2 mm, calculated from the base value and the exponent given per material in Tabellenbuch Zerspantechnik, Verlag Europa-Lehrmittel, 1st edition 2015. **Open:** the owner has not yet confirmed that this source may be named.
+- **Whether the page can be in a split view** beside a document. Settled for step 1: it cannot. It covers the editor area, and the panel is for calculating beside the program.
+- **The names of a user's own card files and their folder** in the configuration folder, and whether a package can carry cards. Open, step 3.
+
+## Built in step 1: decisions and differences from this note
+
+- **The page** covers the whole editor area and cannot be in a split view. The panel is for that. A command that works on the program puts the page away.
+- **Power and torque** are three cards in one group (`power`), not one card with three modes. Their results have two decimals, not 0.1 kW and 1 Nm.
+- **Only the built-in cards are loaded.** The file format is final; users' own card files come with the card editor in step 3.
+- **Insert and Replace write a bare number.** Only **Insert Word** on a card writes the address.
+- **Use State at Cursor** fills the speed and the feed only, not the tool.
+- **A result of the input line carries no unit,** so nothing checks what it is written into beyond the rules of the number itself.
+- **Limits are flagged on cards only.**
+- **Not kept over a restart:** the tape, the units switch and the decimals. The material choice is kept.
+- **A selection is one block.** An arc sends its words; a selection over two blocks is refused. Radius, angle, length and distance stay in step 2.
+- **The drilling card takes the spindle speed** and gives the cutting speed. **The turning card takes the cutting speed and a diameter** and gives the spindle speed.
+- **Taper and chamfer** show the change in X both as a diameter and as a radius, instead of following the diameter programming of the document.
+- **The starter materials** and their source are as under [Open points](#open-points).
+- **The NC review added refusals** so that a value in the program is never something else than the value on the tape: a result must fit the kind, unit system and diameter of the word; a word whose step, time or unit is not known is refused; Insert Word looks at the whole block; Calculate Selection takes only a sum that stands by itself; a block too long to read and a cutting force below 50 N/mm² are refused. The rules are in the user guide ([A result has to fit the word](../user/calculator.md#a-result-has-to-fit-the-word)); what is still wrong at its source is under [Known limits](../user/calculator.md#known-limits) and in [TODO.md](../../TODO.md#found-by-the-nc-review-of-the-calculator-2026-12-26-outside-the-calculator).
+- **A second reading and a second fix round** followed: they widened what gets written (card results into more words, `S` and `F` into more blocks, the feed after `G700` and `G710`) and added refusals where a value would have meant something else (the feeds of `M128`, `M140` and `M103`, the pitch of a tap, DIN/ISO blocks without a feed). The user guide ([Calculator](../user/calculator.md)) gives the rules, and the points still open are under its [Known limits](../user/calculator.md#known-limits).
+- **A third reading and a third fix round** (2026-12-27) closed what the merge of the second round had left: an Okuma sum that goes on behind a `$` line with only a comment, the factor behind `M103`, a Klartext keyword in front of a replaced number, offset numbers and counts (whole numbers only), `F` beside `FB=` or `FZ=`, DIN/ISO blocks that take no `F` or `S`, and a word in front of a bracket comment. The round also tried the calculator on Fagor 8065 for the first time, with a refusal wherever a rule made for another control family would have applied ([On Fagor](../user/calculator.md#on-fagor)). Nothing was tried on a control.
+
+## Build plan of step 1
+
+For the agents that build step 1. Six packages, each in its own work tree cut from the prelude's commit. A package edits **only the files in its row**. If a frozen file lacks something, work around it in your own files and report it.
+
+### Settled for step 1
+
+1. **The page is a page tab:** a tab beside the document tabs. While it is on show, its component covers the editor area. The editors stay mounted under it, and `docs.activeId` does not change. It is not in a split view.
+2. **An open page is not restored** at the next start.
+3. **The page goes behind the document** when a document is asked for (`docs.activations`: a tab, a new file, `editor.reveal`, `editor.selectLines`, also of the document that is active already), and when the text of the active document changes. So Insert from the page shows the program with the change in it. Closing a document does not put the page away.
+4. **Power and torque are three cards** in the group `power`.
+5. **The result field:** the card file names the default; a mark beside each field that has a formula makes it the result. The result is read-only. Nothing is calculated while an input that its formula reads is empty.
+6. **Rounding:** the input line's result is shown unrounded (15 significant digits). It is written with the decimals of its row, else with the calculator's rounding: 3 in mm, 4 in inch, which the user can change (0 to 6).
+7. **The right region has tabs** when more than one panel is there. `PanelHost.svelte` does this already.
+8. **Built-in cards only.** The file format is final and checked in code. A user's own files are step 3.
+9. **One tape for the app, in memory,** at most 500 rows.
+10. **Card titles and field labels are data** (English, in the card file), not i18n keys.
+11. **A command of the right-click menu has one label** for the menu and the palette: the title without its category.
+12. **No package writes** `CHANGELOG.md`, `docs/user/calculator.md` or a runtime scenario. The integration does.
+
+### The contracts
+
+All types are in `src/lib/core/calculator/types.ts`; read it first, the comments are part of the contract.
+
+**Frozen** (nobody edits them): `src/lib/core/calculator/{types,issues,decimal}.ts`, `src/lib/core/templates/formula.ts`, `src/lib/app/{types,contributions,context}.ts`, `src/lib/app/registry/pages.ts`, `src/lib/app/keys/monacoBridge.ts`, `src/lib/stores/documents.ts`, `src/lib/monaco/editorService.ts`, `src/lib/contrib/README.md`, this note, and their tests.
+
+| Module | What it gives | Built by |
+|---|---|---|
+| `core/templates/formula.ts` | `evaluateFormula(parsed, read, { decimals? })`: one formula against a source of names. `read` answers undefined for an unknown name, `''` or null for an empty one | done |
+| `core/calculator/decimal.ts` | `parseDecimal(typed)` (a decimal comma is taken), `roundDecimal(value, decimals)`, `compareDecimal(a, b)`. Values are decimal text, never JS numbers | done |
+| `core/calculator/issues.ts` | `issueMsg(issue): Msg` | done |
+| `stores/pages.ts` | `pages`: `open`, `activeId`, `getActiveId()`, `show(id)`, `hide()`, `close(id)` | done; owner Shell |
+| `core/calculator/line.ts` | `evaluateLine(text, names)`, `isPlainArithmetic(text)` | done; owner Core |
+| `core/calculator/cards.ts` | `loadCard`, `loadCards`, `builtinCards`, `solveCard`, `limitFlags`, `forUnits` | Core |
+| `app/calculator.ts` | `calculator`: `tape`, `input`, `setInput`, `error`, `enter()`, `add(entries)`, `current`, `select(id)`, `clear()`, `rounding`, `setRounding` | Core |
+| `app/calculatorCards.ts` | `calculatorCards`: `session`, `cards`, `open`, `setValue`, `setMaterial`, `setResult`, `setUnits`, `fill(values)`, `keep(id)` | Card form |
+| `app/calculatorContext.ts` | `calculatorContext`: `context`, `now()` | Program link |
+| `app/calculatorLink.ts` | `calculatorLink`: `sendSelection`, `insert(row?, { asWord })`, `replace(row?, { asWord })`, `calculateSelection`, `useState`, `lines`, `goTo(row)` | Program link |
+| `stores/materials.ts` | `materials`: `state`, `load`, `reload`, `get`, `add`, `update`, `duplicate`, `remove`, `confirm`, `last`, `pick` | Materials |
+| `editor.selectionRange()` | The primary selection in document lines, with columns, text and the number of selections | done |
+
+**Refusals.** Every refusal is a `CalcIssue` with a reason name; tests compare the reason, the user reads `issueMsg`.
+
+- No value (`calculatorCore.error.*`): `empty`, `syntax`, `decimalComma`, `unknownName`, `notANumber`, `divisionByZero`, `outOfRange`, `tooLarge`, `wholeNumber`, `min`, `max`, `noFormula`.
+- Not read or not written (`calculatorLink.refusal.*`): `noDocument`, `notProgram`, `readOnly`, `noSelection`, `severalSelections`, `severalLines`, `crossesChannels`, `tooLong`, `noNumber`, `variable`, `needsMachine`, `storedFeed`, `notArithmetic`, `cannotCalculate`, `stateNotReady`, `noResult`, `noWord`, `wrongMode`, `needsAddress`, `notExact`, `noCard`, `nothingToFill`, `changed`.
+
+**Names on the tape.** Results are `r1`, `r2`, …; a removed or dropped name is not used again until Clear Tape. A value from the program takes its address in lower case without the characters a name cannot have (`,R` is `r`). An address that would read as a result name, a function or `pi` gets a `_` at the end (`R1` is `r1_`). The last value under a name is the one it stands for. The input line is read in lower case.
+
+**Reading a selection.** A selection inside one word (also only its digits) is that word. A tool, a count and other words without a unit are values as written. `G`, `M`, `N` and `O` words and comments give nothing and no note. A variable or an expression gives a note row with `variable`. If nothing gives a value and nothing a note, the refusal is `noNumber`. Plain arithmetic goes to the input line. After Send Selection the panel is shown if neither the panel nor the page is, and the focus stays in the editor.
+
+**Writing a result.**
+
+| Target | What is written |
+|---|---|
+| Insert, a plain number | The number at the cursor. With a decimal point where the machine counts increments for a number without one. Refused with `needsAddress` where every number is scaled (an Okuma unit system) |
+| Insert, as a word | The profile's address and the number, for a row with `word`. Refused with `wrongMode` when the state in force reads the word another way (rev/min under constant surface speed, a feed per revolution under feed per minute) |
+| Replace, one word selected | The address stays, the number changes, written as the machine reads that address |
+| Replace, anything else | As Insert, over the selection |
+| Calculate Selection | The result over the selected arithmetic, with the calculator's rounding. Allowed inside a word's value when the selection is only the arithmetic |
+
+Every write is one undo step and is refused on a read-only document. A value from the program is written with the decimals it has.
+
+**Cards.**
+
+- `solve` has one formula per field that can be the result, `compute` one per output. Both read the fields only; an output reads the result **unrounded**. `eff` is the efficiency as a fraction: an output that reads it is hidden without one.
+- `{ "any": … }` or `{ "mm": …, "inch": … }`. A set that is missing for the units in use gives `noFormula` for the result and hides an output (hp and lbf·ft are outputs with `inch` only).
+- `limit` is compared with the unrounded value. While an output with a limit is shown, a field with the same limit is not flagged.
+- A `material` field holds the cutting force in N/mm² in both unit systems; the inch formulas convert.
+- A `material` field can also be typed in. `atTool` labels a power "at the tool" while the machine has no efficiency. The torque is not divided by the efficiency.
+- The validator refuses: an unknown member; a bad or repeated id; an id that is a function, a constant or `eff`; a formula that does not parse, reads an unknown name or reads its own field; a `result` without a formula; an output without one; a formula for something that is not there; a card with neither `result` nor an output; `min` above `max`; a default that is no number.
+
+**Cards of step 1** (`src/lib/data/cards/<id>.json`):
+
+| Group | Ids |
+|---|---|
+| `cutting` | `spindle-speed`, `feed-per-tooth`, `feed-per-revolution` |
+| `threads` | `tapping-feed`, `pitch-threads-per-inch` |
+| `geometry` | `right-triangle-sides`, `right-triangle-angle`, `taper`, `chamfer` |
+| `units` | `mm-inch`, `cutting-speed-units`, `angle-to-decimal`, `angle-to-dms`, `dwell` |
+| `power` | `power-milling`, `power-turning`, `power-drilling` |
+
+**Commands** (ids, titles and places are registered; no keys):
+
+| Command | Where | File |
+|---|---|---|
+| `calculator.open` | Tools, Calculator, 50 | `contrib/calculator.ts` |
+| `calculator.sendSelection` | 51, and the right-click menu | `contrib/calculatorLink.ts` |
+| `calculator.insertResult`, `calculator.replaceSelection`, `calculator.calculateSelection`, `calculator.useState` | 52 to 55 | `contrib/calculatorLink.ts` |
+| `calculator.clearTape` | 56 | `contrib/calculator.ts` |
+| `view.toggleCalculator` | View, Panels, 17 | `contrib/calculator.ts` |
+| `materials.manage` | palette | `contrib/materials.ts` |
+
+### Who owns which file
+
+Paths are under `src/lib/` unless they start with another folder. A test file belongs to the owner of the file it tests.
+
+| Package | Files |
+|---|---|
+| **Core** | `core/calculator/line.ts`, `core/calculator/tape.ts` (new), `core/calculator/cards.ts`, `data/cards/*.json` (new), `app/calculator.ts`, `i18n/en/calculatorCore.ts` |
+| **Shell** | `components/editor/TabBar.svelte`, `components/editor/EditorHost.svelte`, `components/shell/AppShell.svelte`, `components/shell/PanelHost.svelte`, `stores/pages.ts`, `contrib/calculator.ts`, `contrib/files.ts`, `contrib/tabs.ts`, `contrib/palette.ts`, `contrib/backplot.ts`, `components/calculator/{CalculatorPage,CalculatorPanel,InputLine,TapeList}.svelte`, `i18n/en/{calculator,editor,shell,tabs}.ts` |
+| **Card form** | `app/calculatorCards.ts`, `components/calculator/{CardList,CardForm,UnitsSwitch}.svelte` and new helpers named `card*.ts` beside them, `i18n/en/calculatorCards.ts` |
+| **Program link** | `core/calculator/selection.ts` (new), `core/calculator/write.ts` (new), `app/calculatorLink.ts`, `app/calculatorContext.ts`, `monaco/lineLinks.ts` (new), `contrib/calculatorLink.ts`, `i18n/en/calculatorLink.ts` |
+| **Materials** | `core/calculator/materials.ts` (new), `stores/materials.ts`, `contrib/materials.ts`, `components/calculator/MaterialPicker.svelte`, `components/dialogs/MaterialsPage.svelte` (new), `components/dialogs/SettingsDialog.svelte`, `i18n/en/{materials,settings,configuration}.ts`, `platform/commands.ts`, `contrib/configuration.ts`, `core/config/configZip.ts`, `src-tauri/src/{materials,lib,paths,configzip}.rs` (`materials.rs` new), `docs/user/configuration.md` |
+| **Machine** | `core/machines/{types,motion}.ts`, `components/dialogs/MachineMotionForm.svelte`, `i18n/en/machines.ts`, `schemas/machines.schema.json`, `src-tauri/src/machines.rs`, `src-tauri/crates/gedit-nc/src/{cycles,program_checks}.rs`, `docs/user/machines.md` |
+
+### What the tests must cover
+
+- **Core:** every formula of every card in every direction and both unit systems, back to the inputs; the three power cards against hand-calculated cases with and without an efficiency; every rule of the validator; the limit flags; the names of the tape, the limit of 500 rows and Clear; every reason of the input line. A test that every built-in card loads without a problem.
+- **Shell:** the page tab opens once, closes with Mod+W and by its button, and is part of next, previous and Switch Tab; the editors are not unmounted; Mod+W with a page on show never closes the document under it; with a second right panel, toggling the Backplot or the calculator hides the region.
+- **Card form:** the session with fakes: the mark moves and the old result becomes an input; the units follow the document until the switch is used; `fill` never writes into the result field; flags and "at the tool" with and without limits; the filter. The components with `render` of `svelte/server`.
+- **Program link:** each number reading (as written, increments, scaled), a diameter word, a variable, a partly selected word, a channel pane; Insert and Replace per dialect, with a machine that counts increments; one undo step; read-only; every `LINK_REASONS` entry is reached by a test; the links follow an edit above them and end with the document.
+- **Materials:** a missing file, a broken row that stays in the file, a file from a newer gEdit, a file that is no JSON; the first change writes the starter list; *verify* goes with a change or Confirm; export and import with a merge; every starter row names its source.
+- **Machine:** the three members valid, out of range and of the wrong type, in TypeScript, the schema and Rust alike; the form keeps them on a save of something else; a `limits` block with only these members changes nothing in Program checks.
+
+### Test ids
+
+In `CALCULATOR_TEST_IDS`; use the constant, not the text. The attributes:
+
+| Part | Ids (attributes) |
+|---|---|
+| Page tab | `page-tab` (`data-page`, `data-active`), `page-tab-close`, `page-host` (`data-page`) |
+| Surfaces | `calculator-panel`, `calculator-page`, `calculator-open-page`, `calculator-rounding` (`data-units`) |
+| Input line, tape | `calculator-input`, `calculator-input-error` (`data-reason`), `calculator-tape` (`data-count`), `calculator-tape-row` (`data-id`, `data-type`, `data-name`, `data-value`, `data-reason`, `data-current`), `calculator-tape-link` (`data-line`), `calculator-insert`, `calculator-replace`, `calculator-clear` |
+| Cards | `calculator-card-filter`, `calculator-card-list` (`data-count`), `calculator-card-item` (`data-card`, `data-active`), `calculator-card-form` (`data-card`, `data-result`), and with `data-field`: `calculator-card-field`, `calculator-card-result-mark`, `calculator-card-output`, `calculator-card-error` (`data-reason`), `calculator-card-flag` (`data-limit`), `calculator-card-at-tool`, `calculator-card-keep`, `calculator-card-insert`; `calculator-card-use-state`, `calculator-units` (`data-units`, `data-choice`, `data-assumed`) |
+| Materials | `material-picker` (`data-value`), `material-filter`, `material-option` (`data-material`), `material-edit`, `materials-page`, `material-row` (`data-material`, `data-verify`) |
+
+### Pitfalls
+
+**Core**
+
+- `checkFormula` and `evaluateFormulas` know template parameters. Use `parseFormula` and `evaluateFormula`; `parsed.refs` has the names a formula reads.
+- Only the result is held against the limit of 1e9, not the steps on the way: `ap * ae * vf * kc / 60000000` needs no reordering.
+- A division is carried to 24 decimals. Values go back into a formula through `read` as text of at most 40 characters.
+- `pi` has the digits of the formula language; compare in tests after rounding.
+
+**Shell**
+
+- Hide the editors with `visibility: hidden` and `inert`, never `display: none` or an `{#if}`: with no size Monaco lays itself out to nothing, and `EditorHost` detaches the groups when it is unmounted.
+- `.center` of `AppShell.svelte` also holds the banners and the compare overlay. The page covers all of it. Opening the compare overlay has to put the page away.
+- A hidden element takes no focus: after `pages.hide()`, focus the editor after the DOM update (`tick`).
+- `docs.activate` of the active document does not fire `docs.activeId`. Use `docs.activations`, which `stores/pages.ts` already does.
+- `file.close` is enabled with a document only. With a page on show and no document open, Mod+W has to work too, and `enabled` has to follow `pages.activeId` (`notifyContextChanged`).
+- F1 opens Monaco's palette inside the editor. With the page on show, put it away first.
+- `toggleBackplot` shows *another* right panel instead of hiding when there is one, and a test says so. With two panels in the region that swaps them for ever: change both. `PanelHost` shows the first panel when the active id is not known; `shownRightPanel` in `contrib/backplot.ts` answers the same.
+- The calculator panel is registered from the prelude on, `calculator.open` is disabled until the tab exists.
+
+**Card form**
+
+- Take values from `calculatorContext` and `materials` through the factory's deps, with fakes in the tests; the default instance wires the real ones.
+- The stub of `calculatorContext` always answers `EMPTY_CONTEXT`, that of `materials` an empty table, and `builtinCards()` is empty: write your own small cards for the tests.
+- `units` in the context can be assumed; the switch shows that as the inspector does.
+
+**Program link**
+
+- `inspectBlock` (`core/codes/inspect.ts`) reads the words of a block already, with the reading, the diameter, the increment and the stored feed. Start from it and from `rewriteWord`, not from the tokenizer. It needs the state before and after the block; `app/inspectorService.ts` shows how to get both.
+- `rewriteWord` refuses a number that does not fit the step (`notExact`). Round to the row's decimals first.
+- The modal state is worked out in the background after an edit. `stateNotReady` is an answer, not an error.
+- The right-click entry is always in the menu; a disabled command only answers in the status bar. Keep `calculator.sendSelection` enabled with a program open and let the service refuse with its reason.
+- A selection in a channel pane can have other channels' lines in between: `crossesJunction`. In the compare overlay there is no selection to read.
+- `selectionRange().text` has LF line ends, columns count UTF-16 units.
+- `MachineLimits` holds JS numbers; the context holds decimal text. `documentContext.ts` (`blocksOf`) answers only a valid limits block.
+- `editor.insertText` writes at every cursor. Refuse several selections first.
+
+**Materials**
+
+- Follow `src-tauri/src/machines.rs`: read, change and save on the Rust side with `read_json_object_versioned` and `save_json_object_versioned`, so that unknown members and broken rows survive. Do not add the file to `config_load`: the page and the picker load it when they are first shown.
+- `configzip.rs` has the kind of a member in several places (`Member`, `classify`, `group`, `group_rank`, `write_rank`, the merge, the export list); `FIXED_GROUPS` and `i18n/en/configuration.ts` follow it, and tests hold them together.
+- `SettingsDialog.test.ts` pins the order of the page tabs and their groups. A tab with an open draft asks before it is left (`mayChangeTab`).
+- No starter value without a public source that the row's note can name. A row without one is left out, and you say so.
+
+**Machine**
+
+- `program_checks.rs` (`read_limits`) turns the speed and travel checks on as soon as `limits` is not empty. A block with only the three new members would then report that no top speed and no travel is set. Count such a block as empty there and in `machine_limits` of `cycles.rs` (used by the time estimate and `main.rs` too), with a test; every other block behaves as today.
+- `validateLimits` refuses unknown members (`LIMITS_MEMBERS`) and the schema has `additionalProperties: false`; both change together (`schema.test.ts`).
+- `MACHINES_VERSION` stays 1. An older gEdit does not know the members and shows the limits block as one it cannot use. Say so in `docs/user/machines.md`.
+- The values are metric also on an inch machine: `limits.units` is for the travel.

@@ -72,6 +72,7 @@ function fakeEditor(docs: DocumentStore): EditorService & { type(id: DocId, text
     reveal: never,
     cursor: (): CursorInfo | null => null,
     selectionLines: () => null,
+    selectionRange: () => null,
     selectedText: () => '',
     triggerAction: never,
     presetFind: () => {},
@@ -81,6 +82,8 @@ function fakeEditor(docs: DocumentStore): EditorService & { type(id: DocId, text
     onDidCreateModel: () => off(),
     onDidActivate: () => off(),
     onDidAttach: () => off(),
+    onDidRequestEditor: () => off(),
+    onWillReplaceAll: () => off(),
     model: never,
     editorInstance: never,
   };

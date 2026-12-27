@@ -212,8 +212,9 @@ mod tests {
 
     /// P4.8 (plan §6.4 rule 1, §7 #522): `params.motion` and `params.limits` are members of
     /// the opaque `params` object, so Rust neither reads nor changes them. A record with
-    /// both blocks, a block with members this build does not know, and a block that is plainly
-    /// broken (the TypeScript validator is the gate, and a broken block costs the block) all
+    /// both blocks (the spindle power, torque and efficiency among their members, also out of
+    /// range or as text), a block with members this build does not know, and a block that is
+    /// plainly broken (the TypeScript validator is the gate, and a broken block costs the block) all
     /// come back from `config_load` exactly as they were saved, and the version stays 1.
     #[test]
     fn motion_and_limits_survive_save_and_load_untouched() {
@@ -240,6 +241,9 @@ mod tests {
                             "units": "mm",
                             "spindle": { "main": 6000, "S2": 3000 },
                             "travel": { "X": { "min": -300, "max": 300 }, "C": { "min": 0, "max": 360 } },
+                            "spindlePower": 11.5,
+                            "spindleTorque": 95,
+                            "efficiency": 80,
                             "alsoUnknown": true
                         }
                     }
@@ -249,6 +253,12 @@ mod tests {
                     "name": "Mill 2",
                     "profile": "fanuc-gcode",
                     "params": { "motion": { "maxFeed": "fast" }, "limits": [] }
+                },
+                {
+                    "id": "mill-3",
+                    "name": "Mill 3",
+                    "profile": "fanuc-gcode",
+                    "params": { "limits": { "spindlePower": 0, "spindleTorque": "95", "efficiency": 250 } }
                 }
             ],
             "defaults": {}

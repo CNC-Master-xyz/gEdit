@@ -1,0 +1,25 @@
+{
+  "$version": 1,
+  "id": "spindle-speed",
+  "title": "Spindle speed",
+  "group": "cutting",
+  "order": 10,
+  "fields": [
+    { "id": "vc", "label": "Cutting speed", "unit": { "mm": "m/min", "inch": "ft/min" }, "decimals": { "mm": 1, "inch": 0 }, "min": 0, "state": "surface-speed", "word": "surface-speed" },
+    { "id": "d", "label": "Diameter", "unit": { "mm": "mm", "inch": "in" }, "min": 0, "help": "The tool diameter in milling and drilling, the diameter of the part in turning." },
+    { "id": "n", "label": "Spindle speed", "unit": "rev/min", "decimals": 0, "min": 0, "state": "speed", "word": "speed", "limit": "spindle-speed" }
+  ],
+  "result": "n",
+  "solve": {
+    "mm": {
+      "n": "vc * 1000 / (pi * d)",
+      "vc": "pi * d * n / 1000",
+      "d": "vc * 1000 / (pi * n)"
+    },
+    "inch": {
+      "n": "vc * 12 / (pi * d)",
+      "vc": "pi * d * n / 12",
+      "d": "vc * 12 / (pi * n)"
+    }
+  }
+}

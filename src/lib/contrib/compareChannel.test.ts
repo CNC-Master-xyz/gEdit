@@ -36,6 +36,8 @@ vi.mock('$lib/app/modals', () => ({
   },
 }));
 vi.mock('$lib/app/status', () => ({ status: { show: () => {} } }));
+// The page over the editors has tests of its own (`underPage.test.ts`).
+vi.mock('$lib/stores/pages', () => ({ pages: { hide: () => {} } }));
 vi.mock('$lib/stores/documents', () => ({ docs: { all: () => fake.docs, get: (id: string) => fake.docs.find((d) => d.id === id) } }));
 vi.mock('$lib/stores/channels', () => ({
   channels: {

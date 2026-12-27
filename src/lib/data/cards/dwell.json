@@ -1,0 +1,20 @@
+{
+  "$version": 1,
+  "id": "dwell",
+  "title": "Dwell in seconds and revolutions",
+  "group": "units",
+  "order": 50,
+  "fields": [
+    { "id": "r", "label": "Revolutions", "unit": "rev", "decimals": 2, "min": 0 },
+    { "id": "n", "label": "Spindle speed", "unit": "rev/min", "decimals": 0, "min": 0, "state": "speed", "word": "speed", "limit": "spindle-speed" },
+    { "id": "t", "label": "Time", "unit": "s", "decimals": 3, "min": 0 }
+  ],
+  "result": "t",
+  "solve": {
+    "any": {
+      "t": "r * 60 / n",
+      "r": "t * n / 60",
+      "n": "r * 60 / t"
+    }
+  }
+}

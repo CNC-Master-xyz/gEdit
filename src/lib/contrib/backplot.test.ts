@@ -159,12 +159,20 @@ describe('view.toggleBackplot', () => {
     expect(get(layout.state).right).toMatchObject({ visible: true, active: 'backplot' });
   });
 
-  it('shows another panel of the right region when there is one', () => {
+  it('hides the region when another right panel is registered too, and does not bring that one up', () => {
     for (const def of declared.panels ?? []) panels.add(def);
     panels.add({ id: 'other', region: 'right', title: 'backplot.title', component: {} as never, order: 20 });
     toggleBackplot();
     toggleBackplot();
-    expect(get(layout.state).right).toMatchObject({ visible: true, active: 'other' });
+    expect(get(layout.state).right).toMatchObject({ visible: false, active: 'backplot' });
+  });
+
+  it('shows the Backplot when the other right panel is the one on show', () => {
+    for (const def of declared.panels ?? []) panels.add(def);
+    panels.add({ id: 'other', region: 'right', title: 'backplot.title', component: {} as never, order: 20 });
+    layout.show('other');
+    toggleBackplot();
+    expect(get(layout.state).right).toMatchObject({ visible: true, active: 'backplot' });
   });
 });
 

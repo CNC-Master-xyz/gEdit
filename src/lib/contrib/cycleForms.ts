@@ -36,6 +36,7 @@ import { lockRefusal } from '$lib/app/readOnlyLock';
 import { status as appStatus } from '$lib/app/status';
 import { planInsertion, templateEnv } from '$lib/app/templateService';
 import { blockRange, type InspectInput, type InspectView } from '$lib/core/codes/inspect';
+import { pages } from '$lib/stores/pages';
 import type { FieldSpec, FormLiveAnswer } from '$lib/core/forms/types';
 import { blockNumberOf } from '$lib/core/nc/tokenizer';
 import { isoPartAt } from '$lib/core/profiles/isoSwitch';
@@ -301,7 +302,11 @@ export default {
       category: 'cycleForm.category',
       icon: asIcon(PencilRuler),
       enabled: (c) => c.activeDocId !== null,
-      run: () => cycleEditor.editCycle(),
+      // The form is about the block at the cursor, so that block is on show while it is filled in.
+      run: () => {
+        pages.hide();
+        return cycleEditor.editCycle();
+      },
     },
   ],
   ribbon: [{ tab: 'insert', group: 'cycleForm.group', command: 'nc.editCycle', order: 20 }],
