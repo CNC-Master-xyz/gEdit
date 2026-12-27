@@ -1741,6 +1741,8 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     /// On every such way the run moves the point the tool stands at too: it lies on the mirror line
     /// or in the centre, or a block of the selection writes it.
     carried: bool,
+    /// The first changed block that runs another way if its program starts again, and the warning.
+    starts_again: Option<(i64, String)>,
     /// The positions behind the lines above the selection, while the program has other ways.
     above: Vec<Rc<Positions>>,
     above_from: i64,
@@ -1811,6 +1813,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             elsewhere: BTreeSet::new(),
             elsewhere_from: String::new(),
             carried: false,
+            starts_again: None,
             above: Vec::new(),
             above_from: 0,
             shift_above: None,
@@ -2099,6 +2102,16 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             let line = self.blocks[at].line;
             for other in self.in_force.at(line) {
                 let from = other.origin.clone();
+                if other.again {
+                    let arc = self.blocks[at].arc;
+                    let differs = !self.in_force.same_modes(line, &other, self.lathe_z)
+                        || self.in_force.turned_on(line, &other, &rotary).is_some()
+                        || (self.swapping && self.in_force.swapped_on(line, &other, arc).is_some());
+                    if differs && self.starts_again.is_none() {
+                        self.starts_again = Some((line, self.in_force.again_note(line, &other)));
+                    }
+                    continue;
+                }
                 if !self.in_force.same_modes(line, &other, self.lathe_z) {
                     self.refuse_at(at, "jump", &format!("{}{}", geom::OTHER_WAY, from));
                 }
@@ -3897,6 +3910,14 @@ pub fn plane_findings<P: PlaneParams>(
                 out.insert("message", Json::Str(geom::unknown_code_note(&code, at)));
                 out.insert("reason", Json::from("unknown-code-note"));
                 warnings.push((line, 2, Json::Obj(out)));
+            }
+            if let Some((at, message)) = &run.starts_again {
+                let mut out = Obj::new();
+                out.insert("line", Json::Int(*at));
+                out.insert("severity", Json::from("warning"));
+                out.insert("message", Json::from(message.as_str()));
+                out.insert("reason", Json::from("program-again"));
+                warnings.push((*at, 2, Json::Obj(out)));
             }
             for reason in ["climb-milling", "tool-nose"] {
                 if warning_applies(reason, run.name) {

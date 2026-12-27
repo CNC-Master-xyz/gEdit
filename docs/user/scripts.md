@@ -1884,6 +1884,12 @@ switches a frame off or turns the axes back is taken at its word, and a Sinumeri
 back, but not a tilt by `CYCLE800`. The blocks of a subprogram that
 stands below the end of the main program are read with the modes of its first call.
 
+**A program that ends in `M99` and that nothing in the file calls** (`program-again`) may be a
+subprogram of another file, or a main program that starts again. The text does not say which. The
+selection is changed. When the program ends in another state than a changed block has (`G91` from
+`G91 G28 Z0.`, a frame still on, `B` turned), one warning names both lines: check that block, or set
+the modes at the start of the program. A program that the file itself calls is judged by its calls.
+
 A jump with a computed target (`GOTO#1`) can go to any block, so a selection in such a program is
 refused. A jump to a block number or a label that the program does not have counts as no way: the
 control stops there. **Not followed:** a shift of the zero point and, on a lathe, a `B` axis that

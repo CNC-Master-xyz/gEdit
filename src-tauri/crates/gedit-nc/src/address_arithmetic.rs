@@ -1676,6 +1676,8 @@ struct Run<'a> {
     data_entry: Option<DataEntry>,
     /// What is in force on the ways that do not follow the text.
     in_force: InForce<'a>,
+    /// The first changed block that runs another way if its program starts again, and the warning.
+    starts_again: Option<(i64, String)>,
     /// The first code above the selection that the database does not know, and its line.
     unknown_above: Vec<(String, i64)>,
     /// The first and the last line of the selection.
@@ -1726,6 +1728,7 @@ impl<'a> Run<'a> {
             fk: RefCell::new(None),
             data_entry: DataEntry::of(&cp.profile),
             in_force: InForce::default(),
+            starts_again: None,
             unknown_above: Vec::new(),
             selected: (1, i64::MAX),
         }
@@ -5779,7 +5782,16 @@ impl<'a> Run<'a> {
                 continue;
             }
             let ways = self.in_force.at(block.number());
+            let (again, ways): (Vec<Other>, Vec<Other>) =
+                ways.into_iter().partition(|other| other.again);
             let mut refusal = ways.iter().find_map(|other| self.refused_on(block, other));
+            if refusal.is_none() && self.starts_again.is_none() && !block.edits.is_empty() {
+                let mut again = again.iter();
+                let other = again.find(|other| self.refused_on(block, other).is_some());
+                let number = block.number();
+                self.starts_again =
+                    other.map(|other| (number, self.in_force.again_note(number, other)));
+            }
             if refusal.is_none() && left {
                 // Left because of `G91`, which is not in force on every way.
                 let absolute = ways
@@ -6371,6 +6383,9 @@ fn collect_findings(run: &Run, findings: &mut Findings) {
             let message = geom::unknown_code_note(&code, line);
             rows.push((*first, 0, "warning", message, "unknown-code-note"));
         }
+    }
+    if let Some((line, message)) = &run.starts_again {
+        rows.push((*line, 0, "warning", message.clone(), "program-again"));
     }
     for (code, line, count) in &run.unknown_seen {
         // NC-5: a code nobody described, in a block with nothing to change, may still change

@@ -722,6 +722,8 @@ struct Run<'a> {
     elsewhere_from: String,
     /// The positions behind the lines above the selection, while the program has other ways.
     above: Vec<Rc<Positions>>,
+    /// The first changed block that runs another way if its program starts again, and the warning.
+    starts_again: Option<(i64, String)>,
 }
 
 impl<'a> Run<'a> {
@@ -790,6 +792,7 @@ impl<'a> Run<'a> {
             elsewhere: BTreeSet::new(),
             elsewhere_from: String::new(),
             above: Vec::new(),
+            starts_again: None,
         }
     }
 
@@ -1095,6 +1098,20 @@ impl<'a> Run<'a> {
             let tool_axis = self.lines[*li].axes.contains(self.tool_axis());
             for other in self.in_force.at(number) {
                 let at = other.origin.clone();
+                if other.again {
+                    let turning = |axis: &String| self.rotary.turning(axis);
+                    let axes: BTreeSet<String> =
+                        self.lines[*li].axes.iter().flat_map(turning).collect();
+                    let turned = !other.after.tcp
+                        && self.in_force.turned_on(number, &other, &axes).is_some();
+                    let differs =
+                        self.is_selection && !self.in_force.same_modes(number, &other, tool_axis);
+                    if (differs || turned) && self.starts_again.is_none() {
+                        self.starts_again =
+                            Some((number, self.in_force.again_note(number, &other)));
+                    }
+                    continue;
+                }
                 if self.is_selection && !self.in_force.same_modes(number, &other, tool_axis) {
                     self.refuse(*li, "jump", &format!("{}{}", geom::OTHER_WAY, at));
                 }
@@ -2503,6 +2520,13 @@ fn collect(run: &Run, findings: &mut Findings) -> Result<Counts, String> {
         }
     }
     let changed = run.lines.iter().find(|line| !line.edits.is_empty());
+    if let Some((line, message)) = run.starts_again.as_ref().filter(|_| !any_refused) {
+        rows.push((
+            *line,
+            severity_order("warning"),
+            finding(*line, "warning", message.clone(), "program-again"),
+        ));
+    }
     if let Some(first) = changed.filter(|_| !any_refused) {
         if let Some((code, line)) = run.unknown_code() {
             let message = geom::unknown_code_note(&code, line);

@@ -1234,15 +1234,95 @@ fn a_repeated_call_runs_its_blocks_with_what_the_pass_before_left() {
         );
     }
     leaves(KLARTEXT, "add", &program, Some((7, 7)), (7, "frame", ""));
-    // A main program that ends in `M99` starts again (0i-F Plus, B-64694EN, p. 277).
-    let program = ["O1", "G17 G90 G0 X20. Y3.", "G68 X0. Y0. R30.", "M99"];
-    for name in ["translate", "mirror", "rotate"] {
+}
+
+/// A main program that ends in `M99` starts again (0i-F Plus, B-64694EN, p. 277), a subprogram of
+/// another file goes back. The text does not say which it is: one warning, and the change.
+#[test]
+fn a_program_nobody_calls_that_ends_in_m99_is_changed_with_one_warning() {
+    let home = [
+        "O2",
+        "G17 G90 G0 X50. Y3.",
+        "G0 X20. Y3.",
+        "G1 Z-5. F100.",
+        "G91 G28 Z0.",
+        "M99",
+    ];
+    let below = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z50.",
+        "M30",
+        "O2",
+        "G0 X20. Y3.",
+        "G0 X30. Y3.",
+        "G91 G28 Z0.",
+        "M99",
+    ];
+    let frame = ["O1", "G17 G90 G0 X20. Y3.", "G68 X0. Y0. R30.", "M99"];
+    let turned = ["O1", "G17 G90 G0 X20. Y3.", "G0 B30.", "M99"];
+    let warned = |name: &str, program: &[&str], selection, wanted: Option<(i64, &str)>| {
+        let answer = run(MILL, name, program, Some(selection));
+        assert!(
+            !answer.changed.is_empty(),
+            "{name} {program:?} {:?}",
+            answer.findings
+        );
+        let rows = answer.findings.iter();
+        let rows: Vec<_> = rows
+            .filter(|(_, reason, _)| reason == "program-again")
+            .collect();
+        assert_eq!(
+            rows.len(),
+            usize::from(wanted.is_some()),
+            "{name} {program:?} {rows:?}"
+        );
+        if let Some((line, text)) = wanted {
+            assert_eq!(rows[0].0, line, "{name} {rows:?}");
+            assert!(rows[0].2.contains(text), "{name} {rows:?}");
+        }
+    };
+    for name in ["translate", "mirror", "rotate", "add"] {
+        warned(name, &below, (5, 6), Some((5, "line 8 (M99) under G91")));
+        warned(name, &below, (6, 6), Some((6, "line 8 (M99) under G91")));
+        // The program sets its mode itself.
+        warned(name, &home, (3, 4), None);
+        // Called in the file: the calls say what runs.
+        let mut called = below.to_vec();
+        called.insert(2, "M98 P2");
+        warned(name, &called, (6, 7), None);
+        warned(
+            name,
+            &frame,
+            (2, 2),
+            Some((2, "line 4 (M99) with G68 still on")),
+        );
+    }
+    for name in ["mirror", "rotate"] {
+        warned(
+            name,
+            &turned,
+            (2, 2),
+            Some((2, "line 4 (M99) with B turned")),
+        );
+    }
+    // `M99 P2` and a jump back say themselves that the program goes on there.
+    for back in ["M99 P2", "GOTO2"] {
+        let program = [
+            "O1",
+            "N1 G17 G90 G0 X0. Y0.",
+            "N2 G0 X20. Y3.",
+            "G91 G0 Z5.",
+            back,
+        ];
+        for name in ["translate", "mirror", "rotate"] {
+            leaves(MILL, name, &program, Some((3, 3)), (3, "jump", "line 5"));
+        }
         leaves(
             MILL,
-            name,
+            "add",
             &program,
-            Some((2, 2)),
-            (2, "jump", "line 4 (M99)"),
+            Some((3, 3)),
+            (3, "other-way", "line 5"),
         );
     }
 }

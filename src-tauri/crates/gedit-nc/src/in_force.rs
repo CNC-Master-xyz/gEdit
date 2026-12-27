@@ -103,6 +103,16 @@ impl Held {
 /// A code the database does not know, and its line.
 pub type Unknown = (String, i64);
 
+/// The states before and behind a block on another way, the block that way leaves the text at, and
+/// whether it is there only if the program starts again.
+#[derive(Clone, Copy, Debug)]
+struct Seen {
+    before: u32,
+    after: u32,
+    from: u32,
+    again: bool,
+}
+
 /// What is in force at a block the program reaches another way.
 #[derive(Clone, Debug)]
 pub struct Other {
@@ -111,6 +121,9 @@ pub struct Other {
     /// Before the block and after its own codes.
     pub before: Rc<Held>,
     pub after: Rc<Held>,
+    /// A program that nothing in the file calls ends in `M99` with this in force. Nobody can tell
+    /// whether it starts again, is called from another file, or runs once.
+    pub again: bool,
 }
 
 /// A jump whose target the text does not say.
@@ -129,7 +142,7 @@ pub struct InForce<'a> {
     /// The block of every line, while the program has another way than the written order.
     blocks: Vec<u32>,
     /// By block: the states before and after it, and the block the way leaves the text at.
-    others: HashMap<u32, Vec<(u32, u32, u32)>>,
+    others: HashMap<u32, Vec<Seen>>,
     states: Vec<Rc<Held>>,
     main: Vec<(u32, u32)>,
     starts: Vec<i64>,
@@ -187,10 +200,11 @@ impl<'a> InForce<'a> {
         let found = self.others.get(node).map_or(&[][..], Vec::as_slice);
         found
             .iter()
-            .map(|(before, after, from)| Other {
-                origin: self.origin(self.starts[*from as usize]),
-                before: Rc::clone(&self.states[*before as usize]),
-                after: Rc::clone(&self.states[*after as usize]),
+            .map(|seen| Other {
+                origin: self.origin(self.starts[seen.from as usize]),
+                before: Rc::clone(&self.states[seen.before as usize]),
+                after: Rc::clone(&self.states[seen.after as usize]),
+                again: seen.again,
             })
             .collect()
     }
@@ -203,6 +217,56 @@ impl<'a> InForce<'a> {
             self.states[before as usize].as_ref(),
             self.states[after as usize].as_ref(),
         ))
+    }
+
+    /// The warning where a run changes the block of `line`, and a program that may start again would
+    /// bring something else to it ([`Other::again`]).
+    pub fn again_note(&self, line: i64, other: &Other) -> String {
+        let here = self.written(line);
+        let (_, here) = here.unzip();
+        let there = &other.after;
+        let still = |codes: &[String]| codes.last().map(|code| format!("with {code} still on"));
+        let what = here.and_then(|here| {
+            if there.distance != here.distance {
+                let code = match there.distance.as_str() {
+                    "incremental" => "under G91",
+                    "absolute" => "under G90",
+                    _ => "in another distance mode",
+                };
+                return Some(code.to_string());
+            }
+            if there.frames != here.frames && !there.frames.is_empty() {
+                return still(&there.frames);
+            }
+            if there.called != here.called && !there.called.is_empty() {
+                return still(&there.called);
+            }
+            if there.cycle != here.cycle {
+                if let Some(cycle) = &there.cycle {
+                    return Some(format!("with {cycle} still on"));
+                }
+            }
+            if there.plane != here.plane {
+                return Some(format!("in the plane {}", there.plane));
+            }
+            if there.units != here.units {
+                let units = if there.units == "inch" {
+                    "in inches"
+                } else {
+                    "in millimetres"
+                };
+                return Some(units.to_string());
+            }
+            let turned = there
+                .turned()
+                .find(|axis| !here.turned().any(|turned| turned == *axis));
+            turned.map(|axis| format!("with {axis} turned"))
+        });
+        let what = what.unwrap_or_else(|| "with other modes than the lines above have".to_string());
+        format!(
+            "The program that holds this block ends in {} {what}, and nothing in this file calls it. If it starts again there, or is called again from another file, this block runs that way, and the change may be wrong there. If that can happen, set the modes at the start of the program.",
+            other.origin
+        )
     }
 
     /// Behind the codes of the block of `line` the same modes, plane, units and frame are in force
@@ -328,7 +392,9 @@ impl<'a> InForce<'a> {
             _ => open.push(way.node),
         };
         for way in self.ways.again(node) {
-            behind(way, &mut open);
+            if !self.next.starts_again(way.node, node) {
+                behind(way, &mut open);
+            }
         }
         while let Some(at) = open.pop() {
             if !seen.insert(at) {
@@ -370,7 +436,9 @@ impl<'a> InForce<'a> {
                 out.start = true;
             }
             for way in before {
-                behind(way, &mut open);
+                if !self.next.starts_again(way.node, at) {
+                    behind(way, &mut open);
+                }
             }
         }
         Some(out)
@@ -398,7 +466,7 @@ impl<'a> InForce<'a> {
     /// What is in force behind the codes of a block, on every way to it.
     fn held_at(&self, node: usize) -> impl Iterator<Item = &Held> {
         let others = self.others.get(&(node as u32)).into_iter().flatten();
-        let states = others.map(|(_, after, _)| *after);
+        let states = others.filter(|seen| !seen.again).map(|seen| seen.after);
         std::iter::once(self.main[node].1)
             .chain(states)
             .map(|state| self.states[state as usize].as_ref())
@@ -748,9 +816,16 @@ struct Next {
     lost: BTreeMap<usize, Vec<usize>>,
     /// By the first block of a called program: the blocks that call it.
     callers: HashMap<usize, Vec<usize>>,
+    /// The `M99` of a program nothing in the file calls, and the block that program starts with.
+    again: Vec<(usize, usize)>,
 }
 
 impl Next {
+    /// Whether the way from `end` to `start` is one of [`Next::again`].
+    fn starts_again(&self, end: usize, start: usize) -> bool {
+        self.again.contains(&(end, start))
+    }
+
     /// Whether the program can come from block `code` to one of the blocks `wanted`. The blocks
     /// `passed` are known not to lead there; with `true` a call has led to them, which comes back
     /// to where it was made.
@@ -786,6 +861,8 @@ impl Next {
                 open.push((to, called));
             }
             open.extend(steps(node).chain(below(node)).map(|to| (to, called)));
+            let again = self.again.iter().filter(|(end, _)| *end == node);
+            open.extend(again.map(|(_, start)| (*start, called)));
             if called {
                 continue;
             }
@@ -897,7 +974,7 @@ struct Reader<'a, 'l> {
     /// (block, state before) -> the state after.
     done: HashMap<(u32, u32), u32>,
     seen: HashSet<(u32, u32, u32)>,
-    others: HashMap<u32, Vec<(u32, u32, u32)>>,
+    others: HashMap<u32, Vec<Seen>>,
     /// The runs of the called programs; the first one is the program itself.
     runs: Vec<Called>,
     run_of: HashMap<(usize, u32), u32>,
@@ -918,6 +995,10 @@ struct Reader<'a, 'l> {
     deepest: usize,
     steps: usize,
     gave_up: bool,
+    /// The walk follows the programs that may start again at their `M99`.
+    starting_again: bool,
+    /// The states at the ends of those programs.
+    ended: Vec<(usize, u32)>,
 }
 
 impl<'a, 'l> Reader<'a, 'l> {
@@ -962,6 +1043,8 @@ impl<'a, 'l> Reader<'a, 'l> {
             deepest: CALLS,
             steps: 0,
             gave_up: false,
+            starting_again: false,
+            ended: Vec::new(),
         };
         reader.place(&start);
         reader
@@ -1311,6 +1394,20 @@ impl<'a, 'l> Reader<'a, 'l> {
         number
     }
 
+    /// Whether the way from `end` to `start` is the `M99` of a program that nothing in the file
+    /// calls: a control starts a main program again there, a subprogram of another file goes back.
+    fn may_start_again(&self, end: usize, start: usize) -> bool {
+        let named = || {
+            let node = &self.nodes[end];
+            let lines = &self.lines[node.line..node.line + node.count];
+            let texts = lines.iter().map(|line| lex::mask_comments(line, self.cp));
+            // `M99 P1` says where it goes.
+            let mut texts = texts.map(|text| text.to_uppercase());
+            texts.any(|text| text.contains('P'))
+        };
+        self.ways.returns().contains(&end) && self.ways.programs().contains(&start) && !named()
+    }
+
     /// Turns the ways around: from the blocks before a block to the ones after it.
     fn turn_around(&mut self) {
         let count = self.nodes.len();
@@ -1360,6 +1457,9 @@ impl<'a, 'l> Reader<'a, 'l> {
                         }
                         Kin::Step if self.ways.is_unknown(way.node) && to < count => {
                             targets.entry(way.node).or_default().push(to);
+                        }
+                        Kin::Step if self.may_start_again(way.node, to) => {
+                            next.again.push((way.node, to));
                         }
                         Kin::Step => next.steps.entry(way.node).or_default().push(to),
                         Kin::Call => {}
@@ -1458,6 +1558,29 @@ impl<'a, 'l> Reader<'a, 'l> {
                 }
             }
         }
+        // Then the programs that may start again, with what their end leaves on.
+        self.starting_again = true;
+        let mut done: HashSet<(usize, u32)> = HashSet::new();
+        while let Some((end, state)) = self.ended.pop() {
+            if self.gave_up || !done.insert((end, state)) {
+                continue;
+            }
+            let starts = self.next.again.iter().filter(|(from, _)| *from == end);
+            let starts: Vec<usize> = starts.map(|(_, start)| *start).collect();
+            for start in starts {
+                self.open.push_back(Point {
+                    run: 0,
+                    node: start,
+                    state,
+                    from: end as u32,
+                    by: end as u32,
+                    unlike: 0,
+                });
+            }
+            self.run();
+        }
+        self.ended.clear();
+        self.starting_again = false;
     }
 
     /// Runs on from the points that are open.
@@ -1485,8 +1608,16 @@ impl<'a, 'l> Reader<'a, 'l> {
             return;
         }
         let known = self.others.entry(node as u32).or_default();
-        if !known.iter().any(|(b, a, _)| (*b, *a) == (before, after)) {
-            known.push((before, after, from));
+        if !known
+            .iter()
+            .any(|seen| (seen.before, seen.after) == (before, after))
+        {
+            known.push(Seen {
+                before,
+                after,
+                from,
+                again: self.starting_again,
+            });
         }
     }
 
@@ -1539,6 +1670,9 @@ impl<'a, 'l> Reader<'a, 'l> {
             (by, unlike)
         } else {
             self.note(node, state, after, from);
+            if self.next.again.iter().any(|(end, _)| *end == node) {
+                self.ended.push((node, after));
+            }
             (node as u32, self.unlike(after, self.main[node].1))
         };
         let left = from;
@@ -1717,8 +1851,8 @@ impl<'a, 'l> Reader<'a, 'l> {
         }
         let text = |node: usize| run::quote(self.lines[self.nodes[node].line]);
         let mut texts = HashMap::new();
-        for (_, _, from) in self.others.values().flatten() {
-            let from = *from as usize;
+        for seen in self.others.values().flatten() {
+            let from = seen.from as usize;
             texts.entry(number(from)).or_insert_with(|| text(from));
         }
         let mut arrivals = Arrivals::default();
@@ -1726,6 +1860,9 @@ impl<'a, 'l> Reader<'a, 'l> {
         for node in 0..count {
             let (mut own, mut places) = (Vec::new(), Vec::new());
             for way in self.ways.again(node) {
+                if self.next.starts_again(way.node, node) {
+                    continue;
+                }
                 if way.node < count {
                     own.push(number(way.node));
                     texts
