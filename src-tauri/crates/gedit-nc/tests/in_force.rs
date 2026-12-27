@@ -660,6 +660,88 @@ fn a_called_part_is_judged_with_what_the_call_brings() {
 }
 
 #[test]
+fn a_called_part_that_ends_a_mode_ends_it_behind_the_call() {
+    let program = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z50.",
+        "M98 P2",
+        "G0 X5. Y5.",
+        "M98 P3",
+        "G0 X20. Y3.",
+        "M30",
+        "O2",
+        "G68 X0. Y0. R30.",
+        "M99",
+        "O3",
+        "G69",
+        "M99",
+    ];
+    // Behind the first call the frame is on, and the row names that call; behind the second not.
+    for name in ["translate", "mirror", "rotate"] {
+        let said = (4, "jump", "from line 3 (M98 P2)");
+        leaves(MILL, name, &program, Some((4, 4)), said);
+        assert_eq!(run(MILL, name, &program, Some((6, 6))).changed.len(), 1);
+    }
+    let lines = ["2: G17 G90 G0 X1. Y0. Z50.", "6: G0 X21. Y3."];
+    changes(MILL, "add", &program, None, &lines);
+    leaves(
+        MILL,
+        "add",
+        &program,
+        None,
+        (4, "frame", "from line 3 (M98 P2)"),
+    );
+
+    let program = [
+        "G17 G90 G0 X0 Y0 Z50",
+        "TILT",
+        "G0 X5 Y5",
+        "HOME",
+        "G0 X20 Y3",
+        "M30",
+        "PROC TILT",
+        "CYCLE800(0,\"TC1\",0,57,0,0,0,30,0,0,0,0,0,-1)",
+        "RET",
+        "PROC HOME",
+        "CYCLE800()",
+        "RET",
+    ];
+    for name in ["translate", "mirror", "rotate", "add"] {
+        assert_eq!(
+            run(SINUMERIK, name, &program, Some((5, 5))).changed.len(),
+            1
+        );
+        assert!(run(SINUMERIK, name, &program, Some((3, 3)))
+            .changed
+            .is_empty());
+    }
+
+    let program = [
+        "BEGIN PGM A MM",
+        "TOOL CALL 1 Z S1000",
+        "L X+0 Y+0 Z+50 R0 FMAX",
+        "CALL LBL 1",
+        "L X+5 Y+5 R0 FMAX",
+        "CALL LBL 2",
+        "L X+20 Y+3 R0 FMAX",
+        "L Z+100 R0 FMAX M30",
+        "LBL 1",
+        "PLANE SPATIAL SPA+0 SPB+30 SPC+0 TURN FMAX",
+        "LBL 0",
+        "LBL 2",
+        "PLANE RESET TURN FMAX",
+        "LBL 0",
+        "END PGM A MM",
+    ];
+    for name in ["translate", "mirror", "rotate", "add"] {
+        assert_eq!(run(KLARTEXT, name, &program, Some((7, 7))).changed.len(), 1);
+        assert!(run(KLARTEXT, name, &program, Some((5, 5)))
+            .changed
+            .is_empty());
+    }
+}
+
+#[test]
 fn a_jump_without_a_known_target_refuses_the_selection() {
     let program = [
         "O1",

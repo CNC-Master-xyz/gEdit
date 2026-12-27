@@ -847,12 +847,21 @@ impl<'a, 'l> Reader<'a, 'l> {
             .iter()
             .map(|entry| modal::axis_words_of(entry))
             .collect();
-        let turns = line
-            .entries
-            .iter()
-            .any(|entry| entry.get("positionsRotary").is_true());
-        if turns && state.interp.frame().is_some() {
-            state.swung = true;
+        let turns = line.entries.iter();
+        let mut turns = turns.filter(|entry| entry.get("positionsRotary").is_true());
+        if let Some(turning) = turns.next() {
+            // `PLANE RESET TURN` and `CYCLE800()` turn the axes back. A Klartext cycle 19 without
+            // values only ends the tilt.
+            let bare = !turning.get("frameEmptyCloses").is_null()
+                && !line.tokens.iter().any(|token| {
+                    token.kind == Kind::Word
+                        && !token.value_text.as_deref().unwrap_or("").is_empty()
+                });
+            if state.interp.frame().is_some() {
+                state.swung = true;
+            } else if !bare {
+                state.swung = false;
+            }
         }
         let distance = state.interp.distance();
         let mut words: Vec<(String, Option<Decimal>, Option<bool>)> = Vec::new();
