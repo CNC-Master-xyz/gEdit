@@ -17,7 +17,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 
 use crate::block::{self, BlockLine};
-use crate::code_entry::CodeEntries;
+use crate::code_entry::{CodeEntries, CodeEntry};
 use crate::data_entry::DataEntry;
 use crate::decimal::Decimal;
 use crate::geom;
@@ -821,32 +821,23 @@ fn moves_in(text: &str, twins: &[(u8, u8)], out: &mut Moves) {
     out.unread |= (0..bytes.len()).any(numbered);
 }
 
-/// Whether the axis words beside this code are no position (`G4 X2.`).
-fn is_data(entry: &Json) -> bool {
-    let words = entry.get("axisWords").as_str() == Some("data");
-    words || !entry.get("wordsAreData").is_null()
-}
-
 /// Whether a block with this code leaves the tool somewhere the axis words do not say. A code with
-/// words that are data moves nothing.
-fn is_unread(entry: &Json) -> bool {
-    let set = |key: &str| !entry.get("sets").get(key).is_null();
-    let own = |key: &&str| !entry.get(key).is_null();
+/// words that are data (`G4 X2.`) moves nothing.
+fn is_unread(entry: &CodeEntry<'_>) -> bool {
+    let sets = |key: &&str| !entry.sets.get(key).is_null();
+    let own = |key: &&str| !entry.json.get(key).is_null();
     let keys = [
         "frame",
         "frameWithoutValues",
         "shift",
         "pole",
         "positionsRotary",
-        "mayStopShort",
     ];
-    let machine = entry.get("axisWords");
     keys.iter().any(own)
-        || set("cycle")
-        || set("home")
-        || set("callAfterMoves")
-        || (!machine.is_null() && machine.as_str() != Some("data"))
-        || matches!(entry.get("group").as_str(), Some("cycle" | "contour"))
+        || ["cycle", "home", "callAfterMoves"].iter().any(sets)
+        || entry.may_stop_short
+        || entry.axis_words == Some("machine")
+        || matches!(entry.json.get("group").as_str(), Some("cycle" | "contour"))
 }
 
 /// The blocks a position comes from ([`InForce::stands`]).
@@ -1236,18 +1227,25 @@ impl<'a, 'l> Reader<'a, 'l> {
                 .iter()
                 .any(|line| line.tokens.iter().any(is_axis_word));
             ways.add(&block, &entries, moves);
-            let mut moved = Moves::default();
+            let (mut moved, mut is_data) = (Moves::default(), false);
             for line in &block {
                 let text = lex::mask_comments(line.text, self.cp);
                 moves_in(&text, &twins, &mut moved);
                 let unknown = unknown_of(line, &self.heads, &self.tracker).is_some();
-                moved.unread |= unknown || line.entries.iter().any(|entry| is_unread(entry));
+                moved.unread |= unknown;
+                for entry in &line.entries {
+                    let code = entry.get("code").as_str().unwrap_or("");
+                    if let Some(entry) = self.tracker.code_entry(code) {
+                        moved.unread |= is_unread(&entry);
+                        is_data |= entry.axis_words == Some("data");
+                    }
+                }
                 let mut groups = line.entries.iter().map(|entry| entry.get("group"));
                 moved.shifts |= groups.any(|group| group.as_str() == Some("offset"));
                 moved.optional |= line.tokens.iter().any(|token| token.kind == Kind::Skip)
                     || ways::may_not_run_from(&line.tokens).is_some();
             }
-            if (block.iter()).any(|line| line.entries.iter().any(|entry| is_data(entry))) {
+            if is_data {
                 (moved.words, moved.by) = (0, 0);
             }
             let mut inside = false;
@@ -2113,7 +2111,8 @@ mod tests {
         };
         let cp = lex::compile_profile(&read("profiles/brother.json")).expect("a profile");
         let codes = read("codes/brother.json");
-        let entries = Rc::new(CodeEntries::read(codes.get("codes").items()));
+        let known = FeedModeTracker::new(codes.get("codes").items());
+        let entries = Rc::clone(known.entries());
         let lines = [
             "O1",
             "G90 G0 X0. Y0.",
