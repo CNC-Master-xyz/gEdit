@@ -575,8 +575,13 @@ fn strip_markers(text: &str, spec: &Spec) -> String {
     strip(text).to_string()
 }
 
-/// The offset digits a tool word carries after its station, or `None`.
+/// The offset digits a tool word carries after its station, or the `offset` group of the
+/// pattern: the upper turret of a Mazak names it in a word of its own (`T001T002M6 D001`,
+/// EIA/ISO programming manual H740PB0031E, p. 139 and 141).
 fn offset_of(regex: &Regex, found: &Match, subject: &[char]) -> Option<String> {
+    if let Some(offset) = group_of(regex, found, subject, "offset") {
+        return Some(offset);
+    }
     let index = regex.group_index("tool")?;
     let (_, end) = found.group(index)?;
     let mut stop = end;

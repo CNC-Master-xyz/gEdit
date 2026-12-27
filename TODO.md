@@ -255,7 +255,7 @@ On `dev` since 2026-12-26 (pull requests #12 and #13). Dialect `mazak-t` ([D7.7]
 - [ ] **(verify) `F` of `G84.2`, `G88.2` under `G98`**, and what a tap takes that writes no `F`: left as written.
 - [ ] **(verify) `Q` without a point in `G83`, `G87`:** one sample has `Q5000`.
 - [ ] **(verify) `G43.4`, `G43.5`:** in the list, not described. No setting for the table coordinates is named, and `G93` together with them is reported as on a Fanuc.
-- [ ] **Tool list, the offset number of the upper turret** (`D001`) is not in the column *Offsets*.
+- [x] **Tool list, the offset number of the upper turret** (`T001T002M6 D001`) was not in the column *Offsets*; it is there now, as written (`001`).
 - [ ] **`G31` behind a thread** is coloured as a thread until the next motion code.
 - [ ] **A program written wholly under `G53.5`** (one sample of the manual starts so): the commands refuse all of it. Moving it would need to know that no tool change and no second zero point stands inside.
 - [ ] **Commands inside one turret's part:** everything below a `G109` is refused. A reading per part needs the zero point of each.

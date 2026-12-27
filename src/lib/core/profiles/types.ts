@@ -878,7 +878,10 @@ export interface Profile {
   toolCall: {
     /** A line that changes the tool (`M6`, `TOOL CALL …`). */
     trigger: Pattern;
-    /** Carries the named group `tool`. */
+    /**
+     * Carries the named group `tool`, and `offset` where the offset number of a turret stands in a
+     * word of its own (Mazak series T `T001T002M6 D001`); the Tool List shows it.
+     */
     tool: Pattern;
     /**
      * `same-line-or-last`: the tool is the `T` on the line, or the last `T` before it.

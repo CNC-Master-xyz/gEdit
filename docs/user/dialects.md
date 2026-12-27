@@ -997,7 +997,7 @@ the status bar and choose this one, or choose a
 - **`X` is a diameter**, `U`, `W`, `V` and `H` are increments of `X`, `Z`, `Y` and `C`. `I`, `K`
   and `R` are radius values.
 - **Upper turret:** the `T` words in front of `M6` change the tool. The first is the tool, the
-  second the next one, `D` the offset: `T001T002M6 D001`. `T000` as the second fetches none.
+  second the next one, `D` the offset, which the Tool List shows with the tool: `T001T002M6 D001`. `T000` as the second fetches none.
 - **Lower turret:** the `T` word alone, tool and offset: `T0101`, or `T001001` on a machine set to
   three and three digits.
 - **Two turrets in one file:** `G109 L1` starts the part of the upper turret, `G109 L2` that of the
