@@ -3156,3 +3156,26 @@ fn a_word_under_another_zero_point_is_no_position_for_mirror() {
     leaves(KLARTEXT, "mirror", &lines, None, expected);
     leaves(KLARTEXT, "rotate", &lines, None, expected);
 }
+
+/// `/G0 X5.` behind `G55`, passed over, leaves the tool at the X5 of `G54`: the numbers are the
+/// same, the places are not.
+#[test]
+fn a_skipped_word_behind_a_new_zero_point_is_not_the_old_position() {
+    let start = "G17 G90 G54 G0 X5. Y5. Z50.";
+    for (name, word) in [("translate", "/G0 X5."), ("translate z", "/G0 Z50.")] {
+        for change in ["G55", "G54.1 P2", "G52 X0. Z3."] {
+            let lines = [start, change, word, "G0 Y7.", "M30"];
+            let named = format!("line 3 ({word})");
+            let expected = (4, "selection-start", named.as_str());
+            leaves(MILL, name, &lines, Some((4, 4)), expected);
+        }
+        // Without the new zero point, or with a block that always runs, the word is added.
+        for lines in [
+            [start, "G4 P1", word, "G0 Y7.", "M30"],
+            [start, "G55", &word[1..], "G0 Y7.", "M30"],
+        ] {
+            let answer = run(MILL, name, &lines, Some((4, 4)));
+            assert_eq!(answer.changed.len(), 1, "{:?}", answer.findings);
+        }
+    }
+}

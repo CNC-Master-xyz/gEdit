@@ -737,6 +737,8 @@ struct Run<'a> {
     /// The axes on which the tool may stand somewhere else than in written order, because
     /// another way comes to this block and no block since has written them.
     elsewhere: BTreeSet<String>,
+    /// The axes no block has surely written since the zero point or an offset changed.
+    stale: BTreeSet<String>,
     /// Where that way comes from, for a message.
     elsewhere_from: String,
     /// The program was called with other modes than the lines above it say, and only the call made it
@@ -830,6 +832,7 @@ impl<'a> Run<'a> {
             behind: None,
             plane_above: None,
             elsewhere: BTreeSet::new(),
+            stale: BTreeSet::new(),
             elsewhere_from: String::new(),
             above: Vec::new(),
             entered: false,
@@ -967,6 +970,7 @@ impl<'a> Run<'a> {
                 let writes = step.cycle.is_none() && step.reads.iter().any(z);
                 self.follow_retract(&step, writes);
                 self.settle_elsewhere(&step);
+                self.settle_stale(&step);
                 if !self.in_force.is_plain() {
                     self.above.push(step.after.clone());
                 }
@@ -1035,6 +1039,7 @@ impl<'a> Run<'a> {
                 self.note_entered(text, step.line);
                 self.check_outside(li, &step)?;
                 self.settle_elsewhere(&step);
+                self.settle_stale(&step);
                 if !self.in_force.is_plain() {
                     self.above.push(step.after.clone());
                     if !geom::may_not_run(&step) {
@@ -1183,6 +1188,30 @@ impl<'a> Run<'a> {
                 }
                 self.refuse_start(li, &detail);
             }
+        }
+    }
+
+    /// `G55` / `/G0 X5.` behind `G54 G0 X5.`: passed over, the `/` block leaves the tool at the
+    /// `X5.` of the old zero point, although the numbers are the same.
+    fn settle_stale(&mut self, step: &Step<'a>) {
+        let everything = || AXES.iter().map(|axis| axis.to_string());
+        let (before, after) = position_events(step);
+        if before {
+            self.stale.extend(everything());
+        }
+        for read in &step.reads {
+            if step.kind != "move" || read.incremental != Some(false) {
+                continue;
+            }
+            if !geom::may_not_run(step) {
+                self.stale.remove(&read.axis);
+            } else if self.stale.contains(&read.axis) {
+                self.elsewhere_from = geom::written_at(step);
+                self.elsewhere.insert(read.axis.clone());
+            }
+        }
+        if after {
+            self.stale.extend(everything());
         }
     }
 
