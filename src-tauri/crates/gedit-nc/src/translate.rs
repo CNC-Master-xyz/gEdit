@@ -730,6 +730,8 @@ struct Run<'a> {
     selected: (i64, i64),
     /// The codes above the selection that the database does not know, and their lines.
     unknown_above: Vec<(String, i64)>,
+    /// What the lines below do with the end of the selection; `None` while no line has told.
+    behind: Option<geom::Behind>,
     /// The last block above the selection that writes X or Y.
     plane_above: Option<String>,
     /// The axes on which the tool may stand somewhere else than in written order, because
@@ -825,6 +827,7 @@ impl<'a> Run<'a> {
             in_force: InForce::default(),
             selected: (1, i64::MAX),
             unknown_above: Vec::new(),
+            behind: None,
             plane_above: None,
             elsewhere: BTreeSet::new(),
             elsewhere_from: String::new(),
@@ -1355,6 +1358,7 @@ impl<'a> Run<'a> {
             Some(following) => following.iter().enumerate().any(|(offset, text)| {
                 let (next, step) = self.tracker.line(text, first + offset as i64, state, false);
                 state = Some(next);
+                self.note_behind(&step);
                 self.note_rotary(&step, false, None);
                 self.tracker.interp.return_level() == Some(line) && self.uses_level(&step)
             }),
@@ -1371,7 +1375,15 @@ impl<'a> Run<'a> {
     /// v1.2.0 (FZ-5): the lines below a selection, read for the rotary axes and for the
     /// return level of drilling cycles.
     fn walk_below(&mut self, state: Option<LineState>, following: Option<&[String]>, first: i64) {
-        if self.level_below(state, following, first) || self.pending_rotary.is_empty() {
+        if self.level_below(state.clone(), following, first) {
+            return;
+        }
+        if self.pending_rotary.is_empty() {
+            let changed = self.lines.iter().any(|line| !line.edits.is_empty());
+            let refused = self.lines.iter().any(|line| !line.refusals.is_empty());
+            if changed && !refused {
+                self.look_behind(state, following.unwrap_or(&[]), first);
+            }
             return;
         }
         let following = match following {
@@ -1401,7 +1413,40 @@ impl<'a> Run<'a> {
         for (offset, text) in following.iter().enumerate() {
             let (next, step) = self.tracker.line(text, first + offset as i64, state, false);
             state = Some(next);
+            self.note_behind(&step);
             self.note_rotary(&step, false, None);
+        }
+    }
+
+    /// Whether the first move behind the selection takes the point the run has changed.
+    fn look_behind(&mut self, mut state: Option<LineState>, following: &[String], first: i64) {
+        for (offset, text) in following.iter().enumerate() {
+            if self.behind.is_some() {
+                return;
+            }
+            let (next, step) = self.tracker.line(text, first + offset as i64, state, false);
+            state = Some(next);
+            self.note_behind(&step);
+        }
+    }
+
+    fn note_behind(&mut self, step: &Step<'a>) {
+        if self.behind.is_some() {
+            return;
+        }
+        let Some((a, b)) = path::plane_axes(self.tracker.interp.plane()) else {
+            return;
+        };
+        let pair = [a, b];
+        let changed = |axis: &str| self.lines.iter().any(|line| line.axes.contains(axis));
+        let moved: BTreeSet<&'static str> = AXES
+            .into_iter()
+            .filter(|axis| !step.unwritten.contains(*axis) && !self.shift_of(axis).is_zero())
+            .filter(|axis| pair.contains(axis) && changed(axis))
+            .collect();
+        match geom::behind(step, &self.tracker, &pair, &moved) {
+            geom::Behind::Open => {}
+            told => self.behind = Some(told),
         }
     }
 
@@ -2787,6 +2832,13 @@ fn collect(run: &Run, findings: &mut Findings) -> Result<Counts, String> {
                 ));
             }
         }
+    }
+    if let (Some(geom::Behind::Takes(line, message)), false) = (&run.behind, any_refused) {
+        rows.push((
+            *line,
+            severity_order("warning"),
+            finding(*line, "warning", message.clone(), "move-behind"),
+        ));
     }
     let changed = run.lines.iter().find(|line| !line.edits.is_empty());
     if let Some((line, message)) = run.starts_again.as_ref().filter(|_| !any_refused) {

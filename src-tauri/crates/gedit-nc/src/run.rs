@@ -1784,6 +1784,9 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     unplaced_above: BTreeMap<String, (String, i64)>,
     /// The last block above the selection that writes X or Y.
     plane_above: Option<String>,
+    /// The first move behind the selection takes its start from the changed end: its line and the
+    /// warning.
+    behind: Option<(i64, String)>,
     /// The line of [`PlaneRun::note_plunge`], and the detail.
     plunge: Option<(i64, String)>,
     /// The block above the selection that set or shifted the coordinate system, and its line.
@@ -1865,6 +1868,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             above: Vec::new(),
             above_from: 0,
             plane_above: None,
+            behind: None,
             plunge: None,
             shift_above: None,
             unplaced_above: BTreeMap::new(),
@@ -1973,8 +1977,9 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         if self.selection && !self.blocks.is_empty() {
             self.settle_returned();
             self.settle_plunge();
-            self.end_selection(state);
+            self.end_selection(state.clone());
             self.settle_ways();
+            self.look_behind(state);
         }
         Ok(())
     }
@@ -3002,6 +3007,54 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             .zip(at(&step.after))
             .is_some_and(|(from, to)| to >= from);
         step.kind == "move" && !up && step.reads.iter().any(|read| read.axis == "Z")
+    }
+
+    /// Whether the first move behind the selection takes the point the run has changed.
+    fn look_behind(&mut self, mut state: Option<LineState>) {
+        let changed = self.blocks.iter().any(|block| !block.edits.is_empty());
+        if self.lathe_z || self.outside || !changed || !self.refused().is_empty() {
+            return;
+        }
+        let Json::Arr(below) = as_dict(self.context.get("input")).get("followingLines") else {
+            return;
+        };
+        let mut end: Option<BTreeSet<&'static str>> = None;
+        for (at, text) in below.iter().enumerate() {
+            let number = self.last + 1 + at as i64;
+            let text = text.as_str().unwrap_or("");
+            let (next, step) = self.tracker.line(text, number, state, false);
+            state = Some(next);
+            let moved = end.get_or_insert_with(|| self.moved_end(&step));
+            match geom::behind(&step, &self.tracker, &PLANE, moved) {
+                geom::Behind::Open => {}
+                geom::Behind::Free => return,
+                geom::Behind::Takes(line, says) => {
+                    self.behind = Some((line, says));
+                    return;
+                }
+            }
+        }
+    }
+
+    /// The axes on which the changed selection leaves the tool somewhere else.
+    fn moved_end(&self, step: &Step<'a>) -> BTreeSet<&'static str> {
+        let units = self.units_of(step);
+        let mut end = OrdMap::new();
+        for axis in PLANE {
+            if let Some(value) = self.start(step, axis, &units) {
+                end.insert(axis, value);
+            }
+        }
+        let to = geom::transform_vector("point", &end, &self.op).ok();
+        let to = to.filter(|_| end.len() == PLANE.len());
+        let moved = |axis: &&'static str| match &to {
+            Some((to, _)) => to
+                .get(axis)
+                .zip(end.get(axis))
+                .is_some_and(|(to, from)| differs(to, from)),
+            None => !step.unwritten.contains(*axis) && !self.keeps(axis),
+        };
+        PLANE.into_iter().filter(moved).collect()
     }
 
     /// Keeps the first block that goes along Z at a point the run does not move, with the detail of
@@ -4305,6 +4358,14 @@ pub fn plane_findings<P: PlaneParams>(
                 out.insert("severity", Json::from("warning"));
                 out.insert("message", Json::from(message.as_str()));
                 out.insert("reason", Json::from("program-again"));
+                warnings.push((*at, 2, Json::Obj(out)));
+            }
+            if let Some((at, message)) = &run.behind {
+                let mut out = Obj::new();
+                out.insert("line", Json::Int(*at));
+                out.insert("severity", Json::from("warning"));
+                out.insert("message", Json::from(message.as_str()));
+                out.insert("reason", Json::from("move-behind"));
                 warnings.push((*at, 2, Json::Obj(out)));
             }
             if let Some((at, cause)) = unwritten {

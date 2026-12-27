@@ -4480,6 +4480,63 @@ fn in_plane(entry: &Json) -> Vec<String> {
         .collect()
 }
 
+/// What the lines behind a selection do with the point it leaves the tool at.
+pub enum Behind {
+    /// Nothing yet: the next line can tell.
+    Open,
+    /// They leave it behind.
+    Free,
+    /// The first move takes it, and it has changed: its line and the warning.
+    Takes(i64, String),
+}
+
+/// Reads one block behind a selection. `pair` holds the axes of its plane, and `moved` those on
+/// which the tool stands at another value than in the program as written.
+pub fn behind(
+    step: &Step,
+    tracker: &PathTracker,
+    pair: &[&str],
+    moved: &BTreeSet<&'static str>,
+) -> Behind {
+    let masked: Vec<char> = step.masked.chars().collect();
+    let mut ends = tracker.cp.patterns.program_end.iter();
+    if step.parts || !step.calls.is_empty() || ends.any(|end| end.search(&masked).is_some()) {
+        return Behind::Free;
+    }
+    let in_plane = |axis: &str| pair.contains(&axis);
+    if step.kind == "machine" && step.moves.iter().any(|(axis, _)| in_plane(axis)) {
+        return Behind::Free;
+    }
+    let reads: Vec<&path::WordRead> = step.reads.iter().filter(|r| in_plane(&r.axis)).collect();
+    let arc = step.arc.is_some() || step.polar.is_some();
+    if reads.is_empty() && !arc {
+        return Behind::Open;
+    }
+    let says = |what: String| {
+        let text = format!(
+            "{} is the first move behind the selection, and {what}, which this run has changed. The tool now goes another way there than in the program as written. Select on to a block that writes {} as positions, or check that block.",
+            written_at(step),
+            pair.join(" and ")
+        );
+        Behind::Takes(step.line, text)
+    };
+    if arc || reads.iter().any(|read| read.incremental != Some(false)) {
+        if moved.is_empty() {
+            return Behind::Free;
+        }
+        return says("it counts from the end of the selection".to_string());
+    }
+    let mut missing = pair.iter().filter(|axis| moved.contains(*axis));
+    let missing = missing.find(|axis| reads.iter().all(|read| read.axis != **axis));
+    match missing {
+        Some(axis) => says(format!(
+            "it writes no {axis}: it takes {axis} from the end of the selection"
+        )),
+        None if may_not_run(step) => Behind::Open,
+        None => Behind::Free,
+    }
+}
+
 /// The block runs at feed, or runs a cycle.
 pub fn cuts(step: &Step, tracker: &PathTracker) -> bool {
     let block = block_of(step, tracker);

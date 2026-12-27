@@ -1941,6 +1941,13 @@ the row names the line that writes the point: start the selection there. A move 
 tool up is allowed, and so is a plunge at a point the run leaves where it is (on the mirror line, in the
 centre of the rotation).
 
+**The first move behind a selection** can take a value from the end of the selection, which has moved.
+Behind a turned `X50. Y20.`, `G1 X10.` takes its Y from there, and an arc or a distance counts from there.
+Translate, rotate and mirror change the selection and give one warning (`move-behind`) that names the
+line. Select on to a block that writes both axes of the plane, or check that block. For a shift in Z on
+a mill the warning does not look at Z: a contour that goes on behind the selection stays at the shifted
+depth until a block writes Z.
+
 Translate refuses the same way: the first block that moves the tool must go to a written
 position on **every shifted axis** (with a Z shift, `G0 X10. Y10.` alone runs at the old
 height), and an arc, an incremental move or a polar move from there is refused. An axis the

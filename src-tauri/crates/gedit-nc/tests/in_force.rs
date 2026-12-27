@@ -2846,3 +2846,70 @@ fn a_plunge_that_gets_a_word_of_the_plane_is_named() {
     assert_eq!(answer.changed, ["2: G1 X31. Y20. F100."]);
     assert!(answer.findings.iter().all(|f| f.1 != "sideways"));
 }
+
+/// The first move behind a selection can take a value from its end, and that end has moved.
+#[test]
+fn the_first_move_behind_a_selection_that_takes_its_end_is_named() {
+    let program = |behind: &[&'static str]| {
+        let mut out = vec!["G17 G90 G0 X30. Y10. Z50.", "X50. Y20."];
+        out.extend(behind);
+        out.push("M30");
+        out
+    };
+    let warned = |entry: &str, name: &str, lines: &[&str]| {
+        let answer = run(entry, name, lines, Some((1, 2)));
+        assert!(!answer.changed.is_empty(), "{name}: {:?}", answer.findings);
+        let said = answer.findings.iter().find(|f| f.1 == "move-behind");
+        said.map(|(line, _, text)| (*line, text.clone()))
+    };
+    for (name, lines, line, says) in [
+        ("rotate", program(&["G1 X10. F100."]), 3, "writes no Y"),
+        ("mirror", program(&["G1 Y10. F100."]), 3, "writes no X"),
+        ("translate", program(&["G1 Y10. F100."]), 3, "writes no X"),
+        (
+            "rotate",
+            program(&["G1 Z-5. F100.", "Y3."]),
+            4,
+            "writes no X",
+        ),
+        (
+            "translate",
+            program(&["G91 G1 X10. F100."]),
+            3,
+            "counts from",
+        ),
+        (
+            "mirror",
+            program(&["G2 X10. Y5. R30. F100."]),
+            3,
+            "counts from",
+        ),
+        (
+            "rotate",
+            program(&["/G0 X1. Y1.", "G0 X3."]),
+            4,
+            "writes no Y",
+        ),
+    ] {
+        let (at, text) = warned(MILL, name, &lines).unwrap_or_else(|| panic!("{name} {lines:?}"));
+        assert_eq!(at, line, "{name}: {text}");
+        assert!(text.contains(says), "{name}: {text}");
+    }
+    for (name, lines) in [
+        ("rotate", program(&["G1 X10. Y5. F100.", "X3."])),
+        ("mirror", program(&["G1 X10. F100."])),
+        ("translate", program(&["G1 X10. F100."])),
+        ("rotate", program(&["GOTO 9", "X3.", "N9 G0 X1. Y1."])),
+        ("rotate", program(&["G91 G28 X0. Y0.", "G90 G0 X3."])),
+        (
+            "rotate",
+            vec!["G17 G90 G0 X30. Y10. Z50.", "X0. Y0.", "X3."],
+        ),
+    ] {
+        assert_eq!(warned(MILL, name, &lines), None, "{name} {lines:?}");
+    }
+    // On a lathe the plane is Z and X.
+    let turning = ["G18 G90 G0 X30. Z5.", "G1 Z-20. F.1", "X40.", "M30"];
+    let said = warned(LATHE, "translate z", &turning);
+    assert!(said.is_some_and(|(line, _)| line == 3));
+}
