@@ -1,0 +1,21 @@
+{
+  "$version": 1,
+  "id": "angle-to-decimal",
+  "title": "Degrees, minutes, seconds to decimal degrees",
+  "group": "units",
+  "order": 30,
+  "note": "A minus at any of the three makes the whole angle negative. So -0° 30' is 0 and -30.",
+  "fields": [
+    { "id": "d", "label": "Degrees", "unit": "°", "default": "0" },
+    { "id": "m", "label": "Minutes", "unit": "'", "default": "0", "min": -60, "max": 60 },
+    { "id": "s", "label": "Seconds", "unit": "\"", "default": "0", "min": -60, "max": 60 }
+  ],
+  "outputs": [
+    { "id": "a", "label": "Decimal degrees", "unit": "°", "decimals": 5 }
+  ],
+  "compute": {
+    "any": {
+      "a": "(abs(d) + abs(m) / 60 + abs(s) / 3600) * (1 - 2 * sign(floor((1 - sign(d)) / 2) + floor((1 - sign(m)) / 2) + floor((1 - sign(s)) / 2)))"
+    }
+  }
+}

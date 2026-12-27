@@ -161,6 +161,7 @@ describe('the default service before it is attached', () => {
     expect(editor.versionId('d404')).toBe(0);
     expect(editor.cursor()).toBeNull();
     expect(editor.selectionLines()).toBeNull();
+    expect(editor.selectionRange()).toBeNull();
     expect(editor.selectedText()).toBe('');
     expect(editor.hasFocus()).toBe(false);
     expect(editor.model('d404')).toBeUndefined();
@@ -554,6 +555,23 @@ describe('createEditorService with a fake Monaco', () => {
     expect(h.service.getText(id)).toBe('x\n');
     // Line 3 no longer exists, so the cursor is clamped to the shorter document.
     expect(h.state.editors[0].getPosition()).toEqual({ lineNumber: 2, column: 1 });
+  });
+
+  // What the tape links of the calculator stand on (`monaco/lineLinks.ts`).
+  it('tells of a rewrite before the text changes, and again when the new text is there', async () => {
+    const h = await attached();
+    const id = addDoc(h.docs);
+    await h.service.attach(h.container());
+    h.service.createModel(id, 'a\nb\n', 'fanuc-gcode', 'lf');
+    const seen: string[] = [];
+    const stop = h.service.onWillReplaceAll((doc) => {
+      seen.push(`before ${doc} ${h.service.getText(doc)}`);
+      return () => seen.push(`after ${h.service.getText(doc)}`);
+    });
+    h.service.replaceAll(id, 'x\n');
+    stop();
+    h.service.replaceAll(id, 'y\n');
+    expect(seen).toEqual([`before ${id} a\nb\n`, 'after x\n']);
   });
 
   it('writes textDirty into the store only when it flips', async () => {

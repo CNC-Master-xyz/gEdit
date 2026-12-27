@@ -1,0 +1,31 @@
+{
+  "$version": 1,
+  "id": "right-triangle-sides",
+  "title": "Right triangle from two sides",
+  "group": "geometry",
+  "order": 10,
+  "note": "Sides a and b meet at the right angle.",
+  "fields": [
+    { "id": "a", "label": "Side a", "unit": { "mm": "mm", "inch": "in" }, "min": 0 },
+    { "id": "b", "label": "Side b", "unit": { "mm": "mm", "inch": "in" }, "min": 0 },
+    { "id": "c", "label": "Longest side c", "unit": { "mm": "mm", "inch": "in" }, "min": 0 }
+  ],
+  "result": "c",
+  "solve": {
+    "any": {
+      "c": "sqrt(a * a + b * b)",
+      "a": "sqrt(c * c - b * b)",
+      "b": "sqrt(c * c - a * a)"
+    }
+  },
+  "outputs": [
+    { "id": "alpha", "label": "Angle opposite side a", "unit": "°", "decimals": 3 },
+    { "id": "beta", "label": "Angle opposite side b", "unit": "°", "decimals": 3 }
+  ],
+  "compute": {
+    "any": {
+      "alpha": "atan(a / b)",
+      "beta": "atan(b / a)"
+    }
+  }
+}

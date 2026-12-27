@@ -5,6 +5,7 @@ import { get } from 'svelte/store';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Component } from 'svelte';
 import { keybindingRemovals, resetKeybindingRemovalsForTest } from './keybindings';
+import { pageRegistry, resetPagesForTest } from './pages';
 import { panels, resetPanelsForTest } from './panels';
 import { resetRibbonForTest, ribbon } from './ribbon';
 import { resetStatusItemsForTest, statusItems } from './statusItems';
@@ -28,6 +29,7 @@ function statusItem(over: Partial<StatusItemDef> & { id: string }): StatusItemDe
 beforeEach(() => {
   resetRibbonForTest();
   resetPanelsForTest();
+  resetPagesForTest();
   resetStatusItemsForTest();
   resetKeybindingRemovalsForTest();
 });
@@ -106,6 +108,21 @@ describe('statusItems', () => {
     expect(() => statusItems.add(statusItem({ id: 'cursor' }))).toThrow(/already registered/);
     dispose();
     expect(get(statusItems.items)).toHaveLength(0);
+  });
+});
+
+describe('pageRegistry', () => {
+  it('keeps the order of registration, gives a page back, and throws on a duplicate or an empty id', () => {
+    const sheet = { id: 'sheet', title: 't.sheet', component };
+    const dispose = pageRegistry.add(sheet);
+    pageRegistry.add({ id: 'abc', title: 't.abc', component });
+    expect(get(pageRegistry.pages).map((p) => p.id)).toEqual(['sheet', 'abc']);
+    expect(pageRegistry.get('sheet')).toBe(sheet);
+    expect(() => pageRegistry.add({ ...sheet })).toThrow(/already registered/);
+    expect(() => pageRegistry.add({ ...sheet, id: '' })).toThrow(/no id/);
+    dispose();
+    dispose();
+    expect(pageRegistry.get('sheet')).toBeUndefined();
   });
 });
 

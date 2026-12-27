@@ -19,6 +19,7 @@ import SettingsDialog, {
   CONFIGURATION_TAB,
   KEYBOARD_TAB,
   MACHINES_TAB,
+  MATERIALS_TAB,
   PACKAGES_TAB,
   PAGE_TABS,
   PROFILES_TAB,
@@ -135,15 +136,22 @@ describe('the tabs (M13, P4g)', () => {
     const tabs = tabsOf(pagesOf());
     const expected = [...pagesOf().map((page) => page.category), ...PAGE_TABS];
     expect([...tabs].sort()).toEqual([...expected].sort());
-    expect([...PAGE_TABS]).toEqual([MACHINES_TAB, PROFILES_TAB, KEYBOARD_TAB, PACKAGES_TAB, CONFIGURATION_TAB]);
+    expect([...PAGE_TABS]).toEqual([
+      MACHINES_TAB,
+      PROFILES_TAB,
+      MATERIALS_TAB,
+      KEYBOARD_TAB,
+      PACKAGES_TAB,
+      CONFIGURATION_TAB,
+    ]);
   });
 
-  // Layout step 3: ten pages read as four short lists.
+  // Layout step 3: eleven pages read as four short lists.
   it('lists the pages in four groups, each with a heading', () => {
     const groups = tabGroupsOf(pagesOf());
     expect(groups).toEqual([
       { id: 'general', tabs: ['appearance', 'editor', 'assistance', 'files'] },
-      { id: 'machines', tabs: [MACHINES_TAB, PROFILES_TAB] },
+      { id: 'machines', tabs: [MACHINES_TAB, PROFILES_TAB, MATERIALS_TAB] },
       { id: 'extensions', tabs: ['scripts', PACKAGES_TAB] },
       { id: 'program', tabs: [KEYBOARD_TAB, CONFIGURATION_TAB] },
     ]);
@@ -532,6 +540,28 @@ describe('changing the tab with a machine form open (B1 A9)', () => {
     expect(await mayChangeTab(PROFILES_TAB, MACHINES_TAB, false, clean.confirm, t, null)).toBe(true);
     expect(await mayChangeTab(PROFILES_TAB, PROFILES_TAB, false, clean.confirm, t, 'my-lathe.json')).toBe(true);
     expect(clean.asks).toEqual([]);
+  });
+
+  it('asks before leaving the Materials tab with a material form open, and only then', async () => {
+    const no = asking(false);
+    expect(await mayChangeTab(MATERIALS_TAB, MACHINES_TAB, false, no.confirm, t, null, true)).toBe(false);
+    expect(no.asks).toEqual([t('settings.leave.materialMessage')]);
+    const clean = asking(false);
+    expect(await mayChangeTab(MATERIALS_TAB, MACHINES_TAB, false, clean.confirm, t, null, false)).toBe(true);
+    expect(await mayChangeTab(MATERIALS_TAB, MATERIALS_TAB, false, clean.confirm, t, null, true)).toBe(true);
+    expect(clean.asks).toEqual([]);
+  });
+
+  it('asks about an open material form when the dialog closes, alone and with changed settings', () => {
+    const alone = leaveQuestion({ values: false, draft: false, material: true }, t);
+    const both = leaveQuestion({ values: true, draft: false, material: true }, t);
+    expect(alone?.message).toBe(t('settings.leave.materialMessage'));
+    expect(both?.message).toBe(t('settings.leave.bothMaterialMessage'));
+    expect(leaveQuestion({ values: false, draft: false, material: false }, t)).toBeNull();
+    const source = readFileSync(fileURLToPath(new URL('./SettingsDialog.svelte', import.meta.url)), 'utf8');
+    expect(source).toContain('<MaterialsPage model={materialsModel} />');
+    // What closes the dialog and what saves it both look at the form.
+    expect(source.match(/material: materialsModel\.hasDraft\(\)/g)).toHaveLength(2);
   });
 
   it('is what the tab buttons and the arrow keys go through', () => {

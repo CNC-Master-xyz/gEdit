@@ -1,0 +1,18 @@
+{
+  "$version": 1,
+  "id": "cutting-speed-units",
+  "title": "m/min and ft/min",
+  "group": "units",
+  "order": 20,
+  "fields": [
+    { "id": "m", "label": "Metres per minute", "unit": "m/min", "decimals": 1, "min": 0 },
+    { "id": "ft", "label": "Feet per minute", "unit": "ft/min", "decimals": 0, "min": 0 }
+  ],
+  "result": "m",
+  "solve": {
+    "any": {
+      "m": "ft * 0.3048",
+      "ft": "m / 0.3048"
+    }
+  }
+}

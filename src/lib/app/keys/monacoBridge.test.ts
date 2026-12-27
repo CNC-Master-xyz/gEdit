@@ -20,6 +20,8 @@ interface Action {
   id: string;
   label: string;
   keybindings?: number[];
+  contextMenuGroupId?: string;
+  contextMenuOrder?: number;
   run(...args: unknown[]): void;
   editor: string;
   disposed: boolean;
@@ -161,6 +163,23 @@ describe('createBridge', () => {
     );
     expect(api.actions.map((a) => a.id)).toEqual(['gedit.file.closeAll']);
     expect(api.actions[0].keybindings).toBeUndefined();
+  });
+
+  it('puts a command with `contextMenu` into the right-click menu, under its title alone, and no other', () => {
+    const api = fakeApi();
+    createBridge(
+      deps({
+        api,
+        label: (def) => paletteLabel(def, (key) => key),
+        list: () => [
+          command({ id: 'calc.send', category: 'c.calc', contextMenu: { group: '9_gedit', order: 2 } }),
+          command({ id: 'file.save', category: 'c.file' }),
+        ],
+      }),
+    );
+    expect(api.actions[0]).toMatchObject({ label: 'title.calc.send', contextMenuGroupId: '9_gedit', contextMenuOrder: 2 });
+    expect(api.actions[1].label).toBe('c.file: title.file.save');
+    expect(api.actions[1]).not.toHaveProperty('contextMenuGroupId');
   });
 
   it('runs the registry command when Monaco triggers the action', () => {

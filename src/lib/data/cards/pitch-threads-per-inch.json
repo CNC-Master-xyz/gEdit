@@ -1,0 +1,22 @@
+{
+  "$version": 1,
+  "id": "pitch-threads-per-inch",
+  "title": "Pitch and threads per inch",
+  "group": "threads",
+  "order": 20,
+  "fields": [
+    { "id": "tpi", "label": "Threads per inch", "unit": "threads/in", "decimals": 3, "min": 0 },
+    { "id": "p", "label": "Pitch", "unit": { "mm": "mm", "inch": "in" }, "decimals": { "mm": 4, "inch": 6 }, "min": 0 }
+  ],
+  "result": "p",
+  "solve": {
+    "mm": {
+      "p": "25.4 / tpi",
+      "tpi": "25.4 / p"
+    },
+    "inch": {
+      "p": "1 / tpi",
+      "tpi": "1 / p"
+    }
+  }
+}

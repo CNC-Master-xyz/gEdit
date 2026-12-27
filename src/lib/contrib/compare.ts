@@ -35,6 +35,7 @@ import { scopableChannels } from '$lib/core/channels/scope';
 import { channels } from '$lib/stores/channels';
 import { docs } from '$lib/stores/documents';
 import { t } from '$lib/i18n';
+import { pages } from '$lib/stores/pages';
 import type {
   CommandContext,
   CompareSource,
@@ -159,6 +160,17 @@ async function withAny(docId: DocId, ask = true): Promise<void> {
   else await withFile(docId);
 }
 
+/**
+ * A command that works inside the comparison. A page tab may lie over it (the key still works
+ * there), and then the page goes first: nothing is stepped through or copied unseen.
+ */
+function onComparison<R>(run: (context: CommandContext, arg?: unknown) => R): (context: CommandContext, arg?: unknown) => R {
+  return (context, arg) => {
+    pages.hide();
+    return run(context, arg);
+  };
+}
+
 export default {
   id: 'compare',
   panels: [
@@ -225,7 +237,7 @@ export default {
       category: 'compare.category',
       global: true,
       enabled: (context) => context.compareOpen,
-      run: () => compareController.close(),
+      run: onComparison(() => compareController.close()),
     },
     {
       id: 'compare.nextDiff',
@@ -233,7 +245,7 @@ export default {
       category: 'compare.category',
       global: true,
       enabled: (context) => context.compareOpen,
-      run: () => currentDiff()?.goToDiff('next'),
+      run: onComparison(() => currentDiff()?.goToDiff('next')),
     },
     {
       id: 'compare.prevDiff',
@@ -241,7 +253,7 @@ export default {
       category: 'compare.category',
       global: true,
       enabled: (context) => context.compareOpen,
-      run: () => currentDiff()?.goToDiff('previous'),
+      run: onComparison(() => currentDiff()?.goToDiff('previous')),
     },
     {
       id: 'compare.toggleInline',
@@ -249,7 +261,7 @@ export default {
       category: 'compare.category',
       global: true,
       enabled: (context) => context.compareOpen,
-      run: () => compareController.toggleInline(),
+      run: onComparison(() => compareController.toggleInline()),
     },
     {
       id: 'compare.toggleReview',
@@ -257,7 +269,7 @@ export default {
       category: 'compare.category',
       global: true,
       enabled: (context) => context.compareOpen,
-      run: () => compareController.toggleMode(),
+      run: onComparison(() => compareController.toggleMode()),
     },
     {
       id: 'compare.toggleAligned',
@@ -265,7 +277,7 @@ export default {
       category: 'compare.category',
       global: true,
       enabled: (context) => context.compareOpen,
-      run: () => compareController.toggleAligned(),
+      run: onComparison(() => compareController.toggleAligned()),
     },
     {
       id: 'compare.copyToModified',
@@ -274,7 +286,7 @@ export default {
       keys: 'Mod+Alt+Right',
       global: true,
       enabled: (context) => context.compareOpen,
-      run: (_context, arg) => compareController.copyChange('toModified', copyOptions(arg)),
+      run: onComparison((_context, arg) => compareController.copyChange('toModified', copyOptions(arg))),
     },
     {
       id: 'compare.copyToOriginal',
@@ -283,7 +295,7 @@ export default {
       keys: 'Mod+Alt+Left',
       global: true,
       enabled: (context) => context.compareOpen,
-      run: (_context, arg) => compareController.copyChange('toOriginal', copyOptions(arg)),
+      run: onComparison((_context, arg) => compareController.copyChange('toOriginal', copyOptions(arg))),
     },
     {
       id: 'compare.copyWordToModified',
@@ -291,7 +303,7 @@ export default {
       category: 'compare.category',
       global: true,
       enabled: (context) => context.compareOpen,
-      run: () => compareController.copyWord('toModified'),
+      run: onComparison(() => compareController.copyWord('toModified')),
     },
     {
       id: 'compare.copyWordToOriginal',
@@ -299,7 +311,7 @@ export default {
       category: 'compare.category',
       global: true,
       enabled: (context) => context.compareOpen,
-      run: () => compareController.copyWord('toOriginal'),
+      run: onComparison(() => compareController.copyWord('toOriginal')),
     },
     {
       id: 'compare.exportDiff',

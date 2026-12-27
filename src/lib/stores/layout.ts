@@ -49,6 +49,12 @@ export function defaultLayout(): LayoutState {
 
 export function createLayoutStore(deps: LayoutStoreDeps): LayoutStore {
   const state = writable<LayoutState>(defaultLayout());
+  const overlayRequests = writable(0);
+
+  function askForOverlay(panelId: string): void {
+    state.update((s) => ({ ...s, overlay: panelId }));
+    overlayRequests.update((n) => n + 1);
+  }
 
   function setRegion(region: DockedRegion, patch: Partial<LayoutState[DockedRegion]>): void {
     state.update((s) => ({ ...s, [region]: { ...s[region], ...patch } }));
@@ -56,11 +62,12 @@ export function createLayoutStore(deps: LayoutStoreDeps): LayoutStore {
 
   return {
     state: derived(state, (s) => s),
+    overlayRequests: { subscribe: overlayRequests.subscribe },
 
     show(panelId: string): void {
       const region = deps.regionOf(panelId);
       if (region === 'overlay') {
-        state.update((s) => ({ ...s, overlay: panelId }));
+        askForOverlay(panelId);
         return;
       }
       if (region === 'left' || region === 'bottom' || region === 'right') {
@@ -87,7 +94,7 @@ export function createLayoutStore(deps: LayoutStoreDeps): LayoutStore {
     },
 
     openOverlay(panelId: string): void {
-      state.update((s) => ({ ...s, overlay: panelId }));
+      askForOverlay(panelId);
     },
 
     closeOverlay(): void {

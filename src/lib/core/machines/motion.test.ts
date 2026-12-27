@@ -46,7 +46,17 @@ const PROFILES: Profile[] = BUILTIN_PROFILE_JSON.map((raw) => {
 
 describe('the bounds of §6.4', () => {
   it('are the prelude numbers', () => {
-    expect(MOTION_BOUNDS).toEqual({ rate: 200_000, rapidRotary: 1_000_000, toolChange: 600, peck: 100, spindle: 200_000, travel: 100_000 });
+    expect(MOTION_BOUNDS).toEqual({
+      rate: 200_000,
+      rapidRotary: 1_000_000,
+      toolChange: 600,
+      peck: 100,
+      spindle: 200_000,
+      travel: 100_000,
+      power: Number.POSITIVE_INFINITY,
+      torque: Number.POSITIVE_INFINITY,
+      efficiency: 100,
+    });
   });
 
   it('hold an inch value to the mm bound divided by 25.4, and a rotary rate and a speed to their own', () => {
@@ -393,6 +403,60 @@ describe('the page values', () => {
     const values = { ...motionToValues(undefined, undefined), units: 'mm', [MV.spindleOthers]: 'main=6000' };
     expect(blockIssues(values, O)[MV.spindleOthers]).toEqual({ key: 'machines.motion.err.spindles', params: { part: 'main=6000' } });
     expect(blocksFromValues(values, O).limits?.spindle).toBeUndefined();
+  });
+});
+
+describe('the spindle power, torque and efficiency of a limits block', () => {
+  const ALL = { spindlePower: 11, spindleTorque: 95.5, efficiency: 80 };
+
+  it('are valid alone and together, in mm, in inch and without units', () => {
+    for (const limits of [ALL, { spindlePower: 0.4 }, { spindleTorque: 1200 }, { efficiency: 100 }, { units: 'mm', ...ALL }, { units: 'inch', ...ALL }]) {
+      expect(limitsBlock(machine({ limits }), PATH, MILL)).toEqual({ state: 'valid', limits });
+    }
+  });
+
+  it('are refused at zero, below zero and as anything but a number, and an efficiency above 100', () => {
+    for (const member of ['spindlePower', 'spindleTorque', 'efficiency']) {
+      for (const value of [0, -1, '11', null, true, Number.NaN, Number.POSITIVE_INFINITY, [11]]) {
+        expect(paths(validateLimits({ [member]: value }, 'limits', null, MILL))).toEqual([`limits.${member}`]);
+      }
+    }
+    expect(messages(validateLimits({ spindlePower: 0, spindleTorque: -3, efficiency: 101 }, 'limits', null, MILL))).toEqual([
+      'the spindle power is a number of kW above 0',
+      'the spindle torque is a number of Nm above 0',
+      'the efficiency is a number of percent above 0 and at most 100',
+    ]);
+    expect(validateLimits({ efficiency: 100.1 }, 'limits', null, MILL)).toHaveLength(1);
+  });
+
+  it('are read into the page and written back, so a change of something else keeps them', () => {
+    const stored = { units: 'mm', spindle: { main: 6000 }, ...ALL };
+    const values = motionToValues(undefined, stored);
+    expect(values).toMatchObject({ [MV.spindlePower]: 11, [MV.spindleTorque]: 95.5, [MV.efficiency]: 80 });
+    expect(blocksFromValues({ ...values, maxFeed: 5000 }, MILL).limits).toEqual(stored);
+    expect(blocksFromValues({ ...values, [MV.spindleMain]: 4000 }, MILL).limits).toEqual({ ...stored, spindle: { main: 4000 } });
+  });
+
+  it('make a block of their own, an emptied field removing its member', () => {
+    const typed = { [MV.spindlePower]: '7.5', [MV.spindleTorque]: 40, [MV.efficiency]: 85 };
+    expect(blocksFromValues(typed, MILL)).toEqual({ limits: { spindlePower: 7.5, spindleTorque: 40, efficiency: 85 } });
+    expect(blocksFromValues({ ...typed, [MV.spindleTorque]: undefined, [MV.efficiency]: '  ' }, MILL)).toEqual({ limits: { spindlePower: 7.5 } });
+    expect(blocksFromValues({ [MV.spindlePower]: undefined }, MILL)).toEqual({});
+  });
+
+  it('are checked next to their fields and never ask for mm or inch', () => {
+    expect(blockIssues({ [MV.spindlePower]: 11, [MV.spindleTorque]: 95, [MV.efficiency]: 100 }, MILL)).toEqual({});
+    expect(blockIssues({ [MV.spindlePower]: 0, [MV.spindleTorque]: 'much', [MV.efficiency]: 101 }, MILL)).toEqual({
+      [MV.spindlePower]: { key: 'machines.motion.err.positive' },
+      [MV.spindleTorque]: { key: 'machines.motion.err.positive' },
+      [MV.efficiency]: { key: 'machines.motion.err.above0', params: { max: '100' } },
+    });
+  });
+
+  it('keep a text that is no number, so the validator names it', () => {
+    const made = blocksFromValues(motionToValues(undefined, { spindlePower: '11 kW' }), MILL);
+    expect(made.limits).toEqual({ spindlePower: '11 kW' });
+    expect(paths(validateLimits(made.limits, 'limits', null, MILL))).toEqual(['limits.spindlePower']);
   });
 });
 

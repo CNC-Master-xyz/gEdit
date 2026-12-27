@@ -20,6 +20,8 @@ vi.mock('$lib/monaco/editorService', () => ({
     focusNextGroup: (dir: number) => fake.calls.push(['focusNextGroup', dir]),
   },
 }));
+// The page over the editors has tests of its own (`underPage.test.ts`).
+vi.mock('$lib/stores/pages', () => ({ pages: { hide: () => {} } }));
 vi.mock('$lib/monaco/channelPanes', async () => {
   const { writable: store } = await import('svelte/store');
   return {

@@ -65,6 +65,9 @@
         "limits": {
           "units": "mm",
           "spindle": { "main": 4000, "S2": 6000 },
+          "spindlePower": 15,
+          "spindleTorque": 250,
+          "efficiency": 80,
           "travel": { "X": { "min": -10, "max": 300 }, "Z": { "min": -600, "max": 5 } }
         }
       },

@@ -49,6 +49,7 @@ import type {
   GroupView,
   PaneSource,
   SelectionLines,
+  SelectionRange,
 } from '$lib/app/types';
 
 /**
@@ -416,6 +417,8 @@ export function createEditorService(deps: EditorServiceDeps): EditorService {
   const createEvent = emitter<[DocId]>();
   const activateEvent = emitter<[DocId | null]>();
   const attachEvent = emitter<[]>();
+  const requestEvent = emitter<[]>();
+  const replaceListeners = new Set<(id: DocId) => (() => void) | void>();
   const focusGroupEvent = emitter<[GroupId]>();
 
   const groupsStore = writable<EditorGroupsState>(stateNow());
@@ -1084,6 +1087,7 @@ export function createEditorService(deps: EditorServiceDeps): EditorService {
         o?.keepCursorLine && focused.content?.kind === 'document' && focused.content.docId === id
           ? focused.editor?.getPosition()?.lineNumber
           : undefined;
+      const replaced = [...replaceListeners].map((cb) => cb(id));
       model.pushStackElement();
       model.pushEditOperations(
         null,
@@ -1091,6 +1095,7 @@ export function createEditorService(deps: EditorServiceDeps): EditorService {
         () => null,
       );
       model.pushStackElement();
+      for (const after of replaced) after?.();
       const instance = focused.editor;
       if (keepLine !== undefined && instance) {
         const lineNumber = Math.min(Math.max(keepLine, 1), model.getLineCount());
@@ -1167,6 +1172,7 @@ export function createEditorService(deps: EditorServiceDeps): EditorService {
     },
 
     focus(): void {
+      requestEvent.fire();
       focusedEditor()?.focus();
     },
 
@@ -1182,6 +1188,8 @@ export function createEditorService(deps: EditorServiceDeps): EditorService {
       const model = instance?.getModel();
       if (!instance || !model) return;
       if (at.index !== focusedIndex) setFocus(at.index);
+      // Also when it is the active document already: a page tab that covers the editors goes away.
+      docs.activate(id);
       const lineNumber = Math.min(Math.max(at.line, 1), model.getLineCount());
       instance.setPosition({ lineNumber, column: column ?? 1 });
       instance.revealLineInCenter(lineNumber);
@@ -1211,6 +1219,27 @@ export function createEditorService(deps: EditorServiceDeps): EditorService {
       return result;
     },
 
+    selectionRange(): SelectionRange | null {
+      const rec = recs[focusedIndex];
+      const instance = rec.editor;
+      const model = instance?.getModel();
+      const selection = instance?.getSelection();
+      if (!instance || !model || !selection || !monaco || rec.content === null) return null;
+      const pane = paneOf(rec);
+      const docLine = (line: number): number => (pane === null ? line : pane.docLine(line));
+      const range: SelectionRange = {
+        docId: rec.content.docId,
+        startLine: docLine(selection.startLineNumber),
+        startColumn: selection.startColumn,
+        endLine: docLine(selection.endLineNumber),
+        endColumn: selection.endColumn,
+        text: selection.isEmpty() ? '' : model.getValueInRange(selection, monaco.editor.EndOfLinePreference.LF),
+        selections: Math.max((instance.getSelections() ?? []).length, 1),
+      };
+      if (range.endLine - range.startLine !== selection.endLineNumber - selection.startLineNumber) range.crossesJunction = true;
+      return range;
+    },
+
     selectedText(): string {
       const instance = focusedEditor();
       if (!instance || !monaco) return '';
@@ -1221,6 +1250,7 @@ export function createEditorService(deps: EditorServiceDeps): EditorService {
     },
 
     triggerAction(actionId: string, payload?: unknown): void {
+      requestEvent.fire();
       const rec = recs[focusedIndex];
       // §6.7 rule 7: a channel pane has no history of its own; its undo and redo are the view's.
       if ((actionId === 'undo' || actionId === 'redo') && paneOf(rec) !== null) {
@@ -1283,6 +1313,15 @@ export function createEditorService(deps: EditorServiceDeps): EditorService {
       return attachEvent.add(cb);
     },
 
+    onDidRequestEditor(cb: () => void): Disposable {
+      return requestEvent.add(cb);
+    },
+
+    onWillReplaceAll(cb: (id: DocId) => (() => void) | void): Disposable {
+      replaceListeners.add(cb);
+      return () => void replaceListeners.delete(cb);
+    },
+
     model(id: DocId): MonacoApi.editor.ITextModel | undefined {
       return models.get(id)?.model;
     },
@@ -1322,6 +1361,7 @@ export function createEditorService(deps: EditorServiceDeps): EditorService {
       if (!Number.isInteger(focus) || focus < 0 || focus >= contents.length) {
         throw new RangeError(`editor groups: there is no group ${focus} to focus`);
       }
+      requestEvent.fire();
       applyLayout(o.layout, contents.map((content) => ({ ...content })), focus);
       setFocus(focusedIndex, { focusEditor: true });
       return recs.slice(0, count).map((rec) => rec.id);
@@ -1338,6 +1378,7 @@ export function createEditorService(deps: EditorServiceDeps): EditorService {
     },
 
     focusNextGroup(dir: 1 | -1): void {
+      requestEvent.fire();
       if (count < 2) {
         focusedEditor()?.focus();
         return;
@@ -1353,6 +1394,7 @@ export function createEditorService(deps: EditorServiceDeps): EditorService {
       const model = instance?.getModel();
       if (!instance || !model) return;
       if (at.index !== focusedIndex) setFocus(at.index);
+      docs.activate(id);
       const pane = paneOf(rec);
       let lastWanted = endLine;
       if (pane !== null) {

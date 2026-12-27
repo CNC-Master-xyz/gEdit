@@ -467,10 +467,13 @@ const PI = fromDouble(Math.PI) as Dec;
 // Evaluation
 // ---------------------------------------------------------------------------------------------
 
+/** Why a formula that parses has no value. */
+export type FormulaErrorReason = 'divisionByZero' | 'outOfRange' | 'tooLarge' | 'notANumber';
+
 /** Why one formula has no value: a message without the parameter's name (added by the caller). */
 class FormulaError extends Error {
   constructor(
-    readonly reason: 'divisionByZero' | 'outOfRange' | 'tooLarge' | 'notANumber',
+    readonly reason: FormulaErrorReason,
     readonly params: Record<string, string> = {},
   ) {
     super(reason);
@@ -712,4 +715,61 @@ export function evaluateFormulas(t: TemplateDef, values: Record<string, unknown>
 
   for (const p of formulas) compute(p);
   return result;
+}
+
+// ---------------------------------------------------------------------------------------------
+// One formula against a source of names (the calculator)
+// ---------------------------------------------------------------------------------------------
+
+/** What `evaluateFormula` answers. `value` is plain decimal text, as in `evaluateFormulas`. */
+export type FormulaEvaluation =
+  | { ok: true; value: string }
+  /** A name the formula reads has nothing typed in it. */
+  | { ok: false; reason: 'empty'; params: { name: string } }
+  /** A name the source does not know. */
+  | { ok: false; reason: 'unknownName'; params: { name: string } }
+  | { ok: false; reason: FormulaErrorReason; params: Record<string, string> };
+
+/** Rounded half away from zero to `FORMULA_LIMITS.significant` digits; a whole part is never cut. */
+function roundToSignificant(d: Dec): Dec {
+  if (d.n === ZERO || d.s === 0) return d;
+  const digits = abs(d.n).toString().length;
+  return roundTo(d, Math.max(0, d.s - (digits - FORMULA_LIMITS.significant)));
+}
+
+/**
+ * The value of one parsed formula, where `read` answers the names: the decimal text of a name, `''`
+ * or null when it is empty, undefined when there is no such name. The input line of the calculator
+ * reads the tape through it, a card its fields. The language, its limits and its errors are those
+ * of a formula parameter. The result is rounded to `decimals` when given, and to
+ * `FORMULA_LIMITS.significant` digits otherwise, so that `1 / 3 * 3` is `1`. Pure; never throws on
+ * bad input.
+ */
+export function evaluateFormula(
+  formula: ParsedFormula,
+  read: (name: string) => string | null | undefined,
+  o: { decimals?: number } = {},
+): FormulaEvaluation {
+  let missing: { reason: 'empty' | 'unknownName'; name: string } | null = null;
+  try {
+    const raw = evalNode(formula.root as Node, (name) => {
+      const text = read(name);
+      const typed = typedValue(text);
+      if (typed === 'empty') {
+        missing = { reason: text === undefined ? 'unknownName' : 'empty', name };
+        throw new Empty();
+      }
+      if (typed === null) throw new FormulaError('notANumber', { param: name });
+      return typed;
+    });
+    if (cmp({ n: abs(raw.n), s: raw.s }, MAGNITUDE) > 0) throw new FormulaError('tooLarge');
+    return { ok: true, value: decText(o.decimals === undefined ? roundToSignificant(raw) : roundTo(raw, o.decimals)) };
+  } catch (error) {
+    if (error instanceof Empty && missing !== null) {
+      const { reason, name } = missing as { reason: 'empty' | 'unknownName'; name: string };
+      return { ok: false, reason, params: { name } };
+    }
+    if (error instanceof FormulaError) return { ok: false, reason: error.reason, params: { ...error.params } };
+    throw error;
+  }
 }

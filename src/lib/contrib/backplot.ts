@@ -6,9 +6,9 @@
 // tells the service when the panel is on show: it computes only then.
 //
 // The Backplot tab (between NC and Tools; groups Panel, Show, Measure, View):
-//   - Panel: `view.toggleBackplot` shows the panel, or, when it is the one on show, another panel
-//     of the right region (or hides the region); `backplot.refresh` (Update) computes the plot again
-//     and opens the panel first when it is not on show.
+//   - Panel: `view.toggleBackplot` shows the panel, or, when it is the one on show, hides the right
+//     region; `backplot.refresh` (Update) computes the plot again and opens the panel first when it
+//     is not on show.
 //   - Show, Measure, View: the panel's own buttons as commands (`backplot.rapids`, `.points`,
 //     `.vectors`, `.caliper`, `.toggleMode`, `.fit`, `.viewTop|Front|Side|Iso`), category Backplot,
 //     no keys (§7.11 lists every default binding). They drive the service's state, which the panel
@@ -53,15 +53,13 @@ export function shownRightPanel(state: LayoutState, list: readonly PanelDef[]): 
   return (right.find((panel) => panel.id === state.right.active) ?? right[0])?.id ?? null;
 }
 
-/** Shows the Backplot, or, when it is the panel on show, another panel of the right region (else hides it). */
+/**
+ * Shows the Backplot; hides the right region when it is the panel on show. It never brings up
+ * another panel of the region: turning the Backplot off would then turn something else on.
+ */
 export function toggleBackplot(): void {
-  if (shownRightPanel(get(layout.state), get(panels.panels)) === BACKPLOT_PANEL_ID) {
-    const other = get(panels.panels).find((panel) => panel.region === 'right' && panel.id !== BACKPLOT_PANEL_ID);
-    if (other) layout.show(other.id);
-    else layout.hide('right');
-    return;
-  }
-  layout.show(BACKPLOT_PANEL_ID);
+  if (shownRightPanel(get(layout.state), get(panels.panels)) === BACKPLOT_PANEL_ID) layout.hide('right');
+  else layout.show(BACKPLOT_PANEL_ID);
 }
 
 /** The plot on show: its data while the panel is the one on show and has a plot, else null. */

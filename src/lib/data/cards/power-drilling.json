@@ -1,0 +1,54 @@
+{
+  "$version": 1,
+  "id": "power-drilling",
+  "title": "Power and torque, drilling",
+  "group": "power",
+  "order": 30,
+  "note": "An estimate from one cutting force per material. A spindle has less power at low speed than its rated power, so the comparison with the machine is a rough check.",
+  "estimate": true,
+  "fields": [
+    { "id": "d", "label": "Drill diameter", "unit": { "mm": "mm", "inch": "in" }, "min": 0 },
+    { "id": "f", "label": "Feed per revolution", "unit": { "mm": "mm/rev", "inch": "in/rev" }, "decimals": { "mm": 3, "inch": 5 }, "min": 0, "state": "feed-per-rev", "word": "feed-per-rev" },
+    { "id": "n", "label": "Spindle speed", "unit": "rev/min", "decimals": 0, "min": 0, "state": "speed", "word": "speed", "limit": "spindle-speed" },
+    { "id": "kc", "label": "Specific cutting force", "kind": "material", "unit": "N/mm²", "min": 0, "help": "Pick a material, or type the value. Always in N/mm², also in an inch program." },
+    { "id": "p", "label": "Cutting power", "unit": "kW", "decimals": 2, "min": 0, "limit": "spindle-power", "atTool": true }
+  ],
+  "result": "p",
+  "solve": {
+    "mm": {
+      "p": "d * f * (pi * d * n / 1000) * kc / 240000",
+      "f": "p * 240000 / (d * (pi * d * n / 1000) * kc)",
+      "n": "p * 240000 / (d * f * kc) * 1000 / (pi * d)",
+      "d": "sqrt(p * 240000 * 1000 / (pi * f * n * kc))"
+    },
+    "inch": {
+      "p": "(d * 25.4) * (f * 25.4) * (pi * d * n / 12 * 0.3048) * kc / 240000",
+      "f": "p * 240000 / ((d * 25.4) * (pi * d * n / 12 * 0.3048) * kc) / 25.4",
+      "n": "p * 240000 / ((d * 25.4) * (f * 25.4) * kc) / 0.3048 * 12 / (pi * d)",
+      "d": "sqrt(p * 240000 * 1000 / (pi * (f * 25.4) * n * kc)) / 25.4"
+    }
+  },
+  "outputs": [
+    { "id": "vc", "label": "Cutting speed", "unit": { "mm": "m/min", "inch": "ft/min" }, "decimals": { "mm": 1, "inch": 0 }, "word": "surface-speed" },
+    { "id": "m", "label": "Torque", "unit": "Nm", "decimals": 2, "limit": "spindle-torque" },
+    { "id": "p_spindle", "label": "Power at the spindle", "unit": "kW", "decimals": 2, "limit": "spindle-power" },
+    { "id": "p_hp", "label": "Cutting power in hp", "unit": "hp", "decimals": 2, "atTool": true },
+    { "id": "p_spindle_hp", "label": "Power at the spindle in hp", "unit": "hp", "decimals": 2 },
+    { "id": "m_lbf", "label": "Torque in lbf·ft", "unit": "lbf·ft", "decimals": 2 }
+  ],
+  "compute": {
+    "mm": {
+      "vc": "pi * d * n / 1000",
+      "m": "p * 9549 / n",
+      "p_spindle": "p / eff"
+    },
+    "inch": {
+      "vc": "pi * d * n / 12",
+      "m": "p * 9549 / n",
+      "p_spindle": "p / eff",
+      "p_hp": "p / 0.74569987158227",
+      "p_spindle_hp": "p / eff / 0.74569987158227",
+      "m_lbf": "p * 9549 / n / 1.3558179483314"
+    }
+  }
+}

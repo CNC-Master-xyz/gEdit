@@ -8,7 +8,7 @@
 //! ([`inventory`]), the bounded read of one entry ([`read_entry`]), the fingerprint the apply
 //! compares ([`fingerprint`]), and the bounded read of the archive file ([`read_archive_file`]).
 //! **What P4.36 wrote on it:** [`export`], [`preview`] and [`apply`], the settings, keys and
-//! machines merges, the plan both of them share, the staging with its rollback and the backup zip.
+//! machines merges (the materials merge came with the calculator), the plan both of them share, the staging with its rollback and the backup zip.
 //!
 //! **The order of an import** (preview and apply alike): the archive's size, then the central
 //! directory and the crate's header-consistency check, then every name's shape, every entry's
@@ -16,7 +16,7 @@
 //! memory under the produced-bytes budget ([`read_entry`]), the manifest, a versioned file from a
 //! newer gEdit; only an archive with no refusal at all gets as far as the disk. There, each
 //! target is looked at without following anything (a folder on the way or the target that is a
-//! link is skipped), the three merged files are merged, and each file is compared with what is
+//! link is skipped), the four merged files are merged, and each file is compared with what is
 //! there. Apply then checks the fingerprint, the groups and the trust, writes the backup zip,
 //! and only then writes, in the order of rule 32, putting back what it wrote when a write fails.
 //!
@@ -225,6 +225,7 @@ pub enum Member {
     Settings,
     Keybindings,
     Machines,
+    Materials,
     Profile(String),
     Code(String),
     Script { group: Option<String>, name: String },
@@ -233,7 +234,7 @@ pub enum Member {
 
 impl Member {
     /// The group the preview and the selection put this file in: `settings`, `keys`,
-    /// `machines`, `profiles`, `codes`, `scripts`, or `package:<name>`. The manifest belongs to
+    /// `machines`, `materials`, `profiles`, `codes`, `scripts`, or `package:<name>`. The manifest belongs to
     /// none.
     pub fn group(&self) -> Option<String> {
         Some(match self {
@@ -241,6 +242,7 @@ impl Member {
             Member::Settings => "settings".into(),
             Member::Keybindings => "keys".into(),
             Member::Machines => "machines".into(),
+            Member::Materials => "materials".into(),
             Member::Profile(_) => "profiles".into(),
             Member::Code(_) => "codes".into(),
             Member::Script { .. } => "scripts".into(),
@@ -345,7 +347,7 @@ fn is_system_file(segments: &[&str]) -> bool {
 /// Matches a (shape-checked) file entry name against the layout.
 ///
 /// ```text
-/// gedit-config.json   settings.json   keybindings.json   machines.json
+/// gedit-config.json   settings.json   keybindings.json   machines.json   materials.json
 /// profiles/<name>.json    codes/<name>.json    scripts/[<group>/]<name>.py
 /// packages/<pkg>/package.json
 /// packages/<pkg>/{profiles,codes}/<name>.json    packages/<pkg>/scripts/[<group>/]<name>.py
@@ -361,6 +363,7 @@ pub fn classify(name: &str) -> Classified {
             "settings.json" => Member::Settings,
             "keybindings.json" => Member::Keybindings,
             "machines.json" => Member::Machines,
+            "materials.json" => Member::Materials,
             _ => return Classified::Ignored("outside-layout"),
         },
         ["profiles", file] => {
@@ -723,7 +726,8 @@ pub enum FileAction {
     Same,
 }
 
-/// One line inside a file: a settings key or a machine, with the old and the new value as text.
+/// One line inside a file: a settings key, a machine or a material, with the old and the new
+/// value as text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportItem {
@@ -740,7 +744,7 @@ pub struct ImportFile {
     pub path: String,
     pub action: FileAction,
     pub bytes: u64,
-    /// For `settings.json` and `machines.json`: the keys or machines that change.
+    /// For the merged files: the keys, machines or materials that change.
     pub items: Vec<ImportItem>,
     /// English notes (a key kept because it names a place on one computer, a machine kept).
     pub notes: Vec<String>,
@@ -750,7 +754,8 @@ pub struct ImportFile {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportGroup {
-    /// `settings`, `keys`, `machines`, `profiles`, `codes`, `scripts` or `package:<name>`.
+    /// `settings`, `keys`, `machines`, `materials`, `profiles`, `codes`, `scripts` or
+    /// `package:<name>`.
     pub id: String,
     /// The group holds a script or a package script: importing it needs the user's trust.
     pub runnable: bool,
@@ -1370,6 +1375,141 @@ fn merge_machines(zip: &Map<String, Value>, current: &CurrentJson) -> Result<Mer
     })
 }
 
+/// The note when the file holds starter values for materials this computer's user has checked.
+const CHECKED_KEPT_NOTE: &str = "materials you have checked or changed are kept where the file only has a starter value nobody has checked";
+
+/// A material as the preview shows it: name, group and cutting force.
+fn describe_material(row: &Value) -> String {
+    let text = |key: &str| row.get(key).and_then(Value::as_str);
+    let mut out = text("name").unwrap_or("?").trim().to_string();
+    if let Some(group) = text("group") {
+        out.push_str(&format!(", {group}"));
+    }
+    if let Some(kc) = row.get("kc").and_then(Value::as_f64) {
+        out.push_str(&format!(", {kc} N/mm\u{b2}"));
+    }
+    out
+}
+
+/// `materials.json` row by row. A material of the file is yours when it has the same id, else
+/// the same name (names are unique in the table): it replaces yours in place, under your id. A
+/// new one is added at the end, your other rows stay. Three rows are left out, with a note: a
+/// broken one, one whose id is one of yours and whose name is another of yours, and a starter
+/// value nobody has checked where yours has been checked. `Err` is a skip reason.
+fn merge_materials(
+    zip: &Map<String, Value>,
+    current: &CurrentJson,
+) -> Result<Merged, &'static str> {
+    use crate::config::VERSION_KEY;
+    use crate::materials::{usable_row, MATERIALS_VERSION};
+    let (base, mut notes) = base_of(current);
+    let mut merged = base.clone();
+    let mut items = Vec::new();
+    for (key, value) in zip {
+        if matches!(key.as_str(), VERSION_KEY | "materials") {
+            continue;
+        }
+        // `source` says where the starter values come from: taken where there is none, and not
+        // worth a line in the preview.
+        if key == "source" {
+            merged.entry(key.clone()).or_insert_with(|| value.clone());
+            continue;
+        }
+        if base.get(key) != Some(value) {
+            items.push(item(key, base.get(key), Some(value)));
+            merged.insert(key.clone(), value.clone());
+        }
+    }
+    let id_of = |row: &Value| row.get("id").and_then(Value::as_str).map(str::to_string);
+    let name_of = |row: &Value| {
+        row.get("name")
+            .and_then(Value::as_str)
+            .map(|name| name.trim().to_lowercase())
+    };
+    let unchecked = |row: &Value| row.get("verify") == Some(&Value::Bool(true));
+    match zip.get("materials") {
+        None => {}
+        Some(Value::Array(theirs)) => {
+            let mut rows = match base.get("materials") {
+                Some(Value::Array(ours)) => ours.clone(),
+                Some(_) => {
+                    notes.push(
+                        "the material list on this computer is not a list; it is replaced".into(),
+                    );
+                    Vec::new()
+                }
+                None => Vec::new(),
+            };
+            let (mut broken, mut clashes, mut kept) = (0usize, 0usize, false);
+            for row in theirs {
+                let Some((id, name)) = usable_row(row) else {
+                    broken += 1;
+                    continue;
+                };
+                let name = Some(name.to_lowercase());
+                let by_id = rows.iter().position(|r| id_of(r).as_deref() == Some(id));
+                let by_name = rows.iter().position(|r| name_of(r) == name);
+                if matches!((by_id, by_name), (Some(a), Some(b)) if a != b) {
+                    clashes += 1;
+                    continue;
+                }
+                let Some(index) = by_id.or(by_name) else {
+                    items.push(item(id, None, Some(&describe_material(row).into())));
+                    rows.push(row.clone());
+                    continue;
+                };
+                let ours = &rows[index];
+                let mut incoming = row.clone();
+                if let Some(local_id) = ours.get("id") {
+                    incoming["id"] = local_id.clone();
+                }
+                if *ours == incoming {
+                    continue;
+                }
+                if unchecked(&incoming) && !unchecked(ours) && usable_row(ours).is_some() {
+                    kept = true;
+                    continue;
+                }
+                let from = describe_material(ours);
+                let mut to = describe_material(&incoming);
+                if from == to {
+                    if ours.get("note") != incoming.get("note") {
+                        to.push_str(" (another note)");
+                    } else if unchecked(ours) && !unchecked(&incoming) {
+                        to.push_str(" (checked)");
+                    }
+                }
+                let label = id_of(&incoming).unwrap_or_default();
+                items.push(item(&label, Some(&from.into()), Some(&to.into())));
+                rows[index] = incoming;
+            }
+            if kept {
+                notes.push(CHECKED_KEPT_NOTE.to_string());
+            }
+            if clashes > 0 {
+                notes.push(format!(
+                    "{clashes} material(s) in the file are left out: the name belongs to another material on this computer"
+                ));
+            }
+            if broken > 0 {
+                notes.push(format!(
+                    "{broken} material(s) in the file cannot be used and are left out"
+                ));
+            }
+            merged.insert("materials".into(), Value::Array(rows));
+        }
+        Some(_) => return Err("bad-content"),
+    }
+    merged.insert(VERSION_KEY.into(), Value::from(MATERIALS_VERSION));
+    let same = matches!(current, CurrentJson::Object(_)) && items.is_empty();
+    Ok(Merged {
+        bytes: pretty(&merged),
+        same,
+        items,
+        notes,
+    })
+}
+
 // ---------------------------------------------------------------------------
 // The plan: what an import would write (shared by preview and apply)
 // ---------------------------------------------------------------------------
@@ -1381,7 +1521,7 @@ struct Planned {
     group: String,
     /// The entry name, which is the path below `<config>`.
     path: String,
-    /// What is written (the merged file for the three merged ones).
+    /// What is written (the merged file for the four merged ones).
     bytes: Vec<u8>,
     /// What is on disk now; `None` for a new file.
     current: Option<Vec<u8>>,
@@ -1406,24 +1546,26 @@ fn group_rank(member: &Member) -> u8 {
         Member::Manifest | Member::Settings => 0,
         Member::Keybindings => 1,
         Member::Machines => 2,
-        Member::Profile(_) => 3,
-        Member::Code(_) => 4,
-        Member::Script { .. } => 5,
-        Member::Package { .. } => 6,
+        Member::Materials => 3,
+        Member::Profile(_) => 4,
+        Member::Code(_) => 5,
+        Member::Script { .. } => 6,
+        Member::Package { .. } => 7,
     }
 }
 
-/// The order apply writes in (rule 32): packages, scripts, code files, profiles, machines, keys,
-/// settings, so that a half-done import never switches on something that is not there yet.
+/// The order apply writes in (rule 32): packages, scripts, code files, profiles, materials,
+/// machines, keys, settings, so that a half-done import never switches on something that is not there yet.
 fn write_rank(member: &Member) -> u8 {
     match member {
         Member::Package { .. } => 0,
         Member::Script { .. } => 1,
         Member::Code(_) => 2,
         Member::Profile(_) => 3,
-        Member::Machines => 4,
-        Member::Keybindings => 5,
-        Member::Settings | Member::Manifest => 6,
+        Member::Materials => 4,
+        Member::Machines => 5,
+        Member::Keybindings => 6,
+        Member::Settings | Member::Manifest => 7,
     }
 }
 
@@ -1455,7 +1597,7 @@ fn read_manifest(bytes: &[u8]) -> Result<ManifestInfo, RefusalReason> {
 }
 
 /// Reads every member of the archive (rules 22–24 again, on the bytes really produced), checks
-/// the manifest and every file's content, merges the three merged files and compares each file
+/// the manifest and every file's content, merges the four merged files and compares each file
 /// with what is on disk now. Writes nothing. `Err` lists every refusal found.
 fn plan(dirs: &AppDirs, archive_bytes: &[u8], inv: &Inventory) -> Result<Plan, Vec<Refusal>> {
     let mut archive = zip::ZipArchive::new(Cursor::new(archive_bytes))
@@ -1491,6 +1633,7 @@ fn plan(dirs: &AppDirs, archive_bytes: &[u8], inv: &Inventory) -> Result<Plan, V
             Member::Settings => crate::config::SETTINGS_VERSION,
             Member::Keybindings => crate::keybindings::KEYBINDINGS_VERSION,
             Member::Machines => crate::machines::MACHINES_VERSION,
+            Member::Materials => crate::materials::MATERIALS_VERSION,
             _ => continue,
         };
         if let Ok(Value::Object(object)) = serde_json::from_slice::<Value>(bytes) {
@@ -1516,7 +1659,7 @@ fn plan(dirs: &AppDirs, archive_bytes: &[u8], inv: &Inventory) -> Result<Plan, V
         let mut ignore = |reason: &str| out.ignored.push((name.to_string(), reason.to_string()));
         // The content first: what would never be written is not looked up on disk.
         let content_ok = match member {
-            Member::Settings | Member::Keybindings | Member::Machines => {
+            Member::Settings | Member::Keybindings | Member::Machines | Member::Materials => {
                 matches!(
                     serde_json::from_slice::<Value>(&bytes),
                     Ok(Value::Object(_))
@@ -1601,6 +1744,18 @@ fn plan(dirs: &AppDirs, archive_bytes: &[u8], inv: &Inventory) -> Result<Plan, V
                 let zip_object = as_map(&bytes);
                 match current_json(current.as_deref(), crate::machines::MACHINES_VERSION)
                     .and_then(|cur| merge_machines(&zip_object, &cur))
+                {
+                    Ok(merged) => Some(merged),
+                    Err(reason) => {
+                        ignore(reason);
+                        continue;
+                    }
+                }
+            }
+            Member::Materials => {
+                let zip_object = as_map(&bytes);
+                match current_json(current.as_deref(), crate::materials::MATERIALS_VERSION)
+                    .and_then(|cur| merge_materials(&zip_object, &cur))
                 {
                     Ok(merged) => Some(merged),
                     Err(reason) => {
@@ -2018,6 +2173,7 @@ pub fn export(dirs: &AppDirs, dest: &Path, app_version: &str) -> Result<ExportRe
         paths::SETTINGS_FILE_NAME,
         paths::KEYBINDINGS_FILE_NAME,
         paths::MACHINES_FILE_NAME,
+        paths::MATERIALS_FILE_NAME,
     ] {
         let path = config.join(name);
         if std::fs::symlink_metadata(&path).is_ok() {
@@ -2080,6 +2236,10 @@ pub fn export(dirs: &AppDirs, dest: &Path, app_version: &str) -> Result<ExportRe
         counts.insert(
             "machines".into(),
             Value::from(count(&c, &|m| *m == Member::Machines)),
+        );
+        counts.insert(
+            "materials".into(),
+            Value::from(count(&c, &|m| *m == Member::Materials)),
         );
         counts.insert(
             "profiles".into(),
@@ -2570,6 +2730,7 @@ mod tests {
         assert_eq!(member("settings.json"), Member::Settings);
         assert_eq!(member("keybindings.json"), Member::Keybindings);
         assert_eq!(member("machines.json"), Member::Machines);
+        assert_eq!(member("materials.json"), Member::Materials);
         assert_eq!(member("gedit-config.json"), Member::Manifest);
         assert_eq!(member("profiles/a.json"), Member::Profile("a.json".into()));
         assert_eq!(member("codes/a.json"), Member::Code("a.json".into()));
@@ -3434,6 +3595,11 @@ mod tests {
             vec![NewerFormat],
         ));
         list.push((
+            "a newer materials file",
+            config_zip(&[("materials.json", br#"{"$version":99,"materials":[]}"#)]),
+            vec![NewerFormat],
+        ));
+        list.push((
             "a newer machines file",
             config_zip(&[("machines.json", br#"{"$version":99,"machines":[]}"#)]),
             vec![NewerFormat],
@@ -3472,8 +3638,14 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-    const FIXED_GROUPS: [&str; 6] = [
-        "settings", "keys", "machines", "profiles", "codes", "scripts",
+    const FIXED_GROUPS: [&str; 7] = [
+        "settings",
+        "keys",
+        "machines",
+        "materials",
+        "profiles",
+        "codes",
+        "scripts",
     ];
 
     #[test]
@@ -3766,6 +3938,96 @@ mod tests {
             after["defaults"],
             serde_json::json!({"fanuc":"m3","heidenhain":"m2"})
         );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn materials_are_merged_by_id_or_name_and_a_checked_value_is_not_lost() {
+        let (root, dirs) = scratch("materials");
+        put(
+            &dirs,
+            "materials.json",
+            br#"{"$version":1,"materials":[
+                {"id":"steel","name":"Steel","group":"P","kc":2500,"verify":true},
+                {"id":"alu","name":"Alu","kc":750},
+                {"id":"mine","name":"Mine","kc":1000},
+                {"id":"broken","name":"Broken","kc":"?"},
+                {"id":"other","name":"Other","kc":1100}
+            ]}"#,
+        );
+        let zip = config_zip(&[(
+            "materials.json",
+            br#"{"$version":1,"source":"from the file","materials":[
+                {"id":"steel","name":"Steel","group":"P","kc":2600},
+                {"id":"alu","name":"Alu","kc":800,"verify":true},
+                {"id":"mine-2","name":"MINE","kc":1200},
+                {"id":"other","name":"Alu","kc":1300},
+                {"id":"broken","name":"Broken","kc":900},
+                {"id":"bad","name":"Bad","kc":0},
+                {"id":"new","name":"New","kc":900}
+            ]}"#,
+        )]);
+        let p = previewed(&dirs, &zip);
+        let file = &group(&p, "materials").files[0];
+        assert_eq!(file.action, FileAction::Replace);
+        assert_eq!(
+            file.items
+                .iter()
+                .map(|i| (i.label.as_str(), i.from.as_deref(), i.to.as_deref()))
+                .collect::<Vec<_>>(),
+            vec![
+                (
+                    "steel",
+                    Some("Steel, P, 2500 N/mm\u{b2}"),
+                    Some("Steel, P, 2600 N/mm\u{b2}")
+                ),
+                (
+                    "mine",
+                    Some("Mine, 1000 N/mm\u{b2}"),
+                    Some("MINE, 1200 N/mm\u{b2}")
+                ),
+                ("broken", Some("Broken"), Some("Broken, 900 N/mm\u{b2}")),
+                ("new", None, Some("New, 900 N/mm\u{b2}")),
+            ]
+        );
+        assert_eq!(file.notes.len(), 3, "{:?}", file.notes);
+        assert!(
+            file.notes.iter().any(|n| n == CHECKED_KEPT_NOTE),
+            "{:?}",
+            file.notes
+        );
+
+        import_all(&dirs, &zip).unwrap();
+        let after = json_of(&dirs, "materials.json");
+        assert_eq!(
+            after["materials"],
+            serde_json::json!([
+                {"id":"steel","name":"Steel","group":"P","kc":2600},
+                // The file's value is a starter value nobody checked: the checked one stays.
+                {"id":"alu","name":"Alu","kc":750},
+                // Matched by name: replaced under the id this computer uses.
+                {"id":"mine","name":"MINE","kc":1200},
+                {"id":"broken","name":"Broken","kc":900},
+                // The id is this one and the name is another row's: left out.
+                {"id":"other","name":"Other","kc":1100},
+                {"id":"new","name":"New","kc":900}
+            ])
+        );
+        assert_eq!(after["source"], "from the file");
+        assert_eq!(after["$version"], 1);
+        // The backup holds the table as it was, and the same zip changes nothing more.
+        let p = previewed(&dirs, &zip);
+        assert_eq!(action(&p, "materials.json"), FileAction::Same);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_materials_list_that_is_no_list_is_not_merged() {
+        let (root, dirs) = scratch("materials-shape");
+        put(&dirs, "materials.json", br#"{"materials":[]}"#);
+        let zip = config_zip(&[("materials.json", br#"{"materials":5}"#)]);
+        let p = previewed(&dirs, &zip);
+        assert_eq!(p.ignored, vec!["materials.json: bad-content".to_string()]);
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -4381,6 +4643,7 @@ mod tests {
             br#"{"$version":1,"bindings":{"file.save":"Mod+S"}}"#,
         );
         put(dirs, "machines.json", br#"{"$version":1,"machines":[{"id":"m1","name":"Lathe","profile":"fanuc"}],"defaults":{}}"#);
+        put(dirs, "materials.json", br#"{"$version":1,"materials":[{"id":"a","name":"Steel","kc":2500,"later":1},{"id":"b","name":"broken"}]}"#);
         put(dirs, "profiles/lathe.json", br#"{"id":"lathe"}"#);
         put(dirs, "codes/shop.json", br#"{"codes":{}}"#);
         put(dirs, "scripts/facing.py", b"print('facing')\n");
@@ -4424,6 +4687,7 @@ mod tests {
                 "settings.json",
                 "keybindings.json",
                 "machines.json",
+                "materials.json",
                 "profiles/lathe.json",
                 "codes/shop.json",
                 "scripts/facing.py",
@@ -4451,6 +4715,7 @@ mod tests {
         );
         assert_eq!(manifest["counts"]["scripts"], 2);
         assert_eq!(manifest["counts"]["packages"], 1);
+        assert_eq!(manifest["counts"]["materials"], 1);
         let settings: Value = serde_json::from_slice(
             &read_entry(&mut archive, 1, inv.entries[1].size, &mut budget).unwrap(),
         )
@@ -4478,7 +4743,7 @@ mod tests {
                 assert_eq!(file.action, FileAction::Same, "{}", file.path);
             }
         }
-        assert_eq!(p.groups.iter().map(|g| g.files.len()).sum::<usize>(), 11);
+        assert_eq!(p.groups.iter().map(|g| g.files.len()).sum::<usize>(), 12);
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -4490,8 +4755,13 @@ mod tests {
         let (root2, to) = scratch("trip-to");
         put(&to, "settings.json", br#"{"scripts.python":"/here/py"}"#);
         let result = import_all(&to, &bytes).unwrap();
-        assert_eq!(result.written, 11);
-        // The two merged files are written as gEdit writes them: the same content.
+        assert_eq!(result.written, 12);
+        // A new table is taken with its usable rows: the broken one is left out.
+        assert_eq!(
+            json_of(&to, "materials.json")["materials"],
+            serde_json::json!([{"id":"a","name":"Steel","kc":2500,"later":1}])
+        );
+        // The other merged files are written as gEdit writes them: the same content.
         for rel in ["keybindings.json", "machines.json"] {
             assert_eq!(json_of(&to, rel), json_of(&from, rel), "{rel}");
         }

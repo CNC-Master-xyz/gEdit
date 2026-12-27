@@ -6,8 +6,10 @@
 // of that list: it *is* the palette, so an entry for it would be a dead end.
 
 import Command from 'lucide-svelte/icons/command';
+import { tick } from 'svelte';
 import { asIcon } from '$lib/app/icons';
 import { editor } from '$lib/monaco/editorService';
+import { pages } from '$lib/stores/pages';
 import type { Contribution } from '$lib/app/types';
 
 export default {
@@ -21,8 +23,13 @@ export default {
       keys: 'F1',
       global: true,
       palette: false,
-      run: () => {
-        // The widget lives inside the editor, so it needs focus before it can open.
+      run: async () => {
+        // The widget lives inside the editor, so it needs focus before it can open. An editor
+        // under a page takes none: the page goes behind first.
+        if (pages.getActiveId() !== null) {
+          pages.hide();
+          await tick();
+        }
         editor.focus();
         editor.triggerAction('editor.action.quickCommand');
       },

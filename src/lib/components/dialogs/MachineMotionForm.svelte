@@ -31,6 +31,7 @@
     rapid: FieldSpec[];
     motion: FieldSpec[];
     spindle: FieldSpec[];
+    ratings: FieldSpec[];
     travel: FieldSpec[];
   }
 
@@ -84,6 +85,11 @@
       spindle: [
         num(MV.spindleMain, t('machines.motion.spindleMain'), t('machines.motion.spindleMainHelp')),
         { id: MV.spindleOthers, type: 'text', label: t('machines.motion.spindleOthers'), help: t('machines.motion.spindleOthersHelp'), default: '' },
+      ],
+      ratings: [
+        num(MV.spindlePower, t('machines.motion.spindlePower'), t('machines.motion.spindlePowerHelp')),
+        num(MV.spindleTorque, t('machines.motion.spindleTorque'), t('machines.motion.spindleTorqueHelp')),
+        num(MV.efficiency, t('machines.motion.efficiency'), t('machines.motion.efficiencyHelp')),
       ],
       travel: o.axes.flatMap((axis) => {
         const unit = rotary(axis) ? degrees : length;
@@ -175,6 +181,8 @@
     <h4 class="section">{t('machines.motion.limitsTitle')}</h4>
     <h5 class="sub">{t('machines.motion.spindleTitle')}</h5>
     <FormRenderer layout="rows" fields={groups.spindle} {values} {errors} onChange={change} idPrefix="motion-" />
+    <h5 class="sub">{t('machines.motion.ratingsTitle')}</h5>
+    <FormRenderer layout="rows" fields={groups.ratings} {values} {errors} onChange={change} idPrefix="motion-" />
     <h5 class="sub">{t('machines.motion.travelTitle')}</h5>
     <div class="grid" data-testid="motion-travel">
       <FormRenderer fields={groups.travel} {values} {errors} onChange={change} idPrefix="motion-" />

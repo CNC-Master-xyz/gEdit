@@ -10,6 +10,10 @@ import encoding from './encoding';
 import files, { dropHandler, openDropped, reloadActive, type DropDeps, type ReloadDeps } from './files';
 import profileSelect from './profileSelect';
 import { dialogs } from '$lib/app/dialogs';
+import { files as fileOps } from '$lib/app/fileOps';
+import { commands, resetCommandsForTest } from '$lib/app/registry/commands';
+import { pageRegistry, resetPagesForTest } from '$lib/app/registry/pages';
+import { pages } from '$lib/stores/pages';
 import { hasKey, t } from '$lib/i18n';
 import type { CommandDef, Contribution } from '$lib/app/types';
 import type { FileStat } from '$lib/platform/commands';
@@ -331,4 +335,67 @@ describe('the drop handler', () => {
     dropHandler(d)(['/nc/later.nc']);
     await vi.waitFor(() => expect(d.opened).toEqual([['/nc/later.nc']]));
   });
+});
+
+// Mod+W while a page covers the editors closes the page, never the document under it.
+describe('file.close with a page on show', () => {
+  async function withPage(run: (close: ReturnType<typeof vi.fn>) => Promise<void>): Promise<void> {
+    const spy = vi.spyOn(fileOps, 'close').mockResolvedValue(true);
+    commands.register(commandsOf(files).filter((def) => def.id === 'file.close'));
+    pageRegistry.add({ id: 'calc', title: 'calculator.title', component: {} as never });
+    try {
+      await run(spy as unknown as ReturnType<typeof vi.fn>);
+    } finally {
+      pages.close('calc');
+      resetPagesForTest();
+      resetCommandsForTest();
+      spy.mockRestore();
+    }
+  }
+  const openPages = (): number => {
+    let count = 0;
+    pages.open.subscribe((list) => (count = list.length))();
+    return count;
+  };
+
+  it('closes the page, also with no document open', () =>
+    withPage(async (close) => {
+      pages.show('calc');
+      expect(commands.context().activeDocId).toBeNull();
+      expect(await commands.run('file.close')).toBe(true);
+      expect(openPages()).toBe(0);
+      expect(close).not.toHaveBeenCalled();
+      // Nothing left to close.
+      expect(commands.isEnabled('file.close')).toBe(false);
+    }));
+
+  it('closes the document a tab names, and leaves the page where it is', () =>
+    withPage(async (close) => {
+      pages.show('calc');
+      await commands.run('file.close', 'd7');
+      expect(close).toHaveBeenCalledWith('d7');
+      expect(pages.getActiveId()).toBe('calc');
+    }));
+
+  it('closes the document again once the page is behind it, whose tab stays', () =>
+    withPage(async (close) => {
+      pages.show('calc');
+      pages.hide();
+      await files.commands.find((def) => def.id === 'file.close')!.run(commands.context(), undefined);
+      expect(close).toHaveBeenCalledWith(undefined);
+      expect(openPages()).toBe(1);
+    }));
+
+  it('tells the ribbon when a page comes on show or goes', () =>
+    withPage(async () => {
+      let count = 0;
+      const stop = commands.changed.subscribe(() => count++);
+      const dispose = files.activate() as () => void;
+      const base = count;
+      pages.show('calc');
+      pages.hide();
+      expect(count - base).toBe(2);
+      dispose();
+      stop();
+    }));
 });

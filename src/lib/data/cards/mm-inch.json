@@ -1,0 +1,18 @@
+{
+  "$version": 1,
+  "id": "mm-inch",
+  "title": "mm and inch",
+  "group": "units",
+  "order": 10,
+  "fields": [
+    { "id": "mm", "label": "Millimetres", "unit": "mm", "decimals": 4 },
+    { "id": "inch", "label": "Inches", "unit": "in", "decimals": 5 }
+  ],
+  "result": "mm",
+  "solve": {
+    "any": {
+      "mm": "inch * 25.4",
+      "inch": "mm / 25.4"
+    }
+  }
+}
