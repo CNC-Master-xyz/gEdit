@@ -733,7 +733,7 @@ struct Run<'a> {
     /// What the lines below do with the end of the selection; `None` while no line has told.
     behind: Option<geom::Behind>,
     /// The last block above the selection that writes X or Y.
-    plane_above: Option<String>,
+    plane_above: Option<geom::PlaneAbove>,
     /// The axes on which the tool may stand somewhere else than in written order, because
     /// another way comes to this block and no block since has written them.
     elsewhere: BTreeSet<String>,
@@ -957,10 +957,7 @@ impl<'a> Run<'a> {
             self.note_rotary(&step, false, None);
             if self.is_selection {
                 self.note_last_words(&step);
-                if step.polar.is_some() || step.reads.iter().any(|r| matches!(&*r.axis, "X" | "Y"))
-                {
-                    self.plane_above = Some(geom::written_at(&step));
-                }
+                geom::follow_plane(&mut self.plane_above, &step, &self.tracker);
                 let code = geom::unknown_code(&step, &self.tracker);
                 self.unknown_above
                     .extend(code.map(|code| (code, step.line)));
@@ -1024,6 +1021,7 @@ impl<'a> Run<'a> {
                         .push(number);
                 }
             }
+            geom::note_tool(&mut self.plane_above, &step, &self.tracker);
             self.note_rotary(&step, true, Some(li));
             self.note_extra_axes(li, &step);
             self.selection_start(li, &step);
@@ -2918,10 +2916,17 @@ fn collect(run: &Run, findings: &mut Findings) -> Result<Counts, String> {
                 finding(line.number, "info", message, "word-added"),
             ));
             if line.sideways {
-                let from = run.plane_above.as_deref().unwrap_or("the text above");
+                let start = run.plane_above.as_ref().and_then(|above| above.start());
+                let (from, advice) = match start {
+                    Some(start) => (start, "Start the selection at that line"),
+                    None => (
+                        "the program",
+                        "Write the added word in a move of its own in front of this block",
+                    ),
+                };
                 let message = format!(
-                    "{}: this block wrote only Z. With {} added the tool goes sideways and along Z at the same time, from the point where {} leaves it. Start the selection at that line to keep the move straight along Z.",
-                    quote(&line.text), words, from
+                    "{}: this block wrote only Z. With {} added the tool goes sideways and along Z at the same time, from the point where {} leaves it. {} to keep the move straight along Z.",
+                    quote(&line.text), words, from, advice
                 );
                 rows.push((
                     line.number,

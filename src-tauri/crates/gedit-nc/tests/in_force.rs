@@ -3226,3 +3226,118 @@ fn a_cycle_or_a_call_ends_the_retract_above_a_selection() {
         );
     }
 }
+
+/// One tool, selected from its change to the next: a rapid move to a safe height, a retract or a
+/// rise in front of the first X and Y is no plunge.
+#[test]
+fn a_rapid_move_along_z_in_front_of_the_first_point_is_no_plunge() {
+    let mill = "G17 G90 G54 G0 X5. Y5. Z50.\nG1 Z-5. F100.\nX50.";
+    let tool = "TOOL CALL 1 Z S3000\nL X+5 Y+5 Z+50 R0 FMAX\nL Z-5 F100\nL X+50";
+    let hole = "G17 G90 G54 G0 X5. Y5. Z50.\nG98 G81 X30. Y7. Z-5. R2. F100.\nX50.\nG80";
+    let next = "TOOL CALL 2 Z S1\nL Z+100 R0 FMAX\nL X+60 Y+40 FMAX\nL Z-5 F100\nL X+70";
+    let from_change = "T2 M6\nG43 H2 Z50.\nG0 X60. Y40.\nG1 Z-5. F100.\nX70.";
+    let from_home = "G91 G28 Z0.\nT2 M6\nG90 G54\nG43 H2 Z50.\nG0 X60. Y40.\nG1 Z-5. F100.";
+    let from_retract = "G0 Z50. M9\nG91 G28 Z0.\nG90\nT2 M6\nG54\nG0 X60. Y40.\nG43 H2 Z5.";
+    let drill =
+        "CYCL DEF 200 DRILLING Q200=2 Q201=-5 Q206=150 Q202=5 Q210=0 Q203=+0 Q204=50 Q211=0";
+    let cases = [
+        (MILL, format!("{mill}\nG0 Z100."), from_change),
+        (MILL, format!("{mill}\nG0 Z100."), from_home),
+        (MILL, hole.to_string(), from_retract),
+        (
+            MILL,
+            "G17 G90 G54 G0 X30. Y7.".to_string(),
+            "G91 G0 Z10.\nG90 X50. Y40.",
+        ),
+        (
+            MILL,
+            "G17 G90 G54 G0 X5. Y5. Z50.\nG1 Z-5. F100.".to_string(),
+            "G1 Z5.\nG0 X60. Y40.",
+        ),
+        (KLARTEXT, format!("{tool}\nL Z+250 FMAX"), next),
+        (KLARTEXT, format!("{tool}\nL Z-1 R0 FMAX M91"), next),
+        (KLARTEXT, format!("{tool}\nL M140 MB MAX"), next),
+        (
+            KLARTEXT,
+            format!("TOOL CALL 1 Z S3000\n{drill}\nL X+50 Y+5 R0 FMAX M99"),
+            "L Z+100 R0 FMAX\nL X+60 Y+40 FMAX\nL Z-5 F100",
+        ),
+        (
+            SINUMERIK,
+            format!("{mill}\nG0 Z250"),
+            "T2 M6\nG54 D1\nG0 Z100\nX60 Y40\nG1 Z-5 F100",
+        ),
+        (
+            SINUMERIK,
+            "G17 G90 G54 G0 X5 Y5 Z50\nCYCLE81(10,0,2,-5)".to_string(),
+            "G0 Z100\nT2 M6\nX60 Y40\nG1 Z-5 F100",
+        ),
+    ];
+    for (entry, above, selected) in cases {
+        let first = above.lines().count() + 1;
+        let last = first + selected.lines().count() - 1;
+        let text = format!("{above}\n{selected}\nM30");
+        let lines: Vec<&str> = text.lines().collect();
+        for name in ["mirror", "rotate"] {
+            let answer = run(entry, name, &lines, Some((first, last)));
+            assert!(
+                !answer.changed.is_empty(),
+                "{entry} {name} {above}: {:?}",
+                answer.findings
+            );
+        }
+    }
+    let fixtures = [
+        ("nc/fanuc/f08-tapping.MIN", MILL, 14, 22),
+        ("nc/heidenhain/h04-cycle-feeds.h", KLARTEXT, 32, 41),
+        ("nc/heidenhain/h04-cycle-feeds.h", KLARTEXT, 42, 51),
+    ];
+    for (file, entry, from, to) in fixtures {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let path = root.join("../../../tests/fixtures").join(file);
+        let text = std::fs::read_to_string(&path).expect("the fixture");
+        let lines: Vec<&str> = text.lines().collect();
+        for name in ["mirror", "rotate"] {
+            let answer = run(entry, name, &lines, Some((from, to)));
+            assert!(!answer.changed.is_empty(), "{file}: {:?}", answer.findings);
+        }
+    }
+}
+
+/// The row names the line above only where a selection can start there: a rapid move of the same
+/// tool. Else the last cut of the tool before would be turned as well.
+#[test]
+fn a_plunge_names_the_line_to_start_at_only_where_one_can_start_there() {
+    let start = "G17 G90 G54 G0 X5. Y5. Z50.";
+    let lines = [start, "G0 Z5.", "G1 Z-5. F100.", "X50.", "M30"];
+    let expected = (
+        3,
+        "selection-start",
+        "where line 1 (G17 G90 G54 G0 X5. Y5. Z50.)",
+    );
+    leaves(MILL, "rotate", &lines, Some((2, 4)), expected);
+    let write = "The first move of the selection has to write X and Y";
+    for (lines, from) in [
+        (
+            vec![
+                start,
+                "G0 Z100.",
+                "T2 M6",
+                "G43 H2 Z50.",
+                "G1 Z-5. F100.",
+                "X60.",
+                "M30",
+            ],
+            5,
+        ),
+        (vec![start, "G1 X50. F100.", "Z-5.", "X60.", "M30"], 3),
+    ] {
+        for name in ["mirror", "rotate"] {
+            let answer = run(MILL, name, &lines, Some((from, from + 1)));
+            let rows: Vec<&String> = answer.findings.iter().map(|(_, _, text)| text).collect();
+            assert!(rows[0].contains(write), "{rows:?}");
+            assert!(!rows[0].contains("line "), "{rows:?}");
+            assert!(answer.changed.is_empty());
+        }
+    }
+}

@@ -443,10 +443,18 @@ pub fn way_text(item: &Refusal) -> Option<String> {
                 }
             ))
         }
-        "selection-start" if detail.starts_with(UNMOVED_POINT) => Some(format!(
-            "this first move of the selection writes no X and no Y, so the tool goes along Z where {} leaves it. That point is not moved with the selection, and the moves behind this one would go from there to the changed path. Start the selection at that line",
-            detail.strip_prefix(UNMOVED_POINT)?
-        )),
+        "selection-start" if detail.starts_with(UNMOVED_POINT) => {
+            let (from, advice) = match detail.strip_prefix(UNMOVED_POINT)? {
+                "" => (
+                    "the lines above leave it",
+                    "The first move of the selection has to write X and Y",
+                ),
+                line => (&*format!("{line} leaves it"), "Start the selection at that line"),
+            };
+            Some(format!(
+                "the selection has written no X and no Y yet, so the tool cuts along Z where {from}. That point is not moved with the selection, and the moves behind this one would go from there to the changed path. {advice}"
+            ))
+        }
         "selection-start" => Some(format!(
             "the program can also come to the selection from {}, and the tool then stands at a point that this run does not change, or at another one than behind the lines above. An arc, an incremental move, a cycle or a move that does not write every changed axis would miss the changed path from there. Select that block with the rest, or run the command on the whole program",
             detail.strip_prefix(OTHER_WAY)?
@@ -4590,6 +4598,44 @@ pub fn behind(
         )),
         None if may_not_run(step) => Behind::Open,
         None => Behind::Free,
+    }
+}
+
+/// The block above a selection that puts the tool where the selection starts in X and Y.
+pub struct PlaneAbove {
+    line: String,
+    /// It is a rapid move to that point, and the tool is the same since.
+    positions: bool,
+}
+
+impl PlaneAbove {
+    /// The line, where a selection can start at it.
+    pub fn start(&self) -> Option<&str> {
+        self.positions.then_some(&*self.line)
+    }
+}
+
+/// Keeps the last block above a selection that writes X or Y.
+pub fn follow_plane(above: &mut Option<PlaneAbove>, step: &Step, tracker: &PathTracker) {
+    note_tool(above, step, tracker);
+    if step.polar.is_some() || step.reads.iter().any(|r| matches!(&*r.axis, "X" | "Y")) {
+        *above = Some(PlaneAbove {
+            line: written_at(step),
+            positions: step.kind == "move" && !cuts(step, tracker) && !may_not_run(step),
+        });
+    }
+}
+
+/// Behind a tool change the lines above belong to another tool.
+pub fn note_tool(above: &mut Option<PlaneAbove>, step: &Step, tracker: &PathTracker) {
+    let trigger = tracker.cp.patterns.tool_trigger.as_ref();
+    let tool = step.entries.iter().any(|(entry, _, _)| {
+        let code: Vec<char> = modal::py_str(entry.get("code")).chars().collect();
+        entry.get("group").as_str() == Some("tool")
+            || trigger.is_some_and(|trigger| trigger.is_match(&code))
+    });
+    if let Some(above) = above.as_mut().filter(|_| tool) {
+        above.positions = false;
     }
 }
 

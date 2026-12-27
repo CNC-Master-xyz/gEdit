@@ -1793,7 +1793,7 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     /// The lines the program also comes to from somewhere else than the line above.
     met: HashSet<i64>,
     /// The last block above the selection that writes X or Y.
-    plane_above: Option<String>,
+    plane_above: Option<geom::PlaneAbove>,
     /// The first move behind the selection takes its start from the changed end: its line and the
     /// warning.
     behind: Option<(i64, String)>,
@@ -1962,9 +1962,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
                     self.note_elsewhere(&step, from);
                 }
                 let plane: &[&str] = if self.lathe_z { &["Z"] } else { &PLANE };
-                if step.polar.is_some() || step.reads.iter().any(|r| PLANE.contains(&&*r.axis)) {
-                    self.plane_above = Some(geom::written_at(&step));
-                }
+                geom::follow_plane(&mut self.plane_above, &step, &self.tracker);
                 if step.reads.iter().any(|read| plane.contains(&&*read.axis)) {
                     // A block this run does not change moves the tool on from there.
                     self.carried = false;
@@ -1989,6 +1987,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             let block = self.judge(&step, index, text)?;
             self.settle_zero(&step);
             self.settle_z(&step);
+            geom::note_tool(&mut self.plane_above, &step, &self.tracker);
             self.blocks.push(block);
             geom::forget_after_call(&step, &mut self.tracker);
             if self.selection {
@@ -2885,7 +2884,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             }
         }
         if !self.lathe_z && known.len() != PLANE.len() {
-            let down = self.plunges(step, roles) && geom::cuts(step, &self.tracker);
+            let down = self.plunges(step, roles);
             self.note_unwritten_start(step, roles, &known, arc || down)?;
             if moving {
                 self.join = Some((block.index, written.to_string()));
@@ -2906,8 +2905,8 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             return Ok(moving);
         }
         if self.plunges(step, roles) {
-            let from = self.plane_above.as_deref().unwrap_or("the text above");
-            let detail = format!("{}{}", geom::UNMOVED_POINT, from);
+            let start = self.plane_above.as_ref().and_then(|above| above.start());
+            let detail = format!("{}{}", geom::UNMOVED_POINT, start.unwrap_or_default());
             self.note_plunge(step, "selection-start", detail);
             return Ok(true);
         }
@@ -3031,6 +3030,10 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
                 .and_then(|token| token.value.as_ref())
                 .map(lex::decimal_of);
             return !count.is_some_and(|count| count.is_zero());
+        }
+        // At rapid the tool goes to a height, not into the part.
+        if !geom::cuts(step, &self.tracker) {
+            return false;
         }
         let at = |positions| path::position(positions, "Z");
         let up = at(&step.before)
@@ -3177,7 +3180,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             }
         }
         let moves = self.plane_move(step, roles);
-        let cuts = self.plunges(step, roles) && geom::cuts(step, &self.tracker);
+        let cuts = self.plunges(step, roles);
         if !moves && !cuts {
             return;
         }

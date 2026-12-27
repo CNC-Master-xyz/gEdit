@@ -1934,12 +1934,14 @@ first move is a distance or an arc, the selection is changed and one warning nam
 from is not. If you rotate the middle of a program, start the selection at such a block. The lines
 before and after stay where they were.
 
-A first move that writes only Z, or a drilling cycle without X and Y, runs at the point where the lines
-above leave the tool. In `G0 X30. Y10. Z50.` / `G1 Z-5. F100.` / `X50.`, selected from the second line,
-the tool would plunge beside the turned contour. Rotate and mirror refuse that (`selection-start`), and
-the row names the line that writes the point: start the selection there. A move that only takes the
-tool up is allowed, and so is a plunge at a point the run leaves where it is (on the mirror line, in the
-centre of the rotation).
+A feed move down in front of the first X and Y of the selection, or a drilling cycle there, runs at the point
+where the lines above leave the tool. In `G0 X30. Y10. Z50.` / `G1 Z-5. F100.` / `X50.`, selected from the
+second line, the tool would plunge beside the turned contour. Rotate and mirror refuse that
+(`selection-start`). When the point comes from a rapid move of the same tool, the row names that line: start
+the selection there. Otherwise the first move of the selection has to write X and Y. A feed move up is
+allowed, and so is a plunge at a point the run leaves where it is (on the mirror line, in the centre of the
+rotation). A rapid move along Z (`G43 H2 Z50.`, `L Z+100 R0 FMAX`, `G91 G28 Z0.`) is never refused, so you can
+select one tool from its change to the next. Rapid moves below the part are not checked.
 
 **Behind a new zero point** (`G54` to `G59`, `G54.1 P2`, `G154 P3`, `G52`, Okuma `G15 H2`, Sinumerik `G505`,
 Klartext `CYCL DEF 247`) the last X and Y still count from the old one. Rotate needs both words of a move,
@@ -1972,7 +1974,8 @@ When the first move does not write a shifted axis but the lines above wrote it a
 (absolute mode), translate **adds the word**, shifted, as they wrote it, and an information
 row says so ("Z55. added: the move started at the unmoved Z of the lines above"). When the block wrote only Z (a plunge),
 it now goes sideways too, as a ramp: a warning (`sideways`) says so and names the line that writes X
-and Y above. Start the selection at that line to keep the plunge straight. Translate never
+and Y above. Start the selection at that line to keep the plunge straight. When that line belongs to another tool or
+is a cut, the row does not name it: write X and Y in a move of their own in front of the plunge. Translate never
 adds a diameter word. After a subprogram call, a cycle, a tool change (also a lone `T`), a
 work offset, a tool length compensation or a lone `D`/`H`, the position is not known as a
 number and the block is refused as before.
