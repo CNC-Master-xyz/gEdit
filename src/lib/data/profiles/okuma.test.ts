@@ -603,7 +603,9 @@ describe('the turret tool rule', () => {
   });
 
   it('reads the T beside a chamfer or a corner round as a call', () => {
-    // G75 and G76 are no cycles.
+    // G75 and G76 are no cycles but a chamfer and a rounding in a G01 block (OSP-P300 programming
+    // manual LG33-019-R22, p. 56-60). The pages name no T there: that it changes the tool, as in any
+    // other G01 block, is our reading.
     expect(isToolChange('G01 X40 G75 L2 T0101')).toBe(true);
     expect(okuma.re.toolUnsettled?.test('G01 X40 G75 L2 T0101')).toBe(false);
     for (const code of ['G70', 'G79', 'G179']) expect(isToolChange(`G01 X40 ${code} T0101`), code).toBe(true);
