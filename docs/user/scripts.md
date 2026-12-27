@@ -1909,7 +1909,11 @@ would miss the moved path (`selection-start`): an arc, an incremental move or an
 polar move, and on a lathe a move that does not write Z (and Y, where the tool stands away
 from Y0). A move to an absolute position is allowed. It writes both plane axes, also for an
 axis mirror, where the first block of the selection would otherwise write only the axis it
-had. When the text does not say where the tool stands (behind `M98 P2`, or behind `G0 X#1`) and the
+had. The same holds in a selection or a whole program behind every place where the tool may come from
+another point: a `/` block, the target of a jump, the start of a loop. Rotate writes both words
+there (`G0 X5.` behind `/G1 X30.` becomes `G0 X-5. Y5.`), when the point the other word needs is the
+same on every way. When it is not, because the loop steps on, the run is refused
+(`position-unknown`) and the row names the block that has to write `X` and `Y`. When the text does not say where the tool stands (behind `M98 P2`, or behind `G0 X#1`) and the
 first move is a distance or an arc, the selection is changed and one warning names that block
 (`start-unwritten`) and the line that leaves the point open: the moves are turned or mirrored as they are written, the point they start
 from is not. If you rotate the middle of a program, start the selection at such a block. The lines
