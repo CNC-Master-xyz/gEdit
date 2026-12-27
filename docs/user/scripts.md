@@ -1911,7 +1911,7 @@ from Y0). A move to an absolute position is allowed. It writes both plane axes, 
 axis mirror, where the first block of the selection would otherwise write only the axis it
 had. When the text does not say where the tool stands (behind `M98 P2`, or behind `G0 X#1`) and the
 first move is a distance or an arc, the selection is changed and one warning names that block
-(`start-unwritten`): the moves are turned or mirrored as they are written, the point they start
+(`start-unwritten`) and the line that leaves the point open: the moves are turned or mirrored as they are written, the point they start
 from is not. If you rotate the middle of a program, start the selection at such a block. The lines
 before and after stay where they were.
 

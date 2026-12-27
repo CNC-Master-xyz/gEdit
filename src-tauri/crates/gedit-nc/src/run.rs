@@ -1692,6 +1692,15 @@ fn code_head(code: &Json) -> String {
         .to_string()
 }
 
+/// A block behind which the text does not give where an axis stands.
+#[derive(Clone)]
+struct Opened {
+    line: i64,
+    text: String,
+    /// Several ways to the block bring the tool to different points.
+    meets: bool,
+}
+
 /// One walk over the scope with the path tracker: every block judged and rewritten in memory;
 /// the text is written only when nothing refused (Q4-1).
 pub struct PlaneRun<'a, P: PlaneParams> {
@@ -1763,7 +1772,11 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     added_at: BTreeSet<(i64, &'static str)>,
     /// The first block whose moves start from a point that the text does not give, so nobody can say
     /// that the run misses it.
-    start_unwritten: Option<i64>,
+    start_unwritten: Option<(i64, Option<Opened>)>,
+    /// By axis of the plane: the block that left it at a point the text does not give.
+    opened: BTreeMap<&'static str, Opened>,
+    /// The axes of the plane that stand at a known point behind the block above.
+    placed: BTreeSet<&'static str>,
     /// The positions behind the lines above the selection, while the program has other ways.
     above: Vec<Rc<Positions>>,
     above_from: i64,
@@ -1843,6 +1856,8 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             passes: BTreeMap::new(),
             added_at: BTreeSet::new(),
             start_unwritten: None,
+            opened: BTreeMap::new(),
+            placed: BTreeSet::new(),
             above: Vec::new(),
             above_from: 0,
             shift_above: None,
@@ -1893,6 +1908,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             geom::observe(&step, &mut self.tracker);
             geom::forget_after_call(&step, &mut self.tracker);
             if self.selection {
+                self.note_opened(&step, text);
                 let code = geom::unknown_code(&step, &self.tracker);
                 self.unknown_above
                     .extend(code.map(|code| (code, step.line)));
@@ -1935,6 +1951,9 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             let block = self.judge(&step, index, text)?;
             self.blocks.push(block);
             geom::forget_after_call(&step, &mut self.tracker);
+            if self.selection {
+                self.note_opened(&step, text);
+            }
         }
         self.end_first_blocks();
         if let Some(numbers) = named_outside {
@@ -1948,6 +1967,27 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             self.settle_ways();
         }
         Ok(())
+    }
+
+    /// Keeps the block that leaves an axis at a point the text does not give.
+    fn note_opened(&mut self, step: &Step<'a>, text: &str) {
+        for axis in PLANE {
+            if self.tracker.geo_pos(axis).is_some() {
+                self.opened.remove(axis);
+                self.placed.insert(axis);
+                continue;
+            }
+            // Known behind the block above and not in front of this one: several ways meet here.
+            let before = path::position(&step.before, axis).is_some();
+            if self.placed.remove(axis) || before {
+                let opened = Opened {
+                    line: step.line,
+                    text: quote(text),
+                    meets: !before,
+                };
+                self.opened.insert(axis, opened);
+            }
+        }
     }
 
     /// The program also comes to the block from line `from`, which this selection does not hold.
@@ -2882,7 +2922,11 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             let moves =
                 |(axis, value): (&str, &Decimal)| to.get(axis).is_some_and(|to| differs(to, value));
             if start.iter().any(moves) {
-                self.start_unwritten = Some(step.line);
+                let open = PLANE.iter().filter(|axis| known.get(axis).is_none());
+                let mut cause = open.filter_map(|axis| self.opened.get(axis)).cloned();
+                let first = cause.next();
+                let cause = cause.chain(first).max_by_key(|opened| opened.line);
+                self.start_unwritten = Some((step.line, cause));
                 break;
             }
         }
@@ -4156,11 +4200,24 @@ pub fn plane_findings<P: PlaneParams>(
         }
         if let Some(first) = changed.first() {
             let line = first.line;
+            let done = match run.name {
+                "rotate" => "turned",
+                _ => "mirrored",
+            };
+            let mut unwritten = run.start_unwritten.as_ref();
             if let Some((shift, at)) = &run.shift_above {
+                let mut more = String::new();
+                let same = |(_, cause): &&(i64, Option<Opened>)| {
+                    cause.as_ref().is_some_and(|cause| cause.line == *at)
+                };
+                if let Some((from, _)) = unwritten.filter(same) {
+                    more = format!(" It also leaves open where the tool stands: the moves from line {from} are {done} as they are written, the point they start from is not.");
+                    unwritten = None;
+                }
                 let mut out = Obj::new();
                 out.insert("line", Json::Int(line));
                 out.insert("severity", Json::from("warning"));
-                out.insert("message", Json::Str(format!("{} (line {}) sets or shifts the coordinate system above the selection. The values of the form count in the coordinates of the selection, from the shifted zero point. Check the result.", shift, at)));
+                out.insert("message", Json::Str(format!("{} (line {}) sets or shifts the coordinate system above the selection. The values of the form count in the coordinates of the selection, from the shifted zero point.{} Check the result.", shift, at, more)));
                 out.insert("reason", Json::from("shift-above"));
                 warnings.push((line, 2, Json::Obj(out)));
             }
@@ -4185,17 +4242,18 @@ pub fn plane_findings<P: PlaneParams>(
                 out.insert("reason", Json::from("program-again"));
                 warnings.push((*at, 2, Json::Obj(out)));
             }
-            if let Some(at) = run.start_unwritten {
-                let done = match run.name {
-                    "rotate" => "turned",
-                    _ => "mirrored",
+            if let Some((at, cause)) = unwritten {
+                let why = match cause {
+                    None => "No line above this block says where the tool stands.".to_string(),
+                    Some(Opened { line, text, meets }) if *meets => format!("Where the tool stands before this block is not known: the program can come to line {line} ({text}) from another place."),
+                    Some(Opened { line, text, .. }) => format!("Where the tool stands before this block is not known: line {line} ({text}) leaves it open."),
                 };
                 let mut out = Obj::new();
-                out.insert("line", Json::Int(at));
+                out.insert("line", Json::Int(*at));
                 out.insert("severity", Json::from("warning"));
-                out.insert("message", Json::Str(format!("The text does not say where the tool stands before this block (behind a call, a variable or a machine position). The moves from there are {done} as they are written, the point they start from is not. Check that point.")));
+                out.insert("message", Json::Str(format!("{why} The moves from there are {done} as they are written, the point they start from is not. Check that point.")));
                 out.insert("reason", Json::from("start-unwritten"));
-                warnings.push((at, 2, Json::Obj(out)));
+                warnings.push((*at, 2, Json::Obj(out)));
             }
             for reason in ["climb-milling", "tool-nose"] {
                 if warning_applies(reason, run.name) {

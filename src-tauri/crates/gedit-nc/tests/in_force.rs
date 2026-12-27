@@ -1424,6 +1424,23 @@ fn blocks_of_one_skip_mark_run_together_or_not_at_all() {
 }
 
 #[test]
+fn an_unknown_code_above_and_in_the_selection_is_named_once() {
+    let program = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z50.",
+        "G110",
+        "G110",
+        "G0 X20.",
+        "M30",
+    ];
+    let answer = run(MILL, "add", &program, Some((4, 5)));
+    assert_eq!(answer.changed, ["5: G0 X21."]);
+    let notes = answer.findings.iter();
+    let notes: Vec<_> = notes.filter(|row| row.1 == "unknown-code-note").collect();
+    assert_eq!(notes.len(), 1, "{notes:?}");
+}
+
+#[test]
 fn a_word_that_starts_like_an_axis_is_no_axis() {
     // The `W` of `WHILE` is not the distance in Z.
     for entry in [LATHE, SERIES_T] {
@@ -1552,12 +1569,29 @@ fn a_start_that_the_text_does_not_give_is_said_once() {
             assert_eq!(found.len(), 1, "{name} {start}");
             assert_eq!(found[0].0, 4);
             assert!(found[0].1.contains(done), "{}", found[0].1);
+            // The row names the line that leaves the point open.
+            let cause = format!("line 3 ({start}) leaves it open");
+            assert!(found[0].1.contains(&cause), "{}", found[0].1);
         }
         assert_eq!(warned(name, &["M98 P2", "G3 X5. Y7. R9. F9."]).len(), 1);
         // A position ends the question, and so does a start that keeps its place.
         let named = ["M98 P2", "G90 G0 X5. Y7.", moves[0]];
         assert_eq!(warned(name, &named), []);
     }
+    // A shift of the zero point has its own warning, which says it with the rest.
+    let shift = "G10 L2 P1 X10.";
+    assert_eq!(warned("mirror", &[shift, moves[0]]), []);
+    let program = ["O1", "G17 G90 G0 X0. Y0. Z50.", shift, moves[0], "M30"];
+    let answer = run(MILL, "mirror", &program, Some((4, 4)));
+    let of = |reason: &str| {
+        let mut rows = answer.findings.iter().filter(|row| row.1 == reason);
+        rows.next().map(|row| row.2.clone())
+    };
+    let text = of("shift-above").expect("the shift is named");
+    assert!(
+        text.contains("the moves from line 4 are mirrored"),
+        "{text}"
+    );
     // The mirror changes X only: a Y that is not known keeps its value.
     assert_eq!(warned("mirror", &["G0 X0. Y#1", moves[0]]), []);
     assert_eq!(warned("rotate", &["G0 X0. Y#1", moves[0]]).len(), 1);
@@ -2591,7 +2625,7 @@ fn a_program_beyond_the_limit_of_the_walk_is_left_as_written() {
             answer.findings
         );
         if name == "mirror" || name == "rotate" {
-            let said = "has more jumps, loops and calls than gEdit can follow";
+            let said = "Copy the part you want to change";
             assert!(answer.findings[0].2.contains(said), "{:?}", answer.findings);
         }
     }

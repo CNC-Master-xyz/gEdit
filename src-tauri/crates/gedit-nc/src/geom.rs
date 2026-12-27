@@ -385,6 +385,9 @@ pub const OTHER_WAY: &str = "another way: ";
 pub const LOST_JUMP: &str = "no target: ";
 /// The detail of a `jump` in a program with more ways than gEdit follows.
 pub const TOO_MANY_WAYS: &str = "too many ways";
+/// What a program with more ways than gEdit follows says. The walk reads the whole program, so a
+/// smaller selection does not help.
+pub const TOO_MANY_WAYS_TEXT: &str = "the program has more jumps, loops and calls than gEdit can follow, so what is in force at this block cannot be told. Copy the part you want to change, with the lines that set its modes, into a file of its own and run the command there";
 /// Behind the line in the detail of a `position-unknown`: a block that needs the point it starts
 /// from, which a jump back changes.
 const RUNS_AGAIN: &str = " runs again from here";
@@ -406,7 +409,7 @@ pub fn way_text(item: &Refusal) -> Option<String> {
     match item.reason.as_str() {
         "jump" => {
             if detail == TOO_MANY_WAYS {
-                return Some("the program has more jumps, loops and calls than gEdit can follow, so what is in force at this block cannot be told".to_string());
+                return Some(TOO_MANY_WAYS_TEXT.to_string());
             }
             if let Some(jump) = detail.strip_prefix(LOST_JUMP) {
                 return Some(format!(

@@ -5808,10 +5808,7 @@ impl<'a> Run<'a> {
                 });
             }
             if refusal.is_none() && self.in_force.gave_up {
-                refusal = Some((
-                    "other-way",
-                    "the program has more jumps, loops and calls than gEdit can follow, so what is in force at this block cannot be told".to_string(),
-                ));
+                refusal = Some(("other-way", geom::TOO_MANY_WAYS_TEXT.to_string()));
             }
             if refusal.is_some() {
                 let block = &mut self.blocks[at];
@@ -6368,6 +6365,7 @@ fn collect_findings(run: &Run, findings: &mut Findings) {
             }
         }
     }
+    let mut told: Option<String> = None;
     if run.is_selection {
         let blocks = run.blocks.iter();
         let changed: Vec<i64> = blocks
@@ -6382,12 +6380,14 @@ fn collect_findings(run: &Run, findings: &mut Findings) {
             // NC-5: such a code may change how the blocks behind it are read.
             let message = geom::unknown_code_note(&code, line);
             rows.push((*first, 0, "warning", message, "unknown-code-note"));
+            told = Some(code);
         }
     }
     if let Some((line, message)) = &run.starts_again {
         rows.push((*line, 0, "warning", message.clone(), "program-again"));
     }
-    for (code, line, count) in &run.unknown_seen {
+    let unknown = run.unknown_seen.iter();
+    for (code, line, count) in unknown.filter(|seen| told.as_ref() != Some(&seen.0)) {
         // NC-5: a code nobody described, in a block with nothing to change, may still change
         // how the blocks after it are read.
         rows.push((
