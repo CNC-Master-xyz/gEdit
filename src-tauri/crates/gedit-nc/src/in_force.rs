@@ -17,7 +17,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 
 use crate::block::{self, BlockLine};
-use crate::code_entry::{CodeEntries, CodeEntry};
+use crate::code_entry::{self, CodeEntries, CodeEntry};
 use crate::data_entry::DataEntry;
 use crate::decimal::Decimal;
 use crate::geom;
@@ -478,7 +478,7 @@ impl<'a> InForce<'a> {
                 let moves = self.moves[at];
                 let line = self.starts[at];
                 let inside = (from..=to).contains(&line);
-                if moves.unread || self.ways.open(at) || !self.is_simple(at) {
+                if moves.unread || self.ways.open(at) || !self.is_simple(at, moves.cycle, axis) {
                     return None;
                 }
                 let plane = both && inside && bit != bit_of("Z") && moves.words & 3 != 0;
@@ -525,9 +525,11 @@ impl<'a> InForce<'a> {
     }
 
     /// Nothing is in force at the block on any way that puts the tool elsewhere than its words say.
-    fn is_simple(&self, node: usize) -> bool {
+    /// A `cycle` leaves the tool at another height, over the same point of the plane.
+    fn is_simple(&self, node: usize, cycle: bool, axis: &str) -> bool {
         self.held_at(node).all(|held| {
-            held.cycle.is_none()
+            let over = axis != "Z" && held.plane == "XY";
+            (over || !(cycle || held.cycle.is_some()))
                 && held.frames.is_empty()
                 && held.system.is_none()
                 && held.called.is_empty()
@@ -785,9 +787,11 @@ struct Moves {
     /// The axes it writes, and those it writes as a distance (`U5.`, `IX+5`).
     words: u8,
     by: u8,
-    /// Where the tool stands behind it is not in the text: a cycle, a return to the reference
-    /// point, a program of another file.
+    /// Where the tool stands behind it is not in the text: a return to the reference point, a
+    /// pattern of holes, a program of another file.
     unread: bool,
+    /// It defines or calls a cycle, which ends over the point it was called at.
+    cycle: bool,
     /// The coordinates count from another point behind it (`G55`).
     shifts: bool,
     /// It may not run (`/`, behind an `IF`).
@@ -884,10 +888,27 @@ fn is_unread(entry: &CodeEntry<'_>) -> bool {
     }
     let keys = ["frameWithoutValues", "shift", "pole", "positionsRotary"];
     keys.iter().any(own)
-        || ["cycle", "home", "callAfterMoves"].iter().any(sets)
+        || ["home"].iter().any(sets)
         || entry.may_stop_short
         || entry.axis_words == Some("machine")
-        || matches!(entry.json.get("group").as_str(), Some("cycle" | "contour"))
+        || entry.json.get("group").as_str() == Some("contour")
+        || (is_cycle(entry) && leaves_point(entry))
+}
+
+/// Whether the code defines or calls a cycle.
+fn is_cycle(entry: &CodeEntry<'_>) -> bool {
+    let sets = |key: &&str| !entry.sets.get(key).is_null();
+    ["cycle", "callAfterMoves"].iter().any(sets)
+        || entry.json.get("group").as_str() == Some("cycle")
+}
+
+/// Whether a cycle can end beside the point it is called at, as the walk of a program has it: a
+/// circle or a row of holes, a circular pocket.
+fn leaves_point(entry: &CodeEntry<'_>) -> bool {
+    code_entry::addressed_params_of(entry.json).any(|param| {
+        param.get("lengthAlong").as_str() == Some("plane")
+            || modal::position_of(param) == Some("other")
+    })
 }
 
 /// The blocks a position comes from ([`InForce::stands`]).
@@ -1291,6 +1312,7 @@ impl<'a, 'l> Reader<'a, 'l> {
                     let code = entry.get("code").as_str().unwrap_or("");
                     if let Some(entry) = self.tracker.code_entry(code) {
                         moved.unread |= is_unread(&entry);
+                        moved.cycle |= is_cycle(&entry);
                         is_data |= entry.axis_words == Some("data");
                     }
                 }

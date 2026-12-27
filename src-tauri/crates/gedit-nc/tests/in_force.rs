@@ -1346,6 +1346,51 @@ fn a_mirrored_block_gets_a_word_only_where_it_holds_on_every_way() {
 }
 
 #[test]
+fn a_cycle_ends_over_the_point_it_is_called_at() {
+    let holes = [
+        "TOOL CALL 1 Z S3000",
+        "L X+0 Y+0 Z+50 R0 FMAX",
+        "CYCL DEF 200 DRILLING ~",
+        "  Q200=2 ;SET-UP CLEARANCE ~",
+        "  Q201=-20 ;DEPTH ~",
+        "  Q203=+0 ;SURFACE ~",
+        "  Q204=50 ;2ND CLEARANCE",
+        "L X+10 Y+10 R0 FMAX M99",
+        "LBL 1",
+        "L IX+10 R0 FMAX M99",
+        "CALL LBL 1 REP 4",
+    ];
+    for (name, changed) in [("translate", 1), ("mirror", 2), ("rotate", 2)] {
+        let answer = run(KLARTEXT, name, &holes, Some((3, 10)));
+        assert_eq!(
+            answer.changed.len(),
+            changed,
+            "{name}: {:?}",
+            answer.findings
+        );
+    }
+    // Its height is another one: a shift in Z is refused as before.
+    let answer = run(KLARTEXT, "translate z", &holes, Some((3, 10)));
+    assert_eq!(answer.changed, Vec::<String>::new());
+    // A circle of holes (`G70`) ends at its last one.
+    let circle = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z50.",
+        "N10 G91 G0 X5. Y0.",
+        "G90 G0 X10. Y10.",
+        "G70 I20. J0. L6",
+        "IF[#1LT3]GOTO10",
+        "M30",
+    ];
+    let expected = (
+        3,
+        "selection-start",
+        "another one than behind the lines above",
+    );
+    leaves(HAAS, "mirror", &circle, Some((3, 3)), expected);
+}
+
+#[test]
 fn a_word_that_starts_like_an_axis_is_no_axis() {
     // The `W` of `WHILE` is not the distance in Z.
     for entry in [LATHE, SERIES_T] {
