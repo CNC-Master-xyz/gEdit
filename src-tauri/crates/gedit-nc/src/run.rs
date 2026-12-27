@@ -4006,6 +4006,8 @@ fn plane_run<P: PlaneParams>(
         let following = following_lines(context);
         let program = whole_program(context, scope, setup.lines, following.as_deref());
         run.in_force = InForce::read(&setup.cp, &setup.codes, &program.lines, program.first);
+        run.in_force
+            .read_keywords(context, &setup.cp, &setup.codes, &program.lines);
         run.tracker.enters = std::mem::take(&mut run.in_force.enters);
     }
     run.walk(&scope.preceding, setup.lines, scope.first)?;

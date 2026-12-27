@@ -6464,7 +6464,11 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     };
     let in_force = {
         let program = run::whole_program(context, &scope, lines, following.as_deref());
-        InForce::read(&cp, &codes, &program.lines, program.first)
+        let mut in_force = InForce::read(&cp, &codes, &program.lines, program.first);
+        if scope.selection {
+            in_force.read_keywords(context, &cp, &codes, &program.lines);
+        }
+        in_force
     };
     let base_line = scope.first;
     let preceding = scope.preceding;

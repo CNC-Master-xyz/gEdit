@@ -20,6 +20,7 @@ use crate::block::{self, BlockLine};
 use crate::code_entry::CodeEntries;
 use crate::data_entry::DataEntry;
 use crate::decimal::Decimal;
+use crate::geom;
 use crate::json::Json;
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::modal::{self, FeedModeTracker, ModalInterpreter, Rotary, RotaryState};
@@ -154,6 +155,8 @@ pub struct InForce<'a> {
     pub gave_up: bool,
     /// The codes the database does not know.
     codes: Vec<Unknown>,
+    /// The lines that start with a word that may be such a code (`FUNCTION`).
+    keywords: Vec<i64>,
     /// The lines the written order does not lead to, in a program without another way.
     cuts: Vec<i64>,
     ways: Ways,
@@ -314,6 +317,36 @@ impl<'a> InForce<'a> {
             return other.after.side.clone().or_else(|| after.side.clone());
         }
         None
+    }
+
+    /// Reads the lines that start with a word the lexer has no code for (`FUNCTION PARAXMODE`), so
+    /// that [`InForce::unknown_to`] knows the ones the database does not.
+    pub fn read_keywords(
+        &mut self,
+        context: &'a Json,
+        cp: &'a CompiledProfile,
+        entries: &Rc<CodeEntries<'a>>,
+        lines: &[&str],
+    ) {
+        if self.keywords.is_empty() {
+            return;
+        }
+        let entries = Rc::clone(entries);
+        let mut tracker = path::PathTracker::with_entries(context, cp, entries, false, false);
+        geom::ensure_data(&mut tracker);
+        let mut known: HashMap<&str, Option<String>> = HashMap::new();
+        for number in std::mem::take(&mut self.keywords) {
+            let text = lines[(number - self.first) as usize].trim();
+            let found = known.entry(text).or_insert_with(|| {
+                let (_, step) = tracker.line(text, number, None, false);
+                geom::unknown_code(&step, &tracker)
+            });
+            if let Some(word) = found {
+                if !self.codes.iter().any(|(_, line)| *line == number) {
+                    self.codes.push((word.clone(), number));
+                }
+            }
+        }
     }
 
     /// The first code outside the selection `from` to `to` that the database does not know and that
@@ -576,6 +609,7 @@ fn in_order<'a>(
     let mut ways = WaysReader::new(cp);
     let mut state: Option<LineState> = None;
     let mut codes: Vec<Unknown> = Vec::new();
+    let mut keywords: Vec<i64> = Vec::new();
     // The lines that are read, by their place among them.
     let mut read: Vec<usize> = Vec::new();
     for (index, text) in lines.iter().enumerate() {
@@ -592,6 +626,9 @@ fn in_order<'a>(
         block::read_line(&mut tracker, &mut line, false, false);
         let code = unknown_of(&line, &heads, &tracker);
         codes.extend(code.map(|code| (code, first + index as i64)));
+        if geom::may_be_keyword(&line.tokens) {
+            keywords.push(first + index as i64);
+        }
         ways.add(&[line], entries, false);
         read.push(index);
     }
@@ -605,6 +642,7 @@ fn in_order<'a>(
     Some(InForce {
         first,
         codes,
+        keywords,
         cuts: cuts.map(|node| first + read[node - 1] as i64 + 1).collect(),
         ..InForce::default()
     })
@@ -963,6 +1001,8 @@ struct Reader<'a, 'l> {
     /// The letters of [`code_letters`], and the codes under them the database does not know.
     heads: HashSet<String>,
     codes: Vec<Unknown>,
+    /// The lines that start with a word that may be such a code (`FUNCTION`).
+    keywords: Vec<i64>,
     nodes: Vec<Node>,
     states: Vec<State<'a>>,
     held: Vec<Rc<Held>>,
@@ -1021,6 +1061,7 @@ impl<'a, 'l> Reader<'a, 'l> {
             tracker: FeedModeTracker::with_entries(Rc::clone(entries)),
             heads: code_letters(entries),
             codes: Vec::new(),
+            keywords: Vec::new(),
             nodes: Vec::new(),
             states: Vec::new(),
             held: Vec::new(),
@@ -1173,6 +1214,9 @@ impl<'a, 'l> Reader<'a, 'l> {
                     let code = unknown_of(line, &self.heads, &self.tracker);
                     let number = self.first + line.index as i64;
                     self.codes.extend(code.map(|code| (code, number)));
+                    if geom::may_be_keyword(&line.tokens) {
+                        self.keywords.push(number);
+                    }
                 }
             }
             moved.unread |= inside;
@@ -1932,6 +1976,7 @@ impl<'a, 'l> Reader<'a, 'l> {
             gave_up: self.gave_up,
             codes: self.codes,
             cuts: Vec::new(),
+            keywords: self.keywords,
             ways: self.ways,
             next: self.next,
             enters,

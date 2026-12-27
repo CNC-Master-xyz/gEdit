@@ -4297,16 +4297,20 @@ pub fn unknown_code(step: &Step, tracker: &PathTracker) -> Option<String> {
     if let Some(code) = step.unknown_codes.first() {
         return Some(lex::py_strip(code).to_string());
     }
-    // Only a word of letters alone can be such a keyword; most blocks start with something else.
-    let first = step
-        .tokens
-        .iter()
-        .find(|token| !LEAD_KINDS.contains(&token.kind))?;
-    let letters = first.kind == Kind::Word && first.value_text.as_deref().unwrap_or("").is_empty();
-    if !letters {
+    if !may_be_keyword(&step.tokens) {
         return None;
     }
     unknown_head(&block_of(step, tracker))
+}
+
+/// Only a word of letters alone can be such a keyword; most blocks start with something else.
+pub fn may_be_keyword(tokens: &[Token]) -> bool {
+    let first = tokens
+        .iter()
+        .find(|token| !LEAD_KINDS.contains(&token.kind));
+    first.is_some_and(|first| {
+        first.kind == Kind::Word && first.value_text.as_deref().unwrap_or("").is_empty()
+    })
 }
 
 /// A block that starts with a keyword the database does not know (`_unknown_head`).

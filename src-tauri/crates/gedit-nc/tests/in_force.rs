@@ -1638,6 +1638,66 @@ fn a_distance_in_a_loop_starts_where_the_pass_before_ended() {
     }
 }
 
+/// `FUNCTION POLARKIN` is no code word, and gEdit has no entry for it: the warning comes on every
+/// way that leads from it to the selection, as for an unknown `G`.
+#[test]
+fn an_unknown_keyword_warns_on_every_way_to_the_selection() {
+    let word = "FUNCTION POLARKIN AXES X Z C MODE: KEEP POLE: ALLOWED";
+    let head = [
+        "BEGIN PGM A MM",
+        "TOOL CALL 1 Z S1000",
+        "L X+0 Y+0 Z+50 R0 FMAX",
+    ];
+    let program = |lines: &[&'static str]| {
+        let mut out = head.to_vec();
+        out.extend(lines);
+        out.push("END PGM A MM");
+        out
+    };
+    let by_label = program(&["LBL 1", "L X+20 Y+3 R0 FMAX", word, "CALL LBL 1 REP 2"]);
+    let by_call = program(&[
+        word,
+        "CALL LBL 1",
+        "L Z+100 R0 FMAX M30",
+        "LBL 1",
+        "L X+20 Y+3 R0 FMAX",
+        "LBL 0",
+    ]);
+    let above = program(&[word, "L X+20 Y+3 R0 FMAX"]);
+    let below = program(&["L X+20 Y+3 R0 FMAX", word, "L X+30 Y+3 R0 FMAX"]);
+    let ended = program(&[word, "L Z+100 R0 FMAX M30", "L X+20 Y+3 R0 FMAX"]);
+    let known = program(&[
+        "LBL 1",
+        "L X+20 Y+3 R0 FMAX",
+        "FUNCTION RESET TCPM",
+        "CALL LBL 1 REP 2",
+    ]);
+    for name in ["translate", "mirror", "rotate", "add"] {
+        let warned = |program: &[&str], line: usize| {
+            let answer = run(KLARTEXT, name, program, Some((line, line)));
+            let what = format!("{name} {program:?} {:?}", answer.findings);
+            assert_eq!(answer.changed.len(), 1, "{what}");
+            let row = answer.findings.iter();
+            let mut row = row.filter(|(_, reason, _)| reason == "unknown-code-note");
+            let text = row.next().map(|(_, _, text)| text.clone());
+            assert!(row.next().is_none(), "{what}");
+            text.unwrap_or_default()
+        };
+        assert!(
+            warned(&by_label, 5).starts_with("FUNCTION (line 6)"),
+            "{name}"
+        );
+        assert!(
+            warned(&by_call, 8).starts_with("FUNCTION (line 4)"),
+            "{name}"
+        );
+        assert!(warned(&above, 5).starts_with("FUNCTION (line 4)"), "{name}");
+        assert_eq!(warned(&below, 4), "", "{name}");
+        assert_eq!(warned(&ended, 6), "", "{name}");
+        assert_eq!(warned(&known, 5), "", "{name}");
+    }
+}
+
 /// Another way counts where it brings an axis the command changes from another place.
 #[test]
 fn a_way_that_brings_the_same_height_does_not_refuse_a_shift_in_z() {

@@ -1858,8 +1858,9 @@ were not sent (`selection-unprimed`): run it on the whole program.
 **A code gEdit does not know above the selection** (`unknown-code-note`) does not stop the run.
 Nobody can tell from the text when such a code ends, so the first changed block carries a warning
 that names the code and its line: if the code is still in force there and changes how positions are
-read, the result is wrong. A `G` with a variable (`G#10`) is such a code too. The warning also comes
-when a jump, a loop or a call leads from such a code to the selection. A code above a program end
+read, the result is wrong. A `G` with a variable (`G#10`) is such a code too. A Klartext function gEdit
+has no entry for (`FUNCTION POLARKIN`) is one as well. The warning also comes when a jump, a loop or a
+call leads from such a code to the selection. A code above a program end
 (`M30`) or in another program of the file that does not lead there says nothing. In the selected
 lines, and in a run on the whole program, such a code still refuses the run (`unknown-code`). If
 you describe the code in [a code file of your own](profiles.md), gEdit knows it.

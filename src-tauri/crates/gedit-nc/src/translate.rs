@@ -2789,6 +2789,10 @@ fn main(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
     let following = run::following_lines(context);
     let program = run::whole_program(context, scope, setup.lines, following.as_deref());
     run.in_force = InForce::read(&setup.cp, &setup.codes, &program.lines, program.first);
+    if scope.selection {
+        run.in_force
+            .read_keywords(context, &setup.cp, &setup.codes, &program.lines);
+    }
     run.tracker.enters = std::mem::take(&mut run.in_force.enters);
     run.selected = (base_line, base_line + setup.lines.len() as i64 - 1);
     run.walk(
