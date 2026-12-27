@@ -56,6 +56,7 @@ pub mod decimal;
 pub mod expand_cycles;
 pub mod extents;
 pub mod geom;
+mod in_force;
 pub mod json;
 pub mod lex;
 pub mod machine;

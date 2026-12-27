@@ -19,6 +19,7 @@ use crate::code_entry::{params_of, CodeEntries, Sets};
 use crate::data_entry::DataEntry;
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::geom;
+use crate::in_force::{InForce, Other};
 use crate::json::{py_repr, Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, NumericLiteral, Token};
 use crate::machine;
@@ -46,11 +47,12 @@ const MAX_KEEP_DECIMALS: i64 = 4;
 const QUOTE_LENGTH: usize = 60;
 
 /// The order of the refusal reasons: a block gets the first one.
-const BLOCK_REASONS: [&str; 16] = [
+const BLOCK_REASONS: [&str; 17] = [
     "unknown-code",
     "machine-position",
     "frame",
     "rotary-without-tcp",
+    "other-way",
     "cycle-outside",
     "cycle-not-reviewed",
     "cycle-position",
@@ -137,6 +139,10 @@ fn reason_text(reason: &str) -> (&'static str, Option<&'static str>) {
             "rotary move without tool centre point control",
             Some("rotary moves without tool centre point control"),
         ),
+        "other-way" => (
+            "block with something else in force on another way through the program",
+            Some("blocks with something else in force on another way through the program"),
+        ),
         "cycle-outside" => (
             "cycle partly outside the selection",
             Some("cycles partly outside the selection"),
@@ -215,6 +221,7 @@ fn short_text(reason: &str) -> &'static str {
         "machine-position" => "a machine position",
         "frame" => "inside a frame",
         "rotary-without-tcp" => "a rotary move without tool centre point control",
+        "other-way" => "something else in force on another way through the program",
         "cycle-outside" => "partly outside the selection",
         "cycle-not-reviewed" => "not reviewed",
         "cycle-position" => "positions of its own",
@@ -766,6 +773,10 @@ impl<'a> Setup<'a> {
     }
 }
 
+/// Why a position is left under `G91`.
+const INCREMENTAL_HERE: &str =
+    "the distance mode is incremental here, so a shift does not apply to it";
+
 /// The letters the database writes its moves with: `G` on the ISO dialects, none on Klartext.
 fn motion_letters(codes: &[Json]) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
@@ -776,7 +787,9 @@ fn motion_letters(codes: &[Json]) -> BTreeSet<String> {
         };
         let mut chars = code.chars();
         if let (Some(first), Some(second)) = (chars.next(), chars.next()) {
-            if first.is_alphabetic() && second.is_ascii_digit() {
+            // A tool change that counts as a move (Brother `M6`) makes no `M` code one.
+            let machine = first.eq_ignore_ascii_case(&'M');
+            if first.is_alphabetic() && second.is_ascii_digit() && !machine {
                 out.insert(upper(&first.to_string()));
             }
         }
@@ -1661,6 +1674,14 @@ struct Run<'a> {
     fk: RefCell<Option<FkContours>>,
     /// The data entry mode at the line read last, `None` where the profile has none.
     data_entry: Option<DataEntry>,
+    /// What is in force on the ways that do not follow the text.
+    in_force: InForce<'a>,
+    /// The first changed block that runs another way if its program starts again, and the warning.
+    starts_again: Option<(i64, String)>,
+    /// The first code above the selection that the database does not know, and its line.
+    unknown_above: Vec<(String, i64)>,
+    /// The first and the last line of the selection.
+    selected: (i64, i64),
 }
 
 impl<'a> Run<'a> {
@@ -1706,6 +1727,10 @@ impl<'a> Run<'a> {
             selection_state: None,
             fk: RefCell::new(None),
             data_entry: DataEntry::of(&cp.profile),
+            in_force: InForce::default(),
+            starts_again: None,
+            unknown_above: Vec::new(),
+            selected: (1, i64::MAX),
         }
     }
 
@@ -1789,6 +1814,9 @@ impl<'a> Run<'a> {
             let (tokens, next) = lex::tokenize_chars(&chars, cp, state);
             state = Some(next);
             let number = first_number + index as i64;
+            if let Some(modes) = self.in_force.enters.get(&number) {
+                self.interp.restore_modes(modes);
+            }
             self.interp.update(&tokens, number, "", Some(head));
             let data = self.is_data(&tokens);
             pending.push(Line {
@@ -1892,6 +1920,9 @@ impl<'a> Run<'a> {
             let (tokens, next) = lex::tokenize_chars(&chars, cp, state);
             state = Some(next);
             let number = first_number + index as i64;
+            if let Some(modes) = self.in_force.enters.get(&number) {
+                self.interp.restore_modes(modes);
+            }
             self.interp.update(&tokens, number, "", Some(head));
             let data = self.is_data(&tokens);
             pending.push(Line {
@@ -1991,6 +2022,9 @@ impl<'a> Run<'a> {
             self.calls_seen.push((block.number(), block.as_written()));
         }
         if !block.inside {
+            if let Some(unknown) = &block.unknown {
+                self.unknown_above.push((unknown.clone(), block.number()));
+            }
             self.note_level_above(&block);
             self.note_fk_above(&block);
         }
@@ -2411,10 +2445,13 @@ impl<'a> Run<'a> {
                 Some(group) if self.interp.entries.of(entry).modal => group,
                 _ => continue,
             };
-            if sets_of(&self.interp.entries, entry)
-                .text("callAfterMoves")
-                .is_some()
-            {
+            let calls = sets_of(&self.interp.entries, entry).text("callAfterMoves");
+            if calls.is_some() {
+                if calls == Some("off") && self.macro_modal_group.as_deref() == Some(group) {
+                    // The Mazak `G67`, which ends a `G66` as well.
+                    self.macro_group = None;
+                    self.macro_modal_group = None;
+                }
                 continue; // below: these calls nest
             }
             if self.interp.entries.of(entry).words_are_data {
@@ -5097,10 +5134,7 @@ impl<'a> Run<'a> {
                 return Ok(Out::skip(
                     line,
                     "incremental",
-                    format!(
-                        "{}: the distance mode is incremental here, so a shift does not apply to it",
-                        written
-                    ),
+                    format!("{}: {}", written, INCREMENTAL_HERE),
                     &written,
                 ));
             }
@@ -5725,7 +5759,171 @@ impl<'a> Run<'a> {
     /// contour around a pole.
     fn settle(&mut self) {
         self.settle_rotary();
+        self.settle_ways();
         self.settle_groups();
+    }
+
+    /// A block that also runs with something else in force: after a jump, on the next pass of a
+    /// loop, in a called program. What would leave it as written there leaves it here too.
+    fn settle_ways(&mut self) {
+        let setup = &self.setup;
+        let positions =
+            setup.touches_positions || setup.chosen.iter().any(|a| has(&setup.arc_addresses, a));
+        if self.in_force.is_plain() || !positions {
+            return;
+        }
+        for at in 0..self.blocks.len() {
+            let block = &self.blocks[at];
+            let left = block.word_findings.iter();
+            let left = left
+                .clone()
+                .any(|(_, _, text)| text.ends_with(INCREMENTAL_HERE));
+            if !block.inside || block.refusal.is_some() || (block.edits.is_empty() && !left) {
+                continue;
+            }
+            let ways = self.in_force.at(block.number());
+            let (again, ways): (Vec<Other>, Vec<Other>) =
+                ways.into_iter().partition(|other| other.again);
+            let mut refusal = ways.iter().find_map(|other| self.refused_on(block, other));
+            if refusal.is_none() && self.starts_again.is_none() && !block.edits.is_empty() {
+                let mut again = again.iter();
+                let other = again.find(|other| self.refused_on(block, other).is_some());
+                let number = block.number();
+                self.starts_again =
+                    other.map(|other| (number, self.in_force.again_note(number, other)));
+            }
+            if refusal.is_none() && left {
+                // Left because of `G91`, which is not in force on every way.
+                let absolute = ways
+                    .iter()
+                    .find(|other| other.after.distance != "incremental");
+                refusal = absolute.map(|other| {
+                    (
+                        "other-way",
+                        format!(
+                            "the program can also come to this block from {}, and then the distance mode is {}, not incremental as here: a shift applies on one way only",
+                            other.origin, other.after.distance
+                        ),
+                    )
+                });
+            }
+            if refusal.is_none() && self.in_force.gave_up {
+                refusal = Some(("other-way", geom::TOO_MANY_WAYS_TEXT.to_string()));
+            }
+            if refusal.is_some() {
+                let block = &mut self.blocks[at];
+                block.refusal = refusal;
+                block.clear();
+            }
+        }
+    }
+
+    /// Why the block is left as written on the way `other`, or `None`.
+    fn refused_on(&self, block: &Block<'a>, other: &Other) -> Refusal {
+        let setup = &self.setup;
+        let line = block.number();
+        let (_, main) = self.in_force.written(line)?;
+        let there = &other.after;
+        let because = |reason: &'static str, what: String| -> Refusal {
+            Some((
+                reason,
+                format!(
+                    "the program can also come to this block from {}, and then {}",
+                    other.origin.clone(),
+                    what
+                ),
+            ))
+        };
+        if there.frames != main.frames {
+            if let Some(code) = there.frames.last() {
+                return because(
+                    "frame",
+                    format!("it is inside the coordinate frame of {code}: what a shift of the program's coordinates does there cannot be judged"),
+                );
+            }
+        }
+        if there.system != main.system {
+            if let Some(code) = &there.system {
+                return because(
+                    "machine-position",
+                    format!("{code} is in force, and its positions are not in the program's coordinates"),
+                );
+            }
+        }
+        if there.called != main.called {
+            if let Some(code) = there.called.last() {
+                return because(
+                    "other-way",
+                    format!("the program that {code} calls runs behind every position"),
+                );
+            }
+        }
+        let codes = block.codes();
+        let mut words: BTreeSet<String> = BTreeSet::new();
+        for (id, token) in block.word_tokens() {
+            let changes = |edit: &&(usize, usize, usize, String)| {
+                edit.0 == id.0 && token.start <= edit.1 && edit.1 < token.end
+            };
+            if block.edits.iter().any(|edit| changes(&edit)) {
+                words.insert(addr(token));
+            }
+        }
+        let mut linear: BTreeSet<String> = words
+            .iter()
+            .filter_map(|word| self.linear_of(word, &codes))
+            .collect();
+        if block.cycle_changed != 0 {
+            linear.insert(TOOL_AXIS.to_string());
+        }
+        if !there.tcp {
+            let turning = linear.iter().flat_map(|axis| self.rotary.turning(axis));
+            let turning: BTreeSet<String> = turning.collect();
+            if let Some(axis) = self.in_force.turned_on(line, other, &turning) {
+                return because(
+                    "rotary-without-tcp",
+                    format!("{axis} is turned (or its angle is not known) and tool centre point control is off: the tool tip does not move by the shift there"),
+                );
+            }
+        }
+        let axis_word = |word: &String| has(&setup.axes, word) || setup.is_twin(word);
+        if setup.params.additive && there.distance != main.distance && words.iter().any(axis_word) {
+            return because(
+                "other-way",
+                format!(
+                    "the distance mode is {}, and a shift does not apply to the same words as here",
+                    there.distance
+                ),
+            );
+        }
+        if there.diameter != main.diameter && words.iter().any(|w| has(&setup.diameter_words, w)) {
+            return because(
+                "other-way",
+                "the diameter mode is another one, so the value would be read another way"
+                    .to_string(),
+            );
+        }
+        let cycle = block.group.is_some();
+        if there.plane != main.plane && (cycle || block.arc_changed != 0) {
+            return because(
+                "other-way",
+                format!("the plane is {}, not {}", there.plane, main.plane),
+            );
+        }
+        if there.cycle != main.cycle && (cycle || words.contains(TOOL_AXIS)) {
+            return because(
+                "other-way",
+                match (&there.cycle, &main.cycle) {
+                    (Some(cycle), _) => {
+                        format!("the cycle {cycle} is in force, which reads its words another way")
+                    }
+                    (None, Some(cycle)) => format!(
+                        "the cycle {cycle} is not in force, so its words are read another way"
+                    ),
+                    (None, None) => String::new(),
+                },
+            );
+        }
+        None
     }
 
     /// NC-4: a rotary axis that was not written yet when a block ran, and that the program
@@ -6167,7 +6365,29 @@ fn collect_findings(run: &Run, findings: &mut Findings) {
             }
         }
     }
-    for (code, line, count) in &run.unknown_seen {
+    let mut told: Option<String> = None;
+    if run.is_selection {
+        let blocks = run.blocks.iter();
+        let changed: Vec<i64> = blocks
+            .filter(|block| block.inside && block.refusal.is_none() && !block.edits.is_empty())
+            .map(Block::number)
+            .collect();
+        let selected = run.selected;
+        let code = run
+            .in_force
+            .unknown_to(&run.unknown_above, selected, &changed);
+        if let (Some(first), Some((code, line))) = (changed.first(), code) {
+            // NC-5: such a code may change how the blocks behind it are read.
+            let message = geom::unknown_code_note(&code, line);
+            rows.push((*first, 0, "warning", message, "unknown-code-note"));
+            told = Some(code);
+        }
+    }
+    if let Some((line, message)) = &run.starts_again {
+        rows.push((*line, 0, "warning", message.clone(), "program-again"));
+    }
+    let unknown = run.unknown_seen.iter();
+    for (code, line, count) in unknown.filter(|seen| told.as_ref() != Some(&seen.0)) {
         // NC-5: a code nobody described, in a block with nothing to change, may still change
         // how the blocks after it are read.
         rows.push((
@@ -6242,6 +6462,14 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     } else {
         (Taps::default(), None)
     };
+    let in_force = {
+        let program = run::whole_program(context, &scope, lines, following.as_deref());
+        let mut in_force = InForce::read(&cp, &codes, &program.lines, program.first);
+        if scope.selection {
+            in_force.read_keywords(context, &cp, &codes, &program.lines);
+        }
+        in_force
+    };
     let base_line = scope.first;
     let preceding = scope.preceding;
     let entries = codes;
@@ -6284,6 +6512,8 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     run.following = following;
     run.tap_feeds = tap_feeds;
     run.iso_below = iso_below;
+    run.in_force = in_force;
+    run.selected = (base_line, base_line + lines.len() as i64 - 1);
     let mut all: Vec<String> = preceding.clone();
     all.extend(lines.iter().cloned());
     let above = preceding.len();

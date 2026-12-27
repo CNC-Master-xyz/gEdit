@@ -1310,6 +1310,12 @@ per refused block, with the block as written and the reason in plain words.
   Klartext cycle 19 or `PLANE SPATIAL`, `PROJECTED` or `EULER` with every angle at zero, and a `CYCL DEF 19.1` that names no angle.
   A Fanuc mirror ends axis by axis: `G50.1 X0.` after `G51.1 X0. Y0.` leaves the mirror in `Y`,
   so the frame ends only when each mirrored axis is named, or with `G50.1` alone.
+- **A block the program also reaches in another way** (`other-way`): a jump, the next pass of a
+  loop, a call or a block that may be skipped (`/`) brings the program there with another distance
+  mode, plane, unit, diameter reading or cycle. When it comes there inside a frame (a jump over
+  the `G13.1`) or with a turned rotary axis (`B` turned at the end of a loop), the row gives that
+  reason. Each row names the line the program comes from. This holds for a selection too: the
+  lines above and below it are read.
 - **A rotary axis without tool centre point control**, see the next section.
 - **A cycle it has no role for**: every Okuma cycle (but the change points `XA=`, `XB=`, `ZA=`, `ZB=` of the LAP code `G84`: they move with their axis, `X` as a diameter, while the mode is known to be absolute) and every lathe cycle but the Fanuc
   drilling cycles `G83` to `G89` (their `Z`, and `X` for `G87` to `G89`, move with a shift; the
@@ -1362,6 +1368,8 @@ per refused block, with the block as written and the reason in plain words.
 - **A code the database does not know** under the move letter (a `G` code), in a block it
   would otherwise change: it may be a machine position or a frame. A code it does not know
   in a block with nothing to change is listed once, as a note, with the number of blocks.
+  A code it does not know above a selection does not stop the run; the first changed block then
+  carries the same warning as for [Translate, rotate and mirror](#selections).
 
 Words it leaves inside a block it does change are listed too, at information level: an
 **incremental** word (`G91`, a lathe `U`/`W`, a Klartext `IZ`); a **variable** or an
@@ -1862,13 +1870,68 @@ A selection from **line 1** is a selection too: its end is judged like any other
 starts lower needs the lines above it, and all three commands refuse a run whose lines above
 were not sent (`selection-unprimed`): run it on the whole program.
 
+**A code gEdit does not know above the selection** (`unknown-code-note`) does not stop the run.
+Nobody can tell from the text when such a code ends, so the first changed block carries a warning
+that names the code and its line: if the code is still in force there and changes how positions are
+read, the result is wrong. A `G` with a variable (`G#10`) is such a code too. A Klartext function gEdit
+has no entry for (`FUNCTION POLARKIN`) is one as well. The warning also comes when a jump, a loop or a
+call leads from such a code to the selection. A code above a program end
+(`M30`) or in another program of the file that does not lead there says nothing. In the selected
+lines, and in a run on the whole program, such a code still refuses the run (`unknown-code`). If
+you describe the code in [a code file of your own](profiles.md), gEdit knows it.
+
+**A word above the selection that rotate and mirror cannot place** (`word-unknown`, `G0 B30.` on a
+lathe) refuses the selection, until the axis goes back to 0.
+
+**A shift of the zero point above the selection** (`G52 X10. Y10.`, `G92`, a lathe `G50 X… Z…`)
+does not stop a selection. Rotate and mirror add a warning that names the block and its line: the
+centre and the mirror line you type count from the shifted zero point there. `G52 X0. Y0.` ends
+it.
+
+**Other ways to the selection.** The lines below a selection are read too. When a jump, a loop, a
+call or a block that may be skipped (`/`) brings the program to a selected block with another state
+than the lines above it, the selection is refused and the row names the line the program comes
+from. What is followed: a frame that is still on, another distance mode, plane or unit, another
+cycle, a macro call that runs behind every position (`jump`), a rotary axis that stands turned
+(`rotary-turned`, `rotary-word`), and a tool that stands somewhere else (`selection-start`,
+`position-unknown`). A called part counts with every call and every pass (`M98 P2 L6`). Where the
+ways part above the selection and bring the tool to different points (a jump over a move, a `/` block
+that moves, a loop that may not run), the next block has to write its position itself.
+Blocks with the same skip mark count as one switch: they all run or none does, so a `/G68` that a
+`/G69` closes is closed on both ways. `/2` is another switch than `/`. A program where the switch is
+turned between two such blocks is not covered.
+A called part that switches a frame off or turns the axes back is taken at its word, and a Sinumerik subprogram with
+`SAVE` behind its `PROC` gives the modes and the programmable frame (`ROT`, `MIRROR`, `SCALE`)
+back, but not a tilt by `CYCLE800`. The blocks of a subprogram that
+stands below the end of the main program are read with the modes of its first call.
+
+**A program that ends in `M99` and that nothing in the file calls** (`program-again`) may be a
+subprogram of another file, or a main program that starts again. The text does not say which. The
+selection is changed. When the program ends in another state than a changed block has (`G91` from
+`G91 G28 Z0.`, a frame still on, `B` turned), one warning names both lines: check that block, or set
+the modes at the start of the program. A program that the file itself calls is judged by its calls.
+
+A jump with a computed target (`GOTO#1`) can go to any block, so a selection in such a program is
+refused. A jump to a block number or a label that the program does not have counts as no way: the
+control stops there. **Not followed:** a shift of the zero point and, on a lathe, a `B` axis that
+come only in another way than the lines above; what a program in another file leaves on; and a jump
+back from below when more than 50,000 lines stand below the selection, because these lines are not
+sent.
+
 **The first move of a selection** starts where the lines above leave the tool, and that
 point is not moved with the selection. Rotate and mirror therefore refuse a first move that
 would miss the moved path (`selection-start`): an arc, an incremental move or an incremental
 polar move, and on a lathe a move that does not write Z (and Y, where the tool stands away
 from Y0). A move to an absolute position is allowed. It writes both plane axes, also for an
 axis mirror, where the first block of the selection would otherwise write only the axis it
-had. If you rotate the middle of a program, start the selection at such a block. The lines
+had. The same holds in a selection or a whole program behind every place where the tool may come from
+another point: a `/` block, the target of a jump, the start of a loop. Rotate writes both words
+there (`G0 X5.` behind `/G1 X30.` becomes `G0 X-5. Y5.`), when the point the other word needs is the
+same on every way. When it is not, because the loop steps on, the run is refused
+(`position-unknown`) and the row names the block that has to write `X` and `Y`. When the text does not say where the tool stands (behind `M98 P2`, or behind `G0 X#1`) and the
+first move is a distance or an arc, the selection is changed and one warning names that block
+(`start-unwritten`) and the line that leaves the point open: the moves are turned or mirrored as they are written, the point they start
+from is not. If you rotate the middle of a program, start the selection at such a block. The lines
 before and after stay where they were.
 
 Translate refuses the same way: the first block that moves the tool must go to a written
@@ -1876,8 +1939,10 @@ position on **every shifted axis** (with a Z shift, `G0 X10. Y10.` alone runs at
 height), and an arc, an incremental move or a polar move from there is refused. An axis the
 program has not written above the selection, or not since a return to the reference point
 or another machine position, stands where the whole run leaves it too, so it need not be
-written. Start the selection at a block that writes every shifted axis, or at the retract
-before it.
+written. An exception is a subprogram that is called with other modes than the lines above it end
+with (`G91` before `M30`, then `O2`): its first selected move has to write every shifted axis,
+because it starts at a point of the caller. Start the selection at a block that writes every
+shifted axis, or at the retract before it.
 
 When the first move does not write a shifted axis but the lines above wrote it as a number
 (absolute mode), translate **adds the word**, shifted, as they wrote it, and an information

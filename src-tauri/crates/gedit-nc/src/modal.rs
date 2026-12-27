@@ -1275,6 +1275,7 @@ fn setting_json(setting: &Setting, key: &str) -> Json {
 /// [`ModalInterpreter::state`]. The rules (AD-19, 1 to 17) are stated in `_nc_modal.py`; each
 /// is named below where it is applied. A block, not a line: a continued line (Klartext `~`,
 /// Okuma `$`) belongs to the block above it.
+#[derive(Clone)]
 pub struct ModalInterpreter<'a> {
     cp: Option<&'a CompiledProfile>,
     /// The code database the interpreter was given.
@@ -3213,6 +3214,45 @@ impl<'a> ModalInterpreter<'a> {
     /// `absolute`, `incremental` or unknown.
     pub fn distance(&self) -> &str {
         &self.distance
+    }
+
+    /// Puts the modes back that `before` has, as the end of a Sinumerik subprogram with `SAVE`
+    /// does with the modal G commands (840D sl NC programming, SW 4.94, p. 501-502).
+    pub fn restore_modes(&mut self, before: &ModalInterpreter<'a>) {
+        const MODES: [&str; 6] = [
+            "motion",
+            "plane",
+            "distance",
+            "units",
+            "diametermode",
+            "compensation",
+        ];
+        let mode = |group: &&(String, GroupValue)| MODES.contains(&group.0.as_str());
+        self.groups.retain(|group| !mode(&group));
+        self.groups
+            .extend(before.groups.iter().filter(mode).cloned());
+        self.plane = before.plane.clone();
+        self.distance = before.distance.clone();
+        self.units = before.units.clone();
+        self.diameter = before.diameter.clone();
+        self.axis_plane = before.axis_plane;
+    }
+
+    /// Puts the programmable frame (`ROT`, `MIRROR`, `SCALE`) of `before` back, as the end of a
+    /// subprogram with `SAVE` always does. A system frame (`CYCLE800`, `TOROT`) and a
+    /// transformation (`TRANSMIT`) stay as they are (840D sl basic functions 2012, p. 855-856; the
+    /// machine data decide on the settable and the basic frames only).
+    pub fn restore_frame(&mut self, before: &ModalInterpreter<'a>) {
+        let own = |frame: &&Frame| frame.group.as_deref() == Some("frame");
+        let codes = |frames: &[Frame]| -> Vec<String> {
+            let frames = frames.iter().filter(own);
+            frames.map(|frame| frame.code.clone()).collect()
+        };
+        if codes(&self.frames) != codes(&before.frames) {
+            self.frames.retain(|frame| !own(&frame));
+            self.frames
+                .extend(before.frames.iter().filter(own).cloned());
+        }
     }
 
     /// `XY`, `ZX`, `YZ` or unknown.

@@ -26,7 +26,7 @@
 
 use std::any::Any;
 use std::borrow::Cow;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::code_entry::{ArcCountKind, CodeEntries};
@@ -36,7 +36,6 @@ use crate::lex::{self, CompiledProfile, Kind, LineState, NumericLiteral, Token};
 use crate::machine::{self, Reading};
 use crate::modal::{self, ModalInterpreter};
 use crate::re::Regex;
-use crate::thread_words;
 
 // ---------------------------------------------------------------------------
 // The geometry vocabulary
@@ -1374,10 +1373,14 @@ pub struct Flow<'a> {
     /// The number of the program the walk is in, as far as a line has written it.
     program: Option<String>,
     pending: HashMap<String, Vec<Rc<Snap>>>,
+    /// The last block with a jump, a loop, a branch or a call of a part of this program.
+    pub left: i64,
     labels: HashMap<String, Rc<Snap>>,
     stack: Vec<(&'static str, Rc<Snap>)>,
     numbers: Vec<String>,
     number_lines: Vec<i64>,
+    /// By line: what stands at a block of [`PathTracker::joins`] when the text first comes to it.
+    joined: HashMap<i64, Rc<Snap>>,
     fps: Vec<(i64, Json)>,
     pub unsure: AxisSet,
     pub unwritten: AxisSet,
@@ -1477,10 +1480,12 @@ impl<'a> Flow<'a> {
             locals,
             program: None,
             pending: HashMap::new(),
+            left: i64::MIN,
             labels: HashMap::new(),
             stack: Vec::new(),
             numbers: Vec::new(),
             number_lines: Vec::new(),
+            joined: HashMap::new(),
             fps: Vec::new(),
             unsure: Rc::new(BTreeSet::new()),
             unwritten: Rc::new(BTreeSet::new()),
@@ -1502,6 +1507,7 @@ impl<'a> Flow<'a> {
         self.stack.clear();
         self.numbers.clear();
         self.number_lines.clear();
+        self.joined.clear();
         self.fps.clear();
         self.unsure = Rc::new(BTreeSet::new());
         self.unwritten = Rc::new(axes.order.iter().cloned().collect());
@@ -1717,16 +1723,21 @@ pub struct PathTracker<'a> {
     pub all_heads: BTreeSet<String>,
     /// The position of every axis, in column values, or `None` while it is not known.
     pub pos: Positions,
-    /// The rotary axes the program last turned by a value that is not known (`B#1`), where such
-    /// an axis refuses like one that stands turned ([`thread_words::kept_by`]: Mazak series T).
+    /// The rotary axes the program last turned by a value that is not known (`B#1`): such an
+    /// axis refuses like one that stands turned.
     pub unread_turns: BTreeSet<String>,
-    keeps_unread_turns: bool,
     /// The pole (Klartext `CC`), by axis.
     pub pole: Rc<OrdMap<Decimal>>,
     /// The last polar radius and angle about the pole.
     pub last_polar: Option<(Decimal, Decimal)>,
     pub report_units: Option<String>,
     pub units_switched: bool,
+    /// By line: a block the text above does not lead to, with the modes the program brings there
+    /// ([`crate::in_force::InForce::enters`]).
+    pub enters: HashMap<i64, ModalInterpreter<'a>>,
+    /// The lines a jump, a loop or a call goes to ([`crate::in_force::InForce::joins`]), where the
+    /// command asks for the positions a jump back to a block number brings.
+    pub joins: HashSet<i64>,
     /// The program after the first one the walk is in (`O2 (line 14)`).
     pub called: Option<String>,
     /// The axes that program has not stated yet.
@@ -1824,7 +1835,6 @@ impl<'a> PathTracker<'a> {
             pos.insert(axis, None);
         }
         let flow_state = Flow::new(codes, &axes, local_jumps(cp, profile));
-        let keeps_unread_turns = thread_words::kept_by(&entries);
         PathTracker {
             reach_on: reach,
             flow_on: flow,
@@ -1843,7 +1853,8 @@ impl<'a> PathTracker<'a> {
             all_heads,
             pos,
             unread_turns: BTreeSet::new(),
-            keeps_unread_turns,
+            enters: HashMap::new(),
+            joins: HashSet::new(),
             pole: Rc::new(OrdMap::new()),
             last_polar: None,
             report_units: None,
@@ -2013,6 +2024,9 @@ impl<'a> PathTracker<'a> {
         }
         let (tokens, state) = lex::tokenize_line(text, cp, state);
         let masked = lex::mask_comments(text, cp);
+        if let Some(modes) = self.enters.get(&number) {
+            self.interp.restore_modes(modes);
+        }
         if let Some(start) = modal::program_start_of(text, cp) {
             self.flow.program = program_number(&start);
             if self.interp.program_start(number) {
@@ -2123,7 +2137,12 @@ impl<'a> PathTracker<'a> {
                         out.entries
                             .push((entry, canonical(entry, &code), token.kind));
                         out.ids.push(i);
-                    } else if self.code_heads.contains(&address) && token.value.is_some() {
+                    } else if self.code_heads.contains(&address)
+                        // A tool change that counts as a move (Brother `M6`) makes no `M` code one.
+                        && address != "M"
+                        && !token.value_text.as_deref().unwrap_or("").is_empty()
+                    {
+                        // A number the database does not have, or a variable (`G#10`).
                         out.words.push(token.text.clone());
                     }
                 }
@@ -2182,13 +2201,23 @@ impl<'a> PathTracker<'a> {
     /// Moves the path by one block; false when the block writes nothing that can.
     fn block(&mut self, step: &mut Step<'a>, tokens: &[Token], line: i64, record: bool) -> bool {
         let moved = self.block_moves(step, tokens, line, record);
-        if self.keeps_unread_turns && step.kind != "data" {
+        if step.kind != "data" {
             for read in &step.reads {
                 if !self.axes.angular.contains(&read.axis) {
                     continue;
                 }
                 let number = literal_of(&tokens[read.token]).0;
                 let zero = number.is_some_and(|number| lex::decimal_of(&number).is_zero());
+                if step.kind == "machine" {
+                    // `G53 G0 B30.`: an angle of the machine, not one of the program's. Its 0 is
+                    // taken for the program's too, as Address Arithmetic does.
+                    if zero {
+                        self.unread_turns.remove(&read.axis);
+                    } else {
+                        self.unread_turns.insert(read.axis.clone());
+                    }
+                    continue;
+                }
                 if read.value.is_some() || (zero && read.incremental != Some(true)) {
                     self.unread_turns.remove(&read.axis);
                 } else if !zero {
@@ -2347,7 +2376,7 @@ impl<'a> PathTracker<'a> {
                     key.as_deref().unwrap_or(code),
                     None,
                 );
-                if first.is_some() && self.keeps_unread_turns {
+                if first.is_some() {
                     // `G52.5 G0 B30.` turns the head; what it stands at is not computed.
                     for (axis, place) in &moves {
                         let number = literal_of(&tokens[*place]).0;
@@ -4411,6 +4440,11 @@ impl<'a> PathTracker<'a> {
                 for name in &names {
                     self.flow.note_number(name, line);
                 }
+                if !names.is_empty() && self.joins.contains(&line) {
+                    let fp = self.interp.fingerprint();
+                    let snap = self.snap(line, &fp, &self.flow.unsure, &self.flow.unwritten);
+                    self.flow.joined.insert(line, Rc::new(snap));
+                }
             }
             return;
         }
@@ -4440,6 +4474,10 @@ impl<'a> PathTracker<'a> {
                 self.flow.recording = true;
             } else if self.flow.jumps {
                 self.flow.note_number(name, line);
+                if self.joins.contains(&line) {
+                    let snap = self.snap(line, &fp, &unsure, &unwritten);
+                    self.flow.joined.insert(line, Rc::new(snap));
+                }
             }
         }
         if skip {
@@ -4825,6 +4863,7 @@ impl<'a> PathTracker<'a> {
         unsure: &mut BTreeSet<String>,
         unwritten: &mut BTreeSet<String>,
     ) {
+        self.flow.left = line;
         let fp = self.interp.fingerprint();
         let written: String = significant(tokens)
             .iter()
@@ -4881,6 +4920,10 @@ impl<'a> PathTracker<'a> {
                         let mut everything: BTreeSet<String> =
                             self.axes.order.iter().cloned().collect();
                         everything.insert("pole".to_string());
+                        if let Some(there) = self.flow.joined.get(&at).filter(|_| !calls) {
+                            // The program comes back to where it started from on these axes.
+                            everything = self.differ(there, unsure);
+                        }
                         let ways = self.ways_back(at);
                         events.push(FlowEvent {
                             kind: "reentry",

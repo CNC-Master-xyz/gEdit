@@ -336,7 +336,7 @@ Two things follow.
 1. **Mazak milling is the more dangerous reading.** It changes a thread lead and a tapping feed. The Fanuc lathe reading protects them, except `G88.2`.
 2. **Most of the Fanuc lathe faults are missing entries.** Proof: with a code the database knows as a frame (`G68.1`, `G12.1`) above the selection, Translate and Mirror refuse. An entry for `G122.1`, `G68.5` and `G110` with the mark `frame` closes that gap with data alone. An entry for `G88.2` with the marks `tapping` and `pitchFeed` closes the tap.
 
-The gap of the unknown code above a selection is not a matter of this dialect. It exists today for every program with a code gEdit does not know, and is worth an entry of its own in `TODO.md`.
+The gap of the unknown code above a selection was not a matter of this dialect: it stood in every program with a code gEdit does not know. It is closed for the position commands: Translate, Mirror, Rotate and Address Arithmetic change such a selection and warn at the first changed block, with the code and its line. The table above shows the state before.
 
 ---
 

@@ -25,6 +25,7 @@ use crate::modal::{self, RotaryState};
 use crate::path::{self, OrdMap, PathTracker, Step};
 use crate::re::Regex;
 use crate::thread_words;
+use crate::ways;
 
 // ---------------------------------------------------------------------------
 // Tolerances and rounding (Q4-4)
@@ -377,8 +378,88 @@ pub fn start_frame_text(at: &str) -> String {
     )
 }
 
+/// In front of the detail of a refusal: what is in force on another way to the block, with the
+/// line that way comes from; for a rotary axis the axis stands in front of it (`B|line 9 (END1)`).
+pub const OTHER_WAY: &str = "another way: ";
+/// In front of the detail of a `jump`: a jump that does not say where it goes.
+pub const LOST_JUMP: &str = "no target: ";
+/// The detail of a `jump` in a program with more ways than gEdit follows.
+pub const TOO_MANY_WAYS: &str = "too many ways";
+/// What a program with more ways than gEdit follows says. The walk reads the whole program, so a
+/// smaller selection does not help.
+pub const TOO_MANY_WAYS_TEXT: &str = "the program has more jumps, loops and calls than gEdit can follow, so what is in force at this block cannot be told. Copy the part you want to change, with the lines that set its modes, into a file of its own and run the command there";
+/// Behind the line in the detail of a `position-unknown`: a block that needs the point it starts
+/// from, which a jump back changes.
+const RUNS_AGAIN: &str = " runs again from here";
+/// In front of the detail of a `word-unknown` that stands outside the selection.
+pub const UNKNOWN_ABOVE: &str = "outside the selection: ";
+
+/// The warning of a changed selection with a code outside it that gEdit does not know: nobody can
+/// say whether it is still in force there.
+pub fn unknown_code_note(code: &str, line: i64) -> String {
+    format!(
+        "{code} (line {line}) is a code gEdit does not know, and it stands outside the selection. If it is still in force at the selection and changes how positions are read, the result is wrong there: check the changed blocks. If you describe the code in a code file of your own, gEdit knows it."
+    )
+}
+
+/// The text of a refusal about another way to the block, or about what stands outside the
+/// selection.
+pub fn way_text(item: &Refusal) -> Option<String> {
+    let detail = item.detail.as_str();
+    match item.reason.as_str() {
+        "jump" => {
+            if detail == TOO_MANY_WAYS {
+                return Some(TOO_MANY_WAYS_TEXT.to_string());
+            }
+            if let Some(jump) = detail.strip_prefix(LOST_JUMP) {
+                return Some(format!(
+                    "{} does not say where it goes, or names a block gEdit cannot find, so what is in force at this block, and where the tool comes from, cannot be told",
+                    jump
+                ));
+            }
+            let from = detail.strip_prefix(OTHER_WAY)?;
+            Some(format!(
+                "the program can also come to this block from {}, and then another distance mode, plane, unit, frame, cycle or macro call is in force than the lines above it have; gEdit cannot tell which one counts",
+                from
+            ))
+        }
+        "rotary-turned" | "rotary-word" => {
+            let (axis, from) = detail.strip_prefix(OTHER_WAY)?.split_once('|')?;
+            Some(format!(
+                "the program can also come to this block from {}, and then {} stands turned, or at an angle that is not known; {}",
+                from,
+                axis,
+                if item.reason == "rotary-turned" {
+                    "tool centre point control is off, so a shift of the program is not a shift of these machine axes"
+                } else {
+                    "turning or mirroring the path would need that angle changed too, which gEdit does not do"
+                }
+            ))
+        }
+        "selection-start" => Some(format!(
+            "the program can also come to the selection from {}, and the tool then stands at a point that this run does not change, or at another one than behind the lines above. An arc, an incremental move, a cycle or a move that does not write every changed axis would miss the changed path from there. Select that block with the rest, or run the command on the whole program",
+            detail.strip_prefix(OTHER_WAY)?
+        )),
+        "position-unknown" => {
+            let line = detail.strip_suffix(RUNS_AGAIN)?;
+            Some(format!(
+                "the program goes back from here, and the tool then stands at another point than when it first came there; {} runs again, and its result depends on that point. Write both X and Y as positions in that block",
+                line
+            ))
+        }
+        "word-unknown" => Some(format!(
+            "{} is a word gEdit cannot place; if it moves an axis, that axis still stands there, and turning or mirroring the path would need it changed too",
+            detail.strip_prefix(UNKNOWN_ABOVE)?
+        )),
+        _ => None,
+    }
+}
+
 /// The text of a refusal that names what it found, or `None` for the text of its reason.
 fn detail_text(item: &Refusal) -> Option<String> {
+    if let Some(text) = way_text(item) {
+        return Some(text);
+    }
     let detail = item.detail.as_str();
     match item.reason.as_str() {
         "tcp-table" => info_text("tcp-table")
@@ -1112,7 +1193,7 @@ pub struct GeomData {
     pub continuation_start: Option<Regex>,
     pub system_from: Option<i64>,
     pub first_line: std::cell::Cell<Option<i64>>,
-    pub needs: std::cell::RefCell<Vec<(i64, u8)>>,
+    pub needs: std::cell::RefCell<Vec<Need>>,
     pub blank_noted: std::cell::Cell<bool>,
     pub increment_travels_shift: bool,
     pub shift_pending: std::cell::RefCell<BTreeSet<String>>,
@@ -4146,6 +4227,138 @@ const LEAD_KINDS: [Kind; 6] = [
     Kind::Label,
 ];
 
+/// The code of a block that sets or shifts the coordinate system or writes an offset, with its
+/// values.
+fn shift_set(block: &Block, roles: &[WordRole]) -> Option<String> {
+    for entry in &block.entries {
+        let setting = entry.get("shift").is_true()
+            || (modal::axis_words_of(entry) == Some("data")
+                && entry.get("group").as_str() == Some("offset"));
+        if !setting || writes_tool_offset(block, entry) {
+            continue;
+        }
+        let values = writes_values(block, !block.tracker.entries.of(entry).words_are_data);
+        if !values.is_empty() && entry.get("shiftZeroIsNone").is_true() && all_zero(block) {
+            continue;
+        }
+        let unplaced = roles.iter().any(|r| {
+            r.role == "unknown" && !r.token.value_text.as_deref().unwrap_or("").is_empty()
+        });
+        if !values.is_empty() || unplaced {
+            return Some(modal::py_str(entry.get("code")));
+        }
+    }
+    None
+}
+
+/// What a block says about a shift of the coordinate system: `Some(true)` for one it sets
+/// (`G52 X10.`), `Some(false)` for one it takes back (`G52 X0.`), `None` for neither.
+pub fn shift_in(step: &Step, tracker: &PathTracker) -> Option<bool> {
+    let shifts = |entry: &Json| {
+        entry.get("shift").is_true() || entry.get("group").as_str() == Some("offset")
+    };
+    if !step.entries.iter().any(|(entry, _, _)| shifts(entry)) {
+        return None;
+    }
+    let block = block_of(step, tracker);
+    if shift_set(&block, &roles_in(&block)).is_some() {
+        return Some(true);
+    }
+    let back = |entry: &&Json| entry.get("shiftZeroIsNone").is_true();
+    (block.entries.iter().any(back) && all_zero(&block)).then_some(false)
+}
+
+/// The words of a move that may be an axis gEdit cannot place (`B30.` on a lathe), each with
+/// whether it goes back to 0. Such an axis stands where it is until it moves again.
+pub fn unplaced_axes(step: &Step, tracker: &PathTracker) -> Vec<(String, String, bool)> {
+    let letters = ["A", "B", "C", "U", "V", "W"];
+    let named = |token: &Token| {
+        let address = token.address.as_deref().unwrap_or("").to_uppercase();
+        (token.kind == Kind::Word && letters.contains(&address.as_str())).then_some(address)
+    };
+    if step.cycle.is_some() || !step.tokens.iter().any(|t| named(t).is_some()) {
+        return Vec::new();
+    }
+    let block = block_of(step, tracker);
+    let calls = line_has_call(&block).is_some();
+    if calls || !(block.motion_written || !step.moves.is_empty()) {
+        return Vec::new();
+    }
+    let roles = roles_in(&block);
+    let unknown = roles.iter().filter(|role| role.role == "unknown");
+    unknown
+        // Klartext `M138 A C` names axes and moves none.
+        .filter(|role| !role.token.value_text.as_deref().unwrap_or("").is_empty())
+        .filter(|role| !modal::is_assignment(&role.token))
+        .filter_map(|role| {
+            let zeros = |digits: &str| digits.chars().all(|c| c == '0');
+            let value = role.token.value.as_ref();
+            let zero = value
+                .is_some_and(|v| zeros(&v.int_part) && zeros(v.frac_part.as_deref().unwrap_or("")));
+            let text = lex::py_strip(&role.token.text).to_string();
+            named(&role.token).map(|axis| (axis, text, zero))
+        })
+        .collect()
+}
+
+/// Whether the control may pass over the block (`/`, behind an `IF`).
+pub fn may_not_run(step: &Step) -> bool {
+    step.tokens.iter().any(|token| token.kind == Kind::Skip)
+        || ways::may_not_run_from(&step.tokens).is_some()
+}
+
+/// The mark (`/`, `/2`) with which the control passes over the block: blocks with the same one run
+/// together or not at all.
+pub fn skip_mark(step: &Step) -> Option<String> {
+    let mark = step.tokens.iter().find(|token| token.kind == Kind::Skip)?;
+    Some(lex::py_strip(&mark.text).to_string())
+}
+
+/// The block and its line, for a message.
+pub fn written_at(step: &Step) -> String {
+    let text: String = step.tokens.iter().map(|token| &*token.text).collect();
+    format!("line {} ({})", step.line, quote(&text))
+}
+
+/// The axes that stand at another value when the control passes over a block it may pass over.
+pub fn skipped_axes(step: &Step) -> Vec<String> {
+    if step.reads.is_empty() || !may_not_run(step) {
+        return Vec::new();
+    }
+    let differs = |axis: &str| {
+        let before = path::position(&step.before, axis);
+        before.is_none() || before != path::position(&step.after, axis)
+    };
+    let axes = step.reads.iter().map(|read| read.axis.clone());
+    axes.filter(|axis| differs(axis)).collect()
+}
+
+/// The rotary axes of the control.
+pub fn rotary_axes(tracker: &PathTracker) -> BTreeSet<String> {
+    data_of(tracker).rotary_state.borrow().rotary.clone()
+}
+
+/// The first code or keyword of a block that the database does not know.
+pub fn unknown_code(step: &Step, tracker: &PathTracker) -> Option<String> {
+    if let Some(code) = step.unknown_codes.first() {
+        return Some(lex::py_strip(code).to_string());
+    }
+    if !may_be_keyword(&step.tokens) {
+        return None;
+    }
+    unknown_head(&block_of(step, tracker))
+}
+
+/// Only a word of letters alone can be such a keyword; most blocks start with something else.
+pub fn may_be_keyword(tokens: &[Token]) -> bool {
+    let first = tokens
+        .iter()
+        .find(|token| !LEAD_KINDS.contains(&token.kind));
+    first.is_some_and(|first| {
+        first.kind == Kind::Word && first.value_text.as_deref().unwrap_or("").is_empty()
+    })
+}
+
 /// A block that starts with a keyword the database does not know (`_unknown_head`).
 fn unknown_head(block: &Block) -> Option<String> {
     let data = block.data;
@@ -4318,6 +4531,19 @@ fn changed_axes(op: &Op, data: &GeomData) -> Vec<String> {
     }
 }
 
+/// What a block takes from the block before it, for a jump back to a block above it.
+#[derive(Clone, Copy)]
+pub struct Need {
+    line: i64,
+    /// The axes whose place at the start of the block it needs, as a [`mask`].
+    axes: u8,
+    /// The axes it writes as an absolute position. Kept only where a block number can be a
+    /// target: a loop and a label say themselves which axes differ.
+    writes: u8,
+    /// Whether the control may leave the order of the lines here, or skip the block.
+    leaves: bool,
+}
+
 fn mask<'x>(axes: impl IntoIterator<Item = &'x String>) -> u8 {
     let mut out = 0;
     for axis in axes {
@@ -4333,7 +4559,7 @@ fn mask<'x>(axes: impl IntoIterator<Item = &'x String>) -> u8 {
 
 /// The axes of the plane (and `pole`) whose position at the start of the block a rotation or
 /// a mirror reads to write the block.
-fn needs(block: &Block, roles: &[WordRole], op: &Op) -> BTreeSet<String> {
+pub(crate) fn needs(block: &Block, roles: &[WordRole], op: &Op) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     if !matches!(op, Op::Rotate(_) | Op::Mirror(_)) {
         return out;
@@ -4400,8 +4626,28 @@ fn flow_reasons(
     } else {
         BTreeSet::new()
     };
-    if !needs.is_empty() && tracker.flow.recording {
-        data.needs.borrow_mut().push((line, mask(&needs)));
+    // A block number a jump goes back to is not seen before the jump, so every block counts
+    // where the control has jumps.
+    if tracker.flow.recording {
+        if !needs.is_empty() {
+            data.needs.borrow_mut().push(Need {
+                line,
+                axes: mask(&needs),
+                writes: 0,
+                leaves: false,
+            });
+        }
+    } else if tracker.flow.jumps && turning {
+        let writes = step.reads.iter().filter(|r| r.incremental == Some(false));
+        let need = Need {
+            line,
+            axes: mask(&needs),
+            writes: mask(writes.map(|r| &r.axis)),
+            leaves: tracker.flow.left == line || step.tokens.iter().any(|t| t.kind == Kind::Skip),
+        };
+        if need.axes != 0 || need.writes != 0 || need.leaves {
+            data.needs.borrow_mut().push(need);
+        }
     }
     for event in &step.flow {
         if event.kind == "modal" || event.kind == "target" {
@@ -4417,17 +4663,20 @@ fn flow_reasons(
             }
             let wanted = mask(&event.axes);
             let held = data.needs.borrow();
-            let from = held.partition_point(|(known, _)| *known < event.line);
-            for (known, bits) in held[from..].iter() {
-                if *known > line {
-                    break;
-                }
-                if bits & wanted != 0 {
+            let from = held.partition_point(|need| need.line < event.line);
+            // What every pass has written by itself, as long as no block could be left out.
+            let (mut written, mut sure) = (0, true);
+            for need in held[from..].iter().take_while(|need| need.line <= line) {
+                if need.axes & wanted & !written != 0 {
                     add(
                         "position-unknown",
-                        &format!("line {} runs again from here", known),
+                        &format!("line {}{}", need.line, RUNS_AGAIN),
                     );
                     break;
+                }
+                sure = sure && !need.leaves;
+                if sure {
+                    written |= need.writes;
                 }
             }
         }
@@ -4684,26 +4933,8 @@ pub fn refusals_in<'a>(
             }
         }
     }
-    for entry in &block.entries {
-        let setting = entry.get("shift").is_true()
-            || (modal::axis_words_of(entry) == Some("data")
-                && entry.get("group").as_str() == Some("offset"));
-        if !setting {
-            continue;
-        }
-        if writes_tool_offset(block, entry) {
-            continue;
-        }
-        let values = writes_values(block, !block.tracker.entries.of(entry).words_are_data);
-        if !values.is_empty() && entry.get("shiftZeroIsNone").is_true() && all_zero(block) {
-            continue;
-        }
-        let unplaced = roles.iter().any(|r| {
-            r.role == "unknown" && !r.token.value_text.as_deref().unwrap_or("").is_empty()
-        });
-        if !values.is_empty() || unplaced {
-            add("coordinate-shift", &modal::py_str(entry.get("code")));
-        }
+    if let Some(shift) = shift_set(block, roles) {
+        add("coordinate-shift", &shift);
     }
     if !block.machine_entries.is_empty() {
         let change = machine_change(block, roles, op, context)?;

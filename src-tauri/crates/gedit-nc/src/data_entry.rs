@@ -104,6 +104,11 @@ impl DataEntry {
         })
     }
 
+    /// Whether the next line stands inside the data.
+    pub fn is_open(&self) -> bool {
+        self.on
+    }
+
     /// Takes the next line's tokens and says where the line stands.
     pub fn step(&mut self, tokens: &[Token]) -> Place {
         let first = tokens.iter().find(|t| t.kind != Kind::Whitespace);
