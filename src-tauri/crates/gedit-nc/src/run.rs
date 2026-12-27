@@ -1747,6 +1747,10 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     skipped: BTreeSet<String>,
     /// The first changed block that runs another way if its program starts again, and the warning.
     starts_again: Option<(i64, String)>,
+    /// The changed path may come to this block from another point than the written order gives: a
+    /// `/` block, a jump or a loop stands between. A word that is left out because the tool stands
+    /// at its value has to be written then.
+    loose: bool,
     /// The first block whose moves start from a point that the text does not give, so nobody can say
     /// that the run misses it.
     start_unwritten: Option<i64>,
@@ -1823,6 +1827,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             moved_under: None,
             skipped: BTreeSet::new(),
             starts_again: None,
+            loose: false,
             start_unwritten: None,
             above: Vec::new(),
             above_from: 0,
@@ -2032,6 +2037,31 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             };
             moved.is_ok_and(|(to, _)| same(&to))
         })
+    }
+
+    /// Whether the block brings the tool to one point of the plane on every way.
+    fn settle_loose(&mut self, step: &Step<'a>, roles: &[WordRole<'a>], block: &RunBlock) {
+        if self.lathe_z || !self.plane_move(step, roles) {
+            return;
+        }
+        let words = |by: bool| {
+            let plane = |role: &&WordRole| {
+                role.axis.as_deref().is_some_and(|a| PLANE.contains(&a))
+                    && match role.role {
+                        "point" | "cycle-position" => !by,
+                        "point-inc" => by,
+                        _ => false,
+                    }
+            };
+            roles.iter().filter(plane).count()
+        };
+        if geom::may_not_run(step) {
+            self.loose = true;
+        } else if words(true) == 0 && block.refusals.is_empty() {
+            // Where the changed path is not sure, a turned block gets its other word.
+            let both = words(false) == 2 || (self.both && words(false) == 1);
+            self.loose &= !both;
+        }
     }
 
     /// The axes a block writes: the tool stands there on every way.
@@ -2391,6 +2421,11 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         if self.selection {
             self.judge_elsewhere(step, &roles, &mut block, &written);
         }
+        self.loose |= self
+            .in_force
+            .arrives(step.line, i64::MAX, i64::MAX)
+            .is_some()
+            || (index == 0 && PLANE.iter().any(|axis| self.elsewhere.contains(*axis)));
         let mut moving = false;
         let passes = self.selection
             && self.lathe_z
@@ -2404,6 +2439,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         if block.refusals.is_empty() && !self.identity {
             self.rewrite(step, &roles, &mut block)?;
         }
+        self.settle_loose(step, &roles, &block);
         if moving && self.outside && geom::may_not_run(step) {
             // Passed over, the block leaves the tool at the start that the run does not move.
             self.moved_under = geom::skip_mark(step);
@@ -3262,7 +3298,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
                 return Ok(());
             }
             if let Some(begin) = start_of(missing) {
-                if after_of(missing) != begin {
+                if self.loose || after_of(missing) != begin {
                     let like = first_of(&absolute_words).expect("a word");
                     let exact = exact && !self.computed.contains(missing);
                     self.add(
@@ -3313,7 +3349,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             if self.identity {
                 return Ok(());
             }
-            if let Some(before) = &before {
+            if let Some(before) = before.as_ref().filter(|_| !self.loose) {
                 if Some(&after_of(missing)) == before.get(missing) {
                     return Ok(());
                 }
