@@ -1782,6 +1782,10 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     above_from: i64,
     /// The words above the selection that may have moved an axis gEdit cannot place, by letter.
     unplaced_above: BTreeMap<String, (String, i64)>,
+    /// The last block above the selection that writes X or Y.
+    plane_above: Option<String>,
+    /// The line of [`PlaneRun::note_plunge`], and the detail.
+    plunge: Option<(i64, String)>,
     /// The block above the selection that set or shifted the coordinate system, and its line.
     shift_above: Option<(String, i64)>,
 }
@@ -1860,6 +1864,8 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             placed: BTreeSet::new(),
             above: Vec::new(),
             above_from: 0,
+            plane_above: None,
+            plunge: None,
             shift_above: None,
             unplaced_above: BTreeMap::new(),
         }
@@ -1928,6 +1934,9 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
                     self.note_elsewhere(&step, from);
                 }
                 let plane: &[&str] = if self.lathe_z { &["Z"] } else { &PLANE };
+                if step.polar.is_some() || step.reads.iter().any(|r| PLANE.contains(&&*r.axis)) {
+                    self.plane_above = Some(geom::written_at(&step));
+                }
                 if step.reads.iter().any(|read| plane.contains(&&*read.axis)) {
                     // A block this run does not change moves the tool on from there.
                     self.carried = false;
@@ -1963,6 +1972,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         }
         if self.selection && !self.blocks.is_empty() {
             self.settle_returned();
+            self.settle_plunge();
             self.end_selection(state);
             self.settle_ways();
         }
@@ -2087,8 +2097,12 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
                 }
             }
         }
-        // What an outside block gives has to stay where it is, wherever the other axis stands.
-        points.iter().all(|point| {
+        // What an outside block gives has to stay where it is, wherever the other axis stands. A
+        // block that gets both words leaves both axes inside.
+        let mixed = |point: &Vec<(&str, Decimal, bool)>| {
+            self.both && point.iter().any(|(_, _, outside)| *outside != point[0].2)
+        };
+        points.iter().filter(|point| !mixed(point)).all(|point| {
             let mut map = OrdMap::new();
             for (axis, value, _) in point {
                 map.insert(axis, value.clone());
@@ -2278,8 +2292,10 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
                 matches!(role.role, "point" | "cycle-position") && role.axis.as_deref() == Some("Z")
             });
         let arc = step.arc.is_some() || arc_event(step);
-        if open && (arc || increment || without) {
-            let detail = format!("{}{}", geom::OTHER_WAY, self.elsewhere_from);
+        let detail = format!("{}{}", geom::OTHER_WAY, self.elsewhere_from);
+        if open && self.plunges(step, roles) {
+            self.note_plunge(step, detail);
+        } else if open && (arc || increment || without) {
             block.refuse("selection-start", written, &detail);
         }
         let needed = {
@@ -2835,7 +2851,8 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             }
         }
         if !self.lathe_z && known.len() != PLANE.len() {
-            self.note_unwritten_start(step, roles, &known, arc)?;
+            let down = self.plunges(step, roles) && !geom::moves_rapid(step, &self.tracker);
+            self.note_unwritten_start(step, roles, &known, arc || down)?;
             if moving {
                 self.join = Some((block.index, written.to_string()));
             }
@@ -2853,6 +2870,11 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         };
         if moved.is_empty() {
             return Ok(moving);
+        }
+        if self.plunges(step, roles) {
+            let from = self.plane_above.as_deref().unwrap_or("the text above");
+            self.note_plunge(step, format!("{}{}", geom::UNMOVED_POINT, from));
+            return Ok(true);
         }
         let increments: Vec<&WordRole> = roles
             .iter()
@@ -2955,6 +2977,40 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
                     || (matches!(r.role, "point" | "point-inc" | "cycle-position")
                         && r.axis.as_deref().is_some_and(|a| plane.contains(&a)))
             })
+    }
+
+    /// The block goes along Z, or runs a cycle, at the point of the plane where the tool stands. A
+    /// move that only takes the tool up does no harm there.
+    fn plunges(&self, step: &Step<'a>, roles: &[WordRole<'a>]) -> bool {
+        if self.lathe_z || self.plane_move(step, roles) {
+            return false;
+        }
+        if step.cycle.as_deref().is_some_and(|cycle| !cycle.is_empty()) {
+            return true;
+        }
+        let at = |positions| path::position(positions, "Z");
+        let up = at(&step.before)
+            .zip(at(&step.after))
+            .is_some_and(|(from, to)| to >= from);
+        step.kind == "move" && !up && step.reads.iter().any(|read| read.axis == "Z")
+    }
+
+    /// Keeps the first block that goes along Z at a point the run does not move, with the detail of
+    /// its refusal.
+    fn note_plunge(&mut self, step: &Step<'a>, detail: String) {
+        self.plunge.get_or_insert((step.line, detail));
+    }
+
+    /// Beside a changed path that point would be wrong.
+    fn settle_plunge(&mut self) {
+        let Some((line, detail)) = self.plunge.take() else {
+            return;
+        };
+        let at = self.blocks.iter().position(|block| block.line == line);
+        let changed = self.blocks.iter().any(|block| !block.edits.is_empty());
+        if let (Some(at), true) = (at, changed) {
+            self.refuse_at(at, "selection-start", &detail);
+        }
     }
 
     /// The move after the join.

@@ -1106,7 +1106,7 @@ fn a_turned_block_behind_a_skipped_one_writes_both_words() {
         let program = |skipped: &'static str, last: &'static str| {
             [
                 "O1",
-                "G17 G90 G0 X5. Y5. Z50.",
+                "G17 G90 G0 X5. Y5. Z1.",
                 skipped,
                 "G0 Z2.",
                 last,
@@ -1123,7 +1123,7 @@ fn a_turned_block_behind_a_skipped_one_writes_both_words() {
             let last = answer.changed.last().expect("a changed block");
             assert_eq!(last, "5: G0 X-5. Y5.", "{entry} {selection:?}");
         }
-        let answer = run(entry, "rotate", &program("/G0 Z9.", "G0 X5."), Some((3, 5)));
+        let answer = run(entry, "rotate", &program("/G0 Z2.", "G0 X5."), Some((3, 5)));
         let last = answer.changed.last().expect("a changed block");
         assert_eq!(last, "5: G0 X-5.", "{entry}: nothing left Y5");
     }
@@ -2729,4 +2729,110 @@ fn a_program_with_too_many_ways_ends_and_says_so() {
         let answer = run(MILL, name, &program, None);
         assert!(!answer.findings.is_empty());
     }
+}
+
+/// Mirror and Rotate do not move the point where the lines above a selection leave the tool, so a
+/// selection cannot start with a move along Z at that point.
+#[test]
+fn a_selection_that_starts_along_z_at_an_unmoved_point_is_refused() {
+    let plunge = [
+        "G17 G90 G0 X30. Y10. Z50.",
+        "G1 Z-5. F100.",
+        "X50.",
+        "Y40.",
+        "G0 Z50.",
+        "M30",
+    ];
+    let klartext = [
+        "BEGIN PGM A MM",
+        "TOOL CALL 1 Z S3000",
+        "L X+30 Y+10 R0 FMAX",
+        "L Z+50 R0 FMAX",
+        "L Z-5 F100",
+        "L X+50",
+        "L Y+40",
+        "END PGM A MM",
+    ];
+    let cycle = [
+        "G17 G90 G0 X30. Y10. Z50.",
+        "G81 Z-10. R2. F100.",
+        "X50. Y40.",
+        "G80",
+        "M30",
+    ];
+    // The way up does no harm, the way down behind it does.
+    let up = [
+        "G17 G90 G0 X30. Y10. Z5.",
+        "G0 Z50.",
+        "G1 Z-5. F100.",
+        "X50. Y40.",
+        "M30",
+    ];
+    for name in ["mirror", "rotate"] {
+        for (entry, program, selection, line, from) in [
+            (
+                MILL,
+                &plunge[..],
+                (2, 5),
+                2,
+                "line 1 (G17 G90 G0 X30. Y10. Z50.)",
+            ),
+            (HAAS, &plunge[..], (2, 5), 2, "line 1 ("),
+            (MAZAK, &plunge[..], (2, 5), 2, "line 1 ("),
+            (BROTHER, &plunge[..], (2, 5), 2, "line 1 ("),
+            (SINUMERIK, &plunge[..], (2, 5), 2, "line 1 ("),
+            (
+                KLARTEXT,
+                &klartext[..],
+                (5, 7),
+                5,
+                "line 3 (L X+30 Y+10 R0 FMAX)",
+            ),
+            (MILL, &cycle[..], (2, 4), 2, "line 1 ("),
+            (MILL, &up[..], (2, 4), 3, "line 1 ("),
+        ] {
+            leaves(
+                entry,
+                name,
+                program,
+                Some(selection),
+                (line, "selection-start", from),
+            );
+        }
+    }
+}
+
+#[test]
+fn a_selection_that_starts_along_z_where_the_point_stays_is_changed() {
+    let on_the_line = ["G17 G90 G0 X0. Y0. Z50.", "G1 Z-5. F100.", "X50.", "M30"];
+    let mirrored = run(MILL, "mirror", &on_the_line, Some((2, 3)));
+    assert_eq!(mirrored.changed, ["3: X-50."], "{:?}", mirrored.findings);
+    let turned = run(MILL, "rotate", &on_the_line, Some((2, 3)));
+    assert_eq!(turned.changed, ["3: X0. Y50."], "{:?}", turned.findings);
+    // Up at the old point, then a move to a new one.
+    let up = ["G17 G90 G0 X30. Y10. Z5.", "G0 Z50.", "X50. Y40.", "M30"];
+    let turned = run(MILL, "rotate", &up, Some((2, 3)));
+    assert_eq!(turned.changed, ["3: X-40. Y50."], "{:?}", turned.findings);
+    // The whole program moves the point too.
+    let whole = run(MILL, "rotate", &on_the_line, None);
+    assert_eq!(whole.changed.len(), 1, "{:?}", whole.findings);
+}
+
+#[test]
+fn a_plunge_that_gets_a_word_of_the_plane_is_named() {
+    let program = ["G17 G90 G0 X30. Y10. Z50.", "G1 Z-5. F100.", "X50.", "M30"];
+    let answer = run(MILL, "translate", &program, Some((2, 3)));
+    assert_eq!(answer.changed, ["2: G1 X31. Z-5. F100.", "3: X51."]);
+    let said = answer.findings.iter().find(|f| f.1 == "sideways");
+    let said = said.expect("a warning");
+    assert_eq!(said.0, 2);
+    assert!(
+        said.2.contains("line 1 (G17 G90 G0 X30. Y10. Z50.)"),
+        "{}",
+        said.2
+    );
+    let plane = ["G17 G90 G0 X30. Y10. Z50.", "G1 Y20. F100.", "M30"];
+    let answer = run(MILL, "translate", &plane, Some((2, 2)));
+    assert_eq!(answer.changed, ["2: G1 X31. Y20. F100."]);
+    assert!(answer.findings.iter().all(|f| f.1 != "sideways"));
 }

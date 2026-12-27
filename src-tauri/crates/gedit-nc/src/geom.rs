@@ -394,6 +394,10 @@ const RUNS_AGAIN: &str = " runs again from here";
 /// In front of the detail of a `word-unknown` that stands outside the selection.
 pub const UNKNOWN_ABOVE: &str = "outside the selection: ";
 
+/// In front of the line that leaves the tool where the first block of a selection moves it along Z,
+/// in the detail of a `selection-start`: that point is not moved with the selection.
+pub const UNMOVED_POINT: &str = "along Z at the point of ";
+
 /// The warning of a changed selection with a code outside it that gEdit does not know: nobody can
 /// say whether it is still in force there.
 pub fn unknown_code_note(code: &str, line: i64) -> String {
@@ -436,6 +440,10 @@ pub fn way_text(item: &Refusal) -> Option<String> {
                 }
             ))
         }
+        "selection-start" if detail.starts_with(UNMOVED_POINT) => Some(format!(
+            "this first move of the selection writes no X and no Y, so the tool goes along Z where {} leaves it. That point is not moved with the selection, and the moves behind this one would go from there to the changed path. Start the selection at that line",
+            detail.strip_prefix(UNMOVED_POINT)?
+        )),
         "selection-start" => Some(format!(
             "the program can also come to the selection from {}, and the tool then stands at a point that this run does not change, or at another one than behind the lines above. An arc, an incremental move, a cycle or a move that does not write every changed axis would miss the changed path from there. Select that block with the rest, or run the command on the whole program",
             detail.strip_prefix(OTHER_WAY)?
@@ -4470,6 +4478,11 @@ fn in_plane(entry: &Json) -> Vec<String> {
         .filter(|p| matches!(p.get("inPlane").as_str(), Some("angle") | Some("side")))
         .map(|p| p.get("address").as_str().unwrap_or("").to_string())
         .collect()
+}
+
+/// The block moves at rapid.
+pub fn moves_rapid(step: &Step, tracker: &PathTracker) -> bool {
+    rapid(&block_of(step, tracker))
 }
 
 /// The block moves at rapid (`_rapid`).

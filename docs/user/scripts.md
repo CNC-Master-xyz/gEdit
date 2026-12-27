@@ -1934,6 +1934,13 @@ first move is a distance or an arc, the selection is changed and one warning nam
 from is not. If you rotate the middle of a program, start the selection at such a block. The lines
 before and after stay where they were.
 
+A first move that writes only Z, or a drilling cycle without X and Y, runs at the point where the lines
+above leave the tool. In `G0 X30. Y10. Z50.` / `G1 Z-5. F100.` / `X50.`, selected from the second line,
+the tool would plunge beside the turned contour. Rotate and mirror refuse that (`selection-start`), and
+the row names the line that writes the point: start the selection there. A move that only takes the
+tool up is allowed, and so is a plunge at a point the run leaves where it is (on the mirror line, in the
+centre of the rotation).
+
 Translate refuses the same way: the first block that moves the tool must go to a written
 position on **every shifted axis** (with a Z shift, `G0 X10. Y10.` alone runs at the old
 height), and an arc, an incremental move or a polar move from there is refused. An axis the
@@ -1946,7 +1953,9 @@ shifted axis, or at the retract before it.
 
 When the first move does not write a shifted axis but the lines above wrote it as a number
 (absolute mode), translate **adds the word**, shifted, as they wrote it, and an information
-row says so ("Z55. added: the move started at the unmoved Z of the lines above"). It never
+row says so ("Z55. added: the move started at the unmoved Z of the lines above"). When the block wrote only Z (a plunge),
+it now goes sideways too, as a ramp: a warning (`sideways`) says so and names the line that writes X
+and Y above. Start the selection at that line to keep the plunge straight. Translate never
 adds a diameter word. After a subprogram call, a cycle, a tool change (also a lone `T`), a
 work offset, a tool length compensation or a lone `D`/`H`, the position is not known as a
 number and the block is refused as before. A **cycle that runs while the tool axis still

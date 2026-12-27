@@ -421,6 +421,8 @@ struct Line {
     notes: Vec<Refusal>,
     /// The words added to the selection's first move: (axis, the word as written).
     added: Vec<(String, String)>,
+    /// The block wrote only Z, and with an added X or Y it goes sideways too.
+    sideways: bool,
     /// The edits of the words of a cycle definition on the tool axis (T021).
     tool_edits: Vec<Edit>,
     /// The words of a linear extra axis: (the axis name as listed, the word as written).
@@ -439,6 +441,7 @@ impl Line {
             refusals: Vec::new(),
             notes: Vec::new(),
             added: Vec::new(),
+            sideways: false,
             tool_edits: Vec::new(),
             extra: Vec::new(),
         }
@@ -727,6 +730,8 @@ struct Run<'a> {
     selected: (i64, i64),
     /// The codes above the selection that the database does not know, and their lines.
     unknown_above: Vec<(String, i64)>,
+    /// The last block above the selection that writes X or Y.
+    plane_above: Option<String>,
     /// The axes on which the tool may stand somewhere else than in written order, because
     /// another way comes to this block and no block since has written them.
     elsewhere: BTreeSet<String>,
@@ -820,6 +825,7 @@ impl<'a> Run<'a> {
             in_force: InForce::default(),
             selected: (1, i64::MAX),
             unknown_above: Vec::new(),
+            plane_above: None,
             elsewhere: BTreeSet::new(),
             elsewhere_from: String::new(),
             above: Vec::new(),
@@ -945,6 +951,10 @@ impl<'a> Run<'a> {
             self.note_rotary(&step, false, None);
             if self.is_selection {
                 self.note_last_words(&step);
+                if step.polar.is_some() || step.reads.iter().any(|r| matches!(&*r.axis, "X" | "Y"))
+                {
+                    self.plane_above = Some(geom::written_at(&step));
+                }
                 let code = geom::unknown_code(&step, &self.tracker);
                 self.unknown_above
                     .extend(code.map(|code| (code, step.line)));
@@ -2403,6 +2413,7 @@ impl<'a> Run<'a> {
         let line = &mut self.lines[li];
         line.axes.extend(added.iter().map(|(axis, _)| axis.clone()));
         line.edits.extend(edits);
+        line.sideways = linear.iter().all(|r| r.axis.as_deref() == Some("Z"));
         line.added.extend(added);
         Ok(true)
     }
@@ -2763,6 +2774,18 @@ fn collect(run: &Run, findings: &mut Findings) -> Result<Counts, String> {
                 severity_order("info"),
                 finding(line.number, "info", message, "word-added"),
             ));
+            if line.sideways {
+                let from = run.plane_above.as_deref().unwrap_or("the text above");
+                let message = format!(
+                    "{}: this block wrote only Z. With {} added the tool goes sideways and along Z at the same time, from the point where {} leaves it. Start the selection at that line to keep the move straight along Z.",
+                    quote(&line.text), words, from
+                );
+                rows.push((
+                    line.number,
+                    severity_order("warning"),
+                    finding(line.number, "warning", message, "sideways"),
+                ));
+            }
         }
     }
     let changed = run.lines.iter().find(|line| !line.edits.is_empty());
