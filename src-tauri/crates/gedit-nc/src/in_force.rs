@@ -552,6 +552,11 @@ impl<'a> InForce<'a> {
             .map(|state| self.states[state as usize].as_ref())
     }
 
+    /// The lines the program does not only come to in written order.
+    pub fn joins(&self) -> HashSet<i64> {
+        self.arrivals.to.keys().copied().collect()
+    }
+
     /// The first line outside `from` to `to` that sends the program to `line`.
     pub fn arrives(&self, line: i64, from: i64, to: i64) -> Option<i64> {
         let outside = |lines: &Vec<i64>| {
@@ -693,6 +698,32 @@ fn in_order<'a>(
         cuts: cuts.map(|node| first + read[node - 1] as i64 + 1).collect(),
         ..InForce::default()
     })
+}
+
+/// The lines of a whole program that it does not only come to in written order
+/// ([`InForce::joins`]), without what is in force there.
+pub fn joins(
+    cp: &CompiledProfile,
+    entries: &Rc<CodeEntries<'_>>,
+    lines: &[&str],
+    first: i64,
+) -> HashSet<i64> {
+    if in_order(cp, entries, lines, first).is_some() {
+        return HashSet::new();
+    }
+    let mut tracker = FeedModeTracker::with_entries(Rc::clone(entries));
+    let mut ways = WaysReader::new(cp);
+    let mut state: Option<LineState> = None;
+    for (index, text) in lines.iter().enumerate() {
+        let (tokens, next) = lex::tokenize_line(text, cp, state);
+        state = Some(next);
+        let mut line = line_of(index, text, tokens, false, &tracker);
+        block::read_line(&mut tracker, &mut line, false, false);
+        ways.add(&[line], entries, false);
+    }
+    let ways = ways.finish(false);
+    let joins = (0..lines.len()).filter(|node| ways.again(*node).next().is_some());
+    joins.map(|node| first + node as i64).collect()
 }
 
 /// The letters of the codes that move (`G`): an unknown one may change how the positions after it

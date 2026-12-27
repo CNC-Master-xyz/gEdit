@@ -385,6 +385,9 @@ pub const OTHER_WAY: &str = "another way: ";
 pub const LOST_JUMP: &str = "no target: ";
 /// The detail of a `jump` in a program with more ways than gEdit follows.
 pub const TOO_MANY_WAYS: &str = "too many ways";
+/// Behind the line in the detail of a `position-unknown`: a block that needs the point it starts
+/// from, which a jump back changes.
+const RUNS_AGAIN: &str = " runs again from here";
 /// In front of the detail of a `word-unknown` that stands outside the selection.
 pub const UNKNOWN_ABOVE: &str = "outside the selection: ";
 
@@ -434,6 +437,13 @@ pub fn way_text(item: &Refusal) -> Option<String> {
             "the program can also come to the selection from {}, and the tool then stands at a point that this run does not change, or at another one than behind the lines above. An arc, an incremental move, a cycle or a move that does not write every changed axis would miss the changed path from there. Select that block with the rest, or run the command on the whole program",
             detail.strip_prefix(OTHER_WAY)?
         )),
+        "position-unknown" => {
+            let line = detail.strip_suffix(RUNS_AGAIN)?;
+            Some(format!(
+                "the program goes back from here, and the tool then stands at another point than when it first came there; {} runs again, and its result depends on that point. Write both X and Y as positions in that block",
+                line
+            ))
+        }
         "word-unknown" => Some(format!(
             "{} is a word gEdit cannot place; if it moves an axis, that axis still stands there, and turning or mirroring the path would need it changed too",
             detail.strip_prefix(UNKNOWN_ABOVE)?
@@ -4657,7 +4667,7 @@ fn flow_reasons(
                 if need.axes & wanted & !written != 0 {
                     add(
                         "position-unknown",
-                        &format!("line {} runs again from here", need.line),
+                        &format!("line {}{}", need.line, RUNS_AGAIN),
                     );
                     break;
                 }

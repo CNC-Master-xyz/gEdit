@@ -26,7 +26,7 @@
 
 use std::any::Any;
 use std::borrow::Cow;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::code_entry::{ArcCountKind, CodeEntries};
@@ -1379,6 +1379,8 @@ pub struct Flow<'a> {
     stack: Vec<(&'static str, Rc<Snap>)>,
     numbers: Vec<String>,
     number_lines: Vec<i64>,
+    /// By line: what stands at a block of [`PathTracker::joins`] when the text first comes to it.
+    joined: HashMap<i64, Rc<Snap>>,
     fps: Vec<(i64, Json)>,
     pub unsure: AxisSet,
     pub unwritten: AxisSet,
@@ -1483,6 +1485,7 @@ impl<'a> Flow<'a> {
             stack: Vec::new(),
             numbers: Vec::new(),
             number_lines: Vec::new(),
+            joined: HashMap::new(),
             fps: Vec::new(),
             unsure: Rc::new(BTreeSet::new()),
             unwritten: Rc::new(BTreeSet::new()),
@@ -1504,6 +1507,7 @@ impl<'a> Flow<'a> {
         self.stack.clear();
         self.numbers.clear();
         self.number_lines.clear();
+        self.joined.clear();
         self.fps.clear();
         self.unsure = Rc::new(BTreeSet::new());
         self.unwritten = Rc::new(axes.order.iter().cloned().collect());
@@ -1731,6 +1735,9 @@ pub struct PathTracker<'a> {
     /// By line: a block the text above does not lead to, with the modes the program brings there
     /// ([`crate::in_force::InForce::enters`]).
     pub enters: HashMap<i64, ModalInterpreter<'a>>,
+    /// The lines a jump, a loop or a call goes to ([`crate::in_force::InForce::joins`]), where the
+    /// command asks for the positions a jump back to a block number brings.
+    pub joins: HashSet<i64>,
     /// The program after the first one the walk is in (`O2 (line 14)`).
     pub called: Option<String>,
     /// The axes that program has not stated yet.
@@ -1847,6 +1854,7 @@ impl<'a> PathTracker<'a> {
             pos,
             unread_turns: BTreeSet::new(),
             enters: HashMap::new(),
+            joins: HashSet::new(),
             pole: Rc::new(OrdMap::new()),
             last_polar: None,
             report_units: None,
@@ -4432,6 +4440,11 @@ impl<'a> PathTracker<'a> {
                 for name in &names {
                     self.flow.note_number(name, line);
                 }
+                if !names.is_empty() && self.joins.contains(&line) {
+                    let fp = self.interp.fingerprint();
+                    let snap = self.snap(line, &fp, &self.flow.unsure, &self.flow.unwritten);
+                    self.flow.joined.insert(line, Rc::new(snap));
+                }
             }
             return;
         }
@@ -4461,6 +4474,10 @@ impl<'a> PathTracker<'a> {
                 self.flow.recording = true;
             } else if self.flow.jumps {
                 self.flow.note_number(name, line);
+                if self.joins.contains(&line) {
+                    let snap = self.snap(line, &fp, &unsure, &unwritten);
+                    self.flow.joined.insert(line, Rc::new(snap));
+                }
             }
         }
         if skip {
@@ -4903,6 +4920,10 @@ impl<'a> PathTracker<'a> {
                         let mut everything: BTreeSet<String> =
                             self.axes.order.iter().cloned().collect();
                         everything.insert("pole".to_string());
+                        if let Some(there) = self.flow.joined.get(&at).filter(|_| !calls) {
+                            // The program comes back to where it started from on these axes.
+                            everything = self.differ(there, unsure);
+                        }
                         let ways = self.ways_back(at);
                         events.push(FlowEvent {
                             kind: "reentry",

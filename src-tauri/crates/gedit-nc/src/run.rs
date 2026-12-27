@@ -28,7 +28,7 @@ use crate::channels;
 use crate::code_entry::{self, CodeEntries};
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::geom::{self, Op, Refusal, WordRole, Wrote};
-use crate::in_force::InForce;
+use crate::in_force::{self, InForce};
 use crate::json::{float_repr, py_repr, Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::machine;
@@ -1738,6 +1738,11 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     elsewhere: BTreeSet<String>,
     /// Where that way comes from, for a message.
     elsewhere_from: String,
+    /// The axes of `elsewhere` that stand where they stand in written order, as long as each of
+    /// these lines of the selection leaves them there.
+    returns: BTreeMap<String, (BTreeSet<i64>, Decimal)>,
+    /// The blocks that were turned because of that, to be judged when every line is read.
+    returned: Vec<(usize, String, BTreeSet<i64>, Decimal)>,
     /// On every such way the run moves the point the tool stands at too: it lies on the mirror line
     /// or in the centre, or a block of the selection writes it.
     carried: bool,
@@ -1825,6 +1830,8 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             unknown_above: Vec::new(),
             elsewhere: BTreeSet::new(),
             elsewhere_from: String::new(),
+            returns: BTreeMap::new(),
+            returned: Vec::new(),
             carried: false,
             moved_under: None,
             skipped: BTreeSet::new(),
@@ -1918,6 +1925,9 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             let number = first + index as i64;
             let (next, step) = self.tracker.line(text, number, state, true);
             state = Some(next);
+            if self.selection && !self.in_force.is_plain() {
+                self.above.push(step.after.clone());
+            }
             let block = self.judge(&step, index, text)?;
             self.blocks.push(block);
             geom::forget_after_call(&step, &mut self.tracker);
@@ -1929,6 +1939,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             }
         }
         if self.selection && !self.blocks.is_empty() {
+            self.settle_returned();
             self.end_selection(state);
             self.settle_ways();
         }
@@ -1943,11 +1954,17 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         let open = plane.iter().any(|axis| known.contains(*axis));
         self.elsewhere_from = self.in_force.origin(from);
         self.carried = (self.carried || !open) && self.stands_moved(step);
-        if !self.carried {
-            for axis in ["X", "Y", "Z"] {
-                if !known.contains(axis) && self.stands_as_above(step, axis) {
+        for axis in ["X", "Y", "Z"] {
+            if known.contains(axis) {
+                self.returns.remove(axis);
+            } else if let Some((lines, here)) = self.stands_as_above(step, axis) {
+                if lines.is_empty() {
                     self.elsewhere.remove(axis);
+                } else {
+                    self.returns.insert(axis.to_string(), (lines, here));
                 }
+            } else {
+                self.returns.remove(axis);
             }
         }
     }
@@ -1959,20 +1976,29 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         path::position(positions, axis)
     }
 
-    /// On every other way to the block the axis stands at the value the lines above it give.
-    fn stands_as_above(&self, step: &Step<'a>, axis: &str) -> bool {
-        let Some(here) = path::position(&step.before, axis) else {
-            return false;
-        };
+    /// On every other way to the block the program has the axis at the value the lines above it
+    /// give, as long as the lines this returns, which stand in the selection, leave it there too.
+    fn stands_as_above(&self, step: &Step<'a>, axis: &str) -> Option<(BTreeSet<i64>, Decimal)> {
+        let here = path::position(&step.before, axis)?;
         let bounds = (self.first, self.last);
+        // The positions of the program, not of the changed one: no word this run adds counts.
+        let none = BTreeSet::new();
         let sources = self
             .in_force
-            .stands(step.line, axis, bounds, self.both, &self.added_at);
-        sources.is_some_and(|sources| {
-            let same = |line: &i64| self.left_at(*line, axis).is_some_and(|at| at == here);
-            let moved = sources.by || !sources.inside.is_empty();
-            !sources.start && !moved && sources.outside.iter().all(same)
-        })
+            .stands(step.line, axis, bounds, false, &none)?;
+        let same = |line: &i64| self.left_at(*line, axis).is_some_and(|at| at == here);
+        let same = !sources.start && !sources.by && sources.outside.iter().all(same);
+        same.then(|| (sources.inside, here.clone()))
+    }
+
+    /// The blocks that were turned because a loop brings an axis back, where it does not.
+    fn settle_returned(&mut self) {
+        for (at, axis, lines, here) in std::mem::take(&mut self.returned) {
+            let back = |line: &i64| self.left_at(*line, &axis) == Some(&here);
+            if !lines.iter().all(back) {
+                self.refuse_at(at, "position-unknown", &axis);
+            }
+        }
     }
 
     /// On every other way to the block the tool stands where the run moves it to: in a point it
@@ -2147,8 +2173,18 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             let read = geom::block_of(step, &self.tracker);
             geom::needs(&read, roles, &self.op)
         };
-        if let Some(axis) = needed.intersection(&self.elsewhere).next() {
-            block.refuse("position-unknown", written, axis);
+        let needed: Vec<String> = needed.intersection(&self.elsewhere).cloned().collect();
+        for axis in needed {
+            let returns = self.returns.get(&axis);
+            let returns = returns.filter(|_| !geom::may_not_run(step));
+            if let Some((lines, here)) = returns {
+                let turned = (block.index, axis.clone(), lines.clone(), here.clone());
+                self.returned.push(turned);
+                self.elsewhere.remove(&axis);
+            } else {
+                block.refuse("position-unknown", written, &axis);
+                break;
+            }
         }
         self.settle_elsewhere(step);
     }
@@ -2429,10 +2465,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         if self.selection {
             self.judge_elsewhere(step, &roles, &mut block, &written);
         }
-        self.loose |= self
-            .in_force
-            .arrives(step.line, i64::MAX, i64::MAX)
-            .is_some()
+        self.loose |= self.tracker.joins.contains(&step.line)
             || (index == 0 && PLANE.iter().any(|axis| self.elsewhere.contains(*axis)));
         let mut moving = false;
         let passes = self.selection
@@ -4178,6 +4211,10 @@ fn plane_run<P: PlaneParams>(
         run.in_force
             .read_keywords(context, &setup.cp, &setup.codes, &program.lines);
         run.tracker.enters = std::mem::take(&mut run.in_force.enters);
+        run.tracker.joins = run.in_force.joins();
+    } else if run.both && !run.lathe_z && !run.identity {
+        let lines: Vec<&str> = setup.lines.iter().map(String::as_str).collect();
+        run.tracker.joins = in_force::joins(&setup.cp, &setup.codes, &lines, scope.first);
     }
     run.walk(&scope.preceding, setup.lines, scope.first)?;
     let written = run.apply(setup.lines);

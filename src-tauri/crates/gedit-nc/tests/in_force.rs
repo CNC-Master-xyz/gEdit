@@ -1206,6 +1206,94 @@ fn a_plain_jump_and_a_plain_loop_change_in_every_dialect() {
 }
 
 #[test]
+fn a_contour_in_steps_is_turned() {
+    let steps = |head: &'static str, last: &'static str| {
+        [
+            "O1",
+            "G17 G90 G0 X0. Y0. Z50.",
+            "G0 Z0.",
+            head,
+            "G91 G1 Z-1. F100.",
+            "G90 X20.",
+            "Y20.",
+            "X0.",
+            "Y0.",
+            "#1=#1+1",
+            last,
+            "G0 Z50.",
+            "M30",
+        ]
+    };
+    let turned = [
+        "6: G90 X0. Y20.",
+        "7: X-20. Y20.",
+        "8: X-20. Y0.",
+        "9: X0. Y0.",
+    ];
+    for entry in [MILL, HAAS, "mazak/defaults"] {
+        for (head, last) in [
+            ("N10 G4 P1", "IF[#1LT3]GOTO10"),
+            ("WHILE[#1LT3]DO1", "END1"),
+        ] {
+            let program = steps(head, last);
+            // The contour closes: every pass starts at X0 Y0, whatever is selected.
+            for selection in [
+                None,
+                Some((3, 12)),
+                Some((5, 9)),
+                Some((4, 10)),
+                Some((3, 9)),
+            ] {
+                let answer = run(entry, "rotate", &program, selection);
+                assert_eq!(
+                    answer.changed, turned,
+                    "{entry} {last} {selection:?}: {:?}",
+                    answer.findings
+                );
+            }
+        }
+    }
+    // It does not close: the second pass starts at Y7.
+    let open = |selection| {
+        let program = [
+            "O1",
+            "G17 G90 G0 X10. Y5. Z50.",
+            "N10 G1 X20. F100.",
+            "Y7.",
+            "#1=#1+1",
+            "IF[#1LT3]GOTO10",
+            "M30",
+        ];
+        run(MILL, "rotate", &program, selection)
+    };
+    for (selection, line, text) in [
+        (
+            None,
+            6,
+            "line 3 runs again, and its result depends on that point",
+        ),
+        (Some((3, 4)), 3, "where the tool is at the start"),
+    ] {
+        let answer = open(selection);
+        assert_eq!(answer.changed, Vec::<String>::new());
+        let (at, reason, message) = &answer.findings[0];
+        assert_eq!((*at, reason.as_str()), (line, "position-unknown"));
+        assert!(message.contains(text), "{message}");
+    }
+    // The first pass has nothing to do in line 3, the second one comes from X20.
+    let back = [
+        "O1",
+        "G17 G90 G0 X0. Y0. Z50.",
+        "N10 G0 X0.",
+        "G1 X20. F9.",
+        "IF[#1LT3]GOTO10",
+        "M30",
+    ];
+    let answer = run(MILL, "rotate", &back, None);
+    assert_eq!(answer.changed[0], "3: N10 G0 X0. Y0.");
+}
+
+#[test]
 fn a_word_that_starts_like_an_axis_is_no_axis() {
     // The `W` of `WHILE` is not the distance in Z.
     for entry in [LATHE, SERIES_T] {
