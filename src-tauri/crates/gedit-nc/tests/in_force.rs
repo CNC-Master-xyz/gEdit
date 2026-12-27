@@ -1300,6 +1300,10 @@ fn a_mirrored_block_gets_a_word_only_where_it_holds_on_every_way() {
     let program = ["O1", start, "/G0 Y7.", "G1 X6. F9.", "M30"];
     let answer = run(MILL, "mirror", &program, Some((4, 4)));
     assert_eq!(answer.changed, ["4: G1 X-6. F9."]);
+    // The run leaves the start on the mirror line where it is, so `Y7.` is right on both ways.
+    let program = ["O1", "G17 G90 G0 X0. Y0. Z50.", "/G0 X20.", "G0 Y7.", "M30"];
+    let answer = run(MILL, "mirror", &program, Some((3, 4)));
+    assert_eq!(answer.changed, ["3: /G0 X-20."], "{:?}", answer.findings);
     // The second pass starts at X0: `X0.` is not left at the word of the first one.
     let program = [
         "O1",

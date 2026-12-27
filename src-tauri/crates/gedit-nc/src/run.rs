@@ -2061,6 +2061,28 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         })
     }
 
+    /// The tool stands before the block at a known point that the run does not move: on the mirror
+    /// line or in the centre.
+    fn stays(&self, step: &Step<'a>) -> bool {
+        if self.lathe_z || PLANE.iter().any(|axis| self.elsewhere.contains(*axis)) {
+            return false;
+        }
+        let units = self.units_of(step);
+        let mut point = OrdMap::new();
+        for axis in PLANE {
+            let Some(value) = self.start(step, axis, &units) else {
+                return false;
+            };
+            point.insert(axis, value);
+        }
+        let moved = geom::transform_vector("point", &point, &self.op);
+        moved.is_ok_and(|(to, _)| {
+            let same =
+                |(axis, from): (&str, &Decimal)| to.get(axis).is_none_or(|to| !differs(to, from));
+            point.iter().all(same)
+        })
+    }
+
     /// The run leaves the axis as it is, wherever the tool stands.
     fn keeps(&self, axis: &str) -> bool {
         let points = [(0, 0), (1000, 0), (0, 1000)];
@@ -2533,7 +2555,8 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         }
         self.settle_added(step, &roles, &mut block, &written);
         self.settle_loose(step, &roles, &block);
-        if moving && self.outside && geom::may_not_run(step) {
+        let passed = moving && self.outside && geom::may_not_run(step);
+        if passed && !self.stays(step) {
             // Passed over, the block leaves the tool at the start that the run does not move.
             self.moved_under = geom::skip_mark(step);
             for axis in geom::skipped_axes(step) {

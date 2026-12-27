@@ -86,6 +86,8 @@ Checked and found right: `G65` and `G66` (refused), a motion code after a cycle 
 - [ ] **Translate and Address Arithmetic refuse a subprogram below another one that ends with a turned axis** (`O2` … `G0 B30.` / `M99` / `O3` …, blocks of `O3` selected), although `O3` is called with `B` at 0. As before.
 - [ ] **A code inside a macro called by `G66`** (`G66 P9010`, and `O9010` in the same file holds `G91` or `G68`): the position commands do not see it at the blocks the macro runs behind.
 - [ ] **`IF[...]THEN G69`** is believed: the position commands take the frame for ended, as before, although the block may not run it.
+- [ ] **Rotate on a whole program, a move behind `IF[...]THEN`** (`IF[#1EQ1]THEN G0 X5. Y7.` / `G1 X5.`): the block is taken as one that always runs, so the block behind it is turned from Y7 only. In a selection it is judged as one that may not run. As before; found 2026-12-27 by random programs.
+- [ ] **Mirror and Rotate, a selection whose first move writes only Z** (`G0 X10. Y10. Z50.` / `[G0 Z5.` / `G0 X20. Y20.]`): the move in Z runs at the X and Y of the lines above, which the run does not move, and nothing says so. As before.
 - [ ] **The two scale commands below a code gEdit does not know:** a selection below it is scaled without a word, where the whole program gets the note at the block of the code.
 - [ ] **A jump back from more than 50,000 lines below a selection** is not seen by Translate, Mirror and Rotate, because these lines are not sent and nothing says so. They could get every line (`WHOLE_PROGRAM_COMMANDS`).
 - [ ] **A Sinumerik jump to a main block** (`GOTOB :20`) is not followed by the ways of the program; the position commands say that the target is not known and refuse a selection it could reach.
