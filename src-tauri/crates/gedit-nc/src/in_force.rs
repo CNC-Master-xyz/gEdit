@@ -779,7 +779,14 @@ fn moves_in(text: &str, twins: &[(u8, u8)], out: &mut Moves) {
     let bytes = text.as_bytes();
     let letter = |at: usize| bytes.get(at).map_or(0, |b| b.to_ascii_uppercase());
     let word = |at: usize| letter(at).is_ascii_alphabetic() || letter(at) == b'_';
+    let mut quoted = false;
     for at in 0..bytes.len() {
+        quoted ^= letter(at) == b'"';
+        // `WHILE`, `UNTIL`: a word, not the axis `W` or `U`.
+        let named = letter(at + 1).is_ascii_alphabetic() && letter(at + 2).is_ascii_alphabetic();
+        if quoted || named {
+            continue;
+        }
         let twin = twins.iter().find(|(twin, _)| *twin == letter(at));
         let bit = match letter(at) {
             b'X' => 1,
@@ -788,7 +795,7 @@ fn moves_in(text: &str, twins: &[(u8, u8)], out: &mut Moves) {
             _ => twin.map_or(0, |(_, bit)| *bit),
         };
         // `IX+5`: a distance. `MAX`: no axis.
-        let by = at > 0 && letter(at - 1) == b'I' && !(at > 1 && word(at - 2));
+        let mut by = at > 0 && letter(at - 1) == b'I' && !(at > 1 && word(at - 2));
         if bit == 0 || (at > 0 && word(at - 1) && !by) {
             continue;
         }
@@ -804,7 +811,8 @@ fn moves_in(text: &str, twins: &[(u8, u8)], out: &mut Moves) {
                 let named = rest.starts_with(|c: char| c.is_ascii_alphabetic());
                 let own =
                     rest.starts_with(['R', 'V']) && !rest[1..].starts_with(char::is_alphabetic);
-                out.unread |= named && !own;
+                by |= rest.starts_with("IC(");
+                out.unread |= named && !own && !by && !rest.starts_with("AC(");
             }
             _ => out.unread = true,
         }

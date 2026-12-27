@@ -1206,6 +1206,45 @@ fn a_plain_jump_and_a_plain_loop_change_in_every_dialect() {
 }
 
 #[test]
+fn a_word_that_starts_like_an_axis_is_no_axis() {
+    // The `W` of `WHILE` is not the distance in Z.
+    for entry in [LATHE, SERIES_T] {
+        let row = [
+            "O1",
+            "G18 G0 X60. Z0.",
+            "WHILE[#1LT3]DO1",
+            "G0 U-5. W-3.",
+            "END1",
+        ];
+        let answer = run(entry, "mirror", &row, Some((4, 4)));
+        assert_eq!(answer.changed, ["4: G0 U-5. W3."], "{:?}", answer.findings);
+        let grooves = [
+            "O1",
+            "G18 G0 X60. Z0.",
+            "G0 Z-10.",
+            "G0 X42.",
+            "WHILE[#1LT3]DO1",
+            "G1 X30. F0.1",
+            "G0 X42.",
+            "G0 W-8.",
+            "#1=#1+1",
+            "END1",
+        ];
+        let answer = run(entry, "translate z", &grooves, Some((3, 8)));
+        assert_eq!(answer.changed, ["3: G0 Z-9."], "{:?}", answer.findings);
+    }
+    let row = [
+        "N1 G18 G0 X60 Z0",
+        "WHILE R1<3",
+        "MSG(\"X9 Z50\")",
+        "G0 X=IC(-5) Z=IC(-3)",
+        "ENDWHILE",
+    ];
+    let answer = run("sinumerik/defaults", "mirror", &row, Some((4, 4)));
+    assert_eq!(answer.changed.len(), 1, "{:?}", answer.findings);
+}
+
+#[test]
 fn a_loop_that_steps_on_gets_no_word_of_its_own() {
     // The row of holes: an `X11.` in the loop would put every hole at X11.
     let row = |head: &'static str, last: &'static str, start: &'static str| {
