@@ -3064,6 +3064,33 @@ fn a_block_that_needs_no_word_of_the_old_zero_point_is_turned_as_before() {
     assert_eq!(changed("translate", &lines), expected);
 }
 
+/// The number of the datum stands behind `Q339`, not in a word.
+#[test]
+fn two_datums_of_one_cycle_are_two_zero_points() {
+    let program = |first: &str, second: &str| {
+        [
+            "TOOL CALL 1 Z S3000".to_string(),
+            format!("CYCL DEF 247 DATUM SETTING Q339={first}"),
+            "L X+5 Y+0 Z+50 R0 FMAX".to_string(),
+            format!("CYCL DEF 247 DATUM SETTING Q339={second}"),
+            "L Y+3 R0 FMAX".to_string(),
+            "M30".to_string(),
+        ]
+    };
+    for (first, second) in [("1", "2"), ("Q5", "Q5")] {
+        let lines = program(first, second);
+        let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+        let expected = (5, "position-unknown", "line 4 (CYCL DEF 247");
+        leaves(KLARTEXT, "rotate", &lines, None, expected);
+        leaves(KLARTEXT, "mirror", &lines, None, expected);
+    }
+    let lines = program("+2 ;DATUM NUMBER", "+2 ;DATUM NUMBER");
+    let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let answer = run(KLARTEXT, "rotate", &lines, None);
+    let expected = ["3: L X+0 Y+5 Z+50 R0 FMAX", "5: L X-3 Y+5 R0 FMAX"];
+    assert_eq!(answer.changed, expected, "{:?}", answer.findings);
+}
+
 #[test]
 fn a_word_under_another_zero_point_is_no_position_for_mirror() {
     let start = "G17 G90 G54 G0 X5. Y5. Z50.";

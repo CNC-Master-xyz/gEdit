@@ -4302,12 +4302,19 @@ pub fn system_in(step: &Step, tracker: &PathTracker) -> Option<Option<String>> {
         .map(|(entry, _, _)| *entry)
         .find(offset)?;
     let mut name = modal::py_str(entry.get("code"));
-    if step
+    let has = |kind: Kind| step.tokens.iter().filter(move |token| token.kind == kind);
+    // `Q339=2`: the number stands behind a parameter.
+    if has(Kind::Continuation).next().is_some() || has(Kind::Variable).count() > 1 {
+        return Some(None);
+    }
+    let written = step
         .tokens
         .iter()
-        .any(|token| token.kind == Kind::Continuation)
-    {
-        return Some(None);
+        .skip_while(|token| token.kind != Kind::Variable)
+        .filter(|token| !matches!(token.kind, Kind::Whitespace | Kind::Comment));
+    for token in written {
+        name.push(' ');
+        name.push_str(&token.text);
     }
     for param in params(entry) {
         let address = param_address(param);
