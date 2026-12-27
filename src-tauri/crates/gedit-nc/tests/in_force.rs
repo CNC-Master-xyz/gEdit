@@ -1145,6 +1145,67 @@ fn a_turned_block_behind_a_skipped_one_writes_both_words() {
 }
 
 #[test]
+fn a_plain_jump_and_a_plain_loop_change_in_every_dialect() {
+    let okuma = "okuma-osp-mill/preset-okuma-real";
+    let mills = [MILL, HAAS, BROTHER, "mazak/defaults", SINUMERIK, okuma];
+    for entry in mills {
+        let (jump, head, last) = match entry {
+            SINUMERIK => ("IF R1==1 GOTOF N100", "WHILE R1<3", "ENDWHILE"),
+            _ if entry == okuma => ("IF[V1 EQ 1]N100", "N10 G4 F1", "IF[V1 LT 3]N10"),
+            _ => ("IF[#1EQ1]GOTO100", "WHILE[#1LT3]DO1", "END1"),
+        };
+        // Both ways to `N100` leave the tool at Z50.
+        let ways = [
+            "O1",
+            "G17 G90 G0 X0. Y0. Z50.",
+            jump,
+            "G0 X50. Y50.",
+            "G1 Z-5. F100.",
+            "G0 Z50.",
+            "N100 G0 X20. Y3.",
+            "G1 Z-3. F100.",
+            "G0 Z50.",
+            "M30",
+        ];
+        let answer = run(entry, "translate z", &ways, Some((7, 9)));
+        assert_eq!(answer.changed.len(), 3, "{entry}: {:?}", answer.findings);
+        // The selected distance is all that moves the tool in the loop.
+        let row = [
+            "O1",
+            "G17 G90 G0 X0. Y0. Z50.",
+            "G91",
+            head,
+            "G0 X20. Y3.",
+            last,
+            "M30",
+        ];
+        for name in ["mirror", "rotate"] {
+            let answer = run(entry, name, &row, Some((5, 5)));
+            assert_eq!(
+                answer.changed.len(),
+                1,
+                "{entry} {name}: {:?}",
+                answer.findings
+            );
+        }
+    }
+    for entry in [LATHE, SERIES_T] {
+        let ways = [
+            "O1",
+            "G0 X60. Z50.",
+            "IF[#1EQ1]GOTO100",
+            "G0 X50. Z5.",
+            "G0 Z50.",
+            "N100 G0 X20.",
+            "G1 Z-3. F0.1",
+            "M30",
+        ];
+        let answer = run(entry, "translate z", &ways, Some((6, 7)));
+        assert_eq!(answer.changed.len(), 2, "{entry}: {:?}", answer.findings);
+    }
+}
+
+#[test]
 fn a_loop_that_steps_on_gets_no_word_of_its_own() {
     // The row of holes: an `X11.` in the loop would put every hole at X11.
     let row = |head: &'static str, last: &'static str, start: &'static str| {
@@ -1167,7 +1228,7 @@ fn a_loop_that_steps_on_gets_no_word_of_its_own() {
         ("WHILE[#1LT3]DO1", "END1"),
         ("N10 G4 P1", "IF[#1LT3]GOTO10"),
     ] {
-        for entry in [MILL, HAAS] {
+        for entry in [MILL, HAAS, "mazak/defaults"] {
             let program = row(head, last, start);
             let answer = run(entry, "translate", &program, Some((3, 9)));
             assert_eq!(answer.changed, ["3: G0 X11. Z2."], "{entry} {last}");

@@ -836,13 +836,14 @@ fn moves_in(text: &str, twins: &[(u8, u8)], out: &mut Moves) {
 fn is_unread(entry: &CodeEntry<'_>) -> bool {
     let sets = |key: &&str| !entry.sets.get(key).is_null();
     let own = |key: &&str| !entry.json.get(key).is_null();
-    let keys = [
-        "frame",
-        "frameWithoutValues",
-        "shift",
-        "pole",
-        "positionsRotary",
-    ];
+    // `G0` to `G3` of some controls end a frame (`G12.1` of Mazak, Brother, Okuma) and go to the
+    // point they write. A block above, inside that frame, is not read ([`InForce::is_simple`]).
+    let motion = entry.json.get("group").as_str() == Some("motion");
+    let ends = motion && modal::frame_of(entry.json) == Some("close");
+    if own(&"frame") && !ends {
+        return true;
+    }
+    let keys = ["frameWithoutValues", "shift", "pole", "positionsRotary"];
     keys.iter().any(own)
         || ["cycle", "home", "callAfterMoves"].iter().any(sets)
         || entry.may_stop_short
