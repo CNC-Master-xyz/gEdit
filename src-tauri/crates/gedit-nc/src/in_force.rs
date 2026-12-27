@@ -267,7 +267,7 @@ impl<'a> InForce<'a> {
         });
         let what = what.unwrap_or_else(|| "with other modes than the lines above have".to_string());
         format!(
-            "The program that holds this block ends in {} {what}, and nothing in this file calls it. If it starts again there, or is called again from another file, this block runs that way, and the change may be wrong there. If that can happen, set the modes at the start of the program.",
+            "The program that holds this block ends in {} {what}, and nothing in this file calls it. If it starts again there, or is called again from another file, this block runs that way, others of this run may too, and the change may be wrong there. If that can happen, set the modes at the start of the program.",
             other.origin
         )
     }
@@ -424,31 +424,51 @@ impl<'a> InForce<'a> {
 
     /// The blocks that write the position `axis` has when the program comes to `line` by a jump, a
     /// loop or a call, `from` to `to` being the selection. A distance in the selection moves with
-    /// it, so the search goes on behind it. `None` where the text does not say.
-    pub fn stands(&self, line: i64, axis: &str, (from, to): (i64, i64)) -> Option<Sources> {
+    /// it, so the search goes on behind it. With `both` a block of the selection that writes `X` or
+    /// `Y` gets the other one too. `None` where the text does not say.
+    pub fn stands(
+        &self,
+        line: i64,
+        axis: &str,
+        (from, to): (i64, i64),
+        both: bool,
+    ) -> Option<Sources> {
         let bit = bit_of(axis);
         let count = self.moves.len();
         let node = *self.blocks.get(usize::try_from(line - self.first).ok()?)? as usize;
         let mut out = Sources::default();
-        let mut seen: HashSet<usize> = HashSet::new();
-        // Blocks behind which the position is asked for.
-        let mut open: Vec<usize> = Vec::new();
-        let behind = |way: Way, open: &mut Vec<usize>| match way.kin {
-            Kin::Through(body) => open.extend(self.ways.body(body).ends.iter()),
-            _ => open.push(way.node),
+        let mut seen: HashSet<(usize, bool)> = HashSet::new();
+        // Blocks behind which the position is asked for; with `true` behind their own words and
+        // before the program they call.
+        let mut open: Vec<(usize, bool)> = Vec::new();
+        let ends = |body: usize, open: &mut Vec<(usize, bool)>| {
+            open.extend(self.ways.body(body).ends.iter().map(|end| (*end, false)));
+        };
+        let behind = |way: Way, open: &mut Vec<(usize, bool)>| match way.kin {
+            Kin::Through(body) => ends(body, open),
+            kin => open.push((way.node, kin == Kin::Call)),
         };
         for way in self.ways.again(node) {
             if !self.next.starts_again(way.node, node) {
                 behind(way, &mut open);
             }
         }
-        while let Some(at) = open.pop() {
-            if !seen.insert(at) {
+        while let Some((at, calling)) = open.pop() {
+            if !seen.insert((at, calling)) {
                 continue;
             }
             self.searched.set(self.searched.get() + 1);
             if self.searched.get() > SEARCH || self.ways.is_unknown(at) {
                 return None;
+            }
+            if !calling && at < count && !self.ways.bodies(at).is_empty() {
+                // The program it calls has come back.
+                for body in self.ways.bodies(at) {
+                    ends(*body, &mut open);
+                }
+                if !self.ways.passes(at) {
+                    continue;
+                }
             }
             if at < count {
                 let moves = self.moves[at];
@@ -457,7 +477,8 @@ impl<'a> InForce<'a> {
                 if moves.unread || self.ways.open(at) || !self.is_simple(at) {
                     return None;
                 }
-                if moves.words & bit != 0 {
+                let plane = both && inside && bit != bit_of("Z") && moves.words & 3 != 0;
+                if moves.words & bit != 0 || plane {
                     let by = moves.by & bit != 0 || self.is_by(at)?;
                     match (by, inside) {
                         (true, false) => return None,
@@ -472,6 +493,9 @@ impl<'a> InForce<'a> {
                     if !by && !moves.optional {
                         continue;
                     }
+                }
+                if moves.shifts {
+                    return None;
                 }
                 if at == 0 || self.ways.is_entry(at) {
                     out.start = true;
@@ -723,6 +747,8 @@ struct Moves {
     /// Where the tool stands behind it is not in the text: a cycle, a return to the reference
     /// point, a program of another file.
     unread: bool,
+    /// The coordinates count from another point behind it (`G55`).
+    shifts: bool,
     /// It may not run (`/`, behind an `IF`).
     optional: bool,
 }
@@ -795,28 +821,32 @@ fn moves_in(text: &str, twins: &[(u8, u8)], out: &mut Moves) {
     out.unread |= (0..bytes.len()).any(numbered);
 }
 
-/// Whether a block with this code leaves the tool somewhere the axis words do not say.
+/// Whether the axis words beside this code are no position (`G4 X2.`).
+fn is_data(entry: &Json) -> bool {
+    let words = entry.get("axisWords").as_str() == Some("data");
+    words || !entry.get("wordsAreData").is_null()
+}
+
+/// Whether a block with this code leaves the tool somewhere the axis words do not say. A code with
+/// words that are data moves nothing.
 fn is_unread(entry: &Json) -> bool {
     let set = |key: &str| !entry.get("sets").get(key).is_null();
     let own = |key: &&str| !entry.get(key).is_null();
     let keys = [
-        "axisWords",
         "frame",
         "frameWithoutValues",
         "shift",
         "pole",
         "positionsRotary",
         "mayStopShort",
-        "wordsAreData",
     ];
+    let machine = entry.get("axisWords");
     keys.iter().any(own)
         || set("cycle")
         || set("home")
         || set("callAfterMoves")
-        || matches!(
-            entry.get("group").as_str(),
-            Some("cycle" | "offset" | "contour")
-        )
+        || (!machine.is_null() && machine.as_str() != Some("data"))
+        || matches!(entry.get("group").as_str(), Some("cycle" | "contour"))
 }
 
 /// The blocks a position comes from ([`InForce::stands`]).
@@ -1212,8 +1242,13 @@ impl<'a, 'l> Reader<'a, 'l> {
                 moves_in(&text, &twins, &mut moved);
                 let unknown = unknown_of(line, &self.heads, &self.tracker).is_some();
                 moved.unread |= unknown || line.entries.iter().any(|entry| is_unread(entry));
+                let mut groups = line.entries.iter().map(|entry| entry.get("group"));
+                moved.shifts |= groups.any(|group| group.as_str() == Some("offset"));
                 moved.optional |= line.tokens.iter().any(|token| token.kind == Kind::Skip)
                     || ways::may_not_run_from(&line.tokens).is_some();
+            }
+            if (block.iter()).any(|line| line.entries.iter().any(|entry| is_data(entry))) {
+                (moved.words, moved.by) = (0, 0);
             }
             let mut inside = false;
             if let Some(entry) = &mut data {

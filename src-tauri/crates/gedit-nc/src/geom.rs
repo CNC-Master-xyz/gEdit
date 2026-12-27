@@ -25,6 +25,7 @@ use crate::modal::{self, RotaryState};
 use crate::path::{self, OrdMap, PathTracker, Step};
 use crate::re::Regex;
 use crate::thread_words;
+use crate::ways;
 
 // ---------------------------------------------------------------------------
 // Tolerances and rounding (Q4-4)
@@ -4285,6 +4286,38 @@ pub fn unplaced_axes(step: &Step, tracker: &PathTracker) -> Vec<(String, String,
             named(&role.token).map(|axis| (axis, text, zero))
         })
         .collect()
+}
+
+/// Whether the control may pass over the block (`/`, behind an `IF`).
+pub fn may_not_run(step: &Step) -> bool {
+    step.tokens.iter().any(|token| token.kind == Kind::Skip)
+        || ways::may_not_run_from(&step.tokens).is_some()
+}
+
+/// The mark (`/`, `/2`) with which the control passes over the block: blocks with the same one run
+/// together or not at all.
+pub fn skip_mark(step: &Step) -> Option<String> {
+    let mark = step.tokens.iter().find(|token| token.kind == Kind::Skip)?;
+    Some(lex::py_strip(&mark.text).to_string())
+}
+
+/// The block and its line, for a message.
+pub fn written_at(step: &Step) -> String {
+    let text: String = step.tokens.iter().map(|token| &*token.text).collect();
+    format!("line {} ({})", step.line, quote(&text))
+}
+
+/// The axes that stand at another value when the control passes over a block it may pass over.
+pub fn skipped_axes(step: &Step) -> Vec<String> {
+    if step.reads.is_empty() || !may_not_run(step) {
+        return Vec::new();
+    }
+    let differs = |axis: &str| {
+        let before = path::position(&step.before, axis);
+        before.is_none() || before != path::position(&step.after, axis)
+    };
+    let axes = step.reads.iter().map(|read| read.axis.clone());
+    axes.filter(|axis| differs(axis)).collect()
 }
 
 /// The rotary axes of the control.

@@ -1879,8 +1879,10 @@ than the lines above it, the selection is refused and the row names the line the
 from. What is followed: a frame that is still on, another distance mode, plane or unit, another
 cycle, a macro call that runs behind every position (`jump`), a rotary axis that stands turned
 (`rotary-turned`, `rotary-word`), and a tool that stands somewhere else (`selection-start`,
-`position-unknown`). A called part counts with every call and every pass (`M98 P2 L6`). One that
-switches a frame off or turns the axes back is taken at its word, and a Sinumerik subprogram with
+`position-unknown`). A called part counts with every call and every pass (`M98 P2 L6`). Where the
+ways part above the selection and bring the tool to different points (a jump over a move, a `/` block
+that moves, a loop that may not run), the next block has to write its position itself.
+A called part that switches a frame off or turns the axes back is taken at its word, and a Sinumerik subprogram with
 `SAVE` behind its `PROC` gives the modes and the programmable frame (`ROT`, `MIRROR`, `SCALE`)
 back, but not a tilt by `CYCLE800`. The blocks of a subprogram that
 stands below the end of the main program are read with the modes of its first call.

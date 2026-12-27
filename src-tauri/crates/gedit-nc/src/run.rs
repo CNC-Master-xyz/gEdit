@@ -1741,6 +1741,10 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     /// On every such way the run moves the point the tool stands at too: it lies on the mirror line
     /// or in the centre, or a block of the selection writes it.
     carried: bool,
+    /// While the tool may still stand where the lines above the selection left it: the mark of the
+    /// `/` blocks that have moved it, and the axes that are open only because of them.
+    moved_under: Option<String>,
+    skipped: BTreeSet<String>,
     /// The first changed block that runs another way if its program starts again, and the warning.
     starts_again: Option<(i64, String)>,
     /// The positions behind the lines above the selection, while the program has other ways.
@@ -1813,6 +1817,8 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             elsewhere: BTreeSet::new(),
             elsewhere_from: String::new(),
             carried: false,
+            moved_under: None,
+            skipped: BTreeSet::new(),
             starts_again: None,
             above: Vec::new(),
             above_from: 0,
@@ -1879,7 +1885,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
                     Some(false) => self.shift_above = None,
                     None => {}
                 }
-                if let Some(from) = self.in_force.arrives(step.line, i64::MIN, first - 1) {
+                if let Some(from) = self.in_force.arrives(step.line, i64::MAX, i64::MAX) {
                     self.note_elsewhere(&step, from);
                 }
                 let plane: &[&str] = if self.lathe_z { &["Z"] } else { &PLANE };
@@ -1947,7 +1953,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             return false;
         };
         let bounds = (self.first, self.last);
-        let sources = self.in_force.stands(step.line, axis, bounds);
+        let sources = self.in_force.stands(step.line, axis, bounds, self.both);
         sources.is_some_and(|sources| {
             let same = |line: &i64| self.left_at(*line, axis).is_some_and(|at| at == here);
             !sources.start && sources.inside.is_empty() && sources.outside.iter().all(same)
@@ -1959,56 +1965,69 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
     fn stands_moved(&self, step: &Step<'a>) -> bool {
         let axes: &[&str] = if self.lathe_z { &["Z"] } else { &PLANE };
         let units = self.units_of(step);
-        let mut inside = false;
-        let mut points: Vec<OrdMap<Decimal>> = vec![OrdMap::new()];
-        let mut fixed = true;
+        // The values each axis can have, and whether a block outside the selection gives it. Two
+        // values stand for all that a block of the selection can write.
+        let mut points: Vec<Vec<(&str, Decimal, bool)>> = vec![Vec::new()];
         for axis in axes {
             let bounds = (self.first, self.last);
-            let Some(sources) = self.in_force.stands(step.line, axis, bounds) else {
+            let sources = self.in_force.stands(step.line, axis, bounds, self.both);
+            let Some(sources) = sources.filter(|sources| !sources.start) else {
                 return false;
             };
-            if sources.start {
-                return false;
+            let mut values: Vec<(Decimal, bool)> = Vec::new();
+            if !sources.inside.is_empty() {
+                values.push((Decimal::zero(), false));
+                values.push((Decimal::from_int(1000), false));
             }
-            inside |= !sources.inside.is_empty();
-            fixed &= sources.outside.is_empty();
-            let mut values: Vec<Decimal> = Vec::new();
             for line in &sources.outside {
                 let Some(value) = self.left_at(*line, axis) else {
                     return false;
                 };
-                let value = in_units(&self.tracker, axis, value, &units);
+                let value = (in_units(&self.tracker, axis, value, &units), true);
                 if !values.contains(&value) {
                     values.push(value);
                 }
             }
-            if points.len() * values.len() > 64 {
+            if values.is_empty() || points.len() * values.len() > 256 {
                 return false;
             }
-            if !values.is_empty() {
-                let before = std::mem::take(&mut points);
-                for value in &values {
-                    for point in &before {
-                        let mut point = point.clone();
-                        point.insert(axis, value.clone());
-                        points.push(point);
-                    }
+            let before = std::mem::take(&mut points);
+            for (value, outside) in &values {
+                for point in &before {
+                    let mut point = point.clone();
+                    point.push((axis, value.clone(), *outside));
+                    points.push(point);
                 }
             }
         }
-        if fixed {
-            return true;
-        }
-        let stays = |point: &OrdMap<Decimal>| {
-            let moved = geom::transform_vector("point", point, &self.op);
-            let same = |axis: &str, value: &Decimal, to: &OrdMap<Decimal>| {
-                to.get(axis).is_none_or(|to| !differs(to, value))
+        // What an outside block gives has to stay where it is, wherever the other axis stands.
+        points.iter().all(|point| {
+            let mut map = OrdMap::new();
+            for (axis, value, _) in point {
+                map.insert(axis, value.clone());
+            }
+            let moved = geom::transform_vector("point", &map, &self.op);
+            moved.is_ok_and(|(to, _)| {
+                let mut outside = point.iter().filter(|(_, _, outside)| *outside);
+                outside.all(|(axis, value, _)| to.get(axis).is_none_or(|to| !differs(to, value)))
+            })
+        })
+    }
+
+    /// The run leaves the axis as it is, wherever the tool stands.
+    fn keeps(&self, axis: &str) -> bool {
+        let points = [(0, 0), (1000, 0), (0, 1000)];
+        points.iter().all(|(x, y)| {
+            let mut point = OrdMap::new();
+            point.insert("X", Decimal::from_int(*x));
+            point.insert("Y", Decimal::from_int(*y));
+            let moved = geom::transform_vector("point", &point, &self.op);
+            let same = |to: &OrdMap<Decimal>| {
+                let pair = to.get(axis).zip(point.get(axis));
+                pair.is_some_and(|(to, from)| !differs(to, from))
             };
-            point.len() == axes.len()
-                && moved
-                    .is_ok_and(|(to, _)| point.iter().all(|(axis, value)| same(axis, value, &to)))
-        };
-        !inside && points.iter().all(stays)
+            moved.is_ok_and(|(to, _)| same(&to))
+        })
     }
 
     /// The axes a block writes: the tool stands there on every way.
@@ -2022,6 +2041,16 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             self.elsewhere.extend(axes);
             self.elsewhere_from = from;
             self.carried = false;
+            return;
+        }
+        for axis in geom::skipped_axes(step) {
+            if step.line < self.first {
+                self.elsewhere_from = geom::written_at(step);
+                self.elsewhere.insert(axis);
+                self.carried = false;
+            }
+        }
+        if geom::may_not_run(step) {
             return;
         }
         for read in &step.reads {
@@ -2348,6 +2377,13 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         if self.selection {
             self.selection_reasons(step, &mut block, &written);
         }
+        // It runs only when the `/` block that has moved the tool to a point of the run did.
+        let together = self.moved_under.is_some() && geom::skip_mark(step) == self.moved_under;
+        let elsewhere = self.elsewhere.clone();
+        if together {
+            self.outside = false;
+            self.elsewhere = &self.elsewhere - &self.skipped;
+        }
         if self.selection {
             self.judge_elsewhere(step, &roles, &mut block, &written);
         }
@@ -2364,8 +2400,25 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         if block.refusals.is_empty() && !self.identity {
             self.rewrite(step, &roles, &mut block)?;
         }
-        if moving {
+        if moving && self.outside && geom::may_not_run(step) {
+            // Passed over, the block leaves the tool at the start that the run does not move.
+            self.moved_under = geom::skip_mark(step);
+            for axis in geom::skipped_axes(step) {
+                self.elsewhere_from = geom::written_at(step);
+                if self.elsewhere.insert(axis.clone()) {
+                    self.skipped.insert(axis);
+                }
+                self.carried = false;
+            }
+        } else if moving {
             self.outside = false;
+            self.moved_under = None;
+        }
+        if together {
+            self.outside = true;
+            let axes = geom::skipped_axes(step);
+            self.skipped.extend(axes.iter().cloned());
+            self.elsewhere.extend(elsewhere.into_iter().chain(axes));
         }
         if let Some(first) = waiting.first() {
             let mut refusal = first.clone();
@@ -3162,6 +3215,11 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
                 .find(|a| !absolute_words.contains_key(a))
                 .copied()
                 .unwrap_or("Y");
+            let open = !self.carried && self.elsewhere.contains(missing);
+            if open && !self.keeps(missing) {
+                block.refuse("position-unknown", &quote(&line), missing);
+                return Ok(());
+            }
             if let Some(begin) = start_of(missing) {
                 if after_of(missing) != begin {
                     let like = first_of(&absolute_words).expect("a word");

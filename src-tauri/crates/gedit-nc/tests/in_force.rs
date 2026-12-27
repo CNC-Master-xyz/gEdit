@@ -1766,6 +1766,137 @@ fn a_block_above_that_runs_in_both_distance_modes_leaves_the_position_open() {
     }
 }
 
+/// The way parts above the selection and comes together there again: a jump, a block that may be
+/// skipped, a loop that does not run.
+#[test]
+fn a_position_that_parts_above_the_selection_stays_open() {
+    let start = "G17 G90 G0 X0. Y3. Z50.";
+    let jump = [
+        "O1",
+        start,
+        "IF[#1EQ1]GOTO5",
+        "G0 Y0.",
+        "N5 #1=#1+1",
+        "G91 G0 X0. Y7.",
+        "M30",
+    ];
+    let skip = ["O1", start, "/G0 Y0.", "#1=#1+1", "G91 G0 X0. Y7.", "M30"];
+    let said = |line| (line, "selection-start", "line 3");
+    leaves(MILL, "rotate", &jump, Some((6, 6)), said(6));
+    leaves(MILL, "rotate", &skip, Some((5, 5)), said(5));
+    // Both ways end in the centre.
+    for (program, line) in [(&jump[..], 6), (&skip[..], 5)] {
+        let mut program = program.to_vec();
+        program[1] = "G17 G90 G0 X0. Y0. Z50.";
+        let answer = run(MILL, "rotate", &program, Some((line, line)));
+        assert_eq!(answer.changed.len(), 1, "{program:?} {:?}", answer.findings);
+    }
+    let looped = [
+        "O1",
+        "G17 G90 G0 X7. Y5. Z50.",
+        "WHILE[#1LT3]DO1",
+        "G1 X20. F9.",
+        "END1",
+        "G0 Y0.",
+        "M30",
+    ];
+    // Rotate and Mirror write the axis the block leaves out.
+    leaves(
+        MILL,
+        "rotate",
+        &looped,
+        Some((6, 6)),
+        (6, "position-unknown", ""),
+    );
+    leaves(
+        MILL,
+        "mirror",
+        &looped,
+        Some((6, 6)),
+        (6, "position-unknown", ""),
+    );
+}
+
+/// The word Translate adds to a block without the shifted axis holds on every way to it.
+#[test]
+fn an_added_word_counts_on_every_way_to_the_block() {
+    // The called program moves in X before the next pass.
+    let called = [
+        "O1",
+        "G17 G90 G0 X7. Y5. Z50.",
+        "WHILE[#1LT3]DO1",
+        "G0 Z5.",
+        "M98 P3",
+        "G1 Z50. F9.",
+        "END1",
+        "M30",
+        "O3",
+        "G0 X20. Y0. Z50.",
+        "M99",
+    ];
+    leaves(
+        MILL,
+        "translate",
+        &called,
+        Some((4, 4)),
+        (4, "selection-start", "line 7 (END1)"),
+    );
+    let mut plain = called;
+    plain[9] = "G0 Y0. Z50.";
+    assert_eq!(
+        run(MILL, "translate", &plain, Some((4, 4))).changed.len(),
+        1
+    );
+    // The whole loop is selected: its last height counts for the next pass.
+    let looped = |height: &'static str| {
+        [
+            "O1",
+            "G17 G90 G0 X0. Y0. Z50.",
+            "WHILE[#1LT3]DO1",
+            "G4 X2.",
+            "G0 X20. Y3.",
+            "G1 Z-3. F100.",
+            height,
+            "END1",
+            "M30",
+        ]
+    };
+    let said = (5, "selection-start", "line 8 (END1)");
+    leaves(MILL, "translate z", &looped("G0 Z5."), Some((3, 8)), said);
+    let answer = run(MILL, "translate z", &looped("G0 Z50."), Some((3, 8)));
+    assert_eq!(answer.changed.len(), 3, "{:?}", answer.findings);
+}
+
+/// With the skip switch on, a `/` block at the start of a selection does not bring the tool to a
+/// point of the run.
+#[test]
+fn a_block_that_may_be_skipped_does_not_start_a_selection() {
+    let program = |second: &'static str| {
+        [
+            "O1",
+            "G17 G90 G0 X30. Y30. Z50.",
+            "/G0 X20. Y3.",
+            second,
+            "M30",
+        ]
+    };
+    for (name, second) in [
+        ("translate", "G1 Z-3. F100."),
+        ("mirror", "G91 G1 X5. F100."),
+        ("rotate", "G91 G1 X5. F100."),
+    ] {
+        let said = (4, "selection-start", "line 3 (/G0 X20. Y3.)");
+        leaves(MILL, name, &program(second), Some((3, 4)), said);
+    }
+    for name in ["translate", "mirror", "rotate"] {
+        // Both run or none, and a block that writes the position itself.
+        let answer = run(MILL, name, &program("/G1 Z-3. F100."), Some((3, 4)));
+        assert_eq!(answer.changed.len(), 1, "{name} {:?}", answer.findings);
+        let answer = run(MILL, name, &program("G1 X5. Y9. F100."), Some((3, 4)));
+        assert_eq!(answer.changed.len(), 2, "{name} {:?}", answer.findings);
+    }
+}
+
 #[test]
 fn a_target_that_is_not_there_is_no_way() {
     let commands = ["translate", "mirror", "rotate", "add"];

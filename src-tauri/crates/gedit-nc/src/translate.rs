@@ -720,8 +720,17 @@ struct Run<'a> {
     elsewhere: BTreeSet<String>,
     /// Where that way comes from, for a message.
     elsewhere_from: String,
-    /// The positions behind the lines above the selection, while the program has other ways.
+    /// The mark of the `/` blocks that have moved the tool while it may still stand where the lines
+    /// above the selection left it.
+    moved_under: Option<String>,
+    /// The positions behind the lines above the selection and in it, while the program has other
+    /// ways.
     above: Vec<Rc<Positions>>,
+    /// By axis: the last block a way in the selection comes back to, and where the axis stands
+    /// there in written order. A block that writes the axis ends it.
+    passes_open: BTreeMap<String, (i64, Option<Decimal>)>,
+    /// The lines that got a word while its axis was open so.
+    added_open: Vec<(usize, String, i64, Option<Decimal>)>,
     /// The first changed block that runs another way if its program starts again, and the warning.
     starts_again: Option<(i64, String)>,
 }
@@ -792,6 +801,9 @@ impl<'a> Run<'a> {
             elsewhere: BTreeSet::new(),
             elsewhere_from: String::new(),
             above: Vec::new(),
+            moved_under: None,
+            passes_open: BTreeMap::new(),
+            added_open: Vec::new(),
             starts_again: None,
         }
     }
@@ -978,6 +990,14 @@ impl<'a> Run<'a> {
                 }
                 self.check_outside(li, &step)?;
                 self.settle_elsewhere(&step);
+                if !self.in_force.is_plain() {
+                    self.above.push(step.after.clone());
+                    if !geom::may_not_run(&step) {
+                        for read in &step.reads {
+                            self.passes_open.remove(&read.axis);
+                        }
+                    }
+                }
                 if self.outside.as_ref().is_some_and(|o| !o.is_empty()) {
                     self.note_last_words(&step);
                 }
@@ -997,6 +1017,7 @@ impl<'a> Run<'a> {
             self.walk_below(state, following, base_line + lines.len() as i64);
         }
         self.settle_rotary();
+        self.settle_added();
         self.settle_ways();
         if self.is_selection {
             self.settle_above();
@@ -1005,16 +1026,22 @@ impl<'a> Run<'a> {
     }
 
     /// Whether a jump, a loop or a call that this selection does not hold sends the program to
-    /// `line`: the tool may stand anywhere then. One above the selection to a block above it is
-    /// the tracker's.
+    /// `line`: the tool may stand anywhere then.
     fn note_way_to(&mut self, step: &Step<'a>) -> bool {
         let line = step.line;
         let (first, last) = self.selected;
         let (from, to) = match line < first {
-            true => (i64::MIN, first - 1),
+            true => (i64::MAX, i64::MAX),
             false => (first, last),
         };
         let Some(source) = self.in_force.arrives(line, from, to) else {
+            if line >= first && self.in_force.arrives(line, i64::MAX, i64::MAX).is_some() {
+                // The next pass of a loop in the selection: a word that is added counts on it too.
+                for axis in AXES {
+                    let here = path::position(&step.before, axis).cloned();
+                    self.passes_open.insert(axis.to_string(), (line, here));
+                }
+            }
             return false;
         };
         let everything = AXES.iter().map(|axis| axis.to_string()).collect();
@@ -1030,7 +1057,7 @@ impl<'a> Run<'a> {
         let mut same: Vec<&str> = Vec::new();
         let written_before = |axis: &str| !known.contains(axis);
         for axis in &axes {
-            let sources = self.in_force.stands(line, axis, self.selected);
+            let sources = self.in_force.stands(line, axis, self.selected, false);
             let sources = sources.filter(|sources| !sources.start);
             let here = path::position(&step.before, axis);
             let left = |at: &i64| {
@@ -1061,6 +1088,33 @@ impl<'a> Run<'a> {
         !moved
     }
 
+    /// A word added to a block that a loop of the selection runs again: on every pass the axis has
+    /// to stand where it stands on the first one.
+    fn settle_added(&mut self) {
+        for (li, axis, line, here) in std::mem::take(&mut self.added_open) {
+            let nothing = (i64::MAX, i64::MAX);
+            let sources = self.in_force.stands(line, &axis, nothing, false);
+            let top = self.selected.0 - self.outside_lines.len() as i64;
+            let left = |at: &i64| {
+                let place = usize::try_from(at - top).ok();
+                let positions = place.and_then(|at| self.above.get(at));
+                positions.and_then(|positions| path::position(positions, &axis).cloned())
+            };
+            let same = sources.is_some_and(|sources| {
+                !sources.start && sources.outside.iter().all(|at| left(at) == here)
+            });
+            if here.is_none() || !same {
+                let detail = format!("a move without {axis}");
+                let from = self.in_force.arrives(line, i64::MAX, i64::MAX);
+                if let Some(from) = from {
+                    self.elsewhere_from = self.in_force.origin(from);
+                    self.elsewhere.insert(axis);
+                }
+                self.refuse_start(li, &detail);
+            }
+        }
+    }
+
     /// The axes a block writes: the tool stands there on every way.
     fn settle_elsewhere(&mut self, step: &Step<'a>) {
         let above = step.line < self.selected.0 && !step.reads.is_empty();
@@ -1073,7 +1127,13 @@ impl<'a> Run<'a> {
             self.elsewhere_from = from;
             return;
         }
-        if self.elsewhere.is_empty() {
+        if step.line < self.selected.0 {
+            for axis in geom::skipped_axes(step) {
+                self.elsewhere_from = geom::written_at(step);
+                self.elsewhere.insert(axis);
+            }
+        }
+        if self.elsewhere.is_empty() || geom::may_not_run(step) {
             return;
         }
         for read in &step.reads {
@@ -1975,6 +2035,11 @@ impl<'a> Run<'a> {
         if !outside_now(self) {
             return Ok(());
         }
+        if self.moved_under.is_some() && geom::skip_mark(step) == self.moved_under {
+            // It runs only when the `/` block that has moved the tool to a shifted point did.
+            self.elsewhere.extend(geom::skipped_axes(step));
+            return Ok(());
+        }
         if let Some(outside) = self.outside.as_mut() {
             outside.retain(|axis| !step.unwritten.contains(axis));
         }
@@ -2036,6 +2101,15 @@ impl<'a> Run<'a> {
                 let names: String = missing.iter().cloned().collect();
                 self.refuse_start(li, &format!("a move without {}", names));
             }
+        }
+        if geom::may_not_run(step) {
+            // Passed over, the block leaves the tool at the start that the run does not move.
+            self.moved_under = geom::skip_mark(step);
+            for axis in geom::skipped_axes(step) {
+                self.elsewhere_from = geom::written_at(step);
+                self.elsewhere.insert(axis);
+            }
+            return Ok(());
         }
         self.outside = Some(BTreeSet::new());
         Ok(())
@@ -2169,6 +2243,12 @@ impl<'a> Run<'a> {
                 edits.push((near.start, near.start, format!("{}{}", written.text, gap)));
             }
             added.push((axis.clone(), written.text));
+        }
+        for (axis, _) in &added {
+            if let Some((line, here)) = self.passes_open.get(axis) {
+                let open = (li, axis.clone(), *line, here.clone());
+                self.added_open.push(open);
+            }
         }
         let line = &mut self.lines[li];
         line.axes.extend(added.iter().map(|(axis, _)| axis.clone()));
