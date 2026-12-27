@@ -37,7 +37,7 @@ import {
   type NumberEdit,
 } from './blockNumbering';
 import { dataEntryAfter, dataEntryOf, dataEntryStepOf } from './dataEntry';
-import { blockHeadReader } from './tokenizer';
+import { blockHeadReader, inBlockComment } from './tokenizer';
 
 /** Where Enter was pressed, as much as the rules need (1-based lines and UTF-16 columns, as Monaco). */
 export interface AutoNumberInput {
@@ -101,6 +101,8 @@ export function decideAutoNumber(input: AutoNumberInput, cp: CompiledProfile): A
   if (cp.profile.numbering?.keepEndNumber === true && isProgramEndLine(baseText, cp)) return PLAIN;
   // The new line would stand in a data entry: the cursor's line opens one, or is inside and does not end it.
   if (dataEntryAfter(read, line, cp)) return PLAIN;
+  // Or in a comment over several lines (D7.7): a number in it is text.
+  if (inBlockComment(read, line + 1, cp)) return PLAIN;
 
   const max = maxBlockNumber(cp);
   if (cp.profile.numbering?.mode === 'consecutive') {
@@ -170,6 +172,8 @@ function ceilingBelow(
   const last = Math.min(lineCount, line + AUTONUMBER_LOOKAHEAD);
   // The cursor's line does not end with the continuation marker (`decideAutoNumber` checked it).
   let prevContinues = false;
+  // Nor does it open a comment over several lines; the lines below may.
+  let prevComment = false;
   // Nor does it stand in a data entry, so the lines below start outside one.
   const rule = dataEntryOf(cp);
   let inData = false;
@@ -181,8 +185,9 @@ function ceilingBelow(
       if (step.inside) continue;
     }
     const tail = prevContinues || startsAsContinuation(text, cp);
-    const head = headOf(text, prevContinues);
+    const head = headOf(text, prevContinues, prevComment);
     prevContinues = head.continues;
+    prevComment = head.comment;
     if (tail || head.number === null) continue;
     const value = Number.parseInt(head.number, 10);
     return Number.isSafeInteger(value) && value >= base ? value : null;

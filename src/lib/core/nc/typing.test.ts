@@ -11,6 +11,7 @@ import { BUILTIN_PROFILE_JSON } from '$lib/data/profiles';
 import { compileProfile } from '$lib/core/profiles/compile';
 import type { CompiledProfile, Profile } from '$lib/core/profiles/types';
 import { expectWithin, fastest } from '../../../../tests/unit/helpers/budget';
+import { convertCase } from '$lib/core/transforms/convertCase';
 import { decideUppercase, isBlankLine, keepsCase, uppercaseOf, wouldJoinBlocks } from './typing';
 import type { JoinSelection, KeyInput, TypingSite } from './typing';
 
@@ -23,6 +24,7 @@ const okuma = profile('okuma-osp');
 const sinumerik = profile('sinumerik');
 const mill = profile('sinumerik-mill');
 const klartext = profile('heidenhain-klartext');
+const fagor = profile('fagor-8065');
 
 /** A site from `before|after` and the optional line above. */
 function site(marked: string, previousLine: string | null = null): TypingSite {
@@ -377,9 +379,90 @@ describe('wouldJoinBlocks', () => {
   });
 });
 
+describe('Fagor (D7.7)', () => {
+  it('writes capitals in code and in the words of a statement', () => {
+    expect(typeLtr(fagor, '|', 'n10 g1 x10 m3.s1')).toBe('N10 G1 X10 M3.S1');
+    expect(typeLtr(fagor, '|', '$if p1>2 $goto n90')).toBe('$IF P1>2 $GOTO N90');
+    expect(typeLtr(fagor, '|', '#cs on [1]')).toBe('#CS ON [1]');
+  });
+
+  it('leaves comments, texts and the name behind a call as typed', () => {
+    expect(typeLtr(fagor, '|', 'g0 (rough pass) x5 ; side m3')).toBe('G0 (rough pass) X5 ; side m3');
+    expect(typeLtr(fagor, '|', '#msg ["tool worn", p1]')).toBe('#MSG ["tool worn", p1]');
+    expect(typeLtr(fagor, 'LL |', 'slot_x5')).toBe('LL slot_x5');
+    // The name of a variable, alone and inside a word.
+    expect(typeLtr(fagor, 'V.P.|=5', 'len')).toBe('V.P.len=5');
+    expect(typeLtr(fagor, 'G1 X[V.P.|]', 'len')).toBe('G1 X[V.P.len]');
+    expect(typeLtr(fagor, 'G1 X[|]', 'p1*sin[p2]')).toBe('G1 X[P1*SIN[P2]]');
+  });
+
+  it('writes every word of a statement in capitals, to its last letter', () => {
+    const { keywords } = raw('fagor-8065').syntax as { keywords: string[] };
+    const statements = [...keywords, '#COMMENT BEGIN', '#COMMENT END'];
+    // `#CALL AX` and `#CALL SP` begin like the name of a subroutine: see below.
+    for (const word of statements.filter((word) => !/^#CALL (?:AX|SP)$/.test(word))) {
+      expect(typeLtr(fagor, '|', word.toLowerCase())).toBe(word);
+      expect(typeLtr(fagor, 'N10 |', word.toLowerCase())).toBe(`N10 ${word}`);
+    }
+    // In front of, inside and behind a statement that stands there.
+    expect(typeLtr(fagor, '|10 #COMMENT BEGIN', 'n')).toBe('N10 #COMMENT BEGIN');
+    expect(typeLtr(fagor, '#COMMENT |EGIN', 'b')).toBe('#COMMENT BEGIN');
+    expect(typeLtr(fagor, '#COMMENT BEGIN |', '(set up')).toBe('#COMMENT BEGIN (set up');
+  });
+
+  it('leaves the name behind a call as typed, also one that begins with AX or SP', () => {
+    for (const [typed, read] of [
+      ['#call axle', '#CALL axle'],
+      ['#mcall spin_1', '#MCALL spin_1'],
+      ['#pcall axle a1', '#PCALL axle A1'],
+      ['ll spindle', 'LL spindle'],
+      ['l axle', 'L axle'],
+      // The word may go on, so its letters stay as typed.
+      ['#call ax [x,y]', '#CALL ax [x,y]'],
+      ['#call sp', '#CALL sp'],
+    ]) expect(typeLtr(fagor, '|', typed)).toBe(read);
+    expect(typeLtr(fagor, '|', '#CALL AX')).toBe('#CALL AX');
+  });
+
+  it('leaves the end of a comment as typed: until its last letter it is text', () => {
+    let line = '';
+    for (const ch of '#comment end') {
+      const at = { ...site(`${line}|`), inComment: true };
+      const decision = decideUppercase(key(ch), [at], fagor, true);
+      line += decision.kind === 'type' ? decision.text : ch;
+    }
+    expect(line).toBe('#comment end');
+  });
+
+  it('keeps what Convert Case keeps, letter by letter', () => {
+    const ctx = { cp: fagor, codes: [], options: { case: 'upper' }, firstLine: 1, document: null } as never;
+    for (const [typed, read] of [
+      ['$if [V.P.Len>5] $goto n5', '$IF [V.P.Len>5] $GOTO N5'],
+      ['p1=[V.P.Len*2]', 'P1=[V.P.Len*2]'],
+      ['#msg ["Len %d",V.P.Len]', '#MSG ["Len %d",V.P.Len]'],
+      ['#rpt [n5,n7,V.P.Count]', '#RPT [n5,n7,V.P.Count]'],
+      ['#rpt [[Start],[End],2]', '#RPT [[Start],[End],2]'],
+      ['#exblk [g1 x[V.P.Len]]', '#EXBLK [g1 x[V.P.Len]]'],
+      ['$goto [Loop1]', '$GOTO [Loop1]'],
+      ['g1 x[V.P.Len+p1] yV.P.Wid', 'G1 X[V.P.Len+P1] YV.P.Wid'],
+    ]) {
+      expect(typeLtr(fagor, '|', typed)).toBe(read);
+      expect(convertCase.run([typed], ctx).lines, typed).toEqual([read]);
+    }
+    // Convert Case leaves the whole block with `x=` as it is and says so.
+    expect(typeLtr(fagor, '|', 'x=[V.P.Len]')).toBe('X=[V.P.Len]');
+  });
+
+  it('leaves the lines of a comment over several lines as typed', () => {
+    const inside = { ...site('set up by |'), inComment: true };
+    expect(decideUppercase(key('x'), [inside], fagor, true).kind).toBe('pass');
+    expect(decideUppercase(key('x'), [site('X10 |')], fagor, true)).toMatchObject({ kind: 'type', text: 'X' });
+  });
+});
+
 describe('the built-in profiles', () => {
   it('ask for both options on every control', () => {
-    for (const id of ['fanuc-gcode', 'fanuc-lathe', 'haas', 'mazak', 'mazak-t', 'brother', 'okuma-osp', 'okuma-osp-mill', 'sinumerik', 'sinumerik-mill', 'heidenhain-klartext', 'heidenhain-iso']) {
+    for (const id of ['fanuc-gcode', 'fanuc-lathe', 'haas', 'mazak', 'mazak-t', 'brother', 'okuma-osp', 'okuma-osp-mill', 'sinumerik', 'sinumerik-mill', 'heidenhain-klartext', 'heidenhain-iso', 'fagor-8065']) {
       expect(raw(id).editing, id).toMatchObject({ forceUppercase: true, preventLineJoin: true });
     }
   });

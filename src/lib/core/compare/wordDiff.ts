@@ -49,7 +49,7 @@
 // and get no word marks. While word marks show, Monaco's own character marks inside a changed
 // line are not drawn, so the two kinds never stack.
 
-import { tokenizeLine } from '$lib/core/nc/tokenizer';
+import { stateAbove as stateOfLine, tokenizeLine } from '$lib/core/nc/tokenizer';
 import type { LineState, NcToken } from '$lib/core/nc/types';
 import type { CompiledProfile } from '$lib/core/profiles/types';
 
@@ -661,7 +661,7 @@ export function* wordMarkPairs(
   o: { ignoreCase?: boolean } = {},
 ): Generator<PairMarks> {
   const stateAbove = (side: PairSide, first: number): LineState | undefined =>
-    first > 1 ? tokenizeLine(side.line(first - 1), side.cp).state : undefined;
+    stateOfLine((n) => side.line(n), first, side.cp);
   for (const block of blocks) {
     const count = Math.min(
       lineCount(block.originalStartLineNumber, block.originalEndLineNumber),

@@ -62,8 +62,9 @@ function referenceRenumbering(
         const digits = digitsOf(next);
         if (digits !== at.text) {
           if (edits.length >= maxLines) return { ok: false, reason: 'tooMany' };
-          const digitsStart = at.end - at.text.length;
-          edits.push({ line, startColumn: digitsStart + 1, endColumn: at.end + 1, text: digits });
+          // D7.7: the number ends in front of the mark of a jump target (`N90:`).
+          const digitsStart = at.end - (at.mark?.length ?? 0) - at.text.length;
+          edits.push({ line, startColumn: digitsStart + 1, endColumn: digitsStart + at.text.length + 1, text: digits });
         }
         next++;
       }

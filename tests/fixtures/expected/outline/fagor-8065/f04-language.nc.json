@@ -1,0 +1,9 @@
+{
+  "profile": "fagor-8065",
+  "items": [
+    {"kind":"program","line":1,"text":"%LANGUAGE","endLine":37},
+    {"kind":"comment","line":2,"text":"WRITTEN FOR GEDIT: statements, variables and stored texts"},
+    {"kind":"tool","line":6,"text":"T6","tool":"6","endLine":37},
+      {"kind":"end","line":36,"text":"M30"}
+  ]
+}

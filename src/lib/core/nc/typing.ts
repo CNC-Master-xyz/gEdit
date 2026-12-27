@@ -12,14 +12,17 @@
 // previous line is tokenized for the one bit of state the tokenizer carries (a Klartext line
 // that ends with `~`; it depends on that line alone).
 //
+// Where the profile sets `syntax.keepNameCase` (Fagor, D7.7) labels and variables are kept too.
+//
 // Line joins. Backspace in column 1 and Delete at the end of a line join two blocks, which
 // on a control is a different program. Both are refused for an empty selection and give a
 // hint, with or without a word-delete chord (Ctrl, Alt, Cmd); a selection that contains a line
 // break is deleted as usual.
 
 import type { CompiledProfile } from '$lib/core/profiles/types';
-import { tokenizeLine } from './tokenizer';
-import type { TokenKind } from './types';
+import { commentStatementAt, tokenizeLine } from './tokenizer';
+import { variableNamesIn } from './variableNames';
+import type { LineState, TokenKind } from './types';
 
 /** The token kinds whose text is never upper-cased (AD-30). */
 export const KEPT_KINDS: ReadonlySet<TokenKind> = new Set<TokenKind>(['comment', 'string', 'text']);
@@ -72,6 +75,14 @@ export interface TypingSite {
   before: string;
   after: string;
   previousLine: string | null;
+  /** D7.7: the line stands in a comment over several lines (`inBlockComment`), so all of it is text. */
+  inComment?: boolean;
+}
+
+/** The state the site's line begins in, for the tokenizer. */
+export function stateOfSite(site: TypingSite, cp: CompiledProfile): LineState | undefined {
+  if (site.inComment === true) return { continuation: false, comment: true };
+  return site.previousLine === null ? undefined : tokenizeLine(site.previousLine, cp).state;
 }
 
 /**
@@ -81,14 +92,26 @@ export interface TypingSite {
  */
 export function keepsCase(site: TypingSite, ch: string, cp: CompiledProfile): boolean {
   const line = site.before + ch + site.after;
-  const prev = site.previousLine === null ? undefined : tokenizeLine(site.previousLine, cp).state;
+  const prev = stateOfSite(site, cp);
   const at = site.before.length;
+  if (site.inComment !== true) {
+    // D7.7: with its last letter `#COMMENT BEGIN` turns into a comment, and is a statement still.
+    const statement = commentStatementAt(line, cp);
+    if (statement !== null && at >= statement.start && at < statement.end) return false;
+  }
   const kept = keptAt(line, at, cp, prev);
   if (kept) return true;
+  // D7.7: `#CALL ax` may still become `#CALL axle`: a word that was a name goes on as one.
+  if (cp.profile.syntax?.keepNameCase === true && isText(site.before + site.after, at - 1, cp, prev)) return true;
   // A program name typed left to right is not closed yet (`M98 <sub_a`); it is one as soon as
   // its closing character follows, so the letter is read as if that were typed behind it.
   const closer = programNameCloser(cp);
   return closer !== null && keptAt(site.before + ch + closer + site.after, at, cp, prev);
+}
+
+/** Is the character at `at` of `line` in a name the control keeps as written (the token kind `text`)? */
+function isText(line: string, at: number, cp: CompiledProfile, prev: LineState | undefined): boolean {
+  return tokenizeLine(line, cp, prev).tokens.some((token) => token.kind === 'text' && token.start <= at && at < token.end);
 }
 
 /** Is the character at `at` of `line` in a token whose case the control keeps? */
@@ -96,11 +119,21 @@ function keptAt(line: string, at: number, cp: CompiledProfile, prev: ReturnType<
   for (const token of tokenizeLine(line, cp, prev).tokens) {
     if (token.start > at) break;
     if (token.end > at) {
+      if (cp.profile.syntax?.keepNameCase === true) {
+        if (NAME_KINDS.has(token.kind)) return true;
+        if (token.kind === 'word' && variableNamesIn(token.text, cp).some(({ start, end }) => token.start + start <= at && at < token.start + end)) return true;
+      }
       return KEPT_KINDS.has(token.kind) || inQuotes(line, token.start, at, cp) || isProgramName(token.text, cp);
     }
   }
   return false;
 }
+
+/**
+ * D7.7 (`syntax.keepNameCase`): a label, a variable, and a bracket that stands on its own (`$GOTO [Loop1]`,
+ * `$IF [V.P.Len>5]`), the same tokens Convert Case keeps. The formula in `X[P1*2]` is code like the word itself.
+ */
+const NAME_KINDS: ReadonlySet<TokenKind> = new Set<TokenKind>(['label', 'variable', 'expression']);
 
 /**
  * Owner decision of 2026-10-09 (M13 review NC-7): a program **name** in place of a number

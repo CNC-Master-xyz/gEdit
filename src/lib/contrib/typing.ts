@@ -60,6 +60,7 @@ import type { JoinSelection, KeyInput, TypingSite } from '$lib/core/nc/typing';
 import { decideTyping } from '$lib/core/nc/autoSpace';
 import { blockBaseLine, decideAutoNumber, type AutoNumberRefusal } from '$lib/core/nc/autoNumber';
 import { blockNumberLabel } from '$lib/core/nc/blockNumbering';
+import { inBlockComment } from '$lib/core/nc/tokenizer';
 import type { CompiledProfile } from '$lib/core/profiles/types';
 import { editor } from '$lib/monaco/editorService';
 import { getMonaco } from '$lib/monaco/setup';
@@ -209,7 +210,7 @@ function isEmpty(s: TypingSelection): boolean {
 }
 
 /** The text around a selection, or null when one of the lines it reads is too long to tokenize per key. */
-function siteOf(model: TypingModel, s: TypingSelection): TypingSite | null {
+function siteOf(model: TypingModel, s: TypingSelection, cp: CompiledProfile): TypingSite | null {
   const above = s.startLineNumber - 1;
   if (
     model.getLineLength(s.startLineNumber) > MAX_TYPING_LINE ||
@@ -222,6 +223,7 @@ function siteOf(model: TypingModel, s: TypingSelection): TypingSite | null {
     before: model.getLineContent(s.startLineNumber).slice(0, s.startColumn - 1),
     after: model.getLineContent(s.endLineNumber).slice(s.endColumn - 1),
     previousLine: above >= 1 ? model.getLineContent(above) : null,
+    inComment: inBlockComment((line) => model.getLineContent(line), s.startLineNumber, cp),
   };
 }
 
@@ -351,13 +353,14 @@ export function handleKey(
   if (!uppercase && !autoSpace) return false;
   // An upper-case key needs nothing from upper-case typing alone: no line is read for it.
   if (!autoSpace && k.key.toUpperCase() === k.key) return false;
+  const cp = deps.effective(id).cp;
   const sites: TypingSite[] = [];
   for (const s of selections) {
-    const site = siteOf(model, s);
+    const site = siteOf(model, s, cp);
     if (site === null) return false;
     sites.push(site);
   }
-  const decision = decideTyping(k, sites, deps.effective(id).cp, { uppercase, autoSpace }, composing);
+  const decision = decideTyping(k, sites, cp, { uppercase, autoSpace }, composing);
   if (decision.kind === 'pass') return false;
   if (decision.kind === 'type') {
     e.preventDefault();

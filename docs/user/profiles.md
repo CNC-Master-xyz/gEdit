@@ -1,12 +1,12 @@
 # Your own profiles and code files
 
-The twelve [dialect profiles](dialects.md) that come with gEdit cover the controls. They do
+The thirteen [dialect profiles](dialects.md) that come with gEdit cover the controls. They do
 not cover **your shop**: the folder where lathe 2's programs land, the step your post
 numbers in, the M codes your machine builder added to a control, the way you want a
 dialect to behave while you type. For that you can write two kinds of small files of your
 own:
 
-- a **profile**, which starts from one of the twelve (or from another profile of yours) and
+- a **profile**, which starts from one of the thirteen (or from another profile of yours) and
   changes only what differs;
 - a **code file**, which adds your own G and M codes, with a short description each, to the
   hover help and the completion list.
@@ -17,7 +17,7 @@ can copy them to another computer.
 
 ## In brief
 
-- A **profile** starts from one of the twelve dialects (or from another profile of yours) and changes only what differs: the folder or extension its programs come in, the numbering step, the typing options, colours.
+- A **profile** starts from one of the thirteen dialects (or from another profile of yours) and changes only what differs: the folder or extension its programs come in, the numbering step, the typing options, colours.
 - A **code file** adds your own G and M codes, with a description each, to the hover and the completion. It can hold your templates too.
 - A profile describes how a program is **written**. How a control **reads** it (what `X50` is worth, the G-code system) belongs in a [machine configuration](machines.md).
 - Manage them on **Settings ▸ Profiles**: new, edit in a form with a live preview, import, export, and **Test Profile on Document**, which shows what every rule finds in the open program.
@@ -116,7 +116,7 @@ lists three things:
   quieter line and is not counted as a problem. A row lists at most 50 problems and 50 notes,
   and says how many more there are.
 - **Your code files** — the same for `codes/`.
-- **Built-in profiles** — the twelve, for reference. Their rows only offer **New profile from
+- **Built-in profiles** — the thirteen, for reference. Their rows only offer **New profile from
   this…**.
 
 | Button | What it does |
@@ -177,7 +177,7 @@ finished profile:
 | `id` | The profile's identity. Lower case, no spaces, **different from the id of every built-in profile** and from that of every other profile of yours. It is what a [machine configuration](machines.md) refers to, so do not change it later |
 | `name`, `shortName` | What the dialect picker calls the profile, and what the status bar shows (`Lathe 2`). Both are yours to choose, and a profile that starts from another must give its own — it cannot inherit them |
 | `version` | Leave it at `1` |
-| `extends` | The profile this one starts from: one of the twelve (`fanuc-gcode`, `haas`, `mazak`, `brother`, `fanuc-lathe`, `mazak-t`, `heidenhain-klartext`, `heidenhain-iso`, `okuma-osp`, `okuma-osp-mill`, `sinumerik`, `sinumerik-mill`) or another file of yours. A chain may be four profiles long |
+| `extends` | The profile this one starts from: one of the thirteen (`fanuc-gcode`, `haas`, `mazak`, `brother`, `fanuc-lathe`, `mazak-t`, `heidenhain-klartext`, `heidenhain-iso`, `fagor-8065`, `okuma-osp`, `okuma-osp-mill`, `sinumerik`, `sinumerik-mill`) or another file of yours. A chain may be four profiles long |
 | `codes` | Which set of G and M codes the hover and the completion read. Left out, the profile uses its parent's. Here it names the code file `shop-lathe` from the [next section](#a-set-of-your-own-with-an-m-code-table) |
 | `detect` | How a program comes to be read with this profile: [below](#when-your-profile-is-used) |
 | `numbering` | The renumbering defaults: here the first block is `N5` and the step 5. Everything not written here stays as the parent has it (skipped lines, the limit, jumps that follow a renumber) |
@@ -239,7 +239,7 @@ replaces the parent's whole.
 |---|---|
 | `references[].trigger`, `.addresses` | The pattern a line must match, and the addresses on it whose values are block numbers (as before) |
 | `references[].rewrite` | `false`: the value is reported and never rewritten |
-| `references[].program` | Whose block the value names: `own` (the program the line stands in; the default), `called` (the program the same line calls) or `caller` (the program that calls the one the line stands in) |
+| `references[].program` | Whose block the value names: `own` (the program the line stands in; the default), `called` (the program the same line calls) or `caller` (the program that calls the one the line stands in). `file` is `own` for a value whose block may also stand in another part of the file (Fagor `#ABORT`): Check Program does not miss that block, and Renumber refuses when only another part has it |
 | `calls[].trigger`, `.address` | A line that matches calls a program; the program is the number in this address (or a program name such as `<SHAFT_T12>`) |
 | `calls[].maxDigits` | Up to this many digits the value is the program number; a longer value without the repeat word is a repeat count followed by a program number of this many digits (Fanuc `M98 P21010` is `O1010` twice, with `4`) |
 | `calls[].repeatAddress` | The address that holds the repeat count (`L`); with it, a longer program number is read whole |
@@ -288,7 +288,7 @@ whether it carries the group the field needs). The rarely used fields are behind
   not save.
 - **Live preview.** To the right of the fields a small read-only editor shows a short sample
   program written for this editor, of the profile's dialect and machine type (milling or turning;
-  one for each of ISO, Heidenhain DIN/ISO, Klartext, Okuma and Sinumerik). It is coloured with the profile **as you are
+  one for each of ISO, Heidenhain DIN/ISO, Klartext, Okuma, Sinumerik and Fagor). It is coloured with the profile **as you are
   changing it**: change the comment mark, a block-number letter or a colour and the sample follows
   within a third of a second. The sample writes its comment, block numbers and block skip the
   way the profile does. If what you typed is not valid, the preview keeps the last version that
@@ -362,7 +362,7 @@ list of entries.
 
 | The file is called | It is | |
 |---|---|---|
-| The name of a built-in set — `fanuc`, `haas`, `mazak`, `brother`, `fanuc-lathe`, `fanuc-lathe-b`, `mazak-t`, `okuma`, `okuma-mill`, `sinumerik`, `heidenhain`, `heidenhain-iso` | An **addition** to that set | Its entries are laid over the built-in ones, for the profile that reads the set and for every profile that starts from it. It does not say `extends` |
+| The name of a built-in set — `fanuc`, `haas`, `mazak`, `brother`, `fanuc-lathe`, `fanuc-lathe-b`, `mazak-t`, `okuma`, `okuma-mill`, `sinumerik`, `heidenhain`, `heidenhain-iso`, `fagor-8065` | An **addition** to that set | Its entries are laid over the built-in ones, for the profile that reads the set and for every profile that starts from it. It does not say `extends` |
 | Any other name (`shop-lathe`) | A **set of its own** | It starts from the set named in `extends` (which it must say) and adds its own entries. A profile uses it by naming it in `codes` |
 
 In both, **`dialect` must be the file name without `.json`**. gEdit offers the right
@@ -440,6 +440,7 @@ used.
 | `params` | The words the code takes: a list of `{ "address": "P", "label": "…" }`, with `"required": true`, `"min"` and `"max"` where they apply. `"unit": "count"` says the value is shown and kept exactly as written, never converted, and is a whole number (a repeat count, a block number); add `"decimals": true` when such a value is a real number all the same (an angle or a direction component such as the `I`, `J`, `K` of `G68.2`), so the inspector and the cycle form accept `45.5`. `decimals` without `"unit": "count"` is reported. `"unit": "feed"` says the word is a feed rate (the `F` of a drilling cycle, the plunging feed `Q206` of a Klartext cycle): Scale feed rates lists such a cycle feed as left unchanged, and a word is only a feed where its code says so — the label is never read for it. The value is still read in the feed unit in force. On a cycle written in two blocks, `"block": 1` or `"block": 2` says which block a word belongs to ([below](#cycles-written-in-two-blocks)) |
 | `blocks` | `2` for a cycle written in two blocks with the same code, such as the lathe's `G71` and `G76` |
 | `ownWords` | A list of addresses, such as `["F"]`: words of those addresses written **behind** the code in its block belong to the code itself and are not ordinary values. The built-in Klartext set uses it for the `F` of `M128`, `M140`, `PLANE …` and cycle 19, which is a feed for that function only, and the Sinumerik sets for the `S` of `M19`; Scale Feed and Scale Spindle Speeds leave such a word as written, the tool list does not count it as a feed, and the inspector's state, the hover and the state scripts read keep showing the feed of the path |
+| `ownWordsBefore` | `true` when the words of `ownWords` belong to the code also where they stand **in front of** it on its line. Only for a code whose manual says so: the Fagor set uses it for `M19` (`S45 M19`, where `S` is the angle) and for the `F` of `G36` and `G39` |
 | `call` | `true` says the code runs another program, or a section of this one, and comes back (Fanuc `G65`, `G66`, Klartext `CALL LBL`, `CALL PGM`, Sinumerik `CALL`, Okuma `CALL`). Address arithmetic refuses a block of such a code that writes a chosen address with a number, because the called program may read it as a position; Expand Drilling Cycles refuses such a block while a cycle is in force, and the time estimate leaves it out. A code that starts a cycle (`sets.cycle`) is never read as a call. The Sinumerik hole patterns `HOLES1`, `HOLES2` and `CYCLE801` carry `call`, because they run the modal cycle at positions that are not written in the program |
 | `blockFeed` | `true` says the `F` word of a block with this code is the feed of that block only (Klartext `CYCL CALL POS X… Y… Z… F300`: the feed of the move to the point). The block after it runs at the feed that was in force before the block. The built-in Klartext set uses it for `CYCL CALL POS` |
 | `verify` | `true` marks an entry you are not sure about: it is kept out of the hover and marked in the completion list, as the built-in "not verified yet" entries are |
@@ -614,6 +615,24 @@ The form shows them as advanced settings.
 | `syntax.maxLoopNumber` | The highest number that `DO` and `END` may have, 127 on a Mazak. Without it Check Program accepts 1, 2 and 3 |
 | `numbering.keepEndNumber` | `true`: the block that closes the program (`program.end`) keeps its number when the blocks are renumbered, for a control that knows its last block by the number |
 
+## Statements, jump marks and stored texts
+
+These members exist for [Fagor](dialects.md#fagor-cnc-8065-and-8070), and a profile of yours can use
+them too. All are off when they are not written.
+
+| Member | |
+|---|---|
+| `syntax.blockComment` | `{ "start": "…", "end": "…" }`: a comment over several lines, written with two marks at the start of a block (`#COMMENT BEGIN`, `#COMMENT END`). Every command takes the lines from the first mark to the second for comment |
+| `syntax.statements` | A pattern for statement words that start with a sign (`#NAME`, `$NAME`), also ones the code help does not know. Such a word is read in one piece |
+| `syntax.codeSuffix` | `{ "address": "M", "pattern": "…" }`: what may stand behind a code with a point, such as the spindle in `M3.S1`. The code is then read as `M3` |
+| `syntax.stringEscape` | One character that puts a quote into a text in quotes (`"SAY \"GO\""`) |
+| `syntax.macros` | A pattern with the groups `name` and `text` for a stored text (`#DEF "NAME"="…"`). A string that stands in a block is then code, and Renumber looks into it |
+| `syntax.blockNumber.targetMark` | One character behind a block number that marks a place to jump to: `:` in `N90:`. Renumber keeps it, and `N90` and `N90:` are two blocks |
+| `syntax.keepNameCase` | `true`: Convert Case and the upper case while you type leave labels, variables, names and a bracket that stands on its own (`[Loop1]`, `[V.P.Len>5]`) as written |
+| `syntax.speedsUnread` | `true` when gEdit cannot tell which words are spindle speeds. Scale Spindle Speeds then refuses the program and says why |
+| `numbering.references[].inBrackets` | `true` when the block numbers of this jump stand in square brackets behind the word (`#RPT [N30,N40]`) |
+| `numbering.refuse` | Patterns for lines that name a block in a way gEdit does not follow. Renumber and Remove Block Numbers then change nothing and name the line |
+
 ## Data entry: where N is not a block number
 
 On a Fanuc control the lines between `G10 L52` and `G11` write parameters, and `N` is the
@@ -725,7 +744,7 @@ it: the machine arrives, but it cannot be used until the profile is there.
 
 - It is **data**. It describes how a program is written; it cannot run code. A computation
   over a program is a [script](scripts.md).
-- It starts from one of the twelve dialects. It can change how that dialect's lines are
+- It starts from one of the thirteen dialects. It can change how that dialect's lines are
   recognised, numbered and explained, but a control gEdit knows nothing about is still read
   by the closest dialect ([Other controls](dialects.md#other-controls)).
 - It describes the **program**, not the machine. Number reading, G-code systems and

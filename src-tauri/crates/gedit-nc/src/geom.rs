@@ -1713,6 +1713,7 @@ pub fn synthetic(
         value: literal,
         incremental: false,
         index: None,
+        mark: None,
     }
 }
 
@@ -3065,6 +3066,7 @@ pub fn write_added_in(
         value: token.value.clone(),
         incremental: token.incremental,
         index: token.index.clone(),
+        mark: None,
     };
     let role = WordRole {
         token: made,

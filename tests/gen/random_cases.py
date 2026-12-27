@@ -133,6 +133,7 @@ OWN = {
     "okuma-osp-mill": ["okuma-osp-mill"],
     "sinumerik": ["sinumerik"],
     "sinumerik-mill": ["sinumerik-mill", "sinumerik"],
+    "fagor-8065": ["fagor-8065"],
 }
 
 

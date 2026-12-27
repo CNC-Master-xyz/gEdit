@@ -84,8 +84,11 @@ function codeFingerprint(tokens: NcToken[]): string {
 }
 
 /** True when a single space may go between `before` and `after`, which touch. */
-function allowed(before: NcToken, after: NcToken): boolean {
+function allowed(before: NcToken, after: NcToken, cp: CompiledProfile): boolean {
   if (!CAN_PRECEDE.has(before.kind) || !CAN_FOLLOW.has(after.kind)) return false;
+  // D7.7: the function of a formula keeps its bracket (`P1=SIN[30]`) where the statements of the
+  // language have a sign in front of them (`#MSG["DONE"]`), which get the space.
+  if (cp.profile.syntax.statements !== undefined && before.kind === 'keyword' && after.kind === 'expression' && /^[A-Z]/i.test(before.text)) return false;
   // `X10.,R1.`: the comma-prefixed word belongs to the value in front of it (lathe corner
   // radius and chamfer), so no space is pushed between them.
   if (after.address !== undefined && after.address.startsWith(',')) return false;
@@ -138,7 +141,7 @@ export const insertSpaces: TransformDef = {
       for (let k = 1; k < tokens.length; k++) {
         const before = tokens[k - 1];
         const after = tokens[k];
-        if (before.end === after.start && allowed(before, after)) offsets.push(after.start);
+        if (before.end === after.start && allowed(before, after, ctx.cp)) offsets.push(after.start);
       }
       if (offsets.length === 0) {
         out[i] = line;

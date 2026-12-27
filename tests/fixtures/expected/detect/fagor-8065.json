@@ -1,0 +1,19 @@
+{
+  "note": [
+    "Expected profile detection for tests/fixtures/nc/fagor-8065 (plan D7.7). One file per folder under",
+    "tests/fixtures/nc, read by src/lib/core/profiles/detect.test.ts; what the marks decide is in",
+    "src/lib/data/profiles/fagor-8065.test.ts.",
+    "Only a word that no other shipped language writes opens a program as Fagor. f01 is a plain program without",
+    "one: it opens where such a program opened before the dialect was added, and the profile is set by hand."
+  ],
+  "fixtures": {
+    "nc/fagor-8065/f01-plate.nc": "sinumerik-mill",
+    "nc/fagor-8065/f02-jumps.nc": "fagor-8065",
+    "nc/fagor-8065/f03-comments.nc": "fagor-8065",
+    "nc/fagor-8065/f04-language.nc": "fagor-8065",
+    "nc/fagor-8065/f05-frames.nc": "fagor-8065",
+    "nc/fagor-8065/f06-calls.nc": "fagor-8065",
+    "nc/fagor-8065/f07-inch-no-numbers.nc": "fagor-8065",
+    "nc/fagor-8065/f08-words.nc": "fagor-8065"
+  }
+}

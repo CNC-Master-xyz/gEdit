@@ -30,6 +30,21 @@ function variant(id: string, numbering: Partial<Profile['numbering']>): Compiled
 
 const numbered = (text: string, number: number) => ({ kind: 'number', text, number, shifts: [] });
 
+describe('Fagor (D7.7)', () => {
+  const FAGOR = cpOf('fagor-8065');
+
+  it('continues behind a jump target, without the colon of the target', () => {
+    expect(enter(['N90: G1 X10'], 1, FAGOR)).toEqual(numbered('N100 ', 100));
+  });
+
+  it('numbers no line of a comment over several lines', () => {
+    const lines = ['N10 G90', 'N20 #COMMENT BEGIN', 'N30 T9 M6', 'N40 #COMMENT END', ''];
+    expect(enter(lines, 2, FAGOR)).toEqual({ kind: 'plain' });
+    expect(enter(lines, 3, FAGOR)).toEqual({ kind: 'plain' });
+    expect(enter(lines, 4, FAGOR)).toEqual(numbered('N50 ', 50));
+  });
+});
+
 describe('free numbering (X26)', () => {
   it('Enter after N120 G1 X5. starts N130 (the profile step, prefix, one blank)', () => {
     expect(enter(['N120 G1 X5.'], 1, FANUC)).toEqual(numbered('N130 ', 130));

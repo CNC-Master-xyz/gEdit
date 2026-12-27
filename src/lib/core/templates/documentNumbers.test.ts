@@ -27,9 +27,28 @@ describe('documentNumbers equals the tokenizer reading', () => {
       for (const line of randomLines(5, 1500)) same([line], cp, `${name}: ${JSON.stringify(line)}`);
       // The generator reaches what the scan is about (a profile without block numbers finds none).
       if (cp.profile.numbering?.mode !== 'consecutive') expect(blocks).toBeGreaterThan(100);
-      if (cp.re.references.length > 0 && cp.profile.numbering?.mode !== 'consecutive') expect(referenced).toBeGreaterThan(5);
+      // Fagor has lines of its own in the next test.
+      if (cp.re.references.length > 0 && cp.profile.numbering?.mode !== 'consecutive' && name !== 'fagor-8065') expect(referenced).toBeGreaterThan(5);
     });
   }
+
+  // D7.7: the general lines hold no Fagor jump, so the profile gets lines of its own: the colon of a
+  // target, the brackets of a repeat and a comment over several lines.
+  it('fagor-8065: random programs with its own jumps', () => {
+    const cp = cpOf('fagor-8065');
+    const next = random(77);
+    const pick = (list: readonly string[]): string => list[Math.floor(next() * list.length)];
+    const number = (): string => String(1 + Math.floor(next() * 40));
+    const words = (): string =>
+      pick(['G1 X10', `$GOTO N${number()}`, `$IF P1==5 $GOTO N${number()}:`, `#RPT [N${number()},N${number()},3]`, `#RPT[N${number()},N${number()}]`, `#ABORT N${number()}`, '#ABORT OFF', '[N7] X1', '$GOTO [N7]', `#MSG ["$GOTO N${number()}"]`, `LL N${number()}`, `X5 ; $GOTO N${number()}`, '#COMMENT BEGIN', '#COMMENT END', `$GOTO N[P1]`, `#EXBLK [N${number()} X1]`]);
+    let referenced = 0;
+    for (let p = 0; p < 400; p++) {
+      const lines = Array.from({ length: 1 + Math.floor(next() * 40) }, () => `${pick(['', '/', '/ '])}${pick(['', `N${number()} `, `N${number()}: `, `N${number()}:`])}${words()}`);
+      same(lines, cp, `program ${p}: ${JSON.stringify(lines)}`);
+      referenced += documentNumbersByTokens(lines, cp).referenced.size;
+    }
+    expect(referenced).toBeGreaterThan(1000);
+  });
 
   it('the fixture programs, each read with every built-in profile', () => {
     const profiles = profilesToRead().slice(0, 6);

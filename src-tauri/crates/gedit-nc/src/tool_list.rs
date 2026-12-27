@@ -118,6 +118,9 @@ pub struct Spec {
     lathe: bool,
     /// Klartext `{'FU': 'per-rev'}`: a word that says what unit its own value is in.
     feed_unit_words: HashMap<String, String>,
+    /// The control's own code for a feed mode whose name here is another control's: Fagor `G93`
+    /// for the travel time that is `G931` elsewhere.
+    mode_codes: HashMap<String, String>,
     description: String,
     drop_leading_zeros: bool,
     collapse_offset_digits: bool,
@@ -227,6 +230,7 @@ impl Spec {
             tool_from_last,
             lathe: modal::machine_type_of(profile) == "lathe",
             feed_unit_words,
+            mode_codes: HashMap::new(),
             description,
             drop_leading_zeros,
             collapse_offset_digits: tool_list.get("collapseOffsetDigits").is_true(),
@@ -921,6 +925,25 @@ enum Owner {
     Other(usize),
 }
 
+/// D7.7: which of `lines` stand in a comment over several lines, one that opened above the
+/// selection included. Empty where the dialect has no such comment.
+fn commented_lines(lines: &[&str], preceding: Option<&[&str]>, cp: &CompiledProfile) -> Vec<bool> {
+    if !lex::has_block_comments(cp) {
+        return Vec::new();
+    }
+    let above = preceding.unwrap_or(&[]);
+    let mut inside = false;
+    let mut found = Vec::with_capacity(lines.len());
+    for (i, line) in above.iter().chain(lines).enumerate() {
+        if i >= above.len() {
+            found.push(inside);
+        }
+        let chars: Vec<char> = line.chars().collect();
+        inside = lex::comment_step_of(&chars, cp).unwrap_or(inside);
+    }
+    found
+}
+
 /// Walks the program once. Answers the rows in order of first use, the findings, how many
 /// tool changes carried no tool number at all, and how many tool words were seen anywhere.
 #[allow(clippy::too_many_arguments)]
@@ -934,7 +957,29 @@ fn build(
     line_numbers: Option<&[i64]>,
     listed_in: Option<&[&str]>,
 ) -> Built {
-    let marks: Vec<Option<Mark>> = lines.iter().map(|line| classify(line, cp, spec)).collect();
+    // D7.7: nothing in a comment over several lines says anything about a tool.
+    let commented = commented_lines(lines, preceding, cp);
+    let closes = |line: &str| {
+        let chars: Vec<char> = line.chars().collect();
+        lex::comment_step_of(&chars, cp) == Some(false)
+    };
+    let in_comment = |i: usize| commented.get(i).copied().unwrap_or(false);
+    let marks: Vec<Option<Mark>> = lines
+        .iter()
+        .enumerate()
+        .map(|(i, line)| {
+            if in_comment(i) && !closes(line) {
+                return None;
+            }
+            let chars: Vec<char> = line.chars().collect();
+            match lex::comment_step_of(&chars, cp) {
+                None => classify(line, cp, spec),
+                // The statement that opens or closes the comment is no comment of the program.
+                Some(true) => None,
+                Some(false) => classify(&lex::mask_chars(&chars, cp), cp, spec),
+            }
+        })
+        .collect();
 
     let mut rows: Vec<Row> = Vec::new();
     let mut by_key: HashMap<String, usize> = HashMap::new();
@@ -982,6 +1027,7 @@ fn build(
         let mut above = FeedModeTracker::with_entries(Rc::clone(codes));
         let mut above_state: Option<LineState> = None;
         for text in preceding {
+            let commented = above_state.is_some_and(|state| state.comment);
             let (above_tokens, next) = lex::tokenize_line(text, cp, above_state);
             above_state = Some(next);
             above.update(&above_tokens, lex::continues_block(text, cp));
@@ -993,7 +1039,7 @@ fn build(
                 written.iter().map(|(entry, _)| *entry),
                 0,
             );
-            if modal::program_start_of(text, cp).is_some() {
+            if !commented && modal::program_start_of(text, cp).is_some() {
                 programs += 1;
             }
         }
@@ -1041,7 +1087,7 @@ fn build(
                 block_line.written.iter().map(|(entry, _)| *entry),
                 number_line,
             );
-            if let Some(start) = modal::program_start_of(line, cp) {
+            if let Some(start) = modal::program_start_of(line, cp).filter(|_| !in_comment(i)) {
                 programs += 1;
                 if programs > 1 {
                     // M13 (NC-4): a program after the first runs with the tool of whatever
@@ -1737,7 +1783,9 @@ fn findings_of(row: &Row, spec: &Spec) -> Vec<Finding> {
             format!(
                 "the feed of {} is in {}, not {}",
                 blocks_text(count),
-                reason.split_once(':').map_or("", |(_, mode)| mode),
+                reason.split_once(':').map_or("", |(_, mode)| {
+                    spec.mode_codes.get(mode).map_or(mode, String::as_str)
+                }),
                 unit_text(row.feed_unit.as_deref().unwrap_or("per-minute")).unwrap_or("per minute"),
             )
         };
@@ -1814,6 +1862,26 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         Some(units) if surface_unit(units).is_some() => units.to_string(),
         _ => "mm".to_string(),
     };
+    let written_as = |mode: &str| {
+        let unit = unit_of_mode(mode)?;
+        let named = |name: &str| {
+            codes
+                .iter()
+                .any(|entry| entry.json.get("code").as_str() == Some(name))
+        };
+        (!named(mode)).then_some(())?;
+        codes
+            .iter()
+            .find(|entry| entry.sets.text("feedUnit") == Some(unit))?
+            .json
+            .get("code")
+            .as_str()
+            .map(str::to_string)
+    };
+    spec.mode_codes = ["G93", "G94", "G95", "G931"]
+        .into_iter()
+        .filter_map(|mode| Some((mode.to_string(), written_as(mode)?)))
+        .collect();
     // The lines above a selection, when the context carries all of them.
     let preceding = &setup.scope.preceding;
     let line_refs: Vec<&str> = lines.iter().map(String::as_str).collect();

@@ -17,7 +17,8 @@
 // fails the test, so the list cannot go stale.
 //
 // The grammar is stateless line by line, the tokenizer is not for the one thing a Klartext
-// block can carry over (`~`); lines that continue the one above are left out.
+// block can carry over (`~`); lines that continue the one above are left out. A line inside a
+// comment over several lines (Fagor `#COMMENT BEGIN`, D7.7) is read in the state of the grammar for it.
 
 import { describe, expect, it } from 'vitest';
 import { monarchRun, rolePerChar } from './monarchSim';
@@ -201,7 +202,7 @@ function compare(dialect: Dialect): { mismatches: Mismatch[]; waived: Map<string
   for (const { line, prev } of corpus(dialect)) {
     if (prev?.continuation === true) continue;
     lines += 1;
-    const roles = rolePerChar(dialect.grammar, line);
+    const roles = rolePerChar(dialect.grammar, line, prev?.comment === true ? ['root', 'blockComment'] : undefined);
     const isHeading = heading !== null && heading !== undefined && heading.test(line);
     for (const token of tokenizeLine(line, dialect.cp, prev).tokens) {
       const allowed = allowedPerChar(token, dialect);

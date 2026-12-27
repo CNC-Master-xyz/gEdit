@@ -59,7 +59,8 @@
 // pattern runs only on a line that holds the characters it cannot match without
 // (`required.ts`). Neither changes an answer.
 
-import { maskComments } from '$lib/core/nc/mask';
+import { maskReader } from '$lib/core/nc/mask';
+import { hasBlockComments } from '$lib/core/nc/tokenizer';
 import { LineChars, needsOf, requiredChars, type Needs } from './required';
 import type { CompiledProfile, MachineParamsDecl, Pattern, VariantDecl } from './types';
 
@@ -625,6 +626,9 @@ export function detectVariants(
 
   if (open > 0) {
     const chars = new LineChars();
+    const mask = maskReader(cp);
+    // A comment over several lines may start or end on a line that meets no rule.
+    const everyLine = hasBlockComments(cp);
     for (const line of firstLines(text, MAX_SNIFF_LINES)) {
       chars.read(line);
       // Masking a comment only takes characters away (what it writes, spaces and `_`, no rule
@@ -632,8 +636,8 @@ export function detectVariants(
       const asked = variants.some((variant, v) =>
         variant.choices.some((choice, c) => choice.rules.some((rule, r) => !matched[v][c][r] && chars.meets(rule.needs))),
       );
-      if (!asked) continue;
-      const masked = maskComments(line, cp).trim();
+      if (!asked && !everyLine) continue;
+      const masked = mask(line).trim();
       if (masked === '') continue;
       for (let v = 0; v < variants.length; v++) {
         const choices = variants[v].choices;

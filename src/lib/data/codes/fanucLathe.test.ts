@@ -150,6 +150,7 @@ describe('the shipped Fanuc databases', () => {
     expect(problems).toEqual([]);
     expect(Object.keys(FILES).sort()).toEqual([
       'brother',
+      'fagor-8065',
       'fanuc',
       'fanuc-lathe',
       'fanuc-lathe-b',

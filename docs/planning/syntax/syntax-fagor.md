@@ -8,6 +8,8 @@ The note for the Fagor part of step D7.7 of the [plan for more dialects](../more
 
 **(verify)** marks what the manuals contradict or only imply. Do not turn such a point into an entry, a check, a template or a rewriting rule without a second source. **Not stated** means that no manual we have says it.
 
+**Built (2026-12-26):** the first version, milling, as `fagor-8065` (cut 1 of §10.2 with Renumber). What it does and what it refuses is in the [user guide](../../user/dialects.md#fagor-cnc-8065-and-8070); where each code entry comes from is in §12. Nothing was tried on a control or on a real program.
+
 ---
 
 ## 1. Scope and sources
@@ -620,7 +622,7 @@ As a yardstick: Heidenhain DIN/ISO in its first version was 167 changed files an
 | **Mirror** | As above; `G41`/`G42`, `G2`/`G3`, the sign of `Q`; a cycle after an arc | **Refuse** |
 | **Scale** | As above; `I` of `G83` is a peck, `J` a count; `Q10.013` is a range; `G36 I`; `S` behind `G72` | **Refuse** |
 | **Address arithmetic** | `X` must not hit `X2=`, `XP1`, words in `#EXBLK`, or call parameters; `I` has seven meanings | **Refuse** |
-| **Scale feed** | `F` is seconds under `G93`; the feed of `G63` and `G84` is a pitch and may stand far above; `H` and `V` are feeds in pockets; `F` behind `G180` is a parameter | **Refuse** |
+| **Scale feed** | `F` is seconds under `G93`; the feed of `G63` gives the pitch together with `S`, and both may stand far above (`G84`: not stated); `H` and `V` are feeds in pockets; `F` behind `G180` is a parameter | **Refuse** |
 | **Scale speed** | `S` behind `G72`, with `M19`, `G112`, `G130`, `G174`, in `G160`–`G165` is no speed; `M3.S1` gives a false `S1`; taps; `S` in macros | **Refuse** until 5, 8 and 10 of §9.3 are done; then possible, with every such block kept and listed |
 | **Tool list** | `T` selects, `M6` changes; `D` before `M6` belongs to the old tool; `#ROTATEMZ` may change the tool; `T` in `G160`–`G165` is a point; `T` in a macro or call is not seen | **Yes**, for `T`, `D`, `M6`, with a note about `#ROTATEMZ`, `GP0`, macros and calls |
 | **Program checks** | Order of `%` parts; `$IF … $GOTO` has no end; missing `M30` is allowed; duplicate `N10` and `N10:`; unknown codes of the builder | **Part:** pairs of `$` words, `#COMMENT` pairs, brackets, missing targets, `S` before `M3`, `G40` at the end. No check of positions, no "unknown code" as an error |
@@ -695,3 +697,224 @@ Commands that only show things work as in every dialect: colouring, code help on
 9. Whether `#LATHECY` and `#MILLCY` exist on the 8065.
 10. Several channels in one file.
 11. Anything about the 8060, and the 8055 language.
+
+---
+
+## 12. Where each code entry comes from
+
+The code file `src/lib/data/codes/fagor-8065.json` names no page; this table does. It lists every entry with the manual and the PDF page it was written from, in the short names of §1 (`ER` and `EX` gave no entry). The words of the cycles are from `CY`, a manual of the 8070; their help text says so. Every entry is `"review": "pending"`; `G210`, `G211` and `G212` are also marked not verified, because no manual we have gives their words. The words of `#PROBE` are from the quick guide of the 8070 `[Q 27–31]`.
+
+### G codes (146)
+
+| Entries | Source |
+|---|---|
+| `G0`, `G1` | `[8065 132]` |
+| `G2`, `G3` | `[8065 137–141, 151]` |
+| `G6`, `G261`, `G262` | `[8065 145]` |
+| `G8` | `[8065 148]` |
+| `G9` | `[8065 150]` |
+| `G33` | `[8065 152–153]` |
+| `G63` | `[8065 157–158]` |
+| `G263` | `[8065 139–140]` |
+| `G264`, `G265` | `[8065 146]` |
+| `G31` | `[8065 144]` |
+| `G30` | `[8065 88–89]` |
+| `G5`, `G61` | `[8065 167]` |
+| `G7`, `G60` | `[8065 165]` |
+| `G50` | `[8065 166]` |
+| `G36` | `[8065 172–173]` |
+| `G39` | `[8065 174–175]` |
+| `G37` | `[8065 176]` |
+| `G38` | `[8065 177]` |
+| `G10`, `G11`, `G12`, `G13`, `G14` | `[8065 178–181]` |
+| `G72` | `[8065 184]` |
+| `G73` | `[8065 182–183]` |
+| `G17`, `G18`, `G19` | `[8065 68]` |
+| `G20` | `[8065 70–72]` |
+| `G70`, `G71` | `[8065 59]` |
+| `G90`, `G91` | `[8065 60]` |
+| `G151`, `G152` | `[8065 63]` |
+| `G40` | `[8065 193, 209]` |
+| `G41`, `G42` | `[8065 193, 200]` |
+| `G136`, `G137` | `[8065 197]` |
+| `G138`, `G139` | `[8065 199]` |
+| `G53` | `[8065 87]` |
+| `G54`, `G55`, `G56`, `G57`, `G58`, `G59`, `G159` | `[8065 81–83]` |
+| `G92` | `[8065 80, 82]` |
+| `G157` | `[8065 86]` |
+| `G158` | `[8065 84–85]` |
+| `G174` | `[8065 78]` |
+| `G4` | `[8065 187]` |
+| `G93` | `[8065 91]` |
+| `G94`, `G95` | `[8065 91, 93]` |
+| `G96`, `G97` | `[8065 119]` |
+| `G192` | `[8065 118]` |
+| `G108`, `G109` | `[8065 94–95]` |
+| `G193` | `[8065 94–95]` |
+| `G196`, `G197` | `[8065 96]` |
+| `G266` | `[8065 98]` |
+| `G130`, `G131` | `[8065 99]` |
+| `G132`, `G133` | `[8065 101]` |
+| `G134` | `[8065 102]` |
+| `G135` | `[8065 103]` |
+| `G74` | `[8065 57]` |
+| `G112` | `[8065 190]` |
+| `G170`, `G171` | `[8065 189]` |
+| `G198`, `G199` | `[8065 188]` |
+| `G200` | `[8065 161]` |
+| `G201`, `G202` | `[8065 160]` |
+| `G45` | `[8065 255–257]` |
+| `G145` | `[8065 258–259]` |
+| `G180`, `G181`, `G182`, `G183`, `G184`, `G185`, `G186`, `G187`, `G188`, `G189`, `G380`, `G381`, `G382`, `G383`, `G384`, `G385`, `G386`, `G387`, `G388`, `G389`, `G390`, `G391`, `G392`, `G393`, `G394`, `G395`, `G396`, `G397`, `G398`, `G399` | `[8065 226–227]` |
+| `G100`, `G103`, `G104`, `G101`, `G102` | `[8065 38; Q 3]` |
+| `G80` | `[8065 38; CY 13]` |
+| `G81` | `[CY 20–21]` |
+| `G82` | `[CY 22–24]` |
+| `G83` | `[CY 26–28]` |
+| `G84` | `[CY 29–30]` |
+| `G85` | `[CY 32]` |
+| `G86` | `[CY 34]` |
+| `G87` | `[CY 36–37]` |
+| `G88` | `[CY 41]` |
+| `G98`, `G99` | `[8065 38; CY 14]` |
+| `G160` | `[CY 47–50]` |
+| `G161` | `[CY 51–53]` |
+| `G162` | `[CY 54–56]` |
+| `G163` | `[CY 57–59]` |
+| `G164` | `[CY 60–62]` |
+| `G165` | `[CY 63–66]` |
+| `G210`, `G211`, `G212` | `[8065 38]` |
+
+### M codes (17)
+
+| Entries | Source |
+|---|---|
+| `M0`, `M1` | `[8065 111]` |
+| `M2`, `M30` | `[8065 29]` |
+| `M17`, `M29` | `[8065 217]` |
+| `M3`, `M4`, `M5` | `[8065 120, 130]` |
+| `M19` | `[8065 123–129]` |
+| `M6` | `[8065 105–106, 111]` |
+| `M8`, `M9` | `[8065 28, 534]` |
+| `M41`, `M42`, `M43`, `M44` | `[8065 122]` |
+
+### Functions of formulas and the call word (25)
+
+| Entries | Source |
+|---|---|
+| `L`, `LL` | `[8065 219]` |
+| `SIN`, `COS`, `TAN`, `ASIN`, `ACOS`, `ATAN`, `ARG`, `ABS`, `SQR`, `SQRT`, `LOG`, `LN`, `EXP`, `DEXP`, `INT`, `FRACT`, `ROUND`, `FUP`, `EXIST`, `TRUE`, `FALSE` | `[8065 48]` |
+| `MOD`, `INV` | `[8065 47]` |
+
+### `#` statements (139)
+
+| Entries | Source |
+|---|---|
+| `#CALL` | `[8065 219]` |
+| `#PCALL` | `[8065 220]` |
+| `#MCALL` | `[8065 221]` |
+| `#MDOFF` | `[8065 223, 227]` |
+| `#PATH` | `[8065 225]` |
+| `#RET` | `[8065 217]` |
+| `#RETDSBLK` | `[8065 224]` |
+| `#REPOS` | `[8065 231]` |
+| `#ABORT`, `#ABORT OFF` | `[8065 236–237]` |
+| `#EXEC` | `[8065 233–234]` |
+| `#EXBLK` | `[8065 235]` |
+| `#RPT` | `[8065 346–347]` |
+| `#COMMENT BEGIN`, `#COMMENT END` | `[8065 44]` |
+| `#MSG` | `[8065 316]` |
+| `#ERROR` | `[8065 312–313]` |
+| `#WARNING` | `[8065 314–315]` |
+| `#WARNINGSTOP` | `[8065 314]` |
+| `#DGWZ` | `[8065 317]` |
+| `#ESBLK`, `#DSBLK`, `#DSTOP`, `#ESTOP`, `#DFHOLD`, `#EFHOLD` | `[8065 318]` |
+| `#TIME` | `[8065 187]` |
+| `#FLUSH`, `#WAIT FOR` | `[8065 358]` |
+| `#DEF` | `[8065 344]` |
+| `#INIT MACROTAB` | `[8065 344–345]` |
+| `#DELETE` | `[8065 45]` |
+| `#MEET` | `[8065 348–349]` |
+| `#WAIT`, `#SIGNAL`, `#CLEAR` | `[8065 348–350]` |
+| `#MCS`, `#MCS ON`, `#MCS OFF` | `[8065 76–77]` |
+| `#CS`, `#ACS` | `[8065 266–281]` |
+| `#CS ON`, `#CS DEF`, `#ACS ON`, `#ACS DEF` | `[8065 267–281]` |
+| `#CS OFF`, `#ACS OFF` | `[8065 267, 281]` |
+| `#CS NEW`, `#ACS NEW` | `[8065 267]` |
+| `#TOOL ORI` | `[8065 282–283]` |
+| `#TOOL AX` | `[8065 73]` |
+| `#KIN ID` | `[8065 265]` |
+| `#RTCP`, `#RTCP ON`, `#RTCP OFF` | `[8065 284–287]` |
+| `#TLC`, `#TLC ON`, `#TLC OFF` | `[8065 288]` |
+| `#SCALE` | `[8065 184–185]` |
+| `#ANGAX ON`, `#ANGAX OFF` | `[8065 249]` |
+| `#ANGAX SUSP` | `[8065 250]` |
+| `#CAX`, `#CAX OFF` | `[8065 240–241]` |
+| `#FACE`, `#FACE OFF` | `[8065 242–243]` |
+| `#CYL`, `#CYL OFF` | `[8065 244–245]` |
+| `#VIRTAX ON` | `[8065 308]` |
+| `#VIRTAX OFF` | `[8065 309]` |
+| `#SET AX` | `[8065 322–323]` |
+| `#CALL AX` | `[8065 323–324]` |
+| `#FREE AX` | `[8065 324–325]` |
+| `#RENAME AX` | `[8065 325–326]` |
+| `#RENAME AX OFF` | `[8065 326]` |
+| `#SET SP`, `#FREE SP` | `[8065 327–328]` |
+| `#CALL SP` | `[8065 328]` |
+| `#RENAME SP` | `[8065 328–329]` |
+| `#RENAME SP OFF` | `[8065 329]` |
+| `#MASTER` | `[8065 116]` |
+| `#PARK`, `#UNPARK` | `[8065 320–321]` |
+| `#LINK`, `#UNLINK` | `[8065 319]` |
+| `#SERVO ON` | `[8065 334]` |
+| `#SERVO OFF` | `[8065 334–335]` |
+| `#SYNC`, `#TSYNC` | `[8065 330–331]` |
+| `#UNSYNC` | `[8065 332]` |
+| `#AXIS` | `[8065 160–161]` |
+| `#SYNC POS` | `[8065 164]` |
+| `#CONTJOG`, `#INCJOG` | `[8065 162]` |
+| `#MPG`, `#SET OFFSET` | `[8065 163]` |
+| `#MOVE` | `[8065 351–352]` |
+| `#MOVE ABS`, `#MOVE ADD`, `#MOVE INF` | `[8065 352]` |
+| `#FOLLOW ON`, `#TFOLLOW ON`, `#FOLLOW OFF` | `[8065 353]` |
+| `#CAM ON`, `#TCAM ON` | `[8065 356]` |
+| `#CAM OFF` | `[8065 356–357]` |
+| `#CAM SELECT`, `#CAM DESELECT` | `[8065 355]` |
+| `#POLY` | `[8065 341]` |
+| `#SPLINE ON`, `#SPLINE OFF` | `[8065 338]` |
+| `#ASPLINE MODE` | `[8065 338–339]` |
+| `#ASPLINE STARTTANG`, `#ASPLINE ENDTANG` | `[8065 339]` |
+| `#TANGCTRL ON` | `[8065 255–256]` |
+| `#TANGCTRL OFF` | `[8065 257]` |
+| `#TANGCTRL SUSP` | `[8065 258]` |
+| `#TANGCTRL RESUME` | `[8065 259]` |
+| `#SELECT PROBE` | `[8065 43]` |
+| `#PROBE` | `[8065 43; Q 27–31]` |
+| `#ROTATEMZ1`, `#ROTATEMZ2`, `#ROTATEMZ3`, `#ROTATEMZ4` | `[8065 107]` |
+| `#HSC ON` | `[8065 292–295]` |
+| `#HSC OFF` | `[8065 296]` |
+| `#CD ON` | `[8065 336]` |
+| `#CD OFF` | `[8065 337]` |
+| `#ROUNDPAR` | `[8065 168–171]` |
+| `#SLOPE` | `[8065 343]` |
+| `#TANGFEED RMIN` | `[8065 96]` |
+| `#PWMOUT ON` | `[8065 302]` |
+| `#PWMOUT OFF` | `[8065 304]` |
+| `#SWTOUT ON` | `[8065 298]` |
+| `#SWTOUT OFF` | `[8065 298–299]` |
+| `#LATHECY ON`, `#LATHECY OFF`, `#MILLCY ON`, `#MILLCY OFF` | `[CY 11–12]` |
+
+### `$` words (17)
+
+| Entries | Source |
+|---|---|
+| `$GOTO` | `[8065 359]` |
+| `$IF` | `[8065 360–361]` |
+| `$ELSEIF` | `[8065 361]` |
+| `$ELSE`, `$ENDIF` | `[8065 360]` |
+| `$SWITCH`, `$CASE`, `$DEFAULT`, `$ENDSWITCH` | `[8065 362]` |
+| `$BREAK` | `[8065 362–365]` |
+| `$FOR`, `$ENDFOR` | `[8065 363]` |
+| `$CONTINUE` | `[8065 363–365]` |
+| `$WHILE`, `$ENDWHILE` | `[8065 364]` |
+| `$DO`, `$ENDDO` | `[8065 365]` |

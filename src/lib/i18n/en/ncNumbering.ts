@@ -50,6 +50,11 @@ export default {
       doesNotFit:
         'Not renumbered: {count} blocks from {start} do not fit at or below the maximum {max}, not even in steps of 1. Use a smaller start value or a larger maximum.',
       noTrigger: 'Not renumbered: no line here contains "{text}", so numbering has nowhere to start.',
+      /** D7.7: a program the run cannot be sure of (`numbering.refuse`); it names the line. */
+      reference: 'Not renumbered: line {line} depends on a block number in a way gEdit does not follow ({text}). Nothing was changed.',
+      numberInBlock: 'Not renumbered: in line {line}, {text} does not stand at the start of the block, and gEdit cannot tell what it is. Nothing was changed.',
+      macro: 'Not renumbered: line {line} uses the stored text {text}, which this program does not define. It may hold a jump that gEdit cannot see. Nothing was changed.',
+      comment: 'Not renumbered: the comment that starts in line {line} is not closed ({text}). Nothing was changed.',
     },
 
     /**
@@ -75,14 +80,20 @@ export default {
     /** M6 (G8): the numbering may run past the maximum, and then no rewritten value is unique. */
     referencesMayWrap:
       'This run may need more block numbers than the maximum ({max}) allows. The numbering would start over at {start}, the same number would end up on several blocks, and a control takes the first one it finds — so the {count} jumps and cycle calls of this program are reported instead of rewritten. Give a larger maximum, a smaller increment or "Stop and warn". Renumber anyway?',
+    referencesMayWrapAlarm:
+      'This run may need more block numbers than the maximum ({max}) allows. The numbering would start over at {start}, the same number would end up on several blocks, and the control stops with an alarm at a number that stands twice — so the {count} jumps and repeats of this program are reported instead of rewritten. Give a larger maximum, a smaller increment or "Stop and warn". Renumber anyway?',
 
     /** Warnings, shown next to the results table. */
     overflowStopped:
       'Stopped at line {line}: the next number would be above {max}. The lines from there on keep the numbers they had.',
     wrapped_one:
       'The numbers passed {max} once and started over at {start} (first at line {line}), so the program now has duplicate block numbers. A control takes the first match, and block search, GOTO and M99 P become ambiguous. Use a larger maximum, a smaller increment, or "Stop and warn".',
+    wrappedAlarm_one:
+      'The numbers passed {max} once and started over at {start} (first at line {line}), so the program now has duplicate block numbers. The control stops with an alarm at a jump to a number that stands twice, and block search becomes ambiguous. Use a larger maximum, a smaller increment, or "Stop and warn".',
     wrapped_other:
       'The numbers passed {max} {count} times and started over at {start} (the first at line {line}), so the program now has duplicate block numbers. A control takes the first match, and block search, GOTO and M99 P become ambiguous. Use a larger maximum, a smaller increment, or "Stop and warn".',
+    wrappedAlarm_other:
+      'The numbers passed {max} {count} times and started over at {start} (the first at line {line}), so the program now has duplicate block numbers. The control stops with an alarm at a jump to a number that stands twice, and block search becomes ambiguous. Use a larger maximum, a smaller increment, or "Stop and warn".',
     /** A caller that skipped the form asked for more than the dialect allows: one each. */
     limitedMax: 'This control accepts block numbers up to {max}, so the run used {max} as the maximum.',
     limitedDigits:
@@ -97,8 +108,12 @@ export default {
     /** P4d review NC-4: numbers the run put on several blocks of one program; a warning, not a refusal. */
     duplicatesMade_one:
       '{count} block number is now on more than one block of a program, because a line the renumber left alone (outside the selection, skipped, or above the start line) has it too. A control takes the first one it finds, so block search, GOTO and M99 P may go to the wrong block. The table lists the lines.',
+    duplicatesMadeAlarm_one:
+      '{count} block number is now on more than one block of a program, because a line the renumber left alone (outside the selection, skipped, or above the start line) has it too. The control stops with an alarm at a jump to a number that stands twice. The table lists the lines.',
     duplicatesMade_other:
       '{count} block numbers are now on more than one block of a program, because lines the renumber left alone (outside the selection, skipped, or above the start line) have them too. A control takes the first one it finds, so block search, GOTO and M99 P may go to the wrong block. The table lists the lines.',
+    duplicatesMadeAlarm_other:
+      '{count} block numbers are now on more than one block of a program, because lines the renumber left alone (outside the selection, skipped, or above the start line) have them too. The control stops with an alarm at a jump to a number that stands twice. The table lists the lines.',
     alignTabs: 'Some lines have a tab in front of the code. A tab counts as one character, so these lines may not line up on the screen.',
     /** M6: the three outcomes of a reference. Rewritten is good news and says so plainly. */
     referencesRewritten_one: '{count} jump, return or cycle was rewritten with the new block number.',
@@ -115,6 +130,9 @@ export default {
     skippedStopped: 'Skipped: numbering stopped at the maximum.',
     skippedProgramMarker: 'Skipped: this is a program marker, not a block.',
     skippedContinued: 'Skipped: this line continues the block above it.',
+    /** D7.7: one row per comment over several lines. */
+    commentRow_one: 'This line belongs to a comment over several lines. It got no block number.',
+    commentRow_other: 'From here, {count} lines are a comment over several lines. They got no block numbers.',
     skippedLastBlock: 'Skipped: this block closes the program and keeps its number.',
     skippedContaining: 'Skipped: the line contains one of the texts to skip.',
     /** P4d (§6.6 rules 5 and 6): one row per region an option leaves alone. */
@@ -161,6 +179,8 @@ export default {
     /** P4d review NC-4: a block number the run put on several blocks of one program. */
     duplicateMadeRow:
       'After this renumber, this block number is on more than one block of this program: a line the renumber left alone (outside the selection, skipped, or above the start line) has it too. A control takes the first one it finds.',
+    duplicateMadeAlarmRow:
+      'After this renumber, this block number is on more than one block of this program: a line the renumber left alone (outside the selection, skipped, or above the start line) has it too. The control stops with an alarm at a jump to a number that stands twice.',
     /**
      * M13 review NC-8: a reference left as written whose block got another number. The
      * row names where the value lands now, because a valid block elsewhere is worse than
@@ -236,6 +256,13 @@ export default {
   },
 
   removeBlockNumbers: {
+    refused: {
+      /** D7.7: a program the run cannot be sure of (`numbering.refuse`); it names the line. */
+      reference: 'No block number was removed: line {line} depends on a block number in a way gEdit does not follow ({text}). Nothing was changed.',
+      numberInBlock: 'No block number was removed: in line {line}, {text} does not stand at the start of the block, and gEdit cannot tell what it is. Nothing was changed.',
+      macro: 'No block number was removed: line {line} uses the stored text {text}, which this program does not define. It may hold a jump that gEdit cannot see. Nothing was changed.',
+      comment: 'No block number was removed: the comment that starts in line {line} is not closed ({text}). Nothing was changed.',
+    },
     title: 'Remove Block Numbers…',
     /** `available()`: a control that needs numbers would refuse the whole program. */
     mandatory: 'This dialect needs a number on every block, so they cannot be removed.',

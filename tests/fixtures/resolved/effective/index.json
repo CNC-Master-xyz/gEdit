@@ -1,5 +1,7 @@
 {
   "modal/brother/hinge-plate.json": "effective/brother/k-c38542df.json",
+  "modal/fagor-8065/plate.json": "effective/fagor-8065/k-e03718cf.json",
+  "modal/fagor-8065/words.json": "effective/fagor-8065/k-e03718cf.json",
   "modal/fanuc-gcode/cycles.json": "effective/fanuc-gcode/k-ce51ee52.json",
   "modal/fanuc-gcode/feed-modes.json": "effective/fanuc-gcode/k-ce51ee52.json",
   "modal/fanuc-gcode/machine-powers-on-g95.json": "effective/fanuc-gcode/k-692dfb26.json",

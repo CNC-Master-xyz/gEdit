@@ -1,7 +1,8 @@
 // NC token contract (plan §7.4, AD-12). Written by the M3 prelude (P3); binding.
 //
-// The tokenizer works line by line and is stateful only in the one bit Klartext needs
-// (`LineState.continuation`), so any line can be re-tokenized on its own as long as the
+// The tokenizer works line by line and is stateful only in the bit Klartext needs
+// (`LineState.continuation`) and the one a comment over several lines needs (`LineState.comment`,
+// Fagor), so any line can be re-tokenized on its own as long as the
 // state of the line before it is known. Positions are UTF-16 offsets into the line, with
 // `start` inclusive and `end` exclusive, which is what Monaco's ranges use.
 //
@@ -98,14 +99,26 @@ export interface NcToken {
    * P9 (§7.5, `syntax.assignmentIndex`). The bracket index of an assignment word, without
    * the brackets: `'2'` for `LIMS[2]=1800`, `'SPI'` for `S[SPI]=300`. Absent on every
    * other token. Set by both tokenizers.
+   *
+   * D7.7 (`syntax.codeSuffix`): what a point ties to a function (Fagor `M3.S1`: `'S1'`).
    */
   index?: string;
+  /**
+   * D7.7 (`syntax.blockNumber.targetMark`): what stands behind the digits of a block number that
+   * is a jump target, blanks in front of the mark included (`':'` for `N90:`). Absent elsewhere.
+   */
+  mark?: string;
 }
 
 /** What one line hands to the next. */
 export interface LineState {
   /** The line before ended with the continuation marker, so this line is its tail. */
   continuation: boolean;
+  /**
+   * D7.7 (`syntax.blockComment`): this line stands in a comment over several lines (Fagor
+   * `#COMMENT BEGIN` … `#COMMENT END`). Absent where it does not.
+   */
+  comment?: true;
 }
 
 /** What `tokenizeLine` returns: the tokens of the line, and the state for the next one. */
@@ -237,5 +250,8 @@ export interface BlockNumberInfo {
   text: string;
   /** Offset of the whole block number, prefix included. */
   start: number;
+  /** Behind the digits, and behind the target mark when there is one (`mark`). */
   end: number;
+  /** D7.7: `NcToken.mark` of the block number (`':'` for `N90:`). */
+  mark?: string;
 }

@@ -26,6 +26,23 @@ use crate::unread;
 
 const TITLE: &str = "Program checks";
 
+/// D7.7: the structure words of a control that starts them with `$`: what opens a structure, and
+/// what closes it.
+const FLOW_PAIRS: [(&str, &str); 5] = [
+    ("$IF", "$ENDIF"),
+    ("$SWITCH", "$ENDSWITCH"),
+    ("$FOR", "$ENDFOR"),
+    ("$WHILE", "$ENDWHILE"),
+    ("$DO", "$ENDDO"),
+];
+/// The words that stand inside one structure only.
+const FLOW_PARTS: [(&str, &str); 4] = [
+    ("$ELSE", "$IF"),
+    ("$ELSEIF", "$IF"),
+    ("$CASE", "$SWITCH"),
+    ("$DEFAULT", "$SWITCH"),
+];
+
 /// The most table rows the app takes from one report (`MAX_ROWS` in `apply.ts`).
 const MAX_ROWS: usize = 5000;
 
@@ -575,10 +592,24 @@ enum StopKind {
     ToolChange,
 }
 
+/// What a rule of `numbering.references` finds on a line.
+struct ReferenceHit<'r> {
+    found: Option<Match>,
+    addresses: &'r Vec<String>,
+    /// The value names a block of this file (`own`, `file`, or a call of the program by its own number).
+    local: bool,
+    /// The targets stand in brackets behind the trigger (Fagor `#RPT [N1,N2]`).
+    bracketed: bool,
+    /// `program: "file"`: the block may stand in another part of the file.
+    in_file: bool,
+}
+
 /// The program that holds the block a word names (`numbering.references`).
 #[derive(Clone, Copy, PartialEq)]
 enum Target {
     Own,
+    /// D7.7: this program, or another part of the file (Fagor `#ABORT`).
+    File,
     /// The program a `P` of the line names (Fanuc `M98 P1000 Q500`).
     Called,
     Elsewhere,
@@ -657,6 +688,16 @@ struct Run<'a> {
     unread_axes: Option<HashSet<String>>,
     sequence_names: bool,
     has_labels: bool,
+    /// D7.7: a label is a name in brackets (Fagor `[HOLES]`), and so is a jump to it.
+    bracket_labels: bool,
+    /// `syntax.codeSuffix.address` and `syntax.macros`: words that may start or stop a spindle
+    /// (Fagor `M3.S1`, a line that is `"NAME"`).
+    suffix_address: Option<String>,
+    /// D7.7 `syntax.blockNumber.targetMark`: the mark behind the number of a jump target (`N90:`).
+    target_mark: Option<String>,
+    macros: bool,
+    /// D7.7: the control's structure words start with `$` and come in pairs (`FLOW_PAIRS`).
+    flow_words: bool,
     end_record: bool,
     /// `numbering.keepEndNumber` with `program.endRecord` (Heidenhain DIN/ISO): the block that names
     /// the program again is looked for even behind an `M2` or `M30`.
@@ -689,6 +730,9 @@ struct Run<'a> {
     end_patterns: Vec<&'a Regex>,
     call_patterns: Vec<&'a Regex>,
     references: Vec<(&'a Regex, Vec<String>, Target)>,
+    /// D7.7 `numbering.references[].inBrackets`: the targets stand in the brackets behind the
+    /// trigger (Fagor `#RPT [N30,N60,3]`), in the order of `references`.
+    in_brackets: Vec<bool>,
     name_alone: bool,
     tape_marker: bool,
     trigger_reads_tool: bool,
@@ -874,7 +918,19 @@ impl<'a> Run<'a> {
                 .iter()
                 .filter_map(|word| word.as_str().map(upper))
                 .collect(),
-            upper_only: profile.get("editing").get("forceUppercase").is_true(),
+            // `syntax.keepNameCase`: names may differ by case only, and whether the control reads
+            // its code in lower case is not stated.
+            upper_only: profile.get("editing").get("forceUppercase").is_true()
+                && !syntax.get("keepNameCase").is_true(),
+            bracket_labels: lex::has_bracket_labels(cp),
+            suffix_address: upper_text(syntax.get("codeSuffix").get("address")),
+            target_mark: upper_text(syntax.get("blockNumber").get("targetMark")),
+            macros: !syntax.get("macros").is_null(),
+            flow_words: syntax
+                .get("keywords")
+                .items()
+                .iter()
+                .any(|word| word.as_str().is_some_and(|word| upper(word) == "$ENDIF")),
             tool_trigger: patterns.tool_trigger.as_ref(),
             tool_ignore: patterns.tool_ignore.as_ref(),
             tool_pattern: patterns.tool.as_ref(),
@@ -888,6 +944,7 @@ impl<'a> Run<'a> {
             end_patterns: pattern_kind(cp, "end"),
             call_patterns: pattern_kind(cp, "subprogram-call"),
             references: Vec::new(),
+            in_brackets: Vec::new(),
             name_alone: false,
             tape_marker: false,
             trigger_reads_tool: false,
@@ -1024,11 +1081,14 @@ impl<'a> Run<'a> {
             let program = raw.as_obj().and_then(|raw| raw.get("program"));
             let target = if program.and_then(Json::as_str) == Some("called") {
                 Target::Called
+            } else if program.and_then(Json::as_str) == Some("file") {
+                Target::File
             } else if !raw.get("rewrite").is_false() && own {
                 Target::Own
             } else {
                 Target::Elsewhere
             };
+            self.in_brackets.push(raw.get("inBrackets").is_true());
             self.references.push((
                 trigger,
                 addresses.iter().map(|a| upper(a)).collect(),
@@ -1441,11 +1501,29 @@ fn walk<'a>(run: &mut Run<'a>, lines: &[String]) {
     let mut open_block = false;
     let mut doc = Document::new(run);
     let mut data_entry = DataEntry::of(&cp.profile);
+    // D7.7: the line of the `#COMMENT BEGIN` that is open.
+    let mut comment_open: Option<i64> = None;
     for (number, text) in (start..).zip(above.iter().chain(lines.iter())) {
         let chars = chars_of(text);
+        let in_comment = state.is_some_and(|state| state.comment);
         let (tokens, next) = lex::tokenize_chars(&chars, cp, state.take());
         state = Some(next);
-        let masked = lex::mask_chars(&chars, cp);
+        let masked = lex::mask_chars_in(&chars, cp, in_comment);
+        if let Some(opens) = lex::comment_step_of(&chars, cp) {
+            if opens {
+                comment_open = comment_open.or(Some(number));
+            } else if comment_open.take().is_none()
+                && number >= run.first
+                && run.on(UNCLOSED_COMMENTS)
+            {
+                run.add(
+                    UNCLOSED_COMMENTS,
+                    number,
+                    "error",
+                    format!("{}: no comment is open here", shown(text)),
+                );
+            }
+        }
         let lead = lex::continues_block(text, cp);
         if block.is_some() && !(open_block || lead) {
             if let Some(done) = block.take() {
@@ -1482,6 +1560,7 @@ fn walk<'a>(run: &mut Run<'a>, lines: &[String]) {
                 &masked_chars,
                 &line_tokens,
                 place,
+                in_comment,
             );
         }
         doc.line(run, number, text, &masked_chars, &line_tokens, place);
@@ -1500,6 +1579,15 @@ fn walk<'a>(run: &mut Run<'a>, lines: &[String]) {
     if let Some(done) = block.take() {
         finish_block(run, &done);
     }
+    if let Some(line) = comment_open.filter(|_| run.on(UNCLOSED_COMMENTS) && !run.selection) {
+        run.add(
+            UNCLOSED_COMMENTS,
+            line,
+            "error",
+            "the comment that starts here is never closed; everything below it is comment"
+                .to_string(),
+        );
+    }
     doc.finish(run);
     finish(run);
 }
@@ -1513,6 +1601,7 @@ fn has_lower(text: &str) -> bool {
 }
 
 /// The checks that read one line as it is written.
+#[allow(clippy::too_many_arguments)]
 fn line_checks(
     run: &mut Run,
     number: i64,
@@ -1521,6 +1610,7 @@ fn line_checks(
     masked_chars: &[char],
     tokens: &[Token],
     place: Place,
+    in_comment: bool,
 ) {
     if run.on(STOPS) && !run.stop_patterns.is_empty() {
         // A pattern that reads the block from its start names the code by its `text` group, as the
@@ -1560,7 +1650,7 @@ fn line_checks(
         }
     }
 
-    if run.on(UNCLOSED_COMMENTS) {
+    if run.on(UNCLOSED_COMMENTS) && !in_comment {
         for token in tokens.iter().filter(|t| t.kind == Kind::Comment) {
             let mut message = None;
             for rule in &run.comment_rules {
@@ -1796,12 +1886,16 @@ fn check_brackets(run: &mut Run, number: i64, masked: &str) {
     let (mut round, mut square) = (0usize, 0usize);
     let mut in_string = false;
     let mut problem: Option<String> = None;
-    for ch in masked.chars() {
-        if ch == '"' && run.strings {
-            in_string = !in_string;
+    let chars = chars_of(masked);
+    let mut string_end = 0;
+    for (at, ch) in chars.iter().copied().enumerate() {
+        if at < string_end {
             continue;
         }
-        if in_string {
+        if ch == '"' && run.strings {
+            let (end, closed) = lex::string_at(&chars, at, run.cp);
+            string_end = end;
+            in_string = !closed;
             continue;
         }
         if matches!(ch, '(' | ')') && run.paren_comments && square > 0 {
@@ -3533,6 +3627,15 @@ fn spindle_cut_checks(
             );
         }
     }
+    // `M3.S1`, `M5.S2`: the spindle stands behind the code, and which one is the master is not
+    // read. A string that is a macro may hold any block.
+    if block.tokens.iter().any(|t| match t.kind {
+        Kind::Word => t.index.is_some() && run.suffix_address == Some(upper(address_of(t))),
+        Kind::String => run.macros,
+        _ => false,
+    }) {
+        run.spindle_known = false;
+    }
     if !run.spindle_heads.is_empty() {
         for w in &block.written {
             if w.entry.is_none()
@@ -4162,6 +4265,10 @@ struct Jump {
     number: bool,
     /// The reference as written.
     written: String,
+    /// D7.7: the block may stand in another part of the file (`program: "file"`).
+    in_file: bool,
+    /// D7.7: one of the values in a bracket (`#RPT [N30,N60]`).
+    bracketed: bool,
 }
 
 /// One program of the document, from a start marker (or the top) to the next one.
@@ -4185,6 +4292,10 @@ struct Program {
     profiles: Vec<(i64, Option<String>, Option<String>, String)>,
     calls: Vec<i64>,
     dos: Vec<(String, i64)>,
+    /// D7.7: every block number written with the mark of a jump target (`N90:`).
+    marked: HashMap<String, Vec<i64>>,
+    /// D7.7: the open structures (`FLOW_PAIRS`), and the line of each.
+    flow: Vec<(&'static str, i64)>,
 }
 
 /// A block that is one unconditional jump (`GOTOB START`): the jump keyword is the first
@@ -4287,6 +4398,7 @@ impl Document {
             }
         }
         let has_code = tokens.iter().any(is_code);
+        self.read_flow(run, number, tokens);
         let tape = run.tape_marker
             && tokens.len() == 1
             && tokens[0].kind == Kind::ProgramMarker
@@ -4339,6 +4451,13 @@ impl Document {
                 // In a data entry the number is data (a parameter number) and no jump target.
                 if place.inside() {
                     continue;
+                }
+                if t.mark.is_some() {
+                    program
+                        .marked
+                        .entry(int_text(value_text_of(t)))
+                        .or_default()
+                        .push(number);
                 }
                 program
                     .numbers
@@ -4403,9 +4522,10 @@ impl Document {
         }
         let conditional = tokens.iter().any(|t| match t.kind {
             Kind::Skip => true,
-            Kind::Keyword => ["IF", "ELSE"].contains(&upper(name_of(t)).as_str()),
+            Kind::Keyword => ["IF", "ELSE", "$IF"].contains(&upper(name_of(t)).as_str()),
             _ => false,
         });
+        let conditional = conditional || !self.current().flow.is_empty();
         let mut ends = run.program_end.iter().chain(run.end_patterns.iter());
         self.ended = !conditional && ends.any(|regex| regex.search(masked).is_some());
     }
@@ -4465,7 +4585,9 @@ impl Document {
             .find_map(|regex| regex.search(masked));
         let soft = hard.is_none() && run.end_patterns.iter().any(|r| r.search(masked).is_some());
         let conditional = hard.as_ref().is_some_and(|hard| {
-            tokens.iter().any(|t| t.kind == Kind::Skip)
+            // D7.7: an end inside `$IF` … `$ENDIF` does not always end.
+            !program.flow.is_empty()
+                || tokens.iter().any(|t| t.kind == Kind::Skip)
                 || tokens.iter().any(|t| {
                     t.kind == Kind::Keyword
                         && t.start < hard.start()
@@ -4683,23 +4805,34 @@ impl Document {
             .filter(|name| all_digits(name))
             .map(int_text);
         let itself = here.is_some() && word_number(tokens, "P") == here;
-        let hits: Vec<(Option<Match>, &Vec<String>, bool)> = run
+        let hits: Vec<ReferenceHit> = run
             .references
             .iter()
-            .map(|(trigger, addresses, target)| {
-                let local = *target == Target::Own || (*target == Target::Called && itself);
-                (trigger.search(masked), addresses, local)
+            .zip(&run.in_brackets)
+            .map(|((trigger, addresses, target), bracketed)| {
+                let local = matches!(target, Target::Own | Target::File)
+                    || (*target == Target::Called && itself);
+                ReferenceHit {
+                    found: trigger.search(masked),
+                    addresses,
+                    local,
+                    bracketed: *bracketed,
+                    in_file: *target == Target::File,
+                }
             })
             .collect();
         let elsewhere: HashSet<&String> = hits
             .iter()
-            .filter(|(found, _, local)| found.is_some() && !local)
-            .flat_map(|(_, addresses, _)| addresses.iter())
+            .filter(|hit| hit.found.is_some() && !hit.local)
+            .flat_map(|hit| hit.addresses.iter())
             .collect();
         let program = self.current();
-        for (found, addresses, local) in &hits {
-            let found = match found {
-                Some(found) if *local && !addresses.iter().any(|a| elsewhere.contains(a)) => found,
+        for hit in &hits {
+            let addresses = hit.addresses;
+            let found = match &hit.found {
+                Some(found) if hit.local && !addresses.iter().any(|a| elsewhere.contains(a)) => {
+                    found
+                }
                 _ => continue,
             };
             let whole = match_text(masked, found);
@@ -4716,9 +4849,28 @@ impl Document {
                 .last()
                 .map(|word| upper(word))
                 .unwrap_or_default();
+            if hit.bracketed {
+                for (target, is_number) in bracket_targets(tokens, found.end()) {
+                    program.jumps.push(Jump {
+                        line: number,
+                        keyword: keyword.clone(),
+                        written: format!(
+                            "{} {}{}",
+                            keyword,
+                            if is_number { "N" } else { "" },
+                            target
+                        ),
+                        target,
+                        number: is_number,
+                        in_file: hit.in_file,
+                        bracketed: true,
+                    });
+                }
+                continue;
+            }
             for address in addresses.iter() {
                 let (target, is_number, as_written) =
-                    match jump_target(tokens, address, found.end(), names) {
+                    match jump_target(tokens, address, found.end(), names, run.bracket_labels) {
                         Some(target) => target,
                         None => continue,
                     };
@@ -4740,6 +4892,8 @@ impl Document {
                         target,
                         number: is_number,
                         written,
+                        in_file: hit.in_file,
+                        bracketed: false,
                     });
                 }
             }
@@ -4817,9 +4971,69 @@ impl Document {
         }
     }
 
+    /// D7.7: the structures of a control whose words start with `$` (`doEnd`). `$IF … $GOTO` in
+    /// one block is a jump and takes no `$ENDIF`. Not judged in a selection, which may start or
+    /// end inside one.
+    fn read_flow(&mut self, run: &mut Run, number: i64, tokens: &[Token]) {
+        if !run.flow_words || !self.whole {
+            return;
+        }
+        let words: Vec<String> = tokens
+            .iter()
+            .filter(|t| t.kind == Kind::Keyword)
+            .map(|t| upper(name_of(t)))
+            .collect();
+        let report = run.on(DO_END);
+        let jumps = words.iter().any(|word| word == "$GOTO");
+        let flow = &mut self.current().flow;
+        let mut found: Vec<String> = Vec::new();
+        for word in &words {
+            let opened = flow.last().copied();
+            if let Some((opens, _)) = FLOW_PAIRS.iter().find(|(opens, _)| opens == word) {
+                if !(*opens == "$IF" && jumps) {
+                    flow.push((opens, number));
+                }
+            } else if let Some((opens, _)) = FLOW_PAIRS.iter().find(|(_, closes)| closes == word) {
+                match flow.iter().rposition(|(open, _)| open == opens) {
+                    None => found.push(format!("{}: closes no open {}", word, opens)),
+                    Some(at) => {
+                        if let Some((open, line)) = opened.filter(|(open, _)| open != opens) {
+                            found.push(format!(
+                                "{}: the {} on line {} is still open inside it",
+                                word, open, line
+                            ));
+                        }
+                        // What it crossed is reported here and not once more at its own end.
+                        flow.truncate(at);
+                    }
+                }
+            } else if let Some((_, inside)) = FLOW_PARTS.iter().find(|(part, _)| part == word) {
+                if opened.is_none_or(|(open, _)| open != *inside) {
+                    found.push(format!("{}: stands in no open {}", word, inside));
+                }
+            }
+        }
+        if report {
+            for message in found {
+                run.add(DO_END, number, "error", message);
+            }
+        }
+    }
+
     /// Closes the program being read: a DO without its END.
     fn close(&mut self, run: &mut Run) {
         let whole = self.whole;
+        for (word, line) in std::mem::take(&mut self.current().flow) {
+            let closes = FLOW_PAIRS.iter().find(|(opens, _)| *opens == word);
+            if let Some((_, closes)) = closes.filter(|_| run.on(DO_END)) {
+                run.add(
+                    DO_END,
+                    line,
+                    "error",
+                    format!("{}: no {} follows in the program", word, closes),
+                );
+            }
+        }
         for (n, line) in std::mem::take(&mut self.current().dos) {
             if whole {
                 run.add(
@@ -4857,7 +5071,7 @@ impl Document {
         for program in &self.programs {
             check_after_end(run, program);
             check_profiles(run, program);
-            check_jumps(run, program);
+            check_jumps(run, program, &self.programs);
         }
     }
 }
@@ -4985,7 +5199,7 @@ fn check_profiles(run: &mut Run, program: &Program) {
     }
 }
 
-fn check_jumps(run: &mut Run, program: &Program) {
+fn check_jumps(run: &mut Run, program: &Program, all: &[Program]) {
     let mut targeted: HashSet<String> = HashSet::new();
     // Jumps to a name that no label has but that is the beginning of labels that exist
     // (`GOTOF TOOL` over `TOOL_1_0:`): the name may be built from a variable, so the check
@@ -4996,10 +5210,13 @@ fn check_jumps(run: &mut Run, program: &Program) {
         let written = &jump.written;
         let name = upper(&jump.target);
         let (lines, shown_target) = if jump.number {
+            // Where a program marks its targets, a number without the mark is another block.
+            let number = int_text(&jump.target);
             (
                 program
-                    .numbers
-                    .get(&int_text(&jump.target))
+                    .marked
+                    .get(&number)
+                    .or_else(|| program.numbers.get(&number))
                     .unwrap_or(&none),
                 format!("N{}", jump.target),
             )
@@ -5012,7 +5229,22 @@ fn check_jumps(run: &mut Run, program: &Program) {
                     .map_or_else(|| jump.target.clone(), |word| word.to_string()),
             )
         };
+        // D7.7: the number of the target with its mark in another part of the file (`#ABORT`).
+        let elsewhere = (jump.in_file && jump.number)
+            .then(|| int_text(&jump.target))
+            .and_then(|number| {
+                all.iter()
+                    .find_map(|part| part.marked.get(&number)?.first())
+            });
         if lines.is_empty() {
+            // D7.7: the manual of the 8065 recommends to write the targets of `#ABORT` outside
+            // the main program, which a file does in another part.
+            if jump.in_file
+                && (elsewhere.is_some()
+                    || !jump.number && all.iter().any(|part| part.labels.contains_key(&name)))
+            {
+                continue;
+            }
             if JUMP_MAY_MISS.contains(&jump.keyword.as_str()) {
                 continue;
             }
@@ -5032,6 +5264,42 @@ fn check_jumps(run: &mut Run, program: &Program) {
                 format!("{}: no block {} in this program", written, shown_target),
             );
             continue;
+        }
+        if let (true, Some(mark)) = (jump.number, run.target_mark.clone()) {
+            if !program.marked.contains_key(&int_text(&jump.target)) {
+                if let Some(marked) = elsewhere {
+                    // The manuals do not say how the control reads the number that stands twice.
+                    run.add(
+                        JUMP_TARGETS,
+                        jump.line,
+                        "info",
+                        format!(
+                            "{}: {} stands in two parts of the file, as {}{} on line {} and without the \"{}\" on line {}",
+                            written, shown_target, shown_target, mark, marked, mark, lines[0]
+                        ),
+                    );
+                    continue;
+                }
+                // Where a program marks its targets, a block without the mark is no target. For
+                // the repeat the manuals disagree, so it is only said.
+                run.add(
+                    JUMP_TARGETS,
+                    jump.line,
+                    if jump.bracketed { "info" } else { "error" },
+                    if jump.bracketed {
+                        format!(
+                            "{}: {} on line {} has no \"{}\" behind it; the manuals do not agree whether a repeat needs it",
+                            written, shown_target, lines[0], mark
+                        )
+                    } else {
+                        format!(
+                            "{}: {} on line {} has no \"{}\" behind it, and the target of a jump needs it ({}{})",
+                            written, shown_target, lines[0], mark, shown_target, mark
+                        )
+                    },
+                );
+                continue;
+            }
         }
         let direction = jump_direction(&jump.keyword);
         if direction == Some("forward") && lines.iter().all(|l| *l < jump.line) {
@@ -5062,11 +5330,16 @@ fn check_jumps(run: &mut Run, program: &Program) {
                 jump.line,
                 if jump.number { "warning" } else { "error" },
                 format!(
-                    "{}: {} stands on {} (lines {})",
+                    "{}: {} stands on {} (lines {}){}",
                     written,
                     shown_target,
                     plural(lines.len(), "line", "lines"),
-                    listed.join(", ")
+                    listed.join(", "),
+                    if run.target_mark.is_some() {
+                        "; the control stops with an alarm for a number or a label that stands twice"
+                    } else {
+                        ""
+                    }
                 ),
             );
         }
@@ -5137,6 +5410,38 @@ fn is_name(text: &str) -> bool {
         && bytes.all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
 }
 
+/// D7.7: a name in brackets, as a label is written (`[HOLES]`).
+fn is_bracket_label(text: &str) -> bool {
+    text.strip_prefix('[')
+        .and_then(|rest| rest.strip_suffix(']'))
+        .is_some_and(|name| !name.is_empty() && name.bytes().all(|b| b.is_ascii_alphanumeric()))
+}
+
+/// D7.7: the two block targets in the brackets behind a repeat (`#RPT [N30,N60,3]`), each with
+/// whether it is a number. A target in any other form is not judged.
+fn bracket_targets(tokens: &[Token], after: usize) -> Vec<(String, bool)> {
+    let Some(list) = tokens
+        .iter()
+        .find(|t| t.start >= after && t.kind == Kind::Expression)
+        .and_then(|t| t.text.strip_prefix('['))
+        .map(|text| text.strip_suffix(']').unwrap_or(text))
+    else {
+        return Vec::new();
+    };
+    list.split(',')
+        .take(2)
+        .filter_map(|part| {
+            let part = upper(py_strip(part));
+            if is_bracket_label(&part) {
+                return Some((part, false));
+            }
+            let digits = part.strip_prefix('N')?.trim_end_matches(':');
+            let digits = py_strip(digits);
+            all_digits(digits).then(|| (digits.to_string(), true))
+        })
+        .collect()
+}
+
 /// The target of a jump: `(text, whether it is a number, the jump as written)`, or `None`.
 ///
 /// `address` is the reference rule's: `N` (the block number or label behind the jump
@@ -5147,6 +5452,7 @@ fn jump_target(
     address: &str,
     after: usize,
     names: bool,
+    bracket_labels: bool,
 ) -> Option<(String, bool, String)> {
     if address == "N" {
         let rest: Vec<&Token> = tokens.iter().filter(|t| t.start >= after).collect();
@@ -5162,6 +5468,17 @@ fn jump_target(
             }
             if t.kind == Kind::Word && upper(address_of(t)) == "N" && all_digits(value_text_of(t)) {
                 return Some((value_text_of(t).to_string(), true, t.text.clone()));
+            }
+            // D7.7: where a label stands in brackets, `NP1` is a calculated number and no name.
+            if bracket_labels
+                && t.kind == Kind::Word
+                && upper(address_of(t)) == "N"
+                && !value_text_of(t).is_empty()
+            {
+                return None;
+            }
+            if bracket_labels && t.kind == Kind::Expression && is_bracket_label(&t.text) {
+                return Some((upper(&t.text), false, t.text.clone()));
             }
             if t.kind == Kind::Operator && t.text == ":" {
                 if let Some(next) = rest.get(i + 1) {
@@ -5444,7 +5761,13 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         .map(|row| {
             let mut out = Obj::new();
             out.insert("line", Json::Int(row.line));
-            out.insert("check", Json::from(CHECKS[row.check].1));
+            // D7.7: a control with `$` words has no DO and END numbers to pair.
+            let label = if row.check == DO_END && run.flow_words {
+                "$ words in pairs"
+            } else {
+                CHECKS[row.check].1
+            };
+            out.insert("check", Json::from(label));
             out.insert("checkId", Json::from(CHECKS[row.check].0));
             out.insert("severity", Json::from(row.severity));
             out.insert("message", Json::from(row.message.as_str()));

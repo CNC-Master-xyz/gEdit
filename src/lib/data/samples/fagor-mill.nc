@@ -1,0 +1,15 @@
+%SAMPLE
+{n10} {note:Sample pocket}
+{n20} G90 G71 G17 G94 G54
+{n30} T1 D1
+{n40} M6
+{n50} S1800 M3
+{n60} P1=5 P2=P1*2
+{n70} G0 X-10 Y0 Z30
+{n80} G1 Z-P1 F250
+{n90} G3 X0 Y-10 I10 J0 F500
+{n100} G1 X40
+{n110} $IF P2>=10 $GOTO N130
+{skip}{n120} LL SLOT
+{n130} #MSG ["SAMPLE DONE"]
+{n140} G0 Z100 M30

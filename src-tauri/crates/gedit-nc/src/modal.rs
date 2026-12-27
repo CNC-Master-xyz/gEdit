@@ -598,6 +598,19 @@ fn next_code_token(tokens: &[Token], start: usize) -> Option<&Token> {
         .find(|token| token.kind != Kind::Whitespace)
 }
 
+/// D7.7 (`syntax.codeSuffix`): `M19.S1`, a code with a name tied to it by a point, and no
+/// assignment. Read from the text, because `FeedModeTracker` runs without a profile.
+fn is_suffixed(token: &Token) -> bool {
+    token.kind == Kind::Word
+        && token.index.as_deref().is_some_and(|index| {
+            !index.is_empty()
+                && token
+                    .text
+                    .strip_suffix(index)
+                    .is_some_and(|code| code.ends_with('.'))
+        })
+}
+
 /// True for an address written with `=` (plan §7.5, AD-24 `syntax.assignment`): `SB=1200`,
 /// `S3=2500`, `M3=3`, `F=R1`, and an indexed one (`S[2]=500`). Such a word is a value and
 /// never a code.
@@ -785,6 +798,8 @@ pub fn names_no_tool(station: &str) -> bool {
 
 /// The tool number of this line that gEdit cannot read, or `None`: the first tool word
 /// decides. A profile without a tool address (Klartext) writes the number behind its keyword.
+/// Where the control has statements (`syntax.statements`), a `T` that the `tool` pattern reads on a
+/// line of its own and not on this one is an argument (`#PCALL SUB T3`) and no tool (D7.7).
 /// Mirrored by `core/nc/unreadTool.ts`.
 pub fn unread_tool(tokens: &[Token], masked: &[char], cp: &CompiledProfile) -> Option<UnreadTool> {
     let address = cp.profile.get("addresses").get("tool").as_str().map(upper);
@@ -792,6 +807,24 @@ pub fn unread_tool(tokens: &[Token], masked: &[char], cp: &CompiledProfile) -> O
         Some(address) => unread_word(tokens, masked, cp, &address),
         None => unread_argument(masked, cp),
     }
+}
+
+/// True when the profile's `tool` pattern reads a tool number on the line.
+fn pattern_reads(masked: &[char], cp: &CompiledProfile) -> bool {
+    cp.patterns.tool.as_ref().is_some_and(|pattern| {
+        pattern.search(masked).is_some_and(|found| {
+            pattern
+                .group_index("tool")
+                .and_then(|group| found.group(group))
+                .is_some_and(|(start, end)| end > start)
+        })
+    })
+}
+
+/// `word` is a tool the `tool` pattern reads where it stands alone, on a control with statements:
+/// on a line where the pattern does not read it, it is an argument of what stands before it.
+fn is_argument(word: &[char], cp: &CompiledProfile) -> bool {
+    cp.patterns.statements.is_some() && pattern_reads(word, cp)
 }
 
 /// `T#5`, `T=R5`, `T="ROUGH_"<<R1`, or a `T` with a number the `tool` pattern does not read.
@@ -923,7 +956,9 @@ fn unread_word(
             if !kept_for_later(cp) {
                 return None;
             }
-            return (!pattern_reads(masked, cp)).then(|| UnreadTool {
+            let read = pattern_reads(masked, cp)
+                || is_argument(&masked[token.start..token.end.min(masked.len())], cp);
+            return (!read).then(|| UnreadTool {
                 written: part(token.start, token.end),
                 probe: masked.to_vec(),
             });
@@ -937,9 +972,14 @@ fn unread_word(
         let Some((to, end)) = ends_of(at) else {
             continue;
         };
+        let probe = numbered_at(masked, token.start, to);
+        let number: Vec<char> = address.chars().chain(PROBE_NUMBER.chars()).collect();
+        if !pattern_reads(&probe, cp) && is_argument(&number, cp) {
+            return None;
+        }
         return Some(UnreadTool {
             written: part(token.start, end),
-            probe: numbered_at(masked, token.start, to),
+            probe,
         });
     }
     None
@@ -995,18 +1035,6 @@ fn named_calls(
         .filter(|(at, named)| *named && triggers(Some(*at)))
         .map(|(at, _)| *at)
         .collect()
-}
-
-/// True when the profile's `tool` pattern reads a tool number on the line.
-fn pattern_reads(masked: &[char], cp: &CompiledProfile) -> bool {
-    cp.patterns.tool.as_ref().is_some_and(|pattern| {
-        pattern.search(masked).is_some_and(|found| {
-            pattern
-                .group_index("tool")
-                .and_then(|group| found.group(group))
-                .is_some_and(|(start, end)| end > start)
-        })
-    })
 }
 
 /// Klartext `TOOL CALL Q5`: a variable where the tool call's trigger wants the number.
@@ -1252,7 +1280,7 @@ pub struct ModalInterpreter<'a> {
     has_block_feed: bool,
     has_modal_next: bool,
     /// Rule 16: the codes that own words, by the place of their entry.
-    owners: HashMap<usize, (String, BTreeSet<String>)>,
+    owners: HashMap<usize, (String, BTreeSet<String>, bool)>,
     owner_heads: HashSet<String>,
 
     groups: Vec<(String, GroupValue)>,
@@ -1392,7 +1420,8 @@ impl<'a> ModalInterpreter<'a> {
             }
             owner_heads.insert(head_of(key).to_string());
             let code = codes[*place].get("code").as_str().unwrap_or("").to_string();
-            owners.insert(*place, (code, words));
+            let before = codes[*place].get("ownWordsBefore").is_true();
+            owners.insert(*place, (code, words, before));
         }
         let cycle_is = |entry: &CodeEntry, value: &str| entry.sets.text("cycle") == Some(value);
 
@@ -1739,6 +1768,7 @@ impl<'a> ModalInterpreter<'a> {
                 || codes
                     .iter()
                     .any(|(_, place)| self.owners.contains_key(place))
+                || tokens.iter().any(is_suffixed)
             {
                 self.mark_owned(tokens);
             } else {
@@ -1844,7 +1874,8 @@ impl<'a> ModalInterpreter<'a> {
 
     /// Rule 16: marks the words of the line that a code of its block owns. A word under an
     /// address the owner in force names is owned (and is no code itself); a code whose entry
-    /// owns words becomes the owner for the rest of the block.
+    /// owns words becomes the owner for the rest of the block, and with `ownWordsBefore` of the
+    /// words in front of it on its line too (Fagor `S45 M19`).
     fn mark_owned(&mut self, tokens: &[Token]) {
         let mut owned = HashMap::new();
         let mut owner = self.block_owner;
@@ -1852,11 +1883,12 @@ impl<'a> ModalInterpreter<'a> {
             let place = match token.kind {
                 Kind::Word => {
                     let address = match nonempty(token.address.as_deref()) {
-                        Some(address) if !is_assignment(token) => address,
+                        Some(address) if !is_assignment(token) || is_suffixed(token) => address,
                         _ => continue,
                     };
                     let address_upper = upper(address);
-                    if let Some((code, words)) = owner.and_then(|place| self.owners.get(&place)) {
+                    if let Some((code, words, _)) = owner.and_then(|place| self.owners.get(&place))
+                    {
                         if words.contains(&address_upper) {
                             owned.insert(i, code.clone());
                             continue;
@@ -1885,8 +1917,17 @@ impl<'a> ModalInterpreter<'a> {
                 _ => continue,
             };
             if let Some(place) = place {
-                if self.owners.contains_key(&place) {
+                if let Some((code, words, before)) = self.owners.get(&place) {
                     owner = Some(place);
+                    // `ownWordsBefore`: the words of the line in front of the code as well.
+                    for (at, word) in tokens.iter().enumerate().take(i).filter(|_| *before) {
+                        if word.kind == Kind::Word
+                            && !is_assignment(word)
+                            && words.contains(&upper(word.address.as_deref().unwrap_or("")))
+                        {
+                            owned.entry(at).or_insert_with(|| code.clone());
+                        }
+                    }
                 }
             }
         }

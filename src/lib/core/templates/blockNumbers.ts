@@ -39,7 +39,7 @@
 //      design and the user cannot change it, so this is a note, not a refusal.
 
 import type { Msg } from '$lib/app/types';
-import { blockHeadReader, commentAt, commentEndAt, lexSpec, tokenizeLine } from '$lib/core/nc/tokenizer';
+import { blockHeadReader, commentAt, commentEndAt, hasBlockComments, lexSpec, tokenizeLine } from '$lib/core/nc/tokenizer';
 import type { LineState, NcToken } from '$lib/core/nc/types';
 import type { CompiledProfile } from '$lib/core/profiles/types';
 import { comparesByText, labelsOf, referenceAddresses, referencesOn } from '$lib/core/transforms/references';
@@ -394,22 +394,27 @@ export function documentNumbers(lines: readonly string[], cp: CompiledProfile, w
   if (gate === null) return { ...documentNumbersByTokens(lines, cp), withBlocks: true };
   const headOf = blockHeadReader(cp);
   // The head is read for every line when the block numbers are wanted and where a continuation mark carries the state.
-  const everyHead = withBlocks || cp.re.continuation !== undefined;
+  const everyHead = withBlocks || cp.re.continuation !== undefined || hasBlockComments(cp);
   let labels: Set<string> | undefined;
   let continues = false;
+  // D7.7: the line stands in a comment over several lines.
+  let comment = false;
   for (let i = 0; i < lines.length; i++) {
     const line = typeof lines[i] === 'string' ? lines[i] : '';
     // Before the head is read the line may start with a header or a block skip, so a comment marker is not trusted yet: the raw words decide.
     if (!everyHead && !holds(gate.references, line, 0) && !holds(gate.names, line, 0)) continue;
-    const head = headOf(line, continues);
+    const head = headOf(line, continues, comment);
+    if (comment && head.comment) continue;
     if (reaches(gate, line, head.end, cp)) {
       if (labels === undefined) labels = addresses.size > 0 ? labelsOf(lines, cp) : new Set<string>();
       const r = tokenizeLine(line, cp, continues ? { continuation: true } : undefined);
       continues = r.state.continuation;
+      comment = head.comment;
       noteTokens(out, i + 1, line, r.tokens, cp, byText, addresses, labels, withBlocks);
       continue;
     }
     continues = head.continues;
+    comment = head.comment;
     if (!withBlocks) continue;
     if (head.number !== null) noteBlock(out, head.number, i + 1, byText);
     if (byText) for (const text of head.labels) noteName(out, text, i + 1);

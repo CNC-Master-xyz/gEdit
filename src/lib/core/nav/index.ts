@@ -15,7 +15,7 @@
 //   - `nextInList`: the next or previous entry, reporting whether it wrapped, so F7 can
 //     show "wrapped to the first tool".
 
-import { blockNumberOf } from '$lib/core/nc/tokenizer';
+import { blockNumberOf, inBlockComment } from '$lib/core/nc/tokenizer';
 import type { CompiledProfile } from '$lib/core/profiles/types';
 
 /** What the user typed into the go-to prompt. */
@@ -53,7 +53,8 @@ export function findBlock(
   const start = Math.max(0, Math.min(fromLine, lineCount));
   for (let i = 0; i < lineCount; i++) {
     const line = ((start + i) % lineCount) + 1;
-    if (blockNumberOf(getLine(line), cp)?.value === n) return line;
+    // A number in a comment over several lines (D7.7) is text.
+    if (blockNumberOf(getLine(line), cp)?.value === n && !inBlockComment(getLine, line, cp)) return line;
   }
   return null;
 }
