@@ -17,6 +17,7 @@ const MAZAK: &str = "mazak/defaults";
 const SERIES_T: &str = "mazak-t/defaults";
 const KLARTEXT: &str = "heidenhain-klartext/defaults";
 const SINUMERIK: &str = "sinumerik-mill/defaults";
+const BROTHER: &str = "brother/defaults";
 
 fn load(path: &Path) -> Json {
     let text =
@@ -165,6 +166,37 @@ fn leaves(
     );
 }
 
+/// A run that changes the selection and warns on `line` of a code outside it, `said`.
+#[track_caller]
+fn warns(
+    entry: &str,
+    name: &str,
+    program: &[&str],
+    selection: (usize, usize),
+    (line, said): (i64, &str),
+) {
+    let answer = run(entry, name, program, Some(selection));
+    let what = format!("{entry} {name} {selection:?}: {:?}", answer.findings);
+    assert!(!answer.changed.is_empty(), "{what}");
+    let notes = answer.findings.iter();
+    let notes = notes.filter(|(_, why, _)| why == "unknown-code-note");
+    let notes: Vec<_> = notes.map(|(at, _, message)| (*at, message)).collect();
+    assert_eq!(notes.len(), 1, "{what}");
+    assert_eq!(notes[0].0, line, "{what}");
+    let said = format!("{said} is a code gEdit does not know");
+    assert!(notes[0].1.starts_with(&said), "{what}");
+}
+
+/// A run that changes the selection and says nothing of a code gEdit does not know.
+#[track_caller]
+fn says_nothing(entry: &str, name: &str, program: &[&str], selection: (usize, usize)) {
+    let answer = run(entry, name, program, Some(selection));
+    let what = format!("{entry} {name} {selection:?}: {:?}", answer.findings);
+    assert!(!answer.changed.is_empty(), "{what}");
+    let unknown = |(_, why, _): &(i64, String, String)| why.starts_with("unknown-code");
+    assert!(!answer.findings.iter().any(unknown), "{what}");
+}
+
 /// A run that changes these lines and lists nothing on them.
 #[track_caller]
 fn changes(
@@ -191,31 +223,23 @@ const UNKNOWN: [&str; 6] = [
 ];
 
 #[test]
-fn a_code_nobody_knows_above_the_selection_refuses_it() {
-    for name in ["translate", "mirror"] {
-        for selection in [(4, 5), (4, 4), (4, 6)] {
-            leaves(
-                LATHE,
-                name,
-                &UNKNOWN,
-                Some(selection),
-                (4, "unknown-code", "G88.9 (line 3) is a code the database"),
-            );
-        }
-        // A selection above it, or with nothing to change, is no matter of that code.
-        leaves(LATHE, name, &UNKNOWN, None, (3, "unknown-code", "G88.9"));
+fn a_code_nobody_knows_above_the_selection_is_named_in_a_warning() {
+    for name in ["translate", "mirror", "add"] {
+        // The warning stands on the first block that changes.
+        warns(LATHE, name, &UNKNOWN, (4, 6), (4, "G88.9 (line 3)"));
+        warns(LATHE, name, &UNKNOWN, (4, 4), (4, "G88.9 (line 3)"));
+        says_nothing(LATHE, name, &UNKNOWN, (2, 2));
+        // Nothing changed, nothing to check.
+        let answer = run(LATHE, name, &UNKNOWN, Some((6, 6)));
+        assert!(answer.findings.is_empty(), "{:?}", answer.findings);
     }
-    changes(
-        LATHE,
-        "translate",
-        &UNKNOWN,
-        Some((2, 2)),
-        &["2: G0 X61. Z5."],
-    );
-    assert!(run(LATHE, "translate", &UNKNOWN, Some((6, 6)))
-        .findings
-        .is_empty());
-
+    // Inside the text of the run it refuses, as before.
+    for name in ["translate", "mirror"] {
+        for selection in [None, Some((3, 5))] {
+            let said = (3, "unknown-code", "G88.9");
+            leaves(LATHE, name, &UNKNOWN, selection, said);
+        }
+    }
     let mill = [
         "O1",
         "G17 G90 G0 X0. Y0. Z5.",
@@ -224,40 +248,23 @@ fn a_code_nobody_knows_above_the_selection_refuses_it() {
         "G1 X10. Y4. F200.",
         "M30",
     ];
-    for name in ["translate", "mirror", "rotate"] {
-        leaves(
-            MILL,
-            name,
-            &mill,
-            Some((4, 5)),
-            (4, "unknown-code", "(line 3)"),
-        );
+    for name in ["translate", "mirror", "rotate", "add"] {
+        warns(MILL, name, &mill, (4, 5), (4, "G88.9 (line 3)"));
     }
-    // The codes the paper of the series T names as missing are missing there as well.
-    for code in ["G110", "G68.5 X0. Z0. B30."] {
-        let program = ["O1", "G0 X60. Z5.", code, "G0 X20. Z3.", "M30"];
-        let answer = run(SERIES_T, "translate", &program, Some((4, 4)));
-        assert!(answer.changed.is_empty(), "{code}: {:?}", answer.changed);
-        assert!(!answer.findings.is_empty(), "{code}");
-    }
+    let program = ["O1", "G0 X60. Z5.", "G88.9", "G0 X20. Z3.", "M30"];
+    warns(
+        SERIES_T,
+        "translate",
+        &program,
+        (4, 4),
+        (4, "G88.9 (line 3)"),
+    );
 }
 
 #[test]
-fn address_arithmetic_warns_of_a_code_nobody_knows_above_the_selection() {
-    let answer = run(LATHE, "add", &UNKNOWN, Some((4, 5)));
-    assert_eq!(answer.changed, ["4: G0 X21. Z3."]);
-    assert_eq!(answer.findings.len(), 1, "{:?}", answer.findings);
-    let (line, reason, message) = &answer.findings[0];
-    assert_eq!((*line, reason.as_str()), (4, "unknown-code-note"));
-    assert!(message.contains("G88.9 (line 3)"), "{message}");
-    // Nothing changed, nothing to check.
-    assert!(run(LATHE, "add", &UNKNOWN, Some((5, 5)))
-        .findings
-        .is_empty());
-}
-
-#[test]
-fn a_code_nobody_knows_below_the_selection_counts_where_the_program_comes_back() {
+fn a_code_nobody_knows_counts_where_the_program_comes_from_it_to_the_selection() {
+    let commands = ["translate", "mirror", "rotate", "add"];
+    // Below the selection, with a jump back.
     let program = [
         "O1",
         "G17 G90 G0 X0. Y0. Z5.",
@@ -266,18 +273,59 @@ fn a_code_nobody_knows_below_the_selection_counts_where_the_program_comes_back()
         "IF[#1LT3]GOTO10",
         "M30",
     ];
-    for name in ["translate", "mirror", "rotate"] {
-        leaves(
-            MILL,
-            name,
-            &program,
-            Some((3, 3)),
-            (3, "unknown-code", "G88.9 (line 4)"),
-        );
+    for name in commands {
+        warns(MILL, name, &program, (3, 3), (3, "G88.9 (line 4)"));
     }
-    let answer = run(MILL, "add", &program, Some((3, 3)));
-    assert_eq!(answer.findings.len(), 1, "{:?}", answer.findings);
-    assert_eq!(answer.findings[0].1, "unknown-code-note");
+    // Above a program end, and in another program of the file.
+    for between in ["M30", "M2", "M99"] {
+        let program = [
+            "O1",
+            "G88.9",
+            between,
+            "O2",
+            "G17 G90 G0 X0. Y0. Z5.",
+            "G0 X20. Y3.",
+            "M30",
+        ];
+        for name in commands {
+            says_nothing(MILL, name, &program, (6, 6));
+        }
+    }
+    // The other program calls this one below the code, or above it.
+    let call = |first: &'static str, second: &'static str| {
+        [
+            "O1",
+            "G17 G90 G0 X0. Y0. Z5.",
+            first,
+            second,
+            "M30",
+            "O2",
+            "G90 G0 X20. Y3.",
+            "M99",
+        ]
+    };
+    for name in commands {
+        let program = call("G88.9", "M98 P2");
+        warns(MILL, name, &program, (7, 7), (7, "G88.9 (line 3)"));
+        says_nothing(MILL, name, &call("M98 P2", "G88.9"), (7, 7));
+    }
+    // A code in a called program holds behind the call, unless that program is not called.
+    let call = |number: &'static str| {
+        [
+            "O1",
+            "G17 G90 G0 X0. Y0. Z5.",
+            number,
+            "G0 X20. Y3.",
+            "M30",
+            "O2",
+            "G88.9",
+            "M99",
+        ]
+    };
+    for name in commands {
+        warns(MILL, name, &call("M98 P2"), (4, 4), (4, "G88.9 (line 7)"));
+        says_nothing(MILL, name, &call("M1"), (4, 4));
+    }
 }
 
 #[test]
@@ -285,13 +333,20 @@ fn a_code_with_a_variable_number_is_not_known() {
     let program = ["O1", "G17 G90 G0 X0. Y0. Z5.", "G#10", "G0 X20. Y1.", "M30"];
     for name in ["translate", "mirror", "rotate"] {
         leaves(MILL, name, &program, None, (3, "unknown-code", "G#10"));
-        leaves(
-            MILL,
-            name,
-            &program,
-            Some((4, 4)),
-            (4, "unknown-code", "G#10 (line 3)"),
-        );
+        warns(MILL, name, &program, (4, 4), (4, "G#10 (line 3)"));
+    }
+}
+
+#[test]
+fn an_m_code_nobody_described_is_no_matter_of_the_position_commands() {
+    // On Brother `M6` counts as a move, which made every unknown `M` one of these codes.
+    let program = ["O1", "G17 G90 G0 X0. Y0. Z5.", "M888", "G0 X20. Y3.", "M30"];
+    for entry in [MILL, BROTHER, MAZAK] {
+        for name in ["translate", "mirror", "rotate", "add"] {
+            says_nothing(entry, name, &program, (4, 4));
+            let answer = run(entry, name, &program, None);
+            assert!(!answer.changed.is_empty(), "{entry} {name}");
+        }
     }
 }
 

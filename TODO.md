@@ -73,7 +73,7 @@ Found with [step D7.3](docs/planning/more-dialects.md#d73-brother-and-hurco-nc) 
 
 Checked and found right: `G65` and `G66` (refused), a motion code after a cycle code in one block, Sinumerik `TURN=3`, Klartext cycle 8 and Sinumerik `MIRROR` cancelled per axis.
 
-- [x] **A selection below a code gEdit does not know**: Translate, Mirror and Rotate refuse the selection now and name the code and its line, Address Arithmetic warns at the first changed block. The other ways to a block count too: a jump over the end of a frame, a rotary axis turned at the end of a loop, a called program that leaves another mode on.
+- [x] **A selection below a code gEdit does not know**: all four commands warn at the first changed block and name the code and its line. The other ways to a block count too: a jump over the end of a frame, a rotary axis turned at the end of a loop, a called program that leaves another mode on.
 - [ ] **The two scale commands below a code gEdit does not know:** a selection below it is scaled without a word, where the whole program gets the note at the block of the code.
 - [ ] **A jump back from more than 50,000 lines below a selection** is not seen by Translate, Mirror and Rotate, because these lines are not sent and nothing says so. They could get every line (`WHOLE_PROGRAM_COMMANDS`).
 - [ ] **A Sinumerik jump to a main block** (`GOTOB :20`) is not followed by the ways of the program; the position commands say that the target is not known and refuse a selection it could reach.
@@ -265,7 +265,7 @@ On `dev` since 2026-12-26 (pull requests #12 and #13). Dialect `mazak-t` ([D7.7]
 - [ ] **Commands inside one turret's part:** everything below a `G109` is refused. A reading per part needs the zero point of each.
 - [ ] **Positions of the hole patterns** `G234.1`, `G235`, `G236`, `G237.1`: named, not worked out.
 - [ ] **The `S` and `F` of a macro call on the Fanuc dialects:** the tool list books the `S600` of `G65 P9010 S600` to the tool in use, and the time estimate goes on with it. Series T has the mark that stops this (`ratesFor` in its code file); the other code files do not (found here by a run).
-- [x] **A code gEdit does not know above a selection** gives a notice in the position commands (all dialects).
+- [x] **A code gEdit does not know above a selection** gives a warning in Translate, Mirror, Rotate and Address Arithmetic.
 - [ ] **Tool list, "the feed of 1 block is in G94"** is said for a block under `G98` (every Fanuc lathe; found here by a run).
 - [ ] **Series M, found on the way:** the dwell of the shipped `mazak` under `G95` is timed as seconds, where the manual lets a parameter make it spindle turns; `G95` and the turning codes of the e-series are not read.
 

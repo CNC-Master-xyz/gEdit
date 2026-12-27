@@ -1731,8 +1731,8 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     in_force: InForce,
     /// The last line of the scope.
     last: i64,
-    /// The first code above the selection that the database does not know, and its line.
-    unknown_above: Option<(String, i64)>,
+    /// The codes above the selection that the database does not know, and their lines.
+    unknown_above: Vec<(String, i64)>,
     /// The axes (and `pole`) on which the tool may stand somewhere else than in written order,
     /// because another way comes to this block and no block since has written them.
     elsewhere: BTreeSet<String>,
@@ -1801,7 +1801,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             join: None,
             in_force: InForce::default(),
             last: i64::MAX,
-            unknown_above: None,
+            unknown_above: Vec::new(),
             elsewhere: BTreeSet::new(),
             elsewhere_from: String::new(),
             shift_above: None,
@@ -1849,10 +1849,9 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             geom::observe(&step, &mut self.tracker);
             geom::forget_after_call(&step, &mut self.tracker);
             if self.selection {
-                if self.unknown_above.is_none() {
-                    self.unknown_above =
-                        geom::unknown_code(&step, &self.tracker).map(|code| (code, step.line));
-                }
+                let code = geom::unknown_code(&step, &self.tracker);
+                self.unknown_above
+                    .extend(code.map(|code| (code, step.line)));
                 for (axis, word, zero) in geom::unplaced_axes(&step, &self.tracker) {
                     if zero {
                         self.unplaced_above.remove(&axis);
@@ -1959,7 +1958,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         self.settle_elsewhere(step);
     }
 
-    /// What is in force around a selection and refuses the whole program: a code nobody knows, a
+    /// What is in force around a selection and refuses the whole program: a
     /// jump that does not say where it goes, and another modal state, a turned rotary axis, a
     /// direction or a side on another way to a block that would change.
     fn settle_ways(&mut self) {
@@ -1967,12 +1966,6 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         let Some(first) = self.blocks.iter().position(changes) else {
             return;
         };
-        let lines = self.blocks.iter().filter(|b| changes(b)).map(|b| b.line);
-        let around = || self.in_force.unknown_in(lines);
-        if let Some((code, line)) = self.unknown_above.clone().or_else(around) {
-            let detail = format!("{}{} (line {})", geom::UNKNOWN_ABOVE, code, line);
-            self.refuse_at(first, "unknown-code", &detail);
-        }
         let unplaced = self.unplaced_above.values().min_by_key(|(_, line)| *line);
         if let Some((word, line)) = unplaced.cloned() {
             let detail = format!("{}{} (line {})", geom::UNKNOWN_ABOVE, word, line);
@@ -3780,6 +3773,19 @@ pub fn plane_findings<P: PlaneParams>(
                 out.insert("severity", Json::from("warning"));
                 out.insert("message", Json::Str(format!("{} (line {}) sets or shifts the coordinate system above the selection. The values of the form count in the coordinates of the selection, from the shifted zero point. Check the result.", shift, at)));
                 out.insert("reason", Json::from("shift-above"));
+                warnings.push((line, 2, Json::Obj(out)));
+            }
+            let lines: Vec<i64> = changed.iter().map(|block| block.line).collect();
+            let selected = (run.first, run.last);
+            let code = run
+                .in_force
+                .unknown_to(&run.unknown_above, selected, &lines);
+            if let Some((code, at)) = code.filter(|_| run.selection) {
+                let mut out = Obj::new();
+                out.insert("line", Json::Int(line));
+                out.insert("severity", Json::from("warning"));
+                out.insert("message", Json::Str(geom::unknown_code_note(&code, at)));
+                out.insert("reason", Json::from("unknown-code-note"));
                 warnings.push((line, 2, Json::Obj(out)));
             }
             for reason in ["climb-milling", "tool-nose"] {

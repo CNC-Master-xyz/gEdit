@@ -7,9 +7,10 @@
 //! order, and keeps what differs in between ([`InForce::at`]). A command asks there before it
 //! changes a block: one that would be left alone with what another way brings must not change.
 //!
-//! Two things are kept beside the modal state: whether a rotary axis stands turned, and whether a
-//! code the database does not know has been read. A jump whose target the text does not say is in
-//! [`InForce::lost`].
+//! Kept beside the modal state is whether a rotary axis stands turned. A code the database does not
+//! know is no state, because nobody can say when it ends: [`InForce::unknown_to`] only tells
+//! whether the program can come from such a code to a block. A jump whose target the text does not
+//! say is in [`InForce::lost`].
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::rc::Rc;
@@ -74,8 +75,6 @@ pub struct Other {
     /// Before the block and after its own codes.
     pub before: Rc<Held>,
     pub after: Rc<Held>,
-    /// The first unknown code read on this way.
-    pub unknown: Option<Unknown>,
 }
 
 /// A jump whose target the text does not say.
@@ -95,7 +94,7 @@ pub struct InForce {
     blocks: Vec<u32>,
     /// By block: the states before and after it, and the block the way leaves the text at.
     others: HashMap<u32, Vec<(u32, u32, u32)>>,
-    states: Vec<(Rc<Held>, Option<Unknown>)>,
+    states: Vec<Rc<Held>>,
     main: Vec<(u32, u32)>,
     starts: Vec<i64>,
     /// The text of a line the program leaves.
@@ -104,6 +103,12 @@ pub struct InForce {
     pub lost: Vec<Lost>,
     /// The program has too many ways to follow them all.
     pub gave_up: bool,
+    /// The codes the database does not know.
+    codes: Vec<Unknown>,
+    /// The lines the written order does not lead to, in a program without another way.
+    cuts: Vec<i64>,
+    ways: Ways,
+    next: Next,
 }
 
 impl InForce {
@@ -115,11 +120,8 @@ impl InForce {
         lines: &[&str],
         first: i64,
     ) -> InForce {
-        if !leaves_order(cp, entries, lines) {
-            return InForce {
-                first,
-                ..InForce::default()
-            };
+        if let Some(plain) = in_order(cp, entries, lines, first) {
+            return plain;
         }
         let mut reader = Reader::new(cp, entries, lines, first);
         reader.read();
@@ -144,9 +146,8 @@ impl InForce {
             .iter()
             .map(|(before, after, from)| Other {
                 origin: self.origin(self.starts[*from as usize]),
-                before: Rc::clone(&self.states[*before as usize].0),
-                after: Rc::clone(&self.states[*after as usize].0),
-                unknown: self.states[*after as usize].1.clone(),
+                before: Rc::clone(&self.states[*before as usize]),
+                after: Rc::clone(&self.states[*after as usize]),
             })
             .collect()
     }
@@ -156,8 +157,8 @@ impl InForce {
         let place = usize::try_from(line - self.first).ok()?;
         let (before, after) = self.main[*self.blocks.get(place)? as usize];
         Some((
-            self.states[before as usize].0.as_ref(),
-            self.states[after as usize].0.as_ref(),
+            self.states[before as usize].as_ref(),
+            self.states[after as usize].as_ref(),
         ))
     }
 
@@ -207,12 +208,48 @@ impl InForce {
         None
     }
 
-    /// The first unknown code that is read on another way to one of `lines`.
-    pub fn unknown_in(&self, mut lines: impl Iterator<Item = i64>) -> Option<Unknown> {
+    /// The first code outside the selection `from` to `to` that the database does not know and that
+    /// is read before one of the changed `lines`: gEdit cannot tell when such a code ends. One
+    /// above a program end does not count, nor one in another program, unless a call or a jump
+    /// leads from there to the line. `seen` are the codes the command has found itself.
+    pub fn unknown_to(
+        &self,
+        seen: &[Unknown],
+        (from, to): (i64, i64),
+        lines: &[i64],
+    ) -> Option<Unknown> {
+        let own = self
+            .codes
+            .iter()
+            .filter(|(_, line)| !seen.iter().any(|(_, known)| known == line));
+        let mut codes: Vec<&Unknown> = seen.iter().chain(own).collect();
+        codes.retain(|(_, line)| *line < from || *line > to);
+        codes.sort_by_key(|(_, line)| *line);
         if self.is_plain() {
-            return None;
+            let reaches = |code: i64, line: i64| {
+                let cut = self.cuts.partition_point(|cut| *cut <= code);
+                code < line && self.cuts.get(cut).is_none_or(|cut| *cut > line)
+            };
+            let code = codes
+                .iter()
+                .find(|code| lines.iter().any(|line| reaches(code.1, *line)));
+            return code.map(|code| (*code).clone());
         }
-        lines.find_map(|line| self.at(line).into_iter().find_map(|other| other.unknown))
+        let node = |line: i64| {
+            let place = usize::try_from(line - self.first).ok()?;
+            self.blocks.get(place).map(|node| *node as usize)
+        };
+        let wanted: HashSet<usize> = lines.iter().filter_map(|line| node(*line)).collect();
+        let mut passed: HashSet<(usize, bool)> = HashSet::new();
+        for code in codes {
+            let Some(at) = node(code.1) else {
+                continue;
+            };
+            if self.next.leads_to(&self.ways, at, &wanted, &mut passed) {
+                return Some(code.clone());
+            }
+        }
+        None
     }
 
     /// The jump without a known target that may go to the lines `from` to `to`, or to a line
@@ -321,13 +358,22 @@ fn is_move(text: &str, plain: &[bool; 256]) -> bool {
     rest.iter().all(|byte| plain[*byte as usize])
 }
 
-/// The program has a jump, a loop, a call or a block that may be skipped: a first look that
-/// reads only the lines that could hold one.
-fn leaves_order(cp: &CompiledProfile, entries: &Rc<CodeEntries<'_>>, lines: &[&str]) -> bool {
+/// The answer for a program without a jump, a loop, a call or a block that may be skipped: a first
+/// look that reads only the lines that could hold one.
+fn in_order(
+    cp: &CompiledProfile,
+    entries: &Rc<CodeEntries<'_>>,
+    lines: &[&str],
+    first: i64,
+) -> Option<InForce> {
     let plain = plain_letters(cp);
+    let heads = code_letters(entries);
     let mut tracker = FeedModeTracker::with_entries(Rc::clone(entries));
     let mut ways = WaysReader::new(cp);
     let mut state: Option<LineState> = None;
+    let mut codes: Vec<Unknown> = Vec::new();
+    // The lines that are read, by their place among them.
+    let mut read: Vec<usize> = Vec::new();
     for (index, text) in lines.iter().enumerate() {
         let open = state.is_some_and(|state| state.continuation || state.comment);
         if !open && is_move(text, &plain) {
@@ -336,14 +382,63 @@ fn leaves_order(cp: &CompiledProfile, entries: &Rc<CodeEntries<'_>>, lines: &[&s
         let (tokens, next) = lex::tokenize_line(text, cp, state);
         state = Some(next);
         if tokens.iter().any(|token| token.kind == Kind::Skip) {
-            return true;
+            return None;
         }
         let mut line = line_of(index, text, tokens, false, &tracker);
         block::read_line(&mut tracker, &mut line, false, false);
+        let code = unknown_of(&line, &heads, &tracker);
+        codes.extend(code.map(|code| (code, first + index as i64)));
         ways.add(&[line], entries, false);
+        read.push(index);
     }
     let ways = ways.finish(false);
-    (0..=ways.end()).any(|node| ways.again(node).next().is_some())
+    if (0..=ways.end()).any(|node| ways.again(node).next().is_some()) {
+        return None;
+    }
+    // Behind a program end no line but the first one of another program is left.
+    let cut = |node: &usize| ways.before(*node).next().is_none_or(|way| !way.sure);
+    let cuts = (1..=read.len()).filter(cut);
+    Some(InForce {
+        first,
+        codes,
+        cuts: cuts.map(|node| first + read[node - 1] as i64 + 1).collect(),
+        ..InForce::default()
+    })
+}
+
+/// The letters of the codes that move (`G`): an unknown one may change how the positions after it
+/// are read. An unknown `M` code is one of the machine's own functions, also where a tool change
+/// (`M6`) counts as a move.
+fn code_letters(entries: &CodeEntries<'_>) -> HashSet<String> {
+    let codes = entries.json().iter();
+    codes
+        .filter(|entry| entry.get("group").as_str() == Some("motion"))
+        .filter_map(|entry| {
+            let code = entry.get("code").as_str()?.to_uppercase();
+            let head: String = code.chars().take_while(|c| c.is_alphabetic()).collect();
+            let rest = &code[head.len()..];
+            let word = !head.is_empty() && rest.starts_with(|c: char| c.is_ascii_digit());
+            (word && head != "M").then_some(head)
+        })
+        .collect()
+}
+
+/// The code of a line that the database does not know, where it may change how positions are read.
+fn unknown_of(
+    line: &BlockLine,
+    heads: &HashSet<String>,
+    tracker: &FeedModeTracker<'_>,
+) -> Option<String> {
+    line.tokens.iter().find_map(|token| {
+        let address = token.address.as_deref()?.to_uppercase();
+        let value = token.value_text.as_deref().unwrap_or("");
+        let code = token.kind == Kind::Word
+            && heads.contains(&address)
+            && !value.is_empty()
+            && !modal::is_assignment(token)
+            && tracker.entry(&format!("{address}{value}")).is_none();
+        code.then(|| lex::py_strip(&token.text).to_string())
+    })
 }
 
 fn line_of<'a, 'l>(
@@ -384,7 +479,7 @@ struct Node {
 const WRITTEN: u32 = u32::MAX;
 
 /// The ways of the program from a block on.
-#[derive(Default)]
+#[derive(Debug, Default)]
 struct Next {
     /// The jumps, without the block below.
     steps: HashMap<usize, Vec<usize>>,
@@ -393,10 +488,65 @@ struct Next {
     through: HashMap<usize, Vec<(usize, usize)>>,
     /// The written order leads to the block.
     written: Vec<bool>,
-    /// The first block of a called program, and a block it comes back from.
-    ends: HashSet<(usize, usize)>,
+    /// By block: the first blocks of the called programs that come back from there.
+    ends: HashMap<usize, Vec<usize>>,
     /// By place: the jumps without a known target that go through it.
     lost: BTreeMap<usize, Vec<usize>>,
+    /// By the first block of a called program: the blocks that call it.
+    callers: HashMap<usize, Vec<usize>>,
+}
+
+impl Next {
+    /// Whether the program can come from block `code` to one of the blocks `wanted`. The blocks
+    /// `passed` are known not to lead there; with `true` a call has led to them, which comes back
+    /// to where it was made.
+    fn leads_to(
+        &self,
+        ways: &Ways,
+        code: usize,
+        wanted: &HashSet<usize>,
+        passed: &mut HashSet<(usize, bool)>,
+    ) -> bool {
+        let below = |node: usize| {
+            let below = node + 1;
+            self.written
+                .get(below)
+                .is_some_and(|written| *written)
+                .then_some(below)
+        };
+        let steps = |node: usize| self.steps.get(&node).into_iter().flatten().copied();
+        let through = |node: usize| self.through.get(&node).into_iter().flatten().copied();
+        let mut open = vec![(code, false)];
+        while let Some((node, called)) = open.pop() {
+            if !passed.insert((node, called)) {
+                continue;
+            }
+            if node != code && wanted.contains(&node) {
+                return true;
+            }
+            for body in ways.bodies(node) {
+                open.push((ways.body(*body).start, true));
+            }
+            for (body, to) in through(node) {
+                open.push((ways.body(body).start, true));
+                open.push((to, called));
+            }
+            open.extend(steps(node).chain(below(node)).map(|to| (to, called)));
+            if called {
+                continue;
+            }
+            for start in self.ends.get(&node).into_iter().flatten() {
+                for caller in self.callers.get(start).into_iter().flatten() {
+                    let back = steps(*caller).chain(below(*caller));
+                    let back = back.chain(through(*caller).map(|(_, to)| to));
+                    open.extend(back.map(|to| (to, false)));
+                    // A place calls for the block that leads to it, and is an end of its own.
+                    open.extend((*caller >= self.written.len()).then_some((*caller, false)));
+                }
+            }
+        }
+        false
+    }
 }
 
 /// One run of a called program: its first block and what is in force there.
@@ -451,7 +601,6 @@ struct State<'a> {
     interp: ModalInterpreter<'a>,
     rotary: RotaryState,
     swung: bool,
-    unknown: Option<Unknown>,
 }
 
 struct Reader<'a, 'l> {
@@ -459,12 +608,12 @@ struct Reader<'a, 'l> {
     lines: &'l [&'l str],
     first: i64,
     tracker: FeedModeTracker<'a>,
-    /// The letters of the codes that move (`G`): an unknown one may change how the positions
-    /// after it are read.
+    /// The letters of [`code_letters`], and the codes under them the database does not know.
     heads: HashSet<String>,
+    codes: Vec<Unknown>,
     nodes: Vec<Node>,
     states: Vec<State<'a>>,
-    held: Vec<(Rc<Held>, Option<Unknown>)>,
+    held: Vec<Rc<Held>>,
     index: HashMap<String, u32>,
     /// By block: the states before and after it in written order.
     main: Vec<(u32, u32)>,
@@ -490,30 +639,18 @@ impl<'a, 'l> Reader<'a, 'l> {
         lines: &'l [&'l str],
         first: i64,
     ) -> Reader<'a, 'l> {
-        let heads = entries
-            .json()
-            .iter()
-            .filter(|entry| entry.get("group").as_str() == Some("motion"))
-            .filter_map(|entry| {
-                let code = entry.get("code").as_str()?.to_uppercase();
-                let head: String = code.chars().take_while(|c| c.is_alphabetic()).collect();
-                let rest = &code[head.len()..];
-                let word = !head.is_empty() && rest.starts_with(|c: char| c.is_ascii_digit());
-                word.then_some(head)
-            })
-            .collect();
         let start = State {
             interp: ModalInterpreter::with_entries(Some(cp), Rc::clone(entries)),
             rotary: RotaryState::new(&cp.profile),
             swung: false,
-            unknown: None,
         };
         let mut reader = Reader {
             cp,
             lines,
             first,
             tracker: FeedModeTracker::with_entries(Rc::clone(entries)),
-            heads,
+            heads: code_letters(entries),
+            codes: Vec::new(),
             nodes: Vec::new(),
             states: Vec::new(),
             held: Vec::new(),
@@ -539,20 +676,19 @@ impl<'a, 'l> Reader<'a, 'l> {
     fn place(&mut self, state: &State<'a>) -> u32 {
         let held = held_of(state);
         let key = format!(
-            "{}|{:?}|{}|{:?}|{:?}|{}",
+            "{}|{:?}|{}|{:?}|{:?}",
             state.interp.fingerprint().dump(),
             held.rotary,
             held.swung,
             held.arc,
-            held.side,
-            state.unknown.is_some()
+            held.side
         );
         if let Some(known) = self.index.get(&key) {
             return *known;
         }
         let number = self.states.len() as u32;
         self.states.push(state.clone());
-        self.held.push((Rc::new(held), state.unknown.clone()));
+        self.held.push(Rc::new(held));
         self.index.insert(key, number);
         number
     }
@@ -618,6 +754,13 @@ impl<'a, 'l> Reader<'a, 'l> {
                 // Every line of the block is stepped, also behind the first one inside.
                 for line in &block {
                     inside |= entry.step(&line.tokens).inside();
+                }
+            }
+            if !moves_only && !inside {
+                for line in &block {
+                    let code = unknown_of(line, &self.heads, &self.tracker);
+                    let number = self.first + line.index as i64;
+                    self.codes.extend(code.map(|code| (code, number)));
                 }
             }
             let node = Node {
@@ -695,9 +838,6 @@ impl<'a, 'l> Reader<'a, 'l> {
         state
             .interp
             .update(&line.tokens, number, "", Some(line.head));
-        if state.unknown.is_none() {
-            state.unknown = self.unknown_of(line).map(|code| (code, number));
-        }
         if state.rotary.rotary.is_empty() {
             return;
         }
@@ -748,21 +888,6 @@ impl<'a, 'l> Reader<'a, 'l> {
             .collect();
         state.rotary.update(&given, number, machine);
         state.swung = false;
-    }
-
-    /// The code of a line that the database does not know, where it may change how positions
-    /// are read.
-    fn unknown_of(&self, line: &BlockLine) -> Option<String> {
-        line.tokens.iter().find_map(|token| {
-            let address = token.address.as_deref()?.to_uppercase();
-            let value = token.value_text.as_deref().unwrap_or("");
-            let code = token.kind == Kind::Word
-                && self.heads.contains(&address)
-                && !value.is_empty()
-                && !modal::is_assignment(token)
-                && self.tracker.entry(&format!("{address}{value}")).is_none();
-            code.then(|| lex::py_strip(&token.text).to_string())
-        })
     }
 
     /// The state behind block `node` when `state` is in force before it.
@@ -819,8 +944,12 @@ impl<'a, 'l> Reader<'a, 'l> {
                 for body in self.ways.bodies(to).iter().copied().chain(through) {
                     let body = self.ways.body(body);
                     for end in body.ends.iter() {
-                        next.ends.insert((body.start, *end));
+                        let starts = next.ends.entry(*end).or_default();
+                        if !starts.contains(&body.start) {
+                            starts.push(body.start);
+                        }
                     }
+                    next.callers.entry(body.start).or_default().push(to);
                     let places = body.ends.iter().chain([&body.start]);
                     open.extend(places.filter(|node| **node > count));
                 }
@@ -958,7 +1087,8 @@ impl<'a, 'l> Reader<'a, 'l> {
         }
         // Where a called program comes back.
         let start = self.runs[run as usize].start;
-        let ended = self.next.ends.contains(&(start, node));
+        let ended = self.next.ends.get(&node);
+        let ended = ended.is_some_and(|starts| starts.contains(&start));
         if ended && !self.runs[run as usize].back.contains(&(node, after)) {
             self.runs[run as usize].back.push((node, after));
             for at in 0..self.runs[run as usize].from.len() {
@@ -1162,6 +1292,10 @@ impl<'a, 'l> Reader<'a, 'l> {
             states: self.held,
             main: self.main,
             gave_up: self.gave_up,
+            codes: self.codes,
+            cuts: Vec::new(),
+            ways: self.ways,
+            next: self.next,
         }
     }
 }

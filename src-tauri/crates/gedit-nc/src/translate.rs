@@ -713,8 +713,8 @@ struct Run<'a> {
     in_force: InForce,
     /// The lines of the selection.
     selected: (i64, i64),
-    /// The first code above the selection that the database does not know, and its line.
-    unknown_above: Option<(String, i64)>,
+    /// The codes above the selection that the database does not know, and their lines.
+    unknown_above: Vec<(String, i64)>,
     /// The axes on which the tool may stand somewhere else than in written order, because
     /// another way comes to this block and no block since has written them.
     elsewhere: BTreeSet<String>,
@@ -784,7 +784,7 @@ impl<'a> Run<'a> {
             pair_calls: HashSet::new(),
             in_force: InForce::default(),
             selected: (1, i64::MAX),
-            unknown_above: None,
+            unknown_above: Vec::new(),
             elsewhere: BTreeSet::new(),
             elsewhere_from: String::new(),
         }
@@ -901,10 +901,9 @@ impl<'a> Run<'a> {
             self.note_rotary(&step, false, None);
             if self.is_selection {
                 self.note_last_words(&step);
-                if self.unknown_above.is_none() {
-                    self.unknown_above =
-                        geom::unknown_code(&step, &self.tracker).map(|code| (code, step.line));
-                }
+                let code = geom::unknown_code(&step, &self.tracker);
+                self.unknown_above
+                    .extend(code.map(|code| (code, step.line)));
                 self.note_way_to(step.line);
                 self.settle_elsewhere(&step);
             }
@@ -1075,22 +1074,25 @@ impl<'a> Run<'a> {
         }
     }
 
-    /// What stands around a selection and refuses the whole program refuses the selection too: a
-    /// code nobody knows above it, and a jump that does not say where it goes.
+    /// The first code outside the selection that gEdit does not know and that may be in force at a
+    /// block that changes.
+    fn unknown_code(&self) -> Option<(String, i64)> {
+        if !self.is_selection {
+            return None;
+        }
+        let changed = self.lines.iter().filter(|line| !line.edits.is_empty());
+        let changed: Vec<i64> = changed.map(|line| line.number).collect();
+        self.in_force
+            .unknown_to(&self.unknown_above, self.selected, &changed)
+    }
+
+    /// A jump that does not say where it goes refuses a selection it can lead into, as it refuses
+    /// the whole program.
     fn settle_above(&mut self) {
         let Some(li) = self.lines.iter().position(|line| !line.edits.is_empty()) else {
             return;
         };
         let (first, last) = self.selected;
-        let changed = self.lines.iter().filter(|line| !line.edits.is_empty());
-        let around = || self.in_force.unknown_in(changed.map(|line| line.number));
-        if let Some((code, line)) = self.unknown_above.clone().or_else(around) {
-            self.refuse(
-                li,
-                "unknown-code",
-                &format!("{}{} (line {})", geom::UNKNOWN_ABOVE, code, line),
-            );
-        }
         if let Some(lost) = self.in_force.lost_into(first, last) {
             let detail = format!("{}{} (line {})", geom::LOST_JUMP, lost.text, lost.line);
             self.refuse(li, "jump", &detail);
@@ -2451,6 +2453,17 @@ fn collect(run: &Run, findings: &mut Findings) -> Result<Counts, String> {
                 line.number,
                 severity_order("info"),
                 finding(line.number, "info", message, "word-added"),
+            ));
+        }
+    }
+    let changed = run.lines.iter().find(|line| !line.edits.is_empty());
+    if let Some(first) = changed.filter(|_| !any_refused) {
+        if let Some((code, line)) = run.unknown_code() {
+            let message = geom::unknown_code_note(&code, line);
+            rows.push((
+                first.number,
+                severity_order("warning"),
+                finding(first.number, "warning", message, "unknown-code-note"),
             ));
         }
     }

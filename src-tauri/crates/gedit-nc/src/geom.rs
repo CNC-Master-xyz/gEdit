@@ -384,8 +384,16 @@ pub const OTHER_WAY: &str = "another way: ";
 pub const LOST_JUMP: &str = "no target: ";
 /// The detail of a `jump` in a program with more ways than gEdit follows.
 pub const TOO_MANY_WAYS: &str = "too many ways";
-/// In front of the detail of an `unknown-code` that stands outside the selection.
+/// In front of the detail of a `word-unknown` that stands outside the selection.
 pub const UNKNOWN_ABOVE: &str = "outside the selection: ";
+
+/// The warning of a changed selection with a code outside it that gEdit does not know: nobody can
+/// say whether it is still in force there.
+pub fn unknown_code_note(code: &str, line: i64) -> String {
+    format!(
+        "{code} (line {line}) is a code gEdit does not know, and it stands outside the selection. If it is still in force at the selection and changes how positions are read, the result is wrong there: check the changed blocks. If you describe the code in a code file of your own, gEdit knows it."
+    )
+}
 
 /// The text of a refusal about another way to the block, or about what stands outside the
 /// selection.
@@ -429,13 +437,6 @@ pub fn way_text(item: &Refusal) -> Option<String> {
             "{} is a word gEdit cannot place; if it moves an axis, that axis still stands there, and turning or mirroring the path would need it changed too",
             detail.strip_prefix(UNKNOWN_ABOVE)?
         )),
-        "unknown-code" => {
-            let code = detail.strip_prefix(UNKNOWN_ABOVE)?;
-            Some(format!(
-                "{} is a code the database for this control does not know, and it is still in force here; it may change how the positions of the selection are read",
-                code
-            ))
-        }
         _ => None,
     }
 }

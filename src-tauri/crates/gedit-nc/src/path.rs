@@ -2123,6 +2123,8 @@ impl<'a> PathTracker<'a> {
                             .push((entry, canonical(entry, &code), token.kind));
                         out.ids.push(i);
                     } else if self.code_heads.contains(&address)
+                        // A tool change that counts as a move (Brother `M6`) makes no `M` code one.
+                        && address != "M"
                         && !token.value_text.as_deref().unwrap_or("").is_empty()
                     {
                         // A number the database does not have, or a variable (`G#10`).

@@ -1353,8 +1353,8 @@ per refused block, with the block as written and the reason in plain words.
 - **A code the database does not know** under the move letter (a `G` code), in a block it
   would otherwise change: it may be a machine position or a frame. A code it does not know
   in a block with nothing to change is listed once, as a note, with the number of blocks.
-  A code it does not know above a selection does not stop the run; the first changed block
-  then carries a warning that names the code and its line.
+  A code it does not know above a selection does not stop the run; the first changed block then
+  carries the same warning as for [Translate, rotate and mirror](#selections).
 
 Words it leaves inside a block it does change are listed too, at information level: an
 **incremental** word (`G91`, a lathe `U`/`W`, a Klartext `IZ`); a **variable** or an
@@ -1855,12 +1855,17 @@ A selection from **line 1** is a selection too: its end is judged like any other
 starts lower needs the lines above it, and all three commands refuse a run whose lines above
 were not sent (`selection-unprimed`): run it on the whole program.
 
-**A code gEdit does not know above the selection** (`unknown-code`) refuses the selection, as it
-refuses the whole program when it stands in it: the code may still be in force. The row stands on
-the first block that would change and names the code and its line. A `G` with a variable (`G#10`)
-is such a code too. A selection above the code still runs, unless the program jumps back to it
-from below the code. Mirror and rotate treat a word they cannot place in a move above the selection
-the same way (`word-unknown`, `G0 B30.` on a lathe), until it goes back to 0.
+**A code gEdit does not know above the selection** (`unknown-code-note`) does not stop the run.
+Nobody can tell from the text when such a code ends, so the first changed block carries a warning
+that names the code and its line: if the code is still in force there and changes how positions are
+read, the result is wrong. A `G` with a variable (`G#10`) is such a code too. The warning also comes
+when a jump, a loop or a call leads from such a code to the selection. A code above a program end
+(`M30`) or in another program of the file that does not lead there says nothing. In the selected
+lines, and in a run on the whole program, such a code still refuses the run (`unknown-code`). If
+you describe the code in [a code file of your own](profiles.md), gEdit knows it.
+
+**A word above the selection that rotate and mirror cannot place** (`word-unknown`, `G0 B30.` on a
+lathe) refuses the selection, until the axis goes back to 0.
 
 **A shift of the zero point above the selection** (`G52 X10. Y10.`, `G92`, a lathe `G50 X… Z…`)
 does not stop a selection. Rotate and mirror add a warning that names the block and its line: the

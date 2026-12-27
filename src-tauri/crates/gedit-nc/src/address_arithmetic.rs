@@ -783,7 +783,9 @@ fn motion_letters(codes: &[Json]) -> BTreeSet<String> {
         };
         let mut chars = code.chars();
         if let (Some(first), Some(second)) = (chars.next(), chars.next()) {
-            if first.is_alphabetic() && second.is_ascii_digit() {
+            // A tool change that counts as a move (Brother `M6`) makes no `M` code one.
+            let machine = first.eq_ignore_ascii_case(&'M');
+            if first.is_alphabetic() && second.is_ascii_digit() && !machine {
                 out.insert(upper(&first.to_string()));
             }
         }
@@ -1671,7 +1673,9 @@ struct Run<'a> {
     /// What is in force on the ways that do not follow the text.
     in_force: InForce,
     /// The first code above the selection that the database does not know, and its line.
-    unknown_above: Option<(String, i64)>,
+    unknown_above: Vec<(String, i64)>,
+    /// The first and the last line of the selection.
+    selected: (i64, i64),
 }
 
 impl<'a> Run<'a> {
@@ -1718,7 +1722,8 @@ impl<'a> Run<'a> {
             fk: RefCell::new(None),
             data_entry: DataEntry::of(&cp.profile),
             in_force: InForce::default(),
-            unknown_above: None,
+            unknown_above: Vec::new(),
+            selected: (1, i64::MAX),
         }
     }
 
@@ -2004,8 +2009,8 @@ impl<'a> Run<'a> {
             self.calls_seen.push((block.number(), block.as_written()));
         }
         if !block.inside {
-            if let (Some(unknown), None) = (&block.unknown, &self.unknown_above) {
-                self.unknown_above = Some((unknown.clone(), block.number()));
+            if let Some(unknown) = &block.unknown {
+                self.unknown_above.push((unknown.clone(), block.number()));
             }
             self.note_level_above(&block);
             self.note_fk_above(&block);
@@ -6316,25 +6321,18 @@ fn collect_findings(run: &Run, findings: &mut Findings) {
     }
     if run.is_selection {
         let blocks = run.blocks.iter();
-        let mut changed = blocks
+        let changed: Vec<i64> = blocks
             .filter(|block| block.inside && block.refusal.is_none() && !block.edits.is_empty())
             .map(Block::number)
-            .peekable();
-        if let Some(first) = changed.peek().copied() {
-            let around = || run.in_force.unknown_in(changed);
-            if let Some((code, line)) = run.unknown_above.clone().or_else(around) {
-                // NC-5: such a code above the selection may change how its blocks are read.
-                rows.push((
-                    first,
-                    0,
-                    "warning",
-                    format!(
-                        "{} (line {}) is a code the database does not know, and it stands outside the selection; if it changes how the blocks after it are read (a polar or another coordinate mode), this run cannot see that. Check the changed blocks by hand.",
-                        code, line
-                    ),
-                    "unknown-code-note",
-                ));
-            }
+            .collect();
+        let selected = run.selected;
+        let code = run
+            .in_force
+            .unknown_to(&run.unknown_above, selected, &changed);
+        if let (Some(first), Some((code, line))) = (changed.first(), code) {
+            // NC-5: such a code may change how the blocks behind it are read.
+            let message = geom::unknown_code_note(&code, line);
+            rows.push((*first, 0, "warning", message, "unknown-code-note"));
         }
     }
     for (code, line, count) in &run.unknown_seen {
@@ -6459,6 +6457,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     run.tap_feeds = tap_feeds;
     run.iso_below = iso_below;
     run.in_force = in_force;
+    run.selected = (base_line, base_line + lines.len() as i64 - 1);
     let mut all: Vec<String> = preceding.clone();
     all.extend(lines.iter().cloned());
     let above = preceding.len();
