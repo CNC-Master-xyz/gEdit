@@ -567,11 +567,11 @@ On an Okuma machining centre the tool is the `T` in the `M06` block, or the last
 a `T` alone only prepares the next tool.
 
 On a Brother program the tool is the `T` in the `G100` or `M6` block, or the last one before it.
+`L` in that block names the tool after it, so a later change without `T` is that tool; `L0`
+unloads.
 
 On Fagor it is the `T` in the `M6` block, or the last one before it. A tool change in a stored text
 (`"NAME"`), in a called program or by `#ROTATEMZ` is not seen.
-`L` in that block names the tool after it, so a later change without `T` is that tool; `L0`
-unloads.
 
 On a Sinumerik milling program the tool is the `T` before `M6`, or, on a machine set to
 change the tool by `T` alone, every `T`
@@ -597,6 +597,9 @@ and neither is a driven tool's `SB=` or a numbered spindle's `S3=`: the speed co
 plain `S` of the main spindle, so a driven tool shows no speed of its own. On Sinumerik and
 Fagor an `S` beside `M19` is the angle the spindle turns to and no speed; one with the number of
 a spindle (`M19 S2=45`) is named under the table.
+
+The `S` and `F` of a macro call (`G65 P9010 S600`, `G66`) are values for the macro and no speed or
+feed of a tool: they are in no row, and are named under the table.
 
 A range is in one unit: the one the control starts in — per revolution on a lathe, marked
 `/rev` — or, for a tool with no value in that unit, the one it has (`/tooth` and `surface`

@@ -738,7 +738,7 @@ describe('Mazak series T: the zero points at the start, and words for another si
       const s = last(T, ['G97 S400 M3', 'G1 X40. F0.2', other]);
       expect([s.speed?.valueText, s.feed?.valueText], other).toEqual(['400', '0.2']);
     }
-    // Without the mark the words are read as before.
-    expect(last('fanuc-lathe', ['G97 S400 M3', 'G65 P9010 S1000']).speed?.valueText).toBe('1000');
+    // The Fanuc dialects have the mark too (0i-F Plus operator's manual B-64694EN, p. 476).
+    expect(last('fanuc-lathe', ['G97 S400 M3', 'G65 P9010 S1000']).speed?.valueText).toBe('400');
   });
 });

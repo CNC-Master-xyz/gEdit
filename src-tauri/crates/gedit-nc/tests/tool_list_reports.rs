@@ -158,3 +158,26 @@ fn the_speed_in_force_after_every_case() {
         );
     }
 }
+
+/// The feed of a macro call was the feed of the moves behind it: 100 mm at `F900` took 6.7 s.
+#[test]
+fn the_time_behind_a_macro_call() {
+    let lines: Vec<String> = [
+        "T1 M6",
+        "G90 G54",
+        "S500 M3",
+        "G0 X0. Y0. Z0.",
+        "G1 X100. F100.",
+        "G65 P9010 S600 F900",
+        "G1 X200.",
+        "G1 X300.",
+        "M30",
+    ]
+    .map(str::to_string)
+    .to_vec();
+    for profile in ["fanuc-gcode", "haas", "brother", "mazak"] {
+        let message = answer("time_estimate", profile, &lines);
+        let message = message.get("message").as_str().unwrap();
+        assert!(message.contains("feed 2:00.0"), "{profile}: {message}");
+    }
+}

@@ -260,7 +260,8 @@ On `dev` since 2026-12-26 (pull requests #12 and #13). Dialect `mazak-t` ([D7.7]
 - [ ] **A program written wholly under `G53.5`** (one sample of the manual starts so): the commands refuse all of it. Moving it would need to know that no tool change and no second zero point stands inside.
 - [ ] **Commands inside one turret's part:** everything below a `G109` is refused. A reading per part needs the zero point of each.
 - [ ] **Positions of the hole patterns** `G234.1`, `G235`, `G236`, `G237.1`: named, not worked out.
-- [ ] **The `S` and `F` of a macro call on the Fanuc dialects:** the tool list books the `S600` of `G65 P9010 S600` to the tool in use, and the time estimate goes on with it. Series T has the mark that stops this (`ratesFor` in its code file); the other code files do not (found here by a run).
+- [x] **The `S` and `F` of a macro call on the Fanuc dialects:** the tool list booked the `S600` of `G65 P9010 S600` to the tool in use, and the time estimate went on with it. `G65`, `G66` and `G66.1` now carry the mark `ratesFor` in the Fanuc, Brother and Mazak code files (Haas and the Fanuc lathe take it from Fanuc), as do `G136`, `M998` and `M999` of Mazak: the list names the words below the table.
+- [ ] **The `T` of a macro call:** in `G65 P9010 T5` the `T` is the variable #20 of the macro, but the tool list and the program map take it for a tool: a call on the Fanuc lathe, the prepared tool of a later `M6` on the mills (Fanuc, Haas, Brother, Mazak; found by a run). Mazak series T reads it right.
 - [ ] **A code gEdit does not know above a selection** gives no notice (all dialects).
 - [ ] **Tool list, "the feed of 1 block is in G94"** is said for a block under `G98` (every Fanuc lathe; found here by a run).
 - [ ] **Series M, found on the way:** the dwell of the shipped `mazak` under `G95` is timed as seconds, where the manual lets a parameter make it spindle turns; `G95` and the turning codes of the e-series are not read.

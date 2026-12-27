@@ -1320,6 +1320,7 @@
           "min": 1
         }
       ],
+      "ratesFor": "macro",
       "review": "pending",
       "wordsAreData": true
     },
@@ -1342,6 +1343,7 @@
           "min": 1
         }
       ],
+      "ratesFor": "macro",
       "requires": [
         "P"
       ],
@@ -1367,6 +1369,7 @@
           "min": 1
         }
       ],
+      "ratesFor": "macro",
       "wordsAreData": true
     },
     {
@@ -4638,6 +4641,7 @@
           "label": "Tool number of the probe, not a speed"
         }
       ],
+      "ratesFor": "macro",
       "review": "pending",
       "wordsAreData": true
     },
@@ -4850,6 +4854,7 @@
           "unit": "count"
         }
       ],
+      "ratesFor": "next-program",
       "review": "pending",
       "wordsAreData": true
     },
@@ -4872,6 +4877,7 @@
           "unit": "count"
         }
       ],
+      "ratesFor": "next-program",
       "review": "pending",
       "wordsAreData": true
     }

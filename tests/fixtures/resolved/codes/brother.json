@@ -962,6 +962,7 @@
           "min": 1
         }
       ],
+      "ratesFor": "macro",
       "requires": [
         "P"
       ],
@@ -990,6 +991,7 @@
           "min": 1
         }
       ],
+      "ratesFor": "macro",
       "requires": [
         "P"
       ],
