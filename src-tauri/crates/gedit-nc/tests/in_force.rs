@@ -1395,6 +1395,152 @@ fn a_word_that_only_names_an_axis_turns_nothing() {
     }
 }
 
+/// A macro call that is still on when its block runs again: the walk must come to an end.
+#[test]
+fn a_macro_call_switched_on_with_every_pass_comes_back() {
+    let okuma_mill = "okuma-osp-mill/defaults";
+    let okuma = "okuma-osp/defaults";
+    let head = "G21 G90 G0 X60. Z50.";
+    let mut programs: Vec<(&str, Vec<String>, (usize, usize))> = Vec::new();
+    let mut add = |entry, lines: &[&str], line| {
+        let lines = lines.iter().map(|line| line.to_string()).collect();
+        programs.push((entry, lines, (line, line)));
+    };
+    for (entry, on, off) in [
+        (SERIES_T, "G66 P9010 A1.", "G67"),
+        (SERIES_T, "G66.1 P9010 A1.", "G67"),
+        (SERIES_T, "G130 P9010", "G67"),
+        (BROTHER, "G66 P9010 A1.", "G67"),
+        (MAZAK, "G130 P9", "G67"),
+        (MILL, "G66 P9010 A1.", "G67"),
+        (HAAS, "G66 P9010 A1.", "G67"),
+        (okuma_mill, "MODIN O2", "MODOUT"),
+        (okuma_mill, "G101 X1", "G100"),
+        (okuma, "MODIN O2", "MODOUT"),
+        (okuma, "G169 X1", "MODOUT"),
+    ] {
+        let position = "G0 X20. Z7.";
+        let skipped = format!("/{off}");
+        let (jump, target) = match entry.starts_with("okuma") {
+            true => ("IF[V1 LT 3]N10", "N10 G0 X20. Z7."),
+            false => ("IF[#1LT3]GOTO10", "N10 G0 X20. Z7."),
+        };
+        if !entry.starts_with("okuma") {
+            add(
+                entry,
+                &["O1", head, "WHILE[#1LT3]DO1", position, on, "END1", "M30"],
+                4,
+            );
+            add(
+                entry,
+                &["O1", head, "M98 P2 L3", "M30", "O2", position, on, "M99"],
+                6,
+            );
+            add(entry, &["O1", head, position, on, "M99"], 3);
+        }
+        add(entry, &["O1", head, target, on, jump, off, "M30"], 3);
+        add(
+            entry,
+            &["O1", head, target, on, position, &skipped, jump, "M30"],
+            3,
+        );
+    }
+    for (entry, lines, selection) in &programs {
+        let program: Vec<&str> = lines.iter().map(String::as_str).collect();
+        for name in ["translate", "mirror", "rotate", "add"] {
+            for selection in [None, Some(*selection)] {
+                let start = std::time::Instant::now();
+                run(entry, name, &program, selection);
+                let took = start.elapsed();
+                assert!(took.as_secs() < 5, "{entry} {name} {program:?}: {took:?}");
+            }
+        }
+    }
+    // The next pass runs the block under the call.
+    let program = [
+        "O1",
+        head,
+        "WHILE[#1LT3]DO1",
+        "G0 X20. Z7.",
+        "G66 P9010 A1.",
+        "END1",
+        "M30",
+    ];
+    for entry in [SERIES_T, BROTHER] {
+        leaves(
+            entry,
+            "translate",
+            &program,
+            Some((4, 4)),
+            (4, "jump", "line 6 (END1)"),
+        );
+    }
+}
+
+/// Every mix of twelve modes that may be skipped is another state: the walk stops at its limit,
+/// nothing changes and the message says why.
+#[test]
+fn a_program_beyond_the_limit_of_the_walk_is_left_as_written() {
+    let mut program = vec![
+        "O1",
+        "G17 G90 G0 X0. Y0. Z5. A0. B0. C0.",
+        "WHILE[#1LT3]DO1",
+        "G0 X20. Y3.",
+    ];
+    program.extend([
+        "/G91",
+        "/G90",
+        "/G18",
+        "/G17",
+        "/G20",
+        "/G21",
+        "/G68 X0. Y0. R30.",
+        "/G69",
+        "/G43.4 H1",
+        "/G49",
+        "/G41 D1",
+        "/G40",
+        "/G0 B30.",
+        "/G0 B0.",
+        "/G0 A30.",
+        "/G0 A0.",
+        "/G0 C30.",
+        "/G0 C0.",
+        "/G51.1 X0.",
+        "/G50.1",
+        "/G16",
+        "/G15",
+        "/G66 P1",
+        "/G67",
+        "/G2 X1. Y1. R9.",
+        "/G1",
+        "/G81 Z-3. R2.",
+        "/G80",
+    ]);
+    program.extend(["END1", "M30"]);
+    for (name, reason) in [
+        ("translate", "jump"),
+        ("mirror", "jump"),
+        ("rotate", "jump"),
+        ("add", "frame"),
+    ] {
+        let start = std::time::Instant::now();
+        let answer = run(MILL, name, &program, Some((4, 4)));
+        let took = start.elapsed();
+        assert!(took.as_secs() < 30, "{name}: {took:?}");
+        assert!(answer.changed.is_empty(), "{name}: {:?}", answer.changed);
+        assert_eq!(
+            answer.findings[0].1, reason,
+            "{name}: {:?}",
+            answer.findings
+        );
+        if name == "mirror" || name == "rotate" {
+            let said = "has more jumps, loops and calls than gEdit can follow";
+            assert!(answer.findings[0].2.contains(said), "{:?}", answer.findings);
+        }
+    }
+}
+
 #[test]
 fn a_program_with_too_many_ways_ends_and_says_so() {
     // Every jump goes to a number, and every block between them changes the state.

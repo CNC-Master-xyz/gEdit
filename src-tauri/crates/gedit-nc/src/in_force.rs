@@ -26,9 +26,15 @@ use crate::run;
 use crate::ways::{self, Kin, Ways, WaysReader};
 
 /// The blocks a run reads again on other ways, beside twice its length.
-const READS: usize = 200_000;
+const READS: usize = 60_000;
 /// The blocks a run passes on other ways, beside ten times its length.
 const STEPS: usize = 2_000_000;
+/// A state that is longer by this than every one of the written order grows with each pass: the
+/// program is given up, or the walk would never come to an end.
+const GROWN: usize = 4_000;
+/// How deep macro calls can stand in each other, modal ones counted (0i-F, B-64604EN, p. 356); a
+/// loop that switches one on with every pass stops the control there.
+const CALLS: usize = 5;
 
 /// What is in force at one point of the program, as far as a position command asks.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -691,6 +697,10 @@ struct Reader<'a, 'l> {
     /// The blocks that start a program after the first one: nobody knows the angles there.
     heads_of: HashSet<usize>,
     reads: usize,
+    /// The longest state of the written order, and the longest one at all, as text.
+    longest: (usize, usize),
+    /// [`CALLS`], more in a test.
+    deepest: usize,
     steps: usize,
     gave_up: bool,
 }
@@ -733,6 +743,8 @@ impl<'a, 'l> Reader<'a, 'l> {
             enters: BTreeMap::new(),
             heads_of: HashSet::new(),
             reads: 0,
+            longest: (0, 0),
+            deepest: CALLS,
             steps: 0,
             gave_up: false,
         };
@@ -755,6 +767,7 @@ impl<'a, 'l> Reader<'a, 'l> {
         if let Some(known) = self.index.get(&key) {
             return *known;
         }
+        self.longest.1 = self.longest.1.max(key.len());
         let number = self.states.len() as u32;
         self.states.push(state.clone());
         self.held.push(Rc::new(held));
@@ -946,6 +959,7 @@ impl<'a, 'l> Reader<'a, 'l> {
             let read = state.interp.entries.of(entry);
             let code = || entry.get("code").as_str().unwrap_or("").to_string();
             match read.sets.text("callAfterMoves") {
+                Some("on") if state.called.len() >= self.deepest => {}
                 Some("on") => state.called.push(code()),
                 Some(_) => {
                     state.called.pop();
@@ -1132,6 +1146,7 @@ impl<'a, 'l> Reader<'a, 'l> {
 
     /// Follows every way from where a run of the program can begin.
     fn follow(&mut self) {
+        self.longest.0 = self.longest.1;
         self.turn_around();
         self.follow_all();
         for (node, state) in std::mem::take(&mut self.arrived) {
@@ -1231,7 +1246,8 @@ impl<'a, 'l> Reader<'a, 'l> {
     fn spent(&mut self) -> bool {
         self.steps += 1;
         let count = self.nodes.len();
-        if self.steps > 10 * count + STEPS || self.reads > 2 * count + READS {
+        let grown = self.longest.1 > self.longest.0 + GROWN;
+        if grown || self.steps > 10 * count + STEPS || self.reads > 2 * count + READS {
             self.gave_up = true;
         }
         self.gave_up
@@ -1598,4 +1614,44 @@ fn held_of(state: &State<'_>) -> Held {
         }
     }
     held
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::json::Json;
+
+    /// Whatever makes the state longer with every pass, the walk gives up soon.
+    #[test]
+    fn a_state_that_grows_with_every_pass_ends_the_walk() {
+        let read = |path: &str| {
+            let root = concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../../tests/fixtures/resolved/"
+            );
+            let text = std::fs::read_to_string(format!("{root}{path}")).expect("a fixture");
+            Json::parse(&text).expect("JSON")
+        };
+        let cp = lex::compile_profile(&read("profiles/brother.json")).expect("a profile");
+        let codes = read("codes/brother.json");
+        let entries = Rc::new(CodeEntries::read(codes.get("codes").items()));
+        let lines = [
+            "O1",
+            "G90 G0 X0. Y0.",
+            "WHILE[#1LT3]DO1",
+            "X20.",
+            "G66 P9 A1.",
+            "END1",
+            "M30",
+        ];
+        for (deepest, gives_up) in [(CALLS, false), (usize::MAX, true)] {
+            let start = std::time::Instant::now();
+            let mut reader = Reader::new(&cp, &entries, &lines, 1);
+            reader.deepest = deepest;
+            reader.read();
+            reader.follow();
+            assert_eq!(reader.gave_up, gives_up);
+            assert!(start.elapsed().as_secs() < 10);
+        }
+    }
 }
