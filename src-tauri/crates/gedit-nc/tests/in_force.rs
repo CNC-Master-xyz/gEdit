@@ -1441,6 +1441,20 @@ fn an_unknown_code_above_and_in_the_selection_is_named_once() {
 }
 
 #[test]
+fn a_jump_to_a_block_the_program_does_not_have_leads_nowhere() {
+    let program = [
+        "O1",
+        "G17 G90 G0 X9. Y5. Z50.",
+        "G1 X30. F9.",
+        "Y40.",
+        "GOTO 900",
+        "M30",
+    ];
+    let answer = run(MILL, "mirror", &program, Some((4, 4)));
+    assert_eq!(answer.changed, ["4: X-30. Y40."], "{:?}", answer.findings);
+}
+
+#[test]
 fn a_word_that_starts_like_an_axis_is_no_axis() {
     // The `W` of `WHILE` is not the distance in Z.
     for entry in [LATHE, SERIES_T] {

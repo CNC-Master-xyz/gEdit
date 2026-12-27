@@ -556,7 +556,11 @@ impl<'a> InForce<'a> {
 
     /// The lines the program does not only come to in written order.
     pub fn joins(&self) -> HashSet<i64> {
-        self.arrivals.to.keys().copied().collect()
+        // A jump whose target the program does not have leads nowhere.
+        let lines = self.arrivals.to.keys().copied();
+        lines
+            .filter(|line| self.arrives(*line, i64::MAX, i64::MAX).is_some())
+            .collect()
     }
 
     /// The first line outside `from` to `to` that sends the program to `line`.
