@@ -39,7 +39,7 @@ describe('MachineMotionForm: a machine without data', () => {
   });
 
   it('offers every field of the contract, one rapid rate and one travel pair per axis of the dialect', () => {
-    for (const id of ['rapidKind', 'maxFeed', 'toolChange', 'peckRetract', 'peckClearance', 'spindle.main', 'spindle.others']) {
+    for (const id of ['rapidKind', 'maxFeed', 'toolChange', 'peckRetract', 'peckClearance', 'spindle.main', 'spindle.others', 'spindle.power', 'spindle.torque', 'spindle.efficiency']) {
       expect(html).toContain(`data-field="${id}"`);
     }
     for (const axis of MILL.axes) {
@@ -130,6 +130,24 @@ describe('MachineMotionForm: values and errors', () => {
     for (const issue of Object.values(motionErrors({ ...EMPTY, maxFeed: -1, units: 'mm', [MV.spindleOthers]: 'x' }, MILL))) {
       expect(t(issue.key, issue.params)).not.toBe(issue.key); // every key is in the catalog
     }
+  });
+});
+
+describe('MachineMotionForm: spindle power, torque and efficiency', () => {
+  it('labels them in kW, Nm and percent, on an inch machine too', () => {
+    for (const units of ['mm', 'inch']) {
+      const labels = Object.fromEntries(motionFieldGroups({ units }, MILL).ratings.map((f) => [f.id, f.label]));
+      expect(labels).toEqual({ 'spindle.power': 'Spindle power (kW)', 'spindle.torque': 'Spindle torque (Nm)', 'spindle.efficiency': 'Efficiency (%)' });
+    }
+  });
+
+  it('shows the stored values and the error of a value out of range', () => {
+    const html = markup(motionToValues(undefined, { spindlePower: 11.5, spindleTorque: 0, efficiency: 120 }));
+    expect(html).toContain('value="11.5"');
+    expect(html).toContain('value="120"');
+    expect(html).toContain('data-error="machines.motion.err.positive"');
+    expect(html).toContain('Enter a number above 0.');
+    expect(html).toContain('Enter a number above 0 and at most 100.');
   });
 });
 

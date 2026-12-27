@@ -19,6 +19,7 @@ import { get } from 'svelte/store';
 import { asIcon } from '$lib/app/icons';
 import { channelPanes } from '$lib/monaco/channelPanes';
 import { editor } from '$lib/monaco/editorService';
+import { pages } from '$lib/stores/pages';
 import type { CommandContext, Contribution, GroupContent } from '$lib/app/types';
 
 /** Two panes at most in split view; the channel view's panes are not this feature's. */
@@ -62,6 +63,8 @@ function split(layout: SplitLayout): void {
 }
 
 function closeSplit(): void {
+  // Under a page tab nobody would see the panes go.
+  pages.hide();
   // The channel view closes through its own service, which also drops its panes and its undo order.
   if (get(channelPanes.state).open) channelPanes.close();
   // Whichever closed it, one editor is what is left (nothing to do when the view already did).

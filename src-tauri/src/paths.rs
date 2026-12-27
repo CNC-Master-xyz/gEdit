@@ -36,6 +36,9 @@ pub const USER_SCRIPTS_DIR_NAME: &str = "scripts";
 /// default, while machines are user-owned records with ids, their own schema
 /// version and import/export.
 pub const MACHINES_FILE_NAME: &str = "machines.json";
+/// `<config>/materials.json`, the materials table of the calculator. Read and written by
+/// [`crate::materials`] only, under a fixed name.
+pub const MATERIALS_FILE_NAME: &str = "materials.json";
 /// `<data>/backups`, the root of the history backups (M7, AD-21). One folder per
 /// source directory (`<fnv32 of the folder>`), one below that per file name.
 pub const BACKUPS_DIR_NAME: &str = "backups";
@@ -319,6 +322,12 @@ impl AppDirs {
 
     pub fn machines_file(&self) -> PathBuf {
         self.config.join(MACHINES_FILE_NAME)
+    }
+
+    /// `<config>/materials.json`. Not in [`ConfigPaths`]: the webview learns it from
+    /// `materials_load`.
+    pub fn materials_file(&self) -> PathBuf {
+        self.config.join(MATERIALS_FILE_NAME)
     }
 
     /// `<config>/profiles` (M13, AD-29).
@@ -622,6 +631,10 @@ mod tests {
         assert_eq!(paths.user_scripts_dir, under("/c", "scripts"));
         // M6: the machines file sits beside the settings, in the config folder.
         assert_eq!(paths.machines_file, under("/c", "machines.json"));
+        assert_eq!(
+            dirs.materials_file().to_string_lossy(),
+            under("/c", "materials.json")
+        );
         // M13: the user's own profiles and code files, beside them too.
         assert_eq!(paths.profiles_dir, under("/c", "profiles"));
         assert_eq!(paths.codes_dir, under("/c", "codes"));

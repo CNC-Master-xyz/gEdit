@@ -360,3 +360,21 @@ describe('byIdentity (B1 A1)', () => {
     expect(docs.byIdentity('/real/b.nc')?.id).toBe(id);
   });
 });
+
+describe('activations', () => {
+  it('counts every request to see a document, also for the active one, and no close', () => {
+    const first = docs.add(meta());
+    const second = docs.add(meta({ untitledIndex: 2 }));
+    expect(get(docs.activations)).toBe(2);
+    docs.activate(second); // active already
+    expect(get(docs.activations)).toBe(3);
+    docs.activate('d404');
+    docs.add(meta({ untitledIndex: 3 }), { activate: false });
+    expect(get(docs.activations)).toBe(3);
+    docs.remove(second); // a neighbour becomes active, nobody asked for it
+    expect(docs.getActiveId()).not.toBe(second);
+    expect(get(docs.activations)).toBe(3);
+    docs.activate(first);
+    expect(get(docs.activations)).toBe(4);
+  });
+});

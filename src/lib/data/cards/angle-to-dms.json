@@ -1,0 +1,23 @@
+{
+  "$version": 1,
+  "id": "angle-to-dms",
+  "title": "Decimal degrees to degrees, minutes, seconds",
+  "group": "units",
+  "order": 40,
+  "note": "The seconds are rounded to 0.01. The minus of a negative angle stands at the first part that is not zero.",
+  "fields": [
+    { "id": "a", "label": "Decimal degrees", "unit": "°" }
+  ],
+  "outputs": [
+    { "id": "d", "label": "Degrees", "unit": "°", "decimals": 0 },
+    { "id": "m", "label": "Minutes", "unit": "'", "decimals": 0 },
+    { "id": "s", "label": "Seconds", "unit": "\"", "decimals": 2 }
+  ],
+  "compute": {
+    "any": {
+      "d": "sign(a) * floor(round(abs(a) * 3600, 2) / 3600)",
+      "m": "floor(round(abs(a) * 3600, 2) % 3600 / 60) * (1 - (1 - sign(floor(round(abs(a) * 3600, 2) / 3600))) * (1 - sign(a)))",
+      "s": "round(abs(a) * 3600, 2) % 60 * (1 - (1 - sign(floor(round(abs(a) * 3600, 2) / 60))) * (1 - sign(a)))"
+    }
+  }
+}

@@ -38,6 +38,12 @@ export const MOTION_BOUNDS = {
   spindle: 200_000,
   /** Travel ends, mm (degrees for a rotary axis: ±100,000 too); `min` below `max`. */
   travel: 100_000,
+  /** Spindle power, kW: above 0, no upper bound. */
+  power: Number.POSITIVE_INFINITY,
+  /** Spindle torque, Nm: above 0, no upper bound. */
+  torque: Number.POSITIVE_INFINITY,
+  /** Efficiency of the spindle drive, percent: above 0 and at most this. */
+  efficiency: 100,
 } as const;
 
 /** What a stored machine's `params.motion` amounts to (the shape of `ChannelBlock`). */
@@ -71,7 +77,13 @@ function isNumber(value: unknown): value is number {
 }
 
 const MOTION_MEMBERS = ['units', 'rapid', 'rapidKind', 'maxFeed', 'toolChange', 'peckRetract', 'peckClearance'] as const;
-const LIMITS_MEMBERS = ['units', 'spindle', 'travel'] as const;
+/** What the calculator alone reads of a limits block: one number each, metric whatever `units` says. */
+const RATINGS = [
+  { member: 'spindlePower', kind: 'power', what: 'the spindle power' },
+  { member: 'spindleTorque', kind: 'torque', what: 'the spindle torque' },
+  { member: 'efficiency', kind: 'efficiency', what: 'the efficiency' },
+] as const;
+const LIMITS_MEMBERS = ['units', 'spindle', 'travel', ...RATINGS.map((r) => r.member)];
 const RAPID_KINDS = ['straight', 'per-axis'] as const;
 
 /** A speed address as a spindle key: `S2`, `SB`; `main` is the plain speed word. */
@@ -82,7 +94,7 @@ export const SPINDLE_KEY_RE = /^[A-Z][A-Z0-9]{0,3}$/;
 // ---------------------------------------------------------------------------
 
 /** What a number is: the bound it keeps and the range it may take. */
-export type NumberKind = 'rate' | 'rapidRotary' | 'toolChange' | 'peck' | 'spindle' | 'travel';
+export type NumberKind = 'rate' | 'rapidRotary' | 'toolChange' | 'peck' | 'spindle' | 'travel' | 'power' | 'torque' | 'efficiency';
 
 /** Why a number is refused: not a number at all, below its range, above its bound. */
 export type NumberFault = 'notNumber' | 'tooLow' | 'tooHigh';
@@ -138,6 +150,12 @@ function unitWord(kind: NumberKind, units: Units, rotary: boolean): string {
       return units;
     case 'travel':
       return rotary ? 'degrees' : units;
+    case 'power':
+      return 'kW';
+    case 'torque':
+      return 'Nm';
+    case 'efficiency':
+      return 'percent';
   }
 }
 
@@ -147,6 +165,7 @@ function ruleText(what: string, kind: NumberKind, units: Units, rotary: boolean)
   const unit = unitWord(kind, units, rotary);
   if (kind === 'travel') return `${what} is a number of ${unit} between -${bound} and ${bound}`;
   if (kind === 'toolChange') return `${what} is a number of ${unit}, 0 or more and at most ${bound}`;
+  if (kind === 'power' || kind === 'torque') return `${what} is a number of ${unit} above 0`;
   return `${what} is a number of ${unit} above 0 and at most ${bound}`;
 }
 
@@ -250,7 +269,7 @@ export function validateMotion(raw: unknown, path: string, id: string | null, o:
 export function validateLimits(raw: unknown, path: string, id: string | null, o: AxisSets): MachineProblem[] {
   const out = sink(id);
   if (!isRecord(raw)) {
-    out.add(path, 'the limits block is an object with units, spindle and travel; to have none, remove it');
+    out.add(path, 'the limits block is an object with units, spindle, travel, spindlePower, spindleTorque and efficiency; to have none, remove it');
     return out.problems;
   }
   unknownMembers(raw, LIMITS_MEMBERS, path, 'limits block', out);
@@ -307,6 +326,9 @@ export function validateLimits(raw: unknown, path: string, id: string | null, o:
       }
     }
   }
+  for (const { member, kind, what } of RATINGS) {
+    if (raw[member] !== undefined) checkNumber(raw[member], `${path}.${member}`, what, kind, units, false, out);
+  }
   if (needsUnits && !ok && raw.units === undefined) out.add(`${path}.units`, NEEDS_UNITS);
   return out.problems;
 }
@@ -349,6 +371,9 @@ export const MV = {
   peckClearance: 'peckClearance',
   spindleMain: 'spindle.main',
   spindleOthers: 'spindle.others',
+  spindlePower: 'spindle.power',
+  spindleTorque: 'spindle.torque',
+  efficiency: 'spindle.efficiency',
   rapid: (axis: string): string => `rapid.${axis}`,
   travelMin: (axis: string): string => `travel.${axis}.min`,
   travelMax: (axis: string): string => `travel.${axis}.max`,
@@ -422,6 +447,9 @@ export function motionToValues(motionRaw: unknown, limitsRaw: unknown): Record<s
     if (limits.spindle.main !== undefined) values[MV.spindleMain] = shown(limits.spindle.main);
     values[MV.spindleOthers] = spindleOthersText(limits.spindle);
   }
+  for (const { member } of RATINGS) {
+    if (limits[member] !== undefined) values[MV[member]] = shown(limits[member]);
+  }
   if (isRecord(limits.travel)) {
     for (const [axis, entry] of Object.entries(limits.travel)) {
       if (!isRecord(entry)) continue;
@@ -491,6 +519,11 @@ export function blocksFromValues(values: Record<string, unknown>, o: AxisSets): 
   }
   if (Object.keys(travel).length > 0) limits.travel = travel;
 
+  for (const { member } of RATINGS) {
+    const value = filled(values[MV[member]]);
+    if (value !== undefined) limits[member] = numeric(value);
+  }
+
   const out: { motion?: Record<string, unknown>; limits?: Record<string, unknown> } = {};
   if (Object.keys(motion).length > 0) out.motion = units === undefined ? motion : { units, ...motion };
   if (Object.keys(limits).length > 0) out.limits = units === undefined ? limits : { units, ...limits };
@@ -507,6 +540,7 @@ function faultIssue(kind: NumberKind, units: Units, rotary: boolean): FieldIssue
   const bound = boundText(boundOf(kind, units, rotary));
   if (kind === 'travel') return { key: 'machines.motion.err.between', params: { max: bound } };
   if (kind === 'toolChange') return { key: 'machines.motion.err.from0', params: { max: bound } };
+  if (kind === 'power' || kind === 'torque') return { key: 'machines.motion.err.positive' };
   return { key: 'machines.motion.err.above0', params: { max: bound } };
 }
 
@@ -537,6 +571,7 @@ export function blockIssues(values: Record<string, unknown>, o: AxisSets): Recor
   number(MV.peckRetract, 'peck', false, true);
   number(MV.peckClearance, 'peck', false, true);
   number(MV.spindleMain, 'spindle');
+  for (const { member, kind } of RATINGS) number(MV[member], kind);
 
   const others = parseSpindleOthers(textOf(values[MV.spindleOthers]));
   if (others.bad.length > 0) issues[MV.spindleOthers] = { key: 'machines.motion.err.spindles', params: { part: others.bad[0] } };

@@ -38,6 +38,9 @@ export interface ActionDescriptor {
   id: string;
   label: string;
   keybindings?: number[];
+  /** The place in the editor's right-click menu (`CommandDef.contextMenu`); absent: not in it. */
+  contextMenuGroupId?: string;
+  contextMenuOrder?: number;
   run(...args: unknown[]): void;
 }
 
@@ -67,10 +70,13 @@ export interface BridgeDeps {
   isMac: boolean;
 }
 
-/** `${t(category)}: ${t(title)}`, or just the title when the command has no category. */
+/**
+ * `${t(category)}: ${t(title)}`, or just the title when the command has no category or is in the
+ * right-click menu too (Monaco has one label for both, and a menu entry reads without the prefix).
+ */
 export function paletteLabel(def: CommandDef, translate: (key: string) => string): string {
   const title = translate(def.title);
-  return def.category ? `${translate(def.category)}: ${title}` : title;
+  return def.category && !def.contextMenu ? `${translate(def.category)}: ${title}` : title;
 }
 
 function keybindingsOf(def: CommandDef, deps: BridgeDeps): number[] | undefined {
@@ -136,6 +142,7 @@ export function createBridge(deps: BridgeDeps): Disposable {
         id: `gedit.${def.id}`,
         label: deps.label(def),
         keybindings: keybindingsOf(def, deps),
+        ...(def.contextMenu ? { contextMenuGroupId: def.contextMenu.group, contextMenuOrder: def.contextMenu.order } : {}),
       },
     }));
     // The editors are re-read every time: a disposed one drops out of the list and a
@@ -149,7 +156,9 @@ export function createBridge(deps: BridgeDeps): Disposable {
     // keybinding resolver away, so the next keystroke rebuilds it over ~200 default
     // bindings. Nothing needs re-registering unless the actions or the editors changed.
     const signature = wanted
-      .map((w) => `${w.descriptor.id}\u0000${w.descriptor.label}\u0000${w.descriptor.keybindings?.join('+') ?? ''}`)
+      .map(({ descriptor: d }) =>
+        [d.id, d.label, d.keybindings?.join('+') ?? '', d.contextMenuGroupId ?? '', d.contextMenuOrder ?? ''].join('\u0000'),
+      )
       .join('\u0001');
     if (signature === syncedSignature && sameTargets(targets)) return;
     syncedSignature = signature;

@@ -10,11 +10,13 @@ import { fileURLToPath } from 'node:url';
 import { render } from 'svelte/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { commands, resetCommandsForTest } from '$lib/app/registry/commands';
+import { pageRegistry, resetPagesForTest } from '$lib/app/registry/pages';
 import { panels, resetPanelsForTest } from '$lib/app/registry/panels';
 import { ribbon, resetRibbonForTest } from '$lib/app/registry/ribbon';
 import { resetStatusItemsForTest, statusItems } from '$lib/app/registry/statusItems';
 import { layout } from '$lib/stores/layout';
 import { uiState } from '$lib/stores/uiState';
+import { pages } from '$lib/stores/pages';
 import ProgramMapPanel from '$lib/components/panels/ProgramMapPanel.svelte';
 import ScriptOutputPanel from '$lib/components/panels/ScriptOutputPanel.svelte';
 import ScriptStatusItem from '$lib/components/status/ScriptStatusItem.svelte';
@@ -28,6 +30,7 @@ function reset(): void {
   resetRibbonForTest();
   resetPanelsForTest();
   resetStatusItemsForTest();
+  resetPagesForTest();
   layout.restore({ left: { visible: true, width: 260, active: null }, bottom: { visible: false, height: 200, active: null }, right: { visible: false, width: 480, active: null }, overlay: null });
 }
 
@@ -113,6 +116,62 @@ describe('AppShell', () => {
     expect(html).toContain('data-region="overlay"');
     expect(html).not.toContain('data-testid="editor-host"');
     layout.closeOverlay();
+  });
+});
+
+describe('AppShell with a page', () => {
+  /** The opening tag of the element that holds what a page covers. */
+  const covered = (html: string): string => /<div class="documents[^>]*>/.exec(html)?.[0] ?? '';
+
+  function addPage(): void {
+    pageRegistry.add({ id: 'calc', title: 'common.open', component: ScriptOutputPanel });
+  }
+
+  it('has neither a page host nor a covered editor while no page is on show', () => {
+    addPage();
+    const html = render(AppShell).body;
+    expect(html).not.toContain('data-testid="page-host"');
+    expect(covered(html)).not.toBe('');
+    expect(covered(html)).not.toContain('inert');
+    expect(covered(html)).not.toContain('visibility');
+  });
+
+  it('draws the page over the editor, which stays mounted, hidden with visibility and inert', () => {
+    contribute();
+    addPage();
+    pages.show('calc');
+    const html = render(AppShell).body;
+    expect(html).toContain('data-testid="page-host" data-page="calc"');
+    expect(html).toContain('data-testid="output-panel"');
+    expect(html).toContain('data-testid="editor-host"');
+    expect(covered(html)).toContain('inert');
+    expect(covered(html)).toMatch(/visibility:\s*hidden/);
+    expect(covered(html)).not.toContain('display');
+    // The editor is inside what is covered, the page is not.
+    expect(html.indexOf('class="documents')).toBeLessThan(html.indexOf('data-testid="editor-host"'));
+    expect(html.indexOf('data-testid="editor-host"')).toBeLessThan(html.indexOf('data-testid="page-host"'));
+    pages.close('calc');
+  });
+
+  it('never takes the editor out with a condition or with display none', () => {
+    const source = readFileSync(fileURLToPath(new URL('./AppShell.svelte', import.meta.url)), 'utf8');
+    const center = source.slice(source.indexOf('<div class="center">'), source.indexOf('{#if rightOpen}'));
+    expect(center.match(/\{#if [^}]*\}/g)).toEqual(['{#if overlay}', '{#if page}']);
+    expect(source.split('<style>')[1]).not.toContain('display: none');
+  });
+
+  it('gives the right region a tab per panel once it has two', () => {
+    contribute();
+    panels.add({ id: 'plot', region: 'right', title: 'common.open', component: ScriptOutputPanel, order: 10 });
+    panels.add({ id: 'calc', region: 'right', title: 'common.save', component: ScriptOutputPanel, order: 20 });
+    layout.show('calc');
+    const html = render(AppShell).body;
+    const region = html.slice(html.indexOf('data-region="right"'));
+    const tabs = [...region.matchAll(/<button[^>]*role="tab"[^>]*>(?:<!--[^>]*-->)*([^<]*)/g)].slice(0, 2);
+    expect(tabs.map((tab) => tab[1])).toEqual(['Open', 'Save']);
+    expect(tabs[0][0]).toContain('aria-selected="false"');
+    expect(tabs[1][0]).toContain('aria-selected="true"');
+    expect(region).toContain('data-panel="calc"');
   });
 });
 

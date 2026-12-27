@@ -14,7 +14,7 @@ export default {
   exportTitle: 'Export Configuration…',
   importTitle: 'Import Configuration…',
   intro:
-    'Export writes your settings, keys, machines, profiles, code files, scripts and packages to one zip file. Import reads such a file, shows what it would change, and writes nothing until you confirm.',
+    'Export writes your settings, keys, machines, materials, profiles, code files, scripts and packages to one zip file. Import reads such a file, shows what it would change, and writes nothing until you confirm.',
   /** The page's notes under the two buttons. */
   exportNote: 'The Python interpreter and the extra script folders are not exported: they are places on this computer.',
   importNote: 'An import only adds and replaces files; it never deletes one. Everything it replaces is saved in a backup zip first, and importing that zip undoes the import.',
@@ -98,6 +98,7 @@ export default {
     settings: 'Settings',
     keys: 'Keyboard shortcuts',
     machines: 'Machines',
+    materials: 'Materials',
     profiles: 'Profiles',
     codes: 'Code files and templates',
     scripts: 'Your scripts',

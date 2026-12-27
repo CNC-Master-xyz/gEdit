@@ -8,7 +8,7 @@ export default {
   nextTab: 'Next Tab',
   prevTab: 'Previous Tab',
   switchTab: 'Switch Tab…',
-  switchPlaceholder: 'Go to an open document',
+  switchPlaceholder: 'Go to an open tab',
   close: 'Close',
   unsaved: 'Unsaved changes',
   externalChanged: 'Changed on disk',

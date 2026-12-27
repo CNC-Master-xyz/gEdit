@@ -302,7 +302,7 @@ that machine.
 | **Feed mode at power-on**, **Spindle-speed mode at power-on**, **Plane at power-on** and **Positioning at power-on** | What is in force before the program sets it, as far as the dialect offers them — Fanuc mill: feed mode, positioning, plane; Fanuc lathe: feed mode, spindle-speed mode, plane; Okuma: feed mode, positioning, spindle-speed mode; Sinumerik turning and milling: feed mode (the feed type), plane, positioning. "Dialect default" leaves it to the profile |
 | **Extra axes** | Sinumerik only: axis names of more than one letter that the machine builder set up, such as `AA`. See [Sinumerik: extra axes and machine builder codes](#sinumerik-extra-axes-and-machine-builder-codes) |
 | **Machine builder codes** | Sinumerik only: the G codes the machine builder added (`G810-G829`); hover names them. Same section |
-| **Motion and limits** | A page of its own: rapid rates, top feed, tool-change time, peck values, top spindle speed and travel, all optional and none assumed. See [Motion and limits](#motion-and-limits) |
+| **Motion and limits** | A page of its own: rapid rates, top feed, tool-change time, peck values, top spindle speed, travel, and the spindle's power, torque and efficiency, all optional and none assumed. See [Motion and limits](#motion-and-limits) |
 | **Notes** | Your own note, up to 500 characters. gEdit only stores it |
 
 The feed modes a Fanuc lathe is offered follow its G-code system: `G98`/`G99` in A,
@@ -864,11 +864,12 @@ script that needs to know what a block does still refuses it.
 ## Motion and limits
 
 The page **Motion and limits** of the machine form holds what the machine's own documentation
-says about how fast it moves and how far it goes. Three built-in commands read it: [Statistics and
-Time](scripts.md#statistics-and-time) for the estimated time,
+says about how fast it moves, how far it goes and how strong its spindle is. Three built-in
+commands read it: [Statistics and Time](scripts.md#statistics-and-time) for the estimated time,
 [Expand Drilling Cycles](scripts.md#expand-drilling-cycles) for the two peck values, and the
 **Spindle speed limit** and **Travel** checks of
-[Program checks](scripts.md#program-checks).
+[Program checks](scripts.md#program-checks). The [calculator's power and torque cards](calculator.md#power-and-torque) read
+the spindle power, the spindle torque and the efficiency.
 
 **Every value is optional and none has a default.** gEdit never fills in a typical rapid
 rate or a typical travel: the number is on your machine's data sheet or parameter list, or it
@@ -884,7 +885,23 @@ assuming. The page never changes a program; it only decides what the scripts may
 | **Tool change time** (seconds) | How long one tool change takes |
 | **Retract of a high-speed peck, G73** and **Clearance of a deep peck, G83** | The two settings of the control that a peck cycle needs. They only **fill in** the forms of Expand Drilling Cycles and Statistics and Time; you can change them there for a run (with their units, in Expand Drilling Cycles) |
 | **Top spindle speed**: main spindle (rpm), other spindles | The most the spindle turns. The main spindle is the one the plain `S` word drives. Other spindles are written one per entry as the speed address, `=`, the top speed: `S2=4000`, `SB=3000` |
+| **Spindle power** (kW) | The rated power of the main spindle. The calculator's power and torque cards flag a result that needs more |
+| **Spindle torque** (Nm) | The most torque the main spindle gives. The power and torque cards flag a result that needs more |
+| **Efficiency** (%) | How much of the drive's power reaches the tool, above 0 and at most 100. With it the cards work out the power at the spindle; without it a power is labelled *at the tool* |
 | **Travel** in machine coordinates, lowest and highest of each axis | How far the axis can go. Enter **both ends or neither**, and the lowest has to be below the highest. Program checks compares a position in machine coordinates (`G53`, `SUPA`, `M91`; `G15 H0` and `G16 H0` on an Okuma machining centre) with it (an error), and the span of the positions in work coordinates (a warning when the program spans more than the travel) |
+
+**Power, torque and efficiency** are for the calculator: no built-in command reads them, and
+they change nothing in Program checks or in the time estimate. All three are optional, one
+number each, and always in kW, Nm and percent, on a machine set to inches too. A field left
+empty flags nothing. A spindle has less power at low speed than its rated power, which one
+number cannot show: the power flag is a rough check, so compare a slow cut with the power
+curve in the machine's manual.
+
+**gEdit 1.2.0 or earlier** does not know these three settings. When the file holds one of
+them, that version shows the machine's limits block as one it cannot use. The machine keeps
+working, but the old version **checks neither the top spindle speed nor the travel** for it,
+and Program checks does not say so. The settings stay in the file. They are lost only if you
+change a field on the **Motion and limits** page of the old version and save.
 
 **A lathe's X travel is a diameter.** The X travel is entered the way the program writes X on
 that lathe, as a diameter, not as the radius the slide moves. A travel of 0 to 200 on a lathe

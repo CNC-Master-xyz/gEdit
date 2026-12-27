@@ -1,0 +1,36 @@
+{
+  "$version": 1,
+  "id": "chamfer",
+  "title": "Chamfer",
+  "group": "geometry",
+  "order": 40,
+  "note": "The change in X is given as a diameter and as a radius; use the one your machine reads. The part diameter is needed for the diameters at the face only.",
+  "fields": [
+    { "id": "z", "label": "Length in Z", "unit": { "mm": "mm", "inch": "in" }, "min": 0 },
+    { "id": "a", "label": "Angle to the Z axis", "unit": "°", "decimals": 3, "default": "45", "min": 0, "max": 90 },
+    { "id": "x", "label": "Change in X, as a diameter", "unit": { "mm": "mm", "inch": "in" }, "min": 0 },
+    { "id": "d", "label": "Part diameter", "unit": { "mm": "mm", "inch": "in" }, "min": 0 }
+  ],
+  "result": "x",
+  "solve": {
+    "any": {
+      "x": "2 * z * tan(a)",
+      "z": "x / 2 / tan(a)",
+      "a": "atan(x / 2 / z)"
+    }
+  },
+  "outputs": [
+    { "id": "xr", "label": "Change in X, as a radius", "unit": { "mm": "mm", "inch": "in" } },
+    { "id": "s", "label": "Length of the slope", "unit": { "mm": "mm", "inch": "in" } },
+    { "id": "outside", "label": "Diameter at the face, outside chamfer", "unit": { "mm": "mm", "inch": "in" } },
+    { "id": "inside", "label": "Diameter at the face, inside chamfer", "unit": { "mm": "mm", "inch": "in" } }
+  ],
+  "compute": {
+    "any": {
+      "xr": "x / 2",
+      "s": "sqrt(z * z + x * x / 4)",
+      "outside": "d - x",
+      "inside": "d + x"
+    }
+  }
+}

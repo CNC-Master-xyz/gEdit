@@ -19,6 +19,7 @@ import { inspector } from '$lib/app/inspectorService';
 import { panels } from '$lib/app/registry/panels';
 import InspectorPanel from '$lib/components/panels/InspectorPanel.svelte';
 import { layout } from '$lib/stores/layout';
+import { pages } from '$lib/stores/pages';
 import type { Contribution } from '$lib/app/types';
 
 /** The id the panel registers under; `layout.show` takes it. */
@@ -62,7 +63,11 @@ export default {
       title: 'inspector.editValue',
       category: 'inspector.category',
       enabled: (c) => c.activeDocId !== null,
-      run: () => inspector.editAtCursor(),
+      // The value is the one at the cursor, so the cursor is on show while it is edited.
+      run: () => {
+        pages.hide();
+        return inspector.editAtCursor();
+      },
     },
   ],
   ribbon: [{ tab: 'view', group: 'view.groupPanels', command: 'view.toggleInspector', order: 15 }],

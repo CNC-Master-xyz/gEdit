@@ -11,6 +11,7 @@ import type { Component } from 'svelte';
 import { registerContributions } from './contributions';
 import { commands, resetCommandsForTest } from './registry/commands';
 import { keybindingRemovals, resetKeybindingRemovalsForTest } from './registry/keybindings';
+import { pageRegistry, resetPagesForTest } from './registry/pages';
 import { panels, resetPanelsForTest } from './registry/panels';
 import { resetRibbonForTest, ribbon } from './registry/ribbon';
 import { resetStatusItemsForTest, statusItems } from './registry/statusItems';
@@ -24,6 +25,7 @@ beforeEach(() => {
   resetCommandsForTest();
   resetRibbonForTest();
   resetPanelsForTest();
+  resetPagesForTest();
   resetStatusItemsForTest();
   resetKeybindingRemovalsForTest();
   errors = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -39,6 +41,7 @@ const full: Contribution = {
   ribbon: [{ tab: 'file', group: 'g.file', command: 'file.save', order: 0 }],
   ribbonGroups: [{ tab: 'file', group: 'g.custom', order: 1, component }],
   panels: [{ id: 'output', region: 'bottom', title: 't.output', component, order: 0 }],
+  pages: [{ id: 'sheet', title: 't.sheet', component }],
   statusItems: [{ id: 'file', side: 'left', order: 0, component }],
   keybindingRemovals: [{ keys: 'F2', command: 'editor.action.rename' }],
 };
@@ -53,6 +56,7 @@ describe('registerContributions', () => {
     expect(commands.has('file.save')).toBe(true);
     expect(get(ribbon.entries)).toHaveLength(2);
     expect(get(panels.panels).map((p) => p.id)).toEqual(['output']);
+    expect(get(pageRegistry.pages).map((p) => p.id)).toEqual(['sheet']);
     expect(get(statusItems.items).map((s) => s.id)).toEqual(['file']);
     expect(keybindingRemovals.list()).toHaveLength(1);
     expect(errors).not.toHaveBeenCalled();
@@ -62,6 +66,7 @@ describe('registerContributions', () => {
     expect(commands.list()).toEqual([]);
     expect(get(ribbon.entries)).toEqual([]);
     expect(get(panels.panels)).toEqual([]);
+    expect(get(pageRegistry.pages)).toEqual([]);
     expect(get(statusItems.items)).toEqual([]);
     expect(keybindingRemovals.list()).toEqual([]);
   });

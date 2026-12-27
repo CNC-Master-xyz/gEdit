@@ -5,8 +5,8 @@
 //   config.import   a zip file you choose: a preview of what it would change, then the import
 //
 // Rust does everything that touches a file (`src-tauri/src/configzip.rs`): it reads the zip under
-// its limits, refuses an unsafe one whole, merges `settings.json`, `keybindings.json` and
-// `machines.json`, never takes the interpreter or the extra script folders from a file, writes a
+// its limits, refuses an unsafe one whole, merges `settings.json`, `keybindings.json`,
+// `machines.json` and `materials.json`, never takes the interpreter or the extra script folders from a file, writes a
 // backup zip of what it replaces, and refuses code without the trust flag. This file picks the
 // paths, shows the preview, and loads everything again after an import (rule 33), without a
 // restart.
@@ -32,6 +32,7 @@ import type {
   ConfigImportResult,
 } from '$lib/platform/commands';
 import { machines } from '$lib/stores/machines';
+import { materials } from '$lib/stores/materials';
 import { settings } from '$lib/stores/settings';
 import { t } from '$lib/i18n';
 import { baseName } from '$lib/utils/platform';
@@ -153,6 +154,7 @@ export const configurationActions: ConfigurationActions = createConfigurationAct
     () => settings.reloadFromDisk(),
     () => loadUserKeys(),
     () => machines.reloadFromDisk(),
+    () => materials.reload(),
     () => userConfig.load(),
     () => scripts.rescan(),
   ],

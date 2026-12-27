@@ -10,6 +10,7 @@ use std::rc::Rc;
 
 use crate::channels;
 use crate::code_entry::{CodeEntries, CodeEntry};
+use crate::cycles;
 use crate::data_entry::{DataEntry, Place};
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::json::{float_repr, Json, Obj};
@@ -1240,11 +1241,7 @@ impl<'a> Run<'a> {
 
     /// `speedLimit` and `travelLimit`: the machine's limits block (plan §6.4), as numbers.
     fn read_limits(&mut self) {
-        // `_nc_cycles.machine_limits`: the block, where it is a dictionary that holds anything.
-        let limits = match self.context.get("machine").get("limits") {
-            limits @ Json::Obj(obj) if !obj.is_empty() => Some(limits),
-            _ => None,
-        };
+        let limits = cycles::machine_limits(self.context);
         self.has_limits = limits.is_some();
         let limits = limits.unwrap_or(&Json::Null);
         if let Some(spindle) = limits.get("spindle").as_obj() {

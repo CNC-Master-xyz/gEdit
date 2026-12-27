@@ -1,0 +1,20 @@
+{
+  "$version": 1,
+  "id": "feed-per-revolution",
+  "title": "Feed per revolution and per minute",
+  "group": "cutting",
+  "order": 30,
+  "fields": [
+    { "id": "f", "label": "Feed per revolution", "unit": { "mm": "mm/rev", "inch": "in/rev" }, "decimals": { "mm": 3, "inch": 5 }, "min": 0, "state": "feed-per-rev", "word": "feed-per-rev" },
+    { "id": "n", "label": "Spindle speed", "unit": "rev/min", "decimals": 0, "min": 0, "state": "speed", "word": "speed", "limit": "spindle-speed" },
+    { "id": "vf", "label": "Feed per minute", "unit": { "mm": "mm/min", "inch": "in/min" }, "decimals": { "mm": 1, "inch": 2 }, "min": 0, "state": "feed-per-min", "word": "feed-per-min" }
+  ],
+  "result": "vf",
+  "solve": {
+    "any": {
+      "vf": "f * n",
+      "f": "vf / n",
+      "n": "vf / f"
+    }
+  }
+}

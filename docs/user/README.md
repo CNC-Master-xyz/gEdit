@@ -18,6 +18,7 @@ saving it in a few steps.
 - gEdit opens the program a post-processor wrote, in tabs, and saves it **byte for byte** unless you change it. It detects the dialect and the encoding, and says so in the status bar.
 - Your work is kept safe: a copy of the old file before a save (unless you turn it off), a snapshot of unsaved text every 30 seconds, and your tabs come back after a crash or a restart ([Never losing work](#never-losing-work)).
 - Find your way with the Program Map, `Ctrl+G`, `F7`, bookmarks and the search forms ([Finding your way around](#finding-your-way-around-a-program), [Searching](#searching)).
+- Work out speeds, feeds and power beside the program with the [Calculator](calculator.md).
 - Check and change a program with the **NC** tab, the built-in commands on the **Tools** tab and the [Backplot](backplot.md). Compare it with the version on disk or another file ([Comparing two programs](#comparing-two-programs)).
 - Tell gEdit about your machine once ([Machines](machines.md)); without it, gEdit says "assumed" and refuses to compute what depends on it.
 - gEdit does not simulate, does not talk to the machine and does not manage programs ([What gEdit does not do](#what-gedit-does-not-do)).
@@ -32,6 +33,7 @@ saving it in a few steps.
 | [Understanding a block](inspector.md) | The code inspector (what each word means on your machine and what is in force at the cursor, and changing a value from it), the hover with a cycle's parameters, and the motion colours |
 | [Writing with templates](templates.md) | The Insert panel: program starts, tool changes and cycles from a form, templates in completion, Edit Cycle (Insert tab), formulas, favourites, the template manager, New Template from Selection, and where your templates are kept |
 | [Backplot](backplot.md) | The toolpath of the program as lines in a panel on the right: 2D for turning, 3D for milling, tool vectors, the caliper, the link with the editor, and what is not drawn |
+| [Calculator](calculator.md) | Speeds, feeds, geometry, units, power and torque: the calculator page and panel, taking values from the program and writing results back, and the materials table |
 | [Folders and files from the system](folders.md) | Find in Folder, opening an NC file by double-click and the one running window |
 | [Editing comfort](editing.md) | Auto Space, the automatic block number, bookmark names and the bookmark panel, Select and Delete Block Range, Insert and Append File, Print and Export as HTML |
 | [Transformations](transformations.md) | The NC tab: renumbering, removing block numbers, the five cleanups, block skip and selecting a tool's lines |
@@ -70,9 +72,9 @@ Across the top is the **ribbon**, with eight tabs:
 | **Insert** | The [Insert panel](templates.md#the-insert-tab), **Edit Cycle…**, and the template manager — see [Writing with templates](templates.md) |
 | **NC** | Renumbering, removing block numbers (both leave the lines between a Fanuc `G10 L52` and its `G11` alone, where `N` is a parameter number), the cleanups, block skip and selecting a tool segment — see [Transformations](transformations.md) · group **Channels** — see [Channels](channels.md) |
 | **Backplot** | The controls of the [Backplot](backplot.md) panel, listed in [The Backplot tab](backplot.md#the-backplot-tab) |
-| **Tools** | Compare ([Comparing two programs](#comparing-two-programs)) · the **Built-in Commands** group, a button with an icon for each of the eleven built-in commands — **Program checks**, **Scale feed rates**, **Scale spindle speeds**, **Tool list**, **Extents**, **Address arithmetic**, **Translate**, **Rotate**, **Mirror**, **Expand Drilling Cycles**, **Statistics and Time** (see [Scripts](scripts.md#the-built-in-commands)) · **Check Wait Codes** for [channels](channels.md#check-wait-codes) · **Test Profile on Document** for [profiles of your own](profiles.md#testing-a-profile-on-a-program) |
+| **Tools** | Compare ([Comparing two programs](#comparing-two-programs)) · the **Built-in Commands** group, a button with an icon for each of the eleven built-in commands — **Program checks**, **Scale feed rates**, **Scale spindle speeds**, **Tool list**, **Extents**, **Address arithmetic**, **Translate**, **Rotate**, **Mirror**, **Expand Drilling Cycles**, **Statistics and Time** (see [Scripts](scripts.md#the-built-in-commands)) · **Check Wait Codes** for [channels](channels.md#check-wait-codes) · **Test Profile on Document** for [profiles of your own](profiles.md#testing-a-profile-on-a-program) · group **Calculator** — see [Calculator](calculator.md) |
 | **Scripts** | Run a script, stop it, your own scripts (**My Scripts**), **New Script**, **Edit Script**, **Rescan**, **Add Folder**, **Add Demo Scripts** — see [Scripts](scripts.md) |
-| **View** | The command palette, the panels (Side Panel, Insert Panel, Code Inspector, Bottom Panel, Script Output), the motion-colour switch, folding, display switches · group **Editor**: **Split Editor**, **Split Editor Down**, **Close Split** ([below](#two-panes-split-editor)) · zoom, **Theme** and **Dark Mode**, settings, the shortcut list and About |
+| **View** | The command palette, the panels (Side Panel, Insert Panel, Code Inspector, Bottom Panel, Script Output, Calculator), the motion-colour switch, folding, display switches · group **Editor**: **Split Editor**, **Split Editor Down**, **Close Split** ([below](#two-panes-split-editor)) · zoom, **Theme** and **Dark Mode**, settings, the shortcut list and About |
 
 The ribbon starts at the top of the window. The program's name is in the window's own title bar
 (with a dot in front of it while the program has unsaved changes); there is no second title row
@@ -99,12 +101,13 @@ A dialect with a question mark (`Fanuc T?`) is a guess: the program fits none of
 well. Click it to keep the guess or to choose the control — see [When gEdit is not
 sure](dialects.md#when-gedit-is-not-sure).
 
-There are six panels:
+There are seven panels:
 
 - **Program Map**, on the left (`View ▸ Side Panel`) — the structure of the program.
 - **Insert**, on the left, the tab after the Program Map — the templates of the program; see [The Insert panel](templates.md#the-insert-panel).
 - **Inspector**, on the left beside the Program Map, closed until you open it (`View ▸ Panels ▸ Code Inspector`, `Cmd/Ctrl+Alt+A`) — what each word of the block at the cursor means on your machine, and what is in force after it; see [Understanding a block](inspector.md).
 - **Backplot**, on the right, closed until you open it (**Backplot** on the Backplot tab) — the toolpath of the program as lines; see [Backplot](backplot.md).
+- **Calculator**, on the right beside the Backplot, closed until you open it (`View ▸ Panels ▸ Calculator`) — the input line and the last results; see [Calculator](calculator.md).
 - **Results**, at the bottom — what a transformation skipped, and the tables and findings
   a script reports. A row with a line number jumps there when you click it.
 - **Script Output**, at the bottom (`View ▸ Script Output`) — the raw output of a script
@@ -1247,6 +1250,7 @@ Being clear about this saves disappointment on the shop floor.
 | Your own scripts | `<config>/scripts/` |
 | Script packages, one folder each | `<config>/packages/` |
 | Your own keys | `<config>/keybindings.json` |
+| Your materials table, once you have changed it | `<config>/materials.json` |
 | Your own profiles | `<config>/profiles/` |
 | Your own code files, with your own templates | `<config>/codes/` |
 | Recent files, panel sizes, remembered form values, the last script you ran, the last session, and your place in each file | `<data>/state.json` |

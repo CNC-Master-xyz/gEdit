@@ -85,6 +85,8 @@ const fake = vi.hoisted(() => {
   };
 });
 
+// The page over the editors has tests of its own (`underPage.test.ts`).
+vi.mock('$lib/stores/pages', () => ({ pages: { hide: () => {} } }));
 vi.mock('$lib/monaco/bookmarks', () => ({ bookmarks: fake.bookmarks }));
 vi.mock('$lib/monaco/editorService', () => ({
   editor: { ready: Promise.resolve(), cursor: () => (fake.cursorLine === undefined ? null : { line: fake.cursorLine }) },

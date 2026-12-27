@@ -361,6 +361,42 @@ describe('editor groups (P4.21)', () => {
     expect(paneEditor.selection).toMatchObject({ startLineNumber: 3, endLineNumber: 4 });
   });
 
+  it('answers selectionRange() with columns, in document lines, for a document and for a pane', async () => {
+    const h = await rig();
+    const pane = fakePane(h.b, 'ch1', [3, 4, 10, 11]);
+    pane.fake.getValueInRange = () => 'X1';
+    h.service.registerPane(pane);
+    h.modelOf(h.a).getValueInRange = () => 'X12.5';
+    const [one] = await h.mount();
+    one.setSelection({ startLineNumber: 5, startColumn: 4, endLineNumber: 5, endColumn: 9 });
+    expect(h.service.selectionRange()).toEqual({
+      docId: h.a, startLine: 5, startColumn: 4, endLine: 5, endColumn: 9, text: 'X12.5', selections: 1,
+    });
+    one.setPosition({ lineNumber: 6, column: 2 });
+    expect(h.service.selectionRange()).toMatchObject({ startLine: 6, startColumn: 2, endLine: 6, endColumn: 2, text: '' });
+
+    h.service.openGroups({ layout: 'channels', contents: [{ kind: 'pane', docId: h.b, channelId: 'ch1' }, { kind: 'document', docId: h.a }] });
+    const paneEditor = h.state.editors.find((e) => !e.disposed && e.getModel() === pane.fake) as FakeEditor;
+    paneEditor.setSelection({ startLineNumber: 3, startColumn: 1, endLineNumber: 4, endColumn: 2 });
+    expect(h.service.selectionRange()).toEqual({
+      docId: h.b, startLine: 10, startColumn: 1, endLine: 11, endColumn: 2, text: 'X1', selections: 1,
+    });
+    paneEditor.setSelection({ startLineNumber: 2, startColumn: 1, endLineNumber: 3, endColumn: 2 });
+    expect(h.service.selectionRange()).toMatchObject({ startLine: 4, endLine: 10, crossesJunction: true });
+  });
+
+  it('counts reveal and selectLines as asking for the document, also when it is the active one', async () => {
+    const h = await rig();
+    await h.mount();
+    const seen = get(h.docs.activations);
+    h.service.reveal(h.a, 7);
+    expect(get(h.docs.activations)).toBeGreaterThan(seen);
+    const after = get(h.docs.activations);
+    h.service.selectLines(h.a, 2, 3);
+    expect(get(h.docs.activations)).toBeGreaterThan(after);
+    expect(h.docs.getActiveId()).toBe(h.a);
+  });
+
   // Rule 4: the same document in two groups.
   it('shows one model in both groups of split view; an edit in one is in the other, one undo history', async () => {
     const h = await rig();

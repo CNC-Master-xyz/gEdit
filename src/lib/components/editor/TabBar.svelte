@@ -1,21 +1,29 @@
 <!--
-  The document tabs (plan §5 WP1.2, §7.9).
+  The document tabs (plan §5 WP1.2, §7.9), and behind them the tabs of the open pages
+  (docs/planning/calculator.md, "Build plan of step 1").
 
-  Reads `docs` directly, so adding a document anywhere in the app shows a tab. Closing
-  goes through the command registry (`file.close`, WP1.6) so that the unsaved-changes
-  guard runs exactly once, wherever the close came from.
+  Reads `docs` and `pages` directly, so adding a document anywhere in the app shows a tab. Closing
+  a document goes through the command registry (`file.close`, WP1.6) so that the unsaved-changes
+  guard runs exactly once, wherever the close came from. A page has nothing to save, so its tab
+  is closed in the page store. While a page is on show its tab is the selected one; the active
+  document stays what it was.
 
   Reordering uses pointer events on purpose: HTML5 drag and drop swallows the native
   file drop on Windows (plan AD-6).
 -->
 <script lang="ts">
+  import { tick } from 'svelte';
   import { commands } from '$lib/app/registry/commands';
   import { docs } from '$lib/stores/documents';
+  import { neighbourTab, pages, shownTabs, tabKey, type ShownTab } from '$lib/stores/pages';
   import { t } from '$lib/i18n';
+  import { CALCULATOR_TEST_IDS as ids } from '$lib/core/calculator/types';
   import type { DocId } from '$lib/app/types';
 
   const list = docs.list;
   const activeId = docs.activeId;
+  const openPages = pages.open;
+  const pageId = pages.activeId;
 
   /** How far the pointer must travel before a press turns into a reorder. */
   const DRAG_THRESHOLD = 4;
@@ -95,37 +103,64 @@
     if (event.button === 1) event.preventDefault(); // no middle-click autoscroll
   }
 
-  function onKeyDown(event: KeyboardEvent, id: DocId): void {
-    const all = docs.all();
-    const at = all.findIndex((doc) => doc.id === id);
-    if (event.key === 'Enter' || event.key === ' ') {
+  function tabElement(tab: ShownTab): HTMLElement | null {
+    const selector =
+      tab.kind === 'page'
+        ? `[data-testid="${ids.pageTab}"][data-page="${tab.id}"]`
+        : `[data-testid="doc-tab"][data-doc-id="${tab.id}"]`;
+    return bar?.querySelector<HTMLElement>(selector) ?? null;
+  }
+
+  function show(tab: ShownTab): void {
+    if (tab.kind === 'page') pages.show(tab.id);
+    else docs.activate(tab.id);
+  }
+
+  async function onKeyDown(event: KeyboardEvent, tab: ShownTab): Promise<void> {
+    const action = tabKey(event);
+    if (action === null) return;
+    if (action === 'show') {
       event.preventDefault();
-      docs.activate(id);
-    } else if (event.key === 'ArrowRight' && at >= 0 && at < all.length - 1) {
-      event.preventDefault();
-      docs.activate(all[at + 1].id);
-    } else if (event.key === 'ArrowLeft' && at > 0) {
-      event.preventDefault();
-      docs.activate(all[at - 1].id);
+      show(tab);
+      return;
     }
+    const all = shownTabs(
+      docs.all().map((doc) => doc.id),
+      $openPages.map((page) => page.id),
+    );
+    const next = neighbourTab(all, tab, action === 'next' ? 1 : -1, false);
+    if (!next) return;
+    event.preventDefault();
+    show(next);
+    // The keyboard goes along, also past a page that has just taken it for itself.
+    await tick();
+    tabElement(next)?.focus();
+  }
+
+  function onPageAuxClick(event: MouseEvent, id: string): void {
+    if (event.button !== 1) return;
+    event.preventDefault();
+    pages.close(id);
   }
 
   function externalTitle(external: string): string {
     return external === 'deleted' ? t('tabs.externalDeleted') : t('tabs.externalChanged');
   }
 
-  // Keep the active tab visible when it changes or the list scrolls it out of view.
+  // Keep the tab on show visible when it changes or the list scrolls it out of view.
   $effect(() => {
-    const id = $activeId;
-    if (!bar || id === null) return;
-    const tab = bar.querySelector<HTMLElement>(`[data-testid="doc-tab"][data-doc-id="${id}"]`);
-    tab?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    const page = $pageId;
+    const doc = $activeId;
+    if (!bar) return;
+    const id = page ?? doc;
+    if (id === null) return;
+    tabElement({ kind: page === null ? 'document' : 'page', id })?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   });
 </script>
 
 <div class="tab-bar" data-testid="tab-bar" role="tablist" bind:this={bar}>
   {#each $list as doc (doc.id)}
-    {@const active = doc.id === $activeId}
+    {@const active = $pageId === null && doc.id === $activeId}
     <div
       class="tab"
       class:active
@@ -143,7 +178,7 @@
       onclick={(event) => onClick(event, doc.id)}
       onauxclick={(event) => onAuxClick(event, doc.id)}
       onmousedown={onMouseDown}
-      onkeydown={(event) => onKeyDown(event, doc.id)}
+      onkeydown={(event) => onKeyDown(event, { kind: 'document', id: doc.id })}
       onpointerdown={(event) => onPointerDown(event, doc.id)}
       onpointermove={onPointerMove}
       onpointerup={endDrag}
@@ -169,6 +204,44 @@
         onclick={(event) => {
           event.stopPropagation();
           close(doc.id);
+        }}
+      >
+        ✕
+      </button>
+    </div>
+  {/each}
+  {#each $openPages as page (page.id)}
+    {@const active = page.id === $pageId}
+    <div
+      class="tab"
+      class:active
+      role="tab"
+      tabindex={active ? 0 : -1}
+      aria-selected={active}
+      title={t(page.title)}
+      data-testid={ids.pageTab}
+      data-page={page.id}
+      data-active={active ? '1' : '0'}
+      onclick={() => pages.show(page.id)}
+      onauxclick={(event) => onPageAuxClick(event, page.id)}
+      onmousedown={onMouseDown}
+      onkeydown={(event) => onKeyDown(event, { kind: 'page', id: page.id })}
+    >
+      {#if page.icon}
+        {@const Icon = page.icon}
+        <span class="icon" aria-hidden="true"><Icon /></span>
+      {/if}
+      <span class="name">{t(page.title)}</span>
+      <button
+        class="close"
+        type="button"
+        data-testid={ids.pageTabClose}
+        data-page={page.id}
+        aria-label={t('tabs.close')}
+        title={t('tabs.close')}
+        onclick={(event) => {
+          event.stopPropagation();
+          pages.close(page.id);
         }}
       >
         ✕
@@ -217,6 +290,14 @@
   .tab:focus-visible {
     outline: 1px solid var(--accent-text);
     outline-offset: -2px;
+  }
+  .icon {
+    display: flex;
+    flex: 0 0 auto;
+  }
+  .icon :global(svg) {
+    width: 13px;
+    height: 13px;
   }
   .name {
     overflow: hidden;
