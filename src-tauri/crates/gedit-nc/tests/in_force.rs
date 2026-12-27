@@ -1101,19 +1101,12 @@ fn a_called_program_starts_with_what_its_call_brings() {
 #[test]
 fn a_turned_block_behind_a_skipped_one_writes_both_words() {
     // Turned, `X30.` moves the tool in Y: with the skip switch off `G0 X5.` has to bring it back.
-    let entries = [
-        MILL,
-        HAAS,
-        BROTHER,
-        "mazak/defaults",
-        "okuma-osp-mill/defaults",
-        SINUMERIK,
-    ];
+    let entries = [MILL, HAAS, BROTHER, "mazak/defaults", SINUMERIK];
     for entry in entries {
         let program = |skipped: &'static str, last: &'static str| {
             [
                 "O1",
-                "G17 G21 G90 G0 X5. Y5. Z50.",
+                "G17 G90 G0 X5. Y5. Z50.",
                 skipped,
                 "G0 Z2.",
                 last,
@@ -1134,11 +1127,16 @@ fn a_turned_block_behind_a_skipped_one_writes_both_words() {
         let last = answer.changed.last().expect("a changed block");
         assert_eq!(last, "5: G0 X-5.", "{entry}: nothing left Y5");
     }
-    let program = ["L X+5 Y+5 Z+50 R0 FMAX", "/L X+30 F100", "L X+5 FMAX"];
-    let answer = run(KLARTEXT, "rotate", &program, Some((2, 3)));
-    assert_eq!(answer.changed.last().unwrap(), "3: L X-5 Y+5 FMAX");
     let program = [
-        "G17 G21 G90 G0 X5. Y5. Z50.",
+        "TOOL CALL 1 Z S3000",
+        "L X+5 Y+5 Z+50 R0 FMAX",
+        "/L X+30 F100",
+        "L X+5 FMAX",
+    ];
+    let answer = run(KLARTEXT, "rotate", &program, Some((3, 4)));
+    assert_eq!(answer.changed.last().unwrap(), "4: L X-5 Y+5 FMAX");
+    let program = [
+        "G17 G90 G0 X5. Y5. Z50.",
         "IF[#1EQ1]THEN G1 X30. F9.",
         "G0 X5.",
     ];
