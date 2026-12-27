@@ -755,9 +755,21 @@ impl<'a, 'l> Reader<'a, 'l> {
     /// The number of a state; one in which the same is in force has the same number.
     fn place(&mut self, state: &State<'a>) -> u32 {
         let held = held_of(state);
+        // A mode the program has written is another one than the same mode at power on, which the
+        // commands do not trust.
+        let interp = &state.interp;
+        let assumed = interp.groups().iter().filter(|(_, value)| value.assumed);
+        let mut assumed: Vec<&str> = assumed.map(|(group, _)| group.as_str()).collect();
+        assumed.sort_unstable();
+        let settings = (
+            interp.units().assumed,
+            interp.diameter().is_some_and(|setting| setting.assumed),
+        );
         let key = format!(
-            "{}|{:?}|{}|{:?}|{:?}|{:?}",
+            "{}|{:?}|{:?}|{:?}|{}|{:?}|{:?}|{:?}",
             state.interp.fingerprint().dump(),
+            assumed,
+            settings,
             held.rotary,
             held.swung,
             held.arc,

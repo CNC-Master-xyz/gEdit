@@ -1064,6 +1064,77 @@ fn a_called_program_starts_with_what_its_call_brings() {
 }
 
 #[test]
+fn a_called_program_knows_the_modes_its_caller_wrote() {
+    // `G90` stands in line 1; the end of the main program brings another mode back to it.
+    for last in ["G91 G0 Z5", "G18", "G70", "G0 Z100"] {
+        let program = [
+            "G17 G90 G0 X100 Y5",
+            "EIN",
+            last,
+            "M30",
+            "PROC EIN",
+            "G0 X20 Y3",
+            "RET",
+        ];
+        for name in ["translate", "mirror", "rotate", "add"] {
+            let answer = run(SINUMERIK, name, &program, Some((6, 6)));
+            assert_eq!(
+                answer.changed.len(),
+                1,
+                "{name} {last}: {:?}",
+                answer.findings
+            );
+        }
+    }
+    for last in ["G17", "DIAMOF"] {
+        let program = [
+            "G18 G90 DIAMON G0 X100 Z5",
+            "EIN",
+            last,
+            "M30",
+            "PROC EIN",
+            "G0 X20 Z3",
+            "RET",
+        ];
+        for name in ["translate", "mirror", "add"] {
+            let answer = run("sinumerik/defaults", name, &program, Some((6, 6)));
+            assert_eq!(
+                answer.changed.len(),
+                1,
+                "{name} {last}: {:?}",
+                answer.findings
+            );
+        }
+    }
+    let program = [
+        "O1",
+        "G17 G90 G0 X100. Y5.",
+        "CALL O2",
+        "G91 G0 Z5.",
+        "M02",
+        "O2",
+        "G0 X20. Y3.",
+        "RTS",
+    ];
+    for name in ["translate", "mirror", "rotate", "add"] {
+        let answer = run("okuma-osp-mill/defaults", name, &program, Some((7, 7)));
+        assert_eq!(answer.changed.len(), 1, "{name}: {:?}", answer.findings);
+    }
+    // Where nobody writes the mode, the way out stays the same: `G90` at the top.
+    let program = [
+        "G17 G0 X100 Y5",
+        "EIN",
+        "G91 G0 Z5",
+        "M30",
+        "PROC EIN",
+        "G0 X20 Y3",
+        "RET",
+    ];
+    let answer = run(SINUMERIK, "mirror", &program, Some((6, 6)));
+    assert!(answer.changed.is_empty(), "{:?}", answer.findings);
+}
+
+#[test]
 fn a_repeated_call_runs_its_blocks_with_what_the_pass_before_left() {
     let program = |call: &'static str, last: &'static str| {
         [
