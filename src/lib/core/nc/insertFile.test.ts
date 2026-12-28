@@ -291,6 +291,15 @@ describe('an end inserted into a structure, and structures with a skip mark (5f-
     expect(below(['PROC PART', 'WHILE R1>0', '/M30', 'ENDWHILE'], SINU)).toEqual([]);
   });
 
+  it('keeps an earlier end that a later end with a skip mark does not stand for', () => {
+    // With the skip switch on only the plain M30 runs, so nothing behind it does.
+    const inner = ['/IF R1==1', 'M30', '/ENDIF'];
+    for (const loop of [['/LOOP', '/M30', '/ENDLOOP'], ['/M30']]) {
+      const doc = ['PROC PART', '/WHILE R1<5', ...inner, ...loop, '/ENDWHILE'];
+      expect(below(doc, SINU)).toEqual([{ kind: 'afterPossibleEnd', line: expect.any(Number) }]);
+    }
+  });
+
   it('Fanuc: the one statement behind ELSE is conditional too', () => {
     expect(below(['O1', 'IF[#1EQ1]THEN #2=0', 'ELSE M30'], FANUC)).toEqual([{ kind: 'afterPossibleEnd', line: 3 }]);
     expect(below(['O1', 'IF[#1EQ1]THEN', 'M30', 'ELSE M30'], FANUC)).toEqual([{ kind: 'afterProgramEnd', line: 4 }]);
