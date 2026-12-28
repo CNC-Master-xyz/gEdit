@@ -549,10 +549,7 @@ pub fn find<'a>(
                     acts = true;
                     alone.push((node, begun));
                 }
-                match Some(entry)
-                    .filter(|_| threads)
-                    .and_then(|entry| reading.thread(entry, started))
-                {
+                match threads.then(|| reading.thread(entry, started)).flatten() {
                     Some(Thread::Alone) => alone.push((node, tap(&mut taps, &mut own))),
                     Some(thread) => {
                         let begins = matches!(thread, Thread::Modal(true) | Thread::Repeats);
@@ -876,7 +873,8 @@ pub fn find<'a>(
                     .iter()
                     .rev()
                     .filter(|tap| tap.thread == (slot == Slot::Thread));
-                let last = tap.clone().find(|tap| tap.node <= node).or(tap.last());
+                let above = tap.clone().find(|tap| tap.node <= node);
+                let last = above.or_else(|| tap.clone().next_back());
                 exits.push(Exit {
                     node,
                     leaves: Leaves::Back(last.map_or(0, |tap| tap.line)),
@@ -943,7 +941,7 @@ pub fn find<'a>(
     {
         for name in &series_t.turning {
             search.run(&Pass {
-                wanted: Wanted::MaySpin(name.clone()),
+                wanted: Wanted::MaySpin(name.clone(), series_t.others(name)),
                 runs: &runs,
                 alone: &alone,
                 doubtful: &doubtful,
@@ -1145,7 +1143,7 @@ pub fn find<'a>(
     }
     // The calls gEdit follows know best what is not here: `G66 P9010`, `MCALL TAPSUB`, `M98 P#1`.
     let listed: HashSet<usize> = exits.iter().map(|exit| exit.node).collect();
-    let open = (0..ways.end()).filter(|node| ways.open(*node) && !listed.contains(node));
+    let open = (0..ways.end()).filter(|node| ways.calls_away(*node) && !listed.contains(node));
     let open = open.map(|node| Exit {
         node,
         leaves: Leaves::Call,
@@ -1331,6 +1329,20 @@ impl SeriesT {
         if starts_part {
             self.parts.push(at.node);
         }
+    }
+
+    /// The spindles whose speeds are surely not those of this one. Beside one spindle and one `M`
+    /// code gEdit does not know, an `S` with that code is never kept for the spindle: where the code
+    /// starts no spindle, the last such `S` is the speed of the tap, and the way of the code finds it.
+    fn others(&self, name: &str) -> Vec<String> {
+        let one_code = self.turning.len() == 2;
+        let code = |name: &&String| {
+            one_code && name.starts_with(spindles::UNKNOWN) && *name != spindles::UNKNOWN
+        };
+        let mut others: Vec<String> = spindles::GROUPS.iter().map(|one| one.to_string()).collect();
+        others.extend(self.turning.iter().filter(code).cloned());
+        others.retain(|one| one != name);
+        others
     }
 
     /// Why the text does not say which speed a tap or a thread runs at. With several spindles each

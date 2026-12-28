@@ -100,6 +100,8 @@ pub struct Ways {
     passes: HashSet<usize>,
     /// Blocks that call a program this text does not have, or may not have.
     open: HashSet<usize>,
+    /// The blocks of [`Ways::open`] that only jump: to a target that is not here or not known.
+    lost: HashSet<usize>,
     texts: HashMap<usize, String>,
     /// The places that stand for one name written at many blocks.
     named: HashSet<usize>,
@@ -167,6 +169,12 @@ impl Ways {
     /// Whether the block calls a program that this text does not have.
     pub fn open(&self, node: usize) -> bool {
         self.open.contains(&node)
+    }
+
+    /// Whether the block may call a program or a part that this text does not have. A jump stays in
+    /// its own program (`GOTO #1`), so its block is [`Ways::open`] and calls nothing.
+    pub fn calls_away(&self, node: usize) -> bool {
+        self.open(node) && !self.lost.contains(&node)
     }
 
     /// Whether the number is a place no block stands at.
@@ -1275,6 +1283,13 @@ impl<'c> WaysReader<'c> {
             }
             if missing && !found {
                 map.ways.open.insert(node);
+                let jump = |go: &Go| {
+                    use Reach::{Label, Missing, Own};
+                    matches!(go, Go::To(_) | Go::Unknown(Own | Missing | Label))
+                };
+                if site.goes.iter().all(jump) {
+                    map.ways.lost.insert(node);
+                }
                 map.ways.passes.insert(node);
                 if more {
                     map.link(node, count, Kin::Call, false);

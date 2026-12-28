@@ -4361,6 +4361,25 @@ fn a_call_with_no_changed_value_in_force_says_nothing() {
             &["O1", "S500 M3", "G1 X1.", "S#1", "M98 P5", "M30"],
             &[(2, "S250 M3")],
         ),
+        // A jump stays in its program, also to a block that is not there.
+        quiet(
+            mill,
+            SPEED,
+            &["O1", "S500 M3", "N10 G1 X1.", "GOTO#1", "M30"],
+            &[(2, "S250 M3")],
+        ),
+        quiet(
+            mill,
+            SPEED,
+            &["O1", "S500 M3", "IF[#1EQ1]GOTO900", "M30"],
+            &[(2, "S250 M3")],
+        ),
+        quiet(
+            "sinumerik-mill/defaults",
+            SPEED,
+            &["S500 M3", "GOTOF LAST", "M30"],
+            &[(1, "S250 M3")],
+        ),
         // A cycle of the control is no program.
         quiet(
             "sinumerik-mill/defaults",
@@ -4490,6 +4509,22 @@ fn a_speed_beside_an_unknown_m_code_can_be_another_spindles() {
             ],
             changed: &[],
             says: &[(1, WHY), (2, WHY)],
+        },
+        // An `S` with the same code takes the place of the one above it, whatever the code starts.
+        Tap {
+            entry: lathe,
+            command: SPEED,
+            program: &[
+                "G99 G97 S500 M3",
+                "S800 M13",
+                "S5000 M13",
+                "S1000 M13",
+                "G84 Z-10. F1.25",
+                "G80",
+                "M30",
+            ],
+            changed: &[(2, "S400 M13"), (3, "S2500 M13")],
+            says: &[(1, WHY), (4, WHY)],
         },
         // Each spindle keeps its last speed.
         Tap {

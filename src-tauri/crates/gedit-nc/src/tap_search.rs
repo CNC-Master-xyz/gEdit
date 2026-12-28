@@ -10,7 +10,6 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use crate::modal;
-use crate::spindles;
 use crate::tap_words::{Source, Word};
 use crate::ways::{self, Kin, Ways};
 
@@ -82,7 +81,8 @@ pub enum Wanted {
     Spindle(String),
     /// Every speed that may belong to this spindle, where the spindles share the word `S`: also one
     /// written without a code that starts a spindle, which ends nothing (Mazak series T).
-    MaySpin(String),
+    /// Behind it the spindles whose speeds are surely not those of this one.
+    MaySpin(String, Vec<String>),
     Feed,
     ToolCallFeed,
 }
@@ -108,11 +108,9 @@ impl Wanted {
                 spindles.iter().any(|own| is(own, name)),
                 spindles.iter().all(|own| is(own, name)),
             ),
-            Wanted::MaySpin(name) => {
-                let other = |own: &Option<String>| {
-                    let own = own.as_deref();
-                    own.is_some_and(|own| spindles::GROUPS.contains(&own) && own != name.as_str())
-                };
+            Wanted::MaySpin(name, others) => {
+                let other =
+                    |own: &Option<String>| own.as_ref().is_some_and(|own| others.contains(own));
                 (
                     !spindles.iter().all(other),
                     spindles
