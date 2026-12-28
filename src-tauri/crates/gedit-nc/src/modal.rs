@@ -1535,6 +1535,11 @@ pub struct ModalInterpreter<'a> {
     /// Rule 16: the words of the line just applied that a code of its block owns, by the
     /// place of the token in the line.
     owned: HashMap<usize, String>,
+    /// The master spindle the program has chosen by its number (Sinumerik `SETMS(2)`), `None` for
+    /// the one the machine is set up with. Not in the state.
+    master: Option<String>,
+    /// The number of that one, from the profile.
+    first_master: Option<String>,
     /// Rule 18: the data entry mode of the profile (Fanuc `G10 L52` … `G11`), `None` without
     /// one, and where the line just applied stands in it. Not in the state.
     data_entry: Option<DataEntry>,
@@ -1600,6 +1605,7 @@ impl<'a> ModalInterpreter<'a> {
             nonempty(addresses.get("spindle").as_str()).map_or("S".to_string(), upper);
         let main_spindle =
             nonempty(addresses.get("mainSpindle").as_str().map(strip)).map(str::to_string);
+        let first_master = main_spindle.as_deref().map(spindle_number);
         let mut feed_unit_words = HashMap::new();
         if let Some(words) = addresses.get("feedUnitWords").as_obj() {
             for (word, unit) in words.iter() {
@@ -1765,6 +1771,8 @@ impl<'a> ModalInterpreter<'a> {
             block_subs: HashMap::new(),
             modal_ambiguous: None,
             owned: HashMap::new(),
+            master: None,
+            first_master,
             data_entry: cp.and_then(DataEntry::of),
             place: Place::Outside,
             continued: false,
@@ -1873,6 +1881,7 @@ impl<'a> ModalInterpreter<'a> {
         self.return_level = None;
         self.spindle_angle = None;
         self.owned.clear();
+        self.master = None;
         if let Some(entry) = &mut self.data_entry {
             entry.reset();
         }
@@ -2097,6 +2106,9 @@ impl<'a> ModalInterpreter<'a> {
             } else {
                 self.owned.clear();
             }
+        }
+        if self.orients && self.first_master.is_some() {
+            self.choose_master(tokens);
         }
         let mut elsewhere = self.block_arguments.is_some();
         self.block_macro |= elsewhere;
@@ -2372,9 +2384,35 @@ impl<'a> ModalInterpreter<'a> {
         self.owned = owned;
     }
 
-    /// The speed words with the number of a spindle that are the angle of an oriented one, by
-    /// their place in the line, with the code that makes them one (`M19 S2=45`). A plain `S`
-    /// there is the code's own word already (rule 16, `mark_owned`).
+    /// `SETMS(2)` makes spindle 2 the master spindle, and `SETMS` alone the one the machine is set
+    /// up with (840D sl programming manual SW 4.94, p. 89-92).
+    fn choose_master(&mut self, tokens: &[Token]) {
+        for token in tokens {
+            let name = match token.kind {
+                Kind::Call => token.address.as_deref().unwrap_or(""),
+                Kind::Unknown | Kind::Keyword => strip(&token.text),
+                _ => continue,
+            };
+            let entry = nonempty(Some(name)).and_then(|name| self.entry_at(name));
+            let chooses = entry.is_some_and(|place| {
+                let entry = &self.codes[place];
+                entry.get("group").as_str() == Some("spindle") && !entry.get("modal").is_true()
+            });
+            if chooses {
+                let number = match token.kind {
+                    Kind::Call => spindle_number(token.value_text.as_deref().unwrap_or("")),
+                    _ => String::new(),
+                };
+                self.master = (!number.is_empty()).then_some(number);
+            }
+        }
+    }
+
+    /// The speed words that are the angle of an oriented spindle, by their place in the line,
+    /// with the code that makes them one: a word with the number of a spindle (`M19 S2=45`), the
+    /// plain one as an assignment (`M19 S=45`, which is `S45`: 840D sl programming manual SW 4.94,
+    /// p. 47), and the plain one beside the number of the master spindle (`S45 M1=19`). A plain
+    /// `S45` beside `M19` is the code's own word already (rule 16, `mark_owned`).
     ///
     /// The code is the M function that owns the speed word: `M19`. Sinumerik: the word S takes
     /// the number of a spindle, and with M19 it is the stop position in degrees (840C
@@ -2386,12 +2424,13 @@ impl<'a> ModalInterpreter<'a> {
         if !self.orients
             || !tokens
                 .iter()
-                .any(|token| self.numbered_speed(token).is_some())
+                .any(|token| self.numbered_speed(token).is_some() || self.is_plain_speed(token))
         {
             return Vec::new();
         }
         let mut turned: Vec<Option<String>> = Vec::new();
         let mut started: Vec<String> = Vec::new();
+        let mut starts_master = false;
         let mut code = String::new();
         for token in tokens.iter().filter(|token| token.kind == Kind::Word) {
             let address = upper(token.address.as_deref().unwrap_or(""));
@@ -2412,7 +2451,10 @@ impl<'a> ModalInterpreter<'a> {
             };
             let value = token.value_text.as_deref().unwrap_or("");
             match strip(value).trim_start_matches('0') {
-                "3" | "4" => started.extend(spindle),
+                "3" | "4" => {
+                    starts_master |= spindle.is_none();
+                    started.extend(spindle);
+                }
                 number => {
                     let owner = self
                         .entry_at(&format!("M{number}"))
@@ -2435,15 +2477,37 @@ impl<'a> ModalInterpreter<'a> {
                     .iter()
                     .any(|spindle| spindle.as_ref().is_none_or(|spindle| spindle == number))
         };
+        // The plain word is that of the master spindle; `M0=19` turns that one too.
+        let master = self.master.as_ref().or(self.first_master.as_ref());
+        let is_master = |number: &String| number.is_empty() || Some(number) == master;
+        let plain_is_angle = |token: &Token| {
+            let numbered = !starts_master && !started.iter().any(is_master);
+            turned.iter().any(|spindle| match spindle {
+                None => is_assignment(token),
+                Some(number) => numbered && is_master(number),
+            })
+        };
         tokens
             .iter()
             .enumerate()
-            .filter(|(_, token)| {
-                self.numbered_speed(token)
-                    .is_some_and(|number| is_angle(&number))
+            .filter(|(i, token)| match self.numbered_speed(token) {
+                Some(number) => is_angle(&number),
+                None => {
+                    self.is_plain_speed(token)
+                        && !self.owned.contains_key(i)
+                        && plain_is_angle(token)
+                }
             })
             .map(|(i, _)| (i, code.clone()))
             .collect()
+    }
+
+    /// Whether this is the speed word without the number of a spindle (`S45`, `S=45`).
+    fn is_plain_speed(&self, token: &Token) -> bool {
+        token.kind == Kind::Word
+            && token.index.is_none()
+            && !is_suffixed(token)
+            && token.address.as_deref().map(upper).as_ref() == Some(&self.speed_address)
     }
 
     /// The number of the spindle a speed word names (`S2=900`, `S[2]=900`), or `None`.
@@ -4320,6 +4384,14 @@ impl<'a> FeedModeTracker<'a> {
     /// (Klartext `M128 F800`). `None` for any other word.
     pub fn own_word_of(&self, index: usize) -> Option<&str> {
         self.interp.owner_of(index)
+    }
+
+    /// Tells the tracker which spindle the machine is normally set up with as the master, for
+    /// [`FeedModeTracker::angle_words`]: it reads no profile itself.
+    pub fn with_master_of(mut self, cp: &CompiledProfile) -> FeedModeTracker<'a> {
+        let main = cp.profile.get("addresses").get("mainSpindle").as_str();
+        self.interp.first_master = nonempty(main.map(strip)).map(spindle_number);
+        self
     }
 
     /// The words of the line that are the angle of a spindle named by its number, by place,

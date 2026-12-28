@@ -1465,7 +1465,7 @@ fn build(
     let mut tool_words = 0i64;
     let mut first_tool_word = 0i64;
 
-    let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes));
+    let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes)).with_master_of(cp);
     block::power_on_state(&mut tracker, cp);
     // What the ranges are in, before the program says anything: this control's own units.
     spec.feed_unit = unit_of(&tracker.feed_mode, spec).to_string();
@@ -1489,7 +1489,7 @@ fn build(
     let mut iso_rows: Vec<usize> = Vec::new();
     if let Some(preceding) = preceding.filter(|preceding| !preceding.is_empty()) {
         // The codes above a selection are read for the same two answers.
-        let mut above = FeedModeTracker::with_entries(Rc::clone(codes));
+        let mut above = FeedModeTracker::with_entries(Rc::clone(codes)).with_master_of(cp);
         above.watch_data_entry(cp);
         let mut above_state: Option<LineState> = None;
         for text in preceding {

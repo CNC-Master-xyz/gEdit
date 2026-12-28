@@ -488,3 +488,67 @@ fn the_name_of_a_program_or_a_pattern_is_not_scaled() {
         assert_eq!(row_text(&list.get("rows").items()[0]), "T5@2 S800 F100");
     }
 }
+
+/// 5b-08: the angle beside `M19` was a speed where it is written as an assignment (`S=45` is
+/// `S45`), and where `M19` names the master spindle by its number (`S45 M1=19`).
+#[test]
+fn the_angle_beside_m19_is_no_speed_however_it_is_written() {
+    let run = |profile: &str, blocks: &[&str]| {
+        let mut program: Vec<String> = ["T1 D1 M6", "S1000 M3", "G1 X10 F100"]
+            .map(str::to_string)
+            .to_vec();
+        program.extend(blocks.iter().map(|block| block.to_string()));
+        let list = answer("tool_list", profile, &program);
+        let params = object(&[
+            ("percent", Json::from(50i64)),
+            ("otherSpindles", Json::Bool(false)),
+        ]);
+        let scaled = answer_with("scale_speed", profile, &program, params);
+        let text = scaled.get("text").as_str().unwrap();
+        let written: Vec<String> = text.split('\n').skip(3).map(str::to_string).collect();
+        let speed = list.get("rows").items()[0]
+            .get("speed")
+            .as_str()
+            .unwrap()
+            .to_string();
+        let said = scaled.get("findings").dump() + &list.get("findings").dump();
+        (written, speed, said)
+    };
+    for profile in ["sinumerik", "sinumerik-mill"] {
+        for (blocks, word) in [
+            (&["M19 S=45"][..], "S=45"),
+            (&["S=45 M19"], "S=45"),
+            (&["S45 M1=19"], "S45"),
+            (&["M1=19 S=45"], "S=45"),
+            (&["M[1]=19 S45"], "S45"),
+            (&["M0=19 S45"], "S45"),
+            (&["SETMS(2)", "S45 M2=19"], "S45"),
+        ] {
+            let (written, speed, said) = run(profile, blocks);
+            assert_eq!(written, blocks, "{profile}");
+            assert_eq!(speed, "1000", "{profile}: {blocks:?}");
+            for says in [
+                format!("{word} is a value of M19, not a spindle speed, so it is left as written."),
+                format!("{word} beside M19 is taken as the angle the spindle turns to"),
+            ] {
+                assert!(said.contains(&says), "{profile}: {blocks:?}: {said}");
+            }
+        }
+        // The speed of the master spindle beside an `M19` of another one, and of one that starts.
+        for (block, scaled) in [
+            ("S500 M2=19", "S250 M2=19"),
+            ("S=500 M2=19", "S=250 M2=19"),
+            ("S500 M3 M2=19", "S250 M3 M2=19"),
+            ("S=500 M1=3 M2=19", "S=250 M1=3 M2=19"),
+            ("S=500 M3", "S=250 M3"),
+        ] {
+            let (written, speed, said) = run(profile, &[block]);
+            assert_eq!(written, [scaled], "{profile}");
+            assert_eq!(speed, "500-1000", "{profile}: {block}");
+            assert!(!said.contains("M19,"), "{profile}: {block}: {said}");
+        }
+        // `SETMS` alone goes back to the spindle the machine is set up with.
+        let (written, ..) = run(profile, &["SETMS(2)", "SETMS", "S500 M2=19"]);
+        assert_eq!(written[2], "S250 M2=19", "{profile}");
+    }
+}

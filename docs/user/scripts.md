@@ -504,6 +504,8 @@ The `S` of a dwell is never a speed (`G4 S2` waits two spindle revolutions), and
 a word the dialect lists as an angle (the start angle `SF=` of a thread). An `S` that belongs
 to a code of its block is left as written too, and said: the `S90` of `M19 S90` is the angle
 the spindle stops at on some controls, not a speed. Only an `S` written behind the code counts.
+On a Sinumerik `M19 S=45` is the same angle, and so is the `S45` of `S45 M1=19` when spindle 1 is the
+master spindle.
 On an Okuma machining centre an `S` from `G297` to `G296` is a position of the spindle: it is
 left as written and reported, the Tool list keeps it out of the speed range, and Program checks
 does not compare it with the top speed.
@@ -665,7 +667,8 @@ builder, a Sinumerik name such as `PART1` that may be a program or a statement),
 in no range,
 and neither is a driven tool's `SB=` or a numbered spindle's `S3=`: the speed column is the
 plain `S` of the main spindle, so a driven tool shows no speed of its own. On Sinumerik and
-Fagor an `S` beside `M19` is the angle the spindle turns to and no speed; one with the number of
+Fagor an `S` beside `M19` is the angle the spindle turns to and no speed (on Sinumerik also `M19 S=45`
+and `S45 M1=19`); one with the number of
 a spindle (`M19 S2=45`) is named under the table.
 
 The `S` and `F` of a macro call (`G65 P9010 S600`, `G66`) are values for the macro and no speed or

@@ -442,7 +442,7 @@ pub fn find<'a>(
     {
         return out;
     }
-    let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes));
+    let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes)).with_master_of(cp);
     block::power_on_state(&mut tracker, cp);
     let axes = axis_letters(&cp.profile);
     let mut positions = axes.clone();

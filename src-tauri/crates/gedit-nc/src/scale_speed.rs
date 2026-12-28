@@ -700,7 +700,7 @@ fn call_of_unseen_cycle(
         .map(|(_, regex)| regex)
         .collect();
     let all = &program.lines;
-    let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes));
+    let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes)).with_master_of(cp);
     let mut called = false;
     let mut found: Option<(i64, String)> = None;
     // The one found stands above the selection: one in it or below it is the one to name.
@@ -1387,7 +1387,7 @@ fn inherited(
     codes: &Rc<CodeEntries>,
     params: &Params,
 ) -> Option<String> {
-    let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes));
+    let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes)).with_master_of(cp);
     let power_on = block::power_on_state(&mut tracker, cp);
     let mut css_code = code_with(&power_on, |entry| sets_surface(codes, entry))
         .unwrap_or("G96")
@@ -1433,7 +1433,7 @@ fn walk(
     let base_line = program.number(input.start);
     let primed = fragment && input.start > 0;
     let params: &Params = params;
-    let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes));
+    let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes)).with_master_of(cp);
     // The code that put the constant surface speed in force, for the finding that names it.
     let mut css_code: String = code_with(&block::power_on_state(&mut tracker, cp), |entry| {
         sets_surface(codes, entry)

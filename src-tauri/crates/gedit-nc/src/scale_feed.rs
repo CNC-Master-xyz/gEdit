@@ -1995,7 +1995,7 @@ fn inherited(
     reading: &Reading,
 ) -> Option<String> {
     let mut reading = reading.clone();
-    let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes));
+    let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes)).with_master_of(cp);
     power_on_state(&mut tracker, cp);
     let above = &program.lines[..program.input.start];
     let first = program.lines.get(program.input.start).copied();
@@ -2028,7 +2028,7 @@ fn walk(
     let input = &program.input;
     let base_line = program.number(input.start);
     let primed = fragment && input.start > 0;
-    let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes));
+    let mut tracker = FeedModeTracker::with_entries(Rc::clone(codes)).with_master_of(cp);
     let power_on = power_on_state(&mut tracker, cp);
     reading.sets_feed_code(&power_on);
     let mut findings = Findings::new(MAX_FINDINGS);
