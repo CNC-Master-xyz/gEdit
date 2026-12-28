@@ -6,6 +6,8 @@
 # that are green on their own can break `dev` together. A push to `dev` leaves the debug bundle
 # jobs out (the pull request built them, and a run by hand builds them too) and does not cancel
 # the run before it: with merges minutes apart no run would ever finish.
+# A pull request that changes documentation only (`docs/**`, `*.md` in the root) leaves out the
+# `rust` and `bundle` jobs: the job `changes` decides (scripts/ci-docs-only.mjs).
 # The runtime harness (tests/runtime) drives native macOS UI; it runs in its own workflow
 # (harness.yml, macOS runner, on push to main), not here.
 
@@ -40,6 +42,22 @@ env:
   LINUX_PACKAGES: libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
 
 jobs:
+  # Whether the pull request touches anything but documentation. On every other event, and in
+  # every doubt, the answer is `code=true`.
+  changes:
+    name: Changed paths
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.paths.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # the merge commit of the pull request and its two parents
+          fetch-depth: 2
+      - id: paths
+        run: node scripts/ci-docs-only.mjs
+
   checks:
     name: Checks
     runs-on: ubuntu-22.04
@@ -161,6 +179,9 @@ jobs:
 
   rust:
     name: Rust (${{ matrix.os }})
+    needs: changes
+    # `!cancelled()` and `!= 'false'`: when `changes` fails or says nothing, this job runs.
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     strategy:
       fail-fast: false
       matrix:
@@ -221,8 +242,10 @@ jobs:
 
   bundle:
     name: Debug bundle (${{ matrix.os }})
-    needs: checks
-    if: ${{ !inputs.skip-bundles && !(github.event_name == 'push' && github.ref == 'refs/heads/dev') }}
+    needs: [checks, changes]
+    if: >-
+      ${{ !cancelled() && needs.checks.result == 'success' && needs.changes.outputs.code != 'false'
+      && !inputs.skip-bundles && !(github.event_name == 'push' && github.ref == 'refs/heads/dev') }}
     strategy:
       fail-fast: false
       matrix:

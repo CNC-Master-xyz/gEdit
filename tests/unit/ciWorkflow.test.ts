@@ -57,6 +57,26 @@ describe('ci.yml: the checks job', () => {
   });
 });
 
+describe('ci.yml: a pull request of documentation only needs no macOS runner', () => {
+  it('asks the script on the merge commit of the pull request and its parents', () => {
+    const changes = job(CI, 'changes');
+    expect(changes).toContain('run: node scripts/ci-docs-only.mjs');
+    expect(changes).toContain('fetch-depth: 2\n');
+    expect(changes).toContain('code: ${{ steps.paths.outputs.code }}');
+  });
+
+  it('leaves out the Rust and bundle jobs only when the script said so', () => {
+    // `!= 'false'`, never `== 'true'`: a job that failed says nothing, and then everything runs.
+    expect(job(CI, 'rust')).toContain("if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}");
+    expect(job(CI, 'bundle')).toContain("needs.changes.outputs.code != 'false'");
+    expect(job(CI, 'bundle')).toContain("needs.checks.result == 'success'");
+  });
+
+  it('never leaves out the checks, which hold the docs link and changelog checks', () => {
+    expect(job(CI, 'checks')).not.toContain('needs.changes');
+  });
+});
+
 describe('ci.yml: the python job', () => {
   const python = job(CI, 'python');
 
