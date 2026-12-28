@@ -254,12 +254,25 @@ describe('the rules a golden cannot show', () => {
       }
     }
     expect(polar.sort()).toEqual(['G10', 'G11', 'G12', 'G13', 'G15', 'G16'].map((code) => `heidenhain-iso ${code}`));
-    expect(spirals.sort()).toEqual(['brother G102', 'brother G103', 'brother G202', 'brother G203', 'mazak G2.1', 'mazak G3.1', 'mazak-t G2.1', 'mazak-t G3.1']);
+    // 5h-06: the Fanuc arcs with a rotary axis (G2.1, G3.1) and the involutes (G2.2, G3.2) name a centre too. The groove
+    // on a cone (G2.3, G3.3: two angles and a step) and the grinding cycles (G75, G77 to G79: infeeds) do not.
+    expect(spirals.sort()).toEqual([
+      'brother G102', 'brother G103', 'brother G202', 'brother G203',
+      'fanuc G2.1', 'fanuc G2.2', 'fanuc G3.1', 'fanuc G3.2',
+      'fanuc-lathe G2.2', 'fanuc-lathe G3.2', 'fanuc-lathe-b G2.2', 'fanuc-lathe-b G3.2',
+      'mazak G2.1', 'mazak G3.1', 'mazak-t G2.1', 'mazak-t G3.1',
+    ]);
   });
 
   it('ignores a word of the program that is no axis, a variable assignment or a bare axis letter', () => {
     expect(kindsOf('fanuc-gcode', ['G1 X1. F100.', 'S1000 M3', 'F200.', 'G1', 'T2 M6'])).toEqual(['linear', null, null, null, null]);
     expect(kindsOf('heidenhain-klartext', ['1 TOOL CALL 1 Z S3000', '2 L X+1 FMAX', '3 L Z'])).toEqual([null, 'rapid', null]);
+  });
+
+  it('5h-06: colours the Fanuc curves as arcs, the groove on a cone and the grinding cycles as straight moves', () => {
+    expect(kindsOf('fanuc-gcode', ['G2.1 X10. Y5. C90. I5. J0. F100.', 'G2.2 X10. Y5. I5. J0. R3.', 'G2.4 X10. Y5. Z1.', 'X20. Y0. Z0.'])).toEqual(['arc', 'arc', 'arc', 'arc']);
+    expect(kindsOf('fanuc-gcode', ['G2.3 X30. I10. J20. R5. F100. Q50.', 'G75 I-1. J-1. K-10. X50. R20. F100.'])).toEqual(['linear', 'linear']);
+    expect(kindsOf('fanuc-lathe', ['G3.4 X10. Y5. Z1.', 'X20. Y0. Z0.'])).toEqual(['arc', 'arc']);
   });
 
   it('reads no dialect name: the rules are in the data', () => {
@@ -274,13 +287,14 @@ describe('the arc flag in the code databases', () => {
 
   /** Every code that carries `sets.path: 'arc'`, per database. A flag lost in an edit fails here. */
   const ARCS: Record<string, string[]> = {
-    fanuc: ['G2', 'G3'],
+    // 5h-06: the arc in space G2.4 and G3.4 of the 30i, without a direction, as on Okuma.
+    fanuc: ['G2', 'G2.4', 'G3', 'G3.4'],
     haas: ['G2', 'G3'],
     mazak: ['G2', 'G3'],
     brother: ['G2', 'G3'],
     'mazak-t': ['G2', 'G3'],
-    'fanuc-lathe': ['G2', 'G3'],
-    'fanuc-lathe-b': ['G2', 'G3'],
+    'fanuc-lathe': ['G2', 'G2.4', 'G3', 'G3.4'],
+    'fanuc-lathe-b': ['G2', 'G2.4', 'G3', 'G3.4'],
     okuma: ['G102', 'G103', 'G132', 'G133', 'G2', 'G3'],
     // D7.1: the arcs in space G172 and G173 are arcs without a direction (`arcDirection`): nobody read their words.
     'okuma-mill': ['G172', 'G173', 'G2', 'G3'],

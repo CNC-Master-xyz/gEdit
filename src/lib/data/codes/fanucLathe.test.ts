@@ -77,7 +77,25 @@ const FEED_MARKED: Record<string, string[]> = {
   'fanuc-lathe-b': ['G6.2', 'G71', 'G72', 'G73', 'G74', 'G75', 'G77', 'G79', 'G83', 'G83.5', 'G83.6', 'G85', 'G87', 'G87.5', 'G87.6', 'G89', 'G90', 'G94'],
 };
 
+/** 5h-06: the units of the words the mill set got on 2026-12-28, by code and address. */
+const MILL_5H06: Record<string, Unit> = {
+  'G2.3 Q': 'feed', 'G3.3 Q': 'feed',
+  'G2.3 I': 'angle', 'G3.3 I': 'angle', 'G2.3 J': 'angle', 'G3.3 J': 'angle', 'G2.3 K': 'length', 'G3.3 K': 'length',
+  'G10 Q': 'count',
+  'G72.1 L': 'count', 'G72.1 R': 'angle', 'G72.2 L': 'count', 'G72.2 I': 'length', 'G72.2 J': 'length', 'G72.2 K': 'length',
+  'G74 Q': 'length', 'G74 ,D': 'length', 'G84 ,D': 'length',
+  'G75 R': 'feed', 'G77 R': 'feed', 'G79 R': 'feed',
+  ...Object.fromEntries(['G75', 'G77', 'G78', 'G79'].flatMap((code) => ['I', 'J', 'K'].map((a) => [`${code} ${a}`, 'length' as Unit]))),
+  'G81.4 T': 'count', 'G81.4 R': 'count', 'G81.4 L': 'count', 'G81.4 P': 'angle',
+  'G81.5 T': 'count', 'G81.5 P': 'count', 'G81.5 L': 'count',
+  'G161 R': 'length',
+};
+/** The codes the lathe files write themselves; every other code they take over from the mill. */
+const OWN_LATHE_CODES = new Set(['fanuc-lathe', 'fanuc-lathe-b'].flatMap((db) => (BUILTIN_CODE_DB_JSON as Record<string, { codes: { code: string }[] }>)[db].codes.map((e) => e.code)));
+
 function tableUnit(dialect: string, code: string, address: string, block?: number): Unit | undefined {
+  const mill5h06 = MILL_5H06[`${code} ${address}`];
+  if (mill5h06 !== undefined && (dialect === MILL || !OWN_LATHE_CODES.has(code))) return mill5h06;
   // Rows without a dialect in §8.2 hold wherever the code is defined.
   if (code === 'G4') return address === 'P' ? 'count' : address === 'X' || address === 'U' ? 'dwell' : undefined;
   if (code === 'M98') return address === 'P' || address === 'L' ? 'count' : undefined;
@@ -99,6 +117,13 @@ function tableUnit(dialect: string, code: string, address: string, block?: numbe
   // force (a tap's F included); the lathe tapping cycles G84/G88 name it a lead and carry none.
   if (address === 'F' && (FEED_MARKED[dialect] ?? []).includes(code)) return 'feed';
   if (address === 'F' && dialect !== MILL && code === 'G76') return 'feedPerRev';
+  // 5h-06: the start angle Q of a single threading stroke is counted in 0.001° (B-64694EN-1 p.31-36),
+  // the peck of a tap in least increments, the back-off ,D of a 0i-F Plus is a length (p.93-104).
+  if (address === 'Q' && dialect !== MILL && (code === 'G32' || code === 'G36' || (dialect === B && code === 'G33'))) return 'count';
+  if (dialect !== MILL && address === 'Q' && (code === 'G84' || code === 'G88')) return 'increment';
+  // The clamp code of the C axis in the hole cycles is an M code, no length.
+  if (dialect !== MILL && address === 'M') return 'count';
+  if (dialect !== MILL && address === ',D' && ['G83', 'G83.5', 'G83.6', 'G84', 'G87', 'G87.5', 'G87.6', 'G88'].includes(code)) return 'length';
   // v1.2.0 (NCR-4): system A reads G78 as system B's threading pass, lead and all.
   if (address === 'F' && ((dialect === A && (code === 'G92' || code === 'G78')) || (dialect === B && code === 'G78'))) return 'feedPerRev';
   // Manual-check fix D5-9: the start-angle shift Q of the threading pass, in 0.001° without a
@@ -762,7 +787,8 @@ describe('B1 fix NC: the lathe frames, turret mirror and two-block words', () =>
 
   it('marks exactly the counts that are real numbers with decimals (NC-06)', () => {
     const real = new Set<string>();
-    for (const code of ['G43.5', 'G51', 'G68', 'G68.2', 'G68.4', 'G41.6', 'G42.6']) for (const a of ['I', 'J', 'K']) real.add(`${code} ${a}`);
+    // 5h-06: not G51, whose factors take no decimal point (B-64694EN p. 372-379).
+    for (const code of ['G43.5', 'G68', 'G68.2', 'G68.4', 'G41.6', 'G42.6']) for (const a of ['I', 'J', 'K']) real.add(`${code} ${a}`);
     real.add('G6.2 K');
     real.add('G6.2 R');
     for (const dialect of FANUC_DIALECTS) {

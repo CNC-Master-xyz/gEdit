@@ -105,14 +105,16 @@ describe('what the roles decide (the reasons are in the G10 table, plan §8.7)',
     const drilling = ['G73', 'G74', 'G76', 'G81', 'G82', 'G83', 'G84', 'G84.2', 'G84.3', 'G85', 'G86', 'G87', 'G88', 'G89'];
     // The way of waiting of G4.1 and the spindle speed check G26: modes, distances to go, times and
     // percentages, no positions. The lathes inherit both.
-    // 5c-30: L and Q of a spiral on G2 and G3 are a count and a change of the radius.
-    expect(GOLDEN.databases.fanuc.map((row) => row.code)).toEqual(['G2', 'G3', 'G4.1', 'G26', ...drilling]);
+    // 5h-06: the codes whose words are not the place the tool ends at.
+    const NEW = ['G2.1', 'G3.1', 'G2.2', 'G3.2', 'G2.3', 'G3.3', 'G2.4', 'G3.4', 'G27', 'G37', 'G45', 'G46', 'G47', 'G48', 'G60', 'G75', 'G77', 'G78', 'G79', 'G81.1'];
+    expect(GOLDEN.databases.fanuc.map((row) => row.code).filter((code) => !NEW.includes(code))).toEqual(['G2', 'G3', 'G4.1', 'G26', ...drilling]);
+    for (const code of NEW) expect(withRole('fanuc', 'other').some((name) => name.startsWith(`${code} `)), code).toBe(true);
     expect(withRole('fanuc', 'tool-axis')).toEqual(drilling.map((code) => `${code} R`));
-    for (const row of GOLDEN.databases.fanuc) {
-      if (row.code === 'G2' || row.code === 'G3') {
-        expect(row.params, row.code).toEqual([['R', null], ['L', 'none'], ['Q', 'none'], [',C', null], [',R', null]]);
-        continue;
-      }
+    // 5c-30: L and Q of a spiral on G2 and G3 are a count and a change of the radius.
+    for (const row of GOLDEN.databases.fanuc.filter((r) => ['G2', 'G3'].includes(r.code))) {
+      expect(row.params, row.code).toEqual([['R', null], ['L', 'none'], ['Q', 'none'], [',C', null], [',R', null]]);
+    }
+    for (const row of GOLDEN.databases.fanuc.filter((r) => [...drilling, 'G4.1', 'G26'].includes(r.code))) {
       for (const [address, role] of row.params) {
         expect(role, `${row.code} ${address}`).toBe(['X', 'Y', 'Z'].includes(address) ? null : role ?? 'missing');
       }
@@ -133,17 +135,22 @@ describe('what the roles decide (the reasons are in the G10 table, plan §8.7)',
     const repetitive = ['G70', 'G71', 'G72', 'G73', 'G74', 'G75', 'G76'];
     const drilling = ['G83', 'G83.5', 'G83.6', 'G84', 'G85', 'G87', 'G87.5', 'G87.6', 'G88', 'G89'];
     const threads = ['G78', 'G92'];
-    // The polygon ratio, and from the mill file the spiral words of G2 and G3 (B-64484EN is common
-    // to turning and milling), the way of waiting of G4.1 and the spindle speed
+    // 5h-06: the start angle Q of a single stroke (G32, system B G33) and of the thread G36 can be;
+    // the hole angle C is a position of the C axis, the clamp code M, the way back ,D and the peck
+    // Q of a tap are none.
+    const strokes = ['G32', 'G36'];
+    // The polygon ratio, and from the mill file the way of waiting of G4.1 and the spindle speed
     // check G26: times, percentages and ratios, no positions.
-    const plain = ['G2', 'G3', 'G4.1', 'G26', 'G51.2'];
-    expect(GOLDEN.databases['fanuc-lathe'].map((row) => row.code)).toEqual(['G51.2', ...repetitive, 'G78', ...drilling, 'G92']);
-    expect(GOLDEN.databases['fanuc-lathe-b'].map((row) => row.code)).toEqual(['G78', ...drilling]);
+    // 5h-06, from the mill file: the words of the curves; 5c-30, those of a spiral on G2 and G3
+    // (B-64484EN is common to turning and milling).
+    const plain = ['G2', 'G3', 'G4.1', 'G26', 'G51.2', 'G2.2', 'G3.2', 'G2.3', 'G3.3', 'G2.4', 'G3.4'];
+    expect(GOLDEN.databases['fanuc-lathe'].map((row) => row.code)).toEqual([...strokes, 'G51.2', ...repetitive, 'G78', ...drilling, 'G92']);
+    expect(GOLDEN.databases['fanuc-lathe-b'].map((row) => row.code)).toEqual(['G33', 'G78', ...drilling]);
     for (const dialect of ['fanuc-lathe', 'fanuc-lathe-b']) {
       for (const row of GOLDEN.databases[dialect]) {
         for (const [address, role] of row.params) {
-          let wanted: Role = ['X', 'Z', 'U', 'W'].includes(address) ? null : 'none';
-          if (threads.includes(row.code)) wanted = address === 'Q' ? 'none' : null;
+          let wanted: Role = ['X', 'Z', 'U', 'W', 'C'].includes(address) ? null : 'none';
+          if ([...threads, ...strokes, 'G33'].includes(row.code)) wanted = address === 'Q' ? 'none' : null;
           if (drilling.includes(row.code) && address === 'R') wanted = dialect === 'fanuc-lathe' ? 'none' : 'other';
           expect(role, `${dialect} ${row.code} ${address}`).toBe(wanted);
         }
@@ -156,8 +163,8 @@ describe('what the roles decide (the reasons are in the G10 table, plan §8.7)',
     }
     const inherited = (dialect: string) =>
       LOADED[dialect].codes.filter((e) => (e.params ?? []).some((p) => positionOf(p) !== null)).map((e) => e.code).sort();
-    expect(inherited('fanuc-lathe')).toEqual([...plain, ...repetitive, ...drilling, ...threads].sort());
-    expect(inherited('fanuc-lathe-b')).toEqual([...plain, ...repetitive, ...drilling, 'G78'].sort());
+    expect(inherited('fanuc-lathe')).toEqual([...plain, ...strokes, ...repetitive, ...drilling, ...threads].sort());
+    expect(inherited('fanuc-lathe-b')).toEqual([...plain, ...strokes, 'G33', ...repetitive, ...drilling, 'G78'].sort());
     expect(inherited('okuma')).toEqual(okumaThreads);
   });
 
@@ -302,7 +309,15 @@ describe('what the roles decide (the reasons are in the G10 table, plan §8.7)',
       'mazak-t G1 A', 'mazak-t G2.1 P', 'mazak-t G3.1 P', 'mazak-t G6.2 P',
       'mazak-t G234.1 J', 'mazak-t G234.1 K', 'mazak-t G235 J', 'mazak-t G235 K',
       'mazak-t G236 J', 'mazak-t G236 P', 'mazak-t G236 K', 'mazak-t G237.1 P', 'mazak-t G237.1 K',
+      // 5h-06: the taper and the helix angle of the Fanuc groove on a cone.
+      'fanuc G2.3 I', 'fanuc G2.3 J', 'fanuc G3.3 I', 'fanuc G3.3 J',
     ];
+    // 5h-06: the step of that curve and the infeeds of the Fanuc grinding cycles are lengths under
+    // centre letters. The unit says that they name no centre (`namesCentre` in nc/motion.ts); the
+    // role refuses the block all the same.
+    const LENGTHS = ['G2.3 K', 'G3.3 K', ...['G75', 'G77', 'G78', 'G79'].flatMap((code) => ['I', 'J', 'K'].map((word) => `${code} ${word}`))].map(
+      (name) => `fanuc ${name}`,
+    );
     const met: string[] = [];
     for (const dialect of DIALECTS) {
       for (const entry of OWN[dialect].codes) {
@@ -312,10 +327,13 @@ describe('what the roles decide (the reasons are in the G10 table, plan §8.7)',
           if (REFUSING.includes(name)) {
             expect([p.position, p.unit === 'count' || p.unit === 'angle'], name).toEqual(['other', true]);
             met.push(name);
+          } else if (LENGTHS.includes(name)) {
+            expect([p.position, p.unit], name).toEqual(['other', 'length']);
+            met.push(name);
           } else expect(p.unit, name).toBeUndefined();
         }
       }
     }
-    expect(met.sort()).toEqual([...REFUSING].sort());
+    expect(met.sort()).toEqual([...REFUSING, ...LENGTHS].sort());
   });
 });

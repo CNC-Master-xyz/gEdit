@@ -885,6 +885,14 @@ export function loadCodeDb(raw: unknown, onProblem?: (p: CodeDbProblem) => void)
       });
     }
   }
+  if (raw.removeTemplates !== undefined) {
+    if (!Array.isArray(raw.removeTemplates)) report({ path: 'removeTemplates', message: 'removeTemplates has to be a list of template ids' });
+    else {
+      raw.removeTemplates.forEach((id, i) => {
+        if (str(id) === undefined) report({ path: `removeTemplates[${i}]`, message: 'has to be the id of a template, such as "drill"' });
+      });
+    }
+  }
 
   const addresses = readAddresses(raw.addresses, report);
   const codes: CodeEntry[] = [];

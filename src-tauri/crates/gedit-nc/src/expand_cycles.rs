@@ -15,8 +15,9 @@ use crate::geom::{self, Wrote};
 use crate::json::{py_repr, Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
 use crate::machine;
+use crate::mid_skip::{self, Behind};
 use crate::modal::{self, py_str};
-use crate::path::{PathTracker, Step, Ways};
+use crate::path::{PathTracker, Running, Step, Ways};
 use crate::run::{
     self, count_text, decimal_value, entry_params, machine_note, prepare, quote, splice, trim,
     unprimed_envelope, Findings,
@@ -192,6 +193,9 @@ const DETAILED: [&str; 14] = [
 /// and 53, and for `MCALL` job planning, 2013, p. 190 and 191. No page of Haas says it.
 const SKIP_PROFILES: [&str; 3] = ["fanuc-gcode", "brother", "sinumerik-mill"];
 
+/// Why a block with a `/` in its middle is not written out.
+const MID_SKIP: &str = "the / is not at the start of the block";
+
 /// The place of a reason in the order of [`cycles::REASONS`], then the run's own.
 fn reason_place(reason: &str) -> Option<usize> {
     if let Some(place) = cycles::reason_place(reason) {
@@ -350,6 +354,16 @@ struct OutState {
     feed: Option<Decimal>,
 }
 
+/// A cycle the control runs in the written program.
+#[derive(Clone)]
+struct CycleOn {
+    code: String,
+    /// The line it was started on.
+    line: i64,
+    /// `MCALL` or `M89` repeats it: a motion code does not end it.
+    called: bool,
+}
+
 /// What a jump back leaves unknown at its target.
 type Entered = (BTreeSet<String>, Ways);
 
@@ -379,6 +393,12 @@ struct Writer<'a> {
     /// The last block that another motion code, and another feed, can be in force at when the
     /// program comes there by another way.
     meeting: (Option<i64>, Option<i64>),
+    /// The motion code, and the feed, are not the same on every way to this place (`/F150.`
+    /// above).
+    varies: (bool, bool),
+    /// The first `G` code the code database does not have since a cycle was started, and its
+    /// line: it may end that cycle or start another one.
+    unread: Option<(String, i64)>,
     /// `MCALL CYCLE...` lines by number: the places of the tokens that leave when a block
     /// expands it.
     mcall_lines: BTreeMap<i64, Vec<usize>>,
@@ -394,10 +414,12 @@ struct Writer<'a> {
     /// The lines the kept cycle was read from: the earliest line with one of its values or its
     /// code, and the line of the feed in force.
     kept_from: (i64, Option<i64>),
-    /// The cycle the control runs at this place of the written program, with the line it was
-    /// started on: one from above the selection, or one a block left as written stores (`K0`).
-    /// A hole written out ends it.
-    cycle_on: Option<(String, i64)>,
+    /// The cycle the control runs at this place of the written program: one from above the
+    /// selection, one a block left as written stores (`K0`), or one of an `MCALL` line that
+    /// stays. A hole written out ends it, but not one that is called.
+    cycle_on: Option<CycleOn>,
+    /// The `MCALL` cycle in force in the input before the line, whether its line stays or not.
+    before_mcall: Option<CycleOn>,
     /// The line that started the cycle in force, while the tool stands where a hole of it was
     /// written out and nothing but a stop or a coolant code came since.
     over_hole: Option<i64>,
@@ -484,6 +506,8 @@ impl<'a> Writer<'a> {
             pending_motion: None,
             pending_feed: None,
             meeting: (None, None),
+            varies: (false, false),
+            unread: None,
             mcall_lines: BTreeMap::new(),
             mcall_used: BTreeSet::new(),
             cycles: 0,
@@ -494,6 +518,7 @@ impl<'a> Writer<'a> {
             cycle_kept: None,
             kept_from: (0, None),
             cycle_on: None,
+            before_mcall: None,
             over_hole: None,
             numbering_step: numbering.get("step").clone(),
             renumbers,
@@ -539,6 +564,10 @@ impl<'a> Writer<'a> {
             self.before_motion = self.in_motion();
             self.before_feed = self.in_feed();
             self.before_cycle = self.tracker.interp.active_cycle().map(str::to_string);
+            self.before_mcall = self
+                .cycle_in_force()
+                .filter(|_| self.tracker.interp.modal_call().is_none())
+                .filter(|cycle| cycle.called);
             self.enter(number);
             let (next, step) = self.tracker.line(text, number, state, true);
             state = Some(next);
@@ -567,10 +596,33 @@ impl<'a> Writer<'a> {
             if !refusals.is_empty() {
                 self.lines[li].refusals.extend(refusals);
                 self.follow(&step);
+            } else if step.ways.running.is_some() && self.starts_cycle(&step) {
+                // `/G80` above, or a jump over the `G80`: where it does not run, the cycle above
+                // is still on, and the moves written here would drill with its values.
+                self.refuse_at(
+                    li,
+                    "start-unknown",
+                    "the drilling cycle is not the same on every way to this block",
+                );
+                self.follow(&step);
             } else if step.cycle.as_deref().is_some_and(|cycle| !cycle.is_empty()) {
                 let read = cycles::last_read(&self.tracker).cloned();
                 match read {
                     None => self.refuse_at(li, "no-schema", ""),
+                    Some(_) if self.unread.is_some() => {
+                        if let Some((code, line)) = self.unread.take() {
+                            let detail = format!(
+                                "{} on line {} is not in the code database, and it may end this cycle or start another one",
+                                code, line
+                            );
+                            self.refuse_at(li, "call-form", &detail);
+                        }
+                        self.follow(&step);
+                    }
+                    Some(_) if self.mid_skip(&step).is_some() => {
+                        self.refuse_at(li, "block-skip", MID_SKIP);
+                        self.follow(&step);
+                    }
                     Some(read) => {
                         if skips(&step) && !self.hole_can_be_skipped(&step, &read, &holes) {
                             // The moves written for the cycle would not carry the `/`.
@@ -589,7 +641,7 @@ impl<'a> Writer<'a> {
                     }
                 }
             } else {
-                if skips(&step) && self.skipped_cycle_data(&step) {
+                if self.skips(&step) && self.skipped_cycle_data(&step) {
                     // A skipped definition, `MCALL`, cycle data, return mode or cancel changes
                     // the cycle the written moves were worked out from.
                     self.refuse_at(li, "block-skip", "");
@@ -632,10 +684,23 @@ impl<'a> Writer<'a> {
         }
     }
 
+    /// The block runs a cycle, or `MCALL` in it makes one run at the positions below.
+    fn starts_cycle(&self, step: &Step<'a>) -> bool {
+        let runs = step.cycle.as_deref().is_some_and(|cycle| !cycle.is_empty());
+        runs || step.tokens.iter().any(|token| token.kind == Kind::Call)
+            && step.entries.iter().any(|(entry, _, _)| {
+                self.tracker.entries.of(entry).sets.text("cycle") == Some("call-modal-next")
+            })
+    }
+
     /// The cycle in force in the program as it was read.
-    fn cycle_in_force(&self) -> Option<(String, i64)> {
-        let active = self.tracker.interp.active_cycle_at();
-        active.map(|cycle| (cycle.code.clone(), cycle.line))
+    fn cycle_in_force(&self) -> Option<CycleOn> {
+        let interp = &self.tracker.interp;
+        interp.active_cycle_at().map(|cycle| CycleOn {
+            code: cycle.code.clone(),
+            line: cycle.line,
+            called: interp.cycle_is_called(),
+        })
     }
 
     /// A block further down goes back to the line `number`, which is read next.
@@ -657,6 +722,17 @@ impl<'a> Writer<'a> {
             self.out_feed = None;
             self.out_feed_known = false;
             self.meeting.1 = Some(step.line);
+        }
+        self.varies = (step.ways.motion_varies, step.ways.feed_varies);
+        if self.tracker.ends_running(step, Running::Motion) {
+            self.unread = None;
+        }
+        if let (Some(code), Some(Running::Motion), None) = (
+            step.unknown_codes.first(),
+            self.tracker.running(),
+            &self.unread,
+        ) {
+            self.unread = Some((code.clone(), step.line));
         }
         for event in step.flow.iter().filter(|event| event.kind == "reentry") {
             let (axes, ways) = self.seen.entry(event.line).or_default();
@@ -796,12 +872,19 @@ impl<'a> Writer<'a> {
     /// A line that, skipped, changes a cycle the run writes out.
     fn skipped_cycle_data(&self, step: &Step<'a>) -> bool {
         let still = self.tracker.interp.active_cycle().is_some();
-        if self.before_cycle.is_some() && !still {
+        let behind = self.tracker.codes_behind(step);
+        let ends = [Running::Motion, Running::Call]
+            .into_iter()
+            .any(|running| self.tracker.ends_running(step, running));
+        if self.before_cycle.is_some() && !still && !ends {
             // A motion code ends the cycle, and the next position drills when it is skipped.
             return true;
         }
         let in_force = self.before_cycle.is_some() || still;
-        for (entry, _, _) in &step.entries {
+        for (entry, code, _) in &step.entries {
+            if behind.as_ref().is_some_and(|codes| !codes.contains(code)) {
+                continue;
+            }
             let sets = self.tracker.entries.of(entry).sets;
             let cycle = sets.get("cycle");
             if matches!(
@@ -960,7 +1043,11 @@ impl<'a> Writer<'a> {
                     if !self.mcall_used.contains(&above) {
                         // No hole was written out under the `MCALL` above, so it stays in the
                         // program, and the control has it on when this one leaves.
-                        self.cycle_on = Some((code.clone(), above));
+                        self.cycle_on = Some(CycleOn {
+                            code: code.clone(),
+                            line: above,
+                            called: true,
+                        });
                     }
                 }
                 self.mcall_lines.insert(self.lines[li].number, gone);
@@ -1031,7 +1118,7 @@ impl<'a> Writer<'a> {
             // force before the cycle: they go on to the next block that moves.
             return out;
         }
-        if skips(step) {
+        if self.skips(step) {
             let before_feed = self.before_feed.as_deref().and_then(lex::decimal_of_text);
             let motion = self.pending_motion.is_some() && self.out_motion != self.before_motion;
             let feed = self.pending_feed.is_some()
@@ -1064,6 +1151,8 @@ impl<'a> Writer<'a> {
             if self.writes_motion(step) {
             } else if let Some(line) = met {
                 self.refuse_restore(cycle, "motion code", "jump target", line);
+            } else if self.varies.0 {
+                self.refuse_varies(cycle, "motion code");
             } else {
                 match wanted {
                     None => self.refuse_at(
@@ -1094,6 +1183,8 @@ impl<'a> Writer<'a> {
                 if self.writes_feed(step) {
                 } else if let Some(line) = met {
                     self.refuse_restore(cycle, "feed", "jump target", line);
+                } else if self.varies.1 {
+                    self.refuse_varies(cycle, "feed");
                 } else {
                     let value = wanted.as_deref().and_then(lex::decimal_of_text);
                     match value {
@@ -1126,6 +1217,10 @@ impl<'a> Writer<'a> {
                 self.pending_feed = None;
             }
         }
+        if !out.is_empty() && self.mid_skip(step).is_some() {
+            self.refuse_at(li, "block-skip", MID_SKIP);
+            out.clear();
+        }
         out
     }
 
@@ -1152,6 +1247,26 @@ impl<'a> Writer<'a> {
             what, place, line
         );
         self.refuse_at(cycle, "param-unknown", &detail);
+    }
+
+    /// What stands behind a `/` in the middle of the block, where it can be a skip mark. gEdit
+    /// writes no such block out: the lines it writes would carry the mark at their start.
+    fn mid_skip(&self, step: &Step<'a>) -> Option<Behind> {
+        mid_skip::behind(self.tracker.profile, &step.tokens)
+    }
+
+    /// With the skip switch on, the block or a part of it that written moves depend on does not
+    /// run.
+    fn skips(&self, step: &Step<'a>) -> bool {
+        self.tracker.optional(step).is_some()
+    }
+
+    fn refuse_varies(&mut self, cycle: usize, what: &str) {
+        let detail = format!(
+            "the {} in force before the cycle is not the same on every way to this block",
+            what
+        );
+        self.refuse_at(cycle, "start-unknown", &detail);
     }
 
     // -- a block that runs a cycle ---------------------------------------------------------
@@ -1251,9 +1366,20 @@ impl<'a> Writer<'a> {
             .filter(|t| !matches!(t.kind, Kind::Comment | Kind::Skip))
             .map(|t| lex::py_strip(&t.text).to_string())
             .collect();
-        if let (Some((code, line)), true) = (&self.cycle_on, read.keep_block) {
-            // The position stays as written, and the control would run its own cycle there too.
-            let detail = format!("{} from line {} is still on here", code, line);
+        // Under `MCALL` the control runs its cycle after every block that moves, the blocks of a
+        // called program included, until `MCALL` stands alone (Siemens, NC-Programmierung 840D
+        // sl, software 4.92, DE 2019, p. 539 f.). Each move written for another cycle would run
+        // it. Where the `MCALL` line itself is written out too, what the control does inside the
+        // other cycle is not described.
+        let still = match &self.cycle_on {
+            Some(on) if read.keep_block || on.called => Some(on),
+            _ if !read.keep_block => self.before_mcall.as_ref(),
+            _ => None,
+        };
+        if let Some(on) = still {
+            // The position stays as written, or each written move is a position: the control
+            // would run its own cycle there too.
+            let detail = format!("{} from line {} is still on here", on.code, on.line);
             self.refuse_at(li, "call-form", &detail);
             self.follow(step);
             return;
@@ -1280,8 +1406,9 @@ impl<'a> Writer<'a> {
         };
         if self.cycle_on.is_some() {
             // A cycle from above the selection, or a block left as written (`K0`), is in force on
-            // the control. The first move written here carries its motion code, which ends the cycle there as
-            // `G80` does, and its feed, so it never runs the cycle or a cleared value.
+            // the control. The first move written here carries its motion code, which ends such a
+            // cycle there as `G80` does, and its feed, so it never runs the cycle or a cleared
+            // value. One that `MCALL` or `M89` calls is refused above: no motion code ends it.
             state = OutState {
                 motion: None,
                 feed: None,
@@ -1478,6 +1605,10 @@ impl<'a> Writer<'a> {
                                 state.feed = Some(value);
                             }
                         }
+                    } else if self.varies.1 && read.feed.is_some() {
+                        let detail = "the feed is not the same on every way to this block";
+                        self.refuse_at(li, "start-unknown", detail);
+                        return None;
                     } else if let Some(read_feed) = &read.feed {
                         if let Some(value) = lex::decimal_of_text(read_feed) {
                             if state.feed.as_ref() != Some(&value) {

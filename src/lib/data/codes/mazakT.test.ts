@@ -170,6 +170,9 @@ const REMOVED = [
     'G41.5', 'G41.6', 'G42.4', 'G42.5', 'G42.6', 'G50.1', 'G50.3', 'G51', 'G51.1', 'G53.1', 'G53.2', 'G53.6', 'G54.4',
     'G68', 'G68.1', 'G68.2', 'G68.3', 'G68.4', 'G69', 'G69.1', 'G77', 'G78', 'G79', 'G83.5', 'G83.6', 'G87.5',
     'G87.6', 'M7', 'M19', 'M29', 'M198', 'THEN', 'ASIN', 'POW', 'ADP', 'AX', 'AXNUM',
+    // 5h-06: codes the Fanuc files learned; the G code list of series T (MX 34-37) holds none of them.
+    'G37', 'G2.2', 'G3.2', 'G2.3', 'G3.3', 'G2.4', 'G3.4', 'G40.1', 'G41.1', 'G42.1', 'G72.1', 'G72.2', 'G80.4', 'G80.5',
+    'G81.4', 'G81.5', 'G36', 'G37.1', 'G37.2',
 ];
 
 describe('the code file', () => {
@@ -199,6 +202,16 @@ describe('the code file', () => {
       const named = new RegExp(`(?<![A-Z\\d])${code.replace('.', '\\.')}(?![\\d.]*\\d)`);
       expect(DB.codes.filter((e) => named.test(e.description ?? '')).map((e) => e.code), code).toEqual([]);
     }
+  });
+
+  it('5h-06: takes no template over whose blocks this control reads differently', () => {
+    // The manual sets G18 in milling mode in its example of G7.1 and gives an alarm for it in the
+    // chapter of the planes (MX 73, 97), so there is no template for it here.
+    const ids = (DB.templates ?? []).filter((t) => t.machineType === 'lathe').map((t) => t.id);
+    expect(ids).not.toContain('cylindrical');
+    const own_ = new Set(own.templates.map((t) => t.id));
+    // Taken over: only what stands in the manual of this control with the same words.
+    expect(ids.filter((id) => !own_.has(id))).toEqual(['program-start', 'subprogram', 'macro-call', 'program-end', 'rough-finish', 'face-rough-finish', 'pattern-finish']);
   });
 
   it('names no G code in a text that the dialect does not know', () => {

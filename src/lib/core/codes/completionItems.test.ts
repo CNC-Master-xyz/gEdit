@@ -62,7 +62,12 @@ describe('completion: what is offered', () => {
     expect(labels('N10 G8|', fanucProfile, fanuc)).toEqual([
       'G8',
       'G80',
+      'G80.4',
+      'G80.5',
       'G81',
+      'G81.1',
+      'G81.4',
+      'G81.5',
       'G82',
       'G83',
       'G84',

@@ -398,6 +398,12 @@ fn message_of(slot: &Slot) -> String {
                 .filter(|names| !names.is_empty())
                 .unwrap_or("tool-axis")
         ),
+        "cycle-position" if slot.key.starts_with(path::ENDS_ELSEWHERE) => format!(
+            "{}, {}: the tool may end somewhere else than at the position written there, so where \
+             it goes is not known and not resolved.",
+            detail,
+            times(count, "block", "blocks")
+        ),
         "cycle-position" => format!(
             "{}, {}: its axis words are positions of the cycle it calls, not of the tool, so \
              they are not resolved.",
@@ -925,7 +931,7 @@ impl<'a> Extents<'a> {
         self.record = record;
         self.block(step, number, &walked.holes, &walked.offsets);
         if record && !self.following {
-            self.after_call(step, number);
+            self.after_call(step, number, text, state);
         } else if !record {
             // A call on a line above the selection is not followed, so the called program may
             // have moved the tool anywhere: every axis is not known, as after a call the run
@@ -939,8 +945,9 @@ impl<'a> Extents<'a> {
 
     /// A block that calls a program: a call the walker follows is walked right here from
     /// where the caller stands, and the caller goes on from where it ends; any other call
-    /// is a finding.
-    fn after_call(&mut self, step: &Step<'a>, number: i64) {
+    /// is a finding, with the block as `text` has it (Brother leaves the axis words of `M98`
+    /// out of the step). `state` is the tokenizer's before the line.
+    fn after_call(&mut self, step: &Step<'a>, number: i64, text: &str, state: Option<LineState>) {
         match self.walker.call(step, number, true) {
             Call::None => {}
             Call::Follow(body) => {
@@ -952,8 +959,8 @@ impl<'a> Extents<'a> {
                 self.following = false;
             }
             Call::Lost(call) => {
-                let joined: String = step
-                    .tokens
+                let (tokens, _) = lex::tokenize_line(text, self.walker.tracker.cp, state);
+                let joined: String = tokens
                     .iter()
                     .filter(|t| t.kind != Kind::Comment)
                     .map(|t| t.text.as_str())

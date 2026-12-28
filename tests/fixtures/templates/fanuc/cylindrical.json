@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "fanuc",
+  "profile": "fanuc-gcode",
+  "template": "cylindrical",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G91 G1 G17 X0. A0. F200.\nN120 G90\nN130 G7.1 A30.\nN140 (CONTOUR WITH G1, G2 AND G3, THEN CLEAR OF THE PART)\nN150 G7.1 A0\nN160 G17"
+}

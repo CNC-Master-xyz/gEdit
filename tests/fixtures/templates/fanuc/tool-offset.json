@@ -1,0 +1,22 @@
+{
+  "$format": 1,
+  "codes": "fanuc",
+  "profile": "fanuc-gcode",
+  "template": "tool-offset",
+  "values": {
+    "kind": "L12",
+    "p": "5",
+    "value": "6.02"
+  },
+  "env": {
+    "prevBlockNumber": 100,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "N110 G90\nN120 G10 L12 P5 R6.02"
+}

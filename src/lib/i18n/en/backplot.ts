@@ -122,7 +122,7 @@ export default {
 
   reason: {
     expression: 'A value is an expression or a variable',
-    calledProgram: 'Subprogram calls are not followed',
+    calledProgram: 'A subprogram call that is not followed',
     frame: 'A coordinate frame is in effect',
     multiPass: 'The passes of a multi-pass cycle',
     cycle: 'A cycle that cannot be drawn',
