@@ -574,6 +574,7 @@ fn a_program_is_iso_from_its_first_line_where_the_machine_starts_in_iso_mode() {
         };
         let (from, to) = (from as usize, to as usize);
         let whole = to - from + 1 == lines.len();
+        let document = on_machine(context("{}", "{}", &[], lines.len()), "iso");
         let context = if whole {
             context("{}", "{}", &[], lines.len())
         } else {
@@ -587,6 +588,41 @@ fn a_program_is_iso_from_its_first_line_where_the_machine_starts_in_iso_mode() {
             None => ALL_ISO.to_string(),
         });
         assert_eq!(got, want, "{}", case.get("name").dump());
+        // The lines of the parts with a block in them are among the ones the app finds.
+        let iso = case.get("iso").items().iter();
+        let iso: Vec<_> = iso.filter_map(Json::as_int).collect();
+        for part in run::iso_lines(&document, &run::scope_of(&document), &lines) {
+            let found = (part.first..=part.last).all(|line| iso.contains(&line));
+            assert!(found, "{}: {}", case.get("name").dump(), part.text());
+        }
+    }
+}
+
+/// The start language counts again at a program end, so a second program with a head of the ISO
+/// dialect is ISO code: the commands refuse the file, and the tool list reads the first program only.
+#[test]
+fn a_second_program_with_an_iso_head_is_not_read_as_siemens_code() {
+    let first = ["O0001", "G290", "T1 M6", "S500 F100", "G1 X5", "M30"];
+    let second = ["S800 F200", "G1 X50 Y5", "M30"];
+    for head in ["O0002", ":0002", "%", "%MPF200"] {
+        let program = lines_of(&[&first[..], &[head], &second[..]].concat());
+        let run = |command: &str, form: &str, choice: &str| {
+            let context = on_machine(context(form, "{}", &[], program.len()), choice);
+            commands::run(command, &context, &program).expect("a command")
+        };
+        for (command, form) in FORMS {
+            if CHANGING.contains(&command) {
+                let ran = run(command, form, "iso");
+                assert_eq!((ran.code, ran.stdout.as_str()), (1, ""), "{head} {command}");
+                assert!(ran.stderr.contains("starts in ISO mode"), "{}", ran.stderr);
+                let siemens = run(command, form, "siemens");
+                assert!(!siemens.stderr.contains("ISO"), "{}", siemens.stderr);
+            }
+        }
+        let report = json(&run("tool_list", "{}", "iso").stdout);
+        let rows = report.get("rows").items();
+        assert_eq!(rows[0].get("feed").as_str(), Some("100"), "{head}");
+        assert_eq!(tool_rows(&report)[1].3, "iso-part", "{head}");
     }
 }
 

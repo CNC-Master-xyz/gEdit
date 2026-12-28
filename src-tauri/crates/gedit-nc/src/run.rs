@@ -877,6 +877,34 @@ fn skip_level(text: &[char]) -> Option<char> {
     Some(*next.filter(|c| c.is_ascii_digit()).unwrap_or(&'0'))
 }
 
+/// A line that starts a program in the ISO dialect.
+#[derive(PartialEq)]
+enum IsoHead {
+    /// It begins with `%`: a tape mark, `%MPF200`.
+    Tape,
+    /// `O0002`.
+    Number,
+    /// `:0002`, a main block in the Siemens language.
+    Main,
+}
+
+fn iso_head(line: &str) -> Option<IsoHead> {
+    if !line.contains(['%', ':', 'O', 'o']) {
+        return None;
+    }
+    let block = block_text(&iso_reading(line).0);
+    if block.starts_with('%') {
+        return Some(IsoHead::Tape);
+    }
+    let digits = |text: &str| text.starts_with(|c: char| c.is_ascii_digit());
+    if let Some(number) = block.strip_prefix(':') {
+        return digits(number.trim_start()).then_some(IsoHead::Main);
+    }
+    let number = block.strip_prefix('O')?.trim_start();
+    let behind = number.trim_start_matches(|c: char| c.is_ascii_digit());
+    (digits(number) && !behind.trim_start().starts_with(['=', ':'])).then_some(IsoHead::Number)
+}
+
 /// The parts of a document in the ISO dialect, in order, and the lines its programs start at
 /// (from 1); no parts on a dialect whose database has no such code. The model is the one of
 /// `core/profiles/isoSwitch.ts`, where its pages are given; the shared cases are in
@@ -891,7 +919,9 @@ fn skip_level(text: &[char]) -> Option<char> {
 /// - Round brackets hold a comment in an ISO part, and a code in them switches nothing anywhere.
 /// - The start of a program ends the part above it, and the next one is taken for Siemens code.
 /// - On a machine that starts in ISO mode (`modal.language` of the profile) every program without a
-///   `PROC` is ISO code from its first line to its first `G290`, or as a whole without one.
+///   `PROC` is ISO code from its first line to its first `G290`, or as a whole without one. A program
+///   may start there with a head of the ISO dialect too ([`iso_head`]): behind a program end, or, where
+///   the lines above are Siemens code, anywhere if the head is nothing in that language.
 fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
     let (mut parts, mut programs) = (Vec::new(), vec![1]);
     let entries = entries_of(context);
@@ -968,6 +998,26 @@ fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
             // A tag line of a file with several programs (`<PROG_BEGIN_C1>`).
             || (trimmed.starts_with('<') && trimmed.find('>') == Some(trimmed.len() - 1))
     };
+    // Whether the last block above the line with this index holds a program end or a return, in ISO
+    // code or in Siemens code.
+    let ends_above = |index: usize, iso: bool| -> bool {
+        let is_block = |line: &&&String| !block_text(&iso_reading(line).0).is_empty();
+        let Some(last) = lines[..index].iter().rev().find(is_block) else {
+            return false;
+        };
+        let words = if iso {
+            words_of(&iso_reading(last).0)
+        } else {
+            words_of(last)
+        };
+        words.iter().any(|(code, text, _)| {
+            let code = if code.is_empty() { text } else { code };
+            let chars: Vec<char> = code.chars().collect();
+            let mut ends = cp.patterns.program_end.iter();
+            // The return of the ISO dialect; the other program ends are in the profile.
+            code == "M99" || ends.any(|re| re.search(&chars).is_some())
+        })
+    };
     // The part that a program behind line `at` starts with, on a machine that starts in ISO mode.
     let start_in_iso = |at: i64| IsoPart {
         code: None,
@@ -989,8 +1039,14 @@ fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
     let mut first_block: Option<i64> = None;
     let marks = marks_of(context);
     let mut iso_above = false;
-    for (line, at) in lines.iter().zip(1i64..) {
-        if starts_program(line) {
+    for (index, (line, at)) in lines.iter().zip(1i64..).enumerate() {
+        let head = if starts_iso { iso_head(line) } else { None };
+        let head = head.filter(|head| {
+            // Within ISO code a head changes nothing until the program has ended: `%`, then `O0001`.
+            let alone = open.is_none() && *head != IsoHead::Main;
+            alone || ends_above(index, open.is_some())
+        });
+        if head == Some(IsoHead::Tape) || starts_program(line) {
             parts.extend(open.take().map(|part| part.until(at - 1)));
             programs.push(at);
             let block = block_text(line);
@@ -1005,6 +1061,14 @@ fn iso_parts(context: &Json, lines: &[&String]) -> (Vec<IsoPart>, Vec<i64>) {
                 unknown = false;
             }
             continue;
+        }
+        if head.is_some() {
+            // Code can stand behind the number, so the part starts with this line.
+            parts.extend(open.take().map(|part| part.until(at - 1)));
+            programs.push(at);
+            open = Some(start_in_iso(at - 1));
+            skipped_at = None;
+            unknown = false;
         }
         if may_switch(line) {
             // An ISO block is read without its comments; what is left are words both languages have.

@@ -41,6 +41,13 @@
 //  - A program ends the ISO part of the one above it: `%_N_…_MPF`, `PROC NAME`, a section tag. In
 //    which language the next one starts is machine data; without the setting above it is taken for
 //    the Siemens language.
+//  - On a machine that starts in ISO mode a program may also start with a head of the ISO dialect:
+//    `O0002`, `:0002`, or a line that begins with `%` (tape mark, `%MPF200`). The start language
+//    counts again at a program end (MD20150: ISO milling, 840D sl / 828D / 802D sl (2009), p. 168-169), so
+//    the lines behind the first such head behind `M30`, `M2`, `M17`, `RET` or `M99` are ISO code
+//    again. Code behind a program end without a head stays in its program: a Siemens program may jump
+//    there. In Siemens code `:20` is a main block, so it needs the program end in front; `O0002` and
+//    `%` are nothing there and start a program without one, too.
 //  - A block with nothing but the program end or the return (`M30`, `M02`, `M17`, `RET`, `M99`
 //    without a `P`) means the same in both languages. A part that holds nothing else stops nothing:
 //    the macro of ISO milling p. 137 and the subprograms of p. 139 switch right before their end.
@@ -109,6 +116,11 @@ function isoReading(line: string): { code: string; bracket: boolean; inner: bool
   return { code, bracket, inner };
 }
 
+/** The return of the ISO dialect; the other program ends are in the profile. */
+const ISO_RETURN = 'M99';
+/** A program number of the ISO dialect at the head of a block, and one that can be a Siemens main block. */
+const PROGRAM_NUMBER = /^O\s*\d+(?!\d|\s*[=:])/i;
+const MAIN_NUMBER = /^:\s*\d/;
 /** Skip marks and a block number at the head of a block. */
 const BLOCK_HEAD = /^\s*(?:(?:\/\s*\d?|N\d+)\s*)*/i;
 /** What a bracket of the Siemens language stands behind: a name, a letter without a number, an operator, a comma. */
@@ -317,9 +329,10 @@ export function isoParts(lines: readonly string[], cp: CompiledProfile, codes: C
   const switched: number[] = [];
   // The number of each code: a line without one is not read word by word.
   const numbers = [...iso, ...native].map((code) => code.replace(/^\D+/, ''));
+  // `G290(BACK)` without a blank reads as a call of that name.
+  const codeOf = (token: NcToken): string => (token.kind === 'word' ? normalizeCode(token.text) : token.kind === 'call' ? normalizeCode(token.address ?? '') : '');
   const switchOf = (token: NcToken): 'iso' | 'native' | null => {
-    // `G290(BACK)` without a blank reads as a call of that name.
-    const code = token.kind === 'word' ? normalizeCode(token.text) : token.kind === 'call' ? normalizeCode(token.address ?? '') : '';
+    const code = codeOf(token);
     return iso.includes(code) ? 'iso' : native.includes(code) ? 'native' : null;
   };
   const maySwitch = (line: string): boolean => numbers.some((number) => line.includes(number));
@@ -327,6 +340,27 @@ export function isoParts(lines: readonly string[], cp: CompiledProfile, codes: C
   // With a machine that starts in ISO mode every program is read.
   const startsIso = cp.profile.modal?.language === 'iso';
   if (iso.length === 0 || (!startsIso && !lines.some((line) => maySwitch(line) && wordsOf(line, cp).some((token) => switchOf(token) !== null)))) return { parts, programs, switched };
+
+  /** Whether the last block above line `i` (from 0) holds a program end or a return. */
+  const endsAbove = (i: number, iso: boolean): boolean => {
+    let last = i - 1;
+    while (last >= 0 && EMPTY_BLOCK.test(isoReading(lines[last]).code)) last--;
+    if (last < 0) return false;
+    return wordsOf(iso ? isoReading(lines[last]).code : lines[last], cp).some((token) => {
+      const code = codeOf(token) || token.text;
+      return code === ISO_RETURN || cp.re.programEnd.some((re) => re.test(code));
+    });
+  };
+  /** The head of the ISO dialect that line `i` (from 0) starts a program with, on a machine that starts in ISO mode; `iso`: the lines above are ISO code. */
+  const isoHead = (i: number, iso: boolean): 'tape' | 'number' | null => {
+    if (!startsIso || !/[%:O]/i.test(lines[i])) return null;
+    const block = isoReading(lines[i]).code.replace(BLOCK_HEAD, '');
+    const alone = block.startsWith('%') || PROGRAM_NUMBER.test(block);
+    if (!alone && !MAIN_NUMBER.test(block)) return null;
+    // Within ISO code a head changes nothing until the program has ended: `%`, then `O0001`.
+    if (!(alone && !iso) && !endsAbove(i, iso)) return null;
+    return block.startsWith('%') ? 'tape' : 'number';
+  };
 
   const starts = [cp.re.header, ...cp.re.programStart, SECTION_TAG].filter((re) => re !== undefined);
   let open: IsoPart | null = null;
@@ -360,13 +394,20 @@ export function isoParts(lines: readonly string[], cp: CompiledProfile, codes: C
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const at = i + 1;
-    if (starts.some((re) => line.search(re) === 0)) {
+    const head = isoHead(i, open !== null);
+    if (head === 'tape' || starts.some((re) => line.search(re) === 0)) {
       close(i);
       programs.push(at);
       unknown = !PROC.test(line);
       Object.assign(above, { seen: at, block: null, iso: false });
       if (startsIso && unknown && at < lines.length) startInIso(at);
       continue;
+    }
+    if (head === 'number') {
+      // Code can stand behind the number, so the part starts with this line.
+      close(i);
+      programs.push(at);
+      startInIso(i);
     }
     if (maySwitch(line)) {
       // An ISO block is read without its comments; what is left are words both languages have.

@@ -2159,7 +2159,10 @@ gEdit knows that part without the setting.
 dialect with **Language at power-on** set to *The control starts in ISO mode*. On the control this is
 machine data 20150, the entry for G group 47 (`$MC_GCODE_RESET_VALUES[46]`): 1 is `G290`, 2 is `G291`.
 gEdit then takes every program, also the second one of a file and each tagged section, as ISO code
-from its first line to its first `G290`. A program that starts with `PROC` stays Siemens code. Where
+from its first line to its first `G290`. A program that starts with `PROC` stays Siemens code. On such
+a machine a second program is also one that starts in ISO style behind the end of the first (`M30`,
+`M2`, `M17`, `RET`, `M99`): `O0002`, `:0002`, or a line that begins with `%`. Lines behind a program end
+without such a start belong to the program above them, for a Siemens program may jump there. Where
 nothing switches back, the messages say *the machine starts in ISO mode and nothing switches this
 program to the Siemens language*, and all commands of the list below refuse; read such a program with
 a Fanuc dialect. Taken from the manuals, not tried on a machine.

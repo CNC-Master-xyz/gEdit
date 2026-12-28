@@ -259,6 +259,18 @@ describe('a machine whose control starts in ISO mode', () => {
     }
   });
 
+  it('refuses the text commands in a second program that starts with an O number', () => {
+    const { lines } = shared.startsIso.find(({ name }) => name === 'a second program with an O number behind the program end')!;
+    for (const id of Object.keys(TEXT_COMMANDS)) {
+      expect(isoTextRefusal(() => lines, whole(lines), isoCp, codes, id, 'X'), id).toMatchObject({ key: expect.stringMatching(/Start$/) });
+      expect(isoTextRefusal(() => lines, { startLine: 2, endLine: 6 }, isoCp, codes, id, 'X'), id).toBeNull();
+      expect(isoTextRefusal(() => lines, whole(lines), cp, codes, id, 'X'), id).toBeNull();
+    }
+    // Without the setting it is one program, as before.
+    expect(isoParts(lines, cp, codes).programs).toEqual([1]);
+    expect(isoParts(lines, isoCp, codes).programs).toEqual([1, 7]);
+  });
+
   it('reads the default choice as before, and a control without such codes not at all', () => {
     for (const { lines } of shared.startsIso) {
       const siemens = applyMachine(profileOf('sinumerik'), effectiveMachine(profileOf('sinumerik'), { id: 'm', name: 'm', profile: 'sinumerik', params: { variants: { startLanguage: 'siemens' } } }, 'document', {})).profile;
