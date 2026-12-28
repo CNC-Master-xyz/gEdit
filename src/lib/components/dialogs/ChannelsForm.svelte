@@ -392,7 +392,7 @@
   .intro,
   .help {
     margin: 0;
-    color: var(--text-dim);
+    color: var(--text-muted);
     font-size: 12px;
   }
   .label {
@@ -490,7 +490,7 @@
     font-size: 12px;
   }
   .ok {
-    color: var(--text-dim);
+    color: var(--text-muted);
   }
   .bad {
     color: var(--danger);
