@@ -696,6 +696,7 @@ Say path 1 and path 2, with `M901 P3`-style waits.
 | **Shares its block** — *Warning: M901 in Path 1 shares its block with other words; write a wait code in a block of its own.* | A Fanuc wait written together with moves or other codes. The control takes the first M code of a block as the waiting one | Move the wait into a block of its own |
 | **Mark out of range** — *Warning: WAITM(100,1,2) in Path 1 is not a mark number from 0 to 99.* | A Sinumerik `WAITM` whose mark is a number outside the marks the control has: above 99, negative, or with a fraction | Look at the number. A mark that is a variable is not judged here |
 | **One path starts again** — *Warning: Path 1 starts again from the top with M99 (line 20), but Path 2 ends with M30 (line 25). In its second pass Path 1 waits at M901 for Path 2, which no longer runs. …* | Fanuc, one file for each path: an `M99` without a `P` word starts a main program again, without end. The other path ends with `M02` or `M30`. If the `M99` is on a line with `/` and an `M30` stands behind it, the warning is about block skip off | End both paths alike: both with `M99`, or both with `M30` |
+| **Skipped on one side** — *Warning: M902 in Path 1 (line 40) stands on a block-skip line (/), in Path 2 (line 38) it does not. With block skip on, …* | Two waits that meet, but only one of the lines has a `/` in front, or the two have different levels (`/2` and `/3`). With block skip on, the control leaves out the whole block, so only one side waits. A Fanuc wait and a Sinumerik `WAITM` then stop that side. After a skipped Okuma `M100` all later `M100` meet the wrong partner. An Okuma `P` code without its partner does not wait. It is said once for each place where the channels meet, with more than two channels too | Write the same `/` in every channel, or in none |
 
 A finding that is only a warning begins with *Warning:*. The others are things the control
 would refuse or would not wait for.
@@ -737,7 +738,10 @@ the program it runs again holds a wait. A wait on a line that a followed
 jump skips does not run, so the check does not use it as an answer: if the other channel
 waits for it, that wait is reported as *Missing*.
 
-A line with `/` (block skip) in front is not followed either: it may or may not run.
+A jump on a line with `/` (block skip) in front is not followed either: it may or may not run. A
+wait on such a line is compared as if it runs. When its partner has no `/`, or another level, the
+check says so (*Skipped on one side*). It says nothing where the count of that wait differs
+already, inside a loop it cannot count, and for a `SETM`.
 
 ### What the check cannot tell you
 

@@ -47,6 +47,7 @@ The built-in help of every control now covers more: 111 templates instead of 50,
 
 ### Fixed
 
+- **Check Wait Codes, a wait on a block-skip line:** a warning when a wait has a `/` in front and the wait it meets in the other channel has none, or another level (`/2` and `/3`). With block skip on, only one side would wait. The text says what happens then: a Fanuc wait or a Sinumerik `WAITM` stops that side, the later `M100` of an Okuma meet the wrong partner, and an Okuma `P` code does not wait. Before, the report said that everything matches.
 - **Check Wait Codes** reads more kinds of jumps and loops, so it no longer calls two waits wrong, or all of them right, across a jump it did not see. Sinumerik: `GOTOS`, `GOTOC` without its target and `CALL BLOCK … TO …`. Fanuc 0i-F Plus: `LGOTO[NAME]`. Okuma OSP-P300: `WHILE […] DO 1` and `DO 1` up to `END 1`. New is a warning when one Fanuc path starts again with `M99` while the path it waits for ends with `M30`.
 - **Citizen and other machines with channel sections:** Renumber wrote a block number in front of the lines `$1` and `$2`, and then no channel was found. A machine can now say **Section lines take no block number** (Channels, under Advanced, off by default): Renumber, the number on Enter and templates then write none on these lines. A number that is already there stays.
 - **Tabs:** Enter on the close button of a tab closes the tab. It activated the tab before.

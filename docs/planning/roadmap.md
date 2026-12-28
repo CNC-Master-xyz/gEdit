@@ -249,7 +249,7 @@ Carried from part D of the finish plan of v1.2.0 (2026-10-30) and checked agains
 
 - [ ] 5c-10 **Check Program reads the program from top to bottom** and does not follow jumps (WY-NC-5).
 - [x] 5c-11 **Check Wait Codes, the flow forms it does not read:** `GOTOS`, `LGOTO`, `CALL BLOCK`, `M99` without `P` as a jump back, and Okuma `WHILE` and `DO`, which are never counted. *Done 2026-12-28:* `GOTOS`, `LGOTO[NAME]`, `CALL BLOCK … TO …` and the Okuma loops are read, a `GOTOC` without its target does nothing, and one path that starts again with `M99` beside one that ends is a warning. The Okuma profiles stay without the keywords `WHILE`, `DO` and `THEN`: with them Translate and Mirror change blocks they refuse today.
-- [ ] 5c-12 **Check Wait Codes, a wait on a block-skip line whose partner has none** is not reported (NC-6).
+- [x] 5c-12 **Check Wait Codes, a wait on a block-skip line whose partner has none** is not reported (NC-6). *Done 2026-12-28:* two waits that meet with a different block skip (`/` on one side only, or two levels) are one warning, with a text for each kind of wait; the pairs are judged as before.
 - [ ] 5c-13 **Okuma lathe, the plane:** `M109` and a reset do not put `G18` back. Under `G17` or `G19` the Z mirror refuses only arcs; straight moves are mirrored as before.
 - [ ] 5c-14 **Expand Drilling Cycles, a kept `K0` block at the end of a selection** is refused as `selection-inside`.
 - [ ] 5c-15 **Expand Drilling Cycles refuses a cycle on a block-skip line** (`block-skip`).

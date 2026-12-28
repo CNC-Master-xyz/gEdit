@@ -195,6 +195,23 @@ export default {
     /** `repeatsAlone` for an M99 on a block-skip line with an end behind it. */
     repeatsAloneSkip:
       'Warning: with block skip off, {channel} starts again from the top with /{code} (line {line}), but {other} ends with {otherCode} (line {otherLine}). In its second pass {channel} waits at {mark} for {other}, which no longer runs. Check whether both programs are meant to end like this.',
+    /** 5c-12, warnings: the waits meet, but only some of them stand on a line with `/`. A wait with a
+     *  number, on a control that also has an alarm for two different waits (Fanuc). `others` and
+     *  `otherLines` are one name and one line, or several with commas. */
+    skippedAlarm:
+      'Warning: {mark} in {channel} (line {line}) stands on a block-skip line (/), in {others} (line {otherLines}) it does not. With block skip on, the wait in {others} has no answer: that side stops there, and when {channel} comes to another wait code, the control stops with an alarm. Write the / in both or in none.',
+    /** A wait with a number (Sinumerik `WAITM`). */
+    skippedWait:
+      'Warning: {mark} in {channel} (line {line}) stands on a block-skip line (/), in {others} (line {otherLines}) it does not. With block skip on, the wait in {others} has no answer, and that side does not go on. Write the / in both or in none.',
+    /** A wait without a number (Okuma `M100`): the later ones shift. */
+    skippedCount:
+      'Warning: {mark} in {channel} (line {line}) stands on a block-skip line (/), in {others} (line {otherLines}) it does not. With block skip on, {channel} has one {mark} less, so from here on the two sides wait at the wrong places. Write the / in both or in none.',
+    /** An order number (Okuma `P`). */
+    skippedOrder:
+      'Warning: {mark} in {channel} (line {line}) stands on a block-skip line (/), in {others} (line {otherLines}) it does not. With block skip on, the {mark} in {others} does not wait for {channel}. Write the / in both or in none.',
+    /** Both sides have a `/`, with different levels. */
+    skippedLevels:
+      'Warning: {mark} stands on a block-skip line in {channel} ({level}, line {line}) and in {others} ({otherLevel}, line {otherLines}), but with different levels. When only one of the two is switched on, one side misses this wait. Write the same level in both.',
     truncated: 'The check took too long and was stopped; the findings below are incomplete.',
   },
 
