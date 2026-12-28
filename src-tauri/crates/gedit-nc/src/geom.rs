@@ -4651,11 +4651,10 @@ pub fn note_tool(above: &mut Option<PlaneAbove>, step: &Step, tracker: &PathTrac
     }
 }
 
-/// The block runs at feed, or runs a cycle.
+/// The block runs at feed, or runs a cycle. Where the text does not say yet whether a move runs at
+/// feed or at rapid, it counts as feed.
 pub fn cuts(step: &Step, tracker: &PathTracker) -> bool {
-    let block = block_of(step, tracker);
-    let motion = motion_sets(tracker, block.motion).get("motion").as_str();
-    step.cycle.is_some() || (motion == Some("feed") && !rapid(&block))
+    step.cycle.is_some() || !rapid(&block_of(step, tracker))
 }
 
 /// The block moves at rapid (`_rapid`).

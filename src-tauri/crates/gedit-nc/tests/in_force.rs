@@ -3471,3 +3471,21 @@ fn a_cycle_or_a_higher_z_does_not_settle_the_new_zero_point() {
         leaves(MILL, name, &raised, None, expected);
     }
 }
+
+/// Without `G0` or `G1` in the text the move along Z may be a cut.
+#[test]
+fn a_move_along_z_of_an_unknown_kind_is_a_plunge() {
+    let lines = [
+        "G17 G21 G90 G54",
+        "X30. Y7.",
+        "Z-5. F100.",
+        "X50.",
+        "Y40.",
+        "M30",
+    ];
+    for name in ["mirror", "rotate"] {
+        let said = "the tool cuts along Z where the lines above leave it";
+        let expected = (3, "selection-start", said);
+        leaves(MILL, name, &lines, Some((3, 5)), expected);
+    }
+}
