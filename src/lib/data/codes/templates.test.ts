@@ -705,9 +705,9 @@ describe('P3b fix NC: the content', () => {
 
   it('5h-06: tool tip control is switched on and off at the safe height, with a comment for the moves', () => {
     expect(klartext('tool-tip-control', { axis: 'AXIS SPAT', path: 'PATHCTRL VECTOR' })).toEqual([
-      'L Z+100 R0 FMAX', 'FUNCTION TCPM F TCP AXIS SPAT PATHCTRL VECTOR', ';5-AXIS MOVES, THEN ROTARY AXES BACK TO 0', 'L Z+100 R0 FMAX', 'FUNCTION RESET TCPM',
+      'L Z+100 R0 FMAX', 'FUNCTION TCPM F TCP AXIS SPAT PATHCTRL VECTOR', ';5-AXIS MOVES, LIFT CLEAR, ROTARY AXES BACK TO 0', 'L Z+100 R0 FMAX', 'FUNCTION RESET TCPM',
     ]);
-    expect(klartext('tool-tip-control-m128')).toEqual(['L Z+100 R0 FMAX', 'L M128', ';5-AXIS MOVES, THEN ROTARY AXES BACK TO 0', 'L Z+100 R0 FMAX', 'L M129']);
+    expect(klartext('tool-tip-control-m128')).toEqual(['L Z+100 R0 FMAX', 'L M128', ';5-AXIS MOVES, LIFT CLEAR, ROTARY AXES BACK TO 0', 'L Z+100 R0 FMAX', 'L M129']);
     expect(klartext('tool-tip-control-m128', { f: '1000' })[1]).toBe('L M128 F1000');
     // Which cutters: M128 takes ball cutters only (892903-18 p. 444), TCPM on an iTNC 530 too (606420-01 p. 469).
     expect(templateOf('heidenhain', 'tool-tip-control-m128').description).toMatch(/Only for ball cutters, with the tool length to the centre of the ball/);
@@ -721,8 +721,8 @@ describe('P3b fix NC: the content', () => {
     expect(pitch({ q239: '1.5', hand: '-' })).toBe('Q239=-1.5 ;PITCH ~');
     expect(klartext('pattern-row', { rot: '350' })[1]).toContain(' ROT+350 ');
     expect(klartext('pattern-full-circle', { a: '45' })[1]).toContain(' START+45 ');
-    // With Q367 at 0 the slot does not follow the points of a pattern (892905-18 p. 192, 194).
-    expect(templateOf('heidenhain', 'circular-slot').description).toMatch(/220, 221 or PATTERN DEF set Q367 to 1, 2 or 3/);
+    // With Q367 at 0 the slot does not follow the points of a pattern (892905-18 p. 192, 194); 254 goes with 221 only (p. 253).
+    expect(templateOf('heidenhain', 'circular-slot').description).toMatch(/Not with cycle 220\. With cycle 221 or PATTERN DEF set Q367 to 1, 2 or 3/);
   });
 
   it('5h-06: the tolerance goes on with its values and off with 0, and a dwell is two lines', () => {

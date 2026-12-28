@@ -308,7 +308,8 @@ Wrong reports of the built-in commands, fixed:
 - **Statistics and Time on a Fanuc lathe, a drilling cycle with `K0`** (`G83 Z-15. R-3. F0.1 K0`): Results now says that a parameter of the control (K0D, on older controls K0E) decides whether the block drills a hole or only stores the values. On a milling control it only stores them.
 - **Fagor, hole patterns on a circle:** the help of `G163` to `G165` had the sign of `X` and `Y` the wrong way round. They go from the first point to the centre. `A` of `G165` is the angle of the line that halves the chord, not of the chord itself, and `G160` to `G162` no longer offer a feed they do not have.
 - **Heidenhain, cycle 209:** the help called `Q256` a distance. It is a factor of the pitch: 2 goes back two pitches, not 2 mm. The calculator no longer offers a length for it. Klartext and DIN/ISO.
-- **Scale Feed Rates, Heidenhain:** the `F` of `FUNCTION TCPM` is the highest feed of the compensating moves, not of the path. It keeps its value now and is reported, as the one of `M128` is, and Tool List and Time Estimate no longer take it for the feed of the path.
+- **Scale Feed Rates, Heidenhain:** the `F` of `FUNCTION TCPM` is the highest feed of the compensating moves, not of the path. It keeps its value now and is reported, as the one of `M128` is, and Tool List and Statistics and Time no longer take it for the feed of the path.
+- **Address Arithmetic, Klartext cycle 271:** adding to `Z` changes its surface `Q203` and its clearance height `Q260` too, as in cycle 20. gEdit did not know the cycle and left it as written, with a warning.
 - **Heidenhain Klartext, help texts:** `Q437` of cycle 256 and `Q376` of cycle 257 are no longer called required (an iTNC 530 does not have them; `G257` of DIN/ISO too), cycle 24 and `G124` know the coarse tool `Q438`, the tolerance of cycle 32 is in the unit of the program, and `APPR` says with which feed the way to the contour runs.
 
 ## v1.2.0 (2026-12-08)

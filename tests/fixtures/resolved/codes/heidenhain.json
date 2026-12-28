@@ -9152,7 +9152,7 @@
     },
     {
       "body": "{{N}}CYCL DEF 254 CIRCULAR SLOT ~\n    Q215={{q215}} ;SCOPE ~\n    Q219={{q219}} ;SLOT WIDTH ~\n    Q368={{q368}} ;SIDE ALLOWANCE ~\n    Q375={{q375}} ;PITCH CIRCLE DIA ~\n    Q367={{q367}} ;SLOT POSITION ~\n    Q216={{q216}} ;CENTRE 1ST AXIS ~\n    Q217={{q217}} ;CENTRE 2ND AXIS ~\n    Q376={{q376}} ;START ANGLE ~\n    Q248={{q248}} ;ANGULAR LENGTH ~\n    Q378={{q378}} ;ANGLE STEP ~\n    Q377={{q377}} ;NUMBER OF SLOTS ~\n    Q207={{q207}} ;MILLING FEED ~\n    Q351={{q351}} ;CLIMB OR CONVENTIONAL ~\n    Q201={{q201}} ;DEPTH ~\n    Q202={{q202}} ;INFEED ~\n    Q369={{q369}} ;FLOOR ALLOWANCE ~\n    Q206={{q206}} ;PLUNGE FEED ~\n    Q338={{q338}} ;FINISHING INFEED ~\n    Q200={{q200}} ;CLEARANCE ~\n    Q203={{q203}} ;SURFACE ~\n    Q204={{q204}} ;2ND CLEARANCE ~\n    Q366={{q366}} ;PLUNGING ~\n    Q385={{q385}} ;FINISHING FEED ~\n    {{q439}}\n{{N}}L {{x}} {{y}} R0 FMAX M99",
-      "description": "Defines slot cycle 254 and calls it with M99. The slot lies on a pitch circle, by its centre in Q216 and Q217 as written here; several slots follow each other by the angle step. The cycle may end at another position than it started from: write absolute positions after it. With cycle 220, 221 or PATTERN DEF set Q367 to 1, 2 or 3: with 0 every slot of the pattern lies in the same place.",
+      "description": "Defines slot cycle 254 and calls it with M99. The slot lies on a pitch circle, by its centre in Q216 and Q217 as written here; several slots follow each other by the angle step. The cycle may end at another position than it started from: write absolute positions after it. Not with cycle 220. With cycle 221 or PATTERN DEF set Q367 to 1, 2 or 3: with 0 every slot of the pattern lies in the same place.",
       "group": "Milling",
       "id": "circular-slot",
       "label": "Circular slot (cycle 254)",
@@ -9230,7 +9230,7 @@
             }
           ],
           "default": "0",
-          "help": "With 1, 2 or 3 the X and Y of the call count, and Q216 and Q217 do not. A point pattern needs 1, 2 or 3.",
+          "help": "With 1, 2 or 3 the X and Y of the call count, and Q216 and Q217 do not. A point pattern needs 1, 2 or 3, and it does not run on cycle 220.",
           "id": "q367",
           "label": "Q367 Where the slot lies",
           "required": true,
@@ -12070,7 +12070,7 @@
         },
         {
           "comment": true,
-          "default": "5-AXIS MOVES, THEN ROTARY AXES BACK TO 0",
+          "default": "5-AXIS MOVES, LIFT CLEAR, ROTARY AXES BACK TO 0",
           "help": "A comment line; write the moves with X, Y, Z and the rotary axes in its place. Turned back after the function is off, the rotary axes swing the tool tip.",
           "id": "note",
           "label": "Comment",
@@ -12111,7 +12111,7 @@
         },
         {
           "comment": true,
-          "default": "5-AXIS MOVES, THEN ROTARY AXES BACK TO 0",
+          "default": "5-AXIS MOVES, LIFT CLEAR, ROTARY AXES BACK TO 0",
           "help": "A comment line; write the moves with X, Y, Z and the rotary axes in its place. Turned back after the function is off, the rotary axes swing the tool tip.",
           "id": "note",
           "label": "Comment",

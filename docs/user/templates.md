@@ -740,8 +740,9 @@ Things to know before you use one of these:
   or of `Q376` empty and the line is left out. Cycle 233 does not exist on an iTNC 530: use cycle 232
   there.
 - The Klartext point patterns (cycles 220 and 221, and the ones with `PATTERN DEF`) run the cycle
-  defined just before them: define it first and delete the line with `M99` behind it. Behind such a
-  pattern the *Circular slot* needs `Q367` at 1, 2 or 3; with 0 every slot lies in the same place.
+  defined just before them: define it first and delete the line with `M99` behind it. The *Circular
+  slot* does not go with cycle 220; with the other patterns it needs `Q367` at 1, 2 or 3, because with 0
+  every slot lies in the same place.
 - The Klartext *Contour pocket* needs its contour in a subprogram behind `M30`: insert *Contour of a
   pocket or an island* there, with the same label number.
 - The Klartext *Tolerance* stays in force until cycle 32 is written again: insert *Tolerance back to

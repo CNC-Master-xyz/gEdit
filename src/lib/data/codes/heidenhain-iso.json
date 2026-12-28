@@ -5057,7 +5057,7 @@
         },
         {
           "address": "Q366",
-          "label": "Plunging: 0 straight down, 1 or 2 back and forth",
+          "label": "Plunging: 0 straight down, 2 back and forth; 1 also back and forth, but on a helix on an iTNC 530",
           "required": true
         },
         {
