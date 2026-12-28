@@ -30,6 +30,7 @@
   },
   "syntax": {
     "blockSkip": { "levels": false },
+    "blockNumber": { "dataEntry": null },
     "decimalPointSignificant": false,
     "maxLineLength": 128,
     "maxMCodes": 3,

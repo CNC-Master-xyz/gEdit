@@ -15,8 +15,10 @@
 // `computeJumpLines` over random edits.
 
 import { maskedOf, referenceAddresses } from '$lib/core/transforms/references';
+import { dataEntryEffectOf, dataEntryOf } from '$lib/core/nc/dataEntry';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import type { CompiledProfile } from '$lib/core/profiles/types';
+import { hasFlowWord } from './flowWords';
 
 /** Jump lines by channel id, in the program's own lines (`computeJumpLines`). */
 export type JumpLines = Record<string, number[]>;
@@ -41,7 +43,7 @@ const addressCache = new WeakMap<CompiledProfile, Set<string>>();
 
 /**
  * Whether `line` can be a line `computeJumpLines` puts in its answer or reads a jump from: it holds a block number, a
- * label, a keyword (the loop words, `GOTO`) or a word of an address a `numbering.references` rule reads on a line that rule's
+ * label, a keyword (the loop words, `GOTO`), a jump or loop word that is no keyword of the profile (`GOTOS`, `LGOTO[A]`, flowWords.ts), the start or the end of a data entry (`dataEntry.ts`) or a word of an address a `numbering.references` rule reads on a line that rule's
  * trigger matches (`M98 P1000`; not `M8`). Any line
  * that is not (a move, a comment, a blank line) changes nothing about the jump lines by being edited, written or
  * deleted. Conservative on purpose: a keyword of any kind counts.
@@ -53,12 +55,16 @@ export function mayDecideJumps(line: string, cp: CompiledProfile): boolean {
     addresses = referenceAddresses(cp);
     addressCache.set(cp, addresses);
   }
+  // A line that opens or ends a data entry decides whether the block numbers below it are any.
+  const rule = dataEntryOf(cp);
+  if (rule !== null && dataEntryEffectOf(line, cp, rule) !== null) return true;
   const tokens = tokenizeLine(line, cp).tokens;
   let carriesReference = false;
   for (const token of tokens) {
     if (token.kind === 'blockNumber' || token.kind === 'label' || token.kind === 'keyword') return true;
     if (token.kind === 'word' && token.address !== undefined && addresses.has(token.address)) carriesReference = true;
   }
+  if (hasFlowWord(tokens)) return true;
   // An address a rule reads is not yet a jump: `M98 P1` is, `M8` is not. The rule's trigger, on the line without its comments, says so.
   if (!carriesReference) return false;
   const masked = maskedOf(line, tokens);

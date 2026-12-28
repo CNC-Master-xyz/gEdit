@@ -31,7 +31,14 @@ export default {
     lands: '{text} named no block before and names one now (program {program}). Not changed; check it.',
     kept: 'The block has a new number, but gEdit never rewrites {text} here (program {program}). Left as it is; check it.',
     callers: 'Several programs call this one, so {text} cannot be told apart. Not changed; check it.',
+    /** 5c-21: {program} is the program held twice, in two documents or in one. */
+    twice: 'Program {program} is in the open documents more than once, so gEdit cannot tell which one belongs to {text}. Not changed; check it, or close the copy and renumber again.',
+    /** 5c-21: behind the first row of a list that rests on an M198. */
+    external:
+      'The call is M198: on some machines its P is the number of a file (Fanuc parameter 3404), and then this return belongs to another program. Check it before you update.',
   },
+  /** In place of {program} where the program has no name. */
+  nameless: 'without a name',
 
   /** After the run, in the status bar and the Results message. */
   found_one: '{count} reference in another open document points into a program you just renumbered.',

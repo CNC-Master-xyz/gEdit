@@ -10,7 +10,7 @@
 //      source of each (`core/machines/fields.ts` `machineTooltip`) — which is the whole of
 //      AD-31 "every effective value names its source", visible to a user.
 //   2. **The item is absent on a dialect without machine parameters.** `MachineStatus.svelte`
-//      renders nothing for Klartext, so `machineItem()` answers `null` there and a check
+//      renders nothing for Fagor, so `machineItem()` answers `null` there and a check
 //      has to say which of the two it expects. "No item" and "an item saying none" are
 //      different claims.
 //   3. **The Machines page lives inside the settings dialog**, which is itself the one
@@ -35,6 +35,7 @@ export { context, message, openFixture, openPath, ready, revealLine }
 export const MILL = 'fanuc-gcode'
 export const LATHE = 'fanuc-lathe'
 export const KLARTEXT = 'heidenhain-klartext'
+export const FAGOR = 'fagor-8065'
 
 /** The one lathe fixture nearly every M6 scenario opens: system A, three tools, threads. */
 export const L01 = 'nc/fanuc-lathe/l01-turning-a.nc'

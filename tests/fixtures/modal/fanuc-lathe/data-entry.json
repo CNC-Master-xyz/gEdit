@@ -1,0 +1,14 @@
+{
+  "input": "data-entry.nc",
+  "states": [
+    {"line": 6, "after": {"tool": "01", "feed": "0.2", "speed": "1000", "feedUnit": "per-rev", "speedUnit": "rpm", "groups": {"motion": "G1", "spindlemode": "G97"}}},
+    {"line": 7, "after": {"tool": "01", "feed": "0.2", "speed": "1000"}},
+    {"line": 8, "after": {"dataEntry": "G10", "tool": "01", "feed": "0.2", "speed": "1000", "block": {"toolChange": false}}},
+    {"line": 9, "after": {"dataEntry": "G10", "units": "mm", "feedUnit": "per-rev", "speedUnit": "rpm", "groups": {"feedmode": "G99", "spindlemode": "G97"}}},
+    {"line": 10, "after": {"dataEntry": "G10", "tool": "01", "block": {"toolChange": false}}},
+    {"line": 11, "after": {"dataEntry": "G10", "tool": "01", "feed": "0.2", "speed": "1000"}},
+    {"line": 12, "after": {"tool": "01", "feed": "0.2", "speed": "1000", "units": "mm", "feedUnit": "per-rev", "speedUnit": "rpm", "groups": {"motion": "G1", "feedmode": "G99", "spindlemode": "G97"}}},
+    {"line": 15, "after": {"dataEntry": "G10", "speed": "1000"}},
+    {"line": 16, "after": {"speed": "1000", "groups": {"motion": "G1"}}}
+  ]
+}

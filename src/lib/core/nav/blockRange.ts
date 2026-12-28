@@ -6,7 +6,7 @@
 //   - *Line numbers:* whole numbers inside 1…lineCount; the first not above the second.
 //   - *Block numbers:* each number is searched in **all** block heads of the document. A head is what the
 //     tokenizer's head reading finds (`blockHeadOf`): a line that continues the block above has none, and a number
-//     inside a comment or a string is not one. **No guess, unlike Go to Block:** a number that is nowhere is
+//     inside a comment or a string is not one, nor is the `N` of a data entry (Fanuc `G10 L52` … `G11`). **No guess, unlike Go to Block:** a number that is nowhere is
 //     `missingBlock`, a number that two blocks carry (a program with subprograms restarts at `N10`) is
 //     `duplicateBlock` and names the lines. The range runs from the first block's line to the last line that
 //     continues the second block, so a block is never cut in two.
@@ -19,6 +19,7 @@
 // that compares sequence numbers as text (Okuma: `N0100` and `N100` are two names) is searched that way, so `100`
 // does not find `N0100`.
 
+import { dataEntryWalk } from '$lib/core/nc/dataEntry';
 import { blockHeadReader } from '$lib/core/nc/tokenizer';
 import type { CompiledProfile } from '$lib/core/profiles/types';
 import { blockKeyOf, comparesByText, type BlockKey } from '$lib/core/transforms/references';
@@ -108,14 +109,16 @@ export interface BlockIndex {
 export function indexBlocks(read: (line: number) => string, lineCount: number, cp: CompiledProfile): BlockIndex {
   const byText = comparesByText(cp);
   const head = blockHeadReader(cp);
+  const isData = dataEntryWalk(cp);
   const byKey = new Map<BlockKey, number[]>();
   let continues = false;
   let comment = false;
   for (let line = 1; line <= lineCount; line++) {
-    const h = head(read(line), continues, comment);
+    const text = read(line);
+    const h = head(text, continues, comment);
     continues = h.continues;
     comment = h.comment;
-    if (h.number === null) continue;
+    if (isData(text) || h.number === null) continue;
     const key = blockKeyOf(h.number, byText);
     if (key === null) continue;
     const known = byKey.get(key);

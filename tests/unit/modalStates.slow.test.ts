@@ -66,7 +66,12 @@ function readJson<T>(file: string): T {
 /** The stored states of a golden, each one whole again. */
 function states(stored: StoredGolden): GoldenView[] {
   const out: GoldenView[] = [];
-  stored.states.forEach((delta, i) => out.push(i === 0 ? { ...delta } : { ...out[i - 1], ...delta }));
+  stored.states.forEach((delta, i) => {
+    const state = i === 0 ? { ...delta } : { ...out[i - 1], ...delta };
+    // The one key a state may lose again: `null` says that it is gone.
+    if (state.dataEntry === null) delete state.dataEntry;
+    out.push(state);
+  });
   return out;
 }
 

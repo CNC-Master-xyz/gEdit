@@ -324,6 +324,27 @@ describe('loadCodeDb', () => {
     expect(problems.map((p) => p.path)).toEqual(['codes[1].mayStopShort']);
   });
 
+  it('copies builderDatum (5c-03)', () => {
+    const codes = [{ code: 'M92', label: 'Point', axisWords: 'machine', builderDatum: true }, { code: 'M91', label: 'Datum', builderDatum: 1 }];
+    const { db, problems } = load({ dialect: 'x', version: 1, codes });
+    expect(db.codes.map((e) => e.builderDatum ?? null)).toEqual([true, null]);
+    expect(problems.map((p) => p.path)).toEqual(['codes[1].builderDatum']);
+  });
+
+  it('copies ownSpindle and actsAtDefinition (5c-03, 5d-45)', () => {
+    const { db, problems } = load({
+      dialect: 'x',
+      version: 1,
+      codes: [
+        { code: 'G86', label: 'Thread', group: 'cycle', ownSpindle: 'starts', sets: { cycle: 'define' } },
+        { code: 'G36', label: 'Angle', ownSpindle: 'orients', actsAtDefinition: true },
+        { code: 'G37', label: 'Contour', ownSpindle: true, actsAtDefinition: 'yes' },
+      ],
+    });
+    expect(db.codes.map((e) => [e.ownSpindle ?? null, e.actsAtDefinition ?? null])).toEqual([['starts', null], ['orients', true], [null, null]]);
+    expect(problems.map((p) => p.path).sort()).toEqual(['codes[2].actsAtDefinition', 'codes[2].ownSpindle']);
+  });
+
   it('copies keepsCycle, returnLevel, frameUnread and machineValue', () => {
     const { db, problems } = load({
       dialect: 'x',
@@ -976,7 +997,7 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
       // P4b fix batch 3 (NC-6): CYCL CALL POS, whose feed counts for its own block only.
       'CYCL DEF 26', 'PATTERN DEF', 'CYCL CALL POS', 'CYCL DEF 200', 'CYCL DEF 201', 'CYCL DEF 204', 'CYCL DEF 208', 'CYCL DEF 240', 'CYCL DEF 241', 'CYCL DEF 262', 'CYCL DEF 263', 'CYCL DEF 264', 'CYCL DEF 265', 'CYCL DEF 267', 'CYCL DEF 251', 'CYCL DEF 252', 'CYCL DEF 253', 'CYCL DEF 254', 'CYCL DEF 256',
       // Wave Y (T093-T095): the pattern calls 220 and 221 (224 since: it runs a tap as they do), face milling 233 and the contour data of cycle 20.
-      'CYCL DEF 257', 'CYCL DEF 258', 'CYCL DEF 220', 'CYCL DEF 221', 'CYCL DEF 224', 'CYCL DEF 232', 'CYCL DEF 233', 'CYCL DEF 225', 'CYCL DEF 14', 'CYCL DEF 20', 'CYCL DEF 21', 'CYCL DEF 22', 'CYCL DEF 23', 'CYCL DEF 24', 'CYCL DEF 25',
+      'CYCL DEF 257', 'CYCL DEF 258', 'CYCL DEF 220', 'CYCL DEF 221', 'CYCL DEF 224', 'CYCL DEF 232', 'CYCL DEF 233', 'CYCL DEF 225', 'CYCL DEF 291', 'CYCL DEF 14', 'CYCL DEF 20', 'CYCL DEF 21', 'CYCL DEF 22', 'CYCL DEF 23', 'CYCL DEF 24', 'CYCL DEF 25',
       'PLANE SPATIAL', 'PLANE PROJECTED', 'PLANE EULER', 'PLANE VECTOR', 'PLANE POINTS', 'PLANE RELATIV',
       'PLANE AXIAL', 'PLANE RESET', 'TRANS DATUM', 'M128', 'M140', 'MOVE', 'TURN',
       // v1.2.0 manual-check fix round (D6-8): the words that choose between the two rotary solutions.
@@ -1132,6 +1153,25 @@ describe('P4a fix B1: the members the geometry fixes read (plan §7 #311-#318)',
     expect(db.codes.find((e) => e.code === 'G43.4')?.conflicts).toEqual(['code:G68', '!code:G68.2', 'cycle']);
     expect(db.codes.find((e) => e.code === 'G43.5')?.conflicts).toBeUndefined();
     expect(problems.map((p) => p.path)).toEqual(['codes[1].conflicts[0]', 'codes[1].conflicts[1]', 'codes[1].conflicts[2]']);
+  });
+
+  it('5d-20: carries the states that refuse a word, and drops a row with a fault', () => {
+    const corner = { words: [',C', ',R'], conflicts: ['frame:scaling'] };
+    const offset = { words: ['L'], values: ['2'], conflicts: ['frame:mirror'], offsetInUse: { word: 'P', codes: ['G54'] } };
+    const { db, problems } = load({
+      dialect: 'x',
+      version: 1,
+      codes: [
+        { code: 'G1', label: 'Line', wordConflicts: [corner, offset, { words: ['L'], conflicts: ['frames'] }] },
+        { code: 'G2', label: 'Arc', wordConflicts: [{ words: ['L'], values: ['L2'], conflicts: ['tcp'] }, { ...offset, offsetInUse: { codes: ['G54'] } }] },
+      ],
+    });
+    expect(db.codes.map((e) => e.wordConflicts)).toEqual([[corner, offset], undefined]);
+    expect(problems.map((p) => p.path)).toEqual([
+      'codes[0].wordConflicts[2].conflicts[0]',
+      'codes[1].wordConflicts[0].values',
+      'codes[1].wordConflicts[1].offsetInUse.word',
+    ]);
   });
 
   it('D6-5, D6-6: carries frameZero, frameCloses and turnsRotary, and drops them without their partner', () => {

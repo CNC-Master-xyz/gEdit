@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { AUTONUMBER_LOOKAHEAD, decideAutoNumber, type AutoNumberAnswer } from './autoNumber';
+import { sectionLineTest } from '$lib/core/channels/resolve';
 import { MAX_RENUMBER_LINES, type LineReader } from './blockNumbering';
 import { compileProfile } from '$lib/core/profiles/compile';
 import heidenhainIsoJson from '$lib/data/profiles/heidenhain-iso.json';
@@ -90,6 +91,23 @@ describe('free numbering (X26)', () => {
     expect(enter(lines, 4, FANUC)).toEqual(numbered('N45 ', 45));
     // A one-shot G10 is an ordinary block.
     expect(enter(['N10 G10 L2 P1 X0'], 1, FANUC)).toEqual(numbered('N20 ', 20));
+  });
+
+  it('writes none into a data entry of any length, and numbers a long program without one (5c-08)', () => {
+    const LONG = 12_000;
+    const data = ['N10 G10 L52', ...Array.from({ length: LONG }, (_, i) => `N${i + 1} R1`)];
+    expect(enter(data, LONG + 1, FANUC)).toEqual({ kind: 'plain' });
+    const plain = ['N10 G90', ...Array.from({ length: LONG }, (_, i) => `N${i + 20} X1.`)];
+    expect(enter(plain, LONG + 1, FANUC)).toEqual(numbered(`N${LONG + 29} `, LONG + 29));
+    // With what the modal index knows only the lines below its line are read, and the answer is the same.
+    for (const [lines, open] of [[data, true], [plain, false]] as const) {
+      const at = LONG + 1;
+      const seen = new Set<number>();
+      const read: LineReader = (n) => (seen.add(n), lines[n - 1] ?? '');
+      const answer = decideAutoNumber({ line: at, column: lines[at - 1].length + 1, lineCount: lines.length, read, known: () => ({ line: 12_000, open }) }, FANUC);
+      expect(answer).toEqual(enter(lines, at, FANUC));
+      expect(Math.min(...seen)).toBeGreaterThanOrEqual(12_000);
+    }
   });
 
   it('a parameter number below is no ceiling', () => {
@@ -254,5 +272,27 @@ describe('the block that closes the program and keeps its number (numbering.keep
 
   it('is only the ceiling of the numbers above it', () => {
     expect(enter(lines, 3, compileProfile(iso))).toEqual(numbered('N30 ', 30));
+  });
+});
+
+describe('section lines that take no block number (5d-53)', () => {
+  const LATHE = cpOf('fanuc-lathe');
+  const sectionLine = sectionLineTest(LATHE, { sectionStart: '^\\s*\\$(?<channel>[1-9])(?!\\d)' });
+  const at = (lines: string[], line: number, test = sectionLine) =>
+    decideAutoNumber({ line, column: lines[line - 1].length + 1, lineCount: lines.length, read: (n) => lines[n - 1] ?? '', sectionLine: test }, LATHE);
+
+  it('Enter behind $2 goes on from the block above it', () => {
+    expect(at(['$1', 'N60 M02', '%', '$2'], 4)).toEqual(numbered('N70 ', 70));
+    expect(at(['$1', 'N60 M02', '%', '$2', 'N200 M02'], 4)).toEqual(numbered('N70 ', 70));
+    expect(at(['N60 G10 L52', 'N1420 P1 R1', 'G11', '$2'], 4)).toEqual(numbered('N70 ', 70));
+  });
+
+  it('with no number above, and for any other line without one, Enter stays plain', () => {
+    expect(at(['O0345', '$1'], 2)).toEqual({ kind: 'plain' });
+    expect(at(['N10 G0', 'G0 X1'], 2)).toEqual({ kind: 'plain' });
+  });
+
+  it('without the setting nothing changes', () => {
+    expect(at(['N60 M02', '$2'], 2, null)).toEqual({ kind: 'plain' });
   });
 });
