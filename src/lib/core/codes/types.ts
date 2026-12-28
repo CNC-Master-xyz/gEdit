@@ -750,6 +750,14 @@ export interface CodeEntry {
    */
   builderDatum?: boolean;
   /**
+   * On a code with `axisWords: 'machine'`: the axis words are distances from a position a
+   * measurement has stored, not from the machine datum (Brother `G120`; 5d-21). The commands
+   * leave or refuse the block as they do a machine position; the texts for the user name the
+   * measured point (hover, Inspector, Backplot, the messages of the crate), Extents lists the
+   * move as not resolved and Check Program does not compare it with the travel. Only `true`.
+   */
+  measuredPoint?: boolean;
+  /**
    * On a modal code of the group `motion`, which ends the drilling cycle in force: `'always'`
    * when it does not on this control (Okuma `G60`), `'start-block'` when it does not in the
    * block that starts the cycle, also written behind it (Okuma `G81 X1. … G0`). Absent: it ends

@@ -2047,6 +2047,7 @@ struct Facts {
     motion: Option<&'static str>,
     cycle: Option<String>,
     axis_words: Option<String>,
+    measured_point: bool,
     conflicts: Vec<String>,
     requires: Vec<String>,
     alone: bool,
@@ -2116,6 +2117,7 @@ impl Facts {
             },
             cycle: cycle.map(str::to_string),
             axis_words: modal::axis_words_of(entry).map(str::to_string),
+            measured_point: read.measured_point,
             conflicts: entry
                 .get("conflicts")
                 .items()
@@ -3397,6 +3399,9 @@ fn check_travel<'a>(run: &mut Run<'a>, block: &Block<'a>, words: &[usize]) {
         }
         if f.axis_words.as_deref() == Some("data") {
             return; // values, not positions (a coordinate set, a shift, a blank form)
+        }
+        if f.measured_point {
+            return; // distances from a measured point (Brother `G120`)
         }
         if machine_code.is_none() {
             machine_code = Some(code_of(w.entry, &w.code));

@@ -913,6 +913,12 @@ function axisParts(x: LineInputs, address: string, t: Translate): string[] {
   // `G28`, `G30`: the axis words are the intermediate point, in the program's coordinates,
   // absolute or incremental (the code declares them); `G53` alone is machine coordinates.
   const via = what === 'machine' && whatEntry ? paramIn(x, whatEntry, address) : null;
+  if (whatEntry?.measuredPoint === true) {
+    // Brother `G120`: a distance from a measured point, whatever G90, G91 and the work offset say.
+    push(via ? say(t, 'param', { label: via.label, code: whatEntry.code }) : say(t, 'measuredPoint', { code: whatEntry.code }));
+    push(diameterPart(x, t));
+    return parts;
+  }
   if (via && whatEntry) push(say(t, 'param', { label: via.label, code: whatEntry.code }));
   if (twin !== null) push(say(t, 'incrementalOf', { axis: twin }));
   else if (!via) {

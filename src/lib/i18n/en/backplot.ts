@@ -139,6 +139,7 @@ export default {
     dataEntryOpen: 'Data without its end code (G11)',
     startUnknown: 'The start of the move is not known',
     machinePosition: 'A move in machine coordinates',
+    measuredPosition: 'A move to a point counted from a measured position',
     motionUnknown: 'Rapid or feed move is not known',
     axisUnknown: 'An axis is not known at one end of the move',
     corner: 'A rounding or a chamfer at a corner',

@@ -162,7 +162,7 @@ fn before_line(label: &str) -> &str {
 // ---------------------------------------------------------------------------
 
 /// Kind -> severity, in the order of the findings for one line.
-const KINDS: [(&str, &str); 19] = [
+const KINDS: [(&str, &str); 20] = [
     (data_entry::UNCLOSED, "warning"),
     ("machine-dependent", "warning"),
     ("expression", "warning"),
@@ -179,6 +179,7 @@ const KINDS: [(&str, &str); 19] = [
     ("arc", "warning"),
     ("polar", "warning"),
     ("rotary", "warning"),
+    ("measured-position", "warning"),
     ("call", "warning"),
     ("data", "info"),
     ("selection", "info"),
@@ -331,6 +332,12 @@ fn message_of(slot: &Slot) -> String {
              the called program), so where it leaves the tool is not known; the positions after \
              it are not resolved until a block writes them.",
             times(count, "subprogram call", "subprogram calls"),
+            detail
+        ),
+        "measured-position" => format!(
+            "{}, first {}, to a point counted from a measured position, not from the zero \
+             point: not resolved, and the position after it is not known.",
+            times(count, "move", "moves"),
             detail
         ),
         "incremental-start" => format!(
@@ -1006,7 +1013,25 @@ impl<'a> Extents<'a> {
         } else {
             None
         };
-        if step.kind == "machine" || system.is_some() {
+        let measured = step
+            .entries
+            .iter()
+            .find(|(entry, _, _)| self.walker.tracker.entries.of(entry).measured_point)
+            .filter(|_| step.kind == "machine" && system.is_none());
+        if let Some((_, code, _)) = measured {
+            // No position of the machine: the words count from the measured point.
+            let axes: Vec<String> = step.moves.iter().map(|(axis, _)| axis.clone()).collect();
+            if !axes.is_empty() {
+                self.miss_axes(
+                    &axes,
+                    line,
+                    "measured-position",
+                    format!("{} (line {})", code, line),
+                    code.clone(),
+                    Extras::default(),
+                );
+            }
+        } else if step.kind == "machine" || system.is_some() {
             let entries: Vec<&'a Json> = step.entries.iter().map(|(e, _, _)| *e).collect();
             self.machine_block(step, &entries, system.as_ref(), line);
         }

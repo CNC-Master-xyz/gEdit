@@ -558,6 +558,100 @@ fn a_spindle_angle_is_not_scaled_with_the_axes() {
     assert_eq!(answer.findings(), ["2 angle"]);
 }
 
+/// `G120` goes to a point given as distances from the position a measurement has stored, whatever
+/// `G90` or `G91` says (CNC-C00 NC programming, 2012, p. 246). Every command treats it as it did, as
+/// a place outside the program's coordinates, and none calls it a machine position, a return to
+/// the reference point or a position of the program any more.
+#[test]
+fn a_measured_point_is_named_as_what_it_is() {
+    let mut brother = Brother::new();
+    let program = [
+        "G90 G17 G54",
+        "G0 X0. Y0. Z50.",
+        "G121 X0. Y0. I5. J5. Z-5. R20. Q1",
+        "G120 X10. Y0. Z5. Q1",
+        "G0 X20. Y0. Z50.",
+    ];
+    let without: Vec<&str> = [&program[..2], &program[3..]].concat();
+    let says_nothing_wrong = |command: &str, answer: &Answer| {
+        let message = answer.payload.get("message").as_str().unwrap_or("");
+        let text = format!("{}{message}", answer.messages()).to_lowercase();
+        for wrong in ["machine coord", "machine position", "reference point"] {
+            assert!(!text.contains(wrong), "{command}: {text}");
+        }
+        assert!(text.contains("measured"), "{command}: {text}");
+    };
+    let shift = |axis: &str| format!(r#"{{"{axis}": 10, "decimals": "keep"}}"#);
+    let turn = r#"{"cx": 0, "cy": 0, "angle": 90, "decimals": "keep"}"#;
+    let flip = r#"{"about": "y-axis", "px": 0, "py": 0, "angle": 0, "decimals": "keep"}"#;
+
+    // Refused as before, with the reason of its own.
+    for (command, params) in [
+        ("translate", shift("dx")),
+        ("rotate", turn.to_string()),
+        ("mirror", flip.to_string()),
+    ] {
+        let answer = brother.run(command, &params, &without);
+        answer.refused(&["3 measured-point"]);
+        says_nothing_wrong(command, &answer);
+    }
+    // Left as before where the command does not change its words.
+    let still = ["G90 G17 G54", "G0 X0. Y0. Z50.", "G120 Z5. Q1"];
+    for (command, params) in [("rotate", turn), ("mirror", flip)] {
+        let answer = brother.run(command, params, &still);
+        assert_eq!(answer.text()[2], still[2], "{command}");
+        assert_eq!(answer.findings(), ["3 measured-position"], "{command}");
+        says_nothing_wrong(command, &answer);
+    }
+    let answer = brother.run(
+        "translate",
+        &shift("dy"),
+        &["G90 G54 G0 Y0.", "G120 X10. Q1"],
+    );
+    assert_eq!(answer.text(), ["G90 G54 G0 Y10.", "G120 X10. Q1"]);
+    assert_eq!(answer.findings(), ["2 measured-position"]);
+    says_nothing_wrong("translate", &answer);
+    let answer = brother.double(r#"["X"]"#, &without);
+    assert_eq!(answer.text()[2], without[2]);
+    assert!(answer
+        .findings()
+        .contains(&"3 measured-position".to_string()));
+    says_nothing_wrong("address_arithmetic", &answer);
+
+    // The reports: not resolved, no row of a machine position, and no travel.
+    let answer = brother.run("extents", "{}", &without);
+    assert_eq!(answer.findings(), ["3 measured-position"]);
+    says_nothing_wrong("extents", &answer);
+    assert!(!answer.rows(&["scope"]).contains(&"machine".to_string()));
+    let time = r#"{"motionUnits": "mm", "rapidX": 30000, "rapidY": 30000, "rapidZ": 30000,
+                   "rapidKind": "straight", "toolChange": 4}"#;
+    let answer = brother.run("time_estimate", time, &without);
+    // The findings of lines 2 and 4 list every cause a start can be unknown for; line 3 has its own.
+    let own: Vec<&str> = answer
+        .payload
+        .get("findings")
+        .items()
+        .iter()
+        .filter(|finding| finding.get("line").as_int() == Some(3))
+        .filter_map(|finding| finding.get("message").as_str())
+        .collect();
+    assert_eq!(own.len(), 1, "{own:?}");
+    assert!(own[0].contains("counted from a measured position (G120)"));
+    assert!(brother
+        .not_drawn(&without)
+        .contains(&"3 measured-position".to_string()));
+    brother.machine = with(
+        &brother.machine,
+        "limits",
+        json(r#"{"units": "mm", "travel": {"X": {"min": -500, "max": 500}}}"#),
+    );
+    let far = ["G90 G54 G0 X0.", "G120 X1200. Q1", "G53 X900."];
+    let answer = brother.run("program_checks", "{}", &far);
+    let travel: Vec<String> = answer.rows(&["checkId", "line"]);
+    assert!(travel.contains(&"travelLimit 3".to_string()), "{travel:?}");
+    assert!(!travel.contains(&"travelLimit 2".to_string()), "{travel:?}");
+}
+
 /// The third centre letter is the height of one turn (C p. 41 to 45), so `K2.` over a rise of
 /// 6 mm is a cone of three turns, not the half turn between its end points. Extents and
 /// Statistics and Time took it for that half turn; no command follows it now, as with `L`.

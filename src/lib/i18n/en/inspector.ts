@@ -92,6 +92,7 @@ export default {
     diameterUnknown: 'Diameter or radius: not known while the distance mode is not known',
     axisData: 'A value for {code}, not a position',
     axisMachine: 'Machine coordinates ({code})',
+    axisMeasured: 'Distance from the point a measurement has stored ({code}), whatever G90 or G91 says',
     /** `G28 X0.`: the point the tool passes on its way to the reference point, not machine zero. */
     axisVia: "Intermediate point of {code}, in the program's coordinates",
     needsMachine: 'Depends on the machine; choose a machine',

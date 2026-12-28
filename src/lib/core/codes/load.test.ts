@@ -331,6 +331,13 @@ describe('loadCodeDb', () => {
     expect(problems.map((p) => p.path)).toEqual(['codes[1].builderDatum']);
   });
 
+  it('copies measuredPoint (5d-21)', () => {
+    const codes = [{ code: 'G120', label: 'Measured', axisWords: 'machine', measuredPoint: true }, { code: 'G53', label: 'Machine', measuredPoint: 1 }];
+    const { db, problems } = load({ dialect: 'x', version: 1, codes });
+    expect(db.codes.map((e) => e.measuredPoint ?? null)).toEqual([true, null]);
+    expect(problems.map((p) => p.path)).toEqual(['codes[1].measuredPoint']);
+  });
+
   it('copies ownSpindle and actsAtDefinition (5c-03, 5d-45)', () => {
     const { db, problems } = load({
       dialect: 'x',

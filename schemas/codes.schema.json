@@ -233,6 +233,11 @@
           "description": "true on a code whose positions count from a point the machine builder sets, not from the machine datum (Heidenhain M92). Check Program does not compare them with the travel of the machine.",
           "type": "boolean"
         },
+        "measuredPoint": {
+          "title": "Counts from a measured point",
+          "description": "true on a code with axisWords \"machine\" whose positions are distances from a position a measurement has stored (Brother G120). The commands treat the block like one in machine coordinates, and the messages name the measured point.",
+          "type": "boolean"
+        },
         "keepsCycle": {
           "title": "Does not end a drilling cycle",
           "description": "On a motion code: \"always\" when it never ends the drilling cycle in force (Okuma G60), \"start-block\" when it does not in the block that starts the cycle, wherever it stands there (Okuma G0 to G3). Left out: a motion code ends the cycle.",

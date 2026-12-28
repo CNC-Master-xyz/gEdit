@@ -313,6 +313,7 @@ describe('what the HTML shows', () => {
       'repeat',
       'start-unknown',
       'machine-position',
+      'measured-position',
       'motion-unknown',
       'axis-unknown',
       'corner',

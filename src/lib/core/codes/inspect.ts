@@ -805,6 +805,11 @@ function notesOf(
         notes.push({ key: 'inspector.note.axisData', params: { code: entry.code } });
         break;
       }
+      if (entry.measuredPoint === true) {
+        // Brother `G120`: a distance from the point a measurement has stored.
+        notes.push({ key: 'inspector.note.axisMeasured', params: { code: entry.code } });
+        break;
+      }
       if (what === 'machine') {
         // `G28`, `G30`: the words are an intermediate point in the program's coordinates,
         // which the code declares as its parameters; `G53`: machine coordinates.

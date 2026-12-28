@@ -816,7 +816,7 @@ not notice is under [Brother: check these by hand](#brother-check-these-by-hand)
 | Hole patterns `G36` to `G39` | Translate moves them; Rotate and Mirror refuse. For the commands that change the program the position after them is unknown |
 | Hole patterns in the reports | Extents counts every hole with the depth of the stored cycle, and the Backplot draws `G36` to `G38`; it lists `G39`, because the order of its holes is not known. A pattern with a variable, under `G91` or under a rotation is "not resolved". Statistics and Time does not estimate a pattern |
 | Corner and slot measuring `G121`, `G122`, `G123`, `G129` | Translate, Rotate and Mirror refuse |
-| `G120` other than zero | Translate in X or Y and Rotate refuse |
+| `G120` other than zero | It counts from the point a measurement has stored, not from the zero point, and gEdit cannot tell whether that point moves with the path: Translate in an axis it writes and Rotate refuse. The reports call it not resolved |
 | `G102`, `G103`, `G202`, `G203` (arcs on another plane, until `G0` to `G3`) | Changes to them are refused, the position is unknown afterwards |
 | Thread turning `G392`, `G376` | Not moved, turned or mirrored |
 | Probing moves `G31`, `G131`, `G132` | The position after them is not known, so a change that needs it is refused |

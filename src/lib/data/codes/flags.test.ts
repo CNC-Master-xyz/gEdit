@@ -287,6 +287,14 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
     }
   });
 
+  it('marks G120 of Brother, whose positions count from a measured point (5d-21)', () => {
+    // CNC-C00 NC programming, 2012, p. 246.
+    for (const dialect of DIALECTS) {
+      const marked = LOADED[dialect].codes.filter((e) => e.measuredPoint).map((e) => [e.code, e.axisWords]);
+      expect(marked, dialect).toEqual(dialect === 'brother' ? [['G120', 'machine']] : []);
+    }
+  });
+
   it('marks the cycles that work where they are defined (5d-45)', () => {
     // TNC 640 cycles p. 64: 14, 20, 32, 220, 221, the coordinate cycles and the touch probe cycles; 270, 271, 285 at the cycle.
     const actsAtDefinition = (dialect: string) =>

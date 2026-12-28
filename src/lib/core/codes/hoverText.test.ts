@@ -851,6 +851,15 @@ describe('hoverText in context: what the words of special blocks are', () => {
     expect(read(mill, 4, 'Z0.')).toContain('Z — machine coordinates (G53)');
   });
 
+  it('reads the words of Brother G120 as distances from the measured point', () => {
+    // Not absolute and not in the work offset, whatever G90, G91 and G54 say (CNC-C00 NC programming, 2012, p. 246).
+    for (const mode of ['G90', 'G91']) {
+      const x = read(openDoc('brother', `${mode} G54 G0 Z50.\nG120 X10. Y0. Z5. Q1`), 2, 'X10.');
+      expect(x, mode).toContain('X — Distance from the measured position in X (G120)');
+      for (const wrong of ['machine coordinates', 'absolute (G90)', 'incremental (G91)', 'G54']) expect(x, `${mode} ${wrong}`).not.toContain(wrong);
+    }
+  });
+
   it('calls no value of a cycle block a diameter', () => {
     const lathe = openDoc('fanuc-lathe', 'G71 U2. R1.\nG71 P10 Q20 U0.5 W0.1 F0.25\nG04 X1.5');
     // Only what the context adds (the address's own text says what U is in general).

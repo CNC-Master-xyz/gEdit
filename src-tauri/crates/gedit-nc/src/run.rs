@@ -1460,6 +1460,11 @@ pub const REASON_LABEL: &[(&str, &str, &str)] = &[
         "machine positions written as distances",
     ),
     (
+        "measured-point",
+        "move to a point counted from a measured position",
+        "moves to a point counted from a measured position",
+    ),
+    (
         "call",
         "subprogram or macro call",
         "subprogram or macro calls",
@@ -4678,6 +4683,10 @@ pub fn plane_message<P: PlaneParams>(
                 .filter(|b| b.notes[0].reason == "machine-position")
                 .count() as i64
                 - returns;
+            let measured = left
+                .iter()
+                .filter(|b| b.notes[0].reason == "measured-position")
+                .count() as i64;
             let words_left = left
                 .iter()
                 .filter(|b| b.notes[0].reason == "word-left")
@@ -4695,6 +4704,13 @@ pub fn plane_message<P: PlaneParams>(
                     positions,
                     "position in machine coordinates",
                     Some("positions in machine coordinates"),
+                ));
+            }
+            if measured != 0 {
+                parts.push(count_text(
+                    measured,
+                    "point counted from a measured position",
+                    Some("points counted from a measured position"),
                 ));
             }
             if words_left != 0 {

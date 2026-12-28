@@ -591,6 +591,7 @@ function readEntry(
   if (ownSpindle !== undefined) entry.ownSpindle = ownSpindle;
   if (flag(raw.actsAtDefinition, `${path}.actsAtDefinition`, report)) entry.actsAtDefinition = true;
   if (flag(raw.builderDatum, `${path}.builderDatum`, report)) entry.builderDatum = true;
+  if (flag(raw.measuredPoint, `${path}.measuredPoint`, report)) entry.measuredPoint = true;
   const keeps = oneOf(raw.keepsCycle, KEEPS_CYCLE, `${path}.keepsCycle`, report);
   if (keeps !== undefined) entry.keepsCycle = keeps;
   if (flag(raw.returnLevel, `${path}.returnLevel`, report)) entry.returnLevel = true;

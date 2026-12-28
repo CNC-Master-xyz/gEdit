@@ -29,7 +29,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write as _;
 use std::rc::Rc;
 
-use crate::code_entry::CodeEntries;
+use crate::code_entry::{self, CodeEntries};
 use crate::corner;
 use crate::cycles::{self, Hole};
 use crate::data_entry;
@@ -792,12 +792,22 @@ impl<'a, 'o> Walk<'a, 'o> {
         let unclear = self.read_written_vector(step, number, step.arc.is_some() || arc_motion);
 
         if step.kind == "machine" {
-            let code = step
+            let away = step
                 .entries
                 .iter()
-                .find(|(e, _, _)| modal::axis_words_of(e) == Some("machine"))
-                .map(|(_, code, _)| code.clone())
-                .unwrap_or_default();
+                .find(|(e, _, _)| modal::axis_words_of(e) == Some("machine"));
+            let code = away.map(|(_, code, _)| code.clone()).unwrap_or_default();
+            if away.is_some_and(|(e, _, _)| code_entry::measured_point_of(e)) {
+                self.not_drawn(
+                    number,
+                    "measured-position",
+                    format!(
+                        "{}: a move to a point counted from a measured position; not drawn, and the position after it is not known",
+                        code
+                    ),
+                );
+                return;
+            }
             self.not_drawn(
                 number,
                 "machine-position",

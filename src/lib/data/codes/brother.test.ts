@@ -492,7 +492,9 @@ describe('measuring and threads', () => {
       expect(entry(code).sets?.radiusComp, code).toBeUndefined();
     }
     // Distances from the measured point, after which the position is not known.
+    // C p. 246: counted from the measured position, never from the zero point of the machine.
     expect(axisWordsOf(entry('G120'))).toBe('machine');
+    expect(DB.codes.filter((e) => e.measuredPoint === true).map((e) => e.code)).toEqual(['G120']);
   });
 
   it('the thread cycles are refused as a whole and name the option', () => {

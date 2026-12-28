@@ -592,6 +592,15 @@ describe('reference returns: the words are an intermediate point in the program'
     expect(noteKeys(inspectReal('fanuc-gcode', text, 4), 'Z0.')).toEqual(['note.axisMachine']);
   });
 
+  it('calls the words of Brother G120 a distance from the measured point, under G90 and G91', () => {
+    for (const mode of ['G90', 'G91']) {
+      const x = noteKeys(inspectReal('brother', `${mode} G54 G0 Z50.\nG120 X10. Y0. Z5. Q1`, 2), 'X10.');
+      expect(x, mode).toContain('note.axisMeasured');
+      expect(x, mode).not.toContain('note.axisVia');
+      expect(x, mode).not.toContain('note.axisMachine');
+    }
+  });
+
   it('keeps the incremental twin of a lathe and calls it no machine position either', () => {
     const u = noteKeys(inspectReal('fanuc-lathe', 'G0 X50. Z2.\nG28 U0. W0.', 2), 'U0.');
     expect(u).toContain('note.incrementalOf');

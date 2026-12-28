@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::block;
-use crate::code_entry::{params_of, CodeEntries, Sets};
+use crate::code_entry::{self, params_of, CodeEntries, Sets};
 use crate::data_entry::DataEntry;
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::geom;
@@ -47,9 +47,10 @@ const MAX_KEEP_DECIMALS: i64 = 4;
 const QUOTE_LENGTH: usize = 60;
 
 /// The order of the refusal reasons: a block gets the first one.
-const BLOCK_REASONS: [&str; 17] = [
+const BLOCK_REASONS: [&str; 18] = [
     "unknown-code",
     "machine-position",
+    "measured-position",
     "frame",
     "rotary-without-tcp",
     "other-way",
@@ -134,6 +135,10 @@ fn reason_text(reason: &str) -> (&'static str, Option<&'static str>) {
     match reason {
         "unknown-code" => ("under a code the database does not know", None),
         "machine-position" => ("machine position", Some("machine positions")),
+        "measured-position" => (
+            "point counted from a measured position",
+            Some("points counted from a measured position"),
+        ),
         "frame" => ("inside a frame", None),
         "rotary-without-tcp" => (
             "rotary move without tool centre point control",
@@ -219,6 +224,7 @@ fn short_text(reason: &str) -> &'static str {
     match reason {
         "unknown-code" => "a code the database does not know",
         "machine-position" => "a machine position",
+        "measured-position" => "a point counted from a measured position",
         "frame" => "inside a frame",
         "rotary-without-tcp" => "a rotary move without tool centre point control",
         "other-way" => "something else in force on another way through the program",
@@ -3374,6 +3380,19 @@ impl<'a> Run<'a> {
                 format!(
                     "written in another work coordinate system for this block ({}): what a shift of the program's coordinates does there cannot be judged",
                     system.code
+                ),
+            ));
+        }
+        let measured = codes
+            .iter()
+            .find(|entry| code_entry::measured_point_of(entry))
+            .filter(|_| interp.machine_system().is_none());
+        if let Some(entry) = measured {
+            return Some((
+                "measured-position",
+                format!(
+                    "{} counts from a measured point, not from the zero point, so a shift of the program does not apply to it",
+                    name_of(entry)
                 ),
             ));
         }

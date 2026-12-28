@@ -288,6 +288,7 @@ pub const REASONS: &[(&str, &[&str], &str)] = &[
     ("coordinate-shift", ALL_OPS, "this sets or shifts the coordinate system or writes offsets (a local shift, a coordinate set, a data setting that changes offsets); gEdit does not move the values it sets, so the positions after it would no longer match the moved path"),
     ("intermediate-point", ALL_OPS, "the return to the reference point goes through this absolute intermediate point, which the transform would move; write it as an incremental zero return or check it by hand"),
     ("machine-distance", TURNING, "a machine position written as a distance (under G91, or as U, V or W): the control takes no position from it, so gEdit cannot tell what the block does. Write it under G90, or turn the block by hand"),
+    ("measured-point", ALL_OPS, "a move to a point counted from a measured position: gEdit cannot tell whether the measured point moves with the path, or turns with it. Change this block by hand"),
     ("call", ALL_OPS, "a subprogram or macro call: the called program's positions are not in this document, so it cannot be moved with the rest"),
     ("jump", ALL_OPS, "a jump, a loop or a block that may be skipped reaches this block with another distance mode, plane, unit, frame or cycle than the program written above it has, or jumps to a block gEdit cannot find; gEdit cannot tell which one is in force"),
     ("expression", ALL_OPS, "a variable or a calculation in a word the transform has to change; gEdit only changes written numbers"),
@@ -330,6 +331,7 @@ pub const REASONS: &[(&str, &[&str], &str)] = &[
 /// The information rows: the block is left as written and the run still writes.
 pub const INFO: &[(&str, &[&str], &str)] = &[
     ("machine-position", ALL_OPS, "a position in machine coordinates or an incremental return to the reference point; left as written"),
+    ("measured-position", ALL_OPS, "a point counted from a measured position, not from the zero point; left as written"),
     ("word-left", &["translate"], "a word gEdit cannot place; left as written (a shift does not change angles or lengths)"),
     ("rounded", &["rotate", "mirror"], "rounded to the word's decimals or to whole increments"),
     ("blank", &["rotate", "mirror"], "the workpiece blank is left as written: it only sets the blank the control's graphics show. Check it there"),
@@ -5132,7 +5134,9 @@ pub fn refusals_in<'a>(
         if change != Some(false) {
             let through = block.machine_entries.iter().any(|e| !params(e).is_empty());
             add(
-                if through {
+                if code_entry::measured_point_of(block.machine_entries[0]) {
+                    "measured-point"
+                } else if through {
                     "intermediate-point"
                 } else {
                     "machine-distance"
@@ -5580,7 +5584,11 @@ pub fn notes_in<'a>(
     {
         out.push(Refusal::new(
             line,
-            "machine-position",
+            if code_entry::measured_point_of(block.machine_entries[0]) {
+                "measured-position"
+            } else {
+                "machine-position"
+            },
             &block.written(),
             &modal::py_str(block.machine_entries[0].get("code")),
         ));

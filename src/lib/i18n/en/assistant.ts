@@ -53,6 +53,7 @@ export default {
     /** `G50 X100.`: the axis word is a value for the code, not a place to move to. */
     data: 'a value for {code}, not a position',
     machineCoordinates: 'machine coordinates ({code})',
+    measuredPoint: 'distance from a measured point ({code})',
     /** `U` on a lathe. */
     incrementalOf: 'incremental {axis}',
     incremental: 'incremental',

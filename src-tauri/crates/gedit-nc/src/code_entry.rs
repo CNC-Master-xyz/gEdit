@@ -171,6 +171,9 @@ pub struct CodeEntry<'c> {
     /// `builderDatum`: the positions of the block count from a point the machine builder sets,
     /// and not from the machine datum (Heidenhain `M92`).
     pub builder_datum: bool,
+    /// `measuredPoint`: the axis words of the block count from a position a measurement has
+    /// stored (Brother `G120`), and not from the machine datum.
+    pub measured_point: bool,
     /// `tappingElsewhere`: the code taps on other controls of the family.
     pub tapping_elsewhere: bool,
     /// `pitchFeed`, `tapping` or `pitchFeedAmbiguous` by their truth value: the cycle
@@ -226,6 +229,7 @@ impl<'c> CodeEntry<'c> {
             own_spindle: None,
             acts_at_definition: false,
             builder_datum: false,
+            measured_point: false,
             tapping_elsewhere: false,
             threads_truthy: false,
             expand: None,
@@ -278,6 +282,7 @@ impl<'c> CodeEntry<'c> {
                 "ownSpindle" => read.own_spindle = one_of(value, &["starts", "orients"]),
                 "actsAtDefinition" => read.acts_at_definition = value.is_true(),
                 "builderDatum" => read.builder_datum = value.is_true(),
+                "measuredPoint" => read.measured_point = value.is_true(),
                 "tappingElsewhere" => read.tapping_elsewhere = value.is_true(),
                 "expand" => read.expand = expand_of(json),
                 _ => {}
@@ -329,6 +334,11 @@ pub fn axis_words_of(entry: &Json) -> Option<&str> {
         return Some("data");
     }
     one_of(entry.get("axisWords"), &["data", "machine"])
+}
+
+/// [`CodeEntry::measured_point`] of an entry that is not read into code entries.
+pub fn measured_point_of(entry: &Json) -> bool {
+    entry.get("measuredPoint").is_true()
 }
 
 /// [`CodeEntry::expand`] of an entry that is not read into code entries.

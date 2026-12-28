@@ -475,6 +475,8 @@ export function reasonLabel(reason: string): string {
       return t('backplot.reason.startUnknown');
     case 'machine-position':
       return t('backplot.reason.machinePosition');
+    case 'measured-position':
+      return t('backplot.reason.measuredPosition');
     case 'motion-unknown':
       return t('backplot.reason.motionUnknown');
     case 'axis-unknown':

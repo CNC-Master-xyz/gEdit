@@ -63,6 +63,11 @@ pub const REASON_TEXT: &[(&str, &str, &str)] = &[
         "absolute intermediate points of a return",
     ),
     (
+        "measured-point",
+        "move to a point counted from a measured position",
+        "moves to a point counted from a measured position",
+    ),
+    (
         "call",
         "subprogram or macro call",
         "subprogram or macro calls",
@@ -223,6 +228,11 @@ pub const INFO_TEXT: &[(&str, &str, &str)] = &[
         "machine-position",
         "position in machine coordinates",
         "positions in machine coordinates",
+    ),
+    (
+        "measured-position",
+        "point counted from a measured position",
+        "points counted from a measured position",
     ),
     (
         "word-left",
@@ -3066,7 +3076,7 @@ fn info_words(key: &str) -> (&'static str, &'static str) {
 
 fn info_sentence(info: &HashMap<String, i64>) -> Option<String> {
     let get = |key: &str| info.get(key).copied().unwrap_or(0);
-    let blocks = get("return") + get("machine-position");
+    let blocks = get("return") + get("machine-position") + get("measured-position");
     let words = get("word-left") + get("cycle-r-left") + get("extra-axis");
     if blocks == 0 && words == 0 {
         return None;
@@ -3081,6 +3091,7 @@ fn info_sentence(info: &HashMap<String, i64>) -> Option<String> {
     let parts: Vec<String> = [
         "return",
         "machine-position",
+        "measured-position",
         "word-left",
         "cycle-r-left",
         "extra-axis",

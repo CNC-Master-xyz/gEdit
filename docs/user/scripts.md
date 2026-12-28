@@ -869,6 +869,7 @@ findings under the table say which and why, once per kind:
   radius shorter than half the chord, an Okuma arc by radius `L`).
 - A **code the database does not know** under the move letter, because it may hide a
   machine position or a frame.
+- A **move to a point counted from a measured position** (Brother `G120`).
 
 Klartext polar moves are worked out from the pole `CC`; with no pole, or no radius or angle
 to start from, they are not resolved. Blocks whose words are values and not positions
@@ -1385,6 +1386,7 @@ per refused block, with the block as written and the reason in plain words.
 
 - **A machine position**: `G53`, `G28`, `G30`, `M91`, `M92`, `SUPA`. A place on the
   machine, not on the part.
+- **A point counted from a measured position**: Brother `G120`.
 - **Inside a frame**: a tilted plane, a rotation, a mirror, a scaling, polar coordinates
   (`G16`), `CYCLE800`, `G68`, and on a Sinumerik also `ROTS`, `AROTS` and `CROTS` (a rotation
   by solid angles), `TOFRAME` and `TOROT` with their `X`, `Y` and `Z` forms (the coordinate
@@ -1818,6 +1820,7 @@ words some of them in its own terms, for example for a cycle call with a positio
 | All three | `coordinate-shift` | This block sets or shifts the coordinate system: a local shift, a coordinate set, a data setting, or a write into a system variable. The positions after it are in another system, and gEdit cannot tell which. |
 | All three | `intermediate-point` | The return to the reference point goes through this absolute intermediate point, which the transform would move; write it as an incremental zero return or check it by hand. |
 | Rotate and mirror | `machine-distance` | A machine position written as a distance (under `G91`, or as `U`, `V` or `W`): the control takes no position from it, so gEdit cannot tell what the block does. Write it under `G90`, or turn the block by hand. |
+| All three | `measured-point` | A move to a point counted from a measured position (Brother `G120`): gEdit cannot tell whether the measured point moves with the path, or turns with it. Change this block by hand. |
 | Rotate and mirror | `rotary-word` | A rotary axis moves to an angle other than 0 here, or stands at one; turning or mirroring the path would need its angle changed too, which gEdit does not do. |
 | Translate | `rotary-turned` | A rotary axis stands turned here and tool centre point control is off, so a shift of the program is not a shift of these machine axes. |
 | Rotate and mirror | `shift-increment` | An incremental move along an axis the program has not written absolutely since the zero point was shifted or the work offset changed (`TRANS`, `ATRANS`, `G54` to `G57`, `G500`); with the control's setting `SD42440` at 1 such a move also travels the change of the shift, which a turn or a mirror cannot carry over. Write the axis absolutely first. |

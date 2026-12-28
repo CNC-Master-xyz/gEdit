@@ -22,7 +22,7 @@ use std::f64::consts::PI;
 use std::rc::Rc;
 
 use crate::brother_blocks;
-use crate::code_entry::{CodeEntries, Sets};
+use crate::code_entry::{self, CodeEntries, Sets};
 use crate::cycles::{self, CycleRefusal, Hole, HoleMove, PeckValues};
 use crate::data_entry;
 use crate::decimal::{Context, Decimal, Rounding};
@@ -1263,20 +1263,21 @@ impl<'a, 'p> Walk<'a, 'p> {
             return Ok(());
         }
         if kind == "machine" {
-            let code = entries
+            let away = entries
                 .iter()
-                .find(|e| modal::axis_words_of(e) == Some("machine"))
-                .map(|e| py_str(e.get("code")))
-                .unwrap_or_default();
+                .find(|e| modal::axis_words_of(e) == Some("machine"));
+            let code = away.map(|e| py_str(e.get("code"))).unwrap_or_default();
             let named = if code.is_empty() {
                 String::new()
             } else {
                 format!(" ({})", code)
             };
-            return skip(
-                "position-unknown",
-                format!("a move to a machine position{}", named),
-            );
+            let place = if away.is_some_and(|e| code_entry::measured_point_of(e)) {
+                "a point counted from a measured position"
+            } else {
+                "a machine position"
+            };
+            return skip("position-unknown", format!("a move to {}{}", place, named));
         }
         if kind == "frame" || kind == "unknown-code" {
             return skip(

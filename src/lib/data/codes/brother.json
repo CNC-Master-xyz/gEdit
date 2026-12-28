@@ -4965,6 +4965,7 @@
       "code": "G120",
       "group": "nonmodal",
       "axisWords": "machine",
+      "measuredPoint": true,
       "conflicts": [
         "radiusComp",
         "frame:frame",

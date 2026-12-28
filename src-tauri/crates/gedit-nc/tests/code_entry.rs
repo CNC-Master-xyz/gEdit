@@ -261,7 +261,7 @@ type Flag = fn(&CodeEntry) -> bool;
 
 #[test]
 fn every_flag_counts_only_when_true() {
-    let flags: [(&str, Flag); 10] = [
+    let flags: [(&str, Flag); 11] = [
         ("modal", |read| read.modal),
         ("wordsAreData", |read| read.words_are_data),
         ("mayStopShort", |read| read.may_stop_short),
@@ -272,6 +272,7 @@ fn every_flag_counts_only_when_true() {
         ("tappingElsewhere", |read| read.tapping_elsewhere),
         ("actsAtDefinition", |read| read.acts_at_definition),
         ("builderDatum", |read| read.builder_datum),
+        ("measuredPoint", |read| read.measured_point),
     ];
     for (member, flag) in flags {
         assert!(flag(&CodeEntry::read(&with(member, "true"))), "{}", member);
@@ -404,6 +405,11 @@ fn axis_words_are_data_machine_or_none() {
     );
     let lent = json(r#"{"axisWords": "machine"}"#);
     assert_eq!(gedit_nc::code_entry::axis_words_of(&lent), Some("machine"));
+    // The measured point (Brother `G120`) is a mark beside it, read the same from a lent entry.
+    assert!(!gedit_nc::code_entry::measured_point_of(&lent));
+    let lent = json(r#"{"axisWords": "machine", "measuredPoint": true}"#);
+    assert_eq!(gedit_nc::code_entry::axis_words_of(&lent), Some("machine"));
+    assert!(gedit_nc::code_entry::measured_point_of(&lent));
 }
 
 // -- the program number and the parameters ------------------------------------------
@@ -668,7 +674,7 @@ fn translate_latches_a_modal_macro_call_and_asks_nothing_in_force() {
 // -- the rule: commands read the code data here ---------------------------------------
 
 /// The data marks of an entry. Read in `src/code_entry.rs` only.
-const MARKS: [&str; 21] = [
+const MARKS: [&str; 22] = [
     "sets",
     "call",
     "programNumber",
@@ -688,6 +694,7 @@ const MARKS: [&str; 21] = [
     "ownSpindle",
     "actsAtDefinition",
     "builderDatum",
+    "measuredPoint",
     "expand",
     "arcCount",
 ];
