@@ -1460,6 +1460,72 @@ fn a_feed_that_is_not_the_same_on_every_way_is_refused() {
 }
 
 #[test]
+fn a_jump_back_to_a_block_number_brings_the_feed_it_has() {
+    let drill = "G81 X5. Y5. Z-5. R2.";
+    let head = [HEAD, "G0 X0. Y0. Z10. S1000 M3", "F100."];
+    let back = "IF[#1LT3]GOTO100";
+    for dialect in [FANUC, HAAS] {
+        // `F100.` above the loop is the only feed.
+        let mut program = head.to_vec();
+        program.extend(["N100 G0 X3. Y3. Z10.", drill, "X10.", "G80", back, "M30"]);
+        let answer = expand(dialect, &program, None);
+        assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
+        // Another one is written in the loop, or can be.
+        for feed in ["F150.", "/F150."] {
+            let mut program = head.to_vec();
+            program.extend(["N100 G0 X3. Y3. Z10.", drill, "G80", feed, back, "M30"]);
+            expand(dialect, &program, None).refused(&["5 start-unknown"]);
+        }
+        // Another one between the jump and its block does not come back with it.
+        let mut program = head.to_vec();
+        program.extend(["F150.", "N100 G0 X3. Y3. Z10.", drill, "G80", "F100."]);
+        program.extend([back, "M30"]);
+        expand(dialect, &program, None).refused(&["6 start-unknown"]);
+    }
+}
+
+/// An operation with the skip mark on every line leaves no cycle on, whether it runs or not.
+#[test]
+fn an_optional_operation_ends_its_cycle_in_both_positions_of_the_switch() {
+    let on = "MCALL CYCLE81(10,0,2,-5)";
+    let next = [on, "X20", "MCALL"];
+    let select = |above: &[&str]| {
+        let mut body = above.to_vec();
+        body.extend(next);
+        let program = below_a_sinumerik_head(&body);
+        let first = program.len() - 2;
+        (
+            expand(SINUMERIK, &program, Some((first, program.len()))),
+            format!("{} start-unknown", first),
+        )
+    };
+    let start = "/MCALL CYCLE81(10,0,2,-5)";
+    let (answer, _) = select(&["F100", start, "/X10", "/MCALL", "G0 X1 Y1 Z10"]);
+    assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
+    for above in [
+        // The level of the mark is another switch.
+        vec!["F100", start, "/X10", "/1 MCALL", "G0 X1 Y1 Z10"],
+        // The cycle is on without the switch.
+        vec!["F100", on, "X10", "/MCALL", "G0 X1 Y1 Z10"],
+        vec!["F100", on, start, "/X10", "/MCALL", "G0 X1 Y1 Z10"],
+        // A jump over the start or the end of the operation.
+        vec![
+            "F100",
+            "MCALL CYCLE81(10,0,2,-5)",
+            "IF R1>0 GOTOF LAB1",
+            "MCALL",
+            start,
+            "LAB1:",
+            "/MCALL",
+            "G0 X1 Y1 Z10",
+        ],
+    ] {
+        let (answer, wanted) = select(&above);
+        answer.refused(&[&wanted]);
+    }
+}
+
+#[test]
 fn a_mode_written_back_behind_a_cycle_has_to_be_the_same_on_every_way() {
     // `CYCLE85` names its feeds itself, and the control goes on with the feed before it.
     let ream = "CYCLE85(10,0,2,-15,,0.5,100,200)";

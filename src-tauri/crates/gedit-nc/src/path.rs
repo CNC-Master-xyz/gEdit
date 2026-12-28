@@ -395,6 +395,15 @@ pub const WAY_MODES: [&str; 6] = [
     "radius compensation",
 ];
 type WayModes = [String; WAY_MODES.len()];
+
+/// What is in force after a line, for a jump back to the line below it.
+#[derive(Clone, Debug, PartialEq)]
+struct WayLine {
+    modes: WayModes,
+    motion: Option<String>,
+    feed: Option<String>,
+}
+
 /// The place of the drilling cycle in [`WAY_MODES`].
 pub const CYCLE_MODE: usize = 3;
 /// The place of the return level in [`WAY_MODES`].
@@ -407,6 +416,9 @@ struct Drill {
     data: String,
     /// Where the tool stood before a block that can be skipped.
     skipped: Option<Stand>,
+    /// The skip mark of the lines the cycle in force was started by, with none on before them:
+    /// where they are skipped, a line with the same mark ends nothing.
+    optional: Option<String>,
 }
 
 /// What a block writes that holds with the skip switch off only: all of it (`/X10. F50.`), or
@@ -1434,7 +1446,7 @@ pub struct Flow<'a> {
     carry: Vec<(&'a Json, String, Kind)>,
     ways: Ways,
     /// The modes and the line they have been in force since.
-    mode_lines: Vec<(i64, WayModes)>,
+    mode_lines: Vec<(i64, WayLine)>,
 }
 
 /// A rule of [`Flow::locals`].
@@ -1973,7 +1985,15 @@ impl<'a> PathTracker<'a> {
         let mut unsure = (*self.flow.unsure).clone();
         unsure.extend(axes.iter().cloned());
         self.flow.unsure = Rc::new(unsure);
+        self.meet();
         self.flow.ways.add(ways);
+    }
+
+    /// Another way comes to this place: which cycle is on on it is not known by the skip marks.
+    fn meet(&mut self) {
+        if let Some(held) = &mut self.drill {
+            held.optional = None;
+        }
     }
 
     /// Whether `text` may send the program to another of its blocks.
@@ -2086,6 +2106,23 @@ impl<'a> PathTracker<'a> {
         })
     }
 
+    /// The block writes a code that starts, defines, calls or ends a cycle.
+    fn writes_cycle(&self, step: &Step<'a>) -> bool {
+        let entries = &self.entries;
+        step.entries
+            .iter()
+            .any(|(entry, _, _)| !entries.of(entry).sets.get("cycle").is_null())
+    }
+
+    fn way_line(&self) -> WayLine {
+        let interp = &self.interp;
+        WayLine {
+            modes: self.way_modes(),
+            motion: interp.group_code("motion").map(str::to_string),
+            feed: interp.feed().map(|feed| feed.value_text.clone()),
+        }
+    }
+
     fn way_modes(&self) -> WayModes {
         let interp = &self.interp;
         let of_group = |key: &str| {
@@ -2126,6 +2163,7 @@ impl<'a> PathTracker<'a> {
                 out.running = out.running.or(there.running);
             }
         }
+        self.meet();
         self.flow.ways.add(&out);
         out
     }
@@ -4960,12 +4998,7 @@ impl<'a> PathTracker<'a> {
                 self.merge_levels(&skipped);
             }
             unwritten.extend(skipped.unwritten.iter().cloned());
-            if self.drill.is_some() && self.running().is_none() {
-                let there = skipped.at.as_ref().and_then(|at| at.running);
-                // `G80 /X5.`: the cycle ends on both ways.
-                let there = there.filter(|on| !self.ends_running(step, *on));
-                self.flow.ways.running = self.flow.ways.running.or(there);
-            }
+            self.skipped_cycle(step, skipped.at.as_ref().and_then(|at| at.running));
             if self.drill.is_some() {
                 // Cycle data that can be skipped is refused where it stands, but not above a
                 // selection, nor a `G80` with no cycle on: `/G80 G0 Z20.` leaves another level.
@@ -5033,6 +5066,38 @@ impl<'a> PathTracker<'a> {
         step.flow = events;
     }
 
+    /// The cycle in force after a line that can be skipped; `there` is the one before it.
+    fn skipped_cycle(&mut self, step: &Step<'a>, there: Option<Running>) {
+        // `G80 /X5.`: the cycle ends on both ways.
+        let there = there.filter(|on| !self.ends_running(step, *on));
+        let here = self.running();
+        let writes = self.writes_cycle(step);
+        let Some(held) = &mut self.drill else {
+            return;
+        };
+        let mark: String = step
+            .tokens
+            .iter()
+            .filter(|token| token.kind == Kind::Skip)
+            .map(|token| token.text.trim())
+            .collect();
+        let same = held.optional.as_ref() == Some(&mark);
+        match (there, here) {
+            // `/MCALL CYCLE81(...)`, `/X10`, `/MCALL`: none is on behind them, skipped or not.
+            (Some(_), None) if same => held.optional = None,
+            (Some(_), None) => {
+                held.optional = None;
+                self.flow.ways.running = self.flow.ways.running.or(there);
+            }
+            (None, Some(_)) => {
+                let alone = self.flow.ways.running.is_none() && !mark.is_empty();
+                held.optional = alone.then_some(mark);
+            }
+            (Some(_), Some(_)) if !same && writes => held.optional = None,
+            _ => {}
+        }
+    }
+
     /// What of the ways to the block holds after it, and what the block itself starts from
     /// ([`Step::ways`]).
     fn ways_after(&mut self, step: &mut Step<'a>, line: i64) {
@@ -5058,6 +5123,9 @@ impl<'a> PathTracker<'a> {
             let fed = self.interp.feed().is_some_and(|feed| feed.line == line);
             self.flow.ways.motion_varies &= !moves;
             self.flow.ways.feed_varies &= !fed || words;
+            if self.writes_cycle(step) || self.running().is_none() {
+                self.meet();
+            }
         }
         step.ways = self.flow.ways.clone();
         self.flow.ways.motion = false;
@@ -5104,11 +5172,12 @@ impl<'a> PathTracker<'a> {
                 self.flow.ways.modes.remove(&CYCLE_MODE);
             }
         }
-        if !step.entries.is_empty() && (self.flow.jumps || !self.flow.locals.is_empty()) {
-            let modes = self.way_modes();
+        let fed = self.interp.feed().is_some_and(|feed| feed.line == line);
+        if (!step.entries.is_empty() || fed) && (self.flow.jumps || !self.flow.locals.is_empty()) {
+            let now = self.way_line();
             let log = &mut self.flow.mode_lines;
-            if log.last().is_none_or(|(_, last)| *last != modes) {
-                log.push((line, modes));
+            if log.last().is_none_or(|(_, last)| *last != now) {
+                log.push((line, now));
             }
         }
         // The block's own codes count for the block.
@@ -5125,17 +5194,20 @@ impl<'a> PathTracker<'a> {
         if self.drill.is_none() {
             return Ways::default();
         }
-        let here = self.way_modes();
+        let here = self.way_line();
         let log = &self.flow.mode_lines;
         let there = log.iter().rev().find(|(line, _)| *line < at);
+        let there = there.map(|(_, there)| there);
+        let varies = &self.flow.ways;
         Ways {
             motion: true,
             feed: true,
-            motion_varies: true,
-            feed_varies: true,
+            motion_varies: varies.motion_varies
+                || there.is_none_or(|there| here.motion != there.motion),
+            feed_varies: varies.feed_varies || there.is_none_or(|there| here.feed != there.feed),
             level: true,
             modes: match there {
-                Some((_, there)) => differing(&here, there),
+                Some(there) => differing(&here.modes, &there.modes),
                 None => (0..WAY_MODES.len()).collect(),
             },
             running: self.running(),

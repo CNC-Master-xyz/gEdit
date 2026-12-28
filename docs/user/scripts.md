@@ -1046,7 +1046,8 @@ Left empty, the values are read in the units of the program.
 - **A cycle below one that is not ended on every way** (`start-unknown`): the `G80`, the motion
   code or the `MCALL` that ends the cycle above the selection has a `/`, or a jump passes it. Where
   it does not run, that cycle is still on. Write the `G80` or `MCALL` again on a line that always
-  runs.
+  runs. An operation with the same `/` on every line, from the cycle to its `/G80` or `/MCALL`, is
+  fine: it is skipped as a whole. Do not turn the switch while it runs.
 - **A block skip (`/`)** on the block that starts the cycle, on a line that holds cycle data (a
   definition, a Fanuc drilling-data line), on a cancel or return mode while a cycle is in force,
   or on a block that gets the motion code or the feed back from the cycle. Written out, the plain
