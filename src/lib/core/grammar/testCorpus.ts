@@ -221,6 +221,16 @@ export const DIALECTS: Dialect[] = (
         '/1 /3 DEF INT A',
         'DEF INT',
         'DEF',
+        // 5d-66: a block that begins with packed words and ends in an `=` word.
+        'G2X10Y20CR=15',
+        'N10G1X10Y20RND=2',
+        'G1X10Y=R1',
+        'G1X=10F300',
+        'G0X10Y20SPOS=90',
+        'G1X10.5Y20CHF=2F300',
+        'G1X10FA[Z]=100',
+        'AB12=5',
+        'X1=100Y2=3',
       ],
     ],
     [

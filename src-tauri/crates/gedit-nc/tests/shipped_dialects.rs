@@ -1921,3 +1921,47 @@ fn an_operator_written_against_a_number_starts_no_word() {
         assert_eq!(answer.text(), program.join("\n"), "{dialect}");
     }
 }
+
+/// A name on this control begins with two letters or underscores, so `X10Y20CR` in `G2X10Y20CR=15`
+/// is none: it is the words `X10`, `Y20` and `CR=15`, which move and turn with their block.
+#[test]
+fn a_block_of_packed_words_that_ends_in_an_equals_word_is_read() {
+    let program = |line| ["G17 G90 G54", "G0 X0 Y0 Z10", line, "G1 X50 Y60"];
+    let up = [("dy", Json::Int(1))];
+    for (line, moved) in [
+        ("G2X10Y20CR=15", "G2X10Y21CR=15"),
+        ("N10G2X10Y20CR=15", "N10G2X10Y21CR=15"),
+        ("X10Y20CR=15", "X10Y21CR=15"),
+        ("G1X10Y20RND=2", "G1X10Y21RND=2"),
+        ("G1X10Y20CHF=2F300", "G1X10Y21CHF=2F300"),
+        ("G0X10Y20SPOS=90", "G0X10Y21SPOS=90"),
+        ("G1Y=10F300", "G1Y=11F300"),
+    ] {
+        for dialect in [SINUMERIK, "sinumerik"] {
+            let answer = run("translate", dialect, &up, &program(line), None);
+            answer.wrote(&["G17 G90 G54", "G0 X0 Y1 Z10", moved, "G1 X50 Y61"]);
+        }
+    }
+    // A position by a variable is a formula, which Translate refuses.
+    let formula = run("translate", SINUMERIK, &up, &program("G1X10Y=R1"), None);
+    formula.refused(&["3 expression"]);
+
+    let turned = run("mirror", SINUMERIK, &[], &program("G2X10Y20CR=15"), None);
+    turned.wrote(&[
+        "G17 G90 G54",
+        "G0 X0 Y0 Z10",
+        "G3X-10Y20CR=15",
+        "G1 X-50 Y60",
+    ]);
+    let one_block = ["G17 G90 G54", "G2X80Y90CR=15"];
+    assert_eq!(range(SINUMERIK, &one_block, "Y"), "90 90");
+    let half = [("percent", Json::Int(50))];
+    let feed = ["G94", "G1X=10F300"];
+    run("scale_feed", SINUMERIK, &half, &feed, None).wrote(&["G94", "G1X=10F150"]);
+
+    // An address with its number, and a name of the program, are one name as before.
+    for line in ["AB12=5", "MA1=3", "R1=5", "X1=100"] {
+        let answer = run("translate", SINUMERIK, &up, &["G90", line], None);
+        assert_eq!(answer.text(), format!("G90\n{line}"));
+    }
+}

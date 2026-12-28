@@ -153,9 +153,10 @@ const ASSIGNMENT_GUARD = '(?=[A-Za-z_][A-Za-z0-9_]{0,63}\\s*=(?!=))';
  * An identifier with the bracket index of an indexed assignment (`LIMS[2]=1800`,
  * `S[SPI]=300`, `FA[X]=200`), up to the `=` and not including it: the tokenizer's
  * `syntax.assignmentIndex` shape, one `word` whose address is the identifier. The text of the
- * index is bounded and holds no closing bracket, so a long line stays linear.
+ * index is bounded and holds no closing bracket, so a long line stays linear. It is the guard
+ * in front of the profile's own pattern, like `ASSIGNMENT_GUARD`.
  */
-const INDEXED_ASSIGNMENT = `[A-Za-z_][A-Za-z0-9_]{0,63}\\[[^\\]]{1,63}\\]${ASSIGNED}`;
+const INDEXED_ASSIGNMENT = `(?=[A-Za-z_][A-Za-z0-9_]{0,63}\\[[^\\]]{1,63}\\]${ASSIGNED})`;
 
 /** The operators of more than one character, which have to be tried before the single ones. */
 const LONG_OPERATORS: readonly string[] = ['==', '<>', '<=', '>=', '<<'];
@@ -477,7 +478,11 @@ function build(p: Profile, db: CodeDb): { rules: GrammarRule[]; states: Record<s
     // in the tokenizer, and a keyword here for the same reason as any other assignment word
     // the dialect has no plain address for — `S[2]=500` drives spindle 2 and must not look
     // like the speed of the block, `LIMS[2]=1800` is a clamp of spindle 2.
-    if (p.syntax?.assignmentIndex === true) rules.push([INDEXED_ASSIGNMENT, 'keyword']);
+    // The name is the profile's: in `X10FA[Z]=100` the `X10` is a word of its own (5d-66).
+    if (p.syntax?.assignmentIndex === true) {
+      const name = assignment.endsWith(ASSIGNED) ? assignment.slice(0, -ASSIGNED.length) : '[A-Za-z_][A-Za-z0-9_]{0,63}';
+      rules.push([`${INDEXED_ASSIGNMENT}(?:${name})\\[[^\\]]{1,63}\\]`, 'keyword']);
+    }
     // The built-in pattern already ends in that check; a derived one may not.
     rules.push([`${ASSIGNMENT_GUARD}(?:${assignment})${assignment.endsWith(ASSIGNED) ? '' : ASSIGNED}`, 'keyword']);
   }

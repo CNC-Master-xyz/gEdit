@@ -178,6 +178,32 @@ describe('a word behind an `=` word without a blank (5d-09, 5d-58)', () => {
   });
 });
 
+describe('packed words in front of an `=` word on Sinumerik (5d-66)', () => {
+  // 840D sl, SW 4.92: a number behind one letter is its value (p. 51), and the name of a
+  // variable begins with two letters or underscores (p. 406), so `X10Y20CR` is no name.
+  const texts = (line: string): string[] => tokenizeLine(line, sinumerikMill).tokens.map((t) => t.text);
+
+  it.each([
+    ['G2X10Y20CR=15', ['G2', 'X10', 'Y20', 'CR=15']],
+    ['N10G2X10Y20CR=15', ['N10', 'G2', 'X10', 'Y20', 'CR=15']],
+    ['X10Y20CR=15', ['X10', 'Y20', 'CR=15']],
+    ['G1X10Y20RND=2', ['G1', 'X10', 'Y20', 'RND=2']],
+    ['G1X10Y20CHF=2F300', ['G1', 'X10', 'Y20', 'CHF=2', 'F300']],
+    ['G1X10Y=R1', ['G1', 'X10', 'Y=R1']],
+    ['G1X=10F300', ['G1', 'X=10', 'F300']],
+    ['G0X10Y20SPOS=90', ['G0', 'X10', 'Y20', 'SPOS=90']],
+    ['G0X10S2=500', ['G0', 'X10', 'S2=500']],
+    ['G1X10FA[Z]=100', ['G1', 'X10', 'FA[Z]=100']],
+  ])('%s', (line, want) => {
+    expect(texts(line)).toEqual(want);
+  });
+
+  it.each(['AB12=5', 'R1=5', 'X1=100', 'MA1=3', 'XNOW10Y=5', '_A1B=2', 'LIMS[2]=1800', 'S2[1]=5'])('%s stays one name', (line) => {
+    const tokens = texts(line);
+    expect(tokens[0]).toBe(line.startsWith('R') ? 'R1' : line);
+  });
+});
+
 describe('block numbers', () => {
   it('reads the N-prefix form, with or without a space and with leading zeros', () => {
     expect(blockNumberOf('N10G0', fanuc)).toEqual({ value: 10, text: '10', start: 0, end: 3 });
