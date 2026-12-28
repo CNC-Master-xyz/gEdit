@@ -208,6 +208,51 @@ describe('a word behind an `=` word without a blank (5d-09, 5d-58)', () => {
     expect(tokenizeLine('X=[1]AND3', okuma).tokens[0].value ?? null).toBeNull();
   });
 
+  // 5d-72: blanks may stand in a formula (840D sl, SW 4.94 p. 442, 444; Okuma MG33-018-R11 p. 209).
+  it.each([
+    ['X=10 * 3 Y5', sinumerik, ['X=10 * 3', 'Y5']],
+    ['F=300 + 50', sinumerik, ['F=300 + 50']],
+    ['X=10 DIV 3 Y=10 MOD R1', sinumerik, ['X=10 DIV 3', 'Y=10 MOD R1']],
+    ['X=10 b_and 3 Z5', sinumerik, ['X=10 b_and 3', 'Z5']],
+    ['X=10 -5 Z=10* 3', sinumerik, ['X=10 -5', 'Z=10* 3']],
+    ['X = 10 / R1F300', sinumerik, ['X = 10 / R1', 'F300']],
+    ['X=(10 + 5) * 2 Z5', sinumerik, ['X=(10 + 5) * 2', 'Z5']],
+    ['X=R1*(5 + R2)F300', sinumerik, ['X=R1*(5 + R2)', 'F300']],
+    ['X=SIN(30) * 10 Z5', sinumerik, ['X=SIN(30) * 10', 'Z5']],
+    ["X=10 + 'B101' + LAENGE", sinumerik, ["X=10 + 'B101' + LAENGE"]],
+    ['POS[Z]=40 + $AA_IM[X] Y5', sinumerik, ['POS[Z]=40 + $AA_IM[X]', 'Y5']],
+    ['Z= - 10 X5', sinumerik, ['Z= - 10', 'X5']],
+    ['X = 12.3 + VC1 Y5', okumaMill, ['X = 12.3 + VC1', 'Y5']],
+    ['X=[V1 + 5] * 2 Z5', okuma, ['X=[V1 + 5] * 2', 'Z5']],
+    ['X1=10 + P1 Y1=P1 ** 2', fagor, ['X1=10 + P1', 'Y1=P1 ** 2']],
+    // An operator with nothing behind it that belongs to a formula: the value is no number.
+    ['X=10 + Y5', sinumerik, ['X=10 +', 'Y5']],
+    ['X=10 * ;A', sinumerik, ['X=10 *', ';A']],
+  ] as const)('%s keeps its formula together', (line, cp, want) => {
+    expect(texts(line, cp).filter((text) => text.trim() !== '')).toEqual(want);
+    expect(tokenizeLine(line, cp).tokens[0].value ?? null).toBeNull();
+  });
+
+  it('ends a value where no operator with an operand follows', () => {
+    for (const [line, cp, first] of [
+      ['X=10 Y5', sinumerik, 'X=10'],
+      ['X=10 G1 Z5', sinumerik, 'X=10'],
+      ['X=10 M8', sinumerik, 'X=10'],
+      ['X=10 ;* 3', sinumerik, 'X=10'],
+      ['X=10 DIV', sinumerik, 'X=10'],
+      ['X=10 MOD=5', sinumerik, 'X=10'],
+      ['X=10 ORIWKS', sinumerik, 'X=10'],
+      // A skip mark can stand in front of a word.
+      ['X=10 /Z5', okuma, 'X=10'],
+      ['X=10 /Z=5', okuma, 'X=10'],
+      ['X=10 (A) Z5', okuma, 'X=10'],
+    ] as const) {
+      const [token] = tokenizeLine(line, cp).tokens;
+      expect(token.text, line).toBe(first);
+      expect(token.value?.raw, line).toBe('10');
+    }
+  });
+
   it('keeps a value with blanks in its bracket as it was', () => {
     expect(texts('X=[1 + 2]M8', okuma)[0]).toBe(texts('X=[1 + 2]', okuma)[0]);
   });

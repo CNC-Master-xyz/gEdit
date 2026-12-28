@@ -2448,6 +2448,74 @@ fn a_formula_with_blanks_is_no_word_behind_the_variable() {
     }
 }
 
+/// Blanks may stand in a formula (5d-72): `X=10 * 3` is no X10, so no command changes the first
+/// number of it, and every command says so.
+#[test]
+fn a_formula_with_blanks_behind_an_address_is_one_value() {
+    let half = [("percent", Json::Int(50))];
+    for (dialect, start) in [
+        (SINUMERIK, "G94"),
+        ("okuma-osp-mill", "G94"),
+        (OKUMA, "G95"),
+    ] {
+        for (command, program) in [
+            ("scale_feed", [start, "G1 F=300 + 50"]),
+            ("scale_speed", ["G97", "S=1000 * 2"]),
+        ] {
+            let answer = run(command, dialect, &half, &program, None);
+            assert_eq!(answer.text(), program.join("\n"), "{dialect}");
+            let said = answer.payload.get("findings").dump();
+            assert!(said.contains("is not a plain number"), "{dialect}: {said}");
+        }
+        let moved = add(dialect, &["F"], &[start, "G1 F=300 + 50"], None);
+        moved.refused(&["2 expression"]);
+    }
+    let shift = |axis: &'static str| ("translate", vec![(axis, Json::Int(1))]);
+    let turn = ("rotate", vec![("angle", Json::Int(90))]);
+    for formula in [
+        "10 * 3",
+        "10 DIV 3",
+        "10 + R1",
+        "10 -5",
+        "10* 3",
+        "10 B_AND 3",
+        "(10 + 5) * 2",
+    ] {
+        let line = format!("X={formula} Y={formula} Z={formula}");
+        let program = ["G90 G17", "G0 X0 Y0 Z10", &line, "X5 Y5 Z5"];
+        for (command, params) in [shift("dx"), shift("dz"), turn.clone(), ("mirror", vec![])] {
+            let answer = run(command, SINUMERIK, &params, &program, None);
+            answer.refused(&["3 expression"]);
+        }
+        let moved = add(SINUMERIK, &["Z"], &program, None);
+        moved.wrote(&["G90 G17", "G0 X0 Y0 Z15", &line, "X5 Y5 Z10"]);
+        assert_eq!(moved.findings(), ["3 expression"], "{line}");
+        let range = run("extents", SINUMERIK, &[], &program, None)
+            .payload
+            .dump();
+        assert!(range.contains("expression"), "{line}: {range}");
+        // A shift that leaves the formulas leaves their block.
+        let line = format!("X={formula} Y5");
+        let program = ["G90 G17", "G0 X0 Y0 Z10", &line, "X5 Y5 Z5"];
+        let answer = run(
+            "translate",
+            SINUMERIK,
+            &[("dy", Json::Int(1))],
+            &program,
+            None,
+        );
+        let moved = format!("X={formula} Y6");
+        answer.wrote(&["G90 G17", "G0 X0 Y1 Z10", &moved, "X5 Y6 Z5"]);
+    }
+    let line = "X = 12.3 + VC1 Z = 10 * 3";
+    let program = ["G90", "G0 X100. Z50.", line, "G1 X20. Z10."];
+    let z = [("dz", Json::Int(1))];
+    run("translate", OKUMA, &z, &program, None).refused(&["3 expression"]);
+    let moved = add(OKUMA, &["Z"], &program, None);
+    moved.wrote(&["G90", "G0 X100. Z55.", line, "G1 X20. Z15."]);
+    assert_eq!(moved.findings(), ["3 expression"]);
+}
+
 /// The height above a selection says something only while every word of the blocks between is read: a
 /// word that runs on from a name (`F=DIA1T2`), and a word behind a variable the block sets, of which
 /// no manual says that the control reads it, can bring another tool or another height.

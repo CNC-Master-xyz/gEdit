@@ -95,7 +95,7 @@
   {"line":"X100Z50SB=800M13","tokens":[{"kind":"word","text":"X100","address":"X","valueText":"100"},{"kind":"word","text":"Z50","address":"Z","valueText":"50"},{"kind":"word","text":"SB=800","address":"SB","valueText":"800"},{"kind":"word","text":"M13","address":"M","valueText":"13"}]},
   {"line":"G96S200M4SB=300","tokens":[{"kind":"word","text":"G96","address":"G","valueText":"96"},{"kind":"word","text":"S200","address":"S","valueText":"200"},{"kind":"word","text":"M4","address":"M","valueText":"4"},{"kind":"word","text":"SB=300","address":"SB","valueText":"300"}]},
   {"line":"X=-1.5F0.3","tokens":[{"kind":"word","text":"X=-1.5","address":"X","valueText":"-1.5"},{"kind":"word","text":"F0.3","address":"F","valueText":"0.3"}]},
-  {"line":"X=[1+2]*3M8","tokens":[{"kind":"word","text":"X=[1+2]","address":"X","valueText":"[1+2]"},{"kind":"operator","text":"*"},{"kind":"word","text":"3","valueText":"3"},{"kind":"word","text":"M8","address":"M","valueText":"8"}]},
+  {"line":"X=[1+2]*3M8","tokens":[{"kind":"word","text":"X=[1+2]*3","address":"X","valueText":"[1+2]*3"},{"kind":"word","text":"M8","address":"M","valueText":"8"}]},
   {"line":"X=2*SIN[30]M8","tokens":[{"kind":"word","text":"X=2*SIN[30]","address":"X","valueText":"2*SIN[30]"},{"kind":"word","text":"M8","address":"M","valueText":"8"}]},
   {"line":"DIA1=50 X=DIA1","tokens":[{"kind":"word","text":"DIA1=50","address":"DIA1","valueText":"50"},{"kind":"word","text":"X=DIA1","address":"X","valueText":"DIA1"}]},
   {"line":"X=DIA1F0.2","tokens":[{"kind":"word","text":"X=DIA1F0.2","address":"X","valueText":"DIA1F0.2"}]},

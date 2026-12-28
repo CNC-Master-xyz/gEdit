@@ -173,6 +173,8 @@ export const DIALECTS: Dialect[] = (
         'X=SIN[30]M8',
         'X=DIA1F0.2',
         'X=DIA1Z=5F300',
+        // 5d-72: blanks in a formula.
+        'X = 12.3 + VC1 Z5',
       ],
     ],
     [
@@ -246,6 +248,9 @@ export const DIALECTS: Dialect[] = (
         'G1 X=10*SIN(30)F300',
         'G1 X=$AA_IM[X]F300',
         'G1 X=LAENGEF300',
+        // 5d-72: blanks in a formula.
+        'X=10 * 3 F=300 + R1',
+        'X=10 DIV 3 Y5',
       ],
     ],
     [
