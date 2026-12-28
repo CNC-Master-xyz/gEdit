@@ -1036,3 +1036,42 @@ fn address_arithmetic_leaves_a_stored_feed_and_writes_none() {
     answer.wrote(&["G90 G17 G94", "G15 H1", "G1 X10 F5.", "X20 F5", "X30 F2."]);
     answer.says(4, "picks a feed that is stored on the machine");
 }
+
+// ---------------------------------------------------------------------------
+// The words of a macro call: every address but `G`, `M`, `N` and `O` hands over a value
+// (programming manual, page 195), so an `F`, an `S` and a `T` there are none of the program
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_words_of_a_macro_are_no_feed_speed_or_tool() {
+    for call in ["G111", "G350", "G101", "G301", "G501", "G580"] {
+        let line = format!("{} F200 S90 T5", call);
+        let program = [
+            "G15 H1",
+            "T1 M6",
+            "G0 X0 S1000 M3",
+            "G1 X5 F500",
+            line.as_str(),
+        ];
+        let answer = Run::new(&program).percent(50).command("scale_feed");
+        assert_eq!(
+            answer.text().split('\n').collect::<Vec<_>>()[3..],
+            ["G1 X5 F250", line.as_str()],
+            "{}",
+            call
+        );
+        let answer = Run::new(&program).percent(50).command("scale_speed");
+        assert_eq!(
+            answer.text().split('\n').collect::<Vec<_>>()[2..],
+            ["G0 X0 S500 M3", "G1 X5 F500", line.as_str()],
+            "{}",
+            call
+        );
+        let answer = Run::new(&program).command("tool_list");
+        assert_eq!(answer.rows().len(), 1, "{}", answer.payload.dump());
+        let row = answer.rows()[0].dump();
+        for word in ["200", "90"] {
+            assert!(!row.contains(word), "{}: {}", call, row);
+        }
+    }
+}

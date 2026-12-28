@@ -28,14 +28,17 @@ import { BUILTIN_CODE_DB_JSON } from '$lib/data/codes';
 import { BUILTIN_PROFILE_JSON } from '$lib/data/profiles';
 import { compileProfile } from '$lib/core/profiles/compile';
 import { validateProfile } from '$lib/core/profiles/validate';
+import { noMachine } from '$lib/core/machines/effective';
 import { numberClassOf } from '$lib/core/machines/numbers';
 import { t } from '$lib/i18n';
 import { loadCodeDb, type CodeDbProblem } from '$lib/core/codes/load';
+import { hoverAt } from '$lib/core/codes/hoverText';
 import { lookupCode, normalizeCode } from '$lib/core/codes/lookup';
 import { resolveCodeDbFiles } from '$lib/core/codes/resolve';
 import type { CodeDb, CodeEntry, CodeParam } from '$lib/core/codes/types';
 import type { FeedUnit, Profile } from '$lib/core/profiles/types';
 import { ModalInterpreter } from '$lib/core/nc/modal';
+import { renumber } from '$lib/core/transforms/renumber';
 import { maskComments } from '$lib/core/nc/mask';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import type { LineState } from '$lib/core/nc/types';
@@ -435,7 +438,7 @@ const DRIVEN_TOOL_FEED: Record<string, Unit> = { ...DRIVEN_TOOL, F: 'feed' };
  */
 const DRIVEN_TOOL_FEED_PER_MIN: Record<string, Unit> = { ...DRIVEN_TOOL, F: 'feedPerMin' };
 /** G178/G179: F follows the feed mode; D is the start angle, J the threads within the lead. */
-const SYNCHRONIZED_TAPPING: Record<string, Unit> = { F: 'feed', D: 'angle', J: 'count', Q: 'count', L: 'length' };
+const SYNCHRONIZED_TAPPING: Record<string, Unit> = { F: 'feed', D: 'angle', J: 'count', Q: 'count', L: 'length', LD: 'length', LK: 'length' };
 
 const PARAM_UNITS: Record<string, Record<string, Unit>> = {
   G2: { L: 'length' },
@@ -673,10 +676,14 @@ describe('B1: the lathe codes added from the manuals', () => {
       // Wave Y data batch: G17, G18 and G19 held in force (modal), G18 at power-on.
       // Control help round: the M codes are new, G178/G179 say how F is worked out, and
       // G183 has the meaning of its L; G190 cuts on the side too, and G298 is new.
+      // 5h-03: the cycles whose D, F, H, L and DA no longer take 0, or whose labels say what 0 does.
       // The lathe with a tool changer: G171, the M codes from M228 and TLID are new; G21, G24 and M6 say more.
-      'G2', 'G3', 'G17', 'G18', 'G19', 'G20', 'G21', 'G24', 'G25', 'G31', 'G32', 'G33', 'G41', 'G42', 'G75', 'G76', 'G84', 'G85', 'G86', 'G93', 'G102', 'G103', 'G119', 'G132', 'G133', 'G171', 'G178', 'G179', 'G183', 'G190', 'G224', 'G298', 'G313', 'G314', 'GOTO', 'IF',
+      // 5h-07: the blank for the graphic; DRAW and END have a new text.
+      'DEF WORK', 'DEF WORKF', 'DRAW', 'END',
+      'G2', 'G3', 'G17', 'G18', 'G19', 'G20', 'G21', 'G24', 'G25', 'G31', 'G32', 'G33', 'G34', 'G35', 'G41', 'G42', 'G71', 'G72', 'G73', 'G74', 'G75', 'G76', 'G77', 'G78', 'G84', 'G85', 'G86', 'G87', 'G88', 'G93', 'G102', 'G103', 'G119', 'G132', 'G133', 'G171', 'G178', 'G179', 'G181', 'G182', 'G183', 'G184', 'G189', 'G190', 'G224', 'G298', 'G313', 'G314', 'GOTO', 'IF',
       'M6', 'M20', 'M21', 'M57', 'M58', 'M59', 'M63', 'M85', 'M86', 'M87', 'M100', 'M136', 'M140', 'M141', ...range(160, 165, 'M'),
-      'M228', 'M321', 'M323', 'M421', 'M423', 'M652', 'TLID',
+      'M228', 'M321', 'M323', 'M421', 'M423', 'M652',
+      'PAINT', 'PAINTI', 'PAINTP', 'PAINTS', 'PAINTT', 'TLID',
     ]);
     for (const e of ENTRIES.filter((row) => reviewOf(row) !== undefined)) expect(reviewOf(e), e.code).toBe('pending');
   });
@@ -824,16 +831,27 @@ describe('control help round: the entries added from the manuals', () => {
     }
   });
 
-  it('describes the words of G178 and G179, and leaves LD and LK out', () => {
-    // OSP-P300 programming manual, synchronized tapping. The manual writes the deep-hole words LD
-    // and LK without an equals sign, and the reader takes `LD5` for no known word (only `LD=5` is
-    // LD), so a form would write them in a way the manual does not show.
+  it('describes the words of G178 and G179, with LD and LK of the deep holes (5h-02)', () => {
+    // LG33-019-R22 p. 237-238: L, LD and LK stand behind the other words, without an equals sign.
+    // LD left out: L is the depth of one cut. L left out: the tap comes back only at the end.
     for (const code of ['G178', 'G179']) {
-      expect(entry(code).params?.map((p) => p.address), code).toEqual(['X', 'Z', 'C', 'R', 'I', 'K', 'F', 'D', 'J', 'Q', 'L']);
+      expect(entry(code).params?.map((p) => p.address), code).toEqual(['X', 'Z', 'C', 'R', 'I', 'K', 'F', 'D', 'J', 'Q', 'L', 'LD', 'LK']);
       expect(entry(code).params?.find((p) => p.address === 'D')?.label, code).toMatch(/one-point clutch/);
+      for (const address of ['LD', 'LK']) {
+        const param = entry(code).params?.find((p) => p.address === address);
+        // A length, 0 allowed, and no position along an axis: nothing moves to it.
+        expect(param, `${code} ${address}`).toMatchObject({ min: 0, unit: 'length' });
+        expect(param?.lengthAlong, `${code} ${address}`).toBeUndefined();
+      }
     }
-    const words = tokenizeLine('G178 X50 L10 LD5 LK1', ctx('okuma-osp').cp).tokens.filter((token) => token.kind === 'word');
-    expect(words.map((token) => token.text)).toEqual(['G178', 'X50', 'L10']);
+    for (const address of ['LD', 'LK']) expect(db.addresses[address].review, address).toBe('pending');
+    const c = ctx('okuma-osp');
+    const words = (line: string) => tokenizeLine(line, c.cp).tokens.filter((token) => token.kind === 'word').map((token) => token.text);
+    expect(words('G178 X50 L10 LD5 LK1')).toEqual(['G178', 'X50', 'L10', 'LD5', 'LK1']);
+    const line = 'G178 X50 Z-20 F1200 L10 LD5 LK1';
+    expect(hoverAt(line, line.indexOf('LD5'), c.cp, c.db, t)?.markdown).toMatch(/Depth of one cut/i);
+    // The machining centre has no such word: `LD5` stays unknown there.
+    expect(tokenizeLine('G84 LD5', ctx('okuma-osp-mill').cp).tokens.some((token) => token.address === 'LD')).toBe(false);
   });
 
   it('reads G298 as the left-hand twin of G184, with a feed per minute', () => {
@@ -886,7 +904,7 @@ describe('the words of a lathe with a tool changer (okuma-p300s-additions.md)', 
 });
 
 describe('control help round: the blocks of the built-in templates', () => {
-  interface Param { id: string; min?: number; max?: number; help?: string; choices?: { label: string; value: string }[] }
+  interface Param { id: string; label: string; min?: number; max?: number; help?: string; choices?: { label: string; value: string }[] }
   const TEMPLATES = okumaJson.templates as unknown as { id: string; body: string; description: string; params: Param[] }[];
   const template = (id: string) => {
     const found = TEMPLATES.find((row) => row.id === id);
@@ -917,11 +935,30 @@ describe('control help round: the blocks of the built-in templates', () => {
   });
 
   it('writes G95 before the cycle where F is a feed per revolution and an earlier G94 would change it', () => {
-    for (const [id, cycle] of [['tapping', '{{hand}} '], ['grooving', 'G73 '], ['face-threading', 'G72 ']] as const) {
+    const cycles = {
+      tapping: '{{hand}} ', grooving: 'G73 ', 'face-threading': 'G72 ',
+      // 5h-01: the three that wrote none.
+      'face-drill': 'G74 ', threading: 'G71 ', 'lap-rough-finish': 'G85 ',
+    };
+    for (const [id, cycle] of Object.entries(cycles)) {
       const at = lines(template(id).body);
       expect(at, id).toContain('G95');
       expect(at.indexOf('G95'), id).toBeLessThan(at.findIndex((line) => line.startsWith(cycle)));
     }
+    // No other template has a field for a feed per revolution.
+    const perRev = TEMPLATES.filter((row) => row.params.some((p) => /mm\/rev/.test(p.label)));
+    expect(perRev.map((row) => row.id).filter((id) => !(id in cycles))).toEqual([]);
+  });
+
+  it('writes the G95 of LAP between the contour and the roughing call', () => {
+    // The mode cannot change inside G81 to G80; the call takes the mode in force
+    // (OSP-P300 programming manual, notes on LAP).
+    const at = lines(template('lap-rough-finish').body);
+    const mode = at.indexOf('G95');
+    expect(mode).toBeGreaterThan(at.indexOf('G80'));
+    expect(at.findIndex((line) => line.startsWith('G85 '))).toBeGreaterThan(mode);
+    // The calls carry no S, T or M word.
+    for (const line of at.filter((row) => /^G8[57] /.test(row))) expect(line).not.toMatch(/ [STM]/);
   });
 
   it('takes no 0 where the control needs more than 0', () => {
@@ -963,5 +1000,184 @@ describe('control help round: the blocks of the built-in templates', () => {
   it('says that a thread cycle without M73, M74 or M75 takes pattern 1', () => {
     const empty = template('threading').params.find((p) => p.id === 'pattern')?.choices?.find((c) => c.value === '');
     expect(empty?.label).toMatch(/M73/);
+  });
+});
+
+describe('5h-03: a cycle word takes 0 only where 0 means something', () => {
+  const CYCLES = ENTRIES.filter((e) => e.group === 'cycle' || e.group === 'lap' || e.group === 'motion' && /thread/i.test(e.label));
+  const words = (pick: (p: CodeParam) => boolean): string[] =>
+    CYCLES.flatMap((e) => (e.params ?? []).filter(pick).map((p) => `${e.code} ${p.address}`));
+
+  it('allows 0 for these words only: allowances, chamfers, dwells, the change of a lead, tapping in one go', () => {
+    expect(words((p) => p.min === 0)).toEqual([
+      'G31 L', 'G32 L', 'G33 L', 'G34 E', 'G35 E', 'G71 U', 'G71 L', 'G72 W', 'G72 L', 'G73 E', 'G74 E',
+      'G85 U', 'G85 W', 'G86 U', 'G86 W', 'G87 U', 'G87 W', 'G88 U', 'G88 W',
+      'G178 L', 'G178 LD', 'G178 LK', 'G179 L', 'G179 LD', 'G179 LK', 'G181 E', 'G182 E', 'G183 E', 'G184 E', 'G189 E', 'G298 E',
+    ]);
+  });
+
+  it('refuses 0 for the feeds, leads and depths the control refuses (OSP-P300 alarm list)', () => {
+    // 2239 (lead of a thread pass), 2376 to 2378 (LAP), 2393 to 2395 and 2399 (thread and
+    // grooving cycles), 2419 to 2421 (driven-tool cycles).
+    expect(words((p) => p.min !== undefined && p.min > 0 && p.min < 1)).toEqual([
+      'G31 F', 'G32 F', 'G33 F', 'G34 F', 'G35 F', 'G71 D', 'G71 H', 'G71 F', 'G72 D', 'G72 H', 'G72 F',
+      'G73 D', 'G73 L', 'G73 DA', 'G73 F', 'G74 D', 'G74 L', 'G74 DA', 'G74 F', 'G77 F', 'G78 F',
+      'G84 DA', 'G84 FA', 'G84 DB', 'G84 FB', 'G85 D', 'G85 F', 'G86 D', 'G86 F', 'G88 D', 'G88 H',
+      'G178 F', 'G179 F', 'G181 F', 'G182 F', 'G183 D', 'G183 L', 'G183 F', 'G184 F', 'G189 F', 'G298 F',
+    ]);
+  });
+
+  it('lets the smallest number of every unit setting pass', () => {
+    // The limit is read against the number as it stands in the program. The finest setting
+    // counts in 0.0001 inch; a setting in increments writes whole numbers, so 1 is its smallest.
+    for (const e of CYCLES) {
+      for (const p of e.params ?? []) {
+        if (p.address === 'D' || p.address === 'H') expect(p.min ?? 0, `${e.code} ${p.address}`).toBeLessThanOrEqual(0.0001);
+      }
+    }
+  });
+
+  it('refuses an arc radius of 0 and lets the smallest inch value pass everywhere', () => {
+    // LG33-019-R22 p. 46: L is written with a positive value. Page 39: the finest setting
+    // counts lengths and feeds in 0.0001 inch, so no limit above 0 may be larger.
+    for (const code of ['G2', 'G3', 'G102', 'G103', 'G132', 'G133']) {
+      expect(entry(code).params?.find((p) => p.address === 'L')?.min, code).toBe(0.0001);
+    }
+    for (const e of ENTRIES) {
+      for (const p of e.params ?? []) {
+        if (p.min !== undefined && p.min > 0 && p.min < 1) expect(p.min, `${e.code} ${p.address}`).toBe(0.0001);
+      }
+    }
+    const fields = (okumaJson.templates as unknown as { id: string; params?: { id: string; min?: number }[] }[]).flatMap((template) => (template.params ?? []).map((field) => ({ template: template.id, field })));
+    expect(fields.length).toBeGreaterThan(50);
+    for (const { template, field } of fields) {
+      if (field.min !== undefined && field.min > 0 && field.min < 1) expect(field.min, `${template} ${field.id}`).toBe(0.0001);
+    }
+  });
+
+  it('marks the words the control always wants in the block as required, and no word that can stay in force', () => {
+    // Alarms 2393 (D), 2394 (F), 2395 (H) and 2403 (X and Z), LG37-005-R4 p. 285-288.
+    const required = (code: string) => (entry(code).params ?? []).filter((p) => p.required).map((p) => p.address);
+    expect(required('G71')).toEqual(['X', 'Z', 'D', 'H', 'F']);
+    expect(required('G72')).toEqual(['X', 'Z', 'D', 'H', 'F']);
+    // F is the feed of a groove, and a feed stays in force: a block without it may be right.
+    expect(required('G73')).toEqual(['X', 'Z', 'D']);
+    expect(required('G74')).toEqual(['X', 'Z', 'D']);
+    // LAP: D and H have to stand in the block of the call (LG33-019-R22 p. 304, 306, 307, 309, 311;
+    // alarms 2376 and 2378). An F left out is the feed in force (p. 307, 309).
+    expect(required('G85')).toEqual(['D']);
+    expect(required('G86')).toEqual(['D']);
+    expect(required('G87')).toEqual([]);
+    expect(required('G88')).toEqual(['D', 'H']);
+    // The LAP codes have no form in Edit Cycle: the hover is where a user reads it.
+    const c = ctx('okuma-osp');
+    expect(hoverAt('G88 NLAP1 D0.8 H2.6 B60', 1, c.cp, c.db, t)?.markdown).toMatch(/Required: D, H/);
+    // Alarms 2421 (D of G183) and 2419 (F) name a missing word, but no page says whether a second
+    // block may take the D or the F of the one before, so nothing is asked for.
+    for (const code of ['G181', 'G182', 'G183', 'G189']) expect(required(code), code).toEqual([]);
+  });
+
+  it('says what 0 or a missing word does where that is not plain', () => {
+    const label = (code: string, address: string) => entry(code).params?.find((p) => p.address === address)?.label ?? '';
+    for (const code of ['G31', 'G32', 'G33', 'G71', 'G72']) expect(label(code, 'L'), code).toMatch(/left out: one lead/);
+    expect(label('G71', 'U')).toMatch(/0 or left out: no finishing pass/);
+    expect(label('G72', 'W')).toMatch(/0 or left out: no finishing pass/);
+    for (const code of ['G34', 'G35']) expect(label(code, 'E'), code).toMatch(/0: the lead stays the same/);
+    for (const code of ['G73', 'G74']) {
+      expect(label(code, 'L'), code).toMatch(/left out: it does not/);
+      expect(label(code, 'DA'), code).toMatch(/left out: a machine setting/);
+    }
+    for (const code of ['G85', 'G86', 'G87', 'G88']) {
+      for (const address of ['U', 'W']) expect(label(code, address), code).toMatch(/0 or left out: none/);
+    }
+    for (const code of ['G178', 'G179']) {
+      expect(label(code, 'L'), code).toMatch(/0 or left out: only at the end/);
+      expect(label(code, 'LD'), code).toMatch(/0 or left out: L is the cut; without L too, in one go/);
+    }
+  });
+});
+
+describe('5h-07: the blank for the graphic (DEF WORK to END)', () => {
+  const c = ctx('okuma-osp');
+  const tokens = (line: string) => tokenizeLine(line, c.cp).tokens.filter((token) => token.kind !== 'whitespace');
+  const help = (line: string, at: string) => hoverAt(line, line.indexOf(at), c.cp, c.db, t)?.markdown ?? '';
+
+  it('explains the words of the description, the short forms too', () => {
+    expect(help('DEF WORK', 'WORK')).toMatch(/END closes the description and DRAW shows it/);
+    expect(help('DEF WORKF [M]', 'DEF')).toMatch(/view from the front/);
+    expect(help('PAINTS LC,[0,0],[84,62],4', 'PAINTS')).toMatch(/Rectangle of the blank/);
+    for (const corner of ['LL', 'LC', 'LU', 'CU', 'RU', 'RC', 'RL']) {
+      expect(help(`PS ${corner},[0,0],[84,62],4`, 'PS'), corner).toMatch(/Rectangle of the blank/);
+    }
+    expect(help('PT LF,LC,[0,0],[90,64],[35,0]', 'PT')).toMatch(/Tapered or rounded piece/);
+    expect(help('PP LC,[0,0],[84,62],1', 'PP')).toMatch(/angle code/);
+    expect(help('END', 'END')).toMatch(/closes the description of the blank/);
+    expect(help('DRAW', 'DRAW')).toMatch(/It moves nothing/);
+    // LG32-163-R10 p. 433: an alarm in the TD mode, no function in the TL mode.
+    expect(help('DEF WORK', 'WORK')).toMatch(/works with TD the control refuses it; on one that works with TL it does nothing/);
+    expect(help('DRAW', 'DRAW')).toMatch(/works with TL it does nothing/);
+  });
+
+  it('moves nothing, and no word of a drawing line has a value a command could change', () => {
+    // The numbers stand in brackets. `wordsAreData` would protect nothing and make the commands
+    // forget where the tool stands (tests/okuma_lathe.rs of the crate, `a_blank_changes_no_answer`).
+    for (const code of ['PAINT', 'PAINTI', 'PAINTS', 'PAINTP', 'PAINTT']) expect(entry(code).wordsAreData, code).toBeUndefined();
+    for (const code of ['DEF WORK', 'DEF WORKF', 'PAINT', 'PAINTI', 'PAINTS', 'PAINTP', 'PAINTT', 'DRAW', 'END']) {
+      expect(entry(code).review, code).toBe('pending');
+      expect(entry(code).sets, code).toBeUndefined();
+      expect(entry(code).params, code).toBeUndefined();
+    }
+    // No address on the line has a value, so no command takes `LC` or `LL` for a radius.
+    for (const line of ['DEF WORK [M]', 'PS LC,[-15,0],[210,140],4', 'PAINTS LL,[0,0],[84,62],0', 'PT SD,LC,[84,0],[52,40],[6,6]']) {
+      expect(tokens(line).filter((token) => token.address !== undefined && token.kind === 'word' && token.valueText !== undefined), line).toEqual([]);
+    }
+  });
+
+  it('is not renumbered: only the block numbers in front change', () => {
+    const program = ['N1 DEF WORK', 'N2 PS LC,[0,0],[84,62],4', 'N3 PT LF,LC,[0,0],[90,64],[35,0]', 'N4 PF 3,[0,0],[18,0],[0,14]', 'N5 END', 'N6 G0 X60'];
+    const { lines } = renumber.run(program, {
+      cp: c.cp, codes: c.db, options: { start: 10, step: 10 }, firstLine: 1, document: program, machine: noMachine(c.cp.profile),
+    });
+    expect(lines).toEqual(program.map((line, i) => line.replace(/^N\d+/, `N${(i + 1) * 10}`)));
+  });
+
+  it('leaves a local variable with such a name a variable', () => {
+    for (const name of ['PS', 'PP', 'PT', 'PF', 'PI', 'LC', 'LL', 'RC', 'CU', 'SS', 'DEF', 'WORK']) {
+      expect(tokens(`${name}=5`)[0], name).toMatchObject({ kind: 'word', address: name, valueText: '5' });
+    }
+    expect(tokens('X=LC')[0]).toMatchObject({ kind: 'word', address: 'X' });
+    expect(tokens('CL=2')[0]).toMatchObject({ kind: 'word', address: 'CL' });
+  });
+});
+
+describe('5d-11: the words that go with a tool call (OSP-P300S)', () => {
+  const c = ctx('okuma-osp');
+  const help = (line: string, at: string) => hoverAt(line, line.indexOf(at), c.cp, c.db, t)?.markdown ?? '';
+
+  it('explains each of them, and calls none a variable of the program', () => {
+    for (const [line, at, text] of [
+      ['TL=030303 BT=1', 'BT', /Cutting position of the turret/],
+      ['T0101 TP=1', 'TP', /Cutting position of the turret/],
+      ['TL=030303 BA=30', 'BA', /Angle of the B axis/],
+      ['OF=12', 'OF', /Another offset number/],
+      ['G73 X50 Z-20 K3 D2 F0.1 OS=2', 'OS', /Edge of a grooving tool/],
+      ['TDS=2', 'TDS', /Posture for the offset/],
+    ] as const) {
+      expect(help(line, at), line).toMatch(text);
+      expect(help(line, at), line).not.toMatch(/variable/i);
+    }
+    for (const word of ['BT', 'BA', 'OF', 'OS', 'TDS', 'TP']) expect(db.addresses[word].review, word).toBe('pending');
+  });
+
+  it('says that BA turns an axis and that the others change no tool', () => {
+    expect(db.addresses.BA.description).toMatch(/The machine moves/);
+    // LG32-163-R10 p. 56-58: a block with BA= alone takes the basic cutting position, whatever BT= was
+    // before, and only the H1 turret has this form. Page 23 and 25: each machine has limits of its own.
+    expect(db.addresses.BA.description).toMatch(/Alone in a block it counts from the basic cutting position, also when the last tool call had BT=1/);
+    expect(db.addresses.BA.description).toMatch(/H1 turret only/);
+    expect(db.addresses.BA.description).toMatch(/How far the axis turns depends on the machine/);
+    expect(db.addresses.BA.description).not.toMatch(/359/);
+    expect(db.addresses.OF.description).toMatch(/The turret does not turn/);
+    expect(db.addresses.TDS.description).toMatch(/It changes no tool and turns nothing/);
   });
 });

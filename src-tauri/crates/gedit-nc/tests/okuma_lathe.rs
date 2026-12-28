@@ -1,0 +1,303 @@
+//! Short programs of the Okuma OSP lathe, each a case where a built-in command must leave a
+//! number alone. Facts: `docs/planning/syntax/syntax-okuma.md`; the manual page stands with
+//! each case.
+//!
+//! The context is the resolved profile, code database and machine of the dialect, as the app
+//! hands them over.
+
+use std::path::{Path, PathBuf};
+
+use gedit_nc::commands;
+use gedit_nc::json::{Json, Obj};
+
+const OKUMA_LATHE: &str = "okuma-osp";
+
+fn load(path: &Path) -> Json {
+    let text =
+        std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {}", path.display(), e));
+    Json::parse(&text).unwrap_or_else(|e| panic!("{}: {}", path.display(), e))
+}
+
+fn object(pairs: &[(&str, Json)]) -> Json {
+    let mut out = Obj::new();
+    for (key, value) in pairs {
+        out.insert(*key, value.clone());
+    }
+    Json::Obj(out)
+}
+
+/// What a command answered: the text, the message and the findings.
+struct Answer {
+    before: String,
+    payload: Json,
+}
+
+impl Answer {
+    fn text(&self) -> &str {
+        self.payload.get("text").as_str().unwrap_or("")
+    }
+
+    /// `line reason` of every finding, in their order.
+    fn findings(&self) -> Vec<String> {
+        self.payload
+            .get("findings")
+            .items()
+            .iter()
+            .map(|finding| {
+                format!(
+                    "{} {}",
+                    finding.get("line").dump(),
+                    finding.get("reason").as_str().unwrap_or("")
+                )
+            })
+            .collect()
+    }
+
+    /// The command wrote `lines`.
+    #[track_caller]
+    fn wrote(&self, lines: &[&str]) {
+        assert_eq!(
+            self.text().split('\n').collect::<Vec<_>>(),
+            lines,
+            "{}",
+            self.payload.dump()
+        );
+    }
+}
+
+/// Runs `command` on the lines `from` to `to` of `program` (`None`: the whole document).
+fn run(
+    command: &str,
+    params: &[(&str, Json)],
+    program: &[&str],
+    selection: Option<(usize, usize)>,
+) -> Answer {
+    let resolved =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/resolved");
+    // An Okuma number is not read without the unit system of its machine.
+    let effective =
+        load(&resolved.join(format!("effective/{}/preset-okuma-1mm.json", OKUMA_LATHE)));
+    let codes = effective.get("codes").as_str().expect("codes");
+    let codes = load(&resolved.join(format!("codes/{}.json", codes)));
+    let texts = |lines: &[&str]| Json::Arr(lines.iter().map(|line| Json::from(*line)).collect());
+    let (from, to) = selection.unwrap_or((1, program.len()));
+    let mut scope = vec![
+        ("scope", Json::from("document")),
+        ("startLine", Json::Int(from as i64)),
+        ("endLine", Json::Int(to as i64)),
+    ];
+    if selection.is_some() {
+        scope[0].1 = Json::from("selection");
+        scope.push(("precedingLines", texts(&program[..from - 1])));
+        scope.push(("followingLines", texts(&program[to..])));
+    }
+    let context = object(&[
+        ("contract", Json::Int(2)),
+        (
+            "document",
+            object(&[
+                ("path", Json::Null),
+                ("name", Json::from("input.nc")),
+                ("profile", Json::from(OKUMA_LATHE)),
+                ("encoding", Json::from("utf-8")),
+                ("hasBom", Json::Bool(false)),
+                ("lineEnding", Json::from("lf")),
+                ("modified", Json::Bool(false)),
+            ]),
+        ),
+        ("input", object(&scope)),
+        (
+            "cursor",
+            object(&[("line", Json::Int(1)), ("column", Json::Int(1))]),
+        ),
+        ("params", object(params)),
+        ("profile", effective.get("profile").clone()),
+        ("codes", Json::Arr(codes.get("codes").items().to_vec())),
+        ("machine", effective.get("machine").clone()),
+    ]);
+    let input: Vec<String> = program[from - 1..to]
+        .iter()
+        .map(|line| line.to_string())
+        .collect();
+    let outcome = commands::run(command, &context, &input).expect("a command");
+    assert_eq!((outcome.code, outcome.stderr.as_str()), (0, ""));
+    Answer {
+        before: input.join("\n"),
+        payload: Json::parse(&outcome.stdout).expect("a JSON answer"),
+    }
+}
+
+type Lines = Option<(usize, usize)>;
+
+/// Translate by `(x, y, z)`.
+fn translate(shift: (i64, i64, i64), program: &[&str], selection: Lines) -> Answer {
+    let params = [
+        ("dx", Json::Int(shift.0)),
+        ("dy", Json::Int(shift.1)),
+        ("dz", Json::Int(shift.2)),
+    ];
+    run("translate", &params, program, selection)
+}
+
+/// Address Arithmetic: adds `operand` to the words `axes`.
+fn add(operand: i64, axes: &[&str], program: &[&str], selection: Lines) -> Answer {
+    let addresses = Json::Arr(axes.iter().map(|axis| Json::from(*axis)).collect());
+    let params = [
+        ("operation", Json::from("add")),
+        ("operand", Json::Int(operand)),
+        ("addresses", addresses),
+    ];
+    run("address_arithmetic", &params, program, selection)
+}
+
+// ---------------------------------------------------------------------------
+// G178, G179: LD and LK are lengths of the cycle, written without `=` (5h-02)
+// ---------------------------------------------------------------------------
+
+/// LG33-019-R22 p. 237-238.
+const DEEP_TAPPING: [&str; 7] = [
+    "G0 X60 Z5",
+    "G94 SB=500 M13",
+    "G178 X50 Z-20 K3 F500 L10 LD5 LK1",
+    "G179X50Z-20K3F500L10LD5LK1",
+    "G180",
+    "L10",
+    "M2",
+];
+
+#[test]
+fn the_deep_hole_words_of_the_tapping_cycles_are_words_of_their_own() {
+    // L is not the L of LD, and D and K are not in them.
+    for axis in ["D", "K"] {
+        let answer = add(1, &[axis], &DEEP_TAPPING, None);
+        assert!(!answer.text().contains("LD6"), "{}", answer.text());
+        assert!(!answer.text().contains("LK2"), "{}", answer.text());
+    }
+    // They are lengths, not positions: no command that moves positions changes them.
+    let answer = translate((0, 0, 1), &DEEP_TAPPING, None);
+    assert!(answer.text().contains("L10 LD5 LK1"), "{}", answer.text());
+    assert!(answer.text().contains("L10LD5LK1"), "{}", answer.text());
+    let answer = run(
+        "scale_feed",
+        &[("percent", Json::Int(50))],
+        &DEEP_TAPPING,
+        None,
+    );
+    assert_eq!(answer.text(), answer.before);
+    // Asked for by name, both words are found, packed or not. The cycles are not reviewed, so
+    // the command says so and writes nothing; before, it did not see the words at all.
+    for axis in ["LD", "LK"] {
+        let answer = add(1, &[axis], &DEEP_TAPPING, None);
+        answer.wrote(&DEEP_TAPPING);
+        assert_eq!(
+            answer.findings(),
+            ["3 cycle-not-reviewed", "4 cycle-not-reviewed"],
+            "{axis}"
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// DEF WORK to END: the blank for the graphic (5h-07)
+// ---------------------------------------------------------------------------
+
+/// The form of the lines: LG32-110-R5 p. 92-106. `D10` and `S5` in the brackets are variables of
+/// the drawing (LG37-005-R4 p. 258), not a depth and a speed.
+const BLANK: [&str; 8] = [
+    "DEF WORK [M]",
+    "PS LC,[0,0],[84,62],4",
+    "PS LC,[0,0],[84,62]",
+    "PAINTS LC,[-15,0],[D10,24],0",
+    "PT LF,LC,[0,0],[90,S5],[35,0]",
+    "PP LC,[0,0],[V1*2,62],1,4",
+    "END",
+    "DRAW",
+];
+
+/// The commands that read or change positions, feeds and speeds.
+fn all_answers(program: &[&str]) -> Vec<(&'static str, Answer)> {
+    let half = [("percent", Json::Int(50))];
+    vec![
+        ("translate", translate((10, 0, 10), program, None)),
+        (
+            "mirror",
+            run("mirror", &[("about", Json::from("z"))], program, None),
+        ),
+        (
+            "address_arithmetic",
+            add(5, &["X", "Z", "D", "L", "C", "S", "F"], program, None),
+        ),
+        ("scale_feed", run("scale_feed", &half, program, None)),
+        ("scale_speed", run("scale_speed", &half, program, None)),
+        ("extents", run("extents", &[], program, None)),
+        ("time_estimate", run("time_estimate", &[], program, None)),
+        ("program_checks", run("program_checks", &[], program, None)),
+        ("tool_list", run("tool_list", &[], program, None)),
+    ]
+}
+
+/// The blank moves nothing: every command answers as if the lines were empty, and leaves them as
+/// written. A mark that makes the words of a drawing line data (`wordsAreData`) breaks this:
+/// the position is forgotten there, so the move under G91 is refused and not measured.
+#[test]
+fn a_blank_changes_no_answer() {
+    let start = ["G90 G95", "T0101", "G97 S800 M3", "G0 X60 Z5"];
+    let cuts = [
+        "G91 G1 X-5 Z-10 F0.2",
+        "G90 G2 X61 Z-8 L3",
+        "G0 X70 Z5",
+        "M2",
+    ];
+    // Not comments: the tool list would take one for the description of the tool.
+    let empty = [""; BLANK.len()];
+    for (place, parts) in [
+        ("top", [&BLANK[..], &start[..], &cuts[..]]),
+        ("middle", [&start[..], &BLANK[..], &cuts[..]]),
+    ] {
+        let program = parts.concat();
+        let from = program.iter().position(|line| *line == BLANK[0]).unwrap();
+        let mut plain = program.clone();
+        plain[from..from + BLANK.len()].copy_from_slice(&empty);
+        for ((name, with), (_, without)) in all_answers(&program).iter().zip(all_answers(&plain)) {
+            for key in ["message", "findings", "rows"] {
+                assert_eq!(
+                    with.payload.get(key).dump(),
+                    without.payload.get(key).dump(),
+                    "{name}, blank at the {place}: {key}"
+                );
+            }
+            // The text of a command that lists is its report, not the program.
+            if ["extents", "time_estimate", "program_checks", "tool_list"].contains(name) {
+                assert_eq!(
+                    with.payload.get("text").dump(),
+                    without.payload.get("text").dump(),
+                    "{name}, blank at the {place}: text"
+                );
+                continue;
+            }
+            let mut expected: Vec<&str> = without.text().split('\n').collect();
+            expected[from..from + BLANK.len()].copy_from_slice(&BLANK);
+            with.wrote(&expected);
+        }
+    }
+}
+
+/// A move beside a drawing word is no form of the manual. Its words move with the rest of the
+/// program, and the numbers in the brackets and the fill pattern stay.
+#[test]
+fn a_move_beside_a_drawing_word_keeps_the_numbers_of_the_drawing() {
+    let program = [
+        "G90 G95",
+        "G0 X60 Z5",
+        "G1 X50 Z-3 F0.2 PS LC,[0,0],[84,62],4",
+        "G0 X70",
+        "M2",
+    ];
+    translate((10, 0, 10), &program, None).wrote(&[
+        "G90 G95",
+        "G0 X70 Z15",
+        "G1 X60 Z7 F0.2 PS LC,[0,0],[84,62],4",
+        "G0 X80",
+        "M2",
+    ]);
+}
