@@ -6584,7 +6584,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     };
     let handed = outside::texts(&run.tap_feeds.outside, &changed_feeds(&run), named);
     for (line, text) in handed {
-        findings.push((line, "warning", text, "outside-program"));
+        findings.push_kept((line, "warning", text, "outside-program"));
     }
     findings.items.sort_by_key(|finding| finding.0);
     let message = summary(&run, &findings);

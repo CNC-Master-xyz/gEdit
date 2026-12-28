@@ -4843,6 +4843,83 @@ fn the_speed_of_a_spindle_that_has_stopped_is_scaled() {
     ]);
 }
 
+/// A run that leaves many values lists the first ones only. What it says about a value it has changed
+/// is in the list all the same (5b-01, 5b-02, 5b-05).
+#[test]
+fn a_full_list_keeps_what_is_said_of_a_changed_value() {
+    let listed = |entry: &str, command: &str, left: &[&str], below: &[&str], texts: &[&str]| {
+        let mut program: Vec<&str> = Vec::new();
+        for _ in 0..600 / left.len() {
+            program.extend(left);
+        }
+        program.extend(below);
+        let program = lines_of(&program);
+        let (_, message, found) =
+            run(command, &dialect(entry), &halving(command), &program, None).expect("a run");
+        assert!(message.contains("not listed"), "{message}");
+        for text in texts {
+            let said = found.iter().filter(|(_, said)| said.contains(text)).count();
+            assert_eq!(said, 1, "{command}, {text}: {message}");
+        }
+        let lines: Vec<i64> = found.iter().map(|(line, _)| *line).collect();
+        assert!(lines.is_sorted(), "{command}: {lines:?}");
+    };
+    const MILL: &str = "fanuc-gcode/defaults";
+    listed(
+        MILL,
+        SPEED,
+        &["S500 M3", "G84 X1. Z-9. F625.", "G80"],
+        &["S999 M3", "G1 X1. F100.", "M98 P77"],
+        &["M98 P77 calls a program or a part that is not in this file. S999 (line 601) was scaled"],
+    );
+    listed(
+        MILL,
+        FEED,
+        &["G84 X1. Z-9. F625."],
+        &["G80", "G1 X1. F100.", "M98 P77"],
+        &["M98 P77 calls a program or a part that is not in this file. F100. (line 602) was scaled"],
+    );
+    listed(
+        MILL,
+        ARITHMETIC,
+        &["G84 X1. Z-9. F625."],
+        &["G80", "G1 X1. F100.", "M98 P77"],
+        &["M98 P77 calls a program or a part that is not in this file. F100. (line 602) was changed"],
+    );
+    // The tap may still be on at `M99`.
+    listed(
+        MILL,
+        SPEED,
+        &["S500 M3", "G84 X1. Z-9. F625.", "G80"],
+        &["G84 X1. Z-9. F625. S400", "/G80", "S999", "M99"],
+        &["The program can come back here to one of another file"],
+    );
+    listed(
+        "fanuc-lathe/defaults",
+        SPEED,
+        &["S500 M3", "G84 Z-9. F1.25", "G80 M5"],
+        &[
+            "M1",
+            "S900 M3",
+            "G1 X1. F.2",
+            "M5",
+            "S800 M13",
+            "G1 X2. F.2",
+            "S700 M13",
+            "M30",
+        ],
+        &["belong to more than one spindle"],
+    );
+    // The speed of a thread is scaled, and its block says so.
+    listed(
+        "fanuc-lathe/defaults",
+        SPEED,
+        &["S500 M3", "G84 Z-9. F1.25", "G80 M5"],
+        &["S700 M3", "G32 Z-9. F1.5", "M30"],
+        &["which was scaled on line 601"],
+    );
+}
+
 /// Sinumerik `G70` switches the positions to inch, and `F` stays in the basic system of the control
 /// (840D sl/828D Grundlagen, 2013, p. 166-167); `G700` switches both. A machine where `F120` counts
 /// tenths of an inch a minute in an inch program, and millimetres a minute in a metric one, shows

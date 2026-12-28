@@ -1224,7 +1224,7 @@ fn scale_token(
             && written.sub(&exact, ctx).abs() > rounding_notice().mul(&exact.abs(), ctx)
         {
             counts.rounded += 1;
-            findings.add(
+            findings.add_kept(
                 line,
                 "warning",
                 format!(
@@ -1249,7 +1249,7 @@ fn scale_token(
         // A tapping code is in force but this block runs no tap: it is no thread block.
     } else if flags.pitch_feed {
         counts.thread += 1;
-        findings.add(
+        findings.add_kept(
             line,
             "warning",
             format!(
@@ -1263,7 +1263,7 @@ fn scale_token(
         // The block's code is a threading cycle on another kind of machine, or in another
         // G-code system of this dialect.
         counts.thread += 1;
-        findings.add(
+        findings.add_kept(
             line,
             "warning",
             format!(
@@ -1551,7 +1551,7 @@ fn walk(
             if let Some((scaled_line, scaled_word)) = &last_speed {
                 counts.thread += 1;
                 if flags.pitch_feed {
-                    findings.add(
+                    findings.add_kept(
                         number,
                         "warning",
                         format!(
@@ -1564,7 +1564,7 @@ fn walk(
                         ),
                     );
                 } else {
-                    findings.add(
+                    findings.add_kept(
                         number,
                         "warning",
                         format!(
@@ -1851,11 +1851,11 @@ fn walk(
     }
     if let [_, second, ..] = several.as_slice() {
         let text = thread_words::several_spindles_text(&several);
-        findings.add(second.2, "info", text);
+        findings.add_kept(second.2, "info", text);
     }
     if counts.changed > 0 {
         if let Some((line, code)) = call_of_unseen_cycle(program, cp, codes) {
-            findings.add(
+            findings.add_kept(
                 line,
                 "warning",
                 format!(
@@ -1873,7 +1873,7 @@ fn walk(
             Decimals::Count(count) => count,
             Decimals::Keep => 0,
         };
-        findings.add(
+        findings.add_kept(
             counts.whole_line,
             "info",
             format!(
@@ -1890,7 +1890,7 @@ fn walk(
             // The app sends the lines below; a context without them says so here.
             let last = program.lines.last();
             let trailing = input.len() > 1 && last.is_some_and(|line| line.is_empty());
-            findings.add(
+            findings.add_kept(
                 *line,
                 "info",
                 format!(

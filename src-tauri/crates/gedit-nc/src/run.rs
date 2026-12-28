@@ -1162,6 +1162,9 @@ pub struct Findings<T = Finding> {
     pub items: Vec<T>,
     pub dropped: usize,
     pub limit: usize,
+    /// For each of `items`, whether it stays in a full list ([`Findings::push_kept`]); the places
+    /// it does not reach have none of these.
+    kept: Vec<bool>,
 }
 
 impl<T> Findings<T> {
@@ -1170,6 +1173,7 @@ impl<T> Findings<T> {
             items: Vec::new(),
             dropped: 0,
             limit,
+            kept: Vec::new(),
         }
     }
 
@@ -1182,6 +1186,21 @@ impl<T> Findings<T> {
         self.items.push(item);
     }
 
+    /// Lists `item` also when the list is full: the last one that was only pushed makes room. For
+    /// what a run says of a value it has changed, which the ones it left must not hide.
+    pub fn push_kept(&mut self, item: T) {
+        self.kept.resize(self.items.len(), false);
+        if !self.items.is_empty() && self.items.len() >= self.limit {
+            let last = self.items.len() - 1;
+            let out = self.kept.iter().rposition(|kept| !kept).unwrap_or(last);
+            self.items.remove(out);
+            self.kept.remove(out);
+            self.dropped += 1;
+        }
+        self.items.push(item);
+        self.kept.push(true);
+    }
+
     /// The first `limit` of `items` (already in the order they are listed); the rest counted.
     pub fn cut(mut items: Vec<T>, limit: usize) -> Findings<T> {
         let dropped = items.len().saturating_sub(limit);
@@ -1190,6 +1209,7 @@ impl<T> Findings<T> {
             items,
             dropped,
             limit,
+            kept: Vec::new(),
         }
     }
 
@@ -1209,6 +1229,11 @@ impl<T> Findings<T> {
 impl Findings<Finding> {
     pub fn add(&mut self, line: i64, severity: &str, message: impl Into<String>) {
         self.push(Finding::new(line, severity, message));
+    }
+
+    /// [`Findings::push_kept`] of a new finding.
+    pub fn add_kept(&mut self, line: i64, severity: &str, message: impl Into<String>) {
+        self.push_kept(Finding::new(line, severity, message));
     }
 
     /// The findings, by line; one line keeps its order.

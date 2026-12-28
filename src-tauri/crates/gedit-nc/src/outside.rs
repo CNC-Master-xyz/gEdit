@@ -207,7 +207,7 @@ pub struct Named {
 /// each kind of block.
 pub fn report(outside: &Outside, changed: &Changed, named: Named, findings: &mut Findings) {
     for (line, text) in texts(outside, changed, named) {
-        findings.add(line, "warning", text);
+        findings.add_kept(line, "warning", text);
     }
 }
 

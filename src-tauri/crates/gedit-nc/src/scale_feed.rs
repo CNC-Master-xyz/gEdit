@@ -1642,7 +1642,7 @@ fn scale_token(
                 return Ok(None);
             }
             counts.other_unit += 1;
-            findings.add(
+            findings.add_kept(
                 line,
                 "warning",
                 format!(
@@ -1683,7 +1683,7 @@ fn scale_token(
                         return Ok(None);
                     }
                     counts.unresolved += 1;
-                    findings.add(
+                    findings.add_kept(
                         line,
                         "warning",
                         format!(
@@ -1899,7 +1899,7 @@ fn scale_token(
         let notice = Decimal::parse("0.05").unwrap_or_else(Decimal::zero);
         if !exact.is_zero() && written.sub(&exact, CTX).abs() > notice.mul(&exact.abs(), CTX) {
             counts.rounded += 1;
-            findings.add(
+            findings.add_kept(
                 line,
                 "warning",
                 format!(
@@ -2228,7 +2228,7 @@ fn walk(
             Decimals::Count(count) => count,
             Decimals::Keep => 0,
         };
-        findings.add(
+        findings.add_kept(
             counts.whole_line,
             "info",
             format!(
