@@ -1204,6 +1204,54 @@ fn a_spiral_or_a_cone_is_no_plain_arc() {
     }
 }
 
+/// What the commands that change the path make of the words (B-64484EN, p. 85 and 86; B-63534EN,
+/// p. 80 and 81). A turn and a mirror in the plane keep the number of turns, the change of the
+/// radius and the height of one turn. `L5` is four turns and a part of the fifth, and where `L` and
+/// `Q` contradict each other `Q` counts, so neither is worked out again. A multiply would have to
+/// scale `Q` too: it left the old one in a block it had scaled, without a word.
+#[test]
+fn a_spiral_keeps_its_words_when_the_plane_is_turned() {
+    let fanuc = Dialect::new(FANUC);
+    let zero = |angle: i64| {
+        [
+            ("cx", Json::Int(0)),
+            ("cy", Json::Int(0)),
+            ("px", Json::Int(0)),
+            ("py", Json::Int(0)),
+            ("about", Json::from("y-axis")),
+            ("angle", Json::Int(angle)),
+            ("decimals", Json::from("keep")),
+        ]
+    };
+    for words in ["K-3. Q5.", "K-3. L5", "K-3. L2 Q5.", "K-3."] {
+        let cone = format!("G2 X40. Y10. Z-9. I10. J0. {words} F100.");
+        let program = ["G90 G21 G17 G54", "G0 X20. Y10. Z0.", cone.as_str()];
+        let turned = fanuc.run("rotate", &zero(90), &program, None);
+        let expected = format!("G2 X-10. Y40. Z-9. I0. J10. {words} F100.");
+        assert_eq!(turned.text().lines().nth(2), Some(expected.as_str()));
+        let mirrored = fanuc.run("mirror", &zero(0), &program, None);
+        let expected = format!("G3 X-40. Y10. Z-9. I-10. J0. {words} F100.");
+        assert_eq!(mirrored.text().lines().nth(2), Some(expected.as_str()));
+
+        let double = [
+            ("operation", Json::from("multiply")),
+            ("operand", Json::Int(2)),
+            ("addresses", Json::parse(r#"["X", "Y", "I", "J"]"#).unwrap()),
+        ];
+        let scaled = fanuc.run("address_arithmetic", &double, &program, None);
+        let left = scaled.findings().contains(&"3 not-scaled".to_string());
+        assert_eq!(
+            left,
+            words.contains('Q'),
+            "{words}: {:?}",
+            scaled.findings()
+        );
+        let expected = format!("G2 X80. Y20. Z-9. I20. J0. {words} F100.");
+        let expected = if left { &cone } else { &expected };
+        assert_eq!(scaled.text().lines().nth(2), Some(expected.as_str()));
+    }
+}
+
 // ---------------------------------------------------------------------------
 // 5d-28: Mazak, G code series M
 // ---------------------------------------------------------------------------
