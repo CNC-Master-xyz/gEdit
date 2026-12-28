@@ -57,6 +57,67 @@ describe('ci.yml: the checks job', () => {
   });
 });
 
+describe('ci.yml: a pull request of documentation only needs no macOS runner', () => {
+  it('asks the script on the merge commit of the pull request and its parents', () => {
+    const changes = job(CI, 'changes');
+    expect(changes).toContain('run: node scripts/ci-docs-only.mjs');
+    expect(changes).toContain('fetch-depth: 2\n');
+    expect(changes).toContain('code: ${{ steps.paths.outputs.code }}');
+  });
+
+  it('leaves out the Rust and bundle jobs only when the script said so', () => {
+    // `!= 'false'`, never `== 'true'`: a job that failed says nothing, and then everything runs.
+    expect(job(CI, 'rust')).toContain("if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}");
+    expect(job(CI, 'bundle')).toContain("needs.changes.outputs.code != 'false'");
+    expect(job(CI, 'bundle')).toContain("needs.checks.result == 'success'");
+  });
+
+  it('never leaves out the checks, which hold the docs link and changelog checks', () => {
+    expect(job(CI, 'checks')).not.toContain('needs.changes');
+  });
+});
+
+describe('ci.yml: which systems the Rust and bundle jobs run on', () => {
+  /** The matrix expression of a job, evaluated as GitHub does for strings with && and ||. */
+  function systems(name: string, event: string, ref: string): string[] {
+    const expression = /os: \$\{\{ (fromJSON\(.*\)) \}\}\n/.exec(job(CI, name))?.[1];
+    if (!expression) throw new Error(`the job ${name} has no matrix expression`);
+    const run = new Function('github', 'fromJSON', `return ${expression.replaceAll('==', '===')};`) as (github: object, fromJSON: (text: string) => string[]) => string[];
+    return run({ event_name: event, ref }, (text) => JSON.parse(text) as string[]);
+  }
+
+  const built = (event: string, ref: string) => systems('bundle', event, ref);
+  const ALL = ['macos-15', 'windows-latest', 'ubuntu-22.04'];
+
+  it('runs Rust on Windows and Linux only on a pull request, which takes no macOS runner', () => {
+    expect(systems('rust', 'pull_request', 'refs/pull/1/merge')).toEqual(['windows-latest', 'ubuntu-22.04']);
+  });
+
+  it.each([
+    ['a push to dev', 'push', 'refs/heads/dev'],
+    ['a push to main', 'push', 'refs/heads/main'],
+    ['a run by hand', 'workflow_dispatch', 'refs/heads/dev'],
+    ['a release tag', 'push', 'refs/tags/v1.3.0'],
+  ])('runs Rust on all three on %s', (_what, event, ref) => {
+    expect(systems('rust', event, ref)).toEqual(ALL);
+  });
+
+  it('builds no macOS bundle on a pull request', () => {
+    expect(built('pull_request', 'refs/pull/1/merge')).toEqual(['windows-latest', 'ubuntu-22.04']);
+  });
+
+  it('builds the macOS bundle, and only that one, on a push to dev', () => {
+    expect(built('push', 'refs/heads/dev')).toEqual(['macos-15']);
+  });
+
+  it.each([
+    ['a push to main', 'push', 'refs/heads/main'],
+    ['a run by hand', 'workflow_dispatch', 'refs/heads/dev'],
+  ])('builds all three on %s', (_what, event, ref) => {
+    expect(built(event, ref)).toEqual(ALL);
+  });
+});
+
 describe('ci.yml: the python job', () => {
   const python = job(CI, 'python');
 

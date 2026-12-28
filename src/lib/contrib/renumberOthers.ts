@@ -12,8 +12,7 @@
 // and goes without any document, selection or layout change, which are the only things the
 // ribbon watches on its own.
 
-import FilePen from 'lucide-svelte/icons/file-pen-line';
-import { asIcon } from '$lib/app/icons';
+import FilePen from '@lucide/svelte/icons/file-pen-line';
 import { renumberOthers } from '$lib/app/renumberOthers';
 import { notifyContextChanged } from '$lib/app/registry/commands';
 import type { Contribution } from '$lib/app/types';
@@ -25,7 +24,7 @@ export default {
       id: 'nc.updateOtherReferences',
       title: 'renumberOthers.update',
       category: 'ncNumbering.category',
-      icon: asIcon(FilePen),
+      icon: FilePen,
       global: true,
       enabled: () => renumberOthers.canUpdate(),
       run: async () => {

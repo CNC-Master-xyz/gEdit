@@ -18,9 +18,8 @@
 // The Settings dialog is a modal, and a modal cannot open over it: the Profiles page shows the same
 // form inline (it asks for `realProfileForm()` here), and this command opens the dialog.
 
-import FilePen from 'lucide-svelte/icons/file-pen';
+import FilePen from '@lucide/svelte/icons/file-pen';
 import ProfileFormDialog from '$lib/components/dialogs/ProfileFormDialog.svelte';
-import { asIcon } from '$lib/app/icons';
 import { dialogs } from '$lib/app/dialogs';
 import { files } from '$lib/app/fileOps';
 import { lockRefusal } from '$lib/app/readOnlyLock';
@@ -200,7 +199,7 @@ export default {
       id: 'profile.editInForm',
       title: 'profileForm.edit',
       category: 'profileForm.category',
-      icon: asIcon(FilePen),
+      icon: FilePen,
       global: true,
       run: (_c, arg) => editInForm(arg),
     },

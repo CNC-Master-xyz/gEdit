@@ -55,14 +55,13 @@ const starter = (id: string, name: string, group: MaterialGroup, kc: number, not
 
 /**
  * The rows the user starts with, while there is no materials file. Every one is marked *verify*.
- * `source` says where all the values come from; it is written into the file with the rows and shown
+ * `source` says what kind of values they are; it is written into the file with the rows and shown
  * on the page. The values are for roughing, do not include tool wear, and are to be verified.
  */
 export const STARTER_LIST: { readonly source: string; readonly rows: readonly Readonly<StarterRow>[] } = {
   source:
-    'Typical values for a chip thickness of 0.2 mm, calculated from the base value and the exponent ' +
-    'given per material in Tabellenbuch Zerspantechnik, Verlag Europa-Lehrmittel, 1st edition 2015. ' +
-    'For roughing, without tool wear. Verify them before you rely on them.',
+    'Typical values for a chip thickness of 0.2 mm, for roughing, without tool wear. ' +
+    'Verify them before you rely on them.',
   rows: [
     starter('unalloyed-steel', 'Unalloyed steel', 'P', 2500, 'Depends on the carbon content and the strength.'),
     starter('alloy-steel', 'Alloy steel', 'P', 3200, 'Depends on the alloy and the heat treatment.'),
