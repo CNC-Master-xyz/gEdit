@@ -1172,9 +1172,11 @@ A cycle definition may stand in one block that ends in `*`, on lines joined by `
 first line followed by one `Q` line each. gEdit reads all three as one block for the hover,
 the inspector and the tool list. **Edit Cycle** changes values that are written; it does not
 add or remove a parameter and does not insert a new cycle in this dialect yet, because the
-manuals do not say how a file writes such a definition. It has no form for the point patterns
-(`G220`, `G221`, `G224`), the contour data `G120` and `G270`, `G247`, `G418` and `G800`, and a comment
-line between two value lines hides the values below it. There are **no templates**.
+manuals do not say how a file writes such a definition. The point patterns (`G220`, `G221`,
+`G224`), the contour data `G120` and `G270` and `G247` have a form too. `G418` and `G800` have
+none yet, because gEdit does not know their words. Where a comment or blank line stands between
+two value lines, gEdit reads the cycle only up to that line, so Edit Cycle refuses and names it.
+There are **no templates**.
 
 ### Heidenhain DIN/ISO: not read yet
 

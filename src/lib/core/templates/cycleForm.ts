@@ -9,8 +9,12 @@
 // The rules (binding):
 //
 //  1. **Which cycles.** An entry with `params` whose `sets.cycle` is `start` (Fanuc, Okuma
-//     `G73`–`G89`, `G181`…, Sinumerik `CYCLE81`… by position) or `define` (Klartext `CYCL DEF 2xx`
-//     over several lines). A cycle written in two blocks (`blocks: 2`, the lathe roughing,
+//     `G73`–`G89`, `G181`…, Sinumerik `CYCLE81`… by position), or a **definition**: `sets.cycle:
+//     'define'` (Klartext `CYCL DEF 2xx` over several lines), and (5d-38) any other entry whose
+//     parameters are all Q parameters (the point patterns, which run at once, the contour data and
+//     the datum from the preset table). Such a block is its own cycle, whatever runs in it. One
+//     that needs a text (a required `QS` parameter) is edited, but not offered for a new block:
+//     the form writes numbers. A cycle written in two blocks (`blocks: 2`, the lathe roughing,
 //     grooving and threading cycles) is edited **one block at a time** (v1.2.0 T119): the form of
 //     the block at the cursor, with the parameters the database declares for that block
 //     (`CodeParam.block`; which block it is: `InspectedCycle.part`, from its words, else the
@@ -26,7 +30,11 @@
 //     the word as written (`4.` of `Q4.`, `2` of `Q200=2`, the third argument of `CYCLE83(…)`),
 //     never converted; a parameter the block does not write is `''`. A word the database does not
 //     know for the cycle is kept (`CycleForm.kept`), as are the block number, the other codes
-//     (`G98`), the comment and the spacing.
+//     (`G98`), the comment and the spacing. 5d-38: a definition is read as the interpreter and
+//     the built-in commands read it: it ends at a comment or blank line that carries no `~`.
+//     Where value lines follow such a line, the form would hold only some of the values, so it is
+//     refused with that line (`cycleForm.refused.cut`); no manual says that a comment line may
+//     stand there.
 //  3. **The fields.** Id: the address; label: `<address> — <the parameter's label>`; type
 //     `integer` for `unit: 'count'` (not with `decimals`, B1) and the tool, `D` and `H` words, `number` otherwise;
 //     `required`, `min`, `max` from the parameter. A value written as a variable, an expression or
@@ -95,6 +103,7 @@
 
 import type { Msg } from '$lib/app/types';
 import { blockRange, checkEdit, checkValue, inspectBlock, type InspectInput, type InspectView, type InspectedWord } from '$lib/core/codes/inspect';
+import { closesBlock } from '$lib/core/nc/blockEnd';
 import { lookupCode } from '$lib/core/codes/lookup';
 import type { CodeDb, CodeEntry, CodeParam } from '$lib/core/codes/types';
 import { declaresBlocks, paramOfBlock, paramsOfBlock, type CycleBlock } from '$lib/core/codes/blocks';
@@ -136,6 +145,8 @@ export const CYCLE_FORM_REFUSALS = {
   definitionForm: { key: 'cycleForm.refused.definitionForm' },
   /** D7.7: a move or a doubled word beside the cycle: which word is the cycle's is not known. */
   besideMove: { key: 'cycleForm.refused.besideMove' },
+  /** 5d-38: a comment or blank line (`params.line`) between the value lines of a definition (`params.code`). */
+  cut: { key: 'cycleForm.refused.cut' },
 } as const satisfies Record<string, Msg>;
 
 /** The key of an error that belongs to the whole form, not to one field (rule 8). */
@@ -161,8 +172,23 @@ function formParams(form: Pick<CycleForm, 'entry' | 'part'>): CodeParam[] {
   return form.part === undefined ? paramsOf(form.entry) : paramsOfBlock(form.entry, form.part);
 }
 
+/** A Q parameter, the way a definition writes its values: `Q200`, `QS501`. */
+const Q_PARAMETER = /^Q[LRS]?\d+$/i;
+
+/** Rule 1: a cycle written as its Q parameters, one value each: `define`, or all parameters Q ones (5d-38). */
+export function isDefinition(entry: CodeEntry): boolean {
+  if (entry.sets?.cycle === 'define') return true;
+  const params = paramsOf(entry);
+  return entry.sets?.cycle !== 'start' && params.length > 0 && params.every((param) => Q_PARAMETER.test(param.address));
+}
+
 function isCycle(entry: CodeEntry): boolean {
-  return entry.sets?.cycle === 'start' || entry.sets?.cycle === 'define';
+  return entry.sets?.cycle === 'start' || isDefinition(entry);
+}
+
+/** 5d-38: a pattern that needs a text (`QS501`) cannot be written new by a form that writes numbers. */
+function needsText(entry: CodeEntry): boolean {
+  return entry.sets?.cycle !== 'define' && isDefinition(entry) && paramsOf(entry).some((param) => param.required === true && /^QS/i.test(param.address));
 }
 
 /**
@@ -188,6 +214,7 @@ export function cycleEntries(db: CodeDb, machineType?: string): CodeEntry[] {
       entry.verify !== true &&
       entry.blocks !== 2 &&
       paramsOf(entry).length > 0 &&
+      !needsText(entry) &&
       offeredToMachine({ machineType: entryMachineType(entry) }, machineType),
   );
 }
@@ -200,7 +227,7 @@ export function cycleEntries(db: CodeDb, machineType?: string): CodeEntry[] {
 type Layout = 'words' | 'klartext' | 'call';
 
 function layoutOf(entry: CodeEntry, view: InspectView): Layout {
-  if (entry.sets?.cycle === 'define') return 'klartext';
+  if (isDefinition(entry)) return 'klartext';
   const probe = tokenizeLine(`${entry.code}(1)`, view.cp).tokens[0];
   return probe?.kind === 'call' && upper(probe.address) === upper(entry.code) ? 'call' : 'words';
 }
@@ -320,9 +347,100 @@ function paramRows(words: readonly InspectedWord[], entry: CodeEntry, part?: Cyc
     const param = paramIn(entry, word.address, part);
     if (!param) continue;
     const key = upper(param.address);
-    if (!out.has(key)) out.set(key, word);
+    // The row is checked by this cycle's parameter: in a pattern block the inspector names the
+    // one of the cycle that runs there.
+    if (!out.has(key)) out.set(key, word.param === param ? word : { ...word, param });
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Value lines (5d-38)
+// ---------------------------------------------------------------------------------------------
+
+/** The index of the next token that is no blank, or -1. */
+function nextContent(tokens: readonly NcToken[], from: number): number {
+  for (let i = from + 1; i < tokens.length; i++) if (tokens[i].kind !== 'whitespace') return i;
+  return -1;
+}
+
+/** `tokens[i]` is a variable that is set here (`Q200=…`). */
+function assigns(tokens: readonly NcToken[], i: number): boolean {
+  const op = tokens[i]?.kind === 'variable' ? nextContent(tokens, i) : -1;
+  return op >= 0 && tokens[op].kind === 'operator' && tokens[op].text === '=';
+}
+
+/** A value that is no plain number (`Q216=Q10`, `QS501="A"`): as written, its line, and its tokens. */
+interface WrittenValue {
+  line: number;
+  text: string;
+  tokens: NcToken[];
+}
+
+/** The first value of each variable of the block, by variable name, as written behind its `=`. */
+function writtenValues(block: BlockText, view: InspectView): Map<string, WrittenValue> {
+  const out = new Map<string, WrittenValue>();
+  block.tokens.forEach((tokens, line) => {
+    tokens.forEach((variable, i) => {
+      if (!assigns(tokens, i) || out.has(upper(variable.text))) return;
+      const own = [variable];
+      let start = -1;
+      let end = -1;
+      let operator = true;
+      for (let k = nextContent(tokens, i) + 1; k < tokens.length; k++) {
+        const token = tokens[k];
+        if (token.kind === 'comment' || token.kind === 'continuation' || assigns(tokens, k) || closesBlock(tokens, k, view.profile)) break;
+        if (token.kind === 'whitespace') {
+          // Behind a blank the value goes on only at a calculation sign (`Q2 + 1`).
+          const next = tokens[nextContent(tokens, k)];
+          if (start >= 0 && !operator && next?.kind !== 'operator') break;
+          continue;
+        }
+        if (start < 0) start = token.start;
+        end = token.end;
+        operator = token.kind === 'operator';
+        own.push(token);
+      }
+      if (start >= 0) out.set(upper(variable.text), { line: block.first + line, text: block.lines[line].slice(start, end), tokens: own });
+    });
+  });
+  return out;
+}
+
+/** Only blanks, a comment, the continuation mark and a block number. */
+function isFiller(tokens: readonly NcToken[]): boolean {
+  return tokens.every((t) => t.kind === 'whitespace' || t.kind === 'comment' || t.kind === 'continuation' || t.kind === 'blockNumber');
+}
+
+/** A line that starts with a value of a definition: `Q200=…`, without a block number. */
+function isValueLine(tokens: readonly NcToken[]): boolean {
+  const first = tokens.findIndex((t) => t.kind !== 'whitespace');
+  return first >= 0 && assigns(tokens, first);
+}
+
+/**
+ * Rule 2 (5d-38): the definition around `input.line` whose value lines go on below the comment or
+ * blank line that ends its block, with that line; null where the block holds all of them.
+ */
+function cutDefinition(input: InspectInput, view: InspectView): { line: number; code: string } | null {
+  const at = Math.min(Math.max(1, Math.trunc(input.line) || 1), input.lineCount);
+  const tokensOf = (n: number): NcToken[] => tokenizeLine(input.getLine(n).slice(0, CYCLE_FORM_LIMITS.lineLength), view.cp).tokens;
+  const belongs = (tokens: readonly NcToken[]): boolean => isFiller(tokens) || isValueLine(tokens);
+  let head = at;
+  while (head > 1 && at - head < CYCLE_FORM_LIMITS.lines && belongs(tokensOf(head))) head--;
+  const entry = blockEntries(tokensOf(head), view.db).find(isDefinition);
+  if (!entry) return null;
+  const { last } = blockRange({ ...input, line: head }, view.cp);
+  // Only a value of this cycle behind the gap says that the gap cut it: `Q1=500` may be a program's own.
+  const own = new Set(paramsOf(entry).map((param) => upper(param.address)));
+  let gap: number | null = null;
+  for (let n = head + 1; n <= input.lineCount && n - head <= CYCLE_FORM_LIMITS.lines; n++) {
+    const tokens = tokensOf(n);
+    if (isFiller(tokens)) gap ??= n;
+    else if (!isValueLine(tokens)) return null;
+    else if (gap !== null && n > last && own.has(upper(tokens.find((t) => t.kind === 'variable')?.text))) return { line: gap, code: entry.code };
+  }
+  return null;
 }
 
 function isWholeNumberWord(param: CodeParam, profile: Profile): boolean {
@@ -361,6 +479,8 @@ interface Reading {
   rows: Map<string, InspectedWord>;
   call: CallAt | null;
   args: string[];
+  /** The parameters shown read-only because their value is no plain number, by address. */
+  written: Map<string, WrittenValue>;
   form: CycleForm;
 }
 
@@ -391,6 +511,8 @@ function hasForeignWords(tokens: readonly NcToken[], entry: CodeEntry, db: CodeD
 /** The cycle written in the block at `input.line`, or a refusal, or null (rules 1–3). */
 function readCycle(input: InspectInput, view: InspectView, after: ModalState | null): { ok: true; reading: Reading } | { ok: false; reason: Msg } | null {
   if (!input || input.lineCount < 1) return null;
+  const cut = cutDefinition(input, view);
+  if (cut) return { ok: false, reason: { ...CYCLE_FORM_REFUSALS.cut, params: cut } };
   const { first, last } = blockRange(input, view.cp);
   if (last - first + 1 > CYCLE_FORM_LIMITS.lines) return { ok: false, reason: CYCLE_FORM_REFUSALS.tooLong };
   const block = readBlock(input, first, last, view);
@@ -399,21 +521,26 @@ function readCycle(input: InspectInput, view: InspectView, after: ModalState | n
   const inspection = inspectBlock({ ...input, line: first }, view, null, after);
   const cycle = inspection.cycle;
   const own = blockEntries(block.tokens.flat(), view.db).find(isCycle) ?? null;
-  if (!cycle) {
-    // A position under a modal cycle written above (Fanuc `X80.` after `G83 …`): the cycle runs
-    // here, and its words are on that line.
-    const active = after?.activeCycle;
-    const runs = active ? lookupCode(view.db, active.code) : null;
-    const moves = block.tokens.flat().some((t) => t.kind === 'word' && t.address !== undefined && t.value && isAxisWord(view.profile, t.address));
-    if (own === null && active && runs && isCycle(runs) && (active.line < first || active.line > last) && moves) {
-      return { ok: false, reason: { ...CYCLE_FORM_REFUSALS.elsewhere, params: { line: active.line } } };
+  // 5d-38: a definition that is not `define` is what its block writes, whatever runs there (a
+  // pattern runs the cycle defined before it, which the inspector names as the block's cycle).
+  let entry: CodeEntry | null = own !== null && own.sets?.cycle !== 'define' && isDefinition(own) ? own : null;
+  if (entry === null) {
+    if (!cycle) {
+      // A position under a modal cycle written above (Fanuc `X80.` after `G83 …`): the cycle runs
+      // here, and its words are on that line.
+      const active = after?.activeCycle;
+      const runs = active ? lookupCode(view.db, active.code) : null;
+      const moves = block.tokens.flat().some((t) => t.kind === 'word' && t.address !== undefined && t.value && isAxisWord(view.profile, t.address));
+      if (own === null && active && runs && isCycle(runs) && (active.line < first || active.line > last) && moves) {
+        return { ok: false, reason: { ...CYCLE_FORM_REFUSALS.elsewhere, params: { line: active.line } } };
+      }
+      return null;
     }
-    return null;
-  }
-  const entry = lookupCode(view.db, cycle.code);
-  if (!entry) return null;
-  if (own !== entry || cycle.role === 'calls') {
-    return { ok: false, reason: { ...CYCLE_FORM_REFUSALS.elsewhere, params: { line: cycle.line } } };
+    entry = lookupCode(view.db, cycle.code);
+    if (!entry) return null;
+    if (own !== entry || cycle.role === 'calls') {
+      return { ok: false, reason: { ...CYCLE_FORM_REFUSALS.elsewhere, params: { line: cycle.line } } };
+    }
   }
   if (entry.verify === true) return { ok: false, reason: CYCLE_FORM_REFUSALS.verify };
   if (positionsUnread(view.profile) && hasForeignWords(block.tokens.flat(), entry, view.db)) return { ok: false, reason: CYCLE_FORM_REFUSALS.besideMove };
@@ -423,7 +550,7 @@ function readCycle(input: InspectInput, view: InspectView, after: ModalState | n
   let part: CycleBlock | undefined;
   if (entry.blocks === 2) {
     if (!declaresBlocks(entry)) return { ok: false, reason: CYCLE_FORM_REFUSALS.twoBlocks };
-    if (cycle.part === undefined) return { ok: false, reason: CYCLE_FORM_REFUSALS.whichBlock };
+    if (cycle?.part === undefined) return { ok: false, reason: CYCLE_FORM_REFUSALS.whichBlock };
     part = cycle.part.index;
   }
   const params = part === undefined ? paramsOf(entry) : paramsOfBlock(entry, part);
@@ -437,6 +564,8 @@ function readCycle(input: InspectInput, view: InspectView, after: ModalState | n
   let call: CallAt | null = null;
   let args: string[] = [];
   let readings: Record<string, Msg> | undefined;
+  const written = new Map<string, WrittenValue>();
+  const assigned = layout === 'klartext' ? writtenValues(block, view) : null;
 
   if (layout === 'call') {
     call = callOf(block, entry, view.db);
@@ -451,9 +580,11 @@ function readCycle(input: InspectInput, view: InspectView, after: ModalState | n
   } else {
     for (const param of params) {
       const row = rows.get(upper(param.address));
-      const value = row ? (row.token.valueText ?? '') : '';
+      const other = row === undefined ? assigned?.get(upper(param.address)) : undefined;
+      if (other) written.set(upper(param.address), other);
+      const value = row ? (row.token.valueText ?? '') : (other?.text ?? '');
       values[param.address] = value;
-      const readOnly = row !== undefined && (row.token.value === null || row.token.value === undefined || row.kind === 'variable');
+      const readOnly = other !== undefined || (row !== undefined && (row.token.value === null || row.token.value === undefined || row.kind === 'variable'));
       fields.push(fieldOf(param, value, readOnly, view.profile));
       const reading = row && !readOnly ? readingOf(row) : null;
       if (reading !== null) (readings ??= {})[param.address] = reading;
@@ -461,8 +592,9 @@ function readCycle(input: InspectInput, view: InspectView, after: ModalState | n
   }
   // Words the database does not know for this cycle (rule 2).
   const used = new Set(rows.values());
+  const shown = new Set([...written.values()].flatMap((w) => w.tokens.map((t) => `${w.line}:${t.start}`)));
   for (const word of inspection.words) {
-    if (used.has(word) || word.kind === 'code' || word.kind === 'call') continue;
+    if (used.has(word) || word.kind === 'code' || word.kind === 'call' || shown.has(`${word.line}:${word.token.start}`)) continue;
     if (word.token.kind === 'blockNumber' || word.token.kind === 'programMarker') continue;
     if (word.address !== null && paramIn(entry, word.address, part)) continue;
     kept.push(word.written);
@@ -471,7 +603,7 @@ function readCycle(input: InspectInput, view: InspectView, after: ModalState | n
   const form: CycleForm = { entry, mode: 'edit', block: { first, last }, fields, values, kept };
   if (part !== undefined) form.part = part;
   if (readings !== undefined) form.readings = readings;
-  return { ok: true, reading: { entry, layout, block, words: inspection.words, rows, call, args, form } };
+  return { ok: true, reading: { entry, layout, block, words: inspection.words, rows, call, args, written, form } };
 }
 
 /**
@@ -881,7 +1013,7 @@ function editKlartext(r: Reading, changes: readonly Change[], view: InspectView,
   for (const change of added) {
     let at = 0;
     for (let k = change.index - 1; k >= 0; k--) {
-      const row = r.rows.get(upper(params[k].address));
+      const row = r.rows.get(upper(params[k].address)) ?? r.written.get(upper(params[k].address));
       if (row && !removeLines.has(row.line - r.block.first)) {
         at = row.line - r.block.first;
         break;
