@@ -800,6 +800,8 @@ struct Run<'a> {
     css_thread_reported: bool,
     defined_seen: bool,
     defined_known: bool,
+    /// What the cycle defined last does with the spindle at its call (a TNC); `None` before one.
+    called_cycle: Option<CalledCycle>,
     pass_live: Option<(String, i64)>,
     system_c_reported: bool,
     iso_reported: bool,
@@ -817,6 +819,9 @@ struct TcpSigns {
     jump: Regex,
     /// A label (not label 0): `LBL 3`, `G98 L3`. A `CALL LBL` or a `GOTO LBL` is none.
     label: Regex,
+    /// The last block of a DIN/ISO program under any number or none (`N1240 %PART G71 *`); the
+    /// profile knows it as `N99999999`.
+    closes: Regex,
     /// `SEL CYCLE`: a program is the cycle that the next call runs.
     selects_cycle: Regex,
     /// What runs a program or a cycle this run does not read, or another mode of the machine.
@@ -837,6 +842,7 @@ impl TcpSigns {
             label: regex(
                 r"^\s*(?:\d+\s+)?(?:/\s*)?LBL(?![A-Z_])(?!\s*0(?![\d.]))|(?<![A-Z_])G98\s*L(?!\s*0(?![\d.]))",
             )?,
+            closes: regex(r"^\s*(?:N\d+\s*)?%(?=\s?[^\s*;:]+\s+G7[01](?!\d))")?,
             selects_cycle: regex(r"SEL\s+CYCLE")?,
             other: regex(
                 r"CYCL\s+DEF\s+12(?!\d)|(?<![A-Z_])G39(?!\d)|SEL\s+CYCLE|CALL\s+SELECTED|FUNCTION\s+MODE",
@@ -1060,6 +1066,7 @@ impl<'a> Run<'a> {
             css_thread_reported: false,
             defined_seen: false,
             defined_known: false,
+            called_cycle: None,
             pass_live: None,
             system_c_reported: false,
             iso_reported: false,
@@ -1408,6 +1415,7 @@ impl<'a> Run<'a> {
         self.css_thread_reported = false;
         self.defined_seen = false;
         self.defined_known = known;
+        self.called_cycle = None;
         self.pass_live = None;
         self.system_c_reported = false;
         self.iso_reported = false;
@@ -1436,6 +1444,7 @@ impl<'a> Run<'a> {
         self.tap_pending = None;
         self.zero_speed = None;
         self.defined_known = false;
+        self.called_cycle = None;
         self.pass_live = None;
         self.tcp_sure = None;
     }
@@ -1517,6 +1526,16 @@ impl<'a> Run<'a> {
         note.insert("severity", Json::from(severity));
         note.insert("message", Json::from(message));
         self.notes.push(Json::Obj(note));
+    }
+
+    /// The end of the program on a line, where it holds one.
+    fn find_end(&self, masked: &[char]) -> Option<Match> {
+        let closes = self.tcp_signs.as_ref().filter(|_| !self.end_pgm);
+        let known = self
+            .program_end
+            .iter()
+            .find_map(|regex| regex.search(masked));
+        known.or_else(|| closes?.closes.search(masked))
     }
 
     fn on(&self, check: usize) -> bool {
@@ -2045,8 +2064,10 @@ struct Facts {
     /// (`CYCL DEF 14`, `G37`) is none.
     defines: bool,
     calls: bool,
-    /// Stops the spindle at an angle (`M19`, `CYCL DEF 13`).
+    /// Stops the spindle at an angle where it is written (`M19`). A cycle does so at its call.
     orients: bool,
+    /// Its positions count from a point the machine builder sets (`M92`).
+    builder_datum: bool,
     tap_call: bool,
     tap_cycle: bool,
     /// Anything at all for the block checks besides the motion and the cycle.
@@ -2129,7 +2150,8 @@ impl Facts {
             mcall_keyword: cycle == Some("call-modal-next"),
             calls,
             defines: group == Some("cycle") && !calls && !read.acts_at_definition,
-            orients: read.own_spindle == Some("orients"),
+            orients: read.own_spindle == Some("orients") && group != Some("cycle"),
+            builder_datum: read.builder_datum,
             tap_call: tap_calls.contains(&upper_code),
             tap_cycle: tap_cycles.contains(&upper_code),
             busy: false,
@@ -2370,17 +2392,23 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
 
     // -- the spindle ---------------------------------------------------------
     if run.has_spindle && run.has_motion {
-        // The cycle a call runs is the one defined last. Where the control starts the spindle for
-        // it (`ownSpindle`), its run is no cut with a spindle that stands; a feed move of the
-        // same block still is.
-        let starts_spindle = runs_cycle
-            && run.interp.defined_cycle().is_some_and(|cycle| {
-                run.interp
-                    .entry(&cycle.code)
-                    .is_some_and(|entry| run.interp.entries.of(entry).own_spindle == Some("starts"))
-            });
-        let needs_spindle = cut && (feed_move || !starts_spindle);
+        // The cycle a call runs is the one defined last. Where it needs no `M3` (`CalledCycle`),
+        // its run is no cut with a spindle that stands; a feed move of the same block still is.
+        note_cycle(run, block);
+        let runs = runs_cycle
+            || block
+                .written
+                .iter()
+                .any(|w| w.facts.as_ref().is_some_and(|f| f.calls));
+        let called = run
+            .called_cycle
+            .filter(|_| runs)
+            .unwrap_or(CalledCycle::Needs);
+        let needs_spindle = cut && (feed_move || called == CalledCycle::Needs);
         spindle_cut_checks(run, block, &busy, needs_spindle, tool_change, emit);
+        if matches!(called, CalledCycle::Orients | CalledCycle::Unread) {
+            run.spindle_known = false;
+        }
     }
 
     // -- tool change inside a cycle -----------------------------------------
@@ -2755,6 +2783,111 @@ fn check_tool_under_tcp(run: &mut Run, block: &Block, tool_called: bool, emit: b
         _ => None,
     };
     run.jumped = jumped;
+}
+
+/// What the cycle that a call of a TNC runs does with the spindle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CalledCycle {
+    /// It cuts, and the program starts the spindle for it.
+    Needs,
+    /// `ownSpindle: "starts"`: the control starts the spindle while the cycle runs.
+    Starts,
+    /// `ownSpindle: "orients"`: the control stops the spindle at an angle (291).
+    Orients,
+    /// A program (`CYCL DEF 12`, `G39`, `SEL CYCLE`) or a cycle of the machine builder: what it
+    /// does with the spindle is not known.
+    Unread,
+}
+
+/// The cycle the block defines, for the call that comes. A cycle that works where it is defined
+/// leaves the one before it: a call runs the machining cycle that was defined last (TNC 640
+/// cycles p. 64-66, iTNC 530 cycles p. 53-55).
+fn note_cycle(run: &mut Run, block: &Block) {
+    let Some(signs) = &run.tcp_signs else {
+        return;
+    };
+    let selects = |line: &BlockLine| signs.selects_cycle.search(&line.masked).is_some();
+    if block.lines.iter().any(selects) {
+        run.called_cycle = Some(CalledCycle::Unread);
+        return;
+    }
+    for w in &block.written {
+        let Some(entry) = w.entry else {
+            if head_of(&w.code) == "G" {
+                run.called_cycle = Some(CalledCycle::Unread);
+            }
+            continue;
+        };
+        if !facts_define(w) {
+            continue;
+        }
+        let read = run.interp.entries.of(entry);
+        let defined = if read.sets.text("cycle") != Some("define") {
+            // Only the keyword or the name is known, so the number says what it is.
+            match numbered_cycle(cycle_number(block, w)) {
+                Some(kind) => kind,
+                None => continue,
+            }
+        } else if matches!(w.code.as_str(), "CYCL DEF 12" | "G39") {
+            CalledCycle::Unread
+        } else {
+            match read.own_spindle {
+                Some("starts") => CalledCycle::Starts,
+                Some("orients") => CalledCycle::Orients,
+                _ => CalledCycle::Needs,
+            }
+        };
+        run.called_cycle = Some(defined);
+    }
+}
+
+fn facts_define(w: &Written) -> bool {
+    w.facts.as_ref().is_some_and(|f| f.defines)
+}
+
+/// The number of a cycle definition: `272` of `CYCL DEF 272 …`, `1` of `CYCL DEF 1.0 …`, `880` of
+/// `G880`.
+fn cycle_number(block: &Block, w: &Written) -> Option<i64> {
+    let text = if w.kind == Kind::Keyword {
+        let own = block.tokens.get(w.token)?.value_text.clone();
+        own.or_else(|| block.tokens.get(w.token + 1)?.value_text.clone())?
+    } else {
+        w.code.trim_start_matches(char::is_alphabetic).to_string()
+    };
+    text.split('.').next()?.parse().ok()
+}
+
+/// What a cycle does that the code data does not describe, by its number; `None` for one that
+/// works where it is defined.
+///
+/// The machining cycles are the list "before a cycle call" of the TNC 426 (Klartext p. 230) and
+/// the TNC 640 (cycles p. 64); 238, 286, 287, 292 and 880 are named as cycles to call at the
+/// cycle itself (p. 384, 411, 417, 423, 458), 270, 271 and 285 as working from the definition
+/// (p. 289, 315, 406), and with them all touch probe cycles (p. 64, 615).
+fn numbered_cycle(number: Option<i64>) -> Option<CalledCycle> {
+    match number {
+        Some(270 | 271 | 285 | 400..=499 | 1400..=1499) => None,
+        Some(
+            1
+            | 3..=6
+            | 15
+            | 16
+            | 27..=29
+            | 39
+            | 210..=215
+            | 230
+            | 231
+            | 234
+            | 235
+            | 238
+            | 272..=276
+            | 286
+            | 287
+            | 292
+            | 810..=899,
+        ) => Some(CalledCycle::Needs),
+        _ => Some(CalledCycle::Unread),
+    }
 }
 
 /// A `CYCL DEF` with a number the code data does not know: only the entry of the keyword itself is
@@ -3245,6 +3378,11 @@ fn check_travel<'a>(run: &mut Run<'a>, block: &Block<'a>, words: &[usize]) {
             Some(f) if f.axis_words.is_some() => f,
             _ => continue,
         };
+        if f.builder_datum {
+            // `M92` counts from a point at a distance from the machine datum that only the
+            // machine knows (TNC 640 Klartext p. 371, TNC 426 Klartext p. 204).
+            return;
+        }
         if f.axis_words.as_deref() == Some("data") {
             return; // values, not positions (a coordinate set, a shift, a blank form)
         }
@@ -4703,6 +4841,17 @@ impl Document {
                 self.after_tape_reported = true;
             }
         }
+        // The last block of a DIN/ISO program without its number reads like a start.
+        let start = start.filter(|name| {
+            let program = self.current();
+            let same = |a: &Option<String>| a.as_deref().map(upper) == name.as_deref().map(upper);
+            !(run.end_record
+                && !run.end_pgm
+                && program.start_text.is_some()
+                && program.code_lines > 0
+                && program.hard_end.is_none()
+                && same(&program.name))
+        });
         let started = start.is_some();
         if let Some(name) = start {
             self.on_start(run, number, stripped, name);
@@ -4791,8 +4940,8 @@ impl Document {
             _ => false,
         });
         let conditional = conditional || !self.current().flow.is_empty();
-        let mut ends = run.program_end.iter().chain(run.end_patterns.iter());
-        self.ended = !conditional && ends.any(|regex| regex.search(masked).is_some());
+        let soft = run.end_patterns.iter().any(|r| r.search(masked).is_some());
+        self.ended = !conditional && (soft || run.find_end(masked).is_some());
     }
 
     fn on_start(&mut self, run: &mut Run, number: i64, text: &str, name: Option<String>) {
@@ -4844,10 +4993,7 @@ impl Document {
         run.in_part = run.in_part || starts_part;
         let whole = self.whole;
         let program = self.current();
-        let hard = run
-            .program_end
-            .iter()
-            .find_map(|regex| regex.search(masked));
+        let hard = run.find_end(masked);
         let soft = hard.is_none() && run.end_patterns.iter().any(|r| r.search(masked).is_some());
         let conditional = hard.as_ref().is_some_and(|hard| {
             // D7.7: an end inside `$IF` … `$ENDIF` does not always end.

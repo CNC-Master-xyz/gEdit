@@ -682,6 +682,7 @@
           "MM",
           "INCH"
         ],
+        "maxMCodes": 4,
         "sectionHeading": "^\\s*(?:/\\s*)?\\d+\\s+(?:/\\s*)?\\*",
         "strings": true,
         "symbolAddresses": [

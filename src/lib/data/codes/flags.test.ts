@@ -261,13 +261,13 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
   });
 
   it('marks the cycles that start the spindle themselves and the codes that stop it at an angle (5c-03)', () => {
-    // TNC 640 cycles p. 136 (207), 142 (209), 120 (241), 427 (18); TNC 426 p. 259; iTNC 530 DIN/ISO p. 359.
+    // TNC 640 cycles p. 136 (207), 142 (209), 120 (241), 374-376 (291), 427 (18); 13 only stores the angle (p. 369); TNC 426 p. 259; iTNC 530 DIN/ISO p. 359.
     const OWN: Record<string, Record<string, string[]>> = {
       heidenhain: {
         starts: ['CYCL DEF 17', 'CYCL DEF 18', 'CYCL DEF 207', 'CYCL DEF 209', 'CYCL DEF 241'],
-        orients: ['CYCL DEF 13'],
+        orients: ['CYCL DEF 291'],
       },
-      'heidenhain-iso': { starts: ['G207', 'G209', 'G241', 'G85', 'G86'], orients: ['G36', 'M19', 'M20'] },
+      'heidenhain-iso': { starts: ['G207', 'G209', 'G241', 'G85', 'G86'], orients: ['G291', 'M19', 'M20'] },
     };
     for (const dialect of DIALECTS) {
       for (const kind of ['starts', 'orients'] as const) {
@@ -276,6 +276,14 @@ describe('what the flags decide (the reasons are in the entries and in the G10 t
       }
       // Only a cycle a call runs can start the spindle at that call.
       for (const e of LOADED[dialect].codes) if (e.ownSpindle === 'starts') expect(e.sets?.cycle, e.code).toBe('define');
+    }
+  });
+
+  it('marks M92, whose positions do not count from the machine datum (5c-03)', () => {
+    // TNC 640 Klartext p. 371, TNC 426 Klartext p. 204.
+    for (const dialect of DIALECTS) {
+      const marked = LOADED[dialect].codes.filter((e) => e.builderDatum).map((e) => e.code);
+      expect(marked, dialect).toEqual(dialect.startsWith('heidenhain') ? ['M92'] : []);
     }
   });
 

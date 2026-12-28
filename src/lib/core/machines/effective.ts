@@ -91,7 +91,7 @@ function defaultNumberInput(decl: MachineParamsDecl | undefined): NumberInput | 
 /**
  * What this profile assumes when no machine says otherwise (§8.8).
  *
- * For a profile without `machineParams` (Klartext) it is the profile's own JSON: no number
+ * For a profile without `machineParams` (Fagor) it is the profile's own JSON: no number
  * input to choose, no diameter parameter, and the units the profile states.
  */
 export function defaultParams(p: Profile): MachineParams {
