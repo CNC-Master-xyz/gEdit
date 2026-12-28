@@ -866,7 +866,8 @@ findings under the table say which and why, once per kind:
   in this list: see below.
 - **Lathe roughing passes** (`G71` to `G73`): the control works the passes out.
 - An **arc it cannot compute** (Klartext `CT`, `CIP`, a centre written as a variable, a
-  radius shorter than half the chord, an Okuma arc by radius `L`).
+  radius shorter than half the chord, an Okuma arc by radius `L`, a spiral or a cone on a Fanuc
+  or a Brother: `G2` or `G3` with `L`, `Q` or the third centre letter, such as `K` under `G17`).
 - A **code the database does not know** under the move letter, because it may hide a
   machine position or a frame.
 - A **move to a point counted from a measured position** (Brother `G120`).

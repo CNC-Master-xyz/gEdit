@@ -3597,10 +3597,11 @@ impl<'a> PathTracker<'a> {
                 return true;
             }
         };
-        // Brother: the third centre letter is the height of one turn and makes a cone or a
-        // spiral of the arc, as the count word of the code does (CNC-C00 NC programming, 2012,
-        // p. 41-45), so the block is left open like one with that word. Only an arc with a
-        // count nobody can follow has this form.
+        // Fanuc and Brother: the third centre letter is the height of one turn and makes a cone
+        // of the arc, as the count word of the code does (30i-B B-64484EN, p. 86; 16i/18i-M
+        // B-63534EN, p. 81; Brother CNC-C00 NC programming, 2012, p. 41-45), so the block is
+        // left open like one with that word. Only an arc with a count nobody can follow has
+        // this form.
         let spiral = motion
             .as_deref()
             .and_then(|motion| self.interp.entry(motion))
@@ -3833,13 +3834,17 @@ impl<'a> PathTracker<'a> {
             crate::code_entry::addressed_params_of(entry)
                 .any(|param| param.get("address").as_str().map(upper).as_deref() == Some(word))
         };
+        let foreign = |word: &str| {
+            let mut others = written.entries.iter().filter(|(e, _, _)| *e != entry.json);
+            others.any(|(e, _, _)| described(e, word) || self.entries.of(e).calls())
+        };
         let (address, kind) = match entry.arc_count {
+            // `G3 X0. Y10. I-10. M98 P1000 L3`: the `L` is the one of the call.
+            Some((address, ArcCountKind::Unknown)) if foreign(&upper(address)) => {
+                return ArcCount::Once;
+            }
             Some((address, kind)) => (upper(address), kind),
             None => {
-                let foreign = |word: &str| {
-                    let mut others = written.entries.iter().filter(|(e, _, _)| *e != entry.json);
-                    others.any(|(e, _, _)| described(e, word) || self.entries.of(e).calls())
-                };
                 let strange = entry.sets.text("path") == Some("arc")
                     && COUNT_WORDS.iter().any(|word| {
                         words.contains_key(word) && !described(entry.json, word) && !foreign(word)

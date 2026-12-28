@@ -105,9 +105,14 @@ describe('what the roles decide (the reasons are in the G10 table, plan §8.7)',
     const drilling = ['G73', 'G74', 'G76', 'G81', 'G82', 'G83', 'G84', 'G84.2', 'G84.3', 'G85', 'G86', 'G87', 'G88', 'G89'];
     // The way of waiting of G4.1 and the spindle speed check G26: modes, distances to go, times and
     // percentages, no positions. The lathes inherit both.
-    expect(GOLDEN.databases.fanuc.map((row) => row.code)).toEqual(['G4.1', 'G26', ...drilling]);
+    // 5c-30: L and Q of a spiral on G2 and G3 are a count and a change of the radius.
+    expect(GOLDEN.databases.fanuc.map((row) => row.code)).toEqual(['G2', 'G3', 'G4.1', 'G26', ...drilling]);
     expect(withRole('fanuc', 'tool-axis')).toEqual(drilling.map((code) => `${code} R`));
     for (const row of GOLDEN.databases.fanuc) {
+      if (row.code === 'G2' || row.code === 'G3') {
+        expect(row.params, row.code).toEqual([['R', null], ['L', 'none'], ['Q', 'none'], [',C', null], [',R', null]]);
+        continue;
+      }
       for (const [address, role] of row.params) {
         expect(role, `${row.code} ${address}`).toBe(['X', 'Y', 'Z'].includes(address) ? null : role ?? 'missing');
       }
@@ -128,9 +133,10 @@ describe('what the roles decide (the reasons are in the G10 table, plan §8.7)',
     const repetitive = ['G70', 'G71', 'G72', 'G73', 'G74', 'G75', 'G76'];
     const drilling = ['G83', 'G83.5', 'G83.6', 'G84', 'G85', 'G87', 'G87.5', 'G87.6', 'G88', 'G89'];
     const threads = ['G78', 'G92'];
-    // The polygon ratio, and from the mill file the way of waiting of G4.1 and the spindle speed
+    // The polygon ratio, and from the mill file the spiral words of G2 and G3 (B-64484EN is common
+    // to turning and milling), the way of waiting of G4.1 and the spindle speed
     // check G26: times, percentages and ratios, no positions.
-    const plain = ['G4.1', 'G26', 'G51.2'];
+    const plain = ['G2', 'G3', 'G4.1', 'G26', 'G51.2'];
     expect(GOLDEN.databases['fanuc-lathe'].map((row) => row.code)).toEqual(['G51.2', ...repetitive, 'G78', ...drilling, 'G92']);
     expect(GOLDEN.databases['fanuc-lathe-b'].map((row) => row.code)).toEqual(['G78', ...drilling]);
     for (const dialect of ['fanuc-lathe', 'fanuc-lathe-b']) {

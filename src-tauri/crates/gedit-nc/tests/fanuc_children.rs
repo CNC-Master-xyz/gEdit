@@ -1153,6 +1153,58 @@ fn a_stored_cycle_on_a_fanuc_lathe_is_never_said_to_drill_nothing() {
 }
 
 // ---------------------------------------------------------------------------
+// 5c-30: spirals and cones on `G2` and `G3`
+// ---------------------------------------------------------------------------
+
+/// `L` (turns) and `Q` (change of the radius with every turn) make a spiral of an arc, and the
+/// third centre letter is the height of one turn of a cone (Fanuc 30i-B B-64484EN, p. 85, 86 and
+/// 89, common to turning and milling; 16i/18i-M B-63534EN, p. 80, 81). No command follows them,
+/// so the arc is not the one between its end points any more.
+#[test]
+fn a_spiral_or_a_cone_is_no_plain_arc() {
+    let fanuc = Dialect::new(FANUC);
+    let program = |arc: &'static str| ["G90 G21 G17 G54", "G0 X0. Y0. Z0.", arc, "G1 X50."];
+    for arc in [
+        "G2 X20. Y0. Z-6. I5. J0. K2. F100.",
+        "G3 X20. Y0. Z-6. I10. K#1 F100.",
+        "G2 X20. Y0. I5. J0. L3 F100.",
+        "G3 X20. Y0. I5. J0. Q2. F100.",
+        "G18 G2 X20. Z0. Y6. I5. K0. J2. F100.",
+        "G19 G2 Y20. Z0. X6. J5. K0. I2. F100.",
+    ] {
+        let extents = fanuc.run("extents", &[], &program(arc), None);
+        assert_eq!(extents.findings(), ["3 arc"], "{arc}");
+        let estimate = time(&fanuc, &program(arc));
+        let open = "3 position-unknown".to_string();
+        assert!(estimate.findings().contains(&open), "{arc}");
+        assert_eq!(listed(&fanuc, &program(arc), "arc"), [3], "{arc}");
+    }
+    // No height, or a centre letter of the plane itself: the arc between the end points.
+    for arc in [
+        "G2 X20. Y0. Z-6. I10. J0. F100.",
+        "G2 X20. Y0. Z-6. I10. J0. K0. F100.",
+        "G18 G2 X20. Z0. I10. K1. F100.",
+    ] {
+        let extents = fanuc.run("extents", &[], &program(arc), None);
+        assert!(extents.findings().is_empty(), "{arc}");
+        assert!(listed(&fanuc, &program(arc), "arc").is_empty(), "{arc}");
+    }
+    // The children say what `L` and `P` are on their controls: a run of the arc on a Haas, the
+    // turns of a helix on a Mazak. Their arcs are counted as before.
+    let arc = "G2 X20. Y0. Z-6. I10. J0. F100.";
+    for (child, arc) in [
+        (HAAS, "G2 X0. Y0. I10. J0. L3 F100."),
+        (MAZAK, "G2 X0. Y0. Z-6. I10. J0. P3 F100."),
+        (HAAS, arc),
+        (MAZAK, arc),
+    ] {
+        let child = Dialect::new(child);
+        let extents = child.run("extents", &[], &program(arc), None);
+        assert!(extents.findings().is_empty(), "{arc}");
+    }
+}
+
+// ---------------------------------------------------------------------------
 // 5d-28: Mazak, G code series M
 // ---------------------------------------------------------------------------
 
