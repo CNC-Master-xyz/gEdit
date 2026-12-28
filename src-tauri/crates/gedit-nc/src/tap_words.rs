@@ -24,6 +24,7 @@ use crate::data_entry::{self, DataEntry, Unclosed};
 use crate::defined_threads::{self, DefinedThreads, Text, ThreadRun};
 use crate::json::Json;
 use crate::lex::{self, CompiledProfile, Kind, Token};
+use crate::mid_skip;
 use crate::modal::{self, py_str, FeedModeTracker};
 use crate::outside::{self, Exit, Leaves, Outside, Standing};
 use crate::re::{Flags, Regex};
@@ -308,6 +309,21 @@ fn feed_address(profile: &Json) -> String {
 
 // -- the taps -------------------------------------------------------------------------
 
+/// From which character on the words of a line may not run: behind a skip mark, at the start of the
+/// block or inside it (`X10. /S500`), or behind an `IF`. The `/` of a division (`X=R1/2 S500`) is no
+/// mark.
+fn may_not_run_from(profile: &Json, tokens: &[Token]) -> Option<usize> {
+    let leads = |token: &Token| match token.kind {
+        Kind::Skip => true,
+        Kind::Keyword => token.address.as_deref().map(upper).as_deref() == Some("IF"),
+        _ => false,
+    };
+    let lead = tokens.iter().position(leads);
+    let mark = mid_skip::slash(tokens).filter(|_| mid_skip::possible(profile));
+    let from = lead.into_iter().chain(mark).min()?;
+    Some(tokens[from].start)
+}
+
 /// Whether the line asks a cycle for the feed of the tool call: `Q206=AUTO`, `Q206=FAUTO`.
 fn asks_for_tool_feed(tokens: &[Token]) -> bool {
     tokens.iter().any(|token| {
@@ -528,7 +544,7 @@ pub fn find<'a>(
             block::read_line(&mut tracker, line, true, true);
             flags.add(&tracker, line);
             if optional.is_none() {
-                let from = ways::may_not_run_from(&line.tokens);
+                let from = may_not_run_from(&cp.profile, &line.tokens);
                 optional = from.map(|from| (line.index, from));
             }
             let conditional = optional.is_some();

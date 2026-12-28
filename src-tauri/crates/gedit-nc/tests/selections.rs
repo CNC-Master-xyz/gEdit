@@ -6364,3 +6364,114 @@ fn the_lead_in_force_at_a_thread_along_an_arc_is_left() {
         }
     }
 }
+
+/// The `/` of a division leaves out nothing, so the words behind it always run: a speed or a feed
+/// there takes the place of the one above. Behind a skip mark in the middle of a block both can be in
+/// force. Before, every `/` counted as a mark, and the value above stayed for no reason.
+#[test]
+fn a_division_is_no_skip_mark_and_a_mark_in_the_middle_of_a_block_is_one() {
+    const TAP: &str = "G84 X0. Z-10. R2. F625.";
+    const IS: &str = "is the speed in force when the tapping block on line";
+    const CAN: &str = "can be the speed in force when the tapping block on line";
+    let turn = |entry, command, program, changed, says| Tap {
+        entry,
+        command,
+        program,
+        changed,
+        says,
+    };
+    for entry in ["sinumerik/defaults", "sinumerik-mill/defaults"] {
+        const G63: &str = "G63 Z-10 F100";
+        hold(&[
+            turn(
+                entry,
+                SPEED,
+                &["S500 M3", "G1 X=R1/2 S600 F90", G63, "M30"],
+                &[(1, "S250 M3")],
+                &[(2, IS)],
+            ),
+            turn(
+                entry,
+                SPEED,
+                &["S500 M3", "G1 X10 /S600", G63, "M30"],
+                &[],
+                &[(1, CAN), (2, CAN)],
+            ),
+            turn(
+                entry,
+                SPEED,
+                &["S500 M3", "G1 X=R1/2 /S600", G63, "M30"],
+                &[],
+                &[(1, CAN), (2, CAN)],
+            ),
+            turn(
+                entry,
+                SPEED,
+                &["S500 M3", "IF R1/2>3 S600", G63, "M30"],
+                &[],
+                &[(1, CAN), (2, CAN)],
+            ),
+            turn(
+                entry,
+                FEED,
+                &["G1 X1 F400", "X=R1/2 F500", "G63 Z-10", "M30"],
+                &[(1, "G1 X1 F200")],
+                &[(2, "F500")],
+            ),
+        ]);
+    }
+    hold(&[
+        turn(
+            "fanuc-gcode/defaults",
+            SPEED,
+            &["S500 M3", "G1 X[#1/2] S600 F90.", TAP, "G80", "M30"],
+            &[(1, "S250 M3")],
+            &[(2, IS)],
+        ),
+        turn(
+            "fanuc-gcode/defaults",
+            SPEED,
+            &["S500 M3", "G1 X10. /S600", TAP, "G80", "M30"],
+            &[],
+            &[(1, CAN), (2, CAN)],
+        ),
+        turn(
+            "fanuc-gcode/defaults",
+            SPEED,
+            &["S500 M3", "/2 S600", TAP, "G80", "M30"],
+            &[],
+            &[(1, CAN), (2, CAN)],
+        ),
+        // The end of a tap beside a mark: the whole block counts as one that may not run (5b-90).
+        turn(
+            "fanuc-gcode/defaults",
+            SPEED,
+            &["S500 M3", TAP, "G80 /M8", "S600", "X10.", "M30"],
+            &[],
+            &[(1, IS), (4, CAN)],
+        ),
+        turn(
+            "fanuc-gcode/defaults",
+            SPEED,
+            &["S500 M3", TAP, "/G80", "S600", "X10.", "M30"],
+            &[],
+            &[(1, IS), (4, CAN)],
+        ),
+        turn(
+            "fanuc-gcode/defaults",
+            SPEED,
+            &["S500 M3", TAP, "G80 /S700", "X10.", "M30"],
+            &[],
+            &[(1, IS), (3, CAN)],
+        ),
+        // The ways of a program take the `/` of a division for a mark still: a way more, never one
+        // less, so a value stays that could have been changed.
+        turn(
+            "fanuc-gcode/defaults",
+            SPEED,
+            &["S500 M3", "#2=#1/2 GOTO 5", "S600", "N5", TAP, "G80", "M30"],
+            &[],
+            &[(1, CAN), (3, IS)],
+        ),
+    ]);
+}
