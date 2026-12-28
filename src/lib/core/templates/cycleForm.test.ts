@@ -394,6 +394,44 @@ describe('the fields (rule 3)', () => {
     expect(ka.form.fields.find((f) => f.id === 'Q206')).toMatchObject({ readOnly: true, default: 'FAUTO' });
   });
 
+  it('shows the text that stands in the place of a target, and does not write a second one beside it (5h-34)', () => {
+    for (const [profile, head, mark, more] of [
+      ['heidenhain-klartext', '1 TCH PROBE 1410 PROBING ON EDGE ~', ' ~', '2 END PGM X MM'],
+      ['heidenhain-iso', 'N10 G1410 PROBING ON EDGE', '', 'N20 M30 *'],
+    ]) {
+      const view = viewOf(profile);
+      const lines = [profile === 'heidenhain-iso' ? '%X G71 *' : '0 BEGIN PGM X MM', head, `Q1100=+0${mark}`, `QS1101="?30"${mark}`, `Q1102=-5${mark}`, 'Q372=+1', more];
+      const doc = docOf(view, lines, 3);
+      const at = cycleFormAt(doc.input, view, doc.after);
+      if (!at?.ok) throw new Error(`${profile}: no form`);
+      expect(at.form.values, profile).toMatchObject({ Q1100: '+0', Q1101: 'QS1101="?30"', Q1102: '-5' });
+      expect(at.form.fields.find((f) => f.id === 'Q1101'), profile).toMatchObject({ type: 'text', readOnly: true });
+      expect(at.form.kept.join(' '), profile).not.toContain('1101');
+      const out = applyCycleForm(at.form, { ...at.form.values, Q1100: '1' }, doc.input, view, doc.after);
+      expect(out.ok && out.lines[1], profile).toMatch(/^Q1100=\+?1/);
+      expect(out.ok && out.lines.join('\n'), profile).toContain(`QS1101="?30"${mark}`);
+    }
+  });
+
+  it('refuses a cut probing cycle with its line, and has no form for an old one (5h-34)', () => {
+    const k = viewOf('heidenhain-klartext');
+    const at = (lines: string[], line: number): ReturnType<typeof cycleFormAt> => {
+      const doc = docOf(k, lines, line);
+      return cycleFormAt(doc.input, k, doc.after);
+    };
+    for (const [name, code, first, second] of [
+      ['410 DATUM INSIDE RECTAN.', 'TCH PROBE 410', 'Q321=+50', 'Q322=+50'],
+      ['1410 PROBING ON EDGE', 'TCH PROBE 1410', 'QS1100="?50"', 'Q1101=+0'],
+    ]) {
+      const comment = ['0 BEGIN PGM X MM', `1 TCH PROBE ${name} ~`, `${first} ~`, '; second axis', second, '2 END PGM X MM'];
+      const mark = ['0 BEGIN PGM X MM', `1 TCH PROBE ${name} ~`, first, second, '2 END PGM X MM'];
+      for (const line of [2, 3, 5]) expect(at(comment, line), code).toEqual({ ok: false, reason: { key: 'cycleForm.refused.cut', params: { line: 4, code } } });
+      for (const line of [2, 3, 4]) expect(at(mark, line), code).toEqual({ ok: false, reason: { key: 'cycleForm.refused.cutMark', params: { line: 3, code } } });
+    }
+    const old = ['0 BEGIN PGM X MM', '1 TCH PROBE 0.0 REF. PLANE Q5 X-', '2 TCH PROBE 0.1 X+5 Y+0 Z-5', '3 L Z+100 R0 FMAX', '4 END PGM X MM'];
+    for (const line of [2, 3]) expect(at(old, line)).toBeNull();
+  });
+
   it('opens a probing cycle and writes its words (5h-34)', () => {
     const k = viewOf('heidenhain-klartext');
     const offered = cycleEntries(k.db).map((e) => e.code);

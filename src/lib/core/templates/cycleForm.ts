@@ -35,7 +35,8 @@
 //     Where value lines follow such a line, the form would hold only some of the values, so it is
 //     refused with that line (`cycleForm.refused.cut`); no manual says that a comment line may
 //     stand there. The same where a `~` is missing and the value lines follow the block's end at
-//     once (`refused.cutMark`): a value typed there would be written a second time.
+//     once (`refused.cutMark`): a value typed there would be written a second time. 5h-34: a text
+//     in the place of a number (`QS1100="?50"` for `Q1100`) is shown there, read-only.
 //  3. **The fields.** Id: the address; label: `<address> — <the parameter's label>`; type
 //     `integer` for `unit: 'count'` (not with `decimals`, B1) and the tool, `D` and `H` words, `number` otherwise;
 //     `required`, `min`, `max` from the parameter. A value written as a variable, an expression or
@@ -403,6 +404,16 @@ function writtenValues(block: BlockText, view: InspectView): Map<string, Written
   return out;
 }
 
+/**
+ * 5h-34: the text parameter a cycle takes in the place of a number (`QS1100="?50"` for `Q1100` of
+ * `TCH PROBE 1410`), where the entry has no parameter of that name; else ''.
+ */
+function textTwin(param: CodeParam, params: readonly CodeParam[]): string {
+  const number = /^Q(\d+)$/i.exec(param.address)?.[1];
+  const name = `QS${number}`;
+  return number === undefined || params.some((other) => upper(other.address) === name) ? '' : name;
+}
+
 /** Only blanks, a comment, the continuation mark and a block number, or a heading (`* - …`). */
 function isFiller(tokens: readonly NcToken[]): boolean {
   // Klartext reads a heading only behind a block number; one written without it is still no value line.
@@ -587,9 +598,10 @@ function readCycle(input: InspectInput, view: InspectView, after: ModalState | n
   } else {
     for (const param of params) {
       const row = rows.get(upper(param.address));
-      const other = row === undefined ? assigned?.get(upper(param.address)) : undefined;
+      const text = row === undefined ? assigned?.get(textTwin(param, params)) : undefined;
+      const other = row === undefined ? (assigned?.get(upper(param.address)) ?? text) : undefined;
       if (other) written.set(upper(param.address), other);
-      const value = row ? (row.token.valueText ?? '') : (other?.text ?? '');
+      const value = row ? (row.token.valueText ?? '') : other === undefined ? '' : other === text ? `${textTwin(param, params)}=${text.text}` : other.text;
       values[param.address] = value;
       const readOnly = other !== undefined || (row !== undefined && (row.token.value === null || row.token.value === undefined || row.kind === 'variable'));
       fields.push(fieldOf(param, value, readOnly, view.profile));

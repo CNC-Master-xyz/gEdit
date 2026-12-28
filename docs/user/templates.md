@@ -315,9 +315,11 @@ in the text.*
   ([why](dialects.md#code-help-and-cycles)).
 - **Heidenhain, both languages:** the point patterns (cycles 220, 221 and 224), the contour data
   (cycle 20 or `G120`, `G270` and cycle 271), the gear data (cycle 285) and the datum from the
-  preset table (cycle 247) have a form like the machining cycles. In DIN/ISO `G800` and the
-  probing cycles have one too. A value written as a `Q` parameter or as a text (`Q216=Q10`,
-  `QS501="A1"`) is shown and not edited.
+  preset table (cycle 247) have a form like the machining cycles, and so have the probing cycles
+  from 400 on (`TCH PROBE 410`, `G410`). In DIN/ISO `G800` has one too. A value written as a `Q`
+  parameter or as a text (`Q216=Q10`, `QS501="A1"`) is shown and not edited; so is a text in the
+  place of a target (`QS1100="?50"`, shown at `Q1100`). The old probing cycles in numbered blocks
+  (`TCH PROBE 0.0` and `0.1`) have no form.
 - **Heidenhain Klartext:** a cycle is a block over several lines. A `Q` line is changed after
   the `=` only (`Q201=-15` to `Q201=-16.5`). A depth (`Q201`, and `Q344` of cycle 240) has to
   be negative or zero: a positive one reverses the cycle, and the form refuses it (*The largest
