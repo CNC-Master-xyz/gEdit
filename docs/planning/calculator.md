@@ -223,7 +223,7 @@ The sizes are first guesses.
 
 ## Open points
 
-- **The source of the starter values.** Settled: every starter row is *verify*, and the file names the source (`STARTER_LIST` in `src/lib/core/calculator/materials.ts`): typical values for a chip thickness of 0.2 mm, calculated from the base value and the exponent given per material in Tabellenbuch Zerspantechnik, Verlag Europa-Lehrmittel, 1st edition 2015. **Open:** the owner has not yet confirmed that this source may be named.
+- **The source of the starter values.** Settled: every starter row is *verify*, and the file names the source (`STARTER_LIST` in `src/lib/core/calculator/materials.ts`): typical values for a chip thickness of 0.2 mm, calculated from the base value and the exponent given per material in a reference book for machining. **Decided on 2026-12-28 (the owner):** the source is not named. The name goes out of the file, its tests and the user guide with item 5f-19 of [the roadmap](roadmap.md#5f-app-settings-and-code-leftovers); the rows stay *verify*.
 - **Whether the page can be in a split view** beside a document. Settled for step 1: it cannot. It covers the editor area, and the panel is for calculating beside the program.
 - **The names of a user's own card files and their folder** in the configuration folder, and whether a package can carry cards. Open, step 3.
 

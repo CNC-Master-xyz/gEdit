@@ -2,7 +2,7 @@
 
 Status: **started on the owner's word on 2026-12-25.** The owner confirmed the order (D7.1,
 then D7.2) and said to go on without waiting for answers, so the three decisions of the
-prelude stand as proposed until the owner changes them. D7.0 is done. D7.1 is
+prelude stood as proposed; the owner confirmed them on 2026-12-28. D7.0 is done. D7.1 is
 on `dev` since 2026-12-26 (pull request #4) and D7.2 (Haas and Mazak) since 2026-12-26 (pull
 request #5); the owner's review of both is open ([D7.1](#d71-okuma-osp-machining-centre),
 [D7.2](#d72-haas-milling-and-mazak-eiaiso)). D7.3 (Brother) is on `dev` since 2026-12-26
@@ -619,10 +619,12 @@ tests (`recorded`, `recorded_inner`, `modal_states`, `owner_public`) run with
 1. **The order.** Answered on 2026-12-25: D7.1 (Okuma machining centre), then D7.2 (Haas
    and Mazak). Still open: which of D7.3 to D7.6 are wanted at all.
 2. **Choosing a Fanuc-like control** (decision 1): automatically only on a decisive marker,
-   otherwise by hand or through the machine?
-3. **Child profile or preset** (decision 2): as proposed?
+   otherwise by hand or through the machine? Answered on 2026-12-28: as proposed.
+3. **Child profile or preset** (decision 2): as proposed? Answered on 2026-12-28: as proposed.
 4. **Shipping without a real program** (decision 3): as proposed, or wait for programs? Are
-   there Brother, Hurco, DIN/ISO or MillPlus programs anywhere?
+   there Brother, Hurco, DIN/ISO or MillPlus programs anywhere? Answered on 2026-12-28: as
+   proposed; a dialect ships marked "not tried on real output", and Heidenhain DIN/ISO ships as a
+   first version with the position commands refusing.
 5. **Mazak:** milling only, or turning on an Integrex too? Answered on 2026-12-26 (turning too; the class
    book brought the question, the knowledge base's EIA/ISO manual the facts): [D7.7](#d77-the-manuals-of-2026-12-26).
 6. **MillPlus IT:** still wanted? Answered on 2026-12-26: dropped.
@@ -630,7 +632,8 @@ tests (`recorded`, `recorded_inner`, `modal_states`, `owner_public`) run with
    manual, a Haas manual of the newer control generation and one for the lathes, the Fagor
    8070 programming manual. Each turns a limit above into covered ground. Answered on
    2026-12-26: the Fagor 8065 programming manual has arrived; the others are dropped.
-8. **Releases:** one release per step, or D7.1 and D7.2 together as the next one?
+8. **Releases:** one release per step, or D7.1 and D7.2 together as the next one? Answered on
+   2026-12-28: neither; `dev` is released together with Phase 6 of [the roadmap](roadmap.md).
 
 ## Done means
 
