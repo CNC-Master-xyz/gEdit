@@ -1365,9 +1365,12 @@ Check these by hand.
   followed. A missing `%L` part is not reported.
 - **Stored texts** (`#DEF "NAME"="…"`) are not put in place, so a tool, a stop or an end in one is not
   seen by the Tool List and Check Program.
-- **The state shown by the hover and the inspector.** `S1=1500` does not change the speed shown.
-- **The spindle check** says nothing after `M3.S1`, `M5.S2` or a stored text, because gEdit does not
-  know which spindle is meant.
+- **The state shown by the hover and the inspector.** `S1=1500` is shown as the speed while the program
+  has no plain `S` in force. After `#MASTER S2` only the words of that spindle count, and no speed is
+  shown until the next one. Which spindle is the main one at the start is a setting of the machine that
+  gEdit does not know.
+- **The spindle check** follows `M3.S1` and `M5.S1` for each spindle by its name. It says nothing where
+  another spindle may still turn, nor after a stored text.
 
 ## The Okuma OSP lathe profile
 
