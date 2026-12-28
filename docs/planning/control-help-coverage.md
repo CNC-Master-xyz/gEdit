@@ -84,9 +84,9 @@ B-64484EN-2), 30i-A (B-63944GE-2), and the 16i/18i/21i manuals for cross-checks.
 | Curves `G2.1`–`G2.4`, tool square to the path `G41.1`, figure copy `G72.1`/`G72.2` | yes (new) | no: options, written by CAM or once per machine |
 | Grinding `G75`, `G77`–`G79`, `G81.1`, `G160`/`G161`; gear box `G81.4`, `G81.5` | yes (new) | no: options of special machines |
 
-Gaps: the slot by circling, `G12.4`/`G13.4`, is waiting for a manual: the page that shows its
-words is a picture that cannot be read (B-64484EN-2 p.36-38), so the commands go on reporting it
-as unknown.
+Gaps: the slot by circling, `G12.4`/`G13.4`: the manual is there, but the page that shows its words
+is a picture in the knowledge base (B-64484EN-2 p.36-38; roadmap 5h-40), so the commands go on
+reporting it as unknown.
 
 ## Haas milling
 
@@ -99,7 +99,7 @@ control or on real output. The lathes and the newer control generation are not c
 Gaps:
 
 - open reading work, the manual is there: pages 1 to 160 of the German VF manual are pictures and need
-  text recognition. They should hold the words of `G35`, `G36`, `G37`, `G136`, `G141`, `G143` and
+  text recognition (roadmap 5h-40). They should hold the words of `G35`, `G36`, `G37`, `G136`, `G141`, `G143` and
   `G153` (their help says what they do, which setting they read and which `M` code watches them) and the
   values of `G10 L`, so no template writes a work offset yet;
 - waiting for a manual: a second source for every code below `G154`, which rests on the booklet alone.
@@ -121,7 +121,7 @@ Gaps:
 
 - open reading work, the manual is there: the words of a cycle that only a figure explains (`D` of
   `G75` to `G79`, `I` and `K` of the boring cycles, `Q` of `G71.1` and `G72.1`; SmoothG p.251-268).
-  Until then the text sends the reader to the figure;
+  Until then the text sends the reader to the figure (roadmap 5h-40);
 - waiting for a manual: what `G10.1` and `G61.4` do; the builder's M codes, which stand in the
   machine's own papers.
 
@@ -170,7 +170,7 @@ Gaps:
   the values of `G54.2` are written from a program, and any function there for a tilted plane;
 - open reading work, the manuals are there: the letter of the start angle of `G376`, on one page of the
   thread cycle paper whose format line is a picture (the entry stays marked as not verified); and the
-  scanned manuals of the A00 and B00 controls, which need text recognition. The help covers these two
+  scanned manuals of the A00 and B00 controls, which need text recognition (roadmap 5h-40). The help covers these two
   controls only as far as the readable pages agree.
 
 Three points of the older list are no gaps of the help: feeds in cycle words other than `F` are left
@@ -372,7 +372,7 @@ constant surface speed of turret C `G310`, the W axis on turret C `G322`, the co
 point `G460`/`G461` and the count of the time left `G475`/`G476`. The same holds for `G104`, the end of the
 mirrored X, so behind `G105` the positions are left alone to the end of the program, and for `G150`
 and `G151`, which switch the C axis, the Y mode and the B-axis mode together (LG32-163-R10 p.376). Taper turning `G69`, `G70` waits for a look at the figures
-(LG33-019-R22 p.288-293): only they show where the taper sits. Gear hobbing is
+(LG33-019-R22 p.288-293; roadmap 5h-40): only they show where the taper sits. Gear hobbing is
 described in two forms, and gEdit knows neither: `M556 O… RC= RJ= CF= HA= MN= F` with `M555` (LG32-164-R8
 p.288-292), and the cycle `G79`, a macro that switches the same mode on and off around one cut
 (LG32-164-R30 p.262-267). `G79` has no entry because one would let its positions and its feed pass
@@ -425,7 +425,7 @@ a table (MG33-018-R11 p.273-279):
   entry marked not verified, matched by elimination and by the clean lists of the lathe:
   LG33-019-R22 p.524 (`G444`/`G445`, `G452`/`G453`) and LG33-019-R6 p.442 (3D coordinates: `G467` index,
   `G468` off, `G469` on). Their end codes `G444`, `G452` and `G468`, and
-  `G442`, `G443` and `G450`, have none: the commands go on reporting them. One look at the printed page 266 settles all ten.
+  `G442`, `G443` and `G450`, have none: the commands go on reporting them. One look at the printed page 266 settles all ten (roadmap 5h-40).
 
 ## Sinumerik (turning and milling)
 
