@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "heidenhain",
+  "profile": "heidenhain-klartext",
+  "template": "contour-subprogram",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 4,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "5 LBL 11\n6 L X+10 Y+40 RR\n7 L X+10 Y+70\n8 RND R8\n9 L X+90 Y+70\n10 RND R8\n11 L X+90 Y+10\n12 RND R8\n13 L X+10 Y+10\n14 RND R8\n15 L X+10 Y+40\n16 LBL 0"
+}

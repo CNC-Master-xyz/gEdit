@@ -32,13 +32,13 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 | Fanuc lathe, system A | 194 | 10 | 19 (17) | 8 | 25 |
 | Fanuc lathe, system B | 196 | 4 | 19 (17) | 2 of its own | 14 of its own |
 | Mazak EIA/ISO, series T (turning) | 189 | 132 | 16 (15) | 0 | 19 of its own |
-| Heidenhain Klartext | 164 | 11 | 45 (37) | 10 | 29 |
-| Heidenhain DIN/ISO, first version | 423 | 423 | 172 (106) | 0 | 7 |
+| Heidenhain Klartext | 210 | 56 | 95 (83) | 10 | 47 |
+| Heidenhain DIN/ISO, first version | 423 | 423 | 172 (167) | 0 | 7 |
 | Fagor CNC 8065/8070 milling, first version | 344 | 344 | 23 (14) | 0 | 8 |
 | Okuma OSP lathe | 233 | 55 | 34 (29) | 8 | 29 |
 | Okuma OSP machining centre | 617 | 617 | 39 (26) | 0 | 37 |
 | Sinumerik, turning and milling | 372 | 16 | 41 (40) | 11, and 1 program start for milling | 37, and 1 |
-| **Together** | | **2210** | | **50** | **337** |
+| **Together** | | **2255** | | **50** | **355** |
 
 "Cycles" are the code entries of the group `cycle` (and Okuma's LAP codes); "with a form" means
 the entry lists its words, so Edit Cycle and the hover can explain each one. The lathe sets
@@ -84,9 +84,9 @@ B-64484EN-2), 30i-A (B-63944GE-2), and the 16i/18i/21i manuals for cross-checks.
 | Curves `G2.1`–`G2.4`, tool square to the path `G41.1`, figure copy `G72.1`/`G72.2` | yes (new) | no: options, written by CAM or once per machine |
 | Grinding `G75`, `G77`–`G79`, `G81.1`, `G160`/`G161`; gear box `G81.4`, `G81.5` | yes (new) | no: options of special machines |
 
-Gaps: the slot by circling, `G12.4`/`G13.4`, is waiting for a manual: the page that shows its
-words is a picture that cannot be read (B-64484EN-2 p.36-38), so the commands go on reporting it
-as unknown.
+Gaps: the slot by circling, `G12.4`/`G13.4`: the manual is there, but the page that shows its words
+is a picture in the knowledge base (B-64484EN-2 p.36-38; roadmap 5h-40), so the commands go on
+reporting it as unknown.
 
 ## Haas milling
 
@@ -99,7 +99,7 @@ control or on real output. The lathes and the newer control generation are not c
 Gaps:
 
 - open reading work, the manual is there: pages 1 to 160 of the German VF manual are pictures and need
-  text recognition. They should hold the words of `G35`, `G36`, `G37`, `G136`, `G141`, `G143` and
+  text recognition (roadmap 5h-40). They should hold the words of `G35`, `G36`, `G37`, `G136`, `G141`, `G143` and
   `G153` (their help says what they do, which setting they read and which `M` code watches them) and the
   values of `G10 L`, so no template writes a work offset yet;
 - waiting for a manual: a second source for every code below `G154`, which rests on the booklet alone.
@@ -121,7 +121,7 @@ Gaps:
 
 - open reading work, the manual is there: the words of a cycle that only a figure explains (`D` of
   `G75` to `G79`, `I` and `K` of the boring cycles, `Q` of `G71.1` and `G72.1`; SmoothG p.251-268).
-  Until then the text sends the reader to the figure;
+  Until then the text sends the reader to the figure (roadmap 5h-40);
 - waiting for a manual: what `G10.1` and `G61.4` do; the builder's M codes, which stand in the
   machine's own papers.
 
@@ -170,7 +170,7 @@ Gaps:
   the values of `G54.2` are written from a program, and any function there for a tilted plane;
 - open reading work, the manuals are there: the letter of the start angle of `G376`, on one page of the
   thread cycle paper whose format line is a picture (the entry stays marked as not verified); and the
-  scanned manuals of the A00 and B00 controls, which need text recognition. The help covers these two
+  scanned manuals of the A00 and B00 controls, which need text recognition (roadmap 5h-40). The help covers these two
   controls only as far as the readable pages agree.
 
 Three points of the older list are no gaps of the help: feeds in cycle words other than `F` are left
@@ -226,29 +226,52 @@ templates tell the reader to write nothing there.
 Manuals read: TNC 640 cycles (892905-18, 2019) and Klartext programming (892903-18, 2019), TNC
 620 cycles (2015), iTNC 530 cycles (2010, 2011) and Klartext programming (2008, 2010) for the
 differences. The templates write the TNC 640 parameter sets; the form says which lines an older
-control does not know (`Q439`, `Q512`, `Q208`/`Q395` of cycle 205, `Q367` of cycle 233, and
-cycle 233 itself on an iTNC 530).
+control does not know (`Q439`, `Q512`, `Q208`/`Q395` of cycle 205, `Q367` of cycle 233, `Q437` of
+cycle 256, `Q376` of cycle 257, and cycle 233 itself on an iTNC 530, where cycle 232 does the job).
 
 | Family | In the manuals | Code entry | Template |
 |---|---|---|---|
 | Drilling | 200–205, 208, 240, 241 | all (204, 241 new) | 200, 201, 202, 203, 205, 208, 240 (201, 202, 205, 208 new) |
-| Tapping | 206, 207, 209 | all | 206 (new), 207 |
+| Tapping | 206, 207, 209 | all | 206, 207, 209 (new) |
 | Thread milling | 262–265, 267 | all (263–267 new) | 262 (new) |
-| Pockets, slots, studs | 251–254, 256–258 | all (258 new) | 251, 252, 253 (new) |
-| Face milling | 232, 233 | both (232 new) | 233 (new) |
-| Point patterns | 220, 221, 224, `PATTERN DEF` | all but 224 | 220, 221 (new) |
-| Contour cycles | 14, 20–25, 270–276 | 14, 20–25 | none |
-| Cylinder surface | 27, 28, 29, 39 | none | none |
+| Pockets, slots, studs | 251–254, 256–258 | all | 251–254, 256, 257 (254, 256, 257 new) |
+| Face milling | 232, 233; 230, 231 on the iTNC 530 | all (230, 231 new) | both (232 new) |
+| Point patterns | 220, 221, 224, `PATTERN DEF` with `CYCL CALL PAT` | all | 220, 221, a row, rows and columns, a full circle, single points (the last four new) |
+| Contour cycles | 14, 20–25, 270–276; 30 on the iTNC 530 | all but 270 (30, 271–276 new) | contour pocket with 14, 20, 22, 23, 24, and its contour (new) |
+| Contour moves | `APPR`, `DEP`, `RND`, `CHF`, `CR` | all | one contour with all of them (new) |
+| Cylinder surface | 27, 28, 29, 39 | all (new) | none |
 | Coordinates | 7, 8, 10, 11, 19, 26, 247, `TRANS DATUM` | all | datum shift and its reset (new) |
 | Tilting | the `PLANE` functions | all | `PLANE SPATIAL`, `PLANE RESET` (new) |
-| Special cycles | 9, 12, 13, 18, 225, 238, 239 | 9, 12, 13, 225 (12, 13, 225 new) | none |
+| Tool tip control | `M128`, `FUNCTION TCPM` | all | both, on and off (new) |
+| Special cycles | 9, 12, 13, 18, 32, 225, 238, 239 | all but 238 and 239 | 9, 32 on and off, 225 (new) |
 | Program parts | `LBL`, `CALL LBL`, `REP` | yes | subprogram, call, repeat (new) |
-| Turning, gear cutting, probing | 8xx, 285–287, 4xx | none | none |
+| Turning by interpolation | 291, 292 | both (292 new) | none |
+| Turning, gear cutting | 8xx, 285–287 | 28 turning cycles and 285–287 (new) | none |
+| Probing | `TCH PROBE` 0 to 9, 30 to 33, 4xx and newer | none (the DIN/ISO file has the words) | none |
 
-Gaps: `PATTERN DEF` with `CYCL CALL PAT`, a contour pocket (14 with 20 to 24), cycles 209, 254,
-256, 257, cycle 232 for the iTNC 530, the contour words `RND`, `CHF`, `CR`, tool-tip control
-(`M128`, `FUNCTION TCPM`). The cylinder surface cycles need a new flag before they can have an
-entry: their contour lies on the unrolled surface, and nothing yet tells the transformations so.
+Gaps, and why the entry is enough or missing. **No entry, because gEdit would become less careful:**
+cycles 270 and 239 act where they stand and hold no position, so with an entry Translate, Rotate and
+Mirror would pass them, though 270 says on which side of the contour the tool goes and 239 moves the
+axes; cycles 800, 801 and 892 set the turning up, and 800 turns the coordinate system; cycle 238
+runs a program of the machine builder, and Check Program would ask for a spindle it may not need.
+Unknown to gEdit, they are refused or reported, which is right.
+
+The **probing cycles** stay without an entry for the same reason, not for want of a manual: they run
+where they are written, hold absolute positions, and some of them set the datum or turn the
+coordinate system. Tried on 2026-12-28 with their words and every fitting mark: a selection behind
+the block then loses the warning that something unknown stands above it, because no mark says that
+the datum or the rotation comes from a measurement. What the crate would need stands in roadmap 5h-34.
+
+**An entry without a template:** the cylinder surface cycles (the builder prepares the machine, and
+the contour lies on the unrolled surface; no position of them is reviewed, so the transformations
+refuse them), 271 to 276 (options, for a contour of your own), the turning and gear cycles (options
+of mill-turn machines, a dozen parameters each), turning by interpolation with 291 and 292 (an option; 292 reads a contour
+of its own with X as the radius), 13 (`M19` or `M20`, by machine), 18 (207 does it better), 204,
+224, 258 and 263 to 267 (rare or special tools).
+
+**Of the iTNC 530, not of the TNC 640** (670388-12 p. 261-268): cycles 30, 230 and 231 have an entry and no
+template, because newer controls use cycle 232 instead. Cycle 30 has no form: it is written in
+numbered sub-blocks. The transformations refuse all three. No gap of this control waits for a manual.
 
 ## Heidenhain DIN/ISO
 
@@ -256,14 +279,20 @@ Sources: the German DIN/ISO programming manuals of the TNC 426/430, iTNC 530, TN
 TNC 640, with the TNC 640 cycle and probing manuals ([the syntax
 note](syntax/syntax-heidenhain-iso.md)). The dialect ships in a **first version**: gEdit reads
 the program and not its positions. 423 entries and 106 addresses in a code file of its own, and 7
-templates. 36 cycles are derived from the Klartext entries and checked against a page each;
-61 entries (mostly probing) have a name and one sentence only; 10 are
+templates. 47 cycles are derived from the Klartext entries and checked against a page each;
+every cycle of the manuals has its words but `G801` and `G1001`, which have none; 10 are
 marked not verified. Everything is review pending; nothing was tried on a control or on a real
 program.
 
 The turning, dressing and grinding cycles (`G800` to `G1033`) have their words since 2026-12-28, from the
 cycle manual of the TNC 640. Its table of all cycles (p.896-901) says which of them wait for a call and
 which run where they are defined.
+
+So have the probing cycles `G400` to `G485`, `G1410`, `G1411` and `G1420` and the camera cycles `G600` and
+`G601`, 50 in all: from the same manual (p.615-894), with the measuring manual 340590-11 beside it. `G440`
+stands only in the manuals of the iTNC 530, `G485` only in the measuring manual. The text of each says
+what it does to the datum, the rotation, the tool table or the kinematics, which functions have to be off
+before it, and which word decides when a datum becomes active.
 
 The seven templates (`G200`, `G201`, `G203`, `G205` to `G208`) write one block on one line, the form
 that a manual of the TNC 426/430 prints (p.164-180), with the words it prints. The text of each says
@@ -274,11 +303,10 @@ Gaps:
 
 - waiting for a manual or a real program: how a newer control writes a cycle definition over several
   lines in a file (so Edit Cycle only changes written values); anything for the TNC7;
-- open reading work, the manuals are there (roadmap 5h-31): the words of the contour cycles `G271` to `G276`, of the
-  probing cycles `G400` to `G485` and `G1410` to `G1420`, of the gears `G285` to `G287`, of `G291` and
-  `G292`, and of the camera cycles `G600` and `G601` (TNC 640 cycles p.817-824);
 - a question the manual leaves open: whether `G238` needs a call (p.423 says yes, the table on p.897
-  no), and the same for `G270` and `G271` (p.897 against the pages of the cycles).
+  no). For `G270` and `G271` the table marks a call too, but their own pages (p.289, p.315) say that
+  they act from their definition, and the scheme on p.314 shows no call behind `G271`; gEdit goes by
+  the pages, in both languages. The same table also swaps the pages of 291 and 292.
 
 ## Fagor CNC 8065/8070 milling
 
@@ -344,7 +372,7 @@ constant surface speed of turret C `G310`, the W axis on turret C `G322`, the co
 point `G460`/`G461` and the count of the time left `G475`/`G476`. The same holds for `G104`, the end of the
 mirrored X, so behind `G105` the positions are left alone to the end of the program, and for `G150`
 and `G151`, which switch the C axis, the Y mode and the B-axis mode together (LG32-163-R10 p.376). Taper turning `G69`, `G70` waits for a look at the figures
-(LG33-019-R22 p.288-293): only they show where the taper sits. Gear hobbing is
+(LG33-019-R22 p.288-293; roadmap 5h-40): only they show where the taper sits. Gear hobbing is
 described in two forms, and gEdit knows neither: `M556 O… RC= RJ= CF= HA= MN= F` with `M555` (LG32-164-R8
 p.288-292), and the cycle `G79`, a macro that switches the same mode on and off around one cut
 (LG32-164-R30 p.262-267). `G79` has no entry because one would let its positions and its feed pass
@@ -397,7 +425,7 @@ a table (MG33-018-R11 p.273-279):
   entry marked not verified, matched by elimination and by the clean lists of the lathe:
   LG33-019-R22 p.524 (`G444`/`G445`, `G452`/`G453`) and LG33-019-R6 p.442 (3D coordinates: `G467` index,
   `G468` off, `G469` on). Their end codes `G444`, `G452` and `G468`, and
-  `G442`, `G443` and `G450`, have none: the commands go on reporting them. One look at the printed page 266 settles all ten.
+  `G442`, `G443` and `G450`, have none: the commands go on reporting them. One look at the printed page 266 settles all ten (roadmap 5h-40).
 
 ## Sinumerik (turning and milling)
 

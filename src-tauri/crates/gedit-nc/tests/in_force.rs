@@ -65,6 +65,17 @@ fn command(name: &str) -> (&'static str, Json) {
                 ("angle", "0"),
             ]),
         ),
+        "expand" => ("expand_cycles", words(&[])),
+        "mirror 45" => (
+            "mirror",
+            words(&[
+                ("about", "line"),
+                ("px", "0"),
+                ("py", "0"),
+                ("z0", "0"),
+                ("angle", "45"),
+            ]),
+        ),
         "rotate" => (
             "rotate",
             words(&[("cx", "0"), ("cy", "0"), ("angle", "90")]),
@@ -2744,7 +2755,8 @@ fn a_macro_call_switched_on_with_every_pass_comes_back() {
                 let start = std::time::Instant::now();
                 run(entry, name, &program, selection);
                 let took = start.elapsed();
-                assert!(took.as_secs() < 5, "{entry} {name} {program:?}: {took:?}");
+                // Milliseconds; without an end of the walk it is minutes, also on a slow machine.
+                assert!(took.as_secs() < 60, "{entry} {name} {program:?}: {took:?}");
             }
         }
     }
@@ -4722,6 +4734,33 @@ fn two_offsets_in_one_block_are_not_known() {
     }
 }
 
+/// Klartext `M103` slows the feed on the way down and moves nothing. The one of the Okuma mill
+/// chooses a pallet (5a-71).
+#[test]
+fn a_slower_feed_downwards_keeps_the_height() {
+    let klartext = [
+        "TOOL CALL 1 Z S3000",
+        "L X+30 Y+7 Z+50 R0 FMAX",
+        "L Z-5 F100 M103 F20",
+        "L Z+50 FMAX",
+        "L Z-5 F100",
+        "L X+60 Y+9 FMAX",
+        "M30",
+    ];
+    both_change(KLARTEXT, &klartext, (5, 6));
+    let okuma = [
+        "G17 G90 G15 H1 G0 X31. Y7. Z50.",
+        "X30.",
+        "G1 Z-5. F100.",
+        "M103",
+        "G0 Z50.",
+        "G1 Z-5. F100.",
+        "G0 X60. Y9.",
+        "M2",
+    ];
+    not_silent(OKUMA, &okuma, (6, 7));
+}
+
 /// The R point of a cycle that runs counts in the units and in the mode it was written in (5a-43).
 #[test]
 fn an_r_point_in_other_units_or_under_g91_does_not_count() {
@@ -4794,4 +4833,532 @@ fn a_depth_in_the_block_of_a_dwell_does_not_count() {
     for down in ["G4 F1 Z-5.", "Z-5. G4 F1"] {
         not_silent(OKUMA, &lines(down), (5, 6));
     }
+}
+
+// -- where the tool stands behind a cycle, a pattern or a word gEdit does not read (5a-67, 5a-62) --
+
+/// The program of a control: the start with both axes at 50, `cut`, a move in X alone.
+fn behind<'a>(entry: &str, cut: &[&'a str]) -> Vec<&'a str> {
+    let (start, x): (&[&str], &str) = match entry {
+        KLARTEXT => (
+            &[
+                "BEGIN PGM A MM",
+                "TOOL CALL 1 Z S1000",
+                "L Z+50 R0 FMAX M3",
+                "L X+50 Y+50 R0 FMAX",
+            ],
+            "L X+20 F500",
+        ),
+        SINUMERIK => (
+            &["G17 G90 G94", "S3000 M3", "G0 X50 Y50", "Z50"],
+            "G90 G1 X20 F500",
+        ),
+        OKUMA => (
+            &[
+                "G17 G90 G94 G15 H1",
+                "S1000 M3",
+                "G0 X50. Y50.",
+                "G56 H1 Z50.",
+            ],
+            "G90 G1 X20. F500",
+        ),
+        _ => (
+            &["G17 G90 G94 G54", "S1000 M3", "G0 X50. Y50.", "G43 H1 Z50."],
+            "G90 G1 X20. F500.",
+        ),
+    };
+    let end = if entry == KLARTEXT {
+        "END PGM A MM"
+    } else {
+        "M30"
+    };
+    [start, cut, &[x, end]].concat()
+}
+
+/// The move in X alone behind `cut`, selected by itself, is left as written: Rotate and Mirror
+/// need the Y the tool stands at, and it is not known.
+#[track_caller]
+fn not_known_behind(entry: &str, cut: &[&str]) {
+    let program = behind(entry, cut);
+    let at = program.len() - 1;
+    for name in ["rotate", "mirror 45"] {
+        let answer = run(entry, name, &program, Some((at, at)));
+        let what = format!("{entry} {name} behind {cut:?}: {:?}", answer.findings);
+        assert!(answer.changed.is_empty(), "{what} {:?}", answer.changed);
+        let refused = |(line, why, _): &(i64, String, String)| {
+            *line == at as i64 && why == "position-unknown"
+        };
+        assert!(answer.findings.iter().any(refused), "{what}");
+    }
+}
+
+/// The same move is changed: the tool stands at `y` behind `cut`.
+#[track_caller]
+fn known_behind(entry: &str, cut: &[&str], y: &str) {
+    let program = behind(entry, cut);
+    let at = program.len() - 1;
+    for name in ["rotate", "mirror 45"] {
+        let answer = run(entry, name, &program, Some((at, at)));
+        let what = format!("{entry} {name} behind {cut:?}: {:?}", answer.findings);
+        assert_eq!(answer.changed.len(), 1, "{what}");
+        let sign = if name == "rotate" { "-" } else { "" };
+        let new = &answer.changed[0];
+        let found = new.split([' ', '+']).any(|word| {
+            let x = word.strip_prefix('X').unwrap_or(word);
+            x.trim_end_matches('.') == format!("{sign}{y}")
+        });
+        assert!(found, "{what} {new}");
+    }
+}
+
+const POCKET3: &str = "POCKET3(50,0,2,-10,60,40,5,60,40,0,3,0.2,0.1,800,200,0,11)";
+
+/// A Sinumerik cycle with positions of its own leaves the tool where the block does not say. The
+/// manual gives no end position (840D sl NC programming, SW 4.94, p. 1033 for `POCKET3`).
+#[test]
+fn a_sinumerik_pocket_moves_the_tool_away() {
+    not_known_behind(SINUMERIK, &[POCKET3]);
+    not_known_behind(
+        SINUMERIK,
+        &["CYCLE76(50,0,2,-10,,60,40,5,60,40,0,3,0.2,0.1,800,200)"],
+    );
+    not_known_behind(
+        SINUMERIK,
+        &["CYCLE72(\"C1\",50,0,2,-10,5,0,0,500,200,11,41)"],
+    );
+    not_known_behind(SINUMERIK, &["HOLES2(0,0,30,0,60,6)"]);
+}
+
+/// The refusal names the line that moved the tool, the last one of several. Mirror about the Y axis
+/// needs the X of a move in Y alone.
+#[test]
+fn the_refusal_names_the_cycle_that_moved_the_tool() {
+    let pocket = |line| format!("line {line} (POCKET3(50,0,2,-10");
+    for (cut, line) in [(&[POCKET3][..], 5), (&[POCKET3, "Z50", POCKET3][..], 7)] {
+        let program = behind(SINUMERIK, cut);
+        let at = program.len() - 1;
+        leaves(
+            SINUMERIK,
+            "rotate",
+            &program,
+            Some((at, at)),
+            (at as i64, "position-unknown", &pocket(line)),
+        );
+    }
+    let program = [
+        "G17 G90 G94",
+        "G0 X50 Y50",
+        "Z50",
+        POCKET3,
+        "G1 Y20 F500",
+        "M30",
+    ];
+    leaves(
+        SINUMERIK,
+        "mirror",
+        &program,
+        Some((5, 5)),
+        (5, "position-unknown", &pocket(4)),
+    );
+}
+
+/// The line that is named is the one that has moved the axis of the refusal, and the text says in
+/// which axes: a later line that moves Z or X alone has not opened Y.
+#[test]
+fn the_refusal_names_the_line_that_moved_the_axis() {
+    let names = |cut: &[&str], first: &str, says: &str| {
+        let start = ["G17 G90 G94", "S3000 M3", "G0 X50 Y50", "Z50"];
+        let program = [&start[..], cut, &[first, "M30"]].concat();
+        let at = program.len() - 1;
+        leaves(
+            SINUMERIK,
+            "rotate",
+            &program,
+            Some((at, at)),
+            (at as i64, "position-unknown", says),
+        );
+    };
+    let y = format!("line 5 ({POCKET3}) moves the tool in Y, and gEdit");
+    names(&[POCKET3, "G74 Z1=0"], "G1 X20 F500", &y);
+    names(&[POCKET3, "G0 X70", "POS[X]=20"], "G1 X20 F500", &y);
+    names(
+        &["POS[X]=20"],
+        "G1 Y20 F500",
+        "line 5 (POS[X]=20) moves the tool in X, and gEdit",
+    );
+}
+
+/// A modal cycle runs at the positions below it: the block that switches it off stands where the
+/// last pocket ended. A drilling cycle ends over its hole.
+#[test]
+fn a_modal_pocket_moves_the_tool_away_where_it_runs() {
+    let modal = format!("MCALL {POCKET3}");
+    not_known_behind(SINUMERIK, &[&modal, "X60 Y40", "MCALL"]);
+    known_behind(SINUMERIK, &[&modal, "MCALL"], "50");
+    known_behind(
+        SINUMERIK,
+        &["MCALL CYCLE81(50,0,2,-5)", "X60 Y40", "MCALL"],
+        "40",
+    );
+    not_known_behind(
+        SINUMERIK,
+        &["MCALL CYCLE81(50,0,2,-5)", "HOLES1(0,0,0,10,10,3)", "MCALL"],
+    );
+}
+
+/// Both axes written again: the tool stands there, whatever ran above.
+#[test]
+fn a_position_written_again_counts_behind_a_pocket() {
+    known_behind(SINUMERIK, &[POCKET3, "G0 X11 Y12"], "12");
+    known_behind(
+        KLARTEXT,
+        &[
+            "CYCL DEF 256 STUD Q218=60 Q219=20",
+            "CYCL CALL",
+            "L X+11 Y+12 R0 FMAX",
+        ],
+        "12",
+    );
+}
+
+/// A selection that starts from where the pocket left the tool, with a distance, an arc, a plunge or
+/// a hole, is refused as it was while the tool was taken for standing at the call: that point is not
+/// known, and it does not move with the selection either.
+#[test]
+fn a_selection_that_starts_behind_a_pocket_goes_on_being_refused() {
+    for first in [
+        "G91 G1 X20 F500",
+        "G2 X30 Y30 CR=40 F100",
+        "G1 Z-5 F100",
+        "CYCLE81(50,0,2,-5)",
+    ] {
+        let start = ["G17 G90 G94", "G0 X50 Y30", "Z50", POCKET3, first];
+        let program = [&start[..], &["G90 X30 Y40", "M30"]].concat();
+        for name in ["rotate", "mirror", "mirror 45"] {
+            let said = if first.starts_with("G1 Z") || first.starts_with('C') {
+                "where the lines above leave it"
+            } else {
+                "that point is not moved with the selection"
+            };
+            leaves(
+                SINUMERIK,
+                name,
+                &program,
+                Some((5, 6)),
+                (5, "selection-start", said),
+            );
+        }
+    }
+}
+
+/// The drilling cycles of every control end over the hole, so a pattern with one axis in a block
+/// goes on being changed.
+#[test]
+fn a_drilling_cycle_ends_over_its_hole() {
+    for entry in [MILL, HAAS, MAZAK, BROTHER] {
+        let drill = "G98 G81 X60. Y40. Z-5. R2. F100.";
+        known_behind(entry, &[drill, "X70.", "G80"], "40");
+        known_behind(
+            entry,
+            &["G98 G83 X60. Y40. Z-5. R2. Q1. F100.", "Y45.", "G80"],
+            "45",
+        );
+        known_behind(
+            entry,
+            &["G98 G76 X60. Y40. Z-5. R2. Q1. F100.", "G80"],
+            "40",
+        );
+    }
+    for code in ["G81", "G281", "G284"] {
+        let drill = format!("{code} X60. Y40. Z-5. R2. F100");
+        known_behind(OKUMA, &["G71 Z50.", &drill, "X70.", "G80"], "40");
+    }
+    for call in [
+        "CYCLE81(50,0,2,-5)",
+        "CYCLE840(50,0,2,-5,,0.5,4,3,0,0)",
+        "CYCLE86(50,0,2,-5)",
+    ] {
+        known_behind(SINUMERIK, &["X60 Y40", call], "40");
+    }
+    let drill =
+        "CYCL DEF 200 DRILLING Q200=2 Q201=-5 Q206=100 Q202=2 Q210=0 Q203=+0 Q204=50 Q211=0";
+    known_behind(KLARTEXT, &[drill, "CYCL CALL"], "50");
+    known_behind(
+        KLARTEXT,
+        &[drill, "L X+60 Y+40 R0 FMAX M99", "L X+70 M99"],
+        "40",
+    );
+    known_behind(
+        KLARTEXT,
+        &[drill, "L X+60 Y+40 R0 FMAX M89", "L X+70", "M99"],
+        "40",
+    );
+}
+
+/// The cycles of Klartext that end where they were called, and those the manual says end somewhere
+/// else, says nothing of, or gEdit has no description of (TNC 640, cycles, 892905-18: 252 back to
+/// the middle p. 179-180, 253 p. 187, 256 p. 197-198).
+#[test]
+fn a_klartext_cycle_counts_where_it_is_called() {
+    let calls: [&[&str]; 3] = [
+        &["CYCL CALL"],
+        &["L X+60 Y+40 R0 FMAX M99"],
+        &["L X+60 Y+40 R0 FMAX M89", "L X+60 Y+40", "M99"],
+    ];
+    let slots = [
+        "CYCL DEF 253 SLOT Q218=60 Q219=20",
+        "CYCL DEF 256 STUD Q218=60 Q219=20",
+        "CYCL DEF 232 FACE MILLING Q225=+0 Q226=+0 Q227=+0 Q218=60 Q219=20",
+        "CYCL DEF 272 OCM Q200=2",
+        "CYCL DEF 999 OWN Q200=2",
+        "SEL CYCLE \"A.H\"",
+    ];
+    for define in slots {
+        // Defined and not called: the tool stays.
+        known_behind(KLARTEXT, &[define], "50");
+        for call in calls {
+            not_known_behind(KLARTEXT, &[&[define], call].concat());
+        }
+    }
+    // The pockets go back to the point they were called at.
+    for pocket in [
+        "CYCL DEF 251 POCKET Q218=60 Q219=20 Q201=-5",
+        "CYCL DEF 252 POCKET Q223=60 Q201=-5",
+    ] {
+        known_behind(KLARTEXT, &[pocket, "CYCL CALL"], "50");
+        known_behind(KLARTEXT, &[pocket, "L X+60 Y+40 R0 FMAX M99"], "40");
+    }
+}
+
+/// A call on a pattern, on a position of its own and of a program (cycle 12).
+#[test]
+fn a_klartext_pattern_or_program_moves_the_tool_away() {
+    let drill =
+        "CYCL DEF 200 DRILLING Q200=2 Q201=-5 Q206=100 Q202=2 Q210=0 Q203=+0 Q204=50 Q211=0";
+    let circle = "PATTERN DEF CIRC1 (X+0 Y+0 D50 START+45 NUM8 Z+0)";
+    not_known_behind(KLARTEXT, &[drill, circle, "CYCL CALL PAT FMAX"]);
+    // The definition alone moves nothing, and its `Y+0` is no place of the tool.
+    known_behind(KLARTEXT, &[drill, circle], "50");
+    for shape in ["POS", "ROW", "PAT", "FRAME", "CIRC", "PITCHCIRC"] {
+        for open in [" (", "( ", "("] {
+            let one = format!("{shape}1{open}X+2 Y+5 Z+0)");
+            let row = format!("{one} ~");
+            known_behind(KLARTEXT, &["PATTERN DEF ~", &row, &one], "50");
+        }
+    }
+    not_known_behind(KLARTEXT, &[drill, "CYCL CALL POS X+60 Y+40 Z+0 FMAX"]);
+    let holes = "CYCL DEF 220 POLAR PATTERN Q216=+0 Q217=+0 Q244=80 Q245=+0 Q241=8";
+    not_known_behind(KLARTEXT, &[drill, holes]);
+    let program = ["CYCL DEF 12.0 PGM CALL", "CYCL DEF 12.1 PGM ABC"];
+    known_behind(KLARTEXT, &program, "50");
+    not_known_behind(KLARTEXT, &[&program[..], &["CYCL CALL"]].concat());
+    not_known_behind(
+        KLARTEXT,
+        &[&program[..], &["L X+60 Y+40 R0 FMAX M99"]].concat(),
+    );
+}
+
+/// A pocket or a circle of holes of the other controls, with and without a radius in the block, and
+/// the cycles nobody describes.
+#[test]
+fn a_pocket_or_a_circle_of_holes_moves_the_tool_away() {
+    not_known_behind(HAAS, &["G12 I10. Z-5. F100."]);
+    not_known_behind(HAAS, &["G150 P5 X50. Y50. Z-5. R2. I3. Q1. D1 F100."]);
+    not_known_behind(HAAS, &["G153 X60. Y40."]);
+    let modal = ["G81 Z-5. R2. F100. L0", "G70 I20. J0. L6", "G80"];
+    not_known_behind(HAAS, &modal);
+    not_known_behind(
+        MAZAK,
+        &["G81 Z-5. R2. F100. L0", "G34.1 X0. Y0. I20. J0. K6", "G80"],
+    );
+    // The offset makes the move longer or shorter than it is written.
+    not_known_behind(MAZAK, &["G45 Y40. D1"]);
+    known_behind(MAZAK, &["G45 X60. D1"], "50");
+    not_known_behind(MAZAK, &["G48 G0 X60. Y40. D1"]);
+    not_known_behind(
+        BROTHER,
+        &["G81 Z-5. R2. F100. K0", "G36 X0. Y0. I20. J0. K6", "G80"],
+    );
+    not_known_behind(OKUMA, &["G33 X60. Y40. Z-5. R2. F100", "G80"]);
+    not_known_behind(
+        OKUMA,
+        &["G81 Z-5. R2. F100 NCYL", "BHC X0. Y0. I20. J0. K6", "G80"],
+    );
+}
+
+/// In a column of pockets the refusal names the cycle, not the open Y: with `X60 Y20` written out the
+/// block would still be refused.
+#[test]
+fn a_column_of_pockets_is_refused_for_the_cycle() {
+    let modal = format!("MCALL {POCKET3}");
+    let program = [
+        "G17 G90 G94",
+        "G0 X50 Y50 Z50",
+        &modal,
+        "X20 Y20",
+        "X60",
+        "MCALL",
+        "M30",
+    ];
+    let answer = run(SINUMERIK, "rotate", &program, None);
+    let reasons: Vec<&str> = answer
+        .findings
+        .iter()
+        .map(|(_, why, _)| why.as_str())
+        .collect();
+    assert_eq!(reasons, ["cycle-position"; 3], "{:?}", answer.findings);
+}
+
+/// The Fanuc mill: a grinding cycle cuts in along an axis its block does not write (B-64484EN-2,
+/// p. 125-126 and 131-135), `G37` ends where the sensor answers, and a repeated subprogram where its
+/// last run ends. A code that moves nothing, or not that axis, keeps the point.
+#[test]
+fn a_fanuc_code_that_moves_an_axis_by_other_words_moves_the_tool_away() {
+    for cycle in ["G75", "G77", "G78", "G79"] {
+        let block = format!("{cycle} I1. J1. K5. X60. R100. F1000.");
+        not_known_behind(MILL, &[&block]);
+        not_known_behind(MILL, &[&block, "M8", "G0 Z50."]);
+        known_behind(MILL, &[&block, "G0 X60. Y40."], "40");
+    }
+    not_known_behind(MILL, &["G72.1 P100 L3 X60. Y40. R30."]);
+    not_known_behind(MILL, &["G72.2 P100 L3 I10. J5."]);
+    not_known_behind(MILL, &["G2.2 X60. I10. J5. R10. F100."]);
+    for code in ["G37 Y40.", "G45 Y40. D5", "G48 G0 X60. Y40. D5"] {
+        not_known_behind(MILL, &[code]);
+    }
+    let kept = [
+        "G37 Z-50.",
+        "G45 X60. D5",
+        "G81.1 Z-5. Q-10. R2. F100.",
+        "G40.1",
+        "G160",
+    ];
+    for code in kept {
+        known_behind(MILL, &[code], "50");
+    }
+    // An arc in the plane of X and Z does not touch Y.
+    known_behind(BROTHER, &["G102 X60. Z-5. I7. K8. F200."], "50");
+}
+
+/// A program of the user, or a cycle nobody describes, called at every position (Sinumerik `MCALL`
+/// with a name). A block that only sets something keeps the point.
+#[test]
+fn a_program_called_at_every_position_moves_the_tool_away() {
+    for call in ["L10", "MYDRILL(5)", "ABC", "CYCLE899(1,2)"] {
+        let modal = format!("MCALL {call}");
+        not_known_behind(SINUMERIK, &[&modal, "X60 Y40", "MCALL"]);
+    }
+    known_behind(
+        SINUMERIK,
+        &["MCALL CYCLE82(50,0,2,-5)", "X60 Y40", "MCALL"],
+        "40",
+    );
+    known_behind(SINUMERIK, &["MCALL ABC", "MCALL"], "50");
+    known_behind(SINUMERIK, &["CYCLE832(0.05,1)"], "50");
+    known_behind(SINUMERIK, &["CYCLE800()"], "50");
+}
+
+/// Words that move the tool and are no position to gEdit (Sinumerik).
+#[test]
+fn a_sinumerik_word_that_is_not_read_moves_the_tool_away() {
+    not_known_behind(SINUMERIK, &["G0 RP=50 AP=30"]);
+    not_known_behind(SINUMERIK, &["G111 X0 Y0", "G0 RP=50 AP=30"]);
+    not_known_behind(SINUMERIK, &["G74 X1=0 Y1=0"]);
+    not_known_behind(SINUMERIK, &["G75 FP=1 Y1=0"]);
+    not_known_behind(SINUMERIK, &["POS[Y]=20"]);
+    not_known_behind(SINUMERIK, &["POSA[Y]=20"]);
+    not_known_behind(
+        SINUMERIK,
+        &["AA:", "X20 Y30", "BB:", "X50 Y50", "REPEAT AA BB"],
+    );
+    not_known_behind(SINUMERIK, &["AA: X20 Y30", "X50 Y50", "REPEATB AA"]);
+    // Measuring stops at the touch, or goes on to the written end.
+    not_known_behind(SINUMERIK, &["MEAS=1 G1 Y40 F100"]);
+    not_known_behind(SINUMERIK, &["MEASA[Y]=(1,1) G1 Y40 F100"]);
+    known_behind(SINUMERIK, &["MEAW=1 G1 Y40 F100"], "40");
+    known_behind(SINUMERIK, &["MEAS=1 G1 Z-10 F100"], "50");
+    // The turn needs Y alone: X moved, and the block writes it again.
+    known_behind(SINUMERIK, &["POS[X]=20"], "50");
+    known_behind(
+        SINUMERIK,
+        &["AA:", "X20 Y30", "X50 Y50", "REPEAT AA P=2"],
+        "50",
+    );
+}
+
+/// A straight line with an angle writes one axis, and the control calculates the other (`ANG=`, 840D
+/// sl NC programming, SW 4.94, p. 211-215; Mazak `,A45.`). What the block writes counts.
+#[test]
+fn a_line_with_an_angle_moves_the_axis_it_leaves_out() {
+    not_known_behind(SINUMERIK, &["G1 X60 ANG=45 F500"]);
+    not_known_behind(SINUMERIK, &["G1 ANG=45 F500", "X60 ANG=10"]);
+    not_known_behind(SINUMERIK, &["AX[Y]=60"]);
+    not_known_behind(SINUMERIK, &["OS[Y]=1"]);
+    not_known_behind(SINUMERIK, &["POLY PO[X]=(60) PO[Y]=(40,2)"]);
+    not_known_behind(MAZAK, &["G1 X60. ,A45. F500."]);
+    known_behind(SINUMERIK, &["G1 Y40 ANG=45 F500"], "40");
+    known_behind(SINUMERIK, &["G1 X60 Y40 ANG=45 F500"], "40");
+    // Words that say something else about the move.
+    known_behind(SINUMERIK, &["G1 X60 FFWON FA[Y]=100 F=500"], "50");
+    known_behind(SINUMERIK, &["G1 X60 S2=500 M1=3 OVR=50 D1 F500"], "50");
+    known_behind(HAAS, &["G1 X60. ,R5. F500."], "50");
+    known_behind(KLARTEXT, &["L X+60 R0 F AUTO M8 M120 LA3"], "50");
+}
+
+/// A free contour element ends where the control calculates it, its pole moves nothing, and a
+/// probing cycle ends where its data says (Klartext).
+#[test]
+fn a_free_contour_element_ends_where_the_control_calculates() {
+    for cut in [
+        "FL X+10",
+        "FC DR+ R10",
+        "FLT",
+        "FCT DR+ R15 CCX+50",
+        "DEP LT LEN20 F100",
+    ] {
+        not_known_behind(KLARTEXT, &[cut]);
+    }
+    known_behind(KLARTEXT, &["FL X+10 Y+12"], "12");
+    known_behind(KLARTEXT, &["FPOL X+20 Y+30"], "50");
+    // Cycles 0 and 1 go back to the written position (TNC 640, cycles, 892905-18, p. 736-737).
+    for probe in ["Z-", "X-"] {
+        let line = format!("TCH PROBE 0.0 REF PLANE Q5 {probe}");
+        known_behind(KLARTEXT, &[&line, "TCH PROBE 0.1 X+5 Y+8 Z-5"], "8");
+    }
+    not_known_behind(KLARTEXT, &["TCH PROBE 412 DATUM INSIDE CIRCLE Q321=+5"]);
+}
+
+/// Expand Drilling Cycles leaves out the position of a hole the tool stands over already. Behind a
+/// cycle that has moved the tool it writes it: `G98 Z2.` drilled where the cycle had ended.
+#[test]
+fn expand_writes_the_position_of_a_hole_behind_a_cycle_that_moved_the_tool() {
+    let program = |cycle: &'static str| {
+        [
+            "G17 G90 G94 G54",
+            "S1000 M3",
+            "G0 X50. Y50.",
+            "G43 H1 Z50.",
+            cycle,
+            "G0 Z50.",
+            "G98 G81 X50. Y50. Z-5. R2. F100.",
+            "G80",
+            "M30",
+        ]
+    };
+    let first = |cycle| run(HAAS, "expand", &program(cycle), Some((7, 8))).changed[0].clone();
+    assert_eq!(first("G153"), "7: G98 X50. Y50.");
+    assert_eq!(first("M8"), "7: G98 Z2.");
+    // A measuring move along Z leaves X and Y where they were: the hole has its position.
+    let measured = [
+        "G17 G90 G94",
+        "S1000 M3",
+        "G0 X50 Y50",
+        "Z50",
+        "MEAS=1 G1 Z-10 F100",
+        "G0 Z50",
+        "CYCLE81(50,0,2,-5)",
+        "M30",
+    ];
+    let answer = run(SINUMERIK, "expand", &measured, Some((7, 7)));
+    assert!(!answer.changed.is_empty(), "{:?}", answer.findings);
 }

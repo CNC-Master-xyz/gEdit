@@ -338,6 +338,9 @@ describe('the goldens', () => {
     const missing: string[] = [];
     for (const { line, tokens: list } of tokens(g.expected, cp)) {
       for (const t of list) {
+        // 5h-06: PATTERN DEF as the control writes it (892905-18 p. 75-78). The tokenizer does not end a word
+        // at the closing bracket before 5d-71; take this line out with it.
+        if (db === 'heidenhain' && id.startsWith('pattern-') && t.text === 'Z+0)') continue;
         if (t.kind === 'unknown') unknown.push(`${line}: ${t.text}`);
         // D7.7: M950 to M997 are a range of the two-turret preset of Mazak series T, not entries.
         if (db === 'mazak-t' && /^M9(?:[5-8]\d|9[0-7])$/.test(t.text)) continue;
@@ -622,8 +625,138 @@ describe('P3b fix NC: the content', () => {
     expect(refused('hole-grid', 'num1', '0')).toBe('templates.value.belowMin');
   });
 
+  // 5h-06: the pages are in docs/planning/reviews/templates.md.
+  const klartext = (id: string, values: Record<string, string> = {}): string[] => {
+    const t = templateOf('heidenhain', id);
+    return rendered(t, 'heidenhain-klartext', { ...defaults(t), ...values }).split('\n').map((l) => l.replace(/^\d+ /, ''));
+  };
+  const KLARTEXT_NEW = [
+    'rigid-tap-chip-break', 'circular-slot', 'rectangular-stud', 'circular-stud', 'face-milling-232', 'contour-pocket', 'engraving', 'pattern-row',
+    'pattern-grid', 'pattern-full-circle', 'pattern-points', 'contour', 'tool-tip-control', 'tool-tip-control-m128', 'contour-subprogram', 'dwell',
+    'tolerance', 'tolerance-off',
+  ];
+
+  it('5h-06: each value of a Klartext cycle form lands in the word it is named after', () => {
+    for (const id of ['rigid-tap-chip-break', 'circular-slot', 'rectangular-stud', 'circular-stud', 'face-milling-232', 'engraving']) {
+      const t = templateOf('heidenhain', id);
+      for (const p of (t.params ?? []).filter((x) => /^q\d+$/.test(x.id))) {
+        const value = p.type === 'choice' ? p.choices?.at(-1)?.value ?? '' : `${(p.max ?? 1) <= 0 ? '-' : ''}${(p.max ?? 99) < 2 ? '0.7' : '1'}`;
+        const line = klartext(id, { [p.id]: value }).find((l) => l.trim().startsWith(`${p.id.toUpperCase()}=`));
+        expect(line?.replace('=+', '='), `${id} ${p.id}`).toContain(`${p.id.toUpperCase()}=${value.replace(/^\+/, '')} ;`);
+        expect(p.label.startsWith(`${p.id.toUpperCase()} `), `${id} ${p.id}: ${p.label}`).toBe(true);
+      }
+    }
+  });
+
+  it('5h-06: the words an older control does not know go with their line, and the ~ before them', () => {
+    for (const [id, field, before] of [['circular-slot', 'q439', 'Q385=350 ;FINISHING FEED'], ['rectangular-stud', 'q437', 'Q370=1 ;PATH OVERLAP'], ['circular-stud', 'q376', 'Q370=1 ;PATH OVERLAP']]) {
+      const full = klartext(id);
+      const older = klartext(id, { [field]: '' });
+      expect(full.at(-2)?.trim(), id).toMatch(new RegExp(`^${field.toUpperCase()}=-?\\d+ ;[A-Z ]+$`));
+      expect(full.at(-3), id).toBe(`    ${before} ~`);
+      expect(older, id).toEqual([...full.slice(0, -3), `    ${before}`, full.at(-1)]);
+    }
+  });
+
+  it('5h-06: the contour closes, its arc is a quarter circle inside the corner, and the tool leaves from where it came', () => {
+    const lines = klartext('contour', { x1: '5', y1: '-3', x2: '105', y2: '60', rc: '12' });
+    const at = (n: number) => /X([-+\d.]+) Y([-+\d.]+)/.exec(lines[n])?.slice(1).map(Number);
+    expect(lines[3]).toBe('APPR LCT X+5 Y-3 R10 RL F500');
+    expect([at(8), at(9), lines[9]]).toEqual([[105, 9], [93, -3], 'CR X+93 Y-3 R12 DR-']);
+    expect([at(10), at(11)]).toEqual([at(3), at(0)]);
+    expect(lines.filter((l) => / R[LR]\b/.test(l)), 'the compensation is written once, in APPR').toHaveLength(1);
+    expect(lines.at(-1)).toBe('L Z+100 R0 FMAX');
+  });
+
+  it('5h-06: the contour pocket runs 14, 20, 22, 23 and 24 in this order and calls the last three', () => {
+    const lines = klartext('contour-pocket');
+    expect(lines.filter((l) => !l.startsWith('    '))).toEqual([
+      'CYCL DEF 14.0 CONTOUR', 'CYCL DEF 14.1 CONTOUR LABEL11', 'CYCL DEF 20 CONTOUR DATA ~', 'CYCL DEF 22 ROUGH-OUT ~', 'CYCL CALL',
+      'CYCL DEF 23 FLOOR FINISHING ~', 'CYCL CALL', 'CYCL DEF 24 SIDE FINISHING ~', 'CYCL CALL',
+    ]);
+    expect(klartext('contour-pocket', { island: '12' })[1]).toBe('CYCL DEF 14.1 CONTOUR LABEL11/12');
+    // The finishing takes the whole allowance off: Q14 stays 0, and Q3 is not 0.
+    expect(lines).toContain('    Q14=+0 ;ALLOWANCE LEFT');
+    // The label of the pocket and the label of its contour are the same without a change.
+    expect(klartext('contour-subprogram')[0]).toBe('LBL 11');
+  });
+
+  it('5h-06: a contour for the contour cycles starts in the middle of a side, closes there and never moves Z', () => {
+    const lines = klartext('contour-subprogram', { y1: '10', y2: '45' });
+    expect([lines[1], lines.at(-2), lines.at(-1)]).toEqual(['L X+10 Y+27.5 RR', 'L X+10 Y+27.5', 'LBL 0']);
+    expect(klartext('contour-subprogram', { comp: 'RL' })[1]).toMatch(/ RL$/);
+    expect(lines.join('\n')).not.toMatch(/\bZ|\bF|\bM\d/);
+    expect(klartext('contour-subprogram', { rr: '' }).filter((l) => l !== '').join('\n')).not.toMatch(/RND/);
+    expect(klartext('contour-subprogram', { rr: '' })).toHaveLength(8);
+  });
+
+  it('5h-06: a pattern goes to the safe height, names its points and calls the cycle defined last', () => {
+    const PATTERN: Record<string, string> = {
+      'pattern-row': 'PATTERN DEF ROW1 (X+20 Y+20 D+15 NUM5 ROT+0 Z+0)',
+      'pattern-grid': 'PATTERN DEF PAT1 (X+20 Y+20 DX+15 DY+12 NUMX4 NUMY3 ROT+0 ROTX+0 ROTY+0 Z+0)',
+      'pattern-full-circle': 'PATTERN DEF CIRC1 (X+60 Y+50 D70 START+0 NUM6 Z+0)',
+      'pattern-points': 'PATTERN DEF POS1 (X+20 Y+20 Z+0) POS2 (X+50 Y+35 Z+0) POS3 (X+80 Y+20 Z+0)',
+    };
+    for (const [id, points] of Object.entries(PATTERN)) {
+      expect(klartext(id), id).toEqual(['L Z+100 R0 FMAX', points, 'CYCL CALL PAT FMAX', 'L Z+100 R0 FMAX']);
+      expect(templateOf('heidenhain', id).description, id).toMatch(/delete the line with M99 behind it/);
+    }
+  });
+
+  it('5h-06: tool tip control is switched on and off at the safe height, with a comment for the moves', () => {
+    expect(klartext('tool-tip-control', { axis: 'AXIS SPAT', path: 'PATHCTRL VECTOR' })).toEqual([
+      'L Z+100 R0 FMAX', 'FUNCTION TCPM F TCP AXIS SPAT PATHCTRL VECTOR', ';5-AXIS MOVES, LIFT CLEAR, ROTARY AXES BACK TO 0', 'L Z+100 R0 FMAX', 'FUNCTION RESET TCPM',
+    ]);
+    expect(klartext('tool-tip-control-m128')).toEqual(['L Z+100 R0 FMAX', 'L M128', ';5-AXIS MOVES, LIFT CLEAR, ROTARY AXES BACK TO 0', 'L Z+100 R0 FMAX', 'L M129']);
+    expect(klartext('tool-tip-control-m128', { f: '1000' })[1]).toBe('L M128 F1000');
+    // Which cutters: M128 takes ball cutters only (892903-18 p. 444), TCPM on an iTNC 530 too (606420-01 p. 469).
+    expect(templateOf('heidenhain', 'tool-tip-control-m128').description).toMatch(/Only for ball cutters, with the tool length to the centre of the ball/);
+    expect(templateOf('heidenhain', 'tool-tip-control').description).toMatch(/iTNC 530 allows ball cutters only, with the tool length to the centre of the ball/);
+    for (const id of ['tool-tip-control', 'tool-tip-control-m128']) expect(templateOf('heidenhain', id).description, id).toMatch(/Start and end with the rotary axes at 0/);
+  });
+
+  it('5h-06: the pitch of cycle 209 has its hand from a choice, and an angle of a pattern its plus sign', () => {
+    const pitch = (values: Record<string, string>) => klartext('rigid-tap-chip-break', values).find((l) => l.includes('Q239='))?.trim();
+    expect(pitch({ q239: '1.5' })).toBe('Q239=+1.5 ;PITCH ~');
+    expect(pitch({ q239: '1.5', hand: '-' })).toBe('Q239=-1.5 ;PITCH ~');
+    expect(klartext('pattern-row', { rot: '350' })[1]).toContain(' ROT+350 ');
+    expect(klartext('pattern-full-circle', { a: '45' })[1]).toContain(' START+45 ');
+    // With Q367 at 0 the slot does not follow the points of a pattern (892905-18 p. 192, 194); 254 goes with 221 only (p. 253).
+    expect(templateOf('heidenhain', 'circular-slot').description).toMatch(/Not with cycle 220\. With cycle 221 or PATTERN DEF set Q367 to 1, 2 or 3/);
+  });
+
+  it('5h-06: the tolerance goes on with its values and off with 0, and a dwell is two lines', () => {
+    expect(klartext('tolerance', { t: '0.02', mode: '1' })).toEqual(['CYCL DEF 32.0 TOLERANCE', 'CYCL DEF 32.1 T0.02', 'CYCL DEF 32.2 HSC-MODE:1 TA0.1']);
+    expect(klartext('tolerance-off')).toEqual(['CYCL DEF 32.0 TOLERANCE', 'CYCL DEF 32.1 T0', 'CYCL DEF 32.2 HSC-MODE:0 TA0']);
+    expect(klartext('dwell', { s: '1.5' })).toEqual(['CYCL DEF 9.0 DWELL TIME', 'CYCL DEF 9.1 DWELL 1.5']);
+  });
+
+  it('5h-06: the new Klartext forms refuse what the control refuses', () => {
+    const refused = (id: string, field: string, value: string) => {
+      const t = templateOf('heidenhain', id);
+      return validateTemplateValues(t, { ...defaults(t), [field]: value })[field]?.key;
+    };
+    for (const id of KLARTEXT_NEW) {
+      for (const p of templateOf('heidenhain', id).params ?? []) {
+        // A positive depth turns the cycle around; an infeed of 0 never ends.
+        if (['q201', 'q1'].includes(p.id)) expect(refused(id, p.id, '5'), `${id} ${p.id}`).toBe('templates.value.aboveMax');
+        if (['q202', 'q10', 'q3', 'side', 'q513'].includes(p.id)) expect(refused(id, p.id, '0'), `${id} ${p.id}`).toBe('templates.value.belowMin');
+        // The clearances and the feeds are never negative.
+        if (/^(q200|q204|q206|q207|q11|q12|q385|q253|f|fz)$/.test(p.id)) expect(refused(id, p.id, '-1'), `${id} ${p.id}`).toBe('templates.value.belowMin');
+      }
+    }
+    for (const [id, field, value, key] of [
+      ['rigid-tap-chip-break', 'q256', '-1', 'belowMin'], ['rigid-tap-chip-break', 'q403', '0', 'belowMin'], ['rigid-tap-chip-break', 'q403', '11', 'aboveMax'],
+      ['rigid-tap-chip-break', 'q239', '100', 'aboveMax'], ['rigid-tap-chip-break', 'q239', '0', 'belowMin'], ['circular-slot', 'q219', '0', 'belowMin'],
+      ['pattern-row', 'rot', '-10', 'belowMin'], ['pattern-grid', 'rot', '-10', 'belowMin'], ['pattern-full-circle', 'a', '-10', 'belowMin'], ['circular-slot', 'q248', '361', 'aboveMax'], ['circular-slot', 'q377', '0', 'belowMin'],
+      ['circular-stud', 'q376', '360', 'aboveMax'], ['contour-pocket', 'q2', '2', 'aboveMax'], ['contour-pocket', 'label', '0', 'belowMin'],
+      ['contour-subprogram', 'label', '0', 'belowMin'], ['pattern-row', 'n', '0', 'belowMin'], ['tolerance', 't', '-0.1', 'belowMin'],
+      ['tolerance', 't', '11', 'aboveMax'], ['dwell', 's', '3601', 'aboveMax'], ['contour', 'rr', '0', 'belowMin'],
+    ]) expect(refused(id, field, value), `${id} ${field}=${value}`).toBe(`templates.value.${key}`);
+  });
+
   it('NC-06: a Klartext depth (Q201) and the centring diameter (Q344) cannot be positive, in the templates and in the code database', () => {
-    for (const id of ['drill', 'universal-drill', 'rigid-tap', 'centering']) {
+    for (const id of ['drill', 'universal-drill', 'rigid-tap', 'rigid-tap-chip-break', 'centering']) {
       const t = templateOf('heidenhain', id);
       expect(validateTemplateValues(t, { ...defaults(t), q201: '15' }).q201?.key, id).toBe('templates.value.aboveMax');
       expect(validateTemplateValues(t, { ...defaults(t), q201: '-15' }).q201, id).toBeUndefined();

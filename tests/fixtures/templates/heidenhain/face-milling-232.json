@@ -1,0 +1,18 @@
+{
+  "$format": 1,
+  "codes": "heidenhain",
+  "profile": "heidenhain-klartext",
+  "template": "face-milling-232",
+  "values": {},
+  "env": {
+    "prevBlockNumber": 4,
+    "numbered": true,
+    "sys": {
+      "date": "2026-10-09",
+      "time": "12:00",
+      "file": "PART1.nc",
+      "stem": "PART1"
+    }
+  },
+  "expected": "5 CYCL DEF 232 FACE MILLING ~\n    Q389=0 ;STRATEGY ~\n    Q225=0 ;START 1ST AXIS ~\n    Q226=0 ;START 2ND AXIS ~\n    Q227=+2.5 ;START LEVEL ~\n    Q386=0 ;END LEVEL ~\n    Q218=+100 ;LENGTH ~\n    Q219=+80 ;WIDTH ~\n    Q202=2 ;MAX INFEED ~\n    Q369=0.2 ;FLOOR ALLOWANCE ~\n    Q370=1 ;MAX PATH OVERLAP ~\n    Q207=500 ;MILLING FEED ~\n    Q385=350 ;FINISHING FEED ~\n    Q253=750 ;POSITIONING FEED ~\n    Q200=2 ;CLEARANCE ~\n    Q357=2 ;SIDE CLEARANCE ~\n    Q204=50 ;2ND CLEARANCE\n6 CYCL CALL"
+}
