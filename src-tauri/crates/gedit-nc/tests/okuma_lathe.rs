@@ -508,7 +508,8 @@ fn a_code_stands_once_among_the_open_frames() {
                 &lex::mask_comments_in(line, &cp, false),
                 None,
             );
-            let open = interp.open_frames().iter().map(|frame| {
+            let frames = interp.open_frames();
+            let open = frames.iter().map(|frame| {
                 Json::Arr(vec![Json::from(frame.code.as_str()), Json::Int(frame.line)])
             });
             assert_eq!(

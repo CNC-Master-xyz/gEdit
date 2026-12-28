@@ -501,6 +501,8 @@
       { "code": "G138", "declared": {"frame": "open"}, "reads": {"axisWords": null, "frame": "open", "speedLimitBound": null, "tcp": null} },
       { "code": "G148", "declared": {"wordsAreData": true, "frame": "open", "frameWithoutValues": "close"}, "reads": {"axisWords": "data", "frame": "open", "speedLimitBound": null, "tcp": null} },
       { "code": "G149", "declared": {"wordsAreData": true, "frame": "open"}, "reads": {"axisWords": "data", "frame": "open", "speedLimitBound": null, "tcp": null} },
+      { "code": "G150", "declared": {"wordsAreData": true, "frame": "close"}, "reads": {"axisWords": "data", "frame": "close", "speedLimitBound": null, "tcp": null} },
+      { "code": "G151", "declared": {"wordsAreData": true, "frame": "open"}, "reads": {"axisWords": "data", "frame": "open", "speedLimitBound": null, "tcp": null} },
       { "code": "G158", "declared": {"wordsAreData": true, "frame": "open"}, "reads": {"axisWords": "data", "frame": "open", "speedLimitBound": null, "tcp": null} },
       { "code": "G159", "declared": {"wordsAreData": true, "frame": "open"}, "reads": {"axisWords": "data", "frame": "open", "speedLimitBound": null, "tcp": null} },
       { "code": "G160", "declared": {"wordsAreData": true, "frame": "open", "frameWithoutValues": "close"}, "reads": {"axisWords": "data", "frame": "open", "speedLimitBound": null, "tcp": null} },
