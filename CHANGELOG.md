@@ -38,6 +38,7 @@ The built-in help of every control now covers more: 111 templates instead of 50,
 
 ### Changed
 
+- **The status bar knows a warning** beside a plain message and an error, with a frame and a warning sign: something to check where nothing failed, such as a save without a backup, a lost punched-tape leader, a file changed or deleted on disk, a machine that does not fit the program, or settings that were left out. Several of these were red errors before, others plain text that was gone after four seconds.
 - **Ribbon buttons that are switches show when they are on**, with a frame and a filled background, and say so to screen readers: the panel buttons, Dark Mode, Motion Colors, the display and typing switches, and Rapid Moves, Points, Tool Vectors, Caliper and 2D / 3D on the Backplot tab.
 - **Settings dialog:** larger, and one size on every page, so it no longer grows and shrinks when you change the page. The list of pages stays in place and only the page scrolls. On Appearance, Editor, Assistance, Files and Scripts each setting is one line, with the name and its explanation on the left and the control on the right; a number has a short box. The Keyboard page has one scroll bar instead of two. No setting changed its meaning or its place.
 - **Settings, page list:** the ten pages stand in four groups: General, Machines and dialects, Extensions, gEdit. Scripts and Packages are now neighbours.

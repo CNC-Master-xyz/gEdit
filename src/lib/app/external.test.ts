@@ -83,7 +83,7 @@ function harness(over: Partial<ExternalChangeDeps> = {}): Harness {
 
   const status: StatusService = {
     current: { subscribe: () => () => {} },
-    show: (text, o) => void messages.push({ text, error: o?.error === true }),
+    show: (text, o) => void messages.push({ text, error: o?.error === true, ...(o?.warning === true ? { warning: true } : {}) }),
     clear: () => {},
   };
 
@@ -221,7 +221,7 @@ describe('the decision table', () => {
     await h.service.checkNow();
     expect(h.docs.get(id)?.external).toBe('changed');
     expect(h.docs.get(id)?.dirty).toBe(false);
-    expect(h.messages.map((m) => m.error)).toEqual([false]);
+    expect(h.messages.map((m) => [m.error, m.warning])).toEqual([[false, true]]); // a warning (5f-14)
   });
 
   it('reads the changed file once, not on every tick', async () => {
@@ -255,7 +255,7 @@ describe('the decision table', () => {
     expect(doc?.external).toBe('deleted');
     expect(doc?.metaDirty).toBe(true);
     expect(doc?.dirty).toBe(true);
-    expect(h.messages.map((m) => m.error)).toEqual([true]);
+    expect(h.messages.map((m) => [m.error, m.warning])).toEqual([[false, true]]); // a warning, not an error (5f-14)
 
     // Said once, not every two seconds.
     await h.service.checkNow();

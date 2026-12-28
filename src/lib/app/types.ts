@@ -857,12 +857,13 @@ export interface StatusAction {
 
 /** app/status.ts → `export const status: StatusService` */
 export interface StatusService {
-  readonly current: Readable<{ text: string; error: boolean; detail?: string; action?: StatusAction } | null>;
+  readonly current: Readable<{ text: string; error: boolean; warning?: boolean; detail?: string; action?: StatusAction } | null>;
   /**
-   * `text` is already translated. Messages clear after 4 s, errors after 8 s, a message with
-   * an `action` after 10 s (time to reach the button).
+   * `text` is already translated. Messages clear after 4 s, warnings and errors after 8 s, a
+   * message with an `action` after 10 s (time to reach the button). `error`: what was asked
+   * for was not done. `warning`: nothing failed, but the user has to check something.
    */
-  show(text: string, o?: { error?: boolean; sticky?: boolean; detail?: string; action?: StatusAction }): void;
+  show(text: string, o?: { error?: boolean; warning?: boolean; sticky?: boolean; detail?: string; action?: StatusAction }): void;
   clear(): void;
 }
 

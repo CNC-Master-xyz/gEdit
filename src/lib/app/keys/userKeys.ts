@@ -72,7 +72,7 @@ export interface UserKeysDeps {
   /** The registry's answer: every command with its declared keys. */
   declared(): CommandDef[];
   apply(bindings: UserBindings): void;
-  show(text: string, o?: { error?: boolean; detail?: string }): void;
+  show(text: string, o?: { error?: boolean; warning?: boolean; detail?: string }): void;
   isMac: boolean;
   /** False in a browser without the Tauri runtime (nothing to read). */
   available: boolean;
@@ -119,9 +119,10 @@ export function createUserKeys(deps: UserKeysDeps): UserKeyService {
       if (file.error) {
         deps.show(t('keyboardPage.loadFailed'), { error: true, detail: file.error });
       } else if (file.readOnly) {
-        deps.show(t('keyboardPage.readOnly'));
+        deps.show(t('keyboardPage.readOnly'), { warning: true });
       } else if (problems.length > 0) {
         deps.show(t('keyboardPage.problems', { count: problems.length }), {
+          warning: true,
           detail: problems.map((p) => `${p.path}: ${p.message}`).slice(0, 5).join('\n'),
         });
       }
@@ -155,7 +156,7 @@ export function createUserKeys(deps: UserKeysDeps): UserKeyService {
     store.set({ ...current, bindings: next, error: null });
     deps.apply(next);
     const open = Object.values(analyse(next)).reduce((sum, merged) => sum + merged.conflicts.length, 0);
-    if (open > 0) deps.show(t('keyboardPage.savedWithConflict', { count: open }));
+    if (open > 0) deps.show(t('keyboardPage.savedWithConflict', { count: open }), { warning: true });
     return true;
   }
 

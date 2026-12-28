@@ -120,7 +120,7 @@ export interface MachineServiceDeps {
   /** `machines_open_file`, then the editor opens the path it answers. */
   openFile(): Promise<string>;
   open(paths: string[]): Promise<unknown>;
-  notify(text: string, o?: { error?: boolean; detail?: string; action?: StatusAction }): void;
+  notify(text: string, o?: { error?: boolean; warning?: boolean; detail?: string; action?: StatusAction }): void;
   /** Brings the document to the front and opens the machine picker; the button of the mismatch notice. Absent in tests. */
   chooseMachine?(docId: DocId): void;
   /** False in a plain browser build, where there is no file to read or write. */
@@ -398,10 +398,11 @@ export function createMachineService(deps: MachineServiceDeps): MachineService {
    *
    * These messages carry no answer, so they go out after the current task instead. They are
    * still said once, still per document, and a microtask lands long before anything the user
-   * or a scenario can observe.
+   * or a scenario can observe. Every one of them is a warning: the program's machine is not
+   * the one one would expect, and nothing failed.
    */
   function notifyFromRead(text: string, action?: StatusAction): void {
-    queueMicrotask(() => (action === undefined ? deps.notify(text) : deps.notify(text, { action })));
+    queueMicrotask(() => deps.notify(text, action === undefined ? { warning: true } : { warning: true, action }));
   }
 
   /**
@@ -678,7 +679,7 @@ export function createMachineService(deps: MachineServiceDeps): MachineService {
         deps.notify(t('machines.fileUnreadable'), { error: true, detail: fileError });
       } else if (readOnly) {
         deps.notify(t('machines.fileReadOnly'), {
-          error: true,
+          warning: true,
           ...(c.machinesError === null ? {} : { detail: c.machinesError }),
         });
       }

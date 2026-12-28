@@ -63,6 +63,8 @@ interface Harness {
   replaced: number;
   /** Every status message the service showed. */
   notes: string[];
+  /** The notes said as warnings. */
+  warned: string[];
   /** What `config_load` would answer now. */
   disk: Record<string, unknown>;
   /** Replaces the file on disk without telling the service, as a hand edit does. */
@@ -95,6 +97,7 @@ function harness(
     chosen: [],
     replaced: 0,
     notes: [],
+    warned: [],
     disk: o.file ?? { $version: 1, machines: [], defaults: {} },
     handEdit(file) {
       state.disk = file;
@@ -169,6 +172,7 @@ function harness(
     open: async () => [],
     notify: (text, o) => {
       state.notes.push(text);
+      if (o?.warning === true) state.warned.push(text);
       if (o?.action !== undefined) state.actions.push({ text, label: o.action.label, run: o.action.run });
     },
     chooseMachine: (docId) => {
@@ -352,6 +356,7 @@ describe('which machine a document uses (AD-31 order)', () => {
     await said();
     expect(h.notes).toHaveLength(1);
     expect(h.notes[0]).toContain('no longer available');
+    expect(h.warned).toEqual(h.notes); // a warning, not a plain message (5f-14)
     h.machines.effective('d1');
     await said();
     expect(h.notes).toHaveLength(1);
@@ -524,6 +529,7 @@ describe('variant detection', () => {
     const warnings = h.notes.filter((note) => note.includes('looks like'));
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain('G-code system');
+    expect(h.warned).toContain(warnings[0]);
     h.machines.effective('d1');
     await said();
     expect(h.notes.filter((note) => note.includes('looks like'))).toHaveLength(1);
@@ -627,6 +633,7 @@ describe('a file that could not be read', () => {
     expect(h.machines.problems().some((problem) => problem.path === '$version')).toBe(true);
     await expect(h.machines.setDefault('fanuc-lathe', 'lathe-2')).rejects.toThrow();
     expect(h.saved).toEqual([]);
+    expect(h.warned).toContain(t('machines.fileReadOnly')); // a warning (5f-14)
   });
 });
 

@@ -425,6 +425,8 @@ export function createFileOps(deps: FileOpsDeps): FileOps & FileOpsQuit {
   async function openOne(
     path: string,
     notices: string[],
+    /** Adds a notice the user has to check: the summary is then a warning. */
+    caution: (text: string) => void,
     refuse: (name: string, detail: string) => Promise<void>,
     place: { activate: boolean; index: number | undefined },
   ): Promise<{ id: DocId; created: boolean } | null> {
@@ -520,18 +522,18 @@ export function createFileOps(deps: FileOpsDeps): FileOps & FileOpsQuit {
     editor.createModel(id, decoded.text, profileId, eol);
 
     if (decoded.nul.stripped > 0) {
-      notices.push(t('files.nulStripped', { count: decoded.nul.stripped, name }));
+      caution(t('files.nulStripped', { count: decoded.nul.stripped, name }));
     }
     if (decoded.eolMixed) {
-      notices.push(t('files.eolMixed', { name, eol: EOL_LABELS[eol] }));
+      caution(t('files.eolMixed', { name, eol: EOL_LABELS[eol] }));
     }
     // Said once, when the file is opened; the status item keeps the question mark.
     if (uncertain) {
-      notices.push(t('profiles.uncertain.opened', { file: name, name: profiles.get(profileId)?.shortName ?? profileId }));
+      caution(t('profiles.uncertain.opened', { file: name, name: profiles.get(profileId)?.shortName ?? profileId }));
     }
     // Said once, when it happens: a lock that is only visible as a small padlock is
     // found by the first refused keystroke, which is the wrong moment to learn it.
-    if (decoded.binary) notices.push(t('readOnly.openedBinary', { name, percent: decoded.binary.percent }));
+    if (decoded.binary) caution(t('readOnly.openedBinary', { name, percent: decoded.binary.percent }));
     else if (readOnly) notices.push(t('readOnly.opened', { name }));
     openEvent.fire(id, path);
     return { id, created: true };
@@ -563,11 +565,16 @@ export function createFileOps(deps: FileOpsDeps): FileOps & FileOpsQuit {
     const scratch = scratchDocument();
     const opened: DocId[] = [];
     const notices: string[] = [];
+    let careful = false;
+    const caution = (text: string): void => {
+      careful = true;
+      notices.push(text);
+    };
     let created = 0;
 
     // A drop of a whole folder tree, or a select-all in a job directory (G8 F4).
     if (wanted.length > MAX_OPEN_AT_ONCE) {
-      notices.push(t('files.tooManyAtOnce', { count: MAX_OPEN_AT_ONCE, total: wanted.length }));
+      caution(t('files.tooManyAtOnce', { count: MAX_OPEN_AT_ONCE, total: wanted.length }));
       wanted = wanted.slice(0, MAX_OPEN_AT_ONCE);
     }
 
@@ -597,7 +604,7 @@ export function createFileOps(deps: FileOpsDeps): FileOps & FileOpsQuit {
         focusExisting(existing.id);
         continue;
       }
-      const result = await openOne(path, notices, refuse, {
+      const result = await openOne(path, notices, caution, refuse, {
         activate: opts?.activate !== false,
         index: opts?.index === undefined ? undefined : opts.index + created,
       });
@@ -635,7 +642,7 @@ export function createFileOps(deps: FileOpsDeps): FileOps & FileOpsQuit {
     }
     parts.push(...notices);
     if (parts.length > 0) {
-      status.show(parts.join(' · '), refusals.length > 0 ? { error: true } : undefined);
+      status.show(parts.join(' · '), refusals.length > 0 ? { error: true } : careful ? { warning: true } : undefined);
     }
     if (opened.length > 0 && !background) editor.focus();
     return opened;
@@ -886,9 +893,9 @@ export function createFileOps(deps: FileOpsDeps): FileOps & FileOpsQuit {
       : askedNow
         ? t('files.savedAsWin1252', { name })
         : t('files.saved', { name });
-    // The dropped tape leader is a loss, not a footnote: `{ error: true }` gives it the
-    // warning styling and the 8 s an error gets, because the 4 s a plain "Saved …" lives
-    // for is not enough to notice that the punched-tape framing has just gone (G8 M5).
+    // The dropped tape leader is a loss, not a footnote: it is a warning, with the frame and
+    // the 8 s of one, because the 4 s a plain "Saved …" lives for is not enough to notice
+    // that the punched-tape framing has just gone (G8 M5).
     // `contrib/encoding.ts` also asks before the fact, when the encoding is picked.
     // A save the user let through without a backup is worth the same 8 s: it is the one
     // save of this file whose previous version is nowhere.
@@ -896,7 +903,7 @@ export function createFileOps(deps: FileOpsDeps): FileOps & FileOpsQuit {
     if (tapeDropped) warnings.push(t('files.tapeDropped'));
     if (backup.outcome === 'without') warnings.push(t('files.savedWithoutBackup'));
     const notes = redetected === null ? [] : [redetected];
-    if (warnings.length > 0) status.show([saved, ...notes, ...warnings].join(' · '), { error: true });
+    if (warnings.length > 0) status.show([saved, ...notes, ...warnings].join(' · '), { warning: true });
     else status.show([saved, ...notes].join(' · '));
     return 'saved';
   }

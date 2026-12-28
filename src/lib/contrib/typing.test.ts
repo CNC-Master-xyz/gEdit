@@ -21,6 +21,8 @@ type Editing = { forceUppercase?: boolean; preventLineJoin?: boolean; autoSpace?
 
 const fake = vi.hoisted(() => ({
   messages: [] as string[],
+  /** The messages said as warnings. */
+  warned: [] as string[],
   activeId: 'd1' as string | null,
   readOnly: false,
   /** The path of the active document; null is an untitled one. */
@@ -33,7 +35,14 @@ const fake = vi.hoisted(() => ({
   listeners: { attach: [] as (() => void)[], focus: [] as ((id: string) => void)[] },
 }));
 
-vi.mock('$lib/app/status', () => ({ status: { show: (text: string) => fake.messages.push(text) } }));
+vi.mock('$lib/app/status', () => ({
+  status: {
+    show: (text: string, o?: { warning?: boolean }) => {
+      fake.messages.push(text);
+      if (o?.warning === true) fake.warned.push(text);
+    },
+  },
+}));
 vi.mock('$lib/monaco/setup', () => ({
   getMonaco: async () => ({
     editor: { EditorOption: { acceptSuggestionOnEnter: 1 } },
@@ -167,6 +176,7 @@ const deps = (selectionCtor = true) => ({
 
 beforeEach(() => {
   fake.messages = [];
+  fake.warned = [];
   fake.activeId = 'd1';
   fake.readOnly = false;
   fake.path = null;
@@ -579,6 +589,7 @@ describe('a pane of the aligned compare view (P4e FT)', () => {
     guarded.press(e);
     expect(log).toEqual(['preventDefault', 'stopPropagation']);
     expect(fake.messages).toEqual([t('typing.noJoin')]);
+    expect(fake.warned).toContain(t('typing.noJoin')); // the app's own hint is a warning (5f-14)
     const free = pane('p2', lines, [sel([2, 1])]);
     const second = keyEvent('Backspace');
     free.press(second.e);

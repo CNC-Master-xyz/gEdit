@@ -476,7 +476,8 @@ function realDeps(docId: () => DocId | null = () => docs.getActiveId()): TypingD
     autoSpaceOn,
     autoNumberOn,
     applies: isNcDocument,
-    hint: (text) => status.show(text),
+    // Both hints are warnings: the key did not do all it does elsewhere.
+    hint: (text) => status.show(text, { warning: true }),
     makeSelection: (line, column) => (selectionCtor ? new selectionCtor(line, column, line, column) : null),
     enterOption: () => enterOptionId,
   };

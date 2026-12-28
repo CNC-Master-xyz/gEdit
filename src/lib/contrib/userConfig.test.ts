@@ -53,7 +53,7 @@ const fake = vi.hoisted(() => {
 vi.mock('$lib/app/status', () => ({
   status: {
     show: (text: string, o?: { error?: boolean; detail?: string }) =>
-      fake.shown.push({ text, error: o?.error === true, ...(o?.detail === undefined ? {} : { detail: o.detail }) }),
+      fake.shown.push({ text, error: o?.error === true, ...(o?.warning === true ? { warning: true } : {}), ...(o?.detail === undefined ? {} : { detail: o.detail }) }),
   },
 }));
 
@@ -532,7 +532,8 @@ describe('profile.newFrom: the file is made but cannot be opened (CODE-9)', () =
     expect(fake.loaded).toBe(1);
     expect(fake.shown.at(-1)).toEqual({
       text: t('userConfig.create.createdNotOpened', { name: 'shop.json' }),
-      error: true,
+      error: false,
+      warning: true,
       detail: 'the editor refused',
     });
   });
@@ -598,7 +599,7 @@ describe('profile.import', () => {
     fake.pickedFile = '/x/shop.json';
     fake.loadProblems = [{ origin: 'user', file: 'imported.json', profileId: 'x', path: 'id', message: 'bad', kind: 'profiles' } satisfies ProfileProblem];
     await run('profile.import', { kind: 'profiles' });
-    expect(fake.shown.at(-1)).toEqual({ text: t('userConfig.importer.doneProblems', { name: 'imported.json' }), error: true });
+    expect(fake.shown.at(-1)).toEqual({ text: t('userConfig.importer.doneProblems', { name: 'imported.json' }), error: false, warning: true });
   });
 
   it('does not count the problems of the same-named file in the other folder', async () => {
@@ -614,7 +615,7 @@ describe('profile.import', () => {
     fake.pickedFile = '/x/imported.json';
     fake.loadProblems = [{ origin: 'user', file: null, profileId: 'imported', path: 'extends', message: 'bad', kind: 'codes' } satisfies ProfileProblem];
     await run('profile.import', { kind: 'codes' });
-    expect(fake.shown.at(-1)?.error).toBe(true);
+    expect(fake.shown.at(-1)).toMatchObject({ error: false, warning: true });
   });
 
   it('does nothing when the dialog is dismissed', async () => {
@@ -686,7 +687,7 @@ describe('profile.reload', () => {
   it('says how many problems it found', async () => {
     fake.loadProblems = [{}, {}];
     await run('profile.reload');
-    expect(fake.shown.at(-1)).toEqual({ text: t('userConfig.reloaded.problems', { profiles: 0, codes: 0, count: 2 }), error: true });
+    expect(fake.shown.at(-1)).toEqual({ text: t('userConfig.reloaded.problems', { profiles: 0, codes: 0, count: 2 }), error: false, warning: true });
   });
 });
 

@@ -22,7 +22,7 @@ function setup(file: Partial<KeybindingsLoad> = {}, over: Partial<UserKeysDeps> 
     },
     declared: () => [def('file.save', 'Mod+S'), def('misc'), def('other', { mac: 'Mod+O', other: 'Ctrl+O' })],
     apply: (b) => applied.push(b),
-    show: (text, o) => shown.push({ text, error: o?.error === true, ...(o?.detail === undefined ? {} : { detail: o.detail }) }),
+    show: (text, o) => shown.push({ text, error: o?.error === true, ...(o?.warning === true ? { warning: true } : {}), ...(o?.detail === undefined ? {} : { detail: o.detail }) }),
     isMac: false,
     available: true,
     ...over,
