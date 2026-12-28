@@ -113,7 +113,7 @@ The feeds, the index position and the `G74` arguments are illustrative only. `T0
    - a sequence name, starting with a letter and followed by letters or digits (`NLAP1`, `NT01`)
 
    It must be the first word, except for `/`. It **must be followed by a space or tab**. Leading zeros matter (`N0123` ≠ `N123`). Order is free, but names must be unique if jumps use them.
-3. **Control statement**, if any, directly after the sequence name: `GOTO`, `IF`, `CALL`, `RTS`, `MODIN`, `MODOUT`, `GET`, `PUT`, `READ`, `WRITE`, `PSELECT`. It must be followed by a space or tab. `IF` may be followed directly by `[`.
+3. **Control statement**, if any, directly after the sequence name: `GOTO`, `IF`, `CALL`, `RTS`, `MODIN`, `MODOUT`, `GET`, `PUT`, `READ`, `WRITE`, `PSELECT`. It must be followed by a space or tab. `IF` may be followed directly by `[`. The OSP-P300 lathe has more with the option user macro 3: `WHILE […] DO m` … `END m`, `DO m` … `END m` without a condition (repeats without end), both with m from 1 to 3 and the line break behind `DO m`, and `IF […] THEN …` (special functions manual LG32-164-R30, p. 655 to 660; alarm 2535 for a wrong nesting). `WHILE`, `DO` and `THEN` are not keywords of the profile: with them Translate and Mirror change blocks they refuse today (`G1 X40 DO=5 Z-10`). Check Wait Codes finds these loops by the word at the head of the block.
 4. **Words.**
 5. **Comment** in parentheses.
 

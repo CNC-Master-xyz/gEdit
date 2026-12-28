@@ -402,6 +402,9 @@ function bracketReferencesOn(tokens: NcToken[], line: string, cp: CompiledProfil
 // 8070 examples write a repeat target that way, against the rule of the manual, and a renumber that
 // left such a target alone would break the program.
 
+/** In front of the key of a plain number that also stands with the mark ([`withTargetMarks`]). */
+const PLAIN = 'plain ';
+
 /** The scan with every plain number set aside that also stands with the target mark in the same program. */
 export function withTargetMarks(scan: ProgramScan, cp: CompiledProfile): ProgramScan {
   if (typeof cp.profile.syntax?.blockNumber?.targetMark !== 'string' || scan.marked === null) return scan;
@@ -410,7 +413,7 @@ export function withTargetMarks(scan: ProgramScan, cp: CompiledProfile): Program
   scan.keys.forEach((key, row) => {
     if (key !== null && marked[row] === 1) targets[scan.segmentOf[row]].add(key);
   });
-  const keys = scan.keys.map((key, row) => (key !== null && marked[row] !== 1 && targets[scan.segmentOf[row]].has(key) ? `plain ${key}` : key));
+  const keys = scan.keys.map((key, row) => (key !== null && marked[row] !== 1 && targets[scan.segmentOf[row]].has(key) ? `${PLAIN}${key}` : key));
   const segments: Map<BlockKey, NumberSite>[] = scan.segments.map(() => new Map());
   keys.forEach((key, row) => {
     if (key === null) return;
@@ -427,7 +430,7 @@ export function withTargetMarks(scan: ProgramScan, cp: CompiledProfile): Program
 
 /** Why Renumber and Remove Block Numbers leave a program alone, and the document line it is about. */
 export interface NumberingRefusal {
-  reason: 'reference' | 'numberInBlock' | 'macro' | 'comment';
+  reason: 'reference' | 'numberInBlock' | 'macro' | 'comment' | 'numberTwice' | 'numberTwiceAfter';
   line: number;
   /** The text the line is refused for, as it is written. */
   text: string;
@@ -547,23 +550,97 @@ function macrosDefinedOn(masked: string, re: RegExp): { name: string; text: stri
 }
 
 /**
- * D7.7: the first reference (of a rule with `program: 'file'`) that names a jump target (`N500:`,
- * `syntax.blockNumber.targetMark`) of another part of the file, while its own part has none with
- * that number. The manual of the 8065
- * recommends to write the targets of `#ABORT` outside the main program; how the numbers of the two
- * parts are then told apart is not stated, so Renumber does not follow such a reference.
+ * D7.7, 5d-48: the program whose block a reference of a rule with `program: 'file'` names, or
+ * `twice` where the number stands more than once in the file. The manual of the 8065 (Ref. 1309,
+ * p. 236 to 237) advises to write the target of `#ABORT` at the top of the file, outside the main
+ * program, and does not say which of two equal numbers is taken: none is, also where one of them
+ * stands in the reference's own program.
+ *
+ * The one exception: the number has its colon in the own program only. The manual asks for the
+ * colon at the target, so the plain number of another part is none. The other way round, with the
+ * colon in another part and the plain number in the own program, the colon may just be missing
+ * where it was meant. Without any colon the only block of the file with that number is the target.
+ * A number that stands nowhere answers the own program, where it is missing.
  */
-export function farTargetRefusal(scan: ProgramScan): NumberingRefusal | null {
-  const { marked, keys, segmentOf } = scan;
-  if (marked === null) return null;
-  const targets: Set<BlockKey>[] = scan.segments.map(() => new Set());
-  keys.forEach((key, row) => {
-    if (key !== null && marked[row] === 1) targets[segmentOf[row]].add(key);
+export function fileTargetOf(scan: ProgramScan, row: number, key: BlockKey): number | 'twice' {
+  const own = scan.segmentOf[row];
+  const marked: number[] = [];
+  const plain: number[] = [];
+  scan.segments.forEach((sites, segment) => {
+    const site = sites.get(key);
+    if (site !== undefined) (scan.marked?.[site.row] === 1 ? marked : plain).push(segment);
   });
+  if (marked.length === 1 && marked[0] === own) return own;
+  const all = [...marked, ...plain];
+  if (all.length === 0) return own;
+  if (all.length > 1) return 'twice';
+  return all[0] === own || scan.segments[all[0]].get(key)?.count === 1 ? all[0] : 'twice';
+}
+
+/** 5d-48: what the references into the whole file ask of a renumber ([`fileTargetOf`]). */
+export interface FileReferences {
+  /** The first one whose number stands more than once: the run refuses. */
+  refusal: NumberingRefusal | null;
+  /**
+   * The row of the first one whose number has to stay the only one in the file, so the parts are
+   * numbered as one; null where each part may start over. A target with the colon in the
+   * reference's own program is told apart from every plain number, so only the numbers after the run
+   * say whether it stays clear ([`fileReferenceBroken`]).
+   */
+  asOne: number | null;
+}
+
+export function fileReferencesOf(scan: ProgramScan): FileReferences {
+  let asOne: number | null = null;
   for (const { row, word } of scan.found) {
-    const key = word.key;
-    if (word.inFile !== true || key === null || targets[segmentOf[row]].has(key) || !targets.some((set) => set.has(key))) continue;
-    return { reason: 'reference', line: scan.firstLine + row, text: scan.scanned[row].trim() };
+    if (word.inFile !== true || word.key === null) continue;
+    const target = fileTargetOf(scan, row, word.key);
+    if (target === 'twice') return { refusal: { reason: 'numberTwice', line: scan.firstLine + row, text: scan.scanned[row].trim() }, asOne: null };
+    const site = scan.segments[target].get(word.key);
+    if (asOne !== null || site === undefined) continue;
+    if (target === scan.segmentOf[row] && scan.marked?.[site.row] === 1) continue;
+    if (scan.keys.some((key, at) => key !== null && scan.segmentOf[at] !== target)) asOne = row;
+  }
+  return { refusal: null, asOne };
+}
+
+/**
+ * 5d-48: the first reference into the whole file that no longer names one block of it after the run,
+ * or null: parts that start over may give its number twice, and a run on a selection leaves the
+ * numbers of the other parts as they are. `keys` are the
+ * block keys of every row after the run, `named` the key each reference has then.
+ */
+export function fileReferenceBroken(
+  scan: ProgramScan,
+  cp: CompiledProfile,
+  keys: readonly (BlockKey | null)[],
+  named: readonly { row: number; word: ReferenceWord; key: BlockKey }[],
+): NumberingRefusal | null {
+  if (named.length === 0) return null;
+  const segments: Map<BlockKey, NumberSite>[] = scan.segments.map(() => new Map());
+  // A plain number that `withTargetMarks` set aside is read as written again: its twin may have moved.
+  const written = keys.map((key) => (typeof key === 'string' && key.startsWith(PLAIN) ? blockKeyOf(key.slice(PLAIN.length), scan.byText) : key));
+  written.forEach((key, row) => {
+    if (key === null) return;
+    const site = segments[scan.segmentOf[row]].get(key);
+    if (site === undefined) segments[scan.segmentOf[row]].set(key, { count: 1, row, lastRow: row });
+    else {
+      site.count++;
+      site.lastRow = row;
+    }
+  });
+  const after = withTargetMarks({ ...scan, keys: written, segments }, cp);
+  const siteOf = (of: ProgramScan, segment: number | 'twice', key: BlockKey): NumberSite | undefined => (segment === 'twice' ? undefined : of.segments[segment].get(key));
+  for (const { row, word, key } of named) {
+    if (word.key === null) continue;
+    const before = fileTargetOf(scan, row, word.key);
+    const now = fileTargetOf(after, row, key);
+    // The same part is not enough: the number may stand twice in it now, or on another block with a colon.
+    const [was, is] = [siteOf(scan, before, word.key), siteOf(after, now, key)];
+    // One that names no block yet may not find one by chance either.
+    const same = was === undefined ? is === undefined : was.count !== 1 || (is?.count === 1 && is.row === was.row);
+    if (now === before && same) continue;
+    return { reason: 'numberTwiceAfter', line: scan.firstLine + row, text: scan.scanned[row].trim() };
   }
   return null;
 }

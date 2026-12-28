@@ -662,6 +662,41 @@ describe('a reference outside the lines that may point into them (P4d review NC-
   });
 });
 
+// 5c-21: a word whose meaning a machine parameter sets is said once, on the line that has it.
+describe('a call the machine may read otherwise (5c-21)', () => {
+  const said = (lines: string[], what: string): number[] => {
+    const result = renumber.run(lines, context(compiled(FANUC), {}, 1, lines));
+    return result.skipped.filter((row) => row.message.includes(what)).map((row) => row.line);
+  };
+  const SUB = ['O2000', 'N1 G0 X1.', 'N2 M99 P2', 'N3 M99 P3'];
+  const main = (call: string): string[] => ['O1000', `N1 ${call}`, 'N2 X2.', 'N3 M30', ...SUB];
+
+  it('says once that the P of the M198 that makes a program the caller may be the number of a file', () => {
+    const lines = main('M198 P2000');
+    const result = renumber.run(lines, context(compiled(FANUC), {}, 1, lines));
+    expect(result.lines.slice(-2)).toEqual(['N20 M99 P20', 'N30 M99 P30']);
+    expect(said(lines, 'parameter 3404')).toEqual([2]);
+    expect(result.skipped.find((row) => row.line === 2)?.message).toContain('The return on line 7 was rewritten because N1 M198 P2000 is read as a call of program 2000.');
+  });
+
+  it('is silent where the M198 decides nothing: another program, no return with a number, a plain call too', () => {
+    expect(said(main('M198 P3000'), 'parameter 3404')).toEqual([]);
+    expect(said([...main('M198 P2000').slice(0, 5), 'N1 M99'], 'parameter 3404')).toEqual([]);
+    expect(said(main('M198 P#1'), 'parameter 3404')).toEqual([]);
+    const both = main('M198 P2000');
+    both[2] = 'N2 M98 P2000';
+    expect(said(both, 'parameter 3404')).toEqual([]);
+    expect(said(main('M98 P2000'), 'parameter')).toEqual([]);
+  });
+
+  it('says once that M96 may be something else, where it kept a return from being rewritten', () => {
+    const lines = main('M96 P2000');
+    expect(said(lines, 'parameters 6003')).toEqual([2]);
+    expect(said(main('M96 P#1'), 'parameters 6003')).toEqual([2]);
+    expect(said(main('M96 P3000'), 'parameters 6003')).toEqual([]);
+  });
+});
+
 // P4d review NC-9: the row of a value the dialect never rewrites says which of the two it is.
 describe('the row of a value that is never rewritten (P4d review NC-9)', () => {
   it('says "another program" for M98 P… Q… and "a milling profile" for a G70–G73 cycle on the mill', () => {
