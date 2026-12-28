@@ -394,6 +394,18 @@ const RUNS_AGAIN: &str = " runs again from here";
 /// In front of the detail of a `word-unknown` that stands outside the selection.
 pub const UNKNOWN_ABOVE: &str = "outside the selection: ";
 
+/// In front of `line|axes` in the detail of a `position-unknown`: the line sets the zero
+/// point, and no block since has written the axes.
+pub const OLD_ZERO: &str = "from another zero point: ";
+/// In front of `line|axes|block` in the detail of a `position-unknown` at a jump back: the line sets
+/// the zero point, and the block that runs again needs the axes from in front of it.
+pub const ZERO_AGAIN: &str = "again behind another zero point: ";
+/// In front of the line that leaves the tool where the first block of a selection moves it along Z,
+/// in the detail of a `selection-start`: that point is not moved with the selection.
+pub const UNMOVED_POINT: &str = "along Z at the point of ";
+/// The same for a rapid move down, where the next move in the plane runs at feed.
+pub const RAPID_POINT: &str = "at rapid along Z at the point of ";
+
 /// The warning of a changed selection with a code outside it that gEdit does not know: nobody can
 /// say whether it is still in force there.
 pub fn unknown_code_note(code: &str, line: i64) -> String {
@@ -436,10 +448,44 @@ pub fn way_text(item: &Refusal) -> Option<String> {
                 }
             ))
         }
+        "selection-start" if detail.starts_with(UNMOVED_POINT) || detail.starts_with(RAPID_POINT) => {
+            let (cuts, goes_on, point) = match detail.strip_prefix(RAPID_POINT) {
+                Some(point) => ("goes down at rapid", "cut", point),
+                None => ("cuts along Z", "go", detail.strip_prefix(UNMOVED_POINT)?),
+            };
+            let (from, advice) = match point {
+                "" => (
+                    "the lines above leave it",
+                    "Write X and Y in a move of its own in front of the plunge, and start the selection at that move",
+                ),
+                line => (&*format!("{line} leaves it"), "Start the selection at that line"),
+            };
+            Some(format!(
+                "the selection has written no X and no Y yet, so the tool {cuts} where {from}. That point is not moved with the selection, and the moves behind this one would {goes_on} from there to the changed path. {advice}"
+            ))
+        }
         "selection-start" => Some(format!(
-            "the program can also come to the selection from {}, and the tool then stands at a point that this run does not change, or at another one than behind the lines above. An arc, an incremental move, a cycle or a move that does not write every changed axis would miss the changed path from there. Select that block with the rest, or run the command on the whole program",
+            "the program can also come to the selection from {}, and gEdit cannot tell whether the tool then stands at a point that this run moves with the selection. When it does not, an arc, an incremental move, a cycle or a move that does not write every changed axis misses the changed path from there. Select that block with the rest, or run the command on the whole program",
             detail.strip_prefix(OTHER_WAY)?
         )),
+        "position-unknown" if detail.starts_with(OLD_ZERO) => {
+            let (line, axes) = detail.strip_prefix(OLD_ZERO)?.rsplit_once('|')?;
+            if axes.is_empty() {
+                return Some(format!(
+                    "{line} sets the zero point, and the pole of this block stands above that line. gEdit cannot tell where the pole is then. Write the pole again behind the new zero point"
+                ));
+            }
+            Some(format!(
+                "{line} sets the zero point, and behind it no block that always runs writes {axes}. The value above it can count from another zero point, so gEdit cannot tell where the tool stands here. Write {axes} as a position in a move behind the new zero point and in front of this block, or in this block when it is a straight move that already writes X or Y"
+            ))
+        }
+        "position-unknown" if detail.starts_with(ZERO_AGAIN) => {
+            let (rest, block) = detail.strip_prefix(ZERO_AGAIN)?.rsplit_once('|')?;
+            let (line, axes) = rest.rsplit_once('|')?;
+            Some(format!(
+                "the program goes back from here, and {line} has set the zero point by then. Line {block} runs again and starts from the {axes} in front of it, and no block behind the new zero point that always runs has written {axes}, so gEdit cannot tell where the tool stands there. Write {axes} as a position behind the new zero point, before the program goes back"
+            ))
+        }
         "position-unknown" => {
             let line = detail.strip_suffix(RUNS_AGAIN)?;
             Some(format!(
@@ -4268,6 +4314,48 @@ pub fn shift_in(step: &Step, tracker: &PathTracker) -> Option<bool> {
     (block.entries.iter().any(back) && all_zero(&block)).then_some(false)
 }
 
+/// The work coordinate system a block selects (`G54.1 P2`), as far as the block says: `Some(None)`
+/// where its number is not a plain one, or stands in the next line.
+pub fn system_in(step: &Step, tracker: &PathTracker) -> Option<Option<String>> {
+    let offset = |entry: &&Json| {
+        entry.get("group").as_str() == Some("offset") && !entry.get("shiftZeroIsNone").is_true()
+    };
+    let entry = step
+        .entries
+        .iter()
+        .map(|(entry, _, _)| *entry)
+        .find(offset)?;
+    let mut name = modal::py_str(entry.get("code"));
+    let has = |kind: Kind| step.tokens.iter().filter(move |token| token.kind == kind);
+    // `Q339=2`: the number stands behind a parameter.
+    if has(Kind::Continuation).next().is_some() || has(Kind::Variable).count() > 1 {
+        return Some(None);
+    }
+    let written = step
+        .tokens
+        .iter()
+        .skip_while(|token| token.kind != Kind::Variable)
+        .filter(|token| !matches!(token.kind, Kind::Whitespace | Kind::Comment));
+    for token in written {
+        name.push(' ');
+        name.push_str(&token.text);
+    }
+    for param in params(entry) {
+        let address = param_address(param);
+        if let Some(token) = step
+            .word(&address)
+            .filter(|_| !tracker.axes.known.contains(&address))
+        {
+            let number = token.value.as_ref().map(lex::decimal_of);
+            let Some(number) = number.and_then(|number| number.to_i64()) else {
+                return Some(None);
+            };
+            name.push_str(&format!(" {address}{number}"));
+        }
+    }
+    Some(Some(name))
+}
+
 /// The words of a move that may be an axis gEdit cannot place (`B30.` on a lathe), each with
 /// whether it goes back to 0. Such an axis stands where it is until it moves again.
 pub fn unplaced_axes(step: &Step, tracker: &PathTracker) -> Vec<(String, String, bool)> {
@@ -4470,6 +4558,109 @@ fn in_plane(entry: &Json) -> Vec<String> {
         .filter(|p| matches!(p.get("inPlane").as_str(), Some("angle") | Some("side")))
         .map(|p| p.get("address").as_str().unwrap_or("").to_string())
         .collect()
+}
+
+/// What the lines behind a selection do with the point it leaves the tool at.
+pub enum Behind {
+    /// Nothing yet: the next line can tell.
+    Open,
+    /// They leave it behind.
+    Free,
+    /// The first move takes it, and it has changed: its line and the warning.
+    Takes(i64, String),
+}
+
+/// Reads one block behind a selection. `pair` holds the axes of its plane, and `moved` those on
+/// which the tool stands at another value than in the program as written.
+pub fn behind(
+    step: &Step,
+    tracker: &PathTracker,
+    pair: &[&str],
+    moved: &BTreeSet<&'static str>,
+) -> Behind {
+    let masked: Vec<char> = step.masked.chars().collect();
+    let mut ends = tracker.cp.patterns.program_end.iter();
+    // A called program leaves the tool where it ends.
+    let called = call_at(&block_of(step, tracker)).is_some();
+    if step.parts || called || ends.any(|end| end.search(&masked).is_some()) {
+        return Behind::Free;
+    }
+    let in_plane = |axis: &str| pair.contains(&axis);
+    if step.kind == "machine" && step.moves.iter().any(|(axis, _)| in_plane(axis)) {
+        return Behind::Free;
+    }
+    let reads: Vec<&path::WordRead> = step.reads.iter().filter(|r| in_plane(&r.axis)).collect();
+    let arc = step.arc.is_some() || step.polar.is_some();
+    if reads.is_empty() && !arc {
+        return Behind::Open;
+    }
+    let says = |what: String| {
+        let text = format!(
+            "{} is the first move behind the selection, and {what}, which this run has changed. The tool now goes another way there than in the program as written. Select on to a block that writes {} as positions, or check that block.",
+            written_at(step),
+            pair.join(" and ")
+        );
+        Behind::Takes(step.line, text)
+    };
+    if arc || reads.iter().any(|read| read.incremental != Some(false)) {
+        if moved.is_empty() {
+            return Behind::Free;
+        }
+        return says("it counts from the end of the selection".to_string());
+    }
+    let mut missing = pair.iter().filter(|axis| moved.contains(*axis));
+    let missing = missing.find(|axis| reads.iter().all(|read| read.axis != **axis));
+    match missing {
+        Some(axis) => says(format!(
+            "it writes no {axis}: it takes {axis} from the end of the selection"
+        )),
+        None if may_not_run(step) => Behind::Open,
+        None => Behind::Free,
+    }
+}
+
+/// The block above a selection that puts the tool where the selection starts in X and Y.
+pub struct PlaneAbove {
+    line: String,
+    /// It is a rapid move to that point, and the tool is the same since.
+    positions: bool,
+}
+
+impl PlaneAbove {
+    /// The line, where a selection can start at it.
+    pub fn start(&self) -> Option<&str> {
+        self.positions.then_some(&*self.line)
+    }
+}
+
+/// Keeps the last block above a selection that writes X or Y.
+pub fn follow_plane(above: &mut Option<PlaneAbove>, step: &Step, tracker: &PathTracker) {
+    note_tool(above, step, tracker);
+    if step.polar.is_some() || step.reads.iter().any(|r| matches!(&*r.axis, "X" | "Y")) {
+        *above = Some(PlaneAbove {
+            line: written_at(step),
+            positions: step.kind == "move" && !cuts(step, tracker) && !may_not_run(step),
+        });
+    }
+}
+
+/// Behind a tool change the lines above belong to another tool.
+pub fn note_tool(above: &mut Option<PlaneAbove>, step: &Step, tracker: &PathTracker) {
+    let trigger = tracker.cp.patterns.tool_trigger.as_ref();
+    let tool = step.entries.iter().any(|(entry, _, _)| {
+        let code: Vec<char> = modal::py_str(entry.get("code")).chars().collect();
+        entry.get("group").as_str() == Some("tool")
+            || trigger.is_some_and(|trigger| trigger.is_match(&code))
+    });
+    if let Some(above) = above.as_mut().filter(|_| tool) {
+        above.positions = false;
+    }
+}
+
+/// The block runs at feed, or runs a cycle. Where the text does not say yet whether a move runs at
+/// feed or at rapid, it counts as feed.
+pub fn cuts(step: &Step, tracker: &PathTracker) -> bool {
+    step.cycle.is_some() || !rapid(&block_of(step, tracker))
 }
 
 /// The block moves at rapid (`_rapid`).

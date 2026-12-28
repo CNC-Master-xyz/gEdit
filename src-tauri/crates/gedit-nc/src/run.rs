@@ -21,7 +21,7 @@
 #![allow(clippy::too_many_arguments)]
 
 use std::borrow::Borrow;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::rc::Rc;
 
 use crate::channels;
@@ -1782,6 +1782,37 @@ pub struct PlaneRun<'a, P: PlaneParams> {
     above_from: i64,
     /// The words above the selection that may have moved an axis gEdit cannot place, by letter.
     unplaced_above: BTreeMap<String, (String, i64)>,
+    /// The work coordinate system in force, where the text gives it.
+    system: Option<String>,
+    /// A shift of the zero point is in force.
+    shifted: bool,
+    /// The axes whose value was written under another zero point, and the block that changed it.
+    old_zero: BTreeMap<&'static str, String>,
+    /// By line: the axes a block uses and does not write, and those it surely writes, for a jump
+    /// back behind another zero point.
+    zero_uses: Vec<(i64, Vec<&'static str>, Vec<&'static str>)>,
+    /// The last block that sets the zero point.
+    zero_line: Option<(i64, String)>,
+    /// The lines the program also comes to from somewhere else than the line above.
+    met: HashSet<i64>,
+    /// The last block above the selection that writes X or Y.
+    plane_above: Option<geom::PlaneAbove>,
+    /// The first move behind the selection takes its start from the changed end: its line and the
+    /// warning.
+    behind: Option<(i64, String)>,
+    /// The line of [`PlaneRun::note_plunge`], the reason and the detail.
+    plunge: Option<(i64, &'static str, String)>,
+    /// The highest Z a block that may be skipped has left, while no block since has written Z.
+    z_high: Option<Decimal>,
+    /// The whole program has one zero point: selecting it again is no change.
+    one_zero: bool,
+    /// The zero point has changed since a block has surely written Z.
+    z_old_zero: bool,
+    /// The same for a rapid move down along Z, until the first move of the plane says whether it
+    /// cuts from that point.
+    dive: Option<(i64, &'static str, String)>,
+    /// A block behind the plunge moves the plane, and takes an axis from the point of the plunge.
+    plunge_goes_on: Option<bool>,
     /// The block above the selection that set or shifted the coordinate system, and its line.
     shift_above: Option<(String, i64)>,
 }
@@ -1860,6 +1891,20 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             placed: BTreeSet::new(),
             above: Vec::new(),
             above_from: 0,
+            system: None,
+            shifted: false,
+            old_zero: BTreeMap::new(),
+            zero_uses: Vec::new(),
+            zero_line: None,
+            met: HashSet::new(),
+            plane_above: None,
+            behind: None,
+            plunge: None,
+            dive: None,
+            z_high: None,
+            z_old_zero: false,
+            one_zero: false,
+            plunge_goes_on: None,
             shift_above: None,
             unplaced_above: BTreeMap::new(),
         }
@@ -1906,6 +1951,9 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             let (next, step) = self.tracker.line(text, start + i as i64, state, false);
             state = Some(next);
             geom::observe(&step, &mut self.tracker);
+            self.note_zero(&step);
+            self.settle_zero(&step);
+            self.settle_z(&step);
             geom::forget_after_call(&step, &mut self.tracker);
             if self.selection {
                 self.note_opened(&step, text);
@@ -1928,6 +1976,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
                     self.note_elsewhere(&step, from);
                 }
                 let plane: &[&str] = if self.lathe_z { &["Z"] } else { &PLANE };
+                geom::follow_plane(&mut self.plane_above, &step, &self.tracker);
                 if step.reads.iter().any(|read| plane.contains(&&*read.axis)) {
                     // A block this run does not change moves the tool on from there.
                     self.carried = false;
@@ -1948,7 +1997,11 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             if self.selection && !self.in_force.is_plain() {
                 self.above.push(step.after.clone());
             }
+            self.note_zero(&step);
             let block = self.judge(&step, index, text)?;
+            self.settle_zero(&step);
+            self.settle_z(&step);
+            geom::note_tool(&mut self.plane_above, &step, &self.tracker);
             self.blocks.push(block);
             geom::forget_after_call(&step, &mut self.tracker);
             if self.selection {
@@ -1956,6 +2009,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             }
         }
         self.end_first_blocks();
+        self.settle_plunge();
         if let Some(numbers) = named_outside {
             if !numbers.named.is_empty() {
                 self.end_contours(&numbers);
@@ -1965,6 +2019,7 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             self.settle_returned();
             self.end_selection(state);
             self.settle_ways();
+            self.look_behind(state);
         }
         Ok(())
     }
@@ -2087,8 +2142,12 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
                 }
             }
         }
-        // What an outside block gives has to stay where it is, wherever the other axis stands.
-        points.iter().all(|point| {
+        // What an outside block gives has to stay where it is, wherever the other axis stands. A
+        // block that gets both words leaves both axes inside.
+        let mixed = |point: &Vec<(&str, Decimal, bool)>| {
+            self.both && point.iter().any(|(_, _, outside)| *outside != point[0].2)
+        };
+        points.iter().filter(|point| !mixed(point)).all(|point| {
             let mut map = OrdMap::new();
             for (axis, value, _) in point {
                 map.insert(axis, value.clone());
@@ -2278,8 +2337,12 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
                 matches!(role.role, "point" | "cycle-position") && role.axis.as_deref() == Some("Z")
             });
         let arc = step.arc.is_some() || arc_event(step);
-        if open && (arc || increment || without) {
-            let detail = format!("{}{}", geom::OTHER_WAY, self.elsewhere_from);
+        let detail = format!("{}{}", geom::OTHER_WAY, self.elsewhere_from);
+        if open && self.plunges(step, roles) {
+            self.note_plunge(step, "selection-start", detail);
+        } else if open && self.dives(step, roles) {
+            self.note_dive(step, "selection-start", detail);
+        } else if open && (arc || increment || without) {
             block.refuse("selection-start", written, &detail);
         }
         let needed = {
@@ -2580,6 +2643,9 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         }
         self.loose |= self.tracker.joins.contains(&step.line)
             || (index == 0 && PLANE.iter().any(|axis| self.elsewhere.contains(*axis)));
+        self.follow_dive(step, &roles);
+        self.follow_plunge(step, &roles);
+        self.judge_zero(step, &roles, &mut block, &written);
         let mut moving = false;
         let passes = self.selection
             && self.lathe_z
@@ -2835,7 +2901,8 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
             }
         }
         if !self.lathe_z && known.len() != PLANE.len() {
-            self.note_unwritten_start(step, roles, &known, arc)?;
+            let down = self.plunges(step, roles);
+            self.note_unwritten_start(step, roles, &known, arc || down)?;
             if moving {
                 self.join = Some((block.index, written.to_string()));
             }
@@ -2853,6 +2920,17 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
         };
         if moved.is_empty() {
             return Ok(moving);
+        }
+        let start = self.plane_above.as_ref().and_then(|above| above.start());
+        let start = start.unwrap_or_default();
+        if self.plunges(step, roles) {
+            let detail = format!("{}{start}", geom::UNMOVED_POINT);
+            self.note_plunge(step, "selection-start", detail);
+            return Ok(true);
+        }
+        if self.dives(step, roles) {
+            let detail = format!("{}{start}", geom::RAPID_POINT);
+            self.note_dive(step, "selection-start", detail);
         }
         let increments: Vec<&WordRole> = roles
             .iter()
@@ -2955,6 +3033,341 @@ impl<'a, P: PlaneParams> PlaneRun<'a, P> {
                     || (matches!(r.role, "point" | "point-inc" | "cycle-position")
                         && r.axis.as_deref().is_some_and(|a| plane.contains(&a)))
             })
+    }
+
+    /// The block goes along Z, or runs a cycle, at the point of the plane where the tool stands. A
+    /// move that only takes the tool up does no harm there.
+    fn plunges(&self, step: &Step<'a>, roles: &[WordRole<'a>]) -> bool {
+        if self.lathe_z || self.plane_move(step, roles) {
+            return false;
+        }
+        if let Some(cycle) = step.cycle.as_deref().filter(|cycle| !cycle.is_empty()) {
+            // `G81 Z-10. R2. K0` stores the values and drills nothing.
+            let count = self
+                .tracker
+                .interp
+                .entry(cycle)
+                .and_then(|entry| self.tracker.entries.of(entry).repeat)
+                .and_then(|address| step.word(&address.to_uppercase()))
+                .and_then(|token| token.value.as_ref())
+                .map(lex::decimal_of);
+            return !count.is_some_and(|count| count.is_zero());
+        }
+        // At rapid the tool goes to a height, not into the part.
+        geom::cuts(step, &self.tracker) && self.goes_down(step)
+    }
+
+    /// The block takes the tool down along Z at rapid, at the point of the plane where it stands.
+    fn dives(&self, step: &Step<'a>, roles: &[WordRole<'a>]) -> bool {
+        !self.lathe_z
+            && !self.plane_move(step, roles)
+            && !geom::cuts(step, &self.tracker)
+            && self.goes_down(step)
+    }
+
+    /// The block moves Z, and not surely up.
+    fn goes_down(&self, step: &Step<'a>) -> bool {
+        let at = |positions| path::position(positions, "Z");
+        let up = at(&step.before)
+            .zip(at(&step.after))
+            .is_some_and(|(from, to)| to >= from && self.z_high.as_ref().is_none_or(|z| to >= z));
+        let mut reads = step.reads.iter().filter(|read| read.axis == "Z").peekable();
+        // A distance up is a way up from every height.
+        let rise = |read: &path::WordRead| {
+            let token = step.tokens.get(read.token);
+            let value = token.and_then(|token| token.value.as_ref());
+            read.incremental == Some(true)
+                && value.is_some_and(|value| lex::decimal_of(value) >= Decimal::zero())
+        };
+        let up = up && !self.z_old_zero;
+        step.kind == "move" && !up && reads.peek().is_some() && !reads.all(rise)
+    }
+
+    /// Whether the first move behind the selection takes the point the run has changed.
+    fn look_behind(&mut self, mut state: Option<LineState>) {
+        let changed = self.blocks.iter().any(|block| !block.edits.is_empty());
+        if self.lathe_z || self.outside || !changed || !self.refused().is_empty() {
+            return;
+        }
+        let Json::Arr(below) = as_dict(self.context.get("input")).get("followingLines") else {
+            return;
+        };
+        let mut end: Option<BTreeSet<&'static str>> = None;
+        for (at, text) in below.iter().enumerate() {
+            let number = self.last + 1 + at as i64;
+            let text = text.as_str().unwrap_or("");
+            let (next, step) = self.tracker.line(text, number, state, false);
+            state = Some(next);
+            let moved = end.get_or_insert_with(|| self.moved_end(&step));
+            match geom::behind(&step, &self.tracker, &PLANE, moved) {
+                geom::Behind::Open => {}
+                geom::Behind::Free => return,
+                geom::Behind::Takes(line, says) => {
+                    self.behind = Some((line, says));
+                    return;
+                }
+            }
+        }
+    }
+
+    /// The axes on which the changed selection leaves the tool somewhere else.
+    fn moved_end(&self, step: &Step<'a>) -> BTreeSet<&'static str> {
+        let units = self.units_of(step);
+        let mut end = OrdMap::new();
+        for axis in PLANE {
+            if let Some(value) = self.start(step, axis, &units) {
+                end.insert(axis, value);
+            }
+        }
+        let to = geom::transform_vector("point", &end, &self.op).ok();
+        let to = to.filter(|_| end.len() == PLANE.len());
+        let moved = |axis: &&'static str| match &to {
+            Some((to, _)) => to
+                .get(axis)
+                .zip(end.get(axis))
+                .is_some_and(|(to, from)| differs(to, from)),
+            None => !step.unwritten.contains(*axis) && !self.keeps(axis),
+        };
+        PLANE.into_iter().filter(moved).collect()
+    }
+
+    /// Keeps the axes that stand at a value written under another zero point.
+    fn note_zero(&mut self, step: &Step<'a>) {
+        if self.one_zero {
+            return;
+        }
+        if self.met.contains(&step.line) {
+            self.system = None;
+        }
+        let mut changes = match geom::shift_in(step, &self.tracker) {
+            Some(true) => {
+                self.shifted = true;
+                true
+            }
+            Some(false) => std::mem::take(&mut self.shifted),
+            None => false,
+        };
+        if let Some(system) = geom::system_in(step, &self.tracker) {
+            changes |= system.is_none() || system != self.system;
+            self.system = system.filter(|_| !geom::may_not_run(step));
+        }
+        if !changes {
+            return;
+        }
+        self.zero_line = Some((step.line, geom::written_at(step)));
+        self.z_old_zero = true;
+        for axis in if self.lathe_z { &["Z"][..] } else { &PLANE } {
+            // An axis the run leaves alone needs no place.
+            let counts = self.lathe_z || self.both || !self.keeps(axis);
+            if counts && path::position(&step.before, axis).is_some() {
+                self.old_zero.insert(axis, geom::written_at(step));
+            }
+        }
+    }
+
+    /// Where a `/` block is left out, the tool stands at the Z above it.
+    fn settle_z(&mut self, step: &Step<'a>) {
+        let mut reads = step.reads.iter().filter(|read| read.axis == "Z");
+        let Some(read) = reads.next() else {
+            return;
+        };
+        if geom::may_not_run(step) {
+            let before = path::position(&step.before, "Z").cloned();
+            let high = self.z_high.take();
+            self.z_high = match (high, before) {
+                (Some(high), Some(before)) if high >= before => Some(high),
+                (high, before) => before.or(high),
+            };
+        } else if read.incremental == Some(false) {
+            self.z_high = None;
+            self.z_old_zero = false;
+        }
+    }
+
+    /// A block was refused because of the zero point it starts from.
+    fn zero_refused(&self) -> bool {
+        let zero = |refusal: &Refusal| {
+            refusal.detail.starts_with(geom::OLD_ZERO)
+                || refusal.detail.starts_with(geom::ZERO_AGAIN)
+        };
+        self.blocks
+            .iter()
+            .any(|block| block.refusals.iter().any(zero))
+    }
+
+    /// The block writes the axis from the zero point in force.
+    fn settle_zero(&mut self, step: &Step<'a>) {
+        if self.old_zero.is_empty() || geom::may_not_run(step) {
+            return;
+        }
+        // A machine position has moved the tool since. A cycle leaves it where it was, and where a
+        // called program leaves it the text does not give.
+        if step.kind == "machine" {
+            self.old_zero
+                .retain(|axis, _| !step.reads.iter().any(|read| read.axis == *axis));
+        }
+        let polar = step.polar.is_some();
+        self.old_zero.retain(|axis, _| {
+            let wrote =
+                |read: &path::WordRead| read.axis == *axis && read.incremental == Some(false);
+            !(polar || (step.kind == "move" && step.reads.iter().any(wrote)))
+        });
+    }
+
+    /// A block whose changed path needs an axis that was last written under another zero point.
+    fn judge_zero(
+        &mut self,
+        step: &Step<'a>,
+        roles: &[WordRole<'a>],
+        block: &mut RunBlock,
+        written: &str,
+    ) {
+        if self.identity || step.kind == "machine" || !block.refusals.is_empty() {
+            return;
+        }
+        if let Some((line, change)) = &self.zero_line {
+            let uses = |entry: &&Json| entry.get("pole").as_str() == Some("use");
+            if step.pole_line != 0
+                && step.pole_line < *line
+                && step.entries.iter().any(|(entry, _, _)| uses(entry))
+            {
+                let detail = format!("{}{}|", geom::OLD_ZERO, change);
+                block.refuse("position-unknown", written, &detail);
+            }
+        }
+        let moves = self.plane_move(step, roles);
+        let cuts = self.plunges(step, roles);
+        let dives = self.dives(step, roles);
+        self.judge_zero_again(step, block, written);
+        if !moves && !cuts && !dives {
+            return;
+        }
+        let starts = step.arc.is_some() || arc_event(step);
+        let writes = |axis: &str| {
+            step.polar.is_some()
+                || roles.iter().any(|role| {
+                    matches!(role.role, "point" | "cycle-position")
+                        && role.axis.as_deref() == Some(axis)
+                })
+        };
+        let axes = if self.lathe_z { &["Z"][..] } else { &PLANE };
+        let (wrote, _): (Vec<&str>, Vec<&str>) = axes
+            .iter()
+            .partition(|axis| writes(axis) && !geom::may_not_run(step));
+        let used = axes.iter().filter(|axis| starts || !writes(axis));
+        self.zero_uses
+            .push((step.line, used.copied().collect(), wrote));
+        let writes = |axis: &str| !starts && writes(axis);
+        let mut open = self.old_zero.iter().filter(|(axis, _)| !writes(axis));
+        let Some((_, line)) = open.next() else {
+            return;
+        };
+        // The text gives no point at all: a distance or an arc is judged by its open start.
+        let open_start = PLANE
+            .iter()
+            .all(|axis| path::position(&step.before, axis).is_none());
+        let distance = roles.iter().any(|role| role.role == "point-inc");
+        if self.selection && moves && open_start && (starts || distance) {
+            return;
+        }
+        let axes = self.old_zero.keys().copied();
+        let axes: Vec<&str> = axes.filter(|axis| !writes(axis)).collect();
+        let detail = format!("{}{}|{}", geom::OLD_ZERO, line, axes.join(" and "));
+        if moves {
+            block.refuse("position-unknown", written, &detail);
+        } else if cuts {
+            self.note_plunge(step, "position-unknown", detail);
+        } else {
+            self.note_dive(step, "position-unknown", detail);
+        }
+    }
+
+    /// The program goes back from the block, and a block that runs again starts from an axis that
+    /// was last written under another zero point.
+    fn judge_zero_again(&self, step: &Step<'a>, block: &mut RunBlock, written: &str) {
+        let backs = step.flow.iter().filter(|event| event.kind == "reentry");
+        for event in backs {
+            let mut open: Vec<&str> = self.old_zero.keys().copied().collect();
+            let from = self
+                .zero_uses
+                .partition_point(|(line, _, _)| *line < event.line);
+            for (line, uses, wrote) in &self.zero_uses[from..] {
+                if open.is_empty() {
+                    break;
+                }
+                let needs: Vec<&str> = open
+                    .iter()
+                    .copied()
+                    .filter(|axis| uses.contains(axis))
+                    .collect();
+                if let Some(change) = needs.first().and_then(|axis| self.old_zero.get(axis)) {
+                    let axes = needs.join(" and ");
+                    let detail = format!("{}{change}|{axes}|{line}", geom::ZERO_AGAIN);
+                    block.refuse("position-unknown", written, &detail);
+                    return;
+                }
+                open.retain(|axis| !wrote.contains(axis));
+            }
+        }
+    }
+
+    /// Keeps the first block that goes along Z at a point the run does not move, with the detail of
+    /// its refusal.
+    fn note_plunge(&mut self, step: &Step<'a>, reason: &'static str, detail: String) {
+        self.plunge.get_or_insert((step.line, reason, detail));
+    }
+
+    /// Keeps the first rapid move down at such a point.
+    fn note_dive(&mut self, step: &Step<'a>, reason: &'static str, detail: String) {
+        self.dive.get_or_insert((step.line, reason, detail));
+    }
+
+    /// Behind a rapid move down the first move of the plane says whether the tool went to a height or
+    /// to a cut that starts from the unmoved point. A cycle goes to its hole at rapid.
+    fn follow_dive(&mut self, step: &Step<'a>, roles: &[WordRole<'a>]) {
+        let plane = |(axis, _): &(String, usize)| PLANE.contains(&axis.as_str());
+        let away = step.kind == "machine" && step.moves.iter().any(plane);
+        if self.dive.is_none() || !(away || self.plane_move(step, roles)) {
+            return;
+        }
+        let cycle = step.cycle.as_deref().is_some_and(|cycle| !cycle.is_empty());
+        if !away && !cycle && geom::cuts(step, &self.tracker) {
+            self.plunge = self.plunge.take().or_else(|| self.dive.take());
+        } else if !geom::may_not_run(step) {
+            self.dive = None;
+        }
+    }
+
+    /// Beside a changed path that point would be wrong.
+    fn settle_plunge(&mut self) {
+        let Some((line, reason, detail)) = self.plunge.take() else {
+            return;
+        };
+        let at = self.blocks.iter().position(|block| block.line == line);
+        // Nothing is changed, and nothing goes on from the point: the run says that itself.
+        let changed = self.plunge_goes_on == Some(true)
+            || self.blocks.iter().any(|block| !block.edits.is_empty());
+        if let (Some(at), true) = (at, changed) {
+            self.refuse_at(at, reason, &detail);
+        }
+    }
+
+    /// Whether the moves behind a plunge at an unmoved point go on from that point.
+    fn follow_plunge(&mut self, step: &Step<'a>, roles: &[WordRole<'a>]) {
+        if self.plunge.is_none() || self.plunge_goes_on.is_some() || !self.plane_move(step, roles) {
+            return;
+        }
+        let writes = |axis: &&str| {
+            self.keeps(axis)
+                || roles
+                    .iter()
+                    .any(|role| role.role == "point" && role.axis.as_deref() == Some(*axis))
+        };
+        if !PLANE.iter().all(writes) {
+            self.plunge_goes_on = Some(true);
+        } else if !geom::may_not_run(step) {
+            self.plunge_goes_on = Some(false);
+        }
     }
 
     /// The move after the join.
@@ -4242,6 +4655,14 @@ pub fn plane_findings<P: PlaneParams>(
                 out.insert("reason", Json::from("program-again"));
                 warnings.push((*at, 2, Json::Obj(out)));
             }
+            if let Some((at, message)) = &run.behind {
+                let mut out = Obj::new();
+                out.insert("line", Json::Int(*at));
+                out.insert("severity", Json::from("warning"));
+                out.insert("message", Json::from(message.as_str()));
+                out.insert("reason", Json::from("move-behind"));
+                warnings.push((*at, 2, Json::Obj(out)));
+            }
             if let Some((at, cause)) = unwritten {
                 let why = match cause {
                     None => "No line above this block says where the tool stands.".to_string(),
@@ -4331,26 +4752,11 @@ fn plane_run<P: PlaneParams>(
             "changed",
         ));
     }
-    let mut run = PlaneRun::new(
-        context,
-        &setup.cp,
-        Rc::clone(&setup.codes),
-        &setup.params,
-        run_reasons,
-    );
-    if scope.selection {
-        let following = following_lines(context);
-        let program = whole_program(context, scope, setup.lines, following.as_deref());
-        run.in_force = InForce::read(&setup.cp, &setup.codes, &program.lines, program.first);
-        run.in_force
-            .read_keywords(context, &setup.cp, &setup.codes, &program.lines);
-        run.tracker.enters = std::mem::take(&mut run.in_force.enters);
-        run.tracker.joins = run.in_force.joins();
-    } else if run.both && !run.lathe_z && !run.identity {
-        let lines: Vec<&str> = setup.lines.iter().map(String::as_str).collect();
-        run.tracker.joins = in_force::joins(&setup.cp, &setup.codes, &lines, scope.first);
+    let following = following_lines(context).filter(|_| scope.selection);
+    let mut run = walked(setup, run_reasons, following.as_deref(), false)?;
+    if run.zero_refused() && has_one_zero(setup, following.as_deref()) {
+        run = walked(setup, run_reasons, following.as_deref(), true)?;
     }
-    run.walk(&scope.preceding, setup.lines, scope.first)?;
     let written = run.apply(setup.lines);
     if run.refused().is_empty() && (!run.exact || run.blocks.iter().any(|b| b.rounded != 0)) {
         run.check_arcs(&scope.preceding, &written)?;
@@ -4364,4 +4770,75 @@ fn plane_run<P: PlaneParams>(
         setup.text()
     };
     Ok(script::envelope(&text, Some(&message), Some(&findings)))
+}
+/// The run behind its walk through the program.
+fn walked<'a, P: PlaneParams>(
+    setup: &'a Setup<'a, P>,
+    run_reasons: &'a [(&'a str, &'a str)],
+    following: Option<&[String]>,
+    one_zero: bool,
+) -> Result<PlaneRun<'a, P>, String> {
+    let (context, scope) = (setup.context, &setup.scope);
+    let mut run = PlaneRun::new(
+        context,
+        &setup.cp,
+        Rc::clone(&setup.codes),
+        &setup.params,
+        run_reasons,
+    );
+    run.one_zero = one_zero;
+    if scope.selection {
+        let program = whole_program(context, scope, setup.lines, following);
+        run.in_force = InForce::read(&setup.cp, &setup.codes, &program.lines, program.first);
+        run.in_force
+            .read_keywords(context, &setup.cp, &setup.codes, &program.lines);
+        run.tracker.enters = std::mem::take(&mut run.in_force.enters);
+        run.tracker.joins = run.in_force.joins();
+        run.met = run.tracker.joins.clone();
+    } else if !run.identity {
+        let lines: Vec<&str> = setup.lines.iter().map(String::as_str).collect();
+        run.met = in_force::joins(&setup.cp, &setup.codes, &lines, scope.first);
+        if run.both && !run.lathe_z {
+            run.tracker.joins = run.met.clone();
+        }
+    }
+    run.walk(&scope.preceding, setup.lines, scope.first)?;
+    Ok(run)
+}
+
+/// Whether the program selects one and the same zero point everywhere, does it before its first
+/// move and its first jump, and has nothing that shifts it or may do so.
+fn has_one_zero<P: PlaneParams>(setup: &Setup<'_, P>, following: Option<&[String]>) -> bool {
+    let program = whole_program(setup.context, &setup.scope, setup.lines, following);
+    let codes = Rc::clone(&setup.codes);
+    let mut tracker = PathTracker::with_entries(setup.context, &setup.cp, codes, false, true);
+    let (mut state, mut zero) = (None, None::<String>);
+    for (at, text) in program.lines.iter().enumerate() {
+        let (next, step) = tracker.line(text, program.first + at as i64, state, false);
+        state = Some(next);
+        geom::observe(&step, &mut tracker);
+        // A part of the program that runs again has the same codes; another program may not.
+        let part = |(_, code, _): &(&Json, String, Kind)| code.starts_with("CALL LBL");
+        let calls = geom::call_at(&geom::block_of(&step, &tracker)).is_some();
+        if (calls && !step.entries.iter().any(part))
+            || !step.unknown_codes.is_empty()
+            || step.kind == "frame"
+            || geom::shift_in(&step, &tracker) == Some(true)
+        {
+            return false;
+        }
+        match geom::system_in(&step, &tracker) {
+            Some(None) => return false,
+            Some(Some(system)) => match &zero {
+                Some(zero) if *zero != system => return false,
+                None if geom::may_not_run(&step) => return false,
+                _ => zero = Some(system),
+            },
+            None => {}
+        }
+        if zero.is_none() && (step.kind == "move" || step.parts || !step.flow.is_empty()) {
+            return false;
+        }
+    }
+    zero.is_some()
 }

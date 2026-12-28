@@ -421,6 +421,8 @@ struct Line {
     notes: Vec<Refusal>,
     /// The words added to the selection's first move: (axis, the word as written).
     added: Vec<(String, String)>,
+    /// The block wrote only Z, and with an added X or Y it goes sideways too.
+    sideways: bool,
     /// The edits of the words of a cycle definition on the tool axis (T021).
     tool_edits: Vec<Edit>,
     /// The words of a linear extra axis: (the axis name as listed, the word as written).
@@ -439,6 +441,7 @@ impl Line {
             refusals: Vec::new(),
             notes: Vec::new(),
             added: Vec::new(),
+            sideways: false,
             tool_edits: Vec::new(),
             extra: Vec::new(),
         }
@@ -727,9 +730,15 @@ struct Run<'a> {
     selected: (i64, i64),
     /// The codes above the selection that the database does not know, and their lines.
     unknown_above: Vec<(String, i64)>,
+    /// What the lines below do with the end of the selection; `None` while no line has told.
+    behind: Option<geom::Behind>,
+    /// The last block above the selection that writes X or Y.
+    plane_above: Option<geom::PlaneAbove>,
     /// The axes on which the tool may stand somewhere else than in written order, because
     /// another way comes to this block and no block since has written them.
     elsewhere: BTreeSet<String>,
+    /// The axes no block has surely written since the zero point or an offset changed.
+    stale: BTreeSet<String>,
     /// Where that way comes from, for a message.
     elsewhere_from: String,
     /// The program was called with other modes than the lines above it say, and only the call made it
@@ -820,7 +829,10 @@ impl<'a> Run<'a> {
             in_force: InForce::default(),
             selected: (1, i64::MAX),
             unknown_above: Vec::new(),
+            behind: None,
+            plane_above: None,
             elsewhere: BTreeSet::new(),
+            stale: BTreeSet::new(),
             elsewhere_from: String::new(),
             above: Vec::new(),
             entered: false,
@@ -945,6 +957,7 @@ impl<'a> Run<'a> {
             self.note_rotary(&step, false, None);
             if self.is_selection {
                 self.note_last_words(&step);
+                geom::follow_plane(&mut self.plane_above, &step, &self.tracker);
                 let code = geom::unknown_code(&step, &self.tracker);
                 self.unknown_above
                     .extend(code.map(|code| (code, step.line)));
@@ -954,6 +967,7 @@ impl<'a> Run<'a> {
                 let writes = step.cycle.is_none() && step.reads.iter().any(z);
                 self.follow_retract(&step, writes);
                 self.settle_elsewhere(&step);
+                self.settle_stale(&step);
                 if !self.in_force.is_plain() {
                     self.above.push(step.after.clone());
                 }
@@ -1007,6 +1021,7 @@ impl<'a> Run<'a> {
                         .push(number);
                 }
             }
+            geom::note_tool(&mut self.plane_above, &step, &self.tracker);
             self.note_rotary(&step, true, Some(li));
             self.note_extra_axes(li, &step);
             self.selection_start(li, &step);
@@ -1022,6 +1037,7 @@ impl<'a> Run<'a> {
                 self.note_entered(text, step.line);
                 self.check_outside(li, &step)?;
                 self.settle_elsewhere(&step);
+                self.settle_stale(&step);
                 if !self.in_force.is_plain() {
                     self.above.push(step.after.clone());
                     if !geom::may_not_run(&step) {
@@ -1170,6 +1186,30 @@ impl<'a> Run<'a> {
                 }
                 self.refuse_start(li, &detail);
             }
+        }
+    }
+
+    /// `G55` / `/G0 X5.` behind `G54 G0 X5.`: passed over, the `/` block leaves the tool at the
+    /// `X5.` of the old zero point, although the numbers are the same.
+    fn settle_stale(&mut self, step: &Step<'a>) {
+        let everything = || AXES.iter().map(|axis| axis.to_string());
+        let (before, after) = position_events(step);
+        if before {
+            self.stale.extend(everything());
+        }
+        for read in &step.reads {
+            if step.kind != "move" || read.incremental != Some(false) {
+                continue;
+            }
+            if !geom::may_not_run(step) {
+                self.stale.remove(&read.axis);
+            } else if self.stale.contains(&read.axis) {
+                self.elsewhere_from = geom::written_at(step);
+                self.elsewhere.insert(read.axis.clone());
+            }
+        }
+        if after {
+            self.stale.extend(everything());
         }
     }
 
@@ -1345,6 +1385,7 @@ impl<'a> Run<'a> {
             Some(following) => following.iter().enumerate().any(|(offset, text)| {
                 let (next, step) = self.tracker.line(text, first + offset as i64, state, false);
                 state = Some(next);
+                self.note_behind(&step);
                 self.note_rotary(&step, false, None);
                 self.tracker.interp.return_level() == Some(line) && self.uses_level(&step)
             }),
@@ -1361,7 +1402,15 @@ impl<'a> Run<'a> {
     /// v1.2.0 (FZ-5): the lines below a selection, read for the rotary axes and for the
     /// return level of drilling cycles.
     fn walk_below(&mut self, state: Option<LineState>, following: Option<&[String]>, first: i64) {
-        if self.level_below(state, following, first) || self.pending_rotary.is_empty() {
+        if self.level_below(state, following, first) {
+            return;
+        }
+        if self.pending_rotary.is_empty() {
+            let changed = self.lines.iter().any(|line| !line.edits.is_empty());
+            let refused = self.lines.iter().any(|line| !line.refusals.is_empty());
+            if changed && !refused {
+                self.look_behind(state, following.unwrap_or(&[]), first);
+            }
             return;
         }
         let following = match following {
@@ -1391,7 +1440,40 @@ impl<'a> Run<'a> {
         for (offset, text) in following.iter().enumerate() {
             let (next, step) = self.tracker.line(text, first + offset as i64, state, false);
             state = Some(next);
+            self.note_behind(&step);
             self.note_rotary(&step, false, None);
+        }
+    }
+
+    /// Whether the first move behind the selection takes the point the run has changed.
+    fn look_behind(&mut self, mut state: Option<LineState>, following: &[String], first: i64) {
+        for (offset, text) in following.iter().enumerate() {
+            if self.behind.is_some() {
+                return;
+            }
+            let (next, step) = self.tracker.line(text, first + offset as i64, state, false);
+            state = Some(next);
+            self.note_behind(&step);
+        }
+    }
+
+    fn note_behind(&mut self, step: &Step<'a>) {
+        if self.behind.is_some() {
+            return;
+        }
+        let Some((a, b)) = path::plane_axes(self.tracker.interp.plane()) else {
+            return;
+        };
+        let pair = [a, b];
+        let changed = |axis: &str| self.lines.iter().any(|line| line.axes.contains(axis));
+        let moved: BTreeSet<&'static str> = AXES
+            .into_iter()
+            .filter(|axis| !step.unwritten.contains(*axis) && !self.shift_of(axis).is_zero())
+            .filter(|axis| pair.contains(axis) && changed(axis))
+            .collect();
+        match geom::behind(step, &self.tracker, &pair, &moved) {
+            geom::Behind::Open => {}
+            told => self.behind = Some(told),
         }
     }
 
@@ -1415,16 +1497,18 @@ impl<'a> Run<'a> {
                 }
             }
         }
-        let called = after || {
-            (self.tracker.interp.modal_program().is_some() || self.may_call(step)) && {
-                let block = geom::block_of(step, &self.tracker);
-                geom::call_at(&block).is_some()
-            }
-        };
-        if called {
+        if after || self.calls_program(step) {
             for axis in AXES {
                 self.last_word.insert(axis.to_string(), None);
             }
+        }
+    }
+
+    /// Whether `step` calls a program, which may move every axis.
+    fn calls_program(&mut self, step: &Step<'a>) -> bool {
+        (self.tracker.interp.modal_program().is_some() || self.may_call(step)) && {
+            let block = geom::block_of(step, &self.tracker);
+            geom::call_at(&block).is_some()
         }
     }
 
@@ -2192,6 +2276,8 @@ impl<'a> Run<'a> {
         };
         let (point, distance) = (writes("point"), writes("point-inc"));
         self.follow_retract(step, point);
+        let starts = self.outside.as_ref().is_some_and(|out| out.contains("Z"));
+        self.reopened |= starts && self.retracted.is_some();
         let Some(retract) = self.retracted.as_ref().filter(|_| self.reopened) else {
             return;
         };
@@ -2217,6 +2303,23 @@ impl<'a> Run<'a> {
                 mark: mark.clone(),
             });
         }
+        if self.retracted.is_none() {
+            return;
+        }
+        let above = step.line < self.selected.0;
+        let z = |read: &path::WordRead| read.axis == "Z" && read.incremental == Some(true);
+        let distance = step.kind == "move" && step.reads.iter().any(z);
+        // A cycle and a called program move Z themselves: the tool is not up there any longer.
+        let cycle = step.cycle.as_deref().is_some_and(|cycle| !cycle.is_empty());
+        if cycle || (self.retracts(step).is_none() && self.calls_program(step)) {
+            if runs {
+                self.retracted = None;
+                return;
+            }
+            self.open_retract();
+        } else if self.starts_unknown_cycle(step) || (above && distance) {
+            self.open_retract();
+        }
         let Some(retract) = self.retracted.as_mut().filter(|_| writes) else {
             return;
         };
@@ -2229,6 +2332,21 @@ impl<'a> Run<'a> {
         }
     }
 
+    /// The tool may stand up there or not.
+    fn open_retract(&mut self) {
+        if let Some(retract) = self.retracted.as_mut() {
+            retract.sure = false;
+        }
+    }
+
+    /// `M99` calls the cycle in force, and the lines above do not define one.
+    fn starts_unknown_cycle(&self, step: &Step<'a>) -> bool {
+        step.entries.iter().any(|(entry, _, _)| {
+            let sets = &self.tracker.entries.of(entry).sets;
+            matches!(sets.text("cycle"), Some("start" | "call" | "call-modal"))
+        })
+    }
+
     fn refuse_retract(&mut self, li: usize) {
         if let Some(retract) = self.retracted.take() {
             self.refuse_start(li, &format!("{RETRACT}{}", retract.from));
@@ -2238,8 +2356,9 @@ impl<'a> Run<'a> {
     /// Whether the block takes Z to a height the program does not write, although the positions of
     /// the program go on with the one before, and whether that is certain. It is for a tool change
     /// that is a motion (Brother `M6`, `G100`), a machine position without an axis word gEdit
-    /// reads (`G30 P2`, Sinumerik `G74 Z1=0`), and the Klartext retracts `M140` and `PLANE ... MB`
-    /// or `MOVE`; what another `M6` does with Z is up to the machine.
+    /// reads (`G30 P2`, Sinumerik `G74 Z1=0`), the Klartext retracts `M140` and `PLANE ... MB`
+    /// or `MOVE` (certain with `MB MAX` only), and `CYCLE800` with a retraction in its first value (1 to 5). What another `M6`
+    /// or a measurement (Haas `G37`) does with Z is up to the machine.
     fn retracts(&self, step: &Step<'a>) -> Option<bool> {
         path::position(&step.after, "Z")?;
         let word = |names: &[&str]| {
@@ -2253,13 +2372,51 @@ impl<'a> Run<'a> {
             if entry.get("group").as_str() == Some("tool") {
                 return Some(false);
             }
-            let away = trigger.is_some_and(|trigger| trigger.is_match(&chars))
-                || modal::axis_words_of(entry) == Some("machine")
-                || code == "M140"
-                || (code.starts_with("PLANE") && word(&["MB", "MOVE"]));
-            away.then_some(true)
+            if modal::axis_words_of(entry) == Some("machine") {
+                return Self::machine_z(step, entry);
+            }
+            if code == "CYCLE800" {
+                let text: String = step.tokens.iter().map(|t| &*t.text).collect();
+                let first = text.split_once('(')?.1.split([',', ')']).next()?.trim();
+                return match first.parse::<i64>() {
+                    // 5 is a distance along the tool.
+                    Ok(way) => (way != 0).then_some(way != 5),
+                    Err(_) => (!first.is_empty()).then_some(false),
+                };
+            }
+            if code == "M140" || (code.starts_with("PLANE") && word(&["MB", "MOVE"])) {
+                // `MB+50` is a distance from the height above.
+                return Some(word(&["MAX"]));
+            }
+            let change = trigger.is_some_and(|trigger| trigger.is_match(&chars));
+            change.then_some(true)
         });
         found.max()
+    }
+
+    /// Whether a block in machine coordinates that leaves Z as the program has it takes Z away: it
+    /// names a machine axis (`Z1=0`), or it is a return that names no axis at all. `G75 X1=0` does
+    /// not move Z, and neither does a lone `G53`.
+    fn machine_z(step: &Step<'a>, entry: &Json) -> Option<bool> {
+        let axis = |token: &Token| {
+            let mut chars = token.text.trim().chars().map(|c| c.to_ascii_uppercase());
+            let first = chars.next().filter(|c| "XYZABCUVW".contains(*c))?;
+            let next = chars.next().unwrap_or('=');
+            (!next.is_alphabetic()).then_some(first)
+        };
+        let words = step.tokens.iter().filter(|t| t.kind != Kind::Comment);
+        let named: BTreeSet<char> = words.filter_map(axis).collect();
+        if !named.is_empty() {
+            return named.contains(&'Z').then_some(true);
+        }
+        let mut params = entry_params(Some(entry)).into_iter();
+        if params.any(|p| p.get("address").as_str() == Some("Z")) {
+            return Some(true);
+        }
+        let measures = ["G35", "G36", "G37", "G136"];
+        measures
+            .contains(&text_or_empty(entry.get("code")).as_str())
+            .then_some(false)
     }
 
     /// v1.2.0 (D4): whether a cycle run now starts at a level the lines above left the tool at.
@@ -2403,6 +2560,7 @@ impl<'a> Run<'a> {
         let line = &mut self.lines[li];
         line.axes.extend(added.iter().map(|(axis, _)| axis.clone()));
         line.edits.extend(edits);
+        line.sideways = linear.iter().all(|r| r.axis.as_deref() == Some("Z"));
         line.added.extend(added);
         Ok(true)
     }
@@ -2618,7 +2776,7 @@ fn own_text(refusal: &Refusal) -> Option<String> {
     }
     if let Some(from) = refusal.detail.strip_prefix(RETRACT) {
         return Some(format!(
-            "behind {from} the height of Z is not in the program, and this block can start from there. Write Z as a position in this block"
+            "behind {from} the tool can stand at a height in Z that is not in the program, and this block can start from there. Write Z as a position in this block"
         ));
     }
     if refusal.reason == "selection-start" && refusal.detail == CONTOUR_START {
@@ -2763,7 +2921,33 @@ fn collect(run: &Run, findings: &mut Findings) -> Result<Counts, String> {
                 severity_order("info"),
                 finding(line.number, "info", message, "word-added"),
             ));
+            if line.sideways {
+                let start = run.plane_above.as_ref().and_then(|above| above.start());
+                let (from, advice) = match start {
+                    Some(start) => (start, "Start the selection at that line"),
+                    None => (
+                        "the program",
+                        "Write the added word in a move of its own in front of this block",
+                    ),
+                };
+                let message = format!(
+                    "{}: this block wrote only Z. With {} added the tool goes sideways and along Z at the same time, from the point where {} leaves it. {} to keep the move straight along Z.",
+                    quote(&line.text), words, from, advice
+                );
+                rows.push((
+                    line.number,
+                    severity_order("warning"),
+                    finding(line.number, "warning", message, "sideways"),
+                ));
+            }
         }
+    }
+    if let (Some(geom::Behind::Takes(line, message)), false) = (&run.behind, any_refused) {
+        rows.push((
+            *line,
+            severity_order("warning"),
+            finding(*line, "warning", message.clone(), "move-behind"),
+        ));
     }
     let changed = run.lines.iter().find(|line| !line.edits.is_empty());
     if let Some((line, message)) = run.starts_again.as_ref().filter(|_| !any_refused) {

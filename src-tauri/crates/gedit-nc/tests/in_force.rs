@@ -1106,7 +1106,7 @@ fn a_turned_block_behind_a_skipped_one_writes_both_words() {
         let program = |skipped: &'static str, last: &'static str| {
             [
                 "O1",
-                "G17 G90 G0 X5. Y5. Z50.",
+                "G17 G90 G0 X5. Y5. Z1.",
                 skipped,
                 "G0 Z2.",
                 last,
@@ -1123,7 +1123,7 @@ fn a_turned_block_behind_a_skipped_one_writes_both_words() {
             let last = answer.changed.last().expect("a changed block");
             assert_eq!(last, "5: G0 X-5. Y5.", "{entry} {selection:?}");
         }
-        let answer = run(entry, "rotate", &program("/G0 Z9.", "G0 X5."), Some((3, 5)));
+        let answer = run(entry, "rotate", &program("/G0 Z2.", "G0 X5."), Some((3, 5)));
         let last = answer.changed.last().expect("a changed block");
         assert_eq!(last, "5: G0 X-5.", "{entry}: nothing left Y5");
     }
@@ -1385,7 +1385,7 @@ fn a_cycle_ends_over_the_point_it_is_called_at() {
     let expected = (
         3,
         "selection-start",
-        "another one than behind the lines above",
+        "gEdit cannot tell whether the tool then stands at a point",
     );
     leaves(HAAS, "mirror", &circle, Some((3, 3)), expected);
 }
@@ -1497,7 +1497,7 @@ fn no_z_is_added_behind_a_retract_when_the_first_block_may_be_skipped() {
         assert_eq!(lines, ["3", "6"], "{retract}: {:?}", answer.changed);
     }
     // A distance from there, and a tool change that may be skipped too: the block has to write Z.
-    let says = "the height of Z is not in the program";
+    let says = "at a height in Z that is not in the program";
     let program = brother(&["/X30.", "T2 M6", "G91 G0 Z-5.", "G90 G0 Z5."]);
     let expected = (5, "selection-start", says);
     leaves(BROTHER, "translate z", &program, Some((3, 6)), expected);
@@ -1509,7 +1509,7 @@ fn no_z_is_added_behind_a_retract_when_the_first_block_may_be_skipped() {
     let moved = ["4: /G43 H2 Z51.", "6: G0 Z6."];
     assert_eq!(answer.changed, moved, "{:?}", answer.findings);
     let program = brother(&["T2 M6", "/G43 H2 Z50.", "/X30.", "G0 X9. Y9.", "G0 Z5."]);
-    let above = (6, "selection-start", says);
+    let above = (5, "selection-start", says);
     leaves(BROTHER, "translate z", &program, Some((5, 7)), above);
     // Another way that comes in below the first move.
     let program = brother(&[
@@ -1593,7 +1593,7 @@ fn a_loop_that_steps_on_gets_no_word_of_its_own() {
             let expected = (
                 5,
                 "selection-start",
-                "another one than behind the lines above",
+                "gEdit cannot tell whether the tool then stands at a point",
             );
             leaves(entry, "translate", &program, Some((5, 8)), expected);
         }
@@ -1627,7 +1627,7 @@ fn a_loop_that_steps_on_gets_no_word_of_its_own() {
     let expected = (
         5,
         "selection-start",
-        "another one than behind the lines above",
+        "gEdit cannot tell whether the tool then stands at a point",
     );
     leaves(KLARTEXT, "translate", &holes, Some((5, 7)), expected);
 }
@@ -1699,7 +1699,7 @@ fn a_called_program_starts_where_its_caller_left_the_tool() {
     let missing = |name: &str, body: &[&str], selection, line| {
         let program = called(body);
         let program: Vec<&str> = program.iter().map(String::as_str).collect();
-        let text = "the tool then stands at a point that this run does not change";
+        let text = "gEdit cannot tell whether the tool then stands at a point";
         let expected = (line, "selection-start", text);
         leaves(MILL, name, &program, Some(selection), expected);
     };
@@ -2729,4 +2729,841 @@ fn a_program_with_too_many_ways_ends_and_says_so() {
         let answer = run(MILL, name, &program, None);
         assert!(!answer.findings.is_empty());
     }
+}
+
+/// Mirror and Rotate do not move the point where the lines above a selection leave the tool, so a
+/// selection cannot start with a move along Z at that point.
+#[test]
+fn a_selection_that_starts_along_z_at_an_unmoved_point_is_refused() {
+    let plunge = [
+        "G17 G90 G0 X30. Y10. Z50.",
+        "G1 Z-5. F100.",
+        "X50.",
+        "Y40.",
+        "G0 Z50.",
+        "M30",
+    ];
+    let klartext = [
+        "BEGIN PGM A MM",
+        "TOOL CALL 1 Z S3000",
+        "L X+30 Y+10 R0 FMAX",
+        "L Z+50 R0 FMAX",
+        "L Z-5 F100",
+        "L X+50",
+        "L Y+40",
+        "END PGM A MM",
+    ];
+    let cycle = [
+        "G17 G90 G0 X30. Y10. Z50.",
+        "G81 Z-10. R2. F100.",
+        "X50. Y40.",
+        "G80",
+        "M30",
+    ];
+    // The way up does no harm, the way down behind it does.
+    let up = [
+        "G17 G90 G0 X30. Y10. Z5.",
+        "G0 Z50.",
+        "G1 Z-5. F100.",
+        "X50. Y40.",
+        "M30",
+    ];
+    for name in ["mirror", "rotate"] {
+        for (entry, program, selection, line, from) in [
+            (
+                MILL,
+                &plunge[..],
+                (2, 5),
+                2,
+                "line 1 (G17 G90 G0 X30. Y10. Z50.)",
+            ),
+            (HAAS, &plunge[..], (2, 5), 2, "line 1 ("),
+            (MAZAK, &plunge[..], (2, 5), 2, "line 1 ("),
+            (BROTHER, &plunge[..], (2, 5), 2, "line 1 ("),
+            (SINUMERIK, &plunge[..], (2, 5), 2, "line 1 ("),
+            (
+                KLARTEXT,
+                &klartext[..],
+                (5, 7),
+                5,
+                "line 3 (L X+30 Y+10 R0 FMAX)",
+            ),
+            (MILL, &cycle[..], (2, 4), 2, "line 1 ("),
+            (MILL, &up[..], (2, 4), 3, "line 1 ("),
+        ] {
+            leaves(
+                entry,
+                name,
+                program,
+                Some(selection),
+                (line, "selection-start", from),
+            );
+        }
+    }
+}
+
+#[test]
+fn a_selection_that_starts_along_z_where_the_point_stays_is_changed() {
+    let on_the_line = ["G17 G90 G0 X0. Y0. Z50.", "G1 Z-5. F100.", "X50.", "M30"];
+    let mirrored = run(MILL, "mirror", &on_the_line, Some((2, 3)));
+    assert_eq!(mirrored.changed, ["3: X-50."], "{:?}", mirrored.findings);
+    let turned = run(MILL, "rotate", &on_the_line, Some((2, 3)));
+    assert_eq!(turned.changed, ["3: X0. Y50."], "{:?}", turned.findings);
+    // Up at the old point, then a move to a new one.
+    let up = ["G17 G90 G0 X30. Y10. Z5.", "G0 Z50.", "X50. Y40.", "M30"];
+    let turned = run(MILL, "rotate", &up, Some((2, 3)));
+    assert_eq!(turned.changed, ["3: X-40. Y50."], "{:?}", turned.findings);
+    // A cycle that stores its values and drills nothing.
+    let stored = [
+        "G17 G90 G0 X30. Y10. Z50.",
+        "G81 Z-10. R2. F100. K0",
+        "X50. Y40.",
+        "G80",
+        "M30",
+    ];
+    let turned = run(MILL, "rotate", &stored, Some((2, 4)));
+    assert_eq!(turned.changed, ["3: X-40. Y50."], "{:?}", turned.findings);
+    // The whole program moves the point too.
+    let whole = run(MILL, "rotate", &on_the_line, None);
+    assert_eq!(whole.changed.len(), 1, "{:?}", whole.findings);
+}
+
+#[test]
+fn a_plunge_that_gets_a_word_of_the_plane_is_named() {
+    let program = ["G17 G90 G0 X30. Y10. Z50.", "G1 Z-5. F100.", "X50.", "M30"];
+    let answer = run(MILL, "translate", &program, Some((2, 3)));
+    assert_eq!(answer.changed, ["2: G1 X31. Z-5. F100.", "3: X51."]);
+    let said = answer.findings.iter().find(|f| f.1 == "sideways");
+    let said = said.expect("a warning");
+    assert_eq!(said.0, 2);
+    assert!(
+        said.2.contains("line 1 (G17 G90 G0 X30. Y10. Z50.)"),
+        "{}",
+        said.2
+    );
+    let plane = ["G17 G90 G0 X30. Y10. Z50.", "G1 Y20. F100.", "M30"];
+    let answer = run(MILL, "translate", &plane, Some((2, 2)));
+    assert_eq!(answer.changed, ["2: G1 X31. Y20. F100."]);
+    assert!(answer.findings.iter().all(|f| f.1 != "sideways"));
+}
+
+/// The first move behind a selection can take a value from its end, and that end has moved.
+#[test]
+fn the_first_move_behind_a_selection_that_takes_its_end_is_named() {
+    let program = |behind: &[&'static str]| {
+        let mut out = vec!["G17 G90 G0 X30. Y10. Z50.", "X50. Y20."];
+        out.extend(behind);
+        out.push("M30");
+        out
+    };
+    let warned = |entry: &str, name: &str, lines: &[&str]| {
+        let answer = run(entry, name, lines, Some((1, 2)));
+        assert!(!answer.changed.is_empty(), "{name}: {:?}", answer.findings);
+        let said = answer.findings.iter().find(|f| f.1 == "move-behind");
+        said.map(|(line, _, text)| (*line, text.clone()))
+    };
+    for (name, lines, line, says) in [
+        ("rotate", program(&["G1 X10. F100."]), 3, "writes no Y"),
+        ("mirror", program(&["G1 Y10. F100."]), 3, "writes no X"),
+        ("translate", program(&["G1 Y10. F100."]), 3, "writes no X"),
+        (
+            "rotate",
+            program(&["G1 Z-5. F100.", "Y3."]),
+            4,
+            "writes no X",
+        ),
+        (
+            "translate",
+            program(&["G91 G1 X10. F100."]),
+            3,
+            "counts from",
+        ),
+        (
+            "mirror",
+            program(&["G2 X10. Y5. R30. F100."]),
+            3,
+            "counts from",
+        ),
+        (
+            "rotate",
+            program(&["/G0 X1. Y1.", "G0 X3."]),
+            4,
+            "writes no Y",
+        ),
+    ] {
+        let (at, text) = warned(MILL, name, &lines).unwrap_or_else(|| panic!("{name} {lines:?}"));
+        assert_eq!(at, line, "{name}: {text}");
+        assert!(text.contains(says), "{name}: {text}");
+    }
+    for (name, lines) in [
+        ("rotate", program(&["G1 X10. Y5. F100.", "X3."])),
+        ("mirror", program(&["G1 X10. F100."])),
+        ("translate", program(&["G1 X10. F100."])),
+        ("rotate", program(&["GOTO 9", "X3.", "N9 G0 X1. Y1."])),
+        ("rotate", program(&["G91 G28 X0. Y0.", "G90 G0 X3."])),
+        (
+            "rotate",
+            vec!["G17 G90 G0 X30. Y10. Z50.", "X0. Y0.", "X3."],
+        ),
+    ] {
+        assert_eq!(warned(MILL, name, &lines), None, "{name} {lines:?}");
+    }
+    // On a lathe the plane is Z and X.
+    let turning = ["G18 G90 G0 X30. Z5.", "G1 Z-20. F.1", "X40.", "M30"];
+    let said = warned(LATHE, "translate z", &turning);
+    assert!(said.is_some_and(|(line, _)| line == 3));
+}
+
+/// Behind a retract that gEdit does not follow the tool is not at the last Z of the program.
+#[test]
+fn no_z_is_added_behind_a_retract_above_the_selection() {
+    let iso = ["G17 G90 G0 X0. Y0. Z50.", "", "G0 X9. Y9.", "G0 Z5.", "M30"];
+    let klartext = [
+        "TOOL CALL 1 Z S3000\nL X+0 Y+0 Z+50 R0 FMAX",
+        "",
+        "L X+9 Y+9 R0 FMAX",
+        "L Z+5 R0 FMAX",
+        "M30",
+    ];
+    let program = |entry: &str, retract: &'static str| -> Vec<&'static str> {
+        let mut lines = if entry == KLARTEXT { klartext } else { iso };
+        lines[1] = retract;
+        lines.iter().flat_map(|line| line.split('\n')).collect()
+    };
+    let swivel = "CYCLE800(1,\"T\",0,57,0,0,0,0,0,0,0,0,0,-1)";
+    for (entry, retract) in [
+        (BROTHER, "T2 M6"),
+        (BROTHER, "G100 T2"),
+        (BROTHER, "G30 P2"),
+        (MILL, "G91 G28\nG90"),
+        (HAAS, "G28"),
+        (MAZAK, "G30 P2"),
+        (KLARTEXT, "L M140 MB MAX"),
+        (KLARTEXT, "PLANE RESET TURN MB MAX FMAX"),
+        (SINUMERIK, "G74 Z1=0"),
+        (SINUMERIK, "G75 X1=0 Z1=0 FP=2"),
+        (SINUMERIK, swivel),
+    ] {
+        let lines = program(entry, retract);
+        let to = lines.len() - 1;
+        let answer = run(entry, "translate z", &lines, Some((to - 1, to)));
+        assert_eq!(answer.changed.len(), 1, "{retract}: {:?}", answer.findings);
+        assert!(answer.changed[0].starts_with(&to.to_string()), "{retract}");
+        // The retract may stand in the selection, above its first move.
+        let answer = run(entry, "translate z", &lines, Some((to - 2, to)));
+        assert_eq!(answer.changed.len(), 1, "{retract}: {:?}", answer.findings);
+    }
+    // Nothing that takes Z away: the word is added as before.
+    let still = "CYCLE800(0,\"T\",0,57,0,0,0,0,0,0,0,0,0,-1)";
+    for (entry, block) in [
+        (MILL, "G91 G28 X0. Y0.\nG90"),
+        (MILL, "G53"),
+        (SINUMERIK, "G74 X1=0 Y1=0"),
+        (SINUMERIK, still),
+        (KLARTEXT, "PLANE RESET STAY"),
+    ] {
+        let lines = program(entry, block);
+        let to = lines.len() - 1;
+        let answer = run(entry, "translate z", &lines, Some((to - 1, to)));
+        assert_eq!(answer.changed.len(), 2, "{block}: {:?}", answer.findings);
+    }
+    // Up to the machine, or to a variable: the row names the line.
+    let open = "CYCLE800(R1,\"T\",0,57,0,0,0,0,0,0,0,0,0,-1)";
+    for (entry, block) in [(MILL, "T2 M6"), (HAAS, "G37"), (SINUMERIK, open)] {
+        let lines = program(entry, block);
+        let answer = run(entry, "translate z", &lines, Some((3, 4)));
+        assert!(answer.changed.is_empty(), "{block}");
+        assert!(
+            answer.findings[0].2.contains("behind line 2 ("),
+            "{:?}",
+            answer.findings
+        );
+    }
+    let lines = [
+        "G17 G90 G0 X0. Y0. Z50.",
+        "T2 M6",
+        "G91 G0 Z-5.",
+        "G90 G0 Z5.",
+        "M30",
+    ];
+    let expected = (3, "selection-start", "behind line 2 (T2 M6)");
+    leaves(BROTHER, "translate z", &lines, Some((3, 4)), expected);
+}
+
+const OKUMA_MILL: &str = "okuma-osp-mill/preset-okuma-real";
+
+/// `G54 G0 X5. Y5.` / `G55` / `G0 X20.` turned by 90 degrees took its other word from the point
+/// under `G54`.
+#[test]
+fn a_word_under_another_zero_point_is_no_position_for_rotate() {
+    let start = "G17 G90 G54 G0 X5. Y5. Z50.";
+    let tool = "TOOL CALL 1 Z S3000\nL X+5 Y+5 Z+50 R0 FMAX";
+    let datum = "CYCL DEF 247 DATUM SETTING Q339=2";
+    for (entry, above, change, block) in [
+        (MILL, start, "G55", "G0 X20."),
+        (MILL, start, "G54.1 P1", "G0 X20."),
+        (HAAS, start, "G154 P3", "G0 X20."),
+        (HAAS, start, "G110", "G0 X20."),
+        (MAZAK, start, "G54.1 P2", "G0 X20."),
+        (BROTHER, start, "G54.1 P2", "G0 X20."),
+        (SINUMERIK, start, "G55", "G0 X20"),
+        (SINUMERIK, start, "G500", "G0 X20"),
+        (SINUMERIK, start, "G505", "G0 X20"),
+        (
+            OKUMA_MILL,
+            "G17 G90 G15 H1\nG0 X5. Y5. Z50.",
+            "G15 H2",
+            "G0 X20.",
+        ),
+        (KLARTEXT, tool, datum, "L X+20 R0 FMAX"),
+    ] {
+        let text = format!("{above}\n{change}\n{block}\nM30");
+        let lines: Vec<&str> = text.lines().collect();
+        let at = lines.len() - 1;
+        let named = format!("line {} ({change}) sets the zero point", at - 1);
+        let expected = (at as i64, "position-unknown", named.as_str());
+        leaves(entry, "rotate", &lines, None, expected);
+        leaves(entry, "rotate", &lines, Some((at, at)), expected);
+    }
+    // The change in the block itself, and a plunge at the point under the old zero point.
+    let expected = (2, "position-unknown", "line 2 (G55 G0 X20.)");
+    leaves(
+        MILL,
+        "rotate",
+        &[start, "G55 G0 X20.", "M30"],
+        None,
+        expected,
+    );
+    let lines = [start, "G55", "G1 Z-5. F100.", "G0 X20. Y1.", "M30"];
+    let expected = (3, "position-unknown", "line 2 (G55)");
+    leaves(MILL, "rotate", &lines, None, expected);
+}
+
+#[test]
+fn a_block_that_needs_no_word_of_the_old_zero_point_is_turned_as_before() {
+    let start = "G17 G90 G54 G0 X5. Y5. Z50.";
+    let changed = |name: &str, lines: &[&str]| run(MILL, name, lines, None).changed;
+    // Both words.
+    let lines = [start, "G55", "G43 H1 Z50.", "G0 X20. Y1.", "X3.", "M30"];
+    let expected = [
+        "1: G17 G90 G54 G0 X-5. Y5. Z50.",
+        "4: G0 X-1. Y20.",
+        "5: X-1. Y3.",
+    ];
+    assert_eq!(changed("rotate", &lines), expected);
+    // The same zero point once more is no change.
+    let lines = [start, "G54", "G0 X20.", "M30"];
+    let expected = ["1: G17 G90 G54 G0 X-5. Y5. Z50.", "3: G0 X-5. Y20."];
+    assert_eq!(changed("rotate", &lines), expected);
+    // A mirror needs no more than the word the block writes.
+    let lines = [start, "G55", "G0 X20.", "M30"];
+    let expected = ["1: G17 G90 G54 G0 X-5. Y5. Z50.", "3: G0 X-20."];
+    assert_eq!(changed("mirror", &lines), expected);
+    // Translate moves every point by the same way, under every zero point.
+    let expected = ["1: G17 G90 G54 G0 X6. Y5. Z50.", "3: G0 X21."];
+    assert_eq!(changed("translate", &lines), expected);
+}
+
+/// The moves behind the plunge write no X: the run changed no word and said "no word needed a
+/// change", although the whole contour stands at the unmirrored X5.
+#[test]
+fn a_contour_behind_a_plunge_is_not_left_unmirrored() {
+    let start = "G17 G90 G0 X5. Y5. Z50.";
+    let lines = [start, "G1 Z-3. F100.", "Y20.", "G0 Z50.", "M30"];
+    let expected = (2, "selection-start", "where line 1 (");
+    leaves(MILL, "mirror", &lines, Some((2, 4)), expected);
+    let lines = [start, "G1 Z-3. F100.", "/X0. Y0.", "Y20.", "M30"];
+    leaves(MILL, "mirror", &lines, Some((2, 4)), expected);
+    // `Z2.` goes down where the `/` block is left out.
+    let lines = [start, "/G0 Z-5.", "G1 Z2. F100.", "X20. Y3.", "M30"];
+    let expected = (3, "selection-start", "where line 1 (");
+    leaves(MILL, "mirror", &lines, Some((3, 4)), expected);
+    let lines = [start, "/G1 Z-5. F100.", "G0 Z50.", "X20. Y3.", "M30"];
+    let answer = run(MILL, "mirror", &lines, Some((3, 4)));
+    assert_eq!(answer.changed, ["4: X-20. Y3."], "{:?}", answer.findings);
+    let lines = [start, "G1 Z-3. F100.", "G0 Z50.", "M30"];
+    let answer = run(MILL, "mirror", &lines, Some((2, 3)));
+    assert!(answer.findings.is_empty(), "{:?}", answer.findings);
+}
+
+/// The number of the datum stands behind `Q339`, not in a word.
+#[test]
+fn two_datums_of_one_cycle_are_two_zero_points() {
+    let program = |first: &str, second: &str| {
+        [
+            "TOOL CALL 1 Z S3000".to_string(),
+            format!("CYCL DEF 247 DATUM SETTING Q339={first}"),
+            "L X+5 Y+0 Z+50 R0 FMAX".to_string(),
+            format!("CYCL DEF 247 DATUM SETTING Q339={second}"),
+            "L Y+3 R0 FMAX".to_string(),
+            "M30".to_string(),
+        ]
+    };
+    for (first, second) in [("1", "2"), ("Q5", "Q5")] {
+        let lines = program(first, second);
+        let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+        let expected = (5, "position-unknown", "line 4 (CYCL DEF 247");
+        leaves(KLARTEXT, "rotate", &lines, None, expected);
+        leaves(KLARTEXT, "mirror", &lines, None, expected);
+    }
+    let lines = program("+2 ;DATUM NUMBER", "+2 ;DATUM NUMBER");
+    let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let answer = run(KLARTEXT, "rotate", &lines, None);
+    let expected = ["3: L X+0 Y+5 Z+50 R0 FMAX", "5: L X-3 Y+5 R0 FMAX"];
+    assert_eq!(answer.changed, expected, "{:?}", answer.findings);
+}
+
+#[test]
+fn a_word_under_another_zero_point_is_no_position_for_mirror() {
+    let start = "G17 G90 G54 G0 X5. Y5. Z50.";
+    for change in ["G55", "G52 X10. Y0.", "G92 X10.", "G10 L2 P1 X10. Y0."] {
+        let lines = [start, change, "G0 Y20.", "X3.", "M30"];
+        let named = format!("line 2 ({change}) sets the zero point");
+        let expected = (3, "position-unknown", named.as_str());
+        leaves(MILL, "mirror", &lines, Some((3, 4)), expected);
+    }
+    for block in [
+        "G0 Y20.",
+        "G1 Z-5. F100.",
+        "G2 X20. Y1. R30. F100.",
+        "G91 G1 X20. F100.",
+        "G81 Z-5. R2. F100.",
+    ] {
+        let lines = [start, "G55", block, "G90 G0 X50. Y1.", "M30"];
+        let expected = (3, "position-unknown", "line 2 (G55)");
+        leaves(MILL, "mirror", &lines, None, expected);
+    }
+    // On a lathe the mirror needs Z.
+    let lines = [
+        "G54 G0 X30. Z5.",
+        "G55",
+        "G1 X20. F.1",
+        "G0 X30. Z1.",
+        "M30",
+    ];
+    let expected = (3, "position-unknown", "line 2 (G55)");
+    leaves(SERIES_T, "mirror", &lines, None, expected);
+    // A pole above the change.
+    let lines = [
+        "TOOL CALL 1 Z S3000",
+        "L X+5 Y+5 Z+50 R0 FMAX",
+        "CC X+0 Y+0",
+        "CYCL DEF 247 DATUM SETTING Q339=2",
+        "LP PR+10 PA+30 R0 FMAX",
+        "M30",
+    ];
+    let expected = (5, "position-unknown", "the pole of this block stands above");
+    leaves(KLARTEXT, "mirror", &lines, None, expected);
+    leaves(KLARTEXT, "rotate", &lines, None, expected);
+}
+
+/// `/G0 X5.` behind `G55`, passed over, leaves the tool at the X5 of `G54`: the numbers are the
+/// same, the places are not.
+#[test]
+fn a_skipped_word_behind_a_new_zero_point_is_not_the_old_position() {
+    let start = "G17 G90 G54 G0 X5. Y5. Z50.";
+    for (name, word) in [("translate", "/G0 X5."), ("translate z", "/G0 Z50.")] {
+        for change in ["G55", "G54.1 P2", "G52 X0. Z3."] {
+            let lines = [start, change, word, "G0 Y7.", "M30"];
+            let named = format!("line 3 ({word})");
+            let expected = (4, "selection-start", named.as_str());
+            leaves(MILL, name, &lines, Some((4, 4)), expected);
+        }
+        // Without the new zero point, or with a block that always runs, the word is added.
+        for lines in [
+            [start, "G4 P1", word, "G0 Y7.", "M30"],
+            [start, "G55", &word[1..], "G0 Y7.", "M30"],
+        ] {
+            let answer = run(MILL, name, &lines, Some((4, 4)));
+            assert_eq!(answer.changed.len(), 1, "{:?}", answer.findings);
+        }
+    }
+}
+
+/// A cycle or a called program behind the retract has moved Z since: the tool is not up there any
+/// longer, and the first cut stayed at the old height without a word.
+#[test]
+fn a_cycle_or_a_call_ends_the_retract_above_a_selection() {
+    let mill = "G17 G90 G54 G0 X0. Y7. Z50.";
+    let hole = "G99 G81 X20. Y7. Z-5. R2. F100.\nG80";
+    let cut = "G1 X0. Y20. F200.\nZ-5.\nX30.\nM30";
+    let tool = "TOOL CALL 1 Z S3000\nL X+0 Y+7 Z+50 R0 FMAX";
+    let line = "L X+0 Y+20 F200\nL Z-5\nL X+30\nM30";
+    let drill =
+        "CYCL DEF 200 DRILLING Q200=2 Q201=-5 Q206=150 Q202=5 Q210=0 Q203=+0 Q204=50 Q211=0\n\
+                 L M140 MB MAX\nL X+5 Y+5 R0 FMAX M99";
+    let cases = [
+        (BROTHER, format!("{mill}\nT2 M6\n{hole}"), cut),
+        (BROTHER, format!("{mill}\nG100 T2\n{hole}"), cut),
+        (BROTHER, format!("{mill}\nG100 T2\nM98 P2"), cut),
+        (BROTHER, format!("{mill}\nT2 M6\n/{hole}"), cut),
+        (MILL, format!("{mill}\nG30 P2\n{hole}"), cut),
+        (
+            SINUMERIK,
+            format!("{mill}\nG74 Z1=0\nG0 X5 Y5\nCYCLE81(10,0,2,-5)"),
+            cut,
+        ),
+        (KLARTEXT, format!("{tool}\n{drill}"), line),
+        (KLARTEXT, format!("{tool}\nL M140 MB MAX\nCALL LBL 2"), line),
+        // `M99` without a cycle in the lines above.
+        (
+            KLARTEXT,
+            format!("{tool}\nL M140 MB MAX\nL X+5 Y+5 R0 FMAX M99"),
+            line,
+        ),
+    ];
+    for (entry, above, below) in cases {
+        let first = above.lines().count() as i64 + 1;
+        let text = format!("{above}\n{below}");
+        let lines: Vec<&str> = text.lines().collect();
+        let expected = (first, "selection-start", "");
+        leaves(
+            entry,
+            "translate z",
+            &lines,
+            Some((first as usize, first as usize + 2)),
+            expected,
+        );
+    }
+}
+
+/// One tool, selected from its change to the next: a rapid move to a safe height, a retract or a
+/// rise in front of the first X and Y is no plunge.
+#[test]
+fn a_rapid_move_along_z_in_front_of_the_first_point_is_no_plunge() {
+    let mill = "G17 G90 G54 G0 X5. Y5. Z50.\nG1 Z-5. F100.\nX50.";
+    let tool = "TOOL CALL 1 Z S3000\nL X+5 Y+5 Z+50 R0 FMAX\nL Z-5 F100\nL X+50";
+    let hole = "G17 G90 G54 G0 X5. Y5. Z50.\nG98 G81 X30. Y7. Z-5. R2. F100.\nX50.\nG80";
+    let next = "TOOL CALL 2 Z S1\nL Z+100 R0 FMAX\nL X+60 Y+40 FMAX\nL Z-5 F100\nL X+70";
+    let from_change = "T2 M6\nG43 H2 Z50.\nG0 X60. Y40.\nG1 Z-5. F100.\nX70.";
+    let from_home = "G91 G28 Z0.\nT2 M6\nG90 G54\nG43 H2 Z50.\nG0 X60. Y40.\nG1 Z-5. F100.";
+    let from_retract = "G0 Z50. M9\nG91 G28 Z0.\nG90\nT2 M6\nG54\nG0 X60. Y40.\nG43 H2 Z5.";
+    let drill =
+        "CYCL DEF 200 DRILLING Q200=2 Q201=-5 Q206=150 Q202=5 Q210=0 Q203=+0 Q204=50 Q211=0";
+    let cases = [
+        (MILL, format!("{mill}\nG0 Z100."), from_change),
+        (MILL, format!("{mill}\nG0 Z100."), from_home),
+        (MILL, hole.to_string(), from_retract),
+        (
+            MILL,
+            "G17 G90 G54 G0 X30. Y7.".to_string(),
+            "G91 G0 Z10.\nG90 X50. Y40.",
+        ),
+        (
+            MILL,
+            "G17 G90 G54 G0 X5. Y5. Z50.\nG1 Z-5. F100.".to_string(),
+            "G1 Z5.\nG0 X60. Y40.",
+        ),
+        // A distance up from a height the text does not give.
+        (
+            MILL,
+            "G17 G90 G54 G0 X5. Y5.".to_string(),
+            "G91 G1 Z50. F100.\nG90 G0 X60. Y40.",
+        ),
+        (KLARTEXT, format!("{tool}\nL Z+250 FMAX"), next),
+        (KLARTEXT, format!("{tool}\nL Z-1 R0 FMAX M91"), next),
+        (KLARTEXT, format!("{tool}\nL M140 MB MAX"), next),
+        (
+            KLARTEXT,
+            format!("TOOL CALL 1 Z S3000\n{drill}\nL X+50 Y+5 R0 FMAX M99"),
+            "L Z+100 R0 FMAX\nL X+60 Y+40 FMAX\nL Z-5 F100",
+        ),
+        (
+            SINUMERIK,
+            format!("{mill}\nG0 Z250"),
+            "T2 M6\nG54 D1\nG0 Z100\nX60 Y40\nG1 Z-5 F100",
+        ),
+        (
+            SINUMERIK,
+            "G17 G90 G54 G0 X5 Y5 Z50\nCYCLE81(10,0,2,-5)".to_string(),
+            "G0 Z100\nT2 M6\nX60 Y40\nG1 Z-5 F100",
+        ),
+    ];
+    for (entry, above, selected) in cases {
+        let first = above.lines().count() + 1;
+        let last = first + selected.lines().count() - 1;
+        let text = format!("{above}\n{selected}\nM30");
+        let lines: Vec<&str> = text.lines().collect();
+        for name in ["mirror", "rotate"] {
+            let answer = run(entry, name, &lines, Some((first, last)));
+            assert!(
+                !answer.changed.is_empty(),
+                "{entry} {name} {above}: {:?}",
+                answer.findings
+            );
+        }
+    }
+    let fixtures = [
+        ("nc/fanuc/f08-tapping.MIN", MILL, 14, 22),
+        ("nc/heidenhain/h04-cycle-feeds.h", KLARTEXT, 32, 41),
+        ("nc/heidenhain/h04-cycle-feeds.h", KLARTEXT, 42, 51),
+    ];
+    for (file, entry, from, to) in fixtures {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let path = root.join("../../../tests/fixtures").join(file);
+        let text = std::fs::read_to_string(&path).expect("the fixture");
+        let lines: Vec<&str> = text.lines().collect();
+        for name in ["mirror", "rotate"] {
+            let answer = run(entry, name, &lines, Some((from, to)));
+            assert!(!answer.changed.is_empty(), "{file}: {:?}", answer.findings);
+        }
+    }
+}
+
+/// The row names the line above only where a selection can start there: a rapid move of the same
+/// tool. Else the last cut of the tool before would be turned as well.
+#[test]
+fn a_plunge_names_the_line_to_start_at_only_where_one_can_start_there() {
+    let start = "G17 G90 G54 G0 X5. Y5. Z50.";
+    let lines = [start, "G0 Z5.", "G1 Z-5. F100.", "X50.", "M30"];
+    let expected = (
+        3,
+        "selection-start",
+        "where line 1 (G17 G90 G54 G0 X5. Y5. Z50.)",
+    );
+    leaves(MILL, "rotate", &lines, Some((2, 4)), expected);
+    let write = "Write X and Y in a move of its own in front of the plunge";
+    for (lines, from) in [
+        (
+            vec![
+                start,
+                "G0 Z100.",
+                "T2 M6",
+                "G43 H2 Z50.",
+                "G1 Z-5. F100.",
+                "X60.",
+                "M30",
+            ],
+            5,
+        ),
+        (vec![start, "G1 X50. F100.", "Z-5.", "X60.", "M30"], 3),
+    ] {
+        for name in ["mirror", "rotate"] {
+            let answer = run(MILL, name, &lines, Some((from, from + 1)));
+            let rows: Vec<&String> = answer.findings.iter().map(|(_, _, text)| text).collect();
+            assert!(rows[0].contains(write), "{rows:?}");
+            assert!(!rows[0].contains("line "), "{rows:?}");
+            assert!(answer.changed.is_empty());
+        }
+    }
+}
+
+/// `MB+50` is a distance from the height above, and so is `G91 G0 Z-100.` behind a tool change.
+#[test]
+fn a_retract_by_a_distance_refuses_the_first_move_without_z() {
+    let tool = "TOOL CALL 1 Z S3000\nL X+0 Y+7 Z+50 R0 FMAX";
+    let line = "L X+0 Y+20 F200\nL Z-5\nL X+30\nM30";
+    let mill = "G17 G90 G54 G0 X0. Y7. Z50.";
+    let cut = "G1 X0. Y20. F200.\nZ-5.\nX30.\nM30";
+    let swivel = "CYCLE800(5,\"T\",0,57,0,0,0,0,0,0,0,0,0,-1)";
+    for (entry, start, above, below) in [
+        (KLARTEXT, tool, "L M140 MB+50", line),
+        (KLARTEXT, tool, "L M140 MB Q1", line),
+        (KLARTEXT, tool, "PLANE RESET TURN MB50 FMAX", line),
+        (BROTHER, mill, "G100 T2\nG91 G0 Z-100.\nG90", cut),
+        (SINUMERIK, mill, swivel, cut),
+    ] {
+        let retract = above.lines().next().unwrap_or_default();
+        let named = format!("behind line {} ({retract})", start.lines().count() + 1);
+        let text = format!("{start}\n{above}\n{below}");
+        let lines: Vec<&str> = text.lines().collect();
+        let to = lines.len() - 1;
+        let expected = (to as i64 - 2, "selection-start", named.as_str());
+        leaves(entry, "translate z", &lines, Some((to - 2, to)), expected);
+    }
+    // With a Z of the selection in front of it, nothing above counts.
+    let lines = [
+        "TOOL CALL 1 Z S3000",
+        "L X+0 Y+7 Z+50 R0 FMAX",
+        "L Z-5 F200",
+        "L M140 MB+50",
+        "L X+9 R0 FMAX",
+        "M30",
+    ];
+    let answer = run(KLARTEXT, "translate z", &lines, Some((3, 5)));
+    assert_eq!(answer.changed, ["3: L Z-4 F200"], "{:?}", answer.findings);
+}
+
+/// The second pass of a loop starts behind `G55`: X is still the one of `G54` there.
+#[test]
+fn a_loop_that_comes_back_behind_another_zero_point_is_refused() {
+    let start = "G17 G21 G90 G54 G0 X30. Y7. Z50.";
+    let while_loop = [start, "WHILE[#1LT3]DO1", "G1 Y9.", "G55", "END1", "M30"];
+    let jump = [start, "N5 G1 Y9.", "G55", "IF[#1LT3]GOTO5", "M30"];
+    let said = "has set the zero point by then. Line";
+    for name in ["mirror", "rotate"] {
+        let expected = (5, "position-unknown", said);
+        leaves(MILL, name, &while_loop, None, expected);
+        let expected = (4, "position-unknown", said);
+        leaves(MILL, name, &jump, None, expected);
+        // Behind `G55` the loop writes both axes before it goes back.
+        let written = [
+            start,
+            "WHILE[#1LT3]DO1",
+            "G1 Y9.",
+            "G55",
+            "G0 X30. Y7.",
+            "END1",
+            "M30",
+        ];
+        let answer = run(MILL, name, &written, None);
+        assert!(!answer.changed.is_empty(), "{name}: {:?}", answer.findings);
+    }
+}
+
+/// What a row says is so: behind a call the tool comes from the called program, and only the axes a
+/// block does not write are missing.
+#[test]
+fn a_row_says_only_what_the_program_shows() {
+    let above = ["G17 G90 G54 G0 X5. Y5. Z50.", "G0 X30. Y7.", "X10."];
+    let called = ["M98 P2", "G90 X3.", "M30", "O2", "G0 X1. Y1.", "M99"];
+    let missing = ["G65 P77", "G90 X3.", "M30"];
+    let plain = ["M8", "G90 X3.", "M30"];
+    for (below, warns) in [(&called[..], 0), (&missing[..], 0), (&plain[..], 1)] {
+        let lines = [&above[..], below].concat();
+        let answer = run(MILL, "rotate", &lines, Some((2, 3)));
+        assert_eq!(answer.changed.len(), 2, "{below:?}");
+        let rows = answer.findings.iter();
+        let rows = rows.filter(|(_, reason, _)| reason == "move-behind");
+        assert_eq!(rows.count(), warns, "{below:?}: {:?}", answer.findings);
+    }
+    let lines = ["G17 G90 G54 G0 X5. Y5. Z50.", "G55 G0 X9.", "M30"];
+    let expected = (2, "position-unknown", "always runs writes Y. ");
+    leaves(MILL, "rotate", &lines, None, expected);
+    // The jump comes from a point that the run has moved: the row does not say that it has not.
+    let lines = [
+        "TOOL CALL 1 Z S3000",
+        "L X+5 Y+5 Z+50 R0 FMAX",
+        "LBL 10",
+        "L Z-5 F100",
+        "L Y+5",
+        "CALL LBL 10 REP 2",
+        "M30",
+    ];
+    let said = "gEdit cannot tell whether the tool then stands at a point";
+    let expected = (4, "selection-start", said);
+    leaves(KLARTEXT, "rotate", &lines, Some((2, 4)), expected);
+}
+
+/// A drilling cycle leaves the tool over the hole, at the point of the old zero point, and a Z of
+/// the old zero point does not tell whether a feed move behind the new one goes up.
+#[test]
+fn a_cycle_or_a_higher_z_does_not_settle_the_new_zero_point() {
+    let drilled = [
+        "G17 G90 G54 G0 X5. Y5. Z50.",
+        "G505",
+        "CYCLE81(10,0,2,-5)",
+        "G0 Y5.",
+        "M30",
+    ];
+    let raised = [
+        "G17 G90 G54 G0 X5. Y5. Z50.",
+        "G1 Z-5. F100.",
+        "G55",
+        "G1 Z-3. F100.",
+        "G0 X8. Y7.",
+        "M30",
+    ];
+    for name in ["mirror", "rotate"] {
+        let expected = (4, "position-unknown", "line 2 (G505) sets the zero point");
+        leaves(SINUMERIK, name, &drilled, Some((4, 4)), expected);
+        let expected = (4, "position-unknown", "line 3 (G55) sets the zero point");
+        leaves(MILL, name, &raised, None, expected);
+    }
+}
+
+/// Without `G0` or `G1` in the text the move along Z may be a cut.
+#[test]
+fn a_move_along_z_of_an_unknown_kind_is_a_plunge() {
+    let lines = [
+        "G17 G21 G90 G54",
+        "X30. Y7.",
+        "Z-5. F100.",
+        "X50.",
+        "Y40.",
+        "M30",
+    ];
+    for name in ["mirror", "rotate"] {
+        let said = "the tool cuts along Z where the lines above leave it";
+        let expected = (3, "selection-start", said);
+        leaves(MILL, name, &lines, Some((3, 5)), expected);
+    }
+}
+
+/// At rapid down along Z and then at feed: the cut starts at the unturned point. Where the next
+/// move of the plane is at rapid, the tool has only gone to a height.
+#[test]
+fn a_rapid_move_down_in_front_of_a_cut_is_refused() {
+    let start = "G17 G90 G54 G0 X-20. Y5. Z50.";
+    let said = "the tool goes down at rapid where line 1 (G17 G90 G54 G0 X-20. Y5. Z50.) leaves it";
+    let cut = [start, "G0 Z-5.", "G1 X50. F100.", "G0 Z50.", "M30"];
+    let skipped = [start, "G0 Z5.", "/G0 X10. Y3.", "G1 X50. Y3. F100.", "M30"];
+    let klartext = [
+        "TOOL CALL 1 Z S3000",
+        "L X-20 Y+5 Z+50 R0 FMAX",
+        "L Z-5 R0 FMAX",
+        "L X+50 F100",
+        "M30",
+    ];
+    let zero = [start, "G55", "G0 Z-5.", "G1 X50. Y3. F100.", "M30"];
+    for name in ["mirror", "rotate"] {
+        let expected = (2, "selection-start", said);
+        leaves(MILL, name, &cut, Some((2, 4)), expected);
+        leaves(MILL, name, &skipped, Some((2, 4)), expected);
+        let expected = (
+            3,
+            "selection-start",
+            "the tool goes down at rapid where line 2",
+        );
+        leaves(KLARTEXT, name, &klartext, Some((3, 4)), expected);
+        let expected = (3, "position-unknown", "line 2 (G55) sets the zero point");
+        leaves(MILL, name, &zero, None, expected);
+        for (first, next) in [
+            ("G0 Z5.", "X50. Y3."),
+            ("G0 Z80.", "G1 X50. Y3. F100."),
+            ("G0 Z5.", "G81 X50. Y3. Z-5. R2. F100."),
+        ] {
+            let lines = [start, first, next, "G80", "M30"];
+            let answer = run(MILL, name, &lines, Some((2, 4)));
+            assert_eq!(answer.changed.len(), 1, "{next}: {:?}", answer.findings);
+        }
+    }
+}
+
+/// `G54` again in a program that has no other zero point is no change, behind a jump, a loop and a
+/// `/` line too. Another zero point, a shift or a called program anywhere takes that away.
+#[test]
+fn the_only_zero_point_of_a_program_again_is_no_change() {
+    let start = "G17 G21 G90 G54 G0 X30. Y7. Z50.";
+    let head = [start, "WHILE[#1LT3]DO1", "G1 Y9."];
+    let kept: [&[&str]; 3] = [
+        &["WHILE[#1LT3]DO1", "G1 Y9.", "G54", "END1", "M30"],
+        &["/G54", "G0 X5.", "M30"],
+        &["IF[#1EQ1]GOTO2", "G0 X30. Y7.", "N2 G54", "G0 X5.", "M30"],
+    ];
+    let open: [&[&str]; 4] = [
+        &["G54", "END1", "G55 G0 X1. Y1.", "M30"],
+        &["G55", "G54", "END1", "M30"],
+        &["G54", "END1", "G52 X10. Y0.", "M30"],
+        &["G54", "END1", "M98 P77", "M30"],
+    ];
+    for name in ["mirror", "rotate"] {
+        for below in kept {
+            let answer = run(MILL, name, &[&[start][..], below].concat(), None);
+            assert!(
+                !answer.changed.is_empty(),
+                "{below:?}: {:?}",
+                answer.findings
+            );
+        }
+        for below in open {
+            let lines = [&head[..], below].concat();
+            let end = lines.iter().position(|line| *line == "END1").unwrap_or(0) as i64 + 1;
+            let expected = (end, "position-unknown", "has set the zero point by then");
+            leaves(MILL, name, &lines, Some((1, end as usize)), expected);
+        }
+    }
+    let late = ["G17 G21 G90 G0 X30. Y7. Z50.", "G54", "G0 X5.", "M30"];
+    let expected = (3, "position-unknown", "line 2 (G54) sets the zero point");
+    leaves(MILL, "rotate", &late, None, expected);
 }

@@ -1934,6 +1934,39 @@ first move is a distance or an arc, the selection is changed and one warning nam
 from is not. If you rotate the middle of a program, start the selection at such a block. The lines
 before and after stay where they were.
 
+A feed move down in front of the first X and Y of the selection, or a drilling cycle there, runs at the point
+where the lines above leave the tool. In `G0 X30. Y10. Z50.` / `G1 Z-5. F100.` / `X50.`, selected from the
+second line, the tool would plunge beside the turned contour. Rotate and mirror refuse that
+(`selection-start`). When the point comes from a rapid move of the same tool, the row names that line: start
+the selection there. Otherwise write X and Y in a move of its own in front of the plunge (`G0 X30. Y10.`), and start the selection
+at that move. Written into the plunge itself, they would make it a ramp from the unturned point. A feed move up is
+allowed, and so is a plunge at a point the run leaves where it is (on the mirror line, in the centre of the
+rotation). A rapid move along Z (`G43 H2 Z50.`, `L Z+100 R0 FMAX`, `G91 G28 Z0.`) is no plunge when the
+first move in X or Y is at rapid too, so you can select one tool from its change to the next. When that move
+is at feed (`G0 Z-5.` / `G1 X50. F100.`), the tool would go down at the point above the selection and cut
+from there: that is refused, unless the rapid move goes up.
+
+**Behind a new zero point** (`G54` to `G59`, `G54.1 P2`, `G154 P3`, `G52`, Okuma `G15 H2`, Sinumerik `G505`,
+Klartext `CYCL DEF 247`) the last X and Y still count from the old one. Rotate needs both words of a move,
+so `G54 G0 X5. Y5.` / `G55` / `G0 X20.` is refused (`position-unknown`), in a selection and in the whole
+program, and the row names the line that sets the zero point: write X and Y in the first move behind it.
+Mirror in X needs X only: `G0 X20.` is mirrored there, but `G0 Y20.`, an arc, a distance or a plunge in
+front of the first X is refused. Selecting the same zero point again (`G54` behind `G54`) changes nothing. Behind a jump, a loop or a `/` line
+that holds when the whole program has only this one zero point, selects it before the first move, shifts
+nothing and calls no other program.
+A loop that changes the zero point and comes back to a block that writes only one axis (`WHILE` / `G1 Y9.` /
+`G55` / `END1`) is refused at the line that goes back.
+Klartext also needs a new `CC` behind the new zero point. When only the lines above the selection shift the
+zero point by an amount (`G52 X10.`), a selection that starts with a distance or an arc is changed as it is
+written, with the warning `shift-above`.
+
+**The first move behind a selection** can take a value from the end of the selection, which has moved.
+Behind a turned `X50. Y20.`, `G1 X10.` takes its Y from there, and an arc or a distance counts from there.
+Translate, rotate and mirror change the selection and give one warning (`move-behind`) that names the
+line. Select on to a block that writes both axes of the plane, or check that block. For a shift in Z on
+a mill the warning does not look at Z: a contour that goes on behind the selection stays at the shifted
+depth until a block writes Z.
+
 Translate refuses the same way: the first block that moves the tool must go to a written
 position on **every shifted axis** (with a Z shift, `G0 X10. Y10.` alone runs at the old
 height), and an arc, an incremental move or a polar move from there is refused. An axis the
@@ -1946,10 +1979,24 @@ shifted axis, or at the retract before it.
 
 When the first move does not write a shifted axis but the lines above wrote it as a number
 (absolute mode), translate **adds the word**, shifted, as they wrote it, and an information
-row says so ("Z55. added: the move started at the unmoved Z of the lines above"). It never
+row says so ("Z55. added: the move started at the unmoved Z of the lines above"). When the block wrote only Z (a plunge),
+it now goes sideways too, as a ramp: a warning (`sideways`) says so and names the line that writes X
+and Y above. Start the selection at that line to keep the plunge straight. When that line belongs to another tool or
+is a cut, the row does not name it: write X and Y in a move of their own in front of the plunge. Translate never
 adds a diameter word. After a subprogram call, a cycle, a tool change (also a lone `T`), a
 work offset, a tool length compensation or a lone `D`/`H`, the position is not known as a
-number and the block is refused as before. A **cycle that runs while the tool axis still
+number and the block is refused as before.
+
+Behind a retract that gEdit does not follow, the tool is not at the last Z of the program: Klartext `M140 MB`
+and `PLANE` with `MB` or `MOVE`, a tool change that is a move (Brother `M6`, `G100`), a return without axis
+words (`G28`, `G30 P2`), Sinumerik `G74 Z1=0`, `G75 Z1=0` and `CYCLE800` with a retraction. Translate adds no
+Z there: the first move stays as written, and the next block that writes Z is shifted. When it cannot
+tell whether the block takes Z away (`M6` on another control, a measurement), or when the first move is a
+distance in Z, it refuses and names the line of the retract. The same behind a retract by a distance (`M140 MB+50`, `PLANE RESET TURN MB50`, `G100 T2` and then
+`G91 G0 Z-100.`): the height it leaves is not in the program. A drilling cycle or a call that comes after the
+retract moves Z again, so the retract does not count any longer.
+
+A **cycle that runs while the tool axis still
 stands at the level of the lines above** is refused too (`G98` and `G99` alike): start the
 selection at the move that goes to the level, or include it.
 
