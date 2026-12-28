@@ -539,7 +539,7 @@ export function unknownStartPattern(p: Profile, value: string, readings: readonl
 }
 
 /** The roles that stay in a block that is not read: what the tokenizer reads there by itself. */
-const UNREAD_ROLES: ReadonlySet<Role | '@rematch' | ''> = new Set<Role | '@rematch' | ''>(['comment', 'operator', 'string', 'keyword', 'variable']);
+const UNREAD_ROLES: ReadonlySet<Role | '@rematch' | ''> = new Set<Role | '@rematch' | ''>(['blockNumber', 'comment', 'operator', 'string', 'keyword', 'variable']);
 
 /**
  * The rules of `UNREAD_STATE`, made of the rules of the block: the words keep their extent and lose

@@ -17,7 +17,7 @@
 // Sinumerik `DEF` block declares depend on what stood before them on the line, so that grammar
 // has three more states (`sinumerik.ts`, `declareStates`), and in the Heidenhain grammars a block
 // that begins with letters gEdit does not know has a state without word colours (`UNREAD_STATE`,
-// 5d-31). Each of them ends at the first character of the next line. `syntax.freeText`, `colonWords`, `callTargets`, `labelAfter`
+// 5d-31), and Heidenhain DIN/ISO one behind a word with a `D` of its own (5d-46). Each of them ends at the first character of the next line. `syntax.freeText`, `colonWords`, `callTargets`, `labelAfter`
 // and `plainTextRun` (M12.5) are rules of `root`, built so that the grammar paints what the
 // tokenizer reads; `differential.test.ts` holds the two together.
 //

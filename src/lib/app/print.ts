@@ -36,8 +36,9 @@ import {
 } from '$lib/components/print/printStyle';
 import { ROLE_COLORS, ROLES, type Role } from '$lib/core/grammar/roles';
 import { paletteOverrides, profileOverrides } from '$lib/core/grammar/themes';
-import { HEIDENHAIN_ISO_CODE_LETTERS, longAddressNames, longAddressRole } from '$lib/core/grammar/heidenhainIso';
+import { HEIDENHAIN_ISO_CODE_LETTERS, longAddressNames, longAddressRole, wordsWithOwnD } from '$lib/core/grammar/heidenhainIso';
 import { addressNames, letterAddresses, numberPattern, wordCodes } from '$lib/core/grammar/shared';
+import { closesBlock } from '$lib/core/nc/blockEnd';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import { SELECTION_CROSSES, transformScope } from '$lib/core/transforms/scope';
 import { t as translate } from '$lib/i18n';
@@ -244,6 +245,8 @@ interface RoleContext {
   grammar: string;
   /** The two Heidenhain languages and Fagor: an axis or the tool may stand without a value, and a parameter behind an address has its colour. */
   bareLetters: boolean;
+  /** Heidenhain DIN/ISO: the keywords with a `D` word of their own (`FL … D10`), which is no function code. */
+  ownD: ReadonlySet<string>;
   /** `syntax.blockStartWords` and the first word of every keyword: a block that begins with other letters is not read, and its words have no colour. */
   startWords: ReadonlySet<string> | null;
   heading: RegExp | undefined;
@@ -282,6 +285,7 @@ function roleContext(cp: CompiledProfile, codes?: CodeDb): RoleContext {
     colonWords: new Set((Array.isArray(cp.profile.syntax?.colonWords) ? cp.profile.syntax.colonWords : []).map((name) => name.toUpperCase())),
     grammar: cp.profile.grammar ?? 'iso',
     bareLetters: cp.profile.grammar === 'klartext' || heidenhainIso || fagor,
+    ownD: new Set(heidenhainIso && codes !== undefined ? wordsWithOwnD(cp.profile, codes) : []),
     startWords: Array.isArray(cp.profile.syntax?.blockStartWords)
       ? new Set([...cp.profile.syntax.blockStartWords, ...(cp.profile.syntax.keywords ?? [])].map((word) => word.trim().split(/\s+/)[0].toUpperCase()))
       : null,
@@ -430,7 +434,8 @@ function rolesOfLine(line: string, tokens: readonly NcToken[], ctx: RoleContext)
     return roles;
   }
   const unread = isUnreadBlock(tokens, ctx);
-  for (const token of tokens) {
+  let ownD = false;
+  for (const [i, token] of tokens.entries()) {
     const { start, end, text } = token;
     if (unread && token.kind === 'word' && token.address === undefined) continue;
     switch (token.kind) {
@@ -439,9 +444,12 @@ function rolesOfLine(line: string, tokens: readonly NcToken[], ctx: RoleContext)
       case 'comment':
       case 'string':
       case 'variable':
-      case 'operator':
       case 'programMarker':
         fill(roles, start, end, token.kind);
+        break;
+      case 'operator':
+        // The `*` that ends a block has the colour of its number, not that of a multiplication.
+        fill(roles, start, end, closesBlock(tokens, i, ctx.cp.profile) ? 'blockNumber' : 'operator');
         break;
       case 'label':
         fill(roles, start, end, 'section');
@@ -451,6 +459,7 @@ function rolesOfLine(line: string, tokens: readonly NcToken[], ctx: RoleContext)
         break;
       case 'keyword': {
         const split = token.valueText === undefined ? end : end - token.valueText.length;
+        if (ctx.ownD.has(text.toUpperCase().replace(/\s+/g, ' '))) ownD = true;
         fill(roles, start, split, 'keyword');
         fill(roles, split, end, 'number');
         break;
@@ -475,6 +484,8 @@ function rolesOfLine(line: string, tokens: readonly NcToken[], ctx: RoleContext)
       }
       case 'unknown':
         paintShortName(text, start, roles, ctx);
+        // The line of a table, `G53 #5`.
+        if (text === '#' && ctx.grammar === 'heidenhain-iso' && !unread && /^\s*\d/.test(line.slice(end))) fill(roles, start, end, 'number');
         if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(text)) {
           // A function name in front of its bracket, or a local variable of the dialect.
           if (/^\s*\[/.test(line.slice(end))) fill(roles, start, end, 'keyword');
@@ -483,6 +494,9 @@ function rolesOfLine(line: string, tokens: readonly NcToken[], ctx: RoleContext)
         break;
       case 'word':
         paintWord(token, roles, ctx);
+        // `XMB40`: letters that touch are read one by one, and only a row of axes among them has a colour.
+        if (ctx.grammar === 'heidenhain-iso' && /^[A-Za-z]$/.test(text) && (/^[A-Za-z]/.test(line.slice(end)) || /[A-Za-z]$/.test(line.slice(0, start))) && !isAxisRun(line, start, ctx)) fill(roles, start, end, null);
+        if (ownD && token.address?.toUpperCase() === 'D' && token.valueText !== undefined) fill(roles, start, end, 'number');
         break;
       default:
         // whitespace, text: no role.
@@ -492,6 +506,14 @@ function rolesOfLine(line: string, tokens: readonly NcToken[], ctx: RoleContext)
   if (ctx.grammar === 'heidenhain-iso') paintLabels(tokens, roles);
   if (ctx.grammar === 'fagor') paintCalls(tokens, roles);
   return roles;
+}
+
+/** True where the letter at `at` stands in two or three axis letters that touch and have no value (`G28 XYZ`). */
+function isAxisRun(line: string, at: number, ctx: RoleContext): boolean {
+  let start = at;
+  while (start > 0 && /[A-Za-z]/.test(line[start - 1])) start--;
+  const run = /^[A-Za-z]+(?!\s*[+-]?[\d.,])/.exec(line.slice(start))?.[0] ?? '';
+  return run.length > 1 && [...run.toUpperCase()].every((letter) => ctx.own.axes.includes(letter));
 }
 
 /** Fagor: the `L` that calls a subroutine (`L SLOT.NC`) is a statement; the tokenizer reads a letter and a text. */

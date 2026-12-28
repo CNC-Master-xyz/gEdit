@@ -1191,9 +1191,6 @@ Check these by hand.
   place the control takes. Check what Insert Block Skip writes.
 - **`M` codes on an older control.** gEdit allows four in a block, as the TNC 640 does. An
   iTNC 530 takes two (a TNC 426/430 probably too), and three are not reported there.
-- **Colouring** cannot tell apart the distance `D10` of a free contour and the function `D10`,
-  or `*` as the end of a block and as multiplication, and it leaves the `#` of `G53 #5`
-  without a colour.
 - **Part counter.** gEdit knows `INC`, `RESET`, `TARGET` and `REPEAT` behind `FUNCTION COUNT`. The
   two softkeys that set the counter to a value and add a value to it have no word in the manuals,
   so such a block is not read.

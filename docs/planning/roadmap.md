@@ -348,7 +348,7 @@ Dialect `heidenhain-iso` ([D7.4](more-dialects.md#d74-heidenhain-diniso)), a fir
 - [x] 5d-43 **File associations:** `.i` (and `.h`) are not among the installer's file types. *Done 2026-12-28:* the installer registers `.i`, as a second choice on macOS; `.h` stays out, as the owner decided in Q4-21 (it is also a C header).
 - [ ] 5d-44 **`M` codes on an older control:** four are allowed; an iTNC 530 (and probably a TNC 426/430) takes two: `N10 M3 M8 M91 *` is not reported.
 - [ ] 5d-45 **A cycle call after only probing or contour data** is not reported by Check Program.
-- [ ] 5d-46 **Colouring** cannot tell `D10` of a free contour from the function, `*` as block end from multiplication; a long address in the middle of a letter run and the `#` in `G53 #5` are not coloured.
+- [x] 5d-46 **Colouring** cannot tell `D10` of a free contour from the function, `*` as block end from multiplication; a long address in the middle of a letter run and the `#` in `G53 #5` are not coloured. *Done 2026-12-28:* `D10` behind `FL`, `FLT`, `FC`, `FCT` and `BLK FORM CYLINDER` has the colour of a number and elsewhere that of a code; the `*` that ends a block has the colour of its block number and the one that multiplies that of an operator; the `#` has the colour of its line number. In a run of letters (`XMB40`) the colour now follows the words as gEdit reads them.
 
 #### Fagor
 
