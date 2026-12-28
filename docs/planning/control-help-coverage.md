@@ -35,10 +35,10 @@ review pages ([templates](reviews/templates.md), [code data](reviews/code-data.m
 | Heidenhain Klartext | 159 | 11 | 45 (37) | 10 | 29 |
 | Heidenhain DIN/ISO, first version | 423 | 423 | 172 (67) | 0 | 0 |
 | Fagor CNC 8065/8070 milling, first version | 344 | 344 | 23 (14) | 0 | 0 |
-| Okuma OSP lathe | 196 | 18 | 32 (23) | 8 | 16 |
+| Okuma OSP lathe | 211 | 33 | 32 (23) | 8 | 16 |
 | Okuma OSP machining centre | 533 | 533 | 39 (26) | 0 | 31 |
 | Sinumerik, turning and milling | 372 | 16 | 41 (37) | 11, and 1 program start for milling | 24, and 1 |
-| **Together** | | **2050** | | **50** | **257** |
+| **Together** | | **2065** | | **50** | **257** |
 
 "Cycles" are the code entries of the group `cycle` (and Okuma's LAP codes); "with a form" means
 the entry lists its words, so Edit Cycle and the hover can explain each one. The lathe sets
@@ -237,6 +237,7 @@ Manuals read: OSP-P300 programming manual (LG33-019-R22, 2020), OSP-P200 lathe p
 | Subprograms `CALL`, `RTS`; modal call `MODIN`, `MODOUT` | yes | call and frame (new) |
 | Waits, overrides, barriers and cycle options (M codes) | most (17 new) | not applicable |
 | The blank for the graphic, `DEF WORK` to `END` | yes (new) | no |
+| A tool changer: `M6`, `M228`, `M321`, `M323`, `M421`, `M423`, `G171`, `TLID`, `MT=`, `TL=`, `TD=` and others | yes | no |
 | Words beside a tool call: `BA=`, `BT=`, `TP=`, `OF=`, `OS=`, `TDS=` | yes (new) | not applicable |
 | Frame shift and rotation `G10`, `G11`, mirror `G62` | no | no |
 

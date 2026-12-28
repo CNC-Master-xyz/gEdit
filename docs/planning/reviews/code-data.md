@@ -1,6 +1,6 @@
 # Review: the code data filled in from the manuals
 
-434 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 533 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
+465 entries of the code databases have a row of their own here and carry `"review": "pending"`. The 533 entries of the Okuma machining-centre database carry it too and are listed [as a set](#okuma-machining-centre-added-with-d71), as are the 148 entries of the [Haas](#haas-milling-added-with-d72) file the 126 of the [Mazak](#mazak-eiaiso-milling-added-with-d72) file, the 275 of the [Brother](#brother-milling-added-with-d73) file, the 132 of the [Mazak series T](#mazak-eiaiso-g-code-series-t-added-with-d77) file and the 423 of the [Heidenhain DIN/ISO](#heidenhain-diniso-added-with-d74) file. Bug-fix round 1 filled most of them in from the manuals (the record is [bugfix-round-1.md](../archive/bugfix-round-1.md#manual-sources-of-the-data), section 6 lists the manuals and pages). The app does not show the mark; removing it is the sign-off.
 
 How to work through it:
 
@@ -17,7 +17,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Fanuc lathe (system A) | `fanuc-lathe.json` | 25 |
 | Fanuc lathe, system B | `fanuc-lathe-b.json` | 15 |
 | Heidenhain Klartext | `heidenhain.json` | 75 |
-| Okuma | `okuma.json` | 77 |
+| Okuma | `okuma.json` | 108 |
 | Sinumerik (turning and milling) | `sinumerik.json` | 192 |
 | Okuma machining centre | `okuma-mill.json` | 533 |
 | Haas milling | `haas.json` | 148 |
@@ -26,7 +26,7 @@ The record in bugfix-round-1.md section 7 counts the entries differently (10 Oku
 | Heidenhain DIN/ISO | `heidenhain-iso.json` | 423 |
 | Fagor CNC 8065/8070 milling | `fagor-8065.json` | 344 |
 | Mazak EIA/ISO, series T | `mazak-t.json` | 132 |
-| **Total** | | **2415** |
+| **Total** | | **2446** |
 
 The 257 templates have their own page: [templates.md](templates.md).
 
@@ -354,6 +354,44 @@ File `okuma.json`: the words of the deep synchronized tapping (roadmap 5h-02), t
 | [ ] | `OS` (word) | Edge of a grooving tool | LG32-163-R10 p.30, p.34, p.36-37, p.432; LG33-019-R22 p.200, p.203 | 1 is the offset as set, 2 adds the width of the insert. |
 | [ ] | `TDS` (word) | Posture for the offset of the tool in use | LG32-163-R10 p.28, p.45 | 0 to 20; 0 cancels the offset. |
 
+### Okuma: marked entries that had no row (31)
+
+File `okuma.json`: these entries carried the mark, and this page did not list them. They came with the lathe with a tool changer ([the paper](../syntax/okuma-p300s-additions.md)), with v1.2.0 and with the fixes after it. A row with "(word)" is an address, not a code.
+
+| Done | Code | Label | Source | What to check |
+|---|---|---|---|---|
+| [ ] | `G17` | Compensation plane XY, for driven-tool milling on the face | LG33-019-R22 p.134; LG32-163-R10 p.222 | That it stays in force until another plane code (it works only while the C axis is connected). |
+| [ ] | `G18` | Compensation plane ZX, the turning plane | LG33-019-R22 p.134; LG32-163-R10 p.222 | That it is in force at power-on and after a reset, and that `M109` selects it again. |
+| [ ] | `G19` | Compensation plane YZ, for driven-tool milling on the side | LG33-019-R22 p.520; LG32-163-R10 p.222 | As `G17`. |
+| [ ] | `G24` | Move to the tool-change home position, axes one by one | LG33-019-R22 p.520; 6226-E (LE61-621-R1) p.43, p.54, p.58 | That it moves at rapid with no straight line, and `HP=` 1 to 6. |
+| [ ] | `G25` | Move to the joint position, axes one by one | LG33-019-R22 p.520 | As `G24`, without `HP=`. The page is a list; it does not say more than the name. |
+| [ ] | `G171` | Turret to the tool change or return position | 6226-E (LE61-621-R1) p.46, p.55; LG32-163-R10 p.432; LG33-019-R22 p.522 | A macro of the machine builder: what `ATP=` and `AHP=` do on your machine. |
+| [ ] | `G224` | End the macro after every move | LG32-164-R30 p.161; LG32-110-R5 p.118 | That it ends `G161` to `G170`, as `MODOUT` ends `MODIN`. |
+| [ ] | `G314` | Turret D | Not recorded; the G code list (LG33-019-R22 p.520-524) has `G313` for turret C and no `G314` | **Open question:** only a machine with four turrets has it. Read the label if you have one. |
+| [ ] | `M6` | Tool change | 6226-E (LE61-621-R1) p.43 | A lathe with a tool changer; a turret needs no `M6`. |
+| [ ] | `M100` | Wait for the other turret | LG33-019-R22 p.407; LG33-013-R4 p.272 | The waits are matched by counting, and it may not stand under nose radius compensation. |
+| [ ] | `M228` | Put the prepared tool back | 6226-E (LE61-621-R1) p.44; LG32-163-R10 p.432 | The tool of `MT=` goes back to its pot. |
+| [ ] | `M321` | Tool change macro | 6226-E (LE61-621-R1) p.43, p.54; LG32-163-R10 p.30, p.432 | Which of `M321` and `M421` your machine uses. |
+| [ ] | `M421` | Tool change macro | 6226-E (LE61-621-R1) p.43, p.54; LG32-163-R10 p.30, p.432 | As `M321`. |
+| [ ] | `M323` | Tool change with posture | 6226-E (LE61-621-R1) p.44, p.45; LG32-163-R10 p.30, p.432 | Which of `M323` and `M423` your machine uses. |
+| [ ] | `M423` | Tool change with posture | 6226-E (LE61-621-R1) p.44, p.45; LG32-163-R10 p.30, p.432 | As `M323`. |
+| [ ] | `M652` | Clear the main magazine marks | 6226-E (LE61-621-R1) p.37, p.45; LG33-019-R22 p.540 | Only with a sub magazine. |
+| [ ] | `TLID` | Statement of tool life management | 6226-E (LE61-621-R1) p.48, p.54; LG32-164-R30 p.58, p.66 | That it stands in the first block or in the block before `M02`. |
+| [ ] | `MT` (word) | Next tool, or turret number | 6226-E (LE61-621-R1) p.42-44; LG32-163-R10 p.432 | That it only prepares: the last two digits are the turret. |
+| [ ] | `MTM` (word) | Tool to the main magazine | 6226-E (LE61-621-R1) p.42-44; LG32-163-R10 p.432 | That it changes no tool. |
+| [ ] | `MTS` (word) | Tool to the sub magazine | 6226-E (LE61-621-R1) p.42-44; LG32-163-R10 p.432 | That it changes no tool. |
+| [ ] | `MG` (word) | Pot of the main magazine | 6226-E (LE61-621-R1) p.42-44; LG32-163-R10 p.432 | That it only turns the magazine. |
+| [ ] | `MGS` (word) | Pot of the sub magazine | 6226-E (LE61-621-R1) p.42-44; LG32-163-R10 p.432 | As `MG`. |
+| [ ] | `TC` (word) | Turret to the tool change position | 6226-E (LE61-621-R1) p.43; LG32-163-R10 p.28, p.53, p.432 | That it changes no tool. |
+| [ ] | `TL` (word) | Tool call with offset, by tool number | 6226-E (LE61-621-R1) p.44-50; LG32-163-R10 p.28, p.30, p.46-51, p.431; LG33-019-R22 p.75-76 | How the digits are split on your machine. |
+| [ ] | `TD` (word) | Tool change and call, by tool number | 6226-E (LE61-621-R1) p.44-50; LG32-163-R10 p.28, p.30, p.46-51, p.431; LG33-019-R22 p.75-76 | Posture and tool; that `TD=0` puts the tool away. |
+| [ ] | `TDG` (word) | Tool change and call, by tool group | 6226-E (LE61-621-R1) p.44-50; LG32-163-R10 p.28, p.30, p.46-51, p.431; LG33-019-R22 p.75-76 | As `TD`, by tool group. |
+| [ ] | `TG` (word) | Tool call with offset, by tool group | 6226-E (LE61-621-R1) p.44-50; LG32-163-R10 p.28, p.30, p.46-51, p.431; LG33-019-R22 p.75-76 | As `TL`, by tool group. |
+| [ ] | `TS` (word) | Turret to a mounted tool, by tool number | 6226-E (LE61-621-R1) p.44-50; LG32-163-R10 p.28, p.30, p.46-51, p.431; LG33-019-R22 p.75-76 | That it changes no tool. |
+| [ ] | `TSG` (word) | Turret to a mounted tool, by tool group | 6226-E (LE61-621-R1) p.44-50; LG32-163-R10 p.28, p.30, p.46-51, p.431; LG33-019-R22 p.75-76 | As `TS`, by tool group. |
+| [ ] | `OG` (word) | Offset group | LG32-163-R10 p.50, p.51, p.432 | 1, 2 or 3, beside `TG=`. |
+| [ ] | `HP` (word) | Number of a machine position | 6226-E (LE61-621-R1) p.43, p.54-58; LG32-163-R10 p.432 | Which positions your machine has. |
+
 ### Sinumerik: added in the control help round (16)
 
 File `sinumerik.json`.
@@ -573,7 +611,7 @@ File `heidenhain.json`, 75 entries (4 in [the section above](#older-klartext-tap
 
 ## Okuma
 
-File `okuma.json`, 77 entries (18 below, 5 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 22 in [the control help section](#added-in-the-control-help-round), 15 in [the limits of the cycle words](#okuma-limits-of-the-cycle-words-2026-12-28-15), 17 [added on 2026-12-28](#okuma-added-on-2026-12-28-17)).
+File `okuma.json`, 108 entries (18 below, 5 in [the v1.2.0 section](#added-in-the-v120-nc-fix-round), 22 in [the control help section](#added-in-the-control-help-round), 15 in [the limits of the cycle words](#okuma-limits-of-the-cycle-words-2026-12-28-15), 17 [added on 2026-12-28](#okuma-added-on-2026-12-28-17), 31 [that had no row](#okuma-marked-entries-that-had-no-row-31)).
 
 ### Okuma: G codes (15)
 
