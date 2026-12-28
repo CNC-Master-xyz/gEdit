@@ -1,7 +1,8 @@
 // What a word is where neither its number class nor the unit of its parameter says it: a table per
 // family of controls. The code data describes these words in its labels ("Angle the spindle stops
 // at"), but gives them no unit, because the unit of a parameter also decides how the rest of gEdit
-// checks and shows it. So the kinds stand here, and only the calculator reads them.
+// checks and shows it. So the kinds stand here. The calculator reads all of them; the inspector and the
+// hover read them through `readingByKind`, so that no angle and no factor is called a length.
 //
 // Every row comes from the label of the code data or from a manual, named beside it. A word that is
 // not listed has no kind here: the calculator then refuses a result that has one.
@@ -9,9 +10,13 @@
 import type { InspectView } from '$lib/core/codes/inspect';
 import { axisWordsOf, isAssignmentWord, lookupCode, normalizeCode } from '$lib/core/codes/lookup';
 import type { CodeEntry } from '$lib/core/codes/types';
-import { blockEntries, inForceEntries, isAxisWord } from '$lib/core/codes/wordValue';
+import { blockEntries, inForceEntries, isAxisWord, unitOfClass, unitsAfter, type WordReading } from '$lib/core/codes/wordValue';
+import { resolveValue } from '$lib/core/machines/numbers';
 import type { ModalState, NcToken } from '$lib/core/nc/types';
 import type { ProgramBlock } from './selection';
+
+/** All that a kind is read from: the tokens of the whole block. */
+type BlockTokens = { readonly tokens: readonly NcToken[] };
 
 /**
  * `number` picks or counts something (an offset, a mode, repeats): never a count of steps.
@@ -190,14 +195,14 @@ const POLAR_ANGLE_AXIS: Partial<Record<ModalState['plane'], string>> = { XY: 'Y'
  * or machine positions (p. 53: `G4`, `G10`, `G52`, `G53`, `G92` …). The Mazak command of that name
  * works only inside another mode, so nothing is said of it.
  */
-function isPolarAngle(address: string, block: ProgramBlock, after: ModalState, view: InspectView): boolean {
+function isPolarAngle(address: string, block: BlockTokens, after: ModalState, view: InspectView): boolean {
   if (view.db.dialect !== 'fanuc' || after.groups.polarCommand?.code !== 'G16') return false;
   if (POLAR_ANGLE_AXIS[after.plane] !== address) return false;
   return !blockEntries(block.tokens, view.db).some((entry) => ['data', 'machine'].includes(axisWordsOf(entry) ?? ''));
 }
 
 /** The codes a block writes, also those the code data does not know; `S` for a block with a spindle word. */
-function codesOf(block: ProgramBlock, view: InspectView): Set<string> {
+function codesOf(block: BlockTokens, view: InspectView): Set<string> {
   const codes = new Set(blockEntries(block.tokens, view.db).map((entry) => entry.code));
   for (const { kind, address, valueText } of block.tokens) {
     if (kind !== 'word' || address === undefined) continue;
@@ -245,7 +250,7 @@ export const isPitchParam = (token: NcToken, block: ProgramBlock, after: ModalSt
   view.db.dialect.startsWith('heidenhain') && upper(token.address) === 'Q239' && wordKindOf(token, block, after, view) === 'length';
 
 /** What the table says the word stands for in its block, or null. */
-export function wordKindOf(token: NcToken, block: ProgramBlock, after: ModalState, view: InspectView): WordKind | null {
+export function wordKindOf(token: NcToken, block: BlockTokens, after: ModalState, view: InspectView): WordKind | null {
   const address = upper(token.address);
   if (address === '') return null;
   if (isPolarAngle(address, block, after, view)) return 'angle';
@@ -281,4 +286,28 @@ export function wordKindOf(token: NcToken, block: ProgramBlock, after: ModalStat
   if (written.some((entry) => entry.wordsAreData === true)) return null;
   const codes = new Set([...codesOf(block, view), ...inForce.map((entry) => entry.code)]);
   return table.find((row) => row.codes === undefined || of([row], codes).length > 0)?.kind ?? null;
+}
+
+/**
+ * The word as its kind says, where that is not the class of its address: the `Z` of `ROT Z45` is an
+ * angle, the `X` of `SCALE X2` a factor, `FZ=` a feed per tooth.
+ */
+export function readAsKind(token: NcToken, reading: WordReading, kind: WordKind | null, view: InspectView, units: 'mm' | 'inch'): WordReading {
+  if (NO_QUANTITY.has(kind) && reading.cls !== null && reading.cls !== 'count') {
+    return { ...reading, cls: null, value: null, unit: null, readings: [], diameter: null };
+  }
+  // No control has a step for it, so it stays without a class and gets its unit alone.
+  if (kind === 'feed-per-tooth' && reading.cls === null) return { ...reading, unit: unitOfClass('feedPerTooth', units) };
+  // The angle of an axis letter that is a size in its cycle (Fagor `G82 … B3`), and the other way round.
+  const other = kind === 'angle' && reading.cls === 'length' ? 'angle' : kind === 'length' && reading.cls === 'angle' ? 'length' : null;
+  if (other === null || !token.value) return reading;
+  const { value, readings } = resolveValue(token.value, other, view.machine, view.profile.machineParams, units);
+  return { ...reading, cls: other, value, unit: unitOfClass(other, units), readings, diameter: null };
+}
+
+/** The reading of a word as its kind says, where the block and the state say it: for the inspector and the hover. */
+export function readingByKind(token: NcToken, reading: WordReading, tokens: readonly NcToken[], after: ModalState, view: InspectView): WordReading {
+  const kind = wordKindOf(token, { tokens }, after, view);
+  // A unit without a value is for the tape alone.
+  return kind === 'feed-per-tooth' ? reading : readAsKind(token, reading, kind, view, unitsAfter(after, view.machine));
 }

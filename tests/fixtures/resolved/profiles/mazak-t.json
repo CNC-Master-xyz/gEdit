@@ -29,6 +29,7 @@
       "V": "Y",
       "W": "Z"
     },
+    "sharedSpindleWord": true,
     "spindle": "S",
     "tool": "T"
   },

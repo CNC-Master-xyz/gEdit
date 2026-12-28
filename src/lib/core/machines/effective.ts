@@ -103,8 +103,10 @@ export function defaultParams(p: Profile): MachineParams {
     }
   }
   applyDefaultBy(decl, variants, null);
+  const feedInchStep = p.addresses?.feedInchStep;
   return {
     numberInput: defaultNumberInput(decl),
+    ...(typeof feedInchStep === 'string' ? { feedInchStep } : {}),
     units: decl?.units ?? p.modal?.units ?? 'mm',
     diameter: decl?.diameter ?? null,
     variants,
@@ -385,10 +387,14 @@ function canonical(value: unknown): string {
  * §7.15 gives this function two parameters. The third is optional, and a key built without
  * it is the key of §7.15 — it is passed wherever a source is known, which is everywhere a
  * profile is compiled (§7.16).
+ *
+ * `feedInchStep` is a constant of the profile and no machine changes it, so the profile's id
+ * already stands for it and it is left out (5b-14).
  */
 export function effectiveKey(profileId: string, params: MachineParams, source?: EffectiveMachine['source']): string {
   const provenance = source === undefined ? '' : `|${canonical(source)}`;
-  return `${profileId}|${canonical(params)}${provenance}`;
+  const { feedInchStep: _, ...own } = params;
+  return `${profileId}|${canonical(own)}${provenance}`;
 }
 
 /**

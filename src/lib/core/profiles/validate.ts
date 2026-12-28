@@ -1015,10 +1015,14 @@ function checkAddresses(value: unknown, p: Problems, at = 'addresses', complete 
   optStrArr(addresses.speedLimitWords, `${at}.speedLimitWords`, p, { allow: ADDRESS });
   // P4a fix B1 (NC-17): offset numbers that are no position (Sinumerik `D`).
   optStrArr(addresses.offsetWords, `${at}.offsetWords`, p, { allow: ADDRESS });
+  // 5b-04: `M` codes of the machine builder start further spindles, with the same `S`.
+  optBool(addresses.sharedSpindleWord, `${at}.sharedSpindleWord`, p);
   // 2026-09: the main spindle's number, as a spindle word writes it (`S1=` is spindle 1).
   optStr(addresses.mainSpindle, `${at}.mainSpindle`, p, /^[A-Za-z0-9]+$/);
   // Okuma machining centre: `F1` to `F9` without a point pick a stored feed (one digit).
   optNum(addresses.storedFeedMax, `${at}.storedFeedMax`, p, { int: true, min: 1, max: 9 });
+  // Heidenhain: `F100` of an inch program is 10 inch/min. Decimal text above 0.
+  optStr(addresses.feedInchStep, `${at}.feedInchStep`, p, /^(?=.*[1-9])\d+(?:\.\d+)?$/);
 
   const feedUnitWords = optObj(addresses.feedUnitWords, `${at}.feedUnitWords`, p);
   if (feedUnitWords) {
@@ -1125,6 +1129,7 @@ function checkToolCall(value: unknown, p: Problems, at = 'toolCall', complete = 
   // M6 (§7.1): a trigger line whose masked text also matches this is not a tool change.
   optPattern(toolCall.ignore, `${at}.ignore`, p);
   optPattern(toolCall.unsettled, `${at}.unsettled`, p);
+  optPattern(toolCall.putsAway, `${at}.putsAway`, p);
   optPattern(toolCall.next, `${at}.next`, p);
   if (typeof toolCall.next === 'string' && !toolCall.next.includes('(?<tool>')) {
     p.add(`${at}.next`, 'has to carry the named group (?<tool>…)');

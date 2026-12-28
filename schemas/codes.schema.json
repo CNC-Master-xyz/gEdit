@@ -187,6 +187,11 @@
           "title": "Words are data",
           "description": "true when every word of the block is an argument or a value, not a feed, speed or position (G65, G10)."
         },
+        "argumentsBehind": {
+          "$ref": "#/$defs/flag",
+          "title": "Arguments go on below",
+          "description": "true on a modal macro call that reads every block behind it as a call of its own, until a code of its group ends it (G66.1 … G67): the words of these blocks are arguments too. Only with modal and wordsAreData."
+        },
         "axisWords": {
           "title": "Axis words are",
           "description": "\"data\" when the axis words are values (G92, G52, G68), \"machine\" when they are positions in machine coordinates or a reference point (G53, G28).",
@@ -489,6 +494,11 @@
           "title": "Feed for this block only",
           "description": "true when the feed word of the block is the feed of that block only."
         },
+        "namesMainSpindle": {
+          "$ref": "#/$defs/flag",
+          "title": "Names the main spindle",
+          "description": "true when the spindle named behind the code is the main spindle from here on (#MASTER S2)."
+        },
         "shift": {
           "$ref": "#/$defs/flag",
           "title": "Shifts the coordinates",
@@ -677,6 +687,32 @@
             "required": [
               "frame"
             ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "argumentsBehind": {
+                "const": true
+              }
+            },
+            "required": [
+              "argumentsBehind"
+            ]
+          },
+          "then": {
+            "required": [
+              "modal",
+              "wordsAreData"
+            ],
+            "properties": {
+              "modal": {
+                "const": true
+              },
+              "wordsAreData": {
+                "const": true
+              }
+            }
           }
         },
         {
@@ -1301,6 +1337,13 @@
           "enum": [
             "mm",
             "inch"
+          ]
+        },
+        "unitsFor": {
+          "title": "What the units are for",
+          "description": "With \"units\" only: \"positions\" when the code leaves the units of the feed as they are (Sinumerik G70, G71).",
+          "enum": [
+            "positions"
           ]
         },
         "plane": {

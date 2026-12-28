@@ -504,6 +504,8 @@
         {
           "address": "S",
           "decimals": true,
+          "frameCloses": "1",
+          "frameZero": "zero",
           "label": "Scaling factor",
           "unit": "count"
         }
@@ -2009,6 +2011,7 @@
     },
     {
       "axisWords": "data",
+      "blockFeed": true,
       "code": "G160",
       "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
       "group": "cycle",
@@ -2080,6 +2083,7 @@
     },
     {
       "axisWords": "data",
+      "blockFeed": true,
       "code": "G161",
       "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
       "group": "cycle",
@@ -2169,6 +2173,7 @@
     },
     {
       "axisWords": "data",
+      "blockFeed": true,
       "code": "G162",
       "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
       "group": "cycle",
@@ -2258,6 +2263,7 @@
     },
     {
       "axisWords": "data",
+      "blockFeed": true,
       "code": "G163",
       "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
       "group": "cycle",
@@ -2334,6 +2340,7 @@
     },
     {
       "axisWords": "data",
+      "blockFeed": true,
       "code": "G164",
       "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
       "group": "cycle",
@@ -2414,6 +2421,7 @@
     },
     {
       "axisWords": "data",
+      "blockFeed": true,
       "code": "G165",
       "description": "Runs the active canned cycle at several points. It needs a cycle that is active and holds for this block only. P, Q, R, S, T, U and V name points to leave out, so S is no speed and T no tool here. The words are taken from a manual of the CNC 8070.",
       "group": "cycle",
@@ -3215,6 +3223,16 @@
       "frame": "open",
       "group": "scaling",
       "label": "Scaling factor",
+      "params": [
+        {
+          "address": "FACTOR",
+          "decimals": true,
+          "frameCloses": "1",
+          "frameZero": "zero",
+          "label": "Scaling factor, in the brackets",
+          "unit": "count"
+        }
+      ],
       "review": "pending"
     },
     {
@@ -3382,6 +3400,7 @@
       "description": "Makes this spindle the master: words without a spindle name, G95 and G96 are for it.",
       "group": "nonmodal",
       "label": "Master spindle",
+      "namesMainSpindle": true,
       "review": "pending"
     },
     {

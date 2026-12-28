@@ -236,6 +236,7 @@
         "U": "X",
         "W": "Z"
       },
+      "sharedSpindleWord": true,
       "spindle": "S",
       "tool": "T"
     },
