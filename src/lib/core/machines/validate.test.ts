@@ -687,7 +687,7 @@ describe('extra axes and builder codes: the clash rules (P4.43b)', () => {
     for (const dialect of ['sinumerik', 'sinumerik-mill'] as const) {
       const base = profile(dialect);
       const rows = (name: string): string[] => check(machine({ profile: dialect, params: axes(name) }), base);
-      for (const name of ['AP', 'RP', 'POS', 'POSA', 'FL', 'OVR', 'FGREF', 'LEAD', 'TILT', 'PO', 'EX', 'CPLNUM']) {
+      for (const name of ['AP', 'RP', 'POS', 'POSA', 'FL', 'OVR', 'FGREF', 'LEAD', 'TILT', 'PO', 'EX', 'NUT', 'CPLNUM']) {
         expect(rows(name), `${dialect} ${name}`).toEqual([`machines[0].params.extraAxes[0].name: "${name}" is already a word of the Sinumerik language`]);
       }
       // Every word of the list is refused, whichever rule names it first.

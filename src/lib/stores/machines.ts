@@ -535,7 +535,7 @@ export function createMachineService(deps: MachineServiceDeps): MachineService {
    * A chosen id that no longer exists, is not understood, or does not fit the document's
    * profile any more falls through to the folder and the default — with one message, because a
    * silent fallback is exactly the case where a program would be read differently than the user
-   * thinks. The same holds for the machine of a folder that cannot be used.
+   * thinks. The same holds for the machine of a folder and for a default machine that cannot be used.
    */
   function resolveChoice(
     docId: DocId,
@@ -578,9 +578,19 @@ export function createMachineService(deps: MachineServiceDeps): MachineService {
       }
     }
 
-    const fallback = defaultFor(profileId);
-    const byDefault = fallback === null ? undefined : record(fallback);
-    if (usable(byDefault) && compatible(byDefault, chain)) return { machine: byDefault, choice: 'default' };
+    for (const step of chain) {
+      const id = file.defaults[step];
+      if (typeof id !== 'string') continue;
+      const byDefault = record(id);
+      const forProfile = byDefault !== undefined && compatible(byDefault, chain);
+      if (usable(byDefault) && forProfile) return { machine: byDefault, choice: 'default' };
+      tellAboutFallback(
+        docId,
+        byDefault === undefined
+          ? t('machines.gone')
+          : t(forProfile ? 'machines.unusable' : 'machines.incompatible', { name: byDefault.name }),
+      );
+    }
     return { machine: null, choice: 'none' };
   }
 

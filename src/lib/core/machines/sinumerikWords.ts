@@ -7,8 +7,10 @@
 // `CFTCP`) or only parentheses (`AC(…)`) keeps its reading beside an axis of the same name.
 //
 // Source: Siemens SINUMERIK 840D sl/828D, NC Programming, Programming Manual (SW 4.94, 2020), at the
-// pages named below. The control refuses such a name as well: alarm 4011 of the SINUMERIK 840D sl
-// diagnostics manual says that an axis identifier must not be a keyword of the NC language.
+// pages named below. The fixed words the control refuses as well: alarm 4011 of the SINUMERIK 840D sl
+// diagnostics manual says that an axis identifier must not be a keyword of the NC language. The
+// builder can rename the addresses of p. 1283 to 1288, and sets `XH`, `YH`, `ZH` himself (p. 681 and
+// 682). gEdit cannot see that, so it keeps to the names of the manual.
 
 const WORDS: readonly string[] = [
   // Fixed addresses without an axis, p. 1279 and 1280.
@@ -24,7 +26,9 @@ const WORDS: readonly string[] = [
   'ATOL CTOL DISRP FZ ID IDS IR JR KR MOVT OTOL PHI PRIO PSI SCPARA STOLF SVC',
   // An exponent, `1.5EX3`, p. 1255.
   'EX',
-  // The end point of the direction vectors on a cone, p. 681.
+  // The opening angle of a taper, p. 679 to 681.
+  'NUT',
+  // The second contact point of the tool, p. 681 and 682.
   'XH YH ZH',
   // The generic coupling, p. 1246 to 1248.
   'CPBC CPDEF CPDEL CPFMOF CPFMON CPFMSON CPFPOS CPFRS CPLA CPLCTID CPLDEF CPLDEL CPLDEN CPLINSC CPLINTR CPLNUM',
