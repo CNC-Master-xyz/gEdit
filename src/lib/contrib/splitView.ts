@@ -12,11 +12,10 @@
 // keyboard, and P4g's user keys can bind them (Phase 4 plan §5 P4e decision 13). The split commands
 // are not offered while the channel view is open (decision 12): the two views exclude each other.
 
-import Columns2 from 'lucide-svelte/icons/columns-2';
-import PanelLeftClose from 'lucide-svelte/icons/panel-left-close';
-import Rows2 from 'lucide-svelte/icons/rows-2';
+import Columns2 from '@lucide/svelte/icons/columns-2';
+import PanelLeftClose from '@lucide/svelte/icons/panel-left-close';
+import Rows2 from '@lucide/svelte/icons/rows-2';
 import { get } from 'svelte/store';
-import { asIcon } from '$lib/app/icons';
 import { channelPanes } from '$lib/monaco/channelPanes';
 import { editor } from '$lib/monaco/editorService';
 import { pages } from '$lib/stores/pages';
@@ -80,7 +79,7 @@ export default {
       id: 'view.splitEditor',
       title: 'splitView.split',
       category: 'splitView.category',
-      icon: asIcon(Columns2),
+      icon: Columns2,
       global: true,
       enabled: (c) => canSplit(c, 'side-by-side'),
       run: () => split('side-by-side'),
@@ -89,7 +88,7 @@ export default {
       id: 'view.splitEditorDown',
       title: 'splitView.splitDown',
       category: 'splitView.category',
-      icon: asIcon(Rows2),
+      icon: Rows2,
       global: true,
       enabled: (c) => canSplit(c, 'stacked'),
       run: () => split('stacked'),
@@ -98,7 +97,7 @@ export default {
       id: 'view.closeSplit',
       title: 'splitView.close',
       category: 'splitView.category',
-      icon: asIcon(PanelLeftClose),
+      icon: PanelLeftClose,
       global: true,
       enabled: (c) => !c.compareOpen && hasPanes(),
       run: () => closeSplit(),

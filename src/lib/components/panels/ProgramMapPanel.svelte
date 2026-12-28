@@ -40,16 +40,16 @@
 
 <script lang="ts">
   import { onMount } from 'svelte';
-  import CirclePause from 'lucide-svelte/icons/circle-pause';
-  import CornerDownRight from 'lucide-svelte/icons/corner-down-right';
-  import FileCode from 'lucide-svelte/icons/file-code';
-  import Flag from 'lucide-svelte/icons/flag';
-  import Columns2 from 'lucide-svelte/icons/columns-2';
-  import Hourglass from 'lucide-svelte/icons/hourglass';
-  import Heading from 'lucide-svelte/icons/heading';
-  import MessageSquare from 'lucide-svelte/icons/message-square';
-  import Tag from 'lucide-svelte/icons/tag';
-  import Wrench from 'lucide-svelte/icons/wrench';
+  import CirclePause from '@lucide/svelte/icons/circle-pause';
+  import CornerDownRight from '@lucide/svelte/icons/corner-down-right';
+  import FileCode from '@lucide/svelte/icons/file-code';
+  import Flag from '@lucide/svelte/icons/flag';
+  import Columns2 from '@lucide/svelte/icons/columns-2';
+  import Hourglass from '@lucide/svelte/icons/hourglass';
+  import Heading from '@lucide/svelte/icons/heading';
+  import MessageSquare from '@lucide/svelte/icons/message-square';
+  import Tag from '@lucide/svelte/icons/tag';
+  import Wrench from '@lucide/svelte/icons/wrench';
   import { outline } from '$lib/app/outlineService';
   import { editor } from '$lib/monaco/editorService';
   import { docs } from '$lib/stores/documents';

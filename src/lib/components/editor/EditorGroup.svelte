@@ -15,7 +15,7 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import X from 'lucide-svelte/icons/x';
+  import X from '@lucide/svelte/icons/x';
   import { channelPanes } from '$lib/monaco/channelPanes';
   import { editor } from '$lib/monaco/editorService';
   import { docs } from '$lib/stores/documents';

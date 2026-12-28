@@ -5,13 +5,12 @@
 // The commands are on while a document is open; what is missing (a selection, a result, a card) is
 // said by the service, in words.
 
-import Crosshair from 'lucide-svelte/icons/crosshair';
-import Equal from 'lucide-svelte/icons/equal';
-import Replace from 'lucide-svelte/icons/replace';
-import Send from 'lucide-svelte/icons/send';
-import TextCursorInput from 'lucide-svelte/icons/text-cursor-input';
+import Crosshair from '@lucide/svelte/icons/crosshair';
+import Equal from '@lucide/svelte/icons/equal';
+import Replace from '@lucide/svelte/icons/replace';
+import Send from '@lucide/svelte/icons/send';
+import TextCursorInput from '@lucide/svelte/icons/text-cursor-input';
 import { calculatorLink } from '$lib/app/calculatorLink';
-import { asIcon } from '$lib/app/icons';
 import type { CommandContext, Contribution } from '$lib/app/types';
 
 const documentOpen = (c: CommandContext): boolean => c.activeDocId !== null;
@@ -23,7 +22,7 @@ export default {
       id: 'calculator.sendSelection',
       title: 'calculatorLink.command.sendSelection',
       category: 'calculator.category',
-      icon: asIcon(Send),
+      icon: Send,
       // After Monaco's own Cut, Copy and Paste group ('9_cutcopypaste').
       contextMenu: { group: '9_gedit_calculator', order: 1 },
       enabled: documentOpen,
@@ -33,7 +32,7 @@ export default {
       id: 'calculator.insertResult',
       title: 'calculatorLink.command.insertResult',
       category: 'calculator.category',
-      icon: asIcon(TextCursorInput),
+      icon: TextCursorInput,
       enabled: documentOpen,
       run: () => void calculatorLink.insert(),
     },
@@ -41,7 +40,7 @@ export default {
       id: 'calculator.replaceSelection',
       title: 'calculatorLink.command.replaceSelection',
       category: 'calculator.category',
-      icon: asIcon(Replace),
+      icon: Replace,
       enabled: documentOpen,
       run: () => void calculatorLink.replace(),
     },
@@ -49,7 +48,7 @@ export default {
       id: 'calculator.calculateSelection',
       title: 'calculatorLink.command.calculateSelection',
       category: 'calculator.category',
-      icon: asIcon(Equal),
+      icon: Equal,
       enabled: documentOpen,
       run: () => void calculatorLink.calculateSelection(),
     },
@@ -57,7 +56,7 @@ export default {
       id: 'calculator.useState',
       title: 'calculatorLink.command.useState',
       category: 'calculator.category',
-      icon: asIcon(Crosshair),
+      icon: Crosshair,
       enabled: documentOpen,
       run: () => void calculatorLink.useState(),
     },
