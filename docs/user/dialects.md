@@ -811,7 +811,8 @@ not notice is under [Brother: check these by hand](#brother-check-these-by-hand)
 | Expand Drilling Cycles at a block that a jump, a call or a skipped block can reach, where the ways differ | Refused until the program writes the level again |
 | `G53` under `G91` (a distance) | Rotate and Mirror refuse |
 | A drilling cycle after `G12`, `G13`, `G133`, `G134`, `G173` or `G183` | gEdit does not know the depth where the tool stands then |
-| Hole patterns `G36` to `G39` | Translate moves them; Rotate and Mirror refuse. The position after them is unknown |
+| Hole patterns `G36` to `G39` | Translate moves them; Rotate and Mirror refuse. For the commands that change the program the position after them is unknown |
+| Hole patterns in the reports | Extents counts every hole with the depth of the stored cycle, and the Backplot draws `G36` to `G38`; it lists `G39`, because the order of its holes is not known. A pattern with a variable, under `G91` or under a rotation is "not resolved". Statistics and Time does not estimate a pattern |
 | Corner and slot measuring `G121`, `G122`, `G123`, `G129` | Translate, Rotate and Mirror refuse |
 | `G120` other than zero | Translate in X or Y and Rotate refuse |
 | `G102`, `G103`, `G202`, `G203` (arcs on another plane, until `G0` to `G3`) | Changes to them are refused, the position is unknown afterwards |
@@ -835,8 +836,6 @@ them.
 
 **A report can be wrong or incomplete.**
 
-- **Extents** takes no notice of the depth and the later holes of hole patterns (`G36` to `G39`
-  after `K0`), and it counts axis words in an `M98` block although the control ignores them.
 - **Check Program** warns after a tool change under `M142` that the spindle was not started,
   although the change does not stop the turning spindle.
 - **Alarms Check Program does not report:** some codes under scaling, mirroring or rotation

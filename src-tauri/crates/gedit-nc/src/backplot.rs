@@ -392,7 +392,20 @@ impl<'a, 'o> Walk<'a, 'o> {
 
     // -- one line -----------------------------------------------------------------
 
+    /// One line of the program. A hole pattern is drawn as its holes where their order is known;
+    /// any other is listed as a cycle without a description of its moves.
     fn line(&mut self, text: &str, number: i64) {
+        match self.walker.pattern(text, self.state) {
+            Some(pattern) if pattern.ordered => {
+                for line in &pattern.lines {
+                    self.block_line(line, number);
+                }
+            }
+            _ => self.block_line(text, number),
+        }
+    }
+
+    fn block_line(&mut self, text: &str, number: i64) {
         let walked = self.walker.line(text, number, self.state.take(), true);
         self.state = Some(walked.state);
         let (step, holes, refusals) = (walked.step, walked.holes, walked.refusals);

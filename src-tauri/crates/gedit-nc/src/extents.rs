@@ -874,7 +874,28 @@ impl<'a> Extents<'a> {
 
     // -- one line -------------------------------------------------------------
 
+    /// One line of the program; a hole pattern as its holes ([`PathWalker::pattern`]).
     fn line(
+        &mut self,
+        text: &str,
+        number: i64,
+        state: Option<LineState>,
+        record: bool,
+    ) -> LineState {
+        let Some(pattern) = self.walker.pattern(text, state) else {
+            return self.block_line(text, number, state, record);
+        };
+        let mut state = state.unwrap_or_default();
+        for line in &pattern.lines {
+            state = self.block_line(line, number, Some(state), record);
+        }
+        if !pattern.ordered {
+            self.walker.lose_position(number);
+        }
+        state
+    }
+
+    fn block_line(
         &mut self,
         text: &str,
         number: i64,

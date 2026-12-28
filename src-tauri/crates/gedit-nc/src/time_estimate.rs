@@ -16,10 +16,12 @@
 
 #![allow(clippy::too_many_arguments)]
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::f64::consts::PI;
 use std::rc::Rc;
 
+use crate::brother_blocks;
 use crate::code_entry::{CodeEntries, Sets};
 use crate::cycles::{self, CycleRefusal, Hole, HoleMove, PeckValues};
 use crate::decimal::{Context, Decimal, Rounding};
@@ -706,6 +708,8 @@ struct Walk<'a, 'p> {
     rapid_read_straight: Option<i64>,
     dwell_increment: Option<(Option<Decimal>, String)>,
     report_units: String,
+    /// The program is for the control of [`brother_blocks`].
+    brother: bool,
     /// `S` is in 1/min until the program says otherwise ([`RPM_UNTIL_WRITTEN`]).
     rpm_until_written: bool,
     /// There, why the number of the last `S` is no speed in 1/min; it holds until an `S` that is.
@@ -786,6 +790,7 @@ impl<'a, 'p> Walk<'a, 'p> {
             rapid_read_straight: None,
             dwell_increment: None,
             report_units: "mm".to_string(),
+            brother: brother_blocks::applies(profile),
             rpm_until_written: profile
                 .get("id")
                 .as_str()
@@ -804,6 +809,15 @@ impl<'a, 'p> Walk<'a, 'p> {
 
     // -- lines ------------------------------------------------------------------
 
+    /// The line without the words the control does not move by ([`brother_blocks`]).
+    fn as_run<'t>(&self, text: &'t str, state: Option<LineState>) -> Cow<'t, str> {
+        if self.brother {
+            brother_blocks::without_call_axes(text, self.cp, state)
+        } else {
+            Cow::Borrowed(text)
+        }
+    }
+
     fn walk(
         &mut self,
         preceding: &[impl AsRef<str>],
@@ -814,7 +828,8 @@ impl<'a, 'p> Walk<'a, 'p> {
         let first = numbers.first().copied().unwrap_or(1) - preceding.len() as i64;
         for (offset, text) in preceding.iter().enumerate() {
             let text = text.as_ref();
-            let (next, step) = self.tracker.line(text, first + offset as i64, state, false);
+            let run = self.as_run(text, state);
+            let (next, step) = self.tracker.line(&run, first + offset as i64, state, false);
             state = Some(next);
             let pecks = self.pecks_for(&step);
             let (holes, refusals) =
@@ -826,7 +841,8 @@ impl<'a, 'p> Walk<'a, 'p> {
         }
         for (text, &number) in lines.iter().zip(numbers) {
             let text = text.as_ref();
-            let (next, step) = self.tracker.line(text, number, state, true);
+            let run = self.as_run(text, state);
+            let (next, step) = self.tracker.line(&run, number, state, true);
             state = Some(next);
             let pecks = self.pecks_for(&step);
             let (holes, refusals) =
