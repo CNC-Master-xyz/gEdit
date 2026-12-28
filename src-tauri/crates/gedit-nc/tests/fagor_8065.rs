@@ -451,7 +451,12 @@ fn the_fixture_programs_have_no_findings() {
         let path = entry.expect("an entry").path();
         let text = std::fs::read_to_string(&path).expect("a program");
         let lines: Vec<&str> = text.lines().collect();
-        assert_eq!(findings(&[], &lines), Vec::<String>::new(), "{path:?}");
+        // This one calls parts it does not have, for the words in their names.
+        let missing = match path.ends_with("f08-words.nc") {
+            true => vec![format!("10: {}", no_part("T7_M6"))],
+            false => Vec::new(),
+        };
+        assert_eq!(findings(&[], &lines), missing, "{path:?}");
         read += 1;
     }
     assert_eq!(read, 8);
@@ -769,4 +774,195 @@ fn a_named_spindle_that_is_stopped_is_a_stopped_spindle() {
     ] {
         assert!(cut(running).is_empty(), "{running:?}: {:?}", cut(running));
     }
+}
+
+// -- what is not read where it runs (5d-50) ------------------------------------
+
+fn no_part(name: &str) -> String {
+    format!(
+        "LL {name}: no part %L {name} in this file. LL finds a part of the same file only; the \
+         control stops here with an error"
+    )
+}
+
+/// 8065 programming manual p. 215-221; error 1160 (error manual p. 30).
+#[test]
+fn a_part_that_is_not_in_the_file_is_an_error() {
+    let program = |call: &str| -> Vec<String> {
+        let lines = [
+            "%L SLOT",
+            "G1 X1 F100",
+            "M17",
+            "%L SUB2",
+            "#RET",
+            "%MAIN",
+            call,
+            "M30",
+        ];
+        findings(&[], &lines)
+    };
+    for (call, name) in [
+        ("LL POCKET", "POCKET"),
+        ("N10 LL POCKET", "POCKET"),
+        ("/N10 LL MAIN", "MAIN"),
+    ] {
+        assert_eq!(program(call), [format!("7: {}", no_part(name))], "{call}");
+    }
+    for call in [
+        "LL SLOT",
+        "LL slot",
+        "LL SUB2.NC",
+        // A file may have the name.
+        "#CALL POCKET",
+        "#PCALL POCKET A1",
+        "#MCALL POCKET",
+        "L POCKET",
+        // A folder, or a name in a parameter.
+        "LL C:\\PRG\\POCKET.NC",
+        "LL P5",
+        "; LL POCKET",
+        "#MSG [\"LL POCKET\"]",
+    ] {
+        assert_eq!(program(call), Vec::<String>::new(), "{call}");
+    }
+    // Below the main program, and a file without a head: a part of a program.
+    let below = ["%MAIN", "LL SLOT", "M30", "%L SLOT", "M17"];
+    assert_eq!(findings(&[], &below), Vec::<String>::new());
+    assert_eq!(findings(&[], &["LL SLOT", "M30"]), Vec::<String>::new());
+    // A selection does not show the parts of the file.
+    assert_eq!(findings(&["%MAIN"], &["LL SLOT"]), Vec::<String>::new());
+}
+
+/// A stopped spindle, one of the lines in `runs`, and a cut.
+fn cut_behind(parts: &[&str], runs: &str) -> Vec<String> {
+    let main = [
+        "%MAIN",
+        "T1 M6",
+        "S1000 M3",
+        "G1 X1 F100",
+        "M5",
+        runs,
+        "G1 X2 F100",
+        "M30",
+    ];
+    findings(&[], &[parts, &main].concat())
+}
+
+#[test]
+fn the_state_behind_a_call_a_stored_text_or_the_turret_is_not_known() {
+    let stopped = ["7: G1 X2 F100: a cut while the spindle is stopped (M5 on line 5)"];
+    assert_eq!(cut_behind(&[], "G0 Z100"), stopped);
+    // `S1000 M3` can stand in each of them.
+    for runs in [
+        "\"START\"",
+        "L START.NC",
+        "#CALL START",
+        "#PCALL START A1",
+        "#EXEC [\"START.NC\"]",
+        "#ROTATEMZ1 P5",
+        "#ROTATEMZ1 +3",
+    ] {
+        assert_eq!(cut_behind(&[], runs), Vec::<String>::new(), "{runs}");
+    }
+    // A part of the file is read: one that starts the spindle, and one that only moves.
+    let start = ["%L START", "S1000 M3", "M17"];
+    assert_eq!(cut_behind(&start, "LL START"), Vec::<String>::new());
+    assert_eq!(cut_behind(&start, "#CALL START"), Vec::<String>::new());
+    let moves = ["%L UP", "G0 Z100 M9", "M17"];
+    let stopped = ["10: G1 X2 F100: a cut while the spindle is stopped (M5 on line 8)"];
+    assert_eq!(cut_behind(&moves, "LL UP"), stopped);
+    // It may leave a rapid move in force.
+    let mut main = vec!["%L UP", "G0 Z100", "M17", "%MAIN", "S1000 M3", "G1 X1 F100"];
+    main.extend(["M5", "LL UP", "X2", "M30"]);
+    assert_eq!(findings(&[], &main), Vec::<String>::new());
+    main[7] = "G4 K1";
+    assert_eq!(findings(&[], &main).len(), 1);
+    // The next code of the program is known again.
+    let known = ["%MAIN", "S1000 M3", "\"X\"", "M5", "G1 X2 F100", "M30"];
+    assert_eq!(findings(&[], &known).len(), 1);
+}
+
+#[test]
+fn an_end_in_a_stored_text_or_a_called_part_is_no_missing_end() {
+    let part = |last: &str| {
+        let lines = [
+            "%L END",
+            "M30",
+            "%L UP",
+            "G0 Z100",
+            "M17",
+            "%L SLOT",
+            "G1 X1 F100",
+            last,
+            "%MAIN",
+            "M30",
+        ];
+        findings(&[], &lines)
+    };
+    for last in ["\"END\"", "LL END", "L END.NC", "#CALL END"] {
+        assert_eq!(part(last), Vec::<String>::new(), "{last}");
+    }
+    for last in ["G0 Z100", "LL UP", "#ROTATEMZ1 P5"] {
+        let found = part(last);
+        assert_eq!(found.len(), 1, "{last}: {found:?}");
+        assert!(found[0].contains("has no end code"), "{found:?}");
+    }
+    // The text of this file is read: it ends nothing.
+    let text = ["%L A", "#DEF \"UP\"=\"G0 Z100\"", "\"UP\"", "%MAIN", "M30"];
+    assert_eq!(findings(&[], &text).len(), 1);
+}
+
+/// The warnings of the tool list as `line: message`.
+fn list_says(above: &[&str], program: &[&str]) -> Vec<String> {
+    let answer = answer("tool_list", "{}", above, program);
+    let rows = answer.get("findings").items().iter();
+    rows.map(|row| {
+        let Json::Int(line) = row.get("line") else {
+            panic!("a row without a line");
+        };
+        format!("{line}: {}", row.get("message").as_str().unwrap_or(""))
+    })
+    .collect()
+}
+
+#[test]
+fn the_tool_list_says_where_it_does_not_follow_the_program() {
+    let row = |line: i64, what: &str| {
+        format!(
+            "{line}: {what}. The list reads each line where it stands and does not follow stored \
+             texts, called parts and the turret: a tool can be missing here, and a feed or a speed \
+             can stand with another tool."
+        )
+    };
+    let main = |runs: &str| list_says(&[], &["%MAIN", "T1 M6", runs, "S1000 M3", "M30"]);
+    for runs in ["\"NEXT\"", "#ROTATEMZ1 P5"] {
+        assert_eq!(main(runs), [row(3, &format!("{runs} can change the tool"))]);
+    }
+    // A file is no part of this program, on this control as on every other one.
+    for runs in ["L NEXT.NC", "#CALL NEXT", "LL NEXT", "G0 Z100"] {
+        assert_eq!(main(runs), Vec::<String>::new(), "{runs}");
+    }
+    let program = [
+        "%L UP",
+        "G0 Z100",
+        "M17",
+        "%L CHANGE",
+        "T2 M6",
+        "M17",
+        "%MAIN",
+        "#DEF \"HOME\"=\"G0 Z200\" \"COOL\"=\"M8\" \"NEXT\"=\"T3 M6\"",
+        "T1 M6",
+        "\"HOME\"",
+        "\"COOL\"",
+        "LL UP",
+        "LL CHANGE",
+        "\"NEXT\"",
+        "#ROTATEMZ1 P5",
+        "M30",
+    ];
+    let said = row(13, "LL CHANGE can change the tool, and so can 2 more lines");
+    assert_eq!(list_says(&[], &program), [said]);
+    // Only the lines of the selection.
+    let said = row(14, "\"NEXT\" can change the tool, and so can 1 more line");
+    assert_eq!(list_says(&program[..13], &program[13..]), [said]);
 }

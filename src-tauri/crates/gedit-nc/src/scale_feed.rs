@@ -2460,6 +2460,9 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         Ok(setup) => setup,
         Err(outcome) => return outcome,
     };
+    if let Some(refused) = setup.unclosed_refusal("") {
+        return Outcome::ok(&refused);
+    }
     let (profile, codes, params, scope) =
         (setup.profile, &setup.codes, &setup.params, &setup.scope);
     let mut reading = Reading::new(context, profile, codes);
@@ -2483,5 +2486,6 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         .iter()
         .map(Finding::to_json)
         .collect();
-    Outcome::ok(&script::envelope(&text, Some(&message), Some(&listed)))
+    let payload = script::envelope(&text, Some(&message), Some(&listed));
+    Outcome::ok(&run::say_open_ahead(setup.unclosed_data(), lines, payload))
 }

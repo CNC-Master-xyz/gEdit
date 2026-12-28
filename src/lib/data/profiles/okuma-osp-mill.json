@@ -52,6 +52,7 @@
     "variables": "VC\\d+",
     "systemVariables": "V[ABD-Z][A-Z0-9]{2,3}",
     "extendedAddresses": "FA|FB|RS|AG|PN|[DH][ABC]",
+    "longAddresses": [],
     "continuationStart": "^[ \\t]*(?:&|\\$(?![^\\r\\n]*%))",
     "keywords": [
       "GOTO", "IF", "CALL", "RTS", "MODIN", "MODOUT", "CALIN", "CALOUT", "PREG", "PSELECT", "VSET", "END",

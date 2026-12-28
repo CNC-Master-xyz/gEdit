@@ -1,16 +1,17 @@
 {
   "codes": "heidenhain",
   "machine": {
-    "choice": "none",
-    "id": null,
-    "name": null,
+    "choice": "document",
+    "id": "review",
+    "name": "review",
     "params": {
       "diameter": null,
-      "feedInchStep": "0.1",
       "modalInitial": {},
       "numberInput": null,
       "units": "mm",
-      "variants": {}
+      "variants": {
+        "mCodes": "4"
+      }
     },
     "source": {
       "diameter": "profile",
@@ -19,7 +20,9 @@
       },
       "numberInput": "profile",
       "units": "profile",
-      "variants": {}
+      "variants": {
+        "mCodes": "machine"
+      }
     }
   },
   "profile": {
@@ -45,7 +48,6 @@
         "W"
       ],
       "feed": "F",
-      "feedInchStep": "0.1",
       "feedUnitWords": {
         "FU": "per-rev",
         "FZ": "per-tooth"
@@ -109,6 +111,30 @@
     },
     "grammar": "klartext",
     "id": "heidenhain-klartext",
+    "machineParams": {
+      "variants": [
+        {
+          "choices": [
+            {
+              "label": "Four: TNC 640 and TNC 620 with newer software, TNC 128 (default, verify)",
+              "value": "4"
+            },
+            {
+              "label": "Two: iTNC 530, TNC 426 and 430, TNC 320, older TNC 620 and TNC 640",
+              "overlay": {
+                "syntax": {
+                  "maxMCodes": 2
+                }
+              },
+              "value": "2"
+            }
+          ],
+          "default": "4",
+          "id": "mCodes",
+          "label": "M functions in one block"
+        }
+      ]
+    },
     "machineType": "mill",
     "modal": {
       "initial": {
@@ -202,12 +228,11 @@
         "CYCL\\s+DEF\\s+9\\.1\\s+(?<text>[A-Z][A-Z.\\-]*)(?=\\s*[+-]?\\d)",
         "(?:BEGIN|END)\\s+PGM\\s+(?<text>[^\\s;](?:[^;]*?[^\\s;])?)(?=\\s+(?:MM|INCH)\\s*(?:;|$))",
         "(?:BEGIN|END)\\s+PGM\\s+(?<text>[^\\s;]+)(?=\\s*$)",
-        "CYCL\\s+DEF\\s+12\\.1\\s+PGM\\s+(?<text>[^\\s;~](?:[^;~]*?[^\\s;~])?)(?=\\s*(?:[;~]|$))",
+        "CYCL\\s+DEF\\s+12\\.1\\s+PGM\\s+(?<text>[^\\s;~]+)",
         "FN\\s*16\\s*:\\s*(?<text>[^\\s;](?:[^;]*?[^\\s;])?)(?=\\s*(?:;|$))",
-        "CALL\\s+PGM\\s+(?<text>[^\\s;~\"](?:[^;~\"]*?[^\\s;~\"])?)(?=\\s*(?:[;~]|$))",
-        "SEL\\s+PGM\\s+(?<text>[^\\s;~\"](?:[^;~\"]*?[^\\s;~\"])?)(?=\\s*(?:[;~]|$))",
-        "SEL\\s+(?:CYCLE|TABLE|PATTERN|CORR-TABLE)\\s+(?<text>[^\\s;~\"](?:[^;~\"]*?[^\\s;~\"])?)(?=\\s*(?:[;~]|$))",
-        "SEL\\s+CORR-TABLE\\s+(?<text>[^\\s;~\"]+)",
+        "CALL\\s+PGM\\s+(?<text>[^\\s;~\"]+)",
+        "SEL\\s+PGM\\s+(?<text>[^\\s;~\"]+)",
+        "SEL\\s+(?:CYCLE|TABLE|PATTERN|CORR-TABLE)\\s+(?<text>[^\\s;~\"]+)",
         "FUNCTION\\s+FILE\\s+(?:COPY|MOVE|DELETE)\\s+(?<text>[^\\s;](?:[^;]*?[^\\s;])?)(?=\\s*(?:;|$))"
       ],
       "incrementalPrefix": "I",
@@ -287,6 +312,7 @@
         "MM",
         "INCH"
       ],
+      "maxMCodes": 4,
       "sectionHeading": "^\\s*(?:/\\s*)?\\d+\\s+(?:/\\s*)?\\*",
       "strings": true,
       "symbolAddresses": [

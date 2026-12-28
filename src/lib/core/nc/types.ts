@@ -247,6 +247,12 @@ export interface ModalState {
    * under a modal call). A `'define'` block runs nothing, so its `cycle` is `null`.
    */
   block: { cycle: string | null; pitchFeed: boolean; speedLimit: boolean; fNotFeed: boolean; toolChange: boolean };
+  /**
+   * Rule 18: the line stands in a data entry (Fanuc `G10 L52` … `G11`, the end line included)
+   * and this is the code that opened it (`'G10'`). Its words are values the control stores,
+   * so nothing else of the state is of this line. Absent on every other line.
+   */
+  dataEntry?: string;
 }
 
 /** What `blockNumberOf` returns; `text` is the number as written, without the prefix. */

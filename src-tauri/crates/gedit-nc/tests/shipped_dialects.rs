@@ -186,7 +186,13 @@ fn mirror_at_45(dialect: &str, program: &[&str], selection: Option<(usize, usize
 #[test]
 fn a_cycle_after_a_subprogram_call_is_not_expanded_from_the_positions_before_it() {
     // The message of `G65` is the one every call gets.
-    for call in ["G65 P100", "M98 P100", "M98 P20100"] {
+    for call in [
+        "G65 P100",
+        "M98 P100",
+        "M98 P20100",
+        "M198 P100",
+        "M198 <PART>",
+    ] {
         let program = [
             "G90 G21 G17 G54",
             "G0 X0. Y0. Z50.",

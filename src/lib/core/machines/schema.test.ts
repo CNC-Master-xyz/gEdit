@@ -172,7 +172,7 @@ const CASES: Case[] = [
   { name: 'notes that are a number', rule: 'schema', patch: (f) => void (rec(f, 'mill-plain').notes = 5) },
   // validateMachine
   { name: 'a profile that is not loaded', rule: 'profile-exists', patch: (f) => void (rec(f, 'mill-plain').profile = 'my-mill') },
-  { name: 'a profile without machine parameters', rule: 'machine-offers', patch: (f) => void (rec(f, 'mill-plain').profile = 'heidenhain-klartext') },
+  { name: 'a profile without machine parameters', rule: 'machine-offers', patch: (f) => void (rec(f, 'mill-plain').profile = 'fagor-8065') },
   { name: 'a reading that does not exist', rule: 'schema', patch: (f) => void (ni(f).mode = 'inches') },
   { name: 'no metric increment', rule: 'schema', patch: (f) => void delete ni(f).incrementMm },
   { name: 'a metric increment of zero', rule: 'schema', patch: (f) => void (ni(f).incrementMm = '0.000') },
@@ -241,6 +241,8 @@ const CASES: Case[] = [
   { name: 'a section end outside the pattern language', rule: 'pattern-subset', patch: (f) => void (ch(okuma(f)).sectionEnd = '\\p{L}') },
   { name: 'a section end that can take very long', rule: 'pattern-shape', patch: (f) => void (ch(okuma(f)).sectionEnd = '(a+)+$') },
   { name: 'a section start of 1001 characters', rule: 'schema', patch: (f) => void (ch(okuma(f)).sectionStart = `G${'1'.repeat(1000)}`) },
+  { name: 'section lines take no number: "yes"', rule: 'schema', patch: (f) => void (ch(okuma(f)).sectionLinesUnnumbered = 'yes') },
+  { name: 'one program per channel with unnumbered section lines', rule: 'schema', patch: (f) => void (ch(lathe(f)).sectionLinesUnnumbered = true) },
   { name: 'a section separator of two characters', rule: 'schema', patch: (f) => void (ch(okuma(f)).sectionSeparator = '//') },
   { name: 'a section separator that is a letter', rule: 'schema', patch: (f) => void (ch(okuma(f)).sectionSeparator = 'x') },
   { name: 'a file name pattern without the stem', rule: 'schema', patch: (f) => void (ch(lathe(f)).fileName = '^.+_(?<channel>\\d)$') },

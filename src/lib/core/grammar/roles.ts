@@ -11,9 +11,9 @@
 // no two roles in a theme share a value. Changing a colour without re-running that test is
 // how an unreadable token gets shipped.
 //
-// `tool` and `comment` are the two values `src/app.css` already uses for the program map
-// (`--nc-tool`, `--nc-comment`); they are kept in step on purpose, so the same code reads
-// the same colour in the editor and in the panel.
+// `tool` and `comment` are also the colours of the program map: `app/theme.ts` writes them
+// to `--nc-tool` and `--nc-comment` for the current theme, so the same code reads the same
+// colour in the editor and in the panel.
 
 /** What a token means. The theme colours roles, not dialect-specific token names. */
 export type Role =
@@ -102,10 +102,10 @@ export const ROLE_COLORS: { dark: Record<Role, string>; light: Record<Role, stri
     arcCenter: '#56cfe1',
     feed: '#bb50f1', // violet, never the brand orange (see roles.test.ts, tokens.test.ts)
     spindle: '#e6dc78',
-    tool: '#dcb67a', // --nc-tool
+    tool: '#dcb67a',
     variable: '#b3a0ff',
     keyword: '#d69bdb',
-    comment: '#10b981', // --nc-comment
+    comment: '#10b981',
     section: '#dfc7f5',
     programMarker: '#e06c75',
     number: '#b5cea8',
@@ -122,10 +122,10 @@ export const ROLE_COLORS: { dark: Record<Role, string>; light: Record<Role, stri
     arcCenter: '#0a6a75',
     feed: '#9513ec', // violet, never the brand orange
     spindle: '#6b6100',
-    tool: '#8a5300', // --nc-tool
+    tool: '#8a5300',
     variable: '#5b3fd3',
     keyword: '#8b2fa8',
-    comment: '#0e7a43', // --nc-comment
+    comment: '#0e7a43',
     section: '#4a4a8f',
     programMarker: '#a01b2b',
     number: '#2b6a17',

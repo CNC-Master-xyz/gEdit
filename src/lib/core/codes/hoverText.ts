@@ -50,7 +50,7 @@ import { parseNumber } from '$lib/core/nc/numbers';
 import { readingsOf, valueOf } from '$lib/core/machines/numbers';
 import { axisWordsOf, isAssignmentWord, lookupCode, lookupWord, normalizeCode } from './lookup';
 import { cycleBlockOf, declaresBlocks, paramOfBlock, paramsOfBlock, type CycleBlock } from './blocks';
-import { inspectBlock, splitFeedKeyword, type InspectInput, type InspectView, type InspectedCycle } from './inspect';
+import { inspectBlock, isDataWord, splitFeedKeyword, type InspectInput, type InspectView, type InspectedCycle } from './inspect';
 import {
   blockEntries,
   entriesFor,
@@ -350,6 +350,14 @@ export function hoverAt(
 ): HoverInfo | null {
   const token = hoverTarget(line, offset, cp, db, prev);
   if (!token) return null;
+  const after = o.context?.after ?? null;
+  if (after !== null) {
+    const { tokens } = tokenizeLine(line, cp, prev);
+    if (isDataWord(token, tokens, after, { cp, db })) {
+      const text = t('assistant.context.dataEntry', { code: after.dataEntry ?? '' });
+      return { markdown: heading(token.text, text), start: token.start, end: token.end };
+    }
+  }
   const lookup = lookupFor(db, token);
   const owner = ownerOfWord(line, offset, cp, db, prev);
   const o2: HoverOptions = {

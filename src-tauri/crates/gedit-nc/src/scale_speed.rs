@@ -2066,6 +2066,9 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         Ok(setup) => setup,
         Err(outcome) => return outcome,
     };
+    if let Some(refused) = setup.unclosed_refusal("") {
+        return Outcome::ok(&refused);
+    }
     let scope = &setup.scope;
     let below = run::following_lines(context);
     let program = run::whole_program(context, scope, lines, below.as_deref());
@@ -2082,11 +2085,12 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
                 .iter()
                 .map(Finding::to_json)
                 .collect();
-            Outcome::ok(&script::envelope(
+            let payload = script::envelope(
                 &text,
                 Some(&summary(&counts, &findings, &setup.params)),
                 Some(&listed),
-            ))
+            );
+            Outcome::ok(&run::say_open_ahead(setup.unclosed_data(), lines, payload))
         }
         Err(error) => Outcome::refused(&format!("{}: {}", SCRIPT, error)),
     }

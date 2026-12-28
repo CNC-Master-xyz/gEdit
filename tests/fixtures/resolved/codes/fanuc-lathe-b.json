@@ -254,22 +254,43 @@
       "review": "pending"
     },
     {
+      "alone": true,
       "code": "G5",
-      "description": "Switches the look-ahead contour control for fast, accurate machining of many short blocks on with P10000 and off again with P0. Write it in a block of its own.",
+      "description": "Switches the look-ahead contour control for fast, accurate machining of many short blocks on with P10000 and off again with P0. Write it in a block of its own. An F beside it has to stand under feed per minute (G94; G98 on a lathe with G-code system A), or the control stops with an alarm. Older machines with the options for it use G5 for more: P10001 to P10999 run a stored high-speed cycle, and G5 alone, or P1 to P0, takes the moves from a computer.",
       "group": "nonmodal",
       "label": "AI contour control, on and off",
       "params": [
         {
           "address": "P",
-          "label": "Mode: 10000 on, 0 off",
-          "required": true
+          "label": "Mode: 10000 on, 0 off; 10001 to 10999 runs a stored high-speed cycle"
+        },
+        {
+          "address": "R",
+          "label": "Machining level from 1 to 10; may be left out",
+          "max": 10,
+          "min": 1,
+          "unit": "count"
+        },
+        {
+          "address": "F",
+          "label": "Speed the acceleration is worked out for; it is also the feed from here on",
+          "unit": "feed"
+        },
+        {
+          "address": "L",
+          "label": "How often the stored high-speed cycle runs, 1 to 999",
+          "max": 999,
+          "min": 1,
+          "unit": "count"
         }
-      ]
+      ],
+      "review": "pending"
     },
     {
+      "alone": true,
       "axisWords": "data",
       "code": "G5.1",
-      "description": "Q chooses a high-speed mode: 1 contour control with look-ahead, 2 smoothing interpolation, 3 nano smoothing, 0 ends the mode. Write it in a block of its own. Axis words in the block, such as X0 Y0 Z0, only name the axes the mode applies to; nothing moves.",
+      "description": "Q chooses a high-speed mode: 1 contour control with look-ahead, 2 smoothing interpolation, 3 nano smoothing, 0 ends the mode. Write it in a block of its own. An F beside Q1 has to stand under feed per minute (G94; G98 on a lathe with G-code system A), or the control stops with an alarm. Axis words in the block, such as X0 Y0 Z0, only name the axes the mode applies to; nothing moves.",
       "group": "nonmodal",
       "label": "Contour control and smoothing modes",
       "params": [
@@ -277,8 +298,37 @@
           "address": "Q",
           "label": "Mode: 1, 2 or 3 on, 0 off",
           "required": true
+        },
+        {
+          "address": "R",
+          "label": "Level: of the machining with Q1, of the smoothing with Q3; may be left out",
+          "max": 10,
+          "min": 1,
+          "unit": "count"
+        },
+        {
+          "address": "F",
+          "label": "With Q1: speed the acceleration is worked out for; it is also the feed from here on",
+          "unit": "feed"
+        },
+        {
+          "address": "P",
+          "label": "Series 15i: P1 with Q0 ends the reading ahead of many blocks too"
+        },
+        {
+          "address": "A",
+          "label": "With Q3: A0 smooths this rotary axis too"
+        },
+        {
+          "address": "B",
+          "label": "With Q3: B0 smooths this rotary axis too"
+        },
+        {
+          "address": "C",
+          "label": "With Q3: C0 smooths this rotary axis too"
         }
-      ]
+      ],
+      "review": "pending"
     },
     {
       "code": "G5.4",
@@ -340,6 +390,7 @@
       "label": "Cylindrical interpolation"
     },
     {
+      "alone": true,
       "code": "G8",
       "description": "P1 switches the look-ahead contour control on, P0 switches it off. This is the form older programs use; it reads only one block ahead, G5.1 Q1 reads many more. Write it in a block of its own, and switch the control off with the same code that switched it on.",
       "group": "nonmodal",
@@ -944,12 +995,13 @@
         {
           "address": "F",
           "label": "Thread lead per revolution",
-          "min": 0,
+          "min": 0.000001,
           "required": true,
           "unit": "feedPerRev"
         }
       ],
       "pitchFeed": true,
+      "review": "pending",
       "sets": {
         "motion": "feed"
       }
@@ -972,12 +1024,13 @@
         {
           "address": "F",
           "label": "Thread lead per revolution",
-          "min": 0,
+          "min": 0.000001,
           "required": true,
           "unit": "feedPerRev"
         }
       ],
       "pitchFeed": true,
+      "review": "pending",
       "sets": {
         "motion": "feed"
       }
@@ -992,7 +1045,7 @@
         {
           "address": "F",
           "label": "Lead at the start point",
-          "min": 0,
+          "min": 0.000001,
           "required": true,
           "unit": "feedPerRev"
         },
@@ -1002,6 +1055,7 @@
         }
       ],
       "pitchFeed": true,
+      "review": "pending",
       "sets": {
         "motion": "feed"
       }
@@ -1448,6 +1502,7 @@
       ]
     },
     {
+      "alone": true,
       "code": "G54.4",
       "description": "Corrects for a part that is clamped slightly out of place or turned: P1 to P7 selects the stored error, P0 ends it. The errors are written with G10 L23 or on the offset page. Write it in a block of its own; nothing moves in it, so follow it with an absolute position. It is an option of the control.",
       "group": "setupError",
@@ -1761,7 +1816,7 @@
           "address": "R",
           "block": 1,
           "label": "Number of roughing passes",
-          "min": 0,
+          "min": 1,
           "position": "none",
           "unit": "count"
         },
@@ -1797,7 +1852,7 @@
           "address": "F",
           "block": 2,
           "label": "Roughing feed (a feed inside the profile blocks is not used)",
-          "min": 0,
+          "min": 0.000001,
           "position": "none",
           "unit": "feed"
         },
@@ -1855,7 +1910,7 @@
         {
           "address": "P",
           "block": 2,
-          "label": "Step on X between the grooves, a radius value in least increments without a point (µm on a metric IS-B machine)",
+          "label": "Step on X between the grooves, a radius value in least increments without a point (µm on a metric IS-B machine); 0 or left out only for one groove, with no X or U",
           "min": 0,
           "position": "none",
           "unit": "increment"
@@ -1864,7 +1919,7 @@
           "address": "Q",
           "block": 2,
           "label": "Depth of each peck along Z, in least increments without a point (µm on a metric IS-B machine)",
-          "min": 0,
+          "min": 0.000001,
           "position": "none",
           "unit": "increment"
         },
@@ -1878,7 +1933,7 @@
           "address": "F",
           "block": 2,
           "label": "Feed",
-          "min": 0,
+          "min": 0.000001,
           "position": "none",
           "unit": "feed"
         }
@@ -1908,7 +1963,7 @@
         {
           "address": "Q",
           "block": 1,
-          "label": "Smallest depth of cut, a radius value in least increments without a point (µm on a metric IS-B machine)",
+          "label": "Smallest depth of cut, a radius value in least increments without a point (µm on a metric IS-B machine); 0: no smallest cut",
           "min": 0,
           "position": "none",
           "unit": "increment"
@@ -1949,7 +2004,7 @@
           "address": "P",
           "block": 2,
           "label": "Thread height, a radius value in least increments without a point (µm on a metric IS-B machine)",
-          "min": 0,
+          "min": 0.000001,
           "position": "none",
           "unit": "increment"
         },
@@ -1957,7 +2012,7 @@
           "address": "Q",
           "block": 2,
           "label": "Depth of the first cut, a radius value in least increments without a point (µm on a metric IS-B machine)",
-          "min": 0,
+          "min": 0.000001,
           "position": "none",
           "unit": "increment"
         },
@@ -1965,7 +2020,7 @@
           "address": "F",
           "block": 2,
           "label": "Thread lead per revolution",
-          "min": 0,
+          "min": 0.000001,
           "position": "none",
           "required": true,
           "unit": "feedPerRev"
@@ -2007,7 +2062,7 @@
         },
         {
           "address": "Q",
-          "label": "Peck depth in least increments, without a point (µm on a metric IS-B machine)",
+          "label": "Peck depth in least increments, without a point (µm on a metric IS-B machine); left out: the hole is drilled in one go",
           "min": 0,
           "position": "none",
           "unit": "increment"
@@ -2022,7 +2077,7 @@
         {
           "address": "F",
           "label": "Drilling feed",
-          "min": 0,
+          "min": 0.000001,
           "position": "none",
           "required": true,
           "unit": "feed"
@@ -2030,7 +2085,7 @@
         {
           "address": "K",
           "expandRole": "repeat",
-          "label": "Repeat count",
+          "label": "Repeat count; 0 only stores the cycle (one hole where bit 4 of parameter 5105 is 1)",
           "min": 0,
           "position": "none",
           "unit": "count"
@@ -2068,14 +2123,14 @@
         {
           "address": "F",
           "label": "Thread lead",
-          "min": 0,
+          "min": 0.000001,
           "position": "none",
           "required": true
         },
         {
           "address": "K",
           "expandRole": "repeat",
-          "label": "Repeat count",
+          "label": "Repeat count; 0 only stores the cycle (one hole where bit 4 of parameter 5105 is 1)",
           "min": 0,
           "position": "none",
           "unit": "count"
@@ -2128,7 +2183,7 @@
         {
           "address": "F",
           "label": "Boring feed",
-          "min": 0,
+          "min": 0.000001,
           "position": "none",
           "required": true,
           "unit": "feed"
@@ -2136,7 +2191,7 @@
         {
           "address": "K",
           "expandRole": "repeat",
-          "label": "Repeat count",
+          "label": "Repeat count; 0 only stores the cycle (one hole where bit 4 of parameter 5105 is 1)",
           "min": 0,
           "position": "none",
           "unit": "count"
@@ -2167,7 +2222,7 @@
         },
         {
           "address": "Q",
-          "label": "Peck depth in least increments, without a point (µm on a metric IS-B machine)",
+          "label": "Peck depth in least increments, without a point (µm on a metric IS-B machine); left out: the hole is drilled in one go",
           "min": 0,
           "position": "none",
           "unit": "increment"
@@ -2182,7 +2237,7 @@
         {
           "address": "F",
           "label": "Drilling feed",
-          "min": 0,
+          "min": 0.000001,
           "position": "none",
           "required": true,
           "unit": "feed"
@@ -2190,7 +2245,7 @@
         {
           "address": "K",
           "expandRole": "repeat",
-          "label": "Repeat count",
+          "label": "Repeat count; 0 only stores the cycle (one hole where bit 4 of parameter 5105 is 1)",
           "min": 0,
           "position": "none",
           "unit": "count"
@@ -2228,14 +2283,14 @@
         {
           "address": "F",
           "label": "Thread lead",
-          "min": 0,
+          "min": 0.000001,
           "position": "none",
           "required": true
         },
         {
           "address": "K",
           "expandRole": "repeat",
-          "label": "Repeat count",
+          "label": "Repeat count; 0 only stores the cycle (one hole where bit 4 of parameter 5105 is 1)",
           "min": 0,
           "position": "none",
           "unit": "count"
@@ -2276,7 +2331,7 @@
         {
           "address": "F",
           "label": "Boring feed",
-          "min": 0,
+          "min": 0.000001,
           "position": "none",
           "required": true,
           "unit": "feed"
@@ -2284,7 +2339,7 @@
         {
           "address": "K",
           "expandRole": "repeat",
-          "label": "Repeat count",
+          "label": "Repeat count; 0 only stores the cycle (one hole where bit 4 of parameter 5105 is 1)",
           "min": 0,
           "position": "none",
           "unit": "count"
@@ -2963,7 +3018,7 @@
           "address": "U",
           "block": 1,
           "label": "Depth of cut per pass, a radius value without sign",
-          "min": 0
+          "min": 0.000001
         },
         {
           "address": "R",
@@ -3003,7 +3058,7 @@
           "address": "F",
           "block": 2,
           "label": "Roughing feed (a feed inside the profile blocks is not used)",
-          "min": 0,
+          "min": 0.000001,
           "position": "none",
           "unit": "feed"
         },
@@ -3037,7 +3092,7 @@
           "address": "W",
           "block": 1,
           "label": "Depth of cut per pass, a radius value without sign",
-          "min": 0
+          "min": 0.000001
         },
         {
           "address": "R",
@@ -3077,7 +3132,7 @@
           "address": "F",
           "block": 2,
           "label": "Roughing feed (a feed inside the profile blocks is not used)",
-          "min": 0,
+          "min": 0.000001,
           "position": "none",
           "unit": "feed"
         },
@@ -3136,14 +3191,14 @@
           "address": "P",
           "block": 2,
           "label": "Depth of each peck on X, a radius value in least increments without a point (µm on a metric IS-B machine)",
-          "min": 0,
+          "min": 0.000001,
           "position": "none",
           "unit": "increment"
         },
         {
           "address": "Q",
           "block": 2,
-          "label": "Step along Z between the grooves, in least increments without a point (µm on a metric IS-B machine)",
+          "label": "Step along Z between the grooves, in least increments without a point (µm on a metric IS-B machine); 0 or left out only for one groove, with no Z or W",
           "min": 0,
           "position": "none",
           "unit": "increment"
@@ -3158,7 +3213,7 @@
           "address": "F",
           "block": 2,
           "label": "Feed",
-          "min": 0,
+          "min": 0.000001,
           "position": "none",
           "unit": "feed"
         }
@@ -3191,7 +3246,7 @@
         {
           "address": "F",
           "label": "Feed",
-          "min": 0,
+          "min": 0.000001,
           "unit": "feed"
         }
       ],
@@ -3224,7 +3279,7 @@
         {
           "address": "F",
           "label": "Thread lead per revolution",
-          "min": 0,
+          "min": 0.000001,
           "required": true,
           "unit": "feedPerRev"
         },
@@ -3267,7 +3322,7 @@
         {
           "address": "F",
           "label": "Feed",
-          "min": 0,
+          "min": 0.000001,
           "unit": "feed"
         }
       ],
@@ -3312,7 +3367,7 @@
         {
           "address": "F",
           "label": "Drilling feed",
-          "min": 0,
+          "min": 0.000001,
           "position": "none",
           "required": true,
           "unit": "feed"
@@ -3320,7 +3375,7 @@
         {
           "address": "K",
           "expandRole": "repeat",
-          "label": "Repeat count",
+          "label": "Repeat count; 0 only stores the cycle (one hole where bit 4 of parameter 5105 is 1)",
           "min": 0,
           "position": "none",
           "unit": "count"
@@ -3366,7 +3421,7 @@
         {
           "address": "F",
           "label": "Drilling feed",
-          "min": 0,
+          "min": 0.000001,
           "position": "none",
           "required": true,
           "unit": "feed"
@@ -3374,7 +3429,7 @@
         {
           "address": "K",
           "expandRole": "repeat",
-          "label": "Repeat count",
+          "label": "Repeat count; 0 only stores the cycle (one hole where bit 4 of parameter 5105 is 1)",
           "min": 0,
           "position": "none",
           "unit": "count"
@@ -3420,7 +3475,7 @@
         {
           "address": "F",
           "label": "Drilling feed",
-          "min": 0,
+          "min": 0.000001,
           "position": "none",
           "required": true,
           "unit": "feed"
@@ -3428,7 +3483,7 @@
         {
           "address": "K",
           "expandRole": "repeat",
-          "label": "Repeat count",
+          "label": "Repeat count; 0 only stores the cycle (one hole where bit 4 of parameter 5105 is 1)",
           "min": 0,
           "position": "none",
           "unit": "count"
@@ -3474,7 +3529,7 @@
         {
           "address": "F",
           "label": "Drilling feed",
-          "min": 0,
+          "min": 0.000001,
           "position": "none",
           "required": true,
           "unit": "feed"
@@ -3482,7 +3537,7 @@
         {
           "address": "K",
           "expandRole": "repeat",
-          "label": "Repeat count",
+          "label": "Repeat count; 0 only stores the cycle (one hole where bit 4 of parameter 5105 is 1)",
           "min": 0,
           "position": "none",
           "unit": "count"
@@ -3762,7 +3817,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         }
@@ -3854,7 +3909,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         }
@@ -3936,7 +3991,7 @@
           "id": "q",
           "label": "Peck depth",
           "max": 99999.999,
-          "min": 0,
+          "min": 0.0001,
           "prefix": "Q",
           "required": true,
           "type": "number"
@@ -3947,7 +4002,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         }
@@ -4029,7 +4084,7 @@
           "id": "q",
           "label": "Peck depth",
           "max": 99999.999,
-          "min": 0,
+          "min": 0.0001,
           "prefix": "Q",
           "required": true,
           "type": "number"
@@ -4040,7 +4095,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         }
@@ -4071,7 +4126,7 @@
           "id": "pitch",
           "label": "Thread pitch (program units)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -4167,7 +4222,7 @@
           "id": "pitch",
           "label": "Thread pitch (program units)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -4316,7 +4371,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         }
@@ -4418,7 +4473,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         }
@@ -4499,7 +4554,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         }
@@ -4590,7 +4645,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         }
@@ -5140,10 +5195,11 @@
         {
           "decimals": "min1",
           "default": "1.5",
+          "help": "Written without a sign.",
           "id": "doc",
           "label": "Depth of cut per pass (radius)",
           "max": 99999.999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         },
@@ -5203,7 +5259,7 @@
           "id": "f",
           "label": "Roughing feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -5214,7 +5270,7 @@
           "id": "ff",
           "label": "Finishing feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "prefix": "F",
           "type": "number"
         },
@@ -5341,7 +5397,7 @@
           "id": "f",
           "label": "Roughing feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -5352,7 +5408,7 @@
           "id": "ff",
           "label": "Finishing feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "prefix": "F",
           "type": "number"
         },
@@ -5497,7 +5553,7 @@
           "id": "f",
           "label": "Roughing feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         },
@@ -5508,7 +5564,7 @@
           "id": "ff",
           "label": "Finishing feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "prefix": "F",
           "type": "number"
         },
@@ -5720,7 +5776,7 @@
           "id": "k",
           "label": "Thread height (least increments)",
           "max": 99999999,
-          "min": 0,
+          "min": 1,
           "required": true,
           "type": "integer"
         },
@@ -5730,7 +5786,7 @@
           "id": "d1",
           "label": "First depth of cut (least increments)",
           "max": 99999999,
-          "min": 0,
+          "min": 1,
           "required": true,
           "type": "integer"
         },
@@ -5740,7 +5796,7 @@
           "id": "lead",
           "label": "Thread lead (mm)",
           "max": 999,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         }
@@ -5981,7 +6037,7 @@
           "id": "di",
           "label": "Peck depth on X (least increments)",
           "max": 99999999,
-          "min": 0,
+          "min": 1,
           "required": true,
           "type": "integer"
         },
@@ -5991,7 +6047,7 @@
           "id": "dk",
           "label": "Step along Z (least increments)",
           "max": 99999999,
-          "min": 0,
+          "min": 1,
           "prefix": "Q",
           "type": "integer"
         },
@@ -6001,7 +6057,7 @@
           "id": "f",
           "label": "Feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         }
@@ -6074,7 +6130,7 @@
           "id": "di",
           "label": "Step along X (least increments)",
           "max": 99999999,
-          "min": 0,
+          "min": 1,
           "prefix": "P",
           "type": "integer"
         },
@@ -6094,7 +6150,7 @@
           "id": "f",
           "label": "Feed (mm/rev)",
           "max": 99,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         }
@@ -6207,7 +6263,7 @@
           "id": "f",
           "label": "Feed (mm/rev)",
           "max": 99999,
-          "min": 0,
+          "min": 0.0001,
           "required": true,
           "type": "number"
         }
@@ -6403,7 +6459,7 @@
           "id": "f",
           "label": "Feed (mm/min)",
           "max": 99999,
-          "min": 0,
+          "min": 0.001,
           "required": true,
           "type": "number"
         },

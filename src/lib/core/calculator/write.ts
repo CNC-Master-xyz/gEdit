@@ -719,7 +719,8 @@ function placeWord(place: Place, start: number, end: number, value: DecimalText,
   if (!named.ok) return named;
   const { address } = named;
   // A dwell in revolutions, a speed limit, a spindle position: the word is no speed and no feed here.
-  if (after.block.fNotFeed || ((quantity === 'speed' || quantity === 'surface-speed') && (after.block.speedLimit || after.spindleAngle))) {
+  // A line of a data entry (Fanuc `G10 L52` … `G11`) takes values for the control, no feed and no speed.
+  if (after.dataEntry !== undefined || after.block.fNotFeed || ((quantity === 'speed' || quantity === 'surface-speed') && (after.block.speedLimit || after.spindleAngle))) {
     return refuse('wrongMode', { word: address });
   }
   const comment = insideComment(content, start, end);

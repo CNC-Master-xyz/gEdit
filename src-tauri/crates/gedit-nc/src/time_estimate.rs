@@ -16,12 +16,15 @@
 
 #![allow(clippy::too_many_arguments)]
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::f64::consts::PI;
 use std::rc::Rc;
 
+use crate::brother_blocks;
 use crate::code_entry::{CodeEntries, Sets};
 use crate::cycles::{self, CycleRefusal, Hole, HoleMove, PeckValues};
+use crate::data_entry;
 use crate::decimal::{Context, Decimal, Rounding};
 use crate::geom;
 use crate::json::{float_repr, py_repr, Json, Obj};
@@ -159,6 +162,13 @@ const MAX_LINES_SHOWN: usize = 20;
 /// A row before the program's first tool.
 const NO_TOOL: &str = "No tool";
 const TOTAL: &str = "Total";
+
+/// The milling profiles whose `S` is in 1/min until the program writes the code for constant
+/// cutting speed. Okuma machining centre: `G95` gives the feed for one turn of the spindle and the
+/// feed per minute is that times the speed in 1/min; `G96` and `G97` are coordinate-system codes
+/// there (OSP-P200M programming manual MG33-018-R11, p. 16, 35, 36 and 274), and only `G196`
+/// switches to a cutting speed (p. 276).
+const RPM_UNTIL_WRITTEN: [&str; 1] = ["okuma-osp-mill"];
 
 /// The tool axis of the drilling plane (`_nc_path.PLANE_NORMAL["XY"]`).
 const TOOL_AXIS: &str = "Z";
@@ -699,6 +709,12 @@ struct Walk<'a, 'p> {
     rapid_read_straight: Option<i64>,
     dwell_increment: Option<(Option<Decimal>, String)>,
     report_units: String,
+    /// The program is for the control of [`brother_blocks`].
+    brother: bool,
+    /// `S` is in 1/min until the program says otherwise ([`RPM_UNTIL_WRITTEN`]).
+    rpm_until_written: bool,
+    /// There, why the number of the last `S` is no speed in 1/min; it holds until an `S` that is.
+    no_speed: Option<&'static str>,
     /// Which spindle the speed belongs to; `None` where the database knows one spindle only.
     spindles: Option<Spindles>,
 }
@@ -775,6 +791,12 @@ impl<'a, 'p> Walk<'a, 'p> {
             rapid_read_straight: None,
             dwell_increment: None,
             report_units: "mm".to_string(),
+            brother: brother_blocks::applies(profile),
+            rpm_until_written: profile
+                .get("id")
+                .as_str()
+                .is_some_and(|id| RPM_UNTIL_WRITTEN.contains(&id)),
+            no_speed: None,
             spindles: Spindles::of(tracker.codes),
             tracker,
         }
@@ -788,6 +810,15 @@ impl<'a, 'p> Walk<'a, 'p> {
 
     // -- lines ------------------------------------------------------------------
 
+    /// The line without the words the control does not move by ([`brother_blocks`]).
+    fn as_run<'t>(&self, text: &'t str, state: Option<LineState>) -> Cow<'t, str> {
+        if self.brother {
+            brother_blocks::without_call_axes(text, self.cp, state)
+        } else {
+            Cow::Borrowed(text)
+        }
+    }
+
     fn walk(
         &mut self,
         preceding: &[impl AsRef<str>],
@@ -798,7 +829,8 @@ impl<'a, 'p> Walk<'a, 'p> {
         let first = numbers.first().copied().unwrap_or(1) - preceding.len() as i64;
         for (offset, text) in preceding.iter().enumerate() {
             let text = text.as_ref();
-            let (next, step) = self.tracker.line(text, first + offset as i64, state, false);
+            let run = self.as_run(text, state);
+            let (next, step) = self.tracker.line(&run, first + offset as i64, state, false);
             state = Some(next);
             let pecks = self.pecks_for(&step);
             let (holes, refusals) =
@@ -810,7 +842,8 @@ impl<'a, 'p> Walk<'a, 'p> {
         }
         for (text, &number) in lines.iter().zip(numbers) {
             let text = text.as_ref();
-            let (next, step) = self.tracker.line(text, number, state, true);
+            let run = self.as_run(text, state);
+            let (next, step) = self.tracker.line(&run, number, state, true);
             state = Some(next);
             let pecks = self.pecks_for(&step);
             let (holes, refusals) =
@@ -885,6 +918,16 @@ impl<'a, 'p> Walk<'a, 'p> {
     }
 
     fn read_spindles(&mut self, step: &Step<'a>) {
+        if self.rpm_until_written {
+            let interp = &self.tracker.interp;
+            if interp.spindle_position().is_some() {
+                self.no_speed = Some("the S in force is a position of the spindle (G297)");
+            } else if interp.speed_unit() == "surface" {
+                self.no_speed = Some("the S in force is a cutting speed (G196)");
+            } else if interp.speed().is_some_and(|speed| speed.line == step.line) {
+                self.no_speed = None;
+            }
+        }
         if let Some(spindles) = &mut self.spindles {
             let speed = self.tracker.interp.speed();
             let written = speed.is_some_and(|speed| speed.line == step.line);
@@ -1355,7 +1398,14 @@ impl<'a, 'p> Walk<'a, 'p> {
             } else {
                 &running
             };
-            return skip("cycle", format!("{}: {}", name, why));
+            let open = match self.parameter_decides(step, entry) {
+                Some(count) => format!(
+                    "; with {} a parameter of the control (K0D, on older controls K0E) decides whether this block drills a hole or only stores the values",
+                    count
+                ),
+                None => String::new(),
+            };
+            return skip("cycle", format!("{}: {}{}", name, why, open));
         }
         if !refusals.is_empty() {
             let first = refusals
@@ -1449,6 +1499,20 @@ impl<'a, 'p> Walk<'a, 'p> {
             self.skip(text, &found, step.line, Some(out));
         }
         Ok(())
+    }
+
+    /// The repeat count of 0 of a cycle block (`G83 Z-15. R-3. F0.1 K0`) where only a parameter of
+    /// the control says whether it drills one hole: Fanuc turning, No. 5105 bit 4 K0D (0i-D
+    /// parameters B-64310EN-01, p. 218, 219) and, with the opposite sense, No. 5102 bit 5 K0E
+    /// (16/18-B parameters B-63530EN-03, p. 350, 351). Both stand for turning only.
+    fn parameter_decides<'s>(&self, step: &'s Step, entry: Option<&'a Json>) -> Option<&'s str> {
+        if self.profile.get("id").as_str() != Some("fanuc-lathe") {
+            return None;
+        }
+        let address = self.tracker.entries.of(entry?).repeat?;
+        let count = step.word(&address.to_uppercase())?;
+        let zero = lex::decimal_of(count.value.as_ref()?).is_zero();
+        zero.then(|| lex::py_strip(&count.text))
     }
 
     /// A call that runs the cycle at points kept elsewhere (`CYCL CALL PAT`).
@@ -1841,8 +1905,19 @@ impl<'a, 'p> Walk<'a, 'p> {
         Ok((k, clamp.map(|clamp| clamp.to_f64())))
     }
 
+    /// The unit of the speed in force: `rpm`, `surface` or `unknown`.
+    fn speed_unit(&self) -> &str {
+        match self.tracker.interp.speed_unit() {
+            "unknown" if self.rpm_until_written => "rpm",
+            unit => unit,
+        }
+    }
+
     fn rpm_here(&self, step: &Step) -> R<Option<Decimal>> {
-        let unit = self.tracker.interp.speed_unit();
+        let unit = self.speed_unit();
+        if self.no_speed.is_some() {
+            return Ok(None);
+        }
         if unit == "rpm" {
             return Ok(self.speed_value());
         }
@@ -1992,7 +2067,10 @@ impl<'a, 'p> Walk<'a, 'p> {
                 format!("{} per revolution, and it is not sure that the S in force belongs to the spindle that turns", shown),
             );
         }
-        match self.tracker.interp.speed_unit() {
+        if let Some(why) = self.no_speed {
+            return skip("feed-unknown", format!("{} per revolution: {}", shown, why));
+        }
+        match self.speed_unit() {
             "rpm" => match self.speed_value() {
                 Some(speed) if speed > zero() => Ok(Feed::Rate(mul(&value, &speed))),
                 _ => skip(
@@ -2419,15 +2497,15 @@ impl<'a, 'p> Walk<'a, 'p> {
         let mut sweep = sweep_of(arc).abs();
         if let Some(literal) = step.word(path::TURNS_WORD).and_then(|t| t.value.as_ref()) {
             let extra = lex::decimal_of(literal);
-            if extra > zero() && arc.start != arc.end {
-                // The turns come on top of the arc to the end point (Sinumerik).
+            if extra > zero() {
+                // The turns come on top of the arc to the end point (Sinumerik), which is a
+                // full circle where it ends at its start (840D sl NC programming 2020, p. 106,
+                // 189, 205 and 206).
                 let part = Arc {
-                    full: false,
+                    full: arc.start == arc.end,
                     ..arc.clone()
                 };
                 sweep = sweep_of(&part).abs() + 2.0 * PI * extra.to_f64();
-            } else if extra > zero() {
-                sweep = 2.0 * PI * extra.to_f64() + if sweep < 2.0 * PI { sweep } else { 0.0 };
             }
         }
         if let Some(turns) = arc.turns {
@@ -2976,6 +3054,11 @@ fn unknown_text(unknowns: &[&path::Unknown], axis: &str, fallback: &str) -> Stri
                 "{} in a program after the first, before it writes the axis",
                 axis
             ),
+            "repeat" => format!(
+                "the block writes {} beside a straight move, and whether it then runs more than \
+                 once is not known",
+                unknown.detail.split(" (line").next().unwrap_or("")
+            ),
             "frame" => format!("a frame is in force for {}", axis),
             "unknown-code" => format!("a code gEdit does not know moves {}", axis),
             "multi-pass" | "cycle" => format!("a cycle left {} where the control puts it", axis),
@@ -3068,6 +3151,12 @@ fn estimate(setup: &run::Setup<'_, Params>) -> Result<Json, String> {
             reason: "selection-unprimed",
         });
     }
+    findings.extend(setup.unclosed_data().inside.iter().map(|open| Finding {
+        line: open.line,
+        severity: "warning",
+        message: open.warning("counted"),
+        reason: data_entry::UNCLOSED,
+    }));
     let groups = setup.channel_groups(lines);
     let mut walks: Vec<Walk> = Vec::new();
     let mut rows: Vec<Row> = Vec::new();

@@ -147,15 +147,6 @@ describe('the role palette', () => {
     expect(close, `${mode}: roles within ΔE 15 of feed`).toEqual([]);
   });
 
-  it('matches the program-map colours of app.css', () => {
-    // `--nc-tool` and `--nc-comment` are the same two values; the panel and the editor have
-    // to say the same thing about the same code.
-    expect(ROLE_COLORS.dark.tool).toBe('#dcb67a');
-    expect(ROLE_COLORS.light.tool).toBe('#8a5300');
-    expect(ROLE_COLORS.dark.comment).toBe('#10b981');
-    expect(ROLE_COLORS.light.comment).toBe('#0e7a43');
-  });
-
   it('only styles roles it has a colour for', () => {
     for (const role of Object.keys(ROLE_FONT_STYLE)) expect(ROLES).toContain(role as Role);
     for (const style of Object.values(ROLE_FONT_STYLE)) expect(style).toMatch(/^(bold|italic|bold italic)$/);

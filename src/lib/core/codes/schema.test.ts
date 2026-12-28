@@ -172,6 +172,12 @@ const CASES: Case[] = [
   { name: 'a conflict that does not exist', rule: 'schema', patch: (f) => void (entry(f, 'G901').conflicts = ['tcpx']) },
   { name: 'a conflict with a blank in front', rule: 'schema', patch: (f) => void (entry(f, 'G901').conflicts = [' tcp']) },
   { name: 'a code condition without a code', rule: 'schema', patch: (f) => void (entry(f, 'G901').conflicts = ['code:']) },
+  { name: 'word conflicts as an object', rule: 'schema', patch: (f) => void (entry(f, 'G901').wordConflicts = {}) },
+  { name: 'a word conflict without words', rule: 'schema', patch: (f) => void (entry(f, 'G901').wordConflicts = [{ conflicts: ['tcp'] }]) },
+  { name: 'a word conflict without a state', rule: 'schema', patch: (f) => void (entry(f, 'G901').wordConflicts = [{ words: ['L'] }]) },
+  { name: 'a word conflict with an unknown state', rule: 'schema', patch: (f) => void (entry(f, 'G901').wordConflicts = [{ words: ['L'], conflicts: ['tcpx'] }]) },
+  { name: 'a word conflict with a value that is a number', rule: 'schema', patch: (f) => void (entry(f, 'G901').wordConflicts = [{ words: ['L'], values: [2], conflicts: ['tcp'] }]) },
+  { name: 'a work offset in use without its word', rule: 'schema', patch: (f) => void (entry(f, 'G901').wordConflicts = [{ words: ['L'], conflicts: ['tcp'], offsetInUse: {} }]) },
   { name: 'requires as text', rule: 'schema', patch: (f) => void (entry(f, 'G901').requires = 'A') },
   { name: 'an empty own word', rule: 'schema', patch: (f) => void (entry(f, 'G901').ownWords = ['']) },
   { name: 'a contour "begin"', rule: 'schema', patch: (f) => void (entry(f, 'M301').contour = 'begin') },
@@ -494,8 +500,8 @@ describe('schemas/codes.schema.json (P4.39b)', () => {
   it('describes every member of the types, also those no file writes (rule 5b)', () => {
     const ENTRY = [
       'code', 'blocks', 'aliases', 'group', 'modal', 'pitchFeed', 'pitchFeedAmbiguous', 'tappingElsewhere', 'label', 'description',
-      'params', 'verify', 'review', 'sets', 'fNotFeed', 'tapping', 'wordsAreData', 'argumentsBehind', 'axisWords', 'mayStopShort', 'keepsCycle', 'returnLevel', 'frame', 'frameUnread', 'frameFromStart', 'frameEndsGroups', 'ratesFor', 'frameByAxis', 'frameWithoutValues',
-      'frameZeroWords', 'frameEmptyCloses', 'conflicts', 'alone', 'requires', 'ownWords', 'ownWordsBefore', 'contour', 'pole', 'call', 'blockFeed', 'namesMainSpindle',
+      'params', 'verify', 'review', 'sets', 'fNotFeed', 'tapping', 'wordsAreData', 'argumentsBehind', 'axisWords', 'mayStopShort', 'ownSpindle', 'actsAtDefinition', 'builderDatum', 'keepsCycle', 'returnLevel', 'frame', 'frameUnread', 'frameFromStart', 'frameEndsGroups', 'ratesFor', 'frameByAxis', 'frameWithoutValues',
+      'frameZeroWords', 'frameEmptyCloses', 'conflicts', 'wordConflicts', 'alone', 'requires', 'ownWords', 'ownWordsBefore', 'contour', 'pole', 'call', 'blockFeed', 'namesMainSpindle',
       'shift', 'shiftZeroIsNone', 'frameIdentity', 'flow', 'blank', 'positionsRotary', 'expand', 'dwell', 'orient', 'machineType', 'replace',
       'usedBy',
     ];

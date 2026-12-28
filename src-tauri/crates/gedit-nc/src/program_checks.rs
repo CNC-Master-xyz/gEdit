@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::channels;
-use crate::code_entry::{CodeEntries, CodeEntry};
+use crate::code_entry::{CodeEntries, CodeEntry, OffsetInUse, WordConflict};
 use crate::cycles;
 use crate::data_entry::{DataEntry, Place};
 use crate::decimal::{Context, Decimal, Rounding};
@@ -19,11 +19,12 @@ use crate::lex::{
 };
 use crate::machine::{self, Reading};
 use crate::modal::{self, py_str, ModalInterpreter};
-use crate::re::{Match, Regex};
+use crate::re::{Flags, Match, Regex};
 use crate::run::{self, Scope};
 use crate::script::{self, Outcome};
 use crate::tap_words;
 use crate::unread;
+use crate::unseen::{Does, Unseen};
 
 const TITLE: &str = "Program checks";
 
@@ -704,9 +705,8 @@ struct Run<'a> {
     /// D7.7: the control's structure words start with `$` and come in pairs (`FLOW_PAIRS`).
     flow_words: bool,
     end_record: bool,
-    /// `numbering.keepEndNumber` with `program.endRecord` (Heidenhain DIN/ISO): the block that names
-    /// the program again is looked for even behind an `M2` or `M30`.
-    needs_last_block: bool,
+    /// The profile knows the keyword `END PGM` (Klartext): the name of the last block in a finding.
+    end_pgm: bool,
     /// `program.callsAfterEnd`: calls with a program number behind the end only list the
     /// programs a variable can call (Brother).
     calls_after_end: bool,
@@ -729,6 +729,9 @@ struct Run<'a> {
     /// `toolCall.toolFrom` is `same-line-or-last`: a change without a tool word loads the
     /// one written before it.
     tool_from_last: bool,
+    /// Of several tool words in a block the control takes the rightmost (Okuma machining centre:
+    /// programming manual OSP-P11M p. 68), read off the profile's own `toolCall.tool`.
+    rightmost_tool: bool,
     program_start: Vec<&'a Regex>,
     program_end: Vec<&'a Regex>,
     stop_patterns: Vec<&'a Regex>,
@@ -749,6 +752,11 @@ struct Run<'a> {
     tool_word_stated: bool,
     presets: Vec<&'a Json>,
     mark_lines: HashSet<i64>,
+    /// The control is a Heidenhain TNC (its words hold `FUNCTION TCPM`): it takes no tool call while
+    /// `M128` or `FUNCTION TCPM` is on ([`check_tool_under_tcp`]).
+    tcp_signs: Option<TcpSigns>,
+    /// The labels of a TNC ([`check_tnc_labels`]).
+    label_signs: Option<LabelSigns>,
 
     // -- the database --
     has_spindle: bool,
@@ -782,6 +790,21 @@ struct Run<'a> {
     // -- the state of the program being read --
     running: HashSet<String>,
     spindle_known: bool,
+    /// The machine has a turning spindle beside the milling spindle (Brother).
+    has_turning: bool,
+    /// Whether the turning spindle runs is known: from the start of a program, or since a code
+    /// that selects or drives a spindle.
+    turning_known: bool,
+    /// ... and a code of the program says so. Until then a program that ends with `M99` may be
+    /// called with the turning spindle running.
+    turning_sure: bool,
+    /// The program has an end that ends it (`M30`), so nothing calls it.
+    main_program: bool,
+    /// The cuts without a spindle where the turning spindle may run: kept for a main program.
+    turning_rows: Vec<(usize, i64, String)>,
+    /// The work offset the program wrote last: its code, and the number written with it
+    /// (`G54.1 P2`). `None` where it is not known.
+    offset_in_use: Option<(String, Option<String>)>,
     spindle_ever: bool,
     stop: (StopKind, i64, String),
     stop_reported: bool,
@@ -799,11 +822,140 @@ struct Run<'a> {
     css_thread_reported: bool,
     defined_seen: bool,
     defined_known: bool,
+    /// What the cycle defined last does with the spindle at its call (a TNC); `None` before one.
+    called_cycle: Option<CalledCycle>,
     pass_live: Option<(String, i64)>,
     system_c_reported: bool,
     iso_reported: bool,
     never_rows: Vec<(i64, String)>,
     work_range: Vec<(String, WorkRange)>,
+    /// The line whose `M128` or `FUNCTION TCPM` is on for certain ([`check_tool_under_tcp`]).
+    tcp_sure: Option<i64>,
+    /// A jump stands above in this program, so a label may be reached with another state.
+    jumped: bool,
+    /// What the program runs that does not stand where it runs (Fagor), and the number of the
+    /// first line it was read from.
+    unseen: Option<(Rc<Unseen>, i64)>,
+}
+
+/// What makes the state of `M128` uncertain in a TNC program, on the masked line.
+struct TcpSigns {
+    /// `FN 9` to `FN 12` with their `GOTO`, and `D09` to `D12` of DIN/ISO.
+    jump: Regex,
+    /// A label (not label 0): `LBL 3`, `G98 L3`. A `CALL LBL` or a `GOTO LBL` is none.
+    label: Regex,
+    /// The last block of a DIN/ISO program under any number or none (`N1240 %PART G71 *`); the
+    /// profile knows it as `N99999999`.
+    closes: Regex,
+    /// `SEL CYCLE`: a program is the cycle that the next call runs.
+    selects_cycle: Regex,
+    /// What runs a program or a cycle this run does not read, or another mode of the machine.
+    other: Regex,
+}
+
+impl TcpSigns {
+    fn new() -> Option<TcpSigns> {
+        let regex = |source: &str| {
+            let flags = Flags {
+                ignore_case: true,
+                ecma: true,
+            };
+            Regex::new(source, flags).ok()
+        };
+        Some(TcpSigns {
+            jump: regex(r"(?<![A-Z_])(?:GOTO(?![A-Z_])|D(?:0?9|1[0-2])(?!\d))")?,
+            label: regex(
+                r"^\s*(?:\d+\s+)?(?:/\s*)?LBL(?![A-Z_])(?!\s*0(?![\d.]))|(?<![A-Z_])G98\s*L(?!\s*0(?![\d.]))",
+            )?,
+            closes: regex(r"^\s*(?:N\d+\s*)?%(?=\s?[^\s*;:]+\s+G7[01](?!\d))")?,
+            selects_cycle: regex(r"SEL\s+CYCLE")?,
+            other: regex(
+                r"CYCL\s+DEF\s+12(?!\d)|(?<![A-Z_])G39(?!\d)|SEL\s+CYCLE|CALL\s+SELECTED|FUNCTION\s+MODE",
+            )?,
+        })
+    }
+}
+
+/// How a TNC program writes its labels, on the line without its comment. The label is the group
+/// `number` or `name`; a label in a parameter (`CALL LBL QS5`, `P03 Q5`) matches nothing.
+///
+/// iTNC 530 Klartext, NC SW 340490 (2010), p. 272-275; TNC 640 Klartext and DIN/ISO, p. 246-250
+/// (labels) and p. 277-279 (the jumps); TNC 426 Klartext p. 372-373, DIN/ISO p. 258-259.
+struct LabelSigns {
+    /// `LBL 4`, `LBL "UP1"`; `G98 L4`, `G98 L "UP1"`.
+    set: Regex,
+    /// A label that `set` may not read (`G98` without a plain `L`).
+    any_set: Regex,
+    /// `CALL LBL 4 REP 3`; `L4,3`, `L "UP1",0`: `L` is the first word of the block.
+    call: Regex,
+    /// `FN 9: IF … GOTO LBL 5` to `FN 12`; `D09 … P03 5` to `D12`.
+    jump: Regex,
+}
+
+impl LabelSigns {
+    fn new(klartext: bool) -> Option<LabelSigns> {
+        let regex = |source: &str| {
+            let flags = Flags {
+                ignore_case: true,
+                ecma: true,
+            };
+            Regex::new(source, flags).ok()
+        };
+        const LABEL: &str = r#"\s*(?:(?<number>\d+)(?![\d.])|"(?<name>[^"]*)")"#;
+        let block = if klartext {
+            r"^\s*(?:/\s*)?(?:\d+\s+)?(?:/\s*)?"
+        } else {
+            r"^\s*(?:/\s*)?(?:N\d+\s*)?(?:/\s*)?"
+        };
+        Some(if klartext {
+            LabelSigns {
+                set: regex(&format!("{block}LBL{LABEL}"))?,
+                any_set: regex(&format!("{block}LBL(?![A-Z_])"))?,
+                call: regex(&format!(r"{block}CALL\s+LBL{LABEL}"))?,
+                jump: regex(&format!(
+                    r"{block}FN\s*(?:0?9|1[0-2])(?!\d).*GOTO\s*LBL{LABEL}"
+                ))?,
+            }
+        } else {
+            LabelSigns {
+                set: regex(&format!(r"(?<![A-Z_])G98\s*L{LABEL}"))?,
+                any_set: regex(r"(?<![A-Z_])G98(?![\d.])")?,
+                // `G99 T1 L+0 R+5` is a tool, and so is no call.
+                call: regex(&format!(r"{block}(?!.*(?<![A-Z_])G9[89](?![\d.]))L{LABEL}"))?,
+                jump: regex(&format!(
+                    r"{block}D(?:0?9|1[0-2])(?!\d).*(?<![A-Z_])P03(?!\d){LABEL}"
+                ))?,
+            }
+        })
+    }
+
+    /// The label a match names: `4` (a number without its leading zeros) or `"UP1"`, as written.
+    fn label(regex: &Regex, chars: &[char]) -> Option<String> {
+        let found = regex.search(chars)?;
+        match named_group(regex, chars, &found, "number") {
+            Some(number) => Some(int_text(&number)),
+            None => named_group(regex, chars, &found, "name").map(|name| format!("\"{name}\"")),
+        }
+    }
+}
+
+/// The labels of one TNC program and what goes to them.
+#[derive(Default)]
+struct TncLabels {
+    /// Each label set, but label 0: its line, and whether the block can be skipped (`/`).
+    set: BTreeMap<String, Vec<(i64, bool)>>,
+    /// A label stands in the program that is not read.
+    unread: bool,
+    /// Each call, repeat and jump with its label.
+    uses: Vec<LabelUse>,
+}
+
+struct LabelUse {
+    label: String,
+    line: i64,
+    jump: bool,
+    /// The block as the message shows it.
+    text: String,
 }
 
 fn pattern_kind<'a>(cp: &'a CompiledProfile, kind: &str) -> Vec<&'a Regex> {
@@ -908,8 +1060,11 @@ impl<'a> Run<'a> {
                 .as_str()
                 .is_some_and(|text| !text.is_empty()),
             end_record: profile.get("program").get("endRecord").is_true(),
-            needs_last_block: profile.get("program").get("endRecord").is_true()
-                && profile.get("numbering").get("keepEndNumber").is_true(),
+            end_pgm: syntax
+                .get("keywords")
+                .items()
+                .iter()
+                .any(|word| word.as_str().is_some_and(|word| upper(word) == "END PGM")),
             calls_after_end: profile.get("program").get("callsAfterEnd").is_true(),
             part_start: tap_words::part_start_of(profile),
             in_part: false,
@@ -943,6 +1098,7 @@ impl<'a> Run<'a> {
                 == Some("last-before"),
             tool_from_last: profile.get("toolCall").get("toolFrom").as_str()
                 == Some("same-line-or-last"),
+            rightmost_tool: false,
             program_start: patterns.program_start.iter().collect(),
             program_end: patterns.program_end.iter().collect(),
             stop_patterns: pattern_kind(cp, "stop"),
@@ -961,6 +1117,17 @@ impl<'a> Run<'a> {
             tool_word_stated: false,
             presets: Vec::new(),
             mark_lines: HashSet::new(),
+            tcp_signs: syntax
+                .get("keywords")
+                .items()
+                .iter()
+                .any(|word| {
+                    word.as_str()
+                        .is_some_and(|word| upper(word) == "FUNCTION TCPM")
+                })
+                .then(TcpSigns::new)
+                .flatten(),
+            label_signs: None,
 
             has_spindle: false,
             has_motion: false,
@@ -990,6 +1157,12 @@ impl<'a> Run<'a> {
 
             running: HashSet::new(),
             spindle_known: false,
+            has_turning: false,
+            turning_known: false,
+            turning_sure: false,
+            main_program: false,
+            turning_rows: Vec::new(),
+            offset_in_use: None,
             spindle_ever: false,
             stop: (StopKind::Never, 0, String::new()),
             stop_reported: false,
@@ -1007,11 +1180,15 @@ impl<'a> Run<'a> {
             css_thread_reported: false,
             defined_seen: false,
             defined_known: false,
+            called_cycle: None,
             pass_live: None,
             system_c_reported: false,
             iso_reported: false,
             never_rows: Vec::new(),
             work_range: Vec::new(),
+            tcp_sure: None,
+            jumped: false,
+            unseen: None,
         };
         run.read_profile();
         run.read_database();
@@ -1038,6 +1215,9 @@ impl<'a> Run<'a> {
     // -- what the profile and the database offer ------------------------------
 
     fn read_profile(&mut self) {
+        if self.tcp_signs.is_some() && self.on(JUMP_TARGETS) {
+            self.label_signs = LabelSigns::new(self.end_pgm);
+        }
         let profile = self.profile;
         let syntax = profile.get("syntax");
         self.paren_comments = self
@@ -1139,6 +1319,16 @@ impl<'a> Run<'a> {
             }
         }
         self.tool_forms = runs.len() == 2;
+        self.rightmost_tool = self
+            .tool_address
+            .as_ref()
+            .zip(self.tool_pattern)
+            .is_some_and(|(address, pattern)| {
+                let two = chars_of(&format!("{address}1 {address}2"));
+                pattern.search(&two).is_some_and(|found| {
+                    named_group(pattern, &two, &found, "tool").as_deref() == Some("2")
+                })
+            });
 
         let decl = profile.get("machineParams");
         // A profile whose presets disagree about a number written with a point is a unit
@@ -1181,6 +1371,9 @@ impl<'a> Run<'a> {
         let sets_of = |entry: &'a Json| entries.of(entry).sets;
         let any_sets = |member: &str| codes.iter().any(|e| sets_of(e).has(member));
         self.has_spindle = any_sets("spindle") || any_sets("toolSpindle");
+        self.has_turning = codes
+            .iter()
+            .any(|e| e.get("group").as_str() == Some("turningSpindle"));
         self.has_motion = codes
             .iter()
             .any(|e| matches!(sets_of(e).get("motion").as_str(), Some("rapid" | "feed")));
@@ -1326,6 +1519,10 @@ impl<'a> Run<'a> {
         self.running = HashSet::new();
         self.in_part = false;
         self.spindle_known = known;
+        self.turning_known = known;
+        self.turning_sure = !self.has_turning;
+        self.main_program = false;
+        self.offset_in_use = None;
         self.spindle_ever = false;
         self.stop = (StopKind::Never, 0, String::new());
         self.stop_reported = false;
@@ -1343,10 +1540,13 @@ impl<'a> Run<'a> {
         self.css_thread_reported = false;
         self.defined_seen = false;
         self.defined_known = known;
+        self.called_cycle = None;
         self.pass_live = None;
         self.system_c_reported = false;
         self.iso_reported = false;
         self.never_rows = Vec::new();
+        self.tcp_sure = None;
+        self.jumped = false;
         self.flush_work_travel();
         self.work_range = Vec::new();
     }
@@ -1357,6 +1557,8 @@ impl<'a> Run<'a> {
     fn after_end(&mut self) {
         self.running = HashSet::new();
         self.spindle_known = false;
+        self.turning_known = false;
+        self.offset_in_use = None;
         self.stop = (StopKind::Never, 0, String::new());
         self.stop_reported = false;
         self.motion_modal = None;
@@ -1369,11 +1571,18 @@ impl<'a> Run<'a> {
         self.tap_pending = None;
         self.zero_speed = None;
         self.defined_known = false;
+        self.called_cycle = None;
         self.pass_live = None;
+        self.tcp_sure = None;
     }
 
     /// Reports the cuts before the first spindle start of a program that starts one.
     fn flush_never(&mut self) {
+        for (check, line, message) in std::mem::take(&mut self.turning_rows) {
+            if self.main_program {
+                self.add(check, line, "warning", message);
+            }
+        }
         let rows = std::mem::take(&mut self.never_rows);
         if self.spindle_ever {
             for (line, message) in rows {
@@ -1451,6 +1660,19 @@ impl<'a> Run<'a> {
         self.notes.push(Json::Obj(note));
     }
 
+    /// The end of the program on a line, where it holds one. The last block of a DIN/ISO program
+    /// under a number of its own reads like a first block with a number, so it is an end only
+    /// behind other code (`after_code`).
+    fn find_end(&self, masked: &[char], after_code: bool) -> Option<Match> {
+        let signs = self.tcp_signs.as_ref();
+        let closes = signs.filter(|_| after_code && !self.end_pgm);
+        let known = self
+            .program_end
+            .iter()
+            .find_map(|regex| regex.search(masked));
+        known.or_else(|| closes?.closes.search(masked))
+    }
+
     fn on(&self, check: usize) -> bool {
         self.enabled[check]
     }
@@ -1500,8 +1722,10 @@ fn walk<'a>(run: &mut Run<'a>, lines: &[String]) {
     let mut state: Option<LineState> = None;
     let mut block: Option<Block<'a>> = None;
     let mut open_block = false;
-    let mut doc = Document::new(run);
-    let mut data_entry = DataEntry::of(&cp.profile);
+    let texts = above.iter().chain(lines.iter()).map(String::as_str);
+    run.unseen = Unseen::of(cp, texts).map(|unseen| (Rc::new(unseen), start));
+    let mut doc = Document::new(run, lines);
+    let mut data_entry = DataEntry::of(cp);
     // D7.7: the line of the `#COMMENT BEGIN` that is open.
     let mut comment_open: Option<i64> = None;
     for (number, text) in (start..).zip(above.iter().chain(lines.iter())) {
@@ -1963,6 +2187,10 @@ struct Facts {
     cycle: Option<String>,
     axis_words: Option<String>,
     conflicts: Vec<String>,
+    /// The states that refuse single words of the code.
+    word_conflicts: Vec<WordConflict>,
+    /// The addresses of the parameters.
+    params: HashSet<String>,
     requires: Vec<String>,
     alone: bool,
     /// The addresses of the parameters of a code that stands alone.
@@ -1978,8 +2206,14 @@ struct Facts {
     thread: bool,
     units: Option<&'static str>,
     mcall_keyword: bool,
+    /// Defines a cycle that a call runs (or may run). A cycle that acts where it is defined
+    /// (`CYCL DEF 14`, `G37`) is none.
     defines: bool,
     calls: bool,
+    /// Stops the spindle at an angle where it is written (`M19`). A cycle does so at its call.
+    orients: bool,
+    /// Its positions count from a point the machine builder sets (`M92`).
+    builder_datum: bool,
     tap_call: bool,
     tap_cycle: bool,
     /// Anything at all for the block checks besides the motion and the cycle.
@@ -2003,6 +2237,11 @@ impl Facts {
         let spindle = match on_off(sets.get("spindle")) {
             // Mazak series T: the second turning spindle runs and stops on its own.
             on if group == Some("spindle2") => Some(("second", on == Some(true))),
+            // Brother with a turning spindle (M140X1 operation manual p. 250-252): `M303` to
+            // `M305` drive it, `M142` selects it and stops the milling spindle (`spindle: off`),
+            // `M141` selects the milling spindle and stops this one.
+            Some(on) if group == Some("turningSpindle") => Some(("turning", on)),
+            None if group == Some("workSpindle") => Some(("turning", false)),
             Some(on) => Some(("main", on)),
             None => on_off(sets.get("toolSpindle")).map(|on| ("tool", on)),
         };
@@ -2030,6 +2269,10 @@ impl Facts {
                 .items()
                 .iter()
                 .filter_map(|c| c.as_str().filter(|c| !c.is_empty()).map(str::to_string))
+                .collect(),
+            word_conflicts: read.word_conflicts(),
+            params: crate::code_entry::addressed_params_of(entry)
+                .filter_map(|param| upper_text(param.get("address")))
                 .collect(),
             requires: entry
                 .get("requires")
@@ -2061,7 +2304,9 @@ impl Facts {
             // The word that makes the call behind it modal (`MCALL CYCLE81(…)`).
             mcall_keyword: cycle == Some("call-modal-next"),
             calls,
-            defines: group == Some("cycle") && !calls,
+            defines: group == Some("cycle") && !calls && !read.acts_at_definition,
+            orients: read.own_spindle == Some("orients") && group != Some("cycle"),
+            builder_datum: read.builder_datum,
             tap_call: tap_calls.contains(&upper_code),
             tap_cycle: tap_cycles.contains(&upper_code),
             busy: false,
@@ -2082,6 +2327,7 @@ impl Facts {
             || facts.mcall_keyword
             || facts.calls
             || facts.defines
+            || facts.orients
             || facts.tap_call
             || facts.tap_cycle;
         facts
@@ -2098,6 +2344,7 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
     if block.data {
         return;
     }
+    forget_unseen(run, block);
     let emit = block.line >= run.first;
     let line = block.line;
     let tokens = &block.tokens;
@@ -2266,6 +2513,10 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
         }
     }
 
+    if run.tcp_signs.is_some() {
+        check_tool_under_tcp(run, block, tool_called, emit);
+    }
+
     // The modal call written behind a keyword of the database's `cycle` group.
     let mut mcall_opened = false;
     if mcall_keyword {
@@ -2297,7 +2548,23 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
 
     // -- the spindle ---------------------------------------------------------
     if run.has_spindle && run.has_motion {
-        spindle_cut_checks(run, block, &busy, cut, tool_change, emit);
+        // The cycle a call runs is the one defined last. Where it needs no `M3` (`CalledCycle`),
+        // its run is no cut with a spindle that stands; a feed move of the same block still is.
+        note_cycle(run, block);
+        let runs = runs_cycle
+            || block
+                .written
+                .iter()
+                .any(|w| w.facts.as_ref().is_some_and(|f| f.calls));
+        let called = run
+            .called_cycle
+            .filter(|_| runs)
+            .unwrap_or(CalledCycle::Needs);
+        let needs_spindle = cut && (feed_move || called == CalledCycle::Needs);
+        spindle_cut_checks(run, block, &busy, needs_spindle, tool_change, emit);
+        if matches!(called, CalledCycle::Orients | CalledCycle::Unread) {
+            run.spindle_known = false;
+        }
     }
 
     // -- tool change inside a cycle -----------------------------------------
@@ -2476,8 +2743,12 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
     for w in &busy {
         let f = facts(w);
         // -- codes the control refuses in the state in force (`conflicts`) ----
-        if !f.conflicts.is_empty() && emit {
-            if let Some(reason) = conflict_in_force(run, w, &f.conflicts) {
+        // The tool call of a TNC is judged by what it names (`check_tool_under_tcp`).
+        let judged = run.tcp_signs.is_some() && f.group.as_deref() == Some("tool");
+        if !f.conflicts.is_empty() && emit && !judged {
+            if let Some(reason) =
+                conflict_in_force(run, &code_of(w.entry, &w.code), w.line, &f.conflicts)
+            {
                 run.add(
                     STATE_CONFLICTS,
                     w.line,
@@ -2527,6 +2798,12 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
         }
     }
 
+    // -- the words the control refuses in the state in force (`wordConflicts`) --
+    note_offset(run, block);
+    if emit {
+        refused_words(run, block, moves && !data_or_machine);
+    }
+
     // -- rigid tapping (`M29` before `G84`) ---------------------------------
     if !run.tap_calls.is_empty()
         && !run.tap_cycles.is_empty()
@@ -2552,6 +2829,21 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
                     );
                 }
             } else if f.defines {
+                run.defined_seen = true;
+                run.defined_known = true;
+            }
+        }
+        // `G300`: a cycle of the machine builder, or one gEdit does not know. Whether it is one to
+        // call is not known either. (Klartext has the entry `CYCL DEF` for these; it counts as a
+        // cycle that is defined.)
+        let unknown = |w: &Written| w.entry.is_none() && head_of(&w.code) == "G";
+        if block.written.iter().any(unknown) {
+            run.defined_known = false;
+        }
+        // `SEL CYCLE` names a program that the next cycle call runs (TNC 640 cycles p. 66).
+        if let Some(signs) = &run.tcp_signs {
+            let selects = |line: &BlockLine| signs.selects_cycle.search(&line.masked).is_some();
+            if block.lines.iter().any(selects) {
                 run.defined_seen = true;
                 run.defined_known = true;
             }
@@ -2597,6 +2889,184 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
             check_travel(run, block, &words);
         }
     }
+}
+
+/// `stateConflicts`, the tool call of a TNC while `M128` or `FUNCTION TCPM` is on: the control takes
+/// no tool call then (TNC 426/430 Klartext p. 220, iTNC 530 error 2211, TNC 640 Klartext p. 444 and
+/// 449, DIN/ISO p. 409 and 414). A call that names no tool (`TOOL CALL S3000`, `TOOL CALL DL+0.1`)
+/// changes the speed or the allowance only and is allowed (TNC 640 Klartext p. 128).
+///
+/// Nothing is said where the state is not certain: behind a call, a jump, a label a jump may
+/// reach, a cycle or an M function gEdit does not know, and where the block of the tool call
+/// itself switches `M128` on or off (no page gives the order of the two).
+fn check_tool_under_tcp(run: &mut Run, block: &Block, tool_called: bool, emit: bool) {
+    let now = run.interp.tcp();
+    if let (Some(line), Some(tcp)) = (run.tcp_sure, &now) {
+        if tcp.line == line && emit && (tool_called || names_unread_tool(run, block)) {
+            let off = if upper(&tcp.code).contains("TCPM") {
+                "FUNCTION RESET TCPM"
+            } else {
+                "M129"
+            };
+            let message = format!(
+                "{}: the control refuses a tool call while tool centre point control is on ({}, line {}); switch it off with {} before the tool call",
+                shown(&block.text()),
+                tcp.code,
+                tcp.line,
+                off
+            );
+            run.add(STATE_CONFLICTS, block.line, "warning", message);
+        }
+    }
+
+    let last = block.line + block.lines.len() as i64;
+    let Some(signs) = &run.tcp_signs else {
+        return;
+    };
+    let on_a_line = |regex: &Regex| -> bool {
+        block
+            .lines
+            .iter()
+            .any(|line| regex.search(&line.masked).is_some())
+    };
+    let jumps = on_a_line(&signs.jump);
+    let jumped = run.jumped || jumps;
+    let uncertain = jumps
+        || (jumped && on_a_line(&signs.label))
+        || on_a_line(&signs.other)
+        || run.call_patterns.iter().any(|call| on_a_line(call))
+        || block.written.iter().any(|w| match w.entry {
+            // An M function of the machine builder, a cycle or a G code gEdit does not know.
+            None => w.kind == Kind::Word && matches!(head_of(&w.code).as_str(), "M" | "G"),
+            Some(_) => is_unknown_cycle(w),
+        });
+    let line = now.map(|tcp| tcp.line);
+    run.tcp_sure = match line {
+        Some(line) if line >= block.line && line < last => Some(line),
+        Some(line) if !uncertain => run.tcp_sure.filter(|sure| *sure == line),
+        _ => None,
+    };
+    run.jumped = jumped;
+}
+
+/// What the cycle that a call of a TNC runs does with the spindle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CalledCycle {
+    /// It cuts, and the program starts the spindle for it.
+    Needs,
+    /// `ownSpindle: "starts"`: the control starts the spindle while the cycle runs.
+    Starts,
+    /// `ownSpindle: "orients"`: the control stops the spindle at an angle (291).
+    Orients,
+    /// A program (`CYCL DEF 12`, `G39`, `SEL CYCLE`) or a cycle of the machine builder: what it
+    /// does with the spindle is not known.
+    Unread,
+}
+
+/// The cycle the block defines, for the call that comes. A cycle that works where it is defined
+/// leaves the one before it: a call runs the machining cycle that was defined last (TNC 640
+/// cycles p. 64-66, iTNC 530 cycles p. 53-55).
+fn note_cycle(run: &mut Run, block: &Block) {
+    let Some(signs) = &run.tcp_signs else {
+        return;
+    };
+    let selects = |line: &BlockLine| signs.selects_cycle.search(&line.masked).is_some();
+    if block.lines.iter().any(selects) {
+        run.called_cycle = Some(CalledCycle::Unread);
+        return;
+    }
+    for w in &block.written {
+        let Some(entry) = w.entry else {
+            if head_of(&w.code) == "G" {
+                run.called_cycle = Some(CalledCycle::Unread);
+            }
+            continue;
+        };
+        if !facts_define(w) {
+            continue;
+        }
+        let read = run.interp.entries.of(entry);
+        let defined = if read.sets.text("cycle") != Some("define") {
+            // Only the keyword or the name is known, so the number says what it is.
+            match numbered_cycle(cycle_number(block, w)) {
+                Some(kind) => kind,
+                None => continue,
+            }
+        } else if matches!(w.code.as_str(), "CYCL DEF 12" | "G39" | "G238") {
+            // A program as the cycle, or the one that measures the machine (`numbered_cycle`).
+            CalledCycle::Unread
+        } else {
+            match read.own_spindle {
+                Some("starts") => CalledCycle::Starts,
+                Some("orients") => CalledCycle::Orients,
+                _ => CalledCycle::Needs,
+            }
+        };
+        run.called_cycle = Some(defined);
+    }
+}
+
+fn facts_define(w: &Written) -> bool {
+    w.facts.as_ref().is_some_and(|f| f.defines)
+}
+
+/// The number of a cycle definition: `272` of `CYCL DEF 272 …`, `1` of `CYCL DEF 1.0 …`, `880` of
+/// `G880`.
+fn cycle_number(block: &Block, w: &Written) -> Option<i64> {
+    let text = if w.kind == Kind::Keyword {
+        let own = block.tokens.get(w.token)?.value_text.clone();
+        own.or_else(|| block.tokens.get(w.token + 1)?.value_text.clone())?
+    } else {
+        w.code.trim_start_matches(char::is_alphabetic).to_string()
+    };
+    text.split('.').next()?.parse().ok()
+}
+
+/// What a cycle does that the code data does not describe, by its number; `None` for one that
+/// works where it is defined.
+///
+/// The machining cycles are the list "before a cycle call" of the TNC 426 (Klartext p. 230) and
+/// the table of the TNC 640 (cycles p. 896-898). From their definition work 239 (p. 425), 270, 271
+/// and 285 (p. 289, 315, 406), 800, 801 and 892 (p. 898) and all touch probe cycles, among them
+/// the cameras 600 and 601 (p. 615, 817, 822).
+///
+/// 238 moves the axes to measure the machine and cuts nothing (p. 422); p. 423 has it called and
+/// the table on p. 897 has it work from its definition, so it is not known here.
+fn numbered_cycle(number: Option<i64>) -> Option<CalledCycle> {
+    match number {
+        Some(239 | 270 | 271 | 285 | 400..=499 | 600 | 601 | 800 | 801 | 892 | 1400..=1499) => None,
+        Some(
+            1
+            | 3..=6
+            | 15
+            | 16
+            | 27..=29
+            | 39
+            | 210..=215
+            | 230
+            | 231
+            | 272..=276
+            | 286
+            | 287
+            | 292
+            | 810..=815
+            | 820..=824
+            | 830..=832
+            | 840..=842
+            | 850..=852
+            | 860..=862
+            | 870..=872
+            | 880
+            | 883,
+        ) => Some(CalledCycle::Needs),
+        _ => Some(CalledCycle::Unread),
+    }
+}
+
+/// A `CYCL DEF` with a number the code data does not know: only the entry of the keyword itself is
+/// found.
+fn is_unknown_cycle(w: &Written) -> bool {
+    w.kind == Kind::Keyword && w.code == "CYCL DEF"
 }
 
 // -- the single passes (manual-check fixes D5-5, D5-4) -------------------------
@@ -3081,6 +3551,11 @@ fn check_travel<'a>(run: &mut Run<'a>, block: &Block<'a>, words: &[usize]) {
             Some(f) if f.axis_words.is_some() => f,
             _ => continue,
         };
+        if f.builder_datum {
+            // `M92` counts from a point at a distance from the machine datum that only the
+            // machine knows (TNC 640 Klartext p. 371, TNC 426 Klartext p. 204).
+            return;
+        }
         if f.axis_words.as_deref() == Some("data") {
             return; // values, not positions (a coordinate set, a shift, a blank form)
         }
@@ -3315,6 +3790,11 @@ fn reading_of(run: &mut Run, literal: &NumericLiteral, class: &str) -> Resolved 
     found
 }
 
+/// A feed the machine can count in steps (`numberInput.classes`, the choice "Point-less feeds").
+fn is_feed(class: &str) -> bool {
+    matches!(class, "feedPerMin" | "feedPerRev")
+}
+
 fn is_dimension(class: Option<&str>) -> bool {
     matches!(class, Some("length" | "angle"))
 }
@@ -3354,7 +3834,14 @@ fn check_alone(run: &mut Run, block: &Block, w: &Written) {
     let f = facts(w);
     let letter = head_of(&w.code);
     let mut others: Vec<&str> = Vec::new();
-    for (i, t) in block.tokens.iter().enumerate() {
+    // 5h-20: a written end of block (`G8 P1;`, a comment behind it or not) is no word of the block.
+    let written_end = |t: &Token| t.kind == Kind::Comment || t.text == ";";
+    let words = block
+        .tokens
+        .iter()
+        .rposition(|t| !written_end(t))
+        .map_or(0, |last| last + 1);
+    for (i, t) in block.tokens[..words].iter().enumerate() {
         if i == w.token
             || matches!(
                 t.kind,
@@ -3420,6 +3907,7 @@ fn check_block_words(run: &mut Run, block: &Block, words: &[usize]) {
         return;
     }
     let (mut speed, mut tool, mut m_count) = (0i64, 0i64, 0i64);
+    let mut tools: Vec<&Token> = Vec::new();
     for i in words {
         let t = &block.tokens[*i];
         if run.unread_axes.is_some() && unread::is_behind_operator(&block.tokens, *i) {
@@ -3433,9 +3921,14 @@ fn check_block_words(run: &mut Run, block: &Block, words: &[usize]) {
             speed += 1;
         } else if Some(&address) == run.tool_address.as_ref() {
             tool += 1;
+            tools.push(t);
         } else if address == "M" {
             m_count += 1;
         }
+    }
+    if tool > 1 && run.rightmost_tool {
+        check_last_tool(run, block, &tools);
+        tool = 1;
     }
     if tool == 2 && two_tools_with_change(run, block) {
         // `T7 T8 M6`: the first word is the tool the change loads and the second the one
@@ -3476,6 +3969,64 @@ fn check_block_words(run: &mut Run, block: &Block, words: &[usize]) {
             );
         }
     }
+}
+
+/// `blockWords` on a control that takes the rightmost of several tool words (Okuma machining
+/// centre, OSP-P11M p. 68: the word furthest to the right of its kind runs, printed for
+/// `M6 T1 T2`): `T1 M6 T2` puts T2 into the spindle and T1 is never fetched. The other tool words
+/// have no effect whatever they were meant for, so this is a warning and no error. A number gEdit
+/// cannot read gives no finding.
+fn check_last_tool(run: &mut Run, block: &Block, tools: &[&Token]) {
+    // The words behind a call are what the called program gets.
+    let calls = |line: &BlockLine| {
+        let mut patterns = run.call_patterns.iter();
+        patterns.any(|call| call.search(&line.masked).is_some())
+    };
+    if block.lines.iter().any(calls) {
+        return;
+    }
+    let numbers: Option<Vec<String>> = tools
+        .iter()
+        .map(|t| {
+            let number = py_strip(value_text_of(t));
+            all_digits(number).then(|| int_text(number))
+        })
+        .collect();
+    let (Some(numbers), Some(address)) = (numbers, run.tool_address.clone()) else {
+        return;
+    };
+    let Some((last, others)) = numbers.split_last() else {
+        return;
+    };
+    let mut ignored: Vec<String> = Vec::new();
+    for number in others.iter().filter(|number| *number != last) {
+        let word = format!("{address}{number}");
+        if !ignored.contains(&word) {
+            ignored.push(word);
+        }
+    }
+    if ignored.is_empty() {
+        return;
+    }
+    let change = if is_tool_change(run, block) {
+        format!("; the tool change brings {address}{last} into the spindle")
+    } else {
+        String::new()
+    };
+    run.add(
+        BLOCK_WORDS,
+        block.line,
+        "warning",
+        format!(
+            "{}: {} tool numbers in one block; the control takes the last one ({}{}) and ignores {}{}",
+            shown(&block.text()),
+            tools.len(),
+            address,
+            last,
+            all_of(&ignored),
+            change
+        ),
+    );
 }
 
 /// `blockWords` (M12.5 decision 8): a block with two tool words is legal when it also
@@ -3604,6 +4155,47 @@ fn writes_speed(run: &Run, token: &Token) -> bool {
     modal::names_main_spindle(token, &run.speed_address, run.main_spindle.as_deref())
 }
 
+// -- what is not read where it runs (Fagor) -------------------------------------
+
+/// What the program runs on a line that is not read there ([`Unseen`]).
+fn unseen_at(run: &Run, line: i64) -> Option<Does> {
+    let (unseen, first) = run.unseen.as_ref()?;
+    let index = usize::try_from(line - first).ok()?;
+    unseen.places.get(&index).map(|(_, does)| *does)
+}
+
+/// Behind a stored text, a call or a turned turret the state is not what the lines above left:
+/// the motion always, the spindle and the rest where it may have changed.
+fn forget_unseen(run: &mut Run, block: &Block) {
+    for line in block.line..block.line + block.lines.len() as i64 {
+        let Some(does) = unseen_at(run, line) else {
+            continue;
+        };
+        run.motion_modal = None;
+        if does.state {
+            run.after_end();
+        }
+    }
+}
+
+/// `LL NAME` without a part `%L NAME` in the file (Fagor 8065, error 1160).
+fn check_local_parts(run: &mut Run) {
+    let Some((unseen, first)) = run.unseen.clone() else {
+        return;
+    };
+    for (index, name) in &unseen.missing {
+        run.add(
+            JUMP_TARGETS,
+            first + *index as i64,
+            "error",
+            format!(
+                "LL {name}: no part %L {name} in this file. LL finds a part of the same file only; \
+                 the control stops here with an error"
+            ),
+        );
+    }
+}
+
 // -- the spindle ---------------------------------------------------------------
 
 /// `spindleOff` and `toolChangeSpindle`: a cut while no spindle runs.
@@ -3620,8 +4212,9 @@ fn spindle_cut_checks(
     // A tool change on a machining centre takes the tool out of the spindle: the spindle
     // stops. A turret indexes while the spindle turns, so on a lathe it changes nothing.
     if tool_change && !run.lathe {
+        // The turning spindle of a Brother holds the workpiece and turns on.
         run.running.remove("main");
-        run.spindle_known = true;
+        run.spindle_known = run.turning_known || !run.has_turning;
         run.stop = (StopKind::ToolChange, block.line, shown(&block.text()));
         run.stop_reported = false;
     }
@@ -3632,6 +4225,12 @@ fn spindle_cut_checks(
     };
     let here = !block.written.iter().any(|w| other_side(&w));
     for w in busy.iter().filter(|_| here) {
+        if facts(w).orients {
+            // The spindle is held at an angle: a feed move into a groove is wanted (the examples
+            // of cycle 18, TNC 426 p. 283, iTNC 530 DIN/ISO p. 359). Nothing is said until the
+            // next M3, M4, M5 or tool call.
+            run.spindle_known = false;
+        }
         if let Some((key, on)) = facts(w).spindle {
             let token = &block.tokens[w.token];
             // `M3.S1`: counted under its name. Which one is the master is not read, so a named
@@ -3720,25 +4319,29 @@ fn spindle_cut_checks(
     }
     let (kind, stop_line, stop_text) = run.stop.clone();
     let text = shown(&block.text());
-    match kind {
-        StopKind::ToolChange => run.add(
+    let (check, message) = match kind {
+        StopKind::ToolChange => (
             TOOL_CHANGE_SPINDLE,
-            block.line,
-            "warning",
             format!(
                 "{}: the first cut after the tool change on line {} ({}), and no spindle start between them",
                 text, stop_line, stop_text
             ),
         ),
-        StopKind::Code => run.add(
+        StopKind::Code => (
             SPINDLE_OFF,
-            block.line,
-            "warning",
             format!("{}: a cut while the spindle is stopped ({} on line {})", text, stop_text, stop_line),
         ),
-        StopKind::Never => run
-            .never_rows
-            .push((block.line, format!("{}: a cut before the program starts a spindle", text))),
+        StopKind::Never => (
+            SPINDLE_OFF,
+            format!("{}: a cut before the program starts a spindle", text),
+        ),
+    };
+    if kind == StopKind::Never {
+        run.never_rows.push((block.line, message));
+    } else if run.turning_sure {
+        run.add(check, block.line, "warning", message);
+    } else {
+        run.turning_rows.push((check, block.line, message));
     }
     run.stop_reported = true;
 }
@@ -3752,7 +4355,12 @@ fn named_spindle(token: &Token) -> Option<String> {
 }
 
 fn spindle_event(run: &mut Run, key: String, on: bool, line: i64, text: &str) {
-    run.spindle_known = true;
+    // `M3` turns only with the milling spindle selected, and that stops the turning spindle.
+    if key == "turning" || on {
+        run.turning_known = true;
+        run.turning_sure = true;
+    }
+    run.spindle_known = run.turning_known || !run.has_turning;
     if on {
         run.running.insert(key);
         run.spindle_ever = true;
@@ -3768,13 +4376,13 @@ fn spindle_event(run: &mut Run, key: String, on: bool, line: i64, text: &str) {
 // -- conflicts -----------------------------------------------------------------
 
 /// The first condition of `conflicts` that holds for this code, as a sentence, or `None`.
-fn conflict_in_force(run: &Run, w: &Written, conflicts: &[String]) -> Option<String> {
+fn conflict_in_force(run: &Run, own: &str, at: i64, conflicts: &[String]) -> Option<String> {
     for raw in conflicts {
         let (negate, name) = match raw.strip_prefix('!') {
             Some(name) => (true, name),
             None => (false, raw.as_str()),
         };
-        let (holds, detail) = match condition(run, w, name) {
+        let (holds, detail) = match condition(run, own, at, name) {
             Some(found) => found,
             None => continue,
         };
@@ -3809,11 +4417,106 @@ fn conflict_in_force(run: &Run, w: &Written, conflicts: &[String]) -> Option<Str
     None
 }
 
-/// Whether one condition of `conflicts` holds after the block, and the words that say so.
+/// The work offset the block selects, for `offsetInUse`. A program that is called may select
+/// another.
+fn note_offset(run: &mut Run, block: &Block) {
+    for w in &block.written {
+        let (Some(entry), Some(f)) = (w.entry, &w.facts) else {
+            continue;
+        };
+        if run.interp.entries.of(entry).call {
+            run.offset_in_use = None;
+        } else if f.group.as_deref() == Some("offset") {
+            let named =
+                |t: &&Token| t.kind == Kind::Word && f.params.contains(&upper(address_of(t)));
+            run.offset_in_use = match block.tokens.iter().find(named) {
+                None => Some((upper(&f.code), None)),
+                Some(word) => whole_number(word).map(|n| (upper(&f.code), Some(n))),
+            };
+        }
+    }
+}
+
+/// The value of a word that is a whole number without a sign, with no leading zeros.
+fn whole_number(word: &Token) -> Option<String> {
+    let text = value_text_of(word);
+    all_digits(text).then(|| int_text(text))
+}
+
+/// `wordConflicts`: a word the control refuses in the state in force, on a code of the block or
+/// on the motion in force (`X40. ,C2.` after a `G1`).
+fn refused_words(run: &mut Run, block: &Block, moves: bool) {
+    let mut judged: Vec<(Rc<Facts>, i64)> = Vec::new();
+    for w in &block.written {
+        judged.extend(w.facts.iter().map(|f| (f.clone(), w.line)));
+    }
+    let writes_motion = judged
+        .iter()
+        .any(|(f, _)| f.modal && f.group.as_deref() == Some("motion"));
+    let written = judged.len();
+    if moves && !writes_motion && run.interp.active_cycle().is_none() {
+        let code = run.motion_code.clone().unwrap_or_default();
+        let entry = run.interp.entry(&code);
+        judged.extend(run.facts_of(entry).map(|f| (f, block.line)));
+    }
+    for (i, (f, line)) in judged.iter().enumerate() {
+        // `G100 T2 L3 G2 …`: the word belongs to the other code.
+        let elsewhere = |address: &str| {
+            let others = judged[..written].iter().enumerate();
+            others
+                .filter(|(k, _)| *k != i)
+                .any(|(_, (other, _))| other.params.contains(address))
+        };
+        let refused = f.word_conflicts.iter().find_map(|row| {
+            let word = block.tokens.iter().find(|t| {
+                let address = upper(address_of(t));
+                t.kind == Kind::Word
+                    && !value_text_of(t).is_empty()
+                    && row.words.contains(&address)
+                    && !elsewhere(&address)
+                    && (row.values.is_empty()
+                        || whole_number(t).is_some_and(|n| row.values.contains(&n)))
+            })?;
+            let offset = match &row.offset_in_use {
+                None => String::new(),
+                Some(named) => written_offset(run, block, named)?,
+            };
+            let reason = conflict_in_force(run, &f.code, *line, &row.conflicts)?;
+            Some(format!(
+                "{} {}: {}{}",
+                f.code,
+                shown(&word.text),
+                reason,
+                offset
+            ))
+        });
+        if let Some(message) = refused {
+            run.add(STATE_CONFLICTS, *line, "warning", message);
+        }
+    }
+}
+
+/// The words that say that the block writes the work offset in use; `None` when it writes
+/// another one, or where that is not known.
+fn written_offset(run: &Run, block: &Block, named: &OffsetInUse) -> Option<String> {
+    let (code, number) = run.offset_in_use.as_ref()?;
+    let mut words = block.tokens.iter().filter(|t| t.kind == Kind::Word);
+    let word = words.find(|t| upper(address_of(t)) == named.word)?;
+    let written = whole_number(word)?;
+    let same = if named.codes.is_empty() {
+        number.as_ref() == Some(&written)
+    } else {
+        let place = written.parse::<usize>().ok()?.checked_sub(1)?;
+        number.is_none() && named.codes.get(place) == Some(code)
+    };
+    same.then(|| format!("; {} is the work offset in use", shown(&word.text)))
+}
+
+/// Whether one condition of `conflicts` of the code `own` on line `at` holds after the block, and
+/// the words that say so.
 /// `None` where nothing can be said.
-fn condition(run: &Run, w: &Written, name: &str) -> Option<(bool, Option<String>)> {
+fn condition(run: &Run, own: &str, at: i64, name: &str) -> Option<(bool, Option<String>)> {
     let interp = &run.interp;
-    let own = code_of(w.entry, &w.code);
     match name {
         "tcp" => Some(match interp.tcp() {
             None => (false, None),
@@ -3864,7 +4567,7 @@ fn condition(run: &Run, w: &Written, name: &str) -> Option<(bool, Option<String>
             if let Some(raw) = name.strip_prefix("code:") {
                 let wanted = upper(&code_of(interp.entry(raw), raw));
                 for frame in interp.open_frames().iter().rev() {
-                    if frame.code == own && frame.line == w.line {
+                    if frame.code == own && frame.line == at {
                         continue;
                     }
                     if upper(&code_of(interp.entry(&frame.code), &frame.code)) == wanted {
@@ -3874,15 +4577,19 @@ fn condition(run: &Run, w: &Written, name: &str) -> Option<(bool, Option<String>
                 for (_, value) in interp.groups() {
                     let code = &value.code;
                     if *code != own && upper(&code_of(interp.entry(code), code)) == wanted {
-                        let at = if value.line > 0 { format!(" (line {})", value.line) } else { String::new() };
-                        return Some((true, Some(format!("{}{} is in force", code, at))));
+                        let since = if value.line > 0 { format!(" (line {})", value.line) } else { String::new() };
+                        return Some((true, Some(format!("{}{} is in force", code, since))));
                     }
                 }
                 return Some((false, None));
             }
             if let Some(group) = name.strip_prefix("frame:") {
+                // `G17 G68 X0 Y0 R30.` names the plane of the rotation it opens (Brother C p. 68).
+                let plane = interp
+                    .entry(own)
+                    .is_some_and(|e| interp.entries.of(e).sets.has("plane"));
                 for frame in interp.open_frames().iter().rev() {
-                    if frame.code == own && frame.line == w.line {
+                    if frame.line == at && (plane || frame.code == own) {
                         continue;
                     }
                     if interp.entry(&frame.code).is_some_and(|e| e.get("group").as_str() == Some(group)) {
@@ -4075,8 +4782,22 @@ fn read_numbers<'a>(run: &mut Run<'a>, block: &Block<'a>, words: &[usize]) {
         }
         let class = match class {
             Some(class) if want_reading && is_dimension(Some(&class)) => class,
+            // The steps of a feed without a point are a choice of the machine: without one gEdit
+            // assumes none of them and lists no reading.
+            Some(class) if want_reading && chosen && is_feed(&class) => class,
             _ => continue,
         };
+        if class == "feedPerMin" {
+            // A thread lead is no feed per minute, whatever the feed mode in force says.
+            let codes = &run.interp.entries;
+            if entries
+                .iter()
+                .chain(&in_force)
+                .any(|e| codes.of(e).pitch_feed)
+            {
+                continue;
+            }
+        }
         if chosen {
             if literal.has_point {
                 continue;
@@ -4321,11 +5042,15 @@ struct Program {
     jumps: Vec<Jump>,
     profiles: Vec<(i64, Option<String>, Option<String>, String)>,
     calls: Vec<i64>,
+    /// The last code line runs something that is not read and may end the program ([`Unseen`]).
+    may_end: bool,
     dos: Vec<(String, i64)>,
     /// D7.7: every block number written with the mark of a jump target (`N90:`).
     marked: HashMap<String, Vec<i64>>,
     /// D7.7: the open structures (`FLOW_PAIRS`), and the line of each.
     flow: Vec<(&'static str, i64)>,
+    /// The labels of a TNC program.
+    tnc: TncLabels,
 }
 
 /// A block that is one unconditional jump (`GOTOB START`): the jump keyword is the first
@@ -4361,9 +5086,26 @@ fn is_code(token: &Token) -> bool {
         .any(|c| py_isprintable(c) && !py_isspace(c))
 }
 
+/// What a TNC program lacks that ends with `M2` or `M30` only.
+fn last_block_missing(run: &Run, start: &str, line: i64) -> String {
+    let last_block = if run.end_pgm {
+        "END PGM with its name"
+    } else {
+        "the block that repeats its name"
+    };
+    format!(
+        "the last block of the program {} (line {}) is missing: {}",
+        shown(start),
+        line,
+        last_block
+    )
+}
+
 /// The checks that need the whole program: `programFrame`, `profileTargets`,
 /// `callInProfile`, `jumpTargets`, `doEnd` and `modalCallOpen` at the end codes.
-struct Document {
+struct Document<'l> {
+    /// The lines that are checked, from `Run::first`.
+    lines: &'l [String],
     whole: bool,
     programs: Vec<Program>,
     tape: Vec<i64>,
@@ -4378,9 +5120,10 @@ struct Document {
     first_text: Option<String>,
 }
 
-impl Document {
-    fn new(run: &Run) -> Document {
+impl<'l> Document<'l> {
+    fn new(run: &Run, lines: &'l [String]) -> Document<'l> {
         Document {
+            lines,
             whole: !run.selection,
             programs: vec![Program {
                 line: run.first,
@@ -4394,6 +5137,22 @@ impl Document {
             last_text: None,
             first_text: None,
         }
+    }
+
+    /// Behind the line at `index` stands code, before another first or last block and the end of
+    /// the file.
+    fn code_follows(&self, index: i64) -> bool {
+        let rest = self.lines.iter().skip(index as usize + 1);
+        // A comment, a structure line (`* - …`), a bare number and a control character at the end of
+        // the file are no code.
+        rest.map(|text| {
+            let text = py_strip(text);
+            let numbered = text.strip_prefix(['N', 'n']).unwrap_or(text);
+            let block = numbered.trim_start_matches(|c: char| c.is_ascii_digit());
+            block.trim_start_matches(|c: char| c.is_whitespace() || c.is_control())
+        })
+        .find(|block| !block.is_empty() && !block.starts_with([';', '*']))
+        .is_some_and(|block| !block.starts_with('%'))
     }
 
     fn current(&mut self) -> &mut Program {
@@ -4416,7 +5175,7 @@ impl Document {
                 self.ended = false;
                 run.reset_program();
             } else if tokens.iter().any(is_code) {
-                self.follow_end(run, masked, tokens);
+                self.follow_end(run, masked, tokens, true);
             }
             return;
         }
@@ -4468,6 +5227,20 @@ impl Document {
                 self.after_tape_reported = true;
             }
         }
+        // The last block of a DIN/ISO program without its number reads like a start. With code of
+        // the program behind it, it is one: a program pasted twice.
+        let start = start.filter(|name| {
+            let runs_on = self.code_follows(number - run.first);
+            let program = self.current();
+            let same = |a: &Option<String>| a.as_deref().map(upper) == name.as_deref().map(upper);
+            !(run.end_record
+                && !run.end_pgm
+                && !runs_on
+                && program.start_text.is_some()
+                && program.code_lines > 0
+                && program.hard_end.is_none()
+                && same(&program.name))
+        });
         let started = start.is_some();
         if let Some(name) = start {
             self.on_start(run, number, stripped, name);
@@ -4508,6 +5281,7 @@ impl Document {
         }
         self.read_references(run, number, masked, tokens, has_labels);
         self.read_do_end(run, number, tokens);
+        self.read_tnc_labels(run, number, text, tokens);
         if has_code && !started && self.first_code.is_none() {
             self.first_code = Some(number);
         }
@@ -4546,25 +5320,26 @@ impl Document {
     }
 
     /// Forgets the state behind an end that always ends: no `/` and no condition before it.
-    fn follow_end(&mut self, run: &mut Run, masked: &[char], tokens: &[Token]) {
+    fn follow_end(&mut self, run: &mut Run, masked: &[char], tokens: &[Token], after_code: bool) {
         if std::mem::take(&mut self.ended) {
             run.after_end();
         }
+        run.main_program |= run.program_end.iter().any(|r| r.search(masked).is_some());
         let conditional = tokens.iter().any(|t| match t.kind {
             Kind::Skip => true,
             Kind::Keyword => ["IF", "ELSE", "$IF"].contains(&upper(name_of(t)).as_str()),
             _ => false,
         });
         let conditional = conditional || !self.current().flow.is_empty();
-        let mut ends = run.program_end.iter().chain(run.end_patterns.iter());
-        self.ended = !conditional && ends.any(|regex| regex.search(masked).is_some());
+        let soft = run.end_patterns.iter().any(|r| r.search(masked).is_some());
+        self.ended = !conditional && (soft || run.find_end(masked, after_code).is_some());
     }
 
     fn on_start(&mut self, run: &mut Run, number: i64, text: &str, name: Option<String>) {
         self.ended = false;
         let whole = self.whole;
         let program = self.current();
-        if program.code_lines > 0 && !program.any_end && whole {
+        if program.code_lines > 0 && !program.any_end && !program.may_end && whole {
             let named = match &program.start_text {
                 Some(start) if !start.is_empty() => {
                     format!(" ({}, line {})", shown(start), program.line)
@@ -4581,6 +5356,22 @@ impl Document {
                     named
                 ),
             );
+        } else if program.any_end && run.end_record && program.hard_end.is_none() && whole {
+            // `M30`, the subprograms, and then the next program, also the same one pasted again:
+            // a last block of a DIN/ISO program without its number does not come here (`line`).
+            if let Some(start) = program.start_text.clone() {
+                let line = program.line;
+                run.add(
+                    PROGRAM_FRAME,
+                    number,
+                    "warning",
+                    format!(
+                        "{}: a new program starts, and {}",
+                        shown(text),
+                        last_block_missing(run, &start, line)
+                    ),
+                );
+            }
         }
         self.close(run);
         self.programs.push(Program {
@@ -4601,7 +5392,8 @@ impl Document {
         names: &[char],
         tokens: &[Token],
     ) {
-        self.follow_end(run, masked, tokens);
+        let after_code = self.current().code_lines > 0;
+        self.follow_end(run, masked, tokens, after_code);
         let starts_part = run
             .part_start
             .as_ref()
@@ -4609,10 +5401,7 @@ impl Document {
         run.in_part = run.in_part || starts_part;
         let whole = self.whole;
         let program = self.current();
-        let hard = run
-            .program_end
-            .iter()
-            .find_map(|regex| regex.search(masked));
+        let hard = run.find_end(masked, after_code);
         let soft = hard.is_none() && run.end_patterns.iter().any(|r| r.search(masked).is_some());
         let conditional = hard.as_ref().is_some_and(|hard| {
             // D7.7: an end inside `$IF` … `$ENDIF` does not always end.
@@ -4664,6 +5453,7 @@ impl Document {
         }
         program.code_lines += 1;
         program.ends_in_jump = ends_in_jump(tokens);
+        program.may_end = unseen_at(run, number).is_some_and(|does| does.ends);
         if let (Some(hard), Some(name)) =
             (&hard, program.name.clone().filter(|name| !name.is_empty()))
         {
@@ -4745,24 +5535,25 @@ impl Document {
         let first_text = self.first_text.clone();
         let program = self.current();
         let start = program.start_text.clone();
-        if program.any_end && run.needs_last_block && program.hard_end.is_none() {
+        if program.any_end && run.end_record && program.hard_end.is_none() {
             // Behind M2 or M30 stand the subprograms, and then the last block. The control stops
-            // with an error where another program calls one without it (TNC 640 DIN/ISO p. 253).
+            // with an error where another program calls one without it (TNC 640 DIN/ISO p. 253,
+            // Klartext p. 253, TNC 128 p. 169).
             if let Some(start) = start {
+                let missing = last_block_missing(run, &start, program.line);
                 run.add(
                     PROGRAM_FRAME,
                     last_text,
                     "warning",
                     format!(
-                        "the file ends here, and the last block of the program {} (line {}) is missing: the block that repeats its name; the file may be cut short, and a program that calls this one stops with an error",
-                        shown(&start),
-                        program.line
+                        "the file ends here, and {}; the file may be cut short, and a program that calls this one stops with an error",
+                        missing
                     ),
                 );
             }
             return;
         }
-        if program.code_lines == 0 || program.any_end {
+        if program.code_lines == 0 || program.any_end || program.may_end {
             return;
         }
         if run.end_record {
@@ -4812,6 +5603,52 @@ impl Document {
                 named
             ),
         );
+    }
+
+    /// The labels of a TNC, and the calls, repeats and jumps that name one. A label from a
+    /// parameter and the `LBL` of another function (`BLK FORM ROTATION`, cycle 14) is not read.
+    fn read_tnc_labels(&mut self, run: &Run, number: i64, text: &str, tokens: &[Token]) {
+        let Some(signs) = &run.label_signs else {
+            return;
+        };
+        // Cheap first: most blocks hold neither a label nor a call.
+        let names_one = |t: &Token| {
+            let address = upper(address_of(t));
+            address.ends_with("LBL")
+                || address == "P03"
+                || address == "L" && t.kind == Kind::Word
+                || address == "G" && int_text(value_text_of(t)) == "98"
+        };
+        if !tokens.iter().any(names_one) {
+            return;
+        }
+        let comment = tokens.iter().find(|t| t.kind == Kind::Comment);
+        let mut chars = chars_of(text);
+        chars.truncate(comment.map_or(chars.len(), |t| t.start));
+        let skipped = tokens.iter().any(|t| t.kind == Kind::Skip);
+        let labels = &mut self.current().tnc;
+        if let Some(label) = LabelSigns::label(&signs.set, &chars) {
+            if label != "0" {
+                labels.set.entry(label).or_default().push((number, skipped));
+            }
+            return;
+        }
+        if signs.any_set.search(&chars).is_some() {
+            labels.unread = true;
+            return;
+        }
+        let mut goes = |regex: &Regex, jump: bool| {
+            if let Some(label) = LabelSigns::label(regex, &chars) {
+                labels.uses.push(LabelUse {
+                    label,
+                    line: number,
+                    jump,
+                    text: shown(py_strip(text)),
+                });
+            }
+        };
+        goes(&signs.call, false);
+        goes(&signs.jump, true);
     }
 
     // -- references and jumps -----------------------------------------------
@@ -5102,7 +5939,9 @@ impl Document {
             check_after_end(run, program);
             check_profiles(run, program);
             check_jumps(run, program, &self.programs);
+            check_tnc_labels(run, program);
         }
+        check_local_parts(run);
     }
 }
 
@@ -5225,6 +6064,59 @@ fn check_profiles(run: &mut Run, program: &Program) {
                     );
                 }
             }
+        }
+    }
+}
+
+/// The labels of a TNC program: one that is called and stands nowhere, one that is set twice, and
+/// label 0, which only ends a subprogram.
+///
+/// The control refuses a label number that is set a second time and a call of label 0 (TNC 426
+/// Klartext p. 372-373, TNC 640 p. 246-250) and stops at a call of a label that does not exist
+/// (error 364 of the iTNC 530). Without the start line this is a part of a program: the label may
+/// stand in the rest of it.
+fn check_tnc_labels(run: &mut Run, program: &Program) {
+    if program.start_text.is_none() {
+        return;
+    }
+    let labels = &program.tnc;
+    // The manuals do not say whether `LBL "up1"` is `LBL "UP1"`, or `LBL "4"` is `LBL 4`.
+    let alike = |a: &str, b: &str| upper(a).trim_matches('"') == upper(b).trim_matches('"');
+    for go in &labels.uses {
+        let message = if go.label == "0" {
+            let refused = if go.jump {
+                "a jump cannot go to it"
+            } else {
+                "it cannot be called"
+            };
+            format!("{}: label 0 only ends a subprogram; {}", go.text, refused)
+        } else if labels.unread || labels.set.keys().any(|label| alike(label, &go.label)) {
+            continue;
+        } else {
+            format!("{}: no label {} in this program", go.text, go.label)
+        };
+        run.add(JUMP_TARGETS, go.line, "error", message);
+    }
+    for (label, lines) in &labels.set {
+        // Of two blocks that can be skipped the program may mean one or the other.
+        let sure: Vec<i64> = lines
+            .iter()
+            .filter(|(_, skipped)| !skipped)
+            .map(|(line, _)| *line)
+            .collect();
+        if sure.len() > 1 {
+            let listed: Vec<String> = sure.iter().map(i64::to_string).collect();
+            run.add(
+                JUMP_TARGETS,
+                sure[1],
+                "error",
+                format!(
+                    "label {} is set {} times in this program (lines {}); the control takes each label once",
+                    label,
+                    sure.len(),
+                    listed.join(", ")
+                ),
+            );
         }
     }
 }
@@ -5660,6 +6552,18 @@ fn finish(run: &mut Run) {
     }
 }
 
+/// Whether a feed without a point is a count of steps other than whole units.
+fn counts_feeds(number_input: &Json) -> bool {
+    ["feedPerMin", "feedPerRev"].iter().any(|class| {
+        let class = number_input.get("classes").get(class);
+        class.get("mode").as_str() == Some("increment")
+            && class
+                .get("increment")
+                .as_str()
+                .is_some_and(|step| step != "1")
+    })
+}
+
 fn machine_sentence(run: &Run) -> String {
     let machine = &run.machine;
     let number_input = machine.get("params").get("numberInput");
@@ -5681,6 +6585,10 @@ fn machine_sentence(run: &Run) -> String {
             (Some("scale"), Some(step)) => {
                 format!("{}: every number counts in units of {} mm.", head, step)
             }
+            (Some("calculator"), _) if counts_feeds(number_input) => format!(
+                "{}: every number is read as written, but a feed without a point is counted in steps.",
+                head
+            ),
             (Some("calculator"), _) => format!("{}: every number is read as written.", head),
             _ => format!("{}.", head),
         };

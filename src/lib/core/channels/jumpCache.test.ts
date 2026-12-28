@@ -20,7 +20,7 @@ const sinumerik = cpOf('sinumerik');
 
 /** Lines with nothing a jump cares about, and the ones that matter to jump lines. */
 const PLAIN = ['G01 X10. Z-2. F0.2', 'G00 X50.', 'M901P12', 'M8', 'G65 P9810', '(A COMMENT WITH N10 AND GOTO20 AND M99 P10)', 'T0101', '', 'G01 Z-5.'];
-const FANUC_JUMPS = ['N10 G0 X1.', 'N20 M99', 'N30 G1 X3.', 'IF[#1LT3]GOTO10', 'GOTO30', 'WHILE[#1LT3]DO1', 'END1', 'M99 P10', 'N40 G4 U1.'];
+const FANUC_JUMPS = ['N10 G0 X1.', 'N20 M99', 'N30 G1 X3.', 'IF[#1LT3]GOTO10', 'GOTO30', 'WHILE[#1LT3]DO1', 'END1', 'M99 P10', 'N40 G4 U1.', 'G10 L52', 'N50 G11'];
 const SINUMERIK_JUMPS = ['LOOP_A:', 'END_A: G1 X1', 'GOTOB LOOP_A', 'GOTOF END_A', 'WHILE R1<3', 'ENDWHILE', 'N50 G0 X2', 'N60 G1 X3', 'GOTO N50'];
 
 /** Sections from the lines: a line `CH1` or `CH2` starts one that runs to the next such line; the lines above the first are no channel's. */

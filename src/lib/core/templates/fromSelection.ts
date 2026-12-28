@@ -49,9 +49,14 @@
 //     template service then offers and checks numbers the program does not use (NC-01). A
 //     reference to a block outside the selection stays as written, is no candidate either, and
 //     the draft says so (`templates.fromSelection.referencedKept`); so does a reference whose rule
-//     says `rewrite: false` (a mill `G73 Q… P…`, a peck and a dwell or a contour) or that names a
-//     block of another program (`M99 P30`, `M98 P1000 Q10`; v1.2.0 WX-NC-2), even where the
-//     selection has a block of that number. Klartext labels: rule 9. A block number behind a block-delete slash that
+//     says `rewrite: false` or that names a block of another program (`M99 P30`, `M98 P1000 Q10`;
+//     v1.2.0 WX-NC-2), even where the selection has a block of that number. 5h-08: a `rewrite:
+//     false` word of the program's own (the mill `G70`–`G73` `P`/`Q` rule: what gEdit cannot tell)
+//     is no reference at all, and so a candidate like any other word, where the entry of the block's
+//     code reads its `P` or `Q` as something else than a count (the peck depth of a mill `G73`),
+//     and no other code of the block declares the word. It stays a reference where it can be the lathe's
+//     pattern repeating opened with the mill profile: `P` and `Q` both name a block of the selection, or
+//     a `U` or `W` (the allowances) stands in the block. Klartext labels: rule 9. A block number behind a block-delete slash that
 //     nothing points at is `/{{N}}` (v1.2.0 T157: the loader takes `{{N}}` right behind a leading
 //     slash); a referenced one is `/N{{p}}` like any other.
 //  7. **Least increments** (review NC-10): a word whose parameter the database reads in least
@@ -66,11 +71,17 @@
 //     take another label (the template service offers and checks one the program does not use).
 //     Left as written, with the note `templates.fromSelection.labelsKept`: a label name
 //     (`LBL "CONTOUR"`), a call to a label the selection does not define, and a label that a
-//     contour list (`CYCL DEF 14.1`) or a `LBL` inside a block names, which this rule cannot
-//     rewrite with it. Every number behind `14.1` outside a comment is such a label, however the
-//     list is spelled (`KONTURLABEL1/2`, `CONTOUR LABEL1 /2`); a list this rule cannot read (no
-//     number, a parameter, the list on the next line) keeps every label of the selection
+//     contour list (`CYCL DEF 14.1`, `CONTOUR DEF P1 = LBL 1 …`) or a `LBL` inside a block names,
+//     which this rule cannot rewrite with it; a list that names a label the selection does not
+//     define says so too. Every number behind `14.1` outside a comment is such a label, however
+//     the list is spelled (`KONTURLABEL1/2`, `CONTOUR LABEL1 /2`); a list this rule cannot read
+//     (no number, a parameter, the list on the next line) keeps every label of the selection
 //     (v1.2.0 WX-NC-1). `LBL 0` (the end of a subprogram) is no label.
+//     5h-09: a `CONTOUR DEF` is read over its `~` lines and with or without blanks (`P1=LBL1` is
+//     one word to the tokenizer). A partial contour that is a program (`"A.H"`, `QS1`) or a label
+//     name names no number; a label in a parameter (`LBL QS1`), another value, or a statement
+//     carried on past the selection keeps every label. `SEL CONTOUR` and `DECLARE CONTOUR` name
+//     programs only (TNC 640 cycles manual 892905-18).
 
 import type { Msg } from '$lib/app/types';
 import { codeAddressesOf } from '$lib/core/codes/hoverText';
@@ -136,6 +147,32 @@ function candidateOf(token: NcToken, db: CodeDb, codeAddresses: ReadonlySet<stri
   return { token, prefix, written, address: token.address, end: token.end };
 }
 
+/**
+ * 5h-08: true where the codes of the block say that `address` is a value and no block number: one of
+ * them reads its `P` or `Q` with a unit a block number never has (the peck depth of a mill `G73` is a
+ * length, so its `P` is the dwell), and no other code of the block declares the address (`M99 P`).
+ * A code the database does not have says nothing, and the profile's reference rule stands. So it does
+ * where the block can be the lathe's `G73 P10 Q20 U0.5 W0.1` (`mayNameContour`).
+ */
+function isValueWord(address: string, codes: readonly CodeEntry[]): boolean {
+  const cycle = codes.find((entry) =>
+    ['P', 'Q'].some((letter) => {
+      const unit = paramOf(entry, letter)?.unit;
+      return unit !== undefined && unit !== 'count';
+    }),
+  );
+  return cycle !== undefined && !codes.some((entry) => entry !== cycle && paramOf(entry, address) !== null);
+}
+
+/**
+ * 5h-08: whether the `P` and `Q` of a line can be the first and the last block of a lathe contour: both
+ * name a block of the selection, or an allowance `U` or `W` stands beside them, which no drilling cycle has.
+ */
+function mayNameContour(words: readonly { address: string; text: string }[], tokens: readonly NcToken[], isBlock: (digits: string) => boolean): boolean {
+  const named = (letter: string): boolean => words.some((w) => upper(w.address) === letter && isBlock(w.text));
+  return (named('P') && named('Q')) || tokens.some((t) => t.kind === 'word' && /^[UW]$/.test(upper(t.address)));
+}
+
 /** The next token that is not whitespace, or -1. */
 function next(tokens: readonly NcToken[], i: number): number {
   for (let j = i + 1; j < tokens.length; j++) if (tokens[j].kind !== 'whitespace') return j;
@@ -197,17 +234,22 @@ export function templateFromSelection(lines: readonly string[], cp: CompiledProf
   const byText = comparesByText(cp);
   const keyOfDigits = (digits: string): string | null => (/^\d{1,9}$/.test(digits) ? (byText ? `N${digits}` : String(Number(digits))) : null);
   const heads: (Head | null)[] = lines.map((raw, n) => headOf(typeof raw === 'string' ? raw : '', tokens[n], mainPrefix, byText, keyOfDigits));
+  const defined = new Map<string, Head>();
+  for (const head of heads) if (head !== null && head.key !== null && !defined.has(head.key)) defined.set(head.key, head);
   const addresses = referenceAddresses(cp);
   const labels = addresses.size > 0 ? labelsOf(lines.map((l) => (typeof l === 'string' ? l : '')), cp) : new Set<string>();
   const refsOfLine: Ref[][] = lines.map((raw, n) => {
     const line = typeof raw === 'string' ? raw : '';
     const out: Ref[] = [];
     if (addresses.size === 0) return out;
-    for (const word of referencesOn(tokens[n], line, cp, addresses, labels)) {
+    const words = referencesOn(tokens[n], line, cp, addresses, labels);
+    const contour = mayNameContour(words, tokens[n], (digits) => defined.has(keyOfDigits(digits) ?? ''));
+    for (const word of words) {
       if (word.ambiguous) continue;
+      if (!word.rewrite && word.program === 'own' && !contour && isValueWord(word.address, codesOfLine[n] ?? [])) continue;
       const from = line.toUpperCase().lastIndexOf(word.address.toUpperCase(), word.start);
-      // Rule 6 (v1.2.0 WX-NC-2): a word the profile says not to rewrite (`G73 Q… P…` on a mill: a peck and
-      // a dwell, or a contour) or that names another program's block (`M99 P30`, `M98 P1000 Q10`) is kept.
+      // Rule 6 (v1.2.0 WX-NC-2): a word the profile says not to rewrite, or that names another program's
+      // block (`M99 P30`, `M98 P1000 Q10`), is kept.
       const fixed = !word.rewrite || word.program !== 'own';
       out.push({ address: word.address, start: word.start, end: word.end, key: keyOfDigits(word.text), written: line.slice(from < 0 ? word.start : from, word.end).trim(), name: false, fixed });
     }
@@ -225,8 +267,6 @@ export function templateFromSelection(lines: readonly string[], cp: CompiledProf
     return out;
   });
 
-  const defined = new Map<string, Head>();
-  for (const head of heads) if (head !== null && head.key !== null && !defined.has(head.key)) defined.set(head.key, head);
   const usedIds = new Set<string>();
   const shared = new Map<string, TemplateParam>(); // key → the reference parameter
   const kept: string[] = [];
@@ -383,14 +423,34 @@ function klartextLabels(lines: readonly string[], tokens: readonly NcToken[][], 
   const unsafe = new Set<string>();
   // A contour list this rule cannot read: no label of the selection can be told safe.
   let unreadable = false;
+  // The labels the contour lists name.
+  const listed = new Set<string>();
   const kept: string[] = [];
   const keep = (word: string): void => {
     if (!kept.includes(word)) kept.push(word);
   };
+  const codeOf = (n: number): string => maskedOf(typeof lines[n] === 'string' ? lines[n] : '', tokens[n] as NcToken[]);
+  const carriesOn = (n: number): boolean => tokens[n].some((t) => t.kind === 'continuation');
+  // `CONTOUR DEF` is one statement over its `~` lines.
+  for (let i = 0; i < tokens.length; ) {
+    let j = i;
+    while (j < tokens.length - 1 && carriesOn(j)) j++;
+    const statement: string[] = [];
+    for (let n = i; n <= j; n++) statement.push(codeOf(n).replace(/~\s*$/, ' '));
+    const def = contourDefOf(statement.join(' '), carriesOn(j));
+    if (def !== null) {
+      for (const number of def.numbers) listed.add(number);
+      if (def.unreadable !== null) {
+        unreadable = true;
+        keep(def.unreadable);
+      }
+    }
+    i = j + 1;
+  }
   tokens.forEach((toks, n) => {
     const list = contourListOf(typeof lines[n] === 'string' ? lines[n] : '', toks);
     if (list === 'unreadable') unreadable = true;
-    else if (list !== null) for (const number of list) unsafe.add(number);
+    else if (list !== null) for (const number of list) listed.add(number);
     for (let i = 0; i < toks.length; i++) {
       const token = toks[i];
       const word = upper(token.text);
@@ -415,7 +475,7 @@ function klartextLabels(lines: readonly string[], tokens: readonly NcToken[][], 
   const params: TemplateParam[] = [];
   const sites: { start: number; end: number; id: string }[][] = tokens.map(() => []);
   for (const [number, at] of defs) {
-    if (unreadable || unsafe.has(number)) {
+    if (unreadable || unsafe.has(number) || listed.has(number)) {
       keep(`LBL ${number}`);
       continue;
     }
@@ -434,7 +494,8 @@ function klartextLabels(lines: readonly string[], tokens: readonly NcToken[][], 
     });
     for (const site of [...at, ...(calls.get(number) ?? [])]) sites[site.line].push({ start: site.token.start, end: site.token.end, id });
   }
-  for (const number of calls.keys()) if (!defs.has(number) || unreadable || unsafe.has(number)) keep(`CALL LBL ${number}`);
+  for (const number of calls.keys()) if (!defs.has(number) || unreadable || unsafe.has(number) || listed.has(number)) keep(`CALL LBL ${number}`);
+  for (const number of listed) if (!defs.has(number)) keep(`LBL ${number}`);
   return { params, sites, kept };
 }
 
@@ -465,6 +526,30 @@ function contourListOf(line: string, toks: readonly NcToken[]): string[] | 'unre
   return out;
 }
 
+const CONTOUR_DEF = /(?<![A-Z0-9_])CONTOUR\s+DEF(?![A-Z0-9_])/i;
+
+/**
+ * Rule 9 (5h-09): what a statement of the simple contour formula names, or null for any other. `text`
+ * is the whole statement without its comments. `numbers`: the labels of its partial contours
+ * (`P1 = LBL 1`, `I2=LBL2`); a line of the statement alone is read by its `= LBL` too. `unreadable`:
+ * the word for the note where a label can be named without its number showing, or null.
+ */
+function contourDefOf(text: string, carriesOn: boolean): { numbers: string[]; unreadable: string | null } | null {
+  // A file or a label name stands in quotes; nothing in it is read.
+  const bare = text.replace(/"[^"]*"/g, '""');
+  const whole = CONTOUR_DEF.test(bare);
+  if (!whole && !/=\s*LBL/i.test(bare)) return null;
+  const numbers = [...bare.matchAll(/LBL\s*(\d+)(?![\d.])/gi)].map((m) => String(Number(m[1])));
+  // `LBL QS1`: the name is in the parameter, so it may be any label of the program.
+  const inParameter = /LBL\s*(QS\s*\d+)/i.exec(bare);
+  if (inParameter !== null) return { numbers, unreadable: `LBL ${inParameter[1].replace(/\s+/g, '').toUpperCase()}` };
+  // Every `LBL` and every `=` must have a form the manual gives behind it.
+  const odd =
+    /LBL(?!\s*(?:\d+(?![\d.])|""))/i.test(bare) ||
+    (whole && (carriesOn || !bare.includes('=') || /=(?!\s*(?:LBL|""|QS\s*\d))/i.test(bare)));
+  return { numbers, unreadable: odd ? 'CONTOUR DEF' : null };
+}
+
 /** An Okuma sequence name (`NLAP1`): `N` and letters or digits. */
 const SEQUENCE_NAME = /^N[A-Z0-9]+$/i;
 
@@ -493,7 +578,7 @@ interface Ref {
   name: boolean;
   /**
    * True for a word that never becomes the selection's parameter (WX-NC-2): its rule says `rewrite: false`
-   * (a mill `G73 Q… P…` may be a peck and a dwell) or it names a block of another program (`M99 P`,
+   * (a mill `G71 P… Q…`, a code its database does not have) or it names a block of another program (`M99 P`,
    * `M98 P… Q…`). It stays as written, is no candidate, and the draft says so.
    */
   fixed: boolean;

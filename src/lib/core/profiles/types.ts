@@ -157,8 +157,9 @@ export interface ReferenceRule {
   rewrite?: boolean;
   /**
    * D7.7: `'file'` is `own` for a reference whose target may also stand in another part of the file
-   * (Fagor `#ABORT N500`, with `N500:` above the main program). Where only another part has the
-   * number, Renumber refuses, and Check Program does not miss the block.
+   * (Fagor `#ABORT N500`, with `N500:` above the main program). Renumber follows it when the
+   * number stands once in the file and refuses when it stands more than once; Check Program does
+   * not miss the block.
    */
   program?: ReferenceRuleProgram;
   /**
@@ -1056,10 +1057,13 @@ export interface PointlessFeedChoice {
 
 /**
  * A profile overlay: merged like `extends` (AD-16) and limited to these members, so a
- * variant can change the power-on state, the tool rule, the numbering and the addresses —
- * and nothing else. The validator enforces the limit.
+ * variant can change the power-on state, the tool rule, the numbering, the addresses and
+ * the number of M codes a block takes (`syntax.maxMCodes`, 5d-44) — and nothing else. The
+ * validator enforces the limit.
  */
-export type ProfileOverlay = Partial<Pick<Profile, 'modal' | 'toolCall' | 'numbering' | 'addresses'>>;
+export type ProfileOverlay = Partial<Pick<Profile, 'modal' | 'toolCall' | 'numbering' | 'addresses'>> & {
+  syntax?: Pick<Profile['syntax'], 'maxMCodes'>;
+};
 
 /** One choice of a variant (`A` or `B` of the Fanuc lathe's G-code system). */
 export interface VariantChoice {

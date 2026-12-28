@@ -1185,8 +1185,11 @@ impl<'a, 'l> Reader<'a, 'l> {
         lines: &'l [&'l str],
         first: i64,
     ) -> Reader<'a, 'l> {
+        // The reader asks for the data entries itself and leaves their lines out of the states.
+        let mut interp = ModalInterpreter::with_entries(Some(cp), Rc::clone(entries));
+        interp.ignore_data_entry();
         let start = State {
-            interp: ModalInterpreter::with_entries(Some(cp), Rc::clone(entries)),
+            interp,
             rotary: RotaryState::new(&cp.profile),
             swung: false,
             called: Vec::new(),
@@ -1276,7 +1279,7 @@ impl<'a, 'l> Reader<'a, 'l> {
         let mut ways = WaysReader::new(self.cp);
         let entries = Rc::clone(&self.states[0].interp.entries);
         let mut feeds = FeedModeTracker::with_entries(Rc::clone(&entries));
-        let mut data = DataEntry::of(&self.cp.profile);
+        let mut data = DataEntry::of(self.cp);
         let mut state: Option<LineState> = None;
         let mut now = self.states[0].clone();
         let mut number = 0u32;

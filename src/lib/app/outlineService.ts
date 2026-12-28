@@ -62,10 +62,12 @@ import { profiles as appProfiles } from '$lib/stores/profiles';
 import { channels as appChannels } from '$lib/stores/channels';
 import { STOPS_AND_ENDS_RULE } from '$lib/core/channels/types';
 import { shownMark } from '$lib/core/channels/marks';
-import type { ChannelFlow, ChannelParams, ChannelSet, SyncRule } from '$lib/core/channels/types';
+import type { ChannelFlow, ChannelParams, ChannelSet, FlowPart, SyncRule } from '$lib/core/channels/types';
 import { FLOW_MAX_COUNT } from '$lib/core/channels/flow';
+import { bracketWords, isLoopLine, jumpsToStart, partCall, textValues, type TextValues } from '$lib/core/channels/flowWords';
 import { labelsOf, referenceAddresses, referencesOn, blockKeyOf, comparesByText, maskedOf } from '$lib/core/transforms/references';
 import type { BlockKey } from '$lib/core/transforms/references';
+import { dataEntryWalk } from '$lib/core/nc/dataEntry';
 import { tokenizeLine } from '$lib/core/nc/tokenizer';
 import { IDLE_BUDGET_MS, runWhenIdle } from '$lib/app/modalService';
 import { CHAIN_MS, inputPending, nextTurn } from '$lib/app/scheduler';
@@ -335,14 +337,6 @@ export function groupByChannel(
   return rows;
 }
 
-/** The keywords that open (`WHILE`, `DO`, `FOR`, `LOOP`, `REPEAT`) or close (`END`, `ENDWHILE`, `ENDFOR`, `ENDLOOP`, `UNTIL`) a loop. */
-const LOOP_KEYWORDS = new Set(['WHILE', 'DO', 'FOR', 'LOOP', 'REPEAT', 'END', 'ENDWHILE', 'ENDFOR', 'ENDLOOP', 'UNTIL']);
-
-/** Does the line start or end a structured loop? (Read from the keyword tokens, so a comment or a string never counts.) */
-function isLoopLine(tokens: readonly { kind: string; address?: string }[]): boolean {
-  return tokens.some((tok) => tok.kind === 'keyword' && tok.address !== undefined && LOOP_KEYWORDS.has(tok.address.toUpperCase()));
-}
-
 /**
  * The lines the written order of a channel may not be carried across (§7.17 "Order not
  * checked"): a line that a jump of the SAME channel names (`GOTO`/`GOTOB`/`GOTOF`,
@@ -353,7 +347,8 @@ function isLoopLine(tokens: readonly { kind: string; address?: string }[]): bool
  *
  * The first and the last line of a structured loop (Fanuc `WHILE`/`DO n`/`END n`, Siemens
  * `WHILE`/`FOR`/`LOOP`/`REPEAT` and `ENDWHILE`/`ENDFOR`/`ENDLOOP`/`UNTIL`) are in the list too: the
- * end is a backward jump, the start is where it lands.
+ * end is a backward jump, the start is where it lands. So are the lines of a Sinumerik `GOTOS` and
+ * `CALL BLOCK … TO …` (5c-11), and the target of a Fanuc `LGOTO[NAME]`.
  */
 export function computeJumpLines(
   lines: readonly string[],
@@ -375,7 +370,8 @@ export function computeJumpLines(
   };
   if (cp.re.references.length === 0) {
     for (let i = 0; i < lines.length; i++) {
-      if (isLoopLine(tokenizeLine(lines[i], cp).tokens)) for (const channel of channelsOf(i + 1)) put(channel, i + 1);
+      const tokens = tokenizeLine(lines[i], cp).tokens;
+      if (isLoopLine(tokens) || jumpsToStart(tokens)) for (const channel of channelsOf(i + 1)) put(channel, i + 1);
     }
     return finish();
   }
@@ -391,13 +387,16 @@ export function computeJumpLines(
     else map.set(k, [line]);
   };
   const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
+  // The `N` of a data entry (Fanuc `G10 L52` … `G11`) is a parameter number, no place a jump goes to.
+  const isData = dataEntryWalk(cp);
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
+    if (isData(line)) continue;
     const tokens = tokenizeLine(line, cp).tokens;
     // A line of a shared section is in each of its channels; outside every section it is in ''.
     const channelsHere = channelsOf(i + 1);
-    const loopLine = isLoopLine(tokens);
     const masked = maskedOf(line, tokens);
+    const loopLine = isLoopLine(tokens) || jumpsToStart(tokens) || partCall(masked) !== null;
     // The label that defines this line (`LAB1:`, the Okuma `NLAB1` at the head); one behind a jump names its target.
     let headLabel: string | null = null;
     for (const tok of tokens) {
@@ -416,6 +415,8 @@ export function computeJumpLines(
         }
       }
       if (headLabel !== null) add(names, `${channel}\t${headLabel}`, i + 1);
+      for (const w of bracketWords(tokens, 'LBL')) if (w.name !== null) add(names, `${channel}\t${w.name}`, i + 1);
+      for (const w of bracketWords(tokens, 'LGOTO')) if (w.name !== null) jumps.push({ line: i + 1, channel, key: null, name: w.name });
       for (const w of referencesOn(tokens, line, cp, addresses, labels)) jumps.push({ line: i + 1, channel, key: w.key, name: null });
       // A jump to a label of the file: `referencesOn` leaves those out on purpose.
       let named = false;
@@ -477,7 +478,7 @@ const REPEAT_ANY = new RegExp(`${HEAD}(REPEATB?)\\s+([A-Z_][A-Z0-9_]*)(?:\\s+([A
 const IF_HEAD = /^IF(?![A-Z0-9_])/i;
 const THEN_LAST = /(?<![A-Z0-9_])THEN\s*;?\s*$/i;
 const THEN_ANY = /(?<![A-Z0-9_])THEN(?![A-Z0-9_])/i;
-const GOTO_ANY = /(?<![A-Z0-9_])GOTO[FBCS]?(?![A-Z_])/i;
+const GOTO_ANY = /(?<![A-Z0-9_])L?GOTO[FBCS]?(?![A-Z_])/i;
 const ELSE_LINE = /^ELSE(?![A-Z0-9_])/i;
 const ENDIF_LINE = /^ENDIF(?![A-Z0-9_])/i;
 /**
@@ -509,6 +510,10 @@ interface FlowScan {
   fors: { line: number; from: number; to: number; bare: boolean }[];
   endfors: { line: number; bare: boolean }[];
   repeats: { line: number; start: string; end: string | null; times: number | null; single: boolean }[];
+  /** Sinumerik `GOTOS` lines. */
+  toStart: number[];
+  /** Sinumerik `CALL BLOCK s TO e` of this program, with the two names as written. */
+  parts: { line: number; from: string | null; to: string | null }[];
 }
 
 /**
@@ -534,6 +539,12 @@ interface FlowScan {
  * - What is not followed is opaque the way `computeJumpLines` reads it: the target lines, and the
  *   jump's own line when it goes backward (or nowhere known); the loop lines; the labels a
  *   repetition names.
+ * - 5c-11: a Sinumerik `GOTOS` is opaque on its own line, never an endless loop: a signal of the
+ *   machine decides. A `GOTOC` whose target is not in the channel does nothing (840D sl programming
+ *   manual BS.000504, p. 102 to 103: no alarm, the next block runs), unless its name is a variable
+ *   of the program. `CALL BLOCK s TO e` without a program name goes into `ChannelFlow.parts`: the
+ *   check knows whether that part holds a wait. The Fanuc 0i-F Plus `LGOTO[NAME]` is read like
+ *   `GOTO`, with `LBL[NAME]` as its target.
  */
 export function computeFlow(
   lines: readonly string[],
@@ -544,7 +555,7 @@ export function computeFlow(
   const scanOf = (channel: string): FlowScan => {
     let s = scans.get(channel);
     if (!s) {
-      s = { ifDepth: 0, inIf: new Set(), ifUnbalanced: false, programBounds: [], numbers: new Map(), names: new Map(), loopLines: new Set(), gotos: [], refs: [], fors: [], endfors: [], repeats: [] };
+      s = { ifDepth: 0, inIf: new Set(), ifUnbalanced: false, programBounds: [], numbers: new Map(), names: new Map(), loopLines: new Set(), gotos: [], refs: [], fors: [], endfors: [], repeats: [], toStart: [], parts: [] };
       scans.set(channel, s);
     }
     return s;
@@ -558,14 +569,24 @@ export function computeFlow(
   const byText = comparesByText(cp);
   const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
+  /** The names a `GOTOC` or `CALL BLOCK` uses that may be variables, and the lines without comments. */
+  const asked = new Set<string>();
+  const maskedLines: string[] = [];
+  const isData = dataEntryWalk(cp);
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
+    // A line of a data entry says nothing about the way the program runs, as in `computeJumpLines`.
+    const line = isData(lines[i]) ? '' : lines[i];
     const n = i + 1;
     const tokens = tokenizeLine(line, cp).tokens;
     const owner = channelOf(n);
     const channelsHere = typeof owner === 'string' ? [owner] : owner.length === 0 ? [''] : owner;
     const masked = maskedOf(line, tokens);
+    maskedLines.push(masked);
     const loopLine = isLoopLine(tokens);
+    const toStart = jumpsToStart(tokens);
+    const part = partCall(masked);
+    const labelsHere = bracketWords(tokens, 'LBL');
+    for (const name of [part?.from, part?.to]) if (typeof name === 'string') asked.add(name);
     const keywords = tokens.filter((t) => t.kind === 'keyword' && t.address !== undefined).map((t) => (t.address as string).toUpperCase());
     // The head of the block: a label there defines it (`LAB:`, the Okuma `NLAB1`); one behind a jump names a target.
     let headLabel: string | null = null;
@@ -609,6 +630,11 @@ export function computeFlow(
       const rest = significant.filter((t) => t !== tok && t !== target && t !== headToken && t.kind !== 'blockNumber');
       gotos.push({ line: n, keyword: tok.address.toUpperCase(), key, name, bare: rest.length === 0 });
     }
+    for (const w of bracketWords(tokens, 'LGOTO')) {
+      const rest = significant.filter((t) => t !== w.word && t !== w.bracket && t.kind !== 'blockNumber');
+      gotos.push({ line: n, keyword: 'LGOTO', key: null, name: w.name, bare: rest.length === 0 });
+    }
+    for (const g of gotos) if (g.keyword === 'GOTOC' && g.name !== null) asked.add(g.name);
     if (gotos.length > 1) for (const g of gotos) g.bare = false;
     // The other references (computeJumpLines' reading), on a line without a jump keyword.
     const refs: FlowScan['refs'] = [];
@@ -652,6 +678,9 @@ export function computeFlow(
         }
       }
       if (headLabel !== null) push(s.names, headLabel, n);
+      for (const w of labelsHere) if (w.name !== null) push(s.names, w.name, n);
+      if (toStart) s.toStart.push(n);
+      if (part !== null) s.parts.push({ line: n, ...part });
       s.gotos.push(...gotos);
       s.refs.push(...refs);
       if (keywords.includes('FOR')) {
@@ -673,10 +702,11 @@ export function computeFlow(
     }
   }
 
+  const texts = textValues(maskedLines, asked);
   const out: Record<string, ChannelFlow> = {};
   for (const [channel, s] of scans) {
     if (s.ifDepth > 0) s.ifUnbalanced = true;
-    out[channel] = flowOf(s);
+    out[channel] = flowOf(s, texts);
   }
   return out;
 }
@@ -693,8 +723,8 @@ function anyBetween(sorted: readonly number[], lo: number, hi: number): boolean 
   return left < sorted.length && sorted[left] < hi;
 }
 
-/** One channel's `ChannelFlow` from its scan (the rules of `computeFlow`). */
-function flowOf(s: FlowScan): ChannelFlow {
+/** One channel's `ChannelFlow` from its scan (the rules of `computeFlow`); `texts`: the variables among the names it asks for. */
+function flowOf(s: FlowScan, texts: TextValues): ChannelFlow {
   const targetsOf = (key: BlockKey | null, name: string | null): number[] =>
     (key !== null ? s.numbers.get(String(key)) : name !== null ? s.names.get(name) : undefined) ?? [];
   /** Every line something jumps to, with the lines that jump there. */
@@ -717,11 +747,13 @@ function flowOf(s: FlowScan): ChannelFlow {
   const jumpLines = sortedNums([...gotos.map((g) => g.line), ...refs.map((r) => r.line), ...repeats.map((r) => r.line)]);
   const quiet = (start: number, end: number): boolean => !anyBetween(loopLines, start, end) && !anyBetween(targetLines, start, end) && !anyBetween(jumpLines, start, end);
 
-  const opaque = new Set<number>();
+  const opaque = new Set<number>(s.toStart);
   const jumps: ChannelFlow['jumps'] = [];
   const loops: ChannelFlow['loops'] = [];
 
   for (const g of gotos) {
+    // A `GOTOC` whose target is missing does nothing; a name that is a variable may hold a label.
+    if (g.keyword === 'GOTOC' && g.targets.length === 0 && (g.key !== null || (g.name !== null && !texts.has(g.name)))) continue;
     const one = g.targets.length === 1 ? g.targets[0] : null;
     if (
       g.bare &&
@@ -797,8 +829,20 @@ function flowOf(s: FlowScan): ChannelFlow {
   }
   for (const line of loopLines) if (!followedLoopLines.has(line)) opaque.add(line);
 
+  // `CALL BLOCK s TO e`: the two names are string variables, or the labels themselves.
+  const labelLine = (name: string | null): number | null => {
+    const label = name === null ? null : texts.has(name) ? (texts.get(name) ?? null) : name;
+    const found = label === null ? [] : (s.names.get(label) ?? []);
+    return found.length === 1 ? found[0] : null;
+  };
+  const parts = s.parts.map((p): FlowPart => {
+    const start = labelLine(p.from);
+    const end = labelLine(p.to);
+    return start !== null && end !== null && start <= end ? { line: p.line, start, end } : { line: p.line };
+  });
+
   loops.sort((a, b) => a.start - b.start);
-  return { jumps, loops, opaque: [...opaque].sort((a, b) => a - b) };
+  return { jumps, loops, opaque: [...opaque].sort((a, b) => a - b), ...(parts.length > 0 ? { parts } : {}) };
 }
 
 /** The service, plus the hooks that are not part of the §7.3 contract. */

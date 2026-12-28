@@ -133,10 +133,10 @@ scenario('m3-profiles', { timeout: 300, files: REPO_FILE }, async (h) => {
     dark: Object.keys(palette.dark).length,
     light: Object.keys(palette.light).length,
   })
-  // `roles.test.ts` pins `--nc-tool` and `--nc-comment` in `app.css` to the same two
-  // values, so this is a second, independent reading of the file that was just parsed.
+  // `app/theme.ts` sets `--nc-tool` and `--nc-comment` from the role palette, so what the
+  // page computes has to be what the file that was just parsed says.
   const variable = (/** @type {string} */ name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim().toLowerCase()
-  h.check('the panel colours in app.css are the palette values', variable('--nc-tool') === palette.dark.tool && variable('--nc-comment') === palette.dark.comment, {
+  h.check('the program map colours are the palette values', variable('--nc-tool') === palette.dark.tool && variable('--nc-comment') === palette.dark.comment, {
     css: { tool: variable('--nc-tool'), comment: variable('--nc-comment') },
     parsed: { tool: palette.dark.tool, comment: palette.dark.comment },
   })

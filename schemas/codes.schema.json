@@ -220,6 +220,24 @@
           "description": "A signal can end the move before the position the block writes, for example a probe move (Fanuc G31). The commands then do not know where the tool stands after it.",
           "type": "boolean"
         },
+        "ownSpindle": {
+          "title": "Spindle switched by the control",
+          "description": "\"starts\" on a cycle whose spindle the control switches on itself (Heidenhain cycle 18), so its call needs no M3 before it. \"orients\" on a code that stops the spindle at an angle. Check Program then reports no cut with a spindle that stands.",
+          "enum": [
+            "starts",
+            "orients"
+          ]
+        },
+        "actsAtDefinition": {
+          "title": "Works where it is defined",
+          "description": "true on a cycle that is never called because it works from its definition on (Heidenhain cycle 14, G37). Check Program reports a cycle call when only such cycles stand before it.",
+          "type": "boolean"
+        },
+        "builderDatum": {
+          "title": "Counts from the builder's point",
+          "description": "true on a code whose positions count from a point the machine builder sets, not from the machine datum (Heidenhain M92). Check Program does not compare them with the travel of the machine.",
+          "type": "boolean"
+        },
         "keepsCycle": {
           "title": "Does not end a drilling cycle",
           "description": "On a motion code: \"always\" when it never ends the drilling cycle in force (Okuma G60), \"start-block\" when it does not in the block that starts the cycle, wherever it stands there (Okuma G0 to G3). Left out: a motion code ends the cycle.",
@@ -323,6 +341,88 @@
             "description": "One state, for example \"radiusComp\" or \"code:G43.4\".",
             "type": "string",
             "pattern": "^!?(tcp|radiusComp|lengthComp|cycle|surfaceSpeed|feedNotPerMinute|frame:[A-Za-z][A-Za-z0-9]*|code:[A-Za-z][A-Za-z0-9.]*)$"
+          }
+        },
+        "wordConflicts": {
+          "title": "Words refused while",
+          "description": "The states in which the control refuses single words of this code and not the code itself, for example a corner \",C\" under scaling. Read by Check Program only.",
+          "type": "array",
+          "items": {
+            "title": "Refused words",
+            "description": "Words of the code and the states in which the control refuses them.",
+            "type": "object",
+            "required": [
+              "words",
+              "conflicts"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "words": {
+                "title": "Words",
+                "description": "The addresses it is about; one of them in the block is enough.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "title": "Address",
+                  "description": "An address, for example \",C\".",
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              },
+              "values": {
+                "title": "Values",
+                "description": "Only with one of these whole numbers behind the word, written as text (G10 L2: \"2\"). Left out: with any value.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "title": "Value",
+                  "description": "A whole number written as text.",
+                  "type": "string",
+                  "pattern": "^\\d+$"
+                }
+              },
+              "conflicts": {
+                "title": "States",
+                "description": "The states, as in \"conflicts\" of the code.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "title": "State",
+                  "description": "One state, for example \"frame:scaling\".",
+                  "type": "string",
+                  "pattern": "^!?(tcp|radiusComp|lengthComp|cycle|surfaceSpeed|feedNotPerMinute|frame:[A-Za-z][A-Za-z0-9]*|code:[A-Za-z][A-Za-z0-9.]*)$"
+                }
+              },
+              "offsetInUse": {
+                "title": "Work offset in use",
+                "description": "Only when the block writes the work offset in use.",
+                "type": "object",
+                "required": [
+                  "word"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "word": {
+                    "title": "Word",
+                    "description": "The address that names the work offset, for example \"P\".",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "codes": {
+                    "title": "Codes",
+                    "description": "The offset codes the number counts, from 1: with [\"G54\", \"G55\"], P2 is G55. Left out: the number is the one written with the offset code (G54.1 P2).",
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "title": "Code",
+                      "description": "A code, for example \"G54\".",
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "alone": {

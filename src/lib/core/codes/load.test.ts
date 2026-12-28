@@ -325,6 +325,27 @@ describe('loadCodeDb', () => {
     expect(problems.map((p) => p.path)).toEqual(['codes[1].mayStopShort']);
   });
 
+  it('copies builderDatum (5c-03)', () => {
+    const codes = [{ code: 'M92', label: 'Point', axisWords: 'machine', builderDatum: true }, { code: 'M91', label: 'Datum', builderDatum: 1 }];
+    const { db, problems } = load({ dialect: 'x', version: 1, codes });
+    expect(db.codes.map((e) => e.builderDatum ?? null)).toEqual([true, null]);
+    expect(problems.map((p) => p.path)).toEqual(['codes[1].builderDatum']);
+  });
+
+  it('copies ownSpindle and actsAtDefinition (5c-03, 5d-45)', () => {
+    const { db, problems } = load({
+      dialect: 'x',
+      version: 1,
+      codes: [
+        { code: 'G86', label: 'Thread', group: 'cycle', ownSpindle: 'starts', sets: { cycle: 'define' } },
+        { code: 'G36', label: 'Angle', ownSpindle: 'orients', actsAtDefinition: true },
+        { code: 'G37', label: 'Contour', ownSpindle: true, actsAtDefinition: 'yes' },
+      ],
+    });
+    expect(db.codes.map((e) => [e.ownSpindle ?? null, e.actsAtDefinition ?? null])).toEqual([['starts', null], ['orients', true], [null, null]]);
+    expect(problems.map((p) => p.path).sort()).toEqual(['codes[2].actsAtDefinition', 'codes[2].ownSpindle']);
+  });
+
   it('copies keepsCycle, returnLevel, frameUnread and machineValue', () => {
     const { db, problems } = load({
       dialect: 'x',
@@ -907,12 +928,12 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
         .filter((e) => e.review === 'pending')
         .map((e) => e.code);
     expect(marked('fanuc')).toEqual([
-      'G2', 'G3', 'G4', 'G4.1', 'G5.4', 'G6.2', 'G8', 'G10', 'G11', 'G22', 'G23', 'G25', 'G26', 'G28.2', 'G29', 'G30.1', 'G30.2', 'G31', 'G41', 'G42', 'G41.2', 'G41.3', 'G41.4', 'G41.5', 'G41.6', 'G42.2', 'G42.4', 'G42.5', 'G42.6', 'G43.1', 'G43.4', 'G43.5', 'G52', 'G53.1', 'G53.2',
+      'G2', 'G3', 'G4', 'G4.1', 'G5', 'G5.1', 'G5.4', 'G6.2', 'G8', 'G10', 'G11', 'G22', 'G23', 'G25', 'G26', 'G28.2', 'G29', 'G30.1', 'G30.2', 'G31', 'G32', 'G33', 'G34', 'G41', 'G42', 'G41.2', 'G41.3', 'G41.4', 'G41.5', 'G41.6', 'G42.2', 'G42.4', 'G42.5', 'G42.6', 'G43.1', 'G43.4', 'G43.5', 'G52', 'G53.1', 'G53.2',
       // The manual-check round (D6-2, D6-3, 2026-10-25): G53.6, and tilt and TCP together.
       // Wave Y (T107): the macro calls G65 and G66 need P.
       // The command-fault round (2026-12-25): G54 lists P, the number of an additional offset.
       'G53.6', 'G54', 'G54.4', 'G65', 'G66', 'G68.2', 'G68.3', 'G68.4',
-      'G73', 'G81', 'G82', 'G83', 'G85', 'G86', 'G89', 'G92.1', 'G98', 'G99', 'M19', 'M96', 'M97',
+      'G73', 'G74', 'G76', 'G81', 'G82', 'G83', 'G84', 'G84.2', 'G84.3', 'G85', 'G86', 'G87', 'G88', 'G89', 'G92.1', 'G98', 'G99', 'M19', 'M96', 'M97',
       // P4a fix B1 (§7 #312): the flow codes.
       'GOTO', 'DO', 'END',
     ]);
@@ -920,11 +941,12 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
     // v1.2.0 (NCR-4): system A's G77-G79 read as system B's single passes.
     // Manual-check fix round (B2): the tilted planes without the tcp conflict (D6-3), the lathe's
     // own G53.6 with D, and the drilling cycles G83-G89 with their roles (D5-8).
+    // 5h-16 (2026-12-28): the leads of the single thread passes, G32 and system B's G33.
     expect(marked('fanuc-lathe')).toEqual([
-      'G41', 'G42', 'G50.3', 'G50.2', 'G51.2', 'G68.1', 'G68.2', 'G68.3', 'G68.4', 'G69.1', 'G53.6', 'G70', 'G71', 'G72', 'G73', 'G74', 'G75', 'G76',
+      'G32', 'G41', 'G42', 'G50.3', 'G50.2', 'G51.2', 'G68.1', 'G68.2', 'G68.3', 'G68.4', 'G69.1', 'G53.6', 'G70', 'G71', 'G72', 'G73', 'G74', 'G75', 'G76',
       'G77', 'G78', 'G79', 'G83', 'G83.5', 'G83.6', 'G84', 'G85', 'G87', 'G87.5', 'G87.6', 'G88', 'G89', 'G90', 'G92', 'G94',
     ]);
-    expect(marked('fanuc-lathe-b')).toEqual(['G77', 'G78', 'G79', 'G92.1', 'G83', 'G83.5', 'G83.6', 'G84', 'G85', 'G87', 'G87.5', 'G87.6', 'G88', 'G89']);
+    expect(marked('fanuc-lathe-b')).toEqual(['G33', 'G77', 'G78', 'G79', 'G92.1', 'G83', 'G83.5', 'G83.6', 'G84', 'G85', 'G87', 'G87.5', 'G87.6', 'G88', 'G89']);
     // The Okuma lathe codes (package A7-O).
     // P4a fix B1 (§7 #312, #316): the chamfer and corner round, and the jumps.
     // v1.2 NC fix round (NCF-A follow-up): the thread passes and the L-radius arcs (lengthAlong).
@@ -933,7 +955,9 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
     // Wave Y data batch: G17, G18 and G19 held in force (modal), G18 at power-on.
     // Control help round: the driven-tool tapping and deep-hole descriptions, the keyway label
     // G190, the left-hand tapping G298, and the M codes for waits, overrides, barriers and cycle options.
-    expect(marked('okuma')).toEqual(['G2', 'G3', 'G17', 'G18', 'G19', 'G20', 'G21', 'G24', 'G25', 'G31', 'G32', 'G33', 'G41', 'G42', 'G75', 'G76', 'G84', 'G85', 'G86', 'G93', 'G102', 'G103', 'G119', 'G132', 'G133', 'G171', 'G178', 'G179', 'G183', 'G190', 'G224', 'G298', 'G313', 'G314', 'M6', 'M20', 'M21', 'M57', 'M58', 'M59', 'M63', 'M85', 'M86', 'M87', 'M100', 'M136', 'M140', 'M141', 'M160', 'M161', 'M162', 'M163', 'M164', 'M165', 'M228', 'M321', 'M323', 'M421', 'M423', 'M652', 'GOTO', 'IF', 'TLID']);
+    // 5h-03 (2026-12-28): the cycles whose words no longer take 0, or whose labels say what 0 does.
+    // 5h-07 (2026-12-28): the blank for the graphic, with the new texts of DRAW and END.
+    expect(marked('okuma')).toEqual(['G2', 'G3', 'G17', 'G18', 'G19', 'G20', 'G21', 'G24', 'G25', 'G31', 'G32', 'G33', 'G34', 'G35', 'G41', 'G42', 'G71', 'G72', 'G73', 'G74', 'G75', 'G76', 'G77', 'G78', 'G84', 'G85', 'G86', 'G87', 'G88', 'G93', 'G102', 'G103', 'G119', 'G132', 'G133', 'G171', 'G178', 'G179', 'G181', 'G182', 'G183', 'G184', 'G189', 'G190', 'G224', 'G298', 'G313', 'G314', 'M6', 'M20', 'M21', 'M57', 'M58', 'M59', 'M63', 'M85', 'M86', 'M87', 'M100', 'M136', 'M140', 'M141', 'M160', 'M161', 'M162', 'M163', 'M164', 'M165', 'M228', 'M321', 'M323', 'M421', 'M423', 'M652', 'GOTO', 'IF', 'END', 'TLID', 'DEF WORK', 'DEF WORKF', 'PAINT', 'PAINTI', 'PAINTS', 'PAINTP', 'PAINTT', 'DRAW']);
     // The Sinumerik and Klartext codes (package A7-S); SLOT2, CYCLE72, ADIS and ADISPOS were
     // added from the manuals afterwards (owner decision 2026-10-12) and carry the same mark,
     // as does CYCLE62, whose description now names CYCLE72 next to the turning cycles.
@@ -977,7 +1001,7 @@ describe('B1: the block of a two-block cycle (CodeParam.block) and the review ma
       // P4b fix batch 3 (NC-6): CYCL CALL POS, whose feed counts for its own block only.
       'CYCL DEF 26', 'PATTERN DEF', 'CYCL CALL POS', 'CYCL DEF 200', 'CYCL DEF 201', 'CYCL DEF 204', 'CYCL DEF 208', 'CYCL DEF 240', 'CYCL DEF 241', 'CYCL DEF 262', 'CYCL DEF 263', 'CYCL DEF 264', 'CYCL DEF 265', 'CYCL DEF 267', 'CYCL DEF 251', 'CYCL DEF 252', 'CYCL DEF 253', 'CYCL DEF 254', 'CYCL DEF 256',
       // Wave Y (T093-T095): the pattern calls 220 and 221 (224 since: it runs a tap as they do), face milling 233 and the contour data of cycle 20.
-      'CYCL DEF 257', 'CYCL DEF 258', 'CYCL DEF 220', 'CYCL DEF 221', 'CYCL DEF 224', 'CYCL DEF 232', 'CYCL DEF 233', 'CYCL DEF 225', 'CYCL DEF 14', 'CYCL DEF 20', 'CYCL DEF 21', 'CYCL DEF 22', 'CYCL DEF 23', 'CYCL DEF 24', 'CYCL DEF 25',
+      'CYCL DEF 257', 'CYCL DEF 258', 'CYCL DEF 220', 'CYCL DEF 221', 'CYCL DEF 224', 'CYCL DEF 232', 'CYCL DEF 233', 'CYCL DEF 225', 'CYCL DEF 291', 'CYCL DEF 14', 'CYCL DEF 20', 'CYCL DEF 21', 'CYCL DEF 22', 'CYCL DEF 23', 'CYCL DEF 24', 'CYCL DEF 25',
       'PLANE SPATIAL', 'PLANE PROJECTED', 'PLANE EULER', 'PLANE VECTOR', 'PLANE POINTS', 'PLANE RELATIV',
       'PLANE AXIAL', 'PLANE RESET', 'M103', 'TRANS DATUM', 'M128', 'M140', 'MOVE', 'TURN',
       // v1.2.0 manual-check fix round (D6-8): the words that choose between the two rotary solutions.
@@ -1133,6 +1157,25 @@ describe('P4a fix B1: the members the geometry fixes read (plan §7 #311-#318)',
     expect(db.codes.find((e) => e.code === 'G43.4')?.conflicts).toEqual(['code:G68', '!code:G68.2', 'cycle']);
     expect(db.codes.find((e) => e.code === 'G43.5')?.conflicts).toBeUndefined();
     expect(problems.map((p) => p.path)).toEqual(['codes[1].conflicts[0]', 'codes[1].conflicts[1]', 'codes[1].conflicts[2]']);
+  });
+
+  it('5d-20: carries the states that refuse a word, and drops a row with a fault', () => {
+    const corner = { words: [',C', ',R'], conflicts: ['frame:scaling'] };
+    const offset = { words: ['L'], values: ['2'], conflicts: ['frame:mirror'], offsetInUse: { word: 'P', codes: ['G54'] } };
+    const { db, problems } = load({
+      dialect: 'x',
+      version: 1,
+      codes: [
+        { code: 'G1', label: 'Line', wordConflicts: [corner, offset, { words: ['L'], conflicts: ['frames'] }] },
+        { code: 'G2', label: 'Arc', wordConflicts: [{ words: ['L'], values: ['L2'], conflicts: ['tcp'] }, { ...offset, offsetInUse: { codes: ['G54'] } }] },
+      ],
+    });
+    expect(db.codes.map((e) => e.wordConflicts)).toEqual([[corner, offset], undefined]);
+    expect(problems.map((p) => p.path)).toEqual([
+      'codes[0].wordConflicts[2].conflicts[0]',
+      'codes[1].wordConflicts[0].values',
+      'codes[1].wordConflicts[1].offsetInUse.word',
+    ]);
   });
 
   it('D6-5, D6-6: carries frameZero, frameCloses and turnsRotary, and drops them without their partner', () => {

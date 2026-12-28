@@ -235,7 +235,7 @@ export function isMainSpindleWord(token: NcToken, view: InspectView): boolean {
 export function speedWordUnit(token: NcToken, after: ModalState, view: InspectView): ValueUnit | null {
   if ((view.profile.addresses?.speedLimitWords ?? []).some((word) => upper(word) === upper(token.address))) return 'rpm';
   // A dwell in revolutions, or a position of the spindle: a number of another kind.
-  if (!isMainSpindleWord(token, view) || after.block.fNotFeed || after.spindleAngle) return null;
+  if (!isMainSpindleWord(token, view) || after.block.fNotFeed || after.spindleAngle || after.dataEntry !== undefined) return null;
   if (after.block.speedLimit) return 'rpm';
   const unit = speedUnitOf(after, view);
   if (unit === 'surface') return unitsAfter(after, view.machine) === 'inch' ? 'ft/min' : 'm/min';
@@ -431,7 +431,8 @@ const isFeedOfCycle = (token: NcToken, block: ProgramBlock, cls: ResolvedClass, 
 export function readProgramWord(word: InspectedWord, block: ProgramBlock, after: ModalState, view: InspectView): WordOutcome {
   const { token, written } = word;
   if (token.kind === 'blockNumber' || token.kind === 'programMarker') return NOTHING;
-  if (word.kind === 'code' || word.kind === 'call') return NOTHING;
+  // A value of a data entry (Fanuc `G10 L52` … `G11`) has no unit the calculator knows.
+  if (word.kind === 'code' || word.kind === 'call' || word.kind === 'data') return NOTHING;
   if (token.kind === 'variable') return note('variable', written);
   if (token.address === undefined) {
     // Text the tokenizer cannot read: a calculation (`X+(Q1+5)`) is said, a stray word is nothing.

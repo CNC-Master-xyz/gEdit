@@ -1,0 +1,1281 @@
+//! Expand Drilling Cycles: what it writes out, and the borders where it refuses, in the shipped
+//! dialects. Each border is a case the manuals do not settle, or one where the written moves
+//! would not do on the control what the cycle did.
+//!
+//! The context is the resolved profile, code database and machine defaults of the dialect,
+//! as the app hands them over.
+
+use std::path::{Path, PathBuf};
+
+use gedit_nc::backplot;
+use gedit_nc::commands;
+use gedit_nc::json::{Json, Obj};
+
+const FANUC: &str = "fanuc-gcode";
+const BROTHER: &str = "brother";
+const HAAS: &str = "haas";
+const SINUMERIK: &str = "sinumerik-mill";
+
+fn load(path: &Path) -> Json {
+    let text =
+        std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {}", path.display(), e));
+    Json::parse(&text).unwrap_or_else(|e| panic!("{}: {}", path.display(), e))
+}
+
+fn object(pairs: &[(&str, Json)]) -> Json {
+    let mut out = Obj::new();
+    for (key, value) in pairs {
+        out.insert(*key, value.clone());
+    }
+    Json::Obj(out)
+}
+
+/// What a command answered: the text, the message and the findings.
+struct Answer {
+    before: String,
+    payload: Json,
+}
+
+impl Answer {
+    fn text(&self) -> &str {
+        self.payload.get("text").as_str().unwrap_or("")
+    }
+
+    /// `line reason` of every finding, in their order.
+    fn findings(&self) -> Vec<String> {
+        self.payload
+            .get("findings")
+            .items()
+            .iter()
+            .map(|finding| {
+                format!(
+                    "{} {}",
+                    finding.get("line").dump(),
+                    finding.get("reason").as_str().unwrap_or("")
+                )
+            })
+            .collect()
+    }
+
+    /// The message of the first finding.
+    fn why(&self) -> &str {
+        let first = self.payload.get("findings").items().first();
+        first.map_or("", |finding| finding.get("message").as_str().unwrap_or(""))
+    }
+
+    /// The command changed nothing, for the reasons `findings` (`line reason` each).
+    #[track_caller]
+    fn refused(&self, findings: &[&str]) {
+        assert_eq!(self.text(), self.before, "the text was changed");
+        assert_eq!(self.findings(), findings, "{}", self.payload.dump());
+    }
+
+    /// The command wrote `lines`.
+    #[track_caller]
+    fn wrote(&self, lines: &[&str]) {
+        assert_eq!(
+            self.text().split('\n').collect::<Vec<_>>(),
+            lines,
+            "{}",
+            self.payload.dump()
+        );
+    }
+}
+
+/// Runs `command` on the lines `from` to `to` of `program` (`None`: the whole document).
+fn run(
+    command: &str,
+    dialect: &str,
+    params: &[(&str, Json)],
+    program: &[&str],
+    selection: Option<(usize, usize)>,
+) -> Answer {
+    let resolved =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/resolved");
+    let effective = load(&resolved.join(format!("effective/{}/defaults.json", dialect)));
+    let codes = effective.get("codes").as_str().expect("codes");
+    let codes = load(&resolved.join(format!("codes/{}.json", codes)));
+    let texts = |lines: &[&str]| Json::Arr(lines.iter().map(|line| Json::from(*line)).collect());
+    let (from, to) = selection.unwrap_or((1, program.len()));
+    let mut scope = vec![
+        ("scope", Json::from("document")),
+        ("startLine", Json::Int(from as i64)),
+        ("endLine", Json::Int(to as i64)),
+    ];
+    if selection.is_some() {
+        scope[0].1 = Json::from("selection");
+        scope.push(("precedingLines", texts(&program[..from - 1])));
+        scope.push(("followingLines", texts(&program[to..])));
+    }
+    let context = object(&[
+        ("contract", Json::Int(2)),
+        (
+            "document",
+            object(&[
+                ("path", Json::Null),
+                ("name", Json::from("input.nc")),
+                ("profile", Json::from(dialect)),
+                ("encoding", Json::from("utf-8")),
+                ("hasBom", Json::Bool(false)),
+                ("lineEnding", Json::from("lf")),
+                ("modified", Json::Bool(false)),
+            ]),
+        ),
+        ("input", object(&scope)),
+        (
+            "cursor",
+            object(&[("line", Json::Int(1)), ("column", Json::Int(1))]),
+        ),
+        ("params", object(params)),
+        ("profile", effective.get("profile").clone()),
+        ("codes", Json::Arr(codes.get("codes").items().to_vec())),
+        ("machine", effective.get("machine").clone()),
+    ]);
+    let input: Vec<String> = program[from - 1..to]
+        .iter()
+        .map(|line| line.to_string())
+        .collect();
+    if command == "backplot" {
+        let drawn = backplot::compute(&context, &input).expect("a backplot");
+        return Answer {
+            before: input.join("\n"),
+            payload: Json::parse(&drawn).expect("a JSON answer"),
+        };
+    }
+    let outcome = commands::run(command, &context, &input).expect("a command");
+    assert_eq!((outcome.code, outcome.stderr.as_str()), (0, ""));
+    Answer {
+        before: input.join("\n"),
+        payload: Json::parse(&outcome.stdout).expect("a JSON answer"),
+    }
+}
+
+/// Statistics and Time with a rapid of 30 m/min and `clearance` in the form.
+fn time(dialect: &str, program: &[&str], clearance: Json) -> Answer {
+    let params = [
+        ("motionUnits", Json::from("mm")),
+        ("rapidX", Json::Int(30000)),
+        ("rapidY", Json::Int(30000)),
+        ("rapidZ", Json::Int(30000)),
+        ("rapidKind", Json::from("straight")),
+        ("toolChange", Json::Int(4)),
+        ("peckClearance", clearance),
+    ];
+    run("time_estimate", dialect, &params, program, None)
+}
+
+/// The Extents and the Backplot read `program` as they read the moves it is written out as.
+#[track_caller]
+fn read_as_written_out(dialect: &str, program: &[&str]) {
+    let written = expand(dialect, program, None);
+    assert_eq!(written.findings(), [""; 0]);
+    let written: Vec<&str> = written.text().split('\n').collect();
+    let ranges = |program: &[&str]| -> Vec<String> {
+        let answer = run("extents", dialect, &[], program, None);
+        let rows = answer.payload.get("rows").items();
+        rows.iter()
+            .filter(|row| row.get("scope").as_str() == Some("program"))
+            .map(|row| {
+                let of = |key: &str| row.get(key).dump();
+                format!("{} {} {}", of("axisId"), of("min"), of("max"))
+            })
+            .collect()
+    };
+    assert_eq!(ranges(program), ranges(&written));
+    let ends = |program: &[&str]| {
+        let answer = run("backplot", dialect, &[], program, None);
+        answer.payload.get("seg").get("to").dump()
+    };
+    assert_eq!(ends(program), ends(&written));
+}
+
+/// Expand Drilling Cycles with both peck values of the form at 1 mm.
+fn expand(dialect: &str, program: &[&str], selection: Option<(usize, usize)>) -> Answer {
+    let params = [
+        ("peckRetract", Json::Int(1)),
+        ("peckClearance", Json::Int(1)),
+        ("motionUnits", Json::from("mm")),
+    ];
+    run("expand_cycles", dialect, &params, program, selection)
+}
+
+// ---------------------------------------------------------------------------
+// A stored cycle (`K0`) that is in force at the end of a selection (5c-14)
+// ---------------------------------------------------------------------------
+
+const HEAD: &str = "G17 G21 G90 G94 G98 G40 G80";
+
+/// The lines 1 to `end` of `program` as the selection.
+fn expand_to(program: &[&str], end: usize) -> Answer {
+    expand(FANUC, program, Some((1, end)))
+}
+
+#[test]
+fn a_kept_k0_block_at_the_end_of_a_selection_is_no_cycle_cut_by_it() {
+    let program = [
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "G81 Z-5. R2. F100. K0",
+        "M8",
+        "X10. Y10.",
+        "G80",
+    ];
+    let answer = expand_to(&program, 4);
+    answer.wrote(&program[..4]);
+    assert_eq!(answer.findings(), ["3 data-kept"]);
+}
+
+#[test]
+fn a_cycle_written_out_before_the_kept_k0_block_does_not_touch_its_data() {
+    let program = [
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "G81 X5. Y5. Z-5. R2. F100.",
+        "G80",
+        "G81 Z-8. R3. F200. K0",
+        "X10. Y10.",
+        "G80",
+    ];
+    let answer = expand_to(&program, 5);
+    answer.wrote(&[
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "X5. Y5.",
+        "Z2.",
+        "G1 Z-5. F100.",
+        "G0 Z10.",
+        "G80",
+        "G81 Z-8. R3. F200. K0",
+    ]);
+    assert_eq!(answer.findings(), ["5 data-kept"]);
+}
+
+#[test]
+fn a_hole_written_out_after_the_kept_k0_block_still_ends_its_cycle() {
+    // `G0` of the written hole ends the stored cycle, and `X20.` below would drill nothing.
+    let program = [
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "G81 Z-5. R2. F100. K0",
+        "X10. Y10.",
+        "X20.",
+        "G80",
+    ];
+    expand_to(&program, 4).refused(&["3 selection-inside"]);
+}
+
+#[test]
+fn a_kept_k0_block_with_a_value_from_a_line_written_out_is_refused() {
+    // `R2.` (first program) and the feed (second program) stand on line 3 only.
+    let program = [
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "G81 X5. Y5. Z-5. R2. F100.",
+        "G81 Z-8. F100. K0",
+        "X10. Y10.",
+        "G80",
+    ];
+    expand_to(&program, 4).refused(&["4 selection-inside"]);
+    let program = [
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "G81 X5. Y5. Z-5. R2. F100.",
+        "G80",
+        "G81 Z-8. R3. K0",
+        "X10. Y10.",
+        "G80",
+    ];
+    expand_to(&program, 5).refused(&["5 selection-inside"]);
+}
+
+#[test]
+fn a_value_only_a_line_written_out_stored_is_refused_even_when_the_stored_cycle_has_no_use_for_it()
+{
+    // `G85` does not read the `P200` of line 3, but the control still holds it for the `G82`
+    // below the selection. The same with the `Q` of a peck cycle.
+    for (first, below) in [
+        ("G82 X10. Y26. Z-28. R1. P200 F100.", "G82 X32. Y26. Z-16."),
+        ("G83 X10. Y26. Z-28. R1. Q5. F100.", "G73 X32. Y26. Z-16."),
+    ] {
+        let mut program = vec![
+            HEAD,
+            "G0 X0. Y0. Z10. S1000 M3",
+            first,
+            "G85 Z-22. R3. F100. K0",
+            below,
+            "G80",
+        ];
+        expand_to(&program, 4).refused(&["4 selection-inside"]);
+        // `G80` clears the values, and the block below has none to take either.
+        program.insert(3, "G80");
+        assert_eq!(expand_to(&program, 5).findings(), ["5 data-kept"]);
+    }
+}
+
+#[test]
+fn a_value_from_above_the_selection_that_a_written_hole_clears_is_refused() {
+    // The control holds `Q5.` until the `G0` written for line 4 ends the cycle.
+    let program = [
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "G83 X1. Y1. Z-5. R2. Q5. F100.",
+        "G81 X10. Y26. Z-28. R1. F100.",
+        "G85 Z-22. R3. F100. K0",
+        "G83 X32. Y26. Z-16.",
+        "G80",
+    ];
+    expand(FANUC, &program, Some((4, 5))).refused(&["5 selection-inside"]);
+}
+
+#[test]
+fn a_k0_line_without_a_cycle_code_below_a_hole_written_out_is_refused() {
+    // The `G0` of the hole ends the cycle: `Z-20. K0` left as it is would go to Z-20 at rapid.
+    for (dialect, count) in [(FANUC, "K0"), (BROTHER, "K0"), (HAAS, "L0")] {
+        for data in ["Z-20.", "Z-20. R4. F80."] {
+            let data = format!("{} {}", data, count);
+            let program = [
+                "G17 G90 G94 G98 G40 G80",
+                "G0 X0. Y0. Z10. S1000 M3",
+                "G81 X5. Y5. Z-5. R2. F100.",
+                &data,
+                "G80",
+            ];
+            expand(dialect, &program, None).refused(&["4 call-form"]);
+        }
+    }
+}
+
+#[test]
+fn a_k0_line_without_a_cycle_code_stays_while_its_cycle_is_still_on() {
+    let program = [
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "G81 Z-5. R2. F100. K0",
+        "Z-8. K0",
+        "X5. Y5.",
+        "G80",
+    ];
+    let answer = expand(FANUC, &program, None);
+    answer.wrote(&[
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "G81 Z-5. R2. F100. K0",
+        "Z-8. K0",
+        "G0 X5. Y5.",
+        "Z2.",
+        "G1 Z-8. F100.",
+        "G0 Z10.",
+        "G80",
+    ]);
+    // The cycle was started above the selection, and nothing in it ends the cycle.
+    let answer = expand(FANUC, &program, Some((4, 4)));
+    answer.wrote(&["Z-8. K0"]);
+    assert_eq!(answer.findings(), ["4 data-kept"]);
+}
+
+// ---------------------------------------------------------------------------
+// A cycle in force above the selection (5c-35)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_first_written_move_ends_a_cycle_from_above_the_selection() {
+    // Without the `G0` the control would drill the cycle of line 3 at X18 Y8. The feed is written
+    // again as well: it is the one of the cycle.
+    for (dialect, cancel) in [(FANUC, "G80"), (HAAS, "G80"), (BROTHER, "G80")] {
+        let program = [
+            "G17 G90 G94 G98 G40 G80",
+            "G0 X0. Y0. Z10. S1000 M3",
+            "G81 X24. Y1. Z-17. R3. F80.",
+            "G81 X18. Y8. Z-6. R4. F80.",
+            cancel,
+        ];
+        expand(dialect, &program, Some((4, 5))).wrote(&[
+            "G0 X18. Y8.",
+            "Z4.",
+            "G1 Z-6. F80.",
+            "G0 Z10.",
+            "G80",
+        ]);
+    }
+}
+
+#[test]
+fn a_cycle_that_ended_above_the_selection_asks_for_no_g0() {
+    let program = [
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "G81 X24. Y1. Z-17. R3. F80.",
+        "G80",
+        "G81 X18. Y8. Z-6. R4. F80.",
+        "G80",
+    ];
+    expand(FANUC, &program, Some((5, 6))).wrote(&[
+        "X18. Y8.",
+        "Z4.",
+        "G1 Z-6.",
+        "G0 Z10.000",
+        "G80",
+    ]);
+}
+
+#[test]
+fn a_position_under_mcall_that_runs_a_cycle_from_above_the_selection_too_is_refused() {
+    // The `MCALL` of line 5 leaves the program with its hole, and the one of line 4 stays on.
+    let program = [
+        "G17 G90 G94 G71 G40",
+        "S1000 M3 F100",
+        "G0 X0 Y0 Z20",
+        "MCALL CYCLE81(20,0,2,-5)",
+        "MCALL CYCLE81(20,0,2,-9)",
+        "X10 Y10",
+        "MCALL",
+    ];
+    expand(SINUMERIK, &program, Some((5, 7))).refused(&["6 call-form"]);
+    // In the whole program the `MCALL` of line 4 ran at no position, so it stays as written, and
+    // the control would drill it at X10 Y10.
+    let answer = expand(SINUMERIK, &program, None);
+    answer.refused(&["6 call-form"]);
+    assert!(
+        answer
+            .why()
+            .contains("CYCLE81 from line 4 is still on here"),
+        "{}",
+        answer.why()
+    );
+}
+
+#[test]
+fn an_mcall_that_replaces_one_with_holes_or_a_cancelled_one_is_written_out() {
+    for between in ["X5 Y5", "MCALL"] {
+        let program = [
+            "G17 G90 G94 G71 G40",
+            "S1000 M3 F100",
+            "G0 X0 Y0 Z20",
+            "MCALL CYCLE81(20,0,2,-5)",
+            between,
+            "MCALL CYCLE81(20,0,2,-9)",
+            "X10 Y10",
+            "MCALL",
+        ];
+        let answer = expand(SINUMERIK, &program, None);
+        assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
+        assert!(!answer.text().contains("-9)"), "{}", answer.text());
+    }
+}
+
+// ---------------------------------------------------------------------------
+// An R point above the initial level (5c-36)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_cycle_that_feeds_out_to_an_r_point_above_the_initial_level_is_refused() {
+    // Written out, the hole ended at Z15, and the next one started there.
+    for (dialect, cycle) in [
+        (FANUC, "G91 G98 G85 X5. Y5. Z-20. R5. F100."),
+        (FANUC, "G91 G98 G89 X5. Y5. Z-20. R5. P500 F100."),
+        (FANUC, "G90 G98 G85 X5. Y5. Z-5. R15. F100."),
+        (HAAS, "G91 G98 G85 X5. Y5. Z-20. R5. F100."),
+    ] {
+        let program = [
+            "G17 G90 G94 G98 G40 G80",
+            "G0 X0. Y0. Z10. S1000 M3",
+            cycle,
+            "G80",
+        ];
+        expand(dialect, &program, None).refused(&["3 variant-unknown"]);
+    }
+}
+
+#[test]
+fn a_hole_above_the_selection_that_ends_at_an_unknown_level_leaves_the_height_unknown() {
+    // Line 3 ends at the initial level Z10 or at its R point Z12: gEdit took Z12 for the start
+    // of the cycle on line 5, and wrote `G0 Z12.` where the control returns to Z10.
+    let program = [
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "G98 G85 X22. Y34. Z-9. R12. F80.",
+        "G80",
+        "G81 X25. Y23. Z-12. R3. F80.",
+        "G80",
+    ];
+    expand(FANUC, &program, Some((5, 6))).refused(&["5 start-unknown"]);
+    // Statistics and Time does not time the cycle either.
+    let timed = time(FANUC, &program[..4], Json::Null);
+    assert_eq!(timed.findings(), ["2 position-unknown", "3 cycle"]);
+}
+
+#[test]
+fn an_r_point_above_the_initial_level_is_written_out_where_the_hole_ends_at_the_right_level() {
+    let program = |cycle: &str| {
+        let program = [HEAD, "G0 X0. Y0. Z10. S1000 M3", cycle, "G80"];
+        let answer = expand(FANUC, &program, None);
+        assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
+        let written = answer.text().to_string();
+        written.split('\n').rev().nth(1).map(str::to_string)
+    };
+    // From the bottom straight to the initial level, and `G99` to the R point.
+    let end = program("G90 G98 G81 X5. Y5. Z-5. R15. F100.");
+    assert_eq!(end.as_deref(), Some("G0 Z10."));
+    let end = program("G90 G99 G85 X5. Y5. Z-5. R15. F100.");
+    assert_eq!(end.as_deref(), Some("Z15."));
+    let end = program("G90 G98 G85 X5. Y5. Z-5. R10. F100.");
+    assert_eq!(end.as_deref(), Some("Z10."));
+}
+
+// ---------------------------------------------------------------------------
+// A negative peck depth (5d-21)
+// ---------------------------------------------------------------------------
+
+/// A Brother or Haas program with one hole, drilled by `cycle`.
+fn one_hole(cycle: &str) -> [&str; 5] {
+    [
+        "G17 G90 G94 G98 G40 G80",
+        "S1000 M3",
+        "G0 X0. Y0. Z10.",
+        cycle,
+        "G80",
+    ]
+}
+
+#[test]
+fn brother_reads_a_peck_depth_without_its_sign() {
+    for (minus, plus) in [
+        (
+            "G83 X5. Y5. Z-10. R2. Q-5. F100.",
+            "G83 X5. Y5. Z-10. R2. Q5. F100.",
+        ),
+        (
+            "G73 X5. Y5. Z-10. R2. Q-5. F100.",
+            "G73 X5. Y5. Z-10. R2. Q5. F100.",
+        ),
+    ] {
+        let answer = expand(BROTHER, &one_hole(minus), None);
+        assert_eq!(answer.findings(), [""; 0]);
+        assert_ne!(answer.text(), answer.before);
+        assert_eq!(answer.text(), expand(BROTHER, &one_hole(plus), None).text());
+    }
+    let program = one_hole("G83 X5. Y5. Z-10. R2. Q-5. F100.");
+    let drawn = |program: &[&str]| run("backplot", BROTHER, &[], program, None).payload.dump();
+    assert_eq!(
+        drawn(&program),
+        drawn(&one_hole("G83 X5. Y5. Z-10. R2. Q5. F100."))
+    );
+    let answer = expand(BROTHER, &program, None);
+    answer.wrote(&[
+        "G17 G90 G94 G98 G40 G80",
+        "S1000 M3",
+        "G0 X0. Y0. Z10.",
+        "X5. Y5.",
+        "Z2.",
+        "G1 Z-3.000 F100.",
+        "G0 Z2.",
+        "Z-2.000",
+        "G1 Z-8.000",
+        "G0 Z2.",
+        "Z-7.000",
+        "G1 Z-10.",
+        "G0 Z10.",
+        "G80",
+    ]);
+}
+
+#[test]
+fn a_peck_depth_of_zero_or_a_negative_one_on_another_control_is_refused() {
+    for q in ["Q0", "Q-0."] {
+        let cycle = format!("G83 X5. Y5. Z-10. R2. {} F100.", q);
+        expand(BROTHER, &one_hole(&cycle), None).refused(&["4 value-missing"]);
+    }
+    // Fanuc: "negative values are ignored" may mean the word; the other cycle and Haas say
+    // nothing.
+    for (dialect, code) in [(FANUC, "G83"), (FANUC, "G73"), (HAAS, "G73")] {
+        let cycle = format!("{} X5. Y5. Z-10. R2. Q-5. F100.", code);
+        expand(dialect, &one_hole(&cycle), None).refused(&["4 value-missing"]);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The peck value written in the block, `,D` (5c-17)
+// ---------------------------------------------------------------------------
+
+/// Expand Drilling Cycles with both peck values of the form left empty.
+fn expand_without_form(dialect: &str, program: &[&str]) -> Answer {
+    run("expand_cycles", dialect, &[], program, None)
+}
+
+#[test]
+fn a_written_peck_value_is_used_in_place_of_the_form() {
+    let program = [
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "G83 X5. Y5. Z-7. R2. Q5. ,D1.5 F100.",
+        "X15.",
+        "G80",
+    ];
+    let hole = |first: &str, feed: &str| -> Vec<String> {
+        let feed = format!("G1 Z-3.000{}", feed);
+        [
+            first, "Z2.", &feed, "G0 Z2.", "Z-1.500", "G1 Z-7.", "G0 Z10.",
+        ]
+        .iter()
+        .map(|line| line.to_string())
+        .collect()
+    };
+    let mut wanted = vec![HEAD.to_string(), "G0 X0. Y0. Z10. S1000 M3".to_string()];
+    wanted.extend(hole("X5. Y5.", " F100."));
+    wanted.extend(hole("X15.", ""));
+    wanted.push("G80".to_string());
+    let wanted: Vec<&str> = wanted.iter().map(String::as_str).collect();
+    expand_without_form(FANUC, &program).wrote(&wanted);
+    // The form's 1 mm counts for no hole with a `,D`.
+    expand(FANUC, &program, None).wrote(&wanted);
+}
+
+#[test]
+fn time_extents_and_the_backplot_read_the_written_peck_value() {
+    let program = |value: &str| {
+        [
+            HEAD.to_string(),
+            "G0 X0. Y0. Z10. S1000 M3".to_string(),
+            format!("G83 X5. Y5. Z-7. R2. Q5. {}F100.", value),
+            "X15.".to_string(),
+            "G80".to_string(),
+        ]
+    };
+    let (written, plain) = (program(",D1.5 "), program(""));
+    let written: Vec<&str> = written.iter().map(String::as_str).collect();
+    let plain: Vec<&str> = plain.iter().map(String::as_str).collect();
+    read_as_written_out(FANUC, &written);
+    let own = time(FANUC, &written, Json::Null);
+    let form = time(FANUC, &plain, Json::from("1.5"));
+    // Only the first move, whose start no line says.
+    assert_eq!(own.findings(), ["2 position-unknown"]);
+    assert_eq!(
+        own.payload.get("rows").dump(),
+        form.payload.get("rows").dump()
+    );
+}
+
+#[test]
+fn a_written_peck_value_is_the_retract_of_g73() {
+    expand_without_form(
+        FANUC,
+        &[
+            HEAD,
+            "G0 X0. Y0. Z10. S1000 M3",
+            "G73 X5. Y5. Z-7. R2. Q5. ,D0.5 F100.",
+            "X15. ,D2.",
+            "G80",
+        ],
+    )
+    .wrote(&[
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "X5. Y5.",
+        "Z2.",
+        "G1 Z-3.000 F100.",
+        "G0 Z-2.500",
+        "G1 Z-7.",
+        "G0 Z10.",
+        "X15.",
+        "Z2.",
+        "G1 Z-3.000",
+        "G0 Z-1.000",
+        "G1 Z-7.",
+        "G0 Z10.",
+        "G80",
+    ]);
+}
+
+#[test]
+fn a_written_peck_value_ends_with_the_cycle() {
+    let program = [
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "G83 X5. Y5. Z-7. R2. Q5. ,D1.5 F100.",
+        "G80",
+        "G83 X15. Y5. Z-7. R2. Q5. F100.",
+        "G80",
+    ];
+    expand_without_form(FANUC, &program).refused(&["5 peck-clearance-missing"]);
+}
+
+#[test]
+fn a_peck_value_the_manual_does_not_describe_is_refused() {
+    let with = |lines: &[&str]| -> Vec<String> {
+        let mut program = vec![HEAD.to_string(), "G0 X0. Y0. Z10. S1000 M3".to_string()];
+        program.extend(lines.iter().map(|line| line.to_string()));
+        program.push("G80".to_string());
+        program
+    };
+    let hole = "G83 X5. Y5. Z-7. R2. Q5. ,D1.5 F100.";
+    for (lines, wanted) in [
+        // 0 and below.
+        (
+            vec!["G83 X5. Y5. Z-7. R2. Q5. ,D0. F100."],
+            "3 param-unknown",
+        ),
+        (
+            vec!["G73 X5. Y5. Z-7. R2. Q5. ,D-1. F100."],
+            "3 param-unknown",
+        ),
+        // A block that drills no hole.
+        (vec!["G83 Z-7. R2. Q5. ,D1.5 F100. K0"], "3 param-unknown"),
+        (vec![hole, ",D1."], "4 param-unknown"),
+        (vec![hole, "Q4. ,D1."], "4 param-unknown"),
+        // Another cycle code, and back to the first one.
+        (
+            vec![hole, "G73 X15. Y5. Z-7. R2. Q5. F100."],
+            "4 param-unknown",
+        ),
+        (
+            vec![
+                hole,
+                "G81 X15. Y5. Z-7. R2. F100.",
+                "G83 X25. Y5. Z-7. R2. Q5. F100.",
+            ],
+            "5 param-unknown",
+        ),
+        // The unit of a word without a decimal point.
+        (
+            vec!["G83 X5. Y5. Z-7. R2. Q5. ,D1 F100."],
+            "3 machine-dependent",
+        ),
+        // Out of the hole between two pecks.
+        (
+            vec!["G73 X5. Y5. Z-7. R2. Q5. ,D6. F100."],
+            "3 value-missing",
+        ),
+        (
+            vec!["G83 X5. Y5. Z-7. R2. Q5. ,D5. F100."],
+            "3 value-missing",
+        ),
+        // A cycle without pecks has no such value.
+        (vec!["G81 X5. Y5. Z-7. R2. ,D1. F100."], "3 param-unknown"),
+    ] {
+        let program = with(&lines);
+        let program: Vec<&str> = program.iter().map(String::as_str).collect();
+        expand(FANUC, &program, None).refused(&[wanted]);
+    }
+}
+
+#[test]
+fn a_control_without_the_word_refuses_it() {
+    expand(
+        BROTHER,
+        &one_hole("G83 X5. Y5. Z-10. R2. Q5. ,D1.5 F100."),
+        None,
+    )
+    .refused(&["4 param-unknown"]);
+    expand(
+        HAAS,
+        &one_hole("G73 X5. Y5. Z-10. R2. Q5. ,D1.5 F100."),
+        None,
+    )
+    .refused(&["4 param-unknown"]);
+}
+
+// ---------------------------------------------------------------------------
+// `CYCLE83` with `_DIS1` = 0: the control works the distance out (5c-18)
+// ---------------------------------------------------------------------------
+
+/// A Sinumerik program with one `CYCLE83` with full retracts, from Z0 to `depth` with a safety
+/// distance of 2 and a first peck of 15.
+fn cycle83(units: &str, depth: &str, dis1: &str, amode: &str) -> Vec<String> {
+    vec![
+        format!("G17 G90 G94 {} G40", units),
+        "S1000 M3 F100".to_string(),
+        "G0 X5 Y5 Z50".to_string(),
+        format!(
+            "CYCLE83(10,0,2,{},,-15,,0,,,1,1,,,,,{},,,{})",
+            depth, dis1, amode
+        ),
+        "M30".to_string(),
+    ]
+}
+
+fn expand_cycle83(units: &str, depth: &str, dis1: &str, amode: &str) -> Answer {
+    let program = cycle83(units, depth, dis1, amode);
+    let program: Vec<&str> = program.iter().map(String::as_str).collect();
+    expand(SINUMERIK, &program, None)
+}
+
+#[test]
+fn cycle83_with_an_advance_of_zero_starts_06_mm_above_the_last_bottom() {
+    // From the safety distance at Z2 to the bottom at Z-28 the hole is 30 mm deep.
+    let answer = expand_cycle83("G71", "-28", "0", "");
+    answer.wrote(&[
+        "G17 G90 G94 G71 G40",
+        "S1000 M3 F100",
+        "G0 X5 Y5 Z50",
+        "Z2",
+        "G1 Z-15",
+        "G0 Z2",
+        "Z-14.4",
+        "G1 Z-28",
+        "G0 Z10",
+        "M30",
+    ]);
+    assert_eq!(
+        answer.text(),
+        expand_cycle83("G71", "-28", "0.6", "").text()
+    );
+}
+
+#[test]
+fn cycle83_with_an_advance_of_zero_the_manuals_do_not_settle_is_refused() {
+    let deep = expand_cycle83("G71", "-28.1", "0", "");
+    deep.refused(&["4 value-missing"]);
+    assert!(deep.why().contains("deeper than 30 mm"), "{}", deep.why());
+    let inch = expand_cycle83("G70", "-28", "0", "");
+    inch.refused(&["4 value-missing"]);
+    assert!(inch.why().contains("in mm only"), "{}", inch.why());
+    // The millions digit of `_AMODE`: 1 the control's own value, 2 the 0 as written.
+    for amode in ["1000000", "2000000"] {
+        expand_cycle83("G71", "-28", "0", amode).refused(&["4 param-not-default"]);
+    }
+    // Below 0, and chip breaking, are not written out either.
+    expand_cycle83("G71", "-28", "-1", "").refused(&["4 value-missing"]);
+}
+
+#[test]
+fn cycle83_in_one_peck_asks_for_no_advance() {
+    // One peck to the bottom: the distance is never used, at any depth.
+    let program = [
+        "G17 G90 G94 G71 G40",
+        "S1000 M3 F100",
+        "G0 X5 Y5 Z50",
+        "CYCLE83(10,0,2,-40,,-40,,0,,,1,1,,,,,0)",
+    ];
+    assert_eq!(expand(SINUMERIK, &program, None).findings(), [""; 0]);
+}
+
+// ---------------------------------------------------------------------------
+// `G86` with the spindle counter-clockwise (5c-16)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn g86_under_m4_is_refused_because_the_control_starts_the_spindle_clockwise() {
+    let program = |spindle: &str| {
+        [
+            HEAD.to_string(),
+            format!("G0 X0. Y0. Z10. S1000 {}", spindle),
+            "G86 X5. Y5. Z-5. R2. F100.".to_string(),
+            "G80".to_string(),
+        ]
+    };
+    let answer = |spindle: &str| {
+        let program = program(spindle);
+        let program: Vec<&str> = program.iter().map(String::as_str).collect();
+        expand(FANUC, &program, None)
+    };
+    let refused = answer("M4");
+    refused.refused(&["3 variant-unknown"]);
+    assert!(
+        refused.why().contains(
+            "(G86 starts the spindle clockwise again; the program runs it counter-clockwise with M4)"
+        ),
+        "{}",
+        refused.why()
+    );
+    assert_eq!(answer("M3").findings(), [""; 0]);
+}
+
+// ---------------------------------------------------------------------------
+// A hole on a block-skip line (5c-15)
+// ---------------------------------------------------------------------------
+
+/// Runs `program` as a control does that skips every marked line `on` answers true for (asked
+/// with the number of the marked line): every move as (rapid, from, to), and how it ends.
+fn walk_skipping(program: &[&str], on: impl Fn(usize) -> bool) -> (Vec<Move>, Stand) {
+    let mut stand = Stand::default();
+    let mut moves = Vec::new();
+    let mut marked = 0;
+    for line in program {
+        let text = line.trim_start_matches('/');
+        if text != *line {
+            marked += 1;
+            if on(marked - 1) {
+                continue;
+            }
+        }
+        let before = stand.at;
+        if text.split(' ').any(|word| word == "G4") {
+            continue;
+        }
+        for word in text.split(' ') {
+            let number = || word[1..].parse::<f64>().expect("a number");
+            match &word[..1] {
+                "G" if number() < 2.0 => stand.rapid = number() == 0.0,
+                "X" => stand.at[0] = number(),
+                "Y" => stand.at[1] = number(),
+                "Z" => stand.at[2] = number(),
+                "F" => stand.feed = number(),
+                _ => {}
+            }
+        }
+        if stand.at != before {
+            moves.push((stand.rapid, before, stand.at));
+        }
+    }
+    (moves, stand)
+}
+
+type Move = (bool, [f64; 3], [f64; 3]);
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Stand {
+    at: [f64; 3],
+    rapid: bool,
+    feed: f64,
+}
+
+/// Every state of the skip switch at every marked line of `program`: no rapid goes below
+/// `r_plane` but on the way out, nothing moves sideways below `back`, every hole starts and the
+/// program ends at the level `back` with the rapid code and the same feed.
+#[track_caller]
+fn safe_in_every_switch_state(program: &[&str], r_plane: f64, back: f64) {
+    let marked = program.iter().filter(|line| line.starts_with('/')).count();
+    assert!((2..12).contains(&marked), "{} marked lines", marked);
+    let (_, off) = walk_skipping(program, |_| false);
+    for states in 0..1usize << marked {
+        let (moves, end) = walk_skipping(program, |line| states >> line & 1 == 1);
+        for (rapid, from, to) in moves {
+            let sideways = from[..2] != to[..2];
+            assert!(!sideways || from[2].min(to[2]) >= back, "{:b}", states);
+            assert!(
+                !rapid || to[2] >= r_plane,
+                "{:b}: {:?} to {:?}",
+                states,
+                from,
+                to
+            );
+        }
+        assert_eq!((end.at[2], end.rapid), (back, true), "{:b}", states);
+        assert_eq!(end.feed, off.feed, "{:b}", states);
+    }
+}
+
+#[test]
+fn a_hole_on_a_skipped_line_keeps_the_mark_but_for_the_way_out() {
+    let answer = expand(
+        FANUC,
+        &[
+            HEAD,
+            "G0 X0. Y0. Z20. S1000 M3",
+            "G98 G81 X10. Y10. Z-5. R2. F150.",
+            "/N50 X20. (HOLE 2)",
+            "/2 X30. Y20.",
+            "X40.  Y20.",
+            "G80",
+        ],
+        None,
+    );
+    let wanted = [
+        HEAD,
+        "G0 X0. Y0. Z20. S1000 M3",
+        "G98 X10. Y10.",
+        "Z2.",
+        "G1 Z-5. F150.",
+        "G0 Z20.",
+        "/N50 X20. (HOLE 2)",
+        "/Z2.",
+        "/G1 Z-5.",
+        "G0 Z20.",
+        "/2 X30. Y20.",
+        "/2 Z2.",
+        "/2 G1 Z-5.",
+        "G0 Z20.",
+        "X40. Y20.",
+        "Z2.",
+        "G1 Z-5.",
+        "G0 Z20.",
+        "G80",
+    ];
+    answer.wrote(&wanted);
+}
+
+#[test]
+fn the_hole_below_a_skipped_one_writes_its_whole_position() {
+    // With the switch on the tool still stands at X10, so the X20 must not be left out.
+    let answer = expand(
+        FANUC,
+        &[
+            HEAD,
+            "G0 X0. Y0. Z20. S1000 M3",
+            "G99 G81 X10. Y10. Z-5. R2. F150.",
+            "/X20.",
+            "M8",
+            "X20. Y30.",
+            "G80",
+        ],
+        None,
+    );
+    let wanted = [
+        HEAD,
+        "G0 X0. Y0. Z20. S1000 M3",
+        "G99 X10. Y10.",
+        "Z2.",
+        "G1 Z-5. F150.",
+        "G0 Z2.",
+        "/X20.",
+        "/G1 Z-5.",
+        "G0 Z2.",
+        "M8",
+        "X20. Y30.",
+        "G1 Z-5.",
+        "G0 Z2.",
+        "G80",
+    ];
+    answer.wrote(&wanted);
+}
+
+#[test]
+fn a_skipped_hole_is_safe_in_every_state_of_the_switch() {
+    // G98: down from the initial level; G99: the holes after the first start at the R point.
+    for (mode, back, dwell) in [("G98", 20.0, ""), ("G99", 2.0, ""), ("G99", 2.0, " P500")] {
+        let code = if dwell.is_empty() { "G81" } else { "G82" };
+        let first = format!("{} {} X10. Y10. Z-5. R2.{} F150.", mode, code, dwell);
+        let answer = expand(
+            FANUC,
+            &[
+                HEAD,
+                "G0 X0. Y0. Z20. S1000 M3",
+                &first,
+                "/X20. Y10.",
+                "/X30. Y10.",
+                "G80",
+            ],
+            None,
+        );
+        assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
+        let written: Vec<&str> = answer.text().split('\n').collect();
+        safe_in_every_switch_state(&written, 2.0, back);
+        let unmarked = written[3..].iter().filter(|line| !line.starts_with('/'));
+        assert!(unmarked.count() >= 3);
+    }
+}
+
+#[test]
+fn a_skipped_position_under_mcall_is_written_out_the_same_way() {
+    let program = [
+        "G17 G90 G94 G71 G40",
+        "S1000 M3 F100",
+        "G0 X0 Y0 Z20",
+        "MCALL CYCLE81(20,0,2,-5)",
+        "X10 Y10",
+        "/3 X20 Y10",
+        "MCALL",
+        "M30",
+    ];
+    let answer = expand(SINUMERIK, &program, None);
+    answer.wrote(&[
+        "G17 G90 G94 G71 G40",
+        "S1000 M3 F100",
+        "G0 X0 Y0 Z20",
+        "X10 Y10",
+        "Z2",
+        "G1 Z-5",
+        "G0 Z20",
+        "/3 X20 Y10",
+        "/3 Z2",
+        "/3 G1 Z-5",
+        "G0 Z20",
+        "MCALL",
+        "M30",
+    ]);
+}
+
+#[test]
+fn brother_skips_a_hole_as_fanuc_does() {
+    let program = [
+        "G17 G90 G94 G99 G40 G80",
+        "S1000 M3",
+        "G0 X0. Y0. Z10.",
+        "G81 X5. Y5. Z-10. R2. F100.",
+        "/X15.",
+        "G80",
+    ];
+    expand(BROTHER, &program, None).wrote(&[
+        "G17 G90 G94 G99 G40 G80",
+        "S1000 M3",
+        "G0 X0. Y0. Z10.",
+        "X5. Y5.",
+        "Z2.",
+        "G1 Z-10. F100.",
+        "G0 Z2.",
+        "/X15.",
+        "/G1 Z-10.",
+        "G0 Z2.",
+        "G80",
+    ]);
+}
+
+#[test]
+fn a_skipped_line_that_could_leave_the_tool_elsewhere_is_refused() {
+    let first = "G98 G81 X10. Y10. Z-5. R2. F150.";
+    let refused = |dialect: &str, lines: &[&str], wanted: &str| {
+        let mut program = vec![HEAD, "G0 X0. Y0. Z20. S1000 M3"];
+        if dialect != FANUC {
+            program[0] = "G17 G90 G94 G98 G40 G80";
+        }
+        program.extend(lines);
+        program.push("G80");
+        expand(dialect, &program, None).refused(&[wanted]);
+    };
+    for (lines, wanted) in [
+        // The line starts the cycle.
+        (vec!["/G98 G81 X10. Y10. Z-5. R2. F150."], "3 block-skip"),
+        // It sets more than a position: data, a mode, a repeat count, a machine function.
+        (vec![first, "/X20. Z-8."], "4 block-skip"),
+        (vec![first, "/X20. R3."], "4 block-skip"),
+        (vec![first, "/X20. F200."], "4 block-skip"),
+        (vec![first, "/X20. M8"], "4 block-skip"),
+        (vec![first, "/X20. S500"], "4 block-skip"),
+        (vec![first, "/X20. K2"], "4 block-skip"),
+        (vec![first, "/G99 X20."], "4 block-skip"),
+        (vec![first, "/G81 X20."], "4 block-skip"),
+        // It ends the cycle.
+        (vec![first, "/G80"], "4 block-skip"),
+        // The mark is not at the head.
+        (vec![first, "N50 /X20."], "4 block-skip"),
+        // The first hole after the stored data, and the first that returns to another level.
+        (
+            vec!["G98 G81 Z-5. R2. F150. K0", "/X20. Y10."],
+            "4 block-skip",
+        ),
+        (vec![first, "G99", "/X20."], "5 block-skip"),
+        (
+            vec!["G99 G81 X10. Y10. Z-5. R2. F150.", "G98", "/X20."],
+            "5 block-skip",
+        ),
+        // Under `G91` the way out is a distance and would be made once more.
+        (vec![first, "G91", "/X20."], "5 block-skip"),
+        (vec![first, "/G91 X20."], "4 block-skip"),
+        (
+            vec!["G91 G98 G81 X10. Y10. Z-7. R-18. F150.", "/X10."],
+            "4 block-skip",
+        ),
+        // A rapid down between two pecks, a feed out, a spindle that has to start again.
+        (
+            vec!["G98 G83 X10. Y10. Z-15. R2. Q5. F150.", "/X20."],
+            "4 block-skip",
+        ),
+        (
+            vec!["G98 G73 X10. Y10. Z-15. R2. Q5. F150.", "/X20."],
+            "4 block-skip",
+        ),
+        (
+            vec!["G98 G85 X10. Y10. Z-5. R2. F150.", "/X20."],
+            "4 block-skip",
+        ),
+        (
+            vec!["G99 G85 X10. Y10. Z-5. R2. F150.", "/X20.", "X30."],
+            "4 block-skip",
+        ),
+        (
+            vec!["G98 G86 X10. Y10. Z-5. R2. F150.", "/X20."],
+            "4 block-skip",
+        ),
+        // The next hole takes its X from the skipped line.
+        (vec![first, "/X20.", "Y30."], "5 start-unknown"),
+    ] {
+        refused(FANUC, &lines, wanted);
+    }
+    // No page of Haas says what a skipped line leaves.
+    refused(HAAS, &[first, "/X20."], "4 block-skip");
+}
+
+#[test]
+fn a_skipped_position_under_mcall_that_moves_at_the_feed_is_refused() {
+    // The position runs at `G1`, which would have to be written back on the skipped line.
+    let program = [
+        "G17 G90 G94 G71 G40",
+        "S1000 M3 F100",
+        "G0 X0 Y0 Z20",
+        "MCALL CYCLE81(20,0,2,-5)",
+        "G1 X10 Y10",
+        "/X20 Y10",
+        "MCALL",
+        "M30",
+    ];
+    expand(SINUMERIK, &program, None).refused(&["6 block-skip"]);
+}
+
+/// `body` below a Sinumerik head with the tool at X0 Y0 Z10; the body starts on line 4.
+fn below_a_sinumerik_head<'a>(body: &[&'a str]) -> Vec<&'a str> {
+    let head = ["G17 G90 G71 G94", "G0 X0 Y0 Z10", "S1000 M3 F200"];
+    [&head[..], body].concat()
+}
+
+#[test]
+fn a_lift_off_from_a_place_a_skipped_line_moves_is_refused() {
+    // `RPA` and `RPO` are distances from the hole. Written as `G0 X11`, the lift-off would run
+    // the tool sideways through the part when the switch leaves `/X10` out.
+    let both = "CYCLE86(10,0,2,-15,,0.5,3,1,1,0,0)";
+    let x = "CYCLE86(10,0,2,-15,,0.5,3,1,0,0,0)";
+    let y = "CYCLE86(10,0,2,-15,,0.5,3,0,1,0,0)";
+    let under_mcall = format!("MCALL {}", x);
+    let drill = "MCALL CYCLE81(10,0,2,-5)";
+    for (body, line) in [
+        (vec![drill, "Y3", "/X10", "MCALL", x, "X20"], 8),
+        (vec![drill, "X3", "/Y10", "MCALL", y, "X20"], 8),
+        (vec![drill, "Y3", "/X10", "MCALL", "G0 Y5", x, "X20"], 9),
+        // The skipped line is no hole.
+        (vec!["/X10", x, "X20"], 5),
+        (vec!["/G0 X10", both, "X20"], 5),
+        // The block below the skipped one writes the other axis only.
+        (vec!["/G0 X10", &under_mcall, "Y5", "MCALL"], 6),
+        // A jump past the line does the same as the switch.
+        (
+            vec!["IF R1>0 GOTOF NEXT", "G0 X10", "NEXT:", x, "G0 X20"],
+            7,
+        ),
+    ] {
+        let program = below_a_sinumerik_head(&body);
+        let wanted = format!("{} start-unknown", line);
+        expand(SINUMERIK, &program, None).refused(&[&wanted]);
+        // The same with the skipped line above the selection (and the `MCALL` in it).
+        let from = if body[line - 4].contains("CYCLE86") {
+            line
+        } else {
+            line - 1
+        };
+        expand(SINUMERIK, &program, Some((from, line + 1))).refused(&[&wanted]);
+    }
+}
+
+#[test]
+fn a_lift_off_from_a_place_every_way_agrees_on_is_written_out() {
+    let x = "CYCLE86(10,0,2,-15,,0.5,3,1,0,0,0)";
+    let under_mcall = format!("MCALL {}", x);
+    let none = "CYCLE86(10,0,2,-15,,0.5,3,0,0,0,0)";
+    for (body, lift) in [
+        // No lift-off.
+        (vec!["/G0 X10", none, "G0 X20"], vec![]),
+        // The position is written again, on a line that always runs.
+        (vec!["/G0 X10", "G0 X7", x], vec!["G0 X8", "X7"]),
+        (
+            vec!["/G0 X10", &under_mcall, "X5 Y5", "MCALL"],
+            vec!["G0 X6", "X5"],
+        ),
+        // Only the axis the lift-off does not move is open.
+        (vec!["/G0 Y10", "G0 X7", x], vec!["G0 X8", "X7"]),
+        // Under `G91` the lift-off is written as the distance it is.
+        (vec!["/G0 X10", "G91", x], vec!["G0 X1", "X-1"]),
+    ] {
+        let program = below_a_sinumerik_head(&body);
+        let answer = expand(SINUMERIK, &program, None);
+        assert_eq!(answer.findings(), [""; 0], "{}", answer.payload.dump());
+        assert!(!answer.text().contains("CYCLE86"), "{}", answer.text());
+        let written: Vec<&str> = answer.text().split('\n').collect();
+        let bottom = written.iter().position(|line| line.starts_with("SPOS"));
+        let bottom = bottom.expect("an oriented stop");
+        let moves: Vec<&str> = written[bottom + 1..]
+            .iter()
+            .filter(|line| line.contains('X'))
+            .take(lift.len())
+            .copied()
+            .collect();
+        assert_eq!(moves, lift, "{}", answer.text());
+    }
+}

@@ -151,6 +151,17 @@
         "motion": "feed"
       },
       "frame": "close",
+      "wordConflicts": [
+        {
+          "words": [
+            ",C",
+            ",R"
+          ],
+          "conflicts": [
+            "frame:scaling"
+          ]
+        }
+      ],
       "review": "pending",
       "label": "Linear feed move",
       "description": "Straight move to the target at the active feed. A chamfer (,C) or a corner rounding (,R) written at its end is cut between it and the next move, in the working plane only.",
@@ -179,6 +190,27 @@
         "arcDirection": "cw"
       },
       "frame": "close",
+      "wordConflicts": [
+        {
+          "words": [
+            ",C",
+            ",R"
+          ],
+          "conflicts": [
+            "frame:scaling"
+          ]
+        },
+        {
+          "words": [
+            "L",
+            "Q"
+          ],
+          "conflicts": [
+            "frame:scaling",
+            "frame:mirror"
+          ]
+        }
+      ],
       "review": "pending",
       "label": "Circular move, clockwise",
       "description": "Arc to the target in the working plane, turning clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R; both together stop the control, and a full circle needs the centre. L (number of turns, where a part of a turn counts as a whole one: L6 for 5.25 turns) or Q (how much the radius changes with every turn) makes a spiral of it, and Q wins when both are written; a third centre letter gives the height of one turn of a cone. A spiral needs scaling and mirroring off. gEdit does not work out spirals: Extents lists a block with L or Q as not resolved, and a cone written with the third centre letter alone is not recognised, so check such a block yourself.",
@@ -226,6 +258,27 @@
         "arcDirection": "ccw"
       },
       "frame": "close",
+      "wordConflicts": [
+        {
+          "words": [
+            ",C",
+            ",R"
+          ],
+          "conflicts": [
+            "frame:scaling"
+          ]
+        },
+        {
+          "words": [
+            "L",
+            "Q"
+          ],
+          "conflicts": [
+            "frame:scaling",
+            "frame:mirror"
+          ]
+        }
+      ],
       "review": "pending",
       "label": "Circular move, counter-clockwise",
       "description": "Arc to the target in the working plane, turning counter-clockwise. The centre comes from I, J and K measured from the arc start, or from a radius R; both together stop the control, and a full circle needs the centre. L (number of turns, where a part of a turn counts as a whole one: L6 for 5.25 turns) or Q (how much the radius changes with every turn) makes a spiral of it, and Q wins when both are written; a third centre letter gives the height of one turn of a cone. A spiral needs scaling and mirroring off. gEdit does not work out spirals: Extents lists a block with L or Q as not resolved, and a cone written with the third centre letter alone is not recognised, so check such a block yourself.",
@@ -504,6 +557,48 @@
       "group": "nonmodal",
       "wordsAreData": true,
       "shift": true,
+      "wordConflicts": [
+        {
+          "words": [
+            "L"
+          ],
+          "values": [
+            "2",
+            "99"
+          ],
+          "conflicts": [
+            "frame:scaling",
+            "frame:mirror"
+          ],
+          "offsetInUse": {
+            "word": "P",
+            "codes": [
+              "G54",
+              "G55",
+              "G56",
+              "G57",
+              "G58",
+              "G59"
+            ]
+          }
+        },
+        {
+          "words": [
+            "L"
+          ],
+          "values": [
+            "20",
+            "98"
+          ],
+          "conflicts": [
+            "frame:scaling",
+            "frame:mirror"
+          ],
+          "offsetInUse": {
+            "word": "P"
+          }
+        }
+      ],
       "review": "pending",
       "label": "Data setting",
       "description": "Writes offsets from the program: L says which table, P which entry. L2 writes a work offset (P1 to P6 for G54 to G59, P0 the external one), L20 an extra work offset (P1 to P48), L10 a tool length, L11 its wear, L90 all offsets of one tool, L97 the tool list. L99 and L98 set a work offset from a measured position, Q names the stored result. Under G90 the value replaces the old one, under G91 it is added. The other words are the values written, not a move, a feed or a speed. The L numbers for cutter compensation are not known to gEdit.",
@@ -528,12 +623,29 @@
       ]
     },
     {
+      "code": "G17",
+      "group": "plane",
+      "modal": true,
+      "sets": {
+        "plane": "XY"
+      },
+      "conflicts": [
+        "frame:frame"
+      ],
+      "review": "pending",
+      "label": "XY plane",
+      "description": "Selects XY as the working plane. Arcs use I and J. Drilling cycles, hole patterns and measuring need it. Rotation has to be off, except for one that starts in the same block."
+    },
+    {
       "code": "G18",
       "group": "plane",
       "modal": true,
       "sets": {
         "plane": "ZX"
       },
+      "conflicts": [
+        "frame:frame"
+      ],
       "review": "pending",
       "label": "ZX plane",
       "description": "Selects ZX as the working plane. Arcs use I and K. Drilling cycles, hole patterns and measuring need G17. Rotation has to be off."
@@ -545,6 +657,9 @@
       "sets": {
         "plane": "YZ"
       },
+      "conflicts": [
+        "frame:frame"
+      ],
       "review": "pending",
       "label": "YZ plane",
       "description": "Selects YZ as the working plane. Arcs use J and K. Drilling cycles, hole patterns and measuring need G17. Rotation has to be off."

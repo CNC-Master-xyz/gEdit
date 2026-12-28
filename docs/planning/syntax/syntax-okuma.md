@@ -113,7 +113,7 @@ The feeds, the index position and the `G74` arguments are illustrative only. `T0
    - a sequence name, starting with a letter and followed by letters or digits (`NLAP1`, `NT01`)
 
    It must be the first word, except for `/`. It **must be followed by a space or tab**. Leading zeros matter (`N0123` ≠ `N123`). Order is free, but names must be unique if jumps use them.
-3. **Control statement**, if any, directly after the sequence name: `GOTO`, `IF`, `CALL`, `RTS`, `MODIN`, `MODOUT`, `GET`, `PUT`, `READ`, `WRITE`, `PSELECT`. It must be followed by a space or tab. `IF` may be followed directly by `[`.
+3. **Control statement**, if any, directly after the sequence name: `GOTO`, `IF`, `CALL`, `RTS`, `MODIN`, `MODOUT`, `GET`, `PUT`, `READ`, `WRITE`, `PSELECT`. It must be followed by a space or tab. `IF` may be followed directly by `[`. The OSP-P300 lathe has more with the option user macro 3: `WHILE […] DO m` … `END m`, `DO m` … `END m` without a condition (repeats without end), both with m from 1 to 3 and the line break behind `DO m`, and `IF […] THEN …` (special functions manual LG32-164-R30, p. 655 to 660; alarm 2535 for a wrong nesting). `WHILE`, `DO` and `THEN` are not keywords of the profile: with them Translate and Mirror change blocks they refuse today (`G1 X40 DO=5 Z-10`). Check Wait Codes finds these loops by the word at the head of the block.
 4. **Words.**
 5. **Comment** in parentheses.
 
@@ -125,7 +125,7 @@ The feeds, the index position and the `G74` arguments are illustrative only. `T0
 |---|---|---|
 | Letter + number | `X64.` `Z-40` `F0.25` `G01` `M42` `T0202` `S180` | |
 | Letter `=` expression or variable | `Z=V1+V2` `X=DIA1` `X=100+XP2` | `=` is required when the value is not a plain number. Spaces around `=` are allowed. |
-| Two-letter extended address | `SB=1200` `QA=5` `DA=1.5` | **`=` is always required.** Reserved set: one of the letters `A D F I K L R S T U W X Z` followed by `A` or `B` (`SA`, `SB`, `DA`, `ZB`, …), plus `BC` and `BR`. The manual also uses `QA` (C-axis revolutions) and `SA` (C-axis speed in thread cycles). Option functions add more: `CL` (retract in arc threading), `CP`/`CQ`/`CR` (3D coordinate conversion), `SX`/`SY`/`SZ` (a zero-shift macro), and on multi-tasking machines `TL`, `TD`, `TS` and others; the profile lists them in `syntax.extendedAddresses`, the grammar and the hover paint them as addresses (keywords), and any other name in front of `=` is a local variable (M9). |
+| Two-letter extended address | `SB=1200` `QA=5` `DA=1.5` | **`=` is always required,** but for `LD` and `LK` of the deep synchronized tapping `G178`/`G179`, which the manual writes like `L` (`LD5 LK1`; OSP-P300, LG33-019-R22 p. 237-238). They are in `syntax.longAddresses`, so `LD5` is one word, and `LD=5` and a local variable `LDA=5` stay assignments. Reserved set: one of the letters `A D F I K L R S T U W X Z` followed by `A` or `B` (`SA`, `SB`, `DA`, `ZB`, …), plus `BC` and `BR`. The manual also uses `QA` (C-axis revolutions) and `SA` (C-axis speed in thread cycles). Option functions add more: `CL` (retract in arc threading), `CP`/`CQ`/`CR` (3D coordinate conversion), `SX`/`SY`/`SZ` (a zero-shift macro), and on multi-tasking machines `TL`, `TD`, `TS` and others; the profile lists them in `syntax.extendedAddresses`, the grammar and the hover paint them as addresses (keywords), and any other name in front of `=` is a local variable (M9). |
 | Keyword word | `CALRG` | Selects the larger arc (over 180°) in an `L`-radius arc block |
 
 ### 3.3 Numbers

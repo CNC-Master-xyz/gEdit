@@ -109,6 +109,10 @@ fn render(state: &Json) -> Json {
     if let Some(angle) = state.as_obj().and_then(|obj| obj.get("spindleAngle")) {
         out.insert("spindleAngle", angle.clone());
     }
+    // Only on a line of a data entry (Fanuc `G10 L52` … `G11`).
+    if let Some(code) = state.as_obj().and_then(|obj| obj.get("dataEntry")) {
+        out.insert("dataEntry", code.clone());
+    }
     Json::Obj(out)
 }
 

@@ -781,19 +781,23 @@ fn check_program_forgets_the_tool_after_such_a_change_on_fanuc_too() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn two_tool_words_in_a_tool_change_block_are_no_fault() {
-    for block in ["T1 T2 M6", "M6 T1 T2", "T1 T2 M177"] {
+fn two_tool_words_change_to_the_last_one() {
+    // The Tool List and Check Program say the same: T2 is the tool, and T1 is never fetched.
+    for block in ["T1 T2 M6", "M6 T1 T2", "T1 M6 T2", "T1 T2 M177"] {
         let program = ["G15 H1", block, "M30"];
         let answer = Run::new(&program).command("program_checks");
-        assert!(
-            check_lines(&answer, "blockWords").is_empty(),
+        assert_eq!(
+            check_lines(&answer, "blockWords"),
+            ["2"],
             "{}",
             answer.payload.dump()
         );
+        let message = answer.column("message").join("\n");
+        assert!(message.contains("brings T2 into the spindle"), "{message}");
         let list = Run::new(&program).command("tool_list");
         assert_eq!(list.column("tool"), ["T2"], "{}", block);
     }
-    // Without a change there is nothing that makes two tool words legal.
+    // Without a change the last one counts too: it is the tool made ready.
     let program = ["G15 H1", "T1 T2", "M30"];
     let answer = Run::new(&program).command("program_checks");
     assert_eq!(check_lines(&answer, "blockWords"), ["2"]);
@@ -917,6 +921,86 @@ fn a_move_at_a_stored_feed_is_not_timed() {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Feed per revolution: `S` is in 1/min and `G95` multiplies the feed by it; `G96` and `G97` are
+// coordinate-system codes (OSP-P200M MG33-018-R11, p. 16, 35, 36, 274; 5d-05)
+// ---------------------------------------------------------------------------
+
+/// The feed time of the last block: 10 mm behind `before`, at `F0.1` under `G95`.
+fn time_of_a_revolution_feed(before: &[&str], last: &str) -> Answer {
+    let mut program = vec!["G15 H1", "T1 M6", "G0 X0 Y0 Z0"];
+    program.extend(before);
+    program.push(last);
+    Run::new(&program).command("time_estimate")
+}
+
+#[test]
+fn a_feed_per_revolution_is_timed_with_the_speed() {
+    // 10 mm at 0.1 mm for one turn are 100 turns, 6 s at 1000/min.
+    for before in [
+        &["S1000 M3", "G95"][..],
+        &["G97", "S1000 M3", "G95"],
+        &["G196 S120", "G197 S1000", "G95"],
+        &["S1000 M3", "G297", "S90", "G296 S1000", "G95"],
+    ] {
+        let answer = time_of_a_revolution_feed(before, "G1 X10 F0.1");
+        assert!(
+            answer.message().contains("feed 0:06.0"),
+            "{:?}: {}",
+            before,
+            answer.payload.dump()
+        );
+        assert!(
+            !answer.message().contains("feed cannot be read"),
+            "{:?}: {}",
+            before,
+            answer.message()
+        );
+    }
+}
+
+#[test]
+fn a_feed_per_revolution_without_a_known_speed_is_not_timed() {
+    let feed = "G1 X10 F0.1";
+    for (before, last, why) in [
+        (
+            &["S1000 M3", "G196", "G95"][..],
+            feed,
+            "is a cutting speed (G196)",
+        ),
+        // The number behind `G196` stays a cutting speed until a new S.
+        (
+            &["G196 S120", "G197", "G95"],
+            feed,
+            "is a cutting speed (G196)",
+        ),
+        (
+            &["S1000 M3", "G297", "G95"],
+            feed,
+            "is a position of the spindle (G297)",
+        ),
+        (
+            &["S1000 M3", "G297", "S90", "G296", "G95"],
+            feed,
+            "is a position of the spindle (G297)",
+        ),
+        (&["S=VC1 M3", "G95"], feed, "no spindle speed in force"),
+        (&["M3", "G95"], feed, "no spindle speed in force"),
+        (&["S1000 M3", "G95"], "G1 X10 F5", "stored on the machine"),
+        (&["S1000 M3", "G95"], "G1 X10 F0", "a feed of 0"),
+        (&["S1000 M3", "G431", "G95"], feed, "not estimated"),
+    ] {
+        let answer = time_of_a_revolution_feed(before, last);
+        assert!(
+            answer.message().contains("feed 0:00.0"),
+            "{:?}: {}",
+            before,
+            answer.payload.dump()
+        );
+        answer.says(3 + before.len() + 1, why);
+    }
+}
+
 #[test]
 fn check_program_does_not_compare_a_spindle_position_with_the_top_speed() {
     let program = ["G15 H1", "S1000 M3", "G297", "S90", "G296", "S95", "M30"];
@@ -951,4 +1035,43 @@ fn address_arithmetic_leaves_a_stored_feed_and_writes_none() {
     // 100 x 0.05 is 5, which without a point would pick stored feed 5.
     answer.wrote(&["G90 G17 G94", "G15 H1", "G1 X10 F5.", "X20 F5", "X30 F2."]);
     answer.says(4, "picks a feed that is stored on the machine");
+}
+
+// ---------------------------------------------------------------------------
+// The words of a macro call: every address but `G`, `M`, `N` and `O` hands over a value
+// (programming manual, page 195), so an `F`, an `S` and a `T` there are none of the program
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_words_of_a_macro_are_no_feed_speed_or_tool() {
+    for call in ["G111", "G350", "G101", "G301", "G501", "G580"] {
+        let line = format!("{} F200 S90 T5", call);
+        let program = [
+            "G15 H1",
+            "T1 M6",
+            "G0 X0 S1000 M3",
+            "G1 X5 F500",
+            line.as_str(),
+        ];
+        let answer = Run::new(&program).percent(50).command("scale_feed");
+        assert_eq!(
+            answer.text().split('\n').collect::<Vec<_>>()[3..],
+            ["G1 X5 F250", line.as_str()],
+            "{}",
+            call
+        );
+        let answer = Run::new(&program).percent(50).command("scale_speed");
+        assert_eq!(
+            answer.text().split('\n').collect::<Vec<_>>()[2..],
+            ["G0 X0 S500 M3", "G1 X5 F500", line.as_str()],
+            "{}",
+            call
+        );
+        let answer = Run::new(&program).command("tool_list");
+        assert_eq!(answer.rows().len(), 1, "{}", answer.payload.dump());
+        let row = answer.rows()[0].dump();
+        for word in ["200", "90"] {
+            assert!(!row.contains(word), "{}: {}", call, row);
+        }
+    }
 }

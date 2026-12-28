@@ -1731,7 +1731,7 @@ impl<'a> Run<'a> {
             selection_first: 1,
             selection_state: None,
             fk: RefCell::new(None),
-            data_entry: DataEntry::of(&cp.profile),
+            data_entry: DataEntry::of(cp),
             in_force: InForce::default(),
             starts_again: None,
             unknown_above: Vec::new(),
@@ -1754,7 +1754,7 @@ impl<'a> Run<'a> {
             return;
         }
         let code = match &self.data_entry {
-            Some(entry) => entry.code.clone(),
+            Some(entry) => entry.code().to_string(),
             None => return,
         };
         let found: Vec<(i64, &'static str, String)> = block
@@ -6497,6 +6497,10 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
         Ok(frame) => frame,
         Err(outcome) => return outcome,
     };
+    if let Some(refused) = frame.unclosed_refusal("") {
+        return Outcome::ok(&refused);
+    }
+    let (open, known_below) = (frame.unclosed_data().clone(), frame.known_below());
     let run::Setup {
         profile,
         cp,
@@ -6564,7 +6568,7 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
 
     let mut run = Run::new(setup, &cp, entries);
     run.is_selection = scope.selection;
-    run.following = following;
+    run.following = known_below;
     run.tap_feeds = tap_feeds;
     run.iso_below = iso_below;
     run.in_force = in_force;
@@ -6598,11 +6602,12 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
     }
     findings.items.sort_by_key(|finding| finding.0);
     let message = summary(&run, &findings);
-    Outcome::ok(&script::envelope(
+    let payload = script::envelope(
         &out[above..].join("\n"),
         Some(&message),
         Some(&findings_json(&findings)),
-    ))
+    );
+    Outcome::ok(&run::say_open_ahead(&open, lines, payload))
 }
 
 #[cfg(test)]

@@ -139,7 +139,7 @@ describe('P4.6: the expansion schemas of the shipped databases', () => {
   it('marks the repeat count of every Fanuc cycle, with or without a schema', () => {
     for (const dialect of DIALECTS.filter((d) => d.startsWith('fanuc'))) {
       const cycles = FILES[dialect].codes.filter((e) => (e.sets as Record<string, unknown> | undefined)?.cycle === 'start');
-      const counts = cycles.flatMap((e) => ((e.params ?? []) as Record<string, unknown>[]).filter((p) => p.label === 'Repeat count').map((p) => [e.code, p.expandRole]));
+      const counts = cycles.flatMap((e) => ((e.params ?? []) as Record<string, unknown>[]).filter((p) => String(p.label).startsWith('Repeat count')).map((p) => [e.code, p.expandRole]));
       expect(counts.length, dialect).toBeGreaterThan(5);
       expect(counts.filter(([, role]) => role !== 'repeat'), dialect).toEqual([]);
     }

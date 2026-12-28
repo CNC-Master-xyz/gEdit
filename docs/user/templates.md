@@ -325,7 +325,9 @@ in the text.*
   the middle leaves it empty. An `MCALL CYCLE83(…)` line is edited the same way.
 - **Okuma:** the `G181` and other cycle blocks are edited word by word, like Fanuc. A
   one-block cycle written twice in a row (two `G74` blocks) is two cycles, each with its own
-  form.
+  form. A word the control reads only with `=` is written so when you add it (`FA=300` of a
+  `G85`, `DA=0.5` of a grooving cycle), with a space where a block written without spaces
+  would otherwise run it into its neighbour.
 - **A cycle written in two blocks** (the lathe roughing, grooving and threading cycles
   `G71` to `G76` in their two-block form) is edited **one block at a time**: the form shows
   the parameters of the block the cursor is on, and its title says which (*block 2 of 2*).
@@ -516,8 +518,8 @@ The manager opens on **New template from the selection**, with the lines in a bo
 
 - **The block numbers become `{{N}}`**, the next block number, so that the template numbers
   itself wherever it is inserted. A Klartext block number and a Fanuc `N` both qualify. A
-  block number behind a block-delete slash (`/N40`) stays as written, and the draft says so;
-  check it before you insert the template into the same program.
+  block number behind a block-delete slash is numbered like any other: `/N40` becomes
+  `/{{N}}`, and the slash with its level (`/2`) stays.
 - **A block that the selection points at keeps its pointer.** When a line of the selection
   points at a block of the selection (a lathe `G71 P120 Q140` and its contour `N120` … `N140`,
   a `GOTO 70` and its `N70`, a Sinumerik `GOTOF N60`, an Okuma `G85 NLAP1` and its `NLAP1`),
@@ -527,16 +529,25 @@ The manager opens on **New template from the selection**, with the lines in a bo
   use ([Contour numbers](#contour-numbers)). A pointer to a block **outside** the selection
   (`G70 P100 Q200` without its contour) stays as written, and the draft says so. So does
   a value that names a block of **another program** (`M99 P30`, `M98 P1000 Q10`) or that
-  the profile never rewrites (a milling `G73 Q… P…`, where the words are a peck and a dwell
-  or a contour): it stays as written and the draft says so, even when the selection has a
-  block with that number. The form for inserting a template still refuses a number that
-  such a word uses in the program (*Q60 on line 4 already points at 60. Choose a number nothing in the program points at.*): it does not guess that the
-  word names no block of this program. A Klartext label (`LBL`, `CALL LBL`) stays as written
-  as well. That includes every label that a **contour list** (`CYCL DEF 14.1`) names, in any
-  spelling the control or a post uses (`KONTURLABEL1`, `KONTURLABEL1/2`,
-  `CONTOUR LABEL1 /2`, `KONTURLABEL 1/2/3`). If a contour list cannot be read (no number in
-  it, a parameter, a list carried on to the next line), the template keeps **all** labels of
-  the selection as written, because none of them can be told safe.
+  gEdit cannot tell from a block number (`G71 P… Q…` in a milling program, which has no
+  `G71` of its own): it stays as written and the draft says so, even when the selection has a
+  block with that number. The `Q` and `P` of a milling `G73` are the peck depth and the
+  dwell: they are numbers like any other, which you can tick. When both name a block of the
+  selection, or a `U` or `W` stands beside them, they may be the contour of a turning program
+  opened as Fanuc milling: then they stay as written and the draft says so. The form for inserting a
+  template still refuses a number that such a word, or a milling `G73 Q… P…`, uses in the
+  program (*Q60 on line 4 already points at 60. Choose a number nothing in the program points at.*): it does not guess that the
+  word names no block of this program. A Klartext label that the
+  selection defines (`LBL 1`, with its `CALL LBL 1`) becomes one field. A label name and a
+  call to a label outside the selection stay as written, and so does every label that a
+  **contour list** names: `CYCL DEF 14.1`, in any spelling the control or a post uses
+  (`KONTURLABEL1`, `KONTURLABEL1/2`, `CONTOUR LABEL1 /2`, `KONTURLABEL 1/2/3`), and
+  `CONTOUR DEF P1 = LBL 1 I2 = LBL 2`, also over several lines. The draft says so, also when
+  a list names a label that is not in the selection. A program named in `CONTOUR DEF`,
+  `SEL CONTOUR` or `DECLARE CONTOUR` is no label. If a contour list cannot be read (no
+  number in it, a label held in a parameter such as `LBL QS1`, a list that goes on past the
+  selection), the template keeps **all** labels of the selection as written, because none of
+  them can be told safe.
 - **The numbers in the lines are buttons you can tick** (*Click the numbers that should become
   values you fill in when you insert the template.*). Tick the `Z-5.` and it becomes a field,
   `{{z}}`, with `-5.` as its starting value and *Hole bottom (Z)* or the cycle's own parameter

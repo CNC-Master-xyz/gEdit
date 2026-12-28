@@ -313,8 +313,28 @@ feeds.** They are reported and left, whatever letter they are written under.
 and no feed, speed, tool call or radius. Scale feed rates, Scale spindle speeds and Address
 arithmetic leave these lines as they are and list the words, Program checks does not take
 their `N` for a jump target and does not check their words, and the Tool list counts nothing
-in them. [Transformations](transformations.md#lines-where-n-is-a-parameter-number-g10-l52--g11)
+in them. Extents, Statistics and Time and the Backplot find no move there, Expand Drilling
+Cycles drills no hole there, and Translate, Rotate and Mirror leave the lines as they are
+without listing them. A selection that holds the `G10` itself is still refused by these three,
+because the block may write an offset. [Transformations](transformations.md#lines-where-n-is-a-parameter-number-g10-l52--g11)
 says which `G10` this holds for.
+
+**The `G11` is missing.** gEdit then reads every line below the `G10` as data, up to the next
+`G11`, the next program (`O2000`, `%`) or the end of the file, and cannot tell where the program
+goes on. A second `G10 L52` before a `G11` shows it too: the first one has no end. Translate,
+Rotate, Mirror, Expand Drilling Cycles, Address arithmetic and the two scale commands change
+nothing when the selection or the program holds such lines: one row, `data-entry-open`, stands at
+the line of the `G10`. The same goes for a selection further down in this program, also behind a
+second `G10` with its `G11`: what the lines before it set, a `G91` for example, is not known. Add
+the `G11`, or select only lines above the `G10` or in the next program.
+
+A selection above such a `G10` can be changed, but gEdit does not see what the program does behind
+the `G10`. A warning at that line says so. A move that waits on these lines (a rotary axis may turn
+there) is refused by Translate and left by Address arithmetic, as when the lines below a selection
+are not known. Extents, Statistics and Time and the Backplot leave the data lines out and list the
+same reason as a warning. With more than 50,000 lines or about 4 MB of text below the selection,
+only Address arithmetic and the two scale commands read those lines; the others do not notice then
+that a `G11` is missing.
 
 **A function's own `F` is not a path feed.** In Klartext the `F` behind `M128` (the feed of the
 compensating moves), behind `M140` (the retract), in a `PLANE … MOVE` or `TURN` line (the
@@ -608,7 +628,8 @@ On a Brother program the tool is the `T` in the `G100` or `M6` block, or the las
 unloads.
 
 On Fagor it is the `T` in the `M6` block, or the last one before it. A tool change in a stored text
-(`"NAME"`), in a called program or by `#ROTATEMZ` is not seen.
+(`"NAME"`), in a called part or by `#ROTATEMZ` is not followed; one row in the results says where the
+first one stands and how many more there are.
 
 On a Sinumerik milling program the tool is the `T` before `M6`, or, on a machine set to
 change the tool by `T` alone, every `T`
@@ -705,9 +726,9 @@ data the dialect does not have is not run; the general checks run on every diale
 
 | Check | Severity | What it finds |
 |---|---|---|
-| **Program frame** | error, warning | A program that runs into the next start marker or the closing `%` with no end code; code after the end or after the closing `%`, which never runs; the end written twice; a tape with only one `%`. Also a file that stops short: a Klartext program with no `END PGM`, or with an `END PGM` that names another program than its `BEGIN PGM`; a Sinumerik main program (`.MPF`, or no header) that has no `M30`, `M2`, `M17` or `RET` anywhere. One row, on the last line. A Sinumerik subprogram (`.SPF`, `_SPF` or `PROC`, or a file whose first line is a commented subprogram header `;%_N_<name>_SPF`) is not judged, because it may end at its last block; nor is an untitled document, a main program whose last block is an unconditional jump (`GOTOB`, `GOTOF`, `GOTO`), or the data section of an archive (`%_N_<n>_<m>_MPF`, `<m>` not 0) On Brother, a list of `M98 P…` calls behind `M30` is allowed. On Heidenhain DIN/ISO: a program with no last block (`N99999999 %NAME G71 *`), also when it has an `M2` or `M30`, or whose last block names another program. |
+| **Program frame** | error, warning | A program that runs into the next start marker or the closing `%` with no end code; code after the end or after the closing `%`, which never runs; the end written twice; a tape with only one `%`. Also a file that stops short: a Klartext program with no `END PGM` (also when it has an `M30`), or with an `END PGM` that names another program than its `BEGIN PGM`; a Sinumerik main program (`.MPF`, or no header) that has no `M30`, `M2`, `M17` or `RET` anywhere. One row, on the last line. A Sinumerik subprogram (`.SPF`, `_SPF` or `PROC`, or a file whose first line is a commented subprogram header `;%_N_<name>_SPF`) is not judged, because it may end at its last block; nor is an untitled document, a main program whose last block is an unconditional jump (`GOTOB`, `GOTOF`, `GOTO`), or the data section of an archive (`%_N_<n>_<m>_MPF`, `<m>` not 0) On Brother, a list of `M98 P…` calls behind `M30` is allowed. On Heidenhain DIN/ISO: a program with no last block (`N99999999 %NAME G71 *`), also when it has an `M2` or `M30`, or whose last block names another program. In a file with several Heidenhain programs each one is checked, not only the last. The last block may have any number, or none. |
 | **Spindle** | warning | A cut while the spindle is stopped (the row names the code that stopped it; a Klartext `L` with no coordinate word is no cut, and the words of a cycle definition written behind a bare `L`, such as `L CYCL DEF 32.1 T0.05`, are not read as a move), or a cut before the program starts a spindle. The second is reported only in a program that starts a spindle somewhere, because a subprogram runs under its caller's spindle |
-| **Spindle after tool change** | warning | The first cut after a tool change with no spindle start in between. Only on a machining centre, whose tool change stops the spindle; a turret does not |
+| **Spindle after tool change** | warning | The first cut after a tool change with no spindle start in between. Only on a machining centre, whose tool change stops the spindle; a turret does not. On a Brother with a turning spindle the tool change stops only the milling spindle: after `M142` and `M303` the turning spindle runs on. `M141` and `M142` each stop the other spindle, and in a subprogram nothing is said until the program shows which one is selected. On a Heidenhain the call of a cycle that starts the spindle itself (17, 18, 207, 209, 241; DIN/ISO `G85`, `G86`, `G207`, `G209`, `G241`) needs no `M3`. Neither does one of a cycle whose spindle gEdit cannot follow: a program as the cycle (cycle 12, `G39`, `SEL CYCLE`), a cycle of the machine builder (300 to 399), turning by interpolation (291), measuring the machine (238), and every other cycle number gEdit does not know as a machining cycle. After those, and after a spindle orientation (`M19`), nothing is reported until the next `M3`, `M4`, `M5` or tool call. A cycle that works where it is defined (probing cycles, 239, 800, 801) leaves the cycle defined before it for the next call |
 | **Tool change in a cycle** | warning | A tool change while a modal cycle, or a modal call such as `MCALL` or Klartext `M89`, is in force |
 | **Pass repeated** | warning | Fanuc lathe, G-code system A or B: a block that moves nothing while a single pass (`G90`, `G92`, `G94`; system B `G77`, `G78`, `G79`) is in force. The control runs that pass again in such a block: an empty block, a line with a comment only, a block with only `M`, `S` or `T` words, a block with only an `F` word or only a modal `G` code (`G40`, `G97`, `G99`, `G96 S200`). A blank line counts as an empty block. A dwell (`G04`), a one-shot code (`G50 S`, `G28`) and a block with a word gEdit does not know do not. Not checked on an Okuma, whose fixed thread cycles `G31` to `G33` are not run again by a block without a move. Write `G00` or `G01` first. |
 | **G-code system** | warning | Fanuc lathe: a block written the way G-code system C writes it (`G70` or `G71` alone for inch or metric input, `G20`, `G21` or `G24` with a position and a feed). gEdit reads systems A and B only, so the check says once per program that the program may be written in system C. It is a hint in this check and not a choice of the machine: gEdit has no system C to choose, so it cannot say so when the file is opened |
@@ -715,20 +736,20 @@ data the dialect does not have is not run; the general checks run on every diale
 | **Speed after tapping** | error | Sinumerik: a cut after leaving a tapping move that sets the speed to zero (`G331`, `G332`) with no new speed |
 | **Speed clamp** | warning | Constant surface speed with no spindle-speed limit earlier in the program (once per program) |
 | **Spindle speed limit** | warning | A spindle speed above the top speed set for the machine, or a speed clamp (`G50 S`, `LIMS=`) above it. Needs the machine's **Top spindle speed** (Motion and limits, [Machines](machines.md#motion-and-limits)). See below |
-| **Travel** | error, warning | An absolute axis position outside the travel set for the machine: an error in machine coordinates; a warning, once per axis, when the positions in work coordinates span more than the travel. Needs the machine's **Travel**. See below |
+| **Travel** | error, warning | An absolute axis position outside the travel set for the machine: an error in machine coordinates; a warning, once per axis, when the positions in work coordinates span more than the travel. Needs the machine's **Travel**. A block with `M92` on a Heidenhain is not compared: its positions count from a point the machine builder set. See below |
 | **Thread under surface speed** | warning | A thread cut under constant surface speed (once per stretch of it) |
-| **Refused in this state** | warning | A code written in a state the control refuses it in. Examples: `G28` or `G53` under tool centre point control, a tilted working plane under compensation or inside another frame, Klartext `TOOL CALL` or `M91` while `M128` is on, Sinumerik `G75` under radius compensation, Okuma `G140` under constant surface speed, Okuma `M100` while radius compensation (`G41`, `G42`) is on |
+| **Refused in this state** | warning | A code written in a state the control refuses it in. Examples: `G28` or `G53` under tool centre point control, a tilted working plane under compensation or inside another frame, a Heidenhain tool call (`TOOL CALL 5`, `TOOL CALL "DRILL"`, `TOOL CALL Q5`, `T5`) while `M128` or `FUNCTION TCPM` is on (not when a `CALL LBL`, a `CALL PGM` or a jump stands between the two: gEdit does not follow it here), or Klartext `M91` in the same state, Sinumerik `G75` under radius compensation, Okuma `G140` under constant surface speed, Okuma `M100` while radius compensation (`G41`, `G42`) is on. Some codes are refused only with certain words. On a Brother: a corner (`,C`, `,R`) under scaling (`G51`), a spiral or a cone (`G2`, `G3` with `L` or `Q`) under scaling or a mirror (`G51.1`), `G10 L2`, `L20`, `L98` and `L99` under both when `P` names the work offset in use; also `G17` to `G19` while a rotation from an earlier block is on |
 | **Missing word** | error | A code whose block lacks the word the control needs with it: Klartext `PLANE` without `MOVE`, `TURN` or `STAY`, Okuma `G96` without `S`. Not on a line your machine's channel settings count as a wait code: a wait such as `M198` written without `P` is judged by the Channels settings, not here |
 | **Alone in its block** | error | A code that has to stand in a block of its own does not: Fanuc `G53.1` and a `G65` macro call (its arguments may follow it, nothing may stand in front), Okuma `M110`. Not on a wait-code line of the machine's channels either |
 | **Rigid tapping** | error | A speed word or a move between the rigid-tapping call (`M29`) and its cycle, or the call inside a running tapping cycle. `M29` counts as a tapping call only when a tapping cycle follows it, so on a lathe where that M number means something else nothing is reported |
-| **Cycle call** | error | A cycle call with no cycle defined before it. A Klartext definition the database does not know still counts as a definition, so nothing is reported after one |
+| **Cycle call** | error | A cycle call with no cycle defined before it. A Klartext definition the database does not know still counts as a definition, so nothing is reported after one. A cycle that works where it is defined is none to call: a datum shift, the contour (14, `G37`), the contour data (20, `G120`), the tolerance (32, `G62`), a DIN/ISO probing cycle. A call after only such cycles is reported |
 | **Modal call** | warning | A modal call still in force at the end of the program |
 | **Control language** | warning | A code that switches the control to its ISO dialect (Sinumerik `G291`), and an ISO part above the first `G290` of a program. When the program has an ISO part with blocks in it, **Travel** is left out and the report says so |
 | **Profile targets** | error | Lathe: the `P` and `Q` blocks of a roughing or finishing cycle missing, or `P` after `Q` |
-| **Call in a profile** | error | Lathe: a subprogram call inside such a `P` to `Q` profile |
-| **Jump target** | error, warning | A jump to a block or label that is not in the program; a target written on two lines; `GOTOF` to a label above, `GOTOB` to one below. A jump to a name that no label has but that begins labels which exist (`GOTOF TOOL` over `TOOL_1_0:`) is a string variable the check cannot see, and is not reported. A target that is worked out while the program runs (`GOTOF "STEP_"<<COUNTER`, `GOTOF R10`) is not judged either. On Fagor: `$GOTO`, `#RPT` and `#ABORT` with a number or a `[NAME]`. The target of `$GOTO` and `#ABORT` needs a colon (`N90:`), a target written twice is an alarm of the control, and the target of `#ABORT` may stand above the main program |
+| **Call in a profile** | error | Lathe: a subprogram call inside such a `P` to `Q` profile, on Fanuc also `M198` |
+| **Jump target** | error, warning | A jump to a block or label that is not in the program; a target written on two lines; `GOTOF` to a label above, `GOTOB` to one below. A jump to a name that no label has but that begins labels which exist (`GOTOF TOOL` over `TOOL_1_0:`) is a string variable the check cannot see, and is not reported. A target that is worked out while the program runs (`GOTOF "STEP_"<<COUNTER`, `GOTOF R10`) is not judged either. On Fagor: `$GOTO`, `#RPT` and `#ABORT` with a number or a `[NAME]`. The target of `$GOTO` and `#ABORT` needs a colon (`N90:`), a target written twice is an alarm of the control, and the target of `#ABORT` may stand above the main program. A part called with `LL NAME` that is not in the file (`%L NAME`) is an error too; a name with a folder, a name in a parameter and a name that differs only in upper and lower case are not judged. On a Heidenhain, Klartext and DIN/ISO: a call or a repeat (`CALL LBL 4 REP 3`, `L4,3`) or a jump (`FN 9` to `FN 12`, `D09` to `D12`) to a label that stands nowhere in the program; a label set twice; a call of or a jump to label 0. A label from a parameter (`CALL LBL QS5`) is not judged, and nothing is said where a label name differs only in upper and lower case |
 | **DO and END** | error | Loop numbers outside 1 to 3, an `END` with no `DO`, loops that cross, a `DO` never ended. On Fagor the check is called **$ words in pairs** and looks at `$IF`, `$SWITCH`, `$FOR`, `$WHILE` and `$DO`: an end with no beginning, a pair that is never closed, pairs that cross, `$ELSE` or `$CASE` in the wrong place. `$IF … $GOTO` in one block needs no `$ENDIF`. It runs on whole programs only |
-| **Words in a block** | error | Two speed words or two tool words in one block; more M codes than the control takes (Okuma: eight). Two `T` words with an `M6` (`N20 T7 T8 M6`, the tool in the spindle and the one to fetch) are fine on a milling profile, and so are the words of a message |
+| **Words in a block** | error, warning | Two speed words or two tool words in one block; more M codes than the control takes (Okuma: eight; Heidenhain: four, or two when the machine says so). Two `T` words with an `M6` (`N20 T7 T8 M6`, the tool in the spindle and the one to fetch) are fine on a milling profile. An Okuma machining centre takes the last of two `T` words and ignores the first, so there `T1 M6 T2` is a warning that says which tool goes into the spindle. The words of a message are fine too |
 | **Tool word** | warning | A tool word the machine's tool-word format does not describe, and tool words of different lengths in one file. Only where the machine itself states the format. An Okuma machine set to *Three-digit offsets* states it, so a six-digit `T010101` is reported there: it is no tool change under that reading |
 | **Program name** | error | A program name that shares its block with other words |
 | **Sequence name** | error | A sequence name or block number with no space or tab behind it |
@@ -753,6 +774,9 @@ the machine reads a number without a decimal point
 - With a machine whose numbers are **increments**, one row per such word says what it is
   read as on that machine ("0.050 mm on machine 'Lathe 2'") and what it would be with a
   point.
+- A feed without a point follows the machine's **Point-less feeds** ([Machines](machines.md)):
+  the row says what the feed is on that machine, also when that is another step than for the
+  lengths. The feed of a tap is left out while the feed is per minute.
 - With a machine that uses **calculator-type input**, or an Okuma **unit system**, no row:
   the machine reads every literal one way.
 - With **no machine**, the rows list the readings of the dialect's presets, the assumed one
@@ -976,12 +1000,22 @@ computed number gets the decimals of the longest word of the cycle. Nothing is r
 value that does not fit its word refuses the cycle.
 
 **The pecks.** A peck depth is measured from the surface of the hole, which on Fanuc is the
-R point, in Klartext `Q203` and on Sinumerik the reference plane. Two values of a
+R point, in Klartext `Q203` and on Sinumerik the reference plane. A negative `Q` in `G73` or
+`G83` is read without its sign on Brother, as its manual says; on Fanuc and Haas, whose manuals
+do not say it clearly, it is refused. Two values of a
 peck cycle are settings of the control and not of the program: how far a high-speed peck
 cycle (`G73`) pulls back between pecks, and how far above the last depth a deep peck cycle
 (`G83`) comes back down at rapid. The form asks for both. They are **prefilled from the
 machine's Motion data** ([Machines](machines.md#motion-and-limits)) and you can change them
 for the run. A program with such a cycle and an empty field is refused.
+
+On Fanuc milling (the 0i-F Plus has it) the program can write this value itself, as `,D` in a
+`G73` or `G83` block that drills: `G83 X10. Y10. Z-20. R2. Q5. ,D1.5 F100.`. It then counts in
+place of the form's value, for this hole and the ones that follow until `G80` or a motion code,
+and the form's value is not asked for. The block is refused when `,D` is 0 or below, when it
+stands in a block that drills no hole, and when the cycle code changes (`G73` after `G83`) and
+the new block does not write `,D` again: the manual does not say what the control does then.
+Statistics and Time, the extents and the Backplot read `,D` the same way.
 
 The field **Units of the peck values** (mm or inch) says in which unit the two values are
 written. It is prefilled from the machine's units in Motion data. When the unit differs from
@@ -999,9 +1033,8 @@ Left empty, the values are read in the units of the program.
   address word that is not a code, an `M`, `S`, `T` or `F` word, a block number or a
   parameter of that very cycle. Writing it out would put the stray word on a rapid move.
   Two cases are known: the `I` of the small-hole peck mode of `G83` (a mode set by an M code
-  of the machine), and the `,D` of `G73` and `G83`, the clearance of newer controls (`G83 …
-  Q5. ,D1.5`). gEdit does not read `,D` yet, so the block is refused and the value from the
-  form is never used instead.
+  of the machine), and a `,D` on Haas or Brother, whose manuals do not have it (on Fanuc see
+  *The pecks* above).
 - **A return level that is only assumed.** A Fanuc cycle returns to the initial level
   after `G98` and to the R point after `G99`. If neither the program nor the machine's power-on
   codes say which is in force, the cycle is refused as *the return level is only assumed*:
@@ -1043,21 +1076,35 @@ Left empty, the values are read in the units of the program.
 - **Blocks under `MCALL` that run the cycle without a position.** A block that writes only a
   feed or a spindle speed while `G0` or `G1` is in force, or only `G0`/`G1`, runs the cycle
   again on the control; written out, the hole would be missing.
-- **A block skip (`/`)** on a cycle block, on a line that holds cycle data (a definition, a
-  Fanuc drilling-data line), on a cancel or return mode while a cycle is in force, or on a block
-  that gets the motion code or the feed back from the cycle. Written out, the plain moves would
-  not be skipped the same way.
+- **A block skip (`/`)** on the block that starts the cycle, on a line that holds cycle data (a
+  definition, a Fanuc drilling-data line), on a cancel or return mode while a cycle is in force,
+  or on a block that gets the motion code or the feed back from the cycle. Written out, the plain
+  moves would not be skipped the same way. One case is written out, see
+  *A hole that can be skipped* below.
+- **A position under a new `MCALL` while the one before is still on** (Sinumerik): when no hole
+  was written out under the first `MCALL CYCLE…`, or when it stands above the selection, it stays
+  in the program, and the control would drill it at the position as well. Cancel it with `MCALL`
+  first.
 - **`K0` with a position** (Fanuc): the manual does not say whether the control still goes to
   the position. `K0` without a position is not refused: the control stores the values and
   drills nothing, so the block stays as written, block number and all, and an information row
   says so. The first move written after it carries `G0` and the feed, which ends the cycle on
-  the control as `G80` does.
+  the control as `G80` does. A `K0` line without a cycle code of its own (`Z-20. K0`, Haas
+  `L0`) below a hole that is written out is refused: the cycle has ended there, and the line
+  would move the tool. Write the cycle code into it (`G81 Z-20. K0`).
   A **repeat count above 9999** is refused as well.
-- **`G86` under any spindle code but `M3`.** The manual does not say which way the spindle
-  restarts after the stop, so `G86` is written out only while the clockwise spindle code
-  (`M3`) is in force. Under `M4`, or any other running-spindle code, it is refused
-  (*variant-unknown*, "M4 in force"), and so it is when no spindle direction is known at the
+- **`G86` under any spindle code but `M3`.** After the stop the control starts the spindle
+  clockwise again, whatever way it turned before, so `G86` is written out only while the
+  clockwise spindle code (`M3`) is in force. Under `M4` it is refused (*variant-unknown*, "G86
+  starts the spindle clockwise again; the program runs it counter-clockwise with M4"): check
+  whether the program is meant that way. It is also refused under any other running-spindle
+  code, and so it is when no spindle direction is known at the
   cycle (*value missing*, "the spindle direction in force").
+- **`G85` and `G89` under `G98` with the R point above the initial level** (`G91 G85 … R5.`, or
+  a high `R` under `G90`). The feed out ends at the R point, and the manuals do not show how the
+  control gets from there down to the initial level. Statistics and Time does not time such a
+  cycle and the Backplot does not draw it; both list it. The height behind it is not known until
+  the program writes a `Z`.
 - **`G43`, `G44` or `G49` in a cycle block.** A tool length offset in the block of the cycle
   is refused, because it changes the levels the cycle uses.
 - **Levels and depths that cannot be right.** A set-up clearance or a return distance below
@@ -1075,17 +1122,55 @@ Left empty, the values are read in the units of the program.
 - **A selection that cuts a cycle** (its values above the selection, or blocks that run it
   below), a cycle whose mode would have to be restored below the selection, and a Klartext
   selection that does not reach `END PGM` (the blocks below would need new numbers).
+  A selection may end while a `K0` block still holds its cycle, because that block stays as
+  written; it is refused when a line that is written out ended the cycle or held a value the
+  control still has, also one the stored cycle does not use itself (a `P` of `G82` above a
+  stored `G85`): a block below the selection may count on it.
 
 **Turning programs** are refused whole: the drilling cycles are written out on milling
 programs only.
 
+**A cycle that is still on above the selection.** The first move written in the selection then
+carries `G0`, which ends that cycle on the control, and the feed is written again.
+
 **Undo.** The program is replaced in one step, so one undo takes it back.
 
-Under `CYCLE83` a further-peck reduction `_DAM` of 0 is read as no reduction. A
-`CYCLE83` whose first retract `_DIS1` is 0 (the control works the distance out itself) is
-refused. The newer arguments of `CYCLE82` (`_VARI`, `S_ZA`, `S_FA`, `S_ZD`, `S_FD`) are
+Under `CYCLE83` a further-peck reduction `_DAM` of 0 is read as no reduction. With
+`_DIS1` at 0 the control works out itself how far above the last bottom the feed starts
+again. In a metric program and a hole up to 30 mm deep, measured from the safety distance
+above the surface, that is 0.6 mm, and gEdit writes the moves with it. For a deeper hole the
+manuals do not agree, and for inch they give no value: such a `CYCLE83` is refused until you
+write the distance into `_DIS1`. The newer arguments of `CYCLE82` (`_VARI`, `S_ZA`, `S_FA`, `S_ZD`, `S_FD`) are
 accepted only when they are 0 or left out; any other value is refused until gEdit knows
 what they do.
+
+**A hole that can be skipped.** On Fanuc and Brother, and under `MCALL` on Sinumerik mill, a line
+with a block skip that writes only the `X` and `Y` of one more hole is written out. Its lines
+get the same `/` (or `/2`), except the last one, the move up to the return level:
+
+```
+X20.            X20.
+                G1 Z-5.
+                G0 Z20.
+/X40.           /X40.
+                /Z2.
+                /G1 Z-5.
+                G0 Z20.
+```
+
+The last line stays without the mark so that the tool always comes out of the hole, also when
+somebody turns the switch on while the hole is drilled. With the hole skipped it moves nothing,
+because the tool stands at that level already. gEdit does this only where that holds: a hole of
+the same cycle was written out before, with no other move since; the return level is the same;
+`G90` is in force; and the hole is one feed move down and a rapid up (`G81`, `G82`, `CYCLE81`,
+`CYCLE82`, or a peck cycle that needs one peck only). A peck cycle with more pecks, `G85`, `G86`,
+`G89`, their `CYCLE` forms, `G91`, and Haas (its manual does not say what a skipped line leaves)
+stay refused. A line below that takes its `X` or `Y` from the skipped line is refused too.
+
+A `CYCLE86` with a lift-off in `X` or `Y` (`RPA`, `RPO`) is refused (*start-unknown*) where that
+axis comes from a line that can be skipped, or that a jump passes: the lift-off is a distance from
+the hole, and gEdit writes it as a position. Write the `X` and `Y` of the hole again on a line
+that always runs. Under `G91` the lift-off is written as a distance and needs nothing.
 
 **The way out of `CYCLE86`.** The control brings the tool back to the centre of the hole
 as part of its move up to the return plane. gEdit writes the move to the centre at the
@@ -1869,6 +1954,7 @@ Translate leaves the block as it is.
 | Applies to | Id | A row says |
 |---|---|---|
 | All three | `no-database` | This run had no code database for this control, so gEdit cannot tell a machine position, a frame or a cycle from a move. Nothing is moved. |
+| All three | `data-entry-open` | A Fanuc data block (`G10 L52`, `G10 L3` …) in the program, the selection or above it in the same program has no `G11`, so gEdit cannot tell where the program goes on. The row stands at the `G10`, also when that is above the selection. Add the `G11`, or select only lines above the `G10` or in the next program. |
 | All three | `selection-unprimed` | The lines above the selection were not sent, so the distance mode, the units, a frame and a cycle in force there are not known. Run it on the whole program. Rotate and mirror add the arc direction and the compensation side to that list. |
 | Rotate and mirror | `selection-start` | The first move of the selection starts where the lines above leave the tool, and that point is not moved with the selection. An arc, an incremental move or (on a lathe) a move without Z, or without Y away from the turning axis, from there would miss the moved path. Start the selection at a block that moves to an absolute position, with Z on a lathe (and Y where Y is not 0). The Z mirror adds a single pass from there, and a pass that takes its Z from a block above the selection. |
 | Translate | `selection-start` | The selection starts where the lines above it leave the tool, and that point is not moved with the selection. A move from there that does not go to a written position on every shifted axis, an arc, an incremental move, or a turning or facing pass (which goes back to that point) would miss the moved path, and so would a pass that takes its end point from a block above the selection. Start the selection at a block that moves to a position on every shifted axis, and give its first pass every value. |

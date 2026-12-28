@@ -19,6 +19,7 @@ use std::rc::Rc;
 
 use crate::block::BlockLine;
 use crate::code_entry::CodeEntries;
+use crate::data_entry::DataEntry;
 use crate::json::Json;
 use crate::lex::{self, CompiledProfile, Kind, Token};
 use crate::re::{Flags, Regex};
@@ -433,6 +434,7 @@ pub struct WaysReader<'c> {
     locals: Vec<LocalRule>,
     names: bool,
     iso: bool,
+    data: Option<DataEntry>,
     sites: Vec<Site>,
     /// The first block of every program and its name.
     programs: Vec<(usize, String)>,
@@ -657,6 +659,7 @@ impl<'c> WaysReader<'c> {
             locals,
             names: cp.profile.get("syntax").get("calls").is_true(),
             iso: run::positions_unread(&cp.profile),
+            data: DataEntry::of(cp),
             sites: Vec::new(),
             programs: Vec::new(),
             moves: Vec::new(),
@@ -673,6 +676,12 @@ impl<'c> WaysReader<'c> {
             ..Site::default()
         };
         for line in block {
+            // A line of a data entry (Fanuc `G10 L52` … `G11`) names no block and goes nowhere: its
+            // `N` is a parameter number.
+            let data = self.data.as_mut();
+            if data.is_some_and(|data| data.step(&line.tokens).inside()) {
+                continue;
+            }
             self.line(line, codes, &mut site);
         }
         let found = !site.names.is_empty()

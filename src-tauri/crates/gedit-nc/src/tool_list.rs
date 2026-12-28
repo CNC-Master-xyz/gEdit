@@ -10,6 +10,7 @@ use crate::block::{self, BlockFlags, BlockLine, BlockReader};
 use crate::channels;
 use crate::code_entry::CodeEntries;
 use crate::control_names::{control_name, ControlName};
+use crate::data_entry::DataEntry;
 use crate::decimal::Decimal;
 use crate::geom;
 use crate::json::{Json, Obj};
@@ -20,6 +21,7 @@ use crate::re::{Match, Regex};
 use crate::run::{self, Finding, Group};
 use crate::script::{self, Outcome};
 use crate::unread;
+use crate::unseen::Unseen;
 use crate::word_marks::{set_spindle_word, stored_feed, stored_feed_max, Angle};
 
 /// Between the tool and its description in the summary counts.
@@ -1366,6 +1368,26 @@ fn commented_lines(lines: &[&str], preceding: Option<&[&str]>, cp: &CompiledProf
     found
 }
 
+/// Which of `lines` stand in a data entry (Fanuc `G10 L75` … `G11`), one that opened above the
+/// selection included. Empty where the profile declares none.
+fn data_lines(lines: &[&str], preceding: Option<&[&str]>, cp: &CompiledProfile) -> Vec<bool> {
+    let Some(mut entry) = DataEntry::of(cp) else {
+        return Vec::new();
+    };
+    let above = preceding.unwrap_or(&[]);
+    let mut state: Option<LineState> = None;
+    let mut found = Vec::with_capacity(lines.len());
+    for (i, line) in above.iter().chain(lines).enumerate() {
+        let (tokens, next) = lex::tokenize_line(line, cp, state);
+        state = Some(next);
+        let inside = entry.step(&tokens).inside();
+        if i >= above.len() {
+            found.push(inside);
+        }
+    }
+    found
+}
+
 /// Walks the program once. Answers the rows in order of first use, the findings, how many
 /// tool changes carried no tool number at all, and how many tool words were seen anywhere.
 #[allow(clippy::too_many_arguments)]
@@ -1386,6 +1408,13 @@ fn build(
         lex::comment_step_of(&chars, cp) == Some(false)
     };
     let in_comment = |i: usize| commented.get(i).copied().unwrap_or(false);
+    // Of a data entry only the comment lines say something: a comment behind a value describes
+    // that value, and no tool near it.
+    let data = data_lines(lines, preceding, cp);
+    let says = |i: usize, mark: &Mark| {
+        !data.get(i).copied().unwrap_or(false)
+            || matches!(mark.kind.as_deref(), Some("comment") | Some("section"))
+    };
     let marks: Vec<Option<Mark>> = lines
         .iter()
         .enumerate()
@@ -1400,6 +1429,7 @@ fn build(
                 Some(true) => None,
                 Some(false) => classify(&lex::mask_chars(&chars, cp), cp, spec),
             }
+            .filter(|mark| says(i, mark))
         })
         .collect();
 
@@ -1451,6 +1481,7 @@ fn build(
     if let Some(preceding) = preceding.filter(|preceding| !preceding.is_empty()) {
         // The codes above a selection are read for the same two answers.
         let mut above = FeedModeTracker::with_entries(Rc::clone(codes));
+        above.watch_data_entry(cp);
         let mut above_state: Option<LineState> = None;
         for text in preceding {
             let commented = above_state.is_some_and(|state| state.comment);
@@ -2686,6 +2717,34 @@ fn column(key: &str, label: &str) -> Json {
     Json::Obj(obj)
 }
 
+/// Fagor: a stored text, a called part or a turned turret can change the tool where the list does
+/// not see it ([`Unseen`]). One finding for the run, at the first such line.
+fn unseen_finding(
+    cp: &CompiledProfile,
+    preceding: &[&str],
+    lines: &[&str],
+    base: i64,
+) -> Option<Finding> {
+    let unseen = Unseen::of(cp, preceding.iter().chain(lines).copied())?;
+    let changes = unseen.places.iter().filter(|(_, (_, does))| does.tool);
+    let mut places: Vec<(usize, &str)> = changes
+        .filter_map(|(index, (text, _))| Some((index.checked_sub(preceding.len())?, text.as_str())))
+        .collect();
+    places.sort_unstable();
+    let (first, text) = places.first()?;
+    let more = match places.len() - 1 {
+        0 => String::new(),
+        1 => ", and so can 1 more line".to_string(),
+        more => format!(", and so can {more} more lines"),
+    };
+    let message = format!(
+        "{text} can change the tool{more}. The list reads each line where it stands and does not \
+         follow stored texts, called parts and the turret: a tool can be missing here, and a feed \
+         or a speed can stand with another tool."
+    );
+    Some(Finding::new(base + *first as i64, "warning", message))
+}
+
 /// The command's name in an error on stderr.
 const SCRIPT: &str = "Tool list";
 
@@ -2788,6 +2847,10 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
             }
             findings.sort_by_key(|finding| finding.line);
         }
+    }
+    if let Some(finding) = unseen_finding(cp, &preceding_refs, &line_refs, base_line) {
+        findings.push(finding);
+        findings.sort_by_key(|finding| finding.line);
     }
     let rows: Vec<&Row> = grouped.iter().flat_map(|(_, rows)| rows.iter()).collect();
 

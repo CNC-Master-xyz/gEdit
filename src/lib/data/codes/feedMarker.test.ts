@@ -117,7 +117,8 @@ describe('the feed marker (T210)', () => {
     const counts: Record<string, number> = {};
     for (const [dialect, , param] of params()) if (param.unit === 'feed') counts[dialect] = (counts[dialect] ?? 0) + 1;
     expect(counts).toEqual({
-      fanuc: 15,
+      // 5h-18: with the F of G5 and G5.1: the feed stays in force after the block (B-63534EN-02 p. 537).
+      fanuc: 17,
       // D7.7: the feeds of the hole patterns, of G145 and the like.
       'fagor-8065': 10,
       'fanuc-lathe': 17,

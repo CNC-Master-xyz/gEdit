@@ -12,7 +12,9 @@
     "D7.7 (docs/planning/more-dialects.md): fagor-8065, a language of its own, is pinned as built with its first version.",
     "OSP-P300S tool changer words (docs/planning/syntax/okuma-p300s-additions.md): okuma-osp gains the addresses of a lathe with a tool changer in extendedAddresses and the keyword TLID: named pin change. The machining centre has its own members and does not change.",
     "Tool List faults (TODO.md, the first public review and DIN/ISO lists): freeText of heidenhain-klartext and heidenhain-iso gains the names behind FUNCTION FILE COPY, MOVE and DELETE (TNC 640 Klartext programming manual, NC-SW 340590-05, page 419): named pin change.",
-    "5b-07 (docs/planning/roadmap.md): in freeText of heidenhain-klartext the name behind CYCL DEF 12.1 PGM, CALL PGM and SEL goes to the end of the block, so a blank in it no longer leaves words behind: named pin change."
+    "Phase 5, 5h-02: okuma-osp gains longAddresses (LD, LK), the deep-hole words of G178 and G179 (OSP-P300 programming manual LG33-019-R22, p. 237-238); the machining centre keeps an empty list: named pin change.",
+    "Phase 5, 5h-07 (Okuma lathe, the blank for the graphic): okuma-osp gains the keywords DEF WORK, DEF WORKF, PAINT, PAINTI, PAINTS, PAINTP, PAINTT and the short forms PS, PP and PT with the word that follows them (LG32-110-R5 p. 92-103): named pin change. The bare short forms stay names, because they can be local variables.",
+    "5c-19 (docs/planning/roadmap.md): the call rule of fanuc-gcode, and so of fanuc-lathe, finds the external call M198 P... and M198 <NAME> (Fanuc 30i-B B-64484EN, pages 1146 to 1148): named pin change."
   ],
   "milestone": "M9",
   "pinned": {
@@ -28,7 +30,9 @@
               25,
               30,
               50,
+              51,
               52,
+              53,
               75,
               76,
               77
@@ -107,7 +111,7 @@
         "wordSeparatorRequired": false
       },
       "callRules": [
-        "(?<![A-Z])(?<text>M0*98\\s*(?:[PQ]\\d+|<[A-Za-z0-9+\\-_.]+>)(?:\\s*L\\d+)?|G0*65\\s*(?:P\\d+|<[A-Za-z0-9+\\-_.]+>))"
+        "(?<![A-Z])(?<text>M0*98\\s*(?:[PQ]\\d+|<[A-Za-z0-9+\\-_.]+>)(?:\\s*L\\d+)?|M0*198\\s*(?:P\\d+|<[A-Za-z0-9+\\-_.]+>)(?:\\s*L\\d+)?|G0*65\\s*(?:P\\d+|<[A-Za-z0-9+\\-_.]+>))"
       ]
     },
     "fanuc-lathe": {
@@ -122,7 +126,9 @@
               25,
               30,
               50,
+              51,
               52,
+              53,
               75,
               76,
               77
@@ -205,7 +211,7 @@
         "wordSeparatorRequired": false
       },
       "callRules": [
-        "(?<![A-Z])(?<text>M0*98\\s*(?:[PQ]\\d+|<[A-Za-z0-9+\\-_.]+>)(?:\\s*L\\d+)?|G0*65\\s*(?:P\\d+|<[A-Za-z0-9+\\-_.]+>))"
+        "(?<![A-Z])(?<text>M0*98\\s*(?:[PQ]\\d+|<[A-Za-z0-9+\\-_.]+>)(?:\\s*L\\d+)?|M0*198\\s*(?:P\\d+|<[A-Za-z0-9+\\-_.]+>)(?:\\s*L\\d+)?|G0*65\\s*(?:P\\d+|<[A-Za-z0-9+\\-_.]+>))"
       ]
     },
     "haas": {
@@ -223,25 +229,27 @@
           "plainLevel": "1"
         },
         "blockNumber": {
-          "mode": "prefix",
-          "prefix": "N",
           "altPrefixes": [],
-          "mandatory": false,
           "dataEntry": {
             "code": "G10",
-            "word": "L",
+            "end": "G11",
             "values": [
               3,
               25,
               30,
               50,
+              51,
               52,
+              53,
               75,
               76,
               77
             ],
-            "end": "G11"
-          }
+            "word": "L"
+          },
+          "mandatory": false,
+          "mode": "prefix",
+          "prefix": "N"
         },
         "decimalSeparator": ".",
         "decimalPointSignificant": true,
@@ -319,25 +327,18 @@
           "plainLevel": "1"
         },
         "blockNumber": {
-          "mode": "prefix",
-          "prefix": "N",
           "altPrefixes": [],
-          "mandatory": false,
           "dataEntry": {
             "code": "G10",
-            "word": "L",
+            "end": "G11",
             "values": [
-              3,
-              25,
-              30,
-              50,
-              52,
-              75,
-              76,
-              77
+              50
             ],
-            "end": "G11"
-          }
+            "word": "L"
+          },
+          "mandatory": false,
+          "mode": "prefix",
+          "prefix": "N"
         },
         "decimalSeparator": ".",
         "decimalPointSignificant": true,
@@ -503,25 +504,10 @@
           "plainLevel": "1"
         },
         "blockNumber": {
-          "mode": "prefix",
-          "prefix": "N",
           "altPrefixes": [],
           "mandatory": false,
-          "dataEntry": {
-            "code": "G10",
-            "word": "L",
-            "values": [
-              3,
-              25,
-              30,
-              50,
-              52,
-              75,
-              76,
-              77
-            ],
-            "end": "G11"
-          }
+          "mode": "prefix",
+          "prefix": "N"
         },
         "decimalSeparator": ".",
         "decimalPointSignificant": false,
@@ -615,12 +601,11 @@
           "CYCL\\s+DEF\\s+9\\.1\\s+(?<text>[A-Z][A-Z.\\-]*)(?=\\s*[+-]?\\d)",
           "(?:BEGIN|END)\\s+PGM\\s+(?<text>[^\\s;](?:[^;]*?[^\\s;])?)(?=\\s+(?:MM|INCH)\\s*(?:;|$))",
           "(?:BEGIN|END)\\s+PGM\\s+(?<text>[^\\s;]+)(?=\\s*$)",
-          "CYCL\\s+DEF\\s+12\\.1\\s+PGM\\s+(?<text>[^\\s;~](?:[^;~]*?[^\\s;~])?)(?=\\s*(?:[;~]|$))",
+          "CYCL\\s+DEF\\s+12\\.1\\s+PGM\\s+(?<text>[^\\s;~]+)",
           "FN\\s*16\\s*:\\s*(?<text>[^\\s;](?:[^;]*?[^\\s;])?)(?=\\s*(?:;|$))",
-          "CALL\\s+PGM\\s+(?<text>[^\\s;~\"](?:[^;~\"]*?[^\\s;~\"])?)(?=\\s*(?:[;~]|$))",
-          "SEL\\s+PGM\\s+(?<text>[^\\s;~\"](?:[^;~\"]*?[^\\s;~\"])?)(?=\\s*(?:[;~]|$))",
-          "SEL\\s+(?:CYCLE|TABLE|PATTERN|CORR-TABLE)\\s+(?<text>[^\\s;~\"](?:[^;~\"]*?[^\\s;~\"])?)(?=\\s*(?:[;~]|$))",
-          "SEL\\s+CORR-TABLE\\s+(?<text>[^\\s;~\"]+)",
+          "CALL\\s+PGM\\s+(?<text>[^\\s;~\"]+)",
+          "SEL\\s+PGM\\s+(?<text>[^\\s;~\"]+)",
+          "SEL\\s+(?:CYCLE|TABLE|PATTERN|CORR-TABLE)\\s+(?<text>[^\\s;~\"]+)",
           "FUNCTION\\s+FILE\\s+(?:COPY|MOVE|DELETE)\\s+(?<text>[^\\s;](?:[^;]*?[^\\s;])?)(?=\\s*(?:;|$))"
         ],
         "incrementalPrefix": "I",
@@ -700,6 +685,7 @@
           "MM",
           "INCH"
         ],
+        "maxMCodes": 4,
         "sectionHeading": "^\\s*(?:/\\s*)?\\d+\\s+(?:/\\s*)?\\*",
         "strings": true,
         "symbolAddresses": [
@@ -1268,6 +1254,10 @@
         "decimalPointSignificant": false,
         "decimalSeparator": ".",
         "extendedAddresses": "[ADFIKLRSTUWXZ][AB]|BC|BR|QA|CL|C[PQR]|S[XYZ]|T[CDGLPS]|T[DS]G|TDS|MT[MS]?|MGS?|O[FGS]|B[AT]|HP|ATP|AHP",
+        "longAddresses": [
+          "LD",
+          "LK"
+        ],
         "header": "^\\$[^%]*%",
         "keywords": [
           "GOTO",
@@ -1295,7 +1285,28 @@
           "TLID",
           "NOEX",
           "DRAW",
-          "CLEAR"
+          "CLEAR",
+          "DEF WORK",
+          "DEF WORKF",
+          "PAINT",
+          "PAINTI",
+          "PAINTS",
+          "PAINTP",
+          "PAINTT",
+          "PS LL",
+          "PS LC",
+          "PS LU",
+          "PS CU",
+          "PS RU",
+          "PS RC",
+          "PS RL",
+          "PP LC",
+          "PP CU",
+          "PP RC",
+          "PT SS",
+          "PT LS",
+          "PT SD",
+          "PT LF"
         ],
         "maxLineLength": 158,
         "maxMCodes": 8,
@@ -1340,6 +1351,7 @@
         "systemVariables": "V[ABD-Z][A-Z0-9]{2,3}",
         "assignment": "[A-Z][A-Z0-9]{0,3}(?=\\s*=(?!=))",
         "extendedAddresses": "FA|FB|RS|AG|PN|[DH][ABC]",
+        "longAddresses": [],
         "header": "^\\$[^%]*%",
         "continuationStart": "^[ \\t]*(?:&|\\$(?![^\\r\\n]*%))",
         "names": "[A-Z]{2}[A-Z0-9]*",

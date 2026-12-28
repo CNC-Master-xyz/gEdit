@@ -585,6 +585,22 @@ export interface CodeSets {
 }
 
 /** One G/M code, address keyword or cycle. */
+/** Phase 5 (5d-20). One row of `CodeEntry.wordConflicts`. */
+export interface WordConflict {
+  /** The addresses it is about, upper case; one of them in the block is enough. */
+  words: string[];
+  /** Only with one of these whole numbers behind the word (`G10 L2`). Absent: with any value. */
+  values?: string[];
+  /** The states, as in `CodeEntry.conflicts`. */
+  conflicts: string[];
+  /**
+   * Only when the block writes the work offset in use. `word` names it: with `codes` its number
+   * counts them from 1 (`P2` is `G55`); without, it is the number written with the offset code
+   * (`G54.1 P2`).
+   */
+  offsetInUse?: { word: string; codes?: string[] };
+}
+
 export interface CodeEntry {
   /** Canonical form, without zero padding: `G1`, `M8`, `G54.1`, `CYCL DEF 200`, `L`. */
   code: string;
@@ -740,6 +756,27 @@ export interface CodeEntry {
    */
   mayStopShort?: boolean;
   /**
+   * What the control does with the spindle by itself (5c-03). `'starts'`, on a cycle: it switches
+   * the spindle on while the cycle runs, so the call needs no `M3` before it, and is no spindle
+   * start for what follows. `'orients'`: it stops the spindle at an angle, on a cycle at its call
+   * (291). Read by Check Program
+   * only (`program_checks.rs`): no "cut without a spindle" at such a call, and none after an
+   * orientation until the next spindle code or tool call.
+   */
+  ownSpindle?: 'starts' | 'orients';
+  /**
+   * The cycle works where it is defined and is never called (Heidenhain cycle 14, DIN/ISO `G37`;
+   * 5d-45). Read by Check Program only: a cycle call after nothing but such cycles calls no cycle.
+   * An entry of another modal group (a datum shift) needs no mark. Only `true`.
+   */
+  actsAtDefinition?: boolean;
+  /**
+   * On a code with `axisWords: 'machine'`: the positions of the block count from a point the
+   * machine builder sets, not from the machine datum (Heidenhain `M92`). Read by Check Program
+   * only: they are not compared with the travel of the machine. Only `true`.
+   */
+  builderDatum?: boolean;
+  /**
    * On a modal code of the group `motion`, which ends the drilling cycle in force: `'always'`
    * when it does not on this control (Okuma `G60`), `'start-block'` when it does not in the
    * block that starts the cycle, also written behind it (Okuma `G81 X1. … G0`). Absent: it ends
@@ -835,6 +872,12 @@ export interface CodeEntry {
    * by `program_checks.py` (`stateConflicts`).
    */
   conflicts?: string[];
+  /**
+   * Phase 5 (5d-20). The states in which the control refuses single words of this code and not
+   * the code itself (Brother: a corner `,C` under scaling, `G10` with `L2` under a mirror). Read
+   * by the program checks only (the Rust crate's `code_entry.rs`).
+   */
+  wordConflicts?: WordConflict[];
   /**
    * D7.6. On the code that switches to the ISO dialect (`sets.language: 'iso'`): the codes that
    * only the ISO dialect has, each group with the words of which its block writes one. Such a block

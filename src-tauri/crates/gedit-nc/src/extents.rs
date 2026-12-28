@@ -13,6 +13,7 @@ use std::rc::Rc;
 
 use crate::code_entry::CodeEntries;
 use crate::cycles::Hole;
+use crate::data_entry;
 use crate::decimal::{Context, Decimal};
 use crate::json::{py_repr, Json, Obj};
 use crate::lex::{self, CompiledProfile, Kind, LineState, Token};
@@ -161,13 +162,15 @@ fn before_line(label: &str) -> &str {
 // ---------------------------------------------------------------------------
 
 /// Kind -> severity, in the order of the findings for one line.
-const KINDS: [(&str, &str); 17] = [
+const KINDS: [(&str, &str); 19] = [
+    (data_entry::UNCLOSED, "warning"),
     ("machine-dependent", "warning"),
     ("expression", "warning"),
     ("distance-unknown", "warning"),
     ("diameter-unknown", "warning"),
     ("incremental-start", "warning"),
     ("called-program", "warning"),
+    ("repeat", "warning"),
     ("frame", "warning"),
     ("unknown-code", "warning"),
     ("multi-pass", "warning"),
@@ -287,6 +290,7 @@ fn times(count: i64, one: &str, many: &str) -> String {
 fn message_of(slot: &Slot) -> String {
     let (kind, count, detail) = (slot.kind, slot.count, slot.detail.as_str());
     match kind {
+        data_entry::UNCLOSED => detail.to_string(),
         "machine-dependent" => {
             let readings = match &slot.extras.readings {
                 Some(extra) => readings_text(&extra.readings, extra.angle, &extra.units),
@@ -343,6 +347,12 @@ fn message_of(slot: &Slot) -> String {
             times(count, "incremental word", "incremental words"),
             detail,
             slot.key
+        ),
+        "repeat" => format!(
+            "{} with a repeat count, first {}: whether the control runs such a block more than \
+             once is not known, so where the move ends is not resolved.",
+            times(count, "straight move", "straight moves"),
+            detail
         ),
         "frame" => format!(
             "{} inside the coordinate frame of {}: they are in that frame's coordinates, \
@@ -867,7 +877,28 @@ impl<'a> Extents<'a> {
 
     // -- one line -------------------------------------------------------------
 
+    /// One line of the program; a hole pattern as its holes ([`PathWalker::pattern`]).
     fn line(
+        &mut self,
+        text: &str,
+        number: i64,
+        state: Option<LineState>,
+        record: bool,
+    ) -> LineState {
+        let Some(pattern) = self.walker.pattern(text, state) else {
+            return self.block_line(text, number, state, record);
+        };
+        let mut state = state.unwrap_or_default();
+        for line in &pattern.lines {
+            state = self.block_line(line, number, Some(state), record);
+        }
+        if !pattern.ordered {
+            self.walker.lose_position(number);
+        }
+        state
+    }
+
+    fn block_line(
         &mut self,
         text: &str,
         number: i64,
@@ -1404,6 +1435,15 @@ pub fn run(context: &Json, lines: &[String]) -> Outcome {
             first,
             String::new(),
             String::new(),
+            Extras::default(),
+        );
+    }
+    for open in &setup.unclosed_data().inside {
+        walk.findings.add(
+            data_entry::UNCLOSED,
+            open.line,
+            open.warning("counted"),
+            open.line.to_string(),
             Extras::default(),
         );
     }

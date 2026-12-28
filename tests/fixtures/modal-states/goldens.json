@@ -1,19 +1,4 @@
 {"$format":1,"goldens":{
-"modal/brother/compensation.json":{"effective": "effective/brother/k-c38542df.json", "codes": "brother", "lines": 13, "states": [
-{"groups": {"feedmode": "=G94"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "unknown", "plane": "unknown", "units": "=mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
-{},
-{},
-{"groups": {"feedmode": "=G94", "distance": "G90", "plane": "G17", "offset": "G54"}, "distance": "absolute", "plane": "XY"},
-{"groups": {"feedmode": "=G94", "distance": "G90", "plane": "G17", "offset": "G54", "spindle": "M3"}, "tool": "1", "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": true}, "speed": {"valueText": "3000", "line": 5, "variable": false}},
-{"groups": {"feedmode": "=G94", "distance": "G90", "plane": "G17", "offset": "G54", "spindle": "M3", "compensation": "G41", "motion": "G1"}, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": {"valueText": "500.", "line": 6, "variable": false}},
-{"groups": {"feedmode": "=G94", "distance": "G90", "plane": "G17", "offset": "G54", "spindle": "M3", "motion": "G1"}, "tool": "2", "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": true}},
-{"groups": {"feedmode": "=G94", "distance": "G90", "plane": "G17", "offset": "G54", "spindle": "M3", "motion": "G1", "compensation": "G42"}, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": {"valueText": "500.", "line": 8, "variable": false}},
-{"groups": {"feedmode": "=G94", "distance": "G90", "plane": "G17", "offset": "G54", "spindle": "M3", "motion": "G1", "compensation": "G40"}},
-{"tool": "3", "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": true}},
-{"block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}},
-{},
-{}
-]},
 "modal/brother/hinge-plate.json":{"effective": "effective/brother/k-c38542df.json", "codes": "brother", "lines": 65, "states": [
 {"groups": {"feedmode": "=G94"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "unknown", "plane": "unknown", "units": "=mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
@@ -81,34 +66,6 @@
 {},
 {}
 ]},
-"modal/fagor-8065/pattern-and-spindles.json":{"effective": "effective/fagor-8065/k-e03718cf.json", "codes": "fagor-8065", "lines": 26, "states": [
-{"groups": {}, "feedUnit": "unknown", "speedUnit": "unknown", "distance": "unknown", "plane": "unknown", "units": "=mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
-{},
-{"speed": {"valueText": "1500", "line": 3, "variable": false}},
-{"groups": {"feedmode": "G95"}, "feedUnit": "per-rev", "feed": {"valueText": "0.2", "line": 4, "variable": false}},
-{"groups": {"feedmode": "G95", "cycle": "G81"}, "activeCycle": "G81", "block": {"cycle": "G81", "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}},
-{"block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": {"valueText": "2", "line": 6, "variable": false}},
-{"groups": {"feedmode": "G95", "cycle": "G80", "motion": "G1"}, "activeCycle": null, "feed": {"valueText": "0.2", "line": 4, "variable": false}},
-{"frame": "#SCALE"},
-{"frame": null},
-{"frame": "#SCALE"},
-{"frame": null},
-{"frame": "G72"},
-{"frame": null},
-{"frame": "G72"},
-{"frame": null},
-{"speed": {"valueText": "800", "line": 16, "variable": false}},
-{},
-{"speed": null},
-{"speed": {"valueText": "1700", "line": 19, "variable": false}},
-{},
-{"speed": null},
-{"speed": {"valueText": "950", "line": 22, "variable": false}},
-{"speed": null},
-{"speed": {"valueText": "30", "line": 24, "variable": false}},
-{},
-{}
-]},
 "modal/fagor-8065/plate.json":{"effective": "effective/fagor-8065/k-e03718cf.json", "codes": "fagor-8065", "lines": 38, "states": [
 {"groups": {}, "feedUnit": "unknown", "speedUnit": "unknown", "distance": "unknown", "plane": "unknown", "units": "=mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
@@ -171,7 +128,7 @@
 {"groups": {"distance": "G91", "units": "G71", "offset": "G54", "spindle": "M3", "tcpm": "#RTCP OFF"}, "tcp": null},
 {"groups": {"distance": "G91", "units": "G71", "offset": "G54", "spindle": "M3", "tcpm": "#RTCP OFF", "cycle": "G81"}, "activeCycle": "G81", "block": {"cycle": "G81", "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}},
 {"block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": {"valueText": "900", "line": 21, "variable": false}},
-{"groups": {"distance": "G91", "units": "G71", "offset": "G54", "spindle": "M3", "tcpm": "#RTCP OFF", "cycle": "G80"}, "activeCycle": null, "feed": {"valueText": "200", "line": 5, "variable": false}},
+{"groups": {"distance": "G91", "units": "G71", "offset": "G54", "spindle": "M3", "tcpm": "#RTCP OFF", "cycle": "G80"}, "activeCycle": null},
 {},
 {}
 ]},
@@ -245,6 +202,24 @@
 {},
 {}
 ]},
+"modal/fanuc-gcode/data-entry.json":{"effective": "effective/fanuc-gcode/k-ce51ee52.json", "codes": "fanuc", "lines": 16, "states": [
+{"groups": {"feedmode": "=G94"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "unknown", "plane": "unknown", "units": "=mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
+{},
+{"groups": {"feedmode": "G94", "units": "G21", "plane": "G17", "distance": "G90"}, "distance": "absolute", "plane": "XY", "units": "mm"},
+{"tool": "5", "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": true}},
+{"groups": {"feedmode": "G94", "units": "G21", "plane": "G17", "distance": "G90", "spindle": "M3"}, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "speed": {"valueText": "2000", "line": 5, "variable": false}},
+{"groups": {"feedmode": "G94", "units": "G21", "plane": "G17", "distance": "G90", "spindle": "M3", "cycle": "G81"}, "activeCycle": "G81", "block": {"cycle": "G81", "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": {"valueText": "300.", "line": 6, "variable": false}},
+{"block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}},
+{"dataEntry": "G10"},
+{},
+{},
+{"dataEntry": null},
+{},
+{"groups": {"feedmode": "G94", "units": "G21", "plane": "G17", "distance": "G90", "spindle": "M3", "cycle": "G80"}, "activeCycle": null},
+{},
+{},
+{}
+]},
 "modal/fanuc-gcode/feed-modes.json":{"effective": "effective/fanuc-gcode/k-ce51ee52.json", "codes": "fanuc", "lines": 48, "states": [
 {"groups": {"feedmode": "=G94"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "unknown", "plane": "unknown", "units": "=mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
@@ -293,96 +268,6 @@
 {"groups": {"feedmode": "G94", "units": "G21", "plane": "G17", "compensation": "G40", "lengthComp": "G43", "cycle": "G80", "distance": "G90", "spindle": "M5", "offset": "G54", "motion": "G0", "coolant": "M9", "cyclereturn": "G98", "spindlemode": "G97"}},
 {},
 {},
-{}
-]},
-"modal/fanuc-gcode/g66-1-frames.json":{"effective": "effective/fanuc-gcode/k-ce51ee52.json", "codes": "fanuc", "lines": 37, "states": [
-{"groups": {"feedmode": "=G94"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "unknown", "plane": "unknown", "units": "=mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0"}, "distance": "absolute", "plane": "XY", "units": "mm"},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G66.1"}},
-{"frame": "G68"},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G67"}},
-{},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G66.1"}},
-{"frame": null},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G67"}},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G66.1"}},
-{"frame": "G51"},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G67"}},
-{"frame": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": true, "fNotFeed": false, "toolChange": false}},
-{"frame": "G51.1", "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G66.1"}},
-{},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G67"}},
-{"frame": null},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G66.1"}},
-{"frame": "G51.1"},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G67"}},
-{},
-{"frame": null},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G66.1"}},
-{"frame": "G68.2"},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G67"}},
-{"frame": null},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G66.1"}},
-{"frame": "G12.1"},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G67"}},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G66.1"}},
-{"frame": null},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G67"}},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G66.1"}},
-{"frame": "G7.1"},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G67"}},
-{}
-]},
-"modal/fanuc-gcode/g66-1-nested.json":{"effective": "effective/fanuc-gcode/k-ce51ee52.json", "codes": "fanuc", "lines": 49, "states": [
-{"groups": {"feedmode": "=G94"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "unknown", "plane": "unknown", "units": "=mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
-{"groups": {"feedmode": "=G94", "spindle": "M3"}, "speed": {"valueText": "500", "line": 2, "variable": false}},
-{"groups": {"feedmode": "=G94", "spindle": "M3", "macro": "G66.1"}},
-{},
-{},
-{},
-{"groups": {"feedmode": "=G94", "spindle": "M3", "macro": "G67"}},
-{"speed": {"valueText": "700", "line": 8, "variable": false}},
-{"groups": {"feedmode": "=G94", "spindle": "M3", "macro": "G66.1"}},
-{"groups": {"feedmode": "=G94", "spindle": "M3", "macro": "G66.1", "strokeCheck": "G22"}},
-{"groups": {"feedmode": "=G94", "spindle": "M3", "macro": "G67", "strokeCheck": "G22"}},
-{"speed": {"valueText": "800", "line": 12, "variable": false}},
-{"groups": {"feedmode": "=G94", "spindle": "M3", "macro": "G66.1", "strokeCheck": "G22"}},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{},
-{"speed": {"valueText": "950", "line": 48, "variable": false}},
 {}
 ]},
 "modal/fanuc-gcode/machine-powers-on-g95.json":{"effective": "effective/fanuc-gcode/k-692dfb26.json", "codes": "fanuc", "lines": 48, "states": [
@@ -466,19 +351,6 @@
 {},
 {}
 ]},
-"modal/fanuc-gcode/spindle-angle.json":{"effective": "effective/fanuc-gcode/k-ce51ee52.json", "codes": "fanuc", "lines": 11, "states": [
-{"groups": {"feedmode": "=G94"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "unknown", "plane": "unknown", "units": "=mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
-{},
-{},
-{"groups": {"feedmode": "=G94", "units": "G21", "distance": "G90", "spindlemode": "G97", "spindle": "M3"}, "speedUnit": "rpm", "distance": "absolute", "units": "mm", "speed": {"valueText": "1500", "line": 4, "variable": false}},
-{},
-{"groups": {"feedmode": "=G94", "units": "G21", "distance": "G90", "spindlemode": "G97", "spindle": "M3", "motion": "G0"}},
-{},
-{"speed": {"valueText": "800", "line": 8, "variable": false}},
-{},
-{},
-{}
-]},
 "modal/fanuc-gcode/tool-variable.json":{"effective": "effective/fanuc-gcode/k-ce51ee52.json", "codes": "fanuc", "lines": 22, "states": [
 {"groups": {"feedmode": "=G94"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "unknown", "plane": "unknown", "units": "=mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
@@ -503,6 +375,27 @@
 {},
 {}
 ]},
+"modal/fanuc-lathe/data-entry.json":{"effective": "effective/fanuc-lathe/k-ae6753a8.json", "codes": "fanuc-lathe", "lines": 19, "states": [
+{"groups": {"feedmode": "=G99", "plane": "=G18", "spindlemode": "=G97"}, "feedUnit": "per-rev", "speedUnit": "rpm", "distance": "absolute", "plane": "ZX", "units": "=mm", "diameter": "=on", "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
+{},
+{"groups": {"feedmode": "G99", "plane": "=G18", "spindlemode": "=G97", "units": "G21"}, "units": "mm"},
+{"tool": "01", "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": true}},
+{"groups": {"feedmode": "G99", "plane": "=G18", "spindlemode": "G97", "units": "G21", "spindle": "M3"}, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "speed": {"valueText": "1000", "line": 5, "variable": false}},
+{"groups": {"feedmode": "G99", "plane": "=G18", "spindlemode": "G97", "units": "G21", "spindle": "M3", "motion": "G1"}, "feed": {"valueText": "0.2", "line": 6, "variable": false}},
+{},
+{"dataEntry": "G10"},
+{},
+{},
+{},
+{"dataEntry": null},
+{},
+{"dataEntry": "G10"},
+{},
+{"dataEntry": null},
+{},
+{},
+{}
+]},
 "modal/fanuc-lathe/frames-mirror.json":{"effective": "effective/fanuc-lathe/k-ae6753a8.json", "codes": "fanuc-lathe", "lines": 16, "states": [
 {"groups": {"feedmode": "=G99", "plane": "=G18", "spindlemode": "=G97"}, "feedUnit": "per-rev", "speedUnit": "rpm", "distance": "absolute", "plane": "ZX", "units": "=mm", "diameter": "=on", "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {"groups": {"feedmode": "G99", "plane": "G18", "spindlemode": "=G97", "units": "G21"}, "units": "mm"},
@@ -519,19 +412,6 @@
 {"groups": {"feedmode": "G99", "plane": "G18", "spindlemode": "=G97", "units": "G21", "motion": "G1"}},
 {"frame": null},
 {},
-{}
-]},
-"modal/fanuc-lathe/g66-1-frames.json":{"effective": "effective/fanuc-lathe/k-ae6753a8.json", "codes": "fanuc-lathe", "lines": 11, "states": [
-{"groups": {"feedmode": "=G99", "plane": "=G18", "spindlemode": "=G97"}, "feedUnit": "per-rev", "speedUnit": "rpm", "distance": "absolute", "plane": "ZX", "units": "=mm", "diameter": "=on", "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
-{"groups": {"feedmode": "=G99", "plane": "=G18", "spindlemode": "=G97", "motion": "G0"}},
-{"groups": {"feedmode": "=G99", "plane": "=G18", "spindlemode": "=G97", "motion": "G0", "macro": "G66.1"}},
-{"frame": "G12.1"},
-{"groups": {"feedmode": "=G99", "plane": "=G18", "spindlemode": "=G97", "motion": "G0", "macro": "G67"}},
-{"frame": null},
-{"groups": {"feedmode": "=G99", "plane": "=G18", "spindlemode": "=G97", "motion": "G0", "macro": "G66.1"}},
-{"frame": "G68"},
-{"groups": {"feedmode": "=G99", "plane": "=G18", "spindlemode": "=G97", "motion": "G0", "macro": "G67"}},
-{"frame": null},
 {}
 ]},
 "modal/fanuc-lathe/system-b-drill.json":{"effective": "effective/fanuc-lathe/k-0b9717cb.json", "codes": "fanuc-lathe-b", "lines": 25, "states": [
@@ -675,39 +555,6 @@
 {},
 {}
 ]},
-"modal/haas/g66-1-frames.json":{"effective": "effective/haas/k-87937c34.json", "codes": "haas", "lines": 31, "states": [
-{"groups": {"feedmode": "=G94"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "unknown", "plane": "unknown", "units": "=mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0"}, "distance": "absolute", "plane": "XY", "units": "mm"},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G66.1"}},
-{"frame": "G68"},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G67"}},
-{},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G66.1"}},
-{"frame": null},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G67"}},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G66.1"}},
-{"frame": "G51"},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G67"}},
-{"frame": null},
-{"frame": "G51.1"},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G66.1"}},
-{},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G67"}},
-{"frame": null},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G66.1"}},
-{"frame": "G51.1"},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G67"}},
-{},
-{"frame": null},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G66.1"}},
-{"frame": "G68.2"},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G67"}},
-{"frame": null},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G66.1"}},
-{"frame": "G107"},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G67"}},
-{}
-]},
 "modal/haas/gear-cover.json":{"effective": "effective/haas/k-87937c34.json", "codes": "haas", "lines": 70, "states": [
 {"groups": {"feedmode": "=G94"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "unknown", "plane": "unknown", "units": "=mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
@@ -780,29 +627,7 @@
 {},
 {}
 ]},
-"modal/heidenhain-iso/call-position.json":{"effective": "effective/heidenhain-iso/k-e03718cf.json", "codes": "heidenhain-iso", "lines": 20, "states": [
-{"groups": {"feedmode": "=M137", "units": "G71"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "unknown", "plane": "unknown", "units": "mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
-{},
-{"groups": {"feedmode": "=M137", "units": "G71", "plane": "G17"}, "plane": "XY", "tool": "1", "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": true}, "speed": {"valueText": "2000", "line": 3, "variable": false}},
-{"groups": {"feedmode": "=M137", "units": "G71", "plane": "G17", "motion": "G0", "compensation": "G40", "distance": "G90"}, "distance": "absolute", "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}},
-{},
-{"groups": {"feedmode": "=M137", "units": "G71", "plane": "G17", "motion": "G1", "compensation": "G40", "distance": "G90"}, "feed": {"valueText": "500", "line": 6, "variable": false}},
-{"groups": {"feedmode": "=M137", "units": "G71", "plane": "G17", "motion": "G0", "compensation": "G40", "distance": "G90"}, "feed": null},
-{"groups": {"feedmode": "=M137", "units": "G71", "plane": "G17", "motion": "G2", "compensation": "G40", "distance": "G90"}, "feed": {"valueText": "300", "line": 8, "variable": false}},
-{"groups": {"feedmode": "=M137", "units": "G71", "plane": "G17", "motion": "G1", "compensation": "G40", "distance": "G90"}, "feed": {"valueText": "500", "line": 9, "variable": false}},
-{"groups": {"feedmode": "=M137", "units": "G71", "plane": "G17", "motion": "G2", "compensation": "G40", "distance": "G90"}, "feed": {"valueText": "300", "line": 8, "variable": false}},
-{"groups": {"feedmode": "=M137", "units": "G71", "plane": "G17", "motion": "G1", "compensation": "G41", "distance": "G90"}, "feed": {"valueText": "250", "line": 11, "variable": false}},
-{"groups": {"feedmode": "=M137", "units": "G71", "plane": "G17", "motion": "G1", "distance": "G90"}, "frame": "G73"},
-{"groups": {"feedmode": "=M137", "units": "G71", "plane": "G17", "motion": "G1", "distance": "G90", "compensation": "G42"}},
-{"groups": {"feedmode": "=M137", "units": "G71", "plane": "G17", "motion": "G1", "distance": "G90", "compensation": "G40"}},
-{},
-{"groups": {"feedmode": "=M137", "units": "G71", "plane": "G17", "motion": "G1", "distance": "G90", "compensation": "G41"}},
-{"groups": {"feedmode": "=M137", "units": "G71", "plane": "G17", "motion": "G1", "distance": "G90"}},
-{"groups": {"feedmode": "=M137", "units": "G71", "plane": "G17", "motion": "G0", "distance": "G90"}},
-{},
-{}
-]},
-"modal/heidenhain-iso/older-cycles.json":{"effective": "effective/heidenhain-iso/k-e03718cf.json", "codes": "heidenhain-iso", "lines": 29, "states": [
+"modal/heidenhain-iso/older-cycles.json":{"effective": "effective/heidenhain-iso/k-45515e4c.json", "codes": "heidenhain-iso", "lines": 29, "states": [
 {"groups": {"feedmode": "=M137", "units": "G71"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "unknown", "plane": "unknown", "units": "mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
 {"groups": {"feedmode": "=M137", "units": "G71", "plane": "G17"}, "plane": "XY"},
@@ -833,7 +658,7 @@
 {},
 {}
 ]},
-"modal/heidenhain-iso/plate.json":{"effective": "effective/heidenhain-iso/k-e03718cf.json", "codes": "heidenhain-iso", "lines": 85, "states": [
+"modal/heidenhain-iso/plate.json":{"effective": "effective/heidenhain-iso/k-45515e4c.json", "codes": "heidenhain-iso", "lines": 85, "states": [
 {"groups": {"feedmode": "=M137", "units": "G71"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "unknown", "plane": "unknown", "units": "mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
 {},
@@ -907,7 +732,7 @@
 {},
 {},
 {"groups": {"feedmode": "=M137", "units": "G71", "plane": "G17", "distance": "G90", "motion": "G1", "compensation": "G40", "spindle": "M3", "coolant": "M8"}, "block": {"cycle": "G200", "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": {"valueText": "500", "line": 73, "variable": false}},
-{"groups": {"feedmode": "=M137", "units": "G71", "plane": "G17", "distance": "G90", "motion": "G0", "compensation": "G40", "spindle": "M3", "coolant": "M8"}, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": {"valueText": "400", "line": 45, "variable": false}},
+{"block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": {"valueText": "400", "line": 45, "variable": false}},
 {},
 {},
 {},
@@ -920,7 +745,7 @@
 {},
 {}
 ]},
-"modal/heidenhain-klartext/call-pos-feed.json":{"effective": "effective/heidenhain-klartext/k-e03718cf.json", "codes": "heidenhain", "lines": 29, "states": [
+"modal/heidenhain-klartext/call-pos-feed.json":{"effective": "effective/heidenhain-klartext/k-45515e4c.json", "codes": "heidenhain", "lines": 29, "states": [
 {"groups": {"feedmode": "=M137"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "absolute", "plane": "unknown", "units": "mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
 {},
@@ -951,20 +776,20 @@
 {},
 {}
 ]},
-"modal/heidenhain-klartext/cutting-speed.json":{"effective": "effective/heidenhain-klartext/k-e03718cf.json", "codes": "heidenhain", "lines": 11, "states": [
+"modal/heidenhain-klartext/cutting-speed.json":{"effective": "effective/heidenhain-klartext/k-45515e4c.json", "codes": "heidenhain", "lines": 11, "states": [
 {"groups": {"feedmode": "=M137"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "absolute", "plane": "unknown", "units": "mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
 {},
 {"plane": "XY", "tool": "5", "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": true}, "speed": {"valueText": "2000", "line": 4, "variable": false}},
-{"tool": "6", "speed": null},
+{"tool": "6"},
 {"tool": "7", "speed": {"valueText": "1500", "line": 6, "variable": false}},
-{"block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "speed": null},
+{"block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}},
 {"tool": "8", "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": true}, "speed": {"valueText": "1000", "line": 8, "variable": false}},
 {"block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "speed": {"valueText": "800", "line": 9, "variable": false}},
 {},
 {}
 ]},
-"modal/heidenhain-klartext/cycle-call.json":{"effective": "effective/heidenhain-klartext/k-e03718cf.json", "codes": "heidenhain", "lines": 52, "states": [
+"modal/heidenhain-klartext/cycle-call.json":{"effective": "effective/heidenhain-klartext/k-45515e4c.json", "codes": "heidenhain", "lines": 52, "states": [
 {"groups": {"feedmode": "=M137"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "absolute", "plane": "unknown", "units": "mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
 {},
@@ -1018,7 +843,7 @@
 {},
 {}
 ]},
-"modal/heidenhain-klartext/cycle-feeds.json":{"effective": "effective/heidenhain-klartext/k-e03718cf.json", "codes": "heidenhain", "lines": 53, "states": [
+"modal/heidenhain-klartext/cycle-feeds.json":{"effective": "effective/heidenhain-klartext/k-45515e4c.json", "codes": "heidenhain", "lines": 53, "states": [
 {"groups": {"feedmode": "=M137"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "absolute", "plane": "unknown", "units": "mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
 {},
@@ -1073,7 +898,7 @@
 {},
 {}
 ]},
-"modal/heidenhain-klartext/defined-cycle.json":{"effective": "effective/heidenhain-klartext/k-e03718cf.json", "codes": "heidenhain", "lines": 53, "states": [
+"modal/heidenhain-klartext/defined-cycle.json":{"effective": "effective/heidenhain-klartext/k-45515e4c.json", "codes": "heidenhain", "lines": 53, "states": [
 {"groups": {"feedmode": "=M137"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "absolute", "plane": "unknown", "units": "mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
 {},
@@ -1128,7 +953,7 @@
 {},
 {}
 ]},
-"modal/heidenhain-klartext/frame-resets.json":{"effective": "effective/heidenhain-klartext/k-e03718cf.json", "codes": "heidenhain", "lines": 21, "states": [
+"modal/heidenhain-klartext/frame-resets.json":{"effective": "effective/heidenhain-klartext/k-45515e4c.json", "codes": "heidenhain", "lines": 21, "states": [
 {"groups": {"feedmode": "=M137"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "absolute", "plane": "unknown", "units": "mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
 {},
@@ -1151,7 +976,7 @@
 {},
 {}
 ]},
-"modal/heidenhain-klartext/function-feeds.json":{"effective": "effective/heidenhain-klartext/k-e03718cf.json", "codes": "heidenhain", "lines": 29, "states": [
+"modal/heidenhain-klartext/function-feeds.json":{"effective": "effective/heidenhain-klartext/k-45515e4c.json", "codes": "heidenhain", "lines": 25, "states": [
 {"groups": {"feedmode": "=M137"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "absolute", "plane": "unknown", "units": "mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
 {},
@@ -1175,14 +1000,10 @@
 {},
 {},
 {"groups": {"feedmode": "=M137", "tcpm": "M129"}, "tcp": null},
-{"feedUnit": "per-minute", "feed": {"valueText": "700", "line": 24, "variable": false}},
-{},
-{},
-{},
 {},
 {}
 ]},
-"modal/heidenhain-klartext/polar-modal-call.json":{"effective": "effective/heidenhain-klartext/k-e03718cf.json", "codes": "heidenhain", "lines": 27, "states": [
+"modal/heidenhain-klartext/polar-modal-call.json":{"effective": "effective/heidenhain-klartext/k-45515e4c.json", "codes": "heidenhain", "lines": 27, "states": [
 {"groups": {"feedmode": "=M137"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "absolute", "plane": "unknown", "units": "mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
 {},
@@ -1211,7 +1032,7 @@
 {},
 {}
 ]},
-"modal/heidenhain-klartext/pole.json":{"effective": "effective/heidenhain-klartext/k-e03718cf.json", "codes": "heidenhain", "lines": 25, "states": [
+"modal/heidenhain-klartext/pole.json":{"effective": "effective/heidenhain-klartext/k-45515e4c.json", "codes": "heidenhain", "lines": 25, "states": [
 {"groups": {"feedmode": "=M137"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "absolute", "plane": "unknown", "units": "mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
 {},
@@ -1238,7 +1059,7 @@
 {},
 {}
 ]},
-"modal/heidenhain-klartext/same-tool-speed.json":{"effective": "effective/heidenhain-klartext/k-e03718cf.json", "codes": "heidenhain", "lines": 18, "states": [
+"modal/heidenhain-klartext/same-tool-speed.json":{"effective": "effective/heidenhain-klartext/k-45515e4c.json", "codes": "heidenhain", "lines": 18, "states": [
 {"groups": {"feedmode": "=M137"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "absolute", "plane": "unknown", "units": "mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
 {},
@@ -1258,7 +1079,7 @@
 {},
 {}
 ]},
-"modal/heidenhain-klartext/scaling-resets.json":{"effective": "effective/heidenhain-klartext/k-e03718cf.json", "codes": "heidenhain", "lines": 20, "states": [
+"modal/heidenhain-klartext/scaling-resets.json":{"effective": "effective/heidenhain-klartext/k-45515e4c.json", "codes": "heidenhain", "lines": 20, "states": [
 {"groups": {"feedmode": "=M137"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "absolute", "plane": "unknown", "units": "mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
 {},
@@ -1280,7 +1101,7 @@
 {},
 {}
 ]},
-"modal/heidenhain-klartext/speed-only.json":{"effective": "effective/heidenhain-klartext/k-e03718cf.json", "codes": "heidenhain", "lines": 18, "states": [
+"modal/heidenhain-klartext/speed-only.json":{"effective": "effective/heidenhain-klartext/k-45515e4c.json", "codes": "heidenhain", "lines": 18, "states": [
 {"groups": {"feedmode": "=M137"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "absolute", "plane": "unknown", "units": "mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
 {},
@@ -1300,7 +1121,7 @@
 {},
 {}
 ]},
-"modal/heidenhain-klartext/tilt-reset.json":{"effective": "effective/heidenhain-klartext/k-e03718cf.json", "codes": "heidenhain", "lines": 21, "states": [
+"modal/heidenhain-klartext/tilt-reset.json":{"effective": "effective/heidenhain-klartext/k-45515e4c.json", "codes": "heidenhain", "lines": 21, "states": [
 {"groups": {"feedmode": "=M137"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "absolute", "plane": "unknown", "units": "mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
 {},
@@ -1323,7 +1144,7 @@
 {},
 {}
 ]},
-"modal/heidenhain-klartext/tool-axis.json":{"effective": "effective/heidenhain-klartext/k-e03718cf.json", "codes": "heidenhain", "lines": 12, "states": [
+"modal/heidenhain-klartext/tool-axis.json":{"effective": "effective/heidenhain-klartext/k-45515e4c.json", "codes": "heidenhain", "lines": 12, "states": [
 {"groups": {"feedmode": "=M137"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "absolute", "plane": "unknown", "units": "mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {},
 {},
@@ -1337,7 +1158,7 @@
 {},
 {}
 ]},
-"modal/heidenhain-klartext/tool-variable.json":{"effective": "effective/heidenhain-klartext/k-e03718cf.json", "codes": "heidenhain", "lines": 10, "states": [
+"modal/heidenhain-klartext/tool-variable.json":{"effective": "effective/heidenhain-klartext/k-45515e4c.json", "codes": "heidenhain", "lines": 10, "states": [
 {"groups": {"feedmode": "=M137"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "absolute", "plane": "unknown", "units": "mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
 {"plane": "XY", "tool": "1", "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": true}, "feed": {"valueText": "100", "line": 2, "variable": false}, "speed": {"valueText": "1000", "line": 2, "variable": false}},
 {"groups": {"feedmode": "=M137", "spindle": "M3"}, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}},
@@ -1346,23 +1167,6 @@
 {"block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": {"valueText": "200", "line": 6, "variable": false}},
 {"speed": {"valueText": "2500", "line": 7, "variable": false}},
 {},
-{},
-{}
-]},
-"modal/mazak-t/g66-1-frames.json":{"effective": "effective/mazak-t/k-86f9df43.json", "codes": "mazak-t", "lines": 15, "states": [
-{"groups": {"feedmode": "=G99", "plane": "=G18", "spindlemode": "=G97"}, "feedUnit": "per-rev", "speedUnit": "rpm", "distance": "absolute", "plane": "ZX", "units": "=mm", "diameter": "=on", "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
-{"groups": {"feedmode": "=G99", "plane": "=G18", "spindlemode": "=G97", "motion": "G0"}},
-{"groups": {"feedmode": "=G99", "plane": "=G18", "spindlemode": "=G97", "motion": "G0", "macro": "G66.1"}},
-{"frame": "G12.1"},
-{"groups": {"feedmode": "=G99", "plane": "=G18", "spindlemode": "=G97", "motion": "G0", "macro": "G67"}},
-{"frame": null},
-{"groups": {"feedmode": "=G99", "plane": "=G18", "spindlemode": "=G97", "motion": "G0", "macro": "G66.1"}},
-{"frame": "G7.1"},
-{"groups": {"feedmode": "=G99", "plane": "=G18", "spindlemode": "=G97", "motion": "G0", "macro": "G67"}},
-{"frame": null},
-{"groups": {"feedmode": "=G99", "plane": "=G18", "spindlemode": "=G97", "motion": "G0", "macro": "G66.1"}},
-{"frame": "G7"},
-{"groups": {"feedmode": "=G99", "plane": "=G18", "spindlemode": "=G97", "motion": "G0", "macro": "G67"}},
 {},
 {}
 ]},
@@ -1557,45 +1361,6 @@
 {},
 {}
 ]},
-"modal/mazak/g66-1-frames.json":{"effective": "effective/mazak/k-21bbaf88.json", "codes": "mazak", "lines": 37, "states": [
-{"groups": {"feedmode": "=G94"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "unknown", "plane": "unknown", "units": "=mm", "diameter": null, "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0"}, "distance": "absolute", "plane": "XY", "units": "mm"},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G66.1"}},
-{"frame": "G68"},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G67"}},
-{},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G66.1"}},
-{"frame": null},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G67"}},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G66.1"}},
-{"frame": "G51"},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G67"}},
-{"frame": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": true, "fNotFeed": false, "toolChange": false}},
-{"frame": "G51.1", "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G66.1"}},
-{},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G67"}},
-{"frame": null},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G66.1"}},
-{"frame": "G51.1"},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G67"}},
-{},
-{"frame": null},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G66.1"}},
-{"frame": "G68.2"},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G67"}},
-{"frame": null},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G66.1"}},
-{"frame": "G12.1"},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G67"}},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G66.1"}},
-{"frame": null},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G67"}},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G66.1"}},
-{"frame": "G7.1"},
-{"groups": {"feedmode": "=G94", "plane": "G17", "units": "G21", "distance": "G90", "motion": "G0", "macro": "G67"}},
-{}
-]},
 "modal/okuma-osp-mill/bracket.json":{"effective": "effective/okuma-osp-mill/k-5235c854.json", "codes": "okuma-mill", "lines": 100, "states": [
 {"groups": {"distance": "=G90", "feedmode": "=G94", "plane": "=G17"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "absolute", "plane": "XY", "units": "=mm", "diameter": "=off", "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null, "spindleAngle": null},
 {},
@@ -1710,16 +1475,6 @@
 {"groups": {"distance": "=G90", "feedmode": "=G94", "plane": "=G17", "offset": "G15", "motion": "G1", "spindle": "M3"}, "feed": {"valueText": "100", "line": 9, "variable": false}},
 {"spindleAngle": {"code": "G297", "line": 10, "position": "1200"}},
 {"speed": {"valueText": "45", "line": 11, "variable": false}, "spindleAngle": null},
-{},
-{}
-]},
-"modal/okuma-osp-mill/two-compensations.json":{"effective": "effective/okuma-osp-mill/k-5235c854.json", "codes": "okuma-mill", "lines": 8, "states": [
-{"groups": {"distance": "=G90", "feedmode": "=G94", "plane": "=G17"}, "feedUnit": "per-minute", "speedUnit": "unknown", "distance": "absolute", "plane": "XY", "units": "=mm", "diameter": "=off", "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null, "spindleAngle": null},
-{},
-{"groups": {"distance": "G90", "feedmode": "=G94", "plane": "G17"}},
-{"groups": {"distance": "G90", "feedmode": "=G94", "plane": "G17", "compensation": "G41", "motion": "G1"}, "feed": {"valueText": "500", "line": 4, "variable": false}},
-{"groups": {"distance": "G90", "feedmode": "=G94", "plane": "G17", "compensation": "G41", "motion": "G1", "comp3d": "G43"}},
-{"groups": {"distance": "G90", "feedmode": "=G94", "plane": "G17", "compensation": "G40", "motion": "G1", "comp3d": "G43"}},
 {},
 {}
 ]},
@@ -1937,7 +1692,7 @@
 {},
 {},
 {},
-{"tool": null},
+{},
 {},
 {},
 {"feed": {"valueText": "0.2", "line": 61, "variable": false}},
@@ -2265,21 +2020,6 @@
 {"frame": null},
 {"groups": {"distance": "G90", "feedmode": "G94", "plane": "G17", "compensation": "G40", "offset": "G54", "diametermode": "DIAMON", "spindle": "M5", "motion": "G0", "coolant": "M9"}, "diameter": "on"},
 {"groups": {"distance": "G90", "feedmode": "G95", "plane": "G18", "compensation": "G40", "offset": "G54", "diametermode": "DIAMON", "spindle": "M5", "motion": "G0", "coolant": "M9"}, "feedUnit": "per-rev", "plane": "ZX"},
-{},
-{},
-{}
-]},
-"modal/sinumerik/feed-units.json":{"effective": "effective/sinumerik/k-c9d9587a.json", "codes": "sinumerik", "lines": 13, "states": [
-{"groups": {"distance": "=G90", "feedmode": "=G95", "plane": "=G18"}, "feedUnit": "per-rev", "speedUnit": "rpm", "distance": "absolute", "plane": "ZX", "units": "=mm", "diameter": "=on", "tool": null, "activeCycle": null, "definedCycle": null, "modalCall": null, "frame": null, "tcp": null, "pitchFeedAmbiguous": null, "block": {"cycle": null, "pitchFeed": false, "speedLimit": false, "fNotFeed": false, "toolChange": false}, "feed": null, "speed": null, "speedLimit": null, "feedUnits": null},
-{"groups": {"distance": "G90", "feedmode": "G94", "plane": "=G18", "spindle": "M3"}, "feedUnit": "per-minute", "speed": {"valueText": "1000", "line": 2, "variable": false}},
-{"groups": {"distance": "G90", "feedmode": "G94", "plane": "=G18", "spindle": "M3", "motion": "G1"}, "feed": {"valueText": "500", "line": 3, "variable": false}},
-{"groups": {"distance": "G90", "feedmode": "G94", "plane": "=G18", "spindle": "M3", "motion": "G1", "units": "G70"}, "units": "inch", "feedUnits": "=mm"},
-{"groups": {"distance": "G90", "feedmode": "G94", "plane": "=G18", "spindle": "M3", "motion": "G1", "units": "G71"}, "units": "mm", "feedUnits": null},
-{"groups": {"distance": "G90", "feedmode": "G94", "plane": "=G18", "spindle": "M3", "motion": "G1", "units": "G700"}, "units": "inch"},
-{"groups": {"distance": "G90", "feedmode": "G94", "plane": "=G18", "spindle": "M3", "motion": "G1", "units": "G70"}, "feedUnits": "=mm"},
-{"groups": {"distance": "G90", "feedmode": "G94", "plane": "=G18", "spindle": "M3", "motion": "G1", "units": "G710"}, "units": "mm", "feedUnits": null},
-{"speed": null},
-{"speed": {"valueText": "1200", "line": 10, "variable": false}},
 {},
 {},
 {}

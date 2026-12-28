@@ -6,7 +6,7 @@
 // rule (AD-19 rules 1-12,
 // the defined cycle of §7.4 and rule 11b, the cycle a word in front of it makes modal
 // (Sinumerik `MCALL`), rules 13-17, the speed-limit bound, indexed assignment words,
-// the main spindle by number), driven by the **effective** compiled profile and code
+// the main spindle by number, rule 18 for the data lines of a Fanuc `G10 L52`), driven by the **effective** compiled profile and code
 // database it is given and by no dialect name. The reference is `tests/fixtures/modal/**`, every
 // golden unchanged (`modal.golden.test.ts`), and the per-line parity check
 // `tests/unit/modalStates.slow.test.ts`, which runs this interpreter over every golden's program
@@ -40,6 +40,7 @@ import { axisWordsOf, lookupCode, normalizeCode } from '$lib/core/codes/lookup';
 import type { CodeDb, CodeEntry, CodeSets } from '$lib/core/codes/types';
 import type { CompiledProfile, FeedUnit } from '$lib/core/profiles/types';
 import type { ParamSource } from '$lib/core/machines/types';
+import { dataEntryOf, dataEntryStep, type DataEntryRule, type KnownDataEntry } from './dataEntry';
 import { maskComments } from './mask';
 import { tokenizeLine } from './tokenizer';
 import { namesNoTool, nextTool } from './nextTool';
@@ -319,6 +320,10 @@ interface Inner {
    * (DIN/ISO `G79:G01 X+3`), put back when the next block starts; null when there is none.
    */
   groupBack: { group: string; value: ModalValue | null } | null;
+  /** Rule 18: the next line stands in a data entry (Fanuc `G10 L52` … `G11`). */
+  dataOpen: boolean;
+  /** Rule 18: the line just applied stands in one, the line with the end code included. */
+  dataLine: boolean;
 }
 
 function emptyBlock(): Block {
@@ -430,6 +435,8 @@ export class ModalInterpreter {
   private owned: Map<NcToken, string> | null = null;
   /** The database has an M function that owns the speed word: `M19 S45`, an angle. */
   private orients = false;
+  /** Rule 18: the data entry the profile declares (`dataEntry.ts`), or null. */
+  private readonly dataEntry: DataEntryRule | null;
   private s!: Inner;
 
   // Per block, filled by `readValues` and read in the same `update` only (`_read_values`).
@@ -448,6 +455,7 @@ export class ModalInterpreter {
   constructor(cp: CompiledProfile, db: CodeDb) {
     this.cp = cp;
     this.db = db;
+    this.dataEntry = dataEntryOf(cp);
     const profile = record(cp.profile);
     const addresses = record(profile.addresses);
     this.feedAddress = nonEmpty(addresses.feed)?.toUpperCase() ?? 'F';
@@ -572,6 +580,8 @@ export class ModalInterpreter {
       blockOwner: null,
       feedBack: null,
       groupBack: null,
+      dataOpen: false,
+      dataLine: false,
     };
     this.owned = null;
     const fromOf = (key: string): ParamSource | undefined => {
@@ -642,6 +652,7 @@ export class ModalInterpreter {
       }
       this.clearBlock();
     }
+    if (this.dataEntry !== null && this.dataLine(tokens, line, this.dataEntry)) return;
 
     // Two passes, because a block is not a sentence: every code of the block is applied
     // before a single address word is read (rules 4 and 6 depend on it).
@@ -719,6 +730,30 @@ export class ModalInterpreter {
       const entry = this.entryOf(code);
       return entry !== null && (entry.modal === true || framed(entry));
     });
+  }
+
+  /**
+   * Rule 18: true when the line stands in a data entry (Fanuc `G10 L52` … `G11`), and then it is
+   * done. Its words are values the control stores (`T101 S3000 F200` fills the tool table), no
+   * modes, no feed, no speed and no tool. Of the line that ends the entry only its codes count.
+   */
+  private dataLine(tokens: NcToken[], line: number, rule: DataEntryRule): boolean {
+    const s = this.s;
+    let text = '';
+    // The text is read only behind an opening block: most programs never have one.
+    if (s.dataOpen) for (const token of tokens) text += token.text;
+    const step = dataEntryStep(s.dataOpen, text, tokens, this.cp, rule);
+    s.dataOpen = step.after;
+    s.dataLine = step.inside;
+    if (!step.inside) return false;
+    this.axisPlane = false;
+    this.modalNext = false;
+    this.owned = null;
+    if (!step.after) {
+      this.readValues([]);
+      for (const code of this.writtenCodes(tokens)) this.applyCode(code, line);
+    }
+    return true;
   }
 
   private clearBlock(): void {
@@ -1504,6 +1539,7 @@ export class ModalInterpreter {
       tcp: s.tcp === null ? null : Object.freeze({ code: s.tcp.code, line: s.tcp.line }),
       pitchFeedAmbiguous: s.blockAmbiguous ?? s.modalAmbiguous,
       block: Object.freeze(block),
+      ...(s.dataLine && this.dataEntry !== null ? { dataEntry: this.dataEntry.openText } : {}),
     }) as ModalState;
   }
 
@@ -1511,6 +1547,11 @@ export class ModalInterpreter {
   snapshot(): unknown {
     const snap: Snapshot = { inner: cloneInner(this.s) };
     return snap;
+  }
+
+  /** Rule 18: whether a data entry is open behind the line of a `snapshot()`. */
+  static dataOpen(s: unknown): boolean {
+    return (s as Snapshot).inner.dataOpen;
   }
 
   /** Puts back a `snapshot()` of an interpreter built with the same profile and database. */
@@ -1734,6 +1775,15 @@ export class ModalIndex {
     this.copier.restore(snap.interp);
     const lineState = snap.lineState === undefined ? undefined : Object.freeze({ ...snap.lineState });
     return Object.freeze({ line: k * this.every, interp: Object.freeze(this.copier.snapshot() as object), lineState });
+  }
+
+  /**
+   * The nearest valid snapshot at or before `line`, and whether a data entry is open behind it (rule 18): the
+   * rest of the way is `dataEntryAfter`'s. Nothing is copied: Enter asks this.
+   */
+  dataEntryKnown(line: number): KnownDataEntry {
+    const k = Math.max(0, Math.min(this.baseOf(Math.min(line, this.lineCount)), this.valid - 1));
+    return { line: k * this.every, open: ModalInterpreter.dataOpen(this.snapshots[k].interp) };
   }
 
   /** The interpreter `snapshotAtOrBefore` copies through; neither a build's nor a reader's. */
