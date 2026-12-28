@@ -145,7 +145,8 @@ describe('the feed marker (T210)', () => {
       okuma: 12,
       // D7.1: the machining centre's own file (cycles, area machining, coordinate pattern calls).
       'okuma-mill': 27,
-      sinumerik: 45,
+      // 5h-06: with the feed of CYCLE940.
+      sinumerik: 46,
     });
   });
 
