@@ -58,19 +58,19 @@ Phase 5 is done when all of this holds:
 
 | Package | What | Open items | Size |
 |---|---|---|---|
-| [5.0](#50-prelude-the-owners-answers) | The owner's answers to the collected questions | 0 (all 14 answered on 2026-12-28) | S |
-| [5a](#5a-position-commands) | Translate, Rotate, Mirror and Address Arithmetic | 44 | L |
+| [5.0](#50-prelude-the-owners-answers) | The owner's answers to the collected questions | 1 (14 answered on 2026-12-28) | S |
+| [5a](#5a-position-commands) | Translate, Rotate, Mirror and Address Arithmetic | 46 | L |
 | [5b](#5b-feeds-speeds-taps-and-the-tool-list) | The two scale commands, the taps, the tool list and what the modal state reads as a feed or a speed | 23 | L |
 | [5c](#5c-cycles-reports-checks-and-the-backplot) | Expand Drilling Cycles, Extents, Statistics and Time, Check Program, Renumber, the Fanuc data lines and the Backplot | 26 | L |
 | [5d](#5d-the-dialects-added-since-v120) | What is left in each dialect added since v1.2.0 | 56 | L |
-| [5e](#5e-speed) | Timings and the slow paths | 9 | M |
+| [5e](#5e-speed) | Timings and the slow paths | 10 | M |
 | [5f](#5f-app-settings-and-code-leftovers) | The app window, the settings dialog and code leftovers | 19 | M |
 | [5g](#5g-tests-ci-and-checks-in-the-app-window) | Tests, CI, the runtime suite and the checks nobody has made in a real window | 11 | M |
 | [5h](#5h-control-help) | Code entries and templates: the known faults and the gaps per control | 10 | L |
 | [5i](#5i-backlog-features) | The eleven backlog features | 11 | L, several times |
 | [5j](#5j-docs-and-the-exit) | The user guide, the screenshots, the records and the exit gates | 5 | M |
 | [5k](#5k-views-of-the-program-and-the-calculator) | The five views of the program and steps 2 and 3 of the calculator | 7 | L, several times |
-| | **Together** | **221** | |
+| | **Together** | **225** | |
 
 The counts are those of 2026-12-28, after the owner's answers. The number of today: `grep -c '^- \[ \] 5' docs/planning/roadmap.md`.
 
@@ -94,12 +94,13 @@ Questions collected from the items below and from the design notes. Each is aske
 - [x] 5.0-12 **`@lucide/svelte`:** may the dependency be downloaded, so that the icons move from `lucide-svelte` to it ([5f](#5f-app-settings-and-code-leftovers))? **Answered on 2026-12-28:** Yes (5f-18).
 - [x] 5.0-13 **The proposed features:** do the views of the program and steps 2 and 3 of the calculator stay outside Phase 5, or are they part of it? **Answered on 2026-12-28:** They are part of Phase 5, all of them: package [5k](#5k-views-of-the-program-and-the-calculator).
 - [x] 5.0-14 **The release after Phase 5:** is `dev` released when the phase has met its exit, or together with Phase 6? This page plans no release. **Answered on 2026-12-28:** Together with Phase 6. No release at the end of Phase 5.
+- [ ] 5.0-15 **Decided in the working sessions of 2026-12-27 and 28, for you to confirm** (all are built and on `dev`): (1) Rotate and Mirror *refuse* a selection that starts with a plunge in front of its first X or Y (5a-01); the other way would be to write X and Y into the plunge, which makes it a slanted move through the part. Translate does write the word there, as before, and warns that the plunge became a ramp. (2) An unknown code above a selection is a *warning* that names the code and its line, and the position command still runs; it refuses only for what gEdit knows to be in force. (3) A program that nothing in the file calls and that ends with `G91 G28 Z0.` or `M99` is changed with one warning, not refused. (4) An incremental move in Mirror or Rotate below a position the text does not give is a warning (`start-unwritten`), not a refusal. (5) The scripts that wrote the code files of the dialects added since v1.2.0 are not in the repository; say so if they should be taken in under `scripts/`.
 
 ### 5a Position commands
 
 Translate, Rotate, Mirror and Address Arithmetic. All of these are in v1.2.0 unless an item says otherwise; "pull request #17" is the change of 2026-12-27 that made the commands read every way to a block (a jump, a loop, a call). A `[` and a `]` in a sample mark the selection, and a `/` separates blocks.
 
-The branch `fix/position-silent-three` (2026-12-27 and 28) closed the first three items. Its own findings are 5a-34 to 5a-47, at the end of this package.
+The branch `fix/position-silent-three` (2026-12-27 and 28) closed the first three items. Its own findings are 5a-34 to 5a-49, at the end of this package.
 
 Changed or left wrongly without a word; these come first:
 
@@ -162,6 +163,11 @@ From the last check of that work (2026-12-28). All four are changed without a wo
 - [ ] 5a-45 **Rotate and Mirror, a rapid move down that a call or a loop hides:** behind a call it is not named, where a feed move down gets `start-unwritten` (`G0 Z-5.` / `M98 P2` / `[G0 Z-5.` / `G1 X50. Y5. F100.]`). And what counts as surely up and as the next move follows the written order and `/`, but no jump and no loop: `G0 Z-5.` / `WHILE..` / `[G0 Z2.` / `G1 X50. Y5. F100.]` / `G0 Z90.` / `X30. Y7.` / `END1`.
 - [ ] 5a-46 **Rotate and Mirror, a distance up when one way comes in `G90`:** with `/G91`, or a jump over the `G91`, in front of `[G1 Z5. F100.` / `G90 G0 X50. Y5.]`, the way without `G91` is a plunge, and nothing names it.
 - [ ] 5a-47 **Rotate and Mirror, the rule for the program's only zero point reads the file, not the program:** the `G54` of `O1` counts for an `O2` that moves before its own `G54`; `O2` alone in a file is refused. Not seen as a shift of the zero point: `#[5200+21]=`, `G54.2 P1`, `G54.4 P1` and Klartext `FN 27: TABWRITE`.
+
+Left by the same work, not faults in a program:
+
+- [ ] 5a-48 **Rotate and Mirror refuse the first block behind a zero code when it writes one plane word** (the cost of 5a-03): `G0 X0. Y0. Z50.` / `G54` / `X5.` / `Y9.`; `G55` / `G0 Z60.` / `G54` / `G0 X9.`; the same zero code again at a jump target; a change with `/`. About 0.3 % of the random runs that were right before. For the first zero code of a program the caution is fair, because the control's setting decides which zero point counts above it (Fanuc parameter WZR, B-63530EN-03, PDF p. 71-72). The rule could be narrower where the program shows that the same zero point was in force, or that no move was made under the other one.
+- [ ] 5a-49 **What the random comparisons of 5a-01 to 5a-03 did not cover:** the runs that are wrong before and after (685 of 180,237 in the last comparison) were only sampled; in an earlier sample the largest group (115 of 219) was a rapid move along Z behind a new zero point; whether the rule for a rapid move down, built after it, closed that group was not counted. The generator of that comparison writes no loops. The second simulator, the one for jumps and calls, was run on Klartext, Haas and Fanuc mill only: not on the two lathes, Mazak milling, Okuma, Sinumerik and Brother.
 
 ### 5b Feeds, speeds, taps and the tool list
 
@@ -354,6 +360,7 @@ Measured after 5a to 5d, on a quiet machine. An item is done when the number is 
 - [ ] 5e-07 **The channel view at 20,000 waits** is inside its budget on the runner; the pause of about 270 ms was not measured again.
 - [ ] 5e-08 **Klartext, Enter near 5,000 lines:** the owner accepted it as it is on 2026-10-20. It is measured once more here, and closed when the number holds.
 - [ ] 5e-09 **Backplot, the speed of the path tracker** on very large programs ([backplot.md](backplot.md#open-points)).
+- [ ] 5e-10 **The position commands after the fixes of 2026-12-27 and 28** (5a-01 to 5a-03), on 300,000 lines, measured on a busy machine: Mirror on the whole program 12.4 s before and 14.7 s after; a Translate selection 5.3 s and 6.8 s; Rotate and Translate on the whole program about as before. Not measured: the second walk that decides whether a zero code is the program's only one; it runs only when a zero point refusal comes up. The crate test `a_program_beyond_the_limit_of_the_walk_is_left_as_written` has a bound of 30 s and takes about 16 s, but about 35 s at background priority.
 
 ### 5f App, settings and code leftovers
 
