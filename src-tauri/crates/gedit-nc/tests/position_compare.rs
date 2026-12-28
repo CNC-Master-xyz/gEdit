@@ -42,6 +42,9 @@
 //! a machine. An axis it cannot place is not judged. Every zero point has an offset of its own, so
 //! a value taken over from another zero point is another place.
 
+// An axis is an index all through this file.
+#![allow(clippy::needless_range_loop)]
+
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write as _;
 use std::path::PathBuf;
@@ -2275,7 +2278,7 @@ impl Gen {
                 self.go(1, &words, false);
             }
             2 | 3 if lathe => {
-                let words = vec![self.x(), self.y()];
+                let words = [self.x(), self.y()];
                 self.go(0, &words, false);
                 let words = [self.y()];
                 self.go(1, &words, false);
@@ -2397,7 +2400,7 @@ impl Gen {
         }
         if self.r.chance(50) {
             // Back to the part: the plane first, then down.
-            let words = vec![self.x(), self.y()];
+            let words = [self.x(), self.y()];
             let count = 1 + self.r.below(2);
             self.go(0, &words[..count], false);
             if mill {
@@ -2533,8 +2536,8 @@ impl Gen {
             ] {
                 self.put(line, false);
             }
-            if self.r.chance(30) {
-                let z = if self.r.chance(50) {
+            if self.r.chance(45) {
+                let z = if self.r.chance(65) {
                     self.r.pick(&DOWN)
                 } else {
                     self.r.pick(&UP)
@@ -2851,7 +2854,7 @@ impl Gen {
             self.at = end.map(Some);
             return;
         }
-        let words = vec![self.x(), self.y()];
+        let words = [self.x(), self.y()];
         if !d.lathe() {
             let same = |(a, v): &(usize, f64)| self.at[*a] == Some(*v);
             if words.iter().all(same) {
@@ -2915,7 +2918,7 @@ impl Gen {
         self.put(format!("G1 Z{z} F{}", self.number(100.0)), true);
         self.motion = Some(1);
         self.abs = false;
-        let words = vec![self.x(), self.y()];
+        let words = [self.x(), self.y()];
         self.go(0, &words, false);
     }
 
@@ -3142,12 +3145,30 @@ fn selections(case: &Case, r: &mut Rng) -> Vec<Option<(usize, usize)>> {
         .collect();
     let mut moves: Vec<usize> = moves.into_iter().collect();
     moves.sort_unstable();
+    // A selection that begins with a move along Z starts where the lines above leave the tool.
+    let mut along: Vec<usize> = case
+        .paths
+        .iter()
+        .flat_map(|(_, path)| path.iter())
+        .filter(|step| step.wrote == [false, false, true])
+        .map(|step| step.line + 1)
+        .collect();
+    along.sort_unstable();
+    along.dedup();
+    let moving: HashSet<usize> = moves.iter().copied().collect();
     let mut out = vec![None];
     for _ in 0..4 {
         if moves.is_empty() {
             break;
         }
-        let from = r.pick(&moves);
+        let first = !along.is_empty() && r.chance(30);
+        let mut from = r.pick(if first { &along } else { &moves });
+        if r.chance(25) {
+            // With the lines above that do not move, a cycle definition for example.
+            while from > 1 && !moving.contains(&(from - 1)) {
+                from -= 1;
+            }
+        }
         let to = (from + r.below(6)).min(case.lines.len());
         let back = from - r.below(3).min(from - 1);
         let selection = Some((if r.chance(30) { back } else { from }, to));
@@ -3333,8 +3354,11 @@ fn show(id: &str, families: &[&'static str]) {
         return println!("{id}\n  not judged: a word the simulator does not know, or an alarm");
     };
     let command = if own { parts[1] } else { parts[2] };
+    if !fits(d, command) {
+        return println!("{id}\n  not a command of this dialect here");
+    }
     let mut bench = Bench::new(d, &[command]);
-    let verdict = bench.run((command, seed % 3 == 0), &case, selection);
+    let verdict = bench.run((command, seed.is_multiple_of(3)), &case, selection);
     println!("{id} {shapes}");
     for (env, path) in &case.paths {
         println!(
@@ -3390,13 +3414,16 @@ fn compare() {
     let hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(|_| {}));
     const PART: usize = 200;
+    // A lathe has no Rotate and no Mirror in X.
+    let mut dialects = dialects;
+    dialects.retain(|row| commands.iter().any(|command| fits(row.0, command)));
     let each = runs / dialects.len().max(1);
     let done: Vec<AtomicUsize> = dialects.iter().map(|_| AtomicUsize::new(0)).collect();
     let total = AtomicUsize::new(0);
     let next = AtomicUsize::new(0);
     // By part, so that the file is the same for every number of threads.
-    let parts: Mutex<BTreeMap<(usize, usize), (String, usize, Vec<Wrong>)>> =
-        Mutex::new(BTreeMap::new());
+    type Part = (String, usize, Vec<Wrong>);
+    let parts: Mutex<BTreeMap<(usize, usize), Part>> = Mutex::new(BTreeMap::new());
     struct Wrong {
         id: String,
         command: String,
@@ -3449,7 +3476,7 @@ fn compare() {
                         d.name(),
                         lines.join(" | ")
                     );
-                    let odd = seed % 3 == 0;
+                    let odd = seed.is_multiple_of(3);
                     let own: Vec<&&str> = commands.iter().filter(|c| fits(d, c)).collect();
                     for selection in selections(&case, &mut r) {
                         for _ in 0..3 {
@@ -3505,10 +3532,8 @@ fn compare() {
             }
         };
         let workers: Vec<_> = (0..threads).map(|_| scope.spawn(work)).collect();
-        workers
-            .into_iter()
-            .filter(|_| true)
-            .any(|worker| worker.join().is_err())
+        let ended: Vec<bool> = workers.into_iter().map(|w| w.join().is_err()).collect();
+        ended.contains(&true)
     });
     // The threads take parts in no fixed order at the end: keep the parts every order has.
     let parts = parts.into_inner().unwrap();
