@@ -1062,6 +1062,9 @@
           "unit": "feed"
         }
       ],
+      "refusedWords": [
+        "H"
+      ],
       "review": "pending"
     },
     {

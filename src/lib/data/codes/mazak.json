@@ -845,6 +845,7 @@
         "F"
       ],
       "mayStopShort": true,
+      "refusedWords": ["H"],
       "review": "pending",
       "label": "Automatic tool length measurement",
       "description": "Moves the tool to the measuring position, works out how far the real contact is from it and corrects the length offset in force. The tool length offset (G43 H) has to be on, and no H may stand in this block. Name one axis only. The way down has to be longer than R, and R longer than D. F is the feed of the measuring move only, so Scale Feed leaves it as it is. Function by option.",

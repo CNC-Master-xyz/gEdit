@@ -2441,6 +2441,8 @@ struct Facts {
     ends_elsewhere: bool,
     /// The states that refuse single words of the code.
     word_conflicts: Vec<WordConflict>,
+    /// The words that may not stand in the block of the code.
+    refused_words: Vec<String>,
     /// The addresses of the parameters.
     params: HashSet<String>,
     requires: Vec<String>,
@@ -2534,6 +2536,7 @@ impl Facts {
                 .collect(),
             ends_elsewhere: read.may_stop_short,
             word_conflicts: read.word_conflicts(),
+            refused_words: read.refused_words(),
             params: crate::code_entry::addressed_params_of(entry)
                 .filter_map(|param| upper_text(param.get("address")))
                 .collect(),
@@ -2585,6 +2588,7 @@ impl Facts {
         };
         facts.busy = !facts.conflicts.is_empty()
             || !facts.requires.is_empty()
+            || !facts.refused_words.is_empty()
             || facts.alone
             || facts.spindle.is_some()
             || facts.radius.is_some()
@@ -3127,6 +3131,10 @@ fn finish_block<'a>(run: &mut Run<'a>, block: &Block<'a>) {
                     ),
                 );
             }
+        }
+        // -- the words that may not stand in its block (`refusedWords`) --------
+        if !f.refused_words.is_empty() && emit && !run.mark_lines.contains(&w.line) {
+            check_refused_words(run, block, w);
         }
         // -- a code that has to stand alone (`alone`) -------------------------
         if f.alone && emit && !run.mark_lines.contains(&w.line) {
@@ -4178,6 +4186,35 @@ fn check_alone(run: &mut Run, block: &Block, w: &Written) {
                 f.code,
                 shown(&others.join(" ")),
                 place
+            ),
+        );
+    }
+}
+
+/// `blockWords`, a word the control refuses in the block of the code (`refusedWords`): the alarm
+/// PS0082 of a Fanuc for an `H` beside `G37`, and for a `T` on a lathe (B-64695EN p. 650). The
+/// arguments of a macro call in the same block are no words of it.
+fn check_refused_words(run: &mut Run, block: &Block, w: &Written) {
+    let f = facts(w);
+    let mut others = block.written.iter().filter(|other| other.token != w.token);
+    if others.any(|other| other.facts.as_ref().is_some_and(|other| other.data)) {
+        return;
+    }
+    let refused = |t: &&Token| {
+        t.kind == Kind::Word
+            && !modal::is_assignment(t)
+            && !value_text_of(t).is_empty()
+            && f.refused_words.contains(&upper(address_of(t)))
+    };
+    if let Some(word) = block.tokens.iter().find(refused) {
+        run.add(
+            BLOCK_WORDS,
+            w.line,
+            "error",
+            format!(
+                "{}: {} may not stand in the same block, the control gives an alarm; write it in a block before",
+                f.code,
+                shown(&word.text)
             ),
         );
     }

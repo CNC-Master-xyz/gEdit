@@ -751,6 +751,8 @@ function readEntry(
   if (flag(raw.alone, `${path}.alone`, report)) entry.alone = true;
   const requires = readWords(raw.requires, `${path}.requires`, report);
   if (requires) entry.requires = requires;
+  const refusedWords = readWords(raw.refusedWords, `${path}.refusedWords`, report);
+  if (refusedWords) entry.refusedWords = refusedWords;
   // Wave Y (T093): the cycles that read a DEF-active cycle's values (Klartext cycle 20 for the
   // SL cycles 21 to 24); address arithmetic reads it from the loaded database.
   const usedBy = readWords(raw.usedBy, `${path}.usedBy`, report);

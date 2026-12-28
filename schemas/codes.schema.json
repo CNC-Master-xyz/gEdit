@@ -489,6 +489,17 @@
             "pattern": "\\S"
           }
         },
+        "refusedWords": {
+          "title": "Words not in its block",
+          "description": "Addresses that may not stand in the block of this code, because the control gives an alarm and wants them in a block before it, for example [\"H\"] on a Fanuc G37. Read by Check Program only.",
+          "type": "array",
+          "items": {
+            "title": "Address",
+            "description": "An address, for example H.",
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
         "usedBy": {
           "title": "Read by the cycles",
           "description": "On a cycle that only defines values: the codes of the cycles that read them when they are called, for example [\"CYCL DEF 21\", \"CYCL DEF 22\"] for the contour data of cycle 20.",

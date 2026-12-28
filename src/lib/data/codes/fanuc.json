@@ -936,6 +936,7 @@
       "code": "G37",
       "group": "nonmodal",
       "mayStopShort": true,
+      "refusedWords": ["H"],
       "review": "pending",
       "label": "Measure the tool length",
       "description": "Moves the tool at rapid and then slowly to the measuring position until the sensor answers, and corrects the length offset in force by the difference. Name one axis only, with an absolute position. The number of the length offset (H) stands in a block before, with G43 or alone; an H in this block gives an alarm. Where the tool stands afterwards depends on the sensor. It needs a sensor and its machine settings.",

@@ -176,6 +176,8 @@ pub struct CodeEntry<'c> {
     pub acts_at_definition: bool,
     /// `wordConflicts` as written; [`CodeEntry::word_conflicts`] reads its rows.
     pub word_conflicts: &'c [Json],
+    /// `refusedWords` as written; [`CodeEntry::refused_words`] reads them.
+    pub refused_words: &'c [Json],
     /// `frameParts`: several blocks of the code open one frame together.
     pub frame_parts: Option<FrameParts<'c>>,
     /// `builderDatum`: the positions of the block count from a point the machine builder sets,
@@ -285,6 +287,14 @@ impl<'c> CodeEntry<'c> {
         self.word_conflicts.iter().filter_map(row).collect()
     }
 
+    /// The addresses of `refusedWords`, upper case: words the control refuses in the block of the
+    /// code, because they have to stand in a block before it (`H` beside a Fanuc `G37`).
+    pub fn refused_words(&self) -> Vec<String> {
+        let words = self.refused_words.iter().filter_map(Json::as_str);
+        let words = words.filter(|word| !word.is_empty());
+        words.map(str::to_uppercase).collect()
+    }
+
     /// Reads the marks of one entry. Anything that is not an object reads as an entry with no
     /// marks.
     pub fn read(json: &'c Json) -> CodeEntry<'c> {
@@ -312,6 +322,7 @@ impl<'c> CodeEntry<'c> {
             own_spindle: None,
             acts_at_definition: false,
             word_conflicts: &[],
+            refused_words: &[],
             frame_parts: None,
             builder_datum: false,
             tapping_elsewhere: false,
@@ -367,6 +378,7 @@ impl<'c> CodeEntry<'c> {
                 "ownSpindle" => read.own_spindle = one_of(value, &["starts", "orients"]),
                 "actsAtDefinition" => read.acts_at_definition = value.is_true(),
                 "wordConflicts" => read.word_conflicts = value.items(),
+                "refusedWords" => read.refused_words = value.items(),
                 "frameParts" => read.frame_parts = FrameParts::read(value),
                 "builderDatum" => read.builder_datum = value.is_true(),
                 "tappingElsewhere" => read.tapping_elsewhere = value.is_true(),

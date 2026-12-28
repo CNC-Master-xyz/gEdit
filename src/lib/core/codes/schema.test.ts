@@ -184,6 +184,7 @@ const CASES: Case[] = [
   { name: 'a word conflict with a value that is a number', rule: 'schema', patch: (f) => void (entry(f, 'G901').wordConflicts = [{ words: ['L'], values: [2], conflicts: ['tcp'] }]) },
   { name: 'a work offset in use without its word', rule: 'schema', patch: (f) => void (entry(f, 'G901').wordConflicts = [{ words: ['L'], conflicts: ['tcp'], offsetInUse: {} }]) },
   { name: 'requires as text', rule: 'schema', patch: (f) => void (entry(f, 'G901').requires = 'A') },
+  { name: 'refused words as text', rule: 'schema', patch: (f) => void (entry(f, 'G901').refusedWords = 'H') },
   { name: 'an empty own word', rule: 'schema', patch: (f) => void (entry(f, 'G901').ownWords = ['']) },
   { name: 'a contour "begin"', rule: 'schema', patch: (f) => void (entry(f, 'M301').contour = 'begin') },
   { name: 'a pole "centre"', rule: 'schema', patch: (f) => void (entry(f, 'M301').pole = 'centre') },
@@ -506,7 +507,7 @@ describe('schemas/codes.schema.json (P4.39b)', () => {
     const ENTRY = [
       'code', 'blocks', 'aliases', 'group', 'modal', 'pitchFeed', 'pitchFeedAmbiguous', 'tappingElsewhere', 'label', 'description',
       'params', 'verify', 'review', 'sets', 'fNotFeed', 'tapping', 'wordsAreData', 'argumentsBehind', 'axisWords', 'mayStopShort', 'ownSpindle', 'actsAtDefinition', 'builderDatum', 'keepsCycle', 'returnLevel', 'frame', 'frameUnread', 'frameFromStart', 'frameEndsGroups', 'ratesFor', 'frameByAxis', 'frameWithoutValues',
-      'frameZeroWords', 'frameEmptyCloses', 'frameParts', 'conflicts', 'wordConflicts', 'alone', 'requires', 'ownWords', 'ownWordsBefore', 'contour', 'pole', 'call', 'blockFeed', 'namesMainSpindle',
+      'frameZeroWords', 'frameEmptyCloses', 'frameParts', 'conflicts', 'wordConflicts', 'alone', 'requires', 'refusedWords', 'ownWords', 'ownWordsBefore', 'contour', 'pole', 'call', 'blockFeed', 'namesMainSpindle',
       'shift', 'shiftZeroIsNone', 'frameIdentity', 'flow', 'blank', 'positionsRotary', 'expand', 'dwell', 'orient', 'machineType', 'replace',
       'usedBy',
     ];

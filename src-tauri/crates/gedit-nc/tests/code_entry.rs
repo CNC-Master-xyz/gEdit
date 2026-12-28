@@ -347,6 +347,18 @@ fn a_word_conflict_needs_its_words_and_its_states() {
     }
 }
 
+#[test]
+fn the_refused_words_are_the_texts_of_a_list() {
+    let words = |value: &str| CodeEntry::read(&with("refusedWords", value)).refused_words();
+    assert_eq!(words(r#"["h", "T"]"#), ["H", "T"]);
+    assert_eq!(words(r#"[1, null, "", "H"]"#), ["H"]);
+    for odd in NOT_TRUE.into_iter().chain(["\"H\"", "true", "[]"]) {
+        assert!(words(odd).is_empty(), "{odd}");
+    }
+    let bare = json(r#"{"code": "G37"}"#);
+    assert!(CodeEntry::read(&bare).refused_words().is_empty());
+}
+
 /// Python's falsy values, then truthy ones of every type.
 const FALSY: [&str; 7] = ["null", "false", "0", "0.0", "\"\"", "[]", "{}"];
 const TRUTHY: [&str; 7] = ["true", "1", "-1", "0.5", "\"no\"", "[0]", "{\"a\": null}"];
@@ -720,7 +732,7 @@ fn translate_latches_a_modal_macro_call_and_asks_nothing_in_force() {
 // -- the rule: commands read the code data here ---------------------------------------
 
 /// The data marks of an entry. Read in `src/code_entry.rs` only.
-const MARKS: [&str; 23] = [
+const MARKS: [&str; 24] = [
     "sets",
     "call",
     "programNumber",
@@ -741,6 +753,7 @@ const MARKS: [&str; 23] = [
     "ownSpindle",
     "actsAtDefinition",
     "wordConflicts",
+    "refusedWords",
     "builderDatum",
     "expand",
     "arcCount",
