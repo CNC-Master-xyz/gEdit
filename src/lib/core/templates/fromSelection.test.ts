@@ -609,6 +609,8 @@ describe('5h-11 to 5h-13: labels inside a block, and the numbers that count part
       ['6 BLK FORM ROTATION Z DIM_D LBL QS3', 'LBL QS3'],
       ['6 CALL LBL QS1', 'CALL LBL QS1'],
       ['6 CALL LBL QS1 REP3', 'CALL LBL QS1'],
+      // Written small it is the same label, and it is said once.
+      ['6 call lbl qs1', 'CALL LBL QS1'],
       ['6 SEL CONTOUR LBL QS1', 'LBL QS1'],
       ['6 FN 11: IF +Q1 GT +10 GOTO LBL QS5', 'LBL QS5'],
       ['6 BLK FORM ROTATION Z DIM_R LBLQS1', 'LBL QS1'],
@@ -625,6 +627,14 @@ describe('5h-11 to 5h-13: labels inside a block, and the numbers that count part
   it('5h-13: a label name, a text and a comment keep none', () => {
     for (const line of ['6 CALL LBL "A" REP2', '6 FN 9: IF +Q1 EQU +Q2 GOTO LBL "A"', '6 QS1 = "LBL 1"', '6 QS1 = "LBL QS2"', '6 L X+5 ; CALL LBL QS1']) {
       expect(klartext([line, ...SUB]).body.split('\n')[1], line).toBe('{{N}}LBL {{lbl}}');
+    }
+  });
+
+  it('5h-13: a program name or a path that reads like a label in a parameter keeps none', () => {
+    for (const line of ['6 CALL PGM TNC:\\LBLQ1.H', '6 CALL PGM TNC:\\LBL\\LBLQ1\\A.H', '6 CALL PGM LBLQ1', '6 SEL CONTOUR LBLQ1.H']) {
+      const d = klartext([line, ...SUB]);
+      expect(d.body.split('\n')[1], line).toBe('{{N}}LBL {{lbl}}');
+      expect(d.notes, line).toBeUndefined();
     }
   });
 

@@ -465,7 +465,8 @@ function klartextLabels(lines: readonly string[], tokens: readonly NcToken[][], 
   }
   tokens.forEach((toks, n) => {
     // Read from the text: the control takes `LBLQS1` too, which is one word for the tokenizer.
-    const held = IN_PARAMETER.exec(codeOf(n).replace(/"[^"]*"/g, '""'));
+    // Behind `PGM` stands the name or the path of a program, which names no label.
+    const held = IN_PARAMETER.exec(codeOf(n).replace(/"[^"]*"/g, '""').replace(/(?<![A-Z0-9_])PGM(?![A-Z0-9_]).*/i, ''));
     if (held !== null) {
       unreadable = true;
       keep(`${held[1] === undefined ? '' : 'CALL '}LBL ${upper(held[2])}`);
@@ -481,7 +482,7 @@ function klartextLabels(lines: readonly string[], tokens: readonly NcToken[][], 
       const number = labelNumber(value);
       if (number === null) {
         if (value !== undefined && value.kind !== 'whitespace' && !(word === 'LBL' && value.text === '0')) {
-          keep(`${word} ${value.text}`);
+          keep(`${word} ${PARAMETER.test(value.text) ? upper(value.text) : value.text}`);
           // The label stands on the next line of the block.
           if (value.kind === 'continuation') unreadable = true;
         }
@@ -526,7 +527,8 @@ function klartextLabels(lines: readonly string[], tokens: readonly NcToken[][], 
 }
 
 /** A label held in a parameter (`LBL QS1`, `CALL LBLQS1`), whose name does not show. */
-const IN_PARAMETER = /(?<![A-Z0-9_])(CALL\s+)?LBL\s*(Q[LRS]?\d+)/i;
+const IN_PARAMETER = /(?<![A-Z0-9_\\])(CALL\s+)?LBL\s*(Q[LRS]?\d+)(?![\\\d]|[A-Z0-9_-]*\.[A-Z])/i;
+const PARAMETER = /^Q[LRS]?\d+$/i;
 
 /** What a contour list may hold behind `14.1`: the word for it in any spelling, label numbers, `/` (WX-NC-1). */
 const CONTOUR_LIST = /^[A-Za-z0-9\s/]*$/;
