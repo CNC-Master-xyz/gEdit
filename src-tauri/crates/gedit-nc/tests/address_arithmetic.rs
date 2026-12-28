@@ -1,10 +1,12 @@
 //! Address Arithmetic, what stays with the words a run changes and what is said: the lead of a
-//! thread (5a-18). Every program is synthetic.
+//! thread (5a-18), the surface of a Klartext `PATTERN DEF` (5a-68). Every program is synthetic.
 
 use std::path::PathBuf;
 
 use gedit_nc::commands;
 use gedit_nc::json::{Json, Obj};
+
+const KLARTEXT: &str = "heidenhain-klartext/defaults";
 
 fn load(path: &str) -> Json {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/resolved");
@@ -182,4 +184,119 @@ fn the_lead_and_its_change_stay_under_another_word() {
     let program = ["G17 G90 G2 X5. Y5. I1.5 J0. F100."];
     let answer = run("fanuc-gcode/defaults", "*2", &["X", "Y"], &program, None);
     assert_eq!(answer.changed, ["1: G17 G90 G2 X10. Y10. I3.0 J0. F100."]);
+}
+
+// Klartext point patterns ---------------------------------------------------------------------
+
+/// A drilling cycle, `middle` and a call on the pattern: line 6 is the surface, line 9 the first of
+/// `middle`.
+fn pattern<'l>(middle: &[&'l str]) -> Vec<&'l str> {
+    let mut program = vec![
+        "0 BEGIN PGM T MM",
+        "1 TOOL CALL 5 Z S2000 F200",
+        "2 CYCL DEF 200 DRILLING ~",
+        "    Q200=+2 Q201=-15 ~",
+        "    Q206=+150 Q202=+5 Q210=+0 ~",
+        "    Q203=+0 ~",
+        "    Q204=+50 ~",
+        "    Q211=+0",
+    ];
+    program.extend(middle);
+    program.extend(["8 CYCL CALL PAT FMAX M3", "9 END PGM T MM"]);
+    program
+}
+
+/// The control adds the surface of the pattern to the one of the cycle, so only one of them may
+/// move (TNC 640 cycles, 892905-18, p. 75).
+#[test]
+fn a_selection_moves_the_surface_of_a_pattern_once() {
+    let points = "3 PATTERN DEF POS1 (X+25 Y+33 Z+0 ) POS2 (X+15 Y+3 Z+2 )";
+    let moved = "9: 3 PATTERN DEF POS1 (X+25 Y+33 Z+5 ) POS2 (X+15 Y+3 Z+7 )";
+    let program = pattern(&[points]);
+    // As the whole program answers: the pattern moves, the cycle stays and is named.
+    for selected in [None, Some((3, 9)), Some((3, 10))] {
+        let answer = run(KLARTEXT, "+5", &["Z"], &program, selected);
+        assert_eq!(answer.changed, [moved], "{selected:?}");
+        assert_eq!(answer.found[0], "3 cycle-position", "{selected:?}");
+    }
+    let answer = run(KLARTEXT, "+5", &["Z"], &program, Some((3, 9)));
+    assert!(
+        answer
+            .messages
+            .contains("the pattern in line 9 writes a surface Z of its own"),
+        "{}",
+        answer.messages
+    );
+    // One of the two alone moves the holes once.
+    let answer = run(KLARTEXT, "+5", &["Z"], &program, Some((3, 8)));
+    assert_eq!(answer.changed, ["6:     Q203=+5 ~"]);
+    assert!(answer.found.is_empty(), "{:?}", answer.found);
+    let answer = run(KLARTEXT, "+5", &["Z"], &program, Some((9, 9)));
+    assert_eq!(answer.changed, [moved]);
+    assert!(answer.found.is_empty(), "{:?}", answer.found);
+    // A pattern without a surface adds nothing.
+    let program = pattern(&["3 PATTERN DEF POS1 (X+25 Y+33 )"]);
+    let answer = run(KLARTEXT, "+5", &["Z"], &program, Some((3, 9)));
+    assert_eq!(answer.changed, ["6:     Q203=+5 ~"]);
+    assert!(answer.found.is_empty(), "{:?}", answer.found);
+}
+
+/// The pattern in front of the cycle, a call in a subprogram, and a cycle that ends before the call.
+#[test]
+fn the_cycle_a_pattern_adds_to_is_the_one_in_force_at_the_call() {
+    const POINTS: &str = "PATTERN DEF POS1 (X+25 Y+33 Z+0 )";
+    const MOVED: &str = "PATTERN DEF POS1 (X+25 Y+33 Z+5 )";
+    let cycle = ["CYCL DEF 200 ~", "Q201=-15 ~", "Q203=+0"];
+    let other = ["CYCL DEF 201 ~", "Q201=-15 ~", "Q203=+0"];
+    let program = |parts: &[&[&'static str]]| {
+        let head = ["BEGIN PGM T MM", "TOOL CALL 5 Z S2000 F200"];
+        [&head[..], &parts.concat()].concat()
+    };
+    let before = program(&[&[POINTS], &cycle, &["CYCL CALL PAT FMAX"]]);
+    let answer = run(KLARTEXT, "+5", &["Z"], &before, Some((3, 6)));
+    assert_eq!(answer.changed, [format!("3: {MOVED}")]);
+    assert_eq!(answer.found, ["4 cycle-position"]);
+
+    // `CALL LBL 1` runs the first cycle at the pattern, and the second one stands behind it.
+    let sub = ["M30", "LBL 1", "CYCL CALL PAT FMAX", "LBL 0"];
+    let called = program(&[&cycle, &[POINTS, "CALL LBL 1"], &other, &sub]);
+    let answer = run(KLARTEXT, "+5", &["Z"], &called, Some((3, 10)));
+    assert_eq!(answer.changed, [format!("6: {MOVED}")]);
+    assert_eq!(
+        answer.found,
+        ["3 cycle-position", "7 call-note", "8 cycle-position"]
+    );
+
+    // The first cycle is never called at the pattern: it moves.
+    let single = program(&[&cycle, &["L X+1 Y+1 R0 FMAX M99", POINTS], &other]);
+    let answer = run(KLARTEXT, "+5", &["Z"], &single, Some((3, 10)));
+    assert_eq!(
+        answer.changed,
+        ["5: Q203=+5".to_string(), format!("7: {MOVED}")]
+    );
+    assert_eq!(answer.found, ["8 cycle-position"]);
+}
+
+/// The contour data of cycle 271 for a cycle 272 below the selection.
+#[test]
+fn the_surface_of_contour_data_follows_the_pattern_too() {
+    let points = "PATTERN DEF POS1 (X+25 Y+33 Z+0 )";
+    let program = [
+        "BEGIN PGM T MM",
+        "TOOL CALL 5 Z S2000 F200",
+        "CYCL DEF 271 ~",
+        "Q203=+0 ~",
+        "Q201=-20 ~",
+        "Q260=+100",
+        points,
+        "CYCL DEF 272 ~",
+        "Q202=5",
+        "CYCL CALL PAT FMAX",
+    ];
+    let answer = run(KLARTEXT, "+5", &["Z"], &program, Some((3, 7)));
+    assert_eq!(answer.changed, ["7: PATTERN DEF POS1 (X+25 Y+33 Z+5 )"]);
+    assert_eq!(answer.found, ["3 cycle-position"]);
+    // Without the pattern both levels move, as before.
+    let answer = run(KLARTEXT, "+5", &["Z"], &program, Some((3, 6)));
+    assert_eq!(answer.changed, ["4: Q203=+5 ~", "6: Q260=+105"]);
 }

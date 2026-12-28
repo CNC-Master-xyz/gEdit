@@ -1567,7 +1567,9 @@ per refused block, with the block as written and the reason in plain words.
 - **A cycle with positions it cannot move**: Klartext `CYCL CALL POS` (its tool-axis
   position acts as a second datum shift on top of `Q203`, so moving both would move the hole
   twice) and `CYCL CALL PAT` (the points stand outside the block), and the points of
-  `CYCLE800`. The definition is refused together with its call.
+  `CYCLE800`. The definition is refused together with its call. A selection that holds the
+  definition and a `PATTERN DEF` with a surface `Z`, but not the call, does the same: the
+  control adds the two surfaces, so the pattern moves and the cycle stays.
 - **A mode argument** other than empty or 0 (`_AMODE`, `_DMODE`, `_GMODE`, `_AXN`), and a
   block that writes a drilling cycle and an arc code together (`G2 G81 …`).
 - **An empty Sinumerik position on the tool axis** under a shift of `Z`, see above.

@@ -133,6 +133,28 @@ fn fk_point_axis(address: &str) -> Option<&'static str> {
     }
 }
 
+/// The words under `address` that a piece the tokenizer could not cut begins with: the `Y+33.5)` of
+/// `(X+25 Y+33.5)`, the `X+25` of `ROW1(X+25`, with an `I` in front where they are distances.
+fn begins_with(piece: &str, address: &str) -> bool {
+    piece.split(['(', ')']).any(|part| {
+        let part = upper(strip(part));
+        let value = |part: &str| {
+            let value = part.strip_prefix(address)?.chars().next()?;
+            (value.is_ascii_digit() || "+-.,Q".contains(value)).then_some(())
+        };
+        value(&part).is_some() || part.strip_prefix('I').and_then(value).is_some()
+    })
+}
+
+/// Whether the token is a word under `address` whose value the tokenizer did not read.
+fn unread_as(token: &Token, address: &str) -> bool {
+    match token.kind {
+        Kind::Unknown => begins_with(&token.text, address),
+        Kind::Word => addr(token) == address && vt(token).is_empty(),
+        _ => false,
+    }
+}
+
 /// What the summary calls a count of each reason (singular, plural).
 fn reason_text(reason: &str) -> (&'static str, Option<&'static str>) {
     match reason {
@@ -1693,6 +1715,10 @@ struct Run<'a> {
     modal_lengths: Vec<ModalLength>,
     level_above: bool,
     level_inside: bool,
+    /// The point pattern of the run in force that writes a surface of its own: its line.
+    surface: Option<i64>,
+    /// The cycle groups of the run whose surface such a pattern adds to, with its line (5a-68).
+    on_surface: Vec<(usize, i64)>,
     is_selection: bool,
     following: Option<Vec<String>>,
     /// The feeds that a tap runs at although they stand outside its block, by their place.
@@ -1749,6 +1775,8 @@ impl<'a> Run<'a> {
             modal_lengths: Vec::new(),
             level_above: false,
             level_inside: false,
+            surface: None,
+            on_surface: Vec::new(),
             is_selection: false,
             following: None,
             tap_feeds: Taps::default(),
@@ -1879,6 +1907,7 @@ impl<'a> Run<'a> {
         if !pending.is_empty() {
             self.finish(pending)?;
         }
+        self.note_surface();
         self.end_state = state;
         Ok(())
     }
@@ -2061,6 +2090,7 @@ impl<'a> Run<'a> {
         self.track_modal(&mut block);
         let group = self.place(&mut block);
         self.link_level(&block, group);
+        self.track_surface(&block);
         block.word_cycle = self.word_cycle_runs(&block, group);
         self.record_pass(&block);
         let frame = self.interp.frame();
@@ -2101,6 +2131,88 @@ impl<'a> Run<'a> {
         }
         self.blocks.push(block);
         Ok(())
+    }
+
+    /// Whether the block only defines points for a later call (Klartext `PATTERN DEF`): a keyword
+    /// whose parameters all hold positions of that call, none of them an axis word.
+    fn defines_points(&self, block: &Block<'a>) -> bool {
+        block.entries.iter().any(|(entry, kind, _)| {
+            let sets = sets_of(&self.interp.entries, entry);
+            let mut params = params_of(entry).peekable();
+            *kind == Kind::Keyword
+                && sets.get("cycle").is_null()
+                && sets.get("motion").is_null()
+                && params.peek().is_some()
+                && params.all(|param| {
+                    let address = upper(param.get("address").as_str().unwrap_or(""));
+                    modal::position_of(param) == Some("other") && !has(&self.setup.axes, &address)
+                })
+        })
+    }
+
+    /// Follows the cycle and the point pattern of the run that a later call uses together. The
+    /// control adds the surface `Z` of the pattern to the one of the cycle (TNC 640 cycles,
+    /// 892905-18, p. 75), so a shift of both would move the holes twice (5a-68).
+    fn track_surface(&mut self, block: &Block<'a>) {
+        if !block.inside || !self.setup.params.additive || !self.setup.moves_tool_axis {
+            return;
+        }
+        // The call may stand where the block leads to.
+        let leads = |entry: &Json| !entry.get("flow").is_null();
+        if self.calls_program(block) || block.codes().into_iter().any(leads) {
+            self.note_surface();
+        }
+        if self.defines_points(block) {
+            let mut tokens = block.lines.iter().flat_map(|line| &line.tokens);
+            let writes = tokens.any(|token| {
+                token.kind == Kind::Word && addr(token) == TOOL_AXIS || unread_as(token, TOOL_AXIS)
+            });
+            self.surface = writes.then(|| block.number());
+        }
+    }
+
+    /// The cycle in force of the run and the pattern in force of the run belong together. So does
+    /// data for cycles that the run does not hold (Klartext cycle 271 without 272): the points of a
+    /// pattern shift the zero point of such a cycle (892905-18, p. 82).
+    fn note_surface(&mut self) {
+        let Some(line) = self.surface else {
+            return;
+        };
+        let unused = |at: &&usize| self.groups[**at].linked.is_empty();
+        let data = self.served.values().filter(unused);
+        let from = self.selected.0;
+        let mut groups: Vec<usize> = data.chain(&self.defined).copied().collect();
+        groups.retain(|at| self.groups[*at].line >= from);
+        groups.sort_unstable();
+        for group in groups {
+            if !self.on_surface.iter().any(|(known, _)| *known == group) {
+                self.on_surface.push((group, line));
+            }
+        }
+    }
+
+    /// The surface moves with the pattern, so the cycle stays as written, as it does in a run that
+    /// holds the call on the pattern.
+    fn settle_surface(&mut self) {
+        for (group, pattern) in std::mem::take(&mut self.on_surface) {
+            let mut members = self.groups[group].members.clone();
+            for linked in self.groups[group].linked.clone() {
+                members.extend(&self.groups[linked].members);
+            }
+            for member in members {
+                let block = &mut self.blocks[member];
+                if !block.inside || block.refusal.is_some() || block.cycle_changed == 0 {
+                    continue;
+                }
+                block.refusal = Some((
+                    "cycle-position",
+                    format!(
+                        "the pattern in line {pattern} writes a surface {TOOL_AXIS} of its own, and the control adds it to the surface of this cycle: a shift of both would move the holes twice, so the cycle is left as written"
+                    ),
+                ));
+                block.clear();
+            }
+        }
     }
 
     /// Whether the block runs another program or a program part.
@@ -2792,10 +2904,11 @@ impl<'a> Run<'a> {
         {
             return false;
         }
-        !block
-            .codes()
-            .iter()
-            .any(|entry| modal::axis_words_of(entry) == Some("data"))
+        !self.defines_points(block)
+            && !block
+                .codes()
+                .iter()
+                .any(|entry| modal::axis_words_of(entry) == Some("data"))
     }
 
     /// A block under a modal cycle that writes one of its parameters (`R3.` alone).
@@ -5929,6 +6042,7 @@ impl<'a> Run<'a> {
     fn settle(&mut self) {
         self.settle_rotary();
         self.settle_ways();
+        self.settle_surface();
         self.settle_groups();
     }
 
