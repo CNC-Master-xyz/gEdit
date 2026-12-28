@@ -16,7 +16,7 @@
 // by the row's icon (mergeB §4.3).
 
 import { scenario } from '../lib/index.js'
-import { context, hoverAt, revealLine, suggestAt, suggestShowing } from './m3-common.js'
+import { context, everySuggestRow, hoverAt, revealLine, suggestAt, suggestShowing } from './m3-common.js'
 import { hoverParts } from './p3-common.js'
 
 /** A Fanuc program with one line per question the hover and the completion must answer. */
@@ -42,11 +42,11 @@ const KLARTEXT = ['0 BEGIN PGM ASSIST MM', '1 TOOL CALL 1 Z S3000 F800', '2 L Z+
 const field = (/** @type {any} */ h, /** @type {string} */ id) => h.q('form-field', { field: id })
 const control = (/** @type {any} */ h, /** @type {string} */ id) => /** @type {HTMLInputElement | null} */ (field(h, id)?.querySelector('input') ?? null)
 
-/** The labels the suggest widget currently shows, database rows only. */
-const suggestLabels = () =>
-  [...document.querySelectorAll('.suggest-widget .monaco-list-row')]
-    .filter((row) => [...(row.querySelector('.suggest-icon')?.classList ?? [])].some((c) => /^codicon-symbol-(function|snippet|keyword)$/.test(c)))
-    .map((row) => (row.querySelector('.label-name')?.textContent ?? '').trim())
+/** The labels of the list the suggest widget has open, database rows only; the rows below the fold included. */
+const suggestLabels = async (/** @type {import('../lib/api.js').Harness} */ h) => (await everySuggestRow(h)).filter((row) => row.fromDb).map((row) => row.label)
+
+/** The same codes, each once, whatever their order. */
+const sameCodes = (/** @type {string[]} */ got, /** @type {string[]} */ wanted) => JSON.stringify([...got].sort()) === JSON.stringify([...wanted].sort())
 
 scenario('m3-assistant', { timeout: 300 }, async (h) => {
   const ctx = context(h)
@@ -100,11 +100,16 @@ scenario('m3-assistant', { timeout: 300 }, async (h) => {
   h.check('no hover inside a ( ) comment', inComment === '', inComment)
 
   // ------------------------------------------------------------ completion
+  // What `G8` should offer is read from the database, so a new G8x entry is expected here by itself.
+  const g8Codes = ctx.codes.forProfile('fanuc-gcode').codes.map((entry) => entry.code).filter((code) => code.startsWith('G8'))
+  const g8Named = ['G8', ...Array.from({ length: 10 }, (_, i) => `G8${i}`), 'G84.2', 'G84.3']
+  h.check('the database holds G8, G80 to G89, G84.2 and G84.3', g8Named.every((code) => g8Codes.includes(code)), g8Codes)
   const g8 = await suggestAt(h, fanucId, 7, 7)
   const labels = g8.db.map((row) => row.label)
   h.check('the suggest widget is drawn', g8.showing && g8.db.length > 0, g8.rows)
-  // 2026-09: the database gained the older-format rigid taps G84.2 and G84.3 (TODO Next up 8).
-  h.check('G8 offers G80 to G89 from the database, G84.2 and G84.3 among them', g8.db.length === 12 && labels.every((label) => /^G8\d(\.\d)?$/.test(label)) && labels.includes('G84.2') && labels.includes('G84.3'), labels)
+  // 2026-09: the database gained the older-format rigid taps G84.2 and G84.3 (TODO Next up 8); the control help round
+  // of 2026-12-25 gave it G8 itself, so the list is longer than the twelve rows the widget draws.
+  h.check('G8 offers the codes of the database that start with G8, and no other: G8 itself, G80 to G89, G84.2 and G84.3 among them', sameCodes(labels, g8Codes), { got: labels, want: g8Codes })
   h.check('G81 is among them (the plan names it)', labels.includes('G81'), labels)
   h.check('every code is offered once: nothing registers a second provider', new Set(labels).size === labels.length, labels)
   h.check('a suggestion carries the label from the database', g8.rows.some((row) => row.text.includes('Peck drilling cycle')), g8.rows.map((r) => r.text))
@@ -116,7 +121,7 @@ scenario('m3-assistant', { timeout: 300 }, async (h) => {
   const expanding = g8.db.filter((row) => row.label !== 'G80')
   h.check(
     'a cycle with words to fill in is offered as a snippet',
-    expanding.length === 11 && expanding.every((row) => row.icon === 'symbol-snippet'),
+    expanding.length === g8Codes.length - 1 && expanding.every((row) => row.icon === 'symbol-snippet'),
     expanding.map((r) => `${r.label}:${r.icon}`),
   )
   h.check('G80 has nothing to fill in and is not drawn as a snippet', iconOf('G80') === 'symbol-function', iconOf('G80'))
@@ -141,14 +146,14 @@ scenario('m3-assistant', { timeout: 300 }, async (h) => {
   h.check('the editor has the focus for typing', h.focusEditor())
   await h.nativeType('G8')
   const popped = await h.waitFor(() => suggestShowing() && document.querySelectorAll('.suggest-widget .monaco-list-row').length > 0, { timeout: 3000 })
-  const packedRows = suggestLabels()
+  const packedRows = popped ? await suggestLabels(h) : []
   h.check('typing opens the suggestions on its own, without Ctrl+Space', !!popped, { rows: packedRows, line: ctx.editor.getLines(fanucId, 11, 11)[0] })
   // While a word grows under the cursor Monaco re-filters the list it already has instead
   // of asking the provider again, and its filter is fuzzy — so after typing `G`, then `8`,
   // `G18` and `G28` can still be in the list beside G80 to G89. What matters here is that
   // the list is not *empty*: a `wordPattern` that swallowed the whole packed block would
   // filter every item away.
-  h.check('a packed block does not filter the suggestions away', packedRows.length > 0 && ['G80', 'G83', 'G89'].every((code) => packedRows.includes(code)) && packedRows.every((label) => /^G\d/.test(label)), {
+  h.check('a packed block does not filter the suggestions away', packedRows.length > 0 && g8Codes.every((code) => packedRows.includes(code)) && packedRows.every((label) => /^G\d/.test(label)), {
     rows: packedRows,
     line: ctx.editor.getLines(fanucId, 11, 11)[0],
   })
@@ -158,7 +163,7 @@ scenario('m3-assistant', { timeout: 300 }, async (h) => {
   // is exact: the word under the cursor is the `G8` at the end, not `N90G0G90X0Y0G8`.
   const packedFresh = await suggestAt(h, fanucId, 11, packedLine.length + 3)
   const packedFreshLabels = packedFresh.db.map((row) => row.label)
-  h.check('the word under the cursor in a packed block is the G8 at its end', packedFreshLabels.length === 12 && packedFreshLabels.every((label) => /^G8\d(\.\d)?$/.test(label)), {
+  h.check('the word under the cursor in a packed block is the G8 at its end', sameCodes(packedFreshLabels, g8Codes), {
     rows: packedFreshLabels,
     line: ctx.editor.getLines(fanucId, 11, 11)[0],
   })
@@ -250,10 +255,11 @@ scenario('m3-assistant', { timeout: 300 }, async (h) => {
   await h.nativeType('G8')
   await h.waitFor(() => (ctx.editor.getLines(fanucId, 11, 11)[0] ?? '') === `${packedLine}G8`, { timeout: 3000 })
   await h.idle({ quiet: 400 })
-  h.check('on manual, typing opens nothing by itself', !suggestShowing(), { rows: suggestLabels(), line: ctx.editor.getLines(fanucId, 11, 11)[0] })
+  h.check('on manual, typing opens nothing by itself', !suggestShowing(), { rows: [...document.querySelectorAll('.suggest-widget .monaco-list-row')].map((row) => row.textContent), line: ctx.editor.getLines(fanucId, 11, 11)[0] })
   ctx.editor.triggerAction('editor.action.triggerSuggest')
-  const manual = await h.waitFor(() => (suggestShowing() && suggestLabels().length > 0 ? suggestLabels() : undefined), { timeout: 3000 })
-  h.check('but Ctrl+Space still answers from the database', (manual ?? []).length === 12 && (manual ?? []).every((label) => /^G8\d(\.\d)?$/.test(label)), manual)
+  const asked = await h.waitFor(() => suggestShowing() && document.querySelectorAll('.suggest-widget .monaco-list-row').length > 0, { timeout: 3000 })
+  const manual = asked ? await suggestLabels(h) : []
+  h.check('but Ctrl+Space still answers from the database', sameCodes(manual, g8Codes), manual)
   ctx.editor.triggerAction('hideSuggestWidget')
   ctx.editor.triggerAction('undo')
   await h.waitFor(() => (ctx.editor.getLines(fanucId, 11, 11)[0] ?? '') === packedLine, { timeout: 3000 })
@@ -261,7 +267,7 @@ scenario('m3-assistant', { timeout: 300 }, async (h) => {
   await ctx.settings.save({ 'assist.completion': 'auto' })
   await h.waitFor(() => ctx.settings.get('assist.completion') === 'auto', { timeout: 5000 })
   const onAgain = await suggestAt(h, fanucId, 7, 7)
-  h.check('back on auto, the database answers again', onAgain.db.length === 12, onAgain.db.map((r) => r.label))
+  h.check('back on auto, the database answers again', sameCodes(onAgain.db.map((r) => r.label), g8Codes), onAgain.db.map((r) => r.label))
   h.check(
     'no file on disk was touched: everything ran in untitled buffers',
     ctx.docs.all().filter((d) => d.path !== null).length === 0 || ctx.docs.all().filter((d) => d.path !== null).every((d) => !d.dirty),
