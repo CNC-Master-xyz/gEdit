@@ -1542,11 +1542,14 @@ describe('P4b follow-ups (v1.2.0)', () => {
     expect(calls(heidenhain.db)).toEqual(['CALL LBL', 'CALL PGM']);
     // The position patterns run the modal drilling cycle at points of their own, like a call: the
     // transforms refuse them, and Expand Drilling Cycles refuses one under MCALL.
-    expect(calls(sinumerik.db)).toEqual(['HOLES1', 'HOLES2', 'CYCLE801', 'CALL', 'PCALL', 'EXTCALL']);
+    // 5h-32: no manual says where the tool stands behind these four milling cycles, so the reports
+    // must not count on from the point in front of them (gedit-nc, tests/fanuc_children.rs).
+    const OPEN_END = ['CYCLE60', 'CYCLE63', 'CYCLE64', 'CYCLE899'];
+    expect(calls(sinumerik.db)).toEqual(['HOLES1', 'HOLES2', 'CYCLE801', ...OPEN_END, 'CALL', 'PCALL', 'EXTCALL']);
     expect(calls(okuma.db)).toEqual(['G171', 'CALL', 'MODIN']);
-    // A cycle entry is never a call: Expand Drilling Cycles reads CYCL CALL and M99 itself.
+    // No other cycle entry is a call: Expand Drilling Cycles reads CYCL CALL and M99 itself.
     for (const db of [fanuc.db, heidenhain.db, sinumerik.db, okuma.db]) {
-      expect(db.codes.filter((e) => e.call === true && e.sets?.cycle !== undefined).map((e) => e.code), db.dialect).toEqual([]);
+      expect(db.codes.filter((e) => e.call === true && e.sets?.cycle !== undefined).map((e) => e.code), db.dialect).toEqual(db === sinumerik.db ? OPEN_END : []);
     }
     const BLOCK_FEED: Record<string, string[]> = {
       // Wave Y (T163): RND and CHF, whose feed applies to the rounding or the chamfer only.

@@ -30,7 +30,7 @@ pub struct Exit {
     pub leaves: Leaves,
     /// The call or the return as it is written.
     pub text: String,
-    /// What it calls is a cycle of the control the code data does not have (`CYCLE899`).
+    /// What it calls is a cycle of the control the code data does not have (`CYCLE977`).
     pub cycle: bool,
 }
 

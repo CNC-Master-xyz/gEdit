@@ -127,6 +127,14 @@ impl Dialect {
         self
     }
 
+    /// The dialect as it is without the entry `code`.
+    fn without(mut self, code: &str) -> Dialect {
+        let of = |entry: &Json| entry.get("code").as_str() == Some(code);
+        assert!(self.codes.iter().any(of), "no entry {}", code);
+        self.codes.retain(|entry| !of(entry));
+        self
+    }
+
     /// The entry `code` with `value` at `key` of its parameter `address`.
     fn param(self, code: &str, address: &str, key: &str, value: Json) -> Dialect {
         let of = |json: &Json, key: &str, text: &str| json.get(key).as_str() == Some(text);
@@ -1966,6 +1974,87 @@ fn a_sinumerik_cycle_with_words_is_never_quieter_than_without() {
             if ["translate", "mirror", "address_arithmetic"].contains(&command) {
                 let answer = new.run(command, &params, &program, None);
                 assert!(spoken(&answer).contains("5"), "{} {}", command, code);
+            }
+        }
+    }
+}
+
+/// `CYCLE60`, `CYCLE63`, `CYCLE64` and `CYCLE899` had no entry before 5h-32 (840D sl, NC programming
+/// SW 4.94, p. 1045-1054, 1118-1120). A cycle without an entry is refused as a call of a program;
+/// with one no command may say less, but for Scale Speed: it warned only because it did not know
+/// whether the cycle taps, and none of the four does. No page says where they leave the tool, so
+/// their `call` mark keeps Extents and Time from counting on from the point in front of them.
+#[test]
+fn a_sinumerik_milling_cycle_with_an_entry_is_never_quieter_than_without() {
+    for (code, call) in [
+        (
+            "CYCLE60",
+            "CYCLE60(\"PART 1\",50,0,2,-0.3,,10,10,0,,,8,2,100,400,0,1252,0,100,10,2)",
+        ),
+        (
+            "CYCLE60",
+            "CYCLE60(\"A,B (1);C\",50,0,2,-0.3,,10,10,0,,,8,2,100,400,0,1252)",
+        ),
+        (
+            "CYCLE63",
+            "CYCLE63(\"CUTS\",11,50,0,2,-10,800,200,5,3,0.2,0.1,0,0,0,4,1,3,0,0,\"\",0,0,0,100,0)",
+        ),
+        (
+            "CYCLE64",
+            "CYCLE64(\"HOLES\",0,50,0,2,-10,150,5,0.2,0.1,0,\"MILL\",1,0,0,10,0)",
+        ),
+        ("CYCLE64", "CYCLE64(\"HOLES\",0,50,0,2,-10,150,5,0.2,0.1,0)"),
+        (
+            "CYCLE899",
+            "CYCLE899(50,0,2,-10,80,20,0,0,0,5,1.5,0.2,0.1,800,0,1001,100,0,0,0,0,0)",
+        ),
+    ] {
+        let program = [
+            "G17 G90 G94",
+            "T1 M6",
+            "S3000 M3",
+            "G0 X50 Y40",
+            "Z5",
+            "CYCLE62(\"POCKET\",0)",
+            call,
+            "Y60",
+            "G91 X10",
+            "G90 G1 X20 F200",
+            "Z-5",
+            "G0 Z100",
+            "M30",
+        ];
+        let new = Dialect::new("sinumerik-mill");
+        let old = Dialect::new("sinumerik-mill").without(code);
+        let part = |from: usize| Some((from, program.len()));
+        for (command, params) in probes() {
+            for lines in [None, part(7), part(8)] {
+                let was = old.run(command, &params, &program, lines);
+                let is = new.run(command, &params, &program, lines);
+                let what = format!("{command} {code} {lines:?}");
+                let mut gone: Vec<String> =
+                    spoken(&was).difference(&spoken(&is)).cloned().collect();
+                if command == "scale_speed" {
+                    gone.retain(|line| line != "7");
+                    assert_eq!(is.text(), was.text(), "{what}");
+                }
+                // A refused cycle at the top of the selection stops the run by itself.
+                if ["translate", "mirror"].contains(&command) && lines == part(7) {
+                    gone.retain(|line| line != "8");
+                    assert_eq!(is.text(), is.before, "{what}");
+                    assert_eq!(reasons(&is, 7), ["call"], "{what}");
+                }
+                assert!(gone.is_empty(), "{what}: quiet on {gone:?}");
+            }
+            // The call itself is named, and a move in Y alone behind it is not turned.
+            if ["translate", "rotate", "mirror", "address_arithmetic"].contains(&command) {
+                let whole = new.run(command, &params, &program, None);
+                assert!(spoken(&whole).contains("7"), "{command} {code}");
+            }
+            if command == "rotate" {
+                let behind = new.run(command, &params, &program, part(8));
+                assert_eq!(behind.text(), behind.before, "{code}");
+                assert_eq!(reasons(&behind, 8), ["position-unknown"], "{code}");
             }
         }
     }

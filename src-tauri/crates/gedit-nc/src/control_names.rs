@@ -1,5 +1,5 @@
 //! The names a Sinumerik keeps for itself and the code data has no entry for: a name that stands
-//! alone in a block (`WALIMON`, `GET(X)`, `CYCLE899(...)`) is one of them, or a program.
+//! alone in a block (`WALIMON`, `GET(X)`, `CYCLE977(...)`) is one of them, or a program.
 //!
 //! The lists follow the table of operations of the programming manual (840D sl NC programming,
 //! SW 4.94, 2020, section 4.1, p. 1241-1275), without the operations that work in synchronous
@@ -73,8 +73,8 @@ const ACTIONS: &str = "\
 /// `POCKET1` and `POCKET2`; from the notes on the cycle packages of SW 4.7 SP2 (2015, p. 10 and
 /// 23): `CYCLE400`, `CYCLE401` and `CYCLE807`.
 const CYCLES: &str = "\
-    CYCLE60 CYCLE63 CYCLE64 CYCLE73 CYCLE400 CYCLE495 CYCLE802 CYCLE806 CYCLE807 CYCLE830 \
-    CYCLE899 CYCLE950 CYCLE961 CYCLE971 CYCLE973 CYCLE974 CYCLE976 CYCLE977 CYCLE978 CYCLE979 \
+    CYCLE73 CYCLE400 CYCLE495 CYCLE802 CYCLE806 CYCLE807 CYCLE830 \
+    CYCLE950 CYCLE961 CYCLE971 CYCLE973 CYCLE974 CYCLE976 CYCLE977 CYCLE978 CYCLE979 \
     CYCLE982 CYCLE994 CYCLE995 CYCLE996 CYCLE997 CYCLE998 CYCLE4071 CYCLE4072 CYCLE4073 \
     CYCLE4074 CYCLE4075 CYCLE4077 CYCLE4078 CYCLE4079 CYCLE9960 POCKET1 POCKET2";
 

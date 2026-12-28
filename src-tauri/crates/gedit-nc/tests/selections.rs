@@ -5190,11 +5190,11 @@ fn a_name_alone_calls_a_program_but_a_statement_of_the_control_does_not() {
             &[(4, "TAPSUB calls a program or a part")],
         ),
         said(
-            &["S500 M3", "CYCLE899(1,2)", "TAPSUB", "M30"],
+            &["S500 M3", "CYCLE977(1,2)", "TAPSUB", "M30"],
             &[
                 (
                     2,
-                    "gEdit does not know what the cycle CYCLE899 does. S500 (line 1)",
+                    "gEdit does not know what the cycle CYCLE977 does. S500 (line 1)",
                 ),
                 (3, CALLS),
             ],

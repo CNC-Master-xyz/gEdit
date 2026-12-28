@@ -4926,6 +4926,18 @@ fn a_sinumerik_pocket_moves_the_tool_away() {
         SINUMERIK,
         &["CYCLE72(\"C1\",50,0,2,-10,5,0,0,500,200,11,41)"],
     );
+    // Engraving, contour pocket, its predrilling and the open slot: no page says where they end in
+    // the plane (p. 1045-1054, 1118-1120).
+    for cut in [
+        "CYCLE60(\"PART 1\",50,0,2,-0.3,,60,40,0,,,8,2,100,400,0,1252,0,100,10,2)",
+        "CYCLE63(\"CUTS\",11,50,0,2,-10,800,200,5,3,0.2,0.1,0,0,0,4,1,3)",
+        "CYCLE64(\"HOLES\",0,50,0,2,-10,150,5,0.2,0.1,0,\"MILL\",1,0,0,10,0)",
+        "CYCLE899(50,0,2,-10,80,20,60,40,0,5,1.5,0.2,0.1,800,0,1001)",
+    ] {
+        not_known_behind(SINUMERIK, &["CYCLE62(\"C1\",0)", cut]);
+        let modal = format!("MCALL {cut}");
+        not_known_behind(SINUMERIK, &[&modal, "X60 Y40", "MCALL"]);
+    }
     not_known_behind(SINUMERIK, &["HOLES2(0,0,30,0,60,6)"]);
 }
 
@@ -5244,7 +5256,7 @@ fn a_fanuc_code_that_moves_an_axis_by_other_words_moves_the_tool_away() {
 /// with a name). A block that only sets something keeps the point.
 #[test]
 fn a_program_called_at_every_position_moves_the_tool_away() {
-    for call in ["L10", "MYDRILL(5)", "ABC", "CYCLE899(1,2)"] {
+    for call in ["L10", "MYDRILL(5)", "ABC", "CYCLE977(1,2)"] {
         let modal = format!("MCALL {call}");
         not_known_behind(SINUMERIK, &[&modal, "X60 Y40", "MCALL"]);
     }

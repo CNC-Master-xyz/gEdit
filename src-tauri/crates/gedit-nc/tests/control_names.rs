@@ -36,7 +36,7 @@ fn the_names_of_a_sinumerik_are_told_apart() {
             ),
             (
                 ControlName::Cycle,
-                "CYCLE60 CYCLE63 CYCLE64 CYCLE899 CYCLE802 CYCLE977 POCKET1",
+                "CYCLE73 CYCLE802 CYCLE977 POCKET1",
             ),
             // `CYCLE123` may be the user's, and a string or an interrupt can run a program.
             (

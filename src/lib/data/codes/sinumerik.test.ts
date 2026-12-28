@@ -449,15 +449,17 @@ describe('the reviewed templates write safe blocks', () => {
   it('S4, S5: a safety distance or a step over of 0 is refused', () => {
     // CYCLE99 names its return distance _SDIS too; that one may be 0.
     const safety = templates.filter((t) => t.id !== 'threading' && t.params?.some((p) => p.id === 'sdis')).map((t) => t.id);
-    expect(safety).toHaveLength(25);
+    expect(safety).toHaveLength(27);
     for (const id of safety) expect(field(id, 'sdis')?.min, id).toBeGreaterThan(0);
-    for (const id of ['rectangular-pocket', 'circular-pocket', 'face-milling']) expect(field(id, 'mida')?.min, id).toBeGreaterThan(0);
+    // CYCLE63 and CYCLE64 name it _SC.
+    for (const id of ['contour-predrill', 'contour-pocket']) for (const p of ['sc', 'dxy']) expect(field(id, p)?.min, `${id} ${p}`).toBeGreaterThan(0);
+    for (const id of ['rectangular-pocket', 'circular-pocket', 'face-milling', 'open-slot']) expect(field(id, 'mida')?.min, id).toBeGreaterThan(0);
     for (const id of ['bore', 'bore-dwell', 'hole-row', 'hole-circle', 'hole-grid']) expect(field(id, 'f')?.min, id).toBeGreaterThan(0);
   });
 
   it('5h-06: a helix without a radius, a plunge angle of 0 or no depth per turn is refused', () => {
     const plunge = templates.flatMap((t) => (t.params ?? []).filter((p) => ['rad1', 'sta2', 'dp1', 'er', 'ep', 'ew'].includes(p.id)).map((p) => [t.id, p] as const));
-    expect(plunge).toHaveLength(6);
+    expect(plunge).toHaveLength(9);
     for (const [id, p] of plunge) expect(p.min, `${id} ${p.id}`).toBeGreaterThan(0);
   });
 

@@ -945,7 +945,8 @@ export interface CodeEntry {
    * (`programNumber`): Klartext `CALL LBL`, `CALL PGM`; Sinumerik `CALL`, `PCALL`, `EXTCALL`;
    * Okuma `CALL`, `MODIN`. Expand Drilling Cycles refuses such a block while a modal cycle is
    * in force (`call_of` in the Rust crate's `cycles.rs`), and the time estimate leaves it out; a cycle entry
-   * (`sets.cycle`) is never read as a call.
+   * (`sets.cycle`) is never read as a call there. 5h-32: a Sinumerik cycle has both where no manual
+   * says where it leaves the tool (`CYCLE899`), so Extents and Time do not know the position behind it.
    */
   call?: boolean;
   /**
