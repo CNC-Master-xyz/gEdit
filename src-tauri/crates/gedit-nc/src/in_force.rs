@@ -370,6 +370,12 @@ impl<'a> InForce<'a> {
         let mut codes: Vec<&Unknown> = seen.iter().chain(own).collect();
         codes.retain(|(_, line)| *line < from || *line > to);
         codes.sort_by_key(|(_, line)| *line);
+        self.leads_from(&codes, lines)
+    }
+
+    /// The first of the `codes`, in the order of their lines, that the program runs before one of the
+    /// `lines`.
+    pub fn leads_from(&self, codes: &[&Unknown], lines: &[i64]) -> Option<Unknown> {
         if self.is_plain() {
             let reaches = |code: i64, line: i64| {
                 let cut = self.cuts.partition_point(|cut| *cut <= code);
@@ -391,7 +397,7 @@ impl<'a> InForce<'a> {
                 continue;
             };
             if self.next.leads_to(&self.ways, at, &wanted, &mut passed) {
-                return Some(code.clone());
+                return Some((*code).clone());
             }
         }
         None
