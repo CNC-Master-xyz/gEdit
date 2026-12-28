@@ -487,6 +487,24 @@ fn a_cycle_that_feeds_out_to_an_r_point_above_the_initial_level_is_refused() {
 }
 
 #[test]
+fn a_hole_above_the_selection_that_ends_at_an_unknown_level_leaves_the_height_unknown() {
+    // Line 3 ends at the initial level Z10 or at its R point Z12: gEdit took Z12 for the start
+    // of the cycle on line 5, and wrote `G0 Z12.` where the control returns to Z10.
+    let program = [
+        HEAD,
+        "G0 X0. Y0. Z10. S1000 M3",
+        "G98 G85 X22. Y34. Z-9. R12. F80.",
+        "G80",
+        "G81 X25. Y23. Z-12. R3. F80.",
+        "G80",
+    ];
+    expand(FANUC, &program, Some((5, 6))).refused(&["5 start-unknown"]);
+    // Statistics and Time does not time the cycle either.
+    let timed = time(FANUC, &program[..4], Json::Null);
+    assert_eq!(timed.findings(), ["2 position-unknown", "3 cycle"]);
+}
+
+#[test]
 fn an_r_point_above_the_initial_level_is_written_out_where_the_hole_ends_at_the_right_level() {
     let program = |cycle: &str| {
         let program = [HEAD, "G0 X0. Y0. Z10. S1000 M3", cycle, "G80"];
@@ -1133,6 +1151,10 @@ fn a_skipped_line_that_could_leave_the_tool_elsewhere_is_refused() {
         // Under `G91` the way out is a distance and would be made once more.
         (vec![first, "G91", "/X20."], "5 block-skip"),
         (vec![first, "/G91 X20."], "4 block-skip"),
+        (
+            vec!["G91 G98 G81 X10. Y10. Z-7. R-18. F150.", "/X10."],
+            "4 block-skip",
+        ),
         // A rapid down between two pecks, a feed out, a spindle that has to start again.
         (
             vec!["G98 G83 X10. Y10. Z-15. R2. Q5. F150.", "/X20."],

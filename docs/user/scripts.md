@@ -1035,7 +1035,9 @@ Left empty, the values are read in the units of the program.
   cycle (*value missing*, "the spindle direction in force").
 - **`G85` and `G89` under `G98` with the R point above the initial level** (`G91 G85 … R5.`, or
   a high `R` under `G90`). The feed out ends at the R point, and the manuals do not show how the
-  control gets from there down to the initial level.
+  control gets from there down to the initial level. Statistics and Time, the extents and the
+  Backplot do not count such a cycle either, and the height behind it is not known until the
+  program writes a `Z`.
 - **`G43`, `G44` or `G49` in a cycle block.** A tool length offset in the block of the cycle
   is refused, because it changes the levels the cycle uses.
 - **Levels and depths that cannot be right.** A set-up clearance or a return distance below

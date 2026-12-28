@@ -290,14 +290,6 @@ fn stores_only(read: &CycleRead, holes: &[Hole]) -> bool {
     read.form == "word" && holes.is_empty() && read.words.contains_key("repeat")
 }
 
-/// A hole that has to end at the initial level (`G98`) and ends above it, at the R point.
-fn r_point_above_return(read: &CycleRead, holes: &[Hole]) -> bool {
-    read.schema.get("returnBy").as_str() == Some("code")
-        && holes
-            .iter()
-            .any(|hole| hole.end.get("Z") > hole.levels.get("return"))
-}
-
 fn significant(token: &Token) -> bool {
     !matches!(
         token.kind,
@@ -576,16 +568,6 @@ impl<'a> Writer<'a> {
                         } else if read.returns_low && !holes.is_empty() {
                             // The return is no move up: written out, it was no line at all.
                             self.refuse_at(li, "initial-level", "");
-                            self.follow(&step);
-                        } else if r_point_above_return(&read, &holes) {
-                            // `G85` feeds out to the R point and then returns to the initial
-                            // level, which lies below it. No page shows that way: Fanuc 0i-F Plus
-                            // B-64694EN-2, p. 40 and 59, has the initial level above.
-                            self.refuse_at(
-                                li,
-                                "variant-unknown",
-                                "the R point is above the initial level the cycle returns to",
-                            );
                             self.follow(&step);
                         } else if stores_only(&read, &holes) {
                             self.keep_data(li, &step, &read);

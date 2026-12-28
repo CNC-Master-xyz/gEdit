@@ -3441,6 +3441,17 @@ impl<'b, 't, 'a> HoleBuilder<'b, 't, 'a> {
             "rapid" => {
                 let level = self.level(item.get("to"));
                 if is(item.get("to"), "return") && z.as_ref().is_some_and(|z| level <= *z) {
+                    let by_code = is(self.schema.get("returnBy"), "code");
+                    let above_hole = self.levels.get("depth").is_some_and(|depth| level > *depth);
+                    if by_code && above_hole && z.as_ref() != Some(&level) {
+                        // `G85` feeds out to the R point and then returns to the initial level,
+                        // which lies below it. No page shows that way: Fanuc 0i-F Plus
+                        // B-64694EN-2, p. 40 and 59, has the initial level above.
+                        return Err(CycleError::new(
+                            "variant-unknown",
+                            "the R point is above the initial level the cycle returns to",
+                        ));
+                    }
                     return Ok(());
                 }
                 self.add(Self::tool_move("rapid", level).at(index), false);
