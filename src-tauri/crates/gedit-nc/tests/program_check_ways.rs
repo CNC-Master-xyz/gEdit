@@ -825,6 +825,44 @@ fn a_program_that_only_calls_itself_is_a_start_too() {
     assert_eq!(spindle(MILL, &dead), ["10 spindleOff"]);
 }
 
+/// `M98 P#1` may run the next program with the spindle on. That one may be a program of its own too.
+#[test]
+fn a_program_only_an_unknown_call_can_run_is_a_start_too() {
+    let program = |call: &'static str, behind: &'static str, end: &'static str| {
+        [
+            "O0001",
+            "G97 S1000 M3",
+            "G1 X10. F100.",
+            call,
+            behind,
+            "M30",
+            "O0002",
+            "G1 X20. F100.",
+            "S1000 M3",
+            "G1 X30.",
+            "M5",
+            end,
+        ]
+    };
+    for dialect in [MILL, LATHE] {
+        for end in ["M30", "M99"] {
+            for call in ["M98 P#1", "M98 P500"] {
+                let found = spindle(dialect, &program(call, "G0 X0.", end));
+                assert_eq!(found, ["8 spindleOff"], "{dialect} {call} {end}");
+            }
+        }
+        // A call that names the program runs it with the spindle on.
+        for (call, behind) in [
+            ("M98 P2", "G0 X0."),
+            ("M98 P2", "M98 P#1"),
+            ("M98 P#1", "M98 P2"),
+        ] {
+            let found = spindle(dialect, &program(call, behind, "M99"));
+            assert_eq!(found, NONE, "{dialect} {call} {behind}");
+        }
+    }
+}
+
 /// Another line that opens the same frame keeps the finding.
 #[test]
 fn a_frame_from_another_line_keeps_the_finding() {

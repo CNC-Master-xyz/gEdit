@@ -232,8 +232,9 @@ impl<'w> Carried<'w> {
             }
         }
         let effects = known;
-        // A program that is only called by itself, or from a block no run comes to, still runs when
-        // it is chosen: then a run begins there too.
+        // A program that is only called by itself, from a block no run comes to, or by a call that
+        // does not say which program it runs (`M98 P#1`), still runs when it is chosen: then a run
+        // begins there too.
         let mut starts = ways.programs().iter();
         let mut called: HashSet<usize> = HashSet::new();
         let mut part_of: HashMap<usize, usize> = HashMap::new();
@@ -298,9 +299,11 @@ impl<'w> Carried<'w> {
             let elsewhere = self.elsewhere.get(&node).unwrap_or(&none);
             let calls = ways.bodies(node).iter().map(|body| (*body, None));
             for (body, target) in calls.chain(elsewhere.iter().map(|(b, t)| (*b, Some(*t)))) {
+                if !ways.is_unknown(node) {
+                    called.insert(ways.body(body).start);
+                }
                 let part_called = *part_of.entry(body).or_insert_with(|| {
                     let start = ways.body(body).start;
-                    called.insert(start);
                     parts.push(Part {
                         body: Some(body),
                         before: Before::Few(HashMap::from([(start, (0, !0))])),
